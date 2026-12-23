@@ -31,6 +31,7 @@ from ..db import pool
 from .tool_helpers import find_active_facility, find_cms_record
 from . import rest_actions
 from .rest_actions import require_new_title
+from ..rows import Conn
 
 # Tools that create something the public may see, and the argument that decides it.
 # Unless the user asked to publish, the result stays private.
@@ -118,7 +119,7 @@ def with_defaults(name: str, args: dict | None) -> dict:
     return out
 
 
-def _load_update_target(conn, name: str, args: dict) -> tuple[Any, str, bool] | None:
+def _load_update_target(conn: Conn, name: str, args: dict) -> tuple[Any, str, bool] | None:
     """The ID, title and current visibility of the record an update tool will change."""
     table, id_arg, title_col, visible_col, _ = _UPDATE_TARGETS[name]
     where: sql.Composable = sql.SQL("id = %s")

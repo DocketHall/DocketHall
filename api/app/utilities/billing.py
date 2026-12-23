@@ -36,6 +36,7 @@ from ..payments import _BILL_COLS, render_utility_batch_pdf, row_to_bill, late_f
 from ..payments.schema import normalize_date
 from .common import _BAD_EMAIL, _ACCOUNT_COLS, _SETTINGS_COLS, to_decimal, require_utilities_staff, row_to_account, row_to_settings
 from .rates import LineItemOverrideIn, late_fee_label, late_fee_on, calculate_utility_charges
+from ..rows import returned_row
 
 
 generate_router = APIRouter()
@@ -201,7 +202,7 @@ def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(require_uti
         ref = f"UTIL-{uuid.uuid4().hex[:8].upper()}"
         desc = f"Utility Statement ({service_period})" if service_period else "Utility Statement"
         with conn.transaction():
-            br = conn.execute(
+            br = returned_row(conn.execute(
                 sql.SQL(
                     "INSERT INTO municipal_bills "
                     "(reference_number, bill_type, account_number, payer_name, payer_email, service_address, "
@@ -223,7 +224,7 @@ def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(require_uti
                     json.dumps(statement_meta),
                     user["username"],
                 ),
-            ).fetchone()
+            ))
 
             if acct_row:
                 conn.execute(

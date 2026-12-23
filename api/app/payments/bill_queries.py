@@ -19,13 +19,14 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from ..writes import insert_row, update_row
+from ..rows import Conn, Row, require_row
 
 
-def insert_bill(conn, values: dict, returning: str = "id"):
+def insert_bill(conn: Conn, values: dict, returning: str = "id") -> Row:
     return insert_row(conn, "municipal_bills", values, returning)
 
 
-def insert_numbered_bill(conn, values: dict, number_for: Callable[[int], str], returning: str = "id, reference_number"):
+def insert_numbered_bill(conn: Conn, values: dict, number_for: Callable[[int], str], returning: str = "id, reference_number") -> Row:
     """Insert under the temporary `reference_number` in `values`, then number the bill from its ID."""
     bill_id = insert_bill(conn, values)["id"]
-    return update_row(conn, "municipal_bills", {"reference_number": number_for(bill_id)}, {"id": bill_id}, returning)
+    return require_row(update_row(conn, "municipal_bills", {"reference_number": number_for(bill_id)}, {"id": bill_id}, returning))

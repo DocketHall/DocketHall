@@ -40,12 +40,13 @@ from .archive import (
     record_backup_warning,
     restore_problems,
 )
+from ..rows import Conn
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-def load_backup_policy(conn) -> tuple[dict, str]:
+def load_backup_policy(conn: Conn) -> tuple[dict, str]:
     row = conn.execute(
         "SELECT enabled, api_key, config FROM core_integrations WHERE provider = 'offsite_backup_policy'"
     ).fetchone()

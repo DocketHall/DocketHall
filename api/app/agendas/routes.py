@@ -54,6 +54,7 @@ from .packets import prewarm_finalized_agenda_pdfs_async
 from .. import webhooks
 from ..paging import PAGE_SIZE, Limit, Offset, cut_page
 from .answers import PublicAgendaListOut
+from ..rows import Conn, returned_row
 
 # Printed at the top of the minutes, in the order of update_agenda's `new_details`.
 _PRINTED_DETAILS = ("title", "body", "meeting_date", "meeting_time")
@@ -297,7 +298,7 @@ def get_agenda(agenda_id: int, _: dict = Depends(get_staff_user)):
     return agenda
 
 
-def _loaded_agenda(conn, agenda_id: int) -> dict:
+def _loaded_agenda(conn: Conn, agenda_id: int) -> dict:
     """An agenda the caller's transaction has already found and locked."""
     agenda = load_agenda(conn, agenda_id)
     if agenda is None:
@@ -306,7 +307,7 @@ def _loaded_agenda(conn, agenda_id: int) -> dict:
 
 
 def finalize_agenda(
-    conn, agenda_id: int, user: dict, *, status: str | None = None, require_descriptions: bool = True
+    conn: Conn, agenda_id: int, user: dict, *, status: str | None = None, require_descriptions: bool = True
 ) -> tuple[dict, bool]:
     """Finalize an agenda in the caller's transaction. Returns (agenda, newly_finalized).
 
@@ -348,7 +349,7 @@ def prewarm_agenda_pdfs(agenda_id: int) -> None:
     prewarm_finalized_agenda_pdfs_async(agenda_id)
 
 
-def notify_agenda_finalized(agenda: dict, user: dict, request: Request | None = None, *, conn=None) -> None:
+def notify_agenda_finalized(agenda: dict, user: dict, request: Request | None = None, *, conn: Conn | None = None) -> None:
     """Queue mail and webhooks about a newly finalized agenda. Call inside the transaction that finalized it."""
     agenda_id = agenda["id"]
     send_notification_email(
@@ -495,9 +496,9 @@ def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dic
             raise HTTPException(status_code=404, detail="Agenda not found")
         # Already public (or about to be): a new recording needs its text alternative now, and a
         # ready one cannot be made unready. Recordings published before this rule stay editable.
-        scheduled = conn.execute(
+        scheduled = returned_row(conn.execute(
             "SELECT scheduled_publish_at IS NOT NULL FROM agendas WHERE id = %s", (agenda_id,)
-        ).fetchone()[0]
+        ))[0]
         if (is_prev_final and not clear_finalized) or scheduled:
             now_media = media_row(conn, agenda_id)
             problem = media_text_problem(*now_media)
@@ -572,11 +573,11 @@ def clone_agenda(agenda_id: int, user: dict = Depends(get_staff_user)):
             raise HTTPException(status_code=404, detail="Agenda not found")
         prefs = load_preferences(conn)
         default_status = prefs["categories"][0]["name"] if prefs.get("categories") else "In-Progress Agendas"
-        new_row = conn.execute(
+        new_row = returned_row(conn.execute(
             "INSERT INTO agendas (title, body, meeting_date, meeting_time, status, created_by) "
             "VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
             (f"Copy of {src['title']}", src["body"], src["meeting_date"], src["meeting_time"], default_status, user["id"]),
-        ).fetchone()
+        ))
         new_id = new_row["id"]
         items = conn.execute(
             "SELECT position, title, description, section, presenter, recommended_motion, fiscal_impact "
@@ -625,11 +626,11 @@ def save_agenda_as_template(
             }
             for r in items
         ]
-        row = conn.execute(
+        row = returned_row(conn.execute(
             "INSERT INTO agenda_templates (name, body, meeting_time, items) "
             "VALUES (%s, %s, %s, %s::jsonb) RETURNING id",
             (name, ag["body"], ag["meeting_time"], json.dumps(tpl_items)),
-        ).fetchone()
+        ))
     record_audit(user["username"], "agenda.template_saved", "agendas", str(agenda_id), f"Saved agenda #{agenda_id} as template '{name}'")
     return {"id": row["id"], "name": name, "item_count": len(tpl_items)}
 
@@ -715,9 +716,9 @@ def delete_agenda(agenda_id: int, user: dict = Depends(get_staff_user)):  # noqa
             keys.append(min_key)
 
         if unique_ids:
-            next_pos = conn.execute(
+            next_pos = returned_row(conn.execute(
                 "SELECT COALESCE(MAX(position), 0) FROM agenda_items WHERE agenda_id IS NULL"
-            ).fetchone()[0]
+            ))[0]
             for offset, iid in enumerate(unique_ids, start=1):
                 conn.execute(
                     "UPDATE agenda_items SET "

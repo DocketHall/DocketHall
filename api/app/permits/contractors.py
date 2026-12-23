@@ -19,8 +19,9 @@ from fastapi import HTTPException
 from psycopg import sql
 
 from ..civic_time import city_today
+from ..rows import Conn
 
-def contractors_with_insurance(conn, contractor_ids: list[int]) -> set[int]:
+def contractors_with_insurance(conn: Conn, contractor_ids: list[int]) -> set[int]:
     if not contractor_ids:
         return set()
     rows = conn.execute(
@@ -92,7 +93,7 @@ def row_to_contractor(r, today: date) -> dict:
 
 
 def check_contractor_compliance(
-    conn,
+    conn: Conn,
     license_number: str = "",
     contractor_id: int | None = None,
     *,
@@ -148,7 +149,7 @@ def check_contractor_compliance(
 
 
 def resolve_contractor_link(
-    conn,
+    conn: Conn,
     contractor_id: int | None,
     contractor_name: str,
     contractor_license: str,
@@ -175,7 +176,7 @@ def resolve_contractor_link(
     return None, name, lic
 
 
-def next_contractor_link(conn, body, cur: dict) -> tuple[int | None, str, str]:
+def next_contractor_link(conn: Conn, body, cur: dict) -> tuple[int | None, str, str]:
     """Contractor link after an edit that may send any of contractor_id, _name, and _license.
 
     A contractor_id of 0 or null unlinks; changing only the license looks the contractor up again.
@@ -202,7 +203,7 @@ def next_contractor_link(conn, body, cur: dict) -> tuple[int | None, str, str]:
     return resolve_contractor_link(conn, cur_link[0], next_name, cur_link[2] if lic is None else lic)
 
 
-def attach_contractor_documents(conn, contractors: list[dict]) -> list[dict]:
+def attach_contractor_documents(conn: Conn, contractors: list[dict]) -> list[dict]:
     if not contractors:
         return contractors
     cids = [c["id"] for c in contractors]
@@ -232,7 +233,7 @@ def attach_contractor_documents(conn, contractors: list[dict]) -> list[dict]:
     return contractors
 
 
-def sync_contractor_active_coi(conn, contractor_id: int) -> None:
+def sync_contractor_active_coi(conn: Conn, contractor_id: int) -> None:
     active = conn.execute(
         "SELECT filename, content_type, size_bytes, object_key "
         "FROM contractor_documents "

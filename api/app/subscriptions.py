@@ -43,6 +43,7 @@ from .registry import get_enabled_module_ids, is_module_enabled
 from .paging import cut_page
 from . import migrations
 from .subscriptions_models import SubscribeOut, TopicsOut
+from .rows import Conn, returned_row
 
 router = APIRouter(prefix="/api/subscriptions", tags=["subscriptions"])
 logger = logging.getLogger(__name__)
@@ -134,7 +135,7 @@ def bootstrap() -> None:
 
 
 def _queue_subscriber_email(
-    conn, email: str, token: str, base: str, subject: str, body: str, *, label: str, module_id: str = ""
+    conn: Conn, email: str, token: str, base: str, subject: str, body: str, *, label: str, module_id: str = ""
 ) -> None:
     """One message per subscriber, so a failure is retried for that address alone."""
     outbox.enqueue(
@@ -156,7 +157,7 @@ def notify_topic_subscribers(
     *,
     link_path: str = "",
     request: Request | None = None,
-    conn=None,
+    conn: Conn | None = None,
 ) -> None:
     """Queue email (and text) alerts to active public subscribers of a topic.
 
@@ -178,7 +179,7 @@ def notify_topic_subscribers(
         logger.warning("Could not queue subscriber alerts for topic %s", topic, exc_info=True)
 
 
-def _queue_topic(conn, topic: str, subject: str, body: str, base: str, view_line: str) -> None:
+def _queue_topic(conn: Conn, topic: str, subject: str, body: str, base: str, view_line: str) -> None:
     smtp = get_smtp_config(conn)
     rows = conn.execute(
         "SELECT email, token, phone, sms_enabled FROM public_subscriptions WHERE topic = %s AND is_active = TRUE",
@@ -245,13 +246,13 @@ def subscribe(body: SubscribeIn, request: Request):  # noqa: C901
     subs: list[tuple[int, str, str, bool]] = []
     with pool.connection() as conn, conn.transaction():
         for t in chosen:
-            row = conn.execute(
+            row = returned_row(conn.execute(
                 "INSERT INTO public_subscriptions (email, topic, token, is_active, phone, sms_enabled) "
                 "VALUES (%s, %s, %s, FALSE, %s, %s) "
                 "ON CONFLICT (email, topic) DO UPDATE SET email = EXCLUDED.email "
                 "RETURNING id, token, is_active",
                 (email, t, secrets.token_urlsafe(24), phone, sms_enabled),
-            ).fetchone()
+            ))
             subs.append((row["id"], t, row["token"], bool(row["is_active"])))
         smtp = None if is_demo_mode() else get_smtp_config(conn)
 
@@ -417,7 +418,7 @@ def list_subscribers(
         cnt_rows = conn.execute(
             "SELECT topic, COUNT(*) AS subscribers FROM public_subscriptions WHERE is_active = TRUE GROUP BY topic"
         ).fetchall()
-        total = conn.execute("SELECT COUNT(*) FROM public_subscriptions").fetchone()[0]
+        total = returned_row(conn.execute("SELECT COUNT(*) FROM public_subscriptions"))[0]
         rows = conn.execute(
             "SELECT id, email, topic, is_active, created_at "
             "FROM public_subscriptions ORDER BY created_at DESC, id DESC LIMIT %s OFFSET %s",

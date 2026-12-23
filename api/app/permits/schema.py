@@ -24,6 +24,7 @@ from ..db import pool
 from ..locks import AdvisoryLock
 from ..auth import config as auth_config
 from .. import migrations
+from ..rows import Conn, returned_row
 
 PERMIT_STATUSES = ("draft", "submitted", "under_review", "needs_info", "approved", "issued", "denied", "closed")
 PAYMENT_STATUSES = ("unpaid", "paid", "waived")
@@ -476,7 +477,7 @@ _SEED_CATALOG: list[tuple[str, str, list[tuple[str, bool, bool, bool]]]] = [
 ]
 
 
-def _add_parcel_verified_by(conn) -> None:
+def _add_parcel_verified_by(conn: Conn) -> None:
     """Add permits.parcel_verified_by. Permits that staff had approved or issued count as verified."""
     present = conn.execute(
         "SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('permits') "
@@ -526,9 +527,9 @@ def bootstrap() -> None:  # noqa: C901
                     "VALUES (%s, %s, %s) ON CONFLICT (name) DO NOTHING",
                     (t_name, t_desc, t_idx + 1),
                 )
-                t_id = conn.execute(
+                t_id = returned_row(conn.execute(
                     "SELECT id FROM permit_types WHERE name = %s", (t_name,)
-                ).fetchone()["id"]
+                ))["id"]
                 for u_idx, (u_name, req_plans, _req_coi, req_survey) in enumerate(uses):
                     conn.execute(
                         "INSERT INTO permit_uses "
@@ -545,9 +546,9 @@ def bootstrap() -> None:  # noqa: C901
                 "ON CONFLICT (name) DO NOTHING",
                 (len(_SEED_CATALOG) + 1,),
             )
-            sc_id = conn.execute(
+            sc_id = returned_row(conn.execute(
                 "SELECT id FROM permit_types WHERE name = 'Small Craft Permits'"
-            ).fetchone()["id"]
+            ))["id"]
             conn.execute(
                 "INSERT INTO permit_uses "
                 "(permit_type_id, name, fee_amount, requires_plans, requires_coi, requires_survey, sort_order) "
@@ -555,7 +556,7 @@ def bootstrap() -> None:  # noqa: C901
                 "ON CONFLICT (permit_type_id, name) DO NOTHING",
                 (sc_id,),
             )
-        if seed_samples and conn.execute("SELECT COUNT(*) FROM contractor_licenses").fetchone()[0] == 0:
+        if seed_samples and returned_row(conn.execute("SELECT COUNT(*) FROM contractor_licenses"))[0] == 0:
             today = city_today(conn)
             next_year = (today + timedelta(days=365)).isoformat()
             six_mos = (today + timedelta(days=180)).isoformat()
@@ -593,7 +594,7 @@ def bootstrap() -> None:  # noqa: C901
                     row,
                 )
 
-        if seed_samples and conn.execute("SELECT COUNT(*) FROM recurring_compliance_programs").fetchone()[0] == 0:
+        if seed_samples and returned_row(conn.execute("SELECT COUNT(*) FROM recurring_compliance_programs"))[0] == 0:
             today = city_today(conn)
             due_soon = (today + timedelta(days=20)).isoformat()
             past_ok = (today - timedelta(days=120)).isoformat()

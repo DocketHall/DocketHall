@@ -21,6 +21,7 @@ from ..env import settings as env_settings
 from ..db import pool
 from ..locks import AdvisoryLock
 from .. import migrations
+from ..rows import returned_row
 
 MAX_CODE_PDF_BYTES = env_settings.max_code_pdf_bytes
 MAX_ZIP_FILES = env_settings.max_codification_zip_files
@@ -181,7 +182,7 @@ def bootstrap() -> None:
         migrations.run_baseline(conn, SCHEMA)
         if not env_settings.seed_sample_code:
             return
-        if conn.execute("SELECT COUNT(*) FROM code_chapters").fetchone()[0] > 0:
+        if returned_row(conn.execute("SELECT COUNT(*) FROM code_chapters"))[0] > 0:
             return
         for c_idx, (prefix, c_title, sections) in enumerate(_SEED_CODE):
             conn.execute(
@@ -189,9 +190,9 @@ def bootstrap() -> None:
                 "VALUES (%s, %s, %s) ON CONFLICT (code_prefix) DO NOTHING",
                 (prefix, c_title, c_idx + 1),
             )
-            chap_id = conn.execute(
+            chap_id = returned_row(conn.execute(
                 "SELECT id FROM code_chapters WHERE code_prefix = %s", (prefix,)
-            ).fetchone()[0]
+            ))[0]
             for s_idx, (sec_num, s_title, pdf_url) in enumerate(sections):
                 conn.execute(
                     "INSERT INTO code_sections "

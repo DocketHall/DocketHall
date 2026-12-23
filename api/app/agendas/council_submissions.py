@@ -55,6 +55,7 @@ from .schema import (
     remove_storage_objects,
     document_storage,
 )
+from ..rows import Conn, returned_row
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -99,7 +100,7 @@ _OPEN_COUNCIL_AGENDA_WHERE = (
 )
 
 
-def _require_target_agenda_available(conn, agenda_id: int) -> None:
+def _require_target_agenda_available(conn: Conn, agenda_id: int) -> None:
     """Raise 400 unless the agenda is a council agenda that is still open for new items."""
     row = conn.execute(
         f"SELECT 1 FROM agendas WHERE id = %s AND {_OPEN_COUNCIL_AGENDA_WHERE}",
@@ -109,7 +110,7 @@ def _require_target_agenda_available(conn, agenda_id: int) -> None:
         raise HTTPException(status_code=400, detail="Selected target agenda is not available")
 
 
-def _lock_accepted_item(conn, item_id: int | None) -> int | None:
+def _lock_accepted_item(conn: Conn, item_id: int | None) -> int | None:
     """Lock an accepted submission's item and return the agenda it is on now (None: backlog).
 
     Items can move after acceptance, so the finalized check applies to the current agenda.
@@ -243,10 +244,10 @@ def create_council_submission(
     if not title:
         raise HTTPException(status_code=400, detail="Item title is required")
     with pool.connection() as conn, conn.transaction():
-        pending_cnt = conn.execute(
+        pending_cnt = returned_row(conn.execute(
             "SELECT COUNT(*) FROM council_submissions WHERE submitted_by = %s AND status = 'pending'",
             (user["id"],),
-        ).fetchone()[0]
+        ))[0]
         if int(pending_cnt or 0) >= _MAX_PENDING_SUBMISSIONS_PER_USER:
             raise HTTPException(status_code=429, detail="Pending council submission limit reached")
         if body.target_agenda_id is not None:
@@ -310,7 +311,7 @@ def _copy_submission_doc_object(src_key: str, prefix: str, filename: str) -> str
 
 
 def _attach_submission_doc_to_item(
-    conn,
+    conn: Conn,
     sub_doc_id: int,
     title: str,
     filename: str,
@@ -322,16 +323,16 @@ def _attach_submission_doc_to_item(
     uploaded_by: int | None,
 ) -> int:
     """Insert an agenda_documents row for a pre-copied submission attachment and link agenda_doc_id."""
-    doc_pos = conn.execute(
+    doc_pos = returned_row(conn.execute(
         "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_documents WHERE agenda_item_id = %s",
         (item_id,),
-    ).fetchone()[0]
-    drow = conn.execute(
+    ))[0]
+    drow = returned_row(conn.execute(
         "INSERT INTO agenda_documents "
         "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
         "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
         (item_id, doc_pos, title, filename, content_type, size_bytes, sha256, dst_key, uploaded_by),
-    ).fetchone()
+    ))
     agenda_doc_id = drow["id"]
     conn.execute(
         "UPDATE council_submission_documents SET agenda_doc_id = %s WHERE id = %s",
@@ -399,15 +400,15 @@ async def upload_council_submission_document(  # noqa: C901, PLR0915
                         raise HTTPException(status_code=404, detail="Submission not found")
                     if sub_locked["status"] == "declined":
                         raise HTTPException(status_code=400, detail="Cannot attach files to a declined submission")
-                    doc_cnt = conn.execute(
+                    doc_cnt = returned_row(conn.execute(
                         "SELECT COUNT(*) FROM council_submission_documents WHERE submission_id = %s",
                         (sub_id,),
-                    ).fetchone()[0]
+                    ))[0]
                     if int(doc_cnt or 0) >= _MAX_DOCS_PER_SUBMISSION:
                         raise HTTPException(status_code=429, detail="Attachment limit reached for this submission")
                     attach_locked = sub_locked["status"] == "accepted" and approval_status == "approved" and bool(sub_locked["accepted_item_id"])
                     current_agenda_id = _lock_accepted_item(conn, sub_locked["accepted_item_id"]) if attach_locked else None
-                    row = conn.execute(
+                    row = returned_row(conn.execute(
                         "INSERT INTO council_submission_documents "
                         "(submission_id, title, filename, content_type, size_bytes, sha256, object_key, "
                         " uploaded_by, uploaded_username, approval_status) "
@@ -416,7 +417,7 @@ async def upload_council_submission_document(  # noqa: C901, PLR0915
                             sub_id, doc_title, safe_name, content_type, len(data), sha, obj_key,
                             user["id"], user["username"], approval_status,
                         ),
-                    ).fetchone()
+                    ))
 
                     if attach_locked:
                         if not copied_dst_key:
@@ -599,11 +600,11 @@ def accept_council_submission(  # noqa: C901, PLR0912, PLR0915
                     prefs["categories"][0]["name"] if prefs.get("categories") else "In-Progress Agendas"
                 )
                 mdate = body.new_agenda_date or sub["target_date"]
-                arow = conn.execute(
+                arow = returned_row(conn.execute(
                     "INSERT INTO agendas (title, body, meeting_date, meeting_time, status, created_by) "
                     "VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
                     (new_title, council_body, mdate, prefs["meeting_time"], default_status, user["id"]),
-                ).fetchone()
+                ))
                 agenda_id = arow["id"]
                 log_agenda_event(conn, agenda_id, "created", user["username"], "From council submission")
             else:
@@ -611,12 +612,12 @@ def accept_council_submission(  # noqa: C901, PLR0912, PLR0915
                 require_minutes_editable(conn, agenda_id, user)
 
             pos = next_item_position(conn, agenda_id, sub["section"])
-            irow = conn.execute(
+            irow = returned_row(conn.execute(
                 "INSERT INTO agenda_items "
                 "(agenda_id, position, title, description, section, presenter, recommended_motion, fiscal_impact) "
                 "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
                 (agenda_id, pos, sub["title"], sub["description"], sub["section"], sub["submitted_username"], sub["recommended_motion"], sub["fiscal_impact"]),
-            ).fetchone()
+            ))
             item_id = irow["id"]
             sub_docs = conn.execute(
                 "SELECT id, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by "

@@ -20,24 +20,25 @@ Callers check permission and input, and write their own audit entry.
 from __future__ import annotations
 
 from .writes import NOW, insert_row, update_row
+from .rows import Conn, Row
 
 
-def insert_contact(conn, values: dict):
+def insert_contact(conn: Conn, values: dict) -> Row:
     return insert_row(
         conn, "city_directory_entries", values,
         "id, name, title_role, department, email, phone, office_hours, notes, is_elected, sort_order, is_public, created_at",
     )
 
 
-def insert_faq(conn, values: dict):
+def insert_faq(conn: Conn, values: dict) -> Row:
     return insert_row(
         conn, "city_faqs", values, "id, question, answer, category, sort_order, is_public, created_at, updated_at"
     )
 
 
-def update_contact(conn, contact_id: int, changes: dict, returning: str):
+def update_contact(conn: Conn, contact_id: int, changes: dict, returning: str) -> Row | None:
     return update_row(conn, "city_directory_entries", changes, {"id": contact_id}, returning)
 
 
-def update_faq(conn, faq_id: int, changes: dict, returning: str):
+def update_faq(conn: Conn, faq_id: int, changes: dict, returning: str) -> Row | None:
     return update_row(conn, "city_faqs", {**changes, "updated_at": NOW}, {"id": faq_id}, returning)

@@ -35,6 +35,7 @@ from .notices import (
 from .loading import check_permit_access, get_permit_or_404, load_settings
 from .status_changes import maybe_auto_issue_permit
 from ..pdf.ua import data_table_html, esc, kv_table_html, render_pdf_ua
+from ..rows import Conn
 
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 router = APIRouter()
@@ -43,7 +44,7 @@ router = APIRouter()
 _TERMINAL_PERMIT_STATUSES = frozenset({"denied", "withdrawn", "expired", "closed"})
 
 
-def _lock_mutable_permit(conn, permit_id: int) -> None:
+def _lock_mutable_permit(conn: Conn, permit_id: int) -> None:
     row = conn.execute("SELECT status FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Permit not found")
@@ -369,7 +370,7 @@ class FeeCalculateIn(BaseModel):
     add_to_ledger: bool = False
 
 
-def _remove_superseded_fees(conn, permit_id: int, username: str) -> None:
+def _remove_superseded_fees(conn: Conn, permit_id: int, username: str) -> None:
     """Remove the fee lines a new calculation stands in for: the upfront base fee and earlier calculations.
 
     Waived lines, the state surcharge, and fees staff entered by hand are kept. Money already received

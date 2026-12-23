@@ -39,6 +39,7 @@ from .webhooks import router as _webhooks_router
 from .webhooks import WEBHOOK_SCHEMA
 from .auth import config as auth_config
 from . import migrations
+from .rows import Conn
 
 router = APIRouter(prefix="/api/integrations", tags=["integrations"])
 logger = logging.getLogger(__name__)
@@ -146,7 +147,7 @@ def _validate_google_api_key(api_key: str) -> tuple[bool, str]:  # noqa: C901
         return False, "Unable to reach Google Cloud API for validation."
 
 
-def _load_google_cloud_state(conn) -> dict:
+def _load_google_cloud_state(conn: Conn) -> dict:
     row = conn.execute(
         "SELECT enabled, api_key, project_id, validated_at, last_status, updated_by, updated_at "
         "FROM core_integrations WHERE provider = 'google_cloud'"
@@ -358,7 +359,7 @@ def delete_google_cloud_config(
 _VALID_NOTIFICATION_MODULES = {"agendas", "permits", "complaints", "calendar", "notices", "forms", "records", "blog", "citations", "sla"}
 
 
-def load_email_state(conn) -> dict:
+def load_email_state(conn: Conn) -> dict:
     row = conn.execute(
         "SELECT enabled, api_key, project_id, config, validated_at, last_status, updated_by, updated_at "
         "FROM core_integrations WHERE provider = 'gmail_smtp'"
@@ -657,7 +658,7 @@ _PRINT_VENDOR_DEFAULT_URLS = {
 }
 
 
-def _load_print_mail_state(conn) -> dict:
+def _load_print_mail_state(conn: Conn) -> dict:
     row = conn.execute(
         "SELECT enabled, api_key, config, last_status, updated_by, updated_at "
         "FROM core_integrations WHERE provider = 'print_mail'"

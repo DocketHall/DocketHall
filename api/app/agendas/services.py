@@ -22,6 +22,7 @@ from __future__ import annotations
 from fastapi import HTTPException
 
 from . import helpers, queries
+from ..rows import Conn
 
 
 def require_configured_body(prefs: dict, body: str) -> None:
@@ -29,12 +30,12 @@ def require_configured_body(prefs: dict, body: str) -> None:
         raise HTTPException(status_code=400, detail="Body must be one of the configured agenda bodies")
 
 
-def add_backlog_item(conn, values: dict) -> int:
+def add_backlog_item(conn: Conn, values: dict) -> int:
     """Put a new item at the end of the backlog."""
     return queries.insert_item(conn, {"agenda_id": None, "position": queries.next_backlog_position(conn), **values})
 
 
-def remove_item(conn, agenda_id: int, item_id: int) -> tuple[str, list[str]] | None:
+def remove_item(conn: Conn, agenda_id: int, item_id: int) -> tuple[str, list[str]] | None:
     """Delete an item. Return its title and the stored files to remove after commit, or None."""
     keys = queries.lock_item_object_keys(conn, item_id)
     row = queries.delete_item(conn, item_id, agenda_id)

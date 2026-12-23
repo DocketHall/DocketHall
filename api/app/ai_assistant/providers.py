@@ -32,6 +32,7 @@ from ..db import pool
 from ..crypto import decrypt_secret
 from ..env import read_env_or_file, settings as env_settings
 from .. import http_client, tenancy
+from ..rows import Conn
 
 logger = logging.getLogger(__name__)
 
@@ -160,7 +161,7 @@ def estimate_call_cost_usd(model: str, prompt_tokens: int, output_tokens: int) -
     return (max(0, prompt_tokens) * in_rate + max(0, output_tokens) * out_rate) / 1_000_000.0
 
 
-def ensure_ai_daily_usage_table(conn) -> None:
+def ensure_ai_daily_usage_table(conn: Conn) -> None:
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS ai_daily_usage (

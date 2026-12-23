@@ -45,6 +45,7 @@ from ..utility_balances import carry_charge_forward, lock_utility_accounts, sync
 from .schema import normalize_date
 from ..paging import cut_page
 from .models import BillOut, DeletedOut
+from ..rows import Conn, Row, returned_row
 
 
 router = APIRouter()
@@ -233,7 +234,7 @@ def _clean_proof(value: str) -> str:
     return " ".join(w for w in (t.strip(".,") for t in (value or "").lower().split()) if w)
 
 
-def _bill_amounts_cents(row) -> set[int]:
+def _bill_amounts_cents(row: Row) -> set[int]:
     """Amounts a customer may read off this bill: billed, still owed, and billed before a late fee."""
     due = row["amount_due_cents"] or 0
     items = row["line_items"] if isinstance(row["line_items"], list) else []
@@ -242,18 +243,18 @@ def _bill_amounts_cents(row) -> set[int]:
     return {c for c in (due, due - late, due - paid) if c > 0}
 
 
-def _matches_bill_amount(row, verify: str) -> bool:
+def _matches_bill_amount(row: Row, verify: str) -> bool:
     v = (verify or "").strip()
     return bool(_BILL_AMOUNT_RE.match(v)) and parse_fee_cents(v) in _bill_amounts_cents(row)
 
 
-def _account_is_in_reference(row) -> bool:
+def _account_is_in_reference(row: Row) -> bool:
     """A citation's reference may be built from its complaint number, which then proves nothing more."""
     account = (row["account_number"] or "").strip().upper()
     return bool(row["bill_type"] == "citation" and account and account in (row["reference_number"] or "").upper())
 
 
-def _matches_bill_verify(row, verify: str) -> bool:
+def _matches_bill_verify(row: Row, verify: str) -> bool:
     """Verify the second detail given with a reference number.
 
     Accepts the account number, street number, customer's last name (or business name), or billed
@@ -279,7 +280,7 @@ def _matches_bill_verify(row, verify: str) -> bool:
 _RECENT_BILLS_FOR_PROOF = 3
 
 
-def _matches_account_verify(rows, verify: str) -> bool:
+def _matches_account_verify(rows: list[Row], verify: str) -> bool:
     """Verify an account lookup with something printed on one of its bills: a reference number or recent amount."""
     v = (verify or "").strip().upper()
     if not v:
@@ -312,7 +313,7 @@ def _record_lookup_failure(term: str, request: Request) -> None:
         _lookup_failures.record_failure(f"bill:{term.strip()}", get_client_ip(request))
 
 
-def _owns_bill(user: dict | None, row) -> bool:
+def _owns_bill(user: dict | None, row: Row) -> bool:
     """The signed-in customer whose verified email address is on the bill."""
     email = ((user or {}).get("email") or "").strip().lower()
     return bool(email and (user or {}).get("email_verified") and email == (row["payer_email"] or "").strip().lower())
@@ -332,7 +333,7 @@ def lookup_hint(bill_type: str, reference_number: str) -> str:
 BILL_VERIFY_REQUIRED = "Bill not found. Check the reference number and the second detail from your bill."
 
 
-def load_verified_public_bill(conn, reference_number: str, verify: str, request: Request):
+def load_verified_public_bill(conn: Conn, reference_number: str, verify: str, request: Request) -> Row:
     """The bill with this reference, for its signed-in owner or anyone who also knows a second detail."""
     term = reference_number.strip()
     row = conn.execute(
@@ -699,7 +700,7 @@ def delete_bill(bill_id: int, user: dict = Depends(require_billing_staff)):
 
 
 def upsert_citation_bill(
-    conn,
+    conn: Conn,
     *,
     complaint_number: str,
     property_address: str,
@@ -801,7 +802,7 @@ def open_status(due_cents: int, paid_cents: int) -> str:
 
 
 def apply_bill_payment(
-    conn,
+    conn: Conn,
     bill_id: int,
     pay_cents: int,
     method: str,
@@ -810,7 +811,7 @@ def apply_bill_payment(
     *,
     notes: str = "",
     allow_overpayment: bool = False,
-):
+) -> Row | None:
     """Record a bill payment with partial-payment status, ledger transaction, utility sync, and audit."""
     lock_utility_accounts(conn, bill_id=bill_id)
     r = conn.execute(
@@ -835,7 +836,7 @@ def apply_bill_payment(
         )
     new_paid = prev_paid + pay_cents
     next_status = "paid" if (due_cents > 0 and new_paid >= due_cents) else "partial"
-    row = conn.execute(
+    row = returned_row(conn.execute(
         sql.SQL(
             "UPDATE municipal_bills SET "
             "amount_paid_cents = %s, payment_method = %s, payment_ref = %s, "
@@ -853,7 +854,7 @@ def apply_bill_payment(
             notes,
             bill_id,
         ),
-    ).fetchone()
+    ))
     conn.execute(
         "INSERT INTO bill_transactions (bill_id, kind, amount_cents, payment_method, payment_ref, recorded_by) "
         "VALUES (%s, 'payment', %s, %s, %s, %s)",

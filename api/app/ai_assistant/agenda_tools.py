@@ -36,6 +36,7 @@ from ..agendas.council_submissions import CouncilSubmissionIn, CouncilSubmission
 from ..agendas.models import AgendaIn, BacklogItemIn, BacklogItemPatch, ItemIn, ItemPatch
 from ..agendas.services import add_backlog_item, remove_item, require_configured_body
 from ..auth.sessions import db_user_id
+from ..rows import Conn, returned_row
 
 
 def add_agenda_item_attachment_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
@@ -145,7 +146,7 @@ def _add_agenda_item(call: ToolCall) -> ToolResult:
         insert_pos = int(sec_match[1]) + 1
         queries.shift_items_down(conn, ag_id, insert_pos)
     else:
-        max_pos = conn.execute("SELECT COALESCE(MAX(position), 0) FROM agenda_items WHERE agenda_id = %s", (ag_id,)).fetchone()[0]
+        max_pos = returned_row(conn.execute("SELECT COALESCE(MAX(position), 0) FROM agenda_items WHERE agenda_id = %s", (ag_id,)))[0]
         insert_pos = int(max_pos) + 1
     item_id = queries.insert_item(
         conn, {"agenda_id": ag_id, "position": insert_pos, "title": title, "section": section_name, "description": desc}
@@ -421,7 +422,7 @@ def _list_backlog_todos(call: ToolCall) -> ToolResult:
     )
 
 
-def check_agenda_mutable(conn, agenda_id: int, user: dict) -> str | None:
+def check_agenda_mutable(conn: Conn, agenda_id: int, user: dict) -> str | None:
     try:
         require_agenda_not_finalized(conn, agenda_id, f"Agenda #{agenda_id} not found")
         require_minutes_editable(conn, agenda_id, user)

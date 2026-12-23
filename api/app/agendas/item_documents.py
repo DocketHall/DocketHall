@@ -61,6 +61,7 @@ from .schema import (
     document_storage,
 )
 from .. import registry, storage as storage_mod
+from ..rows import returned_row
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -122,10 +123,10 @@ async def upload_document(
                     (item_id, agenda_id),
                 ).fetchone():
                     raise HTTPException(status_code=404, detail="Agenda item not found")
-                next_pos = conn.execute(
+                next_pos = returned_row(conn.execute(
                     "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_documents WHERE agenda_item_id = %s",
                     (item_id,),
-                ).fetchone()[0]
+                ))[0]
                 conn.execute(
                     "INSERT INTO agenda_documents "
                     "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, "
@@ -197,10 +198,10 @@ def create_text_document(
                 (item_id, agenda_id),
             ).fetchone():
                 raise HTTPException(status_code=404, detail="Agenda item not found")
-            next_pos = conn.execute(
+            next_pos = returned_row(conn.execute(
                 "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_documents WHERE agenda_item_id = %s",
                 (item_id,),
-            ).fetchone()[0]
+            ))[0]
             conn.execute(
                 "INSERT INTO agenda_documents "
                 "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
@@ -296,10 +297,10 @@ def generate_document_from_template(
                 (item_id, agenda_id),
             ).fetchone():
                 raise HTTPException(status_code=404, detail="Agenda item not found")
-            next_pos = conn.execute(
+            next_pos = returned_row(conn.execute(
                 "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_documents WHERE agenda_item_id = %s",
                 (item_id,),
-            ).fetchone()[0]
+            ))[0]
             conn.execute(
                 "INSERT INTO agenda_documents "
                 "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
@@ -415,12 +416,12 @@ def adopt_ordinance_to_code(  # noqa: C901
             if not sec_body:
                 raise HTTPException(status_code=400, detail="Enter the adopted code text for a new section")
             sec_title = sec_title or (item_title or "").strip()
-            inserted = conn.execute(
+            inserted = returned_row(conn.execute(
                 "INSERT INTO code_sections "
                 "(chapter_id, node_type, section_number, title, body, ordinance_ref, effective_date, is_published) "
                 "VALUES (%s, 'section', %s, %s, %s, %s, %s, %s) RETURNING id",
                 (body.chapter_id, sec_num, sec_title, sec_body, ord_num, eff_date, body.is_published),
-            ).fetchone()
+            ))
             sec_id = inserted["id"]
             conn.execute(
                 "INSERT INTO code_revisions "
@@ -539,7 +540,7 @@ def archive_agenda_item_to_records(
 
         copied = len(copied_files)
         with pool.connection() as conn:
-            rec = conn.execute(
+            rec = returned_row(conn.execute(
                 "INSERT INTO repository_documents "
                 "(doc_number, category, title, counterparty, effective_date, expiration_date, "
                 " status, notes, is_public, created_by) "
@@ -555,7 +556,7 @@ def archive_agenda_item_to_records(
                     body.is_public,
                     user["username"],
                 ),
-            ).fetchone()
+            ))
             rec_id = rec["id"]
 
             for d_title, fname, file_ctype, size_bytes, file_sha, dest_key in copied_files:
@@ -686,10 +687,10 @@ def update_document(  # noqa: C901, PLR0912, PLR0915
                 )
 
             if dest_item_id != item_id:
-                next_pos = conn.execute(
+                next_pos = returned_row(conn.execute(
                     "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_documents WHERE agenda_item_id = %s",
                     (dest_item_id,),
-                ).fetchone()[0]
+                ))[0]
                 conn.execute(
                     "UPDATE agenda_documents SET agenda_item_id = %s, position = %s WHERE id = %s",
                     (dest_item_id, next_pos, doc_id),

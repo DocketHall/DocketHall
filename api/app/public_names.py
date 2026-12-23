@@ -18,6 +18,7 @@ import re
 import unicodedata
 
 from .auth.passwords import _PRIVILEGED_ROLES
+from .rows import Conn, returned_row
 
 ANONYMOUS_NAME = "Resident"
 MAX_PUBLIC_NAME = 80
@@ -71,7 +72,7 @@ def _mixes_alphabets(name: str) -> bool:
     return len(scripts & {"LATIN", "CYRILLIC", "GREEK"}) > 1
 
 
-def _belongs_to_official(conn, name: str, user_id: int | None) -> bool:
+def _belongs_to_official(conn: Conn, name: str, user_id: int | None) -> bool:
     """Whether the name is that of another staff account or a listed city official."""
     key = _name_key(name)
     if not key:
@@ -88,12 +89,12 @@ def _belongs_to_official(conn, name: str, user_id: int | None) -> bool:
         if first.strip() and last.strip():
             names.append(f"{first} {last}")
     for table, column in (("city_directory_entries", "name"), ("city_board_members", "member_name")):
-        if conn.execute("SELECT to_regclass(%s)", (table,)).fetchone()[0]:
+        if returned_row(conn.execute("SELECT to_regclass(%s)", (table,)))[0]:
             names.extend(r[0] for r in conn.execute(f"SELECT {column} FROM {table}").fetchall())
     return any(_name_key(n) == key for n in names)
 
 
-def comment_display_name(conn, user: dict, requested: str) -> str:  # noqa: C901
+def comment_display_name(conn: Conn, user: dict, requested: str) -> str:  # noqa: C901
     """Choose the public name for a signed-in commenter. Raises ValueError with a message for the commenter.
 
     The comment stays tied to the account; this only decides what the public page shows.

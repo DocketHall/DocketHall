@@ -27,8 +27,9 @@ from .notices import resolve_applicant_email
 from .schema import PERMIT_STATUSES
 from .workflow import maybe_trigger_as_built_pending
 from .. import webhooks
+from ..rows import Conn
 
-def _expiration_for_rule(conn, permit_type_id: int | None) -> date | None:
+def _expiration_for_rule(conn: Conn, permit_type_id: int | None) -> date | None:
     """Default expiration date for a newly issued permit of this type, or None."""
     if not permit_type_id:
         return None
@@ -42,7 +43,7 @@ def _expiration_for_rule(conn, permit_type_id: int | None) -> date | None:
 
 
 def _enforce_status_gates(
-    conn,
+    conn: Conn,
     permit: dict,
     new_status: str,
     *,
@@ -85,7 +86,7 @@ def _enforce_status_gates(
 
 
 def apply_permit_status_change(
-    conn,
+    conn: Conn,
     permit_id: int,
     new_status: str,
     user: dict,
@@ -172,7 +173,7 @@ def apply_permit_status_change(
     }
 
 
-def notify_permit_status_change(change: dict, *, request: Request | None = None, payment_text: str = "", conn=None) -> None:
+def notify_permit_status_change(change: dict, *, request: Request | None = None, payment_text: str = "", conn: Conn | None = None) -> None:
     """Send the webhook and applicant email for a committed `apply_permit_status_change` result."""
     if not change.get("changed"):
         return
@@ -201,7 +202,7 @@ def notify_permit_status_change(change: dict, *, request: Request | None = None,
         )
 
 
-def _auto_issue_blocker(conn, permit: dict, type_template: Any) -> str:
+def _auto_issue_blocker(conn: Conn, permit: dict, type_template: Any) -> str:
     """Why a paid permit still needs a person before it is issued, or ""."""
     try:
         _enforce_status_gates(conn, permit, "issued")
@@ -224,7 +225,7 @@ def _auto_issue_blocker(conn, permit: dict, type_template: Any) -> str:
     return ""
 
 
-def maybe_auto_issue_permit(conn, permit_id: int, actor_username: str) -> bool:
+def maybe_auto_issue_permit(conn: Conn, permit_id: int, actor_username: str) -> bool:
     row = conn.execute(
         "SELECT p.status, p.payment_status, p.permit_type_id, pt.pricing_mode, pt.auto_issue_on_payment, pt.workflow_template "
         "FROM permits p LEFT JOIN permit_types pt ON pt.id = p.permit_type_id "

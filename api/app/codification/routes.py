@@ -60,6 +60,7 @@ from .schema import (
 )
 from .. import storage
 from .models import CodeOut
+from ..rows import Conn, returned_row
 from psycopg.errors import ForeignKeyViolation, UniqueViolation
 
 router = APIRouter(prefix="/api/codification", tags=["codification"])
@@ -169,7 +170,7 @@ def _image_alt_warnings(body: str | None) -> list[str]:
     return [f"{len(bad)} image(s) need a real description of what they show. Current text: {shown}"]
 
 
-def _load_tree(conn, published_only: bool, q: str = "") -> list[dict]:  # noqa: C901
+def _load_tree(conn: Conn, published_only: bool, q: str = "") -> list[dict]:  # noqa: C901
     c_where = sql.SQL("WHERE is_published = TRUE ") if published_only else sql.SQL("")
     c_rows = conn.execute(
         sql.SQL(
@@ -641,7 +642,7 @@ def get_full_code_pdf(download: bool = False):
     return Response(content=main_bytes, media_type="application/pdf", headers=headers)
 
 
-def _section_ancestors_published(conn, section_id: int) -> bool:
+def _section_ancestors_published(conn: Conn, section_id: int) -> bool:
     row = conn.execute(
         "WITH RECURSIVE anc AS ("
         "  SELECT id, parent_id, is_published FROM code_sections WHERE id = %s "
@@ -653,7 +654,7 @@ def _section_ancestors_published(conn, section_id: int) -> bool:
     return bool(row and row[0])
 
 
-def section_publicly_visible(conn, section_id: int) -> bool:
+def section_publicly_visible(conn: Conn, section_id: int) -> bool:
     """True when the section, every section above it, and its chapter are all published."""
     row = conn.execute(
         "SELECT c.is_published FROM code_sections s JOIN code_chapters c ON c.id = s.chapter_id WHERE s.id = %s",
@@ -665,7 +666,7 @@ def section_publicly_visible(conn, section_id: int) -> bool:
 _DESCENDANT_FIELDS = ("section_number", "title", "body", "ordinance_ref", "effective_date", "depth")
 
 
-def _descendants_in_tree_order(conn, section_id: int, include_drafts: bool) -> list[tuple]:
+def _descendants_in_tree_order(conn: Conn, section_id: int, include_drafts: bool) -> list[tuple]:
     """Descendants of a section in reading order: each section is followed by its own children."""
     rows = conn.execute(
         "WITH RECURSIVE sub AS ("
@@ -702,10 +703,12 @@ def get_section_pdf(section_id: int, request: Request):  # noqa: C901
             "WHERE s.id = %s",
             (section_id,),
         ).fetchone()
-        is_public = bool(row) and is_public_card_enabled("codification") and section_publicly_visible(conn, section_id)
+        if row is None:
+            raise HTTPException(status_code=404, detail="Code section not found")
+        is_public = is_public_card_enabled("codification") and section_publicly_visible(conn, section_id)
         if not is_public:
             user = current_user(request)
-            if not row or not user or not has_permission(user, "codification.manage"):
+            if not user or not has_permission(user, "codification.manage"):
                 raise HTTPException(status_code=404, detail="Code section not found")
         child_rows = _descendants_in_tree_order(conn, section_id, include_drafts=not is_public)
 
@@ -795,12 +798,12 @@ def create_chapter(body: ChapterIn, user: dict = Depends(require_permission("cod
         raise HTTPException(status_code=400, detail="Code prefix and title are required")
     with pool.connection() as conn:
         try:
-            row = conn.execute(
+            row = returned_row(conn.execute(
                 "INSERT INTO code_chapters (code_prefix, title, description, sort_order, is_published) "
                 "VALUES (%s, %s, %s, %s, %s) "
                 "RETURNING id, code_prefix, title, description, sort_order, is_published",
                 (prefix, title, body.description.strip(), body.sort_order, body.is_published),
-            ).fetchone()
+            ))
         except UniqueViolation:
             raise HTTPException(status_code=409, detail=f"Chapter prefix '{prefix}' already exists") from None
     record_audit(user["username"], "codification.chapter_created", "code_chapters", row["id"], f"Created chapter {row['code_prefix']}: {row['title']}")
@@ -870,7 +873,7 @@ def delete_chapter(chapter_id: int, user: dict = Depends(require_permission("cod
         ).fetchall()
         section_ids = [r["id"] for r in sec_rows]
         keys = [r["object_key"] for r in sec_rows if r["object_key"]]
-        row = conn.execute("DELETE FROM code_chapters WHERE id = %s RETURNING id, code_prefix, title", (chapter_id,)).fetchone()
+        row = returned_row(conn.execute("DELETE FROM code_chapters WHERE id = %s RETURNING id, code_prefix, title", (chapter_id,)))
     keys.extend(collect_section_image_keys(section_ids))
     if keys:
         remove_storage_objects(keys)
@@ -878,7 +881,7 @@ def delete_chapter(chapter_id: int, user: dict = Depends(require_permission("cod
     return {"deleted": True, "id": chapter_id}
 
 
-def validate_parent_ref(conn, chapter_id: int, section_id: int | None, parent_id: int | None) -> None:
+def validate_parent_ref(conn: Conn, chapter_id: int, section_id: int | None, parent_id: int | None) -> None:
     if parent_id is None:
         return
     if section_id is not None and parent_id == section_id:
@@ -911,7 +914,7 @@ def create_section(body: SectionIn, request: Request, user: dict = Depends(requi
     with pool.connection() as conn, conn.transaction():
         validate_parent_ref(conn, body.chapter_id, None, body.parent_id)
         try:
-            row = conn.execute(
+            row = returned_row(conn.execute(
                 "INSERT INTO code_sections "
                 "(chapter_id, parent_id, node_type, section_number, article, title, summary, body, ordinance_ref, effective_date, source_pdf_url, sort_order, is_published) "
                 "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id, updated_at",
@@ -920,7 +923,7 @@ def create_section(body: SectionIn, request: Request, user: dict = Depends(requi
                     body.body.strip(), body.ordinance_ref.strip(), body.effective_date.strip(),
                     clean_pdf_url, body.sort_order, body.is_published,
                 ),
-            ).fetchone()
+            ))
         except UniqueViolation:
             raise HTTPException(status_code=409, detail=f"Section number '{sec_num}' already exists in this chapter") from None
         except ForeignKeyViolation:
@@ -956,7 +959,7 @@ _SECTION_TEXT_FIELDS = (
 )
 
 
-def _select_section(conn, section_id: int, for_update: bool = False) -> dict | None:
+def _select_section(conn: Conn, section_id: int, for_update: bool = False) -> dict | None:
     row = conn.execute(
         sql.SQL("SELECT {} FROM code_sections WHERE id = %s {}").format(
             sql.SQL(", ").join(map(sql.Identifier, _SECTION_COLS)),
@@ -982,7 +985,7 @@ def require_unchanged(stored_updated_at, expected: str | None) -> None:
     )
 
 
-def apply_section_update(conn, section_id: int, changes: dict, user: dict) -> dict:  # noqa: C901
+def apply_section_update(conn: Conn, section_id: int, changes: dict, user: dict) -> dict:  # noqa: C901
     """Apply a partial edit to a code section. Shared by the REST route and the AI assistant.
 
     ``changes`` holds only the fields being edited, plus optional ``change_summary`` and
@@ -1056,7 +1059,7 @@ def apply_section_update(conn, section_id: int, changes: dict, user: dict) -> di
     return out
 
 
-def announce_section_update(section: dict, request: Request | None = None, *, conn=None) -> None:
+def announce_section_update(section: dict, request: Request | None = None, *, conn: Conn | None = None) -> None:
     """Tell City Code subscribers about an edit residents can see. Call after the edit has committed."""
     if not section.get("announce"):
         return
@@ -1114,7 +1117,7 @@ def delete_section(section_id: int, user: dict = Depends(require_permission("cod
         ).fetchall()
         section_ids = [r["id"] for r in sec_rows]
         keys = [r["object_key"] for r in sec_rows if r["object_key"]]
-        row = conn.execute("DELETE FROM code_sections WHERE id = %s RETURNING id, section_number, title", (section_id,)).fetchone()
+        row = returned_row(conn.execute("DELETE FROM code_sections WHERE id = %s RETURNING id, section_number, title", (section_id,)))
     keys.extend(collect_section_image_keys(section_ids))
     if keys:
         remove_storage_objects(keys)

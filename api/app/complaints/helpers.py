@@ -37,6 +37,7 @@ from .schema import (
     VALID_CHANNELS,
 )
 from .. import webhooks
+from ..rows import Conn, Row, returned_row
 
 logger = logging.getLogger(__name__)
 
@@ -45,7 +46,7 @@ def iso_or_empty(v) -> str:
 
 
 def fetch_docs(
-    conn, complaint_id: int, include_confidential: bool, include_pending: bool = False
+    conn: Conn, complaint_id: int, include_confidential: bool, include_pending: bool = False
 ) -> list[dict]:
     """Case documents. Resident uploads awaiting review are left out unless asked for:
     only case staff and the filer may see those."""
@@ -141,7 +142,7 @@ def _mask_message_sender(
 
 
 def fetch_activity(
-    conn,
+    conn: Conn,
     complaint_id: int,
     include_internal: bool,
     include_complainant_private: bool = True,
@@ -174,7 +175,7 @@ def fetch_activity(
 
 
 def fetch_messages(
-    conn,
+    conn: Conn,
     complaint_id: int,
     include_internal: bool,
     include_sender: bool = True,
@@ -205,7 +206,7 @@ def fetch_messages(
 
 
 def batch_fetch_docs(
-    conn, complaint_ids: list[int], include_confidential: bool, include_pending: bool = False
+    conn: Conn, complaint_ids: list[int], include_confidential: bool, include_pending: bool = False
 ) -> dict[int, list[dict]]:
     if not complaint_ids:
         return {}
@@ -239,7 +240,7 @@ def batch_fetch_docs(
 
 
 def batch_fetch_activity(
-    conn,
+    conn: Conn,
     complaint_ids: list[int],
     include_internal: bool,
     include_complainant_private: bool = True,
@@ -274,7 +275,7 @@ def batch_fetch_activity(
 
 
 def batch_fetch_messages(
-    conn,
+    conn: Conn,
     complaint_ids: list[int],
     include_internal: bool,
     include_sender: bool = True,
@@ -308,7 +309,7 @@ def batch_fetch_messages(
     return out
 
 
-def batch_fetch_reinspections(conn, complaint_ids: list[int]) -> dict[int, list[dict]]:
+def batch_fetch_reinspections(conn: Conn, complaint_ids: list[int]) -> dict[int, list[dict]]:
     if not complaint_ids:
         return {}
     rows = conn.execute(
@@ -330,7 +331,7 @@ def batch_fetch_reinspections(conn, complaint_ids: list[int]) -> dict[int, list[
     return out
 
 
-def batch_fetch_linked_code_sections(conn, section_ids: list[int]) -> dict[int, dict]:
+def batch_fetch_linked_code_sections(conn: Conn, section_ids: list[int]) -> dict[int, dict]:
     clean_ids = sorted({sid for sid in section_ids if sid})
     if not clean_ids:
         return {}
@@ -358,7 +359,7 @@ def batch_fetch_linked_code_sections(conn, section_ids: list[int]) -> dict[int, 
         return {}
 
 
-def _fetch_reinspections(conn, complaint_id: int) -> list[dict]:
+def _fetch_reinspections(conn: Conn, complaint_id: int) -> list[dict]:
     rows = conn.execute(
         "SELECT id, complaint_id, inspect_date, inspector, outcome, notes, created_at "
         "FROM complaint_reinspections WHERE complaint_id = %s ORDER BY id DESC",
@@ -378,7 +379,7 @@ def _fetch_reinspections(conn, complaint_id: int) -> list[dict]:
     ]
 
 
-def fetch_linked_code_section(conn, code_section_id: int | None) -> dict | None:
+def fetch_linked_code_section(conn: Conn, code_section_id: int | None) -> dict | None:
     if not code_section_id:
         return None
     try:
@@ -420,7 +421,7 @@ _SELECT_COLS = """
 
 
 def serialize_public(
-    row,
+    row: Row,
     docs: list[dict] | None = None,
     activity: list[dict] | None = None,
     messages: list[dict] | None = None,
@@ -469,7 +470,7 @@ def serialize_public(
 
 
 def serialize_private(
-    row,
+    row: Row,
     docs: list[dict] | None = None,
     activity: list[dict] | None = None,
     messages: list[dict] | None = None,
@@ -505,7 +506,7 @@ def serialize_private(
     return base
 
 
-def load_staff_case(conn, complaint_id: int, can_view_private: bool, row=None) -> dict:
+def load_staff_case(conn: Conn, complaint_id: int, can_view_private: bool, row: Row | None = None) -> dict:
     """Full case detail for the staff workspace; every staff action returns this shape."""
     if row is None:
         row = conn.execute(
@@ -533,7 +534,7 @@ def load_staff_case(conn, complaint_id: int, can_view_private: bool, row=None) -
     return out
 
 
-def restricted_doc_counts(conn, complaint_ids: list[int], can_view_private: bool) -> dict[int, int]:
+def restricted_doc_counts(conn: Conn, complaint_ids: list[int], can_view_private: bool) -> dict[int, int]:
     """Confidential files hidden from this viewer, so staff know evidence exists."""
     if can_view_private or not complaint_ids:
         return {}
@@ -651,7 +652,7 @@ def create_complaint_row(
     upload_token_hash = hash_upload_token(raw_upload_token) if raw_upload_token else ""
 
     with pool.connection() as conn, conn.transaction():
-        inserted = conn.execute(
+        inserted = returned_row(conn.execute(
             """
             INSERT INTO complaints (
                 complaint_number, intake_channel, is_anonymous, is_real_property_complaint,
@@ -683,15 +684,15 @@ def create_complaint_row(
                 body.longitude,
                 upload_token_hash,
             ),
-        ).fetchone()
+        ))
         cid = inserted["id"]
         cnum = f"CMP-{year}-{cid:04d}-{secrets.token_hex(4).upper()}"
-        row = conn.execute(
+        row = returned_row(conn.execute(
             sql.SQL("UPDATE complaints SET complaint_number = %s WHERE id = %s RETURNING {}").format(
                 sql.SQL(_SELECT_COLS)
             ),
             (cnum, cid),
-        ).fetchone()
+        ))
         actor = "anonymous" if is_anon else (user["username"] if user else "public")
         conn.execute(
             """

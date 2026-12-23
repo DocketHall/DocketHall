@@ -34,6 +34,7 @@ from .models import (
     WorkflowStepPatch,
 )
 from .schema import WORKFLOW_STATUSES
+from ..rows import Conn
 
 router = APIRouter()
 
@@ -58,7 +59,7 @@ _STAFF_ROLE_LABELS = {
 }
 
 
-def _sync_assigned_to_from_workflow(conn, permit_id: int) -> None:
+def _sync_assigned_to_from_workflow(conn: Conn, permit_id: int) -> None:
     rows = conn.execute(
         "SELECT assigned_to FROM permit_workflow_steps "
         "WHERE permit_id = %s AND status = 'in_progress' AND assigned_to <> '' ORDER BY id ASC",
@@ -83,7 +84,7 @@ def send_review_request_email(
     message: str = "",
     request: Request | None = None,
     *,
-    conn=None,
+    conn: Conn | None = None,
 ) -> None:
     if not target_email:
         return

@@ -17,7 +17,7 @@
 from __future__ import annotations
 
 import re
-from typing import Annotated, Any, NamedTuple
+from typing import Annotated, NamedTuple
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -46,6 +46,7 @@ from .records import foia_request_items
 from .registry import is_feature_enabled, get_enabled_module_ids
 from .locks import AdvisoryLock
 from . import migrations
+from .rows import Cursor
 
 router = APIRouter(prefix="/api/notifications", tags=["notifications"])
 
@@ -83,7 +84,7 @@ def _require_user(request: Request) -> dict:
 class _Bell(NamedTuple):
     """What each section needs to know about the person looking."""
 
-    cur: Any
+    cur: Cursor
     user: dict
     uid: int
     username: str
@@ -304,7 +305,7 @@ def _is_valid_notification_key(key: str) -> bool:
     return bool(_NOTIFICATION_KEY_RE.fullmatch(key or "") and key.startswith(_VALID_NOTIFICATION_KEY_PREFIXES))
 
 
-def _prune_user_resolutions(cur, uid: int) -> None:
+def _prune_user_resolutions(cur: Cursor, uid: int) -> None:
     cur.execute(
         "DELETE FROM user_notification_resolutions "
         "WHERE user_id = %s AND ("

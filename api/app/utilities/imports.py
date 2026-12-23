@@ -39,6 +39,7 @@ from ..utility_balances import lock_utility_accounts
 from .common import _BAD_EMAIL, _SETTINGS_COLS, require_utilities_staff, row_to_settings
 from .rates import late_fee_label, calculate_utility_charges
 from ..money import read_cents
+from ..rows import Conn, returned_row
 
 
 router = APIRouter()
@@ -126,7 +127,7 @@ def _read_utility_csv(raw_bytes: bytes) -> tuple[csv.DictReader, list]:
     return reader, account_numbers
 
 
-def _imported_previous_balance(conn, row: dict, account_number: str) -> float:
+def _imported_previous_balance(conn: Conn, row: dict, account_number: str) -> float:
     """The balance in the file, or else the one on the account."""
     prev_bal_raw = str(row.get("previous_balance", "") or "").strip()
     if prev_bal_raw:
@@ -158,7 +159,7 @@ class _ImportRow(NamedTuple):
     calc: dict
 
 
-def _check_utility_row(conn, row: dict, settings: dict) -> _ImportRow:
+def _check_utility_row(conn: Conn, row: dict, settings: dict) -> _ImportRow:
     """Validate one row and calculate its charges."""
     account_number = row.get("account_number", "").strip().upper()
     customer_name = row.get("customer_name", "")
@@ -262,7 +263,7 @@ def _imported_statement_meta(row: dict, checked: _ImportRow, settings: dict, bat
     }
 
 
-def _save_imported_bill(conn, row: dict, checked: _ImportRow, settings: dict, batch_id: str, username: str) -> dict:
+def _save_imported_bill(conn: Conn, row: dict, checked: _ImportRow, settings: dict, batch_id: str, username: str) -> dict:
     """Add the statement and roll the account's earlier unpaid ones into it."""
     calc, account_number, due_date = checked.calc, checked.account_number, checked.due_date
     customer_name, customer_email = checked.customer_name, checked.customer_email
@@ -274,7 +275,7 @@ def _save_imported_bill(conn, row: dict, checked: _ImportRow, settings: dict, ba
 
     ref = f"UTIL-{uuid.uuid4().hex[:8].upper()}"
     desc = f"Utility Statement ({service_period})" if service_period else "Utility Statement"
-    br = conn.execute(
+    br = returned_row(conn.execute(
         sql.SQL(
             "INSERT INTO municipal_bills "
             "(reference_number, bill_type, account_number, payer_name, payer_email, service_address, "
@@ -296,7 +297,7 @@ def _save_imported_bill(conn, row: dict, checked: _ImportRow, settings: dict, ba
             json.dumps(statement_meta),
             username,
         ),
-    ).fetchone()
+    ))
     bill = row_to_bill(br, include_private=True)
     conn.execute(
         "UPDATE municipal_bills SET payment_status = 'rolled_over', updated_at = now() "
@@ -307,7 +308,7 @@ def _save_imported_bill(conn, row: dict, checked: _ImportRow, settings: dict, ba
     return bill
 
 
-def _save_imported_account(conn, row: dict, checked: _ImportRow, settings: dict) -> None:
+def _save_imported_account(conn: Conn, row: dict, checked: _ImportRow, settings: dict) -> None:
     """Create or update the account the statement belongs to."""
     calc, account_number, cur_read = checked.calc, checked.account_number, checked.cur_read
     customer_name, customer_email = checked.customer_name, checked.customer_email

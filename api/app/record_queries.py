@@ -17,13 +17,14 @@
 from __future__ import annotations
 
 from .writes import insert_row, update_row
+from .rows import Conn
 
 
-def insert_record(conn, values: dict) -> int:
+def insert_record(conn: Conn, values: dict) -> int:
     return insert_row(conn, "repository_documents", values)["id"]
 
 
-def number_record(conn, doc_id: int, year: int) -> str:
+def number_record(conn: Conn, doc_id: int, year: int) -> str:
     """Give a record without a number of its own the next one."""
     number = f"REC-{year}-{doc_id:04d}"
     update_row(conn, "repository_documents", {"doc_number": number}, {"id": doc_id})

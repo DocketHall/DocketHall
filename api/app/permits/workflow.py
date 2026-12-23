@@ -18,6 +18,7 @@ from fastapi import HTTPException
 from typing import Any
 
 from .schema import DEFAULT_LICENSE_WORKFLOW_TEMPLATE, DEFAULT_WORKFLOW_TEMPLATE
+from ..rows import Conn
 
 def effective_workflow_template(raw_template: Any, kind: str) -> list[dict]:
     if isinstance(raw_template, list) and len(raw_template) > 0:
@@ -35,7 +36,7 @@ def effective_workflow_template(raw_template: Any, kind: str) -> list[dict]:
     return list(DEFAULT_LICENSE_WORKFLOW_TEMPLATE if kind == "annual_license" else DEFAULT_WORKFLOW_TEMPLATE)
 
 
-def seed_permit_workflow_steps(conn, permit_id: int, raw_template: Any, kind: str) -> None:
+def seed_permit_workflow_steps(conn: Conn, permit_id: int, raw_template: Any, kind: str) -> None:
     steps = effective_workflow_template(raw_template, kind)
     for idx, step in enumerate(steps):
         status = "in_progress" if idx == 0 else "pending"
@@ -51,7 +52,7 @@ def seed_permit_workflow_steps(conn, permit_id: int, raw_template: Any, kind: st
         )
 
 
-def reopen_on_applicant_resubmission(conn, permit_id: int, actor_username: str) -> bool:
+def reopen_on_applicant_resubmission(conn: Conn, permit_id: int, actor_username: str) -> bool:
     """When an applicant responds while permit is needs_info, return it to under_review and resume any revisions_required step."""
     cur_row = conn.execute("SELECT status FROM permits WHERE id = %s", (permit_id,)).fetchone()
     if not cur_row or cur_row["status"] != "needs_info":
@@ -91,7 +92,7 @@ def as_built_approver_filter(approver_role: str) -> tuple[str, tuple]:
     )
 
 
-def require_as_built_approver(conn, permit: dict, user: dict) -> None:
+def require_as_built_approver(conn: Conn, permit: dict, user: dict) -> None:
     """Only the permit type's as-built approver, or an administrator, may decide on the drawing."""
     if user.get("role") == "admin":
         return
@@ -104,7 +105,7 @@ def require_as_built_approver(conn, permit: dict, user: dict) -> None:
         )
 
 
-def maybe_trigger_as_built_pending(conn, permit_id: int) -> bool:
+def maybe_trigger_as_built_pending(conn: Conn, permit_id: int) -> bool:
     row = conn.execute(
         "SELECT p.as_built_status, pt.requires_as_built "
         "FROM permits p LEFT JOIN permit_types pt ON pt.id = p.permit_type_id "

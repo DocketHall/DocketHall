@@ -63,6 +63,7 @@ from .two_factor import qr_svg, build_otpauth_uri, verify_totp_step
 from ..permits.loading import link_counter_applications
 from .. import mail
 from .. import rate_limit
+from ..rows import returned_row
 
 router = APIRouter(prefix="/api")
 
@@ -244,11 +245,11 @@ def demo_login(body: DemoLoginIn, response: Response):
             )
         else:
             pw_hash = hash_password(secrets.token_urlsafe(24))
-            uid = conn.execute(
+            uid = returned_row(conn.execute(
                 "INSERT INTO users (username, password_hash, role, permissions, email, is_active, is_default_password, last_login_at) "
                 "VALUES (%s, %s, %s, %s, %s, TRUE, FALSE, now()) RETURNING id",
                 (uname, pw_hash, db_role, Jsonb(explicit_perms), email),
-            ).fetchone()[0]
+            ))[0]
         conn.execute(
             "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (%s, %s, now() + %s)",
             (session_token_hash(token), uid, SESSION_TTL),
@@ -339,11 +340,11 @@ def register(body: RegisterIn, response: Response, request: Request = None):  # 
                 ).fetchone()
                 if dup:
                     _reject_taken("Email address is already registered")
-            row = conn.execute(
+            row = returned_row(conn.execute(
                 "INSERT INTO users (username, email, password_hash, role, email_verified) "
                 "VALUES (%s, %s, %s, 'applicant', FALSE) RETURNING id",
                 (username, clean_email, hash_password(body.password)),
-            ).fetchone()
+            ))
             token = secrets.token_urlsafe(32)
             conn.execute(
                 "INSERT INTO sessions (token_hash, user_id, expires_at) "

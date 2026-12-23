@@ -15,9 +15,10 @@
 
 """Utility account locks and balances, used by both utility billing and payments."""
 from decimal import Decimal
+from .rows import Conn
 
 
-def lock_utility_accounts(conn, account_numbers=(), *, bill_id: int | None = None) -> None:
+def lock_utility_accounts(conn: Conn, account_numbers=(), *, bill_id: int | None = None) -> None:
     """Lock these utility accounts, and the account of `bill_id`, before locking any of their bills.
 
     Everything that locks both must take accounts first, in id order. Otherwise two requests can
@@ -38,7 +39,7 @@ def lock_utility_accounts(conn, account_numbers=(), *, bill_id: int | None = Non
         )
 
 
-def carry_charge_forward(conn, account_number: str, amount: Decimal) -> None:
+def carry_charge_forward(conn: Conn, account_number: str, amount: Decimal) -> None:
     """Add a new bill to the account's balance, so the next statement carries the charge.
 
     Added rather than recomputed, so that an opening balance with no bill behind it is kept.
@@ -50,7 +51,7 @@ def carry_charge_forward(conn, account_number: str, amount: Decimal) -> None:
     )
 
 
-def sync_utility_account_balance(conn, account_number: str) -> float | None:
+def sync_utility_account_balance(conn: Conn, account_number: str) -> float | None:
     """Recompute utility_accounts.previous_balance from open unpaid/partial utility bills."""
     acct = (account_number or "").strip().upper()
     if not acct:

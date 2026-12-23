@@ -30,7 +30,7 @@ from fastapi.concurrency import run_in_threadpool
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
-from ..rows import Row
+from ..rows import Conn, Row
 from ..audit import record_audit
 from ..auth.sessions import current_user, require_admin, require_admin_recent_reauth
 from ..auth.roles import has_permission
@@ -182,7 +182,7 @@ def get_public_payment_config():
     return {"enabled": True, "currency": secrets[2], "external_payment_url": ext_url}
 
 
-def _compute_permit_balance_cents(conn, permit_id: int, fallback_fee_amount: str) -> int:
+def _compute_permit_balance_cents(conn: Conn, permit_id: int, fallback_fee_amount: str) -> int:
     """Compute remaining payable balance in cents from permit_fee_entries (or fallback fee_amount)."""
     rows = conn.execute(
         "SELECT entry_type, amount_cents, status FROM permit_fee_entries WHERE permit_id = %s",
@@ -195,7 +195,7 @@ def _compute_permit_balance_cents(conn, permit_id: int, fallback_fee_amount: str
     return parse_fee_cents(fallback_fee_amount)
 
 
-def _load_payable_item(conn, item_type: str, item_id: int) -> tuple[str, str, str, str, int]:
+def _load_payable_item(conn: Conn, item_type: str, item_id: int) -> tuple[str, str, str, str, int]:
     """Load (label, status, description, redirect_hash, expected_cents) for a payable item."""
     if item_type == "permit":
         row = conn.execute(
@@ -245,7 +245,7 @@ _TERMINAL_PERMIT_STATUSES = frozenset({"denied", "withdrawn", "expired", "cancel
 _BILL_TYPE_MODULES = {"utility": "utilities", "citation": "citations", "license": "licensing"}
 
 
-def _claim_stripe_session(conn, session_id: str, item_type: str, item_id: int) -> None:
+def _claim_stripe_session(conn: Conn, session_id: str, item_type: str, item_id: int) -> None:
     """Atomically claim a Stripe checkout session_id to prevent replay against re-opened fees."""
     claimed = conn.execute(
         "INSERT INTO stripe_processed_sessions (session_id, item_type, item_id) "
@@ -257,7 +257,7 @@ def _claim_stripe_session(conn, session_id: str, item_type: str, item_id: int) -
 
 
 def _record_full_permit_payment(
-    conn, item_id: int, session_id: str, bal_cents: int, recorded_cents: int, has_fee_entries: bool
+    conn: Conn, item_id: int, session_id: str, bal_cents: int, recorded_cents: int, has_fee_entries: bool
 ) -> bool:
     """Mark the permit paid and add the ledger entries. False if it stopped being payable."""
     row = conn.execute(
@@ -300,7 +300,7 @@ def _record_full_permit_payment(
 
 
 def _record_partial_permit_payment(
-    conn, item_id: int, session_id: str, bal_cents: int, recorded_cents: int, has_fee_entries: bool
+    conn: Conn, item_id: int, session_id: str, bal_cents: int, recorded_cents: int, has_fee_entries: bool
 ) -> bool:
     """Add a payment that leaves a balance owing. False if the permit stopped being payable."""
     row = conn.execute(
@@ -333,7 +333,7 @@ def _record_partial_permit_payment(
     return True
 
 
-def _mark_permit_paid(conn, item_id: int, session_id: str, paid_amount_cents: int | None) -> bool:
+def _mark_permit_paid(conn: Conn, item_id: int, session_id: str, paid_amount_cents: int | None) -> bool:
     """Credit a permit's fees, in full or in part."""
     prev = conn.execute(
         "SELECT fee_amount FROM permits "
@@ -360,7 +360,7 @@ def _mark_permit_paid(conn, item_id: int, session_id: str, paid_amount_cents: in
     return record(conn, item_id, session_id, bal_cents, recorded_cents, has_fee_entries)
 
 
-def _mark_reservation_paid(conn, item_id: int, session_id: str, paid_amount_cents: int | None) -> bool:
+def _mark_reservation_paid(conn: Conn, item_id: int, session_id: str, paid_amount_cents: int | None) -> bool:
     """Credit a facility reservation fee, which must be paid in full."""
     prev = conn.execute(
         "SELECT fee_amount FROM facility_reservations "
@@ -383,7 +383,7 @@ def _mark_reservation_paid(conn, item_id: int, session_id: str, paid_amount_cent
     return bool(row)
 
 
-def _mark_spot_order_paid(conn, item_id: int, session_id: str, paid_amount_cents: int | None) -> bool:
+def _mark_spot_order_paid(conn: Conn, item_id: int, session_id: str, paid_amount_cents: int | None) -> bool:
     """Credit a spot order and confirm its spots."""
     prev = conn.execute(
         "SELECT total_cents FROM spot_orders WHERE id = %s AND payment_status = 'unpaid' "
@@ -402,7 +402,7 @@ def _mark_spot_order_paid(conn, item_id: int, session_id: str, paid_amount_cents
     raise HTTPException(status_code=400, detail="The held spots were taken before payment arrived")
 
 
-def _mark_program_registration_paid(conn, item_id: int, session_id: str, paid_amount_cents: int | None) -> bool:
+def _mark_program_registration_paid(conn: Conn, item_id: int, session_id: str, paid_amount_cents: int | None) -> bool:
     """Credit a program registration fee, which must be paid in full."""
     prev = conn.execute(
         "SELECT fee_amount FROM program_registrations "
@@ -425,7 +425,7 @@ def _mark_program_registration_paid(conn, item_id: int, session_id: str, paid_am
     return bool(row)
 
 
-def _mark_bill_paid(conn, item_id: int, session_id: str, paid_amount_cents: int | None) -> bool:
+def _mark_bill_paid(conn: Conn, item_id: int, session_id: str, paid_amount_cents: int | None) -> bool:
     """Credit a bill, fully or partly, and bring a utility account up to date."""
     lock_utility_accounts(conn, bill_id=item_id)
     prev = conn.execute(
@@ -474,13 +474,13 @@ _PAYMENT_RECORDERS = {
 }
 
 
-def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str, *, paid_amount_cents: int | None = None) -> bool:
+def _mark_item_paid(conn: Conn, item_type: str, item_id: int, session_id: str, *, paid_amount_cents: int | None = None) -> bool:
     """Credit a captured payment to its item. False when the item can no longer take it."""
     record = _PAYMENT_RECORDERS.get(item_type)
     return record(conn, item_id, session_id, paid_amount_cents) if record else False
 
 
-def _current_statement_for_rolled_over_bill(conn, bill_id: int) -> int | None:
+def _current_statement_for_rolled_over_bill(conn: Conn, bill_id: int) -> int | None:
     """The open statement that now carries the balance of a rolled-over utility bill."""
     row = conn.execute(
         "SELECT n.id FROM municipal_bills o JOIN municipal_bills n "
@@ -493,7 +493,7 @@ def _current_statement_for_rolled_over_bill(conn, bill_id: int) -> int | None:
 
 
 def _hold_unapplied_payment(
-    conn, item_type: str, item_id: int, session_id: str, amount_cents: int, currency: str, reason: str
+    conn: Conn, item_type: str, item_id: int, session_id: str, amount_cents: int, currency: str, reason: str
 ) -> tuple[str, str, str]:
     """Keep a captured payment that could not be credited. Returns (reference, reason, bill type)."""
     try:
@@ -620,7 +620,7 @@ class _Charge(NamedTuple):
     extra_form: dict[str, str] | None = None
 
 
-def _spot_order_charge(conn, body: CheckoutIn, _user: dict | None, base: str) -> _Charge:
+def _spot_order_charge(conn: Conn, body: CheckoutIn, _user: dict | None, base: str) -> _Charge:
     """A held spot order. Extends the hold past the life of the Stripe session."""
     if not is_feature_enabled("reservations", "spot_reservations"):
         raise HTTPException(status_code=404, detail="Spot reservations are disabled")
@@ -666,7 +666,7 @@ def _refuse_unpayable_permit(payment_status: str, status: str | None) -> None:
         raise HTTPException(status_code=400, detail=f"Cannot pay a {status} permit")
 
 
-def _permit_charge(conn, body: CheckoutIn, user: dict | None, base: str) -> _Charge:
+def _permit_charge(conn: Conn, body: CheckoutIn, user: dict | None, base: str) -> _Charge:
     """A permit's balance, for its applicant or permit staff."""
     if not is_module_enabled("permits"):
         raise HTTPException(status_code=404, detail="Permits module is disabled")
@@ -728,7 +728,7 @@ def _refuse_unpayable_bill(payment_status: str) -> None:
         raise HTTPException(status_code=400, detail="This bill was refunded and cancelled")
 
 
-def _bill_charge(conn, body: CheckoutIn, user: dict | None, base: str) -> _Charge:
+def _bill_charge(conn: Conn, body: CheckoutIn, user: dict | None, base: str) -> _Charge:
     """The unpaid part of a bill or citation."""
     row = conn.execute(
         "SELECT id, reference_number, bill_type, account_number, description, amount_due_cents, payment_status, amount_paid_cents, payer_email "
@@ -753,7 +753,7 @@ def _bill_charge(conn, body: CheckoutIn, user: dict | None, base: str) -> _Charg
 
 def _require_calendar_payer(
     user: dict | None, row: Row | None, reference_number: str, *, disabled: str, missing: str
-) -> None:
+) -> Row:
     """Calendar staff and the verified owner may pay; anyone else needs public payment on and the number."""
     is_cal_staff = bool(
         user and any(has_permission(user, p) for p in ("calendar.manage", "settings.manage"))
@@ -769,9 +769,13 @@ def _require_calendar_payer(
             raise HTTPException(status_code=404, detail=missing)
     if not row:
         raise HTTPException(status_code=404, detail=missing)
+    # Staff and the owner skip the checks above, so a missing record is still to be refused.
+    if row is None:
+        raise HTTPException(status_code=404, detail=missing)
+    return row
 
 
-def _program_registration_charge(conn, body: CheckoutIn, user: dict | None, base: str) -> _Charge:
+def _program_registration_charge(conn: Conn, body: CheckoutIn, user: dict | None, base: str) -> _Charge:
     """A confirmed program registration's fee."""
     if not is_module_enabled("reservations"):
         raise HTTPException(status_code=404, detail="Reservations module is disabled")
@@ -784,7 +788,7 @@ def _program_registration_charge(conn, body: CheckoutIn, user: dict | None, base
         "WHERE r.id = %s",
         (body.item_id,),
     ).fetchone()
-    _require_calendar_payer(
+    row = _require_calendar_payer(
         user, row, body.reference_number,
         disabled="Public payment for program registrations is disabled",
         missing="Program registration not found",
@@ -807,7 +811,7 @@ def _program_registration_charge(conn, body: CheckoutIn, user: dict | None, base
     return _Charge(cents, desc, success_url, cancel_url)
 
 
-def _reservation_charge(conn, body: CheckoutIn, user: dict | None, base: str) -> _Charge:
+def _reservation_charge(conn: Conn, body: CheckoutIn, user: dict | None, base: str) -> _Charge:
     """An approved facility reservation's fee."""
     if not is_module_enabled("reservations"):
         raise HTTPException(status_code=404, detail="Reservations module is disabled")
@@ -819,7 +823,7 @@ def _reservation_charge(conn, body: CheckoutIn, user: dict | None, base: str) ->
         "FROM facility_reservations WHERE id = %s",
         (body.item_id,),
     ).fetchone()
-    _require_calendar_payer(
+    row = _require_calendar_payer(
         user, row, body.reference_number,
         disabled="Public payment for facility reservations is disabled",
         missing="Reservation not found",

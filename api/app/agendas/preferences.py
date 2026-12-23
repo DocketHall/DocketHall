@@ -52,6 +52,7 @@ from .schema import (
     document_storage,
 )
 from .. import storage
+from ..rows import Conn, returned_row
 
 router = APIRouter()
 
@@ -116,7 +117,7 @@ def _validate_optional_http_url(url: str, field_label: str) -> str:
     return clean
 
 
-def _general_preferences(conn) -> dict:
+def _general_preferences(conn: Conn) -> dict:
     row = conn.execute("SELECT city_timezone FROM agenda_preferences WHERE id = 1").fetchone()
     return {
         **load_preferences(conn),
@@ -687,12 +688,12 @@ def create_doc_template(body: DocTemplateIn, _: dict = Depends(get_staff_user)):
     if not name or not tpl:
         raise HTTPException(status_code=400, detail="Template name and body are required")
     with pool.connection() as conn:
-        row = conn.execute(
+        row = returned_row(conn.execute(
             "INSERT INTO document_templates (name, doc_kind, description, body_template, is_system) "
             "VALUES (%s, %s, %s, %s, FALSE) "
             "RETURNING id, name, doc_kind, description, body_template, is_system, created_at, updated_at",
             (name, body.doc_kind, body.description.strip(), tpl),
-        ).fetchone()
+        ))
     return {
         "id": row["id"],
         "name": row["name"],
@@ -726,6 +727,8 @@ def update_doc_template(tpl_id: int, body: DocTemplatePatch, _: dict = Depends(g
             "RETURNING id, name, doc_kind, description, body_template, is_system, created_at, updated_at",
             (new_name, new_kind, new_desc, new_body, tpl_id),
         ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Document template not found")
     return {
         "id": row["id"],
         "name": row["name"],

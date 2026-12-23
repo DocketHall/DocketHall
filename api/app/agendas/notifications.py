@@ -17,9 +17,10 @@
 from __future__ import annotations
 
 from ..notification_items import snippet
+from ..rows import Cursor
 
 
-def council_proposal_items(cur) -> list[dict]:
+def council_proposal_items(cur: Cursor) -> list[dict]:
     """Proposed agenda items waiting to be assigned."""
     items: list[dict] = []
     cur.execute(
@@ -48,7 +49,7 @@ def council_proposal_items(cur) -> list[dict]:
     return items
 
 
-def public_comment_items(cur) -> list[dict]:
+def public_comment_items(cur: Cursor) -> list[dict]:
     """Public comments from the last two weeks."""
     items: list[dict] = []
     cur.execute(
@@ -77,7 +78,7 @@ def public_comment_items(cur) -> list[dict]:
     return items
 
 
-def speaker_items(cur) -> list[dict]:
+def speaker_items(cur: Cursor) -> list[dict]:
     """People waiting to speak."""
     items: list[dict] = []
     cur.execute(

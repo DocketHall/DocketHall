@@ -33,6 +33,7 @@ from .module_queries import save_module
 from .locks import AdvisoryLock
 from . import migrations
 from .registry_models import ModulesOut, PublicModulesOut
+from .rows import Conn, returned_row
 
 logger = logging.getLogger(__name__)
 
@@ -130,7 +131,7 @@ def bootstrap() -> None:
             )
 
 
-def _split_reservations_from_calendar(conn) -> None:
+def _split_reservations_from_calendar(conn: Conn) -> None:
     """Reservations used to be part of the calendar. The first start after the split keeps the city as it was."""
     moved = conn.execute(
         "INSERT INTO core_modules (module_id, enabled, features) "
@@ -140,7 +141,7 @@ def _split_reservations_from_calendar(conn) -> None:
     if not moved:
         return
     # A hidden calendar card also hid the reservation forms.
-    if conn.execute("SELECT to_regclass('agenda_preferences')").fetchone()[0]:
+    if returned_row(conn.execute("SELECT to_regclass('agenda_preferences')"))[0]:
         conn.execute(
             "UPDATE agenda_preferences SET home_hidden_cards = home_hidden_cards || '[\"reservations\"]'::jsonb "
             "WHERE home_hidden_cards ? 'calendar' AND NOT home_hidden_cards ? 'reservations'"

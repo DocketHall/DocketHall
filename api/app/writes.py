@@ -24,6 +24,7 @@ from __future__ import annotations
 from typing import Any
 
 from psycopg import sql
+from .rows import Conn, Row, returned_row
 
 NOW = sql.SQL("now()")
 
@@ -38,7 +39,7 @@ def _columns(returning: str) -> sql.Composable:
     return sql.SQL(returning)  # fixed column lists from the query modules
 
 
-def insert_row(conn, table: str, values: dict, returning: str = "id"):
+def insert_row(conn: Conn, table: str, values: dict, returning: str = "id") -> Row:
     placed = [_placed(value) for value in values.values()]
     query = sql.SQL("INSERT INTO {} ({}) VALUES ({}) RETURNING {}").format(
         sql.Identifier(table),
@@ -46,10 +47,10 @@ def insert_row(conn, table: str, values: dict, returning: str = "id"):
         sql.SQL(", ").join(part for part, _ in placed),
         _columns(returning),
     )
-    return conn.execute(query, tuple(p for _, params in placed for p in params)).fetchone()
+    return returned_row(conn.execute(query, tuple(p for _, params in placed for p in params)))
 
 
-def update_row(conn, table: str, changes: dict, where: dict, returning: str = "id"):
+def update_row(conn: Conn, table: str, changes: dict, where: dict, returning: str = "id") -> Row | None:
     """Change the rows matching `where` (None means IS NULL) and return the first, or None.
 
     With nothing to change, the row is only read.

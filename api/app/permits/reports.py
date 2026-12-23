@@ -46,6 +46,7 @@ from .fees import with_quoted_fee, compute_permit_ledger_cents
 
 from .compliance import build_operational_report
 from ..pdf.ua import data_table_html, esc, render_pdf_ua
+from ..rows import Conn
 
 router = APIRouter()
 
@@ -170,7 +171,7 @@ def _fmt_mdy(val: Any) -> str:
     return s
 
 
-def _load_ledger_config(conn) -> dict:
+def _load_ledger_config(conn: Conn) -> dict:
     try:
         row = conn.execute("SELECT ledger_config FROM permit_portal_settings WHERE id = 1").fetchone()
         return _normalize_ledger_config(row["ledger_config"] if row else None)
@@ -179,7 +180,7 @@ def _load_ledger_config(conn) -> dict:
         return dict(DEFAULT_LEDGER_CONFIG)
 
 
-def _build_doli_report(conn, year: int, quarter: int | None = None) -> dict:  # noqa: C901, PLR0912, PLR0915
+def _build_doli_report(conn: Conn, year: int, quarter: int | None = None) -> dict:  # noqa: C901, PLR0912, PLR0915
     cfg = _load_ledger_config(conn)
     tz = city_timezone(conn)
     q = quarter if quarter in (1, 2, 3, 4) else None
@@ -602,7 +603,7 @@ def export_doli_report_pdf(  # noqa: C901, PLR0912, PLR0915
 _BAD_DATE = "Invalid date '{value}' (expected YYYY-MM-DD)"
 
 
-def _get_city_title(conn) -> str:
+def _get_city_title(conn: Conn) -> str:
     try:
         brow = conn.execute("SELECT city_title FROM agenda_preferences WHERE id = 1").fetchone()
         if brow and brow["city_title"]:
@@ -621,7 +622,7 @@ def _assessor_period_label(start_date: date | None, end_date: date | None) -> st
 
 
 def _build_assessor_rows(
-    conn,
+    conn: Conn,
     date_field: str,
     start_date: date | None,
     end_date: date | None,
@@ -831,7 +832,7 @@ def export_assessor_report_pdf(
 
 
 def _build_inspector_rows(  # noqa: C901
-    conn,
+    conn: Conn,
     inspector: str,
     status: str,
     start_date: date | None,

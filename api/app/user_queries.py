@@ -17,15 +17,16 @@
 from __future__ import annotations
 
 from .writes import update_row
+from .rows import Conn, Row
 
 
-def update_user(conn, user_id: int, changes: dict, returning: str):
+def update_user(conn: Conn, user_id: int, changes: dict, returning: str) -> Row | None:
     return update_row(conn, "users", changes, {"id": user_id}, returning)
 
 
-def end_sessions(conn, user_id: int) -> None:
+def end_sessions(conn: Conn, user_id: int) -> None:
     conn.execute("DELETE FROM sessions WHERE user_id = %s", (user_id,))
 
 
-def drop_reset_tokens(conn, user_id: int) -> None:
+def drop_reset_tokens(conn: Conn, user_id: int) -> None:
     conn.execute("DELETE FROM password_reset_tokens WHERE user_id = %s AND used_at IS NULL", (user_id,))

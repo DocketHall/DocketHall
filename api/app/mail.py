@@ -22,11 +22,12 @@ from urllib.parse import urlparse
 from .env import settings as env_settings
 from . import mail_server, outbox, tenancy
 from .db import pool
+from .rows import Conn
 
 logger = logging.getLogger(__name__)
 
 
-def load_notification_routing(conn) -> dict:
+def load_notification_routing(conn: Conn) -> dict:
     row = conn.execute(
         "SELECT config FROM core_integrations WHERE provider = 'email_routing'"
     ).fetchone()
@@ -47,7 +48,7 @@ def should_show_gavel_event(routing: dict, event_key: str, user_id: int, has_def
     return True
 
 
-def resolve_event_recipients(conn, event_key: str) -> list[str]:
+def resolve_event_recipients(conn: Conn, event_key: str) -> list[str]:
     routing = load_notification_routing(conn)
     ev = routing.get(event_key)
     if not isinstance(ev, dict):
@@ -164,7 +165,7 @@ def _with_link(body: str, link_path: str, request: Request | None) -> str:
     return f"{body}\n\nOpen in DocketHall (login required if not signed in): {base}{path}"
 
 
-def _queue_email(conn, recipients, subject: str, body: str, *, label: str, expires_in: timedelta | None = None) -> int:
+def _queue_email(conn: Conn, recipients, subject: str, body: str, *, label: str, expires_in: timedelta | None = None) -> int:
     """Save one message on ``conn`` if outgoing email is set up and there is someone to send it to."""
     if not recipients or not mail_server.get_smtp_config(conn):
         return 0
@@ -188,7 +189,7 @@ def send_notification_email(
     *,
     link_path: str = "",
     request: Request | None = None,
-    conn=None,
+    conn: Conn | None = None,
 ) -> int:
     """Queue an email notification routed per-module/event to selected users & emails.
 
@@ -214,7 +215,7 @@ def send_direct_email(
     *,
     link_path: str = "",
     request: Request | None = None,
-    conn=None,
+    conn: Conn | None = None,
     expires_in: timedelta | None = None,
 ) -> int:
     """Queue an email to explicit recipient addresses (e.g. permit applicant).

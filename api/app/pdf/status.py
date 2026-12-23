@@ -17,6 +17,7 @@
 from typing import Any
 
 from psycopg.errors import UndefinedTable
+from ..rows import Conn
 
 
 _VALID_SOURCE_TYPES = (
@@ -32,7 +33,7 @@ _VALID_SOURCE_TYPES = (
 _CONTACT_KEYS = ("contact_name", "contact_title", "contact_phone", "contact_email", "remediation_target")
 
 
-def mark_companion_stale_if_changed(conn, source_type: str, source_id: int, new_sha256: str) -> bool:
+def mark_companion_stale_if_changed(conn: Conn, source_type: str, source_id: int, new_sha256: str) -> bool:
     """Mark an approved/draft companion stale and auto-revoke archived_exempt when source PDF changes."""
     if not new_sha256 or source_type not in _VALID_SOURCE_TYPES:
         return False
@@ -61,7 +62,7 @@ def mark_companion_stale_if_changed(conn, source_type: str, source_id: int, new_
     return cur is not None
 
 
-def get_accessibility_contact(conn) -> dict[str, Any]:
+def get_accessibility_contact(conn: Conn) -> dict[str, Any]:
     """The city's configured accessibility contact. Empty strings mean staff have not filled it in."""
     row = conn.execute(
         f"SELECT {', '.join(_CONTACT_KEYS)}, remediation_sla_days FROM pdf_accessibility_settings WHERE id = 1"
@@ -70,7 +71,7 @@ def get_accessibility_contact(conn) -> dict[str, Any]:
     return {**dict(zip(_CONTACT_KEYS, values, strict=False)), "response_business_days": int(values[-1] or 5)}
 
 
-def setup_warnings(conn) -> list[str]:
+def setup_warnings(conn: Conn) -> list[str]:
     """What staff still have to do before the accessibility information residents see is complete."""
     contact = get_accessibility_contact(conn)
     out: list[str] = []

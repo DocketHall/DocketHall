@@ -40,7 +40,7 @@ from ..blog_utils import strip_image_metadata
 from ..civic_time import city_now, city_today
 from ..storage import safe_inline_media_type, staged_object, validate_document_upload
 from ..db import pool
-from ..rows import Row
+from ..rows import Conn, Row, returned_row
 from ..tenancy import tenant_object_key
 from ..mail import send_notification_email
 
@@ -176,10 +176,10 @@ def _preflight_complaint_upload(
         ).fetchone()
         if not exists:
             raise HTTPException(status_code=404, detail="Complaint not found")
-        doc_cnt = conn.execute(
+        doc_cnt = returned_row(conn.execute(
             "SELECT COUNT(*) FROM complaint_documents WHERE complaint_id = %s",
             (complaint_id,),
-        ).fetchone()[0]
+        ))[0]
 
     is_staff = bool(user and has_permission(user, "complaints.manage"))
     is_owner = bool(user and exists["complainant_user_id"] is not None and user["id"] == exists["complainant_user_id"])
@@ -263,18 +263,18 @@ async def upload_complaint_document(  # noqa: C901
                     if not locked:
                         raise HTTPException(status_code=404, detail="Complaint not found")
                     if not is_staff:
-                        cur_cnt = conn.execute(
+                        cur_cnt = returned_row(conn.execute(
                             "SELECT COUNT(*) FROM complaint_documents WHERE complaint_id = %s",
                             (complaint_id,),
-                        ).fetchone()[0]
+                        ))[0]
                         if cur_cnt >= MAX_PUBLIC_COMPLAINT_DOCS:
                             raise HTTPException(
                                 status_code=429,
                                 detail=f"Maximum of {MAX_PUBLIC_COMPLAINT_DOCS} public attachments per complaint reached",
                             )
-                    if is_filer and conn.execute(
+                    if is_filer and returned_row(conn.execute(
                         "SELECT is_anonymous FROM complaints WHERE id = %s", (complaint_id,)
-                    ).fetchone()["is_anonymous"]:
+                    ))["is_anonymous"]:
                         uploader = "anonymous"
                     conn.execute(
                         """
@@ -315,10 +315,10 @@ async def upload_complaint_document(  # noqa: C901
                     )
                     if is_staff:
                         return load_staff_case(conn, complaint_id, bool(user and has_permission(user, "complaints.view_private")))
-                    row = conn.execute(
+                    row = returned_row(conn.execute(
                         sql.SQL("SELECT {} FROM complaints WHERE id = %s").format(sql.SQL(_SELECT_COLS)),
                         (complaint_id,),
-                    ).fetchone()
+                    ))
                     can_view_private = bool(user and has_permission(user, "complaints.view_private"))
                     sees_private = can_view_private or is_owner
                     docs = fetch_docs(conn, complaint_id, include_confidential=sees_private, include_pending=sees_private)
@@ -404,7 +404,7 @@ def download_complaint_document(doc_id: int, request: Request, complaint_number:
     )
 
 
-def _lock_document(conn, complaint_id: int, doc_id: int, user: dict) -> Row:
+def _lock_document(conn: Conn, complaint_id: int, doc_id: int, user: dict) -> Row:
     row = conn.execute(
         "SELECT is_confidential, filename, object_key, pending_review FROM complaint_documents "
         "WHERE id = %s AND complaint_id = %s FOR UPDATE",

@@ -31,6 +31,7 @@ from ..db import pool
 from ..integrations import mask_key
 from ..locks import AdvisoryLock
 from .. import migrations
+from ..rows import Conn, returned_row
 
 logger = logging.getLogger(__name__)
 _MAX_STRIPE_RESP_BYTES = 2 * 1024 * 1024
@@ -155,7 +156,7 @@ def normalize_date(raw: str | None) -> str:
     return parsed.isoformat()
 
 
-def _backfill_due_dates(conn) -> None:
+def _backfill_due_dates(conn: Conn) -> None:
     """Rewrite due dates stored as typed (MM/DD/YYYY): late fees only match YYYY-MM-DD."""
     rows = conn.execute(
         "SELECT id, due_date FROM municipal_bills "
@@ -178,7 +179,7 @@ def bootstrap() -> None:
         _backfill_due_dates(conn)
 
 
-def get_external_payment_url(conn) -> str:
+def get_external_payment_url(conn: Conn) -> str:
     row = conn.execute(
         "SELECT config FROM core_integrations WHERE provider = 'stripe'"
     ).fetchone()
@@ -186,7 +187,7 @@ def get_external_payment_url(conn) -> str:
         ext = str(row[0].get("external_payment_url") or "").strip()
         if ext:
             return ext
-    if conn.execute("SELECT to_regclass('permit_portal_settings')").fetchone()[0]:
+    if returned_row(conn.execute("SELECT to_regclass('permit_portal_settings')"))[0]:
         prow = conn.execute(
             "SELECT payment_url FROM permit_portal_settings WHERE id = 1"
         ).fetchone()
@@ -195,7 +196,7 @@ def get_external_payment_url(conn) -> str:
     return ""
 
 
-def load_stripe_row(conn) -> dict:
+def load_stripe_row(conn: Conn) -> dict:
     ext_url = get_external_payment_url(conn)
     row = conn.execute(
         "SELECT enabled, api_key, project_id, config, validated_at, last_status, updated_by, updated_at "

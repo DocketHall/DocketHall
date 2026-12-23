@@ -53,6 +53,7 @@ import re as _re
 from ..payments import upsert_citation_bill
 from .. import mail
 from ..pdf.ua import esc, kv_table_html, render_pdf_ua
+from ..rows import returned_row
 
 router = APIRouter()
 
@@ -141,12 +142,12 @@ def update_complaint(  # noqa: C901, PLR0912, PLR0915
         ).fetchone()
         if not prev:
             raise HTTPException(status_code=404, detail="Complaint not found")
-        row = conn.execute(
+        row = returned_row(conn.execute(
             sql.SQL("UPDATE complaints SET {} WHERE id = %s RETURNING {}").format(
                 sql.SQL(", ").join(sets), sql.SQL(_SELECT_COLS)
             ),
             params,
-        ).fetchone()
+        ))
         status_changed = body.status is not None and row["status"] != prev["status"]
         # Re-saving the same fine must not reset a bill that has since gained a late fee.
         if body.citation_amount and body.citation_amount.strip() and not _same_amount(prev["citation_amount"], body.citation_amount):

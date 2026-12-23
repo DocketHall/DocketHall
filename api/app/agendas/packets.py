@@ -52,6 +52,7 @@ from .helpers import (
 from .schema import _SAFE_NAME_RE, document_bucket, extract_pdf_text, document_storage
 from .. import storage
 from . import item_documents
+from ..rows import Conn
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -330,13 +331,13 @@ _STANDALONE_PDF_KINDS = {
 }
 
 
-def _in_final_category(conn, agenda_id: int) -> bool:
+def _in_final_category(conn: Conn, agenda_id: int) -> bool:
     """Whether the agenda's category is marked as final now, even if it was not when the agenda was put there.
 
     Only for protecting files: `is_council_finalized` alone decides what the public can open.
     """
     row = conn.execute("SELECT status FROM agendas WHERE id = %s", (agenda_id,)).fetchone()
-    return bool(row) and row["status"] in final_category_names(conn)
+    return row is not None and row["status"] in final_category_names(conn)
 
 
 def _upload_standalone_agenda_pdf(  # noqa: C901, PLR0912, PLR0915
@@ -558,9 +559,10 @@ def get_packet_attachment_file(agenda_id: int, doc_id: int, request: Request):
             "JOIN agendas a ON a.id = i.agenda_id WHERE d.id = %s AND a.id = %s",
             (doc_id, agenda_id),
         ).fetchone()
-        finalized = bool(row) and is_council_finalized(conn, agenda_id)
+        finalized = row is not None and is_council_finalized(conn, agenda_id)
     public = (
-        finalized
+        row is not None
+        and finalized
         and not (row["uploaded_packet_key"] or "").strip()
         and is_module_enabled("agendas")
         and is_public_card_enabled("agendas")

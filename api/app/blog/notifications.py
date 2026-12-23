@@ -17,9 +17,10 @@
 from __future__ import annotations
 
 from ..notification_items import snippet
+from ..rows import Cursor
 
 
-def blog_comment_items(cur) -> list[dict]:
+def blog_comment_items(cur: Cursor) -> list[dict]:
     """Comments awaiting moderation."""
     items: list[dict] = []
     cur.execute(

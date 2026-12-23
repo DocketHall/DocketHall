@@ -35,7 +35,7 @@ from psycopg import sql
 from psycopg.types.json import Jsonb
 from starlette.background import BackgroundTask
 
-from ..rows import Row
+from ..rows import Conn, Row
 from ..env import settings as env_settings
 from ..agendas import document_bucket, document_storage
 from ..auth.sessions import require_admin, require_infra_admin, require_recent_reauth
@@ -326,7 +326,7 @@ def _toposort_self_ref_rows(rows: list[dict]) -> list[dict]:
     return ordered
 
 
-def _default_fetch_table(conn, table: str, cols: list[str]) -> list[dict]:
+def _default_fetch_table(conn: Conn, table: str, cols: list[str]) -> list[dict]:
     col_sql = sql.SQL(", ").join(sql.Identifier(c) for c in cols)
     order_sql = sql.SQL(" ORDER BY id ASC") if "id" in cols else sql.SQL("")
     query = sql.SQL("SELECT {} FROM {}{}").format(col_sql, sql.Identifier(table), order_sql)
@@ -337,7 +337,7 @@ def _default_fetch_table(conn, table: str, cols: list[str]) -> list[dict]:
 _fetch_table = _default_fetch_table
 
 
-def _iter_table_rows(conn, table: str, cols: list[str], *, batch_size: int = 500):
+def _iter_table_rows(conn: Conn, table: str, cols: list[str], *, batch_size: int = 500):
     """Stream table rows via a server-side cursor to avoid loading large tables into memory."""
     if _fetch_table is not _default_fetch_table:
         yield from _fetch_table(conn, table, cols)
@@ -428,7 +428,7 @@ class BackupSettingsIn(BaseModel):
     reminder_days: int = Field(ge=0, le=3650)
 
 
-def load_backup_status(conn) -> dict:
+def load_backup_status(conn: Conn) -> dict:
     row = conn.execute(
         "SELECT backup_reminder_days, last_backup_at FROM agenda_preferences WHERE id = 1"
     ).fetchone()
@@ -529,7 +529,7 @@ def _sanitize_export_row(tname: str, row: dict) -> dict:
 
 
 def _write_table_json(
-    zf: zipfile.ZipFile, conn, tname: str, cols: list[str], object_keys: list[str], code_section_ids: list[int]
+    zf: zipfile.ZipFile, conn: Conn, tname: str, cols: list[str], object_keys: list[str], code_section_ids: list[int]
 ) -> tuple[int, str, list[dict]]:
     """Stream one table into the archive. Returns (count, SHA-256, the rows kept for the readable copies).
 
@@ -838,7 +838,7 @@ def restore_problems(zip_path: str) -> list[str]:
     return problems
 
 
-def record_backup_warning(conn, problems: list[str]) -> None:
+def record_backup_warning(conn: Conn, problems: list[str]) -> None:
     """Remember what was wrong with the latest backup (or clear it) for the Backup page."""
     text = " ".join(problems)[:1000]
     if text:
@@ -1159,7 +1159,7 @@ def _restored_row(
 
 
 def _restore_table(
-    conn, tname: str, cols: list[str], jsonb_cols, has_serial: bool, rows: list[dict],
+    conn: Conn, tname: str, cols: list[str], jsonb_cols, has_serial: bool, rows: list[dict],
     has_users: bool, user_id_map: dict[int, int],
 ) -> None:
     """Insert one table's rows and move its id sequence past them."""

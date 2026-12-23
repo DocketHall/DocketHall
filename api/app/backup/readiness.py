@@ -25,6 +25,7 @@ from .archive import (
 )
 from .. import agendas
 from .offsite import load_backup_policy
+from ..rows import returned_row
 
 logger = logging.getLogger(__name__)
 
@@ -49,7 +50,7 @@ def get_launch_readiness(_: dict = Depends(require_permission("settings.manage")
         def _count(sql: str) -> int:
             try:
                 with conn.transaction():
-                    return int(conn.execute(sql).fetchone()[0] or 0)
+                    return int(returned_row(conn.execute(sql))[0] or 0)
             except Exception:
                 logger.warning("Could not count rows", exc_info=True)
                 return 0

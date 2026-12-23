@@ -52,6 +52,7 @@ from ..locks import AdvisoryLock
 from ..paging import cut_page
 from .. import migrations
 from .answers import CreatedReservationOut, PublicCalendarOut, PublicFacilitiesOut, ReservationLookupOut
+from ..rows import Conn, Cursor, returned_row
 
 router = APIRouter(prefix="/api/calendar", tags=["calendar"])
 # Facilities, programs and their bookings belong to the Reservations module.
@@ -420,7 +421,7 @@ _FACILITY_FEE_CHECKS = (
 
 
 def find_reservation_conflict(
-    conn,
+    conn: Conn,
     facility_id: int,
     ev_date,
     rental_mode: str,
@@ -605,23 +606,23 @@ def _hash_confirm_token(token: str) -> str:
 
 
 def _require_slot_available(
-    conn, facility_id: int, facility_name: str, ev_date, rental_mode: str, start_time: str, end_time: str, email: str, phone: str
+    conn: Conn, facility_id: int, facility_name: str, ev_date, rental_mode: str, start_time: str, end_time: str, email: str, phone: str
 ) -> None:
     """Raise unless a new request may wait for review. Lock the facility row first. Only verified requests use up capacity."""
-    fac_pending = conn.execute(
+    fac_pending = returned_row(conn.execute(
         "SELECT COUNT(*) FROM facility_reservations WHERE facility_id = %s AND status = 'pending' AND contact_verified",
         (facility_id,),
-    ).fetchone()[0]
+    ))[0]
     if fac_pending >= _MAX_PENDING_PER_FACILITY:
         raise HTTPException(status_code=429, detail="Too many pending reservation requests for this facility; please try again later")
     if email.strip():
         who = sql.SQL("contact_verified AND LOWER(requester_email) = LOWER(%s)")
     else:
         who = sql.SQL("requester_phone = %s")
-    req_pending = conn.execute(
+    req_pending = returned_row(conn.execute(
         sql.SQL("SELECT COUNT(*) FROM facility_reservations WHERE status = 'pending' AND {}").format(who),
         (email.strip() or phone.strip(),),
-    ).fetchone()[0]
+    ))[0]
     if req_pending >= _MAX_PENDING_PER_REQUESTER:
         raise HTTPException(status_code=429, detail="You already have the maximum number of pending reservation requests")
     conflict = find_reservation_conflict(
@@ -647,7 +648,7 @@ def _reservation_when(res: dict) -> str:
     return f"{res['event_date']} (Full Day / 24hrs)"
 
 
-def _announce_reservation_request(res: dict, request: Request, *, conn=None) -> None:
+def _announce_reservation_request(res: dict, request: Request, *, conn: Conn | None = None) -> None:
     unverified = "" if res["contact_verified"] else (
         "\nThe requester's contact details have not been verified, so this request does not hold the date."
     )
@@ -662,7 +663,7 @@ def _announce_reservation_request(res: dict, request: Request, *, conn=None) -> 
     )
 
 
-def _send_reservation_received(res: dict, request: Request, *, conn=None) -> None:
+def _send_reservation_received(res: dict, request: Request, *, conn: Conn | None = None) -> None:
     send_direct_email(
         [res["requester_email"]],
         f"[DocketHall] Reservation Request Received: {res['reservation_number']}",
@@ -784,14 +785,14 @@ def create_public_reservation(body: PublicReservationIn, request: Request):  # n
             if queued:
                 return {**res, "needs_email_confirmation": True}
             # Email was switched off meanwhile: hand the request to staff as unverified instead of losing it.
-            row = conn.execute(
+            pending = conn.execute(
                 sql.SQL(
                     "UPDATE facility_reservations SET status = 'pending', confirm_token_hash = '', confirm_expires_at = NULL "
                     "WHERE id = %s AND status = 'unconfirmed' RETURNING {}"
                 ).format(sql.SQL(_RES_COLS)),
                 (res_id,),
             ).fetchone()
-            res = _row_to_reservation(row) if row else res
+            res = _row_to_reservation(pending) if pending else res
 
         _announce_reservation_request(res, request, conn=conn)
         if known and email and check_public_confirm_email_rate_limit(email):
@@ -849,7 +850,7 @@ def confirm_reservation(request: Request, token: str = Query(..., min_length=8, 
                 sql.SQL("SELECT {} FROM facility_reservations WHERE {} FOR UPDATE").format(sql.SQL(_RES_COLS), _CONFIRM_WHERE),
                 (token_hash,),
             ).fetchone() if fac else None
-            if not row:
+            if not fac or not row:
                 return _confirm_link_invalid()
             res = _row_to_reservation(row)
             if not fac["is_active"] or row["event_date"] < city_today(conn):
@@ -1269,7 +1270,7 @@ def delete_calendar_event(ev_id: int, user: dict = Depends(require_permission("c
 rentals_router.include_router(_programs_router)
 
 
-def reservation_request_items(cur) -> list[dict]:
+def reservation_request_items(cur: Cursor) -> list[dict]:
     """Facility reservations waiting for approval, for the notification bell."""
     items: list[dict] = []
     cur.execute(

@@ -33,6 +33,7 @@ from .locks import AdvisoryLock
 from .pdf.companions import get_accessibility_contact
 from . import migrations
 from .pages_models import PublicPagesOut
+from .rows import Conn, returned_row
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS city_pages (
@@ -120,7 +121,7 @@ def bootstrap() -> None:
     with pool.connection() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.PAGES_SCHEMA,))
         migrations.run_baseline(conn, SCHEMA)
-        if is_demo_mode() and conn.execute("SELECT COUNT(*) FROM city_pages").fetchone()[0] == 0:
+        if is_demo_mode() and returned_row(conn.execute("SELECT COUNT(*) FROM city_pages"))[0] == 0:
             for p in _SEED_PAGES:
                 conn.execute(
                     "INSERT INTO city_pages (slug, title, category, summary, body, sort_order, updated_by) "
@@ -128,7 +129,7 @@ def bootstrap() -> None:
                     (p["slug"], p["title"], p["category"], p["summary"], p["body"], p["sort_order"]),
                 )
         _upgrade_generated_statement(conn)
-        if is_demo_mode() and conn.execute("SELECT COUNT(*) FROM city_quick_links").fetchone()[0] == 0:
+        if is_demo_mode() and returned_row(conn.execute("SELECT COUNT(*) FROM city_quick_links"))[0] == 0:
             for l in _SEED_LINKS:
                 conn.execute(
                     "INSERT INTO city_quick_links (label, description, url, sort_order) "
@@ -406,7 +407,7 @@ def _statement_template() -> dict[str, str]:
     return next(t for t in LEGAL_TEMPLATES if t["slug"] == "accessibility-statement")
 
 
-def _upgrade_generated_statement(conn) -> bool:
+def _upgrade_generated_statement(conn: Conn) -> bool:
     row = conn.execute("SELECT id, body FROM city_pages WHERE slug = 'accessibility-statement' FOR UPDATE").fetchone()
     if not row or hashlib.sha256((row["body"] or "").strip().encode()).hexdigest() not in _OLD_STATEMENT_HASHES:
         return False
@@ -423,7 +424,7 @@ def _upgrade_generated_statement(conn) -> bool:
     return True
 
 
-def _fill_statement_tokens(conn, pages: list[dict]) -> None:
+def _fill_statement_tokens(conn: Conn, pages: list[dict]) -> None:
     """Show the configured contact and target date where a page asks for them."""
     wanted = [p for p in pages if "{{accessibility_" in p["body"]]
     if not wanted:
@@ -534,12 +535,12 @@ def create_quick_link(body: QuickLinkIn, user: dict = Depends(require_permission
         raise HTTPException(status_code=400, detail="Label and URL are required")
     url = _validate_quick_link_url(body.url)
     with pool.connection() as conn:
-        row = conn.execute(
+        row = returned_row(conn.execute(
             "INSERT INTO city_quick_links (label, description, url, sort_order, is_public) "
             "VALUES (%s, %s, %s, %s, %s) "
             "RETURNING id, label, description, url, sort_order, is_public, created_at",
             (label, body.description.strip(), url, body.sort_order, body.is_public),
-        ).fetchone()
+        ))
     record_audit(user["username"], "pages.quick_link_create", "quick_link", str(row["id"]), f"Created quick link '{label}'")
     return _row_to_link(row)
 

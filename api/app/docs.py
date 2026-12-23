@@ -41,6 +41,7 @@ from .docs_models import PublicGuideOut
 from .slugs import slugify
 from .locks import AdvisoryLock
 from . import migrations
+from .rows import Row, returned_row
 
 router = APIRouter(prefix="/api/docs", tags=["docs"])
 
@@ -148,7 +149,7 @@ class DocIn(BaseModel):
     is_published: bool = True
 
 
-def _city_guide(row, builtin: BuiltinGuide | None) -> dict:
+def _city_guide(row: Row, builtin: BuiltinGuide | None) -> dict:
     return {
         "slug": row["slug"],
         "title": row["title"],
@@ -350,12 +351,12 @@ def create_doc(
         raise _taken(slug)
     try:
         with pool.connection() as conn:
-            row = conn.execute(
+            row = returned_row(conn.execute(
                 "INSERT INTO core_help_guides "
                 "(slug, title, category, audience, sort_order, body, is_published, updated_by) "
                 f"VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING {_COLUMNS}",
                 (slug, title, category, body.audience, int(body.sort_order), body.body or "", bool(body.is_published), user["username"]),
-            ).fetchone()
+            ))
     except UniqueViolation as exc:
         raise _taken(slug) from exc
     record_audit(user["username"], "doc.create", "help_doc", slug, f"Created doc '{title}'")
@@ -382,8 +383,9 @@ def update_doc(
         raise _taken(new_slug)
     try:
         with pool.connection() as conn:
+            row: Row | None
             if builtin:
-                row = conn.execute(
+                row = returned_row(conn.execute(
                     "INSERT INTO core_help_guides "
                     "(slug, title, category, audience, sort_order, body, is_published, updated_by, base_hash) "
                     "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) "
@@ -392,7 +394,7 @@ def update_doc(
                     "is_published = EXCLUDED.is_published, updated_by = EXCLUDED.updated_by, "
                     f"base_hash = EXCLUDED.base_hash, updated_at = now() RETURNING {_COLUMNS}",
                     (slug, *values, builtin.digest),
-                ).fetchone()
+                ))
             else:
                 row = conn.execute(
                     "UPDATE core_help_guides SET slug = %s, title = %s, category = %s, audience = %s, "

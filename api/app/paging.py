@@ -33,7 +33,7 @@ Limit = Annotated[int, Query(ge=1, le=PAGE_SIZE)]
 Offset = Annotated[int, Query(ge=0)]
 
 
-def cut_page(response: Response, rows: list, limit: int, offset: int) -> list:
+def cut_page[T](response: Response, rows: list[T], limit: int, offset: int) -> list[T]:
     """The rows of this page, saying in the headers whether there are more."""
     _say_more(response, len(rows) > limit, limit, offset)
     return rows[:limit]

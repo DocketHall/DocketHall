@@ -22,7 +22,7 @@ from typing import Any
 
 from ..env import settings as env_settings
 from ..auth.roles import has_permission
-from ..rows import Row
+from ..rows import Conn, Row
 from ..civic_time import city_today
 from .contractors import contractors_with_insurance
 from .fees import normalize_valuation_brackets, with_quoted_fee, compute_permit_ledger_cents
@@ -34,7 +34,7 @@ MAX_PERMIT_DOC_BYTES = env_settings.max_permit_doc_bytes
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 
 
-def load_settings(conn) -> dict:
+def load_settings(conn: Conn) -> dict:
     row = conn.execute(
         "SELECT general_instructions, required_documents_note, fee_schedule_url, "
         "       fee_schedule_label, payment_instructions, payment_url, valuation_brackets "
@@ -55,7 +55,7 @@ def load_settings(conn) -> dict:
     }
 
 
-def load_catalog(conn, active_only: bool) -> dict:
+def load_catalog(conn: Conn, active_only: bool) -> dict:
     where = sql.SQL("WHERE is_active = TRUE ") if active_only else sql.SQL("")
     t_rows = conn.execute(
         sql.SQL(
@@ -124,7 +124,7 @@ def load_catalog(conn, active_only: bool) -> dict:
 _SATISFIED_PREREQ_STATUSES = {"approved", "issued", "completed"}
 
 
-def _hydrate_links(conn, ids: list[int]) -> dict[int, list[dict]]:
+def _hydrate_links(conn: Conn, ids: list[int]) -> dict[int, list[dict]]:
     link_rows = conn.execute(
         "SELECT l.id, l.source_permit_id, l.target_permit_id, l.link_type, l.notes, "
         "       sp.permit_number AS source_permit_number, sp.permit_type_name AS source_permit_type_name, "
@@ -175,7 +175,7 @@ def _hydrate_links(conn, ids: list[int]) -> dict[int, list[dict]]:
     return links_by_permit
 
 
-def _required_documents_by_use(conn, use_ids: list[int]) -> dict[int, list[tuple[str, str]]]:
+def _required_documents_by_use(conn: Conn, use_ids: list[int]) -> dict[int, list[tuple[str, str]]]:
     """For each catalog item, the (category, matching word) of every document it asks for."""
     if not use_ids:
         return {}
@@ -186,7 +186,7 @@ def _required_documents_by_use(conn, use_ids: list[int]) -> dict[int, list[tuple
     return {r["id"]: [doc for doc, needed in zip(wanted, (r["requires_plans"], r["requires_coi"], r["requires_survey"]), strict=True) if needed] for r in rows}
 
 
-def _permit_documents(conn, ids: list[int]) -> dict[int, list[dict]]:
+def _permit_documents(conn: Conn, ids: list[int]) -> dict[int, list[dict]]:
     """Documents, by permit."""
     doc_rows = conn.execute(
         "SELECT id, permit_id, doc_category, title, filename, content_type, "
@@ -213,7 +213,7 @@ def _permit_documents(conn, ids: list[int]) -> dict[int, list[dict]]:
     return docs_by_permit
 
 
-def _permit_workflow_steps(conn, ids: list[int], include_internal: bool) -> dict[int, list[dict]]:
+def _permit_workflow_steps(conn: Conn, ids: list[int], include_internal: bool) -> dict[int, list[dict]]:
     """Review steps, by permit."""
     wf_rows = conn.execute(
         "SELECT id, permit_id, step_name, department, assigned_to, status, notes, completed_at, created_at "
@@ -236,7 +236,7 @@ def _permit_workflow_steps(conn, ids: list[int], include_internal: bool) -> dict
     return wf_by_permit
 
 
-def _permit_inspections(conn, ids: list[int]) -> dict[int, list[dict]]:
+def _permit_inspections(conn: Conn, ids: list[int]) -> dict[int, list[dict]]:
     """Inspections, by permit."""
     insp_rows = conn.execute(
         "SELECT id, permit_id, inspection_type, scheduled_date, requested_window, inspector, result, notes, checklist, signature_data, signed_by, completed_at, created_at "
@@ -263,7 +263,7 @@ def _permit_inspections(conn, ids: list[int]) -> dict[int, list[dict]]:
     return insp_by_permit
 
 
-def _permit_messages(conn, ids: list[int], include_internal: bool) -> dict[int, list[dict]]:
+def _permit_messages(conn: Conn, ids: list[int], include_internal: bool) -> dict[int, list[dict]]:
     """Messages the reader may see, by permit."""
     msg_rows = conn.execute(
         "SELECT id, permit_id, sender_username, sender_role, is_internal, body, created_at "
@@ -286,7 +286,7 @@ def _permit_messages(conn, ids: list[int], include_internal: bool) -> dict[int, 
     return msgs_by_permit
 
 
-def _permit_activity(conn, ids: list[int]) -> dict[int, list[dict]]:
+def _permit_activity(conn: Conn, ids: list[int]) -> dict[int, list[dict]]:
     """Activity log entries, by permit."""
     log_rows = conn.execute(
         "SELECT id, permit_id, action, actor_username, note, created_at "
@@ -305,7 +305,7 @@ def _permit_activity(conn, ids: list[int]) -> dict[int, list[dict]]:
     return logs_by_permit
 
 
-def _permit_fees(conn, ids: list[int], include_internal: bool) -> dict[int, list[dict]]:
+def _permit_fees(conn: Conn, ids: list[int], include_internal: bool) -> dict[int, list[dict]]:
     """Fee ledger entries, by permit."""
     fee_rows = conn.execute(
         "SELECT id, permit_id, entry_type, description, amount_cents, payment_method, "
@@ -334,7 +334,7 @@ def _permit_fees(conn, ids: list[int], include_internal: bool) -> dict[int, list
     return fees_by_permit
 
 
-def _permit_watchers(conn, ids: list[int]) -> dict[int, list[dict]]:
+def _permit_watchers(conn: Conn, ids: list[int]) -> dict[int, list[dict]]:
     """Active staff watching each permit."""
     watchers_by_permit: dict[int, list[dict]] = {}
     w_rows = conn.execute(
@@ -355,7 +355,7 @@ def _permit_watchers(conn, ids: list[int]) -> dict[int, list[dict]]:
     return watchers_by_permit
 
 
-def _permit_type_meta(conn, type_ids: list[int]) -> dict[int, dict]:
+def _permit_type_meta(conn: Conn, type_ids: list[int]) -> dict[int, dict]:
     """As-built settings for these permit types."""
     if not type_ids:
         return {}
@@ -449,7 +449,7 @@ def _permit_fields(r: Row, include_internal: bool, type_info: dict, today: date)
     }
 
 
-def hydrate_permits(conn, rows: list[Row], include_internal: bool = True) -> list[dict]:
+def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) -> list[dict]:
     if not rows:
         return []
     ids = [r["id"] for r in rows]
@@ -584,7 +584,7 @@ _PERMIT_COLS = (
 )
 
 
-def get_permit_or_404(conn, permit_id: int, include_internal: bool = True) -> dict:
+def get_permit_or_404(conn: Conn, permit_id: int, include_internal: bool = True) -> dict:
     row = conn.execute(
         sql.SQL("SELECT {} FROM permits WHERE id = %s").format(sql.SQL(_PERMIT_COLS)),
         (permit_id,),
@@ -602,7 +602,7 @@ def check_permit_access(permit: dict, user: dict) -> None:
     raise HTTPException(status_code=403, detail="Access denied")
 
 
-def link_counter_applications(conn, *, permit_id: int | None = None, user_id: int | None = None) -> None:
+def link_counter_applications(conn: Conn, *, permit_id: int | None = None, user_id: int | None = None) -> None:
     """Give a resident the permits staff entered for them at the counter.
 
     Only an address the resident has verified counts, and only when staff typed it on a permit that a staff

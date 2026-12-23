@@ -20,6 +20,7 @@ import re
 from .db import pool
 from .locks import AdvisoryLock
 from . import migrations
+from .rows import Conn
 
 logger = logging.getLogger(__name__)
 
@@ -53,7 +54,7 @@ def record_audit(
     target_id: str | int = "",
     summary: str = "",
     *,
-    conn=None,
+    conn: Conn | None = None,
 ) -> None:
     """Best-effort audit log insert; never breaks the caller mutation."""
     try:

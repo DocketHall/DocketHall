@@ -29,11 +29,12 @@ from ..csv_utils import safe_csv_writer
 from ..db import pool
 from ..pdf.ua import data_table_html, esc, render_pdf_ua
 from .common import _ACCOUNT_COLS, _SETTINGS_COLS, require_utilities_staff, row_to_account, row_to_settings
+from ..rows import Conn
 
 
 router = APIRouter()
 
-def _load_certified_roll(conn, year: int) -> list[dict]:
+def _load_certified_roll(conn: Conn, year: int) -> list[dict]:
     """Accounts already certified for `year`, with the amounts sent to the county."""
     rows = conn.execute(
         "SELECT account_id, account_number, parcel_id, service_address, customer_name, account_status, "
@@ -59,7 +60,7 @@ def _load_certified_roll(conn, year: int) -> list[dict]:
     ]
 
 
-def _load_tax_roll_for_export(conn, year: int, roll: str) -> tuple[dict, list[dict], bool]:
+def _load_tax_roll_for_export(conn: Conn, year: int, roll: str) -> tuple[dict, list[dict], bool]:
     """Rows for the county export: the certified roll once there is one, otherwise the pending accounts."""
     settings, pending = _load_tax_certification_rows(conn, year)
     certified = _load_certified_roll(conn, year)
@@ -68,7 +69,7 @@ def _load_tax_roll_for_export(conn, year: int, roll: str) -> tuple[dict, list[di
 
 
 def _load_tax_certification_rows(
-    conn, year: int, *, for_update: bool = False
+    conn: Conn, year: int, *, for_update: bool = False
 ) -> tuple[dict, list[dict]]:
     """Delinquent accounts not yet certified for `year`."""
     conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")

@@ -39,6 +39,7 @@ from ..env import read_env_or_file
 from ..payments import _BILL_COLS, render_utility_statement_pdf, row_to_bill
 from ..tenancy import is_multi_tenant
 from .common import require_utilities_staff
+from ..rows import Conn
 
 
 logger = logging.getLogger(__name__)
@@ -63,7 +64,7 @@ def _parse_city_state_zip(line2: str) -> tuple[str, str, str]:
     return "", "", ""
 
 
-def _resolve_bill_mailing_address(conn, bill: dict) -> tuple[dict | None, str]:
+def _resolve_bill_mailing_address(conn: Conn, bill: dict) -> tuple[dict | None, str]:
     """Return (structured_to_dict, skip_reason) for a utility bill."""
     if bill.get("mail_job_id") or (bill.get("mail_status") or "").strip().lower() in (
         "sending",
@@ -106,7 +107,7 @@ def _resolve_bill_mailing_address(conn, bill: dict) -> tuple[dict | None, str]:
     }, ""
 
 
-def _load_print_mail_runtime(conn) -> tuple[bool, str, str, dict]:
+def _load_print_mail_runtime(conn: Conn) -> tuple[bool, str, str, dict]:
     row = conn.execute(
         "SELECT enabled, api_key, config FROM core_integrations WHERE provider = 'print_mail'"
     ).fetchone()

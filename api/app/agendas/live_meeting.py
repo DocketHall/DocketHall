@@ -37,6 +37,7 @@ from ..registry import require_public_card_enabled
 from ..tenancy import get_current_tenant_slug
 from .helpers import is_council_finalized, get_staff_user
 from .answers import LiveBoardOut, PublicSpeakerOut
+from ..rows import Row, returned_row
 
 router = APIRouter()
 
@@ -191,11 +192,11 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
             raise HTTPException(status_code=404, detail="Agenda not found")
         conn.execute("SELECT id FROM agendas WHERE id = %s FOR UPDATE", (agenda_id,))
         client_key = _client_key(request, agenda_id)
-        counts = conn.execute(
+        counts = returned_row(conn.execute(
             "SELECT COUNT(*) AS speakers, COUNT(*) FILTER (WHERE client_key = %s) AS client_speakers "
             "FROM agenda_speakers WHERE agenda_id = %s AND status != 'cancelled'",
             (client_key, agenda_id),
-        ).fetchone()
+        ))
         speaker_cnt, client_cnt = counts["speakers"], counts["client_speakers"]
         if int(speaker_cnt or 0) >= MAX_PUBLIC_SPEAKERS_PER_AGENDA:
             raise HTTPException(status_code=429, detail="Public speaker sign-up limit reached for this agenda")
@@ -211,11 +212,11 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
             ).fetchone()
             if not it:
                 raise HTTPException(status_code=400, detail="Selected agenda item does not belong to this agenda")
-        next_ord = conn.execute(
+        next_ord = returned_row(conn.execute(
             "SELECT COALESCE(MAX(queue_order), 0) + 1 FROM agenda_speakers WHERE agenda_id = %s",
             (agenda_id,),
-        ).fetchone()[0]
-        row = conn.execute(
+        ))[0]
+        row = returned_row(conn.execute(
             "INSERT INTO agenda_speakers "
             "(agenda_id, agenda_item_id, speaker_name, organization, email, phone, stance, topic_note, queue_order, status, client_key) "
             "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 'waiting', %s) RETURNING id",
@@ -231,7 +232,7 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
                 next_ord,
                 client_key,
             ),
-        ).fetchone()
+        ))
         full = conn.execute(_SPEAKER_SELECT + "WHERE s.id = %s", (row["id"],)).fetchone()
         if _should_send_speaker_notification(agenda_id):
             send_notification_email(
@@ -281,7 +282,8 @@ def get_public_live_board(agenda_id: int, response: Response):
     live_item_id = ag["live_item_id"]
     # Recorded votes are draft minutes: public only while the board is broadcasting or once approved.
     show_votes = bool(ag["live_board_active"]) or ag["minutes_status"] == "approved"
-    for r in item_rows:
+    for item_row in item_rows:
+        r: Row | dict = item_row
         if not show_votes:
             shown = ("id", "position", "title", "section", "recommended_motion")
             r = {**{name: r[name] for name in shown}, "minutes_action": "", "minutes_motion_by": "",
@@ -358,11 +360,11 @@ def add_staff_speaker(agenda_id: int, body: StaffSpeakerIn, user: dict = Depends
             ).fetchone()
             if not it:
                 raise HTTPException(status_code=400, detail="Selected agenda item does not belong to this agenda")
-        next_ord = conn.execute(
+        next_ord = returned_row(conn.execute(
             "SELECT COALESCE(MAX(queue_order), 0) + 1 FROM agenda_speakers WHERE agenda_id = %s",
             (agenda_id,),
-        ).fetchone()[0]
-        row = conn.execute(
+        ))[0]
+        row = returned_row(conn.execute(
             "INSERT INTO agenda_speakers "
             "(agenda_id, agenda_item_id, speaker_name, organization, email, phone, stance, topic_note, queue_order, speaking_seconds, status) "
             "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'waiting') RETURNING id",
@@ -378,7 +380,7 @@ def add_staff_speaker(agenda_id: int, body: StaffSpeakerIn, user: dict = Depends
                 next_ord,
                 body.speaking_seconds,
             ),
-        ).fetchone()
+        ))
         full = conn.execute(_SPEAKER_SELECT + "WHERE s.id = %s", (row["id"],)).fetchone()
     record_audit(user["username"], "agenda.speaker_add", "agendas", str(agenda_id), f"Added speaker {name} to agenda #{agenda_id}")
     return _row_to_speaker(full, include_contact=True)

@@ -22,6 +22,7 @@ import logging
 from .locks import AdvisoryLock
 from .money import read_cents, read_summed_cents
 from . import db
+from .rows import Conn, returned_row
 
 logger = logging.getLogger(__name__)
 
@@ -39,14 +40,14 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 BASELINE_VERSION = "0007"
 
 
-def baseline_is_frozen(conn) -> bool:
+def baseline_is_frozen(conn: Conn) -> bool:
     """Whether this city's tables have passed the startup SQL and are now changed only by migrations."""
-    if conn.execute("SELECT to_regclass('schema_migrations')").fetchone()[0] is None:
+    if returned_row(conn.execute("SELECT to_regclass('schema_migrations')"))[0] is None:
         return False
     return conn.execute("SELECT 1 FROM schema_migrations WHERE version = %s", (BASELINE_VERSION,)).fetchone() is not None
 
 
-def run_baseline(conn, *statements: str) -> None:
+def run_baseline(conn: Conn, *statements: str) -> None:
     """Run a feature's startup SQL, only on a city that has not yet recorded the baseline."""
     if baseline_is_frozen(conn):
         return
@@ -72,7 +73,7 @@ def stored_cents(text: str | None, where: str) -> int | None:
         return total
 
 
-def _bill_money_to_cents(conn) -> None:
+def _bill_money_to_cents(conn: Conn) -> None:
     """Replace the text amounts on bills and late-fee settings with whole cents.
 
     Every value is read before anything changes. One that cannot be read exactly stops the upgrade,
@@ -198,7 +199,7 @@ CREATE INDEX IF NOT EXISTS spot_bookings_spot_idx ON spot_bookings (spot_id);
 )
 
 
-def apply_migrations(conn) -> list[str]:
+def apply_migrations(conn: Conn) -> list[str]:
     """Apply all pending migrations in ``MIGRATIONS`` on the active tenant schema."""
     conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.MIGRATIONS_RUN,))
     conn.execute("SET LOCAL statement_timeout = 0")  # an index or a rewrite may take a while on a large city

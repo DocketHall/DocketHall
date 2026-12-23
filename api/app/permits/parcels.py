@@ -26,6 +26,7 @@ from ..db import pool
 from .models import (
     ParcelIn,
 )
+from ..rows import returned_row
 
 router = APIRouter()
 
@@ -84,7 +85,7 @@ def create_or_update_parcel(body: ParcelIn, user: dict = Depends(require_permiss
         sql.SQL("{0} = EXCLUDED.{0}").format(sql.Identifier(c)) for c in (sent or ["parcel_id"])
     )
     with pool.connection() as conn:
-        row = conn.execute(
+        row = returned_row(conn.execute(
             sql.SQL(
                 "INSERT INTO permit_parcels (parcel_id, address, building_name, suite_name, owner_name, lot, block, section, notes, zoning_district, latitude, longitude) "
                 "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
@@ -92,7 +93,7 @@ def create_or_update_parcel(body: ParcelIn, user: dict = Depends(require_permiss
                 "RETURNING id, parcel_id, address, building_name, suite_name, owner_name, lot, block, section, notes, zoning_district, latitude, longitude"
             ).format(updates),
             (pid, *(values[c] for c in cols)),
-        ).fetchone()
+        ))
     record_audit(user["username"], "permits.parcel_upserted", "permit_parcels", str(row["id"]), f"Parcel {pid}")
     return {
         "id": row["id"], "parcel_id": row["parcel_id"], "address": row["address"], "building_name": row["building_name"],
