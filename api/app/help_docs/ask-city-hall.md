@@ -20,7 +20,7 @@ Do not type private information, such as account numbers.
 
 ## Steps
 
-1. Go to the [city home page](/overview) and select **Ask City Hall**. You can also open [Ask City Hall](/assistant).
+1. Go to the [city home page](/overview) and select **Ask City Hall**. You can also open [Ask City Hall](/assistant). When you are signed in to your resident account, **Ask City Hall** is also on your account pages.
 2. Type your question.
 3. Select **Send**.
 4. Check important answers against the [City Code](/code) or with City Hall.

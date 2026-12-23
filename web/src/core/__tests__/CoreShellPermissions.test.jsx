@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import CoreShell from '../CoreShell.jsx';
 
 const mockApi = vi.fn();
@@ -52,5 +52,37 @@ describe('administration pages by permission', () => {
     await open(permission, path);
     if (allowed) expect(await screen.findByText(text)).toBeInTheDocument();
     else expect(screen.queryByText(text)).not.toBeInTheDocument();
+  });
+});
+
+describe('Ask City Hall in the workspace', () => {
+  beforeEach(() => {
+    mockApi.mockReset();
+    localStorage.clear();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ enabled: true, configured: true }) }));
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  async function openAs(role, publicFrontPage) {
+    window.history.replaceState(null, '', '/app/my-account');
+    mockApi.mockImplementation(async (url) => {
+      if (url === '/api/me') return { id: 3, username: 'pat', role, permissions: [] };
+      if (url === '/api/modules') return { modules: [{ id: 'ai_assistant', name: 'Ask City Hall (AI)', enabled_features: { public_front_page: publicFrontPage } }] };
+      if (url === '/api/branding') return { city_title: 'Oakridge' };
+      return [];
+    });
+    render(<CoreShell />);
+    await screen.findByRole('button', { name: /pat/i });
+  }
+
+  it('is offered to a resident', async () => {
+    await openAs('applicant', true);
+    expect(await screen.findByTestId('public-ai-launcher')).toBeInTheDocument();
+  });
+
+  it('is left out when the city has not turned it on for the public', async () => {
+    await openAs('applicant', false);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByTestId('public-ai-launcher')).not.toBeInTheDocument();
   });
 });
