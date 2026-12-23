@@ -39,7 +39,7 @@ LAYERS = {
         rows slugs storage tenancy tenant_state tool_call untrusted_text writes
     """,
     "services": """
-        auth body_guard feature_gate integration_queries integrations job_runs mail mail_server module_parts module_queries notification_items outbox
+        auth body_guard feature_gate integration_queries integrations job_runs mail mail_server module_answers module_parts module_queries notification_items outbox
         payable pdf positions public_limits public_names rate_limit registry registry_models reserve_links site_settings
         stripe_api subscriptions subscriptions_models user_queries webhook_delivery webhooks
     """,

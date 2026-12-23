@@ -54,6 +54,16 @@ describe('payment links and contractor view', () => {
     subscriptions: [],
   };
 
+  it('says which parts could not be loaded, and tries again', async () => {
+    mockApi.mockResolvedValueOnce({ ...sampleAccount, permits: [], unavailable: ['Permits & Inspections'] });
+    mockApi.mockResolvedValue({ ...sampleAccount, unavailable: [] });
+    render(<MyAccountPage me={sampleAccount.user} onNavigate={vi.fn()} />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/may be incomplete: Permits & Inspections/);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+  });
+
   it('renders clickable View/Resolve and pre-filled CPTeller Pay Online links for all unpaid items', async () => {
     mockApi.mockResolvedValue(sampleAccount);
     const onNavigate = vi.fn();

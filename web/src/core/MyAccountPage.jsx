@@ -97,6 +97,12 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
           {loadError} This page may be out of date. <button type="button" className="btn sm" onClick={load}>Try again</button>
         </div>
       )}
+      {data.unavailable?.length > 0 && (
+        <div className="error-msg" role="alert">
+          These could not be loaded, so what you see here may be incomplete: {data.unavailable.join(', ')}.{' '}
+          <button type="button" className="btn sm" onClick={load}>Try again</button>
+        </div>
+      )}
       <AccountHeader
         user={user}
         displayName={displayName}
