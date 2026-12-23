@@ -18,6 +18,7 @@ import re
 
 import pytest
 
+from app import registry
 from tests.support.payments import account, clerk, make_account, make_bill, meanwhile, ok, sql, upload
 
 URL = "/api/payments/bills/import-csv"
@@ -291,3 +292,13 @@ def test_the_email_about_a_partly_paid_bill_has_the_amount_that_was_kept(admin_c
     bodies.clear()
     ok(upload(admin_client, URL, f"{COLUMNS}IMP-1,citation,,Pat,pat@example.com,1.00,\n", send_emails="true"))
     assert len(bodies) == 1 and " for $100.00 has been issued" in bodies[0]
+
+
+def test_bills_can_be_imported_without_the_module_that_keeps_the_accounts(admin_client, monkeypatch):
+    made = make_account(admin_client, "A-1")
+    ok(upload(admin_client, URL, f"{COLUMNS}IMP-1,utility,A-1,,,75,\n"))
+    monkeypatch.delitem(registry._REGISTERED, "utilities")
+    assert ok(upload(admin_client, URL, f"{COLUMNS}IMP-1,misc,A-1,,,75,\nIMP-2,misc,,,,5,\n"))["skipped"] == 0
+    assert [bill(f"IMP-{n}")["bill_type"] for n in (1, 2)] == ["misc", "misc"]
+    # The import leaves the module's table alone.
+    assert sql("SELECT previous_balance FROM utility_accounts WHERE id = %s", made["id"])[0] == 75

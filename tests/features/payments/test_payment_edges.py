@@ -121,7 +121,7 @@ def test_a_batch_that_does_not_exist_has_no_statements(admin_client):
 
 
 def test_an_oversized_mail_notice_is_refused(anon_client, monkeypatch):
-    from app.utilities import mailing as utility_mailing
+    from app.modules.utilities import mailing as utility_mailing
 
     monkeypatch.setattr(utility_mailing, "MAX_MAIL_WEBHOOK_BYTES", 100)
     assert anon_client.post("/api/utilities/mail-webhook", content=b"x" * 101).status_code == 413

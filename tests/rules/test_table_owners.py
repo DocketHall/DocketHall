@@ -28,7 +28,6 @@ PART_OF = {
     "module_queries": "registry",
     "page_queries": "pages",
     "record_queries": "records",
-    "utility_balances": "utilities",
     "webhook_delivery": "webhooks",
 }
 # Created with the agenda tables, before the site's own settings were a feature.

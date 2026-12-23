@@ -48,5 +48,4 @@ Nothing to undo.
 
 ## Related
 
-- [Pay a utility bill](pay-a-utility-bill.md)
 - [Pay a permit fee](pay-a-permit-fee.md)

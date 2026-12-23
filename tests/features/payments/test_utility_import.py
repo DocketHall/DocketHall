@@ -53,7 +53,7 @@ def test_an_account_stored_in_small_letters_is_updated_not_doubled(admin_client)
 
 
 def test_an_import_over_the_row_limit_saves_nothing(admin_client, monkeypatch):
-    from app.utilities import imports as utility_imports
+    from app.modules.utilities import imports as utility_imports
 
     monkeypatch.setattr(utility_imports, "MAX_UTILITY_CSV_ROWS", 1)
     res = upload(admin_client, URL, "account_number,customer_name\nROW-1,Pat\nROW-2,Pat\n")
@@ -72,6 +72,6 @@ def test_demo_sites_import_nothing(admin_client, monkeypatch):
 
 @pytest.mark.parametrize("text", ["1234.50", "$1,234.50", ""])
 def test_amounts_may_be_written_with_a_currency_sign_or_left_out(text):
-    from app.utilities import imports as utility_imports
+    from app.modules.utilities import imports as utility_imports
 
     assert utility_imports._num_field({"amt": text}, "amt") == (1234.5 if text else 0.0)

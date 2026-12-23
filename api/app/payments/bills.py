@@ -41,7 +41,7 @@ from ..money import format_cents, parse_fee_cents, read_cents
 from .bill_queries import insert_bill, insert_numbered_bill
 from ..rate_limit import LoginAttemptTracker, get_client_ip, is_rate_limiting_enabled
 from ..registry import is_public_card_enabled, require_public_card_enabled
-from ..utility_balances import carry_charge_forward, lock_utility_accounts, sync_utility_account_balance
+from .account_balances import carry_charge_forward, lock_utility_accounts, sync_utility_account_balance
 from .schema import normalize_date
 from ..paging import cut_page
 from .models import BillOut, DeletedOut, PublicBillOut

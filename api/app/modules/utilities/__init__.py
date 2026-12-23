@@ -14,12 +14,12 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Utility Billing module definition."""
-from ..payments.sample import add_sample
-from ..registry import CivicModule
-from . import utilities_tools
-from .. import utilities
+from ...payable import BilledAccounts
+from ...payments.sample import add_sample
+from ...registry import CivicModule
+from . import balances, routes, tools
 
-UTILITIES_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
+BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
         "utility_billing_settings",
         [
@@ -68,8 +68,8 @@ MODULE = CivicModule(
     public_cards=("utilities",),
     name="Utility Billing",
     description="Water, sewer, and trash utility accounts, batch CSV statements, late-fee aging, and online payment.",
-    routers=[utilities.router],
-    bootstrap=utilities.bootstrap,
+    routers=[routes.router],
+    bootstrap=routes.bootstrap,
     permissions=[
         {"key": "utilities.manage", "label": "Manage Utility Accounts & Billing Statements"},
     ],
@@ -92,7 +92,17 @@ MODULE = CivicModule(
             ],
         },
     ],
-    backup_tables=UTILITIES_BACKUP_TABLES,
+    backup_tables=BACKUP_TABLES,
     add_samples=add_sample,
-    assistant_tools=utilities_tools.TOOLS,
+    billed_accounts=BilledAccounts(
+        bill_type="utility",
+        lock=balances.lock_utility_accounts,
+        carry_forward=balances.carry_charge_forward,
+        sync=balances.sync_utility_account_balance,
+    ),
+    rate_limits=[
+        ("POST", "/api/utilities/accounts/apply", 15, 300),
+        ("POST", "/api/utilities/mail-webhook", 60, 60),
+    ],
+    assistant_tools=tools.TOOLS,
 )
