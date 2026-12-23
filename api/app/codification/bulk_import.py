@@ -63,8 +63,8 @@ from .url_discovery import (
     _fetch_public_pdf_bytes,
     _unpack_pdf_zip,
 )
-from .. import pdf_companions
-from ..pdf_companions import mark_companion_stale_if_changed
+from ..pdf import companions as pdf_companions
+from ..pdf.companions import mark_companion_stale_if_changed
 from . import routes
 
 _MAX_TREE_DEPTH = 10

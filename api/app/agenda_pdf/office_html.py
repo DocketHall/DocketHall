@@ -27,7 +27,7 @@ from collections.abc import Callable
 
 from defusedxml import ElementTree as ET
 
-from ..pdf_ua import is_placeholder_alt
+from ..pdf.ua import is_placeholder_alt
 
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 _A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"

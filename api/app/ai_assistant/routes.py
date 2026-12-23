@@ -40,7 +40,7 @@ from pydantic import BaseModel, Field, field_validator
 from psycopg.types.json import Jsonb
 
 from ..civic_time import city_today
-from ..ai_tools_ext import (
+from .action_declarations import (
     EXT_READ_ONLY_TOOLS,
     describe_action_values,
     describe_ext_action,

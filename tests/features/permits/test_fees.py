@@ -109,7 +109,7 @@ class FeesTests(unittest.TestCase):
     def test_permit_ledger_and_renewals_behavioral(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app.permits import fees_and_renewals as fr
+        from app.permits import fee_routes, renewals as fr
         from fastapi import HTTPException
 
         # Terminal permit blocked
@@ -120,22 +120,22 @@ class FeesTests(unittest.TestCase):
                 return res
 
         with self.assertRaises(HTTPException) as ctx:
-            fr._lock_mutable_permit(_TerminalPermitConn(), 12)
+            fee_routes._lock_mutable_permit(_TerminalPermitConn(), 12)
         self.assertEqual(ctx.exception.status_code, 409)
 
         # Stripe and paid payment entries immutable
         with self.assertRaises(HTTPException) as ctx:
-            fr._require_mutable_fee_entry("payment", "stripe", action="delete")
+            fee_routes._require_mutable_fee_entry("payment", "stripe", action="delete")
         self.assertEqual(ctx.exception.status_code, 409)
 
         with self.assertRaises(HTTPException) as ctx:
-            fr._require_mutable_fee_entry("payment", "check", action="modify")
+            fee_routes._require_mutable_fee_entry("payment", "check", action="modify")
         self.assertEqual(ctx.exception.status_code, 409)
 
         # A recorded payment or refund is protected whatever its stored status
         for entry_type in ("payment", "refund"):
             with self.assertRaises(HTTPException) as ctx:
-                fr._require_mutable_fee_entry(entry_type, "check", action="delete")
+                fee_routes._require_mutable_fee_entry(entry_type, "check", action="delete")
             self.assertEqual(ctx.exception.status_code, 409)
 
         # Concurrent renewal does not send duplicate email when ON CONFLICT returns None

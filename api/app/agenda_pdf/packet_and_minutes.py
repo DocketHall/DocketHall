@@ -22,7 +22,7 @@ from collections.abc import Callable
 
 from pypdf import PdfReader
 
-from ..pdf_ua import qr_img_html
+from ..pdf.ua import qr_img_html
 
 logger = logging.getLogger(__name__)
 # Raise this whenever a packet template or converter changes, so stored finalized packets are rendered again.

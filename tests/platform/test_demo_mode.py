@@ -63,10 +63,10 @@ class DemoModeTests(unittest.TestCase):
             pass
         from app import notices as notices_mod
         from app.agendas import routes as agendas_routes
-        from app.backup import offsite_and_demo as backup_mod
+        from app.backup import offsite as backup_mod
         from app.payments import late_fees
         from app.permits import compliance as comp_mod
-        from app.permits import fees_and_renewals as ren_mod
+        from app.permits import renewals as ren_mod
 
         def _boom(*args, **kwargs):
             raise AssertionError("DB pool must not be touched when job is gated off")
@@ -107,7 +107,8 @@ class DemoModeTests(unittest.TestCase):
     def test_signatures_do_not_expose_action_or_demo_param(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app import pdf_remediate, webhooks
+        from app import webhooks
+        from app.pdf import remediate as pdf_remediate
 
         for fn in (
             webhooks.create_webhook,
@@ -123,7 +124,7 @@ class DemoModeTests(unittest.TestCase):
     def test_demo_mode_blocks_blog_uploads_and_pdf_ocr_and_pdf_check_offloads(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app import pdf_check, pdf_remediate
+        from app.pdf import check as pdf_check, remediate as pdf_remediate
         from app.blog import routes as blog_routes
         from fastapi import HTTPException
 
@@ -168,8 +169,8 @@ class DemoModeTests(unittest.TestCase):
         if str(API_ROOT) not in sys.path:
             pass
         from app.agendas import preferences
-        from app.ai_assistant.exec_agendas_cms import add_agenda_item_attachment_tool, execute_agendas_cms_tool
-        from app.ai_assistant.exec_ops_permits import execute_ops_permits_tool
+        from app.ai_assistant.agenda_tools import add_agenda_item_attachment_tool
+        from app.ai_assistant.executor import run_table_tool
         from fastapi import HTTPException
 
         fake_file = MagicMock()
@@ -207,7 +208,7 @@ class DemoModeTests(unittest.TestCase):
                 )
             self.assertEqual(c6.exception.status_code, 403)
 
-            res_alert, card_alert = execute_agendas_cms_tool(
+            res_alert, card_alert = run_table_tool(
                 _BoomConn(),
                 "update_urgent_alert",
                 {"enabled": True, "message": "Phishing alert"},
@@ -226,7 +227,7 @@ class DemoModeTests(unittest.TestCase):
             self.assertIn("demo mode", res_attach["error"].lower())
             self.assertIsNone(card_attach)
 
-            res_brand, card_brand = execute_ops_permits_tool(
+            res_brand, card_brand = run_table_tool(
                 _BoomConn(),
                 "update_branding",
                 {"city_title": "Defaced City"},
@@ -245,13 +246,13 @@ class DemoModeTests(unittest.TestCase):
             backlog,
             council_submissions,
             item_documents,
-            packets_and_comments,
+            packets,
         )
         from app.agendas.models import TextDocIn
         from app.codification import routes as codification_routes
         from app.complaints import enforcement as complaints_enforcement
         from app.permits import documents as permit_documents
-        from app.permits import imports_and_contractors
+        from app.permits import contractor_routes
         from fastapi import HTTPException
 
         fake_file = MagicMock()
@@ -269,8 +270,8 @@ class DemoModeTests(unittest.TestCase):
                 item_documents.upload_document(1, 1, fake_file, "Doc", demo_user),
                 permit_documents.upload_permit_document(1, fake_req, fake_file, "Other", "Doc", None, 1, demo_user),
                 permit_documents.upload_historical_survey(1, fake_file, "boundary", "", "", "", demo_user),
-                imports_and_contractors.upload_contractor_coi(1, fake_file, True, demo_user),
-                imports_and_contractors.upload_contractor_document(1, fake_file, "COI", True, demo_user),
+                contractor_routes.upload_contractor_coi(1, fake_file, True, demo_user),
+                contractor_routes.upload_contractor_document(1, fake_file, "COI", True, demo_user),
                 notices.upload_notice_attachment(1, fake_file, demo_user),
                 complaints_enforcement.upload_complaint_document(1, fake_req, fake_file, "evidence", "", False, ""),
                 codification_routes.upload_section_image(1, fake_file, demo_user),
@@ -282,8 +283,8 @@ class DemoModeTests(unittest.TestCase):
 
             sync_calls = [
                 lambda: item_documents.create_text_document(1, 1, TextDocIn(title="Memo", content="Body"), demo_user),
-                lambda: packets_and_comments.upload_existing_agenda_packet_pdf(1, fake_file, demo_user),
-                lambda: packets_and_comments.upload_existing_minutes_pdf(1, fake_file, demo_user),
+                lambda: packets.upload_existing_agenda_packet_pdf(1, fake_file, demo_user),
+                lambda: packets.upload_existing_minutes_pdf(1, fake_file, demo_user),
             ]
             for fn in sync_calls:
                 with self.assertRaises(HTTPException) as ctx:
@@ -297,7 +298,7 @@ class DemoModeTests(unittest.TestCase):
         from app.agendas import routes as agenda_routes
         from app.permits import compliance
         from app.permits import documents as pdocs
-        from app.permits import imports_and_contractors as ic
+        from app.permits import contractor_routes as ic
         from fastapi import HTTPException
 
         user = {"id": 1, "username": "demo", "role": "admin", "permissions": ["*"]}

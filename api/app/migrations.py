@@ -83,7 +83,7 @@ CREATE INDEX IF NOT EXISTS core_outbox_due_idx ON core_outbox (next_attempt_at, 
     Migration(
         version="0005",
         name="renewal_and_spot_order_indexes",
-        # Looked up by the renewal check (permits/workflow_and_inspections.py) and the
+        # Looked up by the renewal check (permits/renewals.py) and the
         # order list and period edits (city_calendar/spot_routes.py).
         up="""
 CREATE INDEX IF NOT EXISTS permits_renewed_from_idx ON permits (renewed_from_id) WHERE renewed_from_id IS NOT NULL;

@@ -98,7 +98,7 @@ class LinksAndRenewalsTests(unittest.TestCase):
         if str(API_ROOT) not in sys.path:
             pass
         from app.permits import routes as permit_routes
-        from app.permits import workflow_and_inspections as wf
+        from app.permits import renewals as wf
         from fastapi import HTTPException
 
         issued_src = {

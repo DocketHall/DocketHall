@@ -85,7 +85,7 @@ def test_archive_that_cannot_be_restored_is_reported(admin_client, clean_policy,
 
 
 def test_offsite_archive_failure_is_recorded(admin_client, clean_policy, monkeypatch):
-    from app.backup import offsite_and_demo as offsite
+    from app.backup import offsite
 
     def broken(*args, **kwargs):
         raise OSError("No space left on device")

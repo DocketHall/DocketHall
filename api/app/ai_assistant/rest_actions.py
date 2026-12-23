@@ -35,7 +35,7 @@ from ..registry import is_module_enabled
 from ..city_calendar.spots import refuse_if_sold_by_spot
 from .tool_helpers import _find_cms_record, _format_blog_body
 from ..permits.status_changes import apply_permit_status_change, notify_permit_status_change
-from ..permits.fees_and_renewals import add_fee_entry
+from ..permits.fee_routes import add_fee_entry
 from ..permits.models import (
     ComplianceProgramIn,
     ComplianceRecordInspectionIn,
@@ -67,9 +67,11 @@ from ..records import (
     update_record,
 )
 from ..permits.routes import create_permit
-from ..permits.workflow_and_inspections import add_inspection, post_permit_message, update_inspection
+from ..permits.inspections import add_inspection, update_inspection
+from ..permits.messages import post_permit_message
 from ..permits import INSPECTION_RESULTS
-from ..permits.imports_and_contractors import create_contractor, create_or_update_parcel, update_contractor
+from ..permits.contractor_routes import create_contractor, update_contractor
+from ..permits.parcels import create_or_update_parcel
 from ..permits.compliance import create_compliance_program, record_compliance_inspection
 from ..complaints.helpers import ComplaintCreateIn, ComplaintPatchIn
 from ..complaints.public import (

@@ -38,15 +38,16 @@ from .audit import record_audit
 from .auth.config import is_demo_mode, require_not_demo_mode
 from .auth.sessions import require_permission
 from .db import pool
-from .pdf_ua import is_placeholder_alt
+from .pdf.ua import is_placeholder_alt
 from .feature_gate import off_notice_categories, require_notice_category
 from .registry import is_module_enabled, require_public_card_enabled
 from .mail import send_notification_email
 from .storage import safe_inline_media_type, staged_object, validate_document_upload
 from .tenancy import get_current_tenant_slug, tenant_object_key
 from .locks import AdvisoryLock
-from .pdf_companions import enforce_document_upload_policy, mark_companion_stale_if_changed, web_only_url
-from . import pdf_companions, storage
+from .pdf.companions import enforce_document_upload_policy, mark_companion_stale_if_changed, web_only_url
+from . import storage
+from .pdf import companions as pdf_companions
 
 NOTICE_CATEGORIES = ("news", "public_notice", "bid", "job")
 

@@ -32,8 +32,12 @@ from .models import (
     GeneralPreferencesIn,
     TextDocIn,
 )
-from .packets_and_comments import router as packets_router
-from .speakers_and_board import router as speakers_router
+from .captions import router as captions_router
+from .comments import router as comments_router
+from .live_meeting import router as live_meeting_router
+from .minutes import router as minutes_router
+from .packets import document_router as document_compliance_router, router as packets_router
+from .public_agenda import router as public_agenda_router
 from .preferences import (
     delete_preferences_hero,
     delete_preferences_logo,
@@ -66,4 +70,6 @@ router.include_router(core_router, prefix="/api/agendas", tags=["agendas"])
 router.include_router(items_router, prefix="/api/agendas", tags=["agendas"])
 router.include_router(item_documents_router, prefix="/api/agendas", tags=["agendas"])
 router.include_router(packets_router, prefix="/api/agendas", tags=["agendas"])
-router.include_router(speakers_router, prefix="/api/agendas", tags=["agendas"])
+for _part in (public_agenda_router, captions_router, comments_router, document_compliance_router, minutes_router):
+    router.include_router(_part, prefix="/api/agendas", tags=["agendas"])
+router.include_router(live_meeting_router, prefix="/api/agendas", tags=["agendas"])

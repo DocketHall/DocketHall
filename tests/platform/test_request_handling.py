@@ -185,7 +185,7 @@ class RequestHandlingTests(unittest.TestCase):
 
     def test_bounded_models_and_email_validation(self):
         from app.auth.routes import DemoLoginIn
-        from app.backup.offsite_and_demo import BackupPolicyIn
+        from app.backup.offsite import BackupPolicyIn
         from app.city_calendar.routes import PublicReservationIn
         from app.codification.url_discovery import DiscoverUrlsIn
         from app.my_account import ProfileUpdateIn

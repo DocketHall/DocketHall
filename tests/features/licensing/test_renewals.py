@@ -43,7 +43,7 @@ def test_bulk_mail_cannot_be_sent_twice_in_a_row(admin_client, monkeypatch, path
 
 class RenewalsTests(unittest.TestCase):
     def test_renewals_generate_validates_positive_fees_and_fees(self):
-        from app.permits.fees_and_renewals import RenewalsGenerateIn
+        from app.permits.renewals import RenewalsGenerateIn
 
         ok = RenewalsGenerateIn(
             default_license_fee="100.00",

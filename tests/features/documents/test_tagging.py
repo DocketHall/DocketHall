@@ -18,11 +18,11 @@
 from __future__ import annotations
 
 from app.agenda_pdf.packet_and_minutes import build_agenda_packet_pdf
-from app.pdf_check import check_pdf_compliance
-from app.pdf_remediate import remediate_pdf_bytes
-from app.pdf_ua import data_table_html
-from app.pdf_ua import kv_table_html
-from app.pdf_ua import render_pdf_ua
+from app.pdf.check import check_pdf_compliance
+from app.pdf.remediate import remediate_pdf_bytes
+from app.pdf.ua import data_table_html
+from app.pdf.ua import kv_table_html
+from app.pdf.ua import render_pdf_ua
 from openpyxl import Workbook
 from pypdf import PdfReader
 from pypdf import PdfWriter
@@ -216,7 +216,7 @@ class TaggingTests(unittest.TestCase):
 
     def test_placeholder_alt_text(self):
         from app.codification.routes import _image_alt_warnings, _neutralise_placeholder_alts
-        from app.pdf_ua import is_placeholder_alt
+        from app.pdf.ua import is_placeholder_alt
 
         for bad in ("", "alternative text", "Image", "IMG_0042", "town-square.jpg"):
             self.assertTrue(is_placeholder_alt(bad), bad)
@@ -226,7 +226,7 @@ class TaggingTests(unittest.TestCase):
         self.assertEqual(len(_image_alt_warnings(body)), 1)
 
     def test_renderer_version_rerenders_packets_but_not_approved_minutes(self):
-        from app.agendas import packets_and_comments as packets
+        from app.agendas import packets as packets
 
         agenda, _ = self.fixtures.sample_agenda()
         draft = {**agenda, "minutes_status": "draft"}

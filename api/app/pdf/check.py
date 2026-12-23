@@ -25,9 +25,9 @@ from typing import Any
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
-from .auth.sessions import require_permission
-# The checks that other modules also use on their own; see pdf_check_worker.py.
-from .pdf_check_worker import (  # noqa: F401
+from ..auth.sessions import require_permission
+# The checks that other modules also use on their own; see check_worker.py.
+from .check_worker import (  # noqa: F401
     NEEDS_REVIEW,
     OFFICE_EXTENSIONS,
     analyze_structure,
@@ -37,8 +37,8 @@ from .pdf_check_worker import (  # noqa: F401
     table_needs_headers,
     titles_disagree,
 )
-from .pdf_limits import _PDF_CHECK_SEMAPHORE, _TENANT_CHECK_LIMITER
-from .tenancy import get_current_tenant_slug
+from .limits import _PDF_CHECK_SEMAPHORE, _TENANT_CHECK_LIMITER
+from ..tenancy import get_current_tenant_slug
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +46,7 @@ router = APIRouter(prefix="/api/pdf", tags=["pdf"])
 
 _MAX_CHECK_BYTES = 50 * 1024 * 1024
 
-_WORKER_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pdf_check_worker.py")
+_WORKER_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "check_worker.py")
 _WORKER_SLOTS = threading.BoundedSemaphore(2)  # also covers upload checks, which do not take the semaphore above
 _CHECK_TIMEOUT_SECONDS = 20
 _CHECK_MEMORY_BYTES = 384 * 1024 * 1024
@@ -136,7 +136,7 @@ async def check_uploaded_pdf(
         _TENANT_CHECK_LIMITER.release(tenant_slug)
 
 
-from .pdf_verapdf import validate_pdf_with_verapdf  # noqa: E402
+from .verapdf import validate_pdf_with_verapdf  # noqa: E402
 
 
 @router.post("/verapdf")

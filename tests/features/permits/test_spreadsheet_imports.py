@@ -35,9 +35,9 @@ def _import(admin, path, *emails):
 
 @pytest.mark.parametrize("path", IMPORTS)
 def test_a_spreadsheet_with_too_many_rows_saves_nothing(admin_client, monkeypatch, path):
-    from app.permits import imports_and_contractors
+    from app.permits import spreadsheet_imports
 
-    monkeypatch.setattr(imports_and_contractors, "MAX_PERMIT_CSV_ROWS", 2)
+    monkeypatch.setattr(spreadsheet_imports, "MAX_PERMIT_CSV_ROWS", 2)
     before = sql(f"SELECT count(*) FROM {IMPORTS[path][0]}")[0]
     refused = _import(admin_client, path, "", "", "")
     assert refused.status_code == 400

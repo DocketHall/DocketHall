@@ -30,9 +30,9 @@ def push(client, permit):
 def test_a_permit_goes_to_the_agenda_only_with_agenda_access(
     admin_client, applicant_client, api_app, monkeypatch, module_on, permissions, status
 ):
-    from app.permits import fees_and_renewals
+    from app.permits import public_hearing
 
-    monkeypatch.setattr(fees_and_renewals, "is_module_enabled", lambda name: module_on or name != "agendas")
+    monkeypatch.setattr(public_hearing, "is_module_enabled", lambda name: module_on or name != "agendas")
     permit = make_permit(admin_client, applicant_client)
     planner = sign_up(api_app, "non_admin_staff", "permits.manage", *permissions)
     before = sql("SELECT count(*) FROM agenda_items")[0]

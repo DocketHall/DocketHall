@@ -49,7 +49,7 @@ _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 from .contractors import _CONTRACTOR_COLS, _row_to_contractor
 from .loading import _compute_statutory_clock
 from .fees import compute_permit_ledger_cents
-from ..pdf_ua import esc, kv_table_html, qr_img_html, render_pdf_ua
+from ..pdf.ua import esc, kv_table_html, qr_img_html, render_pdf_ua
 from .. import rate_limit, tenancy
 
 router = APIRouter()

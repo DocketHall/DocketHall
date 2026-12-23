@@ -20,9 +20,6 @@ from __future__ import annotations
 
 from fastapi import HTTPException
 
-from ..ai_tools_ext import (
-    execute_ext_tool,
-)
 from ..auth.config import is_demo_mode
 from ..db import pool
 from ..external_search import search_external_websites
@@ -33,14 +30,25 @@ from .tool_helpers import (
     _check_tool_access,
 )
 
-from .exec_agendas_cms import add_agenda_item_attachment_tool, execute_agendas_cms_tool
-from .exec_ops_permits import execute_ops_permits_tool, read_permit_document_tool
-from .exec_search_records import execute_search_records_tool, read_record_file_tool
 from .proposals import with_defaults
 from .rest_actions import REST_ACTIONS, run_rest_action
 from .. import audit
 from ..docs import search_guides
-from ..ai_tools_ext.exec_civic import delete_agenda_item_tool
+from ..tool_call import ToolCall, ToolHandler, ToolResult, dispatch
+from . import (
+    admin_tools,
+    agenda_tools,
+    billing_tools,
+    calendar_tools,
+    codification_tools,
+    complaint_tools,
+    permit_tools,
+    records_tools,
+    website_tools,
+)
+from .agenda_tools import add_agenda_item_attachment_tool, delete_agenda_item_tool
+from .permit_tools import read_permit_document_tool
+from .records_tools import read_record_file_tool
 
 _SELF_AUDITED_TOOLS = {
     "create_form",
@@ -77,6 +85,29 @@ _ENTITY_ID_KEYS = (
     ("album_id", "photo_albums"),
     ("id", "ai_tool"),
 )
+
+
+# Every tool that runs inside one database transaction, gathered from the subject files.
+_TABLE_TOOLS: dict[str, ToolHandler] = {
+    name: handler
+    for module in (
+        admin_tools,
+        agenda_tools,
+        billing_tools,
+        calendar_tools,
+        codification_tools,
+        complaint_tools,
+        permit_tools,
+        records_tools,
+        website_tools,
+    )
+    for name, handler in module.TOOLS.items()
+}
+
+
+def run_table_tool(conn, name: str, args: dict, user: dict, username: str) -> ToolResult | None:
+    """Run a table tool in the caller's transaction, or return None when there is no such tool."""
+    return dispatch(_TABLE_TOOLS, ToolCall(conn, name, args, user, username))
 
 
 def _record_ai_tool_audit(conn, name: str, result_obj: dict, action_card: dict | None, username: str) -> None:
@@ -132,18 +163,9 @@ def _execute_tool(name: str, args: dict, user: dict) -> tuple[dict, dict | None]
 def _execute_in_transaction(name: str, args: dict, user: dict) -> tuple[dict, dict | None]:
     username = user["username"]
     with pool.connection() as conn, conn.transaction():
-        for handler in (
-            execute_agendas_cms_tool,
-            execute_ops_permits_tool,
-            execute_search_records_tool,
-        ):
-            res = handler(conn, name, args, user, username)
-            if res is not None:
-                _record_ai_tool_audit(conn, name, res[0], res[1], username)
-                return res
-        ext_res = execute_ext_tool(conn, name, args, user)
-        if ext_res is not None:
-            _record_ai_tool_audit(conn, name, ext_res[0], ext_res[1], username)
-            return ext_res
+        res = run_table_tool(conn, name, args, user, username)
+        if res is not None:
+            _record_ai_tool_audit(conn, name, res[0], res[1], username)
+            return res
 
     return {"ok": False, "error": f"Unknown tool: {name}"}, None

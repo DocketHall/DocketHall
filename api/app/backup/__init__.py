@@ -18,16 +18,20 @@
 from fastapi import APIRouter
 
 from .archive import BACKUP_FORMAT, _build_backup_zip, _get_export_tables, router as archive_router
-from .offsite_and_demo import (
+from .demo import router as demo_router
+from .offsite import (
     router as offsite_router,
     run_retention_policies,
     run_scheduled_offsite_backup,
 )
+from .readiness import router as readiness_router
 from .storage_admin import router as storage_admin_router
 
 router = APIRouter()
 router.include_router(archive_router, prefix="/api/backup", tags=["backup"])
 router.include_router(offsite_router, prefix="/api/backup", tags=["backup"])
+router.include_router(readiness_router, prefix="/api/backup", tags=["backup"])
+router.include_router(demo_router, prefix="/api/backup", tags=["backup"])
 router.include_router(storage_admin_router, prefix="/api/backup", tags=["backup"])
 
 __all__ = [

@@ -1,0 +1,302 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Permit inspections and the inspection queue."""
+import json
+import os
+from fastapi import APIRouter, Depends, HTTPException, Request
+from psycopg import sql
+
+from ..audit import record_audit
+from ..auth.roles import has_permission
+from ..auth.config import require_not_demo_mode
+from ..auth.sessions import require_permission
+from ..db import pool
+from ..mail import send_direct_email
+from ..registry import is_feature_enabled
+from .notices import (
+    _notify_permit_staff,
+    _resolve_applicant_email,
+)
+from .loading import _check_permit_access, _get_permit_or_404
+from .workflow import _maybe_trigger_as_built_pending
+from .models import (
+    InspectionIn,
+    InspectionPatch,
+    _clean_checklist,
+    _default_checklist_for,
+)
+from .schema import INSPECTION_RESULTS
+
+router = APIRouter()
+
+
+# ------------------------------------------------------------------ inspections
+def _require_inspections_enabled() -> None:
+    if not is_feature_enabled("permits", "inspections"):
+        raise HTTPException(status_code=403, detail="Permit inspections are disabled in Modules -> City Permitting.")
+
+
+@router.get("/inspections/queue")
+def list_inspection_queue(
+    result: str = "scheduled",
+    inspector: str = "",
+    _: dict = Depends(require_permission("permits.manage")),
+):
+    if not (is_feature_enabled("permits", "inspections") or is_feature_enabled("permits", "field_inspector")):
+        raise HTTPException(status_code=403, detail="Permit inspections are disabled in Modules -> City Permitting.")
+    res_filter = result.strip().lower()
+    insp_filter = f"%{inspector.strip()}%"
+    with pool.connection() as conn:
+        rows = conn.execute(
+            "SELECT i.id, i.permit_id, p.permit_number, p.property_address, p.permit_type_name, "
+            "       i.inspection_type, i.scheduled_date, i.requested_window, i.inspector, "
+            "       i.result, i.notes, i.checklist, i.signature_data, i.signed_by, i.completed_at, i.created_at "
+            "FROM permit_inspections i "
+            "JOIN permits p ON p.id = i.permit_id "
+            "WHERE (%s = '' OR i.result = %s) "
+            "AND (%s = '%%' OR i.inspector ILIKE %s) "
+            "ORDER BY CASE WHEN i.scheduled_date = '' THEN 1 ELSE 0 END, i.scheduled_date ASC, i.id ASC",
+            (res_filter, res_filter, insp_filter, insp_filter),
+        ).fetchall()
+    return [
+        {
+            "id": r[0],
+            "permit_id": r[1],
+            "permit_number": r[2],
+            "property_address": r[3],
+            "permit_type_name": r[4],
+            "inspection_type": r[5],
+            "scheduled_date": r[6],
+            "requested_window": r[7] or "",
+            "inspector": r[8],
+            "result": r[9],
+            "notes": r[10],
+            "checklist": r[11] if isinstance(r[11], list) else [],
+            "signature_data": r[12] or "",
+            "signed_by": r[13] or "",
+            "completed_at": r[14].isoformat() if r[14] else None,
+            "created_at": r[15].isoformat() if r[15] else None,
+        }
+        for r in rows
+    ]
+
+
+_MAX_INSPECTIONS_PER_PERMIT = int(os.environ.get("MAX_INSPECTIONS_PER_PERMIT", "25"))
+
+
+@router.post("/{permit_id}/inspections", status_code=201)
+def add_inspection(
+    permit_id: int,
+    body: InspectionIn,
+    request: Request,
+    user: dict = Depends(require_permission("permits.submit", "permits.manage")),
+):
+    _require_inspections_enabled()
+    if not body.inspection_type.strip():
+        raise HTTPException(status_code=400, detail="Inspection type is required")
+    is_mgr = has_permission(user, "permits.manage")
+    result = body.result if (is_mgr and body.result in INSPECTION_RESULTS) else "scheduled"
+    checklist = _clean_checklist(body.checklist)
+    if not checklist:
+        checklist = _default_checklist_for(body.inspection_type)
+    with pool.connection() as conn, conn.transaction():
+        conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,))
+        permit = _get_permit_or_404(conn, permit_id)
+        _check_permit_access(permit, user)
+        if not is_mgr and permit["status"] not in ("approved", "issued"):
+            raise HTTPException(
+                status_code=400,
+                detail="Self-service inspection scheduling is available once a permit is Approved or Issued.",
+            )
+        if not is_mgr:
+            insp_row = conn.execute(
+                "SELECT COUNT(*) FROM permit_inspections WHERE permit_id = %s",
+                (permit_id,),
+            ).fetchone()
+            insp_count = insp_row[0] if insp_row else 0
+            if isinstance(insp_count, int) and insp_count >= _MAX_INSPECTIONS_PER_PERMIT:
+                raise HTTPException(
+                    status_code=429,
+                    detail=f"Maximum number of inspections per permit reached ({_MAX_INSPECTIONS_PER_PERMIT})",
+                )
+        applicant_email = _resolve_applicant_email(conn, permit)
+        comp_val = sql.SQL("now()") if result in ("passed", "failed", "partial") else sql.SQL("NULL")
+        conn.execute(
+            sql.SQL(
+                "INSERT INTO permit_inspections (permit_id, inspection_type, scheduled_date, requested_window, inspector, result, notes, checklist, completed_at) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s::jsonb, {})"
+            ).format(comp_val),
+            (
+                permit_id,
+                body.inspection_type.strip(),
+                body.scheduled_date.strip(),
+                body.requested_window.strip(),
+                body.inspector.strip() if is_mgr else "",
+                result,
+                body.notes.strip(),
+                json.dumps(checklist),
+            ),
+        )
+        conn.execute(
+            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+            "VALUES (%s, %s, %s, %s)",
+            (permit_id, "Inspection Scheduled" if result == "scheduled" else f"Inspection {result}", user["username"], body.inspection_type.strip()),
+        )
+        record_audit(user["username"], "permits.inspection_added", "permits", str(permit_id), f"{body.inspection_type.strip()} ({result})", conn=conn)
+        updated = _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
+        _notify_permit_staff(
+            "permits_activity",
+            updated,
+            "Inspection Scheduled" if result == "scheduled" else f"Inspection {result.title()}",
+            f"Type: {body.inspection_type.strip()}" + (f" ({body.scheduled_date.strip()})" if body.scheduled_date.strip() else ""),
+            user["username"],
+            request=request,
+            conn=conn,
+        )
+        if is_mgr and applicant_email:
+            send_direct_email(
+                [applicant_email],
+                f"[DocketHall] Inspection {result.title()} — Permit {permit['permit_number']}",
+                f"An inspection ({body.inspection_type.strip()}) for permit {permit['permit_number']} ({permit['property_address']}) is {result}"
+                + (f" for {body.scheduled_date.strip()}" if body.scheduled_date.strip() else "")
+                + ".",
+                link_path="/app#my-permits",
+                request=request,
+                conn=conn,
+            )
+    return updated
+
+
+@router.patch("/{permit_id}/inspections/{insp_id}")
+def update_inspection(
+    permit_id: int,
+    insp_id: int,
+    body: InspectionPatch,
+    request: Request,
+    user: dict = Depends(require_permission("permits.manage")),
+):
+    _require_inspections_enabled()
+    if body.result is not None and body.result not in INSPECTION_RESULTS:
+        raise HTTPException(status_code=400, detail="Invalid inspection result")
+    checklist_json = json.dumps(_clean_checklist(body.checklist)) if body.checklist is not None else None
+    with pool.connection() as conn, conn.transaction():
+        permit = _get_permit_or_404(conn, permit_id)
+        before = conn.execute(
+            "SELECT result, scheduled_date, requested_window FROM permit_inspections WHERE id = %s AND permit_id = %s FOR UPDATE",
+            (insp_id, permit_id),
+        ).fetchone()
+        applicant_email = _resolve_applicant_email(conn, permit)
+        comp_clause = sql.SQL("")
+        if body.result in ("passed", "failed", "partial"):
+            comp_clause = sql.SQL(", completed_at = COALESCE(completed_at, now())")
+        elif body.result in ("scheduled", "cancelled"):
+            comp_clause = sql.SQL(", completed_at = NULL")
+        row = conn.execute(
+            sql.SQL(
+                "UPDATE permit_inspections SET "
+                "scheduled_date = COALESCE(%s, scheduled_date), "
+                "requested_window = COALESCE(%s, requested_window), "
+                "inspector = COALESCE(%s, inspector), "
+                "result = COALESCE(%s, result), "
+                "notes = COALESCE(%s, notes), "
+                "checklist = COALESCE(%s::jsonb, checklist), "
+                "signature_data = COALESCE(%s, signature_data), "
+                "signed_by = COALESCE(%s, signed_by){} "
+                "WHERE id = %s AND permit_id = %s RETURNING inspection_type, result, scheduled_date, requested_window"
+            ).format(comp_clause),
+            (
+                body.scheduled_date.strip() if body.scheduled_date is not None else None,
+                body.requested_window.strip() if body.requested_window is not None else None,
+                body.inspector.strip() if body.inspector is not None else None,
+                body.result,
+                body.notes.strip() if body.notes is not None else None,
+                checklist_json,
+                body.signature_data if body.signature_data is not None else None,
+                body.signed_by.strip() if body.signed_by is not None else None,
+                insp_id,
+                permit_id,
+            ),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Inspection not found")
+        conn.execute(
+            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+            "VALUES (%s, 'Inspection Updated', %s, %s)",
+            (permit_id, user["username"], f"{row[0]} -> {row[1]}"),
+        )
+        record_audit(user["username"], "permits.inspection_updated", "permits", str(permit_id), f"{row[0]} -> {row[1]}", conn=conn)
+        if row[1] == "passed":
+            _maybe_trigger_as_built_pending(conn, permit_id)
+        updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+        _notify_permit_staff(
+            "permits_activity",
+            updated,
+            f"Inspection Updated ({row[1].title()})",
+            f"Type: {row[0]} -> {row[1]}",
+            user["username"],
+            request=request,
+            conn=conn,
+        )
+        # Checklist ticks and notes are saved many times per visit; email only when the outcome or time changes.
+        if applicant_email and before and tuple(before) != tuple(row[1:4]):
+            send_direct_email(
+                [applicant_email],
+                f"[DocketHall] Inspection Updated ({row[1].title()}) — Permit {permit['permit_number']}",
+                f"Inspection '{row[0]}' for permit {permit['permit_number']} ({permit['property_address']}) is now marked '{row[1]}'"
+                + (f" for {row[2]}" + (f" ({row[3]})" if row[3] else "") if row[1] == "scheduled" and row[2] else "")
+                + ".",
+                link_path="/app#my-permits",
+                request=request,
+                conn=conn,
+            )
+    return updated
+
+
+@router.delete("/{permit_id}/inspections/{insp_id}")
+def delete_inspection(
+    permit_id: int,
+    insp_id: int,
+    request: Request,
+    user: dict = Depends(require_permission("permits.manage")),
+):
+    require_not_demo_mode("Deleting permit inspections")
+    _require_inspections_enabled()
+    with pool.connection() as conn, conn.transaction():
+        row = conn.execute(
+            "DELETE FROM permit_inspections WHERE id = %s AND permit_id = %s RETURNING inspection_type",
+            (insp_id, permit_id),
+        ).fetchone()
+        if row:
+            record_audit(
+                user["username"],
+                "permits.inspection_deleted",
+                "permit_inspections",
+                insp_id,
+                f"Deleted inspection '{row[0]}' from permit #{permit_id}",
+                conn=conn,
+            )
+        updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+        if row:
+            _notify_permit_staff(
+                "permits_activity",
+                updated,
+                "Inspection Removed",
+                f"Type: {row[0]}",
+                user["username"],
+                request=request,
+                conn=conn,
+            )
+    return updated

@@ -39,7 +39,7 @@ from pypdf import PdfReader
 
 from ..agenda_pdf.office_html import NestedLists
 from ..agenda_pdf.packet_and_minutes import PDF_RENDERER_VERSION
-from ..pdf_ua import NO_DESCRIPTION_ALT, esc, is_placeholder_alt, render_pdf_ua
+from ..pdf.ua import NO_DESCRIPTION_ALT, esc, is_placeholder_alt, render_pdf_ua
 from ..agendas import _bucket, _remove_storage_objects, _storage
 from ..audit import record_audit
 from ..auth.sessions import current_user, require_permission

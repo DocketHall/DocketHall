@@ -76,7 +76,7 @@ class PlanningDataTests(unittest.TestCase):
         from app.forms import FormSubmitIn
         from app.integrations import ModuleNotificationsIn
         from app.permits.models import InspectionIn, PermitCreateIn, PermitTypeIn
-        from app.permits.workflow_and_inspections import PermitWatchersIn
+        from app.permits.workflow_routes import PermitWatchersIn
         from app.registry import ModuleToggleIn
 
         with self.assertRaises(ValidationError):
@@ -109,7 +109,7 @@ class PlanningDataTests(unittest.TestCase):
         from app.complaints.helpers import ComplaintCreateIn
         from app.directory import LocationIn
         from app.payments.late_fees import LateFeeIn
-        from app.permits.fees_and_renewals import FeeCalculateIn
+        from app.permits.fee_routes import FeeCalculateIn
         from app.permits.models import FeeEntryIn, ParcelIn
         from app.permits.reports import LedgerConfigIn
         from app.utilities.rates import UtilitySettingsIn

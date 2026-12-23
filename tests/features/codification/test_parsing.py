@@ -23,7 +23,7 @@ import shutil
 import sys
 import unittest
 
-import app.agendas  # noqa: F401, I001 - first, because app.pdf_remediate and app.agendas import each other
+import app.agendas  # noqa: F401, I001 - first, because app.pdf.remediate and app.agendas import each other
 from app.codification_parser import (
     clean_pdf_pages,
     count_subsections,

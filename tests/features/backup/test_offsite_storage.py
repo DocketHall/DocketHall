@@ -59,7 +59,7 @@ def network(monkeypatch):
 
 def test_the_checked_address_is_the_one_called(network):
     """The name may point somewhere else a moment after it was checked."""
-    from app.backup.offsite_and_demo import _get_offsite_s3_client
+    from app.backup.offsite import _get_offsite_s3_client
 
     network("93.184.216.34", "127.0.0.1")
     client, bucket, _ = _get_offsite_s3_client(OUTSIDE, SECRET)
@@ -69,7 +69,7 @@ def test_the_checked_address_is_the_one_called(network):
 
 
 def test_an_address_that_became_private_is_refused_at_the_next_backup(network):
-    from app.backup.offsite_and_demo import _get_offsite_s3_client
+    from app.backup.offsite import _get_offsite_s3_client
 
     network("10.0.0.5")
     with pytest.raises(ValueError, match="non-public"):
@@ -78,7 +78,7 @@ def test_an_address_that_became_private_is_refused_at_the_next_backup(network):
 
 
 def test_the_storage_key_stays_encrypted_and_usable(admin_client, monkeypatch):
-    from app.backup import offsite_and_demo as offsite
+    from app.backup import offsite
     from app.db import pool
 
     def check():
