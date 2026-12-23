@@ -26,6 +26,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from security_guard import read_nginx_config
+
 from tests.support.paths import REPO, stylesheet
 
 ROOT = REPO
@@ -50,8 +52,8 @@ def _rule_offset(css: str, selector: str) -> float:
 
 class DeploymentTests(unittest.TestCase):
     def test_nginx_hardening(self):
-        prod = (ROOT / "web" / "nginx.conf").read_text(encoding="utf-8")
-        demo = (ROOT / "web" / "nginx.demo.conf").read_text(encoding="utf-8")
+        prod = read_nginx_config("web/nginx.conf")
+        demo = read_nginx_config("web/nginx.demo.conf")
         headers = (ROOT / "web" / "security_headers.conf").read_text(encoding="utf-8")
 
         # Global client_max_body_size is 10m, raised only on backup/upload routes
@@ -121,7 +123,7 @@ class DeploymentTests(unittest.TestCase):
         self.assertNotIn("10.0.0.0/8", stack)
 
     def test_nginx_conf_hardening(self) -> None:
-        conf = (ROOT / "web" / "nginx.conf").read_text(encoding="utf-8")
+        conf = read_nginx_config("web/nginx.conf")
         self.assertIn("server_tokens off;", conf)
         self.assertNotIn("172.16.0.0/12", conf)
         self.assertNotIn("10.0.0.0/8", conf)
@@ -220,7 +222,7 @@ class DeploymentTests(unittest.TestCase):
         self.assertIn("TRUSTED_PROXIES: \"${TRUSTED_PROXIES:-127.0.0.1,${FRONTEND_SUBNET:-10.240.0.0/24}}\"", stack)
         self.assertIn("secrets_encryption_key", stack)
 
-        nginx = (ROOT / "web" / "nginx.conf").read_text(encoding="utf-8")
+        nginx = read_nginx_config("web/nginx.conf")
         self.assertIn("set_real_ip_from <LB_IP_OR_CIDR>", nginx)
 
     def test_supply_chain_alignment_and_gpg_passphrase_file(self) -> None:
@@ -471,7 +473,7 @@ class DeploymentTests(unittest.TestCase):
     def test_public_document_archive_reaches_the_api(self):
         for conf in ("nginx.conf", "nginx.demo.conf"):
             with self.subTest(conf=conf):
-                text = (WEB / conf).read_text(encoding="utf-8")
+                text = read_nginx_config(f"web/{conf}")
                 self.assertRegex(text, r"location (~ \^/api/\([^)]*\bpdf\b[^)]*\)/|/api/) \{")
 
     def test_sticky_panels_clear_the_workspace_header(self):
@@ -489,13 +491,9 @@ class DeploymentTests(unittest.TestCase):
 
 class Deployment2Tests(unittest.TestCase):
     def _read(self, rel_path: str) -> str:
-        text = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
-        if "include /etc/nginx/nginx_rate_limits.conf;" in text:
-            text = text.replace(
-                "include /etc/nginx/nginx_rate_limits.conf;",
-                (REPO_ROOT / "web" / "nginx_rate_limits.conf").read_text(encoding="utf-8"),
-            )
-        return text
+        if rel_path in ("web/nginx.conf", "web/nginx.demo.conf"):
+            return read_nginx_config(rel_path)
+        return (REPO_ROOT / rel_path).read_text(encoding="utf-8")
 
     def test_nginx_rate_limits_and_crawler_tenant_header_scrubbing(self):
         """nginx.conf must scrub X-Tenant-Slug on crawler rewrites and rate-limit public routes."""
@@ -650,6 +648,6 @@ class Deployment3Tests(unittest.TestCase):
 
 
 def test_nginx_limits_the_size_of_stripe_webhooks():
-    conf = (REPO / "web" / "nginx.conf").read_text(encoding="utf-8")
+    conf = read_nginx_config("web/nginx.conf")
     block = conf.split("location = /api/payments/webhook", 1)[1].split("}", 1)[0]
     assert "client_max_body_size 1m;" in block
