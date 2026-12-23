@@ -18,5 +18,9 @@ export function componentSources() {
   return walk(SRC).map((full) => ({ rel: relative(WEB_ROOT, full), text: readFileSync(full, 'utf8') }));
 }
 
-/** A file under web/, such as 'app.css', as text. */
+/** A file under web/, such as 'app.html', as text. */
 export const readWebFile = (path) => readFileSync(join(WEB_ROOT, path), 'utf8');
+
+/** app.css with the files it imports put in place, in cascade order. */
+export const readStylesheet = () =>
+  readWebFile('app.css').replace(/^@import '\.\/([^']+)';$/gm, (_, path) => readWebFile(path));

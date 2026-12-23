@@ -1,0 +1,47 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/* Shared layout & spacing utilities */
+.flex { display: flex; }
+.inline-flex { display: inline-flex; }
+.flex-wrap { flex-wrap: wrap; }
+.items-center { align-items: center; }
+.justify-between { justify-content: space-between; }
+.grid-gap-sm { display: grid; gap: .5rem; }
+.grid-gap-md { display: grid; gap: .75rem; }
+.gap-xs { gap: .35rem; }
+.gap-sm { gap: .5rem; }
+.gap-md { gap: .75rem; }
+.mt-0 { margin-top: 0; }
+.mt-sm { margin-top: .5rem; }
+.mt-md { margin-top: .75rem; }
+.mb-0 { margin-bottom: 0; }
+.mb-sm { margin-bottom: .5rem; }
+.mb-md { margin-bottom: .75rem; }
+.mb-lg { margin-bottom: 1rem; }
+.text-xs { font-size: .78rem; }
+.text-sm { font-size: .85rem; }
+.font-semibold { font-weight: 600; }
+.w-auto { width: auto; }
+.w-full { width: 100%; }
+.border-collapse { width: 100%; border-collapse: collapse; }
+.subtle-box {
+  padding: .75rem;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+}

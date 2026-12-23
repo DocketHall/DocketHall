@@ -16,11 +16,11 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { readWebFile } from '../sourceFiles.js';
+import { readStylesheet } from '../sourceFiles.js';
 
 describe('accessibility rules for app.css', () => {
   it('keeps focus, motion, contrast and stacking rules', () => {
-    const css = readWebFile('app.css');
+    const css = readStylesheet();
     expect(css).toContain('prefers-reduced-motion');
     expect(css).toContain('forced-colors: active');
     expect(css).toContain('scroll-padding-top');
@@ -41,7 +41,7 @@ describe('accessibility rules for app.css', () => {
   });
 
   it('keeps the text of phone header buttons for assistive technology', () => {
-    const css = readWebFile('app.css');
+    const css = readStylesheet();
     expect(css).toMatch(/header \.hdr-label[^{]*\{[^}]*clip-path: inset\(50%\)/);
     expect(css).not.toMatch(/\.hdr-label[^{]*\{[^}]*display: none/);
   });

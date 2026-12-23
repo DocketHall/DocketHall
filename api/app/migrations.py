@@ -73,6 +73,21 @@ CREATE TABLE IF NOT EXISTS core_outbox (
 CREATE INDEX IF NOT EXISTS core_outbox_due_idx ON core_outbox (next_attempt_at, id) WHERE status = 'pending';
 """,
     ),
+    Migration(
+        version="0004",
+        name="late_fee_percent_exact",
+        up="ALTER TABLE billing_automation_settings ALTER COLUMN percent_fee TYPE NUMERIC USING percent_fee::numeric;",
+    ),
+    Migration(
+        version="0005",
+        name="renewal_and_spot_order_indexes",
+        # Looked up by the renewal check (permits/workflow_and_inspections.py) and the
+        # order list and period edits (spots_routes.py).
+        up="""
+CREATE INDEX IF NOT EXISTS permits_renewed_from_idx ON permits (renewed_from_id) WHERE renewed_from_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS spot_orders_period_idx ON spot_orders (period_id);
+""",
+    ),
 )
 
 

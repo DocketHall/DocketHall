@@ -15,6 +15,18 @@
 
 """Where things are, whatever folder a test lives in."""
 
+import re
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+
+
+def stylesheet() -> str:
+    """web/app.css with the files it imports put in place, in cascade order."""
+    web = REPO / "web"
+    return re.sub(
+        r"^@import '\./([^']+)';$",
+        lambda m: (web / m.group(1)).read_text(encoding="utf-8"),
+        (web / "app.css").read_text(encoding="utf-8"),
+        flags=re.MULTILINE,
+    )

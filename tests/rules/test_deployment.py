@@ -26,7 +26,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tests.support.paths import REPO
+from tests.support.paths import REPO, stylesheet
 
 ROOT = REPO
 
@@ -475,14 +475,14 @@ class DeploymentTests(unittest.TestCase):
                 self.assertRegex(text, r"location (~ \^/api/\([^)]*\bpdf\b[^)]*\)/|/api/) \{")
 
     def test_sticky_panels_clear_the_workspace_header(self):
-        css = (WEB / "app.css").read_text(encoding="utf-8")
+        css = stylesheet()
         header = float(re.search(r"scroll-padding-top:\s*([\d.]+)rem", css).group(1))
         for selector in (".code-lib-bulk-bar", ".permit-summary-card"):
             with self.subTest(selector=selector):
                 self.assertGreaterEqual(_rule_offset(css, selector), header)
 
     def test_body_is_not_a_scroll_container(self):
-        css = (WEB / "app.css").read_text(encoding="utf-8")
+        css = stylesheet()
         body = re.search(r"\nbody \{([^}]*)\}", css).group(1)
         self.assertNotRegex(body, r"overflow(-x)?:\s*(hidden|auto|scroll)")
 
