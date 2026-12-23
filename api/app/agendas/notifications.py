@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from ..notification_items import snippet
 from ..rows import Cursor
+from .packet_queue import MAX_ATTEMPTS
 
 
 def council_proposal_items(cur: Cursor) -> list[dict]:
@@ -47,6 +48,28 @@ def council_proposal_items(cur: Cursor) -> list[dict]:
             "created_at": created_at.isoformat() if created_at else "",
         })
     return items
+
+
+def missing_packet_items(cur: Cursor) -> list[dict]:
+    """Published agendas whose packet could not be made after several tries."""
+    cur.execute(
+        "SELECT q.agenda_id, q.queued_at, a.title FROM agenda_packet_queue q JOIN agendas a ON a.id = q.agenda_id "
+        "WHERE q.attempts >= %s AND q.next_attempt_at <= now() ORDER BY q.queued_at DESC LIMIT 20",
+        (MAX_ATTEMPTS,),
+    )
+    return [
+        {
+            "key": f"agenda-packet-{r['agenda_id']}",
+            "category": "agendas",
+            "badge": "Packet Not Made",
+            "severity": "action",
+            "title": r["title"] or f"Agenda #{r['agenda_id']}",
+            "detail": "The packet PDF could not be made. It may be too large: attach long reports and photos as PDF files.",
+            "route": f"#agendas/{r['agenda_id']}",
+            "created_at": r["queued_at"].isoformat(),
+        }
+        for r in cur.fetchall()
+    ]
 
 
 def public_comment_items(cur: Cursor) -> list[dict]:

@@ -32,7 +32,7 @@ from .captions import router as captions_router
 from .comments import router as comments_router
 from .live_meeting import router as live_meeting_router
 from .minutes import router as minutes_router
-from .packets import document_router as document_compliance_router, router as packets_router
+from .packets import document_router as document_compliance_router, make_waiting_packets, router as packets_router
 from .public_agenda import router as public_agenda_router
 from .preferences import router as preferences_router
 from .routes import (
