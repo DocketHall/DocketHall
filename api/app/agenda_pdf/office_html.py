@@ -28,6 +28,7 @@ from collections.abc import Callable
 
 from defusedxml import ElementTree as ET
 
+from ..pdf.lists import MAX_LIST_DEPTH, NestedLists
 from ..pdf.ua import is_placeholder_alt
 
 logger = logging.getLogger(__name__)
@@ -41,7 +42,6 @@ _MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
 _V = "{urn:schemas-microsoft-com:vml}"
 
 _MAX_IMAGES = 100
-_MAX_LIST_DEPTH = 9
 _MAX_SPAN = 100
 _MAX_ALT_CHARS = 1000
 _MAX_URL_CHARS = 2000
@@ -216,36 +216,6 @@ def _format_number(number: int, fmt: str) -> str:
     return str(number)
 
 
-class NestedLists:
-    """Nested <ul>/<ol> built from a flat run of (depth, kind, html) entries."""
-
-    def __init__(self, out: list[str]) -> None:
-        self.out = out
-        self.stack: list[tuple[int, str]] = []
-
-    def add(self, depth: int, kind: str, content: str) -> None:
-        depth = min(depth, _MAX_LIST_DEPTH)
-        while self.stack and self.stack[-1][0] > depth:
-            self._pop()
-        if self.stack and self.stack[-1][0] == depth:
-            if self.stack[-1][1] != kind:
-                self._pop()
-            else:
-                self.out.append("</li>")
-        if not self.stack or self.stack[-1][0] < depth:
-            style = ' style="list-style-type:none"' if kind == "ol" else ""
-            self.out.append(f"<{kind}{style}>")
-            self.stack.append((depth, kind))
-        self.out.append(f"<li>{content}")
-
-    def _pop(self) -> None:
-        self.out.append(f"</li></{self.stack.pop()[1]}>")
-
-    def close(self) -> None:
-        while self.stack:
-            self._pop()
-
-
 def _table_rows(el, budget: Budget):
     """This table's rows, including those inside content controls, but not rows of nested tables."""
     for child in el:
@@ -362,7 +332,7 @@ class _Docx:
                 continue
             level_el, num_el = num_pr.find(f"{_W}ilvl"), num_pr.find(f"{_W}numId")
             if level_el is not None:
-                ilvl = max(0, min(int(level_el.get(f"{_W}val") or 0), _MAX_LIST_DEPTH))
+                ilvl = max(0, min(int(level_el.get(f"{_W}val") or 0), MAX_LIST_DEPTH))
             if num_el is not None:
                 num_id = num_el.get(f"{_W}val")
                 break
