@@ -16,6 +16,7 @@
 
 import pytest
 
+from tests.support.modules import leave_out, switch_off
 from tests.support.payments import make_permit, ok, sql
 from tests.support.permits import sign_up
 
@@ -24,17 +25,16 @@ def push(client, permit):
     return client.post(f"/api/permits/{permit['id']}/push-to-agenda")
 
 
-@pytest.mark.parametrize(("module_on", "permissions", "status"), [
-    (True, ["agendas.manage"], 200), (True, [], 403), (False, ["agendas.manage"], 404),
+@pytest.mark.parametrize(("take_away", "permissions", "status"), [
+    (None, ["agendas.manage"], 200), (None, [], 403), (switch_off, ["agendas.manage"], 404), (leave_out, ["agendas.manage"], 404),
 ])
 def test_a_permit_goes_to_the_agenda_only_with_agenda_access(
-    admin_client, applicant_client, api_app, monkeypatch, module_on, permissions, status
+    admin_client, applicant_client, api_app, monkeypatch, take_away, permissions, status
 ):
-    from app.permits import public_hearing
-
-    monkeypatch.setattr(public_hearing, "is_module_enabled", lambda name: module_on or name != "agendas")
     permit = make_permit(admin_client, applicant_client)
     planner = sign_up(api_app, "non_admin_staff", "permits.manage", *permissions)
+    if take_away:
+        take_away(monkeypatch, "agendas")
     before = sql("SELECT count(*) FROM agenda_items")[0]
     ok(push(planner, permit), status)
     assert sql("SELECT count(*) FROM agenda_items")[0] - before == int(status == 200)

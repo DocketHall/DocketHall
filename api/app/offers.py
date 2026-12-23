@@ -22,6 +22,7 @@ made of and the types they take. The module that offers it lists one in ``CivicM
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import NamedTuple, Protocol
 
@@ -92,3 +93,19 @@ class RecordsArchive(Offer):
 
     # Returns the new record's ID.
     archive: ArchiveRecord
+
+
+class BacklogItem(NamedTuple):
+    title: str
+    description: str
+    section: str
+    target_body: str
+    target_date: str | None
+
+
+@dataclass(frozen=True)
+class AgendaBacklog(Offer):
+    """Asking for something to be put on a meeting's agenda."""
+
+    # Adds an item that is on no agenda yet, and returns its ID.
+    add: Callable[[Conn, BacklogItem], int]

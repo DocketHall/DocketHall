@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from psycopg.types.json import Jsonb
 
+from ..offers import AgendaBacklog, BacklogItem
 from ..writes import NOW, insert_row, update_row
 from ..rows import Conn, Row, returned_row
 from .helpers import _COUNCIL_FINALIZED_WHERE
@@ -212,6 +213,13 @@ def next_backlog_position(conn: Conn) -> int:
 def add_backlog_item(conn: Conn, values: dict) -> int:
     """Add an item at the end of the backlog, on no agenda."""
     return insert_item(conn, {**values, "agenda_id": None, "position": next_backlog_position(conn)})
+
+
+def _add_offered_item(conn: Conn, item: BacklogItem) -> int:
+    return add_backlog_item(conn, item._asdict())
+
+
+AGENDA_BACKLOG = AgendaBacklog(add=_add_offered_item)
 
 
 def lock_item_object_keys(conn: Conn, item_id: int) -> list[str]:
