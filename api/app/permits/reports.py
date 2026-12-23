@@ -37,7 +37,6 @@ from ..civic_time import city_now, city_timezone
 from ..csv_utils import safe_csv_writer
 from ..db import pool
 from ..site_settings.queries import load_city_title
-from ..registry import is_module_enabled
 
 MAX_PERMIT_DOC_BYTES = env_settings.max_permit_doc_bytes
 logger = logging.getLogger(__name__)
@@ -54,14 +53,14 @@ router = APIRouter()
 
 @router.get("/reports/summary")
 def get_operational_report(user: dict = Depends(require_permission("permits.manage"))):
-    can_ce = is_module_enabled("complaints") and has_permission(user, "complaints.manage")
+    can_ce = has_permission(user, "complaints.manage")
     with pool.connection() as conn:
         return build_operational_report(conn, include_code_enforcement=can_ce)
 
 
 @router.get("/reports/summary.csv")
 def export_operational_report_csv(user: dict = Depends(require_permission("permits.manage"))):
-    can_ce = is_module_enabled("complaints") and has_permission(user, "complaints.manage")
+    can_ce = has_permission(user, "complaints.manage")
     with pool.connection() as conn:
         rep = build_operational_report(conn, include_code_enforcement=can_ce)
     buf = io.StringIO()

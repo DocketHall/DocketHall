@@ -24,7 +24,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from typing import NamedTuple, Protocol
 
 from .rows import Conn, Row
@@ -80,6 +80,39 @@ class CodeCitations(Offer):
     sections: Callable[[Conn, list[int]], dict[int, CitedSection]]
     # The number and title of each section the public may see, in the order of the code.
     published: Callable[[Conn], list[tuple[str, str]]]
+
+
+class CodeCase(NamedTuple):
+    id: int
+    complaint_number: str
+    subject_property_address: str
+    ordinance_section: str
+    status: str
+    enforcement_stage: str
+    nov_compliance_deadline: str
+    reinspection_date: str
+    citation_amount_cents: int | None
+    conduct_description: str
+    created_at: datetime
+
+
+class CaseTotals(NamedTuple):
+    total: int
+    open: int
+    # Open cases whose compliance deadline or reinspection is before today.
+    overdue: int
+
+
+@dataclass(frozen=True)
+class CodeCases(Offer):
+    """Code enforcement cases about a property. They may be private: check ``complaints.manage`` first."""
+
+    # Those whose address matches a regular expression, whatever its capitals, newest first.
+    at_address: Callable[[Conn, str], list[CodeCase]]
+    # Takes today's date in the city.
+    totals: Callable[[Conn, date], CaseTotals]
+    # How many are open at each address, in small letters.
+    open_by_address: Callable[[Conn], dict[str, int]]
 
 
 class ArchivedFile(NamedTuple):

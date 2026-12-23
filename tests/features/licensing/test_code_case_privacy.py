@@ -21,24 +21,24 @@ import io
 
 import pytest
 
+from tests.support.modules import leave_out, switch_off
 from tests.support.payments import ok, sql, uid
 from tests.support.permits import catch_mail, sign_up
 
 
-@pytest.mark.parametrize(("module_on", "permissions", "sees_it"), [
-    (True, ["complaints.manage"], True), (True, [], False), (False, ["complaints.manage"], False),
+@pytest.mark.parametrize(("take_away", "permissions", "sees_it"), [
+    (None, ["complaints.manage"], True), (None, [], False),
+    (switch_off, ["complaints.manage"], False), (leave_out, ["complaints.manage"], False),
 ])
-def test_code_cases_in_permit_screens(admin_client, api_app, monkeypatch, module_on, permissions, sees_it):
-    from app.permits import compliance, reports
-
+def test_code_cases_in_permit_screens(admin_client, api_app, monkeypatch, take_away, permissions, sees_it):
     address = f"{uid()} Main St"
     ok(admin_client.post("/api/permits/parcels", json={"parcel_id": f"P-{uid()}", "address": address}), 201)
     sql("INSERT INTO complaints (complaint_number, subject_property_address, status, reinspection_date) VALUES (%s, %s, 'submitted', '2020-01-01')",
         f"C-{uid()}", address)
-    for module in (compliance, reports):
-        monkeypatch.setattr(module, "is_module_enabled", lambda name: module_on or name != "complaints")
     mail = catch_mail(monkeypatch)
     staff = sign_up(api_app, "non_admin_staff", "permits.manage", *permissions)
+    if take_away:
+        take_away(monkeypatch, "complaints")
 
     def get(path, **params):
         return staff.get(f"/api/permits/{path}", params=params)

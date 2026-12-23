@@ -35,7 +35,8 @@ from ..auth.sessions import require_permission
 from ..db import pool
 from ..rows import Conn, Row, returned_row
 from ..mail import send_direct_email, send_notification_email
-from ..registry import is_feature_enabled, is_module_enabled
+from ..offers import CodeCases
+from ..registry import find_offer, is_feature_enabled, is_module_enabled
 from .models import (
     COMPLIANCE_PROGRAM_STATUSES,
     COMPLIANCE_RESULTS,
@@ -435,28 +436,22 @@ def get_property_profile(  # noqa: C901
         ).fetchall() if comp_clauses and is_feature_enabled("licensing", "compliance_programs") else []
 
         code_cases: list[dict] = []
-        if eff_addr_re and is_module_enabled("complaints") and has_permission(user, "complaints.manage"):
+        cases = find_offer(CodeCases) if eff_addr_re and has_permission(user, "complaints.manage") else None
+        if cases:
             try:
-                ce_rows = conn.execute(
-                    "SELECT id, complaint_number, subject_property_address, ordinance_section, "
-                    "       status, enforcement_stage, nov_compliance_deadline, reinspection_date, "
-                    "       citation_amount_cents, conduct_description, created_at "
-                    "FROM complaints WHERE subject_property_address ~* %s ORDER BY id DESC",
-                    (eff_addr_re,),
-                ).fetchall()
-                for cr in ce_rows:
+                for case in cases.at_address(conn, eff_addr_re):
                     code_cases.append({
-                        "id": cr["id"],
-                        "complaint_number": cr["complaint_number"],
-                        "subject_property_address": cr["subject_property_address"],
-                        "ordinance_section": cr["ordinance_section"],
-                        "status": cr["status"],
-                        "enforcement_stage": cr["enforcement_stage"] or "intake",
-                        "nov_compliance_deadline": cr["nov_compliance_deadline"] or "",
-                        "reinspection_date": cr["reinspection_date"] or "",
-                        "citation_amount": format_cents(cr["citation_amount_cents"]),
-                        "conduct_description": cr["conduct_description"] or "",
-                        "created_at": cr["created_at"].isoformat() if cr["created_at"] else None,
+                        "id": case.id,
+                        "complaint_number": case.complaint_number,
+                        "subject_property_address": case.subject_property_address,
+                        "ordinance_section": case.ordinance_section,
+                        "status": case.status,
+                        "enforcement_stage": case.enforcement_stage or "intake",
+                        "nov_compliance_deadline": case.nov_compliance_deadline,
+                        "reinspection_date": case.reinspection_date,
+                        "citation_amount": format_cents(case.citation_amount_cents),
+                        "conduct_description": case.conduct_description,
+                        "created_at": case.created_at.isoformat(),
                     })
             except Exception:
                 logger.warning("Could not read related complaints", exc_info=True)
@@ -658,7 +653,7 @@ def send_compliance_program_reminders(
     return {"sent_count": len(sent), "skipped_count": skipped, "recipients": sent}
 
 
-def build_operational_report(conn: Conn, *, include_code_enforcement: bool | None = None) -> dict:  # noqa: C901, PLR0912, PLR0915
+def build_operational_report(conn: Conn, *, include_code_enforcement: bool = True) -> dict:  # noqa: C901, PLR0912, PLR0915
     p_rows = conn.execute(
         "SELECT id, status, permit_type_name, estimated_value, created_at, issued_at, planning_data "
         "FROM permits ORDER BY id ASC"
@@ -718,20 +713,10 @@ def build_operational_report(conn: Conn, *, include_code_enforcement: bool | Non
     comps = [_row_to_comp_program(r, today) for r in comp_rows]
 
     code_enf = {"total": 0, "open": 0, "overdue": 0}
-    if include_code_enforcement is None:
-        include_code_enforcement = is_module_enabled("complaints")
-    if include_code_enforcement:
+    cases = find_offer(CodeCases) if include_code_enforcement else None
+    if cases:
         try:
-            today_s = today.isoformat()
-            ce_rows = conn.execute(
-                "SELECT status, nov_compliance_deadline, reinspection_date FROM complaints"
-            ).fetchall()
-            code_enf["total"] = len(ce_rows)
-            for cr in ce_rows:
-                if cr["status"] not in ("resolved", "dismissed"):
-                    code_enf["open"] += 1
-                    if (cr["nov_compliance_deadline"] and cr["nov_compliance_deadline"] < today_s) or (cr["reinspection_date"] and cr["reinspection_date"] < today_s):
-                        code_enf["overdue"] += 1
+            code_enf = cases.totals(conn, today)._asdict()
         except Exception:
             logger.debug("Code enforcement summary skipped in operational report", exc_info=True)
 
@@ -774,7 +759,7 @@ def build_operational_report(conn: Conn, *, include_code_enforcement: bool | Non
 def run_daily_compliance_digest(
     request: Request | None = None,
     *,
-    include_code_enforcement: bool | None = None,
+    include_code_enforcement: bool = True,
 ) -> dict:
     if is_demo_mode() or not is_module_enabled("permits"):
         return {"sent": False, "items": 0}
@@ -816,7 +801,7 @@ def trigger_daily_digest(
                 status_code=429,
                 detail="Daily compliance digest was recently sent. Please wait a few minutes before retrying.",
             )
-    can_ce = is_module_enabled("complaints") and has_permission(user, "complaints.manage")
+    can_ce = has_permission(user, "complaints.manage")
     res = run_daily_compliance_digest(request=request, include_code_enforcement=can_ce)
     record_audit(user["username"], "permits.daily_digest", "permits", "digest", f"Sent={res['sent']}, items={res['items']}")
     return res
@@ -837,11 +822,10 @@ def get_parcels_map(user: dict = Depends(require_permission("permits.manage"))):
             if pr["property_address"]:
                 p_counts[pr["property_address"].lower()] = p_counts.get(pr["property_address"].lower(), 0) + 1
         ce_counts: dict[str, int] = {}
-        if is_module_enabled("complaints") and has_permission(user, "complaints.manage"):
+        cases = find_offer(CodeCases) if has_permission(user, "complaints.manage") else None
+        if cases:
             try:
-                for cr in conn.execute("SELECT subject_property_address FROM complaints WHERE status NOT IN ('resolved','dismissed')").fetchall():
-                    if cr["subject_property_address"]:
-                        ce_counts[cr["subject_property_address"].lower()] = ce_counts.get(cr["subject_property_address"].lower(), 0) + 1
+                ce_counts = cases.open_by_address(conn)
             except Exception:
                 logger.warning("Could not count open complaints by address", exc_info=True)
     out = []
