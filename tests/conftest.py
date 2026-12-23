@@ -21,6 +21,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.support.connections import nested, watch_connections
 from tests.support.database import create_worker_database
 
 
@@ -74,6 +75,7 @@ def api_app(test_storage_dir):
     os.environ.setdefault("DAILY_DIGEST_ENABLED", "false")
     from app.main import app  # noqa: WPS433
 
+    watch_connections()
     return app
 
 
@@ -103,6 +105,14 @@ def _baseline(api_client):
     yield baseline
     # So a run on the same database later does not take the last test's rows for the installed state.
     baseline.restore()
+
+
+@pytest.fixture(autouse=True)
+def _one_connection_at_a_time():
+    """Requests that hold one database connection and wait for another stop each other when many come at once."""
+    nested.clear()
+    yield
+    assert not nested, "Pass the connection on, or use pool.reading() for a short read:\n" + "\n".join(nested)
 
 
 _started = None

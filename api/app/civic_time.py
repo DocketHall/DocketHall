@@ -43,7 +43,7 @@ def city_timezone(conn: Conn | Cursor | None = None) -> ZoneInfo:
     if conn is not None:
         row = conn.execute(query).fetchone()
     else:
-        with pool.connection() as own:
+        with pool.reading() as own:
             row = own.execute(query).fetchone()
     for name in ((row[0] if row else ""), env_settings.city_timezone):
         if is_valid_timezone(name):

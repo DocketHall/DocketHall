@@ -188,7 +188,7 @@ def _expire_program_holds(conn: Conn, program_id: int, capacity: int) -> list[tu
     ).fetchall()
     for r in expired:
         reg_id, reg_num = r["id"], r["registration_number"]
-        record_audit("system", "calendar.registration_expire", "program_registrations", str(reg_id), f"Released unconfirmed registration {reg_num}")
+        record_audit("system", "calendar.registration_expire", "program_registrations", str(reg_id), f"Released unconfirmed registration {reg_num}", conn=conn)
     return _promote_waitlist(conn, program_id, capacity) if expired else []
 
 

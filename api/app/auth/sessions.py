@@ -76,7 +76,7 @@ def current_user(request: Request) -> dict | None:
             "permissions": ["*"],
             "session_expires_at": exp_iso,
         }
-    with pool.connection() as conn:
+    with pool.reading() as conn:
         row = conn.execute(
             "SELECT u.id, u.username, u.role, u.permissions, u.email, u.is_default_password, u.email_verified, s.expires_at, "
             "COALESCE(u.first_name, '') AS first_name, COALESCE(u.last_name, '') AS last_name "

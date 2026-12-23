@@ -251,7 +251,7 @@ def _keep_settings_of(conn: Conn, old: str, new: str) -> None:
 
 def get_enabled_module_ids() -> list[str]:
     try:
-        with pool.connection() as conn:
+        with pool.reading() as conn:
             rows = conn.execute(
                 "SELECT module_id FROM core_modules WHERE enabled = TRUE"
             ).fetchall()
@@ -363,7 +363,7 @@ def require_module_enabled(module_id: str):
 def get_hidden_home_cards() -> set[str]:
     """Return the set of service card IDs hidden on the public home page."""
     try:
-        with pool.connection() as conn:
+        with pool.reading() as conn:
             cards = hidden_home_cards(conn)
         return {str(c).strip().lower() for c in cards if c and str(c).strip()}
     except PoolClosed:
@@ -398,7 +398,7 @@ def require_public_card_enabled(card_id: str):
 def get_all_module_features() -> dict[str, dict[str, bool]]:
     stored: dict[str, dict] = {}
     try:
-        with pool.connection() as conn:
+        with pool.reading() as conn:
             rows = conn.execute("SELECT module_id, features FROM core_modules").fetchall()
         for r in rows:
             mid, feats = r["module_id"], r["features"]
