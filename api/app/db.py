@@ -26,6 +26,8 @@ import psycopg
 from psycopg import sql
 from psycopg_pool import ConnectionPool
 
+from .rows import named_rows
+
 from .env import settings as env_settings
 from .tenant_state import get_current_tenant_schema
 
@@ -148,6 +150,7 @@ _raw_pool = ConnectionPool(
     max_size=env_settings.db_pool_max_size,
     timeout=env_settings.db_pool_timeout,
     open=False,
+    kwargs={"row_factory": named_rows},
 )
 
 
