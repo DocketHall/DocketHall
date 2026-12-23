@@ -67,7 +67,8 @@ def _named_on_the_web(ids):
     names = "|".join(sorted(ids))
     named = re.compile(rf"""(['"`])({names})\1|^\s*({names}):|/modules/({names})/""", re.MULTILINE)
     # The other folders of public/ are the features' own pages.
-    for path in [*WEB.glob("*.jsx"), *(WEB / "core").rglob("*.js*"), *(WEB / "public" / "home").rglob("*.js*")]:
+    shared = [WEB / "core", WEB / "admin", WEB / "public" / "home"]
+    for path in [*WEB.glob("*.jsx"), *(path for folder in shared for path in folder.rglob("*.js*"))]:
         if "__tests__" in path.parts:
             continue
         for match in named.finditer(path.read_text(encoding="utf-8")):

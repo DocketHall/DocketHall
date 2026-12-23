@@ -121,10 +121,11 @@ class AccessibilityTests(unittest.TestCase):
         self.assertEqual(unlabeled, [], "Unlabeled public form controls found:\n" + "\n".join(unlabeled))
 
     def test_core_and_module_form_controls_have_accessible_labels(self):
-        """Every <input>, <select>, and <textarea> in web/src/core/ and web/src/modules/ must be labeled."""
+        """Every <input>, <select>, and <textarea> in web/src/core/, admin/ and modules/ must be labeled."""
         wrappers = ("InlineEditable.jsx", "ParcelAutocompleteInput.jsx")
         unlabeled = (
             self._find_unlabeled_form_controls(SRC_DIR / "core", allow_prop_wrappers=wrappers)
+            + self._find_unlabeled_form_controls(SRC_DIR / "admin", allow_prop_wrappers=wrappers)
             + self._find_unlabeled_form_controls(SRC_DIR / "modules", allow_prop_wrappers=wrappers)
         )
         self.assertEqual(unlabeled, [], "Unlabeled core/module form controls found:\n" + "\n".join(unlabeled))

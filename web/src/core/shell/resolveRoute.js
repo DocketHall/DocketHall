@@ -16,55 +16,18 @@
  */
 
 import React from 'react';
-import { api, hasPermission } from '../api.js';
+import { hasPermission } from '../api.js';
 
-const UsersPage = React.lazy(() => import('../UsersPage.jsx'));
-const ModulesPage = React.lazy(() => import('../ModulesPage.jsx'));
-const IntegrationsPage = React.lazy(() => import('../IntegrationsPage.jsx'));
-const AuditLogPage = React.lazy(() => import('../AuditLogPage.jsx'));
-const GeneralPrefsPage = React.lazy(() => import('../GeneralPrefsPage.jsx'));
-const BackupRestorePage = React.lazy(() => import('../BackupRestorePage.jsx'));
 const HelpDocsPage = React.lazy(() => import('../HelpDocsPage.jsx'));
 const MyAccountPage = React.lazy(() => import('../MyAccountPage.jsx'));
 const BillingManagePage = React.lazy(() => import('../BillingManagePage.jsx'));
-const SlaEscalationPage = React.lazy(() => import('../SlaEscalationPage.jsx'));
-const PdfAccessibilityPage = React.lazy(() => import('../PdfAccessibilityPage.jsx'));
 const ActionItemsPage = React.lazy(() => import('../ActionItemsPage.jsx'));
 
-const page = (component, props, activeSection) => ({ component, props, activeSection });
+/** What the shell draws, and the menu entry it belongs to. */
+export const page = (component, props, activeSection) => ({ component, props, activeSection });
 
-/** Pages for the system administrator alone. */
-function adminPage(basePath, subSeg, { me, permissionsCatalog, reloadModules }) {
-  if (basePath === 'users') return page(UsersPage, { me, permissionsCatalog, initialTab: subSeg }, 'users');
-  if (basePath === 'modules') return page(ModulesPage, { onModulesChanged: reloadModules }, 'modules');
-  if (basePath === 'integrations') return page(IntegrationsPage, { user: me, initialTab: subSeg }, 'integrations');
-  if (basePath === 'audit') return page(AuditLogPage, {}, 'audit');
-  return null;
-}
-
-function backupPage(subSeg, { me, applyBranding, reminderDays, refreshBackupBanner }) {
-  return page(BackupRestorePage, {
-    user: me,
-    initialTab: subSeg,
-    reminderDays,
-    onRefreshBackupBanner: refreshBackupBanner,
-    onRestored: async () => {
-      const b = await api('/api/branding').catch(() => null);
-      if (b) applyBranding({ cityTitle: b.city_title || '', hasLogo: !!b.has_city_logo, logoVer: Date.now() });
-      await refreshBackupBanner();
-    },
-  }, 'preferences-backup');
-}
-
-/** Pages that need a permission. */
-function settingsPage(basePath, subSeg, ctx) {
-  const { me, canManageSettings, canCheckPdfs, applyBranding, navigate } = ctx;
-  if (basePath === 'preferences-general' && canManageSettings) {
-    return page(GeneralPrefsPage, { user: me, onBrandingChange: applyBranding, initialTab: subSeg }, 'preferences-general');
-  }
-  if (basePath === 'sla-rules' && canManageSettings) return page(SlaEscalationPage, { onNavigate: navigate, initialTab: subSeg }, 'sla-rules');
-  if (basePath === 'preferences-backup' && canManageSettings) return backupPage(subSeg, ctx);
-  if (basePath === 'pdf-accessibility' && canCheckPdfs) return page(PdfAccessibilityPage, {}, 'pdf-accessibility');
+/** The bills that belong to no module's own page. */
+function feesPage(basePath, subSeg, { me }) {
   if (basePath === 'license-fees' && (hasPermission(me, 'licensing.manage') || hasPermission(me, 'settings.manage'))) {
     return page(BillingManagePage, {
       fixedBillType: 'license',
@@ -99,13 +62,13 @@ function modulePage(basePath, { me, modulesMeta, hash, frontendMods, navigate, s
   return null;
 }
 
-/** The page for an address, or null when there is none this person may open. */
+/** The page for an address, or null when there is none this person may open. `findAdminPage` looks in src/admin. */
 export function resolveRoute(ctx) {
   if (!ctx.me) return null;
   const routePath = ctx.hash.split('?')[0];
   const [basePath, subSeg = ''] = routePath.split('/');
-  return (ctx.isAdmin && adminPage(basePath, subSeg, ctx))
-    || settingsPage(basePath, subSeg, ctx)
+  return ctx.findAdminPage?.(basePath, subSeg, ctx)
+    || feesPage(basePath, subSeg, ctx)
     || personalPage(basePath, subSeg, ctx)
     || modulePage(basePath, ctx);
 }

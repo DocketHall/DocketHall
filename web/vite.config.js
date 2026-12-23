@@ -98,7 +98,7 @@ export default defineConfig({
               id.includes('node_modules')
           );
           const hasInternalModule = ids.some(
-            (id) => id.includes('/src/modules/') || id.includes('/src/core/')
+            (id) => id.includes('/src/modules/') || id.includes('/src/core/') || id.includes('/src/admin/')
           );
           if (hasInternalModule && !hasPublic) {
             return 'assets/app/[name]-[hash].js';

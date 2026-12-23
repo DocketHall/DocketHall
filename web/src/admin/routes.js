@@ -1,0 +1,69 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React from 'react';
+import { api } from '../core/api.js';
+import { page } from '../core/shell/resolveRoute.js';
+
+const UsersPage = React.lazy(() => import('../core/UsersPage.jsx'));
+const ModulesPage = React.lazy(() => import('../core/ModulesPage.jsx'));
+const IntegrationsPage = React.lazy(() => import('../core/IntegrationsPage.jsx'));
+const AuditLogPage = React.lazy(() => import('../core/AuditLogPage.jsx'));
+const GeneralPrefsPage = React.lazy(() => import('../core/GeneralPrefsPage.jsx'));
+const BackupRestorePage = React.lazy(() => import('../core/BackupRestorePage.jsx'));
+const SlaEscalationPage = React.lazy(() => import('../core/SlaEscalationPage.jsx'));
+const PdfAccessibilityPage = React.lazy(() => import('../core/PdfAccessibilityPage.jsx'));
+
+/** Pages for the system administrator alone. */
+function adminPage(basePath, subSeg, { me, permissionsCatalog, reloadModules }) {
+  if (basePath === 'users') return page(UsersPage, { me, permissionsCatalog, initialTab: subSeg }, 'users');
+  if (basePath === 'modules') return page(ModulesPage, { onModulesChanged: reloadModules }, 'modules');
+  if (basePath === 'integrations') return page(IntegrationsPage, { user: me, initialTab: subSeg }, 'integrations');
+  if (basePath === 'audit') return page(AuditLogPage, {}, 'audit');
+  return null;
+}
+
+function backupPage(subSeg, { me, applyBranding, reminderDays, refreshBackupBanner }) {
+  return page(BackupRestorePage, {
+    user: me,
+    initialTab: subSeg,
+    reminderDays,
+    onRefreshBackupBanner: refreshBackupBanner,
+    onRestored: async () => {
+      const b = await api('/api/branding').catch(() => null);
+      if (b) applyBranding({ cityTitle: b.city_title || '', hasLogo: !!b.has_city_logo, logoVer: Date.now() });
+      await refreshBackupBanner();
+    },
+  }, 'preferences-backup');
+}
+
+/** Pages that need a permission. */
+function settingsPage(basePath, subSeg, ctx) {
+  const { me, canManageSettings, canCheckPdfs, applyBranding, navigate } = ctx;
+  if (basePath === 'preferences-general' && canManageSettings) {
+    return page(GeneralPrefsPage, { user: me, onBrandingChange: applyBranding, initialTab: subSeg }, 'preferences-general');
+  }
+  if (basePath === 'sla-rules' && canManageSettings) return page(SlaEscalationPage, { onNavigate: navigate, initialTab: subSeg }, 'sla-rules');
+  if (basePath === 'preferences-backup' && canManageSettings) return backupPage(subSeg, ctx);
+  if (basePath === 'pdf-accessibility' && canCheckPdfs) return page(PdfAccessibilityPage, {}, 'pdf-accessibility');
+  return null;
+}
+
+/** The site administration page at an address, or null when there is none this person may open. */
+export function findAdminPage(basePath, subSeg, ctx) {
+  return (ctx.isAdmin && adminPage(basePath, subSeg, ctx)) || settingsPage(basePath, subSeg, ctx);
+}
