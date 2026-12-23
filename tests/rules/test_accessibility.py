@@ -23,7 +23,7 @@ from pathlib import Path
 
 from app.field_errors import field_error
 
-from tests.support.paths import REPO
+from tests.support.paths import REPO, stylesheet
 
 REPO_ROOT = REPO
 
@@ -95,7 +95,7 @@ class AccessibilityTests(unittest.TestCase):
         return unlabeled
 
     def test_css_preserves_focus_indicators_and_reduced_motion(self):
-        css = (WEB_DIR / "app.css").read_text(encoding="utf-8")
+        css = stylesheet()
         # Ensure we do not strip focus outlines in app.css
         stripped_outlines = re.findall(r"outline\s*:\s*(?:none|0)\b", css)
         self.assertEqual(
@@ -155,7 +155,7 @@ class AccessibilityTests(unittest.TestCase):
             r"location\s+~\s+\^/\([^)]*\bgallery\b[^)]*\)",
             "web/nginx.conf must route /gallery to index.html",
         )
-        css = (WEB_DIR / "app.css").read_text(encoding="utf-8")
+        css = stylesheet()
         self.assertRegex(css, r"details\s*>\s*summary\s*\{[^}]*min-height:\s*24px")
         self.assertRegex(css, r"\.link-btn\s*\{[^}]*min-height:\s*24px")
 

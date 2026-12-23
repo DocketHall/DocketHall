@@ -75,7 +75,7 @@ MODULE_PRESETS: dict[str, dict] = {
     },
     "full": {
         "label": "Full Civic Suite",
-        "description": "All 10 municipal modules and every advanced capability enabled (Licensing, Utility Billing, Citations, Code, and Website & Comms).",
+        "description": "Every municipal module and every advanced capability enabled, including Licensing, Utility Billing, Citations, Code, and Website & Comms.",
         "enabled_modules": None,  # all registered modules
         "features": {},  # all features true
     },
@@ -97,10 +97,10 @@ def register_module(mod: CivicModule) -> None:
 
 
 def _default_enabled_set() -> set[str]:
-    raw = os.environ.get(
-        "ENABLED_MODULES",
-        "agendas,permits,codification,records,complaints,calendar,reservations,communications,licensing,utilities,citations,gallery,ai_assistant",
-    )
+    """Modules a city starts with: ``ENABLED_MODULES``, or every module in ``modules/__init__.py``."""
+    raw = os.environ.get("ENABLED_MODULES")
+    if raw is None:
+        return set(_REGISTERED)
     return {m.strip() for m in raw.split(",") if m.strip()}
 
 

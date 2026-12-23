@@ -155,13 +155,13 @@ Do this before the large refactors, so that finished work stays finished.
 - [ ] Then freeze the startup schema as the baseline, and test an upgrade from the last release as well as a new install.
 - [ ] Read rows by name. About 3,500 places use a position such as `r[17]`, 663 of them at 10 or higher, so adding a column can silently shift values. Use `dict_row` or `class_row` in new code, then convert payments and permits.
 - [ ] Store money as whole cents. Many amounts are text (`amount_due TEXT`), some are `NUMERIC`, and some are integer cents. New columns use cents; convert bills first, then permits and rentals.
-- [ ] Store `percent_fee` as an exact number instead of `DOUBLE PRECISION` (`payments/schema.py:106`).
-- [ ] Compare the 78 foreign keys and 82 indexes with the slowest real queries, and add what is missing. **[Check]**
+- [x] Store `percent_fee` as an exact number instead of `DOUBLE PRECISION` (`payments/schema.py:106`).
+- [ ] Compare the 78 foreign keys and 82 indexes with the slowest real queries, and add what is missing. **[Check]** Added 2026-12-22 from reading the code: `permits.renewed_from_id` and `spot_orders.period_id`. Still to do: measure against real queries.
 
 ### API
 
 - [ ] Add response models. No endpoint has one, so the generated API description cannot say what comes back. Start with public and payment endpoints.
-- [ ] Check in CI that every address the web app calls exists in the API. Frontend tests replace the API with a stand-in, so a mismatch passes today.
+- [x] Check in CI that every address the web app calls exists in the API. Frontend tests replace the API with a stand-in, so a mismatch passes today.
 - [ ] Page the lists that grow for ever. These return every row: permits (`permits/routes.py:843`, which also loads details for each one), agendas, contractors, utility accounts and users. Review the other lists that have no limit.
 - [ ] Use one paging style, and say in the response when a list was cut short.
 
@@ -170,7 +170,7 @@ Do this before the large refactors, so that finished work stays finished.
 - [ ] Review the 232 `except Exception` blocks. Catch the specific error or log it. Start with the 37 places that hide the error completely (`ruff --select S110,S112`), then turn those two rules back on.
 - [ ] Read settings in one place. 69 different environment variables are read in 38 files. Use one typed settings object that checks values at startup and fails with a clear message.
 - [ ] Generate the environment variable list in `docs/SELF_HOSTING.md` from that object, or test that the two match.
-- [ ] Define the module list once. The default list (`registry.py:99`) is written by hand, and the preset text says "All 10 municipal modules" when there are 13.
+- [x] Define the module list once. The default list (`registry.py:99`) is written by hand, and the preset text says "All 10 municipal modules" when there are 13.
 - [ ] Move scheduled jobs and slow work out of the web process into a worker. Daily jobs, publishing, email, webhooks and PDF work share one process with page requests. **[Check]** the load first; the job table from Phase 1 is the foundation.
 - [ ] Move the four middleware functions out of `main.py` into their own modules, with tests.
 - [ ] Set time limits and a retry policy for outside services in one HTTP client. Several modules call `urlopen` directly.
@@ -195,7 +195,7 @@ Do this before the large refactors, so that finished work stays finished.
 - [ ] Move `core/` pages that belong to one feature, such as billing, into that feature. **[Check]**
 - [ ] Replace inline styles with shared classes and components, page by page. Start with `PermitDetailWorkspace` (141) and `PermitCatalogAdminPage` (128).
 - [ ] Replace the 860 color codes written in JSX with theme variables, so contrast and city colors are controlled in one place.
-- [ ] Split `web/app.css` (1,754 lines) into base, layout and component files.
+- [x] Split `web/app.css` (1,754 lines) into base, layout and component files.
 - [ ] Review the roughly 85 places that ignore an error. Keep the harmless ones with a comment; elsewhere tell the user what failed.
 - [ ] Remove the eight `exhaustive-deps` exceptions, or explain each one. Only some have a reason now.
 

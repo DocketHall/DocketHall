@@ -1,0 +1,58 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+.row > .form-error { flex-basis: 100%; }
+/* Item cards hold selects and file inputs that must not set the card's width (WCAG 1.4.10). */
+.item-card, .item-header > *, .item-card form > *, .item-card details { min-width: 0; max-width: 100%; }
+.item-card select, .item-card input[type="file"] { min-width: 0; max-width: 100%; }
+header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: .85rem 1.5rem; background: var(--cd-header-bg); color: var(--cd-header-text);
+  border-bottom: 1px solid var(--cd-border);
+}
+.brand { font-weight: 700; font-size: 1.1rem; }
+.user-bar { display: flex; align-items: center; gap: .75rem; font-size: .9rem; color: var(--cd-header-muted); }
+button.btn.sm.mobile-menu-toggle, button.btn.mobile-menu-toggle, .mobile-menu-toggle { display: none; }
+.shell { display: flex; flex: 1; min-height: 0; }
+nav {
+  width: 252px; flex-shrink: 0; background: #f8fafc; border-right: 1px solid var(--cd-border); padding: .85rem .7rem;
+}
+nav h2, .nav-section-label {
+  margin: .7rem .5rem .3rem; font-size: .7rem; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .06em; color: #475569;
+}
+nav h2:first-child { margin-top: 0; }
+nav button {
+  width: 100%; text-align: left; padding: .46rem .65rem; border: 0; border-radius: 6px;
+  background: transparent; color: #334e68; font-size: .88rem; cursor: pointer;
+  display: flex; align-items: center; gap: .45rem; line-height: 1.25;
+}
+nav button:hover { background: #eef2f6; }
+nav button.active { background: var(--cd-tint); color: #1e293b; font-weight: 600; }
+.nav-parent { display: flex; align-items: center; justify-content: space-between; font-weight: 600; color: #1e293b; }
+.nav-parent-label { display: inline-flex; align-items: center; gap: .45rem; min-width: 0; }
+.nav-parent-label > span { white-space: normal; overflow-wrap: anywhere; }
+.nav-arrow { font-size: .72rem; color: #475569; flex-shrink: 0; }
+.nav-submenu { display: flex; flex-direction: column; padding-left: 1.35rem; gap: .1rem; margin: .1rem 0 .25rem; }
+.nav-submenu[hidden] { display: none; }
+.nav-submenu button { font-size: .84rem; padding: .36rem .6rem; color: #475569; }
+.nav-submenu button > span { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; overflow: visible; }
+.nav-filter { width: 100%; box-sizing: border-box; padding: .38rem .55rem; font-size: .82rem; border: 1px solid #64748b; border-radius: 6px; margin-bottom: .5rem; background: #f8fafc; }
+.nav-filter:focus { background: #fff; border-color: var(--cd-primary); outline: 2px solid var(--cd-secondary); outline-offset: 1px; }
+main { flex: 1; min-width: 0; padding: 1.75rem 2rem 5rem; max-width: 1200px; }
+main.portal-main-flush { max-width: none; width: 100%; padding: 0; }
+h1 { margin: 0 0 1.25rem; font-size: clamp(1.35rem, 2.2vw, 1.75rem); font-weight: 700; letter-spacing: -.015em; }

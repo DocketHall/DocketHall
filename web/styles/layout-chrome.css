@@ -1,0 +1,376 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/* ------------------------------------------- Unified Sticky Header & Chrome */
+header.global-header {
+  position: sticky;
+  top: 0;
+  z-index: 80;
+  background: var(--cd-header-bg);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--cd-border);
+  padding: .6rem 1.25rem;
+  gap: .75rem;
+}
+.header-cat-nav {
+  display: flex;
+  align-items: center;
+  gap: .2rem;
+  width: auto;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+.header-cat-link {
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: var(--cd-header-text);
+  font-size: .88rem;
+  font-weight: 500;
+  padding: .42rem .6rem;
+  width: auto;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+.header-cat-link:hover {
+  background: transparent;
+  color: var(--cd-primary);
+  border-bottom-color: var(--cd-border-interactive);
+}
+.header-cat-link.active,
+.header-cat-link[aria-current="page"] {
+  font-weight: 700;
+  color: var(--cd-primary);
+  border-bottom-color: var(--cd-primary);
+}
+@media (max-width: 960px) {
+  .header-cat-nav { display: none; }
+}
+
+.icon-pill-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--cd-header-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+  transition: background-color .14s ease, border-color .14s ease;
+}
+.icon-pill-btn:hover,
+.icon-pill-btn[aria-expanded="true"] {
+  background: rgba(15, 23, 42, 0.08);
+  border-color: var(--cd-border-interactive);
+}
+
+/* ------------------------------------------- 9-Dots Civic App Launcher */
+.civic-launcher-wrap,
+.account-menu-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.civic-launcher-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 120;
+  width: min(360px, calc(100vw - 1.5rem));
+  max-height: min(520px, calc(100vh - 5rem));
+  overflow-y: auto;
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid var(--cd-border);
+  border-radius: 16px;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.18);
+  padding: .9rem;
+}
+.civic-launcher-section-label {
+  font-size: .72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: #475569;
+  margin: .35rem .25rem .45rem;
+}
+.civic-launcher-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .35rem;
+}
+.civic-launcher-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  padding: .65rem .35rem;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #0f172a;
+  text-decoration: none;
+  text-align: center;
+  font-size: .78rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  min-height: 76px;
+  width: 100%;
+  transition: background-color .12s ease, border-color .12s ease;
+}
+.civic-launcher-tile:hover {
+  background: #f1f5f9;
+  border-color: var(--cd-border-interactive);
+}
+.civic-launcher-tile[aria-current="page"] {
+  background: var(--cd-tint);
+  border-color: var(--cd-primary);
+  color: var(--cd-primary);
+}
+.civic-launcher-divider {
+  border: 0;
+  border-top: 1px solid #e2e8f0;
+  margin: .65rem 0;
+}
+
+/* ------------------------------------------- Account Avatar Menu */
+.account-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  padding: .25rem .65rem .25rem .28rem;
+  border-radius: 999px;
+  border: 1px solid var(--cd-border-interactive);
+  background: #ffffff;
+  color: #0f172a;
+  font-size: .84rem;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 38px;
+}
+.account-menu-btn:hover {
+  background: var(--cd-tint);
+  border-color: var(--cd-primary);
+}
+.account-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--cd-primary);
+  color: #ffffff;
+  font-size: .76rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.account-menu-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 120;
+  width: min(290px, calc(100vw - 1.5rem));
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid var(--cd-border);
+  border-radius: 16px;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.18);
+  padding: .85rem;
+}
+.account-menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .55rem .65rem;
+  border-radius: 8px;
+  border: 0;
+  background: transparent;
+  color: #1f2933;
+  font-size: .88rem;
+  font-weight: 500;
+  text-decoration: none;
+  text-align: left;
+  cursor: pointer;
+}
+.account-menu-item:hover {
+  background: #f1f5f9;
+  color: var(--cd-primary);
+}
+.account-menu-item.danger { color: #b91c1c; }
+.account-menu-item.danger:hover { background: #fef2f2; color: #991b1b; }
+
+/* ------------------------------------------- Category Chips & Merchandising */
+.category-chip-bar {
+  display: flex;
+  gap: .45rem;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: .9rem;
+}
+.category-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  padding: .42rem .9rem;
+  border-radius: 999px;
+  border: 1px solid var(--cd-border-interactive, #64748b);
+  background: #ffffff;
+  color: #1f2933;
+  font-size: .85rem;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 36px;
+  transition: background-color .14s ease, border-color .14s ease, color .14s ease;
+}
+.category-chip:hover {
+  background: var(--cd-tint);
+  border-color: var(--cd-primary);
+  color: var(--cd-primary);
+}
+.category-chip.active,
+.category-chip[aria-pressed="true"] {
+  background: var(--cd-primary);
+  border-color: var(--cd-primary);
+  color: #ffffff;
+}
+.service-spec-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  margin: .45rem 0 .2rem;
+}
+.service-spec-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  padding: .18rem .52rem;
+  border-radius: 999px;
+  font-size: .74rem;
+  font-weight: 600;
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+}
+
+/* ------------------------------------------- Sticky Contextual Action Bar */
+.sticky-action-bar {
+  position: sticky;
+  bottom: .75rem;
+  z-index: 40;
+  margin-top: 1rem;
+  padding: .7rem 1rem;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--cd-border-interactive, #64748b);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  flex-wrap: wrap;
+}
+
+/* ------------------------------------------- Header Expandable Search Bar */
+.header-search-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 110;
+  background: #ffffff;
+  border-bottom: 1px solid var(--cd-border);
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.14);
+  padding: .85rem 1.25rem;
+}
+.header-search-inner {
+  max-width: 780px;
+  margin: 0 auto;
+}
+
+/* ------------------------------------------- Doormat Multi-Column Footer */
+.doormat-footer {
+  margin-top: auto;
+  background: var(--cd-footer-bg);
+  color: var(--cd-footer-text);
+  padding: 2.5rem 1.25rem 4.5rem;
+  font-size: .88rem;
+}
+.doormat-grid {
+  max-width: var(--cd-container-max, 1200px);
+  margin: 0 auto 2rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  gap: 1.75rem 1.5rem;
+}
+.doormat-col h2 {
+  margin: 0 0 .65rem;
+  padding-bottom: .65rem;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  font-size: .82rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+}
+.doormat-col ul, .doormat-legal ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: .4rem;
+}
+.doormat-footer a {
+  color: inherit;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+.doormat-footer a:hover { text-decoration: underline; }
+.doormat-numbers li + li {
+  border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  padding-top: .4rem;
+}
+.doormat-numbers strong { display: block; font-size: 1.2rem; }
+.doormat-numbers span, .doormat-numbers a { display: block; overflow-wrap: anywhere; }
+.doormat-legal {
+  max-width: var(--cd-container-max, 1200px);
+  margin: 0 auto;
+  padding-top: 1.25rem;
+  border-top: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem 1.5rem;
+  flex-wrap: wrap;
+}
+.doormat-legal ul { flex-direction: row; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; }
