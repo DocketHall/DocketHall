@@ -30,6 +30,7 @@ from ..reserve_links import spot_order_page
 import json
 from .. import mail
 from .. import registry
+from ..rows import Conn, returned_row
 
 SPOT_SCHEMA = """
 CREATE EXTENSION IF NOT EXISTS btree_gist WITH SCHEMA public;
@@ -136,7 +137,7 @@ CREATE INDEX IF NOT EXISTS spot_orders_hold_idx ON spot_orders(status, hold_expi
 UNPAID_STATES = ("held", "awaiting_payment")
 
 
-def spot_sold_permit_types(conn) -> set[int]:
+def spot_sold_permit_types(conn: Conn) -> set[int]:
     """Permit types that are only issued by buying a spot on a map."""
 
     if not registry.is_feature_enabled("reservations", "spot_reservations"):
@@ -155,12 +156,12 @@ SOLD_BY_SPOT_MESSAGE = (
 )
 
 
-def refuse_if_sold_by_spot(conn, permit_type_id: int | None) -> None:
+def refuse_if_sold_by_spot(conn: Conn, permit_type_id: int | None) -> None:
     if permit_type_id in spot_sold_permit_types(conn):
         raise HTTPException(status_code=409, detail=SOLD_BY_SPOT_MESSAGE)
 
 
-def expire_holds(conn) -> None:
+def expire_holds(conn: Conn) -> None:
     """Free the spots of unpaid orders whose hold has run out."""
     conn.execute(
         "WITH gone AS ("
@@ -172,7 +173,7 @@ def expire_holds(conn) -> None:
     )
 
 
-def _issue_permit(conn, booking_id: int, actor: str) -> None:
+def _issue_permit(conn: Conn, booking_id: int, actor: str) -> None:
     """Issue the permit a map asks for. It expires when the booked period ends."""
 
     row = conn.execute(
@@ -195,7 +196,7 @@ def _issue_permit(conn, booking_id: int, actor: str) -> None:
     expires = ends_at.astimezone(city_timezone(conn)).date()
     year = city_today(conn).year
     fee_text = f"${price / 100:.2f}"
-    permit_id = conn.execute(
+    permit_id = returned_row(conn.execute(
         "INSERT INTO permits "
         "(permit_number, permit_type_id, permit_type_name, permit_use_name, applicant_name, applicant_email, "
         " applicant_phone, property_address, project_description, accepted_terms, status, fee_amount, "
@@ -207,7 +208,7 @@ def _issue_permit(conn, booking_id: int, actor: str) -> None:
             name, email, phone, address, f"Spot {label} at {map_name}", waived_at is not None,
             fee_text, ptype["kind"], _json(answers), expires,
         ),
-    ).fetchone()[0]
+    ))[0]
     conn.execute("UPDATE permits SET permit_number = %s WHERE id = %s", (f"PRM-{year}-{permit_id:04d}", permit_id))
     conn.execute(
         "INSERT INTO permit_fee_entries "
@@ -233,7 +234,7 @@ def _json(value) -> str:
     return json.dumps(value or {})
 
 
-def confirm_order(conn, order_id: int, *, method: str, reference: str, actor: str) -> bool:
+def confirm_order(conn: Conn, order_id: int, *, method: str, reference: str, actor: str) -> bool:
     """Mark an order paid and its spots taken. Call inside a transaction.
 
     Returns False when the order was cancelled, was already paid, or its hold ran out
@@ -267,7 +268,7 @@ def confirm_order(conn, order_id: int, *, method: str, reference: str, actor: st
     return True
 
 
-def cancel_booking_permit(conn, permit_id: int | None, *, actor: str, refund_cents: int, method: str, reference: str) -> None:
+def cancel_booking_permit(conn: Conn, permit_id: int | None, *, actor: str, refund_cents: int, method: str, reference: str) -> None:
     if not permit_id:
         return
     found = conn.execute(
@@ -289,7 +290,7 @@ def cancel_booking_permit(conn, permit_id: int | None, *, actor: str, refund_cen
     )
 
 
-def order_email(conn, order_id: int) -> tuple[str, str, str]:
+def order_email(conn: Conn, order_id: int) -> tuple[str, str, str]:
     """(recipient, order number, plain-text list of spots) for a confirmation message."""
     head = conn.execute(
         "SELECT o.buyer_email, o.order_number, p.name FROM spot_orders o "
@@ -306,7 +307,7 @@ def order_email(conn, order_id: int) -> tuple[str, str, str]:
     return head["buyer_email"], head["order_number"], f"{head['name']}: " + ", ".join(f"{line['name']} #{line['label']}" for line in lines)
 
 
-def send_confirmation(order_id: int, *, conn) -> None:
+def send_confirmation(order_id: int, *, conn: Conn) -> None:
     """Queue mail to the buyer and staff after an order is paid online, in the payment's transaction."""
 
     email, number, summary = order_email(conn, order_id)

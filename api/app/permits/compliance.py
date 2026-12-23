@@ -33,7 +33,7 @@ from ..auth.roles import has_permission
 from ..auth.config import is_demo_mode, require_not_demo_mode
 from ..auth.sessions import require_permission
 from ..db import pool
-from ..rows import Row
+from ..rows import Conn, Row, returned_row
 from ..mail import send_direct_email, send_notification_email
 from ..registry import is_feature_enabled, is_module_enabled
 from .models import (
@@ -142,7 +142,7 @@ def create_compliance_program(body: ComplianceProgramIn, user: dict = Depends(re
     last_d = parse_optional_date(body.last_inspected_date, "Last inspected date must be YYYY-MM-DD")
     next_d = parse_optional_date(body.next_inspection_date, "Next inspection date must be YYYY-MM-DD")
     with pool.connection() as conn:
-        row = conn.execute(
+        row = returned_row(conn.execute(
             "INSERT INTO recurring_compliance_programs "
             "(program_type, property_address, parcel_id, unit_count, owner_name, "
             " local_agent_name, local_agent_phone, local_agent_email, cycle_months, "
@@ -168,7 +168,7 @@ def create_compliance_program(body: ComplianceProgramIn, user: dict = Depends(re
                 st,
                 body.notes.strip(),
             ),
-        ).fetchone()
+        ))
     record_audit(user["username"], "permits.compliance_create", "recurring_compliance_programs", str(row["id"]), f"{body.program_type}: {addr}")
     return _row_to_comp_program(row, city_today())
 
@@ -663,7 +663,7 @@ def send_compliance_program_reminders(
     return {"sent_count": len(sent), "skipped_count": skipped, "recipients": sent}
 
 
-def build_operational_report(conn, *, include_code_enforcement: bool | None = None) -> dict:  # noqa: C901, PLR0912, PLR0915
+def build_operational_report(conn: Conn, *, include_code_enforcement: bool | None = None) -> dict:  # noqa: C901, PLR0912, PLR0915
     p_rows = conn.execute(
         "SELECT id, status, permit_type_name, estimated_value, created_at, issued_at, planning_data "
         "FROM permits ORDER BY id ASC"

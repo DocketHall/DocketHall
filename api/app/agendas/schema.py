@@ -30,6 +30,7 @@ from .. import storage, tenancy
 from ..locks import AdvisoryLock
 from ..tenancy import get_current_tenant_schema, tenant_context
 from .. import migrations
+from ..rows import returned_row
 
 logger = logging.getLogger(__name__)
 
@@ -466,7 +467,7 @@ def bootstrap() -> None:
         conn.execute(
             "UPDATE agendas SET status = 'Finalized Agendas' WHERE status = 'finalized'"
         )
-        tpl_cnt = conn.execute("SELECT COUNT(*) FROM agenda_templates").fetchone()[0]
+        tpl_cnt = returned_row(conn.execute("SELECT COUNT(*) FROM agenda_templates"))[0]
         if tpl_cnt == 0:
             default_items = [
                 {"section": "Opening", "title": "Call to Order & Pledge of Allegiance", "description": "", "presenter": "Mayor", "recommended_motion": "", "fiscal_impact": ""},
@@ -569,7 +570,7 @@ def bootstrap() -> None:
                     (kind, desc, body_tpl, existing_tpl["id"]),
                 )
 
-        doc_tpl_cnt = conn.execute("SELECT COUNT(*) FROM document_templates").fetchone()[0]
+        doc_tpl_cnt = returned_row(conn.execute("SELECT COUNT(*) FROM document_templates"))[0]
         if doc_tpl_cnt <= len(lmc_templates):
             extra_doc_templates = [
                 (

@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .env import settings as env_settings
 from .db import pool
+from .rows import Conn, Cursor
 
 DEFAULT_TIMEZONE = "America/Chicago"
 
@@ -36,7 +37,7 @@ def is_valid_timezone(name: str) -> bool:
         return False
 
 
-def city_timezone(conn=None) -> ZoneInfo:
+def city_timezone(conn: Conn | Cursor | None = None) -> ZoneInfo:
     """Time zone from General Preferences, then CITY_TIMEZONE, then DEFAULT_TIMEZONE."""
     query = "SELECT city_timezone FROM agenda_preferences WHERE id = 1"
     if conn is not None:
@@ -50,12 +51,12 @@ def city_timezone(conn=None) -> ZoneInfo:
     return ZoneInfo(DEFAULT_TIMEZONE)
 
 
-def city_now(conn=None) -> datetime:
+def city_now(conn: Conn | Cursor | None = None) -> datetime:
     """Current time as an aware datetime in the city's time zone."""
     return datetime.now(city_timezone(conn))
 
 
-def city_today(conn=None) -> date:
+def city_today(conn: Conn | Cursor | None = None) -> date:
     """Current calendar date in the city's time zone."""
     return city_now(conn).date()
 

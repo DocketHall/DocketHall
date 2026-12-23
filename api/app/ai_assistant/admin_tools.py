@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from psycopg import sql
 
-from ..rows import Row
+from ..rows import Conn, Row
 from ..untrusted_text import wrap_untrusted
 from ..tool_call import ToolCall, ToolHandler, ToolResult
 from .. import audit, registry, user_queries
@@ -86,7 +86,7 @@ def _list_users(call: ToolCall) -> ToolResult:
     )
 
 
-def _role_change_refusal(conn, user: dict, target: Row, new_role: str | None, new_active: bool | None) -> str | None:
+def _role_change_refusal(conn: Conn, user: dict, target: Row, new_role: str | None, new_active: bool | None) -> str | None:
     """Why this change to a locked account row is refused, or None. Locks the active administrators when it matters."""
     target_id, cur_role = target["id"], target["role"]
     valid_roles = ("council_member", "admin_staff", "non_admin_staff", "applicant", "read_only")

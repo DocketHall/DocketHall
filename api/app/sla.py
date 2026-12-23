@@ -32,6 +32,7 @@ from .registry import is_feature_enabled, is_module_enabled
 from .locks import AdvisoryLock
 from . import rate_limit, tenancy
 from . import migrations
+from .rows import Conn
 
 logger = logging.getLogger(__name__)
 
@@ -110,12 +111,12 @@ def _parse_iso_date(val: str | None) -> date | None:
         return None
 
 
-def _table_exists(conn, table_name: str) -> bool:
+def _table_exists(conn: Conn, table_name: str) -> bool:
     row = conn.execute("SELECT to_regclass(%s)", (table_name,)).fetchone()
     return bool(row and row[0])
 
 
-def _load_rules_map(conn) -> dict[str, dict]:
+def _load_rules_map(conn: Conn) -> dict[str, dict]:
     rows = conn.execute(
         "SELECT rule_key, label, module_id, target_days, warning_days, "
         "escalation_email, auto_escalate, enabled, updated_by, updated_at "
@@ -124,7 +125,7 @@ def _load_rules_map(conn) -> dict[str, dict]:
     return {r["rule_key"]: _row_to_rule(r) for r in rows}
 
 
-def evaluate_sla_alerts(conn, allowed_modules: set[str] | None = None) -> dict:  # noqa: C901, PLR0912, PLR0915
+def evaluate_sla_alerts(conn: Conn, allowed_modules: set[str] | None = None) -> dict:  # noqa: C901, PLR0912, PLR0915
     rules = _load_rules_map(conn)
     today = city_today(conn)
     tz = city_timezone(conn)

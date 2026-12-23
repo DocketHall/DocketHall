@@ -31,6 +31,7 @@ from ..db import pool
 from ..registry import is_public_card_enabled
 from .common import _ACCOUNT_COLS, _BAD_EMAIL, require_utilities_staff, row_to_account
 from ..paging import PAGE_SIZE, Limit, Offset, cut_page
+from ..rows import returned_row
 
 
 router = APIRouter()
@@ -317,11 +318,11 @@ def apply_for_utility_account(
         if not is_mgr:
             if clean_addr:
                 conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"util_app_addr:{clean_addr.lower()}",))
-                addr_cnt = conn.execute(
+                addr_cnt = returned_row(conn.execute(
                     "SELECT COUNT(*) FROM utility_accounts "
                     "WHERE status = 'pending' AND LOWER(service_address) = LOWER(%s)",
                     (clean_addr,),
-                ).fetchone()[0]
+                ))[0]
                 if int(addr_cnt or 0) >= _MAX_PENDING_UTILITY_APPS_PER_ADDRESS:
                     raise HTTPException(
                         status_code=429,
@@ -329,11 +330,11 @@ def apply_for_utility_account(
                     )
             if clean_email:
                 conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"util_app_email:{clean_email.lower()}",))
-                email_cnt = conn.execute(
+                email_cnt = returned_row(conn.execute(
                     "SELECT COUNT(*) FROM utility_accounts "
                     "WHERE status = 'pending' AND LOWER(customer_email) = LOWER(%s)",
                     (clean_email,),
-                ).fetchone()[0]
+                ))[0]
                 if int(email_cnt or 0) >= _MAX_PENDING_UTILITY_APPS_PER_EMAIL:
                     raise HTTPException(
                         status_code=429,

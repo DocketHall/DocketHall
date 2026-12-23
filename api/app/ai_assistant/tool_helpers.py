@@ -32,6 +32,7 @@ from ..slugs import slugify
 from .providers import load_external_search_urls
 from .declarations import _PUBLIC_TOOL_NAMES, _TOOL_ACCESS, _TOOL_DECLARATIONS
 from .. import tenancy
+from ..rows import Conn, Row
 import io
 import zipfile
 
@@ -215,7 +216,7 @@ def allowed_tools_for_user(user: dict) -> list[dict]:
     ]
 
 
-def find_active_facility(conn, name: str):
+def find_active_facility(conn: Conn, name: str) -> Row | None:
     """Look up an active reservable facility by its exact name; a near match could book the wrong place."""
     return conn.execute(
         "SELECT id, name, daily_fee, hourly_fee, deposit_amount FROM reservable_facilities "
@@ -224,7 +225,7 @@ def find_active_facility(conn, name: str):
     ).fetchone()
 
 
-def find_cms_record(conn, table: str, rec_id, title_match: str, *, has_slug: bool = True):
+def find_cms_record(conn: Conn, table: str, rec_id, title_match: str, *, has_slug: bool = True) -> Row | None:
     """Find a CMS row (blog_posts, city_notices, city_pages) by ID, or by its exact title or slug.
 
     An ID that does not exist finds nothing, and a title shared by several records is refused:

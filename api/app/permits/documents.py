@@ -62,6 +62,7 @@ _COMP_COLS = (
 from .compliance import qr_verification_html
 from .. import storage
 from ..pdf.ua import data_table_html, esc, kv_table_html, render_pdf_ua
+from ..rows import Conn, returned_row
 
 @router.get("/{permit_id}")
 def get_permit(
@@ -249,7 +250,7 @@ async def upload_permit_document(  # noqa: C901, PLR0915
     return await run_in_threadpool(_store_permit_doc)
 
 
-def _find_or_create_parcel_for_permit(conn, permit: dict, *, allow_create: bool = False) -> int | None:
+def _find_or_create_parcel_for_permit(conn: Conn, permit: dict, *, allow_create: bool = False) -> int | None:
     pid_str = (permit.get("parcel_id") or "").strip()
     addr_str = (permit.get("property_address") or "").strip()
     if not pid_str and not addr_str:
@@ -285,7 +286,7 @@ def _find_or_create_parcel_for_permit(conn, permit: dict, *, allow_create: bool 
     return existing["id"] if existing else None
 
 
-def file_permit_surveys(conn, permit: dict, username: str) -> int:
+def file_permit_surveys(conn: Conn, permit: dict, username: str) -> int:
     """Add survey and as-built documents already on a permit to its parcel's record."""
     docs = conn.execute(
         "SELECT doc_category, title, filename, content_type, size_bytes, object_key, created_at FROM permit_documents d "
@@ -417,13 +418,13 @@ async def upload_historical_survey(
                 # The parcel may have been deleted while the file was being stored.
                 if not conn.execute("SELECT 1 FROM permit_parcels WHERE id = %s FOR KEY SHARE", (parcel_db_id,)).fetchone():
                     raise HTTPException(status_code=404, detail="Parcel not found")
-                row = conn.execute(
+                row = returned_row(conn.execute(
                     "INSERT INTO property_surveys "
                     "(property_id, permit_id, survey_type, survey_date, surveyor_name, filename, content_type, size_bytes, object_key, notes, uploaded_by) "
                     "VALUES (%s, NULL, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
                     "RETURNING id, property_id, permit_id, survey_type, survey_date, surveyor_name, filename, notes, uploaded_by, created_at",
                     (parcel_db_id, stype, parsed_date, surveyor_name.strip(), orig_name, ctype, len(raw), obj_key, notes.strip(), user["username"]),
-                ).fetchone()
+                ))
                 record_audit(
                     user["username"],
                     "permits.survey_uploaded",

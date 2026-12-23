@@ -109,6 +109,7 @@ from .. import webhooks
 from .documents import file_permit_surveys
 from ..paging import PAGE_SIZE, Limit, Offset, cut_page
 from .response_models import CatalogOut, PermitStatusOut
+from ..rows import Conn, Row, returned_row
 
 router = APIRouter()
 
@@ -200,7 +201,7 @@ def list_permit_staff_users(_: dict = Depends(require_permission("permits.manage
 # ------------------------------------------------------------------ parcel lookup
 
 
-def validate_submission_fields(t_row, payload: dict) -> dict:
+def validate_submission_fields(t_row: Row, payload: dict) -> dict:
     """Validate required fields and custom_data for submitting a permit."""
     if not payload.get("accepted_terms"):
         raise HTTPException(status_code=400, detail="You must accept the application terms")
@@ -219,10 +220,10 @@ def validate_submission_fields(t_row, payload: dict) -> dict:
 
 
 def finalize_permit_submission(
-    conn,
+    conn: Conn,
     permit_id: int,
-    t_row,
-    u_row,
+    t_row: Row,
+    u_row: Row,
     user: dict,
     contractor_id: int | None = None,
     contractor_license: str = "",
@@ -307,7 +308,7 @@ def _send_submission_emails(
     pay_ctx: dict,
     initial_reviewer_emails: list[tuple[str, str]],
     *,
-    conn=None,
+    conn: Conn | None = None,
 ) -> None:
     for r_email, r_dept in initial_reviewer_emails:
         send_direct_email(
@@ -437,7 +438,7 @@ def create_permit(  # noqa: C901, PLR0912, PLR0915
         year = city_today(conn).year
         temp_num = f"PRM-{year}-{uuid.uuid4().hex[:8].upper()}"
         init_status = "draft" if is_draft else "submitted"
-        row = conn.execute(
+        row = returned_row(conn.execute(
             "INSERT INTO permits "
             "(permit_number, applicant_user_id, applicant_username, "
             " permit_type_id, permit_use_id, permit_type_name, permit_use_name, "
@@ -476,7 +477,7 @@ def create_permit(  # noqa: C901, PLR0912, PLR0915
                 json.dumps(custom_data),
                 user["username"] if is_mgr and body.applicant_email.strip() else "",
             ),
-        ).fetchone()
+        ))
         permit_id = row["id"]
         final_num = f"PRM-{year}-{permit_id:04d}"
         conn.execute(
@@ -534,7 +535,7 @@ _CORRECTABLE_FIELDS = (
 )
 
 
-def _record_application_corrections(conn, before: dict, after: dict, username: str) -> None:
+def _record_application_corrections(conn: Conn, before: dict, after: dict, username: str) -> None:
     """Log what changed in a submitted application, so reviewers can see what differs from what they read."""
     def shown(value) -> str:
         text = json.dumps(value) if isinstance(value, dict) else str(value or "")
@@ -551,7 +552,7 @@ def _record_application_corrections(conn, before: dict, after: dict, username: s
         conn.execute("UPDATE permits SET parcel_verified_by = '' WHERE id = %s", (after["id"],))
 
 
-def _change_draft_prerequisite(conn, permit_id: int, new_id: int | None, user: dict, is_mgr: bool) -> None:
+def _change_draft_prerequisite(conn: Conn, permit_id: int, new_id: int | None, user: dict, is_mgr: bool) -> None:
     """Replace the draft's first prerequisite, the one its form shows. Applicants cannot replace a link to someone else's permit."""
     if new_id == permit_id:
         raise HTTPException(status_code=400, detail="A permit cannot be its own prerequisite")
@@ -895,7 +896,7 @@ def _expiry_assignment(expires_at: str | None) -> tuple[sql.Composable, tuple]:
     return sql.SQL(", expires_at = %s"), (exp_val,)
 
 
-def _save_permit_fields(conn, permit_id: int, body: PermitPatchIn, cur: dict, user: dict) -> None:
+def _save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dict, user: dict) -> None:
     """Write the edited columns. The caller holds the permit's row lock."""
     next_cid, next_cname, next_clicense = next_contractor_link(conn, body, cur)
     exp_clause, exp_params = _expiry_assignment(body.expires_at)
@@ -969,7 +970,7 @@ def _save_permit_fields(conn, permit_id: int, body: PermitPatchIn, cur: dict, us
         link_counter_applications(conn, permit_id=permit_id)
 
 
-def _confirm_parcel(conn, permit_id: int, body: PermitPatchIn, cur: dict, user: dict) -> list[str]:
+def _confirm_parcel(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dict, user: dict) -> list[str]:
     """Record whether the parcel was confirmed, and describe the change."""
     changes: list[str] = []
     if body.parcel_verified is not None and body.parcel_verified != cur["parcel_verified"]:
@@ -1026,7 +1027,7 @@ def _describe_detail_changes(body: PermitPatchIn, cur: dict, changes: list[str],
 
 
 def _log_permit_activity(
-    conn, permit_id: int, body: PermitPatchIn, user: dict,
+    conn: Conn, permit_id: int, body: PermitPatchIn, user: dict,
     changes: list[str], notes_changed: bool,
 ) -> None:
     if changes or notes_changed:
@@ -1043,7 +1044,7 @@ def _log_permit_activity(
 
 
 def _send_permit_update_notices(
-    conn, request: Request, body: PermitPatchIn, cur: dict, user: dict, result: dict,
+    conn: Conn, request: Request, body: PermitPatchIn, cur: dict, user: dict, result: dict,
     status_change, next_status: str, applicant_email: str, email_changes: list[str],
 ) -> None:
     """Tell the applicant and the staff what changed."""
@@ -1449,7 +1450,7 @@ def create_permit_type(body: PermitTypeIn, user: dict = Depends(require_permissi
     c_fields = clean_custom_fields(body.custom_fields) or []
     wf_steps = clean_workflow_template(body.workflow_template) or []
     with _saving_catalog_entry("type"), pool.connection() as conn:
-        row = conn.execute(
+        row = returned_row(conn.execute(
             "INSERT INTO permit_types "
             "(name, description, sort_order, is_active, kind, expiration_rule, required_fields, custom_fields, workflow_template, "
             " pricing_mode, base_fee_cents, state_surcharge_cents, auto_issue_on_payment, "
@@ -1476,7 +1477,7 @@ def create_permit_type(body: PermitTypeIn, user: dict = Depends(require_permissi
                 body.as_built_requirements_text.strip(),
                 body.as_built_approver_role,
             ),
-        ).fetchone()
+        ))
         record_audit(user["username"], "permits.type_created", "permit_types", row["id"], f"Created permit type '{row['name']}'", conn=conn)
     return {
         "id": row["id"],
@@ -1589,7 +1590,7 @@ def create_permit_use(body: PermitUseIn, user: dict = Depends(require_permission
     if not name:
         raise HTTPException(status_code=400, detail="Permit use name is required")
     with _saving_catalog_entry("use"), pool.connection() as conn:
-        row = conn.execute(
+        row = returned_row(conn.execute(
             "INSERT INTO permit_uses "
             "(permit_type_id, name, description, fee_amount, requires_plans, requires_coi, requires_survey, sort_order, is_active, gl_account_code, upfront_fee_cents, escrow_cents) "
             "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
@@ -1608,7 +1609,7 @@ def create_permit_use(body: PermitUseIn, user: dict = Depends(require_permission
                 body.upfront_fee_cents,
                 body.escrow_cents,
             ),
-        ).fetchone()
+        ))
         record_audit(user["username"], "permits.use_created", "permit_uses", row["id"], f"Created permit use '{row['name']}'", conn=conn)
     return {
         "id": row["id"], "permit_type_id": row["permit_type_id"], "name": row["name"], "description": row["description"],

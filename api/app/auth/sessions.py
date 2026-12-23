@@ -31,6 +31,7 @@ from .platform_support import (
     verify_platform_token,
 )
 from .roles import effective_permissions, has_permission
+from ..rows import Conn
 
 def _device_signature(account: str, nonce: str) -> str:
     slug = (tenancy.get_current_tenant_slug() or "default").strip().lower()
@@ -154,7 +155,7 @@ def verify_recent_reauth_for_user(
     request: Request,
     user: dict,
     max_age_seconds: int = REAUTH_TTL_SECONDS,
-    conn=None,
+    conn: Conn | None = None,
 ) -> dict:
     """Verify that the given authenticated session was recently password/TOTP-confirmed."""
     token = request.cookies.get(SESSION_COOKIE)
@@ -228,7 +229,7 @@ EMAIL_VERIFICATION_TTL = timedelta(hours=24)
 
 
 def issue_email_verification_token(
-    conn,
+    conn: Conn,
     user_id: int,
     username: str,
     email: str,

@@ -49,6 +49,7 @@ from . import (
 from .agenda_tools import add_agenda_item_attachment_tool, delete_agenda_item_tool
 from .permit_tools import read_permit_document_tool
 from .records_tools import read_record_file_tool
+from ..rows import Conn
 
 _SELF_AUDITED_TOOLS = {
     "create_form",
@@ -105,12 +106,12 @@ _TABLE_TOOLS: dict[str, ToolHandler] = {
 }
 
 
-def run_table_tool(conn, name: str, args: dict, user: dict, username: str) -> ToolResult | None:
+def run_table_tool(conn: Conn, name: str, args: dict, user: dict, username: str) -> ToolResult | None:
     """Run a table tool in the caller's transaction, or return None when there is no such tool."""
     return dispatch(_TABLE_TOOLS, ToolCall(conn, name, args, user, username))
 
 
-def _record_ai_tool_audit(conn, name: str, result_obj: dict, action_card: dict | None, username: str) -> None:
+def _record_ai_tool_audit(conn: Conn, name: str, result_obj: dict, action_card: dict | None, username: str) -> None:
     if name in _SELF_AUDITED_TOOLS or not action_card or not result_obj.get("ok"):
         return
 

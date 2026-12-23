@@ -52,6 +52,7 @@ from .contractors import (
 )
 from .. import rate_limit, storage, tenancy
 from ..paging import PAGE_SIZE, Limit, Offset, cut_page
+from ..rows import Conn, Row, returned_row
 
 MAX_PERMIT_DOC_BYTES = env_settings.max_permit_doc_bytes
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -137,7 +138,7 @@ def list_registered_contractors(
     return out
 
 
-def _find_user_contractor_row(conn, user: dict, *, for_update: bool = False):
+def _find_user_contractor_row(conn: Conn, user: dict, *, for_update: bool = False) -> Row | None:
     """Look up the contractor_licenses row linked to `user` (by user_id, or by verified email)."""
     lock = " FOR UPDATE" if for_update else ""
     row = conn.execute(
@@ -362,10 +363,10 @@ async def upload_my_contractor_coi(
                     detail=f"Your contractor registration is {cur_status} and cannot be updated online; please contact City Hall for reinstatement.",
                 )
             cid_val = cur["id"]
-            doc_cnt = conn.execute(
+            doc_cnt = returned_row(conn.execute(
                 "SELECT COUNT(*) FROM contractor_documents WHERE contractor_id = %s",
                 (cid_val,),
-            ).fetchone()[0]
+            ))[0]
             if doc_cnt >= MAX_SELF_CONTRACTOR_DOCS:
                 raise HTTPException(
                     status_code=400,
@@ -462,7 +463,7 @@ def create_contractor(body: ContractorIn, user: dict = Depends(require_permissio
         if exists:
             raise HTTPException(status_code=409, detail=f"License number {lic} already exists")
         try:
-            row = conn.execute(
+            row = returned_row(conn.execute(
                 "INSERT INTO contractor_licenses "
                 "(license_number, business_name, license_type, contact_name, email, phone, address, "
                 " license_expires_at, insurance_carrier, insurance_policy_no, insurance_expires_at, "
@@ -486,7 +487,7 @@ def create_contractor(body: ContractorIn, user: dict = Depends(require_permissio
                     status,
                     body.notes.strip(),
                 ),
-            ).fetchone()
+            ))
         except UniqueViolation as exc:
             raise HTTPException(status_code=409, detail=f"License number {lic} already exists") from exc
     record_audit(user["username"], "permits.contractor_create", "contractor_licenses", str(row["id"]), f"{lic} ({biz})")
@@ -631,19 +632,19 @@ async def _store_contractor_coi_doc(  # noqa: C901
                         detail=f"Your contractor registration is {locked_status} and cannot be updated online; please contact City Hall for reinstatement.",
                     )
                 if max_docs is not None:
-                    doc_cnt = conn.execute(
+                    doc_cnt = returned_row(conn.execute(
                         "SELECT COUNT(*) FROM contractor_documents WHERE contractor_id = %s",
                         (contractor_id,),
-                    ).fetchone()[0]
+                    ))[0]
                     if doc_cnt >= max_docs:
                         raise HTTPException(
                             status_code=400,
                             detail=f"Maximum of {max_docs} uploaded documents per contractor reached",
                         )
-                max_round = conn.execute(
+                max_round = returned_row(conn.execute(
                     "SELECT COALESCE(MAX(revision_round), 0) FROM contractor_documents WHERE contractor_id = %s AND doc_category = %s",
                     (contractor_id, doc_category),
-                ).fetchone()[0]
+                ))[0]
                 next_round = int(max_round or 0) + 1
                 if supersede_existing:
                     conn.execute(

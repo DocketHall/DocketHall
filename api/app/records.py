@@ -28,7 +28,7 @@ from fastapi.responses import RedirectResponse, Response
 from psycopg import sql
 from pydantic import BaseModel, Field, field_validator
 
-from .rows import Row
+from .rows import Conn, Cursor, Row, returned_row
 from .env import settings as env_settings
 from .agendas import document_bucket, document_storage, remove_storage_objects
 from .audit import record_audit
@@ -173,7 +173,7 @@ _COLS = (
 )
 
 
-def _hydrate_records(conn, rows: list[Row], *, include_internal: bool = True) -> list[dict]:
+def _hydrate_records(conn: Conn, rows: list[Row], *, include_internal: bool = True) -> list[dict]:
     if not rows:
         return []
     ids = [r["id"] for r in rows]
@@ -233,7 +233,7 @@ def _hydrate_records(conn, rows: list[Row], *, include_internal: bool = True) ->
     return out
 
 
-def _get_record_or_404(conn, doc_id: int, *, include_internal: bool = True) -> dict:
+def _get_record_or_404(conn: Conn, doc_id: int, *, include_internal: bool = True) -> dict:
     row = conn.execute(
         sql.SQL("SELECT {} FROM repository_documents WHERE id = %s").format(sql.SQL(_COLS)),
         (doc_id,),
@@ -269,7 +269,7 @@ def _is_publicly_visible(rec: dict, today: date | None = None) -> bool:
 
 
 # ------------------------------------------------------------------ public endpoints
-def _delete_originals(conn, file_ids: list[int]) -> list[str]:
+def _delete_originals(conn: Conn, file_ids: list[int]) -> list[str]:
     """Forget the kept earlier versions of deleted files and return their storage keys."""
     rows = conn.execute(
         "DELETE FROM pdf_original_versions WHERE source_type = 'record' AND source_id = ANY(%s) RETURNING object_key",
@@ -435,19 +435,19 @@ def submit_public_foia_request(body: FoiaRequestIn):
     due = (today + timedelta(days=get_sla_target_days("foia_deadline", 10))).isoformat()
     tmp = f"PRR-{yr}-{uuid.uuid4().hex[:8].upper()}"
     with pool.connection() as conn, conn.transaction():
-        row = conn.execute(
+        row = returned_row(conn.execute(
             "INSERT INTO public_records_requests "
             "(request_number, requester_name, requester_email, requester_phone, subject, description, department, due_date) "
             "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
             (tmp, name, body.requester_email.strip(), body.requester_phone.strip(), subj, body.description.strip(), body.department.strip() or "City Clerk", due),
-        ).fetchone()
+        ))
         final_num = f"PRR-{yr}-{row['id']:04d}-{secrets.token_hex(6).upper()}"
-        full = conn.execute(
+        full = returned_row(conn.execute(
             sql.SQL("UPDATE public_records_requests SET request_number = %s WHERE id = %s RETURNING {}").format(
                 sql.SQL(_FOIA_COLS)
             ),
             (final_num, row["id"]),
-        ).fetchone()
+        ))
         mail.send_notification_email(
             "records_foia",
             f"[DocketHall] New FOIA Request {full['request_number']}: {subj}",
@@ -491,7 +491,7 @@ def lookup_public_foia_request(request_number: str = Query("", max_length=64)):
     }
 
 
-def _email_foia_requester(row, *, conn=None) -> None:
+def _email_foia_requester(row: Row, *, conn: Conn | None = None) -> None:
     """Tell the requester their request was answered (packet ready, fulfilled or denied)."""
     if not row["requester_email"] or "@" not in row["requester_email"]:
         return
@@ -536,14 +536,14 @@ async def upload_foia_fulfillment_file(
                 if not locked:
                     raise HTTPException(status_code=404, detail="Records request not found")
                 old_key = locked["fulfillment_object_key"]
-                row = conn.execute(
+                row = returned_row(conn.execute(
                     sql.SQL(
                         "UPDATE public_records_requests SET fulfillment_object_key = %s, fulfillment_filename = %s, "
                         "status = CASE WHEN status IN ('submitted','in_review') THEN 'ready' ELSE status END, updated_at = now() "
                         "WHERE id = %s RETURNING {}"
                     ).format(sql.SQL(_FOIA_COLS)),
                     (obj_key, orig_name, req_id),
-                ).fetchone()
+                ))
                 if row["status"] != locked["status"]:
                     _email_foia_requester(row, conn=conn)
         if old_key and old_key != obj_key:
@@ -737,9 +737,9 @@ def list_records(
     where_sql = sql.SQL(" AND ").join(clauses)
     with pool.connection() as conn:
         expiring_count = int(
-            conn.execute(
+            returned_row(conn.execute(
                 sql.SQL("SELECT COUNT(*) FROM repository_documents WHERE {}").format(sql.SQL(exp_pred)), (today,)
-            ).fetchone()[0]
+            ))[0]
             or 0
         )
         rows = conn.execute(
@@ -1032,7 +1032,7 @@ def get_record(
         return _get_record_or_404(conn, doc_id, include_internal=has_permission(user, "records.manage"))
 
 
-def foia_request_items(cur) -> list[dict]:
+def foia_request_items(cur: Cursor) -> list[dict]:
     """New records requests, for the notification bell."""
     items: list[dict] = []
     cur.execute(

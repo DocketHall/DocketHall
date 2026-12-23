@@ -34,7 +34,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
 from ..paging import PAGE_SIZE, Limit, Offset, cut_page
-from ..rows import Row
+from ..rows import Conn, Cursor, Row, returned_row
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_permission
@@ -215,7 +215,7 @@ def bootstrap() -> None:
     _confirm_unhashed_companions()
 
 
-def _stored_source_key(conn, source_type: str, source_id: int, lock: bool = False) -> str:
+def _stored_source_key(conn: Conn, source_type: str, source_id: int, lock: bool = False) -> str:
     """Object key of the PDF a companion describes, or '' when no PDF is stored for it."""
 
     table, key_col, _ = _REMEDIATE_TARGET_TABLES[source_type]
@@ -384,7 +384,7 @@ def html_to_plain_text(safe_html: str) -> str:
     return " ".join(html.unescape(txt).split())
 
 
-def _get_pdf_settings_row(conn) -> dict[str, Any]:
+def _get_pdf_settings_row(conn: Conn) -> dict[str, Any]:
     row = conn.execute(
         "SELECT publish_policy, remediation_sla_days, updated_by, updated_at, compliance_date "
         "FROM pdf_accessibility_settings WHERE id = 1"
@@ -404,7 +404,7 @@ def _get_pdf_settings_row(conn) -> dict[str, Any]:
 
 
 def check_pdf_publish_policy(
-    conn,
+    conn: Conn,
     user: dict,
     source_type: str,
     source_id: int,
@@ -457,7 +457,7 @@ def check_pdf_publish_policy(
 
 
 def enforce_pdf_upload_policy(
-    conn,
+    conn: Conn,
     user: dict,
     source_type: str,
     source_id: int,
@@ -495,7 +495,7 @@ def enforce_pdf_upload_policy(
 
 
 def enforce_document_upload_policy(
-    conn,
+    conn: Conn,
     user: dict,
     source_type: str,
     source_id: int,
@@ -542,7 +542,7 @@ def enforce_document_upload_policy(
     return {"policy": res["policy"], "reason": res["reason"], "compliant": bool(report["compliant"])}
 
 
-def web_only_url(conn, source_type: str, source_id: int) -> str:
+def web_only_url(conn: Conn, source_type: str, source_id: int) -> str:
     """Address of the web page that replaced this PDF for the public, or '' while the PDF is public."""
     if source_type not in _WEB_ONLY_TYPES:
         return ""
@@ -554,7 +554,7 @@ def web_only_url(conn, source_type: str, source_id: int) -> str:
     return f"/api/pdf/public/companions/{source_type}/{source_id}?format=html" if row else ""
 
 
-def public_file_states(conn, source_type: str, source_ids: list[int]) -> dict[int, dict[str, Any]]:
+def public_file_states(conn: Conn, source_type: str, source_ids: list[int]) -> dict[int, dict[str, Any]]:
     """For public lists: which files have a web version, are web-only, or are archived."""
     out: dict[int, dict[str, Any]] = {sid: {"web_page_url": "", "web_only": False, "archived": False} for sid in source_ids}
     if not source_ids:
@@ -706,7 +706,7 @@ def upsert_companion_draft(
     with pool.connection() as conn:
         if _stored_source_key(conn, st, source_id, lock=True) != source_key:
             raise HTTPException(status_code=409, detail=_SOURCE_CHANGED)
-        row = conn.execute(
+        row = returned_row(conn.execute(
             "INSERT INTO accessible_html_companions "
             "(source_type, source_id, source_object_key, source_sha256, source_page_count, "
             " title, language, html_content, plain_text, generation_method, used_ocr, ai_model, "
@@ -734,7 +734,7 @@ def upsert_companion_draft(
                 safe_html, plain, method, bool(body.used_ocr), body.ai_model.strip(),
                 Jsonb(notes), user["username"], Jsonb(gaps),
             ),
-        ).fetchone()
+        ))
     record_audit(user["username"], "pdf.companion_save", st, str(source_id), f"Saved draft accessible HTML companion for {st} #{source_id}")
     return _row_to_companion(row)
 
@@ -869,14 +869,14 @@ def approve_companion(  # noqa: C901, PLR0912
         merged_notes = list(existing["review_notes"]) if isinstance(existing["review_notes"], list) else []
         merged_notes.extend(checklist_notes)
         merged_notes = merged_notes[-50:]
-        row = conn.execute(
+        row = returned_row(conn.execute(
             "UPDATE accessible_html_companions "
             "SET status = 'approved', review_notes = %s, reviewed_by = %s, reviewed_at = now(), "
             "    published_at = COALESCE(published_at, now()), updated_at = now(), publication = %s, keep_pdf_reason = %s "
             "WHERE source_type = %s AND source_id = %s "
             f"RETURNING {_COMPANION_COLS}",
             (Jsonb(merged_notes), user["username"], publication, keep_reason, st, source_id),
-        ).fetchone()
+        ))
     record_audit(user["username"], "pdf.companion_approve", st, str(source_id), f"Approved accessible HTML companion for {st} #{source_id}")
     return _row_to_companion(row)
 
@@ -934,7 +934,7 @@ def upsert_pdf_triage(
         confirmed = {k: True for k in _EXEMPTION_CONDITIONS[exemption_type]}
         _, source_hash = _current_source(st, source_id)
     with pool.connection() as conn:
-        row = conn.execute(
+        row = returned_row(conn.execute(
             "INSERT INTO pdf_triage_status (source_type, source_id, triage_status, exempt_reason, source_sha256, updated_by, "
             "exemption_type, document_date, conditions) "
             "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) "
@@ -950,7 +950,7 @@ def upsert_pdf_triage(
             "RETURNING source_type, source_id, triage_status, exempt_reason, source_sha256, updated_by, updated_at",
             (st, source_id, triage_status, reason, source_hash, user["username"],
              exemption_type, document_date, Jsonb(confirmed)),
-        ).fetchone()
+        ))
     record_audit(
         user["username"],
         "pdf.triage_update",
@@ -1052,7 +1052,7 @@ def _contact_line(contact: dict[str, Any]) -> str:
     return f"{who}: {' or '.join(reach)}" if reach else who
 
 
-def _send_request_email(email: str, subject: str, body: str, *, conn=None) -> bool:
+def _send_request_email(email: str, subject: str, body: str, *, conn: Conn | None = None) -> bool:
     return mail.send_direct_email([email], subject, body, conn=conn) > 0
 
 
@@ -1077,12 +1077,12 @@ def create_public_remediation_request(body: RemediationRequestCreateIn):
         due = add_business_days(datetime.now(city_timezone(conn)), sla_days)
         recent = 0
         if email:
-            recent = conn.execute(
+            recent = returned_row(conn.execute(
                 "SELECT COUNT(*) FROM pdf_remediation_requests "
                 "WHERE LOWER(requester_email) = LOWER(%s) AND created_at > now() - interval '1 day'",
                 (email,),
-            ).fetchone()[0]
-        row = conn.execute(
+            ))[0]
+        row = returned_row(conn.execute(
             "INSERT INTO pdf_remediation_requests "
             "(source_type, source_id, document_title, document_url, requester_name, requester_email, requester_phone, "
             " notes, status, sla_target_days, due_at) "
@@ -1100,7 +1100,7 @@ def create_public_remediation_request(body: RemediationRequestCreateIn):
                 sla_days,
                 due,
             ),
-        ).fetchone()
+        ))
         due_text = f"{due:%A, %B} {due.day}, {due.year}"
         emailed = False
         if email and recent < _MAX_CONFIRMATIONS_PER_ADDRESS_PER_DAY:
@@ -1226,7 +1226,7 @@ class PdfAccessibilitySettingsIn(BaseModel):
     remediation_target: str | None = Field(None, max_length=200)
 
 
-def _settings_view(conn) -> dict[str, Any]:
+def _settings_view(conn: Conn) -> dict[str, Any]:
     return {**_get_pdf_settings_row(conn), **get_accessibility_contact(conn), "warnings": setup_warnings(conn)}
 
 
@@ -1302,7 +1302,7 @@ def delete_companion(
     return {"deleted": True, "source_type": st, "source_id": source_id}
 
 
-def _is_parent_publicly_visible(conn, source_type: str, source_id: int) -> bool:  # noqa: C901, PLR0912
+def _is_parent_publicly_visible(conn: Conn, source_type: str, source_id: int) -> bool:  # noqa: C901, PLR0912
     """Fail-closed check ensuring the source PDF record is currently publicly visible."""
 
     if source_type in ("agenda_document", "agenda_packet", "agenda_minutes"):
@@ -1806,7 +1806,7 @@ def get_public_companion(
     return payload
 
 
-def stale_companion_items(cur) -> list[dict]:
+def stale_companion_items(cur: Cursor) -> list[dict]:
     """Accessible HTML companions whose source PDF changed, for the notification bell."""
     items: list[dict] = []
     cur.execute(
@@ -1834,7 +1834,7 @@ def stale_companion_items(cur) -> list[dict]:
     return items
 
 
-def remediation_request_items(cur) -> list[dict]:
+def remediation_request_items(cur: Cursor) -> list[dict]:
     """Open accessibility requests, for the notification bell."""
     items: list[dict] = []
     cur.execute(

@@ -24,8 +24,9 @@ from .env import settings as env_settings
 from . import external_search
 from .crypto import decrypt_secret
 from .auth import config as auth_config
+from .rows import Conn
 
-def get_smtp_config(conn) -> tuple[str, int, str, str, str] | None:
+def get_smtp_config(conn: Conn) -> tuple[str, int, str, str, str] | None:
     row = conn.execute(
         "SELECT enabled, api_key, project_id, config "
         "FROM core_integrations WHERE provider = 'gmail_smtp'"

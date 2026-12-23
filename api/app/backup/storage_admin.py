@@ -29,6 +29,7 @@ from ..auth.sessions import require_infra_admin, require_recent_reauth
 from ..auth.config import require_not_demo_mode
 from ..db import pool
 from ..tenancy import get_current_tenant_slug, tenant_object_key
+from ..rows import Conn
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -146,7 +147,7 @@ def _add_ref(refs: dict[str, list[str]], key: str, label: str) -> None:
         bucket.append(label)
 
 
-def _collect_referenced_keys(conn) -> tuple[dict[str, list[str]], str]:  # noqa: C901, PLR0912
+def _collect_referenced_keys(conn: Conn) -> tuple[dict[str, list[str]], str]:  # noqa: C901, PLR0912
     """Return (referenced_key -> [labels], offsite_backup_prefix) for the active tenant."""
     refs: dict[str, list[str]] = {}
     for sql_query, fmt in _KEY_REF_SPECS:
@@ -382,7 +383,7 @@ def delete_storage_object(
     if force:
         require_recent_reauth(request)
     clean_key = _validate_tenant_key(key)
-    def _check_refs(conn_obj) -> list[str]:
+    def _check_refs(conn_obj: Conn) -> list[str]:
         refs, backup_prefix = _collect_referenced_keys(conn_obj)
         labels = list(refs.get(clean_key, []))
         rel_clean = _strip_tenant_prefix(clean_key)

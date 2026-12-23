@@ -33,6 +33,7 @@ from .complaints.schema import load_complaint_settings
 from . import agendas
 from .mail import get_app_base_url
 from .search_models import PerformanceOut, SearchOut, TransparencyOut
+from .rows import Conn, returned_row
 
 router = APIRouter(prefix="/api/public", tags=["public-search"])
 logger = logging.getLogger(__name__)
@@ -54,7 +55,7 @@ _VISIBLE_SECTIONS_CTE = (
 )
 
 
-def _search_pages(conn, like: str) -> list[dict]:
+def _search_pages(conn: Conn, like: str) -> list[dict]:
     """City pages and quick links."""
     results: list[dict] = []
     for r in conn.execute(
@@ -87,7 +88,7 @@ def _search_pages(conn, like: str) -> list[dict]:
     return results
 
 
-def _search_notices(conn, like: str) -> list[dict]:
+def _search_notices(conn: Conn, like: str) -> list[dict]:
     """Published notices and news."""
     results: list[dict] = []
     for r in conn.execute(
@@ -107,7 +108,7 @@ def _search_notices(conn, like: str) -> list[dict]:
     return results
 
 
-def _search_blog(conn, like: str) -> list[dict]:
+def _search_blog(conn: Conn, like: str) -> list[dict]:
     """Published posts in public categories."""
     results: list[dict] = []
     for r in conn.execute(
@@ -130,7 +131,7 @@ def _search_blog(conn, like: str) -> list[dict]:
     return results
 
 
-def _search_forms(conn, like: str) -> list[dict]:
+def _search_forms(conn: Conn, like: str) -> list[dict]:
     """Open public forms and polls."""
     results: list[dict] = []
     for r in conn.execute(
@@ -150,7 +151,7 @@ def _search_forms(conn, like: str) -> list[dict]:
     return results
 
 
-def _search_directory(conn, like: str) -> list[dict]:
+def _search_directory(conn: Conn, like: str) -> list[dict]:
     """Contacts, FAQs, community resources and board seats."""
     results: list[dict] = []
     for r in conn.execute(
@@ -209,7 +210,7 @@ def _search_directory(conn, like: str) -> list[dict]:
     return results
 
 
-def _search_agendas(conn, like: str, term: str) -> list[dict]:
+def _search_agendas(conn: Conn, like: str, term: str) -> list[dict]:
     """Finalized agendas, their items, packets and approved minutes."""
     results: list[dict] = []
     for r in conn.execute(
@@ -262,7 +263,7 @@ def _search_agendas(conn, like: str, term: str) -> list[dict]:
     return results
 
 
-def _search_codification(conn, like: str) -> list[dict]:
+def _search_codification(conn: Conn, like: str) -> list[dict]:
     """Published code sections."""
     results: list[dict] = []
     for r in conn.execute(
@@ -283,7 +284,7 @@ def _search_codification(conn, like: str) -> list[dict]:
     return results
 
 
-def _search_records(conn, like: str) -> list[dict]:
+def _search_records(conn: Conn, like: str) -> list[dict]:
     """Public records that have not expired."""
     results: list[dict] = []
     today = city_today(conn)
@@ -315,7 +316,7 @@ def _search_records(conn, like: str) -> list[dict]:
     return results
 
 
-def _search_calendar(conn, like: str) -> list[dict]:
+def _search_calendar(conn: Conn, like: str) -> list[dict]:
     """Public calendar events."""
     results: list[dict] = []
     for r in conn.execute(
@@ -334,7 +335,7 @@ def _search_calendar(conn, like: str) -> list[dict]:
     return results
 
 
-def _search_permits(conn, like: str) -> list[dict]:
+def _search_permits(conn: Conn, like: str) -> list[dict]:
     """Permit types and uses open for application."""
     results: list[dict] = []
     for r in conn.execute(
@@ -354,7 +355,7 @@ def _search_permits(conn, like: str) -> list[dict]:
     return results
 
 
-def _search_communications(conn, like: str) -> list[dict]:
+def _search_communications(conn: Conn, like: str) -> list[dict]:
     """Each public section of the communications module that is showing."""
     results: list[dict] = []
     if is_public_card_enabled("pages"):
@@ -409,13 +410,13 @@ def public_transparency_snapshot():  # noqa: C901
         if "permits" in enabled:
             try:
                 with conn.transaction():
-                    p_sub = conn.execute(
+                    p_sub = returned_row(conn.execute(
                         f"SELECT COUNT(*) FROM permits WHERE EXTRACT(YEAR FROM created_at AT TIME ZONE {CITY_TIMEZONE_SQL}) = EXTRACT(YEAR FROM {CITY_TODAY_SQL})"
-                    ).fetchone()[0]
-                    p_iss = conn.execute(
+                    ))[0]
+                    p_iss = returned_row(conn.execute(
                         "SELECT COUNT(*) FROM permits WHERE status IN ('issued','closed') "
                         f"AND EXTRACT(YEAR FROM COALESCE(issued_at, created_at) AT TIME ZONE {CITY_TIMEZONE_SQL}) = EXTRACT(YEAR FROM {CITY_TODAY_SQL})"
-                    ).fetchone()[0]
+                    ))[0]
                     metrics.append({"label": "Permits Issued (YTD)", "value": int(p_iss), "tab": "permits"})
                     metrics.append({"label": "Permit Applications (YTD)", "value": int(p_sub), "tab": "permits"})
             except Exception:
@@ -423,41 +424,41 @@ def public_transparency_snapshot():  # noqa: C901
         if "agendas" in enabled:
             try:
                 with conn.transaction():
-                    ag = conn.execute(
+                    ag = returned_row(conn.execute(
                         "SELECT COUNT(*) FROM agendas "
                         "WHERE (finalized_at IS NOT NULL OR LOWER(status) LIKE 'finalized%') "
                         f"AND meeting_date >= {CITY_TODAY_SQL}"
-                    ).fetchone()[0]
+                    ))[0]
                     metrics.append({"label": "Upcoming Finalized Meetings", "value": int(ag), "tab": "agendas"})
             except Exception:
                 logger.debug("Optional search/metrics query skipped", exc_info=True)
         if "complaints" in enabled:
             try:
                 with conn.transaction():
-                    ce = conn.execute(
+                    ce = returned_row(conn.execute(
                         "SELECT COUNT(*) FROM complaints WHERE status IN ('resolved','dismissed') "
                         f"AND EXTRACT(YEAR FROM COALESCE(resolved_at, updated_at) AT TIME ZONE {CITY_TIMEZONE_SQL}) = EXTRACT(YEAR FROM {CITY_TODAY_SQL})"
-                    ).fetchone()[0]
+                    ))[0]
                     metrics.append({"label": "Code Cases Resolved (YTD)", "value": int(ce), "tab": "complaints"})
             except Exception:
                 logger.debug("Optional search/metrics query skipped", exc_info=True)
         if "communications" in enabled:
             try:
                 with conn.transaction():
-                    nt = conn.execute(
+                    nt = returned_row(conn.execute(
                         "SELECT COUNT(*) FROM city_notices WHERE is_published = TRUE AND publish_at <= now() AND category IN ('bid','bid_rfp','job') "
                         f"AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL})"
-                    ).fetchone()[0]
+                    ))[0]
                     metrics.append({"label": "Open RFPs / Bids & Jobs", "value": int(nt), "tab": "notices"})
             except Exception:
                 logger.debug("Optional search/metrics query skipped", exc_info=True)
         if "records" in enabled:
             try:
                 with conn.transaction():
-                    rc = conn.execute(
+                    rc = returned_row(conn.execute(
                         "SELECT COUNT(*) FROM repository_documents "
                         f"WHERE is_public = TRUE AND NOT (auto_unpublish_on_expire = TRUE AND expiration_date <> '' AND expiration_date < {CITY_TODAY_SQL}::text)"
-                    ).fetchone()[0]
+                    ))[0]
                     metrics.append({"label": "Published Public Records", "value": int(rc), "tab": "records"})
             except Exception:
                 logger.debug("Optional search/metrics query skipped", exc_info=True)
@@ -472,10 +473,10 @@ def _group_key(text: str) -> str:
     return " ".join((text or "").split()).casefold()
 
 
-def _known_departments(conn) -> dict[str, str]:
+def _known_departments(conn: Conn) -> dict[str, str]:
     """Department names the city itself publishes, keyed for case-insensitive matching."""
     names = ["City Clerk"]
-    if conn.execute("SELECT to_regclass('city_directory_entries')").fetchone()[0]:
+    if returned_row(conn.execute("SELECT to_regclass('city_directory_entries')"))[0]:
         names += [
             r[0].strip()
             for r in conn.execute(
@@ -488,7 +489,7 @@ def _known_departments(conn) -> dict[str, str]:
     return known
 
 
-def _department_groups(conn) -> tuple[list[str], list[str]]:
+def _department_groups(conn: Conn) -> tuple[list[str], list[str]]:
     """Map each department typed on a records request to a name that is safe to publish."""
     known = _known_departments(conn)
     typed = [
@@ -499,12 +500,12 @@ def _department_groups(conn) -> tuple[list[str], list[str]]:
     return typed, [known.get(_group_key(t), _OTHER_GROUP) for t in typed]
 
 
-def _code_section_groups(conn) -> tuple[list[str], list[str]]:
+def _code_section_groups(conn: Conn) -> tuple[list[str], list[str]]:
     """Map each code section typed on a complaint to a listed complaint type or a published section."""
 
     known = {_group_key(p): p for p in load_complaint_settings(conn)["ordinance_presets"]}
     sections: dict[str, str] = {}
-    if conn.execute("SELECT to_regclass('code_sections')").fetchone()[0]:
+    if returned_row(conn.execute("SELECT to_regclass('code_sections')"))[0]:
         for db_row in conn.execute(
             f"{_VISIBLE_SECTIONS_CTE}"
             "SELECT section_number, title FROM vis WHERE TRIM(section_number) <> '' ORDER BY sort_order, id"

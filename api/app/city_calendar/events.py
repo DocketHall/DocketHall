@@ -19,23 +19,24 @@ Callers check permission and input, and write their own audit entry on the same 
 Columns left out of an insert take the table's default.
 """
 from psycopg import sql
+from ..rows import Conn, Row, returned_row
 
 EVENT_COLS = sql.SQL(
     "id, title, event_date, start_time, end_time, location, category, description, is_public, created_by, created_at"
 )
 
 
-def insert_event(conn, values: dict):
+def insert_event(conn: Conn, values: dict) -> Row:
     """Add an event and return its row, in ``EVENT_COLS`` order."""
     query = sql.SQL("INSERT INTO calendar_events ({}) VALUES ({}) RETURNING {}").format(
         sql.SQL(", ").join(map(sql.Identifier, values)),
         sql.SQL(", ").join(sql.Placeholder() * len(values)),
         EVENT_COLS,
     )
-    return conn.execute(query, tuple(values.values())).fetchone()
+    return returned_row(conn.execute(query, tuple(values.values())))
 
 
-def update_event(conn, event_id: int, changes: dict):
+def update_event(conn: Conn, event_id: int, changes: dict) -> Row | None:
     """Change the given columns. Return the row in ``EVENT_COLS`` order, or None if there is no such event."""
     query = sql.SQL("UPDATE calendar_events SET {} WHERE id = %s RETURNING {}").format(
         sql.SQL(", ").join(sql.SQL("{} = %s").format(sql.Identifier(column)) for column in changes),
@@ -44,7 +45,7 @@ def update_event(conn, event_id: int, changes: dict):
     return conn.execute(query, (*changes.values(), event_id)).fetchone()
 
 
-def delete_event(conn, event_id: int) -> str | None:
+def delete_event(conn: Conn, event_id: int) -> str | None:
     """Delete an event and return its title, or None if there is no such event."""
     row = conn.execute("DELETE FROM calendar_events WHERE id = %s RETURNING title", (event_id,)).fetchone()
     return row[0] if row else None

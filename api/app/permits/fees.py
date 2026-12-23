@@ -21,6 +21,7 @@ from typing import Any
 
 from ..money import parse_fee_cents
 from .schema import DEFAULT_VALUATION_BRACKETS
+from ..rows import Conn
 
 def normalize_valuation_brackets(raw: Any) -> list[dict]:
     """Normalize and sort configurable valuation fee brackets, falling back to defaults when empty."""
@@ -64,7 +65,7 @@ def compute_valuation_fee(val: float, brackets: list[dict]) -> float:
     return round(chosen["base_fee"] + units * chosen["rate_per_unit"], 2)
 
 
-def permit_payment_received(conn, permit: dict) -> bool:
+def permit_payment_received(conn: Conn, permit: dict) -> bool:
     """True once any money has been recorded for the permit."""
     if permit.get("payment_status") == "paid":
         return True
@@ -77,7 +78,7 @@ def permit_payment_received(conn, permit: dict) -> bool:
     )
 
 
-def carry_draft_payment(conn, permit_id: int, recorded_by: str, *, replaces_quote: bool) -> bool:
+def carry_draft_payment(conn: Conn, permit_id: int, recorded_by: str, *, replaces_quote: bool) -> bool:
     """Keep money recorded on a draft when it is submitted, so the applicant is billed only the difference.
 
     `replaces_quote` is set when the permit type's own fees are about to be added in place of the quote.
@@ -188,7 +189,7 @@ def quoted_fee_for_submission(listed_fee: str) -> str:
 QUOTED_FEE_DESCRIPTION = "Assessed permit fee"
 
 
-def ensure_quoted_fee_entry(conn, permit_id: int, recorded_by: str) -> bool:
+def ensure_quoted_fee_entry(conn: Conn, permit_id: int, recorded_by: str) -> bool:
     """Move a quoted `permits.fee_amount` into the ledger before any payment, waiver, or escrow entry.
 
     Totals are recomputed from the ledger, so without this row the quoted fee would become $0.00.
@@ -222,7 +223,7 @@ def ensure_quoted_fee_entry(conn, permit_id: int, recorded_by: str) -> bool:
     return True
 
 
-def override_assessed_fee(conn, permit_id: int, status: str, new_fee: str, username: str) -> bool:
+def override_assessed_fee(conn: Conn, permit_id: int, status: str, new_fee: str, username: str) -> bool:
     """Make `new_fee` the assessed total of a permit that already has fee entries.
 
     The difference is recorded as an adjustment, so the original entries stay in the history. Returns
@@ -257,7 +258,7 @@ def override_assessed_fee(conn, permit_id: int, status: str, new_fee: str, usern
     return True
 
 
-def sync_permit_fee_totals(conn, permit_id: int) -> None:
+def sync_permit_fee_totals(conn: Conn, permit_id: int) -> None:
     rows = conn.execute(
         "SELECT entry_type, amount_cents, status FROM permit_fee_entries WHERE permit_id = %s",
         (permit_id,),

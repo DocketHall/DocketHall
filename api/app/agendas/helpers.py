@@ -37,6 +37,7 @@ from .schema import (
     _TEXT_EXTS,
     _ZIP_EXTS,
 )
+from ..rows import Conn, returned_row
 
 
 def _is_agenda_staff(user: dict) -> bool:
@@ -75,7 +76,7 @@ def get_council_or_staff_user(request: Request) -> dict:
 _COUNCIL_FINALIZED_WHERE = "(a.finalized_at IS NOT NULL OR LOWER(a.status) LIKE 'finalized%%')"
 
 
-def is_council_finalized(conn, agenda_id: int) -> bool:
+def is_council_finalized(conn: Conn, agenda_id: int) -> bool:
     """Return True if agenda_id is a finalized agenda."""
     row = conn.execute(
         sql.SQL("SELECT 1 FROM agendas a WHERE a.id = %s AND {}").format(
@@ -86,7 +87,7 @@ def is_council_finalized(conn, agenda_id: int) -> bool:
     return row is not None
 
 
-def final_category_names(conn) -> list[str]:
+def final_category_names(conn: Conn) -> list[str]:
     """Return the configured category names that mean an agenda is final."""
     row = conn.execute("SELECT categories FROM agenda_preferences WHERE id = 1").fetchone()
     return [
@@ -97,7 +98,7 @@ def final_category_names(conn) -> list[str]:
 
 
 def require_agenda_not_finalized(
-    conn,
+    conn: Conn,
     agenda_id: int,
     not_found_detail: str = "Agenda not found",
     conflict_detail: str = "This agenda is finalized and cannot be changed. An administrator can reopen it.",
@@ -114,14 +115,14 @@ def require_agenda_not_finalized(
         raise HTTPException(status_code=400, detail=conflict_detail)
 
 
-def require_minutes_editable(conn, agenda_id: int, user: dict) -> None:
+def require_minutes_editable(conn: Conn, agenda_id: int, user: dict) -> None:
     """Raise 403 if the agenda's minutes are approved and the user is not an administrator."""
     row = conn.execute("SELECT minutes_status FROM agendas WHERE id = %s", (agenda_id,)).fetchone()
     if row and row["minutes_status"] == "approved" and user.get("role") != "admin":
         raise HTTPException(status_code=403, detail="Only an administrator can modify approved minutes")
 
 
-def clear_item_minutes(conn, item_id: int) -> str:
+def clear_item_minutes(conn: Conn, item_id: int) -> str:
     """Drop the outcome recorded for an item that leaves its meeting; return it as text for the log."""
     row = conn.execute(
         "SELECT minutes_action, minutes_vote, minutes_motion_by, minutes_second_by, minutes_notes, minutes_roll_call "
@@ -147,7 +148,7 @@ def clear_item_minutes(conn, item_id: int) -> str:
     return "Recorded outcome cleared on move. " + "; ".join(parts) if parts else ""
 
 
-def touch_agenda(conn, agenda_id: int, *, mark_amended: bool = True) -> None:
+def touch_agenda(conn: Conn, agenda_id: int, *, mark_amended: bool = True) -> None:
     """Update updated_at and mark finalized agendas as amended when items/docs change."""
     if mark_amended and is_council_finalized(conn, agenda_id):
         conn.execute(
@@ -179,7 +180,7 @@ def validate_doc(filename: str, data: bytes) -> tuple[str, str]:
     return safe, ALLOWED_DOCS[ext]
 
 
-def require_image_descriptions(conn, agenda_id: int) -> None:
+def require_image_descriptions(conn: Conn, agenda_id: int) -> None:
     """Block publishing while an attached picture has no description to use as its alt text."""
     rows = conn.execute(
         "SELECT i.position, d.title, d.alt_text FROM agenda_documents d "
@@ -211,7 +212,7 @@ def media_text_problem(media_url: str, media_type: str, transcript: str, confirm
     )
 
 
-def media_row(conn, agenda_id: int) -> tuple[str, str, str, bool]:
+def media_row(conn: Conn, agenda_id: int) -> tuple[str, str, str, bool]:
     row = conn.execute(
         "SELECT media_url, media_type, media_transcript, media_captions_confirmed FROM agendas WHERE id = %s",
         (agenda_id,),
@@ -219,14 +220,14 @@ def media_row(conn, agenda_id: int) -> tuple[str, str, str, bool]:
     return (row["media_url"] or "", row["media_type"] or "", row["media_transcript"] or "", bool(row["media_captions_confirmed"])) if row else ("", "", "", False)
 
 
-def require_media_accessibility(conn, agenda_id: int) -> None:
+def require_media_accessibility(conn: Conn, agenda_id: int) -> None:
     """Block publishing a recording without reviewed captions or a transcript."""
     problem = media_text_problem(*media_row(conn, agenda_id))
     if problem:
         raise HTTPException(status_code=400, detail=problem)
 
 
-def renumber_items(conn, agenda_id: int) -> None:
+def renumber_items(conn: Conn, agenda_id: int) -> None:
     rows = conn.execute(
         "SELECT id FROM agenda_items WHERE agenda_id = %s ORDER BY position, id",
         (agenda_id,),
@@ -237,7 +238,7 @@ def renumber_items(conn, agenda_id: int) -> None:
         )
 
 
-def next_item_position(conn, agenda_id: int, section: str) -> int:
+def next_item_position(conn: Conn, agenda_id: int, section: str) -> int:
     """Position for a new item: after the last one in its section, or else at the end.
 
     Later items move down to make room.
@@ -245,23 +246,23 @@ def next_item_position(conn, agenda_id: int, section: str) -> int:
     # Serialize inserts so two items cannot take the same position.
     conn.execute("SELECT 1 FROM agendas WHERE id = %s FOR UPDATE", (agenda_id,))
     if section:
-        last = conn.execute(
+        last = returned_row(conn.execute(
             "SELECT MAX(position) FROM agenda_items WHERE agenda_id = %s AND section = %s",
             (agenda_id, section),
-        ).fetchone()[0]
+        ))[0]
         if last is not None:
             conn.execute(
                 "UPDATE agenda_items SET position = position + 1 WHERE agenda_id = %s AND position > %s",
                 (agenda_id, last),
             )
             return last + 1
-    return conn.execute(
+    return returned_row(conn.execute(
         "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
         (agenda_id,),
-    ).fetchone()[0]
+    ))[0]
 
 
-def renumber_docs(conn, item_id: int) -> None:
+def renumber_docs(conn: Conn, item_id: int) -> None:
     rows = conn.execute(
         "SELECT id FROM agenda_documents WHERE agenda_item_id = %s ORDER BY position, id",
         (item_id,),
@@ -272,7 +273,7 @@ def renumber_docs(conn, item_id: int) -> None:
         )
 
 
-def log_agenda_event(conn, agenda_id: int, action: str, actor: str = "", note: str = "") -> None:
+def log_agenda_event(conn: Conn, agenda_id: int, action: str, actor: str = "", note: str = "") -> None:
     conn.execute(
         "INSERT INTO agenda_status_log (agenda_id, action, actor_username, note) "
         "VALUES (%s, %s, %s, %s)",
@@ -299,7 +300,7 @@ def doc_type_label(filename: str) -> str:
     return "TEXT"
 
 
-def load_agenda(conn, agenda_id: int) -> dict | None:
+def load_agenda(conn: Conn, agenda_id: int) -> dict | None:
     row = conn.execute(
         "SELECT id, title, body, meeting_date, meeting_time, status, finalized_at, "
         "       created_at, updated_at, minutes_attendance, minutes_notes, "
@@ -488,7 +489,7 @@ def validate_hex_color(value: str, fallback: str, label: str) -> str:
     return clean.lower()
 
 
-def load_preferences(conn) -> dict:
+def load_preferences(conn: Conn) -> dict:
     row = conn.execute(
         "SELECT include_item_cover_sheets, include_page_numbers, "
         "       city_name, meeting_location, meeting_time, other_notes, "

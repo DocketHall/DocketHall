@@ -31,6 +31,7 @@ from .crypto import decrypt_secret, encrypt_secret
 from .db import pool
 from .mail import get_app_base_url
 from .sso_models import SsoProvidersOut
+from .rows import Conn, Row, returned_row
 from psycopg.errors import UniqueViolation
 
 logger = logging.getLogger(__name__)
@@ -73,7 +74,7 @@ def _b64u_encode(raw: bytes) -> str:
     return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
 
 
-def _load_o365_config(conn) -> dict:
+def _load_o365_config(conn: Conn) -> dict:
     row = conn.execute(
         "SELECT enabled, api_key, project_id, config FROM core_integrations WHERE provider = %s",
         (_PROVIDER_KEY,),
@@ -499,7 +500,7 @@ def _o365_identity(cfg: dict, claims: dict) -> _O365Identity:
     return who
 
 
-def _find_o365_user(conn, who: _O365Identity):
+def _find_o365_user(conn: Conn, who: _O365Identity) -> Row | None:
     """The account already tied to this Microsoft sign-in, moving an old-style link to the new form."""
     row = conn.execute(
         "SELECT id, username, is_active FROM users WHERE sso_subject = %s AND sso_subject <> ''",
@@ -517,7 +518,7 @@ def _find_o365_user(conn, who: _O365Identity):
     return row
 
 
-def _link_o365_user_by_email(conn, who: _O365Identity):
+def _link_o365_user_by_email(conn: Conn, who: _O365Identity) -> Row | None:
     """Tie an unlinked account to this sign-in when both sides have verified the same email."""
     if not (who.has_verified_email and (not who.is_multi_tenant_cfg or bool(who.allowed_domains))):
         return None
@@ -546,7 +547,7 @@ def _link_o365_user_by_email(conn, who: _O365Identity):
     return row
 
 
-def _provision_o365_user(conn, cfg: dict, who: _O365Identity):
+def _provision_o365_user(conn: Conn, cfg: dict, who: _O365Identity) -> Row | RedirectResponse:
     """Make an account for a new person. Returns its row, or the redirect that turns them away."""
     # Without a domain list, guests invited to the directory would become staff here.
     if not cfg["auto_provision"] or not who.allowed_domains:
@@ -562,7 +563,7 @@ def _provision_o365_user(conn, cfg: dict, who: _O365Identity):
     return _insert_o365_user(conn, cfg, who)
 
 
-def _insert_o365_user(conn, cfg: dict, who: _O365Identity):
+def _insert_o365_user(conn: Conn, cfg: dict, who: _O365Identity) -> Row | RedirectResponse:
     """Insert under the first free username made from the email address."""
 
 
@@ -582,18 +583,18 @@ def _insert_o365_user(conn, cfg: dict, who: _O365Identity):
                 continue
         try:
             with conn.transaction():
-                return conn.execute(
+                return returned_row(conn.execute(
                     "INSERT INTO users (username, email, password_hash, role, sso_subject, email_verified, is_active) "
                     "VALUES (%s, %s, %s, %s, %s, %s, TRUE) RETURNING id, username, is_active",
                     (uname, who.email, hash_password(secrets.token_urlsafe(32)), cfg["default_role"], who.sso_key, who.has_verified_email),
-                ).fetchone()
+                ))
         except UniqueViolation as exc:
             if "email" in str(exc).lower():
                 return _o365_redirect("/?sso_error=email_conflict")
     raise HTTPException(status_code=409, detail="Unable to provision unique username for SSO user")
 
 
-def _has_totp(conn, user_id: int) -> bool:
+def _has_totp(conn: Conn, user_id: int) -> bool:
     totp_row = conn.execute(
         "SELECT totp_enabled, totp_secret FROM users WHERE id = %s",
         (user_id,),
@@ -613,7 +614,7 @@ def _is_fresh_o365_auth(claims: dict) -> bool:
     return -60 <= auth_age <= REAUTH_TTL_SECONDS
 
 
-def _start_o365_session(conn, user_id: int, claims: dict) -> str:
+def _start_o365_session(conn: Conn, user_id: int, claims: dict) -> str:
     session_token = secrets.token_urlsafe(32)
     if _is_fresh_o365_auth(claims):
         conn.execute(
@@ -649,9 +650,10 @@ def o365_login_callback(
     with pool.connection() as conn, conn.transaction():
         row = _find_o365_user(conn, who) or _link_o365_user_by_email(conn, who)
         if not row:
-            row = _provision_o365_user(conn, cfg, who)
-            if isinstance(row, RedirectResponse):
-                return row
+            created = _provision_o365_user(conn, cfg, who)
+            if isinstance(created, RedirectResponse):
+                return created
+            row = created
         if not row["is_active"]:
             raise HTTPException(status_code=403, detail="Account is disabled")
         if _has_totp(conn, row["id"]):

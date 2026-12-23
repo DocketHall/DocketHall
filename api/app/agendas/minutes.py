@@ -37,6 +37,7 @@ from .helpers import (
 )
 from .schema import _SAFE_NAME_RE, document_bucket, document_storage
 from .packets import get_or_render_minutes_bytes
+from ..rows import returned_row
 
 router = APIRouter()
 
@@ -164,7 +165,7 @@ def send_minutes_for_approval(
                 (body.target_agenda_id,),
             ).fetchone()
             next_pos = pos_row[0] if pos_row else 1
-            item_row = conn.execute(
+            item_row = returned_row(conn.execute(
                 "INSERT INTO agenda_items "
                 "(agenda_id, position, title, description, section, recommended_motion, source_agenda_id) "
                 "VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id",
@@ -177,7 +178,7 @@ def send_minutes_for_approval(
                     rec_motion,
                     agenda_id,
                 ),
-            ).fetchone()
+            ))
             new_item_id = item_row["id"]
             conn.execute(
                 "INSERT INTO agenda_documents "

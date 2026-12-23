@@ -83,6 +83,7 @@ from ..crypto import encrypt_secret
 from ..locks import AdvisoryLock
 from ..bounded_types import validate_jsonb_payload
 from .. import tenancy
+from ..rows import Conn, returned_row
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/ai", tags=["ai"])
@@ -746,7 +747,7 @@ class AiConfirmIn(BaseModel):
     pending_actions: list[AiPendingActionIn] = Field(..., min_length=1, max_length=50)
 
 
-def _ensure_ai_consumed_tokens_table(conn) -> None:
+def _ensure_ai_consumed_tokens_table(conn: Conn) -> None:
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS ai_consumed_confirm_tokens (
@@ -930,7 +931,7 @@ async def confirm_ai_actions(
     return await run_in_threadpool(_execute_confirmed_actions, body.pending_actions, user)
 
 
-def _ensure_permit_ai_reviews_table(conn) -> None:
+def _ensure_permit_ai_reviews_table(conn: Conn) -> None:
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS permit_ai_reviews (
@@ -959,7 +960,7 @@ class PermitEvaluateIn(BaseModel):
     check_type: str = Field(..., max_length=32, pattern="^(completeness|code_check)$")
 
 
-def _permit_last_modified(conn, permit_id: int):
+def _permit_last_modified(conn: Conn, permit_id: int):
     row = conn.execute(
         "SELECT GREATEST("
         "  p.updated_at, "
@@ -1081,11 +1082,11 @@ def _run_and_save_permit_evaluation(permit_id: int, check_type: str, user: dict)
         raise HTTPException(status_code=502, detail="AI returned an empty evaluation. Please try again.")
     _, model, _ = load_gemini_config()
     with pool.connection() as conn:
-        row = conn.execute(
+        row = returned_row(conn.execute(
             "INSERT INTO permit_ai_reviews (permit_id, check_type, model, report, created_by) "
             "VALUES (%s, %s, %s, %s, %s) RETURNING id, created_at",
             (permit_id, check_type, model, report, user["username"]),
-        ).fetchone()
+        ))
     record_audit(user["username"], "ai.permit_evaluate", "permit", pnum, f"{pnum} ({check_type})")
     return {
         "review": {

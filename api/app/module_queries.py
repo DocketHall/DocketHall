@@ -17,18 +17,19 @@
 from __future__ import annotations
 
 from psycopg.types.json import Jsonb
+from .rows import Conn, returned_row
 
 
-def save_module(conn, module_id: str, enabled: bool | None, features: dict) -> bool:
+def save_module(conn: Conn, module_id: str, enabled: bool | None, features: dict) -> bool:
     """Save a module's switch and the given feature switches; return whether it is now on.
 
     Merged in the database: two toggles saved at the same moment must both survive.
     """
-    return conn.execute(
+    return returned_row(conn.execute(
         "INSERT INTO core_modules (module_id, enabled, features, updated_at) "
         "VALUES (%s, COALESCE(%s, TRUE), %s, now()) "
         "ON CONFLICT (module_id) DO UPDATE SET enabled = COALESCE(%s, core_modules.enabled), "
         "features = COALESCE(core_modules.features, '{}'::jsonb) || EXCLUDED.features, updated_at = now() "
         "RETURNING enabled",
         (module_id, enabled, Jsonb(features), enabled),
-    ).fetchone()[0]
+    ))[0]

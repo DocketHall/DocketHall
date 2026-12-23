@@ -71,6 +71,7 @@ from .helpers import (
     row_to_post,
     row_to_public_comment,
 )
+from ..rows import returned_row
 
 router = APIRouter()
 
@@ -260,20 +261,20 @@ def submit_public_comment(post_id: int, body: CommentIn, request: Request):
         if policy == "disabled":
             raise HTTPException(status_code=403, detail="Comments are disabled for this post.")
 
-        comment_cnt = conn.execute(
+        comment_cnt = returned_row(conn.execute(
             "SELECT COUNT(*) FROM blog_comments WHERE post_id = %s",
             (post_id,),
-        ).fetchone()[0]
+        ))[0]
         if int(comment_cnt or 0) >= _MAX_COMMENTS_PER_POST:
             raise HTTPException(status_code=429, detail="Comment limit reached for this post.")
 
         status = "pending" if policy == "moderated" else "approved"
-        inserted = conn.execute(
+        inserted = returned_row(conn.execute(
             "INSERT INTO blog_comments (post_id, author_name, author_email, body, status) "
             "VALUES (%s, %s, %s, %s, %s) "
             "RETURNING id, post_id, author_name, body, status, created_at",
             (post_id, author_name, author_email, text, status),
-        ).fetchone()
+        ))
         if status == "pending":
             if _should_send_blog_comment_notification(post_id):
                 send_notification_email(

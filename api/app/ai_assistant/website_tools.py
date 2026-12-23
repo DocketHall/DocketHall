@@ -362,6 +362,8 @@ def _update_page(call: ToolCall) -> ToolResult:
         changes["is_public"] = bool(args["is_public"])
     require_screen_limits(PagePatch, **changes)
     row = page_queries.update_page(conn, pg_id, changes, username, "id, slug, title, is_public")
+    if not row:
+        return {"ok": False, "error": "Page not found. Use list_pages to find the page ID or exact title."}, None
     return (
         {"ok": True, "page_id": row["id"], "slug": row["slug"], "title": row["title"], "is_public": row["is_public"]},
         {"tool": name, "summary": f"Updated page '{row['title']}' ({'published' if row['is_public'] else 'draft'})", "route": "/app/pages-manage"},

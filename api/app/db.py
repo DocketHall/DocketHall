@@ -26,7 +26,7 @@ import psycopg
 from psycopg import sql
 from psycopg_pool import ConnectionPool
 
-from .rows import named_rows
+from .rows import Conn, named_rows
 
 from .env import settings as env_settings
 from .tenant_state import get_current_tenant_schema
@@ -109,7 +109,8 @@ def _prepare_app_role_once() -> None:
     if not env_settings.postgres_use_app_role:
         return
     with psycopg.connect(conninfo()) as conn:
-        if not conn.execute("SELECT rolsuper FROM pg_roles WHERE rolname = current_user").fetchone()[0]:  # type: ignore[index]  # always one row
+        current = conn.execute("SELECT rolsuper FROM pg_roles WHERE rolname = current_user").fetchone()
+        if not (current and current[0]):
             return
         conn.execute("SET LOCAL statement_timeout = 0")
         conn.execute("SELECT pg_advisory_xact_lock(hashtext('dockethall_app_role'))")
@@ -144,7 +145,7 @@ def conninfo() -> str:
     )
 
 
-_raw_pool = ConnectionPool(
+_raw_pool: ConnectionPool[Conn] = ConnectionPool(
     _pool_conninfo,
     min_size=env_settings.db_pool_min_size,
     max_size=env_settings.db_pool_max_size,
@@ -155,7 +156,7 @@ _raw_pool = ConnectionPool(
 
 
 @contextmanager
-def raw_connection():
+def raw_connection() -> Iterator[Conn]:
     """Checkout a connection pinned to the public schema (used for tenant lookup)."""
     with _raw_pool.connection() as conn:
         conn.execute("SET search_path TO public")
@@ -179,7 +180,7 @@ class _TenantAwarePool:
     """Drop-in wrapper around ConnectionPool that applies the active tenant schema."""
 
     @contextmanager
-    def connection(self):
+    def connection(self) -> Iterator[Conn]:
         schema = get_current_tenant_schema()
         with _raw_pool.connection() as conn:
             conn.execute(sql.SQL("SET search_path TO {}").format(sql.Identifier(schema)))

@@ -41,6 +41,7 @@ from . import routes
 from .routes import validate_submission_fields
 from .workflow_routes import send_review_request_email
 from ..money import format_cents, parse_fee_cents
+from ..rows import Conn, returned_row
 
 permit_router = APIRouter()
 router = APIRouter()
@@ -99,7 +100,7 @@ def renew_permit(
 
         year = city_today(conn).year
         temp_num = f"PRM-{year}-{uuid.uuid4().hex[:8].upper()}"
-        row = conn.execute(
+        row = returned_row(conn.execute(
             "INSERT INTO permits "
             "(permit_number, applicant_user_id, applicant_username, "
             " permit_type_id, permit_use_id, permit_type_name, permit_use_name, "
@@ -137,7 +138,7 @@ def renew_permit(
                 json.dumps(custom_data),
                 permit_id,
             ),
-        ).fetchone()
+        ))
         new_id = row["id"]
         final_num = f"PRM-{year}-{new_id:04d}"
         conn.execute(
@@ -231,7 +232,7 @@ class RenewalsGenerateIn(BaseModel):
 _RENEWAL_LOOKBACK_DAYS = 90
 
 
-def _collect_upcoming_renewals(conn, days_ahead: int = 60) -> list[dict]:
+def _collect_upcoming_renewals(conn: Conn, days_ahead: int = 60) -> list[dict]:
     today = city_today(conn)
     cutoff = today + timedelta(days=max(1, min(days_ahead, 365)))
     earliest = today - timedelta(days=_RENEWAL_LOOKBACK_DAYS)
@@ -242,7 +243,7 @@ def _collect_upcoming_renewals(conn, days_ahead: int = 60) -> list[dict]:
     # Spot permits are not renewed: the holder picks a spot again when sales reopen.
     not_from_spots = (
         "AND NOT EXISTS (SELECT 1 FROM spot_bookings b WHERE b.permit_id = permits.id) "
-        if conn.execute("SELECT to_regclass('spot_bookings')").fetchone()[0]
+        if returned_row(conn.execute("SELECT to_regclass('spot_bookings')"))[0]
         else ""
     )
     p_rows = conn.execute(

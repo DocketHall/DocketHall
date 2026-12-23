@@ -32,6 +32,7 @@ from ..blog_utils import (
 )
 from ..public_names import public_author_name
 from ..slugs import slugify
+from ..rows import Conn
 
 _MAX_IMAGE_BYTES = 10 * 1024 * 1024
 _SAFE_FILE_RE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -116,7 +117,7 @@ class CommentModerateIn(BaseModel):
     status: Literal["pending", "approved", "rejected"]
 
 
-def unique_slug(conn, table: str, raw: str, fallback: str, exclude_id: int | None = None) -> str:
+def unique_slug(conn: Conn, table: str, raw: str, fallback: str, exclude_id: int | None = None) -> str:
     base = slugify(raw, fallback=fallback, max_len=64)
     candidate = base
     n = 2

@@ -32,7 +32,7 @@ from ..auth.config import require_not_demo_mode
 from ..audit import record_audit
 from ..civic_time import city_today
 from ..db import pool
-from ..rows import Row
+from ..rows import Conn, Row, returned_row
 from ..storage import safe_inline_media_type, staged_object
 from ..tenancy import tenant_object_key
 from ..writes import NOW
@@ -68,7 +68,7 @@ from .schema import (
 
 router = APIRouter()
 
-def _load_backlog(conn, limit: int | None = None, offset: int = 0) -> list[dict]:
+def _load_backlog(conn: Conn, limit: int | None = None, offset: int = 0) -> list[dict]:
     """The backlog in order. Without ``limit``, all of it."""
     item_rows = conn.execute(
         "SELECT i.id, i.position, i.title, i.description, i.section, i.presenter, "
@@ -384,10 +384,10 @@ async def upload_backlog_document(
                     (item_id,),
                 ).fetchone():
                     raise HTTPException(status_code=404, detail="Backlog item not found")
-                next_pos = conn.execute(
+                next_pos = returned_row(conn.execute(
                     "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_documents WHERE agenda_item_id = %s",
                     (item_id,),
-                ).fetchone()[0]
+                ))[0]
                 conn.execute(
                     "INSERT INTO agenda_documents "
                     "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
@@ -477,7 +477,7 @@ def download_backlog_document(doc_id: int, _: dict = Depends(get_staff_user)):
 
 
 def _place_backlog_item(
-    conn,
+    conn: Conn,
     item_id: int,
     target_agenda_id: int,
     user: dict,
@@ -506,7 +506,7 @@ def _place_backlog_item(
         raise HTTPException(status_code=404, detail="Backlog item not found")
     if (copy or locked["recurrence"] != "none") and prepared is None:
         raise HTTPException(status_code=409, detail="Backlog item changed concurrently; please retry")
-    own_section = conn.execute("SELECT section FROM agenda_items WHERE id = %s", (item_id,)).fetchone()["section"]
+    own_section = returned_row(conn.execute("SELECT section FROM agenda_items WHERE id = %s", (item_id,)))["section"]
     next_pos = next_item_position(conn, target_agenda_id, section or own_section)
     if prepared is not None:
         src, new_docs = prepared[0]
@@ -517,9 +517,9 @@ def _place_backlog_item(
             (item_id, target_agenda_id),
         )
         if recurrence in ("monthly", "quarterly", "yearly", "first_agenda_month"):
-            meeting_date = conn.execute(
+            meeting_date = returned_row(conn.execute(
                 "SELECT meeting_date FROM agendas WHERE id = %s", (target_agenda_id,)
-            ).fetchone()["meeting_date"]
+            ))["meeting_date"]
             conn.execute(
                 "UPDATE agenda_items SET target_date = %s WHERE id = %s",
                 (advance_due_date(meeting_date or due, recurrence, recurrence_month, city_today(conn)), item_id),
@@ -538,7 +538,7 @@ def _place_backlog_item(
     return placed_id
 
 
-def _backlog_copy_sources(conn, item_id: int, copy: bool) -> list[tuple[Row, list[Row]]] | None:
+def _backlog_copy_sources(conn: Conn, item_id: int, copy: bool) -> list[tuple[Row, list[Row]]] | None:
     """Return what must be copied to assign the item, or None if the item itself moves."""
     item = conn.execute(
         "SELECT recurrence FROM agenda_items WHERE id = %s AND agenda_id IS NULL",
@@ -551,7 +551,7 @@ def _backlog_copy_sources(conn, item_id: int, copy: bool) -> list[tuple[Row, lis
 
 
 def assign_backlog_item_to_agenda(
-    conn, item_id: int, agenda_id: int, user: dict, *, copy: bool = False, section: str = ""
+    conn: Conn, item_id: int, agenda_id: int, user: dict, *, copy: bool = False, section: str = ""
 ) -> int:
     """Assign a backlog item inside the caller's transaction and return the agenda item's id.
 

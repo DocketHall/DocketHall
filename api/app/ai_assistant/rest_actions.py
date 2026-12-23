@@ -33,7 +33,7 @@ from ..audit import record_audit
 from ..auth.roles import has_permission
 from ..db import pool
 from ..registry import is_module_enabled
-from ..rows import Row
+from ..rows import Row, returned_row
 from ..city_calendar.spots import refuse_if_sold_by_spot
 from .tool_helpers import find_cms_record, format_blog_body
 from ..permits.status_changes import apply_permit_status_change, notify_permit_status_change
@@ -229,7 +229,7 @@ def _assign_todo_to_agenda(args: dict, user: dict) -> tuple[dict, dict | None]:
     section = str(args.get("section_name") or "").strip() or "New Business"
     with pool.connection() as conn, conn.transaction():
         item_id = assign_backlog_item_to_agenda(conn, int(args["todo_id"]), agenda_id, user, section=section)
-        title = conn.execute("SELECT title FROM agenda_items WHERE id = %s", (item_id,)).fetchone()["title"]
+        title = returned_row(conn.execute("SELECT title FROM agenda_items WHERE id = %s", (item_id,)))["title"]
     return (
         {"ok": True, "item_id": item_id, "agenda_id": agenda_id, "title": title},
         {"summary": f"Assigned '{title}' to agenda #{agenda_id}", "route": f"/app/agendas/{agenda_id}"},
@@ -634,7 +634,7 @@ def _update_public_record(args: dict, user: dict) -> tuple[dict, dict | None]:
 
 def _create_code_chapter(args: dict, user: dict) -> tuple[dict, dict | None]:
     with pool.connection() as conn:
-        next_sort = conn.execute("SELECT COALESCE(MAX(sort_order), 0) + 1 FROM code_chapters").fetchone()[0]
+        next_sort = returned_row(conn.execute("SELECT COALESCE(MAX(sort_order), 0) + 1 FROM code_chapters"))[0]
     row = create_chapter(
         ChapterIn(
             code_prefix=_text(args, "code_prefix"),
@@ -656,9 +656,9 @@ def _create_code_section(args: dict, user: dict) -> tuple[dict, dict | None]:
     with pool.connection() as conn:
         if not conn.execute("SELECT 1 FROM code_chapters WHERE id = %s", (chapter_id,)).fetchone():
             return {"ok": False, "error": f"Code chapter #{chapter_id} not found"}, None
-        next_sort = conn.execute(
+        next_sort = returned_row(conn.execute(
             "SELECT COALESCE(MAX(sort_order), 0) + 1 FROM code_sections WHERE chapter_id = %s", (chapter_id,)
-        ).fetchone()[0]
+        ))[0]
     row = create_section(
         SectionIn(
             chapter_id=chapter_id,
@@ -740,9 +740,9 @@ def _create_blog_post(args: dict, user: dict) -> tuple[dict, dict | None]:
     with pool.connection() as conn:
         category = conn.execute("SELECT id FROM blog_categories ORDER BY id ASC LIMIT 1").fetchone()
         if not category:
-            category = conn.execute(
+            category = returned_row(conn.execute(
                 "INSERT INTO blog_categories (name, slug) VALUES ('City News', 'city-news') RETURNING id"
-            ).fetchone()
+            ))
     row = create_post(
         PostIn(
             category_id=category["id"],

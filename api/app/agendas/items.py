@@ -26,7 +26,7 @@ from psycopg import sql
 from ..auth.config import require_not_demo_mode
 from ..audit import record_audit
 from ..db import pool
-from ..rows import Row
+from ..rows import Conn, Row, returned_row
 from ..tenancy import tenant_object_key
 from . import queries
 from .services import remove_item
@@ -253,7 +253,7 @@ def update_item(  # noqa: C901
         return load_agenda(conn, agenda_id)
 
 
-def fetch_copy_sources(conn, item_ids: list[int]) -> list[tuple[Row, list[Row]]]:
+def fetch_copy_sources(conn: Conn, item_ids: list[int]) -> list[tuple[Row, list[Row]]]:
     """Read source items and their attached document metadata for out-of-connection S3 copying."""
     sources: list[tuple[Row, list[Row]]] = []
     for src_item_id in item_ids:
@@ -300,7 +300,7 @@ def copy_sources_in_storage(
 
 
 def insert_copied_item(
-    conn, src: Row, new_docs: list[dict], target_agenda_id: int, position: int
+    conn: Conn, src: Row, new_docs: list[dict], target_agenda_id: int, position: int
 ) -> int:
     """Insert a copied agenda item and its pre-copied document rows inside a DB transaction."""
     new_item_id = queries.insert_item(conn, {
@@ -380,10 +380,10 @@ def move_item(
             with pool.connection() as conn, conn.transaction():
                 require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
                 require_minutes_editable(conn, body.target_agenda_id, user)
-                next_pos = conn.execute(
+                next_pos = returned_row(conn.execute(
                     "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
                     (body.target_agenda_id,),
-                ).fetchone()[0]
+                ))[0]
                 src, new_docs = prepared[0]
                 insert_copied_item(conn, src, new_docs, body.target_agenda_id, next_pos)
                 touch_agenda(conn, body.target_agenda_id)
@@ -415,10 +415,10 @@ def move_item(
         require_minutes_editable(conn, body.target_agenda_id, user)
         require_agenda_not_finalized(conn, agenda_id)
         require_minutes_editable(conn, agenda_id, user)
-        next_pos = conn.execute(
+        next_pos = returned_row(conn.execute(
             "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
             (body.target_agenda_id,),
-        ).fetchone()[0]
+        ))[0]
         cleared = clear_item_minutes(conn, item_id)
         conn.execute(
             "UPDATE agenda_items SET agenda_id = %s, position = %s WHERE id = %s",
@@ -451,9 +451,9 @@ def move_item_to_backlog(
         ).fetchone()
         if not it:
             raise HTTPException(status_code=404, detail="Agenda item not found")
-        next_pos = conn.execute(
+        next_pos = returned_row(conn.execute(
             "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id IS NULL"
-        ).fetchone()[0]
+        ))[0]
         target_body = (body.target_body.strip() if body and body.target_body is not None else ag["body"])
         target_date = body.target_date if body else None
         cleared = clear_item_minutes(conn, item_id)
@@ -500,10 +500,10 @@ def move_section(  # noqa: C901, PLR0915
             with pool.connection() as conn, conn.transaction():
                 require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
                 require_minutes_editable(conn, body.target_agenda_id, user)
-                next_pos = conn.execute(
+                next_pos = returned_row(conn.execute(
                     "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
                     (body.target_agenda_id,),
-                ).fetchone()[0]
+                ))[0]
                 for offset, (src, new_docs) in enumerate(prepared):
                     insert_copied_item(conn, src, new_docs, body.target_agenda_id, next_pos + offset)
                 touch_agenda(conn, body.target_agenda_id)
@@ -545,10 +545,10 @@ def move_section(  # noqa: C901, PLR0915
         ).fetchall()
         if not rows:
             raise HTTPException(status_code=404, detail="Section not found on this agenda")
-        next_pos = conn.execute(
+        next_pos = returned_row(conn.execute(
             "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
             (body.target_agenda_id,),
-        ).fetchone()[0]
+        ))[0]
         cleared = []
         for offset, r in enumerate(rows):
             iid, ititle = r["id"], r["title"]

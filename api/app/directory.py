@@ -31,6 +31,7 @@ from .registry import is_feature_enabled, require_public_card_enabled
 from .locks import AdvisoryLock
 from . import migrations
 from .directory_models import PublicDirectoryOut
+from .rows import returned_row
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS city_directory_entries (
@@ -164,7 +165,7 @@ def bootstrap() -> None:
     with pool.connection() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.DIRECTORY_SCHEMA,))
         migrations.run_baseline(conn, SCHEMA)
-        if is_demo_mode() and conn.execute("SELECT COUNT(*) FROM city_community_resources").fetchone()[0] == 0:
+        if is_demo_mode() and returned_row(conn.execute("SELECT COUNT(*) FROM city_community_resources"))[0] == 0:
             for item in _SEED_RESOURCES:
                 conn.execute(
                     "INSERT INTO city_community_resources "
@@ -172,7 +173,7 @@ def bootstrap() -> None:
                     "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, TRUE)",
                     item,
                 )
-        if is_demo_mode() and conn.execute("SELECT COUNT(*) FROM city_board_members").fetchone()[0] == 0:
+        if is_demo_mode() and returned_row(conn.execute("SELECT COUNT(*) FROM city_board_members"))[0] == 0:
             for b_row in (
                 ("Planning Commission", "Chair — Seat 1", "Elena Rostova", "planning1@city.example", "2024-01-01", "2027-12-31", False, 1, "3-year term"),
                 ("Planning Commission", "Commissioner — Seat 2", "David Kim", "planning2@city.example", "2025-01-01", "2028-12-31", False, 2, "3-year term"),
@@ -184,7 +185,7 @@ def bootstrap() -> None:
                     "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, TRUE)",
                     b_row,
                 )
-        if is_demo_mode() and conn.execute("SELECT COUNT(*) FROM city_locations").fetchone()[0] == 0:
+        if is_demo_mode() and returned_row(conn.execute("SELECT COUNT(*) FROM city_locations"))[0] == 0:
             for loc_row in (
                 ("City Hall", "City Facility", "Municipal administrative offices, City Clerk counter, and Council Chambers.", "100 Main Street", "Mon–Fri 8:00am–4:30pm", "(555) 234-1000", "clerk@city.example", "", "Council Chambers, Permit Counter, Public Wi-Fi, ADA Parking", True, 1),
                 ("Lakeside Park & Trailhead", "Park & Trail", "Waterfront park with paved multi-use trail, picnic pavilion, and public boat launch.", "450 Lakeshore Drive", "Daily 6:00am–10:00pm", "(555) 234-1050", "", "", "Playground, Picnic Pavilion, Boat Launch, Restrooms, Paved ADA Trail", True, 2),
@@ -709,7 +710,7 @@ def create_resource(body: ResourceIn, user: dict = Depends(require_permission("d
         raise HTTPException(status_code=400, detail="Resource name is required")
     website_url = _clean_optional_url(body.website_url)
     with pool.connection() as conn:
-        row = conn.execute(
+        row = returned_row(conn.execute(
             "INSERT INTO city_community_resources "
             "(name, category, description, address, phone, email, website_url, hours, is_featured, sort_order, is_public) "
             "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
@@ -728,7 +729,7 @@ def create_resource(body: ResourceIn, user: dict = Depends(require_permission("d
                 body.sort_order,
                 body.is_public,
             ),
-        ).fetchone()
+        ))
     record_audit(user["username"], "directory.resource_create", "directory_resource", row["id"], name)
     return _row_to_resource(row)
 
@@ -805,7 +806,7 @@ def create_board_member(body: BoardMemberIn, user: dict = Depends(require_permis
     if not bname:
         raise HTTPException(status_code=400, detail="Board / Commission name is required")
     with pool.connection() as conn:
-        row = conn.execute(
+        row = returned_row(conn.execute(
             "INSERT INTO city_board_members "
             "(board_name, seat_name, member_name, email, term_start, term_end, is_vacant, is_public, sort_order, notes) "
             "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
@@ -822,7 +823,7 @@ def create_board_member(body: BoardMemberIn, user: dict = Depends(require_permis
                 body.sort_order,
                 body.notes.strip(),
             ),
-        ).fetchone()
+        ))
     record_audit(user["username"], "directory.board_create", "directory_board", row["id"], f"{bname}: {body.seat_name.strip() or body.member_name.strip()}")
     return _row_to_board(row)
 
@@ -901,7 +902,7 @@ def create_location(body: LocationIn, user: dict = Depends(require_permission("d
         raise HTTPException(status_code=400, detail="Location name is required")
     website_url = _clean_optional_url(body.website_url)
     with pool.connection() as conn:
-        row = conn.execute(
+        row = returned_row(conn.execute(
             sql.SQL(
                 "INSERT INTO city_locations "
                 "(name, category, description, address, hours, phone, email, website_url, "
@@ -924,7 +925,7 @@ def create_location(body: LocationIn, user: dict = Depends(require_permission("d
                 body.sort_order,
                 body.is_public,
             ),
-        ).fetchone()
+        ))
     record_audit(user["username"], "directory.location_create", "directory_location", row["id"], f"Added location: {name}")
     return _row_to_location(row)
 

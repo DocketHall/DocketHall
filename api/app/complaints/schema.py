@@ -26,6 +26,7 @@ from ..db import pool
 from ..auth.config import is_demo_mode
 from ..locks import AdvisoryLock
 from .. import migrations
+from ..rows import Conn, returned_row
 
 
 MAX_COMPLAINT_DOC_BYTES = 25 * 1024 * 1024
@@ -245,7 +246,7 @@ def check_finite_coord(v: float | None) -> float | None:
     return v
 
 
-def load_complaint_settings(conn) -> dict:
+def load_complaint_settings(conn: Conn) -> dict:
     row = conn.execute(
         "SELECT code_citation, privacy_statute, max_compliance_days, ordinance_presets "
         "FROM complaint_settings WHERE id = 1"
@@ -270,7 +271,7 @@ def bootstrap() -> None:
     with pool.connection() as conn, conn.transaction():
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.COMPLAINTS_SCHEMA,))
         migrations.run_baseline(conn, SCHEMA)
-        if is_demo_mode() and conn.execute("SELECT COUNT(*) FROM public_works_orders").fetchone()[0] == 0:
+        if is_demo_mode() and returned_row(conn.execute("SELECT COUNT(*) FROM public_works_orders"))[0] == 0:
             yr = city_today(conn).year
             for _idx, wo in enumerate((
                 (f"WO-{yr}-0001", "Pothole / Street", "STR-MAIN-200", "200 Block Main Street", "Large pothole near storm drain inlet; patch crew scheduled.", "high", "assigned", "Streets Crew A"),

@@ -15,9 +15,10 @@
 
 """Small helpers for the features that add action items to the notification bell."""
 from __future__ import annotations
+from .rows import Cursor
 
 
-def table_exists(cur, table_name: str) -> bool:
+def table_exists(cur: Cursor, table_name: str) -> bool:
     cur.execute("SELECT to_regclass(%s) IS NOT NULL", (table_name,))
     row = cur.fetchone()
     return bool(row and row[0])

@@ -37,6 +37,7 @@ from .bills import _TERMINAL_BILL_STATUSES, lookup_hint, pay_link, require_bill_
 from .schema import normalize_date
 from .models import BillImportOut
 from ..money import read_cents
+from ..rows import returned_row
 
 
 router = APIRouter()
@@ -141,13 +142,13 @@ async def import_bills_csv(  # noqa: C901, PLR0915
                     continue
                 if not ref:
                     tmp_ref = f"{btype[:4].upper()}-TMP-{uuid.uuid4().hex[:8].upper()}"
-                    inserted = conn.execute(
+                    inserted = returned_row(conn.execute(
                         "INSERT INTO municipal_bills "
                         "(reference_number, bill_type, account_number, payer_name, payer_email, "
                         " service_address, description, amount_due_cents, due_date, created_by) "
                         "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
                         (tmp_ref, btype, acct, pname, pemail, addr, desc, read_cents(amt), due, user["username"]),
-                    ).fetchone()
+                    ))
                     ref = f"{btype[:4].upper()}-{inserted[0]:05d}-{secrets.token_hex(4).upper()}"
                     conn.execute(
                         "UPDATE municipal_bills SET reference_number = %s WHERE id = %s",

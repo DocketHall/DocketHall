@@ -48,6 +48,7 @@ from .tenancy import tenant_object_key
 from .paging import cut_page
 from . import migrations
 from .gallery_answers import PhotoLikesOut, PublicAlbumOut, PublicAlbumPageOut
+from .rows import Conn, returned_row
 
 logger = logging.getLogger(__name__)
 
@@ -105,7 +106,7 @@ def _slugify(text: str) -> str:
     return slugify(text, max_len=64) or f"album-{uuid.uuid4().hex[:6]}"
 
 
-def _unique_album_slug(conn, title: str, exclude_id: int | None = None) -> str:
+def _unique_album_slug(conn: Conn, title: str, exclude_id: int | None = None) -> str:
     base = _slugify(title)
     candidate = base
     suffix = 2
@@ -182,7 +183,7 @@ class PhotoPatch(BaseModel):
     sort_order: int | None = None
 
 
-def _album_dict(conn, r, *, public_only: bool = False, photo_count: int | None = None, first_photo_id: int | None = None) -> dict:
+def _album_dict(conn: Conn, r, *, public_only: bool = False, photo_count: int | None = None, first_photo_id: int | None = None) -> dict:
     aid = r["id"]
     cover_id = r["cover_photo_id"]
     if "photo_count" in r.keys():  # noqa: SIM118
@@ -581,7 +582,7 @@ async def upload_photo(
                 ).fetchone()
                 if not locked_alb:
                     raise HTTPException(status_code=404, detail="Album not found")
-                row = conn.execute(
+                row = returned_row(conn.execute(
                     sql.SQL(
                         "INSERT INTO photo_items "
                         "(album_id, title, alt_text, caption, credit, object_key, filename, content_type, size_bytes, is_published, publish_at, expires_at, uploaded_by) "
@@ -602,7 +603,7 @@ async def upload_photo(
                         exp_dt,
                         user["username"],
                     ),
-                ).fetchone()
+                ))
                 if set_as_cover or locked_alb["cover_photo_id"] is None:
                     conn.execute("UPDATE photo_albums SET cover_photo_id = %s, updated_at = now() WHERE id = %s", (row["id"], album_id))
 

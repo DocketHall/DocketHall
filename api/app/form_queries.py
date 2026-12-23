@@ -17,11 +17,12 @@
 from __future__ import annotations
 
 from .writes import NOW, insert_row, update_row
+from .rows import Conn, Row
 
 
-def insert_form(conn, values: dict, returning: str = "id"):
+def insert_form(conn: Conn, values: dict, returning: str = "id") -> Row:
     return insert_row(conn, "city_forms", values, returning)
 
 
-def update_form(conn, where: dict, changes: dict, returning: str):
+def update_form(conn: Conn, where: dict, changes: dict, returning: str) -> Row | None:
     return update_row(conn, "city_forms", {**changes, "updated_at": NOW}, where, returning)

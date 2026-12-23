@@ -22,6 +22,7 @@ from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_permission
 from ..db import pool
+from ..rows import returned_row
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -35,13 +36,13 @@ def seed_demo_city_data(user: dict = Depends(require_permission("settings.manage
     with pool.connection() as conn:
         try:
             with conn.transaction():
-                ag_cnt = conn.execute("SELECT COUNT(*) FROM agendas").fetchone()[0]
+                ag_cnt = returned_row(conn.execute("SELECT COUNT(*) FROM agendas"))[0]
                 if ag_cnt == 0:
-                    ag = conn.execute(
+                    ag = returned_row(conn.execute(
                         "INSERT INTO agendas (title, body, meeting_date, meeting_time, status, finalized_at, created_by) "
                         "VALUES (%s, %s, " + CITY_TODAY_SQL + " + 7, '18:30', 'Finalized Agendas', now(), %s) RETURNING id",
                         ("Regular City Council Meeting (Sample)", "City Council", user["username"]),
-                    ).fetchone()
+                    ))
                     for pos, sec, ttl, pres, mot, fisc in [
                         (1, "Call to Order", "Call to Order & Roll Call", "Mayor", "", ""),
                         (2, "New Business", "Ordinance 2026-01: Water & Sewer Utility Rate Schedule", "Public Works Director", "Move to adopt Ordinance 2026-01.", "$18,500 projected annual utility fund revenue"),
@@ -58,12 +59,12 @@ def seed_demo_city_data(user: dict = Depends(require_permission("settings.manage
 
         try:
             with conn.transaction():
-                ch_cnt = conn.execute("SELECT COUNT(*) FROM code_chapters").fetchone()[0]
+                ch_cnt = returned_row(conn.execute("SELECT COUNT(*) FROM code_chapters"))[0]
                 if ch_cnt == 0:
-                    ch = conn.execute(
+                    ch = returned_row(conn.execute(
                         "INSERT INTO code_chapters (code_prefix, title, description, sort_order, is_published) "
                         "VALUES ('100', 'General Provisions', 'Definitions, rules of construction, and general penalties.', 1, TRUE) RETURNING id"
-                    ).fetchone()
+                    ))
                     conn.execute(
                         "INSERT INTO code_sections (chapter_id, section_number, title, body, sort_order, is_published) "
                         "VALUES (%s, '100.010', 'Definitions and Rules of Construction', %s, 1, TRUE)",
@@ -75,13 +76,13 @@ def seed_demo_city_data(user: dict = Depends(require_permission("settings.manage
 
         try:
             with conn.transaction():
-                post_cnt = conn.execute("SELECT COUNT(*) FROM blog_posts").fetchone()[0]
+                post_cnt = returned_row(conn.execute("SELECT COUNT(*) FROM blog_posts"))[0]
                 if post_cnt == 0:
-                    cat = conn.execute(
+                    cat = returned_row(conn.execute(
                         "INSERT INTO blog_categories (slug, name, description, is_public) "
                         "VALUES ('city-updates', 'City Updates', 'Official news and community announcements.', TRUE) "
                         "ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name RETURNING id"
-                    ).fetchone()
+                    ))
                     conn.execute(
                         "INSERT INTO blog_posts (category_id, slug, title, lead_in, body, author_name, is_featured, is_published, created_by) "
                         "VALUES (%s, 'welcome-to-our-city-portal', 'Welcome to Our Online City Portal', "
@@ -96,7 +97,7 @@ def seed_demo_city_data(user: dict = Depends(require_permission("settings.manage
 
         try:
             with conn.transaction():
-                bill_cnt = conn.execute("SELECT COUNT(*) FROM municipal_bills").fetchone()[0]
+                bill_cnt = returned_row(conn.execute("SELECT COUNT(*) FROM municipal_bills"))[0]
                 if bill_cnt == 0:
                     conn.execute(
                         "INSERT INTO municipal_bills "

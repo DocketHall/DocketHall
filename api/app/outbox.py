@@ -43,6 +43,7 @@ from .crypto import decrypt_secret, encrypt_secret
 from .db import pool
 from .registry import is_module_enabled
 from . import http_client, mail_server, tenancy, webhook_delivery
+from .rows import Conn, returned_row
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/integrations/outbox", tags=["integrations"])
@@ -69,7 +70,7 @@ class _Drop(Exception):
 
 
 def enqueue(
-    conn,
+    conn: Conn,
     kind: str,
     payload: dict,
     *,
@@ -149,7 +150,7 @@ def _send_webhook(msg: dict) -> None:
 _SENDERS = {"email": _send_email, "sms": _send_sms, "webhook": _send_webhook}
 
 
-def _tidy(conn) -> None:
+def _tidy(conn: Conn) -> None:
     conn.execute(
         "UPDATE core_outbox SET status = 'failed', payload = '', "
         "last_error = CASE WHEN last_error = '' THEN 'Expired before it could be sent' ELSE last_error END "
@@ -280,8 +281,8 @@ def list_message_problems(
 ):
     """Messages that have failed at least once, without their bodies."""
     with pool.connection() as conn:
-        waiting = conn.execute("SELECT count(*) FROM core_outbox WHERE status = 'pending'").fetchone()[0]
-        failed = conn.execute("SELECT count(*) FROM core_outbox WHERE status = 'failed'").fetchone()[0]
+        waiting = returned_row(conn.execute("SELECT count(*) FROM core_outbox WHERE status = 'pending'"))[0]
+        failed = returned_row(conn.execute("SELECT count(*) FROM core_outbox WHERE status = 'failed'"))[0]
         rows = conn.execute(
             "SELECT id, kind, recipient, subject, status, attempts, last_error, created_at, next_attempt_at, "
             "payload <> '' AND expires_at > now() AS sendable FROM core_outbox "

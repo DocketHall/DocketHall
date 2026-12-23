@@ -67,6 +67,7 @@ from .models import (
     WorkOrderOut,
     WorkOrderStatusOut,
 )
+from ..rows import Conn, returned_row
 
 router = APIRouter()
 
@@ -358,7 +359,7 @@ def list_complaints_staff(
         for item in items:
             item["restricted_document_count"] = hidden_docs.get(item["id"], 0)
         today_str = city_today(conn).isoformat()
-        agg = conn.execute(
+        agg = returned_row(conn.execute(
             "SELECT "
             "  COUNT(*) AS total, "
             "  COUNT(*) FILTER (WHERE status NOT IN ('resolved', 'dismissed')) AS open_count, "
@@ -367,7 +368,7 @@ def list_complaints_staff(
             "        FILTER (WHERE status IN ('resolved', 'dismissed') AND created_at IS NOT NULL AND COALESCE(resolved_at, updated_at) IS NOT NULL)::numeric, 1) AS avg_resolution_days "
             "FROM complaints",
             (today_str,),
-        ).fetchone()
+        ))
 
     total = int(agg["total"] or 0)
     open_count = int(agg["open_count"] or 0)
@@ -459,7 +460,7 @@ def _row_to_wo(r) -> dict:
     }
 
 
-def create_work_order_row(conn, body: WorkOrderIn) -> dict:
+def create_work_order_row(conn: Conn, body: WorkOrderIn) -> dict:
     desc = body.description.strip()
     if not desc:
         raise field_error("Description is required", "description")
@@ -482,7 +483,7 @@ def create_work_order_row(conn, body: WorkOrderIn) -> dict:
         if not resolved_asset_id:
             resolved_asset_id = arow["asset_tag"]
     try:
-        row = conn.execute(
+        row = returned_row(conn.execute(
             "INSERT INTO public_works_orders "
             "(work_order_number, source_complaint_id, category, asset_id, location, description, "
             " priority, assigned_crew, estimated_cost, reporter_name, reporter_email, latitude, longitude, asset_record_id) "
@@ -503,7 +504,7 @@ def create_work_order_row(conn, body: WorkOrderIn) -> dict:
                 body.longitude,
                 body.asset_record_id,
             ),
-        ).fetchone()
+        ))
     except ForeignKeyViolation as exc:
         raise HTTPException(status_code=400, detail="Referenced complaint or municipal asset not found") from exc
     final_num = f"WO-{yr}-{row['id']:04d}-{secrets.token_hex(4).upper()}"

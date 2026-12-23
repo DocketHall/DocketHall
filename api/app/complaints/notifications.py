@@ -17,9 +17,10 @@
 from __future__ import annotations
 
 from ..notification_items import snippet
+from ..rows import Cursor
 
 
-def complaint_items(cur, can_view_private_complaints: bool) -> list[dict]:
+def complaint_items(cur: Cursor, can_view_private_complaints: bool) -> list[dict]:
     """New complaints."""
     items: list[dict] = []
     cur.execute(
@@ -55,7 +56,7 @@ def complaint_items(cur, can_view_private_complaints: bool) -> list[dict]:
     return items
 
 
-def work_order_items(cur) -> list[dict]:
+def work_order_items(cur: Cursor) -> list[dict]:
     """Open work orders."""
     items: list[dict] = []
     cur.execute(

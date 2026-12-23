@@ -22,6 +22,7 @@ from __future__ import annotations
 import re
 
 from .slugs import slugify
+from .rows import Conn
 
 LINK_NAME_MAX = 80
 _LINK_NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
@@ -60,7 +61,7 @@ def period_link_name(link_name: str, period_name: str) -> str:
     return link_name or _link_from(period_name, _first_link_rule)
 
 
-def new_link_name(conn, period_name: str) -> str:
+def new_link_name(conn: Conn, period_name: str) -> str:
     """The link name for a new period: an earlier season's, if it has the same name."""
     before = period_link_name("", period_name)
     link = default_link_name(period_name)
@@ -88,14 +89,14 @@ def program_path(program_id: int | None, title: str) -> str:
     return _item_path("program", program_id, title)
 
 
-def reservation_page(conn, reservation_id: int) -> str:
+def reservation_page(conn: Conn, reservation_id: int) -> str:
     row = conn.execute(
         "SELECT facility_id, facility_name FROM facility_reservations WHERE id = %s", (reservation_id,)
     ).fetchone()
     return facility_path(row["facility_id"], row["facility_name"]) if row else "/reserve"
 
 
-def registration_page(conn, registration_id: int) -> str:
+def registration_page(conn: Conn, registration_id: int) -> str:
     row = conn.execute(
         "SELECT p.id, p.title FROM program_registrations r "
         "JOIN recreation_programs p ON p.id = r.program_id WHERE r.id = %s",
@@ -104,7 +105,7 @@ def registration_page(conn, registration_id: int) -> str:
     return program_path(row["id"], row["title"]) if row else "/reserve"
 
 
-def spot_order_page(conn, order_id: int) -> str:
+def spot_order_page(conn: Conn, order_id: int) -> str:
     row = conn.execute(
         "SELECT p.link_name, p.name FROM spot_orders o JOIN spot_periods p ON p.id = o.period_id WHERE o.id = %s",
         (order_id,),

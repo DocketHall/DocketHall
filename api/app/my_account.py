@@ -32,6 +32,7 @@ from .payments.schema import get_external_payment_url
 from .registry import is_feature_enabled, get_enabled_module_ids
 from .mail import get_app_base_url
 from . import mail, rate_limit, tenancy
+from .rows import Conn
 
 router = APIRouter(prefix="/api/my-account", tags=["my-account"])
 
@@ -155,7 +156,7 @@ def request_my_email_verification(request: Request, user: dict = Depends(require
     return {"ok": True, "already_verified": False, "message": f"Verification link sent to {cur_email}."}
 
 
-def _account_permits(conn, uid: int, page: tuple[int, int]) -> list[dict]:
+def _account_permits(conn: Conn, uid: int, page: tuple[int, int]) -> list[dict]:
     """The person's own permit applications."""
     p_rows = conn.execute(
         "SELECT id, permit_number, permit_type_name, permit_use_name, property_address, "
@@ -180,7 +181,7 @@ def _account_permits(conn, uid: int, page: tuple[int, int]) -> list[dict]:
     ]
 
 
-def _account_inspections(conn, uid: int, page: tuple[int, int]) -> list[dict]:
+def _account_inspections(conn: Conn, uid: int, page: tuple[int, int]) -> list[dict]:
     """Inspections on the person's own permits."""
     i_rows = conn.execute(
         "SELECT i.id, i.permit_id, p.permit_number, p.property_address, i.inspection_type, "
@@ -206,7 +207,7 @@ def _account_inspections(conn, uid: int, page: tuple[int, int]) -> list[dict]:
     ]
 
 
-def _account_complaints(conn, uid: int, page: tuple[int, int]) -> list[dict]:
+def _account_complaints(conn: Conn, uid: int, page: tuple[int, int]) -> list[dict]:
     """Complaints the person filed while signed in."""
     c_rows = conn.execute(
         "SELECT id, complaint_number, ordinance_section, subject_property_address, status, created_at, updated_at "
@@ -227,7 +228,7 @@ def _account_complaints(conn, uid: int, page: tuple[int, int]) -> list[dict]:
     ]
 
 
-def _account_reservations(conn, email: str, page: tuple[int, int]) -> list[dict]:
+def _account_reservations(conn: Conn, email: str, page: tuple[int, int]) -> list[dict]:
     """Facility reservations requested with this address."""
     r_rows = conn.execute(
         "SELECT id, reservation_number, facility_name, event_date, rental_mode, "
@@ -255,7 +256,7 @@ def _account_reservations(conn, email: str, page: tuple[int, int]) -> list[dict]
     ]
 
 
-def _account_records_requests(conn, email: str, page: tuple[int, int]) -> list[dict]:
+def _account_records_requests(conn: Conn, email: str, page: tuple[int, int]) -> list[dict]:
     """Records requests made with this address."""
     rr_rows = conn.execute(
         "SELECT id, request_number, subject, department, status, due_date, "
@@ -281,7 +282,7 @@ def _account_records_requests(conn, email: str, page: tuple[int, int]) -> list[d
     ]
 
 
-def _account_form_submissions(conn, email: str, page: tuple[int, int]) -> list[dict]:
+def _account_form_submissions(conn: Conn, email: str, page: tuple[int, int]) -> list[dict]:
     """Forms submitted with this address."""
     f_rows = conn.execute(
         "SELECT s.id, s.form_id, f.title, f.form_kind, s.status, s.created_at "
@@ -302,7 +303,7 @@ def _account_form_submissions(conn, email: str, page: tuple[int, int]) -> list[d
     ]
 
 
-def _account_subscriptions(conn, email: str, page: tuple[int, int]) -> list[dict]:
+def _account_subscriptions(conn: Conn, email: str, page: tuple[int, int]) -> list[dict]:
     """Active email subscriptions."""
     sub_rows = conn.execute(
         "SELECT topic, created_at FROM public_subscriptions "
@@ -315,7 +316,7 @@ def _account_subscriptions(conn, email: str, page: tuple[int, int]) -> list[dict
     ]
 
 
-def _account_bills(conn, email: str, enabled: set[str], page: tuple[int, int]) -> list[dict]:
+def _account_bills(conn: Conn, email: str, enabled: set[str], page: tuple[int, int]) -> list[dict]:
     """Bills for this address, from the modules that are on."""
     allowed_bill_types = [
         bt
@@ -349,7 +350,7 @@ def _account_bills(conn, email: str, enabled: set[str], page: tuple[int, int]) -
 
 
 def _account_lists(
-    conn, uid: int, email: str, enabled: set[str], page: tuple[int, int],
+    conn: Conn, uid: int, email: str, enabled: set[str], page: tuple[int, int],
 ) -> dict[str, list[dict]]:
     """Every list on the page. Those matched by address stay empty until the address is verified."""
     names = (

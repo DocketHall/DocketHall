@@ -59,6 +59,7 @@ from .check import (
 )
 from .limits import _PDF_OCR_SEMAPHORE, _TENANT_OCR_LIMITER
 from .status import mark_companion_stale_if_changed, setup_warnings
+from ..rows import Conn
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -583,7 +584,7 @@ _SOURCE_TYPE_MODULE: dict[str, str] = {
 }
 
 
-def _collect_audit_targets(conn, module_filter: str = "all", limit: int | None = 100) -> list[dict[str, Any]]:
+def _collect_audit_targets(conn: Conn, module_filter: str = "all", limit: int | None = 100) -> list[dict[str, Any]]:
     slug = get_current_tenant_slug() or "default"
     specs: list[tuple[str, str, str]] = [
         (
@@ -689,7 +690,7 @@ def is_key_in_current_tenant(object_key: str) -> bool:
     return not (slug != "default" and not clean_key.startswith(f"tenants/{slug}/"))
 
 
-def resolve_single_target(conn, source_type: str, source_id: int) -> dict[str, Any]:
+def resolve_single_target(conn: Conn, source_type: str, source_id: int) -> dict[str, Any]:
     queries = {
         "agenda_document": (
             "SELECT d.object_key, COALESCE(NULLIF(d.title, ''), NULLIF(d.filename, ''), 'Agenda Document') AS default_title, i.agenda_id "
@@ -863,7 +864,7 @@ def _target_matches_triage(
     return True
 
 
-def _finalized_target_keys(conn, targets: list[dict[str, Any]]) -> set[tuple[str, int]]:
+def _finalized_target_keys(conn: Conn, targets: list[dict[str, Any]]) -> set[tuple[str, int]]:
 
     finalized_keys: set[tuple[str, int]] = set()
     for t in targets:
@@ -883,7 +884,7 @@ def _finalized_target_keys(conn, targets: list[dict[str, Any]]) -> set[tuple[str
     return finalized_keys
 
 
-def _load_audit_context(conn, *, module: str, status: str, triage: str, limit: int, offset: int) -> _AuditContext:
+def _load_audit_context(conn: Conn, *, module: str, status: str, triage: str, limit: int, offset: int) -> _AuditContext:
     triage_map: dict[tuple[str, int], tuple[str, str]] = {}
     companion_map: dict[tuple[str, int], tuple[str, str, str | None]] = {}
     all_targets = _collect_audit_targets(conn, module_filter=module, limit=None)

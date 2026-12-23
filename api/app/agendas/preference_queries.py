@@ -17,9 +17,10 @@
 from __future__ import annotations
 
 from psycopg import sql
+from ..rows import Conn
 
 
-def save_preference_columns(conn, updates: dict) -> None:
+def save_preference_columns(conn: Conn, updates: dict) -> None:
     """Write only the named columns. Keys come from the request models, never from raw input."""
     conn.execute("INSERT INTO agenda_preferences (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
     if updates:

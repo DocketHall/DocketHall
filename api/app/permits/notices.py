@@ -28,12 +28,13 @@ from .fees import has_payable_fee
 from .loading import load_settings
 from .. import mail
 from .. import rate_limit
+from ..rows import Conn
 
 
 logger = logging.getLogger(__name__)
 
 
-def resolve_applicant_email(conn, permit: dict) -> str:
+def resolve_applicant_email(conn: Conn, permit: dict) -> str:
     """Address for notices to the applicant, or "" when there is none that may be used.
 
     An address typed by an applicant is unproven, so notices go to the verified address of the
@@ -83,7 +84,7 @@ def notify_permit_staff(
     actor: str,
     *,
     request: Request | None = None,
-    conn=None,
+    conn: Conn | None = None,
 ) -> None:
     """Queue a staff group notification and per-permit watcher emails with a direct link to the permit.
 
@@ -178,7 +179,7 @@ def build_external_payment_url(base_url: str, permit: dict) -> str:  # noqa: C90
     return urllib.parse.urlunsplit((parsed.scheme, parsed.netloc, parsed.path, new_query, parsed.fragment))
 
 
-def build_payment_context(conn, permit: dict) -> dict:
+def build_payment_context(conn: Conn, permit: dict) -> dict:
     """Gather payment link/instructions for an unpaid permit with a known fee."""
     if not has_payable_fee(permit):
         return {"payable": False, "pay_url": "", "stripe_enabled": False, "instructions": ""}
@@ -233,7 +234,7 @@ def send_permit_payment_request(
     *,
     request: Request | None = None,
     balance_due_text: str = "",
-    conn=None,
+    conn: Conn | None = None,
 ) -> None:
     """Email a payment request to the applicant when a payable fee is set."""
     if not applicant_email or not pay_ctx.get("payable"):

@@ -67,6 +67,7 @@ from .helpers import (
 )
 from .schema import _MAX_IMAGE_BYTES, _SAFE_FILE_RE
 from ..paging import cut_page
+from ..rows import Conn, returned_row
 
 router = APIRouter()
 
@@ -97,7 +98,7 @@ def create_category(body: CategoryIn, user: dict = Depends(require_permission("b
         raise HTTPException(status_code=400, detail="Category name is required")
     with pool.connection() as conn:
         slug = unique_slug(conn, "blog_categories", body.slug or name, "category")
-        row = conn.execute(
+        row = returned_row(conn.execute(
             sql.SQL(
                 "INSERT INTO blog_categories "
                 "(slug, name, description, header_text, comment_policy, allow_subscriptions, "
@@ -117,7 +118,7 @@ def create_category(body: CategoryIn, user: dict = Depends(require_permission("b
                 body.sort_order,
                 body.is_public,
             ),
-        ).fetchone()
+        ))
     record_audit(user["username"], "blog.category_create", "blog_categories", str(row["id"]), f"Created blog category '{name}'")
     return row_to_category(row)
 
@@ -331,7 +332,7 @@ def _maybe_notify_on_publish(
     post: dict,
     *,
     send_subscribers: bool,
-    request: Request | None, conn=None) -> None:
+    request: Request | None, conn: Conn | None = None) -> None:
     if post["computed_status"] != "published" or not post["category_is_public"]:
         return
     link_path = f"/#blog/{post['slug']}"
@@ -423,7 +424,7 @@ def create_post(
         cat_rss = cat["rss_policy"]
         in_rss = post_included_in_rss(cat_rss, body.include_in_rss)
         slug = unique_slug(conn, "blog_posts", body.slug or title, "post")
-        row_id = conn.execute(
+        row_id = returned_row(conn.execute(
             "INSERT INTO blog_posts "
             "(category_id, slug, title, lead_in, body, tags, author_name, is_featured, "
             " is_published, publish_at, expires_at, include_in_rss, comment_policy_override, created_by, "
@@ -448,7 +449,7 @@ def create_post(
                 body.image_alt.strip(),
                 body.image_decorative,
             ),
-        ).fetchone()[0]
+        ))[0]
         full_row = conn.execute(
             sql.SQL(
                 "SELECT {} FROM blog_posts p "

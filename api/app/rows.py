@@ -3,6 +3,8 @@
 Every pooled connection returns `Row`. Read columns by name (`row["title"]`), so that adding or
 reordering a column in a query cannot shift a value into the wrong place. A `Row` is still a tuple,
 so positions and unpacking keep working.
+
+Annotate a database connection as `Conn` and a cursor as `Cursor`, so that what comes out of a query is checked.
 """
 
 from __future__ import annotations
@@ -10,6 +12,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Any, SupportsIndex, overload
 
+import psycopg
 from psycopg.cursor import BaseCursor
 
 
@@ -41,3 +44,19 @@ def row_class(names: tuple[str, ...]) -> type[Row]:
 def named_rows(cursor: BaseCursor[Any, Any]) -> type[Row]:
     """The psycopg row factory."""
     return row_class(tuple(column.name for column in cursor.description or []))
+
+
+Conn = psycopg.Connection[Row]
+Cursor = psycopg.Cursor[Row]
+
+
+def returned_row(cursor: Cursor) -> Row:
+    """The row of a query that always returns one, such as `COUNT(*)` or `INSERT ... RETURNING`."""
+    return require_row(cursor.fetchone())
+
+
+def require_row(row: Row | None) -> Row:
+    """`row`, where it cannot be missing: it was inserted or locked by the same transaction."""
+    if row is None:
+        raise RuntimeError("A query that always returns a row returned none")
+    return row

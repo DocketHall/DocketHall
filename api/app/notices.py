@@ -51,6 +51,7 @@ from .pdf import companions as pdf_companions
 from .paging import cut_page
 from . import migrations
 from .notices_answers import NoticeResponseReceiptOut, PublicNoticeOut
+from .rows import Cursor, returned_row
 
 logger = logging.getLogger(__name__)
 
@@ -670,14 +671,14 @@ def submit_notice_response(notice_id: int, body: NoticeResponseIn, request: Requ
             raise HTTPException(status_code=400, detail="The response deadline for this posting has passed")
         if n["category"] not in ("job", "bid"):
             raise HTTPException(status_code=400, detail="Responses are only enabled for job and bid postings")
-        resp_cnt = conn.execute(
+        resp_cnt = returned_row(conn.execute(
             "SELECT COUNT(*) FROM city_notice_responses WHERE notice_id = %s",
             (notice_id,),
-        ).fetchone()[0]
+        ))[0]
         if resp_cnt >= _MAX_RESPONSES_PER_NOTICE:
             raise HTTPException(status_code=409, detail="Response limit reached for this posting")
         rtype = "job_application" if n["category"] == "job" else "bid_planholder"
-        row = conn.execute(
+        row = returned_row(conn.execute(
             "INSERT INTO city_notice_responses "
             "(notice_id, response_type, applicant_name, applicant_email, applicant_phone, organization, cover_note) "
             "VALUES (%s, %s, %s, %s, %s, %s, %s) "
@@ -691,7 +692,7 @@ def submit_notice_response(notice_id: int, body: NoticeResponseIn, request: Requ
                 body.organization.strip(),
                 body.cover_note.strip(),
             ),
-        ).fetchone()
+        ))
         if _should_send_notice_response_notification(notice_id):
             send_notification_email(
                 "notices_responses",
@@ -755,7 +756,7 @@ def get_notice(notice_id: int, _: dict = Depends(require_permission("notices.man
     return _row_to_notice(row)
 
 
-def notice_response_items(cur) -> list[dict]:
+def notice_response_items(cur: Cursor) -> list[dict]:
     """Recent job applications and plan holders, for the notification bell."""
     items: list[dict] = []
     cur.execute(

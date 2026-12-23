@@ -30,6 +30,7 @@ from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_permission
 from ..db import pool
 from .public import WorkOrderIn, create_work_order_row
+from ..rows import returned_row
 
 router = APIRouter()
 
@@ -157,7 +158,7 @@ def create_asset(body: AssetIn, user: dict = Depends(require_permission("complai
 
     with pool.connection() as conn, conn.transaction():
         try:
-            row = conn.execute(
+            row = returned_row(conn.execute(
                 "INSERT INTO municipal_assets "
                 "(asset_tag, name, category, location, status, condition, manufacturer, model_serial, "
                 "installed_date, warranty_expires, maintenance_interval_days, last_maintained_at, next_maintenance_due, notes) "
@@ -178,7 +179,7 @@ def create_asset(body: AssetIn, user: dict = Depends(require_permission("complai
                     next_due,
                     body.notes.strip(),
                 ),
-            ).fetchone()
+            ))
         except UniqueViolation as exc:
             raise HTTPException(status_code=409, detail=f"Asset tag '{custom_tag}' already exists") from exc
         if not custom_tag:

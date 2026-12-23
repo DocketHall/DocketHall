@@ -67,13 +67,14 @@ from .url_discovery import (
 from ..pdf import companions as pdf_companions
 from ..pdf.companions import mark_companion_stale_if_changed
 from . import routes
+from ..rows import Conn, returned_row
 
 _MAX_TREE_DEPTH = 10
 _MAX_TREE_NODES = 2000
 
 
 def _attach_source_pdf(
-    conn,
+    conn: Conn,
     sec_id: int,
     sec_num: str,
     source_ref: str,
@@ -103,7 +104,7 @@ def _attach_source_pdf(
 
 
 def upsert_section_tree(  # noqa: C901, PLR0912, PLR0915
-    conn,
+    conn: Conn,
     chap_id: int,
     nodes: list[dict],
     parent_id: int | None,
@@ -165,7 +166,7 @@ def upsert_section_tree(  # noqa: C901, PLR0912, PLR0915
         if existing_sec and not overwrite_existing:
             stats["sections_skipped"] += 1
             sec_id = existing_sec["id"]
-        elif kept_public:
+        elif existing_sec and kept_public:
             # Importing without publishing must not change what the public already reads
             stats.setdefault("_published_kept", []).append(sec_num)
             stats["published_skipped"] = stats.get("published_skipped", 0) + 1
@@ -204,11 +205,11 @@ def upsert_section_tree(  # noqa: C901, PLR0912, PLR0915
                 stats["children_updated"] += 1
         else:
             next_sort += 1
-            srow = conn.execute(
+            srow = returned_row(conn.execute(
                 "INSERT INTO code_sections (chapter_id, parent_id, node_type, section_number, article, title, summary, body, ordinance_ref, effective_date, source_pdf_url, sort_order, is_published) "
                 "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
                 (chap_id, parent_id, ntype, sec_num, art, title, summary, body, ord_ref, eff_date, src_url, next_sort, is_published),
-            ).fetchone()
+            ))
             sec_id = srow[0]
             conn.execute(
                 "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, new_body, edited_by) "
@@ -283,7 +284,7 @@ def _append_parsed_to_chapters(
 
 
 def _commit_chapters_tree(
-    conn,
+    conn: Conn,
     merged_chapters: list[dict],
     target_chap_info: dict | None,
     overwrite_existing: bool,
@@ -307,11 +308,11 @@ def _commit_chapters_tree(
             chap_id = existing_chaps[ch_key][0]
         else:
             next_chap_sort += 1
-            crow = conn.execute(
+            crow = returned_row(conn.execute(
                 "INSERT INTO code_chapters (code_prefix, title, sort_order, is_published) "
                 "VALUES (%s, %s, %s, %s) RETURNING id",
                 (ch.get("code_prefix") or "General", ch.get("title") or "City Code", next_chap_sort, publish_immediately),
-            ).fetchone()
+            ))
             chap_id = crow[0]
             existing_chaps[ch_key] = (chap_id, ch.get("code_prefix"), ch.get("title"))
             stats["chapters_created"] += 1
@@ -475,9 +476,9 @@ async def upload_section_pdf(  # noqa: C901, PLR0915
                     conn=conn,
                 )
                 mark_companion_stale_if_changed(conn, "codification", section_id, hashlib.sha256(raw).hexdigest())
-                updated_at = conn.execute(
+                updated_at = returned_row(conn.execute(
                     "SELECT updated_at FROM code_sections WHERE id = %s", (section_id,)
-                ).fetchone()[0].isoformat()
+                ))[0].isoformat()
         if old_key and old_key != obj_key:
             remove_storage_objects([old_key])
         return {
@@ -622,10 +623,10 @@ def reformat_section_body(
         next_ord = cur_ord or meta["ordinance_ref"]
         next_eff = cur_eff or meta["effective_date"]
         if apply and (cleaned != cur_body or next_ord != cur_ord or next_eff != cur_eff):
-            updated_at = conn.execute(
+            updated_at = returned_row(conn.execute(
                 "UPDATE code_sections SET body = %s, ordinance_ref = %s, effective_date = %s, updated_at = now() WHERE id = %s RETURNING updated_at",
                 (cleaned, next_ord, next_eff, section_id),
-            ).fetchone()[0]
+            ))[0]
             conn.execute(
                 "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, previous_body, new_body, edited_by) "
                 "VALUES (%s, %s, %s, 'Reformatted code text', %s, %s, %s)",
@@ -682,10 +683,10 @@ def split_section_into_children_endpoint(
         next_ord = cur_ord or meta["ordinance_ref"]
         next_eff = cur_eff or meta["effective_date"]
         if apply and len(children) >= 2:
-            updated_at = conn.execute(
+            updated_at = returned_row(conn.execute(
                 "UPDATE code_sections SET node_type = 'series', body = %s, ordinance_ref = %s, effective_date = %s, updated_at = now() WHERE id = %s RETURNING updated_at",
                 (preamble, next_ord, next_eff, section_id),
-            ).fetchone()[0]
+            ))[0]
             conn.execute(
                 "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, previous_body, new_body, edited_by) "
                 "VALUES (%s, %s, %s, %s, %s, %s, %s)",

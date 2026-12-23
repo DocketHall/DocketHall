@@ -19,9 +19,10 @@ from __future__ import annotations
 from ..auth import roles as auth_roles
 from ..notification_items import snippet
 from .bills import bill_types_allowed_for, bill_ledger_route
+from ..rows import Cursor
 
 
-def contested_citation_items(cur) -> list[dict]:
+def contested_citation_items(cur: Cursor) -> list[dict]:
     """Unpaid citations that were contested."""
     items: list[dict] = []
     cur.execute(
@@ -50,7 +51,7 @@ def contested_citation_items(cur) -> list[dict]:
     return items
 
 
-def unapplied_payment_items(cur, user: dict) -> list[dict]:
+def unapplied_payment_items(cur: Cursor, user: dict) -> list[dict]:
     """Captured online payments that could not be credited."""
     items: list[dict] = []
 

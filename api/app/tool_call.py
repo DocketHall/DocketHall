@@ -17,13 +17,14 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any, NamedTuple
+from typing import NamedTuple
+from .rows import Conn
 
 
 class ToolCall(NamedTuple):
     """One approved tool call, inside the caller's database transaction."""
 
-    conn: Any
+    conn: Conn
     name: str
     args: dict
     user: dict

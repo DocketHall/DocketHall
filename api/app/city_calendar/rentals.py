@@ -22,17 +22,18 @@ from __future__ import annotations
 import secrets
 
 from ..writes import insert_row, update_row
+from ..rows import Conn, Row, require_row
 
 
-def insert_facility(conn, values: dict, returning: str = "id"):
+def insert_facility(conn: Conn, values: dict, returning: str = "id") -> Row:
     return insert_row(conn, "reservable_facilities", values, returning)
 
 
-def insert_reservation(conn, values: dict, returning: str = "id"):
+def insert_reservation(conn: Conn, values: dict, returning: str = "id") -> Row:
     """Insert under a temporary number; `number_reservation` then gives the permanent one."""
     return insert_row(conn, "facility_reservations", values, returning)
 
 
-def number_reservation(conn, reservation_id: int, year: int, returning: str = "reservation_number"):
+def number_reservation(conn: Conn, reservation_id: int, year: int, returning: str = "reservation_number") -> Row:
     number = f"RES-{year}-{reservation_id:04d}-{secrets.token_hex(4).upper()}"
-    return update_row(conn, "facility_reservations", {"reservation_number": number}, {"id": reservation_id}, returning)
+    return require_row(update_row(conn, "facility_reservations", {"reservation_number": number}, {"id": reservation_id}, returning))

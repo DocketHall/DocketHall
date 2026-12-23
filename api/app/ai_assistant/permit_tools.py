@@ -20,7 +20,7 @@ import json
 import logging
 from psycopg import sql
 
-from ..rows import Row
+from ..rows import Row, returned_row
 from ..registry import is_feature_enabled
 from .tool_helpers import extract_document_text, extract_search_terms, read_storage_object_limited, require_screen_limits
 from ..untrusted_text import wrap_untrusted
@@ -291,7 +291,7 @@ def _push_permit_to_agenda(call: ToolCall) -> ToolResult:
     err = check_agenda_mutable(conn, ag_id, user)
     if err:
         return {"ok": False, "error": err}, None
-    next_pos = conn.execute("SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s", (ag_id,)).fetchone()[0]
+    next_pos = returned_row(conn.execute("SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s", (ag_id,)))[0]
     title = f"{pnum}: {p['permit_type_name']} — {p['property_address']}"
     desc = f"Applicant: {p['applicant_name'] or 'N/A'}\nProperty: {p['property_address'] or 'N/A'}"
     values = {"section": sec, "title": title, "description": desc}

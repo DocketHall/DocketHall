@@ -44,6 +44,7 @@ from .. import webhooks
 from ..rate_limit import check_public_confirm_email_rate_limit
 from ..paging import cut_page
 from .answers import ProgramRegistrationOut, PublicProgramOut, RegistrationLookupOut
+from ..rows import Conn, Cursor, returned_row
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -174,7 +175,7 @@ def _hold_until(hold_expires_at, status: str, payment_status: str) -> str | None
     return hold_expires_at.isoformat()
 
 
-def _expire_program_holds(conn, program_id: int, capacity: int) -> list[tuple]:
+def _expire_program_holds(conn: Conn, program_id: int, capacity: int) -> list[tuple]:
     """Release spots whose hold ran out, then fill them from the waitlist.
 
     The caller must hold the row lock on the program. Returns the promotions to email.
@@ -208,12 +209,14 @@ def _sweep_program_holds() -> None:
                 "SELECT capacity, title FROM recreation_programs WHERE id = %s FOR UPDATE SKIP LOCKED",
                 (program_id,),
             ).fetchone()
-            promoted = _expire_program_holds(conn, program_id, int(prog["capacity"] or 0)) if prog else []
+            if not prog:
+                continue
+            promoted = _expire_program_holds(conn, program_id, int(prog["capacity"] or 0))
             if promoted:
                 _email_promotions(promoted, prog["title"], conn=conn)
 
 
-def _promote_waitlist(conn, program_id: int, capacity: int, limit: int | None = None) -> list[tuple]:
+def _promote_waitlist(conn: Conn, program_id: int, capacity: int, limit: int | None = None) -> list[tuple]:
     """Give open spots to the earliest waitlisted participants (capacity 0 = unlimited).
 
     The caller must hold the row lock on the program. A spot that is neither paid nor confirmed is
@@ -221,10 +224,10 @@ def _promote_waitlist(conn, program_id: int, capacity: int, limit: int | None = 
     """
     open_spots = None
     if capacity > 0:
-        confirmed = conn.execute(
+        confirmed = returned_row(conn.execute(
             "SELECT COUNT(*) FROM program_registrations WHERE program_id = %s AND status = 'confirmed'",
             (program_id,),
-        ).fetchone()[0]
+        ))[0]
         open_spots = max(0, capacity - confirmed)
     if limit is not None:
         open_spots = limit if open_spots is None else min(open_spots, limit)
@@ -253,7 +256,7 @@ def _promote_waitlist(conn, program_id: int, capacity: int, limit: int | None = 
     return promoted
 
 
-def _email_promotions(promoted: list[tuple], program_title: str, *, conn=None) -> None:
+def _email_promotions(promoted: list[tuple], program_title: str, *, conn: Conn | None = None) -> None:
     for reg_num, participant, email, note, link in promoted:
         if not email:
             continue
@@ -454,26 +457,26 @@ def register_for_program(program_id: int, body: PublicProgramRegisterIn, request
             raise HTTPException(status_code=409, detail="This participant is already registered for this program")
 
         contact_phone = body.contact_phone.strip()
-        contact_cnt = conn.execute(
+        contact_cnt = returned_row(conn.execute(
             "SELECT COUNT(*) FROM program_registrations "
             "WHERE program_id = %s AND status IN ('confirmed', 'waitlisted') "
             "AND ((%s <> '' AND LOWER(contact_email) = LOWER(%s)) OR (%s = '' AND contact_phone = %s))",
             (program_id, contact_email, contact_email, contact_email, contact_phone),
-        ).fetchone()[0]
+        ))[0]
         if contact_cnt >= _MAX_REGISTRATIONS_PER_CONTACT:
             raise HTTPException(status_code=429, detail="Maximum registrations reached for this contact on this program")
 
-        enrolled_cnt = conn.execute(
+        enrolled_cnt = returned_row(conn.execute(
             "SELECT COUNT(*) FROM program_registrations WHERE program_id = %s AND status = 'confirmed'",
             (program_id,),
-        ).fetchone()[0]
+        ))[0]
         capacity = int(prog["capacity"] or 0)
         if capacity == 0 and enrolled_cnt >= _MAX_UNLIMITED_PROGRAM_REGISTRATIONS:
             raise HTTPException(status_code=409, detail="Program registration cap reached")
-        waitlist_cnt = conn.execute(
+        waitlist_cnt = returned_row(conn.execute(
             "SELECT COUNT(*) FROM program_registrations WHERE program_id = %s AND status = 'waitlisted'",
             (program_id,),
-        ).fetchone()[0]
+        ))[0]
         if capacity > 0 and (enrolled_cnt >= capacity or waitlist_cnt > 0):
             waitlist_cap = max(50, capacity * 2)
             if waitlist_cnt >= waitlist_cap:
@@ -495,7 +498,7 @@ def register_for_program(program_id: int, body: PublicProgramRegisterIn, request
 
         yr = city_today(conn).year
         tmp_num = f"REG-{yr}-{secrets.token_hex(6).upper()}"
-        inserted = conn.execute(
+        inserted = returned_row(conn.execute(
             "INSERT INTO program_registrations "
             "(registration_number, program_id, participant_name, participant_age, guardian_name, "
             "contact_email, contact_phone, emergency_contact, notes, status, fee_amount, payment_status) "
@@ -514,10 +517,10 @@ def register_for_program(program_id: int, body: PublicProgramRegisterIn, request
                 fee_str,
                 pay_status,
             ),
-        ).fetchone()
+        ))
         reg_id = inserted[0]
         reg_num = f"REG-{yr}-{reg_id:04d}-{secrets.token_hex(4).upper()}"
-        row = conn.execute(
+        row = returned_row(conn.execute(
             "UPDATE program_registrations SET registration_number = %s, confirm_token_hash = %s, "
             "confirmed_at = CASE WHEN %s THEN now() END, "
             "hold_expires_at = CASE WHEN %s THEN now() + make_interval(days => %s) END WHERE id = %s "
@@ -525,7 +528,7 @@ def register_for_program(program_id: int, body: PublicProgramRegisterIn, request
             "contact_email, contact_phone, emergency_contact, notes, status, fee_amount, payment_status, "
             "staff_notes, created_at, updated_at, hold_expires_at",
             (reg_num, _hash_token(token) if token else "", confirmed_now, held, hold_days, reg_id),
-        ).fetchone()
+        ))
         _email_promotions(promoted, prog["title"], conn=conn)
 
         out = _row_to_registration(row)
@@ -641,7 +644,7 @@ def create_program(body: ProgramIn, user: dict = Depends(require_permission("cal
     d_date = _parse_date_opt(body.registration_deadline, "registration_deadline")
     require_fee(body.fee_amount, "fee_amount")
     with pool.connection() as conn:
-        row = conn.execute(
+        row = returned_row(conn.execute(
             "INSERT INTO recreation_programs "
             "(title, category, description, instructor, location, age_group, schedule_summary, "
             "start_date, end_date, registration_deadline, capacity, fee_amount, is_public, status) "
@@ -662,7 +665,7 @@ def create_program(body: ProgramIn, user: dict = Depends(require_permission("cal
                 body.is_public,
                 body.status,
             ),
-        ).fetchone()
+        ))
         full = conn.execute(_PROG_SELECT + "WHERE p.id = %s GROUP BY p.id", (row[0],)).fetchone()
     record_audit(user["username"], "calendar.program_create", "recreation_programs", str(row[0]), f"Created program {body.title.strip()}")
     return _row_to_program(full)
@@ -869,16 +872,16 @@ def update_program_registration(
         if body.status == "confirmed" and old_status != "confirmed":
             cap = int(prog["capacity"] or 0) if prog else 0
             if cap > 0:
-                confirmed_cnt = conn.execute(
+                confirmed_cnt = returned_row(conn.execute(
                     "SELECT COUNT(*) FROM program_registrations WHERE program_id = %s AND status = 'confirmed'",
                     (prog_id,),
-                ).fetchone()[0]
+                ))[0]
                 if confirmed_cnt >= cap:
                     raise HTTPException(status_code=409, detail="Program is already at capacity")
 
         # A spot staff confirm, or whose fee they settle, no longer expires.
         staff_confirmed = body.status == "confirmed" or body.payment_status in ("paid", "waived")
-        row = conn.execute(
+        row = returned_row(conn.execute(
             "UPDATE program_registrations SET "
             "status = COALESCE(%s, status), "
             "payment_status = COALESCE(%s, payment_status), "
@@ -898,7 +901,7 @@ def update_program_registration(
                 staff_confirmed,
                 reg_id,
             ),
-        ).fetchone()
+        ))
 
         # Auto-promote earliest waitlisted participant when a confirmed spot opens
         promoted = []
@@ -914,7 +917,7 @@ def update_program_registration(
     return out
 
 
-def program_registration_items(cur) -> list[dict]:
+def program_registration_items(cur: Cursor) -> list[dict]:
     """Recent program registrations, for the notification bell."""
     items: list[dict] = []
     cur.execute(

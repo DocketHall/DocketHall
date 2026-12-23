@@ -29,6 +29,7 @@ from ..utility_balances import lock_utility_accounts, sync_utility_account_balan
 from .bills import _BILL_COLS, bill_types_allowed_for, open_status, require_bill_type_permission, require_billing_staff, row_to_bill, validate_bill_amount, apply_bill_payment
 from .schema import load_stripe_row
 from .models import BillOut, OkOut, UnappliedPaymentOut
+from ..rows import returned_row
 
 
 router = APIRouter()
@@ -81,7 +82,7 @@ def record_bill_refund(
             next_status = "refunded"
         else:
             next_status = open_status(due_cents, new_paid)
-        row = conn.execute(
+        row = returned_row(conn.execute(
             sql.SQL(
                 "UPDATE municipal_bills SET "
                 "amount_paid_cents = %s, payment_status = %s, "
@@ -94,7 +95,7 @@ def record_bill_refund(
                 next_status,
                 bill_id,
             ),
-        ).fetchone()
+        ))
         conn.execute(
             "INSERT INTO bill_transactions (bill_id, kind, amount_cents, payment_method, payment_ref, reason, recorded_by) "
             "VALUES (%s, 'refund', %s, %s, %s, %s, %s)",
@@ -154,14 +155,14 @@ def reopen_bill(bill_id: int, body: ReopenIn, user: dict = Depends(require_billi
             if open_status(due_cents, paid_cents) == "paid":
                 raise HTTPException(status_code=409, detail="Earlier payments still cover this bill. Record a refund instead.")
         next_status = open_status(due_cents, paid_cents)
-        row = conn.execute(
+        row = returned_row(conn.execute(
             sql.SQL(
                 "UPDATE municipal_bills SET payment_status = %s, amount_paid_cents = %s, "
                 "paid_at = CASE WHEN %s = 'paid' THEN paid_at ELSE NULL END, updated_at = now() "
                 "WHERE id = %s RETURNING {}"
             ).format(sql.SQL(_BILL_COLS)),
             (next_status, paid_cents if paid_cents or r["amount_paid_cents"] is not None else None, next_status, bill_id),
-        ).fetchone()
+        ))
         if row["bill_type"] == "utility" and row["account_number"]:
             sync_utility_account_balance(conn, row["account_number"])
         record_audit(

@@ -17,12 +17,13 @@
 from __future__ import annotations
 
 from .writes import NOW, insert_row, update_row
+from .rows import Conn, Row
 
 
-def insert_page(conn, values: dict, returning: str = "id, slug"):
+def insert_page(conn: Conn, values: dict, returning: str = "id, slug") -> Row:
     return insert_row(conn, "city_pages", values, returning)
 
 
-def update_page(conn, page_id: int, changes: dict, username: str, returning: str):
+def update_page(conn: Conn, page_id: int, changes: dict, username: str, returning: str) -> Row | None:
     changes = {**changes, "updated_by": username, "updated_at": NOW}
     return update_row(conn, "city_pages", changes, {"id": page_id}, returning)

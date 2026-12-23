@@ -17,13 +17,14 @@
 from __future__ import annotations
 
 from ..notification_items import permit_label, snippet
+from ..rows import Cursor
 
 
 def _escape_like(value: str) -> str:
     return value.replace("\\", "\\\\").replace("%", r"\%").replace("_", r"\_")
 
 
-def resident_permit_items(cur, uid: int, username: str, has_messages: bool) -> list[dict]:
+def resident_permit_items(cur: Cursor, uid: int, username: str, has_messages: bool) -> list[dict]:
     """The signed-in person's own permits that need them, and new messages on them."""
     items: list[dict] = []
     cur.execute(
@@ -130,7 +131,7 @@ def resident_permit_items(cur, uid: int, username: str, has_messages: bool) -> l
     return items
 
 
-def routed_step_items(cur, username: str, user_title: str) -> list[dict]:
+def routed_step_items(cur: Cursor, username: str, user_title: str) -> list[dict]:
     """Review steps assigned to this person, or unassigned in their department."""
     items: list[dict] = []
     clean_title = user_title.strip()
@@ -180,7 +181,7 @@ def routed_step_items(cur, username: str, user_title: str) -> list[dict]:
     return items
 
 
-def submitted_permit_items(cur) -> list[dict]:
+def submitted_permit_items(cur: Cursor) -> list[dict]:
     """New applications waiting for intake."""
     items: list[dict] = []
     cur.execute(
@@ -214,7 +215,7 @@ def submitted_permit_items(cur) -> list[dict]:
     return items
 
 
-def as_built_items(cur) -> list[dict]:
+def as_built_items(cur: Cursor) -> list[dict]:
     """As-built drawings waiting for sign-off."""
     items: list[dict] = []
     cur.execute(
@@ -245,7 +246,7 @@ def as_built_items(cur) -> list[dict]:
     return items
 
 
-def permit_feedback_items(cur, username: str) -> list[dict]:
+def permit_feedback_items(cur: Cursor, username: str) -> list[dict]:
     """Recent messages from others on any permit."""
     items: list[dict] = []
     cur.execute(

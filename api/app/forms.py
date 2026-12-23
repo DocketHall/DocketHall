@@ -51,6 +51,7 @@ from .pdf.ua import esc, kv_table_html, render_pdf_ua
 from .paging import cut_page
 from . import migrations
 from .forms_models import FormReceiptOut, PublicFormOut
+from .rows import Conn, Cursor, returned_row
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS city_forms (
@@ -228,7 +229,7 @@ _SEED_FORMS: list[dict[str, Any]] = [
 ]
 
 
-def _insert_seed_form(conn: Any, item: dict[str, Any]) -> None:
+def _insert_seed_form(conn: Conn, item: dict[str, Any]) -> None:
     conn.execute(
         "INSERT INTO city_forms "
         "(slug, title, form_kind, description, fields, sort_order, created_by) "
@@ -249,7 +250,7 @@ def bootstrap() -> None:
     with pool.connection() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.FORMS_SCHEMA,))
         migrations.run_baseline(conn, SCHEMA)
-        existing_cnt = conn.execute("SELECT COUNT(*) FROM city_forms").fetchone()[0]
+        existing_cnt = returned_row(conn.execute("SELECT COUNT(*) FROM city_forms"))[0]
         if is_demo_mode() and existing_cnt == 0:
             for item in _SEED_FORMS:
                 _insert_seed_form(conn, item)
@@ -310,12 +311,12 @@ def clean_fields(fields: list[dict[str, Any]] | None) -> list[dict[str, Any]]:  
     return out
 
 
-def _compute_poll_results(conn, form_id: int, fields: list[dict[str, Any]]) -> dict:
+def _compute_poll_results(conn: Conn, form_id: int, fields: list[dict[str, Any]]) -> dict:
     total = int(
-        conn.execute(
+        returned_row(conn.execute(
             "SELECT COUNT(*) FROM city_form_submissions WHERE form_id = %s",
             (form_id,),
-        ).fetchone()[0]
+        ))[0]
         or 0
     )
     tallies: dict[str, dict[str, int]] = {}
@@ -511,11 +512,11 @@ def _voter_key(form_id: int, kind: str, value: str) -> str:
     return hashlib.sha256(f"poll:{form_id}:{kind}:{value}".encode()).hexdigest() if value else ""
 
 
-def _mail_is_configured(conn) -> bool:
+def _mail_is_configured(conn: Conn) -> bool:
     return subscriptions.get_smtp_config(conn) is not None
 
 
-def _check_poll_voter(conn, form_id: int, allow_anonymous: bool, user: dict | None) -> tuple[str, str]:
+def _check_poll_voter(conn: Conn, form_id: int, allow_anonymous: bool, user: dict | None) -> tuple[str, str]:
     """Return the (account, verified email) keys for a poll response, refusing a second one. Lock the form row first.
 
     Without sign-in we cannot tell visitors apart, so polls that accept anonymous responses are informal.
@@ -612,11 +613,11 @@ def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):  # n
             elif not str(val or "").strip():
                 raise field_error(f"'{fld['label']}' is required", ("responses", fld["key"]))
 
-        s_row = conn.execute(
+        s_row = returned_row(conn.execute(
             "INSERT INTO city_form_submissions (form_id, submitter_name, submitter_email, responses, voter_user_key, voter_email_key) "
             "VALUES (%s, %s, %s, %s::jsonb, %s, %s) RETURNING id, created_at",
             (form_id, sname, semail, serialized_resp, voter_user_key, voter_email_key),
-        ).fetchone()
+        ))
         poll_res = _compute_poll_results(conn, form_id, fields) if (f_row["form_kind"] == "poll" and f_row["show_poll_results"]) else None
         if _should_send_form_notification(form_id):
             send_notification_email(
@@ -922,7 +923,7 @@ def get_submission_pdf(sub_id: int, user: dict = Depends(require_permission("for
     )
 
 
-def form_submission_items(cur) -> list[dict]:
+def form_submission_items(cur: Cursor) -> list[dict]:
     """Unreviewed form submissions, for the notification bell."""
     items: list[dict] = []
     cur.execute(

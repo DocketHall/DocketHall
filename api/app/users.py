@@ -42,6 +42,7 @@ from .registry import all_permissions_catalog, get_all_registered_modules
 from .mail import get_app_base_url
 from . import mail, rate_limit, tenancy
 from .paging import PAGE_SIZE, Limit, Offset, cut_page
+from .rows import Row, require_row, returned_row
 
 
 def _validate_permissions(perms: list[str]) -> list[str]:
@@ -84,7 +85,7 @@ def generate_password(length: int = 14) -> str:
     return "".join(chars)
 
 
-def _row_to_user(row) -> dict:
+def _row_to_user(row: Row) -> dict:
     explicit = list(row["permissions"]) if row["permissions"] else []
     email = row["email"] if row["email"] else ""
     title = row["title"] if row["title"] else ""
@@ -188,7 +189,7 @@ def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_r
                 ).fetchone()
                 if dup:
                     raise HTTPException(status_code=409, detail="Email address is already registered")
-            row = conn.execute(
+            row = returned_row(conn.execute(
                 "INSERT INTO users (username, email, first_name, last_name, title, password_hash, role, permissions, email_verified) "
                 "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, FALSE) "
                 "RETURNING id, username, role, is_active, created_at, last_login_at, permissions, email, title, "
@@ -203,7 +204,7 @@ def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_r
                     body.role,
                     Jsonb(clean_perms),
                 ),
-            ).fetchone()
+            ))
             if clean_email and base_url:
                 pending_verify_email = issue_email_verification_token(conn, row["id"], username, clean_email, base_url)
             if pending_verify_email:
@@ -299,7 +300,7 @@ def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_
         if "email" in constraint.lower() or "email" in str(exc).lower():
             raise HTTPException(status_code=409, detail="Email address is already registered") from exc
         raise HTTPException(status_code=409, detail="Username already exists") from exc
-    updated = _row_to_user(row)
+    updated = _row_to_user(require_row(row))  # locked above
     record_audit(admin["username"], "user.updated", "users", user_id, f"Updated user '{updated['username']}' (role={updated['role']}, active={updated['is_active']})")
     return updated
 

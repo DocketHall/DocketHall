@@ -35,6 +35,7 @@ from .db import pool
 from . import external_search, outbox
 from .webhook_delivery import send_delivery, row_to_delivery
 from .tenancy import get_current_tenant_slug
+from .rows import Conn, returned_row
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -135,7 +136,7 @@ def _row_to_webhook(r) -> dict:
     }
 
 
-def dispatch_webhook_event(event_type: str, data: dict, *, conn=None) -> None:
+def dispatch_webhook_event(event_type: str, data: dict, *, conn: Conn | None = None) -> None:
     """Queue an event for each matching enabled outbound webhook.
 
     With ``conn`` the messages are saved in the caller's transaction and any error is raised.
@@ -157,7 +158,7 @@ def dispatch_webhook_event(event_type: str, data: dict, *, conn=None) -> None:
 _EVENT_MODULES = {"agenda": "agendas", "complaint": "complaints", "work_order": "complaints", "program": "reservations"}
 
 
-def _queue_event(conn, event_type: str, data: dict) -> None:
+def _queue_event(conn: Conn, event_type: str, data: dict) -> None:
     rows = conn.execute("SELECT id, name, events FROM outbound_webhooks WHERE enabled = TRUE").fetchall()
     envelope = {
         "event": event_type,
@@ -201,7 +202,7 @@ class WebhookPatch(BaseModel):
 def list_webhooks(user: dict = Depends(require_admin)):
     if is_managed_hosting() and not user.get("is_platform_support"):
         with pool.connection() as conn:
-            cnt = conn.execute("SELECT COUNT(*) FROM outbound_webhooks").fetchone()[0]
+            cnt = returned_row(conn.execute("SELECT COUNT(*) FROM outbound_webhooks"))[0]
         return {
             "managed": True,
             "webhook_count": int(cnt or 0),
@@ -239,18 +240,18 @@ def create_webhook(
     secret = body.secret.strip() or f"whsec_{secrets.token_hex(16)}"
     events = _validate_webhook_events(body.events, default_wildcard=True)
     with pool.connection() as conn, conn.transaction():
-        cnt = conn.execute("SELECT COUNT(*) FROM outbound_webhooks").fetchone()[0]
+        cnt = returned_row(conn.execute("SELECT COUNT(*) FROM outbound_webhooks"))[0]
         if cnt >= _MAX_WEBHOOKS_PER_TENANT:
             raise HTTPException(
                 status_code=429,
                 detail=f"Maximum of {_MAX_WEBHOOKS_PER_TENANT} outbound webhooks per organization reached",
             )
-        row = conn.execute(
+        row = returned_row(conn.execute(
             "INSERT INTO outbound_webhooks (name, target_url, secret, events, enabled, created_by) "
             "VALUES (%s, %s, %s, %s, %s, %s) "
             "RETURNING id, name, target_url, secret, events, enabled, created_by, created_at, updated_at",
             (body.name.strip(), url, encrypt_secret(secret), Jsonb(events), body.enabled, admin["username"]),
-        ).fetchone()
+        ))
     record_audit(admin["username"], "integrations.webhook_create", "outbound_webhook", str(row["id"]), f"Created webhook {body.name.strip()}")
     out = _row_to_webhook(row)
     out["signing_secret"] = secret

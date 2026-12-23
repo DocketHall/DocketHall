@@ -31,6 +31,7 @@ from .helpers import (
     get_staff_user,
 )
 from .answers import SubmittedCommentOut
+from ..rows import returned_row
 
 router = APIRouter()
 
@@ -97,16 +98,16 @@ def submit_public_comment(
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         conn.execute("SELECT id FROM agendas WHERE id = %s FOR UPDATE", (agenda_id,))
-        total_cnt = conn.execute(
+        total_cnt = returned_row(conn.execute(
             "SELECT COUNT(*) FROM agenda_public_comments WHERE agenda_id = %s AND status != 'hidden'",
             (agenda_id,),
-        ).fetchone()[0]
+        ))[0]
         if int(total_cnt or 0) >= _MAX_PUBLIC_COMMENTS_PER_AGENDA:
             raise HTTPException(status_code=429, detail="Public comment limit reached for this agenda")
-        user_cnt = conn.execute(
+        user_cnt = returned_row(conn.execute(
             "SELECT COUNT(*) FROM agenda_public_comments WHERE agenda_id = %s AND author_user_id = %s",
             (agenda_id, user["id"]),
-        ).fetchone()[0]
+        ))[0]
         if int(user_cnt or 0) >= _MAX_PUBLIC_COMMENTS_PER_USER_PER_AGENDA:
             raise HTTPException(status_code=429, detail="You have reached the public comment limit for this agenda")
         item_title = ""
@@ -118,7 +119,7 @@ def submit_public_comment(
             if not ok:
                 raise HTTPException(status_code=400, detail="Invalid agenda item selected")
             item_title = ok["title"] or ""
-        row = conn.execute(
+        row = returned_row(conn.execute(
             "INSERT INTO agenda_public_comments "
             "(agenda_id, agenda_item_id, author_user_id, author_name, author_email, author_address, body) "
             "VALUES (%s, %s, %s, %s, %s, %s, %s) "
@@ -132,7 +133,7 @@ def submit_public_comment(
                 body.author_address.strip(),
                 comment_text,
             ),
-        ).fetchone()
+        ))
         if _should_send_comment_notification(agenda_id):
             send_notification_email(
                 "agendas_public_comment",
