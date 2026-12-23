@@ -87,7 +87,7 @@ def test_a_permit_is_renewed_again_only_after_the_last_renewal_ended(admin_clien
 
 class LinksAndRenewalsTests(unittest.TestCase):
     def test_permit_link_post_is_rate_limited(self):
-        rl = _load_module("rate_limit_r118", "api/app/rate_limit.py")
+        rl = _load_module("app._rate_limit_r118", "api/app/rate_limit.py")
         rule = rl.match_rate_limit_rule("POST", "/api/permits/42/links")
         self.assertIsNotNone(rule)
         self.assertEqual(rule[0], "/api/permits/links")
