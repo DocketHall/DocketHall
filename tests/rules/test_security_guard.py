@@ -23,6 +23,7 @@ import io
 import pathlib
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 import security_guard
@@ -256,7 +257,7 @@ class SecurityGuardTests(unittest.TestCase):
 
     def test_security_guard_looks_for_the_audit_entry_in_the_function_a_route_returns(self) -> None:
         route = '@router.post("")\ndef create(user=Depends(require_permission("x.manage"))):\n    return add(user)\n'
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory() as tmp, patch.object(security_guard, "API_APP", Path(tmp)):
             for work, missing in (("record_audit(user, 'x')", False), ("return user", True)):
                 sample = Path(tmp) / "sample.py"
                 sample.write_text(f"def add(user):\n    {work}\n\n\n{route}", encoding="utf-8")
