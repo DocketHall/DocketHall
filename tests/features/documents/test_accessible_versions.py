@@ -29,7 +29,7 @@ from unittest.mock import patch
 
 import pymupdf
 import pytest
-from app import pages
+from app.pages import statement
 from app.pdf import check as pdf_check
 from app.pdf_accessibility import companions as pdf_companions, remediate as pdf_remediate
 from app.db import pool
@@ -374,7 +374,7 @@ def test_request_emails_confirmation_and_result(admin_client, anon_client, monke
 # ------------------------------------------------------------------ DOC-22
 def test_statement_is_honest_and_only_unedited_text_is_replaced(admin_client, anon_client):
     old = "# Accessibility Statement\n\nThis public portal **fully conforms to WCAG 2.1 Level AA**."
-    template = pages._statement_template()["body"]
+    template = statement.statement_template()["body"]
     assert "fully conforms" not in template and "partially conforms" in template
     with pool.connection() as conn:
         before = conn.execute("SELECT body FROM city_pages WHERE slug = 'accessibility-statement'").fetchone()
@@ -385,7 +385,7 @@ def test_statement_is_honest_and_only_unedited_text_is_replaced(admin_client, an
         )
     try:
         with pool.connection() as conn:
-            assert pages._upgrade_generated_statement(conn) is False  # edited text stays
+            assert statement.upgrade_generated_statement(conn) is False  # edited text stays
         warnings = admin_client.get("/api/pdf/settings").json()["warnings"]
         assert any("full conformance" in w for w in warnings)
 

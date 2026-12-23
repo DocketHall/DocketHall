@@ -25,6 +25,7 @@ IMAGE = {"file": ("p.png", picture(), "image/png")}
 
 def test_page_and_quick_link_changes_are_recorded(admin_client, monkeypatch):
     from app import pages
+    from app.pages import statement as statement_text
 
     page = str(ok(admin_client.post("/api/pages", json={"title": "Parks", "body": "Text"}), 201)["id"])
     ok(admin_client.patch(f"/api/pages/{page}", json={"summary": "New"}))
@@ -36,7 +37,7 @@ def test_page_and_quick_link_changes_are_recorded(admin_client, monkeypatch):
     statement = ok(admin_client.post("/api/pages/accessibility-statement/use-current-template"))["id"]
     # A later version replaces text that an earlier one generated and nobody edited.
     sql("UPDATE city_pages SET body = 'Old text' WHERE id = %s", statement)
-    monkeypatch.setattr(pages, "_OLD_STATEMENT_HASHES", {hashlib.sha256(b"Old text").hexdigest()})
+    monkeypatch.setattr(statement_text, "_OLD_STATEMENT_HASHES", {hashlib.sha256(b"Old text").hexdigest()})
     pages.bootstrap()
     assert audits("pages.") == [
         ("admin", "pages.create", "city_pages", page),

@@ -25,7 +25,8 @@ from contextlib import contextmanager
 from datetime import datetime, UTC
 from unittest.mock import patch
 
-from app import pages
+from app.pages import content, routes
+from app.pages.models import PagePatch, QuickLinkPatch
 from fastapi import HTTPException
 from tests.support.rows import row
 
@@ -145,8 +146,8 @@ class PublicSiteTests(unittest.TestCase):
             id=1, slug="about", title="About Us", summary="Summary", body="Body", category="General", sort_order=1,
             is_public=True, updated_by="internal_staff", created_at=now, updated_at=now,
         )
-        self.assertEqual(pages._row_to_page(page_row)["updated_by"], "internal_staff")
-        self.assertNotIn("updated_by", pages._row_to_page(page_row, public_only=True))
+        self.assertEqual(content.shown_page(page_row)["updated_by"], "internal_staff")
+        self.assertNotIn("updated_by", content.shown_page(page_row, public_only=True))
 
         conn = _FakeConn([
             [page_row],
@@ -157,22 +158,22 @@ class PublicSiteTests(unittest.TestCase):
         def _ctx():
             yield conn
 
-        with patch.object(pages, "pool", type("_P", (), {"connection": staticmethod(_ctx)})()):
-            out = pages.get_public_pages(Response(), q="")
+        with patch.object(content, "pool", type("_P", (), {"connection": staticmethod(_ctx)})()):
+            out = routes.get_public_pages(Response(), q="")
         self.assertEqual(len(out["pages"]), 1)
         self.assertNotIn("updated_by", out["pages"][0])
 
     def test_update_page_and_quick_link_reject_whitespace_only_labels(self):
         with (
-            patch.object(pages, "require_not_demo_mode"),
+            patch.object(routes, "require_not_demo_mode"),
             self.assertRaises(HTTPException) as ctx_page,
         ):
-            pages.update_page(1, pages.PagePatch(title="   "), {"username": "staff"})
+            routes.update_page(1, PagePatch(title="   "), {"username": "staff"})
         self.assertEqual(ctx_page.exception.status_code, 400)
 
         with (
-            patch.object(pages, "require_not_demo_mode"),
+            patch.object(routes, "require_not_demo_mode"),
             self.assertRaises(HTTPException) as ctx_link,
         ):
-            pages.update_quick_link(1, pages.QuickLinkPatch(label="   "), {"username": "staff"})
+            routes.update_quick_link(1, QuickLinkPatch(label="   "), {"username": "staff"})
         self.assertEqual(ctx_link.exception.status_code, 400)
