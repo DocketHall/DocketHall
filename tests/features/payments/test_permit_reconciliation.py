@@ -12,7 +12,6 @@
 #
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
-"""Which staff may see and change which bills."""
 """Permit fees in the general ledger reconciliation report."""
 
 import csv
