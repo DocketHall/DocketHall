@@ -89,7 +89,10 @@ MODULE = CivicModule(
     stored_files=[StoredFiles("spot_orders", "attachment_key", "Spot reservation {label}", "order_number")],
     rate_limits=[
         ("GET", "/api/calendar/spots/public", 120, 60),
-        ("POST", "/api/calendar/spots/public/orders", 30, 300),
+        # Many buyers may share one address when sales open. The steps after a hold count apart from new holds.
+        ("POST", "/api/calendar/spots/public/orders/*/details", 120, 300),
+        ("POST", "/api/calendar/spots/public/orders/*/pay-later", 120, 300),
+        ("POST", "/api/calendar/spots/public/orders", 60, 300),
     ],
     # The attachment, sent with the order number (8 MB files). nginx_rate_limits.conf has a limit for it too.
     public_uploads=[(r"^/api/calendar/spots/public/orders/[^/]+/details/?$", 9 * 1024 * 1024)],

@@ -46,3 +46,6 @@ class UploadLimitsTests(unittest.TestCase):
 
     def test_code_section_pdf_up_to_the_app_limit(self) -> None:
         self._assert_accepts("/api/codification/sections/12/pdf", 50, "heavy_pdf")
+
+    def test_spot_attachments_up_to_the_app_limit(self) -> None:
+        self._assert_accepts("/api/calendar/spots/public/orders/SPOT-12/details", 8, "spot_steps")
