@@ -15,6 +15,8 @@
 
 """Admin AI Assistant powered by Google Gemini Function Calling."""
 """Admin & Public AI Assistant package."""
+from fastapi import APIRouter
+
 from .catalog import PUBLIC_USER, all_tools, allowed_tools_for_user, check_tool_access
 from .providers import (
     enforce_daily_budget,
@@ -23,7 +25,14 @@ from .providers import (
     record_gemini_usage,
 )
 from .executor import execute_tool
-from .routes import describe_proposed_action, ensure_ai_assistant_schema, router
+from .confirmations import describe_proposed_action
+from .queries import ensure_ai_assistant_schema
+from .routes import router as command_router
+from .settings_routes import router as settings_router
+
+router = APIRouter()
+router.include_router(settings_router)
+router.include_router(command_router)
 
 __all__ = [
     "PUBLIC_USER",

@@ -18,7 +18,7 @@
 
 import pytest
 
-from app.ai_assistant import routes as ai_routes
+from app.ai_assistant import conversation
 from tests.support.payments import sql
 from tests.support.platform import nothing_leaves_this_computer, outside_calls_blocked  # noqa: F401
 
@@ -32,8 +32,8 @@ def failing_provider(monkeypatch, api_client):
         raise RuntimeError(SECRET)
 
     monkeypatch.setenv("GEMINI_API_KEY", "key")
-    monkeypatch.setattr(ai_routes, "call_gemini", fail)
-    monkeypatch.setattr(ai_routes, "stream_gemini_or_meta", fail)
+    monkeypatch.setattr(conversation, "call_gemini", fail)
+    monkeypatch.setattr(conversation, "stream_gemini_or_meta", fail)
 
 
 def test_the_assistant(failing_provider, admin_client):

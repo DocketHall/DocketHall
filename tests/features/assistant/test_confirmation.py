@@ -30,44 +30,36 @@ from tests.support.assistant import ADMIN, sql
 
 class ConfirmationTests(unittest.TestCase):
     def test_ai_confirm_token_rejects_tampering_and_cross_user_replay(self) -> None:
-        from app.ai_assistant.routes import (
-            AiPendingActionIn,
-            _execute_confirmed_actions,
-            _parse_and_verify_pending_action,
-            _sign_pending_action,
-        )
+        from app.ai_assistant.confirmations import run_confirmed_actions, sign_action, verify_action
+        from app.ai_assistant.models import AiPendingActionIn
 
         alice = {"id": 10, "username": "alice", "role": "admin"}
         bob = {"id": 11, "username": "bob", "role": "admin"}
         args = {"title": "Approve agenda"}
-        tok = _sign_pending_action("create_todo", args, alice)
+        tok = sign_action("create_todo", args, alice)
 
-        self.assertIsNotNone(_parse_and_verify_pending_action("create_todo", args, tok, alice))
-        self.assertIsNone(_parse_and_verify_pending_action("create_todo", {"title": "Tampered"}, tok, alice))
-        self.assertIsNone(_parse_and_verify_pending_action("delete_todo", args, tok, alice))
-        self.assertIsNone(_parse_and_verify_pending_action("create_todo", args, tok, bob))
-        self.assertIsNone(_parse_and_verify_pending_action("create_todo", args, "0.deadbeef", alice))
+        self.assertIsNotNone(verify_action("create_todo", args, tok, alice))
+        self.assertIsNone(verify_action("create_todo", {"title": "Tampered"}, tok, alice))
+        self.assertIsNone(verify_action("delete_todo", args, tok, alice))
+        self.assertIsNone(verify_action("create_todo", args, tok, bob))
+        self.assertIsNone(verify_action("create_todo", args, "0.deadbeef", alice))
 
         with self.assertRaises(HTTPException) as ctx:
-            _execute_confirmed_actions(
+            run_confirmed_actions(
                 [AiPendingActionIn(tool="create_todo", args={"title": "Tampered"}, confirm_token=tok)],
                 alice,
             )
         self.assertEqual(ctx.exception.status_code, 403)
 
     def test_ai_confirm_token_jti_format_and_replay_rejection(self) -> None:
-        from app.ai_assistant.routes import (
-            AiPendingActionIn,
-            _consume_pending_action_tokens,
-            _execute_confirmed_actions,
-            _parse_and_verify_pending_action,
-            _sign_pending_action,
-        )
+        from app.ai_assistant.confirmations import run_confirmed_actions, sign_action, verify_action
+        from app.ai_assistant.models import AiPendingActionIn
+        from app.ai_assistant.queries import use_confirmations
 
         user = {"username": "clerk", "role": "staff"}
         args = {"title": "Post minutes"}
-        tok1 = _sign_pending_action("create_todo", args, user)
-        tok2 = _sign_pending_action("create_todo", args, user)
+        tok1 = sign_action("create_todo", args, user)
+        tok2 = sign_action("create_todo", args, user)
 
         parts1 = tok1.split(".")
         parts2 = tok2.split(".")
@@ -75,13 +67,13 @@ class ConfirmationTests(unittest.TestCase):
         self.assertEqual(len(parts2), 3)
         self.assertNotEqual(parts1[1], parts2[1], "Each token must have a unique jti")
 
-        parsed = _parse_and_verify_pending_action("create_todo", args, tok1, user)
+        parsed = verify_action("create_todo", args, tok1, user)
         self.assertIsNotNone(parsed)
         assert parsed is not None
         self.assertEqual(parsed[1], parts1[1])
 
         # Legacy 2-part token must be rejected
-        self.assertIsNone(_parse_and_verify_pending_action("create_todo", args, "9999999999.deadbeef", user))
+        self.assertIsNone(verify_action("create_todo", args, "9999999999.deadbeef", user))
 
         # Duplicate token inside a single request must be rejected with 409 before executing
         dup_actions = [
@@ -89,7 +81,7 @@ class ConfirmationTests(unittest.TestCase):
             AiPendingActionIn(tool="create_todo", args=args, confirm_token=tok1),
         ]
         with self.assertRaises(HTTPException) as ctx:
-            _execute_confirmed_actions(dup_actions, user)
+            run_confirmed_actions(dup_actions, user)
         self.assertEqual(ctx.exception.status_code, 409)
 
         # Replay detected by DB ON CONFLICT DO NOTHING returning no row raises 409
@@ -99,17 +91,18 @@ class ConfirmationTests(unittest.TestCase):
         fake_pool = mock.MagicMock()
         fake_pool.connection.return_value.__enter__.return_value = fake_conn
 
-        with mock.patch("app.ai_assistant.routes.pool", fake_pool):
+        with mock.patch("app.ai_assistant.queries.pool", fake_pool):
             with self.assertRaises(HTTPException) as ctx2:
-                _consume_pending_action_tokens([parsed])
+                use_confirmations([parsed])
             self.assertEqual(ctx2.exception.status_code, 409)
 
     def test_confirm_ai_actions_enforces_reauth_on_pydantic_models(self):
-        from app.ai_assistant.routes import AiConfirmIn, AiPendingActionIn, confirm_ai_actions
+        from app.ai_assistant.models import AiConfirmIn, AiPendingActionIn
+        from app.ai_assistant.routes import confirm_ai_actions
 
         body = AiConfirmIn(pending_actions=[AiPendingActionIn(tool="update_user_role", args={}, confirm_token="token-1234567890")])
         with (
-            patch("app.ai_assistant.routes._require_ai_module_enabled"),
+            patch("app.ai_assistant.routes.require_ai_module_enabled"),
             patch("app.ai_assistant.routes.require_recent_reauth", side_effect=HTTPException(status_code=403, detail="reauth")) as mock_reauth,
         ):
             with self.assertRaises(HTTPException) as ctx:
@@ -119,15 +112,15 @@ class ConfirmationTests(unittest.TestCase):
 
 
 def test_a_confirmation_lasts_fifteen_minutes(monkeypatch):
-    from app.ai_assistant import routes
+    from app.ai_assistant import confirmations
 
     args, now = {"title": "Post minutes"}, 1_800_000_000
-    monkeypatch.setattr(routes.time, "time", lambda: now)
-    token = routes._sign_pending_action("create_todo", args, ADMIN)
-    monkeypatch.setattr(routes.time, "time", lambda: now + 899)
-    assert routes._parse_and_verify_pending_action("create_todo", args, token, ADMIN)
-    monkeypatch.setattr(routes.time, "time", lambda: now + 901)
-    assert not routes._parse_and_verify_pending_action("create_todo", args, token, ADMIN)
+    monkeypatch.setattr(confirmations.time, "time", lambda: now)
+    token = confirmations.sign_action("create_todo", args, ADMIN)
+    monkeypatch.setattr(confirmations.time, "time", lambda: now + 899)
+    assert confirmations.verify_action("create_todo", args, token, ADMIN)
+    monkeypatch.setattr(confirmations.time, "time", lambda: now + 901)
+    assert not confirmations.verify_action("create_todo", args, token, ADMIN)
 
 
 @pytest.mark.parametrize("tool,args", [
@@ -135,12 +128,12 @@ def test_a_confirmation_lasts_fifteen_minutes(monkeypatch):
     ("update_user_role", {"username": "admin", "is_active": True}),
 ])
 def test_modules_and_accounts_need_a_recent_password_check(admin_client, tool, args):
-    from app.ai_assistant.routes import _sign_pending_action
+    from app.ai_assistant.confirmations import sign_action
 
     me = admin_client.get("/api/me").json()
 
     def confirm(name, values):
-        action = {"tool": name, "args": values, "confirm_token": _sign_pending_action(name, values, me)}
+        action = {"tool": name, "args": values, "confirm_token": sign_action(name, values, me)}
         return admin_client.post("/api/ai/confirm", json={"pending_actions": [action]})
 
     sql("UPDATE sessions SET reauthenticated_at = now() - interval '2 days'")

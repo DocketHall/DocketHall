@@ -71,7 +71,7 @@ class PlanningDataTests(unittest.TestCase):
 
     def test_bounded_complex_models_reject_oversized_collections(self) -> None:
         from app.agendas.models import AgendaPreferencesIn, ItemPatch, ReorderItemsIn
-        from app.ai_assistant.routes import AiPendingActionIn
+        from app.ai_assistant.models import AiPendingActionIn
         from app.blog.helpers import PostIn
         from app.forms import FormSubmitIn
         from app.integrations import ModuleNotificationsIn
@@ -105,7 +105,7 @@ class PlanningDataTests(unittest.TestCase):
             ModuleToggleIn(enabled=True, features={"f" + str(i): True for i in range(101)})
 
     def test_finite_float_models_reject_nan_and_inf(self) -> None:
-        from app.ai_assistant.routes import AiConfigIn
+        from app.ai_assistant.models import AiConfigIn
         from app.complaints.models import ComplaintCreateIn
         from app.directory import LocationIn
         from app.payments.late_fees import LateFeeIn

@@ -18,7 +18,7 @@
 
 import pytest
 
-from app.ai_assistant import routes as ai_routes
+from app.ai_assistant import provider_settings
 
 LIMIT, SITES = 7.5, ["https://1.1.1.1/"]
 
@@ -28,7 +28,7 @@ def configured(admin_client, monkeypatch):
 
     for name in ("GEMINI_API_KEY", "META_API_KEY", "META_AI_API_KEY"):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setattr(ai_routes, "call_gemini", lambda *a, **k: {"candidates": []})
+    monkeypatch.setattr(provider_settings, "call_gemini", lambda *a, **k: {"candidates": []})
     admin_client.put("/api/modules/admin/ai_assistant", json={"enabled": True})
     res = admin_client.put("/api/ai/config", json={
         "api_key": "gemini-key-12345", "model": "gemini-3.8-flash", "daily_spend_limit_usd": LIMIT, "external_search_urls": SITES})

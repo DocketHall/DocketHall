@@ -22,12 +22,10 @@ from types import SimpleNamespace
 import pytest
 from fastapi import HTTPException
 
-from app.ai_assistant import routes as conversation
-from app.ai_assistant import routes as streaming
+from app.ai_assistant import conversation, prompts, streaming
 from tests.support.assistant import ADMIN, PUBLIC, fake_connection
 
 LOOKUP, CHANGE = "search_records", "create_todo"
-NO_ANSWER = "I couldn't find an answer or propose an action for that request."
 
 
 def says(text):
@@ -65,13 +63,13 @@ def model(monkeypatch):
     monkeypatch.setattr(conversation, "record_audit", lambda *args: seen.audited.append(args))
     monkeypatch.setattr(conversation, "call_gemini", lambda _key, _model, payload: {"candidates": [{"content": {"parts": reply(payload)}}]})
     monkeypatch.setattr(conversation, "stream_gemini_or_meta", stream)
-    monkeypatch.setattr(conversation, "pool", SimpleNamespace(connection=fake_connection))
-    monkeypatch.setattr(conversation, "load_external_search_urls", list)
+    monkeypatch.setattr(prompts, "pool", SimpleNamespace(connection=fake_connection))
+    monkeypatch.setattr(prompts, "load_external_search_urls", list)
     return seen
 
 
 def ask(user=ADMIN, **options):
-    return conversation._run_ai_command("Hello there", [], user, **options)
+    return conversation.run_command("Hello there", [], user, **options)
 
 
 def told(payload):
@@ -110,7 +108,7 @@ def test_a_model_that_keeps_calling_tools_is_stopped_and_made_to_answer(model):
 
 def test_a_model_with_nothing_to_say_is_asked_once_more(model):
     model.answers = [[]]
-    assert ask()["reply"] == NO_ANSWER
+    assert ask()["reply"] == "I couldn't find an answer or propose an action for that request."
     assert len(model.sent) == 2
 
 
@@ -169,10 +167,10 @@ def test_nothing_is_asked_without_a_key_or_a_tool(model, monkeypatch):
 
 def streamed_to(user, monkeypatch, run, **options):
     """Everything the reader is sent when the conversation is ``run``."""
-    monkeypatch.setattr(streaming, "_run_ai_command", run)
+    monkeypatch.setattr(streaming, "run_command", run)
 
     async def read():
-        return "".join([part async for part in streaming._sse_ai_stream("Hello there", [], user, None, **options).body_iterator])
+        return "".join([part async for part in streaming.stream_answer("Hello there", [], user, None, **options).body_iterator])
 
     return asyncio.run(read())
 

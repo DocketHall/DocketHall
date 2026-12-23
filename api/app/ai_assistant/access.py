@@ -1,0 +1,35 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Who may use the staff assistant, and whether the city has it on."""
+
+from fastapi import HTTPException, Request
+
+from ..auth.sessions import current_user
+from ..registry import is_module_enabled
+
+
+def require_ai_user(request: Request) -> dict:
+    user = current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    if user.get("role") in ("read_only", "applicant"):
+        raise HTTPException(status_code=403, detail="Staff or administrator access required")
+    return user
+
+
+def require_ai_module_enabled() -> None:
+    if not is_module_enabled("ai_assistant"):
+        raise HTTPException(status_code=403, detail="AI Admin Assistant module is disabled. Enable it in Manage Modules.")

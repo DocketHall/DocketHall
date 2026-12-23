@@ -85,31 +85,31 @@ def test_the_public_assistant_cannot_write_even_if_the_model_tries(admin_client,
     assert ["public portal" in a["error"] for a in answers] == [True, True]
 
 
-@pytest.mark.parametrize("busy,refused", [("_PUBLIC_AI_STREAM_SEM", [PUBLIC_PATH]), ("_STAFF_AI_STREAM_SEM", [STAFF])])
+@pytest.mark.parametrize("busy,refused", [("PUBLIC_PLACES", [PUBLIC_PATH]), ("STAFF_PLACES", [STAFF])])
 def test_residents_and_staff_have_separate_limits(admin_client, monkeypatch, busy, refused):
-    from app.ai_assistant import routes
+    from app.ai_assistant import streaming
 
     fake_provider(monkeypatch, "Hi")
-    monkeypatch.setattr(routes, busy, threading.Semaphore(0))
+    monkeypatch.setattr(streaming, busy, threading.Semaphore(0))
     assert [p for p in COMMANDS if ask(admin_client, p).status_code == 429] == refused
     permit = make_permit(admin_client, admin_client)
     res = admin_client.post(f"/api/ai/permits/{permit['id']}/evaluate", json={"check_type": "completeness"})
-    assert res.status_code == (429 if busy == "_STAFF_AI_STREAM_SEM" else 200), res.text
+    assert res.status_code == (429 if busy == "STAFF_PLACES" else 200), res.text
 
 
 @pytest.mark.parametrize("path", COMMANDS)
 def test_a_failed_request_gives_its_place_back(admin_client, monkeypatch, path):
-    from app.ai_assistant import routes
+    from app.ai_assistant import streaming
 
     fake_provider(monkeypatch, TimeoutError("slow"))
-    for name in ("_PUBLIC_AI_STREAM_SEM", "_STAFF_AI_STREAM_SEM"):
-        monkeypatch.setattr(routes, name, threading.Semaphore(1))
+    for name in ("PUBLIC_PLACES", "STAFF_PLACES"):
+        monkeypatch.setattr(streaming, name, threading.Semaphore(1))
     codes = [admin_client.post(path, json={"prompt": "Hello there"}).status_code for _ in range(3)]
     assert codes == [200] * 3
 
 
 def test_a_reader_who_stops_reading_does_not_fill_the_memory(monkeypatch):
-    from app.ai_assistant import routes
+    from app.ai_assistant import streaming
 
     produced, stopped = [], threading.Event()
 
@@ -119,10 +119,10 @@ def test_a_reader_who_stops_reading_does_not_fill_the_memory(monkeypatch):
             produced.append(1)
         stopped.set()
 
-    monkeypatch.setattr(routes, "_run_ai_command", endless)
+    monkeypatch.setattr(streaming, "run_command", endless)
 
     async def read_a_little():
-        stream = routes._sse_ai_stream("Hello there", [], ADMIN, None).body_iterator
+        stream = streaming.stream_answer("Hello there", [], ADMIN, None).body_iterator
         await anext(stream)
         deadline = time.monotonic() + 1
         while time.monotonic() < deadline and len(produced) < 1000:
@@ -131,7 +131,7 @@ def test_a_reader_who_stops_reading_does_not_fill_the_memory(monkeypatch):
         await stream.aclose()
         return waiting
 
-    assert 0 < asyncio.run(read_a_little()) <= routes._MAX_SSE_QUEUE_ITEMS + 1 < 1000
+    assert 0 < asyncio.run(read_a_little()) <= streaming.MAX_WAITING_EVENTS + 1 < 1000
     assert stopped.wait(5)
 
 
