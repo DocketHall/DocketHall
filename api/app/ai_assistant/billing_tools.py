@@ -28,6 +28,7 @@ from ..tool_call import ToolCall, ToolHandler, ToolResult
 from .. import registry
 from ..auth import roles as auth_roles
 from ..money import format_cents, read_cents
+from ..payments.bill_queries import BILL_TYPE_MODULES
 from ..payments.bill_queries import insert_numbered_bill
 from ..payments.bills import BillIn, apply_bill_payment, bill_ledger_route, validate_optional_iso_date
 from .tool_helpers import require_screen_limits
@@ -160,10 +161,9 @@ def _list_citations(call: ToolCall) -> ToolResult:
 
 def _bill_payment_refusal(user: dict, bill_type: str, ref: str) -> str | None:
     """Why this user may not record a payment on a bill of this type, or None."""
-    if bill_type == "utility" and not registry.is_module_enabled("utilities"):
-        return "The 'utilities' module is currently disabled."
-    if bill_type == "citation" and not registry.is_module_enabled("citations"):
-        return "The 'citations' module is currently disabled."
+    module = BILL_TYPE_MODULES.get(bill_type)
+    if module and not registry.is_module_enabled(module):
+        return f"The '{module}' module is currently disabled."
     req_perm = "utilities.manage" if bill_type == "utility" else ("citations.manage" if bill_type == "citation" else "settings.manage")
     if not (auth_roles.has_permission(user, "settings.manage") or auth_roles.has_permission(user, req_perm)):
         return f"Insufficient permissions to record payment on {bill_type} bill {ref}"

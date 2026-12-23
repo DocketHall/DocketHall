@@ -16,6 +16,7 @@
 """Business & Contractor Licensing, Compliance Programs, and Recurring Renewals module."""
 from ..module_parts import StoredFiles
 from ..registry import CivicModule
+from . import licensing_tools
 
 LICENSING_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
@@ -99,4 +100,5 @@ MODULE = CivicModule(
         StoredFiles("contractor_documents", "object_key", "Contractor {label}", "'#' || contractor_id::text || ' ' || COALESCE(NULLIF(filename, ''), id::text)"),
     ],
     storage_folders={"contractors": "Permits & Contractors"},
+    assistant_tools=licensing_tools.TOOLS,
 )

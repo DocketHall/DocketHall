@@ -927,9 +927,11 @@ def check_demo_mode_in_main() -> list[str]:
 
 # 23b. AI tools blocked in demo mode
 def check_demo_blocked_tools() -> list[str]:
-    src = _app_source("ai_assistant/tool_helpers.py")
-    if "_DEMO_BLOCKED_TOOLS" not in src or "if is_demo_mode() and name in _DEMO_BLOCKED_TOOLS:" not in src:
-        return ["api/app/ai_assistant/tool_helpers.py: check_tool_access must enforce _DEMO_BLOCKED_TOOLS"]
+    src = _app_source("ai_assistant/catalog.py")
+    closed = _find_function(src, "_closed_in_demo") or ""
+    access = _find_function(src, "check_tool_access") or ""
+    if "is_demo_mode() and tool.closed_in_demo" not in closed or "if _closed_in_demo(tool):" not in access:
+        return ["api/app/ai_assistant/catalog.py: check_tool_access must refuse tools that are closed in demo mode"]
     return []
 
 

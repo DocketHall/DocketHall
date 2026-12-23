@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .rows import Conn
-from .tool_call import ToolHandler
+from .tool_call import ToolAction, ToolHandler
 
 
 @dataclass(frozen=True)
@@ -131,18 +131,36 @@ class PerformanceReport:
 
 @dataclass(frozen=True)
 class AssistantTool:
-    """Something the AI assistant can do for staff. A tool that changes data is always confirmed by a person first."""
+    """Something the AI assistant can do. A tool that changes data is always confirmed by a person first."""
 
     name: str
     description: str
-    handler: ToolHandler
-    # The assistant offers it to people with any of these.
+    # The assistant offers it to people with any of these. When empty, it is for everyone who is signed in.
     permissions: tuple[str, ...]
+    # A handler runs in one transaction, which is undone if it fails. A tool has this or an action.
+    handler: ToolHandler | None = None
     parameters: dict = field(default_factory=lambda: {"type": "OBJECT", "properties": {}})
+    action: ToolAction | None = None
     changes_data: bool = True
-    # The switch in the module's ``features`` that also turns this off.
-    feature: str = ""
+    # Switches in the module's ``features``. It is off when all of these are.
+    features: tuple[str, ...] = ()
+    # Another module that must be on, and a permission the person needs in it as well.
+    also_needs: tuple[str, str] | None = None
+    admin_only: bool = False
+    # Whether residents can use it on the public site, and the section of the home page that hides it.
+    public: bool = False
+    public_card: str = ""
+    # On a demo site: by default, only a tool that changes nothing.
+    open_in_demo: bool | None = None
+    # Why it cannot be used now, or None.
+    unavailable: Callable[[], str | None] | None = None
+    # What the person confirming is told it will do, given the arguments.
+    title: Callable[[dict], str] | None = None
 
     @property
     def declaration(self) -> dict:
         return {"name": self.name, "description": self.description, "parameters": self.parameters}
+
+    @property
+    def closed_in_demo(self) -> bool:
+        return self.changes_data if self.open_in_demo is None else not self.open_in_demo

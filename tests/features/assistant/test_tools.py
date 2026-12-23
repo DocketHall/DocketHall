@@ -239,13 +239,13 @@ def test_ai_full_tool_coverage_and_extended_tools(admin_client):
         admin_client.put(f"/api/modules/admin/{mod}", json={"enabled": True})
 
     # 1. Every declared tool must have an access policy, and every write tool a human description
-    decl_names = [d["name"] for d in ai_assistant._TOOL_DECLARATIONS]
+    tools = ai_assistant.all_tools()
+    decl_names = [t.name for t in tools]
     assert len(decl_names) == len(set(decl_names)), "Duplicate tool declarations found"
-    for tname in decl_names:
-        assert tname in ai_assistant._TOOL_ACCESS, f"Missing _TOOL_ACCESS for {tname}"
-        if tname not in ai_assistant._READ_ONLY_TOOLS:
-            desc = ai_assistant.describe_proposed_action(tname, {})
-            assert desc != f"Execute {tname}", f"Missing describe_proposed_action for {tname}"
+    for tool in (t for t in tools if t.changes_data):
+        assert tool.permissions or tool.admin_only, f"Anyone signed in could ask for {tool.name}"
+        desc = ai_assistant.describe_proposed_action(tool.name, {})
+        assert desc != f"Execute {tool.name}", f"{tool.name} needs a title"
 
     user = admin_client.get("/api/me").json()
 
@@ -449,7 +449,7 @@ def test_public_ai_feature_toggle_and_data_isolation(admin_client, anon_client, 
         "update_page",
         "read_record_file",
     ]:
-        res, _ = ai_assistant.execute_tool(blocked_tool, {}, ai_assistant._PUBLIC_USER)
+        res, _ = ai_assistant.execute_tool(blocked_tool, {}, ai_assistant.PUBLIC_USER)
         assert "error" in res, f"Expected {blocked_tool} to be blocked for public user"
 
     # Seed public vs private/draft content as admin
@@ -490,19 +490,19 @@ def test_public_ai_feature_toggle_and_data_isolation(admin_client, anon_client, 
     assert draft_ag["ok"]
 
     # Public user only sees published notices & blogs, and never sees draft agendas
-    pub_notices, _ = ai_assistant.execute_tool("list_notices", {}, ai_assistant._PUBLIC_USER)
+    pub_notices, _ = ai_assistant.execute_tool("list_notices", {}, ai_assistant.PUBLIC_USER)
     notice_titles = [n["title"] for n in pub_notices["notices"]]
     assert "Public Water Flush" in notice_titles
     assert "Secret Draft Notice" not in notice_titles
 
-    pub_blogs, _ = ai_assistant.execute_tool("list_blog_posts", {}, ai_assistant._PUBLIC_USER)
+    pub_blogs, _ = ai_assistant.execute_tool("list_blog_posts", {}, ai_assistant.PUBLIC_USER)
     blog_titles = [b["title"] for b in pub_blogs["posts"]]
     assert "Public Park Opening" in blog_titles
     assert "Secret Draft Blog" not in blog_titles
 
-    pub_agendas, _ = ai_assistant.execute_tool("list_agendas", {}, ai_assistant._PUBLIC_USER)
+    pub_agendas, _ = ai_assistant.execute_tool("list_agendas", {}, ai_assistant.PUBLIC_USER)
     assert all(a["id"] != draft_ag["agenda_id"] for a in pub_agendas["agendas"])
-    ag_detail, _ = ai_assistant.execute_tool("get_agenda_details", {"agenda_id": draft_ag["agenda_id"]}, ai_assistant._PUBLIC_USER)
+    ag_detail, _ = ai_assistant.execute_tool("get_agenda_details", {"agenda_id": draft_ag["agenda_id"]}, ai_assistant.PUBLIC_USER)
     assert "error" in ag_detail
 
     # Authenticated non-manager applicant only sees their own complaints

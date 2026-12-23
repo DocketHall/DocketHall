@@ -37,7 +37,7 @@ from ..tool_call import ToolCall, ToolHandler, ToolResult
 from .. import audit
 from ..auth import config as auth_config, roles as auth_roles
 from ..blog_utils import validate_optional_email
-from ..registry import is_public_card_enabled
+from ..registry import get_enabled_modules, is_public_card_enabled
 from ..slugs import slugify
 from ..dates import parse_optional_date
 from ..forms import FormPatch, clean_fields, normalize_forward_emails
@@ -217,16 +217,8 @@ def _search_portal_info(call: ToolCall) -> ToolResult:
         {
             "ok": True,
             "portal_links": {
-                "directory": "/directory",
-                "calendar": "/calendar",
-                "reservations": "/reserve",
-                "agendas": "/agendas",
-                "code": "/code",
-                "permits": "/permits",
-                "complaints": "/complaints",
-                "notices": "/notices",
-                "blog": "/blog",
-                "gallery": "/gallery",
+                section: path for m in get_enabled_modules() for section, path in m.public_paths.items()
+                if is_public_card_enabled(section)
             },
             "pages": [{"slug": r["slug"], "title": r["title"], "url": f"/pages/{r['slug']}", "summary": r["summary"], "body": (r["body"] or "")[:1500]} for r in pages],
             "faqs": [{"question": r["question"], "answer": (r["answer"] or "")[:1000], "url": "/directory"} for r in faqs],

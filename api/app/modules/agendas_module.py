@@ -20,7 +20,7 @@ from ..module_parts import AlertTopic, StoredFiles
 from ..agendas.readable_copy import READABLE_COPY
 from ..agendas.sample import add_sample
 from ..registry import CivicModule
-from . import agendas_parts as parts
+from . import agendas_parts as parts, agendas_tools
 
 AGENDAS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
@@ -150,6 +150,7 @@ MODULE = CivicModule(
     id="agendas",
     position=10,
     public_cards=("agendas",),
+    public_paths={"agendas": "/agendas"},
     name="Agenda Management",
     description="Create, organize, and publish meeting agendas, packets, minutes, and submissions.",
     routers=[agendas.router],
@@ -211,4 +212,5 @@ MODULE = CivicModule(
     readable_copy=READABLE_COPY,
     content_tables={"agendas": "agendas"},
     add_samples=add_sample,
+    assistant_tools=agendas_tools.TOOLS,
 )

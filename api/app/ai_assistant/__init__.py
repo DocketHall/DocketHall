@@ -15,26 +15,23 @@
 
 """Admin AI Assistant powered by Google Gemini Function Calling."""
 """Admin & Public AI Assistant package."""
-from .action_declarations import (
-    EXT_TOOL_DECLARATIONS,
-)
-from .declarations import (
-    _PUBLIC_TOOL_NAMES,
-    _PUBLIC_USER,
-    _TOOL_ACCESS,
-    _TOOL_DECLARATIONS,
-)
+from .catalog import PUBLIC_USER, all_tools, allowed_tools_for_user, check_tool_access
 from .providers import (
     enforce_daily_budget,
     gemini_payload_to_openai,
     openai_response_to_gemini,
     record_gemini_usage,
 )
-from .tool_helpers import (
-    allowed_tools_for_user,
-    check_tool_access,
-)
 from .executor import execute_tool
-from .routes import _READ_ONLY_TOOLS, describe_proposed_action, ensure_ai_assistant_schema, router
+from .routes import describe_proposed_action, ensure_ai_assistant_schema, router
 
-__all__ = ["_READ_ONLY_TOOLS", "describe_proposed_action", "execute_tool", "ensure_ai_assistant_schema", "router"]
+__all__ = [
+    "PUBLIC_USER",
+    "all_tools",
+    "allowed_tools_for_user",
+    "check_tool_access",
+    "describe_proposed_action",
+    "ensure_ai_assistant_schema",
+    "execute_tool",
+    "router",
+]

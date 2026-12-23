@@ -16,6 +16,7 @@
 """AI Admin Assistant module definition."""
 from .. import ai_assistant
 from ..registry import CivicModule
+from . import ai_assistant_tools
 
 AI_ASSISTANT_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
@@ -68,4 +69,5 @@ MODULE = CivicModule(
     ],
     nav_groups=[],
     backup_tables=AI_ASSISTANT_BACKUP_TABLES,
+    assistant_tools=ai_assistant_tools.TOOLS,
 )

@@ -472,7 +472,7 @@ def test_search_uploaded_agenda_pdf_public_and_ai(anon_client, admin_client):
     assert any(a["id"] == aid and token.lower() in a["packet_excerpt"].lower() for a in staff_res["agendas"])
 
     # Public AI tool CANNOT see draft
-    pub_ai_draft, _ = ai_assistant.execute_tool("search_agendas", {"query": token}, ai_assistant._PUBLIC_USER)
+    pub_ai_draft, _ = ai_assistant.execute_tool("search_agendas", {"query": token}, ai_assistant.PUBLIC_USER)
     assert pub_ai_draft["ok"] is True
     assert not any(a["id"] == aid for a in pub_ai_draft["agendas"])
 
@@ -486,7 +486,7 @@ def test_search_uploaded_agenda_pdf_public_and_ai(anon_client, admin_client):
     assert len(matches) == 1
     assert token.lower() in matches[0]["subtitle"].lower()
 
-    pub_ai, _ = ai_assistant.execute_tool("search_agendas", {"query": token}, ai_assistant._PUBLIC_USER)
+    pub_ai, _ = ai_assistant.execute_tool("search_agendas", {"query": token}, ai_assistant.PUBLIC_USER)
     assert pub_ai["ok"] is True
     assert any(a["id"] == aid and token.lower() in a["packet_excerpt"].lower() for a in pub_ai["agendas"])
 

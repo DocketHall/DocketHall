@@ -338,7 +338,7 @@ def test_inspection_tools_follow_the_inspections_switch(admin_client, run):
         _ok(admin_client.patch("/api/modules/admin/permits", json={"features": {"inspections": False, "field_inspector": False}}))
         for tool in ("list_inspections", "schedule_inspection", "update_inspection"):
             res = run(tool, permit_number=permit["permit_number"], inspection_id=1)
-            assert res["ok"] is False and "disabled" in res["error"]
+            assert res["ok"] is False and "turned off" in res["error"]
     finally:
         _ok(admin_client.patch("/api/modules/admin/permits", json={"features": {"inspections": True, "field_inspector": True}}))
     assert run("list_inspections")["ok"]

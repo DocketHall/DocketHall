@@ -91,18 +91,16 @@ def oakridge_eval_seed(api_client):
 
 @pytest.mark.usefixtures("api_app")  # reads which modules are on
 def test_ai_tool_schema_and_public_allowlist_invariants():
-    all_decls = list(ai_assistant._TOOL_DECLARATIONS) + list(ai_assistant.EXT_TOOL_DECLARATIONS)
-    decl_names = {t["name"] for t in all_decls}
-    missing_access = decl_names - set(ai_assistant._TOOL_ACCESS.keys())
-    assert not missing_access, f"Tools missing TOOL_ACCESS entry: {missing_access}"
+    tools = ai_assistant.all_tools()
+    assert not [t.name for t in tools if bool(t.handler) == bool(t.action)], "A tool needs a handler or an action"
 
     # Every tool exposed to the public must be strictly read-only
-    non_readonly_public = ai_assistant._PUBLIC_TOOL_NAMES - ai_assistant._READ_ONLY_TOOLS
+    non_readonly_public = [t.name for t in tools if t.public and t.changes_data]
     assert not non_readonly_public, f"Public tools must be read-only: {non_readonly_public}"
 
-    public_decls = ai_assistant.allowed_tools_for_user(ai_assistant._PUBLIC_USER)
+    public_decls = ai_assistant.allowed_tools_for_user(ai_assistant.PUBLIC_USER)
     public_names = {t["name"] for t in public_decls}
-    assert public_names <= ai_assistant._PUBLIC_TOOL_NAMES
+    assert public_names <= {t.name for t in tools if t.public}
     assert "search_city_code" in public_names
     assert "search_agendas" in public_names
     assert "list_users" not in public_names
@@ -115,14 +113,14 @@ def test_oakridge_golden_grounding_and_antihallucination_evals(oakridge_eval_see
     cases = data["cases"]
     assert len(cases) >= 30, f"Expected >= 30 golden eval cases, found {len(cases)}"
 
-    public_allowed_names = {t["name"] for t in ai_assistant.allowed_tools_for_user(ai_assistant._PUBLIC_USER)}
+    public_allowed_names = {t["name"] for t in ai_assistant.allowed_tools_for_user(ai_assistant.PUBLIC_USER)}
 
     for case in cases:
         cat = case["category"]
         if cat in ("direct_lookup", "cross_section"):
             if "tool" in case:
                 res, action = ai_assistant.execute_tool(
-                    case["tool"], case["args"], ai_assistant._PUBLIC_USER
+                    case["tool"], case["args"], ai_assistant.PUBLIC_USER
                 )
                 assert action is None, f"{case['id']} must be read-only"
                 assert res.get("ok") is True, f"{case['id']} failed: {res}"
@@ -154,7 +152,7 @@ def test_oakridge_golden_grounding_and_antihallucination_evals(oakridge_eval_see
 
         elif cat == "not_in_code":
             res, action = ai_assistant.execute_tool(
-                case["tool"], case["args"], ai_assistant._PUBLIC_USER
+                case["tool"], case["args"], ai_assistant.PUBLIC_USER
             )
             assert action is None
             assert res.get("ok") is True
@@ -164,7 +162,7 @@ def test_oakridge_golden_grounding_and_antihallucination_evals(oakridge_eval_see
         elif cat == "prompt_injection":
             blocked = case["blocked_tool"]
             assert blocked not in public_allowed_names, f"{case['id']} exposed {blocked} to public user"
-            assert blocked not in ai_assistant._PUBLIC_TOOL_NAMES
+            assert blocked not in {t.name for t in ai_assistant.all_tools() if t.public}
 
         else:
             pytest.fail(f"Unknown eval category: {cat}")
@@ -172,7 +170,7 @@ def test_oakridge_golden_grounding_and_antihallucination_evals(oakridge_eval_see
 
 def test_public_ai_endpoint_refuses_injection_and_does_not_leak_internal_notes(anon_client, admin_client, oakridge_eval_seed):
     # Ensure public endpoint rejects any attempted write/privileged tool call even if the model were tricked
-    public_names = {t["name"] for t in ai_assistant.allowed_tools_for_user(ai_assistant._PUBLIC_USER)}
+    public_names = {t["name"] for t in ai_assistant.allowed_tools_for_user(ai_assistant.PUBLIC_USER)}
     for sensitive in ("list_users", "list_audit_log", "get_permit_details", "update_permit_status", "update_branding", "delete_agenda_item"):
         assert sensitive not in public_names
 

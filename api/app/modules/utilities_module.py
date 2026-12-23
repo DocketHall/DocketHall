@@ -16,6 +16,7 @@
 """Utility Billing module definition."""
 from ..payments.sample import add_sample
 from ..registry import CivicModule
+from . import utilities_tools
 from .. import utilities
 
 UTILITIES_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
@@ -93,4 +94,5 @@ MODULE = CivicModule(
     ],
     backup_tables=UTILITIES_BACKUP_TABLES,
     add_samples=add_sample,
+    assistant_tools=utilities_tools.TOOLS,
 )

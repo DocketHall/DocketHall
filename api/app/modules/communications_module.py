@@ -18,7 +18,7 @@ from .. import blog, directory, forms, notices, pages
 from ..module_parts import AlertTopic, StoredFiles
 from ..blog.sample import add_sample
 from ..registry import CivicModule, StoredPdfKind
-from . import communications_parts as parts
+from . import communications_parts as parts, communications_tools
 
 COMMUNICATIONS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
@@ -159,6 +159,7 @@ MODULE = CivicModule(
     id="communications",
     position=90,
     public_cards=("blog", "notices", "pages", "forms", "directory", "bids", "jobs", "resources"),
+    public_paths={"directory": "/directory", "notices": "/notices", "blog": "/blog"},
     name="Website & Communications",
     description="Publish blog articles, news, bids & jobs, staff/board directory & FAQs, custom city pages, and online forms/polls.",
     routers=[notices.router, directory.router, pages.router, forms.router, blog.router],
@@ -221,4 +222,5 @@ MODULE = CivicModule(
     },
     content_tables={"blog_posts": "blog_posts"},
     add_samples=add_sample,
+    assistant_tools=communications_tools.TOOLS,
 )

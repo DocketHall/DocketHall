@@ -1,0 +1,116 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+
+"""What the assistant can do with this module. The work is in ``ai_assistant/``."""
+
+from ..ai_assistant import calendar_tools
+from ..ai_assistant.rest_actions import rest_action
+from ..module_parts import AssistantTool
+
+
+def _create_facility_reservation_title(a: dict) -> str:
+    t_range = f" ({a['start_time']} - {a['end_time']})" if a.get("start_time") or a.get("end_time") else ""
+    return f"Create reservation request for '{a.get('facility_name', '')}' on {a.get('event_date', '')}{t_range}"
+
+
+TOOLS: list[AssistantTool] = [
+    AssistantTool(
+        name="list_facility_reservations",
+        description="List or search municipal facility reservations by reservation number, facility name, event title, or requester.",
+        handler=calendar_tools.TOOLS["list_facility_reservations"],
+        permissions=("calendar.manage",),
+        parameters={
+            "type": "OBJECT",
+            "properties": {
+                "query": {"type": "STRING", "description": "Optional search keyword"},
+                "status": {"type": "STRING", "description": "Optional status ('pending', 'approved', 'denied', 'cancelled')"},
+            },
+        },
+        changes_data=False,
+        features=("reservations",),
+    ),
+    AssistantTool(
+        name="list_facilities",
+        description="List available reservable municipal facilities (parks, pavilions, halls) and their fees.",
+        handler=calendar_tools.TOOLS["list_facilities"],
+        permissions=(),
+        parameters={"type": "OBJECT", "properties": {}},
+        changes_data=False,
+        features=("reservations",),
+        public=True,
+        public_card="reservations",
+    ),
+    AssistantTool(
+        name="create_facility",
+        description="Add a new reservable municipal facility (only after the user confirms they want to create it).",
+        handler=calendar_tools.TOOLS["create_facility"],
+        permissions=("calendar.manage",),
+        parameters={
+            "type": "OBJECT",
+            "properties": {
+                "name": {"type": "STRING", "description": "Facility name (e.g. 'Tighe-Schmitz Park Pavilion')"},
+                "description": {"type": "STRING", "description": "Optional description"},
+                "daily_fee": {"type": "STRING", "description": "Optional daily fee (e.g. '$50.00')"},
+                "hourly_fee": {"type": "STRING", "description": "Optional hourly fee"},
+                "capacity": {"type": "STRING", "description": "Optional capacity"},
+            },
+            "required": ["name"],
+        },
+        features=("reservations",),
+        title=lambda a: f"Add reservable facility '{a.get('name', '')}'",
+    ),
+    AssistantTool(
+        name="create_facility_reservation",
+        description="Create a municipal facility reservation request (e.g. park pavilion or hall booking).",
+        handler=calendar_tools.TOOLS["create_facility_reservation"],
+        permissions=("calendar.manage",),
+        parameters={
+            "type": "OBJECT",
+            "properties": {
+                "facility_name": {"type": "STRING", "description": "Exact facility name from list_facilities (e.g. 'Tighe-Schmitz Park Pavilion')"},
+                "event_date": {"type": "STRING", "description": "Event date YYYY-MM-DD"},
+                "event_title": {"type": "STRING", "description": "Event title or purpose (default 'Park Pavilion Reservation')"},
+                "requester_name": {"type": "STRING", "description": "Requester name (defaults to current user)"},
+                "start_time": {"type": "STRING", "description": "Optional start time (e.g. '3:00 PM')"},
+                "end_time": {"type": "STRING", "description": "Optional end time (e.g. '5:00 PM')"},
+                "requester_email": {"type": "STRING", "description": "Optional email"},
+                "requester_phone": {"type": "STRING", "description": "Optional phone"},
+                "notes": {"type": "STRING", "description": "Optional notes"},
+            },
+            "required": ["facility_name", "event_date"],
+        },
+        features=("reservations",),
+        open_in_demo=True,
+        title=_create_facility_reservation_title,
+    ),
+    AssistantTool(
+        name="decide_facility_reservation",
+        description="Approve, decline, or cancel a facility reservation request.",
+        action=rest_action("decide_facility_reservation"),
+        permissions=("calendar.manage",),
+        parameters={
+            "type": "OBJECT",
+            "properties": {
+                "reservation_id": {"type": "INTEGER", "description": "Reservation ID from list_facility_reservations"},
+                "status": {"type": "STRING", "description": "'approved', 'declined', or 'cancelled'"},
+                "staff_notes": {"type": "STRING", "description": "Optional staff notes"},
+            },
+            "required": ["reservation_id", "status"],
+        },
+        features=("reservations",),
+        title=lambda a: f"Set reservation #{a.get('reservation_id', '')} to '{a.get('status', '')}'",
+    ),
+]

@@ -20,8 +20,8 @@ import zipfile
 
 import pytest
 
-from app import background, city_modules, migrations, rate_limit, registry, startup, storage, tenancy
-from app.ai_assistant import routes as assistant_routes, tool_helpers
+from app import ai_assistant, background, city_modules, migrations, rate_limit, registry, startup, storage, tenancy
+from app.ai_assistant import catalog
 from app.module_parts import LinkPreview, ReadableCopy
 from tests.support import assistant
 from tests.support.backup import download_archive, restore
@@ -270,14 +270,15 @@ def test_its_limits_apply():
 @pytest.mark.usefixtures("garden_plots")
 def test_the_assistant_offers_its_tools_to_its_staff(admin_client):
     keeper = assistant.staff("garden_plots.manage")
-    offered = {tool["name"] for tool in tool_helpers.allowed_tools_for_user(keeper)}
+    offered = {tool["name"] for tool in catalog.allowed_tools_for_user(keeper)}
     assert {"list_garden_plots", "clear_garden_plot"} <= offered
     assert assistant.done("list_garden_plots", keeper)["plots"] == ["Rose Lane"]
     assert "permission" in assistant.refused("list_garden_plots", assistant.staff("permits.manage"))
     assert assistant.refused("list_garden_plots", {**keeper, "role": "public"})
     # A tool that changes something is only proposed until a person confirms it.
-    assert assistant_routes.is_read_only_tool("list_garden_plots")
-    assert not assistant_routes.is_read_only_tool("clear_garden_plot")
+    assert catalog.is_read_only_tool("list_garden_plots")
+    assert not catalog.is_read_only_tool("clear_garden_plot")
+    assert ai_assistant.describe_proposed_action("clear_garden_plot", {"name": "Rose Lane"}).startswith("Clear plot Rose Lane")
     assistant.done("clear_garden_plot", keeper)
     assert audits("ai.clear") == [("clerk", "ai.clear_garden_plot", "ai_tool", "")]
     ok(admin_client.patch(SWITCH, json={"enabled": False}))

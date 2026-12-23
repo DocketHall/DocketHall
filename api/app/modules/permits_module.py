@@ -18,7 +18,7 @@ from .. import permits
 from ..permits.online_payments import PERMIT_PAYMENTS
 from ..module_parts import StoredFiles
 from ..registry import CivicModule
-from . import permits_parts as parts
+from . import permits_parts as parts, permits_tools
 
 PERMITS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
@@ -161,6 +161,7 @@ MODULE = CivicModule(
     id="permits",
     position=20,
     public_cards=("permits",),
+    public_paths={"permits": "/permits"},
     name="City Permitting",
     description="Online permit catalog, applications, document uploads, field inspections, and staff review.",
     routers=[permits.router],
@@ -223,4 +224,5 @@ MODULE = CivicModule(
     ],
     storage_folders={"permits": "Permits & Contractors", "surveys": "Permits & Contractors"},
     content_tables={"permit_types": "permit_types"},
+    assistant_tools=permits_tools.TOOLS,
 )

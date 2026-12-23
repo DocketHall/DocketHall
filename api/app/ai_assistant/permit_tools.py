@@ -66,9 +66,15 @@ def _extract_permit_docs_from_storage(canonical_pnum: str, doc_rows: list[Row]) 
     return ({"ok": True, "permit_number": canonical_pnum, "documents": extracted}, None)
 
 
+def document_reading_off() -> str | None:
+    if is_feature_enabled("ai_assistant", "permit_document_reading"):
+        return None
+    return "Permit attachment reading is disabled in Modules -> Ask City Hall (AI)."
+
+
 def read_permit_document_tool(args: dict) -> tuple[dict, None]:
-    if not is_feature_enabled("ai_assistant", "permit_document_reading"):
-        return ({"ok": False, "error": "Permit attachment reading is disabled in Modules -> Ask City Hall (AI)."}, None)
+    if off := document_reading_off():
+        return ({"ok": False, "error": off}, None)
     pnum = str(args.get("permit_number") or "").strip()
     doc_id = args.get("document_id")
     with db.pool.connection() as conn:
