@@ -30,9 +30,12 @@ from ..record_queries import (
     delete_record_row,
     file_visibility,
     files_of_records,
+    find_file,
+    find_public_file,
     find_record,
     insert_record,
     lock_record,
+    newest_records_with,
     number_record,
     public_records,
     staff_records,
@@ -45,6 +48,7 @@ from .models import RecordCreateIn, RecordPatchIn
 
 logger = logging.getLogger(__name__)
 
+_DECIDES_VISIBILITY = ("is_public", "auto_unpublish_on_expire", "expiration_date")
 RECORD_STATUSES = ("active", "pending", "expired", "archived", "superseded")
 
 
@@ -147,6 +151,26 @@ def is_file_public(conn: Conn, file_id: int) -> bool:
         except ValueError:
             return False
     return True
+
+
+def readable_file(conn: Conn, file_id: int, *, include_internal: bool) -> Row | None:
+    """Where a file is stored, if the reader may open it. Without ``include_internal``, only while its record is public."""
+    if include_internal:
+        return find_file(conn, file_id)
+    row = find_public_file(conn, file_id)
+    if not row or not is_publicly_visible({name: row[name] for name in _DECIDES_VISIBILITY}, city_today(conn)):
+        return None
+    return row
+
+
+def search_records(conn: Conn, terms: list[str], *, include_internal: bool, limit: int = 10) -> list[dict]:
+    """The newest records with any of these words, for the assistant. Without ``include_internal``, only public ones."""
+    today = city_today(conn)
+    rows = newest_records_with(
+        conn, terms, public_on=None if include_internal else today, search_notes=include_internal, limit=limit
+    )
+    items = record_answers(conn, rows, include_internal=include_internal)
+    return items if include_internal else [item for item in items if is_publicly_visible(item, today)]
 
 
 def list_public(conn: Conn, *, category: str, year: str, words: str, limit: int, offset: int) -> list[Row]:

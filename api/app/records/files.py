@@ -24,7 +24,6 @@ from fastapi.responses import RedirectResponse, Response
 
 from .. import tenancy
 from ..audit import record_audit
-from ..civic_time import city_today
 from ..db import pool
 from ..env import settings as env_settings
 from ..pdf import check as pdf_check
@@ -33,7 +32,6 @@ from ..pdf_accessibility import companions as pdf_companions
 from ..record_queries import (
     delete_file_row,
     find_file,
-    find_public_file,
     find_request,
     insert_record_file,
     lock_request,
@@ -53,7 +51,7 @@ from ..storage import (
     staged_object,
     validate_document_upload,
 )
-from .documents import get_record_or_404, is_publicly_visible
+from .documents import get_record_or_404, readable_file
 from .requests import email_requester, request_answer
 
 MAX_REPO_FILE_BYTES = env_settings.max_repo_file_bytes
@@ -97,12 +95,8 @@ def _send_file(row: Row, cache_control: str) -> Response:
 
 def send_public_file(file_id: int) -> Response:
     with pool.connection() as conn:
-        row = find_public_file(conn, file_id)
-        if not row or not is_publicly_visible({
-            "is_public": row["is_public"],
-            "auto_unpublish_on_expire": row["auto_unpublish_on_expire"],
-            "expiration_date": row["expiration_date"],
-        }, city_today(conn)):
+        row = readable_file(conn, file_id, include_internal=False)
+        if not row:
             raise HTTPException(status_code=404, detail="File not found")
         page = pdf_companions.web_only_url(conn, "record", file_id)
     if page:
