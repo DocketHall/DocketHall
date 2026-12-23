@@ -53,6 +53,21 @@ def rebuild(archive: bytes, *, tables=None, files=None, manifest=lambda m: None)
     return out.getvalue()
 
 
+def without_table(archive: bytes, table) -> bytes:
+    """A copy as it was made before this table existed."""
+    path = f"data/{table}.json"
+    with zipfile.ZipFile(io.BytesIO(archive)) as old:
+        parts = {name: old.read(name) for name in old.namelist() if name != path}
+    listing = json.loads(parts["manifest.json"])
+    del listing["table_checksums"][path], listing["row_counts"][table]
+    parts["manifest.json"] = json.dumps(listing).encode()
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as new:
+        for name, data in parts.items():
+            new.writestr(name, data)
+    return out.getvalue()
+
+
 def rows(archive: bytes, table) -> list[dict]:
     with zipfile.ZipFile(io.BytesIO(archive)) as saved:
         return json.loads(saved.read(f"data/{table}.json"))
