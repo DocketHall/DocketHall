@@ -15,7 +15,7 @@
 
 """Website & Communications module (Blog, Notices/Bids/Jobs, Directory/FAQs, City Pages, Forms/Polls)."""
 from .. import blog, directory, forms, notices, pages
-from ..module_parts import AlertTopic, StoredFiles
+from ..module_parts import AlertTopic, StoredFiles, StoredPdfTable
 from ..blog.sample import add_sample
 from ..registry import CivicModule, StoredPdfKind
 from . import communications_parts as parts, communications_tools
@@ -164,7 +164,21 @@ MODULE = CivicModule(
     description="Publish blog articles, news, bids & jobs, staff/board directory & FAQs, custom city pages, and online forms/polls.",
     routers=[notices.router, directory.router, pages.router, forms.router, blog.router],
     bootstrap=_bootstrap_communications,
-    stored_pdfs=[StoredPdfKind("notice", "notices", is_public=notices.is_notice_public)],
+    stored_pdfs=[
+        StoredPdfKind(
+            "notice", "notices", "notices.manage", "City Notices", position=20,
+            stored_in=StoredPdfTable(
+                "city_notices", "attachment_key",
+                title_sql="title",
+                filename_sql="COALESCE(NULLIF(attachment_filename, ''), 'notice.pdf')",
+                listed_sql="LOWER(attachment_key) ~ '[.](pdf|docx?|xlsx?|pptx?)$'",
+            ),
+            public_url=lambda _conn, notice_id: f"/api/notices/public/{notice_id}/attachment",
+            is_public=notices.is_notice_public,
+            can_be_web_only=True,
+        ),
+    ],
+    accessibility_warnings=pages.accessibility_statement_warnings,
     permissions=[
         {"key": "blog.manage", "label": "Manage Blog Categories, Posts & Comments"},
         {"key": "notices.manage", "label": "Manage City News, Public Notices, Bids & Jobs"},

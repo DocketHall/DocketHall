@@ -189,3 +189,42 @@ def test_an_unknown_kind_is_refused(admin_client):
     res = admin_client.get(f"{AUDIT}/permit/1/file")
     assert (res.status_code, res.json()["detail"]) == (400, "Unsupported PDF source type")
     assert admin_client.put("/api/pdf/triage/permit/1", json={"triage_status": "active"}).status_code == 400
+
+
+def test_nothing_is_left_of_a_kind_whose_module_was_removed(admin_client, anon_client, documents, monkeypatch):
+    from app import registry
+    from app.pdf_accessibility import companions
+
+    for table, columns in (("accessible_html_companions", "html_content, status, published_at"),
+                           ("pdf_triage_status", "exempt_reason, triage_status, updated_at")):
+        state = "approved" if table == "accessible_html_companions" else "active"
+        sql(f"INSERT INTO {table} (source_type, source_id, {columns}) VALUES ('record', %s, 'x', %s, now())", documents["record"], state)
+    rest = {mid: mod for mid, mod in registry._REGISTERED.items() if mid != "records"}
+    monkeypatch.setattr(registry, "_REGISTERED", rest)
+    companions.bootstrap()  # leaves the saved web version for when the module is back
+    assert sql("SELECT status, source_sha256 FROM accessible_html_companions") == ("approved", "")
+    assert "record" not in {i["source_type"] for i in ok(admin_client.get(AUDIT))["items"]}
+    assert admin_client.get(f"{AUDIT}/record/{documents['record']}/file").status_code == 400
+    assert ok(anon_client.get("/api/pdf/public/companions"))["items"] == []
+
+
+def test_a_module_can_bring_a_kind_of_its_own(admin_client, monkeypatch):
+    from app import registry
+    from app.module_parts import StoredPdfTable
+    from app.registry import CivicModule, StoredPdfKind
+
+    number = make_notice(admin_client)
+    plans = StoredPdfKind(
+        "plan", "plans", "plans.manage", "Plans", position=5,
+        stored_in=StoredPdfTable("city_notices", "attachment_key", title_sql="'Plan: ' || title", filename_sql="'plan.pdf'"),
+        public_url=lambda _conn, plan: f"/plans/{plan}",
+        is_public=lambda _conn, _plan: True,
+    )
+    module = CivicModule("plans", "Plans", "Plans", stored_pdfs=[plans], accessibility_warnings=lambda _conn: ["Check the plans."])
+    monkeypatch.setattr(registry, "_REGISTERED", {**registry._REGISTERED, "plans": module})
+    monkeypatch.setattr("app.pdf_accessibility.remediate.is_module_enabled", lambda _module: True)
+    report = ok(admin_client.get(AUDIT))
+    assert [(i["source_type"], i["title"]) for i in report["items"] if i["module"] == "Plans"] == [("plan", "Plan: Hearing")]
+    assert "Check the plans." in report["warnings"]
+    assert clerk("plans.manage").get(f"/api/pdf/companions/plan/{number}").status_code == 404
+    assert clerk("records.manage").get(f"/api/pdf/companions/plan/{number}").status_code == 403

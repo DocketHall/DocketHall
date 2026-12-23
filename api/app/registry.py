@@ -47,6 +47,7 @@ from .module_parts import (
     RetentionRule,
     SavedCopies,
     StoredFiles,
+    StoredPdfTable,
 )
 from .notification_items import Bell
 from .offers import Offer
@@ -74,12 +75,28 @@ class StoredPdfKind:
 
     source_type: str
     public_card: str
+    # What staff need in order to open or change it.
+    permission: str
+    # The name of its group in the list of checked files, and the place of that group, lowest first.
+    label: str
+    position: int
+    stored_in: StoredPdfTable
+    # The address residents open this file at.
+    public_url: Callable[[Conn, int], str]
     # Whether residents can open this file now. The module and its public card are checked first.
     is_public: Callable[[Conn, int], bool]
     # Whether the stored file may no longer change, for lists.
     is_locked: Callable[[Conn, int], bool] = _never_locked
     # Refuses a change to a locked file, and keeps it from being locked until the transaction ends.
     require_unlocked: Callable[[Conn, int], None] = _allow_changes
+    # Whether residents open it on its own, which makes fixing it more urgent.
+    resident_facing: bool = True
+    # Whether the title inside the file should match the one listed. Not when the app composes that one.
+    has_typed_title: bool = True
+    # Whether its public address leads to the web version once the PDF is retired.
+    can_be_web_only: bool = False
+    # Whether its permission also opens the PDF tools themselves: checking any file, and requests from residents.
+    opens_pdf_tools: bool = False
 
 
 @dataclass
@@ -112,6 +129,8 @@ class CivicModule:
     migrations: tuple[migrations.Migration, ...] = ()
     backup_tables: list[tuple[str, list[str], set[str], bool]] = field(default_factory=list)
     stored_pdfs: list[StoredPdfKind] = field(default_factory=list)
+    # What staff still have to correct in what the module tells residents about accessibility.
+    accessibility_warnings: Callable[[Conn], list[str]] | None = None
     payables: list[PayableKind] = field(default_factory=list)
     # The accounts that one type of bill belongs to, when it keeps their balances.
     billed_accounts: BilledAccounts | None = None
@@ -324,13 +343,15 @@ def take_module(conn: Conn, module_id: str) -> bool:
     return conn.execute("DELETE FROM core_modules WHERE module_id = %s", (module_id,)).rowcount == 1
 
 
+def stored_pdf_kinds() -> list[tuple[str, StoredPdfKind]]:
+    """Every kind of stored PDF with the module it belongs to, whether or not the module is on."""
+    kinds = [(mod.id, kind) for mod in _REGISTERED.values() for kind in mod.stored_pdfs]
+    return sorted(kinds, key=lambda found: found[1].position)
+
+
 def find_stored_pdf_kind(source_type: str) -> tuple[str, StoredPdfKind] | None:
     """The module a kind of stored PDF belongs to and its rules, whether or not the module is on."""
-    for mod in _REGISTERED.values():
-        for kind in mod.stored_pdfs:
-            if kind.source_type == source_type:
-                return mod.id, kind
-    return None
+    return next((found for found in stored_pdf_kinds() if found[1].source_type == source_type), None)
 
 
 def find_payable_kind(item_type: str) -> PayableKind | None:

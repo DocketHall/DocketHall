@@ -400,9 +400,11 @@ class RemediationTests(unittest.TestCase):
     def test_pdf_audit_skips_disabled_modules_and_resolve_returns_404(self):
         if str(API_ROOT) not in sys.path:
             pass
+        from app.modules import register_builtin_modules
         from app.pdf_accessibility import remediate as pdf_remediate
         from fastapi import HTTPException
 
+        register_builtin_modules()
         executed_sql: list[str] = []
 
         class _FakeConn:

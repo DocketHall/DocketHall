@@ -77,6 +77,7 @@ A module can also add to these shared screens and jobs, each through a field of 
 | Events for outbound webhooks | `webhook_events` |
 | Messages that are not sent once the module is off | `own_events` |
 | Work once a day or every minute, or that waits in a queue | `daily_jobs`, `minute_jobs`, `queue_jobs`; see [Background work](#background-work) |
+| PDFs the accessibility tools list, repair and publish as web pages | `stored_pdfs`; `accessibility_warnings` for what staff must still correct |
 | Files in storage | `stored_files`; `embedded_files` and `embedded_folders` for files named only in text; `saved_copies` for files made from a table's rows and named in no column; `storage_folders` |
 | Copies for people to read in a backup | `readable_copy` |
 | Old records a city can have deleted | `retention`, with a setting in the backup policy |
@@ -105,7 +106,7 @@ Some areas of that shared code are split by job; import each name from the modul
 - Webhooks: `webhooks.py` is the settings and queues events; `webhook_delivery.py` sends them.
 - Stripe: `stripe_api.py` holds the settings and sends requests; `payments/` starts a checkout and records what Stripe collected. What can be paid for is in each feature's `online_payments.py` (bills: `payments/bill_checkout.py`), or a module's own folder, listed in `CivicModule.payables` using the types in `payable.py`.
 - Permits that come with a purchase, such as a rental, are issued and revoked through the `PermitSales` offer (`permits/sold_permits.py`).
-- PDFs: `pdf/` checks and builds them; `pdf_accessibility/` repairs stored ones and publishes web versions.
+- PDFs: `pdf/` checks, reads (with OCR in `ocr.py`) and builds them; `pdf_accessibility/` repairs stored ones and publishes web versions, and knows them only through `CivicModule.stored_pdfs`.
 - Email: `mail.py` queues messages, `mail_server.py` holds the saved server settings and SMTP delivery, and `integrations.py` is the provider settings screens.
 
 ### When one module uses another
@@ -128,7 +129,7 @@ Each module or package directly under `api/app/` is in one layer, and may import
 | --- | --- |
 | App | What puts features together: `main.py`, the worker and background loops, `modules/`, the AI assistant, search, notifications, backups |
 | Features | One subject each: `agendas/`, `permits/`, `payments/`, `complaints/`, `blog/` and so on. Two features never import each other in a loop |
-| Services | What features share: `auth/`, `registry.py`, `site_settings/` (city name, logo, colors, home page text), email, the outbox, webhooks, rate limits |
+| Services | What features share: `auth/`, `registry.py`, `site_settings/` (city name, logo, colors, home page text), the PDF tools, email, the outbox, webhooks, rate limits |
 | Core | What everything uses, such as `db.py`, `tenancy.py`, `storage.py`, `audit.py` and `money.py` |
 
 `tests/rules/test_import_boundaries.py` lists every name by layer and fails on an import that goes up or makes a loop. A new module needs a line there. There are no exceptions: move the shared code down a layer, or have the feature register what the other code needs, as `StoredPdfKind` and `PayableKind` do. That rule covers Python imports only.

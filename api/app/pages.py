@@ -424,6 +424,18 @@ def _upgrade_generated_statement(conn: Conn) -> bool:
     return True
 
 
+def accessibility_statement_warnings(conn: Conn) -> list[str]:
+    """What the published accessibility statement still gets wrong."""
+    row = conn.execute("SELECT body FROM city_pages WHERE slug = 'accessibility-statement'").fetchone()
+    body = (row["body"] or "").lower() if row else ""
+    out: list[str] = []
+    if "fully conforms" in body or "fully compliant" in body:
+        out.append("The accessibility statement page still claims full conformance. Edit it, or replace it with the current template.")
+    if "[phone number]" in body or "[name / title]" in body or "@yourcity.gov" in body:
+        out.append("The accessibility statement page still contains placeholder contact details.")
+    return out
+
+
 def _fill_statement_tokens(conn: Conn, pages: list[dict]) -> None:
     """Show the configured contact and target date where a page asks for them."""
     wanted = [p for p in pages if "{{accessibility_" in p["body"]]

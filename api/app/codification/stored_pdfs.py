@@ -14,6 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """What the PDF accessibility tools need to know about the PDFs of code sections."""
+from ..module_parts import StoredPdfTable
 from ..registry import StoredPdfKind
 from ..rows import Conn
 
@@ -38,4 +39,15 @@ def _is_section_public(conn: Conn, section_id: int) -> bool:
     return row is not None
 
 
-STORED_PDFS = [StoredPdfKind("codification", "codification", is_public=_is_section_public)]
+STORED_PDFS = [
+    StoredPdfKind(
+        "codification", "codification", "codification.manage", "City Code", position=30,
+        stored_in=StoredPdfTable(
+            "code_sections", "object_key",
+            title_sql="'§' || section_number || ' — ' || title",
+            filename_sql="COALESCE(NULLIF(section_number, ''), 'code') || '.pdf'",
+        ),
+        public_url=lambda _conn, section_id: f"/api/codification/sections/{section_id}/pdf",
+        is_public=_is_section_public,
+    ),
+]

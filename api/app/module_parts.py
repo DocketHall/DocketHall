@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any
 
-from .rows import Conn
+from .rows import Conn, Row
 from .tool_call import ToolAction, ToolHandler
 
 
@@ -59,6 +59,54 @@ class SavedCopies:
     table: str
     # What the storage screen calls them.
     label: str
+
+
+@dataclass(frozen=True)
+class StoredPdfTable:
+    """Where one kind of stored PDF is kept, and how the accessibility tools list, find and replace it.
+
+    Everything here is written into SQL, so it comes only from the module's own code.
+    """
+
+    table: str
+    # The column that holds the key of the stored file.
+    key_column: str
+    # What staff see, as SQL for one row of the table.
+    title_sql: str
+    filename_sql: str
+    # Which rows with a file are listed: all of them when empty.
+    listed_sql: str = ""
+    # Whether the row also has the file's ``size_bytes`` and ``sha256``.
+    has_digest: bool = False
+
+    def files(self, conn: Conn) -> list[Row]:
+        """``id``, ``object_key``, ``label`` and ``filename`` of each file, newest first."""
+        listed = f" AND {self.listed_sql}" if self.listed_sql else ""
+        return conn.execute(
+            f"SELECT id, {self.key_column} AS object_key, {self.title_sql} AS label, {self.filename_sql} AS filename "
+            f"FROM {self.table} WHERE {self.key_column} <> ''{listed} ORDER BY id DESC"
+        ).fetchall()
+
+    def find(self, conn: Conn, source_id: int) -> Row | None:
+        """``object_key`` and ``label`` of one file."""
+        return conn.execute(
+            f"SELECT {self.key_column} AS object_key, {self.title_sql} AS label FROM {self.table} WHERE id = %s",
+            (source_id,),
+        ).fetchone()
+
+    def key(self, conn: Conn, source_id: int, lock: str = "") -> str:
+        """The key of one file, or "". ``lock`` is empty, ``FOR SHARE`` or ``FOR UPDATE``."""
+        row = conn.execute(f"SELECT {self.key_column} FROM {self.table} WHERE id = %s {lock}", (source_id,)).fetchone()
+        return (row[0] or "") if row else ""
+
+    def replace(self, conn: Conn, source_id: int, new_key: str, size: int, sha256: str) -> None:
+        if self.has_digest:
+            conn.execute(
+                f"UPDATE {self.table} SET {self.key_column} = %s, size_bytes = %s, sha256 = %s WHERE id = %s",
+                (new_key, size, sha256, source_id),
+            )
+        else:
+            conn.execute(f"UPDATE {self.table} SET {self.key_column} = %s WHERE id = %s", (new_key, source_id))
 
 
 @dataclass(frozen=True)
