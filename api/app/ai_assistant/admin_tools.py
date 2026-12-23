@@ -35,7 +35,7 @@ def _toggle_module(call: ToolCall) -> ToolResult:
     if auth_config.is_demo_mode():
         return {"ok": False, "error": "Toggling modules is disabled in demo mode"}, None
     mid = str(args.get("module_id") or "").strip().lower()
-    valid_modules = {m.id for m in registry.get_all_registered_modules()}
+    valid_modules = {m.id for m in registry.modules_of_city(conn)}
     if mid not in valid_modules:
         return {"ok": False, "error": f"Unknown module '{mid}'"}, None
     en = bool(args.get("enabled", True))

@@ -24,6 +24,7 @@ from . import routes
 MODULE = CivicModule(
     id="garden_plots",
     name="Garden Plots",
+    city_only=True,
     description="Residents look after a plot in the community garden.",
     routers=[routes.router],
     permissions=[{"key": "garden_plots.manage", "label": "Manage Garden Plots"}],

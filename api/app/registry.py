@@ -77,6 +77,9 @@ class CivicModule:
     description: str
     # The order of the menus and the Modules screen, lowest first.
     position: int = 1000
+    # Made for particular cities. A city neither has it nor sees it on its Modules screen until it is given
+    # to that city with ``python -m app.city_modules``.
+    city_only: bool = False
     routers: list[APIRouter] = field(default_factory=list)
     bootstrap: Callable[[], None] = lambda: None
     permissions: list[dict] = field(default_factory=list)
@@ -156,6 +159,9 @@ def bootstrap() -> None:
         migrations.run_baseline(conn, SCHEMA)
         new_city = conn.execute("SELECT 1 FROM core_modules LIMIT 1").fetchone() is None
         for mid, mod in _REGISTERED.items():
+            # A city has a city-only module once it has a row for it.
+            if mod.city_only and not is_demo_mode():
+                continue
             if mid == "reservations" and not new_city:
                 _split_reservations_from_calendar(conn)
             # A new city starts with the optional programs off. A demo site shows everything.
@@ -200,6 +206,25 @@ def get_enabled_module_ids() -> list[str]:
 
 def get_all_registered_modules() -> list[CivicModule]:
     return list(_REGISTERED.values())
+
+
+def modules_of_city(conn: Conn) -> list[CivicModule]:
+    """The modules this city can switch on and off: all but the city-only ones it was not given."""
+    given = {r["module_id"] for r in conn.execute("SELECT module_id FROM core_modules").fetchall()}
+    return [m for m in _REGISTERED.values() if not m.city_only or m.id in given]
+
+
+def give_module(conn: Conn, module_id: str) -> bool:
+    """Give this city a city-only module, switched on. False if it has it already."""
+    return conn.execute(
+        "INSERT INTO core_modules (module_id, enabled) VALUES (%s, TRUE) ON CONFLICT (module_id) DO NOTHING",
+        (module_id,),
+    ).rowcount == 1
+
+
+def take_module(conn: Conn, module_id: str) -> bool:
+    """Take a city-only module away from this city, keeping its records. False if the city did not have it."""
+    return conn.execute("DELETE FROM core_modules WHERE module_id = %s", (module_id,)).rowcount == 1
 
 
 def find_stored_pdf_kind(source_type: str) -> tuple[str, StoredPdfKind] | None:
@@ -415,6 +440,8 @@ def list_modules(request: Request):
 
 @router.get("/modules/admin")
 def list_modules_admin(_: dict = Depends(require_admin)):
+    with pool.connection() as conn:
+        modules = modules_of_city(conn)
     enabled_ids = set(get_enabled_module_ids())
     all_feats = get_all_module_features()
     return [
@@ -435,18 +462,20 @@ def list_modules_admin(_: dict = Depends(require_admin)):
                 for f in mod.features
             ],
         }
-        for mod in get_all_registered_modules()
+        for mod in modules
     ]
 
 
 @router.get("/modules/admin/presets")
 def list_module_presets(_: dict = Depends(require_admin)):
+    with pool.connection() as conn:
+        every_module = [m.id for m in modules_of_city(conn)]
     return [
         {
             "id": pid,
             "label": p["label"],
             "description": p["description"],
-            "enabled_modules": p["enabled_modules"] if p["enabled_modules"] is not None else list(_REGISTERED.keys()),
+            "enabled_modules": p["enabled_modules"] if p["enabled_modules"] is not None else every_module,
         }
         for pid, p in MODULE_PRESETS.items()
     ]
@@ -458,11 +487,14 @@ def apply_module_preset(body: PresetApplyIn, admin: dict = Depends(require_admin
     preset = MODULE_PRESETS.get(body.preset)
     if not preset:
         raise HTTPException(status_code=400, detail="Unknown preset")
-    enabled_set = set(preset["enabled_modules"]) if preset["enabled_modules"] is not None else set(_REGISTERED.keys())
     feat_overrides = preset.get("features") or {}
     with pool.connection() as conn:
-        for mid, mod in _REGISTERED.items():
-            is_on = mid in enabled_set
+        for mod in modules_of_city(conn):
+            mid = mod.id
+            # The presets are about the modules every city has.
+            if mod.city_only and body.preset != "full":
+                continue
+            is_on = preset["enabled_modules"] is None or mid in preset["enabled_modules"]
             if body.preset == "full":
                 feats_map = {f["key"]: True for f in mod.features}
             else:
@@ -485,11 +517,11 @@ def toggle_module_admin(
     admin: dict = Depends(require_admin),
 ):
     require_not_demo_mode("Toggling modules")
-    if module_id not in _REGISTERED:
-        raise HTTPException(status_code=404, detail="Module not found")
-    mod = _REGISTERED[module_id]
-    valid_keys = {f["key"] for f in mod.features}
     with pool.connection() as conn:
+        mod = next((m for m in modules_of_city(conn) if m.id == module_id), None)
+        if not mod:
+            raise HTTPException(status_code=404, detail="Module not found")
+        valid_keys = {f["key"] for f in mod.features}
         applied: dict[str, bool] = {}
         if body.features is not None:
             for k, v in body.features.items():

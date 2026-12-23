@@ -141,6 +141,18 @@ The `api` service notices the worker by itself and takes the work back if the wo
 
 Without Docker Swarm, run `python -m app.worker` from the API image with the same settings, secrets and records volume as the API.
 
+### Modules made for one city
+
+Some modules are made for a particular city. Other cities do not have them and do not see them under **Manage Modules**. Give one to a city, or take it away, in the API's container:
+
+```bash
+docker exec "$(docker ps -qf name=civicdesk_api)" python -m app.city_modules list
+docker exec "$(docker ps -qf name=civicdesk_api)" python -m app.city_modules give <module>
+docker exec "$(docker ps -qf name=civicdesk_api)" python -m app.city_modules take <module>
+```
+
+Where one stack serves several cities, add `--city <short name>`. The change takes effect at once. An administrator can then switch the module on and off like any other. Taking a module away keeps its records.
+
 ### Application settings
 
 Every variable the API reads. `docker-stack.yml` passes the common ones to the container; add any other
