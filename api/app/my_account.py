@@ -20,14 +20,14 @@ from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
-from .auth.sessions import _verify_recent_reauth_for_user, issue_email_verification_token, require_authenticated
+from .auth.sessions import verify_recent_reauth_for_user, issue_email_verification_token, require_authenticated
 from .auth.config import require_not_demo_mode
 from .blog_utils import validate_optional_email
 from .civic_time import city_today
 from .crypto import decrypt_secret
 from .db import pool
 from .money import parse_fee_cents
-from .payments.schema import _get_external_payment_url
+from .payments.schema import get_external_payment_url
 from .registry import is_feature_enabled, get_enabled_module_ids
 from .mail import get_app_base_url
 from . import mail, rate_limit, tenancy
@@ -68,7 +68,7 @@ def update_my_profile(body: ProfileUpdateIn, request: Request, user: dict = Depe
             final_email = cur_email if new_email is None else new_email
             email_changed = new_email is not None and new_email.lower() != cur_email.strip().lower()
             if email_changed:
-                _verify_recent_reauth_for_user(request, user, conn=conn)
+                verify_recent_reauth_for_user(request, user, conn=conn)
             if new_email:
                 dup = conn.execute(
                     "SELECT 1 FROM users WHERE LOWER(email) = LOWER(%s) AND id <> %s AND email <> ''",
@@ -423,7 +423,7 @@ def get_my_account_summary(user: dict = Depends(require_authenticated)):
             "SELECT enabled, api_key FROM core_integrations WHERE provider = 'stripe'"
         ).fetchone()
         stripe_enabled = bool(stripe_row and stripe_row[0] and decrypt_secret(stripe_row[1] or "").strip())
-        external_payment_url = _get_external_payment_url(conn)
+        external_payment_url = get_external_payment_url(conn)
         lists = _account_lists(conn, uid, email, enabled)
 
     return {

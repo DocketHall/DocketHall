@@ -23,6 +23,7 @@ import urllib.error
 import uuid
 
 import pytest
+from app.ai_assistant import routes as ai_routes
 from app import ai_assistant
 from app.ai_assistant import providers, routes
 from app.db import pool
@@ -56,14 +57,14 @@ def _text(model, text, usage=None):
 @pytest.fixture()
 def charges(admin_client, monkeypatch):
     recorded = []
-    real = providers._record_token_usage
+    real = providers.record_token_usage
 
     def spy(model, *args):
-        before = providers._get_today_usage()[0]
+        before = providers.get_today_usage()[0]
         real(model, *args)
-        recorded.append(round(providers._get_today_usage()[0] - before, 8))
+        recorded.append(round(providers.get_today_usage()[0] - before, 8))
 
-    monkeypatch.setattr(providers, "_record_token_usage", spy)
+    monkeypatch.setattr(providers, "record_token_usage", spy)
     return recorded
 
 def _provider(monkeypatch, response):
@@ -75,7 +76,7 @@ def _provider(monkeypatch, response):
     monkeypatch.setattr(providers.urllib.request, "urlopen", urlopen)
 
 def _stream(model):
-    return providers._stream_gemini_or_meta("key", model, {"contents": []}, enforce_budget=False)
+    return providers.stream_gemini_or_meta("key", model, {"contents": []}, enforce_budget=False)
 
 @pytest.fixture()
 def me(admin_client):
@@ -96,7 +97,7 @@ def propose(me):
 
 @pytest.fixture()
 def run(me):
-    return lambda tool, /, **args: ai_assistant._execute_tool(tool, args, me)[0]
+    return lambda tool, /, **args: ai_assistant.execute_tool(tool, args, me)[0]
 
 def _staff(*permissions):
     return {"id": 1, "username": "clerk", "role": "non_admin_staff", "permissions": list(permissions)}
@@ -126,7 +127,7 @@ def _permit(admin, address="1 Test St"):
 def test_a_finished_stream_is_charged_once_at_its_real_cost(charges, monkeypatch, model):
     _provider(monkeypatch, _Response([_text(model, "a", (100_000, 10)), _text(model, "b", (100_000, 20_000))]))
     assert list(_stream(model))[-1]["type"] == "response"
-    assert charges == [round(providers._estimate_call_cost_usd(model, 100_000, 20_000), 8)]
+    assert charges == [round(providers.estimate_call_cost_usd(model, 100_000, 20_000), 8)]
 
 
 @pytest.mark.parametrize("model", [GEMINI, MUSE])
@@ -154,7 +155,7 @@ def test_a_provider_failure_is_charged_once(charges, monkeypatch, model):
         list(_stream(model))
     _provider(monkeypatch, TimeoutError("slow"))
     with pytest.raises(HTTPException):
-        providers._call_gemini("key", model, {"contents": []}, enforce_budget=False)
+        providers.call_gemini("key", model, {"contents": []}, enforce_budget=False)
     assert charges == [providers._estimate_reserve_usd(model)] * 2
 
 
@@ -180,10 +181,10 @@ def test_leaving_the_page_closes_the_provider_stream(admin_client, me, monkeypat
         finally:
             closed.append(True)
 
-    monkeypatch.setattr(ai_assistant, "_stream_gemini_or_meta", stream, raising=False)
-    monkeypatch.setattr(ai_assistant, "_load_gemini_config", lambda: ("key", GEMINI, "env"))
+    monkeypatch.setattr(ai_routes, "stream_gemini_or_meta", stream)
+    monkeypatch.setattr(ai_routes, "load_gemini_config", lambda: ("key", GEMINI, "env"))
     kept = stream()
-    monkeypatch.setattr(ai_assistant, "_stream_gemini_or_meta", lambda *a, **k: kept, raising=False)
+    monkeypatch.setattr(ai_routes, "stream_gemini_or_meta", lambda *a, **k: kept)
     routes._run_ai_command("hello there", [], me, on_event=lambda *_: None, cancel_event=gone)
     assert closed == [True]
 
@@ -202,7 +203,7 @@ def test_new_content_is_private_unless_asked(propose, me, tool, flag, args):
     assert pending[0]["visibility"].startswith("Not public")
     # A tool run without the argument is private too.
     title = f"Item {uuid.uuid4().hex[:8]}"
-    res, _ = ai_assistant._execute_tool(tool, {"title": title, **args}, me)
+    res, _ = ai_assistant.execute_tool(tool, {"title": title, **args}, me)
     assert res["ok"], res
     table, column = {
         "create_notice": ("city_notices", "is_published"),
@@ -315,9 +316,9 @@ def test_a_reservation_needs_the_exact_facility(propose, run):
 
 
 def test_urgent_alert_needs_the_same_permission_as_its_page(admin_client):
-    denied = ai_assistant._check_tool_access("update_urgent_alert", _staff("notices.manage", "pages.manage", "agendas.manage"))
+    denied = ai_assistant.check_tool_access("update_urgent_alert", _staff("notices.manage", "pages.manage", "agendas.manage"))
     assert denied and "settings.manage" in denied
-    assert ai_assistant._check_tool_access("update_urgent_alert", _staff("settings.manage")) is None
+    assert ai_assistant.check_tool_access("update_urgent_alert", _staff("settings.manage")) is None
 
 
 @pytest.mark.parametrize("tool", [
@@ -325,8 +326,8 @@ def test_urgent_alert_needs_the_same_permission_as_its_page(admin_client):
     "list_compliance_programs", "create_compliance_program", "record_compliance_inspection",
 ])
 def test_contractor_tools_need_the_permission_of_the_contractor_page(admin_client, tool):
-    assert ai_assistant._check_tool_access(tool, _staff("licensing.manage"))
-    assert ai_assistant._check_tool_access(tool, _staff("licensing.manage", "permits.manage")) is None
+    assert ai_assistant.check_tool_access(tool, _staff("licensing.manage"))
+    assert ai_assistant.check_tool_access(tool, _staff("licensing.manage", "permits.manage")) is None
 
 
 def test_inspection_tools_follow_the_inspections_switch(admin_client, run):
@@ -436,7 +437,7 @@ def test_permit_check_prompt_holds_only_the_permit_number(admin_client, me, monk
         return {"reply": "Report"}
 
     monkeypatch.setattr(routes, "_run_ai_command", fake)
-    monkeypatch.setattr(ai_assistant, "_load_gemini_config", lambda: ("key", GEMINI, "env"))
+    monkeypatch.setattr(ai_routes, "load_gemini_config", lambda: ("key", GEMINI, "env"))
     for check in ("completeness", "code_check"):
         routes._run_and_save_permit_evaluation(permit["id"], check, me)
     assert len(prompts) == 2
@@ -464,7 +465,7 @@ def test_only_an_administrator_changes_items_once_minutes_are_approved(run):
         ("merge_agenda_items", {"keep_item_id": first, "remove_item_id": second, "title": "Changed"}),
         ("delete_agenda_item", {"item_id": second}),
     ):
-        res, _ = ai_assistant._execute_tool(tool, {"agenda_id": agenda, **args}, clerk)
+        res, _ = ai_assistant.execute_tool(tool, {"agenda_id": agenda, **args}, clerk)
         assert res["ok"] is False and "approved minutes" in res["error"], (tool, res)
     titles = _sql("SELECT title FROM agenda_items WHERE agenda_id = %s ORDER BY id", (agenda,))
     assert titles == [("One",), ("Two",)]

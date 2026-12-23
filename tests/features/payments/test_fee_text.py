@@ -18,8 +18,8 @@
 import json
 
 import pytest
+from app.payments import schema as payments_schema
 from app import money
-from app.payments import stripe_routes
 
 from tests.support.paths import REPO
 from tests.support.payments import ok, sql, uid
@@ -35,13 +35,13 @@ def test_what_a_fee_text_charges_and_whether_it_can_be_saved(case):
 def charged(monkeypatch):
     """The amounts, in cents, that checkout asked Stripe to collect."""
     sent = []
-    monkeypatch.setattr(stripe_routes, "_get_active_stripe_secrets", lambda: ("sk_test_1", "whsec_test", "usd"))
+    monkeypatch.setattr(payments_schema, "get_active_stripe_secrets", lambda: ("sk_test_1", "whsec_test", "usd"))
 
     def fake(method, path, key, form_data=None, **_):
         sent.append(int(form_data["line_items[0][price_data][unit_amount]"]))
         return {"id": "cs_test", "url": "https://checkout.stripe.example/s"}
 
-    monkeypatch.setattr(stripe_routes, "_stripe_request", fake)
+    monkeypatch.setattr(payments_schema, "stripe_request", fake)
     return sent
 
 

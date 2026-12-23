@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import unittest
 
-from app.payments import _render_bill_pdf, _render_utility_batch_pdf
+from app.payments import render_bill_pdf, render_utility_batch_pdf
 from app.utilities.rates import calculate_utility_charges
 
 
@@ -125,8 +125,8 @@ class UtilityBillsTests(unittest.TestCase):
     def test_render_utility_statement_and_batch_pdf(self):
         b1 = self._sample_bill("1001-01", "JANE DOE")
         b2 = self._sample_bill("1001-02", "JOHN SMITH")
-        single_pdf = _render_bill_pdf(b1)
-        batch_pdf = _render_utility_batch_pdf([b1, b2])
+        single_pdf = render_bill_pdf(b1)
+        batch_pdf = render_utility_batch_pdf([b1, b2])
         self.assertTrue(single_pdf.startswith(b"%PDF-1."))
         self.assertTrue(batch_pdf.startswith(b"%PDF-1."))
         self.assertGreater(len(batch_pdf), len(single_pdf))

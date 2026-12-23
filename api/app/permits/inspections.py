@@ -27,16 +27,16 @@ from ..db import pool
 from ..mail import send_direct_email
 from ..registry import is_feature_enabled
 from .notices import (
-    _notify_permit_staff,
-    _resolve_applicant_email,
+    notify_permit_staff,
+    resolve_applicant_email,
 )
-from .loading import _check_permit_access, _get_permit_or_404
-from .workflow import _maybe_trigger_as_built_pending
+from .loading import check_permit_access, get_permit_or_404
+from .workflow import maybe_trigger_as_built_pending
 from .models import (
     InspectionIn,
     InspectionPatch,
-    _clean_checklist,
-    _default_checklist_for,
+    clean_checklist,
+    default_checklist_for,
 )
 from .schema import INSPECTION_RESULTS
 
@@ -109,13 +109,13 @@ def add_inspection(
         raise HTTPException(status_code=400, detail="Inspection type is required")
     is_mgr = has_permission(user, "permits.manage")
     result = body.result if (is_mgr and body.result in INSPECTION_RESULTS) else "scheduled"
-    checklist = _clean_checklist(body.checklist)
+    checklist = clean_checklist(body.checklist)
     if not checklist:
-        checklist = _default_checklist_for(body.inspection_type)
+        checklist = default_checklist_for(body.inspection_type)
     with pool.connection() as conn, conn.transaction():
         conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,))
-        permit = _get_permit_or_404(conn, permit_id)
-        _check_permit_access(permit, user)
+        permit = get_permit_or_404(conn, permit_id)
+        check_permit_access(permit, user)
         if not is_mgr and permit["status"] not in ("approved", "issued"):
             raise HTTPException(
                 status_code=400,
@@ -132,7 +132,7 @@ def add_inspection(
                     status_code=429,
                     detail=f"Maximum number of inspections per permit reached ({_MAX_INSPECTIONS_PER_PERMIT})",
                 )
-        applicant_email = _resolve_applicant_email(conn, permit)
+        applicant_email = resolve_applicant_email(conn, permit)
         comp_val = sql.SQL("now()") if result in ("passed", "failed", "partial") else sql.SQL("NULL")
         conn.execute(
             sql.SQL(
@@ -156,8 +156,8 @@ def add_inspection(
             (permit_id, "Inspection Scheduled" if result == "scheduled" else f"Inspection {result}", user["username"], body.inspection_type.strip()),
         )
         record_audit(user["username"], "permits.inspection_added", "permits", str(permit_id), f"{body.inspection_type.strip()} ({result})", conn=conn)
-        updated = _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
-        _notify_permit_staff(
+        updated = get_permit_or_404(conn, permit_id, include_internal=is_mgr)
+        notify_permit_staff(
             "permits_activity",
             updated,
             "Inspection Scheduled" if result == "scheduled" else f"Inspection {result.title()}",
@@ -191,14 +191,14 @@ def update_inspection(
     _require_inspections_enabled()
     if body.result is not None and body.result not in INSPECTION_RESULTS:
         raise HTTPException(status_code=400, detail="Invalid inspection result")
-    checklist_json = json.dumps(_clean_checklist(body.checklist)) if body.checklist is not None else None
+    checklist_json = json.dumps(clean_checklist(body.checklist)) if body.checklist is not None else None
     with pool.connection() as conn, conn.transaction():
-        permit = _get_permit_or_404(conn, permit_id)
+        permit = get_permit_or_404(conn, permit_id)
         before = conn.execute(
             "SELECT result, scheduled_date, requested_window FROM permit_inspections WHERE id = %s AND permit_id = %s FOR UPDATE",
             (insp_id, permit_id),
         ).fetchone()
-        applicant_email = _resolve_applicant_email(conn, permit)
+        applicant_email = resolve_applicant_email(conn, permit)
         comp_clause = sql.SQL("")
         if body.result in ("passed", "failed", "partial"):
             comp_clause = sql.SQL(", completed_at = COALESCE(completed_at, now())")
@@ -239,9 +239,9 @@ def update_inspection(
         )
         record_audit(user["username"], "permits.inspection_updated", "permits", str(permit_id), f"{row[0]} -> {row[1]}", conn=conn)
         if row[1] == "passed":
-            _maybe_trigger_as_built_pending(conn, permit_id)
-        updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
-        _notify_permit_staff(
+            maybe_trigger_as_built_pending(conn, permit_id)
+        updated = get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+        notify_permit_staff(
             "permits_activity",
             updated,
             f"Inspection Updated ({row[1].title()})",
@@ -288,9 +288,9 @@ def delete_inspection(
                 f"Deleted inspection '{row[0]}' from permit #{permit_id}",
                 conn=conn,
             )
-        updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+        updated = get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
         if row:
-            _notify_permit_staff(
+            notify_permit_staff(
                 "permits_activity",
                 updated,
                 "Inspection Removed",

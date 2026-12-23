@@ -43,7 +43,7 @@ def test_a_decision_that_is_undone_leaves_no_audit_entry(admin_client, applicant
         def fail(*_args):
             raise RuntimeError("the rest of the request failed")
 
-        patch.setattr(routes, "_resolve_applicant_email", fail)
+        patch.setattr(routes, "resolve_applicant_email", fail)
         with pytest.raises(RuntimeError):
             review(admin_client, permit, action)
     assert sql(logged, str(permit["id"]))[0] == 0

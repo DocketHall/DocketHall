@@ -26,7 +26,7 @@ from pydantic import BaseModel, Field
 from .audit import record_audit
 from .auth.roles import ROLE_PRESET_PERMISSIONS, effective_permissions
 from .auth.sessions import (
-    _verify_recent_reauth_for_user,
+    verify_recent_reauth_for_user,
     issue_email_verification_token,
     require_admin,
     require_admin_recent_reauth,
@@ -307,7 +307,7 @@ def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_
 
 
 def _require_admin_reauth(request: Request) -> None:
-    _verify_recent_reauth_for_user(request, {})
+    verify_recent_reauth_for_user(request, {})
 
 
 @router.post("/{user_id}/reset-password")

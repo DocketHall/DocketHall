@@ -68,11 +68,11 @@ def test_a_link_sets_the_password_once_and_ends_every_session(link):
 
 
 def test_two_people_using_a_link_at_once_cannot_both_succeed(link):
-    from app.auth.config import _token_hash
+    from app.auth.config import session_token_hash
 
     _, token = link()
     answers = while_changing(
-        "SELECT 1 FROM password_reset_tokens WHERE token_hash = %s FOR UPDATE", (_token_hash(token),),
+        "SELECT 1 FROM password_reset_tokens WHERE token_hash = %s FOR UPDATE", (session_token_hash(token),),
         lambda: use(token, "First-Persons-Secret-1"), lambda: use(token, "Second-Persons-Secret-2"),
     )
     assert sorted(a.status_code for a in answers) == [200, 400]

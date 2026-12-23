@@ -35,20 +35,19 @@ class PublicAssistantTests(unittest.TestCase):
 
     @pytest.mark.usefixtures("api_app")  # reads which modules are on
     def test_public_ai_tool_blocked_when_portal_card_disabled(self) -> None:
-        from app.ai_assistant.tool_helpers import _check_tool_access
+        from app.ai_assistant.tool_helpers import check_tool_access
 
         public_user = {"username": "public", "role": "public"}
         with mock.patch("app.ai_assistant.tool_helpers.is_public_card_enabled", return_value=False):
-            err = _check_tool_access("list_notices", public_user)
+            err = check_tool_access("list_notices", public_user)
             self.assertIsNotNone(err)
             assert err is not None
             self.assertIn("hidden on the public portal", err)
 
         with mock.patch("app.ai_assistant.tool_helpers.is_public_card_enabled", return_value=True):
-            self.assertIsNone(_check_tool_access("list_notices", public_user))
+            self.assertIsNone(check_tool_access("list_notices", public_user))
 
     def test_public_ai_command_does_not_write_audit_log(self):
-        import app.ai_assistant as ai_pkg
         from app.ai_assistant import routes as ai_routes
 
         class _CityConn:
@@ -64,17 +63,13 @@ class PublicAssistantTests(unittest.TestCase):
         fake_resp = {"candidates": [{"content": {"parts": [{"text": "City Hall opens at 8 AM."}]}}]}
         audit_mock = MagicMock()
         with patch.object(ai_routes.pool, "connection", side_effect=_fake_pool), patch.object(
-            ai_pkg, "_load_gemini_config", return_value=("fake-key", "gemini-2.5-flash", 5.0)
+            ai_routes, "load_gemini_config", return_value=("fake-key", "gemini-2.5-flash", 5.0)
         ), patch.object(
-            ai_routes, "_load_gemini_config", return_value=("fake-key", "gemini-2.5-flash", 5.0)
+            ai_routes, "allowed_tools_for_user", return_value=[{"name": "search_city_code"}]
         ), patch.object(
-            ai_routes, "_allowed_tools_for_user", return_value=[{"name": "search_city_code"}]
+            ai_routes, "load_external_search_urls", return_value=[]
         ), patch.object(
-            ai_routes, "_load_external_search_urls", return_value=[]
-        ), patch.object(
-            ai_pkg, "_call_gemini", return_value=fake_resp
-        ), patch.object(
-            ai_routes, "_call_gemini", return_value=fake_resp
+            ai_routes, "call_gemini", return_value=fake_resp
         ), patch.object(
             ai_routes, "record_audit", audit_mock
         ):

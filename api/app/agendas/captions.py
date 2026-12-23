@@ -24,8 +24,8 @@ from ..auth.config import require_not_demo_mode
 from ..db import pool
 from ..registry import require_public_card_enabled
 from .helpers import (
-    _is_council_finalized,
-    _load_agenda,
+    is_council_finalized,
+    load_agenda,
     get_staff_user,
 )
 
@@ -59,7 +59,7 @@ def upload_media_captions(agenda_id: int, file: UploadFile = File(...), user: di
         ).fetchone()
         if not row:
             raise HTTPException(status_code=400, detail="Save the meeting media URL before uploading captions")
-        loaded = _load_agenda(conn, agenda_id)
+        loaded = load_agenda(conn, agenda_id)
     record_audit(user["username"], "agenda.captions_uploaded", "agendas", str(agenda_id), f"Uploaded captions {name}")
     return loaded
 
@@ -76,7 +76,7 @@ def delete_media_captions(agenda_id: int, user: dict = Depends(get_staff_user)):
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Agenda not found")
-        loaded = _load_agenda(conn, agenda_id)
+        loaded = load_agenda(conn, agenda_id)
     record_audit(user["username"], "agenda.captions_removed", "agendas", str(agenda_id), "Removed caption file")
     return loaded
 
@@ -85,7 +85,7 @@ def delete_media_captions(agenda_id: int, user: dict = Depends(get_staff_user)):
 def get_public_media_captions(agenda_id: int):
     with pool.connection() as conn:
         row = None
-        if _is_council_finalized(conn, agenda_id):
+        if is_council_finalized(conn, agenda_id):
             row = conn.execute(
                 "SELECT media_captions_vtt FROM agendas WHERE id = %s AND media_captions_confirmed", (agenda_id,)
             ).fetchone()

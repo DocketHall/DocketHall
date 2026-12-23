@@ -104,7 +104,7 @@ def test_minutes_are_not_added_to_an_agenda_finalized_while_they_are_prepared(ad
 
     source, target = make_agenda(admin_client)["id"], make_agenda(admin_client)["id"]
     files = stored()
-    monkeypatch.setattr(minutes, "_get_or_render_minutes_bytes", lambda *_, **__: sql(FINALIZE, target) or _pdf())
+    monkeypatch.setattr(minutes, "get_or_render_minutes_bytes", lambda *_, **__: sql(FINALIZE, target) or _pdf())
     assert pass_on(admin_client, source, target).status_code == 400
     assert sql("SELECT count(*) FROM agenda_items WHERE agenda_id = %s", target)[0] == 0
     assert stored() == files
@@ -114,7 +114,7 @@ def test_minutes_that_cannot_be_attached_leave_nothing_behind(admin_client, monk
     from app.agendas import minutes
 
     source, target = make_agenda(admin_client)["id"], make_agenda(admin_client)["id"]
-    monkeypatch.setattr(minutes, "_get_or_render_minutes_bytes", lambda *_, **__: _pdf())
+    monkeypatch.setattr(minutes, "get_or_render_minutes_bytes", lambda *_, **__: _pdf())
     files = stored()
     sql("CREATE SCHEMA broken")
     sql("CREATE FUNCTION broken.fail() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE 'disk full'; END $$")

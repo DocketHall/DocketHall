@@ -25,10 +25,10 @@ from ..auth.sessions import require_permission
 from ..db import pool
 from ..mail import send_direct_email
 from .notices import (
-    _notify_permit_staff,
-    _resolve_applicant_email,
+    notify_permit_staff,
+    resolve_applicant_email,
 )
-from .loading import _get_permit_or_404
+from .loading import get_permit_or_404
 from .models import (
     WorkflowStepIn,
     WorkflowStepPatch,
@@ -75,7 +75,7 @@ def _sync_assigned_to_from_workflow(conn, permit_id: int) -> None:
     )
 
 
-def _send_review_request_email(
+def send_review_request_email(
     target_email: str,
     dept_label: str,
     permit: dict,
@@ -128,7 +128,7 @@ def send_permit_for_review(  # noqa: C901, PLR0912
     email_targets: list[tuple[str, str]] = []
     recipient_labels: list[str] = []
     with pool.connection() as conn, conn.transaction():
-        permit = _get_permit_or_404(conn, permit_id)
+        permit = get_permit_or_404(conn, permit_id)
         for uid in target_ids:
             target = conn.execute(
                 "SELECT id, username, role, title, email FROM users "
@@ -199,9 +199,9 @@ def send_permit_for_review(  # noqa: C901, PLR0912
             (permit_id, user["username"], act_note),
         )
         record_audit(user["username"], "permits.sent_for_review", "permits", str(permit_id), act_note, conn=conn)
-        updated = _get_permit_or_404(conn, permit_id, include_internal=True)
+        updated = get_permit_or_404(conn, permit_id, include_internal=True)
         for target_email, dept_label in email_targets:
-            _send_review_request_email(
+            send_review_request_email(
                 target_email,
                 dept_label,
                 updated,
@@ -222,7 +222,7 @@ def update_permit_watchers(
 ):
     clean_ids = sorted({int(uid) for uid in body.user_ids})
     with pool.connection() as conn:
-        _get_permit_or_404(conn, permit_id)
+        get_permit_or_404(conn, permit_id)
         with conn.transaction():
             conn.execute("DELETE FROM permit_watchers WHERE permit_id = %s", (permit_id,))
             if clean_ids:
@@ -248,7 +248,7 @@ def update_permit_watchers(
                 f"Updated watchers ({len(valid_ids)} user(s))",
                 conn=conn,
             )
-        return _get_permit_or_404(conn, permit_id, include_internal=True)
+        return get_permit_or_404(conn, permit_id, include_internal=True)
 
 
 # ------------------------------------------------------------------ workflow steps
@@ -264,7 +264,7 @@ def add_workflow_step(
     if not body.step_name.strip():
         raise HTTPException(status_code=400, detail="Step name is required")
     with pool.connection() as conn, conn.transaction():
-        _get_permit_or_404(conn, permit_id)
+        get_permit_or_404(conn, permit_id)
         done_at = sql.SQL("now()") if body.status in ("approved", "na") else sql.SQL("NULL")
         conn.execute(
             sql.SQL(
@@ -291,8 +291,8 @@ def add_workflow_step(
             if u_row:
                 reviewer_email = (u_row[0] or "").strip()
                 reviewer_dept = reviewer_dept or (u_row[1] or "").strip() or _STAFF_ROLE_LABELS.get(u_row[2], u_row[2])
-        updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
-        _notify_permit_staff(
+        updated = get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+        notify_permit_staff(
             "permits_activity",
             updated,
             "Workflow Step Added",
@@ -302,7 +302,7 @@ def add_workflow_step(
             conn=conn,
         )
         if reviewer_email:
-            _send_review_request_email(
+            send_review_request_email(
                 reviewer_email,
                 reviewer_dept or body.step_name.strip(),
                 updated,
@@ -358,7 +358,7 @@ def update_workflow_step(  # noqa: C901, PLR0912, PLR0915
             (permit_id, user["username"], f"{row[0]} -> {row[1]}"),
         )
         record_audit(user["username"], "permits.workflow_step_updated", "permits", str(permit_id), f"{row[0]} -> {row[1]}", conn=conn)
-        cur_permit = _get_permit_or_404(conn, permit_id)
+        cur_permit = get_permit_or_404(conn, permit_id)
         auto_reviewer_email = ""
         auto_reviewer_dept = ""
         auto_reviewer_notes = ""
@@ -412,11 +412,11 @@ def update_workflow_step(  # noqa: C901, PLR0912, PLR0915
                 "VALUES (%s, 'Revisions Required', %s, %s)",
                 (permit_id, user["username"], f"Step '{row[0]}' requested revisions" + (f": {applicant_message}" if applicant_message else "")),
             )
-            applicant_email = _resolve_applicant_email(conn, cur_permit)
+            applicant_email = resolve_applicant_email(conn, cur_permit)
             moved_to_needs_info = True
         _sync_assigned_to_from_workflow(conn, permit_id)
-        updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
-        _notify_permit_staff(
+        updated = get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+        notify_permit_staff(
             "permits_activity",
             updated,
             "Workflow Step Updated",
@@ -426,7 +426,7 @@ def update_workflow_step(  # noqa: C901, PLR0912, PLR0915
             conn=conn,
         )
         if auto_reviewer_email:
-            _send_review_request_email(
+            send_review_request_email(
                 auto_reviewer_email,
                 auto_reviewer_dept or row[0],
                 updated,
@@ -472,9 +472,9 @@ def delete_workflow_step(
                 f"Deleted workflow step '{row[0]}' from permit #{permit_id}",
                 conn=conn,
             )
-        updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+        updated = get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
         if row:
-            _notify_permit_staff(
+            notify_permit_staff(
                 "permits_activity",
                 updated,
                 "Workflow Step Removed",

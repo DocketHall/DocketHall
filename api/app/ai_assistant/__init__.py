@@ -25,19 +25,16 @@ from .declarations import (
     _TOOL_DECLARATIONS,
 )
 from .providers import (
-    _call_gemini,
-    _call_meta,
-    _enforce_daily_budget,
-    _gemini_payload_to_openai,
-    _load_gemini_config,
-    _openai_response_to_gemini,
-    _record_gemini_usage,
+    enforce_daily_budget,
+    gemini_payload_to_openai,
+    openai_response_to_gemini,
+    record_gemini_usage,
 )
 from .tool_helpers import (
-    _allowed_tools_for_user,
-    _check_tool_access,
+    allowed_tools_for_user,
+    check_tool_access,
 )
-from .executor import _execute_tool
-from .routes import _READ_ONLY_TOOLS, _describe_proposed_action, ensure_ai_assistant_schema, router
+from .executor import execute_tool
+from .routes import _READ_ONLY_TOOLS, describe_proposed_action, ensure_ai_assistant_schema, router
 
-__all__ = ["_READ_ONLY_TOOLS", "_describe_proposed_action", "_execute_tool", "ensure_ai_assistant_schema", "router"]
+__all__ = ["_READ_ONLY_TOOLS", "describe_proposed_action", "execute_tool", "ensure_ai_assistant_schema", "router"]

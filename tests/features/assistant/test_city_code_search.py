@@ -36,6 +36,6 @@ def test_only_people_who_manage_the_code_find_drafts(admin_client, user, expecte
     for title, published in (("Zebrafish keeping", True), ("Zebrafish draft", False)):
         ok(admin_client.post("/api/codification/sections", json={
             "chapter_id": chapter, "section_number": uid(), "title": title, "is_published": published}), 201)
-    found = ai_assistant._execute_tool("search_city_code", {"query": query}, user)[0]
+    found = ai_assistant.execute_tool("search_city_code", {"query": query}, user)[0]
     assert found["ok"], found
     assert {s["title"] for s in found["sections"] if "Zebrafish" in s["title"]} == expected

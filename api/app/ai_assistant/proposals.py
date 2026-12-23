@@ -28,9 +28,9 @@ from psycopg import sql
 
 from .action_declarations import action_value_text
 from ..db import pool
-from .tool_helpers import _find_active_facility, _find_cms_record
+from .tool_helpers import find_active_facility, find_cms_record
 from . import rest_actions
-from .rest_actions import _require_new_title
+from .rest_actions import require_new_title
 
 # Tools that create something the public may see, and the argument that decides it.
 # Unless the user asked to publish, the result stays private.
@@ -123,7 +123,7 @@ def _load_update_target(conn, name: str, args: dict) -> tuple[Any, str, bool] | 
     table, id_arg, title_col, visible_col, _ = _UPDATE_TARGETS[name]
     where, value = sql.SQL("id = %s"), args.get(id_arg)
     if name in _TITLE_MATCHED:
-        found = _find_cms_record(
+        found = find_cms_record(
             conn, table, value, str(args.get("title_match") or args.get("title") or ""), has_slug=_TITLE_MATCHED[name]
         )
         if not found:
@@ -181,7 +181,7 @@ def resolve_action(name: str, args: dict | None, *, planned_facilities: frozense
     elif name == "create_facility_reservation":
         wanted = str(out.get("facility_name") or "").strip()
         with pool.connection() as conn:
-            facility = _find_active_facility(conn, wanted)
+            facility = find_active_facility(conn, wanted)
             available = [
                 r[0]
                 for r in conn.execute(
@@ -201,7 +201,7 @@ def resolve_action(name: str, args: dict | None, *, planned_facilities: frozense
             )
     elif name in _NEW_TITLES:
         table, kind, update_tool, has_slug = _NEW_TITLES[name]
-        _require_new_title(table, str(out.get("title") or "").strip(), kind, update_tool, has_slug=has_slug)
+        require_new_title(table, str(out.get("title") or "").strip(), kind, update_tool, has_slug=has_slug)
     elif name in _UPDATE_TARGETS:
         with pool.connection() as conn:
             target = _load_update_target(conn, name, out)

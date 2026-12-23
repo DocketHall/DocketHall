@@ -28,14 +28,14 @@ from ..registry import is_module_enabled, require_public_card_enabled
 from ..subscriptions import notify_topic_subscribers
 from .helpers import (
     _COUNCIL_FINALIZED_WHERE,
-    _load_agenda,
-    _load_preferences,
-    _log_agenda_event,
-    _media_row,
-    _media_text_problem,
-    _require_image_descriptions,
-    _require_media_accessibility,
-    _validate_media,
+    load_agenda,
+    load_preferences,
+    log_agenda_event,
+    media_row,
+    media_text_problem,
+    require_image_descriptions,
+    require_media_accessibility,
+    validate_media,
     get_agenda_viewer_user,
     get_staff_user,
 )
@@ -45,7 +45,7 @@ from .models import (
     SaveTemplateIn,
 )
 from .schema import (
-    _remove_storage_objects,
+    remove_storage_objects,
 )
 from datetime import UTC, datetime
 from .packets import prewarm_finalized_agenda_pdfs_async
@@ -104,7 +104,7 @@ def create_agenda(body: AgendaIn, user: dict = Depends(get_staff_user)):
     if not governing_body:
         raise HTTPException(status_code=400, detail="Governing body is required")
     with pool.connection() as conn:
-        prefs = _load_preferences(conn)
+        prefs = load_preferences(conn)
         if governing_body not in prefs["bodies"]:
             raise HTTPException(
                 status_code=400, detail="Body must be one of the configured agenda bodies"
@@ -147,8 +147,8 @@ def create_agenda(body: AgendaIn, user: dict = Depends(get_staff_user)):
                         str(it.get("fiscal_impact", "")).strip(),
                     ),
                 )
-        _log_agenda_event(conn, agenda_id, "created", user["username"], note)
-        loaded = _load_agenda(conn, agenda_id)
+        log_agenda_event(conn, agenda_id, "created", user["username"], note)
+        loaded = load_agenda(conn, agenda_id)
     record_audit(user["username"], "agenda.created", "agendas", str(agenda_id), f"Created agenda '{title}'")
     return loaded
 
@@ -272,7 +272,7 @@ def list_ordinance_passage_history(_: dict = Depends(get_staff_user)):
 @router.get("/{agenda_id}")
 def get_agenda(agenda_id: int, _: dict = Depends(get_staff_user)):
     with pool.connection() as conn:
-        agenda = _load_agenda(conn, agenda_id)
+        agenda = load_agenda(conn, agenda_id)
     if not agenda:
         raise HTTPException(status_code=404, detail="Agenda not found")
     return agenda
@@ -291,24 +291,24 @@ def finalize_agenda(
     ).fetchone()
     if not prev:
         raise HTTPException(status_code=404, detail="Agenda not found")
-    categories = _load_preferences(conn)["categories"]
+    categories = load_preferences(conn)["categories"]
     final_names = [
         c["name"] for c in categories if c["warn_on_leave"] or c["name"].lower().startswith("finalized")
     ]
     prev_status = prev[0] or ""
     if prev[1] is not None or prev_status.lower().startswith("finalized"):
-        return _load_agenda(conn, agenda_id), False
+        return load_agenda(conn, agenda_id), False
     if require_descriptions:
-        _require_image_descriptions(conn, agenda_id)
-        _require_media_accessibility(conn, agenda_id)
+        require_image_descriptions(conn, agenda_id)
+        require_media_accessibility(conn, agenda_id)
     next_status = status or (final_names[0] if final_names else "Finalized Agendas")
     conn.execute(
         "UPDATE agendas SET status = %s, finalized_at = now(), scheduled_publish_at = NULL, updated_at = now() "
         "WHERE id = %s",
         (next_status, agenda_id),
     )
-    _log_agenda_event(conn, agenda_id, f"moved to {next_status}", user["username"])
-    loaded = _load_agenda(conn, agenda_id)
+    log_agenda_event(conn, agenda_id, f"moved to {next_status}", user["username"])
+    loaded = load_agenda(conn, agenda_id)
     record_audit(
         user["username"], "agenda.finalized", "agendas", agenda_id, f"Finalized agenda '{loaded['title']}'", conn=conn
     )
@@ -355,7 +355,7 @@ def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dic
             raise HTTPException(status_code=404, detail="Agenda not found")
         prev_status, prev_finalized_at, prev_minutes_status = prev[0], prev[1], prev[2]
 
-        prefs = _load_preferences(conn) if (body.body is not None or body.status is not None) else None
+        prefs = load_preferences(conn) if (body.body is not None or body.status is not None) else None
         # An agenda may keep a body that has since been removed from the preferences.
         if body.body is not None and body.body.strip() != prev[4] and body.body.strip() not in prefs["bodies"]:
             raise HTTPException(
@@ -387,8 +387,8 @@ def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dic
                 raise HTTPException(status_code=403, detail="Only an administrator can revert approved minutes")
             if body.minutes_notes is not None or body.minutes_attendance is not None:
                 raise HTTPException(status_code=403, detail="Only an administrator can modify approved minutes")
-        media_url, media_type = _validate_media(body.media_url, body.media_type)
-        prev_media = _media_row(conn, agenda_id)
+        media_url, media_type = validate_media(body.media_url, body.media_type)
+        prev_media = media_row(conn, agenda_id)
         new_url = prev_media[0] if media_url is None else media_url
         url_changed = new_url != prev_media[0]
         captions_confirmed = body.media_captions_confirmed
@@ -404,7 +404,7 @@ def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dic
                     sched_pub_dt = sched_pub_dt.replace(tzinfo=UTC)
             except ValueError:
                 raise HTTPException(status_code=400, detail="scheduled_publish_at must be an ISO-8601 date/time") from None
-            _require_image_descriptions(conn, agenda_id)
+            require_image_descriptions(conn, agenda_id)
         new_details = {
             "title": (body.title or "").strip() or prev[3],
             "governing body": body.body.strip() if body.body is not None else prev[4],
@@ -472,13 +472,13 @@ def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dic
             "SELECT scheduled_publish_at IS NOT NULL FROM agendas WHERE id = %s", (agenda_id,)
         ).fetchone()[0]
         if (is_prev_final and not clear_finalized) or scheduled:
-            now_media = _media_row(conn, agenda_id)
-            problem = _media_text_problem(*now_media)
+            now_media = media_row(conn, agenda_id)
+            problem = media_text_problem(*now_media)
             media_changed = url_changed or now_media[1] != prev_media[1]
-            if problem and (media_changed or set_sched_pub or not _media_text_problem(*prev_media)):
+            if problem and (media_changed or set_sched_pub or not media_text_problem(*prev_media)):
                 raise HTTPException(status_code=400, detail=problem)
         if amended:
-            _log_agenda_event(conn, agenda_id, "details_amended", user["username"], "; ".join(amended))
+            log_agenda_event(conn, agenda_id, "details_amended", user["username"], "; ".join(amended))
             record_audit(
                 user["username"], "agenda.details_amended", "agendas", agenda_id,
                 f"Amended finalized agenda #{agenda_id}: {'; '.join(amended)}", conn=conn,
@@ -487,8 +487,8 @@ def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dic
             finalize_agenda(conn, agenda_id, user, status=next_status)
         elif next_status is not None and next_status != prev_status:
             action = f"moved to {next_status}" if next_status else f"removed from {prev_status}"
-            _log_agenda_event(conn, agenda_id, action, user["username"])
-        loaded = _load_agenda(conn, agenda_id)
+            log_agenda_event(conn, agenda_id, action, user["username"])
+        loaded = load_agenda(conn, agenda_id)
         if set_finalized:
             notify_agenda_finalized(loaded, user, request, conn=conn)
     if set_finalized:
@@ -518,7 +518,7 @@ def run_scheduled_publishing(request: Request | None = None) -> int:
             # Never hold back a scheduled posting: meeting notice deadlines apply. Staff are
             # asked for image descriptions when they set the schedule.
             agenda, newly_finalized = finalize_agenda(conn, agenda_id, system, require_descriptions=False)
-            _log_agenda_event(conn, agenda_id, "scheduled_publish", "system", "Auto-published on schedule")
+            log_agenda_event(conn, agenda_id, "scheduled_publish", "system", "Auto-published on schedule")
             if newly_finalized:
                 published.append(agenda)
             else:
@@ -542,7 +542,7 @@ def clone_agenda(agenda_id: int, user: dict = Depends(get_staff_user)):
         ).fetchone()
         if not src:
             raise HTTPException(status_code=404, detail="Agenda not found")
-        prefs = _load_preferences(conn)
+        prefs = load_preferences(conn)
         default_status = prefs["categories"][0]["name"] if prefs.get("categories") else "In-Progress Agendas"
         new_row = conn.execute(
             "INSERT INTO agendas (title, body, meeting_date, meeting_time, status, created_by) "
@@ -562,8 +562,8 @@ def clone_agenda(agenda_id: int, user: dict = Depends(get_staff_user)):
                 "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
                 (new_id, it[0], it[1], it[2], it[3], it[4], it[5], it[6]),
             )
-        _log_agenda_event(conn, new_id, "cloned", user["username"], f"Cloned from agenda #{agenda_id}")
-        loaded = _load_agenda(conn, new_id)
+        log_agenda_event(conn, new_id, "cloned", user["username"], f"Cloned from agenda #{agenda_id}")
+        loaded = load_agenda(conn, new_id)
     record_audit(user["username"], "agenda.cloned", "agendas", str(new_id), f"Cloned agenda #{agenda_id} as '{src[0]}'")
     return loaded
 
@@ -709,7 +709,7 @@ def delete_agenda(agenda_id: int, user: dict = Depends(get_staff_user)):  # noqa
             conn=conn,
         )
 
-    _remove_storage_objects(keys)
+    remove_storage_objects(keys)
     return {
         "deleted": True,
         "id": agenda_id,

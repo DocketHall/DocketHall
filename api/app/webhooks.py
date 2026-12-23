@@ -15,14 +15,8 @@
 
 """Outbound Webhooks & Integration Hub endpoints and event dispatcher."""
 
-import hashlib
-import hmac
-import json
 import logging
 import secrets
-import time
-import urllib.error
-import urllib.request
 from datetime import datetime, UTC
 from urllib.parse import urlparse
 
@@ -38,7 +32,8 @@ from .auth.config import is_demo_mode, require_not_demo_mode
 from .env import is_managed_hosting, settings as env_settings
 from .auth.sessions import require_admin, require_infra_admin, require_recent_reauth
 from .db import pool
-from . import external_search, http_client, outbox
+from . import external_search, outbox
+from .webhook_delivery import send_delivery, row_to_delivery
 from .tenancy import get_current_tenant_slug
 
 logger = logging.getLogger(__name__)
@@ -85,37 +80,6 @@ WEBHOOK_EVENTS: list[dict[str, str]] = [
 ]
 _VALID_WEBHOOK_EVENTS: frozenset[str] = frozenset({"*"} | {e["key"] for e in WEBHOOK_EVENTS})
 _MAX_WEBHOOKS_PER_TENANT = 25
-_MAX_DELIVERIES_PER_WEBHOOK = 100
-_MAX_DELIVERY_RESP_CHARS = 512
-_SAFE_DELIVERY_DATA_KEYS = frozenset({
-    "id",
-    "permit_number",
-    "work_order_number",
-    "reference_number",
-    "bill_type",
-    "status",
-    "category",
-    "agenda_id",
-    "program_id",
-})
-
-
-def _minimize_delivery_payload(envelope: dict) -> dict:
-    raw_data = envelope.get("data") if isinstance(envelope.get("data"), dict) else {}
-    safe_data = {k: raw_data[k] for k in sorted(_SAFE_DELIVERY_DATA_KEYS) if k in raw_data}
-    return {
-        "event": envelope.get("event", ""),
-        "timestamp": envelope.get("timestamp", ""),
-        "tenant": envelope.get("tenant", ""),
-        "data": safe_data,
-        "data_keys": sorted(str(k) for k in raw_data)[:25],
-    }
-
-
-def _is_allowed_webhook_scheme(url: str) -> bool:
-    allow_http = env_settings.allow_insecure_http_webhooks
-    scheme = (urlparse(url).scheme or "").lower()
-    return scheme == "https" or (allow_http and scheme == "http")
 
 
 def _validate_webhook_events(raw_events: list[str] | None, *, default_wildcard: bool = False) -> list[str]:
@@ -132,7 +96,7 @@ def _validate_webhook_events(raw_events: list[str] | None, *, default_wildcard: 
     return cleaned
 
 
-def _validate_target_url(raw: str) -> str:
+def validate_target_url(raw: str) -> str:
     url = (raw or "").strip()
     parsed = urlparse(url)
     allow_http = env_settings.allow_insecure_http_webhooks
@@ -169,90 +133,6 @@ def _row_to_webhook(r) -> dict:
         "created_at": r[7].isoformat() if r[7] else None,
         "updated_at": r[8].isoformat() if r[8] else None,
     }
-
-
-def _row_to_delivery(r) -> dict:
-    return {
-        "id": r[0],
-        "webhook_id": r[1],
-        "event_type": r[2],
-        "payload": r[3] if isinstance(r[3], dict) else {},
-        "status_code": r[4],
-        "response_body": r[5],
-        "success": bool(r[6]),
-        "error_message": r[7],
-        "delivered_at": r[8].isoformat() if r[8] else None,
-        "webhook_name": r[9] if len(r) > 9 else "",
-    }
-
-
-def _send_single_delivery(
-    webhook_id: int,
-    target_url: str,
-    secret: str,
-    event_type: str,
-    envelope: dict,
-) -> dict:
-    raw_body = json.dumps(envelope, default=str).encode("utf-8")
-    ts = str(int(time.time()))
-    headers = {
-        "Content-Type": "application/json",
-        "User-Agent": "DocketHall-Webhook/1.0",
-        "X-DocketHall-Event": event_type,
-        "X-DocketHall-Timestamp": ts,
-    }
-    if secret:
-        # Receivers should verify V2, which signs the time as well, and refuse old timestamps so a captured
-        # delivery cannot be sent again. The first header covers only the body; it stays for existing receivers.
-        sig = hmac.new(secret.encode("utf-8"), raw_body, hashlib.sha256).hexdigest()
-        headers["X-DocketHall-Signature"] = f"sha256={sig}"
-        ts_sig = hmac.new(
-            secret.encode("utf-8"), f"{ts}.".encode() + raw_body, hashlib.sha256
-        ).hexdigest()
-        headers["X-DocketHall-Signature-V2"] = f"t={ts},v1={ts_sig}"
-
-    status_code: int | None = None
-    resp_text = ""
-    success = False
-    err_msg = ""
-    if not _is_allowed_webhook_scheme(target_url):
-        err_msg = "Blocked insecure http:// webhook URL (ALLOW_INSECURE_HTTP_WEBHOOKS is disabled)"
-    else:
-        req = urllib.request.Request(target_url, data=raw_body, headers=headers, method="POST")
-        try:
-            with http_client.public_urlopen(http_client.WEBHOOK, req) as resp:
-                status_code = int(getattr(resp, "status", 200) or 200)
-                resp_text = resp.read(_MAX_DELIVERY_RESP_CHARS).decode("utf-8", errors="replace")
-                success = 200 <= status_code < 300
-        except urllib.error.HTTPError as exc:
-            status_code = int(exc.code)
-            try:
-                resp_text = exc.read(_MAX_DELIVERY_RESP_CHARS).decode("utf-8", errors="replace")
-            except Exception:
-                logger.debug("Could not read the answer of a failed delivery", exc_info=True)
-                resp_text = ""
-            err_msg = f"HTTP {exc.code}"
-        except Exception:
-            logger.warning("Outbound webhook delivery error for hook #%s", webhook_id, exc_info=True)
-            err_msg = "Delivery failed (network or connection error)"
-
-    stored_payload = _minimize_delivery_payload(envelope)
-    with pool.connection() as conn:
-        row = conn.execute(
-            "INSERT INTO outbound_webhook_deliveries "
-            "(webhook_id, event_type, payload, status_code, response_body, success, error_message) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s) "
-            "RETURNING id, webhook_id, event_type, payload, status_code, response_body, success, error_message, delivered_at",
-            (webhook_id, event_type, Jsonb(stored_payload), status_code, resp_text, success, err_msg),
-        ).fetchone()
-        conn.execute(
-            "DELETE FROM outbound_webhook_deliveries "
-            "WHERE webhook_id = %s AND id NOT IN ("
-            "  SELECT id FROM outbound_webhook_deliveries WHERE webhook_id = %s ORDER BY id DESC LIMIT %s"
-            ")",
-            (webhook_id, webhook_id, _MAX_DELIVERIES_PER_WEBHOOK),
-        )
-    return _row_to_delivery(row)
 
 
 def dispatch_webhook_event(event_type: str, data: dict, *, conn=None) -> None:
@@ -343,7 +223,7 @@ def list_webhooks(user: dict = Depends(require_admin)):
     return {
         "events": WEBHOOK_EVENTS,
         "webhooks": [_row_to_webhook(r) for r in hooks],
-        "recent_deliveries": [_row_to_delivery(r) for r in deliveries],
+        "recent_deliveries": [row_to_delivery(r) for r in deliveries],
     }
 
 
@@ -354,7 +234,7 @@ def create_webhook(
     _reauth: dict = Depends(require_recent_reauth),
 ):
     require_not_demo_mode("Creating webhooks")
-    url = _validate_target_url(body.target_url)
+    url = validate_target_url(body.target_url)
     secret = body.secret.strip() or f"whsec_{secrets.token_hex(16)}"
     events = _validate_webhook_events(body.events, default_wildcard=True)
     with pool.connection() as conn, conn.transaction():
@@ -384,7 +264,7 @@ def update_webhook(
     _reauth: dict = Depends(require_recent_reauth),
 ):
     require_not_demo_mode("Updating webhooks")
-    url = _validate_target_url(body.target_url) if body.target_url is not None else None
+    url = validate_target_url(body.target_url) if body.target_url is not None else None
     events_json = Jsonb(_validate_webhook_events(body.events, default_wildcard=False)) if body.events is not None else None
     with pool.connection() as conn:
         secret_sql = "secret = '', " if body.clear_secret else "secret = COALESCE(NULLIF(%s, ''), secret), "
@@ -453,6 +333,6 @@ def test_webhook(
         "tenant": get_current_tenant_slug() or "default",
         "data": {"webhook_id": row[0], "webhook_name": row[1], "message": "Test delivery from DocketHall"},
     }
-    delivery = _send_single_delivery(row[0], row[2], decrypt_secret(row[3]), "webhook.test", envelope)
+    delivery = send_delivery(row[0], row[2], decrypt_secret(row[3]), "webhook.test", envelope)
     record_audit(admin["username"], "integrations.webhook_test", "outbound_webhook", str(webhook_id), f"Tested webhook #{webhook_id} (success={delivery['success']})")
     return delivery

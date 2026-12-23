@@ -331,7 +331,7 @@ def test_parcel_with_surveys_needs_an_explicit_choice(admin_client, db, monkeypa
     assert db("SELECT COUNT(*) FROM property_surveys WHERE property_id = %s", (parcel["id"],)) == [(1,)]
 
     removed = []
-    monkeypatch.setattr("app.permits.parcels._remove_storage_objects", removed.extend)
+    monkeypatch.setattr("app.permits.parcels.remove_storage_objects", removed.extend)
     _ok(admin_client.delete(f"/api/permits/parcels/{parcel['id']}?delete_surveys=true"))
     assert removed == [key]
 

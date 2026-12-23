@@ -205,7 +205,7 @@ class UsersTests(unittest.TestCase):
         with (
             patch.object(my_account, "require_not_demo_mode"),
             patch.object(my_account, "pool", type("_P", (), {"connection": staticmethod(_ctx)})()),
-            patch.object(my_account, "_verify_recent_reauth_for_user", side_effect=HTTPException(status_code=403, detail="reauth")) as reauth_mock,
+            patch.object(my_account, "verify_recent_reauth_for_user", side_effect=HTTPException(status_code=403, detail="reauth")) as reauth_mock,
             self.assertRaises(HTTPException) as ctx,
         ):
             my_account.update_my_profile(my_account.ProfileUpdateIn(email="new@example.com"), req, user)
@@ -391,7 +391,7 @@ class UsersTests(unittest.TestCase):
             self.assertEqual(ctx.exception.detail, "Email address is already registered")
 
         with patch.object(my_account, "require_not_demo_mode"), patch.object(
-            my_account, "_verify_recent_reauth_for_user"
+            my_account, "verify_recent_reauth_for_user"
         ), patch.object(
             my_account.pool, "connection", side_effect=lambda: _fake_pool(_EmailDupConn(email_exc))
         ):
@@ -409,7 +409,7 @@ class UsersTests(unittest.TestCase):
 
         with (
             patch.object(auth_routes, "require_not_demo_mode"),
-            patch.object(auth_routes, "_platform_support_creds", return_value=("PlatformOps", "pw")),
+            patch.object(auth_routes, "platform_support_creds", return_value=("PlatformOps", "pw")),
             self.assertRaises(HTTPException) as ctx_ps,
         ):
             auth_routes.register(auth_routes.RegisterIn(username="platformops", password="Password123!"), resp)
@@ -424,7 +424,7 @@ class UsersTests(unittest.TestCase):
         fake_pool = type("_FakePool", (), {"connection": staticmethod(_fake_conn_ctx)})()
         with (
             patch.object(auth_routes, "require_not_demo_mode"),
-            patch.object(auth_routes, "_platform_support_creds", return_value=("", "")),
+            patch.object(auth_routes, "platform_support_creds", return_value=("", "")),
             patch.object(auth_routes, "pool", fake_pool),
             self.assertRaises(HTTPException) as ctx_dup,
         ):

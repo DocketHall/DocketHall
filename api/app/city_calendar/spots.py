@@ -28,6 +28,8 @@ from psycopg.errors import ExclusionViolation
 from ..civic_time import city_timezone, city_today
 from ..reserve_links import spot_order_page
 import json
+from .. import mail
+from .. import registry
 
 SPOT_SCHEMA = """
 CREATE EXTENSION IF NOT EXISTS btree_gist WITH SCHEMA public;
@@ -136,9 +138,8 @@ UNPAID_STATES = ("held", "awaiting_payment")
 
 def spot_sold_permit_types(conn) -> set[int]:
     """Permit types that are only issued by buying a spot on a map."""
-    from ..registry import is_feature_enabled
 
-    if not is_feature_enabled("reservations", "spot_reservations"):
+    if not registry.is_feature_enabled("reservations", "spot_reservations"):
         return set()
     table = conn.execute("SELECT to_regclass('spot_maps')").fetchone()
     if not table or not table[0]:
@@ -173,7 +174,6 @@ def expire_holds(conn) -> None:
 
 def _issue_permit(conn, booking_id: int, actor: str) -> None:
     """Issue the permit a map asks for. It expires when the booked period ends."""
-    from ..registry import is_module_enabled
 
     row = conn.execute(
         "SELECT m.permit_type_id, m.name, s.label, o.buyer_name, o.buyer_email, o.buyer_phone, "
@@ -183,7 +183,7 @@ def _issue_permit(conn, booking_id: int, actor: str) -> None:
         "JOIN spot_orders o ON o.id = b.order_id WHERE b.id = %s",
         (booking_id,),
     ).fetchone()
-    if not row or not row[0] or not is_module_enabled("permits"):
+    if not row or not row[0] or not registry.is_module_enabled("permits"):
         return
     ptype = conn.execute("SELECT id, name, kind FROM permit_types WHERE id = %s", (row[0],)).fetchone()
     if not ptype:
@@ -305,13 +305,12 @@ def order_email(conn, order_id: int) -> tuple[str, str, str]:
 
 def send_confirmation(order_id: int, *, conn) -> None:
     """Queue mail to the buyer and staff after an order is paid online, in the payment's transaction."""
-    from ..mail import send_direct_email, send_notification_email
 
     email, number, summary = order_email(conn, order_id)
     page = spot_order_page(conn, order_id)
     if not number:
         return
-    send_notification_email(
+    mail.send_notification_email(
         "calendar_reservation_requested",
         f"[DocketHall] Spot reservation paid: {number}",
         f"{summary}\nThe order is paid. Review its details and attachment.",
@@ -319,7 +318,7 @@ def send_confirmation(order_id: int, *, conn) -> None:
         conn=conn,
     )
     if email:
-        send_direct_email(
+        mail.send_direct_email(
             [email],
             f"[DocketHall] Your reservation is confirmed: {number}",
             f"{summary}\nReference number: {number}",

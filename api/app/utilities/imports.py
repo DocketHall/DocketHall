@@ -33,11 +33,11 @@ from ..auth.config import require_not_demo_mode
 from ..blog_utils import checked_email
 from ..csv_utils import safe_csv_writer
 from ..db import pool
-from ..payments import _BILL_COLS, _row_to_bill
+from ..payments import _BILL_COLS, row_to_bill
 from ..payments.schema import normalize_date
 from ..utility_balances import lock_utility_accounts
-from .common import _BAD_EMAIL, _SETTINGS_COLS, _require_utilities_staff, _row_to_settings
-from .rates import _late_fee_label, calculate_utility_charges
+from .common import _BAD_EMAIL, _SETTINGS_COLS, require_utilities_staff, row_to_settings
+from .rates import late_fee_label, calculate_utility_charges
 
 
 router = APIRouter()
@@ -67,7 +67,7 @@ _CSV_HEADERS = [
 
 
 @router.get("/csv-template")
-def download_utility_csv_template(_: dict = Depends(_require_utilities_staff)):
+def download_utility_csv_template(_: dict = Depends(require_utilities_staff)):
     buf = io.StringIO()
     writer = safe_csv_writer(buf)
     writer.writerow(_CSV_HEADERS)
@@ -242,7 +242,7 @@ def _imported_statement_meta(row: dict, checked: _ImportRow, settings: dict, bat
         "remit_to_address_line2": settings["remit_to_address_line2"],
         "promo_notice": settings["promo_notice"],
         "late_penalty_pct": settings["late_penalty_pct"],
-        "late_fee_label": _late_fee_label(settings),
+        "late_fee_label": late_fee_label(settings),
         "customer_name": customer_name,
         "mailing_address_line1": row.get("mailing_address_line1", ""),
         "mailing_address_line2": row.get("mailing_address_line2", ""),
@@ -296,7 +296,7 @@ def _save_imported_bill(conn, row: dict, checked: _ImportRow, settings: dict, ba
             username,
         ),
     ).fetchone()
-    bill = _row_to_bill(br, include_private=True)
+    bill = row_to_bill(br, include_private=True)
     conn.execute(
         "UPDATE municipal_bills SET payment_status = 'rolled_over', updated_at = now() "
         "WHERE bill_type = 'utility' AND UPPER(account_number) = UPPER(%s) "
@@ -355,7 +355,7 @@ def _save_utility_import(raw_bytes: bytes, username: str) -> dict:
     with pool.connection() as conn:
         conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
         sr = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
-        settings = _row_to_settings(sr)
+        settings = row_to_settings(sr)
         with conn.transaction():
             lock_utility_accounts(conn, account_numbers)
             for row_num, raw_row in enumerate(reader, start=2):
@@ -386,7 +386,7 @@ def _save_utility_import(raw_bytes: bytes, username: str) -> dict:
 @router.post("/import-csv", status_code=201)
 async def import_utility_csv(
     file: UploadFile = File(...),
-    user: dict = Depends(_require_utilities_staff),
+    user: dict = Depends(require_utilities_staff),
 ):
     require_not_demo_mode("Importing utility billing CSV")
     raw_bytes = await file.read(5 * 1024 * 1024 + 1)

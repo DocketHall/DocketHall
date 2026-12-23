@@ -21,7 +21,7 @@ from ..env import settings as env_settings
 from .. import external_search
 
 
-def _resolve_s3_endpoint_target(raw_endpoint: str, *, require_https: bool = False) -> tuple[str, str | None]:  # noqa: C901, PLR0912
+def resolve_s3_endpoint_target(raw_endpoint: str, *, require_https: bool = False) -> tuple[str, str | None]:  # noqa: C901, PLR0912
     s3_ep = (raw_endpoint or "").strip()
     if not s3_ep:
         return "", None

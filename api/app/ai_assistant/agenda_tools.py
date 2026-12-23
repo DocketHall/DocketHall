@@ -20,10 +20,10 @@ from datetime import date
 from psycopg import sql
 from fastapi import HTTPException
 
-from ..agendas.helpers import _require_minutes_editable, _require_agenda_not_finalized
+from ..agendas.helpers import require_minutes_editable, require_agenda_not_finalized
 from ..auth.roles import has_permission
 from .tool_helpers import (
-    _extract_search_terms,
+    extract_search_terms,
 )
 from ..untrusted_text import wrap_untrusted
 from ..tool_call import ToolCall, ToolHandler, ToolResult
@@ -121,7 +121,7 @@ def _add_agenda_item(call: ToolCall) -> ToolResult:
             "ok": False,
             "error": f"Agenda #{ag_id} ('{ag_exists[1]}') is finalized and cannot be modified.",
         }, None
-    _require_minutes_editable(conn, ag_id, user)
+    require_minutes_editable(conn, ag_id, user)
     title = str(args.get("title") or "").strip()
     section_name = str(args.get("section_name") or "New Business").strip()
     desc = str(args.get("description") or "").strip()
@@ -146,7 +146,7 @@ def _add_agenda_item(call: ToolCall) -> ToolResult:
         "VALUES (%s, %s, %s, %s, %s) RETURNING id",
         (ag_id, insert_pos, title, section_name, desc),
     ).fetchone()
-    helpers._touch_agenda(conn, ag_id)
+    helpers.touch_agenda(conn, ag_id)
     return (
         {"ok": True, "item_id": row[0], "agenda_id": ag_id, "title": title, "section_name": section_name},
         {"tool": name, "summary": f"Added item '{title}' to {ag_exists[1]}", "route": f"/app/agendas/{ag_id}"},
@@ -175,7 +175,7 @@ def _update_agenda_item(call: ToolCall) -> ToolResult:
             "ok": False,
             "error": f"Agenda #{ag_id} ('{ag_exists[1]}') is finalized and cannot be modified.",
         }, None
-    _require_minutes_editable(conn, ag_id, user)
+    require_minutes_editable(conn, ag_id, user)
     it_row = conn.execute(
         "SELECT id, title FROM agenda_items WHERE id = %s AND agenda_id = %s",
         (item_id, ag_id),
@@ -205,7 +205,7 @@ def _update_agenda_item(call: ToolCall) -> ToolResult:
         ),
         tuple(params),
     )
-    helpers._touch_agenda(conn, ag_id)
+    helpers.touch_agenda(conn, ag_id)
     new_title = str(args.get("title") or it_row[1]).strip()
     return (
         {"ok": True, "item_id": item_id, "agenda_id": ag_id, "title": new_title},
@@ -269,7 +269,7 @@ def _search_agendas(call: ToolCall) -> ToolResult:
     can_see_drafts = has_permission(user, "agendas.manage")
     vis_clause = sql.SQL("TRUE") if can_see_drafts else sql.SQL("(a.finalized_at IS NOT NULL OR STARTS_WITH(LOWER(a.status), 'finalized'))")
     min_vis_clause = sql.SQL("TRUE") if can_see_drafts else sql.SQL("COALESCE(a.minutes_status, 'draft') = 'approved'")
-    terms = _extract_search_terms(q) or [q]
+    terms = extract_search_terms(q) or [q]
     like_q = f"%{q}%"
     term_likes = [f"%{t}%" for t in terms]
     term_conds_a = sql.SQL(" AND ").join(
@@ -429,10 +429,10 @@ def _list_backlog_todos(call: ToolCall) -> ToolResult:
     )
 
 
-def _check_agenda_mutable(conn, agenda_id: int, user: dict) -> str | None:
+def check_agenda_mutable(conn, agenda_id: int, user: dict) -> str | None:
     try:
-        _require_agenda_not_finalized(conn, agenda_id, f"Agenda #{agenda_id} not found")
-        _require_minutes_editable(conn, agenda_id, user)
+        require_agenda_not_finalized(conn, agenda_id, f"Agenda #{agenda_id} not found")
+        require_minutes_editable(conn, agenda_id, user)
     except HTTPException as exc:
         return str(exc.detail)
     return None
@@ -446,7 +446,7 @@ def delete_agenda_item_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
     ag_id, item_id = int(args["agenda_id"]), int(args["item_id"])
     keys: list[str] = []
     with db.pool.connection() as conn, conn.transaction():
-        err = _check_agenda_mutable(conn, ag_id, user)
+        err = check_agenda_mutable(conn, ag_id, user)
         if err:
             return {"ok": False, "error": err}, None
         keys = [
@@ -462,8 +462,8 @@ def delete_agenda_item_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
         ).fetchone()
         if not row:
             return {"ok": False, "error": f"Item #{item_id} not found on agenda #{ag_id}"}, None
-        helpers._renumber_items(conn, ag_id)
-        helpers._touch_agenda(conn, ag_id)
+        helpers.renumber_items(conn, ag_id)
+        helpers.touch_agenda(conn, ag_id)
         if keys:
             still_referenced = {
                 r[0]
@@ -482,7 +482,7 @@ def delete_agenda_item_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
             conn=conn,
         )
     if keys:
-        schema._remove_storage_objects(keys)
+        schema.remove_storage_objects(keys)
     return (
         {"ok": True, "agenda_id": ag_id, "deleted_item_id": item_id},
         {"tool": "delete_agenda_item", "summary": f"Deleted item '{row[0]}' from agenda #{ag_id}", "route": f"/app/agendas/{ag_id}"},
@@ -499,7 +499,7 @@ def _merge_agenda_items(call: ToolCall) -> ToolResult:
     if auth_config.is_demo_mode():
         return {"ok": False, "error": "Merging agenda items is disabled in demo mode"}, None
     ag_id = int(args["agenda_id"])
-    err = _check_agenda_mutable(conn, ag_id, user)
+    err = check_agenda_mutable(conn, ag_id, user)
     if err:
         return {"ok": False, "error": err}, None
     keep_id = int(args["keep_item_id"])
@@ -528,8 +528,8 @@ def _merge_agenda_items(call: ToolCall) -> ToolResult:
         (keep_id, next_doc_pos, rem_id),
     )
     conn.execute("DELETE FROM agenda_items WHERE id = %s AND agenda_id = %s", (rem_id, ag_id))
-    helpers._renumber_items(conn, ag_id)
-    helpers._touch_agenda(conn, ag_id)
+    helpers.renumber_items(conn, ag_id)
+    helpers.touch_agenda(conn, ag_id)
     return (
         {"ok": True, "agenda_id": ag_id, "kept_item_id": keep_id, "removed_item_id": rem_id, "title": new_title},
         {"tool": name, "summary": f"Merged '{rem_row[1]}' into '{new_title}' on agenda #{ag_id}", "route": f"/app/agendas/{ag_id}"},

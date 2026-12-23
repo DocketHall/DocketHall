@@ -190,7 +190,7 @@ def test_sparse_spreadsheet_is_read_within_fixed_rows_and_columns(monkeypatch):
     scanned = []
     real = doc_renderers._row_cells
     monkeypatch.setattr(doc_renderers, "_row_cells", lambda row: scanned.append(len(row)) or real(row))
-    html = doc_renderers._render_xlsx_body_html(out.getvalue())
+    html = doc_renderers.render_xlsx_body_html(out.getvalue())
     assert "First" in html and "Far corner" not in html
     assert "Table truncated to first 1 rows" in html
     assert len(scanned) <= doc_renderers._MAX_SCANNED_ROWS + 2
@@ -200,11 +200,11 @@ def test_sparse_spreadsheet_is_read_within_fixed_rows_and_columns(monkeypatch):
 def test_long_text_attachments_are_shortened_with_a_note():
     limit = doc_renderers._MAX_TEXT_CHARS
     for text in ("word " * limit, "a\n\n" * limit, "a\n" * limit):
-        blocks = doc_renderers._text_blocks(text.encode())
+        blocks = doc_renderers.text_blocks(text.encode())
         assert blocks[-1] == doc_renderers._SHORTENED_NOTE
         assert sum(map(len, blocks)) <= limit + 200
         assert sum(len(b.splitlines()) for b in blocks) <= doc_renderers._MAX_TEXT_LINES + 1
-    assert doc_renderers._text_blocks(b"One\ntwo\n\n\nThree") == ["One\ntwo", "Three"]
+    assert doc_renderers.text_blocks(b"One\ntwo\n\n\nThree") == ["One\ntwo", "Three"]
 
 
 # ------------------------------------------------------------------ PDF renders

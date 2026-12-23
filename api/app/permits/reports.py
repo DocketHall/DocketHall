@@ -41,10 +41,10 @@ from ..registry import is_module_enabled
 MAX_PERMIT_DOC_BYTES = env_settings.max_permit_doc_bytes
 logger = logging.getLogger(__name__)
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
-from .fees import _with_quoted_fee, compute_permit_ledger_cents
+from .fees import with_quoted_fee, compute_permit_ledger_cents
 
 
-from .compliance import _build_operational_report
+from .compliance import build_operational_report
 from ..pdf.ua import data_table_html, esc, render_pdf_ua
 
 router = APIRouter()
@@ -54,14 +54,14 @@ router = APIRouter()
 def get_operational_report(user: dict = Depends(require_permission("permits.manage"))):
     can_ce = is_module_enabled("complaints") and has_permission(user, "complaints.manage")
     with pool.connection() as conn:
-        return _build_operational_report(conn, include_code_enforcement=can_ce)
+        return build_operational_report(conn, include_code_enforcement=can_ce)
 
 
 @router.get("/reports/summary.csv")
 def export_operational_report_csv(user: dict = Depends(require_permission("permits.manage"))):
     can_ce = is_module_enabled("complaints") and has_permission(user, "complaints.manage")
     with pool.connection() as conn:
-        rep = _build_operational_report(conn, include_code_enforcement=can_ce)
+        rep = build_operational_report(conn, include_code_enforcement=can_ce)
     buf = io.StringIO()
     w = safe_csv_writer(buf)
     w.writerow(["Category", "Metric", "Value"])
@@ -283,7 +283,7 @@ def _build_doli_report(conn, year: int, quarter: int | None = None) -> dict:  # 
 
         city_75 = round(city_fee * cfg["city_fee_split"], 2)
         plan_75 = round(plan_ck * cfg["plan_check_split"], 2)
-        ledger = compute_permit_ledger_cents(_with_quoted_fee(
+        ledger = compute_permit_ledger_cents(with_quoted_fee(
             [{"entry_type": e[0], "amount_cents": e[2], "status": e[4]} for e in entries], fee_amt, pay_st,
         ))
         # Staff can mark a permit paid without recording a payment entry.

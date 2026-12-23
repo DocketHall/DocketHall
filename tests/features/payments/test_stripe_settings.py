@@ -20,6 +20,7 @@ import urllib.error
 
 import pytest
 
+from app.payments import schema as payments_schema
 from tests.support.payments import ok, sql
 
 URL = "/api/payments/admin/stripe"
@@ -44,8 +45,8 @@ def test_changing_settings_needs_an_admin_who_recently_gave_their_password(admin
     change = {"external_payment_url": "https://pay.example"}
     assert applicant_client.put(URL, json=change).status_code == 403
     asked = []
-    real = auth_sessions._verify_recent_reauth_for_user
-    monkeypatch.setattr(auth_sessions, "_verify_recent_reauth_for_user", lambda *a, **k: asked.append(1) or real(*a, **k))
+    real = auth_sessions.verify_recent_reauth_for_user
+    monkeypatch.setattr(auth_sessions, "verify_recent_reauth_for_user", lambda *a, **k: asked.append(1) or real(*a, **k))
     ok(admin_client.put(URL, json=change))
     assert asked
 
@@ -56,9 +57,8 @@ def test_demo_sites_keep_their_settings(admin_client, monkeypatch):
 
 
 def test_keys_are_checked_with_stripe_stored_encrypted_and_never_shown(admin_client, monkeypatch):
-    from app import payments
 
-    monkeypatch.setattr(payments, "_stripe_request", lambda *_a, **_k: {"id": "acct_1"})
+    monkeypatch.setattr(payments_schema, "stripe_request", lambda *_a, **_k: {"id": "acct_1"})
     res = admin_client.put(URL, json={"secret_key": "sk_live_SECRET1", "webhook_secret": "whsec_SECRET2", "enabled": True})
     assert ok(res)["enabled"] is True
     assert "Live mode: acct_1" in res.text

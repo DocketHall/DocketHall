@@ -19,7 +19,6 @@ from __future__ import annotations
 from contextlib import contextmanager, suppress
 import json
 import logging
-import sys
 import threading
 from typing import Any
 import urllib.error
@@ -64,9 +63,9 @@ _MODEL_RATES_PER_M: dict[str, tuple[float, float]] = {
 }
 
 
-def _is_muse_model(model: str) -> bool:
+def is_muse_model(model: str) -> bool:
     return (model or "").strip().startswith("muse-")
-def _default_daily_limit_usd() -> float:
+def default_daily_limit_usd() -> float:
     raw = env_settings.ai_daily_spend_limit_usd.strip()
     if raw:
         try:
@@ -76,16 +75,16 @@ def _default_daily_limit_usd() -> float:
     return DEFAULT_DAILY_SPEND_LIMIT_USD
 
 
-def _parse_daily_limit(cfg: dict) -> float:
+def parse_daily_limit(cfg: dict) -> float:
     if isinstance(cfg, dict) and "daily_spend_limit_usd" in cfg and cfg["daily_spend_limit_usd"] is not None:
         try:
             return max(0.0, float(cfg["daily_spend_limit_usd"]))
         except (TypeError, ValueError):
             pass
-    return _default_daily_limit_usd()
+    return default_daily_limit_usd()
 
 
-def _load_provider_keys() -> tuple[str, str, str, str, str, float]:
+def load_provider_keys() -> tuple[str, str, str, str, str, float]:
     """Return (gemini_key, gemini_source, meta_key, meta_source, model, daily_spend_limit_usd)."""
     with pool.connection() as conn:
         rows = conn.execute(
@@ -95,7 +94,7 @@ def _load_provider_keys() -> tuple[str, str, str, str, str, float]:
     g_row = by_prov.get("gemini_ai")
     m_row = by_prov.get("meta_ai")
     cfg = g_row[3] if g_row and isinstance(g_row[3], dict) else {}
-    limit = _parse_daily_limit(cfg)
+    limit = parse_daily_limit(cfg)
     demo = is_demo_mode()
 
     env_gemini_key = read_env_or_file("GEMINI_API_KEY")
@@ -121,7 +120,7 @@ def _load_provider_keys() -> tuple[str, str, str, str, str, float]:
         raw_model = (cfg.get("model") or env_settings.gemini_model or DEFAULT_GEMINI_MODEL).strip()
         if raw_model in _ALLOWED_MODELS:
             model = raw_model
-        elif _is_muse_model(raw_model):
+        elif is_muse_model(raw_model):
             model = DEFAULT_MUSE_MODEL
         else:
             model = DEFAULT_GEMINI_MODEL
@@ -129,21 +128,21 @@ def _load_provider_keys() -> tuple[str, str, str, str, str, float]:
     return gemini_key, gemini_source, meta_key, meta_source, model, limit
 
 
-def _load_gemini_settings() -> tuple[str, str, str, float]:
+def load_gemini_settings() -> tuple[str, str, str, float]:
     """Return (active_api_key, model, active_source, daily_spend_limit_usd)."""
-    g_key, g_src, m_key, m_src, model, limit = _load_provider_keys()
-    if _is_muse_model(model):
+    g_key, g_src, m_key, m_src, model, limit = load_provider_keys()
+    if is_muse_model(model):
         return m_key, model, m_src, limit
     return g_key, model, g_src, limit
 
 
-def _load_gemini_config() -> tuple[str, str, str]:
+def load_gemini_config() -> tuple[str, str, str]:
     """Return (api_key, model, source)."""
-    key, model, source, _ = _load_gemini_settings()
+    key, model, source, _ = load_gemini_settings()
     return key, model, source
 
 
-def _load_external_search_urls() -> list[str]:
+def load_external_search_urls() -> list[str]:
     """Return configured external website URLs from Gemini AI integration config."""
     with pool.connection() as conn:
         row = conn.execute(
@@ -156,12 +155,12 @@ def _load_external_search_urls() -> list[str]:
     return [str(u).strip() for u in raw if str(u or "").strip()]
 
 
-def _estimate_call_cost_usd(model: str, prompt_tokens: int, output_tokens: int) -> float:
+def estimate_call_cost_usd(model: str, prompt_tokens: int, output_tokens: int) -> float:
     in_rate, out_rate = _MODEL_RATES_PER_M.get(model, (0.30, 2.50))
     return (max(0, prompt_tokens) * in_rate + max(0, output_tokens) * out_rate) / 1_000_000.0
 
 
-def _ensure_ai_daily_usage_table(conn) -> None:
+def ensure_ai_daily_usage_table(conn) -> None:
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS ai_daily_usage (
@@ -176,10 +175,10 @@ def _ensure_ai_daily_usage_table(conn) -> None:
     )
 
 
-def _get_today_usage() -> tuple[float, int]:
+def get_today_usage() -> tuple[float, int]:
     """Return (estimated_cost_usd, request_count) for today (UTC)."""
     with pool.connection() as conn:
-        _ensure_ai_daily_usage_table(conn)
+        ensure_ai_daily_usage_table(conn)
         row = conn.execute(
             "SELECT estimated_cost_usd, request_count FROM ai_daily_usage WHERE usage_date = CURRENT_DATE"
         ).fetchone()
@@ -188,10 +187,10 @@ def _get_today_usage() -> tuple[float, int]:
     return float(row[0] or 0.0), int(row[1] or 0)
 
 
-def _record_token_usage(model: str, p_tok: int, c_tok: int, min_cost_usd: float = 0.0) -> None:
-    cost = max(min_cost_usd, _estimate_call_cost_usd(model, p_tok, c_tok))
+def record_token_usage(model: str, p_tok: int, c_tok: int, min_cost_usd: float = 0.0) -> None:
+    cost = max(min_cost_usd, estimate_call_cost_usd(model, p_tok, c_tok))
     with pool.connection() as conn:
-        _ensure_ai_daily_usage_table(conn)
+        ensure_ai_daily_usage_table(conn)
         conn.execute(
             "INSERT INTO ai_daily_usage (usage_date, prompt_tokens, output_tokens, request_count, estimated_cost_usd, updated_at) "
             "VALUES (CURRENT_DATE, %s, %s, 1, %s, now()) "
@@ -227,11 +226,11 @@ class _UsageMeter:
             self.tokens = (int(usage.get("prompt_tokens") or 0), int(usage.get("completion_tokens") or 0))
 
 
-def _record_gemini_usage(model: str, resp: dict) -> None:
+def record_gemini_usage(model: str, resp: dict) -> None:
     meter = _UsageMeter()
     meter.note_gemini(resp)
     if meter.tokens is not None:
-        _record_token_usage(model, *meter.tokens)
+        record_token_usage(model, *meter.tokens)
 
 
 @contextmanager
@@ -249,7 +248,7 @@ def _metered_call(model: str):
         if not meter.refused:
             p_tok, c_tok = meter.tokens or (0, 0)
             complete = meter.finished and meter.tokens is not None
-            _record_token_usage(model, p_tok, c_tok, 0.0 if complete else _estimate_reserve_usd(model))
+            record_token_usage(model, p_tok, c_tok, 0.0 if complete else _estimate_reserve_usd(model))
 
 
 _BUDGET_LOCK = threading.Lock()
@@ -267,11 +266,11 @@ def _inflight_tenant_key() -> str:
     return (tenancy.get_current_tenant_slug() or "default").strip().lower() or "default"
 
 
-def _enforce_daily_budget() -> None:
-    _, _, _, limit = _load_gemini_settings()
+def enforce_daily_budget() -> None:
+    _, _, _, limit = load_gemini_settings()
     if limit <= 0:
         return
-    spent, _ = _get_today_usage()
+    spent, _ = get_today_usage()
     tkey = _inflight_tenant_key()
     with _BUDGET_LOCK:
         effective = spent + _INFLIGHT_RESERVED_USD.get(tkey, 0.0)
@@ -287,11 +286,11 @@ def _reserve_daily_budget(enforce: bool):
     if not enforce:
         yield
         return
-    _, model, _, limit = _load_gemini_settings()
+    _, model, _, limit = load_gemini_settings()
     if limit <= 0:
         yield
         return
-    spent, _ = _get_today_usage()
+    spent, _ = get_today_usage()
     tkey = _inflight_tenant_key()
     reserved = 0.0
     reserve_amt = _estimate_reserve_usd(model)
@@ -316,10 +315,10 @@ def _reserve_daily_budget(enforce: bool):
                     _INFLIGHT_RESERVED_USD[tkey] = rem
 
 
-def _lowercase_schema_types(schema: Any) -> Any:
+def lowercase_schema_types(schema: Any) -> Any:
     """Convert Gemini-style uppercase JSON schema types (OBJECT, STRING) to standard lowercase."""
     if isinstance(schema, list):
-        return [_lowercase_schema_types(x) for x in schema]
+        return [lowercase_schema_types(x) for x in schema]
     if not isinstance(schema, dict):
         return schema
     out: dict[str, Any] = {}
@@ -327,11 +326,11 @@ def _lowercase_schema_types(schema: Any) -> Any:
         if k == "type" and isinstance(v, str):
             out[k] = v.lower()
         else:
-            out[k] = _lowercase_schema_types(v)
+            out[k] = lowercase_schema_types(v)
     return out
 
 
-def _gemini_payload_to_openai(model: str, payload: dict) -> dict:  # noqa: C901, PLR0912
+def gemini_payload_to_openai(model: str, payload: dict) -> dict:  # noqa: C901, PLR0912
     messages: list[dict[str, Any]] = []
     sys_parts = ((payload.get("systemInstruction") or {}).get("parts") or [])
     sys_text = "\n".join(str(p.get("text") or "") for p in sys_parts if isinstance(p, dict) and p.get("text")).strip()
@@ -382,7 +381,7 @@ def _gemini_payload_to_openai(model: str, payload: dict) -> dict:  # noqa: C901,
                 "function": {
                     "name": fd.get("name"),
                     "description": fd.get("description") or "",
-                    "parameters": _lowercase_schema_types(fd.get("parameters") or {"type": "object", "properties": {}}),
+                    "parameters": lowercase_schema_types(fd.get("parameters") or {"type": "object", "properties": {}}),
                 },
             })
     fc_mode = ((payload.get("toolConfig") or {}).get("functionCallingConfig") or {}).get("mode")
@@ -391,7 +390,7 @@ def _gemini_payload_to_openai(model: str, payload: dict) -> dict:  # noqa: C901,
     return oa_payload
 
 
-def _openai_response_to_gemini(data: dict) -> dict:
+def openai_response_to_gemini(data: dict) -> dict:
     choices = data.get("choices") or []
     if not choices:
         return {"candidates": []}
@@ -421,8 +420,8 @@ def _open_provider(req: urllib.request.Request, meter: _UsageMeter):
         raise
 
 
-def _call_meta(api_key: str, model: str, payload: dict) -> dict:
-    oa_payload = _gemini_payload_to_openai(model, payload)
+def call_meta(api_key: str, model: str, payload: dict) -> dict:
+    oa_payload = gemini_payload_to_openai(model, payload)
     req = urllib.request.Request(
         META_AI_API_URL,
         data=json.dumps(oa_payload).encode("utf-8"),
@@ -437,7 +436,7 @@ def _call_meta(api_key: str, model: str, payload: dict) -> dict:
             data = json.loads(body_bytes.decode("utf-8"))
             meter.note_openai(data)
             meter.finished = True
-            return _openai_response_to_gemini(data)
+            return openai_response_to_gemini(data)
     except urllib.error.HTTPError as exc:
         raw = exc.read(_MAX_UPSTREAM_ERR_BYTES).decode("utf-8", errors="replace")
         try:
@@ -451,16 +450,14 @@ def _call_meta(api_key: str, model: str, payload: dict) -> dict:
         raise HTTPException(status_code=502, detail="AI provider request failed") from exc
 
 
-def _call_gemini(api_key: str, model: str, payload: dict, *, enforce_budget: bool = True) -> dict:
+def call_gemini(api_key: str, model: str, payload: dict, *, enforce_budget: bool = True) -> dict:
     with _reserve_daily_budget(enforce_budget):
         return _call_gemini_inner(api_key, model, payload)
 
 
 def _call_gemini_inner(api_key: str, model: str, payload: dict) -> dict:
-    if _is_muse_model(model):
-        pkg = sys.modules.get(__package__)
-        call_meta_fn = getattr(pkg, "_call_meta", _call_meta) if pkg else _call_meta
-        return call_meta_fn(api_key, model, payload)
+    if is_muse_model(model):
+        return call_meta(api_key, model, payload)
     safe_model = urllib.parse.quote(model, safe=".-")
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{safe_model}:generateContent"
     req = urllib.request.Request(
@@ -537,7 +534,7 @@ def _iter_sse_json(resp):  # noqa: C901, PLR0912
 
 def _stream_meta(api_key: str, model: str, payload: dict):  # noqa: C901, PLR0912
     """Stream OpenAI-compatible Meta Muse chat completions, yielding text deltas and final Gemini-shaped response."""
-    oa_payload = _gemini_payload_to_openai(model, payload)
+    oa_payload = gemini_payload_to_openai(model, payload)
     oa_payload["stream"] = True
     oa_payload["stream_options"] = {"include_usage": True}
     req = urllib.request.Request(
@@ -597,14 +594,14 @@ def _stream_meta(api_key: str, model: str, payload: dict):  # noqa: C901, PLR091
     yield {"type": "response", "data": {"candidates": [{"content": {"parts": parts}}]}}
 
 
-def _stream_gemini_or_meta(api_key: str, model: str, payload: dict, *, enforce_budget: bool = True):
+def stream_gemini_or_meta(api_key: str, model: str, payload: dict, *, enforce_budget: bool = True):
     """Stream text deltas from Gemini or Meta Muse and yield the final Gemini-shaped response."""
     with _reserve_daily_budget(enforce_budget):
         yield from _stream_gemini_or_meta_inner(api_key, model, payload)
 
 
 def _stream_gemini_or_meta_inner(api_key: str, model: str, payload: dict):  # noqa: C901
-    if _is_muse_model(model):
+    if is_muse_model(model):
         yield from _stream_meta(api_key, model, payload)
         return
     safe_model = urllib.parse.quote(model, safe=".-")
@@ -661,24 +658,24 @@ __all__ = [
     "META_AI_API_URL",
     "_ALLOWED_MODELS",
     "_MODEL_RATES_PER_M",
-    "_call_gemini",
-    "_call_meta",
-    "_stream_gemini_or_meta",
+    "call_gemini",
+    "call_meta",
+    "stream_gemini_or_meta",
     "_stream_meta",
-    "_default_daily_limit_usd",
-    "_enforce_daily_budget",
-    "_ensure_ai_daily_usage_table",
-    "_estimate_call_cost_usd",
-    "_gemini_payload_to_openai",
-    "_get_today_usage",
-    "_is_muse_model",
-    "_load_external_search_urls",
-    "_load_gemini_config",
-    "_load_gemini_settings",
-    "_load_provider_keys",
-    "_lowercase_schema_types",
-    "_openai_response_to_gemini",
-    "_parse_daily_limit",
-    "_record_gemini_usage",
-    "_record_token_usage",
+    "default_daily_limit_usd",
+    "enforce_daily_budget",
+    "ensure_ai_daily_usage_table",
+    "estimate_call_cost_usd",
+    "gemini_payload_to_openai",
+    "get_today_usage",
+    "is_muse_model",
+    "load_external_search_urls",
+    "load_gemini_config",
+    "load_gemini_settings",
+    "load_provider_keys",
+    "lowercase_schema_types",
+    "openai_response_to_gemini",
+    "parse_daily_limit",
+    "record_gemini_usage",
+    "record_token_usage",
 ]

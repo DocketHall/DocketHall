@@ -104,7 +104,7 @@ _ENGLISH_WORD_RE = re.compile(r"\b[A-Za-z]{3,25}\b")
 
 
 
-def _smart_title(text: str) -> str:
+def smart_title(text: str) -> str:
     clean = re.sub(r"\s+", " ", (text or "").strip())
     if not clean:
         return ""
@@ -314,6 +314,7 @@ def tesseract_language(tag: str) -> str:
 
 def _erase_ruling_lines(png_path: str) -> None:
     """Whiten long straight rules: tesseract drops whole table rows that are boxed in by them."""
+    # Imported here: slow to load.
     try:
         from PIL import Image
 
@@ -728,6 +729,7 @@ def _read_with_pymupdf(out: _Extraction, fitz_mod, raw_bytes: bytes, **ocr_optio
 
 def _read_with_pypdf(out: _Extraction, raw_bytes: bytes) -> None:
     """Text only, for a host without PyMuPDF."""
+    # Imported here: slow to load.
     from pypdf import PdfReader
 
     reader = PdfReader(io.BytesIO(raw_bytes))
@@ -757,6 +759,7 @@ def extract_pdf_document(
     out = _Extraction()
 
     fitz_mod = None
+    # Imported here: slow to load.
     try:
         import pymupdf as _fitz  # PyMuPDF
         fitz_mod = _fitz
@@ -999,7 +1002,7 @@ def count_subsections(body: str) -> int:
     return cnt
 
 
-def _chapter_prefix_for_section(sec_num: str) -> str:
+def chapter_prefix_for_section(sec_num: str) -> str:
     clean = (sec_num or "").strip()
     if "-" in clean and clean.split("-", 1)[0].isdigit():
         return f"Ch. {clean.split('-', 1)[0]}"
@@ -1038,7 +1041,7 @@ def infer_section_info_from_filename(filename: str) -> dict[str, str]:
         sec_num = m.group(1).upper() if m.group(1)[-1:].isalpha() else m.group(1)
         title = _humanize_slug(m.group(2))
         return {
-            "chapter_prefix": _chapter_prefix_for_section(sec_num),
+            "chapter_prefix": chapter_prefix_for_section(sec_num),
             "chapter_title": "",
             "section_number": sec_num,
             "title": title,
@@ -1058,7 +1061,7 @@ def infer_section_info_from_filename(filename: str) -> dict[str, str]:
     if m:
         sec_num = m.group(1)
         return {
-            "chapter_prefix": _chapter_prefix_for_section(sec_num),
+            "chapter_prefix": chapter_prefix_for_section(sec_num),
             "chapter_title": "",
             "section_number": sec_num,
             "title": "",

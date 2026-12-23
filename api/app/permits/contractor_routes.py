@@ -27,7 +27,7 @@ from psycopg.errors import UniqueViolation
 from ..env import settings as env_settings
 from ..dates import parse_optional_date
 from ..civic_time import city_today
-from ..agendas import _bucket, _remove_storage_objects, _storage
+from ..agendas import document_bucket, remove_storage_objects, document_storage
 from ..audit import record_audit
 from ..auth.roles import has_permission
 from ..auth.config import require_not_demo_mode
@@ -45,10 +45,10 @@ from .models import (
 )
 from .contractors import (
     _CONTRACTOR_COLS,
-    _attach_contractor_documents,
-    _check_contractor_compliance,
-    _row_to_contractor,
-    _sync_contractor_active_coi,
+    attach_contractor_documents,
+    check_contractor_compliance,
+    row_to_contractor,
+    sync_contractor_active_coi,
 )
 from .. import rate_limit, storage, tenancy
 
@@ -64,7 +64,7 @@ def check_contractor_license(
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     with pool.connection() as conn:
-        return _check_contractor_compliance(
+        return check_contractor_compliance(
             conn,
             license,
             contractor_id=contractor_id,
@@ -91,8 +91,8 @@ def list_contractors(
             (st, st, ql, ql, ql, ql, ql),
         ).fetchall()
         today = city_today(conn)
-        items = [_row_to_contractor(r, today) for r in rows]
-        _attach_contractor_documents(conn, items)
+        items = [row_to_contractor(r, today) for r in rows]
+        attach_contractor_documents(conn, items)
     return items
 
 
@@ -116,7 +116,7 @@ def list_registered_contractors(
     today = city_today()
     out = []
     for r in rows:
-        c = _row_to_contractor(r, today)
+        c = row_to_contractor(r, today)
         out.append({
             "id": c["id"],
             "license_number": c["license_number"],
@@ -163,10 +163,10 @@ def get_my_contractor_profile(user: dict = Depends(require_permission("permits.s
         row = _find_user_contractor_row(conn, user)
         if not row:
             return {"contractor": None}
-        c = _row_to_contractor(row, city_today(conn))
+        c = row_to_contractor(row, city_today(conn))
         if not has_permission(user, "permits.manage"):
             c["notes"] = ""
-        _attach_contractor_documents(conn, [c])
+        attach_contractor_documents(conn, [c])
         return {"contractor": c}
 
 
@@ -216,8 +216,8 @@ def self_register_contractor(
             ).fetchone()
         except UniqueViolation as exc:
             raise HTTPException(status_code=409, detail=f"Contractor license '{lic}' is already registered") from exc
-        c = _row_to_contractor(row, city_today(conn))
-        _attach_contractor_documents(conn, [c])
+        c = row_to_contractor(row, city_today(conn))
+        attach_contractor_documents(conn, [c])
         record_audit(user["username"], "permits.contractor_self_register", "contractor_licenses", str(c["id"]), f"{lic} ({biz})", conn=conn)
         send_notification_email(
             "permits_submitted",
@@ -307,10 +307,10 @@ def update_my_contractor_profile(
             if "unique" in str(exc).lower():
                 raise HTTPException(status_code=409, detail="That license number is already registered") from exc
             raise
-        c = _row_to_contractor(row, city_today(conn))
+        c = row_to_contractor(row, city_today(conn))
         if not has_permission(user, "permits.manage"):
             c["notes"] = ""
-        _attach_contractor_documents(conn, [c])
+        attach_contractor_documents(conn, [c])
         record_audit(user["username"], "permits.contractor_self_update", "contractor_licenses", str(c["id"]), f"{c['license_number']} (status={next_status})", conn=conn)
         if compliance_changed:
             can_email = True
@@ -477,7 +477,7 @@ def create_contractor(body: ContractorIn, user: dict = Depends(require_permissio
         except UniqueViolation as exc:
             raise HTTPException(status_code=409, detail=f"License number {lic} already exists") from exc
     record_audit(user["username"], "permits.contractor_create", "contractor_licenses", str(row[0]), f"{lic} ({biz})")
-    return _row_to_contractor(row, city_today())
+    return row_to_contractor(row, city_today())
 
 
 @router.patch("/contractors/{contractor_id}")
@@ -541,7 +541,7 @@ def update_contractor(
         except UniqueViolation:
             raise HTTPException(status_code=409, detail="Contractor license number already exists") from None
         record_audit(user["username"], "permits.contractor_update", "contractor_licenses", str(contractor_id), f"Updated contractor #{contractor_id}", conn=conn)
-    return _row_to_contractor(row, city_today())
+    return row_to_contractor(row, city_today())
 
 
 @router.delete("/contractors/{contractor_id}")
@@ -569,7 +569,7 @@ def delete_contractor(contractor_id: int, user: dict = Depends(require_permissio
         if not row:
             raise HTTPException(status_code=404, detail="Contractor license not found")
     if keys:
-        _remove_storage_objects(keys)
+        remove_storage_objects(keys)
     record_audit(user["username"], "permits.contractor_delete", "contractor_licenses", str(contractor_id), f"Deleted {row[1]} ({row[2]})")
     return {"deleted": True, "id": contractor_id}
 
@@ -602,8 +602,8 @@ async def _store_contractor_coi_doc(  # noqa: C901
             if not exists:
                 raise HTTPException(status_code=404, detail="Contractor license not found")
 
-        client = _storage()
-        with staged_object(client, _bucket(), obj_key, io.BytesIO(data), length=len(data), content_type=ctype):  # noqa: SIM117
+        client = document_storage()
+        with staged_object(client, document_bucket(), obj_key, io.BytesIO(data), length=len(data), content_type=ctype):  # noqa: SIM117
             with pool.connection() as conn, conn.transaction():
                 locked = conn.execute(
                     "SELECT status FROM contractor_licenses WHERE id = %s FOR UPDATE",
@@ -644,7 +644,7 @@ async def _store_contractor_coi_doc(  # noqa: C901
                     "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, FALSE)",
                     (contractor_id, doc_category, orig_name, orig_name, ctype, len(data), obj_key, user["username"], next_round),
                 )
-                _sync_contractor_active_coi(conn, contractor_id)
+                sync_contractor_active_coi(conn, contractor_id)
                 if set_pending_status:
                     row = conn.execute(
                         sql.SQL(
@@ -658,8 +658,8 @@ async def _store_contractor_coi_doc(  # noqa: C901
                         sql.SQL("SELECT {} FROM contractor_licenses WHERE id = %s").format(sql.SQL(_CONTRACTOR_COLS)),
                         (contractor_id,),
                     ).fetchone()
-                c = _row_to_contractor(row, city_today(conn))
-                _attach_contractor_documents(conn, [c])
+                c = row_to_contractor(row, city_today(conn))
+                attach_contractor_documents(conn, [c])
                 record_audit(user["username"], "permits.contractor_coi_upload", "contractor_licenses", str(contractor_id), f"Contractor #{contractor_id}: {orig_name} (v{next_round})", conn=conn)
         return c
 
@@ -706,7 +706,7 @@ def download_contractor_document(
         ).fetchone()
     if not row or not row[2]:
         raise HTTPException(status_code=404, detail="Contractor document not found")
-    obj = get_object_or_404(_bucket(), row[2], detail="Document file not found in storage")
+    obj = get_object_or_404(document_bucket(), row[2], detail="Document file not found in storage")
     try:
         content = storage.read_object_limited(obj, 50 * 1024 * 1024, detail="Document exceeds size limit")
     finally:
@@ -741,13 +741,13 @@ def toggle_contractor_document_superseded(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Contractor document not found")
-        _sync_contractor_active_coi(conn, contractor_id)
+        sync_contractor_active_coi(conn, contractor_id)
         crow = conn.execute(
             sql.SQL("SELECT {} FROM contractor_licenses WHERE id = %s").format(sql.SQL(_CONTRACTOR_COLS)),
             (contractor_id,),
         ).fetchone()
-        c = _row_to_contractor(crow, city_today(conn))
-        _attach_contractor_documents(conn, [c])
+        c = row_to_contractor(crow, city_today(conn))
+        attach_contractor_documents(conn, [c])
         record_audit(user["username"], "permits.contractor_coi_supersede", "contractor_licenses", str(contractor_id), f"Contractor #{contractor_id} {row[1]} -> superseded={row[2]}", conn=conn)
     return c
 
@@ -768,15 +768,15 @@ def delete_contractor_document(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Contractor document not found")
-        _sync_contractor_active_coi(conn, contractor_id)
+        sync_contractor_active_coi(conn, contractor_id)
         crow = conn.execute(
             sql.SQL("SELECT {} FROM contractor_licenses WHERE id = %s").format(sql.SQL(_CONTRACTOR_COLS)),
             (contractor_id,),
         ).fetchone()
-        c = _row_to_contractor(crow, city_today(conn))
-        _attach_contractor_documents(conn, [c])
+        c = row_to_contractor(crow, city_today(conn))
+        attach_contractor_documents(conn, [c])
     if row[0]:
-        _remove_storage_objects([row[0]])
+        remove_storage_objects([row[0]])
     record_audit(user["username"], "permits.contractor_coi_delete", "contractor_licenses", str(contractor_id), f"Deleted {row[1]} from contractor #{contractor_id}")
     return c
 
@@ -793,7 +793,7 @@ def download_contractor_coi(
         ).fetchone()
     if not row or not row[2]:
         raise HTTPException(status_code=404, detail="Certificate of Insurance not on file for this contractor")
-    obj = get_object_or_404(_bucket(), row[2], detail="COI file not found in storage")
+    obj = get_object_or_404(document_bucket(), row[2], detail="COI file not found in storage")
     try:
         content = storage.read_object_limited(obj, 50 * 1024 * 1024, detail="COI file exceeds size limit")
     finally:
@@ -844,9 +844,9 @@ def delete_contractor_coi(
             ).format(sql.SQL(_CONTRACTOR_COLS)),
             (contractor_id,),
         ).fetchone()
-        c = _row_to_contractor(row, city_today(conn))
-        _attach_contractor_documents(conn, [c])
+        c = row_to_contractor(row, city_today(conn))
+        attach_contractor_documents(conn, [c])
         record_audit(user["username"], "permits.contractor_coi_delete", "contractor_licenses", str(contractor_id), f"Removed COI for contractor #{contractor_id}", conn=conn)
     if old_key:
-        _remove_storage_objects([old_key])
+        remove_storage_objects([old_key])
     return c

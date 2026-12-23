@@ -18,6 +18,7 @@
 
 import pytest
 
+from app.ai_assistant import routes as ai_routes
 from tests.support.payments import sql
 from tests.support.platform import nothing_leaves_this_computer, outside_calls_blocked  # noqa: F401
 
@@ -26,14 +27,13 @@ SECRET = "refused by 10.0.0.7 with key sk-12345"
 
 @pytest.fixture()
 def failing_provider(monkeypatch, api_client):
-    from app import ai_assistant
 
     def fail(*_args, **_kwargs):
         raise RuntimeError(SECRET)
 
     monkeypatch.setenv("GEMINI_API_KEY", "key")
-    monkeypatch.setattr(ai_assistant, "_call_gemini", fail)
-    monkeypatch.setattr(ai_assistant, "_stream_gemini_or_meta", fail, raising=False)
+    monkeypatch.setattr(ai_routes, "call_gemini", fail)
+    monkeypatch.setattr(ai_routes, "stream_gemini_or_meta", fail)
 
 
 def test_the_assistant(failing_provider, admin_client):

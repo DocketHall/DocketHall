@@ -29,7 +29,7 @@ from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_permission
 from ..db import pool
-from .public import WorkOrderIn, _create_work_order_row
+from .public import WorkOrderIn, create_work_order_row
 
 router = APIRouter()
 
@@ -303,7 +303,7 @@ def generate_due_pm_work_orders(user: dict = Depends(require_permission("complai
             "FOR UPDATE OF a SKIP LOCKED"
         ).fetchall()
         for aid, tag, name, cat, loc, due_dt in due_rows:
-            wo = _create_work_order_row(
+            wo = create_work_order_row(
                 conn,
                 WorkOrderIn(
                     category=cat or "Preventive Maintenance",

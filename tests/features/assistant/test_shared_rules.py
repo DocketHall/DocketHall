@@ -29,7 +29,7 @@ def run(admin_client):
     me = admin_client.get("/api/me").json()
 
     def call(name, **args):
-        return ai_assistant._execute_tool(name, args, me)
+        return ai_assistant.execute_tool(name, args, me)
 
     return call
 
@@ -97,11 +97,11 @@ def test_refused_requests_are_reported_as_errors(run):
 
 
 def test_confirmation_lists_every_value_that_will_be_saved():
-    from app.ai_assistant.routes import _describe_proposed_action
+    from app.ai_assistant.routes import describe_proposed_action
 
-    text = _describe_proposed_action("update_user_role", {"username": "pat", "role": "admin"})
+    text = describe_proposed_action("update_user_role", {"username": "pat", "role": "admin"})
     assert "username: pat" in text and "role: admin" in text
-    text = _describe_proposed_action("create_notice", {"title": "Water", "body": "z" * 900, "is_public": False})
+    text = describe_proposed_action("create_notice", {"title": "Water", "body": "z" * 900, "is_public": False})
     assert "is public: no" in text and "z" * 900 in text
 
 

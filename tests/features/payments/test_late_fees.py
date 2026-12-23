@@ -195,7 +195,7 @@ def test_flat_plus_percentage_late_fee_is_kept_and_charged(admin_client):
 
 
 def test_late_fee_label_describes_the_city_rule():
-    assert utility_rates._late_fee_label({"late_fee_mode": "both", "late_fee_flat": 15, "late_penalty_pct": 10}) == (
+    assert utility_rates.late_fee_label({"late_fee_mode": "both", "late_fee_flat": 15, "late_penalty_pct": 10}) == (
         "$15.00 + 10% late payment penalty"
     )
 
@@ -212,7 +212,7 @@ class LateFeesTests(unittest.TestCase):
                 raise AssertionError("DB must not be queried when allowed_bill_types is None")
 
         with self.assertRaises(ValueError):
-            late_fees._apply_late_fees_impl(_BoomConn(), flat_cents=500, pct=0.0, allowed_bill_types=None)
+            late_fees.apply_late_fees_impl(_BoomConn(), flat_cents=500, pct=0.0, allowed_bill_types=None)
 
         executed: list[tuple[str, tuple]] = []
 
@@ -271,7 +271,7 @@ class LateFeesTests(unittest.TestCase):
         email_mock = MagicMock()
         deferred_emails: list[tuple[str, str, str]] = []
         with patch("app.mail.send_direct_email", email_mock):
-            applied, emailed = late_fees._apply_late_fees_impl(
+            applied, emailed = late_fees.apply_late_fees_impl(
                 _LateFeeRaceConn(),
                 flat_cents=1000,
                 pct=0.0,
@@ -321,10 +321,10 @@ class LateFeesTests(unittest.TestCase):
             patch.object(utility_billing.pool, "connection", side_effect=_fake_pool),
             patch.object(
                 utility_billing,
-                "_row_to_settings",
+                "row_to_settings",
                 return_value={"late_fee_mode": "flat", "late_fee_flat": 10.0, "late_penalty_pct": 0.0, "late_fee_grace_days": 5},
             ),
-            patch("app.payments.late_fees._apply_late_fees_impl", side_effect=_fake_apply_impl),
+            patch("app.payments.late_fees.apply_late_fees_impl", side_effect=_fake_apply_impl),
             patch.object(mail, "send_direct_email", side_effect=_fake_send) as mock_send,
         ):
             res = utility_billing.apply_utility_late_fees(MagicMock(), send_emails=True, user={"username": "staff"})
@@ -344,13 +344,13 @@ class LateFeesTests(unittest.TestCase):
     def test_decimal_helper_rejects_non_finite_and_models_validate_lists(self):
         from app.utilities.billing import GenerateBillIn
         from app.utilities.rates import UtilitySettingsIn
-        from app.utilities.common import _d
+        from app.utilities.common import to_decimal
 
-        self.assertEqual(_d("NaN"), Decimal("0"))
-        self.assertEqual(_d("sNaN"), Decimal("0"))
-        self.assertEqual(_d("Infinity"), Decimal("0"))
-        self.assertEqual(_d("-Infinity"), Decimal("0"))
-        self.assertEqual(_d("12.34"), Decimal("12.34"))
+        self.assertEqual(to_decimal("NaN"), Decimal("0"))
+        self.assertEqual(to_decimal("sNaN"), Decimal("0"))
+        self.assertEqual(to_decimal("Infinity"), Decimal("0"))
+        self.assertEqual(to_decimal("-Infinity"), Decimal("0"))
+        self.assertEqual(to_decimal("12.34"), Decimal("12.34"))
 
         with self.assertRaises(ValueError):
             UtilitySettingsIn(water_tiers=[{"up_to": 1000, "rate": -1.0}])

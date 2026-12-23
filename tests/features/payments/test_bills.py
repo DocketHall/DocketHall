@@ -162,7 +162,7 @@ def test_the_account_balance_follows_a_deleted_bill(admin_client):
 
 class BillsTests(unittest.TestCase):
     def test_row_to_bill_public_uses_strict_meta_allowlist(self):
-        from app.payments.bills import _row_to_bill
+        from app.payments.bills import row_to_bill
 
         fake_row = (
             1, "UTL-2026-0001", "utility", "ACCT-99", "Resident", "res@example.com",
@@ -177,13 +177,13 @@ class BillsTests(unittest.TestCase):
             },
             "", "", "", None,
         )
-        pub = _row_to_bill(fake_row, include_private=False)
+        pub = row_to_bill(fake_row, include_private=False)
         self.assertEqual(pub["statement_meta"].get("billing_period"), "2026-Q1")
         self.assertEqual(pub["statement_meta"].get("meter_number"), "MTR-42")
         self.assertNotIn("internal_audit_note", pub["statement_meta"])
         self.assertNotIn("private_staff_flag", pub["statement_meta"])
 
-        priv = _row_to_bill(fake_row, include_private=True)
+        priv = row_to_bill(fake_row, include_private=True)
         self.assertEqual(priv["statement_meta"].get("internal_audit_note"), "staff-only")
 
     def test_bill_verify_token_matching(self) -> None:
@@ -206,15 +206,15 @@ class BillsTests(unittest.TestCase):
         self.assertEqual(parse_fee_cents("Free"), 0)
 
     def test_validate_bill_amount_rejects_negative_and_composite_and_canonicalizes(self):
-        from app.payments.bills import _validate_bill_amount
+        from app.payments.bills import validate_bill_amount
 
-        self.assertEqual(_validate_bill_amount("$45.5", field_name="amount_due"), "$45.50")
-        self.assertEqual(_validate_bill_amount("1,234.50", field_name="amount_due"), "$1234.50")
-        self.assertEqual(_validate_bill_amount("0.00", field_name="flat_fee", allow_zero=True), "$0.00")
+        self.assertEqual(validate_bill_amount("$45.5", field_name="amount_due"), "$45.50")
+        self.assertEqual(validate_bill_amount("1,234.50", field_name="amount_due"), "$1234.50")
+        self.assertEqual(validate_bill_amount("0.00", field_name="flat_fee", allow_zero=True), "$0.00")
 
         for bad in ("-50.00", "$50.00 (2 units)", "abc", "$10 + $20"):
             with self.assertRaises(HTTPException) as ctx:
-                _validate_bill_amount(bad, field_name="amount_due", allow_zero=True)
+                validate_bill_amount(bad, field_name="amount_due", allow_zero=True)
             self.assertEqual(ctx.exception.status_code, 400)
 
     def test_bill_line_items_typed_and_rejects_extra_or_bad_amounts(self):

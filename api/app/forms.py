@@ -259,7 +259,7 @@ _VALID_FIELD_TYPES = {"text", "textarea", "number", "date", "select", "radio", "
 _MAX_FORM_FIELDS_BYTES = 64 * 1024
 
 
-def _clean_fields(fields: list[dict[str, Any]] | None) -> list[dict[str, Any]]:  # noqa: C901, PLR0912
+def clean_fields(fields: list[dict[str, Any]] | None) -> list[dict[str, Any]]:  # noqa: C901, PLR0912
     if not isinstance(fields, list):
         return []
     out: list[dict[str, Any]] = []
@@ -688,7 +688,7 @@ def create_form(body: FormIn, user: dict = Depends(require_permission("forms.man
     if not title:
         raise HTTPException(status_code=400, detail="Title is required")
     base_slug = slugify(body.slug or title, "form", 60)
-    fields = _clean_fields(body.fields)
+    fields = clean_fields(body.fields)
     closes = parse_optional_date(body.closes_at)
     with pool.connection() as conn:
         slug = base_slug
@@ -729,7 +729,7 @@ def create_form(body: FormIn, user: dict = Depends(require_permission("forms.man
 @router.patch("/{form_id}")
 def update_form(form_id: int, body: FormPatch, user: dict = Depends(require_permission("forms.manage"))):
     require_not_demo_mode("Updating forms")
-    fields = _clean_fields(body.fields) if body.fields is not None else None
+    fields = clean_fields(body.fields) if body.fields is not None else None
     if body.title is not None and not body.title.strip():
         raise HTTPException(status_code=400, detail="Form title cannot be empty")
     closes = parse_optional_date(body.closes_at)

@@ -36,9 +36,9 @@ from ..auth.config import is_demo_mode, require_not_demo_mode
 from ..crypto import decrypt_config_secrets, decrypt_secret
 from ..db import pool
 from ..env import read_env_or_file
-from ..payments import _BILL_COLS, _render_utility_statement_pdf, _row_to_bill
+from ..payments import _BILL_COLS, render_utility_statement_pdf, row_to_bill
 from ..tenancy import is_multi_tenant
-from .common import _require_utilities_staff
+from .common import require_utilities_staff
 
 
 logger = logging.getLogger(__name__)
@@ -212,7 +212,7 @@ def _send_letter_to_print_mail_api(
 
 
 @router.get("/batches/{batch_id}/mail-preview")
-def preview_utility_batch_mail(batch_id: str, _: dict = Depends(_require_utilities_staff)):
+def preview_utility_batch_mail(batch_id: str, _: dict = Depends(require_utilities_staff)):
     with pool.connection() as conn:
         enabled, vendor, api_key, _ = _load_print_mail_runtime(conn)
         rows = conn.execute(
@@ -225,7 +225,7 @@ def preview_utility_batch_mail(batch_id: str, _: dict = Depends(_require_utiliti
         ).fetchall()
         if not rows:
             raise HTTPException(status_code=404, detail="No utility statements found for this batch")
-        bills = [_row_to_bill(r, include_private=True) for r in rows]
+        bills = [row_to_bill(r, include_private=True) for r in rows]
         mailable = 0
         skipped_paperless = 0
         skipped_missing = 0
@@ -256,7 +256,7 @@ def preview_utility_batch_mail(batch_id: str, _: dict = Depends(_require_utiliti
 def mail_utility_batch(
     batch_id: str,
     limit: Annotated[int, Query(ge=1, le=200)] = 200,
-    user: dict = Depends(_require_utilities_staff),
+    user: dict = Depends(require_utilities_staff),
 ):
     require_not_demo_mode("Mailing utility statements")
     with pool.connection() as conn:
@@ -276,7 +276,7 @@ def mail_utility_batch(
         ).fetchall()
         if not rows:
             raise HTTPException(status_code=404, detail="No utility statements found for this batch")
-        bills = [_row_to_bill(r, include_private=True) for r in rows]
+        bills = [row_to_bill(r, include_private=True) for r in rows]
         resolved_addrs: list[tuple[dict, dict | None]] = []
         for b in bills:
             to_addr, _reason = _resolve_bill_mailing_address(conn, b)
@@ -307,7 +307,7 @@ def mail_utility_batch(
             skipped_count += 1
             continue
         try:
-            pdf_bytes = _render_utility_statement_pdf(b)
+            pdf_bytes = render_utility_statement_pdf(b)
             job_id = _send_letter_to_print_mail_api(
                 vendor,
                 api_key,

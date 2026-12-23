@@ -178,21 +178,21 @@ def picture(size=(8, 8)) -> bytes:
 
 
 def stored() -> set[str]:
-    from app.agendas import _bucket, _storage
+    from app.agendas import document_bucket, document_storage
 
-    return {o.object_name for o in _storage().list_objects(_bucket(), recursive=True)}
+    return {o.object_name for o in document_storage().list_objects(document_bucket(), recursive=True)}
 
 
 def store(key, data: bytes) -> None:
-    from app.agendas import _bucket, _storage
+    from app.agendas import document_bucket, document_storage
 
-    _storage().put_object(_bucket(), key, io.BytesIO(data), length=len(data))
+    document_storage().put_object(document_bucket(), key, io.BytesIO(data), length=len(data))
 
 
 def unstore(key) -> None:
-    from app.agendas import _bucket, _storage
+    from app.agendas import document_bucket, document_storage
 
-    _storage().remove_object(_bucket(), key)
+    document_storage().remove_object(document_bucket(), key)
 
 
 def browser(**headers):

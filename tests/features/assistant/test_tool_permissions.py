@@ -113,9 +113,9 @@ def test_staff_need_each_permission_of_a_tool(needs, tools):
             others = [p for group in accepted if group is not perms for p in group] + ["settings.view", "gallery.manage"]
             assert "Insufficient permissions" in refused(tool, staff(*others)), tool
             for perm in perms:
-                assert ai_assistant._check_tool_access(tool, staff(perm, *others)) is None, (tool, perm)
+                assert ai_assistant.check_tool_access(tool, staff(perm, *others)) is None, (tool, perm)
         if not accepted:
-            assert ai_assistant._check_tool_access(tool, staff()) is None, tool
+            assert ai_assistant.check_tool_access(tool, staff()) is None, tool
 
 
 @every_rule
@@ -133,21 +133,21 @@ def test_a_tool_is_off_while_its_module_is_off(admin_client, needs, tools):
 def test_only_an_administrator_manages_users_modules_and_branding(tool):
     everything = [p for needs, _ in RULES for _, perms in needs for p in perms] + ["settings.manage"]
     assert "Administrator access is required" in refused(tool, staff(*everything))
-    assert ai_assistant._check_tool_access(tool, ADMIN) is None
+    assert ai_assistant.check_tool_access(tool, ADMIN) is None
 
 
 def test_residents_get_only_the_public_read_tools():
     declared = {d["name"] for d in ai_assistant._TOOL_DECLARATIONS}
     for tool in declared - set(PUBLIC_TOOLS):
         assert "public portal" in refused(tool, PUBLIC), tool
-    assert {t for t in declared if ai_assistant._check_tool_access(t, PUBLIC) is None} == set(PUBLIC_TOOLS)
+    assert {t for t in declared if ai_assistant.check_tool_access(t, PUBLIC) is None} == set(PUBLIC_TOOLS)
 
 
 @pytest.mark.parametrize("tool,card", [(t, c) for t, c in PUBLIC_TOOLS.items() if c])
 def test_residents_cannot_reach_a_section_hidden_on_the_portal(tool, card):
     sql("UPDATE agenda_preferences SET home_hidden_cards = %s::jsonb WHERE id = 1", f'["{card}"]')
     assert f"'{card}' section is currently hidden" in refused(tool, PUBLIC)
-    assert ai_assistant._check_tool_access(tool, ADMIN) is None
+    assert ai_assistant.check_tool_access(tool, ADMIN) is None
 
 
 def test_demo_sites_close_the_tools_that_change_published_content(monkeypatch):

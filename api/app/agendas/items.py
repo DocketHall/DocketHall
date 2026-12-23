@@ -28,14 +28,14 @@ from ..audit import record_audit
 from ..db import pool
 from ..tenancy import tenant_object_key
 from .helpers import (
-    _clear_item_minutes,
-    _load_agenda,
-    _log_agenda_event,
-    _next_item_position,
-    _renumber_items,
-    _require_agenda_not_finalized,
-    _require_minutes_editable,
-    _touch_agenda,
+    clear_item_minutes,
+    load_agenda,
+    log_agenda_event,
+    next_item_position,
+    renumber_items,
+    require_agenda_not_finalized,
+    require_minutes_editable,
+    touch_agenda,
     get_staff_user,
 )
 from .models import (
@@ -48,9 +48,9 @@ from .models import (
 )
 from .schema import (
     CopySource,
-    _bucket,
-    _remove_storage_objects,
-    _storage,
+    document_bucket,
+    remove_storage_objects,
+    document_storage,
 )
 
 router = APIRouter()
@@ -64,9 +64,9 @@ def add_item(agenda_id: int, body: ItemIn, user: dict = Depends(get_staff_user))
     if not title:
         raise HTTPException(status_code=400, detail="Item title is required")
     with pool.connection() as conn:
-        _require_agenda_not_finalized(conn, agenda_id)
-        _require_minutes_editable(conn, agenda_id, user)
-        next_pos = _next_item_position(conn, agenda_id, body.section.strip())
+        require_agenda_not_finalized(conn, agenda_id)
+        require_minutes_editable(conn, agenda_id, user)
+        next_pos = next_item_position(conn, agenda_id, body.section.strip())
         conn.execute(
             "INSERT INTO agenda_items "
             "(agenda_id, position, title, description, section, presenter, recommended_motion, fiscal_impact, revision_status) "
@@ -83,8 +83,8 @@ def add_item(agenda_id: int, body: ItemIn, user: dict = Depends(get_staff_user))
                 body.revision_status,
             ),
         )
-        _touch_agenda(conn, agenda_id)
-        return _load_agenda(conn, agenda_id)
+        touch_agenda(conn, agenda_id)
+        return load_agenda(conn, agenda_id)
 
 
 
@@ -93,8 +93,8 @@ def reorder_items(
     agenda_id: int, body: ReorderItemsIn, user: dict = Depends(get_staff_user)
 ):
     with pool.connection() as conn, conn.transaction():
-        _require_agenda_not_finalized(conn, agenda_id)
-        _require_minutes_editable(conn, agenda_id, user)
+        require_agenda_not_finalized(conn, agenda_id)
+        require_minutes_editable(conn, agenda_id, user)
         existing = [
             r[0]
             for r in conn.execute(
@@ -109,8 +109,8 @@ def reorder_items(
             conn.execute(
                 "UPDATE agenda_items SET position = %s WHERE id = %s", (idx, iid)
             )
-        _touch_agenda(conn, agenda_id)
-        return _load_agenda(conn, agenda_id)
+        touch_agenda(conn, agenda_id)
+        return load_agenda(conn, agenda_id)
 
 
 
@@ -264,10 +264,10 @@ def update_item(  # noqa: C901
             and body.position is None and body.direction is None
         )
         is_finalized = bool(ag_row[1] is not None or (ag_row[0] or "").lower().startswith("finalized"))
-        _touch_agenda(conn, agenda_id, mark_amended=not only_minutes)
+        touch_agenda(conn, agenda_id, mark_amended=not only_minutes)
         if (is_finalized and not only_minutes) or editing_minutes:
             action_label = "minutes_updated" if editing_minutes else "item_amended"
-            _log_agenda_event(conn, agenda_id, action_label, user["username"], f"Updated item #{item_id}")
+            log_agenda_event(conn, agenda_id, action_label, user["username"], f"Updated item #{item_id}")
             record_audit(
                 user["username"],
                 f"agenda.{action_label}",
@@ -276,10 +276,10 @@ def update_item(  # noqa: C901
                 f"Updated item #{item_id} on agenda #{agenda_id}",
                 conn=conn,
             )
-        return _load_agenda(conn, agenda_id)
+        return load_agenda(conn, agenda_id)
 
 
-def _fetch_copy_sources(conn, item_ids: list[int]) -> list[tuple[tuple, list[tuple]]]:
+def fetch_copy_sources(conn, item_ids: list[int]) -> list[tuple[tuple, list[tuple]]]:
     """Read source items and their attached document metadata for out-of-connection S3 copying."""
     sources: list[tuple[tuple, list[tuple]]] = []
     for src_item_id in item_ids:
@@ -299,14 +299,14 @@ def _fetch_copy_sources(conn, item_ids: list[int]) -> list[tuple[tuple, list[tup
     return sources
 
 
-def _copy_sources_in_storage(
+def copy_sources_in_storage(
     sources: list[tuple[tuple, list[tuple]]], target_agenda_id: int
 ) -> tuple[list[tuple[tuple, list[tuple]]], list[str]]:
     """Copy source attachment objects in S3 outside a DB connection; clean up on partial failure."""
     copied_keys: list[str] = []
     prepared: list[tuple[tuple, list[tuple]]] = []
-    bucket = _bucket()
-    storage = _storage()
+    bucket = document_bucket()
+    storage = document_storage()
     try:
         for src, docs in sources:
             new_docs: list[tuple] = []
@@ -320,12 +320,12 @@ def _copy_sources_in_storage(
             prepared.append((src, new_docs))
     except Exception:
         if copied_keys:
-            _remove_storage_objects(copied_keys)
+            remove_storage_objects(copied_keys)
         raise
     return prepared, copied_keys
 
 
-def _insert_copied_item(
+def insert_copied_item(
     conn, src: tuple, new_docs: list[tuple], target_agenda_id: int, position: int
 ) -> int:
     """Insert a copied agenda item and its pre-copied document rows inside a DB transaction."""
@@ -349,8 +349,8 @@ def _insert_copied_item(
 def delete_item(agenda_id: int, item_id: int, user: dict = Depends(get_staff_user)):
     require_not_demo_mode("Deleting agenda items")
     with pool.connection() as conn, conn.transaction():
-        _require_agenda_not_finalized(conn, agenda_id)
-        _require_minutes_editable(conn, agenda_id, user)
+        require_agenda_not_finalized(conn, agenda_id)
+        require_minutes_editable(conn, agenda_id, user)
         keys = [
             r[0]
             for r in conn.execute(
@@ -364,8 +364,8 @@ def delete_item(agenda_id: int, item_id: int, user: dict = Depends(get_staff_use
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Agenda item not found")
-        _renumber_items(conn, agenda_id)
-        _touch_agenda(conn, agenda_id)
+        renumber_items(conn, agenda_id)
+        touch_agenda(conn, agenda_id)
         record_audit(
             user["username"],
             "agenda.item_deleted",
@@ -374,8 +374,8 @@ def delete_item(agenda_id: int, item_id: int, user: dict = Depends(get_staff_use
             f"Deleted item '{row[1]}' from agenda #{agenda_id}",
             conn=conn,
         )
-        agenda = _load_agenda(conn, agenda_id)
-    _remove_storage_objects(keys)
+        agenda = load_agenda(conn, agenda_id)
+    remove_storage_objects(keys)
     return agenda
 
 
@@ -401,28 +401,28 @@ def move_item(
             ).fetchone()
             if not target:
                 raise HTTPException(status_code=404, detail="Target agenda not found")
-            _require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
-            _require_minutes_editable(conn, body.target_agenda_id, user)
-            sources = _fetch_copy_sources(conn, [item_id])
+            require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
+            require_minutes_editable(conn, body.target_agenda_id, user)
+            sources = fetch_copy_sources(conn, [item_id])
 
-        prepared, copied_keys = _copy_sources_in_storage(sources, body.target_agenda_id)
+        prepared, copied_keys = copy_sources_in_storage(sources, body.target_agenda_id)
         try:
             with pool.connection() as conn, conn.transaction():
-                _require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
-                _require_minutes_editable(conn, body.target_agenda_id, user)
+                require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
+                require_minutes_editable(conn, body.target_agenda_id, user)
                 next_pos = conn.execute(
                     "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
                     (body.target_agenda_id,),
                 ).fetchone()[0]
                 src, new_docs = prepared[0]
-                _insert_copied_item(conn, src, new_docs, body.target_agenda_id, next_pos)
-                _touch_agenda(conn, body.target_agenda_id)
-                _log_agenda_event(conn, agenda_id, f'copied item "{item[0]}" to {target[0]}', user["username"])
-                _log_agenda_event(conn, body.target_agenda_id, f'received copy of item "{item[0]}"', user["username"])
-                return _load_agenda(conn, agenda_id)
+                insert_copied_item(conn, src, new_docs, body.target_agenda_id, next_pos)
+                touch_agenda(conn, body.target_agenda_id)
+                log_agenda_event(conn, agenda_id, f'copied item "{item[0]}" to {target[0]}', user["username"])
+                log_agenda_event(conn, body.target_agenda_id, f'received copy of item "{item[0]}"', user["username"])
+                return load_agenda(conn, agenda_id)
         except Exception:
             if copied_keys:
-                _remove_storage_objects(copied_keys)
+                remove_storage_objects(copied_keys)
             raise
 
     with pool.connection() as conn, conn.transaction():
@@ -441,25 +441,25 @@ def move_item(
         ).fetchone()
         if not target:
             raise HTTPException(status_code=404, detail="Target agenda not found")
-        _require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
-        _require_minutes_editable(conn, body.target_agenda_id, user)
-        _require_agenda_not_finalized(conn, agenda_id)
-        _require_minutes_editable(conn, agenda_id, user)
+        require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
+        require_minutes_editable(conn, body.target_agenda_id, user)
+        require_agenda_not_finalized(conn, agenda_id)
+        require_minutes_editable(conn, agenda_id, user)
         next_pos = conn.execute(
             "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
             (body.target_agenda_id,),
         ).fetchone()[0]
-        cleared = _clear_item_minutes(conn, item_id)
+        cleared = clear_item_minutes(conn, item_id)
         conn.execute(
             "UPDATE agenda_items SET agenda_id = %s, position = %s WHERE id = %s",
             (body.target_agenda_id, next_pos, item_id),
         )
-        _renumber_items(conn, agenda_id)
-        _touch_agenda(conn, agenda_id)
-        _touch_agenda(conn, body.target_agenda_id)
-        _log_agenda_event(conn, agenda_id, f'moved item "{item[0]}" to {target[0]}', user["username"], cleared)
-        _log_agenda_event(conn, body.target_agenda_id, f'received item "{item[0]}"', user["username"])
-        return _load_agenda(conn, agenda_id)
+        renumber_items(conn, agenda_id)
+        touch_agenda(conn, agenda_id)
+        touch_agenda(conn, body.target_agenda_id)
+        log_agenda_event(conn, agenda_id, f'moved item "{item[0]}" to {target[0]}', user["username"], cleared)
+        log_agenda_event(conn, body.target_agenda_id, f'received item "{item[0]}"', user["username"])
+        return load_agenda(conn, agenda_id)
 
 
 @router.post("/{agenda_id}/items/{item_id}/move-to-backlog")
@@ -473,8 +473,8 @@ def move_item_to_backlog(
         ag = conn.execute("SELECT body FROM agendas WHERE id = %s", (agenda_id,)).fetchone()
         if not ag:
             raise HTTPException(status_code=404, detail="Agenda not found")
-        _require_agenda_not_finalized(conn, agenda_id)
-        _require_minutes_editable(conn, agenda_id, user)
+        require_agenda_not_finalized(conn, agenda_id)
+        require_minutes_editable(conn, agenda_id, user)
         it = conn.execute(
             "SELECT title FROM agenda_items WHERE id = %s AND agenda_id = %s",
             (item_id, agenda_id),
@@ -486,15 +486,15 @@ def move_item_to_backlog(
         ).fetchone()[0]
         target_body = (body.target_body.strip() if body and body.target_body is not None else ag[0])
         target_date = body.target_date if body else None
-        cleared = _clear_item_minutes(conn, item_id)
+        cleared = clear_item_minutes(conn, item_id)
         conn.execute(
             "UPDATE agenda_items SET agenda_id = NULL, position = %s, target_body = %s, target_date = %s WHERE id = %s",
             (next_pos, target_body, target_date, item_id),
         )
-        _renumber_items(conn, agenda_id)
-        _touch_agenda(conn, agenda_id)
-        _log_agenda_event(conn, agenda_id, f'moved item "{it[0]}" to backlog', user["username"], cleared)
-        return _load_agenda(conn, agenda_id)
+        renumber_items(conn, agenda_id)
+        touch_agenda(conn, agenda_id)
+        log_agenda_event(conn, agenda_id, f'moved item "{it[0]}" to backlog', user["username"], cleared)
+        return load_agenda(conn, agenda_id)
 
 
 @router.post("/{agenda_id}/sections/move")
@@ -515,44 +515,44 @@ def move_section(  # noqa: C901, PLR0915
             ).fetchone()
             if not target:
                 raise HTTPException(status_code=404, detail="Target agenda not found")
-            _require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
-            _require_minutes_editable(conn, body.target_agenda_id, user)
+            require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
+            require_minutes_editable(conn, body.target_agenda_id, user)
             rows = conn.execute(
                 "SELECT id FROM agenda_items WHERE agenda_id = %s AND section = %s ORDER BY position, id",
                 (agenda_id, section_name),
             ).fetchall()
             if not rows:
                 raise HTTPException(status_code=404, detail="Section not found on this agenda")
-            sources = _fetch_copy_sources(conn, [iid for (iid,) in rows])
+            sources = fetch_copy_sources(conn, [iid for (iid,) in rows])
 
-        prepared, copied_keys = _copy_sources_in_storage(sources, body.target_agenda_id)
+        prepared, copied_keys = copy_sources_in_storage(sources, body.target_agenda_id)
         try:
             with pool.connection() as conn, conn.transaction():
-                _require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
-                _require_minutes_editable(conn, body.target_agenda_id, user)
+                require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
+                require_minutes_editable(conn, body.target_agenda_id, user)
                 next_pos = conn.execute(
                     "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
                     (body.target_agenda_id,),
                 ).fetchone()[0]
                 for offset, (src, new_docs) in enumerate(prepared):
-                    _insert_copied_item(conn, src, new_docs, body.target_agenda_id, next_pos + offset)
-                _touch_agenda(conn, body.target_agenda_id)
-                _log_agenda_event(
+                    insert_copied_item(conn, src, new_docs, body.target_agenda_id, next_pos + offset)
+                touch_agenda(conn, body.target_agenda_id)
+                log_agenda_event(
                     conn,
                     agenda_id,
                     f'copied section "{section_name}" ({len(rows)} item(s)) to {target[0]}',
                     user["username"],
                 )
-                _log_agenda_event(
+                log_agenda_event(
                     conn,
                     body.target_agenda_id,
                     f'received copy of section "{section_name}" ({len(rows)} item(s))',
                     user["username"],
                 )
-                return _load_agenda(conn, agenda_id)
+                return load_agenda(conn, agenda_id)
         except Exception:
             if copied_keys:
-                _remove_storage_objects(copied_keys)
+                remove_storage_objects(copied_keys)
             raise
 
     with pool.connection() as conn, conn.transaction():
@@ -565,10 +565,10 @@ def move_section(  # noqa: C901, PLR0915
         ).fetchone()
         if not target:
             raise HTTPException(status_code=404, detail="Target agenda not found")
-        _require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
-        _require_minutes_editable(conn, body.target_agenda_id, user)
-        _require_agenda_not_finalized(conn, agenda_id)
-        _require_minutes_editable(conn, agenda_id, user)
+        require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
+        require_minutes_editable(conn, body.target_agenda_id, user)
+        require_agenda_not_finalized(conn, agenda_id)
+        require_minutes_editable(conn, agenda_id, user)
         rows = conn.execute(
             "SELECT id, title FROM agenda_items WHERE agenda_id = %s AND section = %s ORDER BY position, id FOR UPDATE",
             (agenda_id, section_name),
@@ -581,27 +581,27 @@ def move_section(  # noqa: C901, PLR0915
         ).fetchone()[0]
         cleared = []
         for offset, (iid, ititle) in enumerate(rows):
-            outcome = _clear_item_minutes(conn, iid)
+            outcome = clear_item_minutes(conn, iid)
             if outcome:
                 cleared.append(f'"{ititle}": {outcome}')
             conn.execute(
                 "UPDATE agenda_items SET agenda_id = %s, position = %s WHERE id = %s",
                 (body.target_agenda_id, next_pos + offset, iid),
             )
-        _renumber_items(conn, agenda_id)
-        _touch_agenda(conn, agenda_id)
-        _touch_agenda(conn, body.target_agenda_id)
-        _log_agenda_event(
+        renumber_items(conn, agenda_id)
+        touch_agenda(conn, agenda_id)
+        touch_agenda(conn, body.target_agenda_id)
+        log_agenda_event(
             conn,
             agenda_id,
             f'moved section "{section_name}" ({len(rows)} item(s)) to {target[0]}',
             user["username"],
             " | ".join(cleared),
         )
-        _log_agenda_event(
+        log_agenda_event(
             conn,
             body.target_agenda_id,
             f'received section "{section_name}" ({len(rows)} item(s))',
             user["username"],
         )
-        return _load_agenda(conn, agenda_id)
+        return load_agenda(conn, agenda_id)

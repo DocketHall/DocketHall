@@ -135,7 +135,7 @@ def test_another_citys_file_is_never_opened(admin_client, monkeypatch):
     other = "tenants/oakridge/notices/a.pdf"
     sql("UPDATE city_notices SET attachment_key = %s WHERE id = %s", other, number)
     sql("INSERT INTO pdf_original_versions (source_type, source_id, object_key, sha256, size_bytes) VALUES ('notice', %s, %s, '', 1)", number, other)
-    monkeypatch.setattr("app.pdf.remediate._read_bounded_storage_pdf", lambda *args: asked.append(args) or text_pdf())
+    monkeypatch.setattr("app.pdf.remediate.read_bounded_storage_pdf", lambda *args: asked.append(args) or text_pdf())
     assert repair(admin_client, "notice", number).status_code == 404
     for use in ("file", "html", "original"):
         assert admin_client.get(f"{AUDIT}/notice/{number}/{use}").status_code == 404

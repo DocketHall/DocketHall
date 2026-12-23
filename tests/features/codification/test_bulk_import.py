@@ -97,7 +97,7 @@ def test_codification_url_discovery_uses_shared_opener(monkeypatch):
     assert raw == b"ok"
     assert called["url"] == target
     assert called["max_redirects"] == 3
-    assert url_discovery._is_safe_public_http_url("ftp://city.dockethall.test/code.pdf") is False
+    assert url_discovery.is_safe_public_http_url("ftp://city.dockethall.test/code.pdf") is False
 
 
 class BulkImportTests(unittest.TestCase):
@@ -132,7 +132,7 @@ class BulkImportTests(unittest.TestCase):
         self.assertEqual(items[1]["section_number"], "102")
 
     def test_unpack_pdf_zip_filters_safely(self):
-        from app.codification import _unpack_pdf_zip
+        from app.codification import unpack_pdf_zip
 
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w") as zf:
@@ -142,21 +142,21 @@ class BulkImportTests(unittest.TestCase):
             zf.writestr("code/spoofed.pdf", b"NOT A REAL PDF")
 
         warnings: list[str] = []
-        entries = _unpack_pdf_zip(buf.getvalue(), "city_code.zip", warnings)
+        entries = unpack_pdf_zip(buf.getvalue(), "city_code.zip", warnings)
         self.assertEqual(len(entries), 1)
         self.assertEqual(entries[0][0], "Section-101-Adoption.pdf")
         self.assertTrue(entries[0][1].startswith(b"%PDF-1.4"))
         self.assertTrue(any("not a valid PDF" in w for w in warnings))
 
     def test_is_safe_public_http_url_blocks_internal_targets(self):
-        from app.codification import _is_safe_public_http_url
+        from app.codification import is_safe_public_http_url
 
-        self.assertFalse(_is_safe_public_http_url("http://127.0.0.1/code.pdf"))
-        self.assertFalse(_is_safe_public_http_url("http://localhost:8080/api/health"))
-        self.assertFalse(_is_safe_public_http_url("http://169.254.169.254/latest/meta-data/"))
-        self.assertFalse(_is_safe_public_http_url("http://10.0.0.5/secret.pdf"))
-        self.assertFalse(_is_safe_public_http_url("file:///etc/passwd"))
-        self.assertTrue(_is_safe_public_http_url("https://8.8.8.8/code.pdf"))
+        self.assertFalse(is_safe_public_http_url("http://127.0.0.1/code.pdf"))
+        self.assertFalse(is_safe_public_http_url("http://localhost:8080/api/health"))
+        self.assertFalse(is_safe_public_http_url("http://169.254.169.254/latest/meta-data/"))
+        self.assertFalse(is_safe_public_http_url("http://10.0.0.5/secret.pdf"))
+        self.assertFalse(is_safe_public_http_url("file:///etc/passwd"))
+        self.assertTrue(is_safe_public_http_url("https://8.8.8.8/code.pdf"))
 
 
 class BulkImport2Tests(unittest.TestCase):
@@ -171,7 +171,7 @@ class BulkImport2Tests(unittest.TestCase):
             return "127.0.0.1" not in u
 
         with (
-            patch.object(url_discovery, "_is_safe_public_http_url", side_effect=_fake_safe) as safe_spy,
+            patch.object(url_discovery, "is_safe_public_http_url", side_effect=_fake_safe) as safe_spy,
             patch.object(url_discovery, "_fetch_public_html", return_value=("https://city.example.gov/", html)),
         ):
             res = url_discovery._discover_urls_worker(
@@ -214,8 +214,8 @@ class BulkImport2Tests(unittest.TestCase):
         with (
             patch.object(bulk_workers, "pool", type("_P", (), {"connection": staticmethod(_ctx)})()),
             patch.object(bulk_workers, "record_audit"),
-            patch.object(bulk_workers, "_remove_storage_objects", side_effect=removed.extend),
-            patch("app.codification.routes._collect_section_image_keys", return_value=["codification/images/11/abc.png"]) as col_mock,
+            patch.object(bulk_workers, "remove_storage_objects", side_effect=removed.extend),
+            patch("app.codification.routes.collect_section_image_keys", return_value=["codification/images/11/abc.png"]) as col_mock,
         ):
             res = bulk_workers._bulk_section_action_worker(
                 bulk_workers.BulkSectionActionIn(section_ids=[10], action="delete"),

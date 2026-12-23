@@ -33,7 +33,7 @@ from ..auth.roles import has_permission
 from ..db import pool
 from ..registry import is_module_enabled
 from ..city_calendar.spots import refuse_if_sold_by_spot
-from .tool_helpers import _find_cms_record, _format_blog_body
+from .tool_helpers import find_cms_record, format_blog_body
 from ..permits.status_changes import apply_permit_status_change, notify_permit_status_change
 from ..permits.fee_routes import add_fee_entry
 from ..permits.models import (
@@ -122,12 +122,12 @@ def _id_by_number(table: str, column: str, number: str, label: str) -> int:
     return row[0]
 
 
-def _require_new_title(table: str, title: str, kind: str, update_tool: str, *, has_slug: bool) -> None:
+def require_new_title(table: str, title: str, kind: str, update_tool: str, *, has_slug: bool) -> None:
     """Creating never edits or publishes something that is already there."""
     if not title:
         raise HTTPException(status_code=400, detail=f"A title is required for the {kind}")
     with pool.connection() as conn:
-        found = _find_cms_record(conn, table, None, title, has_slug=has_slug)
+        found = find_cms_record(conn, table, None, title, has_slug=has_slug)
     if found:
         raise HTTPException(
             status_code=409,
@@ -137,7 +137,7 @@ def _require_new_title(table: str, title: str, kind: str, update_tool: str, *, h
 
 def _require_cms_record(table: str, rec_id, title: str, kind: str, list_tool: str, *, has_slug: bool) -> int:
     with pool.connection() as conn:
-        found = _find_cms_record(conn, table, rec_id, title, has_slug=has_slug)
+        found = find_cms_record(conn, table, rec_id, title, has_slug=has_slug)
     if not found:
         raise HTTPException(
             status_code=404, detail=f"{kind} not found. Use {list_tool} to find its ID or exact title."
@@ -682,7 +682,7 @@ def _notice_category(args: dict) -> str:
 
 def _create_notice(args: dict, user: dict) -> tuple[dict, dict | None]:
     title, summary = _text(args, "title"), _text(args, "summary")
-    _require_new_title("city_notices", title, "notice", "update_notice", has_slug=False)
+    require_new_title("city_notices", title, "notice", "update_notice", has_slug=False)
     row = create_notice(
         NoticeIn(
             title=title,
@@ -731,7 +731,7 @@ def _state(published: bool) -> str:
 
 def _create_blog_post(args: dict, user: dict) -> tuple[dict, dict | None]:
     title = _text(args, "title")
-    _require_new_title("blog_posts", title, "blog post", "update_blog_post", has_slug=True)
+    require_new_title("blog_posts", title, "blog post", "update_blog_post", has_slug=True)
     with pool.connection() as conn:
         category = conn.execute("SELECT id FROM blog_categories ORDER BY id ASC LIMIT 1").fetchone()
         if not category:
@@ -743,7 +743,7 @@ def _create_blog_post(args: dict, user: dict) -> tuple[dict, dict | None]:
             category_id=category[0],
             title=title,
             lead_in=_text(args, "summary"),
-            body=_format_blog_body(_text(args, "body")),
+            body=format_blog_body(_text(args, "body")),
             is_published=bool(args.get("is_published")),
         ),
         None,
@@ -762,7 +762,7 @@ def _update_blog_post(args: dict, user: dict) -> tuple[dict, dict | None]:
     )
     fields = _content_fields(args, summary_field="lead_in", flag="is_published")
     if "body" in fields:
-        fields["body"] = _format_blog_body(fields["body"])
+        fields["body"] = format_blog_body(fields["body"])
     row = update_post(post_id, PostPatch(**fields), None, user)
     return (
         {"ok": True, "post_id": row["id"], "slug": row["slug"], "title": row["title"], "is_published": row["is_published"]},

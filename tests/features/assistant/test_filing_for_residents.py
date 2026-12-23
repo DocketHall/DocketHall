@@ -35,7 +35,7 @@ def test_a_complaint_is_marked_by_who_filed_it(permission, channel):
     from app import ai_assistant
 
     user = sign_up("non_admin_staff", permission).user
-    done, _ = ai_assistant._execute_tool("create_complaint", {"description": "Tall grass", "property_address": "1 Elm St", "complainant_name": "Pat"},
+    done, _ = ai_assistant.execute_tool("create_complaint", {"description": "Tall grass", "property_address": "1 Elm St", "complainant_name": "Pat"},
                                          {**user, "permissions": [permission]})
     assert done["ok"], done
     assert sql("SELECT intake_channel FROM complaints WHERE id = %s", done["complaint_id"])[0] == channel
@@ -47,7 +47,7 @@ def test_a_permit_belongs_to_the_person_who_asked_for_it(admin_client):
     kind, use = sql("SELECT t.name, u.name FROM permits p JOIN permit_types t ON t.id = p.permit_type_id "
                     "JOIN permit_uses u ON u.id = p.permit_use_id WHERE p.id = %s", make_permit(admin_client, admin_client)["id"])
     user = sign_up("applicant").user
-    done, _ = ai_assistant._execute_tool("create_permit", {"permit_type_name": kind, "permit_use_name": use, "applicant_name": "Pat", "property_address": "1 Elm St",
+    done, _ = ai_assistant.execute_tool("create_permit", {"permit_type_name": kind, "permit_use_name": use, "applicant_name": "Pat", "property_address": "1 Elm St",
                                                           "description": "Fence"}, {**user, "permissions": ["permits.submit"]})
     assert done["ok"], done
     assert sql("SELECT applicant_user_id FROM permits WHERE property_address = '1 Elm St' ORDER BY id DESC LIMIT 1")[0] == user["id"]

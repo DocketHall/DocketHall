@@ -33,7 +33,7 @@ def test_every_secret_read_by_name_is_declared():
     declared = {setting.name for setting in Settings.declared()}
     for path in APP.rglob("*.py"):
         text = path.read_text(encoding="utf-8")
-        for name in re.findall(r'(?:read_env_or_file|_read_secret)\(\s*"([A-Z0-9_]+)"', text):
+        for name in re.findall(r'(?:read_env_or_file|read_secret)\(\s*"([A-Z0-9_]+)"', text):
             assert name.removesuffix("_FILE") in declared, f"{name} in {path.name}"
 
 

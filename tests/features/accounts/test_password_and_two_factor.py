@@ -52,13 +52,13 @@ def _new_user(admin, **fields):
     return next(u for u in listed if u["email"] == email)
 
 def _reset_link(db, user_id, email):
-    from app.auth.config import _token_hash
+    from app.auth.config import session_token_hash
 
     token = secrets.token_urlsafe(32)
     db(
         "INSERT INTO password_reset_tokens (token_hash, user_id, email, expires_at) "
         "VALUES (%s, %s, %s, now() + interval '1 hour')",
-        (_token_hash(token), user_id, email),
+        (session_token_hash(token), user_id, email),
     )
     return token
 
@@ -68,8 +68,8 @@ def test_extending_a_support_session_does_not_count_as_confirming_the_password(s
 
     assert support_client.put("/api/backup/policy", json={}).status_code == 200
     token = support_client.cookies.get(auth_config.SESSION_COOKIE)
-    old = auth_platform_support._platform_token_auth_time(token) - 3600
-    stale = auth_platform_support._issue_platform_token(auth_time=old)
+    old = auth_platform_support.platform_token_auth_time(token) - 3600
+    stale = auth_platform_support.issue_platform_token(auth_time=old)
     support_client.cookies.clear()
     support_client.cookies.set(auth_config.SESSION_COOKIE, stale)
     assert support_client.put("/api/backup/policy", json={}).status_code in (401, 403)
@@ -77,7 +77,7 @@ def test_extending_a_support_session_does_not_count_as_confirming_the_password(s
     res = support_client.post("/api/session/extend")
     assert res.status_code == 200, res.text
     extended = res.cookies.get(auth_config.SESSION_COOKIE)
-    assert auth_platform_support._platform_token_auth_time(extended) == old
+    assert auth_platform_support.platform_token_auth_time(extended) == old
     support_client.cookies.clear()
     support_client.cookies.set(auth_config.SESSION_COOKIE, extended)
     assert support_client.put("/api/backup/policy", json={}).status_code in (401, 403)

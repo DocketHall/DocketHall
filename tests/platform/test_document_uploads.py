@@ -23,7 +23,7 @@ import unittest
 from contextlib import contextmanager
 from unittest.mock import MagicMock, patch
 
-from app.agendas import _validate_media
+from app.agendas import validate_media
 from fastapi import HTTPException
 
 
@@ -192,11 +192,11 @@ class DocumentUploadsTests(unittest.TestCase):
         perm_storage = MagicMock()
         perm_storage.remove_object.side_effect = lambda bkt, key: removed_perm.append(key)
         with patch.object(permit_docs, "require_not_demo_mode"), patch.object(
-            permit_docs, "_get_permit_or_404", return_value={"id": 5, "status": "submitted", "applicant_user_id": 1}
-        ), patch.object(permit_docs, "_check_permit_access"), patch.object(
+            permit_docs, "get_permit_or_404", return_value={"id": 5, "status": "submitted", "applicant_user_id": 1}
+        ), patch.object(permit_docs, "check_permit_access"), patch.object(
             permit_docs.pool, "connection", side_effect=lambda: _pool_of(_FailPermitConn())
-        ), patch.object(permit_docs, "_storage", return_value=perm_storage), patch.object(
-            permit_docs, "_bucket", return_value="bkt"
+        ), patch.object(permit_docs, "document_storage", return_value=perm_storage), patch.object(
+            permit_docs, "document_bucket", return_value="bkt"
         ):
             with self.assertRaises(RuntimeError):
                 asyncio.run(
@@ -232,8 +232,8 @@ class DocumentUploadsTests(unittest.TestCase):
         blog_storage.remove_object.side_effect = lambda bkt, key: removed_blog.append(key)
         with patch.object(blog_routes, "require_not_demo_mode"), patch.object(
             blog_routes.pool, "connection", side_effect=lambda: _pool_of(_VanishedBlogConn())
-        ), patch.object(blog_routes, "_storage", return_value=blog_storage), patch.object(
-            blog_routes, "_bucket", return_value="bkt"
+        ), patch.object(blog_routes, "document_storage", return_value=blog_storage), patch.object(
+            blog_routes, "document_bucket", return_value="bkt"
         ):
             with self.assertRaises(HTTPException) as ctx:
                 asyncio.run(
@@ -264,8 +264,8 @@ class DocumentUploadsTests(unittest.TestCase):
         foia_storage.remove_object.side_effect = lambda bkt, key: removed_foia.append(key)
         with patch.object(records, "require_not_demo_mode"), patch.object(
             records.pool, "connection", side_effect=lambda: _pool_of(_FailFoiaConn())
-        ), patch.object(records, "_storage", return_value=foia_storage), patch.object(
-            records, "_bucket", return_value="bkt"
+        ), patch.object(records, "document_storage", return_value=foia_storage), patch.object(
+            records, "document_bucket", return_value="bkt"
         ):
             with self.assertRaises(RuntimeError):
                 asyncio.run(
@@ -296,8 +296,8 @@ class DocumentUploadsTests(unittest.TestCase):
         notice_storage.remove_object.side_effect = lambda bkt, key: removed_notice.append(key)
         with patch.object(notices, "require_not_demo_mode"), patch.object(
             notices.pool, "connection", side_effect=lambda: _pool_of(_VanishedNoticeConn())
-        ), patch.object(notices, "_storage", return_value=notice_storage), patch.object(
-            notices, "_bucket", return_value="bkt"
+        ), patch.object(notices, "document_storage", return_value=notice_storage), patch.object(
+            notices, "document_bucket", return_value="bkt"
         ), patch(f"{notices.__package__}.pdf.companions.enforce_pdf_upload_policy"):
             with self.assertRaises(HTTPException) as ctx:
                 asyncio.run(
@@ -324,8 +324,8 @@ class DocumentUploadsTests(unittest.TestCase):
         logo_storage.remove_object.side_effect = lambda bkt, key: removed_logo.append(key)
         with patch.object(preferences, "require_not_demo_mode"), patch.object(
             preferences.pool, "connection", side_effect=lambda: _pool_of(_FailPrefConn())
-        ), patch.object(preferences, "_storage", return_value=logo_storage), patch.object(
-            preferences, "_bucket", return_value="bkt"
+        ), patch.object(preferences, "document_storage", return_value=logo_storage), patch.object(
+            preferences, "document_bucket", return_value="bkt"
         ):
             with self.assertRaises(RuntimeError):
                 asyncio.run(
@@ -337,9 +337,9 @@ class DocumentUploadsTests(unittest.TestCase):
         self.assertEqual(len(removed_logo), 1)
 
     def test_validate_media(self):
-        self.assertEqual(_validate_media("https://youtube.com/watch?v=1", ""), ("https://youtube.com/watch?v=1", "video"))
-        self.assertEqual(_validate_media("https://example.org/a.mp3", "audio"), ("https://example.org/a.mp3", "audio"))
-        self.assertEqual(_validate_media("", None), ("", ""))
+        self.assertEqual(validate_media("https://youtube.com/watch?v=1", ""), ("https://youtube.com/watch?v=1", "video"))
+        self.assertEqual(validate_media("https://example.org/a.mp3", "audio"), ("https://example.org/a.mp3", "audio"))
+        self.assertEqual(validate_media("", None), ("", ""))
         with self.assertRaises(HTTPException) as ctx:
-            _validate_media("ftp://example.org/file.mp4", "video")
+            validate_media("ftp://example.org/file.mp4", "video")
         self.assertEqual(ctx.exception.status_code, 400)

@@ -29,7 +29,7 @@ from psycopg import sql
 from pydantic import BaseModel, Field, field_validator
 
 from .env import settings as env_settings
-from .agendas import _bucket, _storage, _remove_storage_objects
+from .agendas import document_bucket, document_storage, remove_storage_objects
 from .audit import record_audit
 from .blog_utils import validate_email_field
 from .pdf.check import _TENANT_CHECK_LIMITER, check_office_compliance, check_pdf_compliance
@@ -345,7 +345,7 @@ def download_public_file(file_id: int):
     if page:
         # The PDF has been retired in favour of a web page; staff still have it, and it is given on request
         return RedirectResponse(page, status_code=303, headers={"Cache-Control": "no-store"})
-    obj = get_object_or_404(_bucket(), row[2], detail="File not found")
+    obj = get_object_or_404(document_bucket(), row[2], detail="File not found")
     try:
         data = read_object_limited(obj, MAX_REPO_FILE_BYTES, detail="File exceeds size limit")
     finally:
@@ -520,7 +520,7 @@ async def upload_foia_fulfillment_file(
         ctype = validate_document_upload(orig_name, raw, allowed_exts=ALLOWED_RECORDS_DOCUMENT_EXTS)
         safe_name = _SAFE_FILENAME_RE.sub("_", orig_name).strip("._") or "fulfillment"
         obj_key = tenant_object_key(f"foia/{req_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
-        with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):  # noqa: SIM117
+        with staged_object(document_storage(), document_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):  # noqa: SIM117
             with pool.connection() as conn, conn.transaction():
                 locked = conn.execute(
                     "SELECT fulfillment_object_key, status FROM public_records_requests WHERE id = %s FOR UPDATE",
@@ -540,7 +540,7 @@ async def upload_foia_fulfillment_file(
                 if row[8] != locked[1]:
                     _email_foia_requester(row, conn=conn)
         if old_key and old_key != obj_key:
-            _remove_storage_objects([old_key])
+            remove_storage_objects([old_key])
         record_audit(user["username"], "records.foia_upload", "public_records_requests", row[0], f"{row[1]}: {orig_name}")
         return _row_to_foia(row)
 
@@ -577,7 +577,7 @@ def download_foia_fulfillment_file_staff(
 
 
 def _foia_file_response(object_key: str, filename: str) -> Response:
-    obj = get_object_or_404(_bucket(), object_key, detail="Fulfillment file not available")
+    obj = get_object_or_404(document_bucket(), object_key, detail="Fulfillment file not available")
     try:
         data = read_object_limited(obj, MAX_REPO_FILE_BYTES, detail="Fulfillment file exceeds size limit")
     finally:
@@ -678,7 +678,7 @@ def delete_foia_request(req_id: int, user: dict = Depends(require_permission("re
             raise HTTPException(status_code=404, detail="Records request not found")
     if row[1]:
         try:
-            _storage().remove_object(_bucket(), row[1])
+            document_storage().remove_object(document_bucket(), row[1])
         except Exception:
             logger.warning("Records notification or storage cleanup failed", exc_info=True)
     record_audit(user["username"], "records.foia_delete", "public_records_requests", req_id, f"Deleted {row[0]}")
@@ -870,7 +870,7 @@ def delete_record(doc_id: int, user: dict = Depends(require_permission("records.
         keys += _delete_originals(conn, file_ids)
         conn.execute("DELETE FROM repository_documents WHERE id = %s", (doc_id,))
         record_audit(user["username"], "records.deleted", "repository_documents", doc_id, f"Deleted record {parent[1]}: {parent[2]}", conn=conn)
-    _remove_storage_objects(keys)
+    remove_storage_objects(keys)
     return {"deleted": True, "id": doc_id}
 
 
@@ -911,7 +911,7 @@ async def upload_record_file(
         safe_name = _SAFE_FILENAME_RE.sub("_", orig_name).strip("._") or "document"
         obj_key = tenant_object_key(f"records/{doc_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
         sha = hashlib.sha256(raw).hexdigest()
-        with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):  # noqa: SIM117
+        with staged_object(document_storage(), document_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):  # noqa: SIM117
             with pool.connection() as conn, conn.transaction():
                 locked = conn.execute(
                     "SELECT id FROM repository_documents WHERE id = %s FOR SHARE",
@@ -943,7 +943,7 @@ def download_record_file(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="File not found")
-    obj = get_object_or_404(_bucket(), row[2], detail="File not found")
+    obj = get_object_or_404(document_bucket(), row[2], detail="File not found")
     try:
         data = read_object_limited(obj, MAX_REPO_FILE_BYTES, detail="File exceeds size limit")
     finally:
@@ -982,7 +982,7 @@ def check_record_file_compliance(
         if not pdf_check._PDF_CHECK_SEMAPHORE.acquire(blocking=False):
             raise HTTPException(status_code=503, detail="PDF compliance checker is busy. Please retry shortly.")
         try:
-            obj = get_object_or_404(_bucket(), row[2], detail="File not found")
+            obj = get_object_or_404(document_bucket(), row[2], detail="File not found")
             try:
                 data = read_object_limited(obj, MAX_REPO_FILE_BYTES, detail="File exceeds size limit")
             finally:
@@ -1015,8 +1015,8 @@ def delete_record_file(
         originals = _delete_originals(conn, [file_id])
         record_audit(user["username"], "records.file_deleted", "repository_documents", doc_id, f"Deleted file '{row[1]}' from record #{doc_id}", conn=conn)
         rec = _get_record_or_404(conn, doc_id)
-    _remove_storage_objects([row[0]])
-    _remove_storage_objects(originals)
+    remove_storage_objects([row[0]])
+    remove_storage_objects(originals)
     return rec
 
 

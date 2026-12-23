@@ -384,18 +384,18 @@ class RemediationTests(unittest.TestCase):
             self.assertEqual(ctx2.exception.status_code, 429)
 
     def test_pdf_remediate_tenant_key_guard(self):
-        from app.pdf.remediate import _is_key_in_current_tenant
+        from app.pdf.remediate import is_key_in_current_tenant
         from app.tenancy import tenant_context
 
         with tenant_context("default", "public"):
-            self.assertTrue(_is_key_in_current_tenant("agendas/1/doc.pdf"))
-            self.assertFalse(_is_key_in_current_tenant("tenants/city_a/agendas/1/doc.pdf"))
-            self.assertFalse(_is_key_in_current_tenant(""))
+            self.assertTrue(is_key_in_current_tenant("agendas/1/doc.pdf"))
+            self.assertFalse(is_key_in_current_tenant("tenants/city_a/agendas/1/doc.pdf"))
+            self.assertFalse(is_key_in_current_tenant(""))
 
         with tenant_context("city_a", "tenant_city_a"):
-            self.assertTrue(_is_key_in_current_tenant("tenants/city_a/agendas/1/doc.pdf"))
-            self.assertFalse(_is_key_in_current_tenant("tenants/city_b/agendas/1/doc.pdf"))
-            self.assertFalse(_is_key_in_current_tenant("agendas/1/doc.pdf"))
+            self.assertTrue(is_key_in_current_tenant("tenants/city_a/agendas/1/doc.pdf"))
+            self.assertFalse(is_key_in_current_tenant("tenants/city_b/agendas/1/doc.pdf"))
+            self.assertFalse(is_key_in_current_tenant("agendas/1/doc.pdf"))
 
     def test_pdf_audit_skips_disabled_modules_and_resolve_returns_404(self):
         if str(API_ROOT) not in sys.path:
@@ -438,7 +438,7 @@ class RemediationTests(unittest.TestCase):
 
         with patch.object(pdf_remediate, "is_module_enabled", return_value=False):
             with self.assertRaises(HTTPException) as ctx:
-                pdf_remediate._resolve_single_target(_BoomConn(), "agenda_document", 1)
+                pdf_remediate.resolve_single_target(_BoomConn(), "agenda_document", 1)
             self.assertEqual(ctx.exception.status_code, 404)
             self.assertIn("disabled", ctx.exception.detail.lower())
 

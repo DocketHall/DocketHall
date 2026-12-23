@@ -22,6 +22,7 @@ from ..env import settings as env_settings
 from ..civic_time import city_today
 from ..db import pool
 from ..locks import AdvisoryLock
+from ..auth import config as auth_config
 
 PERMIT_STATUSES = ("draft", "submitted", "under_review", "needs_info", "approved", "issued", "denied", "closed")
 PAYMENT_STATUSES = ("unpaid", "paid", "waived")
@@ -515,9 +516,8 @@ def bootstrap() -> None:  # noqa: C901
             )
         # Sample records are for demo sites only. A real city starts empty, and a restart never puts
         # back what it removed.
-        from ..auth.config import is_demo_mode
 
-        seed_samples = is_demo_mode()
+        seed_samples = auth_config.is_demo_mode()
         if seed_samples:
             for t_idx, (t_name, t_desc, uses) in enumerate(_SEED_CATALOG):
                 conn.execute(

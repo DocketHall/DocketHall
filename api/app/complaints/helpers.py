@@ -40,11 +40,11 @@ from .. import webhooks
 
 logger = logging.getLogger(__name__)
 
-def _iso(v) -> str:
+def iso_or_empty(v) -> str:
     return v.isoformat() if v else ""
 
 
-def _fetch_docs(
+def fetch_docs(
     conn, complaint_id: int, include_confidential: bool, include_pending: bool = False
 ) -> list[dict]:
     """Case documents. Resident uploads awaiting review are left out unless asked for:
@@ -73,7 +73,7 @@ def _fetch_docs(
             "content_type": r[6],
             "size_bytes": r[7],
             "uploaded_by": r[8] if include_confidential else "",
-            "created_at": _iso(r[9]),
+            "created_at": iso_or_empty(r[9]),
         }
         for r in rows
     ]
@@ -84,7 +84,7 @@ _PUBLIC_NOTE_ACTIONS = {"submitted", "updated", "notice_of_violation"}
 MESSAGE_ACTIVITY_NOTE = "Message exchanged with staff"
 
 
-def _public_activity_note(action: str, note: str) -> str:
+def public_activity_note(action: str, note: str) -> str:
     """Activity note as shown outside City Hall. Messages, inspector notes and file names
     are private, and rows written by earlier versions contain them, so redact on read."""
     if action in _PUBLIC_NOTE_ACTIONS:
@@ -100,7 +100,7 @@ def _activity_note(action: str, note: str, include_internal: bool, include_priva
     # The file may be confidential now even if it was not when it was uploaded; the file list decides who sees its name.
     if include_internal and (include_private or action != "document_uploaded"):
         return note
-    return _public_activity_note(action, note)
+    return public_activity_note(action, note)
 
 
 def _mask_activity_actor(
@@ -140,7 +140,7 @@ def _mask_message_sender(
     return sender
 
 
-def _fetch_activity(
+def fetch_activity(
     conn,
     complaint_id: int,
     include_internal: bool,
@@ -167,13 +167,13 @@ def _fetch_activity(
             ),
             "is_internal": r[4],
             "note": _activity_note(r[2], r[5], include_internal, include_complainant_private),
-            "created_at": _iso(r[6]),
+            "created_at": iso_or_empty(r[6]),
         }
         for r in rows
     ]
 
 
-def _fetch_messages(
+def fetch_messages(
     conn,
     complaint_id: int,
     include_internal: bool,
@@ -198,13 +198,13 @@ def _fetch_messages(
             "sender_role": r[3],
             "is_internal": bool(r[4]),
             "body": r[5],
-            "created_at": _iso(r[6]),
+            "created_at": iso_or_empty(r[6]),
         }
         for r in rows
     ]
 
 
-def _batch_fetch_docs(
+def batch_fetch_docs(
     conn, complaint_ids: list[int], include_confidential: bool, include_pending: bool = False
 ) -> dict[int, list[dict]]:
     if not complaint_ids:
@@ -233,12 +233,12 @@ def _batch_fetch_docs(
             "content_type": r[6],
             "size_bytes": r[7],
             "uploaded_by": r[8] if include_confidential else "",
-            "created_at": _iso(r[9]),
+            "created_at": iso_or_empty(r[9]),
         })
     return out
 
 
-def _batch_fetch_activity(
+def batch_fetch_activity(
     conn,
     complaint_ids: list[int],
     include_internal: bool,
@@ -268,12 +268,12 @@ def _batch_fetch_activity(
             ),
             "is_internal": r[4],
             "note": _activity_note(r[2], r[5], include_internal, include_complainant_private),
-            "created_at": _iso(r[6]),
+            "created_at": iso_or_empty(r[6]),
         })
     return out
 
 
-def _batch_fetch_messages(
+def batch_fetch_messages(
     conn,
     complaint_ids: list[int],
     include_internal: bool,
@@ -303,12 +303,12 @@ def _batch_fetch_messages(
             "sender_role": r[3],
             "is_internal": bool(r[4]),
             "body": r[5],
-            "created_at": _iso(r[6]),
+            "created_at": iso_or_empty(r[6]),
         })
     return out
 
 
-def _batch_fetch_reinspections(conn, complaint_ids: list[int]) -> dict[int, list[dict]]:
+def batch_fetch_reinspections(conn, complaint_ids: list[int]) -> dict[int, list[dict]]:
     if not complaint_ids:
         return {}
     rows = conn.execute(
@@ -325,12 +325,12 @@ def _batch_fetch_reinspections(conn, complaint_ids: list[int]) -> dict[int, list
             "inspector": r[3],
             "outcome": r[4],
             "notes": r[5],
-            "created_at": _iso(r[6]),
+            "created_at": iso_or_empty(r[6]),
         })
     return out
 
 
-def _batch_fetch_linked_code_sections(conn, section_ids: list[int]) -> dict[int, dict]:
+def batch_fetch_linked_code_sections(conn, section_ids: list[int]) -> dict[int, dict]:
     clean_ids = sorted({sid for sid in section_ids if sid})
     if not clean_ids:
         return {}
@@ -372,13 +372,13 @@ def _fetch_reinspections(conn, complaint_id: int) -> list[dict]:
             "inspector": r[3],
             "outcome": r[4],
             "notes": r[5],
-            "created_at": _iso(r[6]),
+            "created_at": iso_or_empty(r[6]),
         }
         for r in rows
     ]
 
 
-def _fetch_linked_code_section(conn, code_section_id: int | None) -> dict | None:
+def fetch_linked_code_section(conn, code_section_id: int | None) -> dict | None:
     if not code_section_id:
         return None
     try:
@@ -419,7 +419,7 @@ _SELECT_COLS = """
 """
 
 
-def _serialize_public(
+def serialize_public(
     row,
     docs: list[dict] | None = None,
     activity: list[dict] | None = None,
@@ -444,22 +444,22 @@ def _serialize_public(
         "status": row[16],
         "assisting_agency": row[18],
         "investigation_report": row[19],
-        "nov_issued_at": _iso(row[21]),
+        "nov_issued_at": iso_or_empty(row[21]),
         "nov_issuing_official": row[22],
         "nov_violation_datetime": row[23],
         "nov_required_action": row[24],
         "nov_compliance_deadline": row[25],
-        "hearing_requested_at": _iso(row[26]),
+        "hearing_requested_at": iso_or_empty(row[26]),
         "council_meeting_date": row[27],
         "final_resolution": row[28],
-        "resolved_at": _iso(row[29]),
-        "created_at": _iso(row[30]),
-        "updated_at": _iso(row[31]),
+        "resolved_at": iso_or_empty(row[29]),
+        "created_at": iso_or_empty(row[30]),
+        "updated_at": iso_or_empty(row[31]),
         "code_section_id": row[32] if len(row) > 32 else None,
         "enforcement_stage": (row[33] or "intake") if len(row) > 33 else "intake",
         "reinspection_date": (row[34] or "") if len(row) > 34 else "",
         "citation_amount": (row[35] or "") if len(row) > 35 else "",
-        "citation_issued_at": _iso(row[36]) if len(row) > 36 else "",
+        "citation_issued_at": iso_or_empty(row[36]) if len(row) > 36 else "",
         "linked_code_section": linked_code_section,
         "reinspections": reinspections if reinspections is not None else [],
         "documents": docs if docs is not None else [],
@@ -468,7 +468,7 @@ def _serialize_public(
     }
 
 
-def _serialize_private(
+def serialize_private(
     row,
     docs: list[dict] | None = None,
     activity: list[dict] | None = None,
@@ -481,7 +481,7 @@ def _serialize_private(
     """Representation for staff (with complainant private data gated on complaints.view_private)
     or the complainant viewing their own filing.
     """
-    base = _serialize_public(
+    base = serialize_public(
         row,
         docs=docs,
         activity=activity,
@@ -505,7 +505,7 @@ def _serialize_private(
     return base
 
 
-def _load_staff_case(conn, complaint_id: int, can_view_private: bool, row=None) -> dict:
+def load_staff_case(conn, complaint_id: int, can_view_private: bool, row=None) -> dict:
     """Full case detail for the staff workspace; every staff action returns this shape."""
     if row is None:
         row = conn.execute(
@@ -515,21 +515,21 @@ def _load_staff_case(conn, complaint_id: int, can_view_private: bool, row=None) 
     if not row:
         raise HTTPException(status_code=404, detail="Complaint not found")
     visibility = {"include_complainant_private": can_view_private, "complainant_username": row[6] or ""}
-    out = _serialize_private(
+    out = serialize_private(
         row,
-        docs=_fetch_docs(conn, complaint_id, include_confidential=can_view_private, include_pending=True),
-        activity=_fetch_activity(conn, complaint_id, include_internal=True, **visibility),
-        messages=_fetch_messages(conn, complaint_id, include_internal=True, **visibility),
+        docs=fetch_docs(conn, complaint_id, include_confidential=can_view_private, include_pending=True),
+        activity=fetch_activity(conn, complaint_id, include_internal=True, **visibility),
+        messages=fetch_messages(conn, complaint_id, include_internal=True, **visibility),
         include_internal=True,
         include_complainant_private=can_view_private,
         reinspections=_fetch_reinspections(conn, complaint_id),
-        linked_code_section=_fetch_linked_code_section(conn, row[32]),
+        linked_code_section=fetch_linked_code_section(conn, row[32]),
     )
-    out["restricted_document_count"] = _restricted_doc_counts(conn, [complaint_id], can_view_private).get(complaint_id, 0)
+    out["restricted_document_count"] = restricted_doc_counts(conn, [complaint_id], can_view_private).get(complaint_id, 0)
     return out
 
 
-def _restricted_doc_counts(conn, complaint_ids: list[int], can_view_private: bool) -> dict[int, int]:
+def restricted_doc_counts(conn, complaint_ids: list[int], can_view_private: bool) -> dict[int, int]:
     """Confidential files hidden from this viewer, so staff know evidence exists."""
     if can_view_private or not complaint_ids:
         return {}
@@ -605,7 +605,7 @@ class ComplaintMessageIn(BaseModel):
     is_internal: bool = False
 
 
-def _create_complaint_row(
+def create_complaint_row(
     body: ComplaintCreateIn,
     user: dict | None,
     allow_staff_channel: bool,
@@ -644,7 +644,7 @@ def _create_complaint_row(
     year = city_today().year
     temp_cnum = f"CMP-{year}-{secrets.token_hex(6)}"
     raw_upload_token = secrets.token_urlsafe(32) if uid is None else ""
-    upload_token_hash = _hash_upload_token(raw_upload_token) if raw_upload_token else ""
+    upload_token_hash = hash_upload_token(raw_upload_token) if raw_upload_token else ""
 
     with pool.connection() as conn, conn.transaction():
         inserted = conn.execute(
@@ -700,8 +700,8 @@ def _create_complaint_row(
                 f"Complaint {cnum} filed ({'anonymous' if is_anon else channel}). No filing fee.",
             ),
         )
-        docs = _fetch_docs(conn, cid, include_confidential=True)
-        act = _fetch_activity(conn, cid, include_internal=False)
+        docs = fetch_docs(conn, cid, include_confidential=True)
+        act = fetch_activity(conn, cid, include_internal=False)
         send_notification_email(
             "complaints_submitted",
             f"[DocketHall] New Complaint {cnum}",
@@ -713,11 +713,11 @@ def _create_complaint_row(
             conn=conn,
         )
         webhooks.dispatch_webhook_event("complaint.created", {"id": cid, "reference_number": cnum, "status": "submitted", "category": channel}, conn=conn)
-    out = _serialize_private(row, docs=docs, activity=act, include_internal=False)
+    out = serialize_private(row, docs=docs, activity=act, include_internal=False)
     if out.get("complainant_user_id") is None and raw_upload_token:
         out["upload_token"] = raw_upload_token
     return out
 
 
-def _hash_upload_token(token: str) -> str:
+def hash_upload_token(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()

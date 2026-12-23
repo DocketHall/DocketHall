@@ -77,7 +77,7 @@ class ApplicantUploadTests(unittest.TestCase):
             with (
                 patch.object(pdocs, "require_not_demo_mode"),
                 patch.object(pdocs, "pool", fake_pool),
-                patch.object(pdocs, "_get_permit_or_404", return_value=p),
+                patch.object(pdocs, "get_permit_or_404", return_value=p),
             ):
                 with self.assertRaises(HTTPException) as ctx:
                     asyncio.run(
@@ -106,12 +106,12 @@ class ApplicantUploadTests(unittest.TestCase):
         with (
             patch.object(pdocs, "require_not_demo_mode"),
             patch.object(pdocs, "pool", fake_pool),
-            patch.object(pdocs, "_get_permit_or_404", return_value=approved_permit),
+            patch.object(pdocs, "get_permit_or_404", return_value=approved_permit),
             patch.object(pdocs, "validate_document_upload", return_value="application/pdf"),
-            patch.object(pdocs, "_storage", return_value=MagicMock()),
-            patch.object(pdocs, "_bucket", return_value="b"),
+            patch.object(pdocs, "document_storage", return_value=MagicMock()),
+            patch.object(pdocs, "document_bucket", return_value="b"),
             patch.object(pdocs, "_find_or_create_parcel_for_permit", return_value=None),
-            patch.object(pdocs, "_notify_permit_staff"),
+            patch.object(pdocs, "notify_permit_staff"),
             patch.object(pdocs, "send_direct_email", email_mock),
         ):
             asyncio.run(
@@ -139,12 +139,12 @@ class ApplicantUploadTests(unittest.TestCase):
         with (
             patch.object(pdocs, "require_not_demo_mode"),
             patch.object(pdocs, "pool", fake_pool),
-            patch.object(pdocs, "_get_permit_or_404", return_value=pending_permit),
+            patch.object(pdocs, "get_permit_or_404", return_value=pending_permit),
             patch.object(pdocs, "validate_document_upload", return_value="application/pdf"),
-            patch.object(pdocs, "_storage", return_value=MagicMock()),
-            patch.object(pdocs, "_bucket", return_value="b"),
+            patch.object(pdocs, "document_storage", return_value=MagicMock()),
+            patch.object(pdocs, "document_bucket", return_value="b"),
             patch.object(pdocs, "_find_or_create_parcel_for_permit", return_value=None),
-            patch.object(pdocs, "_notify_permit_staff"),
+            patch.object(pdocs, "notify_permit_staff"),
             patch.object(pdocs, "send_direct_email"),
         ):
             asyncio.run(

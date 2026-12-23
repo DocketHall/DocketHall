@@ -357,16 +357,16 @@ class DemoModeTests(unittest.TestCase):
             mock_lock.assert_not_called()
 
     def test_ai_tool_access_blocks_demo_tools_centrally(self):
-        from app.ai_assistant.tool_helpers import _DEMO_BLOCKED_TOOLS, _allowed_tools_for_user, _check_tool_access
+        from app.ai_assistant.tool_helpers import _DEMO_BLOCKED_TOOLS, allowed_tools_for_user, check_tool_access
 
         admin = {"username": "admin", "role": "admin", "permissions": ["*"]}
         with patch.dict(os.environ, {"DEMO_MODE": "true"}), patch(
             "app.ai_assistant.tool_helpers.is_module_enabled", return_value=True
         ):
             for tool_name in _DEMO_BLOCKED_TOOLS:
-                denied = _check_tool_access(tool_name, admin)
+                denied = check_tool_access(tool_name, admin)
                 self.assertIsNotNone(denied, f"{tool_name} should be blocked in Demo Mode")
-            allowed_names = {t["name"] for t in _allowed_tools_for_user(admin)}
+            allowed_names = {t["name"] for t in allowed_tools_for_user(admin)}
             self.assertTrue(allowed_names.isdisjoint(_DEMO_BLOCKED_TOOLS))
 
     def test_demo_infra_middleware_blocks_admin_mutations(self):

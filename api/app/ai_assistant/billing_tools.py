@@ -22,6 +22,7 @@ from datetime import date
 from decimal import Decimal
 from fastapi import HTTPException
 
+from ..utility_balances import carry_charge_forward
 from ..civic_time import city_today
 from ..untrusted_text import wrap_untrusted
 from ..tool_call import ToolCall, ToolHandler, ToolResult
@@ -62,11 +63,7 @@ def _create_utility_bill(call: ToolCall) -> ToolResult:
     conn.execute("UPDATE municipal_bills SET reference_number = %s WHERE id = %s", (ref, bid))
     if acct:
         # As for a bill entered by staff: the next statement must carry this charge forward.
-        conn.execute(
-            "UPDATE utility_accounts SET previous_balance = previous_balance + %s, updated_at = now() "
-            "WHERE UPPER(account_number) = UPPER(%s)",
-            (Decimal(amt), acct),
-        )
+        carry_charge_forward(conn, acct, Decimal(amt))
     return (
         {"ok": True, "bill_id": bid, "reference_number": ref, "payer_name": pname, "amount_due": amt},
         {"tool": name, "summary": f"Created utility bill {ref} (${amt}) for {pname}", "route": "/app/utilities-manage"},

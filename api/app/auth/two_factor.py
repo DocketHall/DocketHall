@@ -55,7 +55,7 @@ def build_otpauth_uri(secret_b32: str, username: str, issuer: str = "DocketHall"
     return f"otpauth://totp/{label}?secret={secret_b32}&issuer={quote(issuer)}&digits=6&period=30"
 
 
-def _qr_svg(text: str) -> str:
+def qr_svg(text: str) -> str:
     """Render `text` as an SVG QR code, or "" when it cannot be drawn (the key can still be typed)."""
     try:
         # Imported here: slow to load.

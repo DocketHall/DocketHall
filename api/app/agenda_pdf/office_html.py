@@ -48,7 +48,7 @@ _MAX_URL_CHARS = 2000
 _MAX_LABEL_CHARS = 50
 
 
-def _esc(text: str) -> str:
+def escape_html(text: str) -> str:
     return html.escape(text, quote=True)
 
 
@@ -93,7 +93,7 @@ class Budget:
         return True
 
     def shortened_note(self) -> str:
-        return f"<p>{_esc(self.note)}</p>" if self.shortened else ""
+        return f"<p>{escape_html(self.note)}</p>" if self.shortened else ""
 
 
 def _span(value: str | None) -> int:
@@ -151,11 +151,11 @@ class _Package:
                 self.images_shown += 1
                 alt = "Image; the original file gives no description" if is_placeholder_alt(alt) else alt
                 return (
-                    f'<img src="data:image/png;base64,{b64}" alt="{_esc(alt)}" '
+                    f'<img src="data:image/png;base64,{b64}" alt="{escape_html(alt)}" '
                     'style="max-width:100%;max-height:6in;" />'
                 )
         self.images_omitted += 1
-        note = "" if is_placeholder_alt(alt) else f": {_esc(alt)}"
+        note = "" if is_placeholder_alt(alt) else f": {escape_html(alt)}"
         return f"<em>[Image not shown{note}]</em>"
 
     def notice(self) -> str:
@@ -362,7 +362,7 @@ class _Docx:
         self.budget.visit()
         tag = el.tag
         if tag == f"{_W}t":
-            return _esc(self.budget.text(el.text or ""))
+            return escape_html(self.budget.text(el.text or ""))
         if tag == f"{_W}tab":
             return " "
         if tag in (f"{_W}br", f"{_W}cr"):
@@ -384,7 +384,7 @@ class _Docx:
                 external and target.lower().startswith(("http://", "https://", "mailto:"))
                 and len(target) <= _MAX_URL_CHARS and self.budget.text(target) == target
             ):
-                return f'<a href="{_esc(target)}">{inner}</a>'
+                return f'<a href="{escape_html(target)}">{inner}</a>'
         return inner
 
     def _drawing(self, el, extra: list) -> str:
@@ -443,11 +443,11 @@ class _Docx:
                     self.heading_stack.pop()
                 self.heading_stack.append(level)
                 tag = f"h{min(6, self.top_level + len(self.heading_stack) - 1)}"
-                label = f"{_esc(self.budget.text(info[2]))} " if info and info[2] else ""
+                label = f"{escape_html(self.budget.text(info[2]))} " if info and info[2] else ""
                 out.append(f"<{tag}>{label}{content}</{tag}>")
             elif info:
                 depth, kind, label = info
-                lists.add(depth, kind, f"{_esc(self.budget.text(label))} {content}" if label else content)
+                lists.add(depth, kind, f"{escape_html(self.budget.text(label))} {content}" if label else content)
             else:
                 lists.close()
                 out.append(f"<p>{content}</p>")
@@ -497,7 +497,7 @@ class _Docx:
                 text = "".join(t.text or "" for t in self.budget.walk(note) if t.tag == f"{_W}t").strip()
                 found[(kind, note.get(f"{_W}id") or "")] = text
         return [
-            f"<p>[{n}] {_esc(self.budget.text(found.get(key, '')))}</p>" for n, key in enumerate(self.notes, start=1)
+            f"<p>[{n}] {escape_html(self.budget.text(found.get(key, '')))}</p>" for n, key in enumerate(self.notes, start=1)
         ]
 
 
@@ -526,7 +526,7 @@ def _drawing_text(paragraph, budget: Budget) -> str:
     parts = []
     for el in budget.walk(paragraph):
         if el.tag == f"{_A}t":
-            parts.append(_esc(budget.text(el.text or "")))
+            parts.append(escape_html(budget.text(el.text or "")))
         elif el.tag == f"{_A}br" and budget.line():
             parts.append("<br/>")
     return "".join(parts).strip()

@@ -27,7 +27,7 @@ from ..public_names import comment_display_name
 from ..registry import require_public_card_enabled
 from ..tenancy import get_current_tenant_slug
 from .helpers import (
-    _is_council_finalized,
+    is_council_finalized,
     get_staff_user,
 )
 
@@ -84,7 +84,7 @@ def submit_public_comment(
     if len(comment_text) < 3:
         raise HTTPException(status_code=400, detail="Please enter a comment of at least 3 characters")
     with pool.connection() as conn, conn.transaction():
-        if not _is_council_finalized(conn, agenda_id):
+        if not is_council_finalized(conn, agenda_id):
             raise HTTPException(status_code=404, detail="Published agenda not found")
         # The comment is always tied to the signed-in account; the typed name only sets what the public sees.
         try:

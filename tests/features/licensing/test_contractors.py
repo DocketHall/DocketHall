@@ -245,7 +245,7 @@ class ContractorsTests(unittest.TestCase):
             ContractorPatch(email="bad@example..com")
 
     def test_check_contractor_compliance_strips_pii_when_include_private_false(self):
-        from app.permits.contractors import _check_contractor_compliance
+        from app.permits.contractors import check_contractor_compliance
 
         future = date.today() + timedelta(days=90)
         sample_row = (
@@ -267,7 +267,7 @@ class ContractorsTests(unittest.TestCase):
                 # No saved time zone; every other query finds the contractor.
                 return _FakeCursor(None if "agenda_preferences" in str(query) else sample_row)
 
-        res = _check_contractor_compliance(_FakeConn(), contractor_id=7, include_private=False)
+        res = check_contractor_compliance(_FakeConn(), contractor_id=7, include_private=False)
         self.assertTrue(res["matched"])
         c = res["contractor"]
         self.assertEqual(c["business_name"], "Acme Builders")

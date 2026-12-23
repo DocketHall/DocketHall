@@ -28,7 +28,7 @@ from fastapi import HTTPException
 from .. import http_client
 from ..crypto import decrypt_secret
 from ..db import pool
-from ..integrations import _mask_key
+from ..integrations import mask_key
 from ..locks import AdvisoryLock
 
 logger = logging.getLogger(__name__)
@@ -176,7 +176,7 @@ def bootstrap() -> None:
         _backfill_due_dates(conn)
 
 
-def _get_external_payment_url(conn) -> str:
+def get_external_payment_url(conn) -> str:
     row = conn.execute(
         "SELECT config FROM core_integrations WHERE provider = 'stripe'"
     ).fetchone()
@@ -193,8 +193,8 @@ def _get_external_payment_url(conn) -> str:
     return ""
 
 
-def _load_stripe_row(conn) -> dict:
-    ext_url = _get_external_payment_url(conn)
+def load_stripe_row(conn) -> dict:
+    ext_url = get_external_payment_url(conn)
     row = conn.execute(
         "SELECT enabled, api_key, project_id, config, validated_at, last_status, updated_by, updated_at "
         "FROM core_integrations WHERE provider = 'stripe'"
@@ -222,10 +222,10 @@ def _load_stripe_row(conn) -> dict:
         "provider": "stripe",
         "enabled": bool(row[0]),
         "has_secret_key": bool(sk),
-        "secret_key_masked": _mask_key(sk),
+        "secret_key_masked": mask_key(sk),
         "publishable_key": (row[2] or "").strip(),
         "has_webhook_secret": bool(wh),
-        "webhook_secret_masked": _mask_key(wh),
+        "webhook_secret_masked": mask_key(wh),
         "currency": (cfg.get("currency") or "usd").lower(),
         "external_payment_url": ext_url,
         "validated_at": row[4].isoformat() if row[4] else None,
@@ -235,7 +235,7 @@ def _load_stripe_row(conn) -> dict:
     }
 
 
-def _get_active_stripe_secrets() -> tuple[str, str, str] | None:
+def get_active_stripe_secrets() -> tuple[str, str, str] | None:
     with pool.connection() as conn:
         row = conn.execute(
             "SELECT enabled, api_key, config FROM core_integrations WHERE provider = 'stripe'"
@@ -249,7 +249,7 @@ def _get_active_stripe_secrets() -> tuple[str, str, str] | None:
     return sk, decrypt_secret((cfg.get("webhook_secret") or "").strip()), (cfg.get("currency") or "usd").lower()
 
 
-def _stripe_request(
+def stripe_request(
     method: str, path: str, secret_key: str, form_data: dict | None = None, idempotency_key: str = ""
 ) -> dict:
     url = f"https://api.stripe.com{path}"

@@ -151,30 +151,30 @@ class LinksAndRenewalsTests(unittest.TestCase):
         fake_pool = MagicMock()
         fake_pool.connection.return_value = _RenewConn()
 
-        # Missing accepted_terms fails _validate_submission_fields
+        # Missing accepted_terms fails validate_submission_fields
         no_terms = dict(issued_src, accepted_terms=False)
         with (
             patch.object(wf, "pool", fake_pool),
-            patch.object(wf, "_get_permit_or_404", return_value=no_terms),
-            patch.object(wf, "_check_permit_access"),
+            patch.object(wf, "get_permit_or_404", return_value=no_terms),
+            patch.object(wf, "check_permit_access"),
         ):
             with self.assertRaises(HTTPException) as ctx:
                 wf.renew_permit(10, MagicMock(), user)
             self.assertEqual(ctx.exception.status_code, 400)
             self.assertIn("terms", ctx.exception.detail.lower())
 
-        # Valid issued permit succeeds, calls _finalize_permit_submission, and notifies reviewer
+        # Valid issued permit succeeds, calls finalize_permit_submission, and notifies reviewer
         finalized = MagicMock(return_value=[("reviewer@city.gov", "Building")])
         review_email_mock = MagicMock()
         new_permit = dict(issued_src, id=42, permit_number="PRM-2026-0042", status="submitted")
         with (
             patch.object(wf, "pool", fake_pool),
-            patch.object(wf, "_get_permit_or_404", side_effect=[issued_src, new_permit]),
-            patch.object(wf, "_check_permit_access"),
-            patch.object(permit_routes, "_finalize_permit_submission", finalized),
-            patch.object(wf, "_send_review_request_email", review_email_mock),
-            patch.object(wf, "_resolve_applicant_email", return_value="alice@example.com"),
-            patch.object(wf, "_build_payment_context", return_value={"payable": False}),
+            patch.object(wf, "get_permit_or_404", side_effect=[issued_src, new_permit]),
+            patch.object(wf, "check_permit_access"),
+            patch.object(permit_routes, "finalize_permit_submission", finalized),
+            patch.object(wf, "send_review_request_email", review_email_mock),
+            patch.object(wf, "resolve_applicant_email", return_value="alice@example.com"),
+            patch.object(wf, "build_payment_context", return_value={"payable": False}),
             patch.object(wf, "send_notification_email"),
             patch.object(wf, "send_direct_email"),
         ):

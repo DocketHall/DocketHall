@@ -21,8 +21,8 @@ from ..db import pool
 from ..public_names import public_author_name
 from ..registry import require_public_card_enabled
 from .helpers import (
-    _is_council_finalized,
-    _load_agenda,
+    is_council_finalized,
+    load_agenda,
 )
 
 router = APIRouter()
@@ -31,9 +31,9 @@ router = APIRouter()
 @router.get("/public/{agenda_id}", dependencies=[Depends(require_public_card_enabled("agendas"))])
 def get_public_agenda_detail(agenda_id: int, response: Response):
     with pool.connection() as conn:
-        if not _is_council_finalized(conn, agenda_id):
+        if not is_council_finalized(conn, agenda_id):
             raise HTTPException(status_code=404, detail="Published agenda not found")
-        agenda = _load_agenda(conn, agenda_id)
+        agenda = load_agenda(conn, agenda_id)
         if not agenda:
             raise HTTPException(status_code=404, detail="Agenda not found")
         c_rows = conn.execute(

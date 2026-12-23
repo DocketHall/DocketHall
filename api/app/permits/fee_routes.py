@@ -25,15 +25,15 @@ from ..auth.sessions import require_permission
 from ..civic_time import city_date_text, city_timezone, city_today
 from ..db import pool
 from .models import FEE_CATEGORIES, FEE_ENTRY_TYPES, FEE_ITEM_STATUSES, FeeEntryIn, FeeEntryPatch
-from .fees import QUOTED_FEE_DESCRIPTION, _compute_valuation_fee, _ensure_quoted_fee_entry, _sync_permit_fee_totals
+from .fees import QUOTED_FEE_DESCRIPTION, compute_valuation_fee, ensure_quoted_fee_entry, sync_permit_fee_totals
 from .notices import (
-    _build_payment_context,
-    _notify_permit_staff,
-    _resolve_applicant_email,
-    _send_permit_payment_request,
+    build_payment_context,
+    notify_permit_staff,
+    resolve_applicant_email,
+    send_permit_payment_request,
 )
-from .loading import _check_permit_access, _get_permit_or_404, _load_settings
-from .status_changes import _maybe_auto_issue_permit
+from .loading import check_permit_access, get_permit_or_404, load_settings
+from .status_changes import maybe_auto_issue_permit
 from ..pdf.ua import data_table_html, esc, kv_table_html, render_pdf_ua
 
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -85,9 +85,9 @@ def add_fee_entry(  # noqa: C901
     with pool.connection() as conn, conn.transaction():
         _lock_mutable_permit(conn, permit_id)
         if etype != "fee":
-            _ensure_quoted_fee_entry(conn, permit_id, user["username"])
+            ensure_quoted_fee_entry(conn, permit_id, user["username"])
         if etype == "refund":
-            received = _get_permit_or_404(conn, permit_id)["fee_summary"]["payments_cents"]
+            received = get_permit_or_404(conn, permit_id)["fee_summary"]["payments_cents"]
             if cents > received:
                 raise HTTPException(status_code=400, detail=f"Refund is more than the ${received / 100:,.2f} received")
         conn.execute(
@@ -128,23 +128,23 @@ def add_fee_entry(  # noqa: C901
                     body.notes.strip(),
                 ),
             )
-        _sync_permit_fee_totals(conn, permit_id)
+        sync_permit_fee_totals(conn, permit_id)
         if etype in ("payment", "waiver") or (etype == "fee" and item_status == "paid"):
-            _maybe_auto_issue_permit(conn, permit_id, user["username"])
+            maybe_auto_issue_permit(conn, permit_id, user["username"])
         conn.execute(
             "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
             "VALUES (%s, %s, %s, %s)",
             (permit_id, f"Ledger: {etype.replace('_', ' ').title()}", user["username"], f"{desc} (${cents / 100:,.2f})"),
         )
         record_audit(user["username"], f"permits.fee_{etype}", "permits", permit_id, f"{desc} (${cents / 100:,.2f})", conn=conn)
-        updated = _get_permit_or_404(conn, permit_id, include_internal=True)
-        applicant_email = _resolve_applicant_email(conn, updated) if etype == "fee" else ""
+        updated = get_permit_or_404(conn, permit_id, include_internal=True)
+        applicant_email = resolve_applicant_email(conn, updated) if etype == "fee" else ""
         pay_ctx = (
-            _build_payment_context(conn, updated)
+            build_payment_context(conn, updated)
             if etype == "fee" and updated["fee_summary"]["balance_due_cents"] > 0
             else {"payable": False}
         )
-        _notify_permit_staff(
+        notify_permit_staff(
             "permits_activity",
             updated,
             f"Fee Ledger: {etype.replace('_', ' ').title()}",
@@ -155,7 +155,7 @@ def add_fee_entry(  # noqa: C901
         )
         if etype == "fee" and applicant_email and pay_ctx["payable"]:
             bal_cents = updated["fee_summary"]["balance_due_cents"]
-            _send_permit_payment_request(
+            send_permit_payment_request(
                 applicant_email,
                 updated,
                 pay_ctx,
@@ -232,17 +232,17 @@ def update_fee_entry(
                     "VALUES (%s, 'payment', %s, %s, 'counter', %s, 'paid', now())",
                     (permit_id, f"Payment for {row[0]}", shortfall, user["username"]),
                 )
-        _sync_permit_fee_totals(conn, permit_id)
+        sync_permit_fee_totals(conn, permit_id)
         if new_status == "paid":
-            _maybe_auto_issue_permit(conn, permit_id, user["username"])
+            maybe_auto_issue_permit(conn, permit_id, user["username"])
         conn.execute(
             "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
             "VALUES (%s, 'Ledger Entry Updated', %s, %s)",
             (permit_id, user["username"], f"{row[0]} (${row[1] / 100:,.2f}, {row[2]})"),
         )
         record_audit(user["username"], "permits.fee_updated", "permits", permit_id, f"{row[0]} (${row[1] / 100:,.2f}, {row[2]})", conn=conn)
-        updated = _get_permit_or_404(conn, permit_id, include_internal=True)
-        _notify_permit_staff(
+        updated = get_permit_or_404(conn, permit_id, include_internal=True)
+        notify_permit_staff(
             "permits_activity",
             updated,
             "Fee Ledger Entry Updated",
@@ -277,15 +277,15 @@ def delete_fee_entry(
             (entry_id, permit_id),
         )
         row = (existing[3], existing[4])
-        _sync_permit_fee_totals(conn, permit_id)
+        sync_permit_fee_totals(conn, permit_id)
         conn.execute(
             "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
             "VALUES (%s, 'Ledger Entry Removed', %s, %s)",
             (permit_id, user["username"], f"{row[0]} (${row[1] / 100:,.2f})"),
         )
         record_audit(user["username"], "permits.fee_deleted", "permits", permit_id, f"{row[0]} (${row[1] / 100:,.2f})", conn=conn)
-        updated = _get_permit_or_404(conn, permit_id, include_internal=True)
-        _notify_permit_staff(
+        updated = get_permit_or_404(conn, permit_id, include_internal=True)
+        notify_permit_staff(
             "permits_activity",
             updated,
             "Fee Ledger Entry Removed",
@@ -303,8 +303,8 @@ def get_permit_receipt_pdf(
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     with pool.connection() as conn:
-        permit = _get_permit_or_404(conn, permit_id)
-    _check_permit_access(permit, user)
+        permit = get_permit_or_404(conn, permit_id)
+    check_permit_access(permit, user)
 
     meta_rows = [
         ("Applicant", permit["applicant_name"] or "—"),
@@ -421,8 +421,8 @@ def calculate_permit_fees(
 
     if val > 0:
         with pool.connection() as conn:
-            brackets = _load_settings(conn)["valuation_brackets"]
-        base_fee = _compute_valuation_fee(val, brackets)
+            brackets = load_settings(conn)["valuation_brackets"]
+        base_fee = compute_valuation_fee(val, brackets)
         basis_label = f"Valuation ${val:,.0f}"
     else:
         base_fee = round(sqft * max(0.01, body.rate_per_sqft), 2)
@@ -454,15 +454,15 @@ def calculate_permit_fees(
                 "VALUES (%s, 'fee', %s, %s, %s)",
                 (permit_id, f"Plan Review Fee ({body.plan_review_pct:.0f}%)", int(round(plan_review_fee * 100)), user["username"]),
             )
-        _sync_permit_fee_totals(conn, permit_id)
+        sync_permit_fee_totals(conn, permit_id)
         conn.execute(
             "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
             "VALUES (%s, 'Calculated Fees Added', %s, %s)",
             (permit_id, user["username"], f"Total ${total_fee:,.2f} ({basis_label})"),
         )
         record_audit(user["username"], "permits.fee_calculated", "permits", permit_id, f"Total ${total_fee:,.2f} ({basis_label})", conn=conn)
-        updated = _get_permit_or_404(conn, permit_id, include_internal=True)
-        _notify_permit_staff(
+        updated = get_permit_or_404(conn, permit_id, include_internal=True)
+        notify_permit_staff(
             "permits_activity",
             updated,
             "Calculated Fees Added",

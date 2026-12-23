@@ -23,9 +23,9 @@ from psycopg import sql
 from ..auth.roles import has_permission
 from ..civic_time import city_today
 from .tool_helpers import (
-    _extract_document_text,
-    _extract_search_terms,
-    _read_storage_object_limited,
+    extract_document_text,
+    extract_search_terms,
+    read_storage_object_limited,
 )
 from ..untrusted_text import wrap_untrusted
 from ..tool_call import ToolCall, ToolHandler, ToolResult
@@ -36,15 +36,15 @@ logger = logging.getLogger(__name__)
 
 
 def _read_record_file_from_storage(fid: int, fname_doc: str, ctype: str, obj_key: str) -> tuple[dict, None]:
-    bucket = agendas._bucket()
+    bucket = agendas.document_bucket()
     try:
         obj = storage.get_storage_client().get_object(bucket, obj_key)
         try:
-            data = _read_storage_object_limited(obj)
+            data = read_storage_object_limited(obj)
         finally:
             obj.close()
             obj.release_conn()
-        text, truncated = _extract_document_text(fname_doc, ctype, data)
+        text, truncated = extract_document_text(fname_doc, ctype, data)
     except ValueError as exc:
         return ({"ok": False, "error": str(exc)}, None)
     except Exception:
@@ -82,7 +82,7 @@ def read_record_file_tool(args: dict, user: dict) -> tuple[dict, None]:
 def _search_records(call: ToolCall) -> ToolResult:
     conn, args, user = call.conn, call.args, call.user
     q = str(args.get("query") or "").strip()
-    terms = _extract_search_terms(q)
+    terms = extract_search_terms(q)
     pub_only = not has_permission(user, "records.manage")
     today = city_today(conn).isoformat()
     pub_vis_expr = f"is_public = TRUE AND NOT (auto_unpublish_on_expire = TRUE AND expiration_date <> '' AND expiration_date < '{today}')"

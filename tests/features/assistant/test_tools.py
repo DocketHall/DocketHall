@@ -19,6 +19,8 @@ from __future__ import annotations
 
 import pytest
 
+from app.ai_assistant import routes as ai_routes
+from app.ai_assistant import providers as ai_providers
 from tests.support.assistant import command, streamed
 
 
@@ -30,7 +32,7 @@ def test_ai_blog_notice_page_publish_without_duplication(admin_client):
     title = "Friendly Reminder: Please Keep Dogs Away from Local Feral Cat Herds"
 
     # 1. Blog post: create draft -> publish via update_blog_post -> no duplicate
-    res_draft, _ = ai_assistant._execute_tool(
+    res_draft, _ = ai_assistant.execute_tool(
         "create_blog_post",
         {"title": title, "summary": "Keep dogs leashed.", "body": "Please keep dogs away.", "is_published": False},
         user,
@@ -39,11 +41,11 @@ def test_ai_blog_notice_page_publish_without_duplication(admin_client):
     assert res_draft["is_published"] is False
     post_id = res_draft["post_id"]
 
-    listed, _ = ai_assistant._execute_tool("list_blog_posts", {"search": "Feral Cat"}, user)
+    listed, _ = ai_assistant.execute_tool("list_blog_posts", {"search": "Feral Cat"}, user)
     assert listed["ok"] is True
     assert any(p["id"] == post_id and p["is_published"] is False for p in listed["posts"])
 
-    res_pub, _ = ai_assistant._execute_tool(
+    res_pub, _ = ai_assistant.execute_tool(
         "update_blog_post",
         {"post_id": post_id, "is_published": True},
         user,
@@ -53,7 +55,7 @@ def test_ai_blog_notice_page_publish_without_duplication(admin_client):
     assert res_pub["is_published"] is True
 
     # Calling create_blog_post again with the same title must NOT create a duplicate
-    res_dup, _ = ai_assistant._execute_tool(
+    res_dup, _ = ai_assistant.execute_tool(
         "create_blog_post",
         {"title": title, "body": "Duplicate attempt", "is_published": True},
         user,
@@ -62,32 +64,32 @@ def test_ai_blog_notice_page_publish_without_duplication(admin_client):
 
     # 2. Blog post draft -> create_blog_post(is_published=True) must not publish or change it
     draft2_title = "Street Sweeping Schedule Change"
-    d2, _ = ai_assistant._execute_tool(
+    d2, _ = ai_assistant.execute_tool(
         "create_blog_post",
         {"title": draft2_title, "body": "Sweeping starts Monday.", "is_published": False},
         user,
     )
-    p2, _ = ai_assistant._execute_tool(
+    p2, _ = ai_assistant.execute_tool(
         "create_blog_post",
         {"title": draft2_title, "body": "Sweeping starts Tuesday.", "is_published": True},
         user,
     )
     assert p2["ok"] is False
     assert "update_blog_post" in p2["error"] and str(d2["post_id"]) in p2["error"]
-    listed2, _ = ai_assistant._execute_tool("list_blog_posts", {"search": draft2_title}, user)
+    listed2, _ = ai_assistant.execute_tool("list_blog_posts", {"search": draft2_title}, user)
     assert [p["is_published"] for p in listed2["posts"]] == [False]
 
     # 3. Notice: create draft -> update_notice publishes same row
-    n_draft, _ = ai_assistant._execute_tool(
+    n_draft, _ = ai_assistant.execute_tool(
         "create_notice",
         {"title": "Water Main Flushing", "category": "Notice", "body": "Next Tuesday.", "is_public": False},
         user,
     )
     assert n_draft["ok"] is True
     assert n_draft["is_published"] is False
-    n_list, _ = ai_assistant._execute_tool("list_notices", {"status": "draft"}, user)
+    n_list, _ = ai_assistant.execute_tool("list_notices", {"status": "draft"}, user)
     assert any(n["id"] == n_draft["notice_id"] for n in n_list["notices"])
-    n_pub, _ = ai_assistant._execute_tool(
+    n_pub, _ = ai_assistant.execute_tool(
         "update_notice",
         {"title_match": "Water Main Flushing", "is_public": True},
         user,
@@ -97,15 +99,15 @@ def test_ai_blog_notice_page_publish_without_duplication(admin_client):
     assert n_pub["is_published"] is True
 
     # 4. Page: create draft -> update_page publishes same row
-    pg_draft, _ = ai_assistant._execute_tool(
+    pg_draft, _ = ai_assistant.execute_tool(
         "create_page",
         {"title": "Animal Control Policy", "body": "Leash rules.", "is_public": False},
         user,
     )
     assert pg_draft["ok"] is True
-    pg_list, _ = ai_assistant._execute_tool("list_pages", {"search": "Animal Control"}, user)
+    pg_list, _ = ai_assistant.execute_tool("list_pages", {"search": "Animal Control"}, user)
     assert any(p["id"] == pg_draft["page_id"] for p in pg_list["pages"])
-    pg_pub, _ = ai_assistant._execute_tool(
+    pg_pub, _ = ai_assistant.execute_tool(
         "update_page",
         {"title_match": "Animal Control Policy", "is_public": True},
         user,
@@ -114,8 +116,8 @@ def test_ai_blog_notice_page_publish_without_duplication(admin_client):
     assert pg_pub["page_id"] == pg_draft["page_id"]
     assert pg_pub["is_public"] is True
 
-    assert ai_assistant._describe_proposed_action("create_blog_post", {"title": "Test", "is_published": False}).startswith("Create draft")
-    assert ai_assistant._describe_proposed_action("update_blog_post", {"title": "Test", "is_published": True}).startswith("Publish")
+    assert ai_assistant.describe_proposed_action("create_blog_post", {"title": "Test", "is_published": False}).startswith("Create draft")
+    assert ai_assistant.describe_proposed_action("update_blog_post", {"title": "Test", "is_published": True}).startswith("Publish")
 
 
 def test_ai_configurable_daily_spend_cap(admin_client, monkeypatch):
@@ -129,7 +131,7 @@ def test_ai_configurable_daily_spend_cap(admin_client, monkeypatch):
     assert st.json()["daily_spend_limit_usd"] == 1.0
 
     # Mock Gemini verification call so PUT /api/ai/config works offline
-    monkeypatch.setattr(ai_assistant, "_call_gemini", lambda key, model, payload, **kw: {"candidates": []})
+    monkeypatch.setattr(ai_routes, "call_gemini", lambda key, model, payload, **kw: {"candidates": []})
     cfg = admin_client.put(
         "/api/ai/config",
         json={"api_key": "test-gemini-key-12345", "model": "gemini-3.8-flash", "daily_spend_limit_usd": 0.25},
@@ -138,13 +140,13 @@ def test_ai_configurable_daily_spend_cap(admin_client, monkeypatch):
     assert cfg.json()["daily_spend_limit_usd"] == 0.25
 
     # Record usage below cap (100k input @ $0.30/1M = $0.03) -> allowed
-    ai_assistant._record_gemini_usage("gemini-3.8-flash", {"usageMetadata": {"promptTokenCount": 100_000, "candidatesTokenCount": 0}})
-    ai_assistant._enforce_daily_budget()
+    ai_assistant.record_gemini_usage("gemini-3.8-flash", {"usageMetadata": {"promptTokenCount": 100_000, "candidatesTokenCount": 0}})
+    ai_assistant.enforce_daily_budget()
 
     # Record usage pushing over $0.25 (100k output @ $2.50/1M = $0.25) -> 429
-    ai_assistant._record_gemini_usage("gemini-3.8-flash", {"usageMetadata": {"promptTokenCount": 0, "candidatesTokenCount": 100_000}})
+    ai_assistant.record_gemini_usage("gemini-3.8-flash", {"usageMetadata": {"promptTokenCount": 0, "candidatesTokenCount": 100_000}})
     try:
-        ai_assistant._enforce_daily_budget()
+        ai_assistant.enforce_daily_budget()
         raise AssertionError("Expected HTTP 429 when daily spend cap reached")
     except HTTPException as exc:
         assert exc.status_code == 429
@@ -152,7 +154,7 @@ def test_ai_configurable_daily_spend_cap(admin_client, monkeypatch):
     # Raising cap or setting 0 (unlimited) unblocks immediately
     cfg2 = admin_client.put("/api/ai/config", json={"model": "gemini-3.8-flash", "daily_spend_limit_usd": 0})
     assert cfg2.status_code == 200
-    ai_assistant._enforce_daily_budget()
+    ai_assistant.enforce_daily_budget()
 
 
 def test_ai_allowed_in_demo_mode_while_config_blocked(admin_client, monkeypatch):
@@ -176,11 +178,11 @@ def test_ai_allowed_in_demo_mode_while_config_blocked(admin_client, monkeypatch)
 
     # Asking is allowed in demo mode and still enforces daily budget
     def _ready(key, model, payload):
-        ai_assistant._enforce_daily_budget()
+        ai_assistant.enforce_daily_budget()
         return {"candidates": [{"content": {"parts": [{"text": "Ready in demo."}]}}]}
 
-    monkeypatch.setattr(ai_assistant, "_stream_gemini_or_meta", streamed(_ready), raising=False)
-    monkeypatch.setattr(ai_assistant, "_load_gemini_config", lambda: ("test-key-12345", "gemini-3.5-flash-lite", "integrations"))
+    monkeypatch.setattr(ai_routes, "stream_gemini_or_meta", streamed(_ready))
+    monkeypatch.setattr(ai_routes, "load_gemini_config", lambda: ("test-key-12345", "gemini-3.5-flash-lite", "integrations"))
     r_cmd = command(admin_client,"/api/ai/command/stream", json={"prompt": "Summarize today's agenda", "history": []})
     assert r_cmd.status_code == 200, r_cmd.text
     assert r_cmd.json()["reply"] == "Ready in demo."
@@ -192,7 +194,7 @@ def test_ai_add_agenda_item_attachment(admin_client):
     admin_client.put("/api/modules/admin/agendas", json={"enabled": True})
     user = admin_client.get("/api/me").json()
 
-    ag_res, _ = ai_assistant._execute_tool(
+    ag_res, _ = ai_assistant.execute_tool(
         "create_agenda",
         {"title": "Parks Committee", "body": "Parks Committee", "meeting_date": "2026-12-03", "meeting_time": "6:00 PM"},
         user,
@@ -200,14 +202,14 @@ def test_ai_add_agenda_item_attachment(admin_client):
     assert ag_res["ok"] is True, ag_res
     ag_id = ag_res["agenda_id"]
 
-    it_res, _ = ai_assistant._execute_tool(
+    it_res, _ = ai_assistant.execute_tool(
         "add_agenda_item",
         {"agenda_id": ag_id, "title": "Proposal for Town Llama Rodeo Recreational Event", "description": "Rodeo details"},
         user,
     )
     assert it_res["ok"] is True, it_res
 
-    att_res, _ = ai_assistant._execute_tool(
+    att_res, _ = ai_assistant.execute_tool(
         "add_agenda_item_attachment",
         {
             "agenda_id": ag_id,
@@ -242,25 +244,25 @@ def test_ai_full_tool_coverage_and_extended_tools(admin_client):
     for tname in decl_names:
         assert tname in ai_assistant._TOOL_ACCESS, f"Missing _TOOL_ACCESS for {tname}"
         if tname not in ai_assistant._READ_ONLY_TOOLS:
-            desc = ai_assistant._describe_proposed_action(tname, {})
-            assert desc != f"Execute {tname}", f"Missing _describe_proposed_action for {tname}"
+            desc = ai_assistant.describe_proposed_action(tname, {})
+            assert desc != f"Execute {tname}", f"Missing describe_proposed_action for {tname}"
 
     user = admin_client.get("/api/me").json()
 
     # 2. Codification create + update
-    ch_res, _ = ai_assistant._execute_tool(
+    ch_res, _ = ai_assistant.execute_tool(
         "create_code_chapter",
         {"code_prefix": "Title 9", "title": "Animals and Livestock"},
         user,
     )
     assert ch_res["ok"] is True, ch_res
-    sec_res, _ = ai_assistant._execute_tool(
+    sec_res, _ = ai_assistant.execute_tool(
         "create_code_section",
         {"chapter_id": ch_res["chapter_id"], "section_number": "9.04.010", "title": "Llamas", "body": "Llamas allowed at special events."},
         user,
     )
     assert sec_res["ok"] is True, sec_res
-    upd_sec, _ = ai_assistant._execute_tool(
+    upd_sec, _ = ai_assistant.execute_tool(
         "update_code_section",
         {"section_id": sec_res["section_id"], "summary": "Allows llamas at permitted rodeos."},
         user,
@@ -268,23 +270,22 @@ def test_ai_full_tool_coverage_and_extended_tools(admin_client):
     assert upd_sec["ok"] is True, upd_sec
 
     # 3. Parcels + Audit + Users + FAQs + Bills
-    p_res, _ = ai_assistant._execute_tool("create_parcel", {"parcel_id": "APN-100", "address": "100 Main St", "zoning_district": "C-1"}, user)
+    p_res, _ = ai_assistant.execute_tool("create_parcel", {"parcel_id": "APN-100", "address": "100 Main St", "zoning_district": "C-1"}, user)
     assert p_res["ok"] is True, p_res
-    p_list, _ = ai_assistant._execute_tool("list_parcels", {"search": "APN-100"}, user)
+    p_list, _ = ai_assistant.execute_tool("list_parcels", {"search": "APN-100"}, user)
     assert any(p["parcel_id"] == "APN-100" for p in p_list["parcels"])
 
-    u_list, _ = ai_assistant._execute_tool("list_users", {}, user)
+    u_list, _ = ai_assistant.execute_tool("list_users", {}, user)
     assert u_list["ok"] is True and len(u_list["users"]) >= 1
 
-    a_list, _ = ai_assistant._execute_tool("list_audit_log", {}, user)
+    a_list, _ = ai_assistant.execute_tool("list_audit_log", {}, user)
     assert a_list["ok"] is True
 
-    f_list, _ = ai_assistant._execute_tool("list_faqs", {}, user)
+    f_list, _ = ai_assistant.execute_tool("list_faqs", {}, user)
     assert f_list["ok"] is True
 
 
 def test_ai_receives_current_page_context(admin_client, monkeypatch):
-    from app import ai_assistant
 
     admin_client.put("/api/modules/admin/ai_assistant", json={"enabled": True})
     captured = {}
@@ -294,8 +295,8 @@ def test_ai_receives_current_page_context(admin_client, monkeypatch):
         captured["user"] = payload["contents"][-1]["parts"][0]["text"]
         return {"candidates": [{"content": {"parts": [{"text": "Viewing agenda #3."}]}}]}
 
-    monkeypatch.setattr(ai_assistant, "_stream_gemini_or_meta", streamed(_fake_call), raising=False)
-    monkeypatch.setattr(ai_assistant, "_load_gemini_config", lambda: ("test-key-12345", "gemini-3.5-flash-lite", "integrations"))
+    monkeypatch.setattr(ai_routes, "stream_gemini_or_meta", streamed(_fake_call))
+    monkeypatch.setattr(ai_routes, "load_gemini_config", lambda: ("test-key-12345", "gemini-3.5-flash-lite", "integrations"))
 
     res = command(admin_client,
         "/api/ai/command/stream",
@@ -319,16 +320,16 @@ def test_ai_merge_agenda_items(admin_client):
     admin_client.put("/api/modules/admin/agendas", json={"enabled": True})
     user = admin_client.get("/api/me").json()
 
-    ag_res, _ = ai_assistant._execute_tool(
+    ag_res, _ = ai_assistant.execute_tool(
         "create_agenda",
         {"title": "Special Meeting", "body": "City Council", "meeting_date": "2026-12-01", "meeting_time": "6:00 PM"},
         user,
     )
     ag_id = ag_res["agenda_id"]
-    it1, _ = ai_assistant._execute_tool("add_agenda_item", {"agenda_id": ag_id, "title": "Road Salt"}, user)
-    it2, _ = ai_assistant._execute_tool("add_agenda_item", {"agenda_id": ag_id, "title": "Lake Runoff"}, user)
+    it1, _ = ai_assistant.execute_tool("add_agenda_item", {"agenda_id": ag_id, "title": "Road Salt"}, user)
+    it2, _ = ai_assistant.execute_tool("add_agenda_item", {"agenda_id": ag_id, "title": "Lake Runoff"}, user)
 
-    m_res, _ = ai_assistant._execute_tool(
+    m_res, _ = ai_assistant.execute_tool(
         "merge_agenda_items",
         {
             "agenda_id": ag_id,
@@ -365,7 +366,7 @@ def test_demo_login_council_member(anon_client, monkeypatch):
     )
     assert sub.status_code == 201, sub.text
 
-    ai_sub, _ = ai_assistant._execute_tool(
+    ai_sub, _ = ai_assistant.execute_tool(
         "propose_agenda_item",
         {"title": "Crosswalk Safety Review", "description": "Evaluate Main & 2nd crosswalk."},
         me.json(),
@@ -448,7 +449,7 @@ def test_public_ai_feature_toggle_and_data_isolation(admin_client, anon_client, 
         "update_page",
         "read_record_file",
     ]:
-        res, _ = ai_assistant._execute_tool(blocked_tool, {}, ai_assistant._PUBLIC_USER)
+        res, _ = ai_assistant.execute_tool(blocked_tool, {}, ai_assistant._PUBLIC_USER)
         assert "error" in res, f"Expected {blocked_tool} to be blocked for public user"
 
     # Seed public vs private/draft content as admin
@@ -456,12 +457,12 @@ def test_public_ai_feature_toggle_and_data_isolation(admin_client, anon_client, 
     admin_client.patch("/api/modules/admin/communications", json={"enabled": True})
     admin_client.patch("/api/modules/admin/agendas", json={"enabled": True})
 
-    pub_notice, _ = ai_assistant._execute_tool(
+    pub_notice, _ = ai_assistant.execute_tool(
         "create_notice",
         {"title": "Public Water Flush", "body": "Hydrant flushing Friday.", "is_public": True},
         admin_user,
     )
-    priv_notice, _ = ai_assistant._execute_tool(
+    priv_notice, _ = ai_assistant.execute_tool(
         "create_notice",
         {"title": "Secret Draft Notice", "body": "Internal only.", "is_public": False},
         admin_user,
@@ -469,19 +470,19 @@ def test_public_ai_feature_toggle_and_data_isolation(admin_client, anon_client, 
     assert pub_notice["ok"] and priv_notice["ok"]
     assert priv_notice["is_published"] is False
 
-    pub_blog, _ = ai_assistant._execute_tool(
+    pub_blog, _ = ai_assistant.execute_tool(
         "create_blog_post",
         {"title": "Public Park Opening", "summary": "Park opens.", "body": "Join us.", "is_published": True},
         admin_user,
     )
-    priv_blog, _ = ai_assistant._execute_tool(
+    priv_blog, _ = ai_assistant.execute_tool(
         "create_blog_post",
         {"title": "Secret Draft Blog", "summary": "Draft.", "body": "Unpublished.", "is_published": False},
         admin_user,
     )
     assert pub_blog["ok"] and priv_blog["ok"]
 
-    draft_ag, _ = ai_assistant._execute_tool(
+    draft_ag, _ = ai_assistant.execute_tool(
         "create_agenda",
         {"title": "Confidential Draft Agenda", "body": "City Council", "meeting_date": "2026-12-20"},
         admin_user,
@@ -489,19 +490,19 @@ def test_public_ai_feature_toggle_and_data_isolation(admin_client, anon_client, 
     assert draft_ag["ok"]
 
     # Public user only sees published notices & blogs, and never sees draft agendas
-    pub_notices, _ = ai_assistant._execute_tool("list_notices", {}, ai_assistant._PUBLIC_USER)
+    pub_notices, _ = ai_assistant.execute_tool("list_notices", {}, ai_assistant._PUBLIC_USER)
     notice_titles = [n["title"] for n in pub_notices["notices"]]
     assert "Public Water Flush" in notice_titles
     assert "Secret Draft Notice" not in notice_titles
 
-    pub_blogs, _ = ai_assistant._execute_tool("list_blog_posts", {}, ai_assistant._PUBLIC_USER)
+    pub_blogs, _ = ai_assistant.execute_tool("list_blog_posts", {}, ai_assistant._PUBLIC_USER)
     blog_titles = [b["title"] for b in pub_blogs["posts"]]
     assert "Public Park Opening" in blog_titles
     assert "Secret Draft Blog" not in blog_titles
 
-    pub_agendas, _ = ai_assistant._execute_tool("list_agendas", {}, ai_assistant._PUBLIC_USER)
+    pub_agendas, _ = ai_assistant.execute_tool("list_agendas", {}, ai_assistant._PUBLIC_USER)
     assert all(a["id"] != draft_ag["agenda_id"] for a in pub_agendas["agendas"])
-    ag_detail, _ = ai_assistant._execute_tool("get_agenda_details", {"agenda_id": draft_ag["agenda_id"]}, ai_assistant._PUBLIC_USER)
+    ag_detail, _ = ai_assistant.execute_tool("get_agenda_details", {"agenda_id": draft_ag["agenda_id"]}, ai_assistant._PUBLIC_USER)
     assert "error" in ag_detail
 
     # Authenticated non-manager applicant only sees their own complaints
@@ -517,7 +518,7 @@ def test_public_ai_feature_toggle_and_data_isolation(admin_client, anon_client, 
     )
     assert c_res.status_code in (200, 201), c_res.text
 
-    res_list, _ = ai_assistant._execute_tool("list_complaints", {}, res_me)
+    res_list, _ = ai_assistant.execute_tool("list_complaints", {}, res_me)
     assert res_list["ok"] is True
     serialized = str(res_list["complaints"])
     assert "Resident own complaint" in serialized
@@ -545,7 +546,7 @@ def test_muse_spark_config_and_openai_translation(admin_client, monkeypatch):
         captured.append((api_key, model, payload))
         return {"candidates": [{"content": {"parts": [{"text": "OK from Muse"}]}}]}
 
-    monkeypatch.setattr(ai_assistant, "_call_meta", _fake_meta)
+    monkeypatch.setattr(ai_providers, "call_meta", _fake_meta)
     try:
         save_res = admin_client.put(
             "/api/ai/config",
@@ -563,7 +564,7 @@ def test_muse_spark_config_and_openai_translation(admin_client, monkeypatch):
         assert captured and captured[0][0] == "meta-secret-key-12345"
 
         # Verify OpenAI payload & response translation helpers
-        oa_req = ai_assistant._gemini_payload_to_openai(
+        oa_req = ai_assistant.gemini_payload_to_openai(
             "muse-ember-1.1",
             {
                 "systemInstruction": {"parts": [{"text": "Be concise"}]},
@@ -586,7 +587,7 @@ def test_muse_spark_config_and_openai_translation(admin_client, monkeypatch):
         assert oa_req["tools"][0]["function"]["parameters"]["type"] == "object"
         assert oa_req["tools"][0]["function"]["parameters"]["properties"]["q"]["type"] == "string"
 
-        oa_none = ai_assistant._gemini_payload_to_openai(
+        oa_none = ai_assistant.gemini_payload_to_openai(
             "muse-ember-1.1",
             {
                 "contents": [{"role": "user", "parts": [{"text": "Summarize"}]}],
@@ -597,7 +598,7 @@ def test_muse_spark_config_and_openai_translation(admin_client, monkeypatch):
         assert "tools" not in oa_none
         assert "tool_choice" not in oa_none
 
-        gem_resp = ai_assistant._openai_response_to_gemini(
+        gem_resp = ai_assistant.openai_response_to_gemini(
             {
                 "choices": [
                     {
@@ -631,7 +632,7 @@ def test_ai_revise_council_submission_updates_without_duplicating(admin_client):
     user = {"id": 1, "username": "admin", "role": "admin", "permissions": ["*"]}
     title = f"Dig a giant pit {uuid.uuid4().hex[:6]}"
 
-    res1, act1 = ai_assistant._execute_tool(
+    res1, act1 = ai_assistant.execute_tool(
         "propose_agenda_item",
         {"title": title, "description": "Initial pit proposal", "section": "New Business"},
         user,
@@ -641,7 +642,7 @@ def test_ai_revise_council_submission_updates_without_duplicating(admin_client):
     assert act1["tool"] == "propose_agenda_item"
 
     # Revising via update_council_submission updates in place
-    res2, act2 = ai_assistant._execute_tool(
+    res2, act2 = ai_assistant.execute_tool(
         "update_council_submission",
         {"submission_id": sid, "description": "Deep, dark, and dangerous pit."},
         user,
@@ -651,7 +652,7 @@ def test_ai_revise_council_submission_updates_without_duplicating(admin_client):
     assert act2["tool"] == "update_council_submission"
 
     # Proposing the same title again points to the pending proposal instead of overwriting it
-    res3, _ = ai_assistant._execute_tool(
+    res3, _ = ai_assistant.execute_tool(
         "propose_agenda_item",
         {"title": title, "description": "Elaborated pit rationale.", "section": "New Business"},
         user,
@@ -659,7 +660,7 @@ def test_ai_revise_council_submission_updates_without_duplicating(admin_client):
     assert res3["ok"] is False
     assert str(sid) in res3["error"]
 
-    listed, _ = ai_assistant._execute_tool("list_council_submissions", {"status": "pending", "limit": 25}, user)
+    listed, _ = ai_assistant.execute_tool("list_council_submissions", {"status": "pending", "limit": 25}, user)
     matches = [s for s in listed["submissions"] if s["title"] == title]
     assert len(matches) == 1
     assert matches[0]["description"] == "Deep, dark, and dangerous pit."
@@ -673,7 +674,7 @@ def test_permit_document_reading_feature_toggle_and_extraction(admin_client, app
     admin_user = {"id": 1, "username": "admin", "role": "admin", "permissions": ["*"]}
 
     # Disabled by default
-    tool_names_off = {t["name"] for t in ai_assistant._allowed_tools_for_user(admin_user)}
+    tool_names_off = {t["name"] for t in ai_assistant.allowed_tools_for_user(admin_user)}
     assert "read_permit_document" not in tool_names_off
 
     cat = admin_client.get("/api/permits/catalog").json()
@@ -700,7 +701,7 @@ def test_permit_document_reading_feature_toggle_and_extraction(admin_client, app
     )
     assert up.status_code == 201, up.text
 
-    blocked_res, _ = ai_assistant._execute_tool("read_permit_document", {"permit_number": pnum}, admin_user)
+    blocked_res, _ = ai_assistant.execute_tool("read_permit_document", {"permit_number": pnum}, admin_user)
     assert blocked_res["ok"] is False
     assert "disabled" in blocked_res["error"].lower()
 
@@ -712,10 +713,10 @@ def test_permit_document_reading_feature_toggle_and_extraction(admin_client, app
     assert tog.status_code == 200, tog.text
 
     try:
-        tool_names_on = {t["name"] for t in ai_assistant._allowed_tools_for_user(admin_user)}
+        tool_names_on = {t["name"] for t in ai_assistant.allowed_tools_for_user(admin_user)}
         assert "read_permit_document" in tool_names_on
 
-        read_res, _ = ai_assistant._execute_tool("read_permit_document", {"permit_number": pnum}, admin_user)
+        read_res, _ = ai_assistant.execute_tool("read_permit_document", {"permit_number": pnum}, admin_user)
         assert read_res["ok"] is True
         assert any("Setback is 25 feet from north lot line." in d["text"] for d in read_res["documents"])
     finally:

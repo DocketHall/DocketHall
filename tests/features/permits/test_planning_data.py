@@ -24,7 +24,7 @@ from pydantic import ValidationError
 
 class PlanningDataTests(unittest.TestCase):
     def test_validate_jsonb_payload_enforces_size_depth_and_key_caps(self) -> None:
-        from app.permits.models import validate_jsonb_payload
+        from app.bounded_types import validate_jsonb_payload
 
         # Valid payload passes
         ok = validate_jsonb_payload({"a": [1, 2, {"b": "ok"}]})
@@ -47,7 +47,7 @@ class PlanningDataTests(unittest.TestCase):
             validate_jsonb_payload(too_many_keys)
 
     def test_clean_planning_data_caps_strings_and_abutting_owners(self) -> None:
-        from app.permits.loading import _clean_planning_data
+        from app.permits.loading import clean_planning_data
         from fastapi import HTTPException
 
         raw = {
@@ -57,7 +57,7 @@ class PlanningDataTests(unittest.TestCase):
                 {"name": "N" * 500, "address": "A" * 1000, "parcel_id": "X" * 500} for _ in range(5)
             ],
         }
-        cleaned = _clean_planning_data(raw)
+        cleaned = clean_planning_data(raw)
         self.assertLessEqual(len(cleaned["zoning_district"]), 200)
         self.assertLessEqual(len(cleaned["conditions_of_approval"]), 10000)
         self.assertEqual(len(cleaned["abutting_owners"]), 5)
@@ -66,7 +66,7 @@ class PlanningDataTests(unittest.TestCase):
         self.assertLessEqual(len(cleaned["abutting_owners"][0]["parcel_id"]), 200)
 
         with self.assertRaises(HTTPException) as ctx:
-            _clean_planning_data({"abutting_owners": [{"name": "N"} for _ in range(501)]})
+            clean_planning_data({"abutting_owners": [{"name": "N"} for _ in range(501)]})
         self.assertEqual(ctx.exception.status_code, 400)
 
     def test_bounded_complex_models_reject_oversized_collections(self) -> None:

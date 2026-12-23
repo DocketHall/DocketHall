@@ -21,7 +21,7 @@ from .backlog import router as backlog_router
 from .council_submissions import router as council_submissions_router
 from .helpers import (
     DEFAULT_THEME_COLORS,
-    _validate_media,
+    validate_media,
     get_agenda_viewer_user,
     get_council_or_staff_user,
     get_staff_user,
@@ -56,9 +56,9 @@ from .routes import (
 )
 from .schema import (
     CopySource,
-    _bucket,
-    _remove_storage_objects,
-    _storage,
+    document_bucket,
+    remove_storage_objects,
+    document_storage,
     bootstrap,
 )
 

@@ -117,11 +117,11 @@ Do this before the large refactors, so that finished work stays finished.
 - [x] Replace every star import with explicit names, one package at a time: `agendas`, `permits`, `complaints`, `ai_assistant`, `blog`, `codification_parser`. Then turn Ruff's `F403` and `F405` back on and delete the custom test that covers the gap (`tests/rules/test_frontend.py:227`).
 - [x] Break the core import cycle. `db`, `crypto`, `civic_time`, `tenancy` and `audit` should not import features. Today they form a loop with `auth`, `payments.schema`, `permits.helpers`, `integrations` and others.
 - [x] Break the smaller loops: `payments` with `utilities`, the PDF modules, `permits.compliance` with `permits.reports`, and the two AI packages.
-- [ ] Move imports out of functions once the loops are gone. Keep any that delay a slow library, with a comment. Done where the loop is gone. Splitting `auth.py`, `integrations.py` and `permits/helpers.py` removed the large loop; what remains joins `outbox` with `webhooks` and `payments.stripe_routes` with `payments`, and a few would loop through a package's `__init__`. The imports inside functions that those splits freed still need moving.
-- [ ] Give each feature a small public interface. Private functions are now imported across modules 422 times. Rename the shared ones without the underscore.
+- [x] Move imports out of functions once the loops are gone. Keep any that delay a slow library, with a comment. A few others stay because at the top they loop through a package's `__init__` (`agendas` with `pdf.companions`, `payments.stripe_routes` with `permits.status_changes`); each says so.
+- [x] Give each feature a small public interface. Private functions are now imported across modules 422 times. Rename the shared ones without the underscore.
 - [ ] Separate three layers in new and refactored code: routes (request and permission), services (rules and transactions), queries (SQL). Start with permits and payments.
-- [ ] Have AI tools call the same services as the screens. The assistant's `*_tools.py` files contain about 39 lines with their own `INSERT`, `UPDATE` or `DELETE`, so a rule added to a screen can be missed there.
-- [ ] Remove the lookups that appear to exist only so tests can replace functions: `_pkg_fn` (`ai_assistant/routes.py:108`) and the Stripe wrappers (`payments/stripe_routes.py:46`). Pass the client in, or patch it where it is used.
+- [ ] Have AI tools call the same services as the screens. The assistant's `*_tools.py` files contain about 39 lines with their own `INSERT`, `UPDATE` or `DELETE`, so a rule added to a screen can be missed there. Shared so far: calendar event create, change and delete; directory entry and FAQ create; the utility balance carried forward by a new bill. The rest still run their own SQL.
+- [x] Remove the lookups that appear to exist only so tests can replace functions: `_pkg_fn` (`ai_assistant/routes.py:108`) and the Stripe wrappers (`payments/stripe_routes.py:46`). Pass the client in, or patch it where it is used.
 
 ### Functions to split
 

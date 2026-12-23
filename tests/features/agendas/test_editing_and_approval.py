@@ -500,9 +500,9 @@ class EditingAndApprovalTests(unittest.TestCase):
                 return res
 
         conn = _FinalizedAgendaConn()
-        # _require_agenda_not_finalized rejects custom warn_on_leave category
+        # require_agenda_not_finalized rejects custom warn_on_leave category
         with self.assertRaises(HTTPException) as ctx:
-            ag_helpers._require_agenda_not_finalized(conn, 1)
+            ag_helpers.require_agenda_not_finalized(conn, 1)
         self.assertEqual(ctx.exception.status_code, 400)
 
         fake_pool = MagicMock()

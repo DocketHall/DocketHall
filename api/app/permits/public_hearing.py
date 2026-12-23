@@ -26,7 +26,7 @@ from ..auth.sessions import require_permission
 from ..civic_time import city_today
 from ..db import pool
 from ..registry import is_module_enabled
-from .loading import _get_permit_or_404
+from .loading import get_permit_or_404
 from ..pdf.ua import data_table_html, esc, render_pdf_ua
 
 logger = logging.getLogger(__name__)
@@ -42,7 +42,7 @@ def get_neighbor_notices_pdf(
     """Generate printable abutting neighbor Public Hearing Notice letters & mailing roster PDF."""
 
     with pool.connection() as conn:
-        permit = _get_permit_or_404(conn, permit_id)
+        permit = get_permit_or_404(conn, permit_id)
     pd = permit.get("planning_data") or {}
     owners = pd.get("abutting_owners") or []
     if not owners:
@@ -104,7 +104,7 @@ def push_permit_to_agenda_backlog(
     if not has_permission(user, "agendas.manage"):
         raise HTTPException(status_code=403, detail="Insufficient permissions: agendas.manage required")
     with pool.connection() as conn:
-        permit = _get_permit_or_404(conn, permit_id)
+        permit = get_permit_or_404(conn, permit_id)
         pd = dict(permit.get("planning_data") or {})
         title = f"Public Hearing: {permit['permit_number']} — {permit['permit_type_name']} ({permit['property_address'] or permit['applicant_name']})"
         desc_parts = [
@@ -145,4 +145,4 @@ def push_permit_to_agenda_backlog(
             f"Backlog item #{row[0]} ({target_body})",
             conn=conn,
         )
-        return _get_permit_or_404(conn, permit_id, include_internal=True)
+        return get_permit_or_404(conn, permit_id, include_internal=True)

@@ -26,10 +26,10 @@ from ..csv_utils import safe_csv_writer
 from ..db import pool
 from ..registry import is_module_enabled
 from .bills import (
-    _allowed_bill_types,
-    _parse_bill_types,
-    _require_bill_type_permission,
-    _require_billing_staff,
+    bill_types_allowed_for,
+    parse_bill_types,
+    require_bill_type_permission,
+    require_billing_staff,
 )
 from ..money import parse_fee_cents
 
@@ -67,8 +67,8 @@ def _query_reconciliation_rows(  # noqa: C901, PLR0912, PLR0915
     """Every matching bill and permit, or with `totals` one row per GL code, status and amount with its `count`."""
     clean_from = _parse_iso_date_param(date_from, "date_from")
     clean_to = _parse_iso_date_param(date_to, "date_to")
-    req_types = _parse_bill_types(bill_type)
-    allowed_bills = _allowed_bill_types(user)
+    req_types = parse_bill_types(bill_type)
+    allowed_bills = bill_types_allowed_for(user)
     can_permits = is_module_enabled("permits") and (
         has_permission(user, "settings.manage") or has_permission(user, "permits.manage")
     )
@@ -76,7 +76,7 @@ def _query_reconciliation_rows(  # noqa: C901, PLR0912, PLR0915
         raise HTTPException(status_code=403, detail="Insufficient permissions for permit reconciliation")
     req_bills = [t for t in req_types if t != "permit"]
     for req_type in req_bills:
-        _require_bill_type_permission(user, req_type)
+        require_bill_type_permission(user, req_type)
 
     items: list[dict] = []
     if (req_bills or not req_types) and allowed_bills:
@@ -181,7 +181,7 @@ def get_gl_reconciliation(
     date_to: str = "",
     bill_type: str = "",
     payment_status: str = "",
-    user: dict = Depends(_require_billing_staff),
+    user: dict = Depends(require_billing_staff),
 ):
     """Summarize billed and collected totals grouped by GL account code."""
     items = _query_reconciliation_rows(date_from, date_to, bill_type, payment_status, user=user, totals=True)
@@ -221,7 +221,7 @@ def export_gl_reconciliation_csv(
     date_to: str = "",
     bill_type: str = "",
     payment_status: str = "",
-    user: dict = Depends(_require_billing_staff),
+    user: dict = Depends(require_billing_staff),
 ):
     """Export accounting reconciliation batch CSV with GL account codes."""
 

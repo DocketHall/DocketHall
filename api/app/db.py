@@ -31,7 +31,7 @@ from .tenant_state import get_current_tenant_schema
 logger = logging.getLogger(__name__)
 
 
-def _read_secret(path_env: str, fallback_env: str) -> str:
+def read_secret(path_env: str, fallback_env: str) -> str:
     path = os.environ.get(path_env)
     if path and os.path.exists(path):
         with open(path) as f:
@@ -46,7 +46,7 @@ _use_app_role = False
 
 def _app_role_password() -> str:
     """Derived from the configured password, so there is no second secret to create or rotate."""
-    configured = _read_secret("POSTGRES_PASSWORD_FILE", "POSTGRES_PASSWORD")
+    configured = read_secret("POSTGRES_PASSWORD_FILE", "POSTGRES_PASSWORD")
     return hmac.new(configured.encode("utf-8"), b"dockethall-app-role-v1", hashlib.sha256).hexdigest()
 
 
@@ -136,7 +136,7 @@ def conninfo() -> str:
         port=env_settings.postgres_port,
         dbname=env_settings.postgres_db,
         user=env_settings.postgres_user,
-        password=_read_secret("POSTGRES_PASSWORD_FILE", "POSTGRES_PASSWORD"),
+        password=read_secret("POSTGRES_PASSWORD_FILE", "POSTGRES_PASSWORD"),
         options=f"-c statement_timeout={stmt_timeout_ms}",
     )
 

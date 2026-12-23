@@ -32,10 +32,10 @@ from ..auth.config import require_not_demo_mode
 from ..blog_utils import checked_email
 from ..db import pool
 from ..money import format_dollars
-from ..payments import _BILL_COLS, _render_utility_batch_pdf, _row_to_bill, late_fees
+from ..payments import _BILL_COLS, render_utility_batch_pdf, row_to_bill, late_fees
 from ..payments.schema import normalize_date
-from .common import _BAD_EMAIL, _ACCOUNT_COLS, _SETTINGS_COLS, _d, _require_utilities_staff, _row_to_account, _row_to_settings
-from .rates import LineItemOverrideIn, _late_fee_label, _late_fee_on, calculate_utility_charges
+from .common import _BAD_EMAIL, _ACCOUNT_COLS, _SETTINGS_COLS, to_decimal, require_utilities_staff, row_to_account, row_to_settings
+from .rates import LineItemOverrideIn, late_fee_label, late_fee_on, calculate_utility_charges
 
 
 generate_router = APIRouter()
@@ -75,7 +75,7 @@ class GenerateBillIn(BaseModel):
 
 
 @generate_router.post("/generate-bill", status_code=201)
-def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(_require_utilities_staff)):  # noqa: C901, PLR0915
+def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(require_utilities_staff)):  # noqa: C901, PLR0915
     try:
         due_date = normalize_date(body.due_date)
     except ValueError as exc:
@@ -83,7 +83,7 @@ def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(_require_ut
     with pool.connection() as conn, conn.transaction():
         conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
         sr = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
-        settings = _row_to_settings(sr)
+        settings = row_to_settings(sr)
 
         acct_row = None
         if body.account_id is not None:
@@ -93,7 +93,7 @@ def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(_require_ut
             ).fetchone()
             if not ar:
                 raise HTTPException(status_code=404, detail="Utility account not found")
-            acct_row = _row_to_account(ar)
+            acct_row = row_to_account(ar)
 
         account_number = (body.account_number.strip() or (acct_row["account_number"] if acct_row else "")).upper()
         customer_name = body.customer_name.strip() or (acct_row["customer_name"] if acct_row else "")
@@ -110,7 +110,7 @@ def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(_require_ut
         meter_rows = []
         sum_consumption = Decimal("0")
         for mr in body.meter_readings:
-            cons = _d(mr.consumption) if mr.consumption is not None else max(Decimal("0"), _d(mr.cur_read) - _d(mr.prev_read))
+            cons = to_decimal(mr.consumption) if mr.consumption is not None else max(Decimal("0"), to_decimal(mr.cur_read) - to_decimal(mr.prev_read))
             sum_consumption += cons
             meter_rows.append({
                 "meter_id": mr.meter_id,
@@ -141,18 +141,18 @@ def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(_require_ut
 
         if body.line_items_override is not None:
             line_items = [it.model_dump() for it in body.line_items_override]
-            cur_total = sum((_d(str(it.get("amount") or "0").replace("$", "").replace(",", "")) for it in line_items), Decimal("0"))
-            prev_bal = _d(eff_prev_bal)
-            pmt = _d(body.payments)
-            adj = _d(body.adjustments)
+            cur_total = sum((to_decimal(str(it.get("amount") or "0").replace("$", "").replace(",", "")) for it in line_items), Decimal("0"))
+            prev_bal = to_decimal(eff_prev_bal)
+            pmt = to_decimal(body.payments)
+            adj = to_decimal(body.adjustments)
             total_due_dec = (prev_bal - pmt + adj + cur_total).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
             if total_due_dec < Decimal("0"):
                 raise HTTPException(status_code=400, detail="Calculated total due cannot be negative")
-            after_due_dec = total_due_dec + _late_fee_on(settings, total_due_dec)
+            after_due_dec = total_due_dec + late_fee_on(settings, total_due_dec)
             amount_due_str = format_dollars(total_due_dec)
             after_due_str = format_dollars(after_due_dec)
         else:
-            if _d(calc["total_due"]) < Decimal("0"):
+            if to_decimal(calc["total_due"]) < Decimal("0"):
                 raise HTTPException(status_code=400, detail="Calculated total due cannot be negative")
             line_items = calc["line_items"]
             amount_due_str = calc["total_due_display"]
@@ -176,7 +176,7 @@ def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(_require_ut
             "remit_to_address_line2": settings["remit_to_address_line2"],
             "promo_notice": settings["promo_notice"],
             "late_penalty_pct": settings["late_penalty_pct"],
-            "late_fee_label": _late_fee_label(settings),
+            "late_fee_label": late_fee_label(settings),
             "customer_name": customer_name,
             "mailing_address_line1": mailing1,
             "mailing_address_line2": mailing2,
@@ -238,17 +238,17 @@ def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(_require_ut
                     (
                         last_mr.get("cur_date") or acct_row["last_read_date"],
                         last_mr.get("cur_read", acct_row["last_read_value"]),
-                        float(_d(amount_due_str.replace("$", "").replace(",", ""))),
+                        float(to_decimal(amount_due_str.replace("$", "").replace(",", ""))),
                         acct_row["id"],
                     ),
                 )
 
     record_audit(user["username"], "utilities.generate_bill", "municipal_bill", ref, f"Generated utility bill {ref} for {account_number} ({amount_due_str})")
-    return _row_to_bill(br, include_private=True)
+    return row_to_bill(br, include_private=True)
 
 
 @batches_router.get("/batches")
-def list_utility_batches(_: dict = Depends(_require_utilities_staff)):
+def list_utility_batches(_: dict = Depends(require_utilities_staff)):
     with pool.connection() as conn:
         rows = conn.execute(
             "SELECT statement_meta->>'batch_id' AS batch_id, "
@@ -279,7 +279,7 @@ def download_utility_batch_pdf(
     batch_id: str,
     limit: Annotated[int, Query(ge=1, le=500)] = 200,
     offset: Annotated[int, Query(ge=0)] = 0,
-    _: dict = Depends(_require_utilities_staff),
+    _: dict = Depends(require_utilities_staff),
 ):
     with pool.connection() as conn:
         rows = conn.execute(
@@ -292,8 +292,8 @@ def download_utility_batch_pdf(
         ).fetchall()
     if not rows:
         raise HTTPException(status_code=404, detail="No utility statements found for this batch")
-    bills = [_row_to_bill(r, include_private=True) for r in rows]
-    pdf = _render_utility_batch_pdf(bills)
+    bills = [row_to_bill(r, include_private=True) for r in rows]
+    pdf = render_utility_batch_pdf(bills)
     safe_batch = re.sub(r"[^A-Za-z0-9._-]+", "_", batch_id.strip()).strip("._") or "batch"
     return Response(
         content=pdf,
@@ -311,10 +311,10 @@ def apply_utility_late_fees(
     request: Request,
     send_emails: bool = True,
     dry_run: bool = False,
-    user: dict = Depends(_require_utilities_staff),
+    user: dict = Depends(require_utilities_staff),
 ):
     """Apply city-configured flat or percentage late fees to overdue utility bills and sync account balances."""
-    # audit-exempt: _apply_late_fees_impl calls record_audit()
+    # audit-exempt: apply_late_fees_impl calls record_audit()
     if send_emails and not dry_run:
         require_not_demo_mode("Sending utility late fee emails")
 
@@ -323,12 +323,12 @@ def apply_utility_late_fees(
     with pool.connection() as conn, conn.transaction():
         conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
         sr = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
-        settings = _row_to_settings(sr)
+        settings = row_to_settings(sr)
         mode = settings.get("late_fee_mode", "percent")
         flat_cents = int(round(float(settings.get("late_fee_flat") or 0) * 100)) if mode in ("flat", "both") else 0
         pct = float(settings.get("late_penalty_pct") or 0) if mode != "flat" else 0.0
         grace = int(settings.get("late_fee_grace_days") or 0)
-        applied, emailed = late_fees._apply_late_fees_impl(
+        applied, emailed = late_fees.apply_late_fees_impl(
             conn,
             flat_cents=flat_cents,
             pct=pct,

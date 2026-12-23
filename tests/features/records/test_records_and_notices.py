@@ -448,8 +448,8 @@ class RecordsAndNoticesTests(unittest.TestCase):
             patch.object(records, "require_not_demo_mode"),
             patch.object(records, "_get_record_or_404", return_value={"id": 1}),
             patch.object(records, "validate_document_upload", return_value="application/pdf"),
-            patch.object(records, "_storage", return_value=fake_storage),
-            patch.object(records, "_bucket", return_value="bucket"),
+            patch.object(records, "document_storage", return_value=fake_storage),
+            patch.object(records, "document_bucket", return_value="bucket"),
             patch.object(records.pool, "connection", side_effect=_fake_pool),
             patch(f"{records.__package__}.pdf.companions.enforce_pdf_upload_policy"),
         ):
@@ -482,8 +482,8 @@ class RecordsAndNoticesTests(unittest.TestCase):
         with patch.object(records, "require_not_demo_mode"), patch.object(
             records, "_get_record_or_404", return_value={"id": 11}
         ), patch.object(records.pool, "connection", side_effect=_fake_pool), patch.object(
-            records, "_storage", return_value=rec_storage
-        ), patch.object(records, "_bucket", return_value="bkt"), patch(
+            records, "document_storage", return_value=rec_storage
+        ), patch.object(records, "document_bucket", return_value="bkt"), patch(
             f"{records.__package__}.pdf.companions.enforce_pdf_upload_policy"
         ):
             with self.assertRaises(HTTPException) as ctx:

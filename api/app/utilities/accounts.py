@@ -29,7 +29,7 @@ from ..auth.sessions import require_permission
 from ..blog_utils import checked_email
 from ..db import pool
 from ..registry import is_public_card_enabled
-from .common import _ACCOUNT_COLS, _BAD_EMAIL, _require_utilities_staff, _row_to_account
+from .common import _ACCOUNT_COLS, _BAD_EMAIL, require_utilities_staff, row_to_account
 
 
 router = APIRouter()
@@ -109,16 +109,16 @@ class AccountApplicationIn(BaseModel):
 
 
 @router.get("/accounts")
-def list_utility_accounts(_: dict = Depends(_require_utilities_staff)):
+def list_utility_accounts(_: dict = Depends(require_utilities_staff)):
     with pool.connection() as conn:
         rows = conn.execute(
             sql.SQL("SELECT {} FROM utility_accounts ORDER BY account_number ASC").format(sql.SQL(_ACCOUNT_COLS))
         ).fetchall()
-    return [_row_to_account(r) for r in rows]
+    return [row_to_account(r) for r in rows]
 
 
 @router.post("/accounts", status_code=201)
-def create_utility_account(body: UtilityAccountIn, user: dict = Depends(_require_utilities_staff)):
+def create_utility_account(body: UtilityAccountIn, user: dict = Depends(require_utilities_staff)):
     acct = body.account_number.strip().upper()
     clean_email = checked_email(body.customer_email, _BAD_EMAIL)
     with pool.connection() as conn:
@@ -159,11 +159,11 @@ def create_utility_account(body: UtilityAccountIn, user: dict = Depends(_require
         except UniqueViolation:
             raise HTTPException(status_code=409, detail=f"Account {acct} already exists") from None
     record_audit(user["username"], "utilities.create_account", "utility_account", acct, f"Created utility account {acct}")
-    return _row_to_account(r)
+    return row_to_account(r)
 
 
 @router.patch("/accounts/{account_id}")
-def update_utility_account(account_id: int, body: UtilityAccountPatchIn, user: dict = Depends(_require_utilities_staff)):
+def update_utility_account(account_id: int, body: UtilityAccountPatchIn, user: dict = Depends(require_utilities_staff)):
     updates = {k: v for k, v in body.model_dump(exclude_unset=True).items()}
     if not updates:
         raise HTTPException(status_code=400, detail="No fields to update")
@@ -186,11 +186,11 @@ def update_utility_account(account_id: int, body: UtilityAccountPatchIn, user: d
         if not r:
             raise HTTPException(status_code=404, detail="Account not found")
     record_audit(user["username"], "utilities.update_account", "utility_account", str(account_id), f"Updated utility account {r[1]}")
-    return _row_to_account(r)
+    return row_to_account(r)
 
 
 @router.delete("/accounts/{account_id}")
-def delete_utility_account(account_id: int, user: dict = Depends(_require_utilities_staff)):
+def delete_utility_account(account_id: int, user: dict = Depends(require_utilities_staff)):
     require_not_demo_mode("Deleting utility accounts")
     with pool.connection() as conn, conn.transaction():
         existing = conn.execute(
@@ -219,7 +219,7 @@ def delete_utility_account(account_id: int, user: dict = Depends(_require_utilit
 def transfer_utility_account(
     account_id: int,
     body: AccountTransferIn,
-    user: dict = Depends(_require_utilities_staff),
+    user: dict = Depends(require_utilities_staff),
 ):
     """Close an outgoing resident's utility account at a meter/address and open a new account for the incoming resident."""
     with pool.connection() as conn, conn.transaction():
@@ -229,7 +229,7 @@ def transfer_utility_account(
         ).fetchone()
         if not old_r:
             raise HTTPException(status_code=404, detail="Source utility account not found")
-        old_acct = _row_to_account(old_r)
+        old_acct = row_to_account(old_r)
         if old_acct["status"] == "closed":
             raise HTTPException(status_code=400, detail="Source account is already closed")
 
@@ -288,7 +288,7 @@ def transfer_utility_account(
         new_acct_num,
         f"Transferred meter {old_acct['meter_id'] or old_acct['service_address']} from {old_acct['account_number']} to {new_acct_num}",
     )
-    return {"closed_account_id": account_id, "new_account": _row_to_account(new_r)}
+    return {"closed_account_id": account_id, "new_account": row_to_account(new_r)}
 
 
 _MAX_PENDING_UTILITY_APPS_PER_EMAIL = 10
@@ -361,7 +361,7 @@ def apply_for_utility_account(
             ),
         ).fetchone()
     record_audit(user["username"], "utilities.apply_account", "utility_account", acct_num, f"Utility account application for {clean_addr}")
-    return _row_to_account(r)
+    return row_to_account(r)
 
 
 @lifecycle_router.post("/accounts/{account_id}/approve")
@@ -370,7 +370,7 @@ def approve_utility_account(
     close_existing_at_address: bool = True,
     force_close_with_balance: bool = False,
     confirm_close_existing: bool = False,
-    user: dict = Depends(_require_utilities_staff),
+    user: dict = Depends(require_utilities_staff),
 ):
     """Approve a pending application. Closing another customer's active account at the same meter or address must be confirmed."""
     with pool.connection() as conn, conn.transaction():
@@ -380,7 +380,7 @@ def approve_utility_account(
         ).fetchone()
         if not r:
             raise HTTPException(status_code=404, detail="Utility account not found")
-        acct = _row_to_account(r)
+        acct = row_to_account(r)
         if acct["status"] != "pending":
             raise HTTPException(status_code=400, detail="Only pending applications can be approved")
 
@@ -438,7 +438,7 @@ def approve_utility_account(
             (prev_id, carry_read, carry_date or "", carry_meter, carry_meter, account_id),
         ).fetchone()
     record_audit(user["username"], "utilities.approve_account", "utility_account", acct["account_number"], f"Approved utility account {acct['account_number']}" + (f"; closed prior account {prior_label}" if prev_id is not None else ""))
-    out = _row_to_account(updated)
+    out = row_to_account(updated)
     if prev_id is not None:
         out["closed_prior_balance"] = closed_prior_balance
     return out

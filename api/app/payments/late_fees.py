@@ -32,7 +32,7 @@ from ..db import pool
 from ..money import parse_fee_cents
 from ..registry import is_feature_enabled, is_module_enabled
 from ..utility_balances import lock_utility_accounts, sync_utility_account_balance
-from .bills import BillType, _BILL_COLS, _allowed_bill_types, _pay_link, _require_bill_type_permission, _require_billing_staff, _validate_bill_amount
+from .bills import BillType, _BILL_COLS, bill_types_allowed_for, pay_link, require_bill_type_permission, require_billing_staff, validate_bill_amount
 
 
 router = APIRouter()
@@ -45,7 +45,7 @@ class LateFeeIn(BaseModel):
     send_emails: bool = False
 
 
-def _apply_late_fees_impl(  # noqa: C901, PLR0912, PLR0915
+def apply_late_fees_impl(  # noqa: C901, PLR0912, PLR0915
     conn,
     flat_cents: int,
     pct: float,
@@ -135,29 +135,29 @@ def _apply_late_fees_impl(  # noqa: C901, PLR0912, PLR0915
 def apply_late_fees(
     body: LateFeeIn,
     request: Request,
-    user: dict = Depends(_require_billing_staff),
+    user: dict = Depends(require_billing_staff),
 ):
-    # audit-exempt: _apply_late_fees_impl calls record_audit()
+    # audit-exempt: apply_late_fees_impl calls record_audit()
 
-    _require_bill_type_permission(user, body.bill_type)
+    require_bill_type_permission(user, body.bill_type)
     if body.bill_type == "utility" and not is_feature_enabled("utilities", "late_fees"):
         raise HTTPException(status_code=404, detail="Utility late fees are turned off")
     if body.send_emails and not body.dry_run:
         require_not_demo_mode("Sending late fee emails")
-    clean_flat = _validate_bill_amount(body.flat_fee, field_name="flat_fee", allow_zero=True)
+    clean_flat = validate_bill_amount(body.flat_fee, field_name="flat_fee", allow_zero=True)
     flat_cents = parse_fee_cents(clean_flat)
     pct = max(0.0, float(body.percent_fee or 0.0))
     deferred_emails: list[tuple[str, str, str]] = []
     preview: dict | None = {} if body.dry_run else None
     with pool.connection() as conn, conn.transaction():
-        applied, emailed = _apply_late_fees_impl(
+        applied, emailed = apply_late_fees_impl(
             conn,
             flat_cents,
             pct,
             grace_days=0,
             send_emails=body.send_emails,
             actor=user["username"],
-            allowed_bill_types=_allowed_bill_types(user) & {body.bill_type},
+            allowed_bill_types=bill_types_allowed_for(user) & {body.bill_type},
             deferred_emails=deferred_emails,
             preview=preview,
         )
@@ -178,7 +178,7 @@ class BillingAutomationIn(BaseModel):
 
 
 @router.get("/automation-settings")
-def get_billing_automation_settings(_: dict = Depends(_require_billing_staff)):
+def get_billing_automation_settings(_: dict = Depends(require_billing_staff)):
     with pool.connection() as conn:
         row = conn.execute(
             "SELECT auto_late_fees_enabled, grace_days, flat_fee, percent_fee, delinquency_notice_days, send_emails "
@@ -199,7 +199,7 @@ def get_billing_automation_settings(_: dict = Depends(_require_billing_staff)):
 @router.put("/automation-settings")
 def update_billing_automation_settings(body: BillingAutomationIn, user: dict = Depends(require_permission("settings.manage"))):
     require_not_demo_mode("Updating billing automation settings")
-    clean_flat = _validate_bill_amount(body.flat_fee, field_name="flat_fee", allow_zero=True) or "$0.00"
+    clean_flat = validate_bill_amount(body.flat_fee, field_name="flat_fee", allow_zero=True) or "$0.00"
     with pool.connection() as conn:
         conn.execute(
             "INSERT INTO billing_automation_settings "
@@ -254,14 +254,14 @@ def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:
         ).fetchone()
         if not cfg or not cfg[0]:
             return {"enabled": False, "late_fees_applied": 0, "delinquency_notices": 0}
-        clean_flat = _validate_bill_amount(str(cfg[2] or ""), field_name="flat_fee", allow_zero=True)
+        clean_flat = validate_bill_amount(str(cfg[2] or ""), field_name="flat_fee", allow_zero=True)
         flat_cents = parse_fee_cents(clean_flat)
         pct = float(cfg[3] or 0.0)
         grace_days = int(cfg[1] or 0)
         delinq_days = int(cfg[4] or 15)
         send_emails = bool(cfg[5])
 
-        applied, emailed = _apply_late_fees_impl(
+        applied, emailed = apply_late_fees_impl(
             conn,
             flat_cents,
             pct,
@@ -310,7 +310,7 @@ def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:
                 [recipient],
                 f"[DocketHall] Delinquency Notice — {ref_num}",
                 f"Hello {payer_name or 'Resident'},\n\nStatement {ref_num} (due {orig_due}) remains unpaid/partial. Current amount due: {amt_due}. Please remit payment promptly.",
-                link_path=_pay_link(ref_num),
+                link_path=pay_link(ref_num),
                 request=request,
                 conn=conn,
             )

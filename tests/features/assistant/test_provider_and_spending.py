@@ -82,7 +82,7 @@ class ProviderAndSpendingTests(unittest.TestCase):
         from app.ai_assistant.routes import _SAFE_PAGE_ROUTE_RE, AiHistoryMsg
         from app.complaints.public import PublicWorkOrderIn
         from app.notices import NoticeResponseIn
-        from app.payments.bills import ContestCitationIn, _validate_bill_amount
+        from app.payments.bills import ContestCitationIn, validate_bill_amount
         from app.records import FoiaRequestIn
         from app.webhooks import _validate_webhook_events
         from fastapi import HTTPException
@@ -106,11 +106,11 @@ class ProviderAndSpendingTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             PublicWorkOrderIn(description="Pothole", longitude=float("nan"))
 
-        self.assertEqual(_validate_bill_amount("$45.00", field_name="amount_due"), "$45.00")
+        self.assertEqual(validate_bill_amount("$45.00", field_name="amount_due"), "$45.00")
         with self.assertRaises(HTTPException):
-            _validate_bill_amount("-10.00", field_name="amount_due")
+            validate_bill_amount("-10.00", field_name="amount_due")
         with self.assertRaises(HTTPException):
-            _validate_bill_amount("not-a-number", field_name="amount_due")
+            validate_bill_amount("not-a-number", field_name="amount_due")
 
         self.assertEqual(_validate_webhook_events(["permit.created"]), ["permit.created"])
         with self.assertRaises(HTTPException):
@@ -121,17 +121,17 @@ class ProviderAndSpendingTests(unittest.TestCase):
 
         providers._INFLIGHT_RESERVED_USD.clear()
         with (
-            patch.object(providers, "_load_gemini_settings", return_value=("gemini", "", "gemini-2.5-flash", 0.01)),
-            patch.object(providers, "_get_today_usage", return_value=(0.0, 0)),
+            patch.object(providers, "load_gemini_settings", return_value=("gemini", "", "gemini-2.5-flash", 0.01)),
+            patch.object(providers, "get_today_usage", return_value=(0.0, 0)),
         ):
             with patch("app.tenancy.get_current_tenant_slug", return_value="city_a"):
                 with providers._reserve_daily_budget(enforce=True):
                     with self.assertRaises(HTTPException) as ctx_a:
-                        providers._enforce_daily_budget()
+                        providers.enforce_daily_budget()
                     self.assertEqual(ctx_a.exception.status_code, 429)
 
                     with patch("app.tenancy.get_current_tenant_slug", return_value="city_b"):
-                        providers._enforce_daily_budget()  # city_b unaffected by city_a inflight
+                        providers.enforce_daily_budget()  # city_b unaffected by city_a inflight
         self.assertEqual(providers._INFLIGHT_RESERVED_USD, {})
 
     def test_estimate_reserve_usd_scales_by_model_rate(self):

@@ -173,11 +173,11 @@ class BlogTests(unittest.TestCase):
             False, "", False, True, now, None, True, "", "staff_user_1", now, now,
             "general", "General", "moderated", "always", True, True, 3, 7,
         )
-        staff_post = blog_helpers._row_to_post(row)
+        staff_post = blog_helpers.row_to_post(row)
         self.assertEqual(staff_post["created_by"], "staff_user_1")
         self.assertEqual(staff_post["pending_comment_count"], 7)
 
-        pub_post = blog_helpers._row_to_post(row, public=True)
+        pub_post = blog_helpers.row_to_post(row, public=True)
         self.assertNotIn("created_by", pub_post)
         self.assertNotIn("pending_comment_count", pub_post)
         self.assertEqual(pub_post["approved_comment_count"], 3)

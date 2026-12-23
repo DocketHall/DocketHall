@@ -21,7 +21,7 @@ import logging
 from cryptography.fernet import Fernet, InvalidToken, MultiFernet
 
 from .env import settings as env_settings
-from .db import _read_secret
+from .db import read_secret
 
 logger = logging.getLogger(__name__)
 
@@ -40,13 +40,13 @@ def _normalize_fernet_key(raw_key: str) -> bytes:
 
 
 def _get_multi_fernet() -> MultiFernet:
-    raw = _read_secret("SECRETS_ENCRYPTION_KEY_FILE", "SECRETS_ENCRYPTION_KEY")
+    raw = read_secret("SECRETS_ENCRYPTION_KEY_FILE", "SECRETS_ENCRYPTION_KEY")
     if raw:
         keys = [Fernet(_normalize_fernet_key(part)) for part in raw.split(",") if part.strip()]
         if keys:
             return MultiFernet(keys)
 
-    session_secret = _read_secret("SESSION_SECRET_FILE", "SESSION_SECRET")
+    session_secret = read_secret("SESSION_SECRET_FILE", "SESSION_SECRET")
     if session_secret:
         derived = hashlib.sha256(b"dockethall-secrets-v1:" + session_secret.encode("utf-8")).digest()
         return MultiFernet([Fernet(base64.urlsafe_b64encode(derived))])

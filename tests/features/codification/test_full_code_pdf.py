@@ -30,7 +30,7 @@ def _pdf():
 
 
 def test_attached_pdfs_are_read_only_up_to_a_total_size(admin_client, anon_client, monkeypatch):
-    from app.agendas import _bucket, _storage
+    from app.agendas import document_bucket, document_storage
     from app.codification import routes
 
     data = _pdf()
@@ -39,7 +39,7 @@ def test_attached_pdfs_are_read_only_up_to_a_total_size(admin_client, anon_clien
         section = ok(admin_client.post("/api/codification/sections", json={
             "chapter_id": chapter["id"], "section_number": f"{n}-{uid()}", "title": f"Map {n}", "is_published": True, "sort_order": n}), 201)
         key = f"codification/{uid()}.pdf"
-        _storage().put_object(_bucket(), key, io.BytesIO(data), length=len(data))
+        document_storage().put_object(document_bucket(), key, io.BytesIO(data), length=len(data))
         sql("UPDATE code_sections SET object_key = %s WHERE id = %s", key, section["id"])
 
     def counted():
@@ -57,12 +57,12 @@ def test_attached_pdfs_are_read_only_up_to_a_total_size(admin_client, anon_clien
 
     class Storage:
         def get_object(self, *where):
-            obj = _storage().get_object(*where)
+            obj = document_storage().get_object(*where)
             whole = obj.read
             obj.read = lambda *size: read.append(whole(*size)) or read[-1]
             return obj
 
-    monkeypatch.setattr(routes, "_storage", Storage)
+    monkeypatch.setattr(routes, "document_storage", Storage)
     monkeypatch.setattr(routes, "_MAX_LINKED_PDF_BYTES", len(data) + 10)
     assert counted() == 1
     # One byte past the limit is enough to tell that a file is too big.

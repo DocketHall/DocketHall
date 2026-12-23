@@ -46,8 +46,8 @@ from .models import (
 MAX_PERMIT_DOC_BYTES = env_settings.max_permit_doc_bytes
 logger = logging.getLogger(__name__)
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
-from .contractors import _CONTRACTOR_COLS, _row_to_contractor
-from .loading import _compute_statutory_clock
+from .contractors import _CONTRACTOR_COLS, row_to_contractor
+from .loading import compute_statutory_clock
 from .fees import compute_permit_ledger_cents
 from ..pdf.ua import esc, kv_table_html, qr_img_html, render_pdf_ua
 from .. import rate_limit, tenancy
@@ -269,7 +269,7 @@ def record_compliance_inspection(
     return _row_to_comp_program(row, city_today())
 
 
-def _qr_verification_html(label: str, verify_url: str) -> str:
+def qr_verification_html(label: str, verify_url: str) -> str:
     """Attestation box with a QR code. Flex, not a table, so it is not announced as a data table."""
 
     qr_img = qr_img_html(verify_url, f"QR code: verify {label} at {verify_url}")
@@ -308,7 +308,7 @@ def _render_certificate_pdf(p: dict, base_url: str) -> bytes:
         f"<h1>Certificate of Compliance — {esc(p['program_type'].upper())}</h1>"
         f'<p class="meta">Certificate Number: <strong>{esc(cert_num)}</strong></p>'
         f"{kv_table_html(tbl_rows, caption='Compliance Program Details')}"
-        f"{_qr_verification_html(verify_label, verify_url)}"
+        f"{qr_verification_html(verify_label, verify_url)}"
     )
     return render_pdf_ua(f"Compliance Certificate {cert_num}", body)
 
@@ -586,7 +586,7 @@ def send_contractor_renewal_reminders(
             sql.SQL("SELECT {} FROM contractor_licenses").format(sql.SQL(_CONTRACTOR_COLS))
         ).fetchall()
     today = city_today()
-    ctrs = [_row_to_contractor(r, today) for r in rows]
+    ctrs = [row_to_contractor(r, today) for r in rows]
     sent: list[str] = []
     skipped = 0
     for c in ctrs:
@@ -662,7 +662,7 @@ def send_compliance_program_reminders(
     return {"sent_count": len(sent), "skipped_count": skipped, "recipients": sent}
 
 
-def _build_operational_report(conn, *, include_code_enforcement: bool | None = None) -> dict:  # noqa: C901, PLR0912, PLR0915
+def build_operational_report(conn, *, include_code_enforcement: bool | None = None) -> dict:  # noqa: C901, PLR0912, PLR0915
     p_rows = conn.execute(
         "SELECT id, status, permit_type_name, estimated_value, created_at, issued_at, planning_data "
         "FROM permits ORDER BY id ASC"
@@ -691,7 +691,7 @@ def _build_operational_report(conn, *, include_code_enforcement: bool | None = N
             bucket["estimated_value"] += val
         if pr[4] and pr[5]:
             turnaround_days.append(max(0.0, (pr[5] - pr[4]).total_seconds() / 86400.0))
-        sc = _compute_statutory_clock(pr[6] if isinstance(pr[6], dict) else {}, st, today)
+        sc = compute_statutory_clock(pr[6] if isinstance(pr[6], dict) else {}, st, today)
         if sc["urgency"] == "overdue":
             stat_overdue += 1
         elif sc["urgency"] == "warning":
@@ -714,7 +714,7 @@ def _build_operational_report(conn, *, include_code_enforcement: bool | None = N
     ctr_rows = conn.execute(
         sql.SQL("SELECT {} FROM contractor_licenses").format(sql.SQL(_CONTRACTOR_COLS))
     ).fetchall()
-    ctrs = [_row_to_contractor(r, today) for r in ctr_rows]
+    ctrs = [row_to_contractor(r, today) for r in ctr_rows]
 
     comp_rows = conn.execute(
         sql.SQL("SELECT {} FROM recurring_compliance_programs").format(sql.SQL(_COMP_COLS))
@@ -783,7 +783,7 @@ def run_daily_compliance_digest(
     if is_demo_mode() or not is_module_enabled("permits"):
         return {"sent": False, "items": 0}
     with pool.connection() as conn:
-        rep = _build_operational_report(conn, include_code_enforcement=include_code_enforcement)
+        rep = build_operational_report(conn, include_code_enforcement=include_code_enforcement)
     lines = []
     if rep["permits"]["statutory_overdue"] or rep["permits"]["statutory_warning"]:
         lines.append(f"• Planning Statutory Clocks: {rep['permits']['statutory_overdue']} overdue, {rep['permits']['statutory_warning']} due <= 14 days")

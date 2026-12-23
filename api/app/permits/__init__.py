@@ -20,7 +20,7 @@ from .compliance import router as compliance_router, run_daily_compliance_digest
 from .contractor_routes import router as contractors_router
 from .documents import router as documents_router
 from .fee_routes import router as fees_router
-from .fees import _sync_permit_fee_totals
+from .fees import sync_permit_fee_totals
 from .inspections import router as inspections_router
 from .messages import router as messages_router
 from .notices import build_external_payment_url
@@ -58,7 +58,7 @@ __all__ = [
     "PAYMENT_STATUSES",
     "PERMIT_STATUSES",
     "WORKFLOW_STATUSES",
-    "_sync_permit_fee_totals",
+    "sync_permit_fee_totals",
     "bootstrap",
     "build_external_payment_url",
     "router",

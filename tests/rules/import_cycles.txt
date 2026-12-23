@@ -1,4 +1,0 @@
-app.outbox -> app.webhooks
-app.payments -> app.payments.stripe_routes
-app.payments.stripe_routes -> app.payments
-app.webhooks -> app.outbox

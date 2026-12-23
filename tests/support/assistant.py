@@ -60,7 +60,7 @@ def run(tool, /, user=ADMIN, **args):
     """What the model is told after the tool ran."""
     from app import ai_assistant
 
-    return ai_assistant._execute_tool(tool, args, user)[0]
+    return ai_assistant.execute_tool(tool, args, user)[0]
 
 
 def done(tool, /, user=ADMIN, **args):

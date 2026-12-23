@@ -105,12 +105,12 @@ def test_hidden_content_is_not_counted(admin_client, anon_client, make, hide, la
 
 @pytest.mark.parametrize("hide", [h for m, h in HIDDEN if m is make_form])
 def test_the_assistant_lists_hidden_forms_only_to_form_staff(admin_client, hide):
-    from app.ai_assistant import _execute_tool
+    from app.ai_assistant import execute_tool
 
     make_form(admin_client)
 
     def listed(user):
-        out, _ = _execute_tool("list_forms", {"query": WORD}, user)
+        out, _ = execute_tool("list_forms", {"query": WORD}, user)
         assert out["ok"], out
         return len(out["forms"])
 

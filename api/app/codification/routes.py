@@ -40,7 +40,7 @@ from ..env import settings as env_settings
 from ..agenda_pdf.office_html import NestedLists
 from ..agenda_pdf.packet_and_minutes import PDF_RENDERER_VERSION
 from ..pdf.ua import NO_DESCRIPTION_ALT, esc, is_placeholder_alt, render_pdf_ua
-from ..agendas import _bucket, _remove_storage_objects, _storage
+from ..agendas import document_bucket, remove_storage_objects, document_storage
 from ..audit import record_audit
 from ..auth.sessions import current_user, require_permission
 from ..auth.roles import has_permission
@@ -77,7 +77,7 @@ def _read_storage_limited(obj, max_bytes: int) -> bytes:
     return data
 
 
-def _validate_optional_source_pdf_url(raw: str) -> str:
+def validate_optional_source_pdf_url(raw: str) -> str:
     """Validate optional source_pdf_url (must be empty or a clean http/https URL)."""
     val = (raw or "").strip()
     if not val:
@@ -144,7 +144,7 @@ class SectionPatch(BaseModel):
     expected_updated_at: str | None = Field(None, max_length=64)
 
 
-def _norm_node_type(val: str | None) -> str:
+def norm_node_type(val: str | None) -> str:
     clean = (val or "section").strip().lower()
     return clean if clean in _ALLOWED_NODE_TYPES else "section"
 
@@ -300,7 +300,7 @@ def _build_pdf_image_html(img_url: str, alt_text: str) -> str | None:
     sec_id, fname = m.group(1), m.group(2)
     key = tenant_object_key(f"codification/images/{sec_id}/{fname}")
     try:
-        data = _read_storage_limited(_storage().get_object(_bucket(), key), _MAX_CODIF_IMAGE_BYTES)
+        data = _read_storage_limited(document_storage().get_object(document_bucket(), key), _MAX_CODIF_IMAGE_BYTES)
         if not data:
             return None
         # Imported here: slow to load.
@@ -615,7 +615,7 @@ def get_full_code_pdf(download: bool = False):
             if remaining <= 0:
                 return None
             try:
-                obj = _storage().get_object(_bucket(), obj_key)
+                obj = document_storage().get_object(document_bucket(), obj_key)
                 try:
                     raw = obj.read(remaining + 1)
                 finally:
@@ -652,7 +652,7 @@ def _section_ancestors_published(conn, section_id: int) -> bool:
     return bool(row and row[0])
 
 
-def _section_publicly_visible(conn, section_id: int) -> bool:
+def section_publicly_visible(conn, section_id: int) -> bool:
     """True when the section, every section above it, and its chapter are all published."""
     row = conn.execute(
         "SELECT c.is_published FROM code_sections s JOIN code_chapters c ON c.id = s.chapter_id WHERE s.id = %s",
@@ -698,7 +698,7 @@ def get_section_pdf(section_id: int, request: Request):  # noqa: C901
             "WHERE s.id = %s",
             (section_id,),
         ).fetchone()
-        is_public = bool(row) and is_public_card_enabled("codification") and _section_publicly_visible(conn, section_id)
+        is_public = bool(row) and is_public_card_enabled("codification") and section_publicly_visible(conn, section_id)
         if not is_public:
             user = current_user(request)
             if not row or not user or not has_permission(user, "codification.manage"):
@@ -708,7 +708,7 @@ def get_section_pdf(section_id: int, request: Request):  # noqa: C901
     draft_headers = {} if is_public else {"Cache-Control": "private, no-store"}
     safe_sec = _SAFE_FILENAME_RE.sub("_", str(row[0] or "section")).strip("._") or "section"
     if row[6]:
-        resp = storage.get_object_or_404(_bucket(), row[6], detail="Stored PDF not found")
+        resp = storage.get_object_or_404(document_bucket(), row[6], detail="Stored PDF not found")
         try:
             data = storage.read_object_limited(resp, MAX_CODE_PDF_BYTES, detail="Stored PDF exceeds size limit")
         finally:
@@ -833,12 +833,12 @@ def update_chapter(chapter_id: int, body: ChapterPatch, user: dict = Depends(req
     return {"id": row[0], "code_prefix": row[1], "title": row[2], "description": row[3], "sort_order": row[4], "is_published": bool(row[5])}
 
 
-def _collect_section_image_keys(section_ids: list[int]) -> list[str]:
+def collect_section_image_keys(section_ids: list[int]) -> list[str]:
     """List inline image object keys stored under codification/images/{section_id}/."""
     if not section_ids:
         return []
-    client = _storage()
-    bucket = _bucket()
+    client = document_storage()
+    bucket = document_bucket()
     out: list[str] = []
     for sid in section_ids:
         try:
@@ -867,14 +867,14 @@ def delete_chapter(chapter_id: int, user: dict = Depends(require_permission("cod
         section_ids = [r[0] for r in sec_rows]
         keys = [r[1] for r in sec_rows if r[1]]
         row = conn.execute("DELETE FROM code_chapters WHERE id = %s RETURNING id, code_prefix, title", (chapter_id,)).fetchone()
-    keys.extend(_collect_section_image_keys(section_ids))
+    keys.extend(collect_section_image_keys(section_ids))
     if keys:
-        _remove_storage_objects(keys)
+        remove_storage_objects(keys)
     record_audit(user["username"], "codification.chapter_deleted", "code_chapters", chapter_id, f"Deleted chapter {row[1]}: {row[2]}")
     return {"deleted": True, "id": chapter_id}
 
 
-def _validate_parent_ref(conn, chapter_id: int, section_id: int | None, parent_id: int | None) -> None:
+def validate_parent_ref(conn, chapter_id: int, section_id: int | None, parent_id: int | None) -> None:
     if parent_id is None:
         return
     if section_id is not None and parent_id == section_id:
@@ -902,10 +902,10 @@ def create_section(body: SectionIn, request: Request, user: dict = Depends(requi
     title = body.title.strip()
     if not sec_num or not title:
         raise HTTPException(status_code=400, detail="Section number and title are required")
-    clean_pdf_url = _validate_optional_source_pdf_url(body.source_pdf_url)
-    ntype = _norm_node_type(body.node_type)
+    clean_pdf_url = validate_optional_source_pdf_url(body.source_pdf_url)
+    ntype = norm_node_type(body.node_type)
     with pool.connection() as conn, conn.transaction():
-        _validate_parent_ref(conn, body.chapter_id, None, body.parent_id)
+        validate_parent_ref(conn, body.chapter_id, None, body.parent_id)
         try:
             row = conn.execute(
                 "INSERT INTO code_sections "
@@ -926,7 +926,7 @@ def create_section(body: SectionIn, request: Request, user: dict = Depends(requi
             "VALUES (%s, %s, %s, 'Section created', %s, %s)",
             (row[0], body.ordinance_ref.strip(), body.effective_date.strip(), body.body.strip(), user["username"]),
         )
-        now_visible = _section_publicly_visible(conn, row[0])
+        now_visible = section_publicly_visible(conn, row[0])
         if now_visible:
             notify_topic_subscribers(
                 "codification",
@@ -963,7 +963,7 @@ def _select_section(conn, section_id: int, for_update: bool = False) -> dict | N
     return dict(zip(_SECTION_COLS, row, strict=True)) if row else None
 
 
-def _require_unchanged(stored_updated_at, expected: str | None) -> None:
+def require_unchanged(stored_updated_at, expected: str | None) -> None:
     """Refuse (409) an edit based on an older copy of the section. ``expected`` is the updated_at the editor loaded."""
     if not expected:
         return
@@ -998,7 +998,7 @@ def apply_section_update(conn, section_id: int, changes: dict, user: dict) -> di
     cur = _select_section(conn, section_id, for_update=True)
     if not cur:
         raise HTTPException(status_code=404, detail="Section not found")
-    _require_unchanged(cur["updated_at"], changes.get("expected_updated_at"))
+    require_unchanged(cur["updated_at"], changes.get("expected_updated_at"))
 
     updates: dict = {}
     for key, val in changes.items():
@@ -1006,9 +1006,9 @@ def apply_section_update(conn, section_id: int, changes: dict, user: dict) -> di
         if key not in _SECTION_EDITABLE or (val is None and key != "parent_id"):
             continue
         if key == "node_type":
-            val = _norm_node_type(val)
+            val = norm_node_type(val)
         elif key == "source_pdf_url":
-            val = _validate_optional_source_pdf_url(val)
+            val = validate_optional_source_pdf_url(val)
         elif isinstance(val, str):
             val = val.strip()
         if key in ("section_number", "title") and not val:
@@ -1016,9 +1016,9 @@ def apply_section_update(conn, section_id: int, changes: dict, user: dict) -> di
         if val != cur[key]:
             updates[key] = val
     if "parent_id" in updates:
-        _validate_parent_ref(conn, cur["chapter_id"], section_id, updates["parent_id"])
+        validate_parent_ref(conn, cur["chapter_id"], section_id, updates["parent_id"])
 
-    was_visible = _section_publicly_visible(conn, section_id)
+    was_visible = section_publicly_visible(conn, section_id)
     new = cur
     if updates:
         conn.execute(
@@ -1039,7 +1039,7 @@ def apply_section_update(conn, section_id: int, changes: dict, user: dict) -> di
                 cur["body"], new["body"], user["username"],
             ),
         )
-    now_visible = _section_publicly_visible(conn, section_id)
+    now_visible = section_publicly_visible(conn, section_id)
     out = {k: new[k] for k in _SECTION_COLS if k != "object_key"}
     out.update(
         node_type=new["node_type"] or "section",
@@ -1111,9 +1111,9 @@ def delete_section(section_id: int, user: dict = Depends(require_permission("cod
         section_ids = [r[0] for r in sec_rows]
         keys = [r[1] for r in sec_rows if r[1]]
         row = conn.execute("DELETE FROM code_sections WHERE id = %s RETURNING id, section_number, title", (section_id,)).fetchone()
-    keys.extend(_collect_section_image_keys(section_ids))
+    keys.extend(collect_section_image_keys(section_ids))
     if keys:
-        _remove_storage_objects(keys)
+        remove_storage_objects(keys)
     record_audit(user["username"], "codification.section_deleted", "code_sections", section_id, f"Deleted section {row[1]}: {row[2]}")
     return {"deleted": True, "id": section_id}
 
@@ -1145,7 +1145,7 @@ async def upload_section_image(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         fname = f"{uuid.uuid4().hex[:12]}.{ext}"
         key = tenant_object_key(f"codification/images/{section_id}/{fname}")
-        with staged_object(_storage(), _bucket(), key, io.BytesIO(cleaned), length=len(cleaned), content_type=mime):  # noqa: SIM117
+        with staged_object(document_storage(), document_bucket(), key, io.BytesIO(cleaned), length=len(cleaned), content_type=mime):  # noqa: SIM117
             with pool.connection() as conn, conn.transaction():
                 if not conn.execute("SELECT 1 FROM code_sections WHERE id = %s FOR SHARE", (section_id,)).fetchone():
                     raise HTTPException(status_code=404, detail="Section not found")
@@ -1183,7 +1183,7 @@ def serve_section_image(section_id: int, filename: str, request: Request):
             raise HTTPException(status_code=404, detail="Image not found")
     key = tenant_object_key(f"codification/images/{section_id}/{filename}")
     try:
-        data = _read_storage_limited(_storage().get_object(_bucket(), key), _MAX_CODIF_IMAGE_BYTES)
+        data = _read_storage_limited(document_storage().get_object(document_bucket(), key), _MAX_CODIF_IMAGE_BYTES)
     except Exception:
         logger.warning("Could not read a stored picture", exc_info=True)
         data = b""

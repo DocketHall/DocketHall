@@ -29,7 +29,7 @@ from psycopg import sql
 
 from ..env import settings as env_settings
 from ..agenda_pdf import build_agenda_packet_pdf, build_minutes_pdf
-from ..agenda_pdf.packet_and_minutes import PDF_RENDERER_VERSION, _resolve_minutes_base_url
+from ..agenda_pdf.packet_and_minutes import PDF_RENDERER_VERSION, resolve_minutes_base_url
 from ..audit import record_audit
 from ..auth.sessions import current_user
 from ..auth.roles import has_permission
@@ -41,15 +41,15 @@ from ..registry import is_module_enabled, is_public_card_enabled, require_public
 from ..render_limits import render_gate
 from ..tenancy import get_current_tenant_schema, get_current_tenant_slug, tenant_context, tenant_object_key
 from .helpers import (
-    _final_category_names,
-    _is_council_finalized,
-    _load_agenda,
-    _load_preferences,
-    _log_agenda_event,
+    final_category_names,
+    is_council_finalized,
+    load_agenda,
+    load_preferences,
+    log_agenda_event,
     get_agenda_viewer_user,
     get_staff_user,
 )
-from .schema import _SAFE_NAME_RE, _bucket, _extract_pdf_text, _storage
+from .schema import _SAFE_NAME_RE, document_bucket, extract_pdf_text, document_storage
 from .. import storage
 from . import item_documents
 
@@ -59,7 +59,7 @@ document_router = APIRouter()
 
 
 def _fetch_storage_bytes(object_key: str) -> bytes:
-    obj = storage.get_object_or_404(_bucket(), object_key, detail="Agenda file not found")
+    obj = storage.get_object_or_404(document_bucket(), object_key, detail="Agenda file not found")
     try:
         return storage.read_object_limited(obj, 100 * 1024 * 1024, detail="Agenda file exceeds size limit")
     finally:
@@ -123,7 +123,7 @@ def _agenda_pdf_cache_key(agenda: dict, prefs: dict, kind: str) -> str:
     if kind != "minutes" or agenda.get("minutes_status") != "approved":
         payload["renderer"] = PDF_RENDERER_VERSION
     if kind == "packet":
-        payload["base_url"] = _resolve_minutes_base_url()  # attachment links are absolute
+        payload["base_url"] = resolve_minutes_base_url()  # attachment links are absolute
         payload["attachments"] = [
             [d.get("id"), d.get("alt_text") or "", d.get("accessible_url") or ""]
             for it in (agenda.get("items") or [])
@@ -170,8 +170,8 @@ def _cached_or_rendered_pdf(
         if finalized:
             try:
                 with staged_object(
-                    _storage(),
-                    _bucket(),
+                    document_storage(),
+                    document_bucket(),
                     key,
                     io.BytesIO(pdf_bytes),
                     length=len(pdf_bytes),
@@ -206,7 +206,7 @@ def _get_or_render_packet_bytes(agenda: dict, prefs: dict, summary: bool, *, pub
     return _cached_or_rendered_pdf(agenda, prefs, "summary" if summary else "packet", render, public)
 
 
-def _get_or_render_minutes_bytes(agenda: dict, prefs: dict, *, public: bool = False) -> bytes:
+def get_or_render_minutes_bytes(agenda: dict, prefs: dict, *, public: bool = False) -> bytes:
     uploaded_key = (agenda.get("uploaded_minutes_key") or "").strip()
     if uploaded_key:
         return _fetch_storage_bytes(uploaded_key)
@@ -226,13 +226,13 @@ def _get_or_render_minutes_bytes(agenda: dict, prefs: dict, *, public: bool = Fa
 def prewarm_finalized_agenda_pdfs(agenda_id: int) -> None:
     """Pre-render and cache summary, full packet, and minutes PDFs for a finalized agenda."""
     with pool.connection() as conn:
-        agenda = _load_agenda(conn, agenda_id)
+        agenda = load_agenda(conn, agenda_id)
         if not agenda or not _is_finalized_agenda(agenda):
             return
-        prefs = _load_preferences(conn)
+        prefs = load_preferences(conn)
     _get_or_render_packet_bytes(agenda, prefs, summary=True)
     _get_or_render_packet_bytes(agenda, prefs, summary=False)
-    _get_or_render_minutes_bytes(agenda, prefs)
+    get_or_render_minutes_bytes(agenda, prefs)
 
 
 def prewarm_finalized_agenda_pdfs_async(agenda_id: int) -> None:
@@ -286,7 +286,7 @@ def _build_minutes_response(
     *,
     public_cache: bool = False,
 ) -> Response:
-    pdf_bytes = _get_or_render_minutes_bytes(agenda, prefs, public=public_cache)
+    pdf_bytes = get_or_render_minutes_bytes(agenda, prefs, public=public_cache)
     safe_title = _SAFE_NAME_RE.sub("_", agenda["title"]).strip("._") or f"agenda_{agenda_id}"
     disp = "attachment" if download else "inline"
     headers = {
@@ -332,10 +332,10 @@ _STANDALONE_PDF_KINDS = {
 def _in_final_category(conn, agenda_id: int) -> bool:
     """Whether the agenda's category is marked as final now, even if it was not when the agenda was put there.
 
-    Only for protecting files: `_is_council_finalized` alone decides what the public can open.
+    Only for protecting files: `is_council_finalized` alone decides what the public can open.
     """
     row = conn.execute("SELECT status FROM agendas WHERE id = %s", (agenda_id,)).fetchone()
-    return bool(row) and row[0] in _final_category_names(conn)
+    return bool(row) and row[0] in final_category_names(conn)
 
 
 def _upload_standalone_agenda_pdf(  # noqa: C901, PLR0912, PLR0915
@@ -372,11 +372,12 @@ def _upload_standalone_agenda_pdf(  # noqa: C901, PLR0912, PLR0915
         if not pre:
             raise HTTPException(status_code=404, detail="Agenda not found")
         if user.get("role") != "admin":
-            if kind == "packet" and (_is_council_finalized(conn, agenda_id) or _in_final_category(conn, agenda_id)):
+            if kind == "packet" and (is_council_finalized(conn, agenda_id) or _in_final_category(conn, agenda_id)):
                 raise HTTPException(status_code=409, detail="Finalized agenda packet PDF can only be replaced by an administrator")
             if kind == "minutes" and (pre[2] or "") == "approved":
                 raise HTTPException(status_code=409, detail="Approved minutes PDF can only be replaced by an administrator")
-        from ..pdf.companions import enforce_pdf_upload_policy
+        # Imported here: at the top it loops through a package __init__.
+        from ..pdf.companions import enforce_pdf_upload_policy, mark_companion_stale_if_changed
         enforce_pdf_upload_policy(
             conn,
             user,
@@ -388,8 +389,8 @@ def _upload_standalone_agenda_pdf(  # noqa: C901, PLR0912, PLR0915
         )
 
     new_key = tenant_object_key(f"agendas/{agenda_id}/{cfg['key_prefix']}_{uuid.uuid4().hex[:10]}.pdf")
-    with staged_object(_storage(), _bucket(), new_key, io.BytesIO(raw), length=len(raw), content_type="application/pdf"):
-        extracted_text = _extract_pdf_text(raw)
+    with staged_object(document_storage(), document_bucket(), new_key, io.BytesIO(raw), length=len(raw), content_type="application/pdf"):
+        extracted_text = extract_pdf_text(raw)
 
         note = f"Uploaded standalone {cfg['upload_label']} PDF '{orig_name}'"
         old_key = ""
@@ -401,7 +402,7 @@ def _upload_standalone_agenda_pdf(  # noqa: C901, PLR0912, PLR0915
             if not row:
                 raise HTTPException(status_code=404, detail="Agenda not found")
             if user.get("role") != "admin":
-                if kind == "packet" and (_is_council_finalized(conn, agenda_id) or _in_final_category(conn, agenda_id)):
+                if kind == "packet" and (is_council_finalized(conn, agenda_id) or _in_final_category(conn, agenda_id)):
                     raise HTTPException(status_code=409, detail="Finalized agenda packet PDF can only be replaced by an administrator")
                 if kind == "minutes" and (row[1] or "") == "approved":
                     raise HTTPException(status_code=409, detail="Approved minutes PDF can only be replaced by an administrator")
@@ -412,13 +413,12 @@ def _upload_standalone_agenda_pdf(  # noqa: C901, PLR0912, PLR0915
                 ).format(sql.Identifier(key_col), sql.Identifier(name_col), sql.Identifier(text_col)),
                 (new_key, orig_name, extracted_text, agenda_id),
             )
-            from ..pdf.companions import mark_companion_stale_if_changed
             mark_companion_stale_if_changed(conn, f"agenda_{kind}", agenda_id, hashlib.sha256(raw).hexdigest())
-            _log_agenda_event(conn, agenda_id, cfg["upload_event"], user["username"], note)
+            log_agenda_event(conn, agenda_id, cfg["upload_event"], user["username"], note)
 
     if old_key and old_key != new_key:
         try:
-            _storage().remove_object(_bucket(), old_key)
+            document_storage().remove_object(document_bucket(), old_key)
         except Exception:
             logger.warning("Failed removing old agenda PDF object", exc_info=True)
     record_audit(user["username"], f"agenda.{cfg['upload_event']}", "agendas", agenda_id, note)
@@ -443,7 +443,7 @@ def _clear_standalone_agenda_pdf(
         if not row:
             raise HTTPException(status_code=404, detail="Agenda not found")
         if user.get("role") != "admin":
-            if kind == "packet" and (_is_council_finalized(conn, agenda_id) or _in_final_category(conn, agenda_id)):
+            if kind == "packet" and (is_council_finalized(conn, agenda_id) or _in_final_category(conn, agenda_id)):
                 raise HTTPException(status_code=409, detail="Finalized agenda packet PDF can only be reverted by an administrator")
             if kind == "minutes" and (row[3] or "") == "approved":
                 raise HTTPException(status_code=409, detail="Approved minutes PDF can only be reverted by an administrator")
@@ -455,11 +455,11 @@ def _clear_standalone_agenda_pdf(
             (agenda_id,),
         )
         if old_key:
-            _log_agenda_event(conn, agenda_id, cfg["revert_event"], user["username"], cfg["revert_note"])
+            log_agenda_event(conn, agenda_id, cfg["revert_event"], user["username"], cfg["revert_note"])
 
     if old_key:
         try:
-            _storage().remove_object(_bucket(), old_key)
+            document_storage().remove_object(document_bucket(), old_key)
         except Exception:
             logger.warning("Failed removing old agenda PDF object", exc_info=True)
     record_audit(user["username"], f"agenda.{cfg['revert_event']}", "agendas", agenda_id, cfg["revert_note"])
@@ -517,12 +517,12 @@ def generate_public_agenda_pdf(
     summary: bool = False,
 ):
     with pool.connection() as conn:
-        agenda = _load_agenda(conn, agenda_id)
+        agenda = load_agenda(conn, agenda_id)
         if not agenda:
             raise HTTPException(status_code=404, detail="Agenda not found")
-        if not _is_council_finalized(conn, agenda_id):
+        if not is_council_finalized(conn, agenda_id):
             raise HTTPException(status_code=403, detail="Access restricted to finalized agendas")
-        prefs = _load_preferences(conn)
+        prefs = load_preferences(conn)
     return _build_packet_response(agenda, prefs, agenda_id, summary, download, public_cache=True)
 
 
@@ -532,14 +532,14 @@ def generate_public_minutes_pdf(
     download: bool = False,
 ):
     with pool.connection() as conn:
-        agenda = _load_agenda(conn, agenda_id)
+        agenda = load_agenda(conn, agenda_id)
         if not agenda:
             raise HTTPException(status_code=404, detail="Agenda not found")
-        if not _is_council_finalized(conn, agenda_id):
+        if not is_council_finalized(conn, agenda_id):
             raise HTTPException(status_code=403, detail="Access restricted to finalized agendas")
         if (agenda.get("minutes_status") or "draft") != "approved":
             raise HTTPException(status_code=403, detail="Minutes are not yet approved for public viewing")
-        prefs = _load_preferences(conn)
+        prefs = load_preferences(conn)
     return _build_minutes_response(agenda, prefs, agenda_id, download, public_cache=True)
 
 
@@ -557,7 +557,7 @@ def get_packet_attachment_file(agenda_id: int, doc_id: int, request: Request):
             "JOIN agendas a ON a.id = i.agenda_id WHERE d.id = %s AND a.id = %s",
             (doc_id, agenda_id),
         ).fetchone()
-        finalized = bool(row) and _is_council_finalized(conn, agenda_id)
+        finalized = bool(row) and is_council_finalized(conn, agenda_id)
     public = (
         finalized
         and not (row[2] or "").strip()
@@ -595,14 +595,14 @@ def generate_agenda_pdf(
     user: dict = Depends(get_agenda_viewer_user),
 ):
     with pool.connection() as conn:
-        agenda = _load_agenda(conn, agenda_id)
+        agenda = load_agenda(conn, agenda_id)
         if not agenda:
             raise HTTPException(status_code=404, detail="Agenda not found")
-        if not has_permission(user, "agendas.manage") and not _is_council_finalized(conn, agenda_id):
+        if not has_permission(user, "agendas.manage") and not is_council_finalized(conn, agenda_id):
             raise HTTPException(
                 status_code=403, detail="Access restricted to finalized agendas"
             )
-        prefs = _load_preferences(conn)
+        prefs = load_preferences(conn)
     return _build_packet_response(agenda, prefs, agenda_id, summary, download)
 
 
@@ -613,12 +613,12 @@ def generate_minutes_pdf(
     user: dict = Depends(get_agenda_viewer_user),
 ):
     with pool.connection() as conn:
-        agenda = _load_agenda(conn, agenda_id)
+        agenda = load_agenda(conn, agenda_id)
         if not agenda:
             raise HTTPException(status_code=404, detail="Agenda not found")
-        if not has_permission(user, "agendas.manage") and not _is_council_finalized(conn, agenda_id):
+        if not has_permission(user, "agendas.manage") and not is_council_finalized(conn, agenda_id):
             raise HTTPException(status_code=403, detail="Access restricted to finalized agendas")
-        prefs = _load_preferences(conn)
+        prefs = load_preferences(conn)
     return _build_minutes_response(agenda, prefs, agenda_id, download)
 
 
@@ -650,12 +650,12 @@ def check_agenda_packet_pdf_compliance(
     user: dict = Depends(get_agenda_viewer_user),
 ):
     with pool.connection() as conn:
-        agenda = _load_agenda(conn, agenda_id)
+        agenda = load_agenda(conn, agenda_id)
         if not agenda:
             raise HTTPException(status_code=404, detail="Agenda not found")
-        if not has_permission(user, "agendas.manage") and not _is_council_finalized(conn, agenda_id):
+        if not has_permission(user, "agendas.manage") and not is_council_finalized(conn, agenda_id):
             raise HTTPException(status_code=403, detail="Access restricted to finalized agendas")
-        prefs = _load_preferences(conn)
+        prefs = load_preferences(conn)
     suffix = "Summary" if summary else "Packet"
     note = (
         "PDF attachments are linked from the packet, not merged into it. Check each attachment separately."
@@ -676,12 +676,12 @@ def check_agenda_minutes_pdf_compliance(
     user: dict = Depends(get_agenda_viewer_user),
 ):
     with pool.connection() as conn:
-        agenda = _load_agenda(conn, agenda_id)
+        agenda = load_agenda(conn, agenda_id)
         if not agenda:
             raise HTTPException(status_code=404, detail="Agenda not found")
-        if not has_permission(user, "agendas.manage") and not _is_council_finalized(conn, agenda_id):
+        if not has_permission(user, "agendas.manage") and not is_council_finalized(conn, agenda_id):
             raise HTTPException(status_code=403, detail="Access restricted to finalized agendas")
-        prefs = _load_preferences(conn)
+        prefs = load_preferences(conn)
     def _run():
         resp = _build_minutes_response(agenda, prefs, agenda_id, False)
         return check_pdf_compliance(resp.body, f"{agenda['title']} (Minutes).pdf")

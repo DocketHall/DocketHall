@@ -45,7 +45,7 @@ import urllib.request
 router = APIRouter()
 
 
-def _is_safe_public_http_url(url: str) -> bool:
+def is_safe_public_http_url(url: str) -> bool:
     raw = (url or "").strip()
     try:
         parsed = urlparse(raw)
@@ -145,7 +145,7 @@ def _open_public_url(url: str, max_bytes: int, timeout: int = 25) -> tuple[str, 
     req = urllib.request.Request(clean_url, headers={"User-Agent": "DocketHall-Codification/1.0"})
     with http_client.public_urlopen(http_client.CODE_SOURCE, req, timeout=timeout, max_redirects=3) as resp:
         final_url = resp.geturl() or clean_url
-        if not _is_safe_public_http_url(final_url):
+        if not is_safe_public_http_url(final_url):
             raise ValueError("Final URL must resolve to a public HTTP/HTTPS address")
         raw = resp.read(max_bytes + 1)
     if len(raw) > max_bytes:
@@ -153,7 +153,7 @@ def _open_public_url(url: str, max_bytes: int, timeout: int = 25) -> tuple[str, 
     return (final_url, raw)
 
 
-def _fetch_public_pdf_bytes(url: str) -> bytes:
+def fetch_public_pdf_bytes(url: str) -> bytes:
     _, raw = _open_public_url(url, MAX_CODE_PDF_BYTES, timeout=25)
     if not raw.startswith(b"%PDF-"):
         raise ValueError("Downloaded resource is not a valid PDF")
@@ -165,7 +165,7 @@ def _fetch_public_html(url: str) -> tuple[str, str]:
     return (final_url, raw.decode("utf-8", errors="replace"))
 
 
-def _unpack_pdf_zip(raw: bytes, zip_name: str, warnings: list[str]) -> list[tuple[str, bytes]]:  # noqa: C901
+def unpack_pdf_zip(raw: bytes, zip_name: str, warnings: list[str]) -> list[tuple[str, bytes]]:  # noqa: C901
     """Safely extract valid PDF entries from an uploaded .zip archive."""
     out: list[tuple[str, bytes]] = []
     try:
@@ -230,12 +230,12 @@ def _discover_urls_worker(body: DiscoverUrlsIn) -> dict:  # noqa: C901
 
     page_u = (body.page_url or "").strip()
     if page_u:
-        if not _is_safe_public_http_url(page_u):
+        if not is_safe_public_http_url(page_u):
             raise ValueError("Webpage URL must resolve to a public HTTP/HTTPS address")
         final_url, html = _fetch_public_html(page_u)
         page_title, discovered = extract_pdf_links_from_html(html, final_url)
         for it in discovered:
-            if not _is_safe_public_http_url(it["url"]):
+            if not is_safe_public_http_url(it["url"]):
                 warnings.append(f"Skipped disallowed discovered URL: {it['url']}")
                 continue
             if it["url"] not in seen:
@@ -248,7 +248,7 @@ def _discover_urls_worker(body: DiscoverUrlsIn) -> dict:  # noqa: C901
         url_lines = url_lines[:_MAX_DISCOVER_URL_LINES]
 
     for u in url_lines:
-        if not _is_safe_public_http_url(u):
+        if not is_safe_public_http_url(u):
             warnings.append(f"Skipped disallowed or invalid URL: {u}")
             continue
         if u in seen:

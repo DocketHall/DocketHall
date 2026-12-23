@@ -116,7 +116,7 @@ class CommentModerateIn(BaseModel):
     status: Literal["pending", "approved", "rejected"]
 
 
-def _unique_slug(conn, table: str, raw: str, fallback: str, exclude_id: int | None = None) -> str:
+def unique_slug(conn, table: str, raw: str, fallback: str, exclude_id: int | None = None) -> str:
     base = slugify(raw, fallback=fallback, max_len=64)
     candidate = base
     n = 2
@@ -138,7 +138,7 @@ def _unique_slug(conn, table: str, raw: str, fallback: str, exclude_id: int | No
         n += 1
 
 
-def _parse_publish_at(raw: str | None) -> datetime | None:
+def parse_publish_at(raw: str | None) -> datetime | None:
     if raw is None:
         return None
     s = raw.strip()
@@ -160,7 +160,7 @@ def _parse_publish_at(raw: str | None) -> datetime | None:
     return dt
 
 
-def _parse_expires_at(raw: str | None) -> date | None:
+def parse_expires_at(raw: str | None) -> date | None:
     if raw is None:
         return None
     s = raw.strip()
@@ -172,7 +172,7 @@ def _parse_expires_at(raw: str | None) -> date | None:
         raise HTTPException(status_code=400, detail=f"Invalid stop date '{s}'; expected YYYY-MM-DD") from None
 
 
-def _row_to_category(r, post_count: int = 0, published_count: int = 0) -> dict:
+def row_to_category(r, post_count: int = 0, published_count: int = 0) -> dict:
     has_img = bool(r[5])
     return {
         "id": r[0],
@@ -222,7 +222,7 @@ _POST_COMMENT_COUNTS_JOIN = (
 )
 
 
-def _row_to_post(r, public: bool = False) -> dict:
+def row_to_post(r, public: bool = False) -> dict:
     has_img = bool(r[8])
     pub_at = r[12]
     exp_at = r[13]
@@ -270,7 +270,7 @@ def _row_to_post(r, public: bool = False) -> dict:
     return out
 
 
-def _row_to_public_comment(r) -> dict:
+def row_to_public_comment(r) -> dict:
     return {
         "id": r[0],
         "post_id": r[1],

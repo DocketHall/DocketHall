@@ -26,7 +26,7 @@ def test_forwarding_addresses_are_checked(admin_client):
     form = ok(admin_client.post("/api/forms", json={"title": "Survey"}), 201)["id"]
 
     def forward_to(addresses):
-        res = ai_assistant._execute_tool("update_form", {"form_id": form, "forward_emails": addresses}, admin)[0]
+        res = ai_assistant.execute_tool("update_form", {"form_id": form, "forward_emails": addresses}, admin)[0]
         return res["ok"], sql("SELECT forward_emails FROM city_forms WHERE id = %s", form)[0]
 
     assert forward_to("clerk@example.com, broken@") == (False, "")

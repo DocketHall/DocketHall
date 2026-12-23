@@ -14,6 +14,8 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Utility account locks and balances, used by both utility billing and payments."""
+from decimal import Decimal
+
 from .money import parse_fee_cents
 
 
@@ -36,6 +38,18 @@ def lock_utility_accounts(conn, account_numbers=(), *, bill_id: int | None = Non
             "SELECT id FROM utility_accounts WHERE UPPER(account_number) = ANY(%s) ORDER BY id FOR UPDATE",
             (sorted(numbers),),
         )
+
+
+def carry_charge_forward(conn, account_number: str, amount: Decimal) -> None:
+    """Add a new bill to the account's balance, so the next statement carries the charge.
+
+    Added rather than recomputed, so that an opening balance with no bill behind it is kept.
+    """
+    conn.execute(
+        "UPDATE utility_accounts SET previous_balance = previous_balance + %s, updated_at = now() "
+        "WHERE UPPER(account_number) = UPPER(%s)",
+        (amount, account_number),
+    )
 
 
 def sync_utility_account_balance(conn, account_number: str) -> float | None:

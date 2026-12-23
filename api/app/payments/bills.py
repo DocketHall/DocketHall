@@ -40,7 +40,7 @@ from ..db import pool
 from ..money import parse_fee_cents
 from ..rate_limit import LoginAttemptTracker, get_client_ip, is_rate_limiting_enabled
 from ..registry import is_public_card_enabled, require_public_card_enabled
-from ..utility_balances import lock_utility_accounts, sync_utility_account_balance
+from ..utility_balances import carry_charge_forward, lock_utility_accounts, sync_utility_account_balance
 from .schema import normalize_date
 
 
@@ -145,7 +145,7 @@ _PUBLIC_SAFE_META_KEYS = {
 }
 
 
-def _row_to_bill(r, include_private: bool = True) -> dict:
+def row_to_bill(r, include_private: bool = True) -> dict:
     raw_meta = r[24] if len(r) > 24 and isinstance(r[24], dict) else {}
     stmt_meta = (
         raw_meta
@@ -315,12 +315,12 @@ def _owns_bill(user: dict | None, row) -> bool:
     return bool(email and (user or {}).get("email_verified") and email == (row[5] or "").strip().lower())
 
 
-def _pay_link(reference_number: str) -> str:
+def pay_link(reference_number: str) -> str:
     """Pay Bills page with the reference filled in; the customer adds the second detail."""
     return f"/pay?ref={quote(reference_number, safe='')}"
 
 
-def _lookup_hint(bill_type: str, reference_number: str) -> str:
+def lookup_hint(bill_type: str, reference_number: str) -> str:
     """How to find an emailed bill online."""
     details = "account number, street number, or last name" + (", or the amount billed" if bill_type == "utility" else "")
     return f"Look up and pay online with Reference #{reference_number} and one more detail from your bill: your {details}."
@@ -390,13 +390,13 @@ def public_lookup_bills(
         if not rows and verify.strip():
             _record_lookup_failure(term, request)
     return [
-        _row_to_bill(r, include_private=False)
+        row_to_bill(r, include_private=False)
         for r in rows
         if (r[2] == "utility" and allow_util) or (r[2] == "citation" and allow_cit)
     ]
 
 
-def _require_billing_staff(user: dict = Depends(require_permission("settings.manage", "utilities.manage", "citations.manage", "licensing.manage"))) -> dict:
+def require_billing_staff(user: dict = Depends(require_permission("settings.manage", "utilities.manage", "citations.manage", "licensing.manage"))) -> dict:
     return user
 
 
@@ -409,7 +409,7 @@ _TERMINAL_BILL_STATUSES = frozenset({"paid", "certified_to_tax", "rolled_over"})
 _VALID_DISPUTE_STATUSES = frozenset({"", "none", "contested", "upheld", "dismissed", "waived"})
 
 
-def _allowed_bill_types(user: dict) -> set[str]:
+def bill_types_allowed_for(user: dict) -> set[str]:
     if has_permission(user, "settings.manage"):
         return set(_ALL_BILL_TYPES)
     allowed: set[str] = set()
@@ -427,14 +427,14 @@ def bill_ledger_route(bill_type: str) -> str:
     return {"utility": "utilities-manage/ledger", "citation": "citations-manage"}.get(bill_type, "license-fees")
 
 
-def _parse_bill_types(raw: str) -> list[str]:
+def parse_bill_types(raw: str) -> list[str]:
     """Bill types from a query value such as "license" or "license,misc"."""
     return sorted({t.strip().lower() for t in (raw or "").split(",") if t.strip()})
 
 
-def _require_bill_type_permission(user: dict, bill_type: str) -> None:
+def require_bill_type_permission(user: dict, bill_type: str) -> None:
     btype = (bill_type or "").strip().lower()
-    if btype not in _allowed_bill_types(user):
+    if btype not in bill_types_allowed_for(user):
         raise HTTPException(status_code=403, detail=f"Insufficient permissions for {btype or 'this'} billing")
 
 
@@ -446,17 +446,17 @@ def list_bills(
     dispute_status: Literal["", "contested", "resolved", "any"] = "",
     limit: Annotated[int, Query(ge=1, le=500)] = 200,
     offset: Annotated[int, Query(ge=0)] = 0,
-    user: dict = Depends(_require_billing_staff),
+    user: dict = Depends(require_billing_staff),
 ):
-    allowed = _allowed_bill_types(user)
+    allowed = bill_types_allowed_for(user)
     if not allowed:
         return []
     clauses = [sql.SQL("bill_type = ANY(%s)")]
     params: list = [sorted(allowed)]
-    req_types = _parse_bill_types(bill_type)
+    req_types = parse_bill_types(bill_type)
     if req_types:
         for req_type in req_types:
-            _require_bill_type_permission(user, req_type)
+            require_bill_type_permission(user, req_type)
         clauses.append(sql.SQL("bill_type = ANY(%s)"))
         params.append(req_types)
     if payment_status:
@@ -485,13 +485,13 @@ def list_bills(
             ),
             (*params, limit, offset),
         ).fetchall()
-    return [_row_to_bill(r, include_private=True) for r in rows]
+    return [row_to_bill(r, include_private=True) for r in rows]
 
 
 @router.post("/bills", status_code=201)
-def create_bill(body: BillIn, user: dict = Depends(_require_billing_staff)):
-    _require_bill_type_permission(user, body.bill_type)
-    clean_amount_due = _validate_bill_amount(body.amount_due, field_name="amount_due", allow_zero=False)
+def create_bill(body: BillIn, user: dict = Depends(require_billing_staff)):
+    require_bill_type_permission(user, body.bill_type)
+    clean_amount_due = validate_bill_amount(body.amount_due, field_name="amount_due", allow_zero=False)
     clean_due = _validate_optional_iso_date(body.due_date, "due_date")
     line_items_json = json.dumps([li.model_dump() for li in (body.line_items or [])])
     prefix_map = {"utility": "UTIL", "citation": "CIT", "license": "LIC", "misc": "FEE"}
@@ -557,17 +557,11 @@ def create_bill(body: BillIn, user: dict = Depends(_require_billing_staff)):
                     ),
                 ).fetchone()
             if body.bill_type == "utility" and body.account_number.strip():
-                # Carry the charge into the next cycle. Added rather than recomputed so that an
-                # opening balance that has no bill behind it is kept.
-                conn.execute(
-                    "UPDATE utility_accounts SET previous_balance = previous_balance + %s, updated_at = now() "
-                    "WHERE UPPER(account_number) = UPPER(%s)",
-                    (Decimal(parse_fee_cents(clean_amount_due)) / 100, body.account_number.strip()),
-                )
+                carry_charge_forward(conn, body.account_number.strip(), Decimal(parse_fee_cents(clean_amount_due)) / 100)
     except UniqueViolation:
         raise HTTPException(status_code=409, detail=f"Reference number '{ref}' already exists") from None
     record_audit(user["username"], "bill.created", "municipal_bills", row[0], f"Created {body.bill_type} bill {ref}")
-    return _row_to_bill(row, include_private=True)
+    return row_to_bill(row, include_private=True)
 
 
 def _validate_optional_iso_date(raw: str | None, field_name: str = "due_date") -> str:
@@ -583,7 +577,7 @@ def _validate_optional_iso_date(raw: str | None, field_name: str = "due_date") -
     return cleaned
 
 
-def _validate_bill_amount(raw: str, *, field_name: str, allow_zero: bool = False) -> str:
+def validate_bill_amount(raw: str, *, field_name: str, allow_zero: bool = False) -> str:
     cleaned = raw.strip()
     if not cleaned:
         if allow_zero:
@@ -601,10 +595,10 @@ def _validate_bill_amount(raw: str, *, field_name: str, allow_zero: bool = False
 def update_bill(  # noqa: C901, PLR0912, PLR0915
     bill_id: int,
     body: BillPatchIn,
-    user: dict = Depends(_require_billing_staff),
+    user: dict = Depends(require_billing_staff),
 ):
-    clean_due_amt = _validate_bill_amount(body.amount_due, field_name="amount_due", allow_zero=False) if body.amount_due is not None else None
-    clean_paid_amt = _validate_bill_amount(body.amount_paid, field_name="amount_paid", allow_zero=True) if body.amount_paid is not None else None
+    clean_due_amt = validate_bill_amount(body.amount_due, field_name="amount_due", allow_zero=False) if body.amount_due is not None else None
+    clean_paid_amt = validate_bill_amount(body.amount_paid, field_name="amount_paid", allow_zero=True) if body.amount_paid is not None else None
     if body.due_date is not None:
         _validate_optional_iso_date(body.due_date, "due_date")
     normalized_dispute: str | None = None
@@ -622,9 +616,9 @@ def update_bill(  # noqa: C901, PLR0912, PLR0915
         ).fetchone()
         if not existing:
             raise HTTPException(status_code=404, detail="Bill not found")
-        _require_bill_type_permission(user, existing[0])
+        require_bill_type_permission(user, existing[0])
         if body.bill_type is not None and body.bill_type != existing[0]:
-            _require_bill_type_permission(user, body.bill_type)
+            require_bill_type_permission(user, body.bill_type)
         cur_status = (existing[1] or "").strip().lower()
         if cur_status in _TERMINAL_BILL_STATUSES and any(
             v is not None
@@ -701,11 +695,11 @@ def update_bill(  # noqa: C901, PLR0912, PLR0915
         for acct in sorted(accounts - {""}):
             sync_utility_account_balance(conn, acct)
     record_audit(user["username"], "bill.updated", "municipal_bills", bill_id, f"Updated bill {row[1]}")
-    return _row_to_bill(row, include_private=True)
+    return row_to_bill(row, include_private=True)
 
 
 @router.delete("/bills/{bill_id}")
-def delete_bill(bill_id: int, user: dict = Depends(_require_billing_staff)):
+def delete_bill(bill_id: int, user: dict = Depends(require_billing_staff)):
     require_not_demo_mode("Deleting bills")
     with pool.connection() as conn, conn.transaction():
         lock_utility_accounts(conn, bill_id=bill_id)
@@ -717,7 +711,7 @@ def delete_bill(bill_id: int, user: dict = Depends(_require_billing_staff)):
         ).fetchone()
         if not existing:
             raise HTTPException(status_code=404, detail="Bill not found")
-        _require_bill_type_permission(user, existing[1])
+        require_bill_type_permission(user, existing[1])
         if (existing[3] or "").lower() in _TERMINAL_BILL_STATUSES:
             raise HTTPException(status_code=409, detail="Cannot delete a paid, rolled-over, or tax-certified bill")
         if (existing[3] or "").lower() != "unpaid" or existing[5] or parse_fee_cents(existing[4]) > 0:
@@ -800,12 +794,12 @@ class RecordPaymentIn(BaseModel):
 
 
 @payment_router.get("/bills/{bill_id}/transactions")
-def list_bill_transactions(bill_id: int, user: dict = Depends(_require_billing_staff)):
+def list_bill_transactions(bill_id: int, user: dict = Depends(require_billing_staff)):
     with pool.connection() as conn:
         brow = conn.execute("SELECT bill_type FROM municipal_bills WHERE id = %s", (bill_id,)).fetchone()
         if not brow:
             raise HTTPException(status_code=404, detail="Bill not found")
-        _require_bill_type_permission(user, brow[0])
+        require_bill_type_permission(user, brow[0])
         rows = conn.execute(
             "SELECT id, kind, amount_cents, payment_method, payment_ref, reason, recorded_by, created_at "
             "FROM bill_transactions WHERE bill_id = %s ORDER BY id DESC",
@@ -827,7 +821,7 @@ def list_bill_transactions(bill_id: int, user: dict = Depends(_require_billing_s
     ]
 
 
-def _open_status(due_cents: int, paid_cents: int) -> str:
+def open_status(due_cents: int, paid_cents: int) -> str:
     """Status of a bill that is not waived, cancelled, rolled over or certified."""
     if due_cents > 0 and paid_cents >= due_cents:
         return "paid"
@@ -903,10 +897,10 @@ def apply_bill_payment(
 def record_partial_or_full_payment(
     bill_id: int,
     body: RecordPaymentIn,
-    user: dict = Depends(_require_billing_staff),
+    user: dict = Depends(require_billing_staff),
 ):
     # audit-exempt: _apply_bill_payment calls record_audit()
-    clean_pay = _validate_bill_amount(body.payment_amount, field_name="payment_amount", allow_zero=False)
+    clean_pay = validate_bill_amount(body.payment_amount, field_name="payment_amount", allow_zero=False)
     pay_cents = parse_fee_cents(clean_pay)
     method = body.payment_method.strip() or "check"
     ref = body.payment_ref.strip()
@@ -914,13 +908,13 @@ def record_partial_or_full_payment(
         brow = conn.execute("SELECT bill_type FROM municipal_bills WHERE id = %s", (bill_id,)).fetchone()
         if not brow:
             raise HTTPException(status_code=404, detail="Bill not found")
-        _require_bill_type_permission(user, brow[0])
+        require_bill_type_permission(user, brow[0])
         row = apply_bill_payment(
             conn, bill_id, pay_cents, method, ref, user["username"], allow_overpayment=body.allow_overpayment
         )
         if not row:
             raise HTTPException(status_code=404, detail="Bill not found")
-    return _row_to_bill(row, include_private=True)
+    return row_to_bill(row, include_private=True)
 
 
 class ContestCitationIn(BaseModel):
@@ -963,4 +957,4 @@ def contest_public_citation(body: ContestCitationIn, request: Request):
             request=request,
             conn=conn,
         )
-    return _row_to_bill(row, include_private=False)
+    return row_to_bill(row, include_private=False)

@@ -22,6 +22,7 @@ import time
 
 import pytest
 
+from app.ai_assistant import providers as ai_providers
 from tests.support.assistant import command, ADMIN, done, fake_provider, sql
 from tests.support.payments import make_permit
 
@@ -155,15 +156,14 @@ def test_keys_from_the_server_settings_are_not_copied_into_the_database(admin_cl
 
 
 def test_a_saved_meta_key_survives_later_changes(admin_client, monkeypatch):
-    from app import ai_assistant
-    from app.ai_assistant.providers import _load_provider_keys
+    from app.ai_assistant.providers import load_provider_keys
 
     fake_provider(monkeypatch, "OK")
-    monkeypatch.setattr(ai_assistant, "_call_meta", lambda *_a: {"candidates": []})
+    monkeypatch.setattr(ai_providers, "call_meta", lambda *_a: {"candidates": []})
     monkeypatch.setenv("META_API_KEY", "meta-key-from-env")
     assert configure(admin_client, meta_api_key="meta-typed-by-admin").status_code == 200
     assert configure(admin_client, daily_spend_limit_usd=2).status_code == 200
-    assert _load_provider_keys()[2:4] == ("meta-typed-by-admin", "integrations")
+    assert load_provider_keys()[2:4] == ("meta-typed-by-admin", "integrations")
 
 
 def test_an_oversized_website_address_is_refused(admin_client, monkeypatch):

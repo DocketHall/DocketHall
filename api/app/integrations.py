@@ -36,6 +36,8 @@ from .env import read_env_or_file
 from .locks import AdvisoryLock
 from .mail import load_notification_routing
 from .webhooks import router as _webhooks_router
+from .webhooks import WEBHOOK_SCHEMA
+from .auth import config as auth_config
 
 router = APIRouter(prefix="/api/integrations", tags=["integrations"])
 logger = logging.getLogger(__name__)
@@ -59,8 +61,6 @@ ALTER TABLE core_integrations ADD COLUMN IF NOT EXISTS config JSONB NOT NULL DEF
 
 
 def bootstrap() -> None:
-    from .webhooks import WEBHOOK_SCHEMA
-
     with pool.connection() as conn, conn.transaction():
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.INTEGRATIONS_SCHEMA,))
         conn.execute(SCHEMA)
@@ -94,7 +94,7 @@ def bootstrap() -> None:
             )
 
 
-def _mask_key(key: str) -> str:
+def mask_key(key: str) -> str:
     k = (key or "").strip()
     if not k:
         return ""
@@ -105,8 +105,7 @@ def _mask_key(key: str) -> str:
 
 def _validate_google_api_key(api_key: str) -> tuple[bool, str]:  # noqa: C901
     """Validate a Google Cloud API key by calling Google's Discovery API."""
-    from .auth.config import is_demo_mode
-    if is_demo_mode():
+    if auth_config.is_demo_mode():
         return False, "External API key validation is disabled in the public demo."
     key = (api_key or "").strip()
     if not key:
@@ -169,7 +168,7 @@ def _load_google_cloud_state(conn) -> dict:
         "provider": "google_cloud",
         "enabled": bool(row[0]),
         "has_api_key": bool(plain_key.strip()),
-        "api_key_masked": _mask_key(plain_key),
+        "api_key_masked": mask_key(plain_key),
         "project_id": row[2] or "",
         "validated_at": row[3].isoformat() if row[3] else None,
         "last_status": row[4] or "",
@@ -358,7 +357,7 @@ def delete_google_cloud_config(
 _VALID_NOTIFICATION_MODULES = {"agendas", "permits", "complaints", "calendar", "notices", "forms", "records", "blog", "citations", "sla"}
 
 
-def _load_email_state(conn) -> dict:
+def load_email_state(conn) -> dict:
     row = conn.execute(
         "SELECT enabled, api_key, project_id, config, validated_at, last_status, updated_by, updated_at "
         "FROM core_integrations WHERE provider = 'gmail_smtp'"
@@ -391,7 +390,7 @@ def _load_email_state(conn) -> dict:
         "smtp_username": (cfg.get("smtp_username") or "").strip(),
         "sender_email": row[2] or "",
         "has_password": bool(plain_pw.strip()),
-        "password_masked": _mask_key(plain_pw),
+        "password_masked": mask_key(plain_pw),
         "validated_at": row[4].isoformat() if row[4] else None,
         "last_status": row[5] or "",
         "updated_by": row[6] or "",
@@ -444,7 +443,7 @@ class ModuleNotificationsIn(BaseModel):
 @router.get("/email")
 def get_email_config(user: dict = Depends(require_admin)):
     with pool.connection() as conn:
-        state = _load_email_state(conn)
+        state = load_email_state(conn)
     if is_managed_hosting() and not user.get("is_platform_support"):
         return {
             "provider": "gmail_smtp",
@@ -540,7 +539,7 @@ def update_email_config(
             """,
             (new_enabled, encrypt_secret(new_pw), new_sender, Jsonb(cur_cfg), admin["username"]),
         )
-        state = _load_email_state(conn)
+        state = load_email_state(conn)
     record_audit(
         admin["username"],
         "integrations.email_updated",
@@ -589,7 +588,7 @@ def test_email_config(body: EmailTestIn, admin: dict = Depends(require_infra_adm
                 "WHERE provider = 'gmail_smtp'",
                 (msg, admin["username"]),
             )
-            state = _load_email_state(conn)
+            state = load_email_state(conn)
         record_audit(
             admin["username"],
             "integrations.email_tested",
@@ -625,7 +624,7 @@ def delete_email_config(
     require_not_demo_mode("Removing outgoing email configuration")
     with pool.connection() as conn:
         conn.execute("DELETE FROM core_integrations WHERE provider = 'gmail_smtp'")
-        state = _load_email_state(conn)
+        state = load_email_state(conn)
     record_audit(
         admin["username"],
         "integrations.email_deleted",
@@ -691,9 +690,9 @@ def _load_print_mail_state(conn) -> dict:
         "vendor": (cfg.get("vendor") or "lob").strip(),
         "api_url": (cfg.get("api_url") or "https://api.lob.com/v1/letters").strip(),
         "has_api_key": bool(plain_key.strip()),
-        "api_key_masked": _mask_key(plain_key),
+        "api_key_masked": mask_key(plain_key),
         "has_webhook_secret": bool((cfg.get("webhook_secret") or "").strip()),
-        "webhook_secret_masked": _mask_key(cfg.get("webhook_secret") or ""),
+        "webhook_secret_masked": mask_key(cfg.get("webhook_secret") or ""),
         "from_name": (cfg.get("from_name") or "").strip(),
         "from_address_line1": (cfg.get("from_address_line1") or "").strip(),
         "from_city": (cfg.get("from_city") or "").strip(),

@@ -39,22 +39,22 @@ from ..mail import send_notification_email
 from .helpers import (
     ComplaintCreateIn,
     _SELECT_COLS,
-    _batch_fetch_activity,
-    _batch_fetch_docs,
-    _batch_fetch_linked_code_sections,
-    _batch_fetch_messages,
-    _batch_fetch_reinspections,
-    _create_complaint_row,
-    _fetch_activity,
-    _fetch_docs,
-    _iso,
-    _load_staff_case,
-    _public_activity_note,
-    _restricted_doc_counts,
-    _serialize_private,
-    _serialize_public,
+    batch_fetch_activity,
+    batch_fetch_docs,
+    batch_fetch_linked_code_sections,
+    batch_fetch_messages,
+    batch_fetch_reinspections,
+    create_complaint_row,
+    fetch_activity,
+    fetch_docs,
+    iso_or_empty,
+    load_staff_case,
+    public_activity_note,
+    restricted_doc_counts,
+    serialize_private,
+    serialize_public,
 )
-from .schema import _DEFAULT_ORDINANCE_PRESETS, _load_complaint_settings, check_finite_coord
+from .schema import _DEFAULT_ORDINANCE_PRESETS, load_complaint_settings, check_finite_coord
 from psycopg.types.json import Jsonb
 from psycopg.errors import ForeignKeyViolation
 from .. import mail, webhooks
@@ -75,7 +75,7 @@ def get_complaint_settings(request: Request):
         if not user or not has_permission(user, "complaints.manage"):
             raise HTTPException(status_code=404, detail="Not found")
     with pool.connection() as conn:
-        return _load_complaint_settings(conn)
+        return load_complaint_settings(conn)
 
 
 @router.put("/settings")
@@ -86,7 +86,7 @@ def update_complaint_settings(
 
     with pool.connection() as conn, conn.transaction():
         # Settings left out of the request keep their saved value.
-        merged = {**_load_complaint_settings(conn), **body.model_dump(include=body.model_fields_set)}
+        merged = {**load_complaint_settings(conn), **body.model_dump(include=body.model_fields_set)}
         max_days = max(0, min(3650, int(merged["max_compliance_days"])))
         presets = [str(p).strip() for p in merged["ordinance_presets"] if str(p).strip()]
         if not presets:
@@ -103,7 +103,7 @@ def update_complaint_settings(
             "updated_at = now()",
             (merged["code_citation"].strip(), merged["privacy_statute"].strip(), max_days, Jsonb(presets)),
         )
-        res = _load_complaint_settings(conn)
+        res = load_complaint_settings(conn)
     record_audit(user["username"], "complaints.settings.update", "complaint_settings", "1", "Updated complaint settings")
     return res
 
@@ -112,7 +112,7 @@ def update_complaint_settings(
 def file_public_complaint(body: ComplaintCreateIn, request: Request):
     """Public / anonymous complaint filing endpoint (no fee, confidential complainant protection)."""
     user = current_user(request)
-    return _create_complaint_row(body, user, allow_staff_channel=False, request=request)
+    return create_complaint_row(body, user, allow_staff_channel=False, request=request)
 
 
 @router.post("")
@@ -122,9 +122,9 @@ def file_complaint(
     user: dict = Depends(require_permission("complaints.submit", "complaints.manage")),
 ):
     """Authenticated complaint filing (resident/applicant or staff logging an oral complaint)."""
-    # audit-exempt: logged in complaint_activity_log via _create_complaint_row
+    # audit-exempt: logged in complaint_activity_log via create_complaint_row
     is_staff = has_permission(user, "complaints.manage")
-    return _create_complaint_row(body, user, allow_staff_channel=is_staff, request=request)
+    return create_complaint_row(body, user, allow_staff_channel=is_staff, request=request)
 
 
 @router.get("/public-log", dependencies=[Depends(require_public_card_enabled("complaints"))])
@@ -189,7 +189,7 @@ def public_complaint_log(
                     "content_type": dr[6],
                     "size_bytes": dr[7],
                     "uploaded_by": "",
-                    "created_at": _iso(dr[9]),
+                    "created_at": iso_or_empty(dr[9]),
                 })
             act_rows = conn.execute(
                 "SELECT id, complaint_id, action, actor_username, is_internal, note, created_at "
@@ -205,11 +205,11 @@ def public_complaint_log(
                     "action": ar[2],
                     "actor_username": "",
                     "is_internal": ar[4],
-                    "note": _public_activity_note(ar[2], ar[5]),
-                    "created_at": _iso(ar[6]),
+                    "note": public_activity_note(ar[2], ar[5]),
+                    "created_at": iso_or_empty(ar[6]),
                 })
         items = [
-            _serialize_public(r, docs=docs_by_cid.get(r[0], []), activity=act_by_cid.get(r[0], []))
+            serialize_public(r, docs=docs_by_cid.get(r[0], []), activity=act_by_cid.get(r[0], []))
             for r in rows
         ]
     return {"items": items}
@@ -228,9 +228,9 @@ def public_complaint_lookup(number: str = Query(..., min_length=3, max_length=64
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail=f"Complaint '{num}' not found")
-        docs = _fetch_docs(conn, row[0], include_confidential=False)
-        act = _fetch_activity(conn, row[0], include_internal=False)
-    return _serialize_public(row, docs=docs, activity=act, messages=[])
+        docs = fetch_docs(conn, row[0], include_confidential=False)
+        act = fetch_activity(conn, row[0], include_internal=False)
+    return serialize_public(row, docs=docs, activity=act, messages=[])
 
 
 @router.get("/mine")
@@ -244,11 +244,11 @@ def my_complaints(user: dict = Depends(require_permission("complaints.submit", "
             (user["id"],),
         ).fetchall()
         ids = [r[0] for r in rows]
-        docs_by_cid = _batch_fetch_docs(conn, ids, include_confidential=True, include_pending=True)
-        act_by_cid = _batch_fetch_activity(conn, ids, include_internal=False)
-        msgs_by_cid = _batch_fetch_messages(conn, ids, include_internal=False, include_sender=True)
+        docs_by_cid = batch_fetch_docs(conn, ids, include_confidential=True, include_pending=True)
+        act_by_cid = batch_fetch_activity(conn, ids, include_internal=False)
+        msgs_by_cid = batch_fetch_messages(conn, ids, include_internal=False, include_sender=True)
         items = [
-            _serialize_private(
+            serialize_private(
                 r,
                 docs=docs_by_cid.get(r[0], []),
                 activity=act_by_cid.get(r[0], []),
@@ -306,15 +306,15 @@ def list_complaints_staff(
         ids = [r[0] for r in rows]
         cnames = {r[0]: (r[6] or "") for r in rows}
         sec_ids = [r[32] for r in rows if len(r) > 32 and r[32]]
-        docs_by_cid = _batch_fetch_docs(conn, ids, include_confidential=can_view_private, include_pending=True)
-        act_by_cid = _batch_fetch_activity(
+        docs_by_cid = batch_fetch_docs(conn, ids, include_confidential=can_view_private, include_pending=True)
+        act_by_cid = batch_fetch_activity(
             conn,
             ids,
             include_internal=True,
             include_complainant_private=can_view_private,
             complainant_usernames=cnames,
         )
-        msgs_by_cid = _batch_fetch_messages(
+        msgs_by_cid = batch_fetch_messages(
             conn,
             ids,
             include_internal=True,
@@ -322,10 +322,10 @@ def list_complaints_staff(
             include_complainant_private=can_view_private,
             complainant_usernames=cnames,
         )
-        reinsps_by_cid = _batch_fetch_reinspections(conn, ids)
-        code_secs_by_id = _batch_fetch_linked_code_sections(conn, sec_ids)
+        reinsps_by_cid = batch_fetch_reinspections(conn, ids)
+        code_secs_by_id = batch_fetch_linked_code_sections(conn, sec_ids)
         items = [
-            _serialize_private(
+            serialize_private(
                 r,
                 docs=docs_by_cid.get(r[0], []),
                 activity=act_by_cid.get(r[0], []),
@@ -337,7 +337,7 @@ def list_complaints_staff(
             )
             for r in rows
         ]
-        hidden_docs = _restricted_doc_counts(conn, ids, can_view_private)
+        hidden_docs = restricted_doc_counts(conn, ids, can_view_private)
         for item in items:
             item["restricted_document_count"] = hidden_docs.get(item["id"], 0)
         today_str = city_today(conn).isoformat()
@@ -371,7 +371,7 @@ def list_complaints_staff(
 def get_complaint_staff(complaint_id: int, user: dict = Depends(require_permission("complaints.manage"))):
     """One case for the staff workspace, whatever page or filter the queue is showing."""
     with pool.connection() as conn:
-        return _load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"))
+        return load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"))
 
 
 # ------------------------------------------------------------------ Public Works 311 Service Requests & Work Orders
@@ -433,16 +433,16 @@ def _row_to_wo(r) -> dict:
         "reporter_name": r[11],
         "reporter_email": r[12],
         "completion_notes": r[13],
-        "completed_at": _iso(r[14]),
-        "created_at": _iso(r[15]),
-        "updated_at": _iso(r[16]),
+        "completed_at": iso_or_empty(r[14]),
+        "created_at": iso_or_empty(r[15]),
+        "updated_at": iso_or_empty(r[16]),
         "latitude": r[17] if len(r) > 17 else None,
         "longitude": r[18] if len(r) > 18 else None,
         "asset_record_id": r[19] if len(r) > 19 else None,
     }
 
 
-def _create_work_order_row(conn, body: WorkOrderIn) -> dict:
+def create_work_order_row(conn, body: WorkOrderIn) -> dict:
     desc = body.description.strip()
     if not desc:
         raise field_error("Description is required", "description")
@@ -528,7 +528,7 @@ def submit_public_311_request(body: PublicWorkOrderIn, request: Request):
         longitude=body.longitude,
     )
     with pool.connection() as conn, conn.transaction():
-        wo = _create_work_order_row(conn, sanitized)
+        wo = create_work_order_row(conn, sanitized)
         send_notification_email(
             "complaints_work_order",
             f"[DocketHall] New 311 Request: {wo['work_order_number']}",
@@ -561,8 +561,8 @@ def lookup_public_311_request(work_order_number: str = Query("", max_length=64))
         "status": row[4],
         "assigned_crew": row[5],
         "completion_notes": row[6],
-        "completed_at": _iso(row[7]),
-        "created_at": _iso(row[8]),
+        "completed_at": iso_or_empty(row[7]),
+        "created_at": iso_or_empty(row[8]),
     }
 
 
@@ -585,7 +585,7 @@ def list_work_orders(
 @router.post("/work-orders", status_code=201)
 def create_work_order_staff(body: WorkOrderIn, user: dict = Depends(require_permission("complaints.manage"))):
     with pool.connection() as conn:
-        wo = _create_work_order_row(conn, body)
+        wo = create_work_order_row(conn, body)
         record_audit(
             user["username"],
             "complaints.wo_create",

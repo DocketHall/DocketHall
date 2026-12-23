@@ -73,13 +73,13 @@ def test_asset_inventory_pm_generation_and_completion_sync(admin_client, applica
 
 class AssetsTests(unittest.TestCase):
     def test_work_order_foreign_key_violation_handled(self):
-        from app.complaints.public import WorkOrderIn, _create_work_order_row
+        from app.complaints.public import WorkOrderIn, create_work_order_row
         from fastapi import HTTPException
 
         mock_conn = MagicMock()
         mock_conn.execute.return_value.fetchone.return_value = None
         with self.assertRaises(HTTPException) as ctx:
-            _create_work_order_row(
+            create_work_order_row(
                 mock_conn,
                 WorkOrderIn(description="Fix sign", asset_record_id=999999),
             )

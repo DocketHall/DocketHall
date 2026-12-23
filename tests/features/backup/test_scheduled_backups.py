@@ -15,7 +15,7 @@ def storage(admin_client):
     """The city's own storage as the target, keeping two backups. Gives the names in the backup folder."""
     saved = admin_client.put("/api/backup/policy", json={"enabled": True, "target_type": "local_s3", "retain_backups_count": 2})
     assert saved.status_code == 200, saved.text
-    client, bucket = offsite._storage(), offsite._bucket()
+    client, bucket = offsite.document_storage(), offsite.document_bucket()
 
     class Storage:
         def put(self, name):

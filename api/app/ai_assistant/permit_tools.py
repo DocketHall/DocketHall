@@ -21,30 +21,30 @@ import logging
 from psycopg import sql
 
 from ..registry import is_feature_enabled
-from .tool_helpers import _extract_document_text, _extract_search_terms, _read_storage_object_limited
+from .tool_helpers import extract_document_text, extract_search_terms, read_storage_object_limited
 from ..untrusted_text import wrap_untrusted
 from ..tool_call import ToolCall, ToolHandler, ToolResult
 from .. import agendas, db, registry, storage
 from ..auth import roles as auth_roles
 from ..agendas import helpers
-from .agenda_tools import _check_agenda_mutable
+from .agenda_tools import check_agenda_mutable
 
 logger = logging.getLogger(__name__)
 
 
 def _extract_permit_docs_from_storage(canonical_pnum: str, doc_rows: list[tuple]) -> tuple[dict, None]:
-    bucket = agendas._bucket()
+    bucket = agendas.document_bucket()
     client = storage.get_storage_client()
     extracted: list[dict] = []
     for did, fname_doc, dcat, ctype, obj_key, is_sup in doc_rows:
         try:
             obj = client.get_object(bucket, obj_key)
             try:
-                data = _read_storage_object_limited(obj)
+                data = read_storage_object_limited(obj)
             finally:
                 obj.close()
                 obj.release_conn()
-            text, truncated = _extract_document_text(fname_doc, ctype or "", data)
+            text, truncated = extract_document_text(fname_doc, ctype or "", data)
         except ValueError as exc:
             text, truncated = f"[Unable to read {fname_doc}: {exc}]", False
         except Exception:
@@ -217,7 +217,7 @@ def _list_compliance_programs(call: ToolCall) -> ToolResult:
     q = str(args.get("query") or "").strip()
     ptype = str(args.get("program_type") or "").strip()
     st_f = str(args.get("status") or "").strip().lower()
-    terms = _extract_search_terms(q)
+    terms = extract_search_terms(q)
     where_parts = []
     params: list = []
     where_parts: list[sql.Composable] = []
@@ -284,7 +284,7 @@ def _push_permit_to_agenda(call: ToolCall) -> ToolResult:
     p = conn.execute("SELECT id, permit_type_name, property_address, applicant_name FROM permits WHERE permit_number = %s", (pnum,)).fetchone()
     if not p:
         return {"ok": False, "error": f"Permit {pnum} not found"}, None
-    err = _check_agenda_mutable(conn, ag_id, user)
+    err = check_agenda_mutable(conn, ag_id, user)
     if err:
         return {"ok": False, "error": err}, None
     next_pos = conn.execute("SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s", (ag_id,)).fetchone()[0]
@@ -294,7 +294,7 @@ def _push_permit_to_agenda(call: ToolCall) -> ToolResult:
         "INSERT INTO agenda_items (agenda_id, position, section, title, description) VALUES (%s, %s, %s, %s, %s) RETURNING id",
         (ag_id, next_pos, sec, title, desc),
     ).fetchone()
-    helpers._touch_agenda(conn, ag_id)
+    helpers.touch_agenda(conn, ag_id)
     return (
         {"ok": True, "item_id": it[0], "agenda_id": ag_id, "permit_number": pnum},
         {"tool": name, "summary": f"Pushed {pnum} onto agenda #{ag_id}", "route": f"/app/agendas/{ag_id}"},

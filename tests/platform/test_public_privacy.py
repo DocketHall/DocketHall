@@ -20,6 +20,7 @@ from __future__ import annotations
 import uuid
 
 import pytest
+from app.payments import schema as payments_schema
 from app.db import pool
 
 from tests.support.agendas import finalize, make_agenda, patch_agenda
@@ -162,17 +163,17 @@ def test_performance_page_groups_typed_text_under_known_names(admin_client, anon
 
 
 def test_blog_comments_never_show_an_email_address():
-    from app.blog.helpers import _row_to_public_comment
+    from app.blog.helpers import row_to_public_comment
 
-    assert _row_to_public_comment((1, 2, "old.row@example.com", "Hi", None))["author_name"] == "Resident"
-    assert _row_to_public_comment((1, 2, "Pat Doe", "Hi", None))["author_name"] == "Pat Doe"
+    assert row_to_public_comment((1, 2, "old.row@example.com", "Hi", None))["author_name"] == "Resident"
+    assert row_to_public_comment((1, 2, "Pat Doe", "Hi", None))["author_name"] == "Pat Doe"
 
 
 def test_forged_origins_addresses_files_and_payments_are_refused(admin_client, anon_client, monkeypatch):
     """Verify Origin:null CSRF, nested tenant prefix stripping, AI tool RBAC, complaint upload token, and IP spoofing."""
     from types import SimpleNamespace
 
-    from app import ai_assistant, payments, rate_limit, tenancy
+    from app import ai_assistant, rate_limit, tenancy
 
     # 1. Origin: null must be rejected on state-changing requests
     null_origin = admin_client.post("/api/agendas", json={"title": "Blocked"}, headers={"Origin": "null"})
@@ -183,7 +184,7 @@ def test_forged_origins_addresses_files_and_payments_are_refused(admin_client, a
 
     # 3. agendas.submit role must not be allowed to directly call add_agenda_item
     submitter = {"username": "council", "role": "council_member", "permissions": ["agendas.submit"]}
-    assert ai_assistant._check_tool_access("add_agenda_item", submitter) is not None
+    assert ai_assistant.check_tool_access("add_agenda_item", submitter) is not None
 
     # 4. get_client_ip ignores X-Forwarded-For from untrusted peer
     fake_req = SimpleNamespace(
@@ -193,12 +194,12 @@ def test_forged_origins_addresses_files_and_payments_are_refused(admin_client, a
     assert rate_limit.get_client_ip(fake_req) == "203.0.113.9"
 
     # 5. Stripe verify-session rejects path-traversal session_id & cross-tenant metadata
-    monkeypatch.setattr(payments, "_get_active_stripe_secrets", lambda: ("sk_test_123", "whsec_123", "usd"))
+    monkeypatch.setattr(payments_schema, "get_active_stripe_secrets", lambda: ("sk_test_123", "whsec_123", "usd"))
     bad_sid = anon_client.post("/api/payments/verify-session", json={"session_id": "cs_test_1/../../other"})
     assert bad_sid.status_code == 400
     monkeypatch.setattr(
-        payments,
-        "_stripe_request",
+        payments_schema,
+        "stripe_request",
         lambda *_a, **_kw: {"payment_status": "paid", "metadata": {"tenant_slug": "othercity", "item_type": "permit", "item_id": "1"}},
     )
     cross_tenant = anon_client.post("/api/payments/verify-session", json={"session_id": "cs_test_valid123"})

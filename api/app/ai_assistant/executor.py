@@ -24,10 +24,10 @@ from ..auth.config import is_demo_mode
 from ..db import pool
 from ..external_search import search_external_websites
 from .providers import (
-    _load_external_search_urls,
+    load_external_search_urls,
 )
 from .tool_helpers import (
-    _check_tool_access,
+    check_tool_access,
 )
 
 from .proposals import with_defaults
@@ -126,9 +126,9 @@ def _record_ai_tool_audit(conn, name: str, result_obj: dict, action_card: dict |
     audit.record_audit(username, f"ai.{name}", target_type, target_id, summary, conn=conn)
 
 
-def _execute_tool(name: str, args: dict, user: dict) -> tuple[dict, dict | None]:  # noqa: C901
+def execute_tool(name: str, args: dict, user: dict) -> tuple[dict, dict | None]:  # noqa: C901
     """Execute a validated tool call after enforcing module and permission checks."""
-    denied = _check_tool_access(name, user)
+    denied = check_tool_access(name, user)
     if denied:
         return {"ok": False, "error": denied}, None
     args = with_defaults(name, args)
@@ -136,7 +136,7 @@ def _execute_tool(name: str, args: dict, user: dict) -> tuple[dict, dict | None]
     if name == "search_external_website":
         if is_demo_mode():
             return {"ok": False, "error": "External website search is disabled in Demo Mode."}, None
-        ext_urls = _load_external_search_urls()
+        ext_urls = load_external_search_urls()
         if not ext_urls:
             return {"ok": False, "error": "No external websites are configured."}, None
         q = str(args.get("query") or "").strip()
