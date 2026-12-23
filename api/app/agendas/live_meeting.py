@@ -270,7 +270,9 @@ def get_public_live_board(agenda_id: int, response: Response):
     show_votes = bool(ag["live_board_active"]) or ag["minutes_status"] == "approved"
     for r in item_rows:
         if not show_votes:
-            r = (*r[:5], "", "", "", "", [])
+            shown = ("id", "position", "title", "section", "recommended_motion")
+            r = {**{name: r[name] for name in shown}, "minutes_action": "", "minutes_motion_by": "",
+                 "minutes_second_by": "", "minutes_vote": "", "minutes_roll_call": []}
         rc = r["minutes_roll_call"] if isinstance(r["minutes_roll_call"], list) else []
         it_obj = {
             "id": r["id"],
