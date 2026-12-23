@@ -145,7 +145,7 @@ export default function SpotOrdersPanel({ maps, periods }) {
             <p className="muted">Select open spots to record a paper application.</p>
             <SpotDiagram
               groups={current.groups}
-              description={current.description}
+              look={current}
               selected={new Set(chosen)}
               describe={(s) => {
                 const held = holders.get(s.id);

@@ -18,21 +18,19 @@
 import React from 'react';
 import { describe, expect, it } from 'vitest';
 import { render } from '@testing-library/react';
-import SpotDiagram, { withoutLakeNote } from '../SpotDiagram.jsx';
+import SpotDiagram from '../SpotDiagram.jsx';
 
 const groups = [{ id: 1, label: 'Rack 1', pos_row: 1, pos_col: 1, spots: [{ id: 1, label: '1', row: 1, col: 1 }] }];
 const describeSpot = () => ({ text: 'open', kind: 'open' });
 
 describe('SpotDiagram pictures', () => {
-  it('draws the shore only when the description puts the lake at the top', () => {
-    const { container, rerender } = render(<SpotDiagram groups={groups} describe={describeSpot} description="The lake is at the top of the diagram." />);
-    expect(container.querySelector('.spot-shore')).not.toBeNull();
-    expect(container.querySelector('.spot-road')).not.toBeNull();
+  it('draws only what the map settings ask for, whatever its names say', () => {
+    const look = { scene_above: 'lake', scene_below: 'road', group_style: 'rack' };
+    const { container, rerender, getByRole } = render(<SpotDiagram groups={groups} describe={describeSpot} look={look} />);
+    expect(getByRole('img', { name: 'The lake and beach are above the spots.' })).toBeTruthy();
+    expect(getByRole('img', { name: 'The road is below the spots.' })).toBeTruthy();
     expect(container.querySelector('.spot-group.rack')).not.toBeNull();
-    rerender(<SpotDiagram groups={groups} describe={describeSpot} description="Behind the hall." />);
-    expect(container.querySelector('.spot-shore')).toBeNull();
-    expect(container.querySelector('.spot-road')).toBeNull();
-    expect(withoutLakeNote('The lake is at the top of the diagram.')).toBe('');
-    expect(withoutLakeNote('Gate code 12. The lake is at the top of the diagram.')).toBe('Gate code 12.');
+    rerender(<SpotDiagram groups={groups} describe={describeSpot} look={{}} />);
+    expect(container.querySelector('.spot-shore, .spot-road, .spot-group.rack')).toBeNull();
   });
 });

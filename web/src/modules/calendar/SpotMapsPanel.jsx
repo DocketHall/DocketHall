@@ -22,6 +22,8 @@ import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 
 const BASE = '/api/calendar/spots';
+const SCENE_CHOICES = [['', 'Nothing'], ['lake', 'Lake and beach'], ['road', 'Road']];
+const STYLE_CHOICES = [['', 'Plain boxes'], ['rack', 'Storage racks']];
 const EMPTY_GROUP = { label: '', rows: 4, cols: 2, first_number: 1, prefix: '', pos_row: 1, pos_col: 1 };
 
 export default function SpotMapsPanel({ maps, permitTypes, onChange }) {
@@ -106,6 +108,18 @@ export default function SpotMapsPanel({ maps, permitTypes, onChange }) {
                 {permitTypes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </select>
             </div>
+            {[
+              ['scene_above', 'Picture above the spots', SCENE_CHOICES],
+              ['scene_below', 'Picture below the spots', SCENE_CHOICES],
+              ['group_style', 'Draw groups as', STYLE_CHOICES],
+            ].map(([key, label, choices]) => (
+              <div className="field" key={key}>
+                <label htmlFor={`spot-map-${key}`}>{label}</label>
+                <select id={`spot-map-${key}`} value={current[key] || ''} disabled={busy} onChange={(e) => run(() => api(`${BASE}/maps/${current.id}`, { method: 'PATCH', body: { [key]: e.target.value } }), 'Saved')}>
+                  {choices.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+                </select>
+              </div>
+            ))}
             <label>
               <input type="checkbox" checked={current.is_active} disabled={busy} onChange={(e) => run(() => api(`${BASE}/maps/${current.id}`, { method: 'PATCH', body: { is_active: e.target.checked } }), 'Saved')} /> Shown to the public
             </label>
@@ -140,7 +154,7 @@ export default function SpotMapsPanel({ maps, permitTypes, onChange }) {
             <p className="muted">Select a spot to block it from sale, or to open it again.</p>
             <SpotDiagram
               groups={current.groups}
-              description={current.description}
+              look={current}
               describe={(s) => ({ text: s.is_blocked ? 'blocked' : 'open', kind: s.is_blocked ? 'unavailable' : 'open', disabled: busy })}
               onPick={(s) => run(() => api(`${BASE}/spots/${s.id}`, { method: 'PATCH', body: { is_blocked: !s.is_blocked } }))}
               groupActions={(g) => {

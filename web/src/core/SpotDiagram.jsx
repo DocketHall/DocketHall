@@ -22,15 +22,10 @@ export function formatCents(cents) {
   return `$${((Number(cents) || 0) / 100).toFixed(2)}`;
 }
 
-const LAKE_AT_TOP = /[^.!?]*\blake\b[^.!?]*\btop\b[^.!?]*[.!?]?/i;
-
-/** The description without the sentence that the lake and road pictures stand for. */
-export const withoutLakeNote = (description) => String(description || '').replace(LAKE_AT_TOP, '').trim();
-
 /** A lake, a beach and an umbrella. */
-function Shore() {
+function Shore({ where }) {
   return (
-    <div className="spot-shore" role="img" aria-label="The lake and beach are above the spots.">
+    <div className={`spot-shore ${where}`} role="img" aria-label={`The lake and beach are ${where} the spots.`}>
       <div className="spot-lake">Lake</div>
       <div className="spot-beach">
         <span>Beach</span>
@@ -45,9 +40,9 @@ function Shore() {
 }
 
 /** A road with a car towing a kayak on a trailer. */
-function Road() {
+function Road({ where }) {
   return (
-    <div className="spot-road" role="img" aria-label="The road is below the spots.">
+    <div className={`spot-road ${where}`} role="img" aria-label={`The road is ${where} the spots.`}>
       <svg width="190" height="52" viewBox="0 0 190 52" aria-hidden="true">
         {/* trailer and kayak */}
         <path d="M4 22 Q40 8 84 22 Q44 32 4 22 Z" fill="#f97316" stroke="#fff" strokeWidth="1.5" />
@@ -68,33 +63,36 @@ function Road() {
   );
 }
 
+const SCENES = { lake: Shore, road: Road };
+
 /**
  * A diagram of numbered spots, grouped into blocks placed on a grid.
  * Every spot is a button whose text says its state, so it never depends on colour.
- * A group with "rack" in its name is drawn as a storage rack. A description
- * saying the lake is at the top draws the shore above the spots and the road below.
+ * The map's settings choose a picture above and below the spots, and whether
+ * the groups are drawn as storage racks.
  *
  * @param {object} props
  * @param {Array<any>} props.groups
- * @param {string} [props.description]
+ * @param {{scene_above?: string, scene_below?: string, group_style?: string}} [props.look]
  * @param {Set<number>} [props.selected]
  * @param {(spot: any) => {text: string, kind: string, disabled?: boolean}} props.describe
  * @param {(spot: any) => void} [props.onPick]
  * @param {(group: any) => React.ReactNode} [props.groupActions]
  */
-export default function SpotDiagram({ groups, description, selected, describe, onPick, groupActions }) {
+export default function SpotDiagram({ groups, look, selected, describe, onPick, groupActions }) {
   if (!groups.length) return <p className="muted">No spots have been laid out yet.</p>;
-  const lakeside = LAKE_AT_TOP.test(description || '');
+  const Above = SCENES[look?.scene_above];
+  const Below = SCENES[look?.scene_below];
+  const rack = look?.group_style === 'rack';
   return (
     <div className="spot-scroll" role="region" aria-label="Diagram" tabIndex={0}>
       <div className="spot-map">
-        {lakeside && <Shore />}
+        {Above && <Above where="above" />}
         <div className="spot-canvas">
           {groups.map((g, gi) => {
             const name = g.label || `Group ${gi + 1}`;
             const cols = Math.max(1, ...g.spots.map((s) => s.col));
-            const rack = /\brack/i.test(name);
-            return (
+              return (
               <div key={g.id} role="group" aria-label={name} className={`spot-group${rack ? ' rack' : ''}`} style={{ gridColumn: g.pos_col, gridRow: g.pos_row }}>
                 <div className="spot-group-name">{name}</div>
                 <div className="spot-grid" style={/** @type {React.CSSProperties} */ ({ '--cols': cols, gridTemplateColumns: `repeat(${cols}, minmax(${rack ? '7rem' : '4.5rem'}, 1fr))` })}>
@@ -123,7 +121,7 @@ export default function SpotDiagram({ groups, description, selected, describe, o
             );
           })}
         </div>
-        {lakeside && <Road />}
+        {Below && <Below where="below" />}
       </div>
     </div>
   );
