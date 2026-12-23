@@ -16,12 +16,12 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { api } from './api.js';
-import { confirmAction } from './ConfirmDialog.jsx';
-import ServiceIcon from './ServiceIcon.jsx';
-import { useToast } from './toast.jsx';
-import BusyButton from './BusyButton.jsx';
-import FormError from './FormError.jsx';
+import { api } from '../../core/api.js';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import ServiceIcon from '../../core/ServiceIcon.jsx';
+import { useToast } from '../../core/toast.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
 
 export default function ModulesPage({ onModulesChanged }) {
   const [modules, setModules] = useState([]);

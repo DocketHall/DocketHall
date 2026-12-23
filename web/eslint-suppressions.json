@@ -9,6 +9,11 @@
       "count": 1
     }
   },
+  "src/admin/modules/ModulesPage.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
   "src/core/ActionGavel.jsx": {
     "max-lines-per-function": {
       "count": 1
@@ -46,11 +51,6 @@
     }
   },
   "src/core/ModuleNotificationsCard.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/core/ModulesPage.jsx": {
     "max-lines-per-function": {
       "count": 1
     }

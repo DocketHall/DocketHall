@@ -18,13 +18,13 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { apiCalls, serveApi } from '../../test/api.js';
+import { apiCalls, serveApi } from '../../../test/api.js';
 import ModulesPage from '../ModulesPage.jsx';
 
 const mockApi = vi.fn();
 const mockConfirm = vi.fn();
-vi.mock('../api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
-vi.mock('../ConfirmDialog.jsx', async (original) => ({ ...(await original()), confirmAction: (...args) => mockConfirm(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/ConfirmDialog.jsx', async (original) => ({ ...(await original()), confirmAction: (...args) => mockConfirm(...args) }));
 
 const serve = (routes) => serveApi(mockApi, routes);
 const calls = (method, path) => apiCalls(mockApi, method, path);
