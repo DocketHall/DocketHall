@@ -352,7 +352,7 @@ def _in_final_category(conn, agenda_id: int) -> bool:
     return bool(row) and row[0] in _final_category_names(conn)
 
 
-def _upload_standalone_agenda_pdf(
+def _upload_standalone_agenda_pdf(  # noqa: C901, PLR0912, PLR0915
     agenda_id: int,
     file: UploadFile,
     user: dict,
@@ -612,11 +612,10 @@ def generate_agenda_pdf(
         agenda = _load_agenda(conn, agenda_id)
         if not agenda:
             raise HTTPException(status_code=404, detail="Agenda not found")
-        if not has_permission(user, "agendas.manage"):
-            if not _is_council_finalized(conn, agenda_id):
-                raise HTTPException(
-                    status_code=403, detail="Access restricted to finalized agendas"
-                )
+        if not has_permission(user, "agendas.manage") and not _is_council_finalized(conn, agenda_id):
+            raise HTTPException(
+                status_code=403, detail="Access restricted to finalized agendas"
+            )
         prefs = _load_preferences(conn)
     return _build_packet_response(agenda, prefs, agenda_id, summary, download)
 
@@ -1025,7 +1024,7 @@ def _notes_outside_draft(notes: str) -> str:
 
 
 @router.post("/{agenda_id}/generate-minutes-draft")
-def generate_minutes_draft(
+def generate_minutes_draft(  # noqa: C901
     agenda_id: int,
     user: dict = Depends(get_staff_user),
 ):
@@ -1119,7 +1118,7 @@ def send_minutes_for_approval(
     digest = hashlib.sha256(pdf_bytes).hexdigest()
 
     obj_key = tenant_object_key(f"agendas/{body.target_agenda_id}/minutes/{uuid.uuid4().hex[:8]}_{filename}")
-    with staged_object(
+    with staged_object(  # noqa: SIM117
         _storage(),
         _bucket(),
         obj_key,

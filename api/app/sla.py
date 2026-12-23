@@ -52,17 +52,16 @@ _DEFAULT_RULES = [
 
 
 def bootstrap() -> None:
-    with pool.connection() as conn:
-        with conn.transaction():
-            from .locks import AdvisoryLock
-            conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.SLA_SCHEMA,))
-            conn.execute(SCHEMA)
-            for key, label, mod_id, target_days, warning_days in _DEFAULT_RULES:
-                conn.execute(
-                    "INSERT INTO core_sla_rules (rule_key, label, module_id, target_days, warning_days) "
-                    "VALUES (%s, %s, %s, %s, %s) ON CONFLICT (rule_key) DO NOTHING",
-                    (key, label, mod_id, target_days, warning_days),
-                )
+    with pool.connection() as conn, conn.transaction():
+        from .locks import AdvisoryLock
+        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.SLA_SCHEMA,))
+        conn.execute(SCHEMA)
+        for key, label, mod_id, target_days, warning_days in _DEFAULT_RULES:
+            conn.execute(
+                "INSERT INTO core_sla_rules (rule_key, label, module_id, target_days, warning_days) "
+                "VALUES (%s, %s, %s, %s, %s) ON CONFLICT (rule_key) DO NOTHING",
+                (key, label, mod_id, target_days, warning_days),
+            )
 
 
 def _row_to_rule(r) -> dict:
@@ -118,7 +117,7 @@ def _load_rules_map(conn) -> dict[str, dict]:
     return {r[0]: _row_to_rule(r) for r in rows}
 
 
-def evaluate_sla_alerts(conn, allowed_modules: set[str] | None = None) -> dict:
+def evaluate_sla_alerts(conn, allowed_modules: set[str] | None = None) -> dict:  # noqa: C901, PLR0912, PLR0915
     rules = _load_rules_map(conn)
     today = city_today(conn)
     tz = city_timezone(conn)

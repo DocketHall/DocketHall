@@ -166,7 +166,7 @@ class FrontendTests(unittest.TestCase):
         self.assertGreater(len(files), 0)
         broken = []
         for path in sorted(files):
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 txt = f.read()
             for m in _REL_IMPORT_RE.finditer(txt):
                 rel = m.group(1) or m.group(2)
@@ -183,7 +183,7 @@ class FrontendTests(unittest.TestCase):
         files = glob.glob(os.path.join(WEB_SRC, "**", "*.jsx"), recursive=True)
         missing = []
         for path in sorted(files):
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 txt = f.read()
             defined = set(_DECL_RE.findall(txt))
             # Allow destructured component props like `{ as: Tag = 'span' }`
@@ -212,7 +212,7 @@ class FrontendTests(unittest.TestCase):
         id_prop_re = re.compile(r"\binitial(?:Id|FormId|NoticeId|SectionId|ItemId)\b")
         sync_re = re.compile(r"\b(?:useUrlItemId|pushAppUrl|history\.pushState|onNavigate)\b")
         for path in sorted(files):
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 txt = f.read()
             if id_prop_re.search(txt) and not sync_re.search(txt):
                 unsynced.append(os.path.relpath(path, WEB_SRC))
@@ -222,7 +222,7 @@ class FrontendTests(unittest.TestCase):
             f"Pages accept an initial item ID but never push item URLs: {unsynced}",
         )
 
-    def test_no_undefined_private_names_with_star_imports(self):
+    def test_no_undefined_private_names_with_star_imports(self):  # noqa: C901, PLR0912
         """Ensure `_`-prefixed names in modules using `import *` are explicitly imported or in `__all__`."""
         def _star_exported_private_names(file_path, imp_node):
             if not imp_node.module:
@@ -237,23 +237,22 @@ class FrontendTests(unittest.TestCase):
             ):
                 if not os.path.isfile(cand):
                     continue
-                with open(cand, "r", encoding="utf-8") as mf:
+                with open(cand, encoding="utf-8") as mf:
                     mod_tree = ast.parse(mf.read(), cand)
                 for stmt in mod_tree.body:
                     if isinstance(stmt, ast.Assign) and any(
                         isinstance(t, ast.Name) and t.id == "__all__" for t in stmt.targets
-                    ):
-                        if isinstance(stmt.value, (ast.List, ast.Tuple)):
-                            return {
-                                elt.value
-                                for elt in stmt.value.elts
-                                if isinstance(elt, ast.Constant) and isinstance(elt.value, str)
-                            }
+                    ) and isinstance(stmt.value, (ast.List, ast.Tuple)):
+                        return {
+                            elt.value
+                            for elt in stmt.value.elts
+                            if isinstance(elt, ast.Constant) and isinstance(elt.value, str)
+                        }
             return set()
 
         missing = []
         for path in sorted(glob.glob(os.path.join(API_APP, "**", "*.py"), recursive=True)):
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 tree = ast.parse(f.read(), path)
             star_imports = [
                 n for n in ast.walk(tree)
@@ -286,9 +285,11 @@ class FrontendTests(unittest.TestCase):
                 elif isinstance(n, ast.Global):
                     defined.update(n.names)
             for n in ast.walk(tree):
-                if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load):
-                    if n.id.startswith("_") and not n.id.startswith("__") and n.id not in defined:
-                        missing.append((os.path.relpath(path, ROOT_2), n.lineno, n.id))
+                if (
+                    isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)
+                    and n.id.startswith("_") and not n.id.startswith("__") and n.id not in defined
+                ):
+                    missing.append((os.path.relpath(path, ROOT_2), n.lineno, n.id))
         self.assertEqual(missing, [], f"Undefined private names (missed by import *): {missing}")
 
     def test_input_values_are_read_before_state_updaters(self):

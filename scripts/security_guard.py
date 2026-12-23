@@ -231,7 +231,7 @@ def _iter_same_scope_calls(fn_node: ast.AST):
         stack.extend(ast.iter_child_nodes(cur))
 
 
-def check_file(path: Path) -> list[str]:
+def check_file(path: Path) -> list[str]:  # noqa: C901, PLR0912, PLR0915
     rel = _rel(path)
     src = path.read_text(encoding="utf-8")
     tree = ast.parse(src, filename=str(path))
@@ -678,7 +678,7 @@ def check_rate_limit_configs() -> list[str]:
     return findings
 
 
-def check_structural_invariants() -> list[str]:
+def check_structural_invariants() -> list[str]:  # noqa: C901, PLR0912
     findings: list[str] = []
 
     main_path = API_APP / "main.py"

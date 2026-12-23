@@ -140,7 +140,7 @@ async function _needsReauth(r) {
  * Perform an authenticated raw fetch request with CSRF header, 401 session handling,
  * and a password re-confirmation prompt (then one retry) for sensitive actions.
  * @param {string} path
- * @param {RequestInit & { skipAuthRedirect?: boolean, skipReauth?: boolean }} [opts]
+ * @param {Omit<RequestInit, 'body'> & { body?: any, skipAuthRedirect?: boolean, skipReauth?: boolean }} [opts]
  * @returns {Promise<Response>}
  */
 export async function apiFetch(path, opts = {}) {
@@ -172,7 +172,8 @@ export async function apiFetch(path, opts = {}) {
  * Perform an authenticated JSON or FormData API request.
  * @template [T=any]
  * @param {string} path
- * @param {RequestInit} [opts]
+ * @param {Omit<RequestInit, 'body'> & { body?: any, skipAuthRedirect?: boolean, skipReauth?: boolean }} [opts]
+ *   A plain object `body` is sent as JSON.
  * @returns {Promise<T>}
  */
 export async function api(path, opts = {}) {

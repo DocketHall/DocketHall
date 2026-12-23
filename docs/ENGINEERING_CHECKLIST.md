@@ -50,16 +50,17 @@ Backend paths are relative to `api/app/` and frontend paths to `web/src/` unless
 
 Do this before the large refactors, so that finished work stays finished.
 
-- [ ] Turn on Ruff's complexity and function-length rules (`C901`, `PLR0912`, `PLR0915`), with today's offenders listed as exceptions. Remove names from the list; never add any.
-- [ ] Add ESLint `max-lines-per-function` and `complexity` limits the same way.
-- [ ] Turn on Ruff's `UP`, `SIM`, `ARG` and `B904` rules. Many of the fixes are automatic.
-- [ ] Add a check that fails on new import cycles and on one feature importing another feature's private (`_name`) functions.
-- [ ] Measure test coverage in CI for both sides. Report it first, then stop it from falling.
-- [ ] Add a Python type checker, starting with `payments/`, `auth.py`, `db.py` and `tenancy.py`. 1,265 of 1,989 functions already state a return type.
-- [ ] Extend the frontend type check from five files to all of `core/`, then folder by folder. Checking everything today gives more than 1,100 errors, so do not switch it on at once.
-- [ ] Run ShellCheck on `scripts/*.sh` in CI. They install, upgrade and back up live cities, and nothing lints them now.
-- [ ] Run the backend tests in parallel in CI, with a separate database for each worker.
-- [ ] Let the browser tests start without waiting for the backend tests, or split them, to shorten the 19-minute run.
+- [x] Turn on Ruff's complexity and function-length rules (`C901`, `PLR0912`, `PLR0915`), with today's offenders listed as exceptions. Remove names from the list; never add any.
+- [x] Turn on Ruff's `UP`, `SIM`, `ARG` and `B904` rules. Many of the fixes are automatic.
+- [x] Add a check that fails on new import cycles and on one feature importing another feature's private (`_name`) functions.
+- [x] Add ESLint `max-lines-per-function` and `complexity` limits the same way. The limits are 200 lines and 20; today's offenders are counted per file in `web/eslint-suppressions.json`. After fixing one, run `npx eslint src --prune-suppressions` in `web/`.
+- [x] Extend the frontend type check from five files to all of `core/`. `web/scripts/typecheck.mjs` lists the checked folders and ignores errors in other files that `core/` imports.
+- [ ] Extend the type check folder by folder. Checking everything today gives more than 1,100 errors, so do not switch it on at once.
+- [x] Measure test coverage in CI for both sides. Report it first, then stop it from falling.
+- [x] Add a Python type checker, starting with `payments/`, `auth.py`, `db.py` and `tenancy.py`. 1,265 of 1,989 functions already state a return type.
+- [x] Run ShellCheck on `scripts/*.sh` in CI. They install, upgrade and back up live cities, and nothing lints them now.
+- [x] Run the backend tests in parallel in CI, with a separate database for each worker.
+- [x] Let the browser tests start without waiting for the backend tests, or split them, to shorten the 19-minute run.
 
 ## Phase 3: Remove dead and duplicate code
 

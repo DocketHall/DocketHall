@@ -17,6 +17,8 @@
 
 from __future__ import annotations
 
+import os
+
 import psycopg
 from psycopg import sql
 
@@ -33,6 +35,20 @@ BEGIN
     RETURN NULL;
 END $$;
 """
+
+
+def create_worker_database(worker: str) -> str:
+    """Make an empty database for one test worker, replacing any left by an earlier run."""
+    from app.db import conninfo
+
+    # The same variable and default the app reads, taken before the worker's own name replaces it.
+    name = f"{os.environ.get('POSTGRES_DB', 'civicdesk')}_{worker}"
+    with psycopg.connect(conninfo(), dbname="postgres", autocommit=True) as conn:
+        # Two workers copying the template database at once can fail, so they take turns.
+        conn.execute("SELECT pg_advisory_lock(hashtext('dockethall_test_databases'))")
+        conn.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(name)))
+        conn.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
+    return name
 
 
 class Baseline:

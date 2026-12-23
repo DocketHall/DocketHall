@@ -59,7 +59,7 @@ class AccessibilityTests(unittest.TestCase):
             i += 1
         return src[start_idx : min(n, start_idx + 600)]
 
-    def _find_unlabeled_form_controls(self, root_dir: Path, *, allow_prop_wrappers: tuple[str, ...] = ()) -> list[str]:
+    def _find_unlabeled_form_controls(self, root_dir: Path, *, allow_prop_wrappers: tuple[str, ...] = ()) -> list[str]:  # noqa: C901
         unlabeled = []
         for path in sorted(root_dir.rglob("*.jsx")):
             if ".test." in path.name or "__tests__" in path.parts:

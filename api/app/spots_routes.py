@@ -23,7 +23,7 @@ import os
 import secrets
 import urllib.parse
 import uuid
-from datetime import datetime, time, timedelta, timezone
+from datetime import datetime, time, timedelta, UTC
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
@@ -195,7 +195,7 @@ _PERIOD_COLS = (
 
 
 def _period_dict(conn, row, tz) -> dict:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     return {
         "id": row[0],
         "name": row[1],
@@ -396,7 +396,7 @@ def public_map(period_id: int, map_id: int):
             "SELECT 1 FROM spot_period_maps WHERE period_id = %s AND map_id = %s", (period_id, map_id)
         ).fetchone()
         layout = _map_dict(conn, map_id) if linked else None
-        if not layout or not layout["is_active"] or not period[12] or period[4] <= datetime.now(timezone.utc):
+        if not layout or not layout["is_active"] or not period[12] or period[4] <= datetime.now(UTC):
             raise HTTPException(status_code=404, detail="Map not found")
         taken = {
             r[0]
@@ -436,7 +436,7 @@ def hold_spots(body: HoldIn):
         raise HTTPException(status_code=400, detail="An email address is required")
     with pool.connection() as conn, conn.transaction():
         period = _get_period(conn, body.period_id)
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         if not period[12] or not (period[2] <= now < period[4]):
             raise HTTPException(status_code=409, detail="These spots are not on sale right now")
         if not card_payments and not period[13]:
@@ -473,7 +473,7 @@ def release_order(order_number: str):  # audit-exempt: a buyer dropping their ow
 
 
 @router.post("/public/orders/{order_number}/details", dependencies=_PUBLIC)
-def save_order_details(
+def save_order_details(  # noqa: C901
     order_number: str,
     payload: Annotated[str, Form(max_length=40_000)],
     file: Annotated[UploadFile | None, File()] = None,
@@ -940,7 +940,7 @@ def create_staff_order(body: StaffOrderIn, user: dict = Depends(require_permissi
         period = _get_period(conn, body.period_id)
         order_id, number = _create_held_order(
             conn, body, period,
-            hold_until=datetime.now(timezone.utc) + timedelta(minutes=5), created_by=user["username"],
+            hold_until=datetime.now(UTC) + timedelta(minutes=5), created_by=user["username"],
         )
         for booking in _bookings_for_order(conn, order_id):
             clean = _clean_answers(period[7] or [], body.answers.get(booking["spot_id"], {}), spot_label=booking["spot_label"])

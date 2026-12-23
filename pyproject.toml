@@ -12,10 +12,10 @@ line-length = 120
 
 [tool.ruff.lint]
 # DTZ005/DTZ011: a naive now() or today() is the server's date; use app/civic_time.py.
-select = ["E", "F", "B", "W", "S", "DTZ005", "DTZ011"]
+# C901, PLR0912, PLR0915: existing offenders carry a noqa on their def line. Remove those; never add one.
+select = ["E", "F", "B", "W", "S", "DTZ005", "DTZ011", "C901", "PLR0912", "PLR0915", "UP", "SIM", "ARG"]
 ignore = [
     "B008",   # FastAPI Depends()/Query()/File() in function defaults
-    "B904",   # raise HTTPException(...) without from err
     "E402",   # module level import not at top of file
     "E501",   # line too long (SQL/HTML/UI templates)
     "E701",   # multiple statements on one line
@@ -33,4 +33,32 @@ ignore = [
 "api/app/auth.py" = ["S105"]
 "api/app/codification_parser/ocr_and_clean.py" = ["S603", "S607"]
 "scripts/**" = ["S603", "S607", "DTZ005", "DTZ011"]
-"tests/**" = ["DTZ005", "DTZ011", "S101", "S102", "S104", "S105", "S106", "S108", "S113", "S311", "S314", "S603", "S607"]
+# Nested ifs here follow the shape of the syntax tree being walked.
+"scripts/security_guard.py" = ["SIM102"]
+# Stand-ins must take the real signature (ARG); nested or one-line forms read better in tests.
+"tests/**" = ["ARG", "SIM117", "SIM905", "DTZ005", "DTZ011", "S101", "S102", "S104", "S105", "S106", "S108", "S113", "S311", "S314", "S603", "S607"]
+
+[tool.mypy]
+python_version = "3.15"
+mypy_path = "api"
+explicit_package_bases = true
+# Add to this list as files are cleaned up; never remove from it.
+files = ["api/app/payments", "api/app/auth.py", "api/app/db.py", "api/app/tenancy.py"]
+# Other modules are read for their types, but their own errors are not reported yet.
+follow_imports = "silent"
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+
+# Installed, but ships no type information.
+[[tool.mypy.overrides]]
+module = ["reportlab.*"]
+ignore_missing_imports = true
+
+[tool.coverage.run]
+source = ["api/app"]
+
+[tool.coverage.report]
+# The floor, checked whenever --cov is used (CI). 90.06% on 2026-12-22; raise it, never lower it.
+fail_under = 89.5
+precision = 2

@@ -332,7 +332,7 @@ _MAX_ACTIVE_PERMITS_PER_USER = int(os.environ.get("MAX_ACTIVE_PERMITS_PER_USER",
 
 
 @router.post("", status_code=201)
-def create_permit(
+def create_permit(  # noqa: C901, PLR0912, PLR0915
     body: PermitCreateIn,
     request: Request,
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
@@ -557,7 +557,7 @@ def _change_draft_prerequisite(conn, permit_id: int, new_id: int | None, user: d
 
 
 @router.patch("/{permit_id}/draft")
-def update_draft_permit(
+def update_draft_permit(  # noqa: C901
     permit_id: int,
     body: PermitDraftPatchIn,
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
@@ -858,7 +858,7 @@ def list_all_permits(_: dict = Depends(require_permission("permits.manage"))):
 
 
 @router.patch("/{permit_id}")
-def update_permit(
+def update_permit(  # noqa: C901, PLR0912, PLR0915
     permit_id: int,
     body: PermitPatchIn,
     request: Request,
@@ -887,7 +887,7 @@ def update_permit(
                 try:
                     date.fromisoformat(exp_val)
                 except ValueError:
-                    raise HTTPException(status_code=400, detail="Expiration date must be YYYY-MM-DD")
+                    raise HTTPException(status_code=400, detail="Expiration date must be YYYY-MM-DD") from None
                 exp_clause = sql.SQL(", expires_at = %s")
                 exp_params = (exp_val,)
         if body.assessment_final_date is not None:
@@ -895,9 +895,11 @@ def update_permit(
             conn.execute("UPDATE permits SET assessment_final_date = %s WHERE id = %s", (final_date, permit_id))
         # Before the update below, so that a payment status sent with the new fee wins over the recomputed one.
         next_fee = body.fee_amount.strip() if body.fee_amount is not None else None
-        if next_fee is not None and next_fee != cur["fee_amount"]:
-            if _override_assessed_fee(conn, permit_id, cur["status"], next_fee, user["username"]):
-                next_fee = None  # the ledger has set the formatted total
+        if (
+            next_fee is not None and next_fee != cur["fee_amount"]
+            and _override_assessed_fee(conn, permit_id, cur["status"], next_fee, user["username"])
+        ):
+            next_fee = None  # the ledger has set the formatted total
         conn.execute(
             sql.SQL(
                 "UPDATE permits SET "
@@ -1022,10 +1024,9 @@ def update_permit(
             email_changes.append("Closed with unpaid balance override")
         if next_status == "issued":
             _maybe_trigger_as_built_pending(conn, permit_id)
-        if body.payment_status == "paid":
-            if _maybe_auto_issue_permit(conn, permit_id, user["username"]):
-                changes.append("Auto-Issued on Payment")
-                email_changes.append("Status: Auto-Issued upon payment confirmation")
+        if body.payment_status == "paid" and _maybe_auto_issue_permit(conn, permit_id, user["username"]):
+            changes.append("Auto-Issued on Payment")
+            email_changes.append("Status: Auto-Issued upon payment confirmation")
         if changes or notes_changed:
             conn.execute(
                 "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "

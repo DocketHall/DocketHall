@@ -25,6 +25,16 @@ import { attachDialogA11y } from './a11y.js';
  *
  * Rendered through a portal so a dialog opened inside a page <form> is not nested in
  * it, and submit events are stopped here because React bubbles them through portals.
+ *
+ * @param {{
+ *   onClose?: () => void,
+ *   ariaLabelledBy?: string,
+ *   ariaDescribedBy?: string,
+ *   ariaLabel?: string,
+ *   className?: string,
+ *   style?: import('react').CSSProperties,
+ *   children?: import('react').ReactNode,
+ * }} props
  */
 export default function ModalDialog({
   onClose,

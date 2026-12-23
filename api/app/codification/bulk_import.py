@@ -98,7 +98,7 @@ def _attach_source_pdf(
         stats["_old_keys"].append(old_key)
 
 
-def _upsert_section_tree(
+def _upsert_section_tree(  # noqa: C901, PLR0912, PLR0915
     conn,
     chap_id: int,
     nodes: list[dict],
@@ -340,7 +340,7 @@ def _commit_chapters_tree(
 
 
 @router.post("/sections/{section_id}/pdf")
-async def upload_section_pdf(
+async def upload_section_pdf(  # noqa: C901, PLR0915
     section_id: int,
     file: UploadFile = File(...),
     auto_extract: bool = Form(True),
@@ -361,7 +361,7 @@ async def upload_section_pdf(
 
     orig_name = _SAFE_FILENAME_RE.sub("_", (file.filename or "section.pdf").strip()) or "section.pdf"
 
-    def _upload_and_commit() -> dict:
+    def _upload_and_commit() -> dict:  # noqa: C901, PLR0915
         from ..pdf_companions import enforce_pdf_upload_policy, mark_companion_stale_if_changed
 
         with pool.connection() as pre_conn:
@@ -552,10 +552,7 @@ async def extract_section_pdf_text(
 
         doc_info = extract_pdf_document(pdf_bytes, enable_ocr=enable_ocr)
         pages_text = doc_info["pages_text"]
-        if raw:
-            combined = "\n\n".join(t for t in pages_text if t)
-        else:
-            combined = clean_pdf_pages(pages_text)
+        combined = "\n\n".join(t for t in pages_text if t) if raw else clean_pdf_pages(pages_text)
         meta = extract_ordinance_metadata(combined, src_url)
         return {
             "text": combined,
@@ -572,11 +569,11 @@ async def extract_section_pdf_text(
     try:
         return await run_in_threadpool(_run_extract)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
-    except Exception:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
         import logging
         logging.getLogger(__name__).warning("Could not extract PDF text for section %s", section_id, exc_info=True)
-        raise HTTPException(status_code=400, detail="Could not extract PDF text")
+        raise HTTPException(status_code=400, detail="Could not extract PDF text") from exc
 
 
 def _limit_text_parsing(user: dict) -> None:
@@ -805,7 +802,7 @@ def _resolve_target_chapter(target_chapter_id: int | None) -> dict | None:
 
 
 @router.post("/import-pdfs")
-async def import_code_pdfs(
+async def import_code_pdfs(  # noqa: C901, PLR0915
     files: list[UploadFile] = File(...),
     commit: bool = Form(False),
     target_chapter_id: int | None = Form(None),
@@ -843,7 +840,7 @@ async def import_code_pdfs(
     if tree_json and len(tree_json) > MAX_OVERRIDE_TREE_BYTES:
         raise HTTPException(status_code=413, detail="The reviewed import tree exceeds the maximum size")
 
-    def _process_import() -> dict:
+    def _process_import() -> dict:  # noqa: C901, PLR0912, PLR0915
         merged_chapters: list[dict] = []
         chap_by_key: dict[str, dict] = {}
         warnings: list[str] = []
@@ -891,9 +888,9 @@ async def import_code_pdfs(
                 if not isinstance(custom_chapters, list):
                     raise ValueError("override tree must be a JSON array")
                 merged_chapters = [ch for ch in custom_chapters if isinstance(ch, dict) and isinstance(ch.get("sections"), list)]
-            except Exception:
+            except Exception as exc:
                 logger.warning("Invalid override tree payload during bulk PDF import", exc_info=True)
-                raise HTTPException(status_code=400, detail="Invalid override_tree_json")
+                raise HTTPException(status_code=400, detail="Invalid override_tree_json") from exc
             files_processed = len(pdf_entries)
             pdf_by_ref = {hashlib.sha256(raw).hexdigest(): (safe_fname, raw) for _, safe_fname, raw in pdf_entries}
         else:

@@ -257,7 +257,7 @@ def _parse_iso_date_param(raw: str, name: str) -> str:
     try:
         return date.fromisoformat(cleaned).isoformat()
     except ValueError:
-        raise HTTPException(status_code=400, detail=f"Invalid {name}: expected YYYY-MM-DD")
+        raise HTTPException(status_code=400, detail=f"Invalid {name}: expected YYYY-MM-DD") from None
 
 
 _RECONCILIATION_TOTAL_COLS = ("bill_type", "gl_account_code", "payment_status", "amount_due", "amount_paid")
@@ -267,7 +267,7 @@ _RECONCILIATION_BILL_COLS = (
 )
 
 
-def _query_reconciliation_rows(
+def _query_reconciliation_rows(  # noqa: C901, PLR0912, PLR0915
     date_from: str = "",
     date_to: str = "",
     bill_type: str = "",

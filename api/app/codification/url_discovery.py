@@ -181,7 +181,7 @@ def _fetch_public_html(url: str) -> tuple[str, str]:
     return (final_url, raw.decode("utf-8", errors="replace"))
 
 
-def _unpack_pdf_zip(raw: bytes, zip_name: str, warnings: list[str]) -> list[tuple[str, bytes]]:
+def _unpack_pdf_zip(raw: bytes, zip_name: str, warnings: list[str]) -> list[tuple[str, bytes]]:  # noqa: C901
     """Safely extract valid PDF entries from an uploaded .zip archive."""
     out: list[tuple[str, bytes]] = []
     try:
@@ -238,7 +238,7 @@ class DiscoverUrlsIn(BaseModel):
     urls_text: str = Field("", max_length=65536)
 
 
-def _discover_urls_worker(body: DiscoverUrlsIn) -> dict:
+def _discover_urls_worker(body: DiscoverUrlsIn) -> dict:  # noqa: C901
     page_title = ""
     items: list[dict] = []
     warnings: list[str] = []
@@ -307,10 +307,10 @@ async def discover_code_pdf_urls(
     try:
         return await run_in_threadpool(_discover_urls_worker, body)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
-    except Exception:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
         import logging
         logging.getLogger(__name__).warning("URL discovery scan failed", exc_info=True)
-        raise HTTPException(status_code=400, detail="Could not scan URL")
+        raise HTTPException(status_code=400, detail="Could not scan URL") from exc
 
 

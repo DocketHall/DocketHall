@@ -236,6 +236,7 @@ fi
 
 if ! command -v docker >/dev/null 2>&1; then
   install -m 0755 -d /etc/apt/keyrings
+  # shellcheck source=/dev/null  # the server's own file
   . /etc/os-release
   DOCKER_DISTRO="${ID:-ubuntu}"
   curl --proto '=https' --tlsv1.2 -fsSL "https://download.docker.com/linux/${DOCKER_DISTRO}/gpg" -o /etc/apt/keyrings/docker.asc

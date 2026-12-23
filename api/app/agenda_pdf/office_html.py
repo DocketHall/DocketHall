@@ -23,7 +23,7 @@ from __future__ import annotations
 import html
 import posixpath
 import zipfile
-from typing import Callable
+from collections.abc import Callable
 
 from defusedxml import ElementTree as ET
 
@@ -538,7 +538,7 @@ def _slide_shapes(tree, budget: Budget):
             yield el
 
 
-def _slide_html(pkg: _Package, part: str, number: int, tag: str, root) -> str:
+def _slide_html(pkg: _Package, part: str, number: int, tag: str, root) -> str:  # noqa: C901, PLR0912
     budget = pkg.budget
     rels = pkg.rels(part)
     tree = root.find(f"{_P}cSld/{_P}spTree")

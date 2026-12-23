@@ -108,7 +108,7 @@ def reorder_items(
 
 
 @router.patch("/{agenda_id}/items/{item_id}")
-def update_item(
+def update_item(  # noqa: C901
     agenda_id: int, item_id: int, body: ItemPatch, user: dict = Depends(get_staff_user)
 ):
     with pool.connection() as conn, conn.transaction():
@@ -491,7 +491,7 @@ def move_item_to_backlog(
 
 
 @router.post("/{agenda_id}/sections/move")
-def move_section(
+def move_section(  # noqa: C901, PLR0915
     agenda_id: int,
     body: MoveSectionIn,
     user: dict = Depends(get_staff_user),

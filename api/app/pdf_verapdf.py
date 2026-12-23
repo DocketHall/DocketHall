@@ -16,6 +16,7 @@
 """Optional veraPDF CLI integration for deep PDF/UA-1 structural validation."""
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import os
@@ -156,7 +157,5 @@ def validate_pdf_with_verapdf(pdf_bytes: bytes, *, flavour: str = "ua1") -> dict
         }
     finally:
         if tmp_path and os.path.exists(tmp_path):
-            try:
+            with contextlib.suppress(OSError):
                 os.unlink(tmp_path)
-            except OSError:
-                pass

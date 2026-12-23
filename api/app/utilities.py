@@ -341,7 +341,7 @@ def _late_fee_label(settings: dict) -> str:
     return f"{amount} late payment penalty"
 
 
-def calculate_utility_charges(
+def calculate_utility_charges(  # noqa: C901, PLR0912, PLR0915
     settings: dict,
     water_consumption: float,
     sewer_consumption: float | None = None,
@@ -655,7 +655,7 @@ def create_utility_account(body: UtilityAccountIn, user: dict = Depends(_require
                     ),
                 ).fetchone()
         except UniqueViolation:
-            raise HTTPException(status_code=409, detail=f"Account {acct} already exists")
+            raise HTTPException(status_code=409, detail=f"Account {acct} already exists") from None
     record_audit(user["username"], "utilities.create_account", "utility_account", acct, f"Created utility account {acct}")
     return _row_to_account(r)
 
@@ -770,7 +770,7 @@ class GenerateBillIn(BaseModel):
 
 
 @router.post("/generate-bill", status_code=201)
-def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(_require_utilities_staff)):
+def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(_require_utilities_staff)):  # noqa: C901, PLR0915
     try:
         due_date = normalize_date(body.due_date)
     except ValueError as exc:
@@ -1009,7 +1009,7 @@ MAX_UTILITY_CSV_ROWS = 5000
 
 
 @router.post("/import-csv", status_code=201)
-async def import_utility_csv(
+async def import_utility_csv(  # noqa: C901, PLR0915
     file: UploadFile = File(...),
     user: dict = Depends(_require_utilities_staff),
 ):
@@ -1018,7 +1018,7 @@ async def import_utility_csv(
     if len(raw_bytes) > 5 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="CSV file exceeds 5 MB limit")
 
-    def _run_utility_import() -> dict:
+    def _run_utility_import() -> dict:  # noqa: C901, PLR0915
         try:
             text = raw_bytes.decode("utf-8-sig")
         except UnicodeDecodeError:
@@ -1420,7 +1420,7 @@ def _send_letter_to_print_mail_api(
             parts.append(
                 f"--{boundary}\r\n"
                 f'Content-Disposition: form-data; name="{name}"\r\n\r\n'
-                f"{value}\r\n".encode("utf-8")
+                f"{value}\r\n".encode()
             )
 
         _add_field("description", description[:255])
@@ -1434,13 +1434,13 @@ def _send_letter_to_print_mail_api(
         parts.append(
             f"--{boundary}\r\n"
             f'Content-Disposition: form-data; name="file"; filename="{reference_number}.pdf"\r\n'
-            f"Content-Type: application/pdf\r\n\r\n".encode("utf-8")
+            f"Content-Type: application/pdf\r\n\r\n".encode()
             + pdf_bytes
             + b"\r\n"
         )
-        parts.append(f"--{boundary}--\r\n".encode("utf-8"))
+        parts.append(f"--{boundary}--\r\n".encode())
         body_bytes = b"".join(parts)
-        auth_b64 = base64.b64encode(f"{api_key}:".encode("utf-8")).decode("ascii")
+        auth_b64 = base64.b64encode(f"{api_key}:".encode()).decode("ascii")
         req = urllib.request.Request(
             api_url,
             data=body_bytes,
@@ -1611,7 +1611,7 @@ MAX_MAIL_WEBHOOK_BYTES = 1024 * 1024  # 1 MiB
 
 
 @router.post("/mail-webhook")
-async def print_mail_webhook(request: Request):
+async def print_mail_webhook(request: Request):  # noqa: C901, PLR0915
     """Receive delivery/tracking updates from print-and-mail vendors (e.g., Lob)."""
     import hashlib
     import hmac
@@ -1636,16 +1636,13 @@ async def print_mail_webhook(request: Request):
         chunks.append(chunk)
     raw_body = b"".join(chunks)
 
-    def _process_webhook() -> dict:
+    def _process_webhook() -> dict:  # noqa: C901, PLR0912, PLR0915
         with pool.connection() as conn:
             enabled, vendor, _, cfg = _load_print_mail_runtime(conn)
         if not enabled:
             raise HTTPException(status_code=403, detail="Print & Mail integration is disabled")
         tenant_secret = (cfg.get("webhook_secret") or "").strip()
-        if is_multi_tenant():
-            secret = tenant_secret
-        else:
-            secret = tenant_secret or _read_env_or_file("PRINT_MAIL_WEBHOOK_SECRET")
+        secret = tenant_secret if is_multi_tenant() else tenant_secret or _read_env_or_file("PRINT_MAIL_WEBHOOK_SECRET")
         if not secret:
             raise HTTPException(status_code=401, detail="Invalid webhook signature")
 
@@ -1678,7 +1675,7 @@ async def print_mail_webhook(request: Request):
             if ts and v1_sigs:
                 try:
                     if abs(time.time() - int(ts)) <= 300:
-                        signed_payload = f"{ts}.".encode("utf-8") + raw_body
+                        signed_payload = f"{ts}.".encode() + raw_body
                         expected = hmac.new(secret.encode("utf-8"), signed_payload, hashlib.sha256).hexdigest()
                         verified = any(hmac.compare_digest(v1, expected) for v1 in v1_sigs)
                 except ValueError:
@@ -1696,8 +1693,8 @@ async def print_mail_webhook(request: Request):
 
         try:
             payload = json.loads(raw_body)
-        except Exception:
-            raise HTTPException(status_code=400, detail="Invalid JSON payload")
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail="Invalid JSON payload") from exc
         if not isinstance(payload, dict):
             raise HTTPException(status_code=400, detail="Invalid webhook payload")
 
@@ -1799,7 +1796,7 @@ def transfer_utility_account(
                 ),
             ).fetchone()
         except UniqueViolation:
-            raise HTTPException(status_code=409, detail=f"Account {new_acct_num} already exists")
+            raise HTTPException(status_code=409, detail=f"Account {new_acct_num} already exists") from None
     record_audit(
         user["username"],
         "utilities.transfer_account",

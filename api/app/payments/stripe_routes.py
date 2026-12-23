@@ -83,7 +83,7 @@ def get_stripe_config(_: dict = Depends(require_admin)):
 
 
 @router.put("/admin/stripe")
-def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_admin_recent_reauth)):
+def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_admin_recent_reauth)):  # noqa: C901, PLR0912, PLR0915
     require_not_demo_mode("Modifying Stripe configuration")
     with pool.connection() as conn:
         existing = conn.execute(
@@ -256,7 +256,7 @@ def _claim_stripe_session(conn, session_id: str, item_type: str, item_id: int) -
         raise HTTPException(status_code=409, detail="Checkout session has already been redeemed")
 
 
-def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str, *, paid_amount_cents: int | None = None) -> bool:
+def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str, *, paid_amount_cents: int | None = None) -> bool:  # noqa: C901, PLR0912, PLR0915
     if item_type == "permit":
         prev = conn.execute(
             "SELECT fee_amount FROM permits "
@@ -485,7 +485,7 @@ def _hold_unapplied_payment(
     return reference, reason, bill_type
 
 
-def _settle_captured_payment(
+def _settle_captured_payment(  # noqa: C901, PLR0912
     item_type: str,
     item_id: int,
     session_id: str,
@@ -579,7 +579,7 @@ def _is_verified_owner(user: dict | None, record_email: str | None) -> bool:
 
 
 @router.post("/checkout")
-def create_checkout_session(
+def create_checkout_session(  # noqa: C901, PLR0912, PLR0915
     body: CheckoutIn,
     request: Request,
 ):
@@ -831,7 +831,7 @@ def verify_checkout_session(body: VerifySessionIn):
         if raw_total is None or int(raw_total) <= 0:
             raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
         _settle_captured_payment(
-            item_type, item_id, sid, int(raw_total), session.get("currency"), expected_currency, source=f"via {sid}"
+            item_type, item_id, sid, int(raw_total), session.get("currency"), expected_currency, source=f"via {sid}"  # type: ignore[arg-type]  # is_ours
         )
     return {"paid": paid and is_ours, "item_type": item_type, "item_id": item_id}
 
@@ -856,7 +856,7 @@ def _verify_stripe_sig(payload: bytes, sig_header: str, secret: str) -> bool:
             return False
     except ValueError:
         return False
-    signed = f"{ts}.".encode("utf-8") + payload
+    signed = f"{ts}.".encode() + payload
     expected = hmac.new(secret.encode("utf-8"), signed, hashlib.sha256).hexdigest()
     return any(hmac.compare_digest(expected, v1) for v1 in v1_sigs)
 
@@ -865,7 +865,7 @@ MAX_STRIPE_WEBHOOK_BYTES = 1024 * 1024
 
 
 @router.post("/webhook")
-async def stripe_webhook(request: Request):
+async def stripe_webhook(request: Request):  # noqa: C901
     buf = bytearray()
     async for chunk in request.stream():
         buf.extend(chunk)
@@ -875,8 +875,8 @@ async def stripe_webhook(request: Request):
     def _process_stripe_webhook() -> dict:
         try:
             event = json.loads(raw.decode("utf-8"))
-        except Exception:
-            raise HTTPException(status_code=400, detail="Invalid JSON payload")
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail="Invalid JSON payload") from exc
 
         obj = ((event.get("data") or {}).get("object") or {}) if isinstance(event, dict) else {}
         meta = obj.get("metadata") or {}

@@ -291,7 +291,7 @@ class _SemanticHtmlSanitizer(HTMLParser):
         self._open_stack: list[str] = []
         self._open_counts: Counter[str] = Counter()  # so a stray end tag does not search the whole stack
 
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:  # noqa: C901
         t = (tag or "").lower()
         if t in _DROP_CONTENT_TAGS:
             self._skip_depth += 1
@@ -314,7 +314,7 @@ class _SemanticHtmlSanitizer(HTMLParser):
                 low = val.lower()
                 if not (low.startswith("http://") or low.startswith("https://") or low.startswith("mailto:") or low.startswith("#")):
                     continue
-            elif ak == "scope" and val.lower() not in ("col", "row", "colgroup", "rowgroup"):
+            elif ak == "scope" and val.lower() not in ("col", "row", "colgroup", "rowgroup"):  # noqa: SIM114
                 continue
             elif ak in ("colspan", "rowspan") and not val.isdigit():
                 continue
@@ -803,7 +803,7 @@ class _TableHeaderCheck(HTMLParser):
         self.tables: list[dict[str, Any]] = []
         self.missing = 0
 
-    def handle_starttag(self, tag, attrs):
+    def handle_starttag(self, tag, attrs):  # noqa: ARG002
         if tag == "table":
             self.tables.append({"rows": [], "th": False})
         elif self.tables and tag == "tr":
@@ -834,7 +834,7 @@ class CompanionApproveIn(BaseModel):
 
 
 @router.post("/companions/{source_type}/{source_id}/approve")
-def approve_companion(
+def approve_companion(  # noqa: C901, PLR0912
     source_type: str,
     source_id: int,
     body: CompanionApproveIn,
@@ -1381,7 +1381,7 @@ def delete_companion(
     return {"deleted": True, "source_type": st, "source_id": source_id}
 
 
-def _is_parent_publicly_visible(conn, source_type: str, source_id: int) -> bool:
+def _is_parent_publicly_visible(conn, source_type: str, source_id: int) -> bool:  # noqa: C901, PLR0912
     """Fail-closed check ensuring the source PDF record is currently publicly visible."""
     from datetime import date
 
@@ -1480,7 +1480,7 @@ def _is_continuation_line(prev_plain: str, cur_plain: str, open_parens: int) -> 
     return open_parens > 0
 
 
-def _format_br_paragraph(inner_html: str) -> str:
+def _format_br_paragraph(inner_html: str) -> str:  # noqa: C901, PLR0912, PLR0915
     if not _BR_SPLIT_RE.search(inner_html):
         return f"<p>{inner_html}</p>"
     raw_lines = [ln.strip() for ln in _BR_SPLIT_RE.split(inner_html)]

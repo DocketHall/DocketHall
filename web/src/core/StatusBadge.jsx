@@ -96,6 +96,8 @@ export function formatStatusLabel(status) {
 
 /**
  * Semantic status pill mapping domain statuses to accessible CSS badge variants.
+ *
+ * @param {{ status?: unknown, variant?: string, label?: import('react').ReactNode, className?: string, style?: import('react').CSSProperties }} props
  */
 export default function StatusBadge({ status, variant, label, className = '', style }) {
   const key = String(status || '').trim().toLowerCase().replace(/[\s-]+/g, '_');

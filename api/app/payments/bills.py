@@ -558,7 +558,7 @@ def create_bill(body: BillIn, user: dict = Depends(_require_billing_staff)):
                     (Decimal(parse_fee_cents(clean_amount_due)) / 100, body.account_number.strip()),
                 )
     except UniqueViolation:
-        raise HTTPException(status_code=409, detail=f"Reference number '{ref}' already exists")
+        raise HTTPException(status_code=409, detail=f"Reference number '{ref}' already exists") from None
     record_audit(user["username"], "bill.created", "municipal_bills", row[0], f"Created {body.bill_type} bill {ref}")
     return _row_to_bill(row, include_private=True)
 
@@ -593,7 +593,7 @@ def _validate_bill_amount(raw: str, *, field_name: str, allow_zero: bool = False
 
 
 @router.patch("/bills/{bill_id}")
-def update_bill(
+def update_bill(  # noqa: C901, PLR0912, PLR0915
     bill_id: int,
     body: BillPatchIn,
     user: dict = Depends(_require_billing_staff),
@@ -817,7 +817,7 @@ MAX_BILLS_CSV_EMAILS = 200
 
 
 @router.post("/bills/import-csv")
-async def import_bills_csv(
+async def import_bills_csv(  # noqa: C901, PLR0915
     request: Request,
     file: UploadFile = File(...),
     send_emails: bool = Form(False),
@@ -834,7 +834,7 @@ async def import_bills_csv(
     if len(raw) > MAX_BILLS_CSV_BYTES:
         raise HTTPException(status_code=413, detail="CSV file exceeds 5 MB limit")
 
-    def _run_import() -> dict:
+    def _run_import() -> dict:  # noqa: C901, PLR0912, PLR0915
         text = raw.decode("utf-8-sig", errors="replace")
         reader = csv.DictReader(io.StringIO(text))
         created = 0
@@ -982,14 +982,14 @@ class LateFeeIn(BaseModel):
     send_emails: bool = False
 
 
-def _apply_late_fees_impl(
+def _apply_late_fees_impl(  # noqa: C901, PLR0912, PLR0915
     conn,
     flat_cents: int,
     pct: float,
     grace_days: int = 0,
     send_emails: bool = True,
     actor: str = "system",
-    request: Request | None = None,
+    request: Request | None = None,  # noqa: ARG001
     allowed_bill_types: set[str] | frozenset[str] | None = None,
     deferred_emails: list[tuple[str, str, str]] | None = None,
     combine: bool = False,
@@ -1065,7 +1065,7 @@ def _apply_late_fees_impl(
     for recipient, ref_num, payer_name, orig_due, fee_cents, new_amt in pending_emails:
         subj = f"[DocketHall] Past-Due Notice & Late Fee — {ref_num}"
         body_txt = f"Hello {payer_name or 'Resident'},\n\nStatement {ref_num} (originally due {orig_due}) is past due. A late fee of ${fee_cents / 100:.2f} has been applied. New total due: {new_amt}."
-        deferred_emails.append((recipient, subj, body_txt))
+        deferred_emails.append((recipient, subj, body_txt))  # type: ignore[union-attr]  # required above with send_emails
         emailed += 1
     if applied > 0:
         record_audit(actor, "bill.apply_late_fees", "municipal_bills", "late_fees", f"Applied late fees to {applied} overdue bill(s)", conn=conn)
@@ -1173,7 +1173,7 @@ def update_billing_automation_settings(body: BillingAutomationIn, user: dict = D
 DELINQUENCY_NOTICE_REPEAT_DAYS = 30
 
 
-def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:
+def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:  # noqa: C901
     """Apply configured automatic late fees and send delinquency notices for overdue bills."""
     from datetime import timedelta
     from ..integrations import send_direct_email

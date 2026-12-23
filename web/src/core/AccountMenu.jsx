@@ -28,6 +28,16 @@ function getInitials(user) {
 
 /**
  * Unified Account Avatar Popover replacing loose header auth links/buttons.
+ *
+ * @param {{
+ *   me?: any,
+ *   onSignIn?: () => void,
+ *   onRegister?: () => void,
+ *   onSignOut?: () => unknown,
+ *   onChangePassword?: () => void,
+ *   onNavigate?: (targetHash: string) => void,
+ *   inWorkspace?: boolean,
+ * }} props
  */
 export default function AccountMenu({
   me,

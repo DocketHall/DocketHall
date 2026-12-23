@@ -426,29 +426,28 @@ def submit_public_foia_request(body: FoiaRequestIn):
     from .sla import get_sla_target_days
     due = (today + timedelta(days=get_sla_target_days("foia_deadline", 10))).isoformat()
     tmp = f"PRR-{yr}-{uuid.uuid4().hex[:8].upper()}"
-    with pool.connection() as conn:
-        with conn.transaction():
-            row = conn.execute(
-                "INSERT INTO public_records_requests "
-                "(request_number, requester_name, requester_email, requester_phone, subject, description, department, due_date) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
-                (tmp, name, body.requester_email.strip(), body.requester_phone.strip(), subj, body.description.strip(), body.department.strip() or "City Clerk", due),
-            ).fetchone()
-            final_num = f"PRR-{yr}-{row[0]:04d}-{secrets.token_hex(6).upper()}"
-            full = conn.execute(
-                sql.SQL("UPDATE public_records_requests SET request_number = %s WHERE id = %s RETURNING {}").format(
-                    sql.SQL(_FOIA_COLS)
-                ),
-                (final_num, row[0]),
-            ).fetchone()
-            from .integrations import send_notification_email
-            send_notification_email(
-                "records_foia",
-                f"[DocketHall] New FOIA Request {full[1]}: {subj}",
-                f"Requester: {name} ({body.requester_email.strip() or 'no email'})\nDue: {due}\n\n{body.description.strip()}",
-                link_path="/app#records-repo/foia",
-                conn=conn,
-            )
+    with pool.connection() as conn, conn.transaction():
+        row = conn.execute(
+            "INSERT INTO public_records_requests "
+            "(request_number, requester_name, requester_email, requester_phone, subject, description, department, due_date) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+            (tmp, name, body.requester_email.strip(), body.requester_phone.strip(), subj, body.description.strip(), body.department.strip() or "City Clerk", due),
+        ).fetchone()
+        final_num = f"PRR-{yr}-{row[0]:04d}-{secrets.token_hex(6).upper()}"
+        full = conn.execute(
+            sql.SQL("UPDATE public_records_requests SET request_number = %s WHERE id = %s RETURNING {}").format(
+                sql.SQL(_FOIA_COLS)
+            ),
+            (final_num, row[0]),
+        ).fetchone()
+        from .integrations import send_notification_email
+        send_notification_email(
+            "records_foia",
+            f"[DocketHall] New FOIA Request {full[1]}: {subj}",
+            f"Requester: {name} ({body.requester_email.strip() or 'no email'})\nDue: {due}\n\n{body.description.strip()}",
+            link_path="/app#records-repo/foia",
+            conn=conn,
+        )
     return {
         "request_number": full[1],
         "subject": full[5],
@@ -522,7 +521,7 @@ async def upload_foia_fulfillment_file(
         ctype = validate_document_upload(orig_name, raw, allowed_exts=ALLOWED_RECORDS_DOCUMENT_EXTS)
         safe_name = _SAFE_FILENAME_RE.sub("_", orig_name).strip("._") or "fulfillment"
         obj_key = tenant_object_key(f"foia/{req_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
-        with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):
+        with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):  # noqa: SIM117
             with pool.connection() as conn, conn.transaction():
                 locked = conn.execute(
                     "SELECT fulfillment_object_key, status FROM public_records_requests WHERE id = %s FOR UPDATE",
@@ -915,7 +914,7 @@ async def upload_record_file(
         safe_name = _SAFE_FILENAME_RE.sub("_", orig_name).strip("._") or "document"
         obj_key = tenant_object_key(f"records/{doc_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
         sha = hashlib.sha256(raw).hexdigest()
-        with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):
+        with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):  # noqa: SIM117
             with pool.connection() as conn, conn.transaction():
                 locked = conn.execute(
                     "SELECT id FROM repository_documents WHERE id = %s FOR SHARE",

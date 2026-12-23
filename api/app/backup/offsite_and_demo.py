@@ -16,7 +16,7 @@
 import logging
 import os
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
@@ -62,7 +62,7 @@ def _load_backup_policy(conn) -> tuple[dict, str]:
     return cfg, secret
 
 
-def _resolve_s3_endpoint_target(raw_endpoint: str, *, require_https: bool = False) -> tuple[str, str | None]:
+def _resolve_s3_endpoint_target(raw_endpoint: str, *, require_https: bool = False) -> tuple[str, str | None]:  # noqa: C901, PLR0912
     s3_ep = (raw_endpoint or "").strip()
     if not s3_ep:
         return "", None
@@ -207,7 +207,7 @@ def get_backup_policy(_: dict = Depends(require_infra_admin)):
         if client.bucket_exists(bucket):
             objs = sorted(
                 client.list_objects(bucket, prefix=full_prefix, recursive=True),
-                key=lambda o: o.last_modified or datetime.min.replace(tzinfo=timezone.utc),
+                key=lambda o: o.last_modified or datetime.min.replace(tzinfo=UTC),
                 reverse=True,
             )
             for o in objs[:25]:
@@ -243,8 +243,8 @@ def download_offsite_snapshot(
         raise HTTPException(status_code=400, detail="Invalid snapshot key")
     try:
         obj = client.get_object(bucket, clean_key)
-    except Exception:
-        raise HTTPException(status_code=404, detail="Snapshot not found")
+    except Exception as exc:
+        raise HTTPException(status_code=404, detail="Snapshot not found") from exc
     filename = _SLUG_RE.sub("_", os.path.basename(clean_key)) or "dockethall_backup.zip"
     record_audit(user["username"], "backup.download_snapshot", "backup", clean_key, f"Downloaded {clean_key}")
 
@@ -333,7 +333,7 @@ def update_backup_policy(
 _SCHEDULED_BACKUP_RE = re.compile(r"dockethall_backup_\d{8}_\d{6}\.zip")
 
 
-def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = False) -> dict:
+def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = False) -> dict:  # noqa: C901, PLR0912, PLR0915
     if is_demo_mode():
         return {"ran": False, "reason": "demo_mode"}
     with pool.connection() as conn:
@@ -344,7 +344,7 @@ def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = F
         try:
             last_dt = datetime.fromisoformat(cfg["last_offsite_backup_at"])
             min_gap = timedelta(days=6, hours=23) if cfg.get("schedule_frequency") == "weekly" else timedelta(hours=23)
-            if datetime.now(timezone.utc) - last_dt < min_gap:
+            if datetime.now(UTC) - last_dt < min_gap:
                 return {"ran": False, "reason": "not_due"}
         except Exception:
             logger.warning("Demo seed step failed", exc_info=True)
@@ -358,7 +358,7 @@ def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = F
         raise HTTPException(status_code=400, detail=err_msg)
 
     tmp_path = ""
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+    stamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
     try:
         tmp_path = _build_backup_zip(include_users=False, exported_by=actor_username)
         problems = _restore_problems(tmp_path)
@@ -402,7 +402,7 @@ def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = F
         if tmp_path and os.path.exists(tmp_path):
             os.unlink(tmp_path)
 
-    now_iso = datetime.now(timezone.utc).isoformat()
+    now_iso = datetime.now(UTC).isoformat()
     with pool.connection() as conn:
         conn.execute("UPDATE agenda_preferences SET last_backup_at = now() WHERE id = 1")
         cur_cfg, cur_secret = _load_backup_policy(conn)
@@ -427,13 +427,13 @@ def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = F
     }
 
 
-def _record_offsite_error(*, conn_or_none=None, actor_username: str = "system", error_msg: str = "") -> None:
+def _record_offsite_error(*, conn_or_none=None, actor_username: str = "system", error_msg: str = "") -> None:  # noqa: ARG001
     try:
         with pool.connection() as conn:
             cur_cfg, cur_secret = _load_backup_policy(conn)
             cur_cfg.pop("has_s3_secret", None)
             cur_cfg["last_offsite_error"] = (error_msg or "Offsite backup failed")[:500]
-            cur_cfg["last_offsite_error_at"] = datetime.now(timezone.utc).isoformat()
+            cur_cfg["last_offsite_error_at"] = datetime.now(UTC).isoformat()
             conn.execute(
                 "INSERT INTO core_integrations (provider, enabled, api_key, config, updated_by, updated_at) "
                 "VALUES ('offsite_backup_policy', %s, %s, %s, %s, now()) "
@@ -513,7 +513,7 @@ def run_retention_policies(actor_username: str = "system", force: bool = False) 
             a_pruned = res.rowcount or 0
 
         cfg.pop("has_s3_secret", None)
-        cfg["last_retention_run_at"] = datetime.now(timezone.utc).isoformat()
+        cfg["last_retention_run_at"] = datetime.now(UTC).isoformat()
         conn.execute(
             "INSERT INTO core_integrations (provider, enabled, api_key, config, updated_by, updated_at) "
             "VALUES ('offsite_backup_policy', %s, %s, %s, %s, now()) "

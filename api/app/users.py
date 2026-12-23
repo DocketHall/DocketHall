@@ -157,7 +157,7 @@ def list_positions(_: dict = Depends(require_admin)):
 
 
 @router.post("", status_code=201)
-def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_reauth), request: Request = None):
+def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_reauth), request: Request = None):  # noqa: C901
     require_not_demo_mode("Creating user accounts")
     clean_email = _validate_optional_email(body.email)
     username = body.username.strip() or clean_email
@@ -223,7 +223,7 @@ def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_r
 
 
 @router.patch("/{user_id}")
-def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_admin_recent_reauth)):
+def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_admin_recent_reauth)):  # noqa: C901, PLR0912
     require_not_demo_mode("Updating user accounts")
     if body.is_active is None and body.role is None and body.email is None and body.first_name is None and body.last_name is None and body.title is None and body.permissions is None:
         raise HTTPException(status_code=400, detail="No fields to update")
@@ -246,9 +246,8 @@ def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_
                 raise HTTPException(status_code=404, detail="User not found")
             if existing[1] == "admin" and body.role is not None:
                 raise HTTPException(status_code=400, detail="Cannot change admin role")
-            if existing[1] == "admin" and body.is_active is False:
-                if not any(r[0] != user_id for r in active_admins):
-                    raise HTTPException(status_code=400, detail="Cannot disable the last active administrator")
+            if existing[1] == "admin" and body.is_active is False and not any(r[0] != user_id for r in active_admins):
+                raise HTTPException(status_code=400, detail="Cannot disable the last active administrator")
 
             new_email = _validate_optional_email(body.email) if body.email is not None else None
             email_changed = False

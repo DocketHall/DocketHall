@@ -4,7 +4,7 @@
 """Structured JSON logging, readiness checks, and rate-limited error alerting."""
 
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 import json
 import logging
 import os
@@ -24,7 +24,7 @@ class JsonLogFormatter(logging.Formatter):
 
     def format(self, record: logging.LogRecord) -> str:
         payload = {
-            "ts": datetime.now(timezone.utc).isoformat(),
+            "ts": datetime.now(UTC).isoformat(),
             "level": record.levelname,
             "logger": record.name,
             "message": record.getMessage(),
@@ -52,7 +52,7 @@ def configure_structured_logging() -> None:
         root.addHandler(handler)
 
 
-def send_error_alert(exc_type: str, message: str, path: str = "", request_id: str = "") -> None:
+def send_error_alert(exc_type: str, message: str, path: str = "", request_id: str = "") -> None:  # noqa: ARG001
     """Send a rate-limited webhook alert on unhandled 500 errors if ERROR_ALERT_WEBHOOK_URL is set."""
     webhook_url = (os.environ.get("ERROR_ALERT_WEBHOOK_URL") or "").strip()
     is_prod = (
@@ -81,7 +81,7 @@ def send_error_alert(exc_type: str, message: str, path: str = "", request_id: st
 
     body = json.dumps({
         "service": "dockethall-api",
-        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "timestamp": datetime.now(UTC).isoformat(),
         "request_id": request_id,
         "path": path,
         "error_type": exc_type,

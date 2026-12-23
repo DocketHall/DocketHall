@@ -85,7 +85,7 @@ def read_record_file_tool(args: dict, user: dict) -> tuple[dict, None]:
     return _read_record_file_from_storage(fid, frow[0], frow[1] or "", frow[2])
 
 
-def execute_search_records_tool(conn, name: str, args: dict, user: dict, username: str) -> tuple[dict, dict | None] | None:
+def execute_search_records_tool(conn, name: str, args: dict, user: dict, username: str) -> tuple[dict, dict | None] | None:  # noqa: C901, PLR0912, PLR0915
     if name == "search_records":
         q = str(args.get("query") or "").strip()
         terms = _extract_search_terms(q)

@@ -24,7 +24,7 @@ import secrets
 import tempfile
 import time
 import zipfile
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, UTC
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
@@ -361,7 +361,7 @@ def _slug(text: str) -> str:
     return _SLUG_RE.sub("_", (text or "").strip()).strip("._") or "untitled"
 
 
-def _render_agenda_md(agenda: dict, items: list[dict], docs_by_item: dict[int, list[dict]], logs: list[dict]) -> str:
+def _render_agenda_md(agenda: dict, items: list[dict], docs_by_item: dict[int, list[dict]], logs: list[dict]) -> str:  # noqa: C901, PLR0912
     lines = [
         f"# {agenda['title']}",
         "",
@@ -427,12 +427,12 @@ def _load_backup_status(conn) -> dict:
     ).fetchone()
     days = int(row[0]) if row and row[0] is not None else 0
     last_at = row[1] if row else None
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     days_since = None
     overdue = False
     if last_at is not None:
         if last_at.tzinfo is None:
-            last_at = last_at.replace(tzinfo=timezone.utc)
+            last_at = last_at.replace(tzinfo=UTC)
         days_since = max(0, int((now - last_at).total_seconds() // 86400))
     if days > 0:
         overdue = last_at is None or (now - last_at) >= timedelta(days=days)
@@ -521,10 +521,9 @@ def _sanitize_export_row(tname: str, row: dict) -> dict:
     return row
 
 
-def _build_backup_zip(include_users: bool, exported_by: str) -> str:
-    tmp = tempfile.NamedTemporaryFile(delete=False, prefix=_SPOOL_PREFIX, suffix=".zip", dir=_spool_dir())
-    tmp_path = tmp.name
-    tmp.close()
+def _build_backup_zip(include_users: bool, exported_by: str) -> str:  # noqa: C901, PLR0912, PLR0915
+    with tempfile.NamedTemporaryFile(delete=False, prefix=_SPOOL_PREFIX, suffix=".zip", dir=_spool_dir()) as tmp:
+        tmp_path = tmp.name
 
     file_checksums: dict[str, str] = {}
     table_checksums: dict[str, str] = {}
@@ -714,7 +713,7 @@ def _build_backup_zip(include_users: bool, exported_by: str) -> str:
             # 5. Manifest & README
             manifest = {
                 "format": BACKUP_FORMAT,
-                "exported_at": datetime.now(timezone.utc).isoformat(),
+                "exported_at": datetime.now(UTC).isoformat(),
                 "exported_by": exported_by,
                 "includes_users": include_users,
                 # Lets a restore without users give each record back to the right account.
@@ -810,7 +809,7 @@ def export_archive(
         _record_backup_warning(conn, _restore_problems(tmp_path))
     record_audit(user["username"], "backup.exported", "backup", "archive", "Exported full backup archive")
 
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+    stamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
     return FileResponse(
         tmp_path,
         media_type="application/zip",
@@ -848,7 +847,7 @@ def _sha256_zip_member(zf: zipfile.ZipFile, arc_path: str, max_bytes: int = MAX_
     return h.hexdigest(), read_total
 
 
-def _has_unsafe_imported_url(tname: str, row: dict) -> bool:
+def _has_unsafe_imported_url(tname: str, row: dict) -> bool:  # noqa: C901, PLR0912
     """Return True if an imported webhook or integration row contains an unvalidated or private/loopback URL."""
     from ..external_search import validate_public_url
 
@@ -918,22 +917,22 @@ def _map_archived_user_ids(manifest: dict, current_users: list[tuple]) -> dict[i
     except ValueError:
         return {}
     if exported_at.tzinfo is None:
-        exported_at = exported_at.replace(tzinfo=timezone.utc)
+        exported_at = exported_at.replace(tzinfo=UTC)
     return {u[0]: u[0] for u in current_users if u[2] and u[2] <= exported_at}
 
 
 @router.post("/import")
-async def import_archive(
+async def import_archive(  # noqa: C901, PLR0915
     file: UploadFile = File(...),
     user: dict = Depends(require_infra_admin),
     _reauth: dict = Depends(require_recent_reauth),
 ):
     """Reconstruct DocketHall database and stored files from a backup .zip archive."""
     require_not_demo_mode("Backup import")
-    tmp = tempfile.NamedTemporaryFile(delete=False, prefix=_SPOOL_PREFIX, suffix=".zip", dir=_spool_dir())
+    tmp = tempfile.NamedTemporaryFile(delete=False, prefix=_SPOOL_PREFIX, suffix=".zip", dir=_spool_dir())  # noqa: SIM115
     tmp_path = tmp.name
 
-    def _restore_archive_sync() -> dict:
+    def _restore_archive_sync() -> dict:  # noqa: C901, PLR0912, PLR0915
         """Validate backup ZIP, restore database tables, and upload restored files to object storage."""
         if not zipfile.is_zipfile(tmp_path):
             raise HTTPException(status_code=400, detail="Uploaded file is not a valid .zip archive")
@@ -1075,9 +1074,9 @@ async def import_archive(
                                 except ValueError as exc:
                                     raise HTTPException(status_code=400, detail=str(exc)) from exc
                             if tname in ("outbound_webhooks", "core_integrations") and c == "enabled":
-                                if _has_unsafe_imported_url(tname, row):
+                                if _has_unsafe_imported_url(tname, row):  # noqa: SIM114
                                     v = False
-                                elif tname == "outbound_webhooks" and not str(row.get("secret") or "").strip():
+                                elif tname == "outbound_webhooks" and not str(row.get("secret") or "").strip():  # noqa: SIM114
                                     v = False
                                 elif tname == "core_integrations" and not str(row.get("api_key") or "").strip() and row.get("provider") not in ("offsite_backup_policy",):
                                     v = False

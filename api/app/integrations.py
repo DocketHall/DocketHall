@@ -67,40 +67,39 @@ ALTER TABLE core_integrations ADD COLUMN IF NOT EXISTS config JSONB NOT NULL DEF
 def bootstrap() -> None:
     from .webhooks import WEBHOOK_SCHEMA
 
-    with pool.connection() as conn:
-        with conn.transaction():
-            from .locks import AdvisoryLock
-            conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.INTEGRATIONS_SCHEMA,))
-            conn.execute(SCHEMA)
-            conn.execute(WEBHOOK_SCHEMA)
-            from .auth import _read_env_or_file
+    with pool.connection() as conn, conn.transaction():
+        from .locks import AdvisoryLock
+        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.INTEGRATIONS_SCHEMA,))
+        conn.execute(SCHEMA)
+        conn.execute(WEBHOOK_SCHEMA)
+        from .auth import _read_env_or_file
 
-            smtp_email = os.environ.get("SMTP_SENDER_EMAIL", "").strip()
-            smtp_pass = _read_env_or_file("SMTP_PASSWORD")
-            smtp_user = os.environ.get("SMTP_USERNAME", "").strip()
-            if smtp_email and smtp_pass:
-                smtp_host = os.environ.get("SMTP_HOST", "smtp.gmail.com").strip() or "smtp.gmail.com"
-                try:
-                    smtp_port = int(os.environ.get("SMTP_PORT", "587"))
-                except ValueError:
-                    smtp_port = 587
-                cfg_seed: dict = {"smtp_host": smtp_host, "smtp_port": smtp_port}
-                if smtp_user:
-                    cfg_seed["smtp_username"] = smtp_user
-                conflict_clause = (
-                    "ON CONFLICT (provider) DO UPDATE SET enabled = TRUE, api_key = EXCLUDED.api_key, "
-                    "project_id = EXCLUDED.project_id, config = EXCLUDED.config, "
-                    "last_status = 'Managed by environment', updated_by = 'system', updated_at = now()"
-                    if is_managed_hosting()
-                    else "ON CONFLICT (provider) DO NOTHING"
-                )
-                conn.execute(
-                    "INSERT INTO core_integrations "
-                    "(provider, enabled, api_key, project_id, config, last_status, updated_by, updated_at) "
-                    "VALUES ('gmail_smtp', TRUE, %s, %s, %s, 'Seeded from environment', 'system', now()) "
-                    + conflict_clause,
-                    (encrypt_secret(smtp_pass), smtp_email, Jsonb(cfg_seed)),
-                )
+        smtp_email = os.environ.get("SMTP_SENDER_EMAIL", "").strip()
+        smtp_pass = _read_env_or_file("SMTP_PASSWORD")
+        smtp_user = os.environ.get("SMTP_USERNAME", "").strip()
+        if smtp_email and smtp_pass:
+            smtp_host = os.environ.get("SMTP_HOST", "smtp.gmail.com").strip() or "smtp.gmail.com"
+            try:
+                smtp_port = int(os.environ.get("SMTP_PORT", "587"))
+            except ValueError:
+                smtp_port = 587
+            cfg_seed: dict = {"smtp_host": smtp_host, "smtp_port": smtp_port}
+            if smtp_user:
+                cfg_seed["smtp_username"] = smtp_user
+            conflict_clause = (
+                "ON CONFLICT (provider) DO UPDATE SET enabled = TRUE, api_key = EXCLUDED.api_key, "
+                "project_id = EXCLUDED.project_id, config = EXCLUDED.config, "
+                "last_status = 'Managed by environment', updated_by = 'system', updated_at = now()"
+                if is_managed_hosting()
+                else "ON CONFLICT (provider) DO NOTHING"
+            )
+            conn.execute(
+                "INSERT INTO core_integrations "
+                "(provider, enabled, api_key, project_id, config, last_status, updated_by, updated_at) "
+                "VALUES ('gmail_smtp', TRUE, %s, %s, %s, 'Seeded from environment', 'system', now()) "
+                + conflict_clause,
+                (encrypt_secret(smtp_pass), smtp_email, Jsonb(cfg_seed)),
+            )
 
 
 def _mask_key(key: str) -> str:
@@ -123,7 +122,7 @@ def get_google_cloud_api_key() -> str | None:
     return decrypt_secret(row[0].strip())
 
 
-def _validate_google_api_key(api_key: str) -> tuple[bool, str]:
+def _validate_google_api_key(api_key: str) -> tuple[bool, str]:  # noqa: C901
     """Validate a Google Cloud API key by calling Google's Discovery API."""
     from .auth import is_demo_mode
     if is_demo_mode():
@@ -419,7 +418,7 @@ def _load_email_state(conn) -> dict:
     }
 
 
-def _resolve_smtp_target(raw_host: str, *, resolve_dns: bool = True) -> tuple[str, str | None]:
+def _resolve_smtp_target(raw_host: str, *, resolve_dns: bool = True) -> tuple[str, str | None]:  # noqa: C901, PLR0912
     import ipaddress
     import socket
 
@@ -496,7 +495,7 @@ class _PinnedSMTP(smtplib.SMTP):
         self._pinned_ip = pinned_ip
         super().__init__(host=host, port=port, timeout=timeout)
 
-    def _get_socket(self, host, port, timeout):
+    def _get_socket(self, host, port, timeout):  # noqa: ARG002
         import socket
         return socket.create_connection((self._pinned_ip, port), timeout, self.source_address)
 
@@ -508,7 +507,7 @@ class _PinnedSMTP_SSL(smtplib.SMTP_SSL):
         self._pinned_ip = pinned_ip
         super().__init__(host=host, port=port, timeout=timeout, context=context)
 
-    def _get_socket(self, host, port, timeout):
+    def _get_socket(self, host, port, timeout):  # noqa: ARG002
         import socket
         new_socket = socket.create_connection((self._pinned_ip, port), timeout, self.source_address)
         return self.context.wrap_socket(new_socket, server_hostname=self._host)
@@ -628,7 +627,7 @@ def _is_allowed_host(netloc: str) -> bool:
     return False
 
 
-def get_app_base_url(request: Request | None = None, *, require_configured: bool = True) -> str:
+def get_app_base_url(request: Request | None = None, *, require_configured: bool = True) -> str:  # noqa: C901, PLR0912
     """Resolve the public base URL for links in notification emails."""
     from .tenancy import get_current_tenant_slug, is_multi_tenant, resolve_tenant_base_url
 
@@ -968,7 +967,7 @@ def test_email_config(body: EmailTestIn, admin: dict = Depends(require_infra_adm
             f"SMTP test succeeded (recipients={len(recipients)})",
         )
         return {"ok": True, "message": msg, "config": state}
-    except Exception:
+    except Exception as exc:
         logger.warning("SMTP test email failed", exc_info=True)
         err_msg = "SMTP test failed"
         with pool.connection() as conn:
@@ -984,7 +983,7 @@ def test_email_config(body: EmailTestIn, admin: dict = Depends(require_infra_adm
             "gmail_smtp",
             f"SMTP test failed (recipients={len(recipients)})",
         )
-        raise HTTPException(status_code=400, detail="SMTP test failed. Check server logs or SMTP settings.")
+        raise HTTPException(status_code=400, detail="SMTP test failed. Check server logs or SMTP settings.") from exc
 
 
 @router.delete("/email")
@@ -1092,7 +1091,7 @@ def get_print_mail_config(user: dict = Depends(require_admin)):
 
 
 @router.put("/print-mail")
-def update_print_mail_config(
+def update_print_mail_config(  # noqa: C901, PLR0912, PLR0915
     body: PrintMailConfigIn,
     admin: dict = Depends(require_infra_admin),
     _reauth: dict = Depends(require_recent_reauth),
@@ -1137,7 +1136,7 @@ def update_print_mail_config(
             try:
                 raw_api_url = validate_public_url(raw_api_url, resolve_dns=True)
             except ValueError as exc:
-                raise HTTPException(status_code=400, detail=str(exc))
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
         cur_cfg["api_url"] = raw_api_url or _PRINT_VENDOR_DEFAULT_URLS.get(active_vendor, "https://api.lob.com/v1/letters")
     elif active_vendor in _VENDOR_ALLOWED_HOSTS and cur_cfg.get("api_url"):
         parsed_cur = urlparse(str(cur_cfg["api_url"]).strip())
@@ -1287,49 +1286,48 @@ def update_module_notifications(
             "gavel_enabled": bool(rule.gavel_enabled),
         }
     all_uids = sorted({uid for r in validated_rules.values() for uid in r["user_ids"]})
-    with pool.connection() as conn:
-        with conn.transaction():
-            saved = load_notification_routing(conn)
-            already_saved = {
-                uid for k, r in saved.items() if k.startswith(prefix) and isinstance(r, dict)
-                for uid in (r.get("user_ids") or [])
-            }
-            if all_uids:
-                valid_rows = conn.execute(
-                    "SELECT id FROM users WHERE id = ANY(%s) AND is_active = TRUE AND role NOT IN ('applicant', 'read_only')",
-                    (all_uids,),
-                ).fetchall()
-                valid_uids = {r[0] for r in valid_rows}
-                # Someone selected earlier may since have been disabled: drop them quietly.
-                if set(all_uids) - valid_uids - already_saved:
-                    raise HTTPException(
-                        status_code=400,
-                        detail="Notification recipients must be active staff or administrator accounts",
-                    )
-                for r in validated_rules.values():
-                    r["user_ids"] = [uid for uid in r["user_ids"] if uid in valid_uids]
-            conn.execute(
-                "INSERT INTO core_integrations (provider, enabled, config, updated_by, updated_at) "
-                "VALUES ('email_routing', TRUE, '{}'::jsonb, %s, now()) "
-                "ON CONFLICT (provider) DO NOTHING",
-                (user["username"],),
-            )
-            row = conn.execute(
-                "SELECT config FROM core_integrations WHERE provider = 'email_routing' FOR UPDATE"
-            ).fetchone()
-            all_rules = dict(row[0]) if (row and isinstance(row[0], dict)) else {}
-            for k in list(all_rules.keys()):
-                if k.startswith(prefix):
-                    del all_rules[k]
-            all_rules.update(validated_rules)
-            conn.execute(
-                """
-                UPDATE core_integrations
-                SET config = %s, updated_by = %s, updated_at = now()
-                WHERE provider = 'email_routing'
-                """,
-                (Jsonb(all_rules), user["username"]),
-            )
+    with pool.connection() as conn, conn.transaction():
+        saved = load_notification_routing(conn)
+        already_saved = {
+            uid for k, r in saved.items() if k.startswith(prefix) and isinstance(r, dict)
+            for uid in (r.get("user_ids") or [])
+        }
+        if all_uids:
+            valid_rows = conn.execute(
+                "SELECT id FROM users WHERE id = ANY(%s) AND is_active = TRUE AND role NOT IN ('applicant', 'read_only')",
+                (all_uids,),
+            ).fetchall()
+            valid_uids = {r[0] for r in valid_rows}
+            # Someone selected earlier may since have been disabled: drop them quietly.
+            if set(all_uids) - valid_uids - already_saved:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Notification recipients must be active staff or administrator accounts",
+                )
+            for r in validated_rules.values():
+                r["user_ids"] = [uid for uid in r["user_ids"] if uid in valid_uids]
+        conn.execute(
+            "INSERT INTO core_integrations (provider, enabled, config, updated_by, updated_at) "
+            "VALUES ('email_routing', TRUE, '{}'::jsonb, %s, now()) "
+            "ON CONFLICT (provider) DO NOTHING",
+            (user["username"],),
+        )
+        row = conn.execute(
+            "SELECT config FROM core_integrations WHERE provider = 'email_routing' FOR UPDATE"
+        ).fetchone()
+        all_rules = dict(row[0]) if (row and isinstance(row[0], dict)) else {}
+        for k in list(all_rules.keys()):
+            if k.startswith(prefix):
+                del all_rules[k]
+        all_rules.update(validated_rules)
+        conn.execute(
+            """
+            UPDATE core_integrations
+            SET config = %s, updated_by = %s, updated_at = now()
+            WHERE provider = 'email_routing'
+            """,
+            (Jsonb(all_rules), user["username"]),
+        )
     record_audit(
         user["username"],
         "integrations.notifications_updated",

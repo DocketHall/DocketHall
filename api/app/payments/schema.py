@@ -252,7 +252,7 @@ def _stripe_request(
     method: str, path: str, secret_key: str, form_data: dict | None = None, idempotency_key: str = ""
 ) -> dict:
     url = f"https://api.stripe.com{path}"
-    auth_b64 = base64.b64encode(f"{secret_key}:".encode("utf-8")).decode("ascii")
+    auth_b64 = base64.b64encode(f"{secret_key}:".encode()).decode("ascii")
     headers = {
         "Authorization": f"Basic {auth_b64}",
         "User-Agent": "DocketHall-Payments",
@@ -277,9 +277,9 @@ def _stripe_request(
         except Exception:
             err_msg = raw
         logger.warning("Stripe API HTTP %s: %s", e.code, str(err_msg)[:240])
-        raise HTTPException(status_code=400, detail="Payment provider rejected the request")
-    except Exception:
+        raise HTTPException(status_code=400, detail="Payment provider rejected the request") from e
+    except Exception as exc:
         logger.warning("Stripe API request failed", exc_info=True)
-        raise HTTPException(status_code=502, detail="Could not reach Stripe")
+        raise HTTPException(status_code=502, detail="Could not reach Stripe") from exc
 
 

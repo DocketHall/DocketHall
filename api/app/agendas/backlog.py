@@ -130,7 +130,7 @@ def list_backlog(_: dict = Depends(get_staff_user)):
 
 
 @router.get("/backlog/for-agenda/{agenda_id}")
-def backlog_for_agenda(agenda_id: int, _: dict = Depends(get_staff_user)):
+def backlog_for_agenda(agenda_id: int, _: dict = Depends(get_staff_user)):  # noqa: C901
     with pool.connection() as conn:
         ag = conn.execute(
             "SELECT id, body, meeting_date FROM agendas WHERE id = %s",
@@ -178,9 +178,8 @@ def backlog_for_agenda(agenda_id: int, _: dict = Depends(get_staff_user)):
                 rm = it["recurrence_month"]
                 if rm and ag[2] and ag_date.month == rm and is_first_in_month:
                     matching.append(it)
-            elif it["target_date"]:
-                if date.fromisoformat(it["target_date"]) <= ag_date:
-                    matching.append(it)
+            elif it["target_date"] and date.fromisoformat(it["target_date"]) <= ag_date:
+                matching.append(it)
         return matching
 
 
@@ -379,7 +378,7 @@ async def upload_backlog_document(
                 )
 
         object_key = tenant_object_key(f"backlog/{item_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
-        with staged_object(
+        with staged_object(  # noqa: SIM117
             _storage(),
             _bucket(),
             object_key,
@@ -453,8 +452,8 @@ def download_backlog_document(doc_id: int, _: dict = Depends(get_staff_user)):
     filename, content_type, object_key = row
     try:
         obj = _storage().get_object(_bucket(), object_key)
-    except Exception:
-        raise HTTPException(status_code=404, detail="Document file not found")
+    except Exception as exc:
+        raise HTTPException(status_code=404, detail="Document file not found") from exc
     from ..storage import safe_inline_media_type
 
     head = obj.read(4096)
@@ -469,8 +468,7 @@ def download_backlog_document(doc_id: int, _: dict = Depends(get_staff_user)):
         try:
             if head:
                 yield head
-            for chunk in obj.stream(65536):
-                yield chunk
+            yield from obj.stream(65536)
         finally:
             obj.close()
             obj.release_conn()
@@ -513,8 +511,8 @@ def view_backlog_document_as_pdf(doc_id: int, _: dict = Depends(get_staff_user))
             obj.release_conn()
     except HTTPException:
         raise
-    except Exception:
-        raise HTTPException(status_code=404, detail="Document file not found")
+    except Exception as exc:
+        raise HTTPException(status_code=404, detail="Document file not found") from exc
     pdf_bytes = render_single_document_pdf(target_item, target_doc, raw)
     raw_base = os.path.splitext(os.path.basename(target_doc["filename"] or "document"))[0]
     base = _SAFE_NAME_RE.sub("_", raw_base).strip("._") or "document"

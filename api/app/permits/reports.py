@@ -64,7 +64,7 @@ def _parse_money_dollars(raw: str) -> float:
         return 0.0
 
 
-def _build_operational_report(conn, *, include_code_enforcement: bool | None = None) -> dict:
+def _build_operational_report(conn, *, include_code_enforcement: bool | None = None) -> dict:  # noqa: C901, PLR0912, PLR0915
     p_rows = conn.execute(
         "SELECT id, status, permit_type_name, estimated_value, created_at, issued_at, planning_data "
         "FROM permits ORDER BY id ASC"
@@ -313,7 +313,7 @@ def _load_ledger_config(conn) -> dict:
         return dict(DEFAULT_LEDGER_CONFIG)
 
 
-def _build_doli_report(conn, year: int, quarter: int | None = None) -> dict:
+def _build_doli_report(conn, year: int, quarter: int | None = None) -> dict:  # noqa: C901, PLR0912, PLR0915
     cfg = _load_ledger_config(conn)
     tz = city_timezone(conn)
     q = quarter if quarter in (1, 2, 3, 4) else None
@@ -321,10 +321,7 @@ def _build_doli_report(conn, year: int, quarter: int | None = None) -> dict:
         start_month = (q - 1) * 3 + 1
         end_month = start_month + 3
         start_date = datetime(year, start_month, 1, tzinfo=tz)
-        if end_month > 12:
-            end_date = datetime(year + 1, 1, 1, tzinfo=tz)
-        else:
-            end_date = datetime(year, end_month, 1, tzinfo=tz)
+        end_date = datetime(year + 1, 1, 1, tzinfo=tz) if end_month > 12 else datetime(year, end_month, 1, tzinfo=tz)
         period_label = f"{year} Q{q}"
     else:
         start_date = datetime(year, 1, 1, tzinfo=tz)
@@ -520,7 +517,7 @@ def update_doli_report_config(
 
 
 @router.get("/reports/doli.csv")
-def export_doli_report_csv(
+def export_doli_report_csv(  # noqa: C901, PLR0912, PLR0915
     year: int | None = Query(default=None, ge=2000, le=2100),
     quarter: int | None = Query(default=None, ge=0, le=4),
     _: dict = Depends(require_permission("permits.manage")),
@@ -624,7 +621,7 @@ def export_doli_report_csv(
 
 
 @router.get("/reports/doli.pdf")
-def export_doli_report_pdf(
+def export_doli_report_pdf(  # noqa: C901, PLR0912, PLR0915
     year: int | None = Query(default=None, ge=2000, le=2100),
     quarter: int | None = Query(default=None, ge=0, le=4),
     _: dict = Depends(require_permission("permits.manage")),
@@ -741,7 +738,7 @@ def _parse_optional_date(raw: str) -> date | None:
     try:
         return date.fromisoformat(s)
     except ValueError:
-        raise HTTPException(status_code=400, detail=f"Invalid date '{s}' (expected YYYY-MM-DD)")
+        raise HTTPException(status_code=400, detail=f"Invalid date '{s}' (expected YYYY-MM-DD)") from None
 
 
 def _get_city_title(conn) -> str:
@@ -904,7 +901,7 @@ def export_assessor_report_csv(
     )
 
 
-def _render_landscape_table_pdf(title: str, subtitle: str, headers: list[str], data_rows: list[list[str]], col_widths: list[int]) -> bytes:
+def _render_landscape_table_pdf(title: str, subtitle: str, headers: list[str], data_rows: list[list[str]], col_widths: list[int]) -> bytes:  # noqa: ARG001
     from ..pdf_ua import data_table_html, esc, render_pdf_ua
 
     rows = data_rows if data_rows else [["No matching permits."] + [""] * (len(headers) - 1)]
@@ -975,7 +972,7 @@ def export_assessor_report_pdf(
     )
 
 
-def _build_inspector_rows(
+def _build_inspector_rows(  # noqa: C901
     conn,
     inspector: str,
     status: str,

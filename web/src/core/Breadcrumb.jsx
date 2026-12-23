@@ -20,7 +20,11 @@ import React from 'react';
 /**
  * Accessible breadcrumb navigation using the shared .page-breadcrumb styling.
  *
- * @param {{ items: Array<{ label: string, href?: string, onClick?: Function }> }} props
+ * @param {{
+ *   items?: Array<{ label: import('react').ReactNode, href?: string, onClick?: import('react').MouseEventHandler, text?: boolean }>,
+ *   className?: string,
+ *   style?: import('react').CSSProperties,
+ * }} props
  */
 export default function Breadcrumb({ items = [], className = '', style }) {
   if (!items.length) return null;

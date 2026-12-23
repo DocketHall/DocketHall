@@ -40,7 +40,9 @@ export function guideSections(body) {
 }
 
 const textOf = (children) => React.Children.toArray(children)
-  .map((child) => (React.isValidElement(child) ? textOf(child.props.children) : String(child)))
+  .map((child) => (React.isValidElement(child)
+    ? textOf(/** @type {import('react').ReactElement<{ children?: unknown }>} */ (child).props.children)
+    : String(child)))
   .join('');
 
 /** Markdown headings start one level down: the page and the guide title take the first two. */

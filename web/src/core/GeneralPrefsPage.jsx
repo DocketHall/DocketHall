@@ -47,6 +47,7 @@ const TEXT_KEYS = [
 
 const themeOf = (form) => Object.fromEntries(THEME_KEYS.map((k) => [k, form[k] || DEFAULT_THEME[k]]));
 
+/** @returns {Record<string, any>} the saved fields, by their API names */
 function formFromBranding(b) {
   return {
     ...Object.fromEntries(TEXT_KEYS.map((k) => [k, b?.[k] || ''])),

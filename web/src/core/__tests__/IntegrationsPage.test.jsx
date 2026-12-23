@@ -253,7 +253,8 @@ describe('outgoing email', () => {
     expect(screen.getByRole('button', { name: 'Send Test Email' })).toHaveAttribute('aria-disabled', 'true');
     type('Test Email Recipient', ' pat@oakridge.example ');
     press('Send Test Email');
-    expect(await screen.findByRole('status')).toHaveTextContent('Test email sent to pat@oakridge.example.');
+    // The status first says the email is being sent, so wait for the answer.
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Test email sent to pat@oakridge.example.'));
     expect(sentBody('POST', '/api/integrations/email/test')).toEqual({ to_email: 'pat@oakridge.example' });
     expect(screen.getAllByText(/Test email sent/)).toHaveLength(2);
 

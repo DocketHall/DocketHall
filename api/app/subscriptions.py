@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Public citizen email subscriptions and alerts across enabled public modules."""
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 import hashlib
 import logging
 import os
@@ -238,7 +238,7 @@ def list_public_topics():
 
 
 @router.post("/subscribe")
-def subscribe(body: SubscribeIn, request: Request):
+def subscribe(body: SubscribeIn, request: Request):  # noqa: C901
     try:
         email = validate_optional_email(body.email).lower()
     except ValueError as exc:
@@ -275,7 +275,7 @@ def subscribe(body: SubscribeIn, request: Request):
         pending = [sub for sub in subs if not sub[3]]
         lines = []
         tokens = []
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         if pending:
             confirm_token = secrets.token_urlsafe(32)
             tokens = [(_hash_token(confirm_token), sub[0], now + timedelta(hours=_CONFIRM_LINK_HOURS)) for sub in pending]
@@ -485,7 +485,7 @@ _TOPIC_BULLETIN_POLICY: dict[str, tuple[str | None, tuple[str, ...]]] = {
 
 
 @router.post("/bulletin")
-def send_email_bulletin(
+def send_email_bulletin(  # noqa: C901, PLR0912
     body: BulletinIn,
     request: Request,
     user: dict = Depends(

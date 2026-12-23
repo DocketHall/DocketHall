@@ -12,5 +12,6 @@
     "skipLibCheck": true,
     "types": ["vite/client"]
   },
-  "include": ["src/core/api.js", "src/core/types.js", "src/core/theme.js", "src/core/useUrlTab.js", "src/core/a11y.js"]
+  "include": ["src/core/**/*.js", "src/core/**/*.jsx"],
+  "exclude": ["src/core/__tests__", "src/core/**/*.test.*"]
 }

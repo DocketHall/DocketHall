@@ -33,6 +33,9 @@ if [ "$pg_ready" -ne 1 ]; then
   exit 1
 fi
 
+# Test processes, each with its own database. PYTEST_WORKERS=0 runs everything in one process.
+WORKERS="${PYTEST_WORKERS:-4}"
+
 docker build -q -t civicdesk-api-test:latest --target dev api >/dev/null
 
 docker run --rm --user root --network "$NET_NAME" \
@@ -44,4 +47,4 @@ docker run --rm --user root --network "$NET_NAME" \
   -e POSTGRES_USER=civicdesk \
   -e POSTGRES_PASSWORD=testpassword \
   civicdesk-api-test:latest \
-  pytest --tb=short "$@"
+  pytest --tb=short -n "$WORKERS" "$@"

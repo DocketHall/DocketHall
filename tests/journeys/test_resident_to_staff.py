@@ -173,7 +173,7 @@ def test_utility_print_mail_api_batch_and_webhook(admin_client, anon_client, mon
     )
     assert wh_unauth.status_code == 401
     ts = str(int(time.time()))
-    sig = hmac.new(b"test-mail-webhook-secret", f"{ts}.".encode("utf-8") + wh_payload, hashlib.sha256).hexdigest()
+    sig = hmac.new(b"test-mail-webhook-secret", f"{ts}.".encode() + wh_payload, hashlib.sha256).hexdigest()
     wh = anon_client.post(
         "/api/utilities/mail-webhook",
         content=wh_payload,
@@ -376,7 +376,7 @@ def test_cross_user_isolation_and_rbac_boundaries(admin_client, applicant_client
 
 
 @pytest.mark.usefixtures("sample_city")
-def test_permit_full_lifecycle_resident_to_co(admin_client, applicant_client, anon_client):
+def test_permit_full_lifecycle_resident_to_co(admin_client, applicant_client, anon_client):  # noqa: PLR0915
     """Resident submits permit -> staff reviews, approves, issues -> inspections -> final & CO PDF."""
     catalog = admin_client.get("/api/permits/catalog").json()
     assert catalog.get("types"), "Expected seeded permit types"

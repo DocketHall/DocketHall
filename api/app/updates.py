@@ -14,7 +14,8 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """System version check and host-assisted upgrade trigger endpoints."""
-from datetime import datetime, timezone
+from datetime import datetime, UTC
+import contextlib
 import json
 import logging
 import os
@@ -168,7 +169,7 @@ def trigger_system_upgrade(
     if cur_status.get("state") in ("queued", "running"):
         raise HTTPException(status_code=409, detail="An upgrade is already in progress.")
 
-    now_iso = datetime.now(timezone.utc).isoformat()
+    now_iso = datetime.now(UTC).isoformat()
     req_payload = {
         "requested_by": user.get("username", "admin"),
         "requested_at": now_iso,
@@ -199,16 +200,12 @@ def trigger_system_upgrade(
         try:
             os.link(req_tmp, req_path)
         except FileExistsError:
-            raise HTTPException(status_code=409, detail="An upgrade is already in progress.")
+            raise HTTPException(status_code=409, detail="An upgrade is already in progress.") from None
     finally:
         for tmp in (status_tmp, req_tmp):
             if os.path.lexists(tmp):
-                try:
+                with contextlib.suppress(OSError):
                     os.unlink(tmp)
-                except OSError:
-                    pass
-    try:
+    with contextlib.suppress(Exception):
         record_audit(user.get("username", "admin"), "system.upgrade_requested", "system", "upgrade", "Requested in-app DocketHall upgrade")
-    except Exception:
-        pass
     return {"queued": True, "upgrade_status": status_payload}

@@ -128,7 +128,7 @@ def _send_review_request_email(
 
 
 @router.post("/{permit_id}/send-for-review")
-def send_permit_for_review(
+def send_permit_for_review(  # noqa: C901, PLR0912
     permit_id: int,
     body: SendForReviewIn,
     request: Request,
@@ -337,7 +337,7 @@ def add_workflow_step(
 
 
 @router.patch("/{permit_id}/workflow/{step_id}")
-def update_workflow_step(
+def update_workflow_step(  # noqa: C901, PLR0912, PLR0915
     permit_id: int,
     step_id: int,
     body: WorkflowStepPatch,

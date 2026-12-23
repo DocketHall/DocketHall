@@ -27,7 +27,7 @@ const KINDS = { email: 'Email', sms: 'Text message', webhook: 'Webhook' };
 export default function UnsentMessagesCard() {
   const showToast = useToast();
   const heading = useRef(null);
-  const [data, setData] = useState({});
+  const [data, setData] = useState(/** @type {{ messages?: any[], waiting?: number, [key: string]: any }} */ ({}));
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [retrying, setRetrying] = useState(null);
