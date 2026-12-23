@@ -21,12 +21,12 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 
 from ..audit import record_audit
-from ..agendas.queries import add_backlog_item
 from ..auth.roles import has_permission
 from ..auth.sessions import require_permission
 from ..civic_time import city_today
 from ..db import pool
-from ..registry import is_module_enabled
+from ..offers import AgendaBacklog, BacklogItem
+from ..registry import find_offer
 from .loading import get_permit_or_404
 from ..pdf.ua import data_table_html, esc, render_pdf_ua
 
@@ -100,7 +100,8 @@ def push_permit_to_agenda_backlog(
     user: dict = Depends(require_permission("permits.manage")),
 ):
     """Create a Council/Commission Agenda Backlog item for a Planning & Zoning hearing."""
-    if not is_module_enabled("agendas"):
+    backlog = find_offer(AgendaBacklog)
+    if not backlog:
         raise HTTPException(status_code=404, detail='Module "agendas" is disabled')
     if not has_permission(user, "agendas.manage"):
         raise HTTPException(status_code=403, detail="Insufficient permissions: agendas.manage required")
@@ -119,13 +120,13 @@ def push_permit_to_agenda_backlog(
         target_date = pd.get("council_hearing_date") or pd.get("public_hearing_date") or pd.get("planning_commission_date") or None
         target_body = "City Council" if pd.get("council_hearing_date") else "Planning Commission"
         try:
-            backlog_id = add_backlog_item(conn, {
-                "title": title,
-                "description": "\n".join(desc_parts),
-                "section": "Public Hearings",
-                "target_body": target_body,
-                "target_date": target_date,
-            })
+            backlog_id = backlog.add(conn, BacklogItem(
+                title=title,
+                description="\n".join(desc_parts),
+                section="Public Hearings",
+                target_body=target_body,
+                target_date=target_date,
+            ))
         except Exception as exc:
             logger.warning("Agenda backlog unavailable when pushing permit %s", permit_id, exc_info=True)
             raise HTTPException(status_code=400, detail="Agenda backlog unavailable") from exc
