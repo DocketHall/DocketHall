@@ -1,0 +1,52 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+
+import React from 'react';
+
+/** Documents still owed, and permits that must be approved first. */
+export default function PermitAlerts({ permit, tab, setTab }) {
+  return (
+    <>
+      {(permit.missing_documents || []).length > 0 && ['draft', 'submitted', 'under_review', 'needs_info', 'approved'].includes(permit.status) && (
+        <div className="between" style={{ background: '#fffbeb', border: '1px solid #f59e0b', color: '#92400e', borderRadius: 8, padding: '.65rem .85rem', marginBottom: '.75rem', fontSize: '.88rem', flexWrap: 'wrap', gap: '.5rem' }}>
+          <span><strong>Missing documents:</strong> {permit.missing_documents.join(', ')}</span>
+          {tab !== 'documents' && <button type="button" className="btn sm" onClick={() => setTab('documents')}>Go to Documents</button>}
+        </div>
+      )}
+
+      {(permit.unmet_prerequisites || []).length > 0 && (
+        <div
+          role="alert"
+          style={{
+            background: '#fffbeb',
+            border: '1px solid #f59e0b',
+            color: '#92400e',
+            borderRadius: 8,
+            padding: '.65rem .85rem',
+            marginBottom: '.75rem',
+            fontSize: '.88rem',
+          }}
+        >
+          <strong>Prerequisite Permit Pending:</strong>{' '}
+          {permit.unmet_prerequisites.map((p) => `${p.permit_number} (${p.permit_type_name} — ${p.status})`).join(', ')}.
+          {' '}This permit depends on prerequisite approval before final issuance.
+        </div>
+      )}
+    </>
+  );
+}
