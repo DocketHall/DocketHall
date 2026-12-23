@@ -508,19 +508,19 @@ class RemediationTests(unittest.TestCase):
             mock_ocr.assert_not_called()
 
     def test_pdf_endpoints_require_staff_permission_not_denylist(self):
-        from app import auth
+        from app.auth import sessions as auth_sessions, roles as auth_roles
 
-        dep = auth.require_permission("agendas.manage", "settings.manage")
+        dep = auth_sessions.require_permission("agendas.manage", "settings.manage")
         for role in ("council_member", "non_admin_staff", "applicant", "read_only", "future_role"):
-            user = {"username": "u1", "role": role, "permissions": auth.effective_permissions(role)}
-            with patch("app.auth.current_user", return_value=user):
+            user = {"username": "u1", "role": role, "permissions": auth_roles.effective_permissions(role)}
+            with patch("app.auth.sessions.current_user", return_value=user):
                 with self.assertRaises(HTTPException) as ctx:
                     dep(MagicMock())
                 self.assertEqual(ctx.exception.status_code, 403, f"Role {role} should be rejected")
 
         for role in ("admin", "admin_staff"):
-            user = {"username": "staff1", "role": role, "permissions": auth.effective_permissions(role)}
-            with patch("app.auth.current_user", return_value=user):
+            user = {"username": "staff1", "role": role, "permissions": auth_roles.effective_permissions(role)}
+            with patch("app.auth.sessions.current_user", return_value=user):
                 res = dep(MagicMock())
                 self.assertEqual(res["role"], role)
 

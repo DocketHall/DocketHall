@@ -21,7 +21,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from psycopg import sql
 
 from ..civic_time import CITY_TIMEZONE_SQL
-from ..auth import has_permission
+from ..auth.roles import has_permission
 from ..csv_utils import safe_csv_writer
 from ..db import pool
 from ..registry import is_module_enabled, is_public_card_enabled

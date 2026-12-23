@@ -543,7 +543,7 @@ class StripeTests(unittest.TestCase):
         self.assertEqual(form_data["line_items[0][price_data][unit_amount]"], "12500")
 
         # _mark_item_paid records the 12500-cent Stripe payment entry in permit_fee_entries
-        with patch("app.permits.helpers._maybe_auto_issue_permit"):
+        with patch("app.permits.status_changes._maybe_auto_issue_permit"):
             changed = sr._mark_item_paid(conn, "permit", 1, "cs_test_123")
         self.assertTrue(changed)
         self.assertEqual(len(conn.inserted_payments), 1)

@@ -31,7 +31,8 @@ from pydantic import BaseModel, Field
 from ..money import parse_estimate_dollars
 from ..dates import parse_optional_date
 from ..audit import record_audit
-from ..auth import has_permission, require_permission
+from ..auth.roles import has_permission
+from ..auth.sessions import require_permission
 from ..civic_time import city_now, city_timezone
 from ..csv_utils import safe_csv_writer
 from ..db import pool
@@ -40,10 +41,7 @@ from ..registry import is_module_enabled
 MAX_PERMIT_DOC_BYTES = int(os.environ.get("MAX_PERMIT_DOC_BYTES", str(50 * 1024 * 1024)))
 logger = logging.getLogger(__name__)
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
-from .helpers import (
-    _with_quoted_fee,
-    compute_permit_ledger_cents,
-)
+from .fees import _with_quoted_fee, compute_permit_ledger_cents
 
 
 from .compliance import _build_operational_report

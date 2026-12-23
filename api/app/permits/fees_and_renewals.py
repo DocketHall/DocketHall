@@ -26,10 +26,12 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field, field_validator
 
 from ..audit import record_audit
-from ..auth import has_permission, is_demo_mode, require_not_demo_mode, require_permission
+from ..auth.roles import has_permission
+from ..auth.config import is_demo_mode, require_not_demo_mode
+from ..auth.sessions import require_permission
 from ..civic_time import city_date_text, city_timezone, city_today
 from ..db import pool
-from ..integrations import send_direct_email
+from ..mail import send_direct_email
 from ..registry import is_module_enabled
 from .models import (
     FEE_CATEGORIES,
@@ -42,20 +44,15 @@ from .models import (
 MAX_PERMIT_DOC_BYTES = int(os.environ.get("MAX_PERMIT_DOC_BYTES", str(50 * 1024 * 1024)))
 logger = logging.getLogger(__name__)
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
-from .helpers import (
-    QUOTED_FEE_DESCRIPTION,
+from .fees import QUOTED_FEE_DESCRIPTION, _compute_valuation_fee, _ensure_quoted_fee_entry, _sync_permit_fee_totals
+from .notices import (
     _build_payment_context,
-    _check_permit_access,
-    _compute_valuation_fee,
-    _ensure_quoted_fee_entry,
-    _get_permit_or_404,
-    _load_settings,
-    _maybe_auto_issue_permit,
     _notify_permit_staff,
     _resolve_applicant_email,
     _send_permit_payment_request,
-    _sync_permit_fee_totals,
 )
+from .loading import _check_permit_access, _get_permit_or_404, _load_settings
+from .status_changes import _maybe_auto_issue_permit
 from ..pdf_ua import data_table_html, esc, kv_table_html, render_pdf_ua
 from ..city_calendar.spots import spot_sold_permit_types
 

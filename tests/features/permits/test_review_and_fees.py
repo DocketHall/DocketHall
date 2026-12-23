@@ -82,7 +82,7 @@ def sent(monkeypatch):
     def capture(to_emails, subject, body, **kwargs):
         mails.append({"to": to_emails, "subject": subject, "body": body, **kwargs})
 
-    for mod in ("routes", "helpers", "workflow_and_inspections", "fees_and_renewals"):
+    for mod in ("routes", "notices", "status_changes", "workflow_and_inspections", "fees_and_renewals"):
         monkeypatch.setattr(f"app.permits.{mod}.send_direct_email", capture)
     return mails
 
@@ -188,7 +188,7 @@ def test_issued_permit_can_be_edited_after_the_contractor_lapses(admin_client):
 
 def test_shared_status_change_applies_gates_dates_and_log(admin_client, db):
     from app.db import pool
-    from app.permits.helpers import apply_permit_status_change
+    from app.permits.status_changes import apply_permit_status_change
     from fastapi import HTTPException
 
     user = {"username": "admin"}

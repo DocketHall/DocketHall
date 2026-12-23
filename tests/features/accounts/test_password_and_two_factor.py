@@ -52,7 +52,7 @@ def _new_user(admin, **fields):
     return next(u for u in listed if u["email"] == email)
 
 def _reset_link(db, user_id, email):
-    from app.auth import _token_hash
+    from app.auth.config import _token_hash
 
     token = secrets.token_urlsafe(32)
     db(
@@ -64,35 +64,35 @@ def _reset_link(db, user_id, email):
 
 
 def test_extending_a_support_session_does_not_count_as_confirming_the_password(support_client, monkeypatch):
-    from app import auth
+    from app.auth import config as auth_config, platform_support as auth_platform_support
 
     assert support_client.put("/api/backup/policy", json={}).status_code == 200
-    token = support_client.cookies.get(auth.SESSION_COOKIE)
-    old = auth._platform_token_auth_time(token) - 3600
-    stale = auth._issue_platform_token(auth_time=old)
+    token = support_client.cookies.get(auth_config.SESSION_COOKIE)
+    old = auth_platform_support._platform_token_auth_time(token) - 3600
+    stale = auth_platform_support._issue_platform_token(auth_time=old)
     support_client.cookies.clear()
-    support_client.cookies.set(auth.SESSION_COOKIE, stale)
+    support_client.cookies.set(auth_config.SESSION_COOKIE, stale)
     assert support_client.put("/api/backup/policy", json={}).status_code in (401, 403)
 
     res = support_client.post("/api/session/extend")
     assert res.status_code == 200, res.text
-    extended = res.cookies.get(auth.SESSION_COOKIE)
-    assert auth._platform_token_auth_time(extended) == old
+    extended = res.cookies.get(auth_config.SESSION_COOKIE)
+    assert auth_platform_support._platform_token_auth_time(extended) == old
     support_client.cookies.clear()
-    support_client.cookies.set(auth.SESSION_COOKIE, extended)
+    support_client.cookies.set(auth_config.SESSION_COOKIE, extended)
     assert support_client.put("/api/backup/policy", json={}).status_code in (401, 403)
     support_client.cookies.clear()
-    support_client.cookies.set(auth.SESSION_COOKIE, stale)
+    support_client.cookies.set(auth_config.SESSION_COOKIE, stale)
     assert support_client.get("/api/me").status_code == 401
 
 
 def test_support_session_time_cannot_be_edited(support_client):
-    from app import auth
+    from app.auth import config as auth_config
 
-    parts = support_client.cookies.get(auth.SESSION_COOKIE).split(".")
+    parts = support_client.cookies.get(auth_config.SESSION_COOKIE).split(".")
     parts[3] = str(int(parts[3]) + 5)
     support_client.cookies.clear()
-    support_client.cookies.set(auth.SESSION_COOKIE, ".".join(parts))
+    support_client.cookies.set(auth_config.SESSION_COOKIE, ".".join(parts))
     assert support_client.get("/api/me").status_code == 401
 
 

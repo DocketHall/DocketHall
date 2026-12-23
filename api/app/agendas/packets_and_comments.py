@@ -38,10 +38,12 @@ from ..agenda_pdf.packet_and_minutes import (
     _resolve_minutes_base_url,
 )
 from ..audit import record_audit
-from ..auth import current_user, db_user_id, has_permission, require_not_demo_mode
+from ..auth.sessions import current_user, db_user_id
+from ..auth.roles import has_permission
+from ..auth.config import require_not_demo_mode
 from ..db import pool
 from ..storage import safe_inline_media_type, staged_object
-from ..integrations import send_notification_email
+from ..mail import send_notification_email
 from ..public_names import comment_display_name, public_author_name
 from ..pdf_check import _PDF_CHECK_SEMAPHORE, _TENANT_CHECK_LIMITER, check_pdf_compliance
 from ..registry import is_module_enabled, is_public_card_enabled, require_public_card_enabled

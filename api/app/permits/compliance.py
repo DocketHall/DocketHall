@@ -29,9 +29,11 @@ from ..dates import add_months, parse_optional_date
 from ..civic_time import CITY_TIMEZONE_SQL, city_timezone, city_today
 from ..money import parse_estimate_dollars
 from ..audit import record_audit
-from ..auth import has_permission, is_demo_mode, require_not_demo_mode, require_permission
+from ..auth.roles import has_permission
+from ..auth.config import is_demo_mode, require_not_demo_mode
+from ..auth.sessions import require_permission
 from ..db import pool
-from ..integrations import send_direct_email, send_notification_email
+from ..mail import send_direct_email, send_notification_email
 from ..registry import is_feature_enabled, is_module_enabled
 from .models import (
     COMPLIANCE_PROGRAM_STATUSES,
@@ -44,12 +46,9 @@ from .models import (
 MAX_PERMIT_DOC_BYTES = int(os.environ.get("MAX_PERMIT_DOC_BYTES", str(50 * 1024 * 1024)))
 logger = logging.getLogger(__name__)
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
-from .helpers import (
-    _CONTRACTOR_COLS,
-    _compute_statutory_clock,
-    compute_permit_ledger_cents,
-    _row_to_contractor,
-)
+from .contractors import _CONTRACTOR_COLS, _row_to_contractor
+from .loading import _compute_statutory_clock
+from .fees import compute_permit_ledger_cents
 from ..pdf_ua import esc, kv_table_html, qr_img_html, render_pdf_ua
 from .. import rate_limit, tenancy
 

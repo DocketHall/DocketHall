@@ -29,12 +29,12 @@ from psycopg import sql
 from pydantic import ValidationError
 
 from ..audit import record_audit
-from ..auth import has_permission
+from ..auth.roles import has_permission
 from ..db import pool
 from ..registry import is_module_enabled
 from ..city_calendar.spots import refuse_if_sold_by_spot
 from .tool_helpers import _find_cms_record, _format_blog_body
-from ..permits.helpers import apply_permit_status_change, notify_permit_status_change
+from ..permits.status_changes import apply_permit_status_change, notify_permit_status_change
 from ..permits.fees_and_renewals import add_fee_entry
 from ..permits.models import (
     ComplianceProgramIn,

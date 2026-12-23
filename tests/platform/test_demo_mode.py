@@ -131,7 +131,7 @@ class DemoModeTests(unittest.TestCase):
         fake_file.filename = "sample.pdf"
         fake_file.read = AsyncMock(return_value=b"%PDF-1.4\n%%EOF")
 
-        with patch("app.auth.is_demo_mode", return_value=True):
+        with patch("app.auth.config.is_demo_mode", return_value=True):
             with self.assertRaises(HTTPException) as c1:
                 asyncio.run(blog_routes.upload_category_image(1, fake_file, {"username": "demo"}))
             self.assertEqual(c1.exception.status_code, 403)
@@ -179,7 +179,7 @@ class DemoModeTests(unittest.TestCase):
             def execute(self, *args, **kwargs):
                 raise AssertionError("DB must not be queried in demo mode")
 
-        with patch("app.auth.is_demo_mode", return_value=True):
+        with patch("app.auth.config.is_demo_mode", return_value=True):
             with self.assertRaises(HTTPException) as c1:
                 preferences.update_general_preferences(preferences.GeneralPreferencesIn(), {"username": "demo"})
             self.assertEqual(c1.exception.status_code, 403)
@@ -262,7 +262,7 @@ class DemoModeTests(unittest.TestCase):
         fake_req = MagicMock()
         demo_user = {"id": 1, "username": "demo", "role": "admin"}
 
-        with patch("app.auth.is_demo_mode", return_value=True):
+        with patch("app.auth.config.is_demo_mode", return_value=True):
             async_calls = [
                 backlog.upload_backlog_document(1, fake_file, "Doc", demo_user),
                 council_submissions.upload_council_submission_document(1, fake_file, "Doc", demo_user),
@@ -303,7 +303,7 @@ class DemoModeTests(unittest.TestCase):
         user = {"id": 1, "username": "demo", "role": "admin", "permissions": ["*"]}
         fake_file = MagicMock()
 
-        with patch("app.auth.is_demo_mode", return_value=True):
+        with patch("app.auth.config.is_demo_mode", return_value=True):
             # Upload & self-registration endpoints raise 403
             with self.assertRaises(HTTPException) as c1:
                 asyncio.run(notices.upload_notice_attachment(1, fake_file, user))

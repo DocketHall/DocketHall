@@ -72,11 +72,12 @@ def test_only_administrators_may_make_these_changes(applicant_client, method, pa
 @pytest.fixture()
 def two_factor(api_client):
     """An administrator with an authenticator app, and the codes it shows."""
-    from app import auth
+    from app import crypto
+    from app.auth import two_factor as auth_two_factor
 
     secret = base64.b32encode(secrets.token_bytes(20)).decode()
-    user = make_user("admin", totp_secret=auth.encrypt_secret(secret), totp_enabled=True)
-    return user, lambda offset=0: auth._totp_code(secret, int(time.time()) // 30 + offset)
+    user = make_user("admin", totp_secret=crypto.encrypt_secret(secret), totp_enabled=True)
+    return user, lambda offset=0: auth_two_factor._totp_code(secret, int(time.time()) // 30 + offset)
 
 
 def test_a_code_confirms_only_one_of_two_requests_sent_together(two_factor):

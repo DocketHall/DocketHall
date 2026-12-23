@@ -53,7 +53,7 @@ def _public_json(anon_client, number):
 def sent_emails(monkeypatch):
     sent = []
     monkeypatch.setattr(
-        "app.integrations.send_direct_email",
+        "app.mail.send_direct_email",
         lambda to, subject, body, **kw: sent.append({"to": to, "subject": subject, "body": body, **kw}),
     )
     return sent

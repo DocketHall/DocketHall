@@ -22,7 +22,7 @@ from psycopg import sql
 from pydantic import BaseModel, Field, field_validator
 
 from ..audit import record_audit
-from ..auth import has_permission
+from ..auth.roles import has_permission
 from ..db import pool
 from ..money import parse_fee_cents
 from ..utility_balances import lock_utility_accounts, sync_utility_account_balance

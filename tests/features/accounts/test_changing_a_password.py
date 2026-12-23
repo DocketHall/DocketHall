@@ -29,7 +29,7 @@ def change(client, current=PASSWORD, new=NEW):
 
 
 def test_every_session_ends_and_this_browser_gets_a_new_one(api_client):
-    from app.auth import SESSION_COOKIE
+    from app.auth.config import SESSION_COOKIE
 
     user = make_user()
     here, elsewhere = sign_in(user["username"]), sign_in(user["username"])

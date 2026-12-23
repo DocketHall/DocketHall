@@ -28,10 +28,10 @@ from unittest import mock
 from unittest.mock import MagicMock, patch
 
 from app import db as db_mod
-from app import integrations as integrations_mod
+from app import mail
 from app import main, tenancy
 from app.db import raw_connection
-from app.integrations import get_app_base_url
+from app.mail import get_app_base_url
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from starlette.requests import Request
@@ -417,10 +417,10 @@ class TenancyTests(unittest.TestCase):
             patch.dict(os.environ, {"MULTI_TENANT": "true", "APP_BASE_URL": "https://platform.example.com"}, clear=False),
             patch("app.tenancy.resolve_tenant_base_url", return_value="https://oakridge.example.com"),
         ):
-            self.assertEqual(integrations_mod.get_app_base_url(), "https://oakridge.example.com")
+            self.assertEqual(mail.get_app_base_url(), "https://oakridge.example.com")
 
     def test_is_allowed_host_and_get_app_base_url_fail_closed(self):
-        from app.integrations import _is_allowed_host, get_app_base_url
+        from app.mail import _is_allowed_host, get_app_base_url
 
         with patch.dict(os.environ, {}, clear=True):
             self.assertFalse(_is_allowed_host("evil.example.com"))

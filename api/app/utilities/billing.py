@@ -26,9 +26,9 @@ from fastapi.responses import Response
 from psycopg import sql
 from pydantic import BaseModel, Field
 
-from .. import integrations
+from .. import mail
 from ..audit import record_audit
-from ..auth import require_not_demo_mode
+from ..auth.config import require_not_demo_mode
 from ..blog_utils import checked_email
 from ..db import pool
 from ..money import format_dollars
@@ -341,7 +341,7 @@ def apply_utility_late_fees(
             preview=preview,
         )
         for recipient, subject, body_txt in deferred_emails:
-            integrations.send_direct_email([recipient], subject, body_txt, link_path="/#pay", request=request, conn=conn)
+            mail.send_direct_email([recipient], subject, body_txt, link_path="/#pay", request=request, conn=conn)
     if preview is not None:
         return {"dry_run": True, "mode": mode, **preview}
     return {"applied": applied, "emailed": emailed, "mode": mode, "late_penalty_pct": pct, "late_fee_flat": flat_cents / 100.0}

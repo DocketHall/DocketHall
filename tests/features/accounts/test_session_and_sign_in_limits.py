@@ -51,11 +51,11 @@ def _register(api_app, **extra):
 
 @pytest.fixture()
 def outbox(monkeypatch):
-    from app import integrations
+    from app import mail
 
     sent = []
     monkeypatch.setenv("APP_BASE_URL", "http://localhost:8080")
-    monkeypatch.setattr(integrations, "send_direct_email", lambda to, subj, body, **kw: sent.append(body) or True)
+    monkeypatch.setattr(mail, "send_direct_email", lambda to, subj, body, **kw: sent.append(body) or True)
     return sent
 
 # ------------------------------------------------------------- email verification
@@ -155,7 +155,7 @@ def test_changing_email_cancels_reset_links(api_app, outbox):
 
 # ------------------------------------------------------------- sessions and lockout
 def test_session_cannot_be_extended_past_its_maximum(api_app):
-    from app import auth
+    from app.auth import config as auth_config
     from app.db import pool
 
     client, _ = _register(api_app)
@@ -164,7 +164,7 @@ def test_session_cannot_be_extended_past_its_maximum(api_app):
         conn.execute(
             "UPDATE sessions SET created_at = now() - %s + interval '10 minutes', "
             "expires_at = now() + interval '1 minute' WHERE user_id = %s",
-            (auth.SESSION_MAX_LIFETIME, uid),
+            (auth_config.SESSION_MAX_LIFETIME, uid),
         )
     assert client.post("/api/session/extend").status_code == 200
     with pool.connection() as conn:
@@ -175,11 +175,11 @@ def test_session_cannot_be_extended_past_its_maximum(api_app):
 
 
 def test_support_token_expiry_is_bounded_by_password_confirmation():
-    from app import auth
+    from app.auth import platform_support as auth_platform_support, config as auth_config
 
-    limit = int(auth.SESSION_MAX_LIFETIME.total_seconds())
+    limit = int(auth_config.SESSION_MAX_LIFETIME.total_seconds())
     started = int(time.time()) - limit + 60
-    token = auth._issue_platform_token("default", auth_time=started)
+    token = auth_platform_support._issue_platform_token("default", auth_time=started)
     assert int(token.split(".")[2]) == started + limit
 
 
@@ -230,7 +230,7 @@ def test_ipv6_network_is_one_client(rate_limits):
 def test_support_account_second_factor(api_app, monkeypatch):
     import base64
 
-    from app import auth
+    from app.auth import two_factor as auth_two_factor
 
     secret = base64.b32encode(uuid.uuid4().bytes + b"1234").decode().rstrip("=")
     monkeypatch.setenv("PLATFORM_SUPPORT_USERNAME", "support2fa")
@@ -239,21 +239,21 @@ def test_support_account_second_factor(api_app, monkeypatch):
     creds = {"username": "support2fa", "password": "Sup3rS3cretSupport!"}
     missing = _client(api_app).post("/api/login", json=creds)
     assert missing.status_code == 401 and missing.headers.get("X-TOTP-Required") == "true"
-    code = auth._totp_code(secret, int(time.time()) // 30)
+    code = auth_two_factor._totp_code(secret, int(time.time()) // 30)
     assert _client(api_app).post("/api/login", json={**creds, "totp_code": code}).status_code == 200
     assert _client(api_app).post("/api/login", json={**creds, "totp_code": code}).status_code == 401
 
 
 # ------------------------------------------------------------- admin rules
 def test_admin_cannot_change_another_admins_email(admin_client):
-    from app import auth
+    from app.auth import passwords as auth_passwords
     from app.db import pool
 
     name = f"admin_{uuid.uuid4().hex[:8]}"
     with pool.connection() as conn:
         uid = conn.execute(
             "INSERT INTO users (username, email, password_hash, role) VALUES (%s, %s, %s, 'admin') RETURNING id",
-            (name, f"{name}@example.com", auth.hash_password(PASSWORD)),
+            (name, f"{name}@example.com", auth_passwords.hash_password(PASSWORD)),
         ).fetchone()[0]
     try:
         assert admin_client.patch(f"/api/users/{uid}", json={"email": "x@example.com"}).status_code == 403

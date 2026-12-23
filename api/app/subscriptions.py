@@ -28,14 +28,16 @@ from urllib.parse import urlencode
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
-from .auth import has_permission, is_demo_mode, require_not_demo_mode, require_permission
+from .auth.roles import has_permission
+from .auth.config import is_demo_mode, require_not_demo_mode
+from .auth.sessions import require_permission
 from .blog_utils import validate_optional_email
 from .confirm_pages import email_link_page
-from .crypto import decrypt_secret
 from .rate_limit import check_public_confirm_email_rate_limit
 from .db import pool
-from .integrations import get_app_base_url, send_direct_email
+from .mail import get_app_base_url, send_direct_email
 from . import outbox
+from .mail_server import get_smtp_config
 from .public_limits import enforce_visitor_limit
 from .registry import get_enabled_module_ids, is_module_enabled
 
@@ -128,24 +130,6 @@ def bootstrap() -> None:
         conn.execute(SCHEMA)
 
 
-def _get_smtp_config(conn) -> tuple[str, int, str, str, str] | None:
-    row = conn.execute(
-        "SELECT enabled, api_key, project_id, config "
-        "FROM core_integrations WHERE provider = 'gmail_smtp'"
-    ).fetchone()
-    if not row or not row[0]:
-        return None
-    app_pw = decrypt_secret((row[1] or "").strip())
-    sender = (row[2] or "").strip()
-    cfg = row[3] if isinstance(row[3], dict) else {}
-    if not sender or not app_pw:
-        return None
-    smtp_host = (cfg.get("smtp_host") or "smtp.gmail.com").strip()
-    smtp_port = int(cfg.get("smtp_port") or 587)
-    smtp_user = (cfg.get("smtp_username") or "").strip()
-    return smtp_host, smtp_port, sender, app_pw, smtp_user
-
-
 def _queue_subscriber_email(
     conn, email: str, token: str, base: str, subject: str, body: str, *, label: str, module_id: str = ""
 ) -> None:
@@ -192,7 +176,7 @@ def notify_topic_subscribers(
 
 
 def _queue_topic(conn, topic: str, subject: str, body: str, base: str, view_line: str) -> None:
-    smtp = _get_smtp_config(conn)
+    smtp = get_smtp_config(conn)
     rows = conn.execute(
         "SELECT email, token, phone, sms_enabled FROM public_subscriptions WHERE topic = %s AND is_active = TRUE",
         (topic,),
@@ -265,7 +249,7 @@ def subscribe(body: SubscribeIn, request: Request):  # noqa: C901
                 (email, t, secrets.token_urlsafe(24), phone, sms_enabled),
             ).fetchone()
             subs.append((row[0], t, row[1], bool(row[2])))
-        smtp = None if is_demo_mode() else _get_smtp_config(conn)
+        smtp = None if is_demo_mode() else get_smtp_config(conn)
 
     base = get_app_base_url(request, require_configured=True) if smtp else ""
     can_mail = bool(smtp and base)
@@ -511,7 +495,7 @@ def send_email_bulletin(  # noqa: C901, PLR0912
     clean_link = _validate_bulletin_link(body.link_path)
 
     with pool.connection() as conn:
-        smtp_cfg = _get_smtp_config(conn)
+        smtp_cfg = get_smtp_config(conn)
         if not smtp_cfg:
             raise HTTPException(status_code=400, detail="Outgoing SMTP email is not configured/enabled")
         if topic == "all":

@@ -27,11 +27,13 @@ from pydantic import BaseModel, Field, field_validator
 from ..audit import record_audit
 from ..blog_utils import validate_email_field
 from ..civic_time import CITY_TODAY_SQL, city_today
-from ..auth import current_user, has_permission, require_not_demo_mode, require_permission
+from ..auth.sessions import current_user, require_permission
+from ..auth.roles import has_permission
+from ..auth.config import require_not_demo_mode
 from ..db import pool
 from ..field_errors import field_error
 from ..registry import is_public_card_enabled, require_public_card_enabled
-from ..integrations import send_notification_email
+from ..mail import send_notification_email
 
 
 from .helpers import (
@@ -55,7 +57,7 @@ from .helpers import (
 from .schema import _DEFAULT_ORDINANCE_PRESETS, _load_complaint_settings, check_finite_coord
 from psycopg.types.json import Jsonb
 from psycopg.errors import ForeignKeyViolation
-from .. import integrations, webhooks
+from .. import mail, webhooks
 
 router = APIRouter()
 
@@ -662,7 +664,7 @@ def update_work_order(wo_id: int, body: WorkOrderPatch, user: dict = Depends(req
         if next_status == "completed":
             webhooks.dispatch_webhook_event("work_order.completed", {"id": row[0], "work_order_number": row[1], "category": row[3], "location": row[5]}, conn=conn)
         if row[12] and "@" in row[12] and next_status in ("in_progress", "completed"):
-            integrations.send_direct_email(
+            mail.send_direct_email(
                 [row[12]],
                 f"[DocketHall] 311 Request {row[1]} — {row[8].replace('_', ' ').title()}",
                 f"Hello {row[11] or 'Resident'},\n\nYour 311 service request ({row[1]} at {row[5]}) is now '{row[8]}'.\n\n{row[13] or ''}",

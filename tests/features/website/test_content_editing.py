@@ -223,7 +223,8 @@ def test_form_submissions_page(admin_client, anon_client):
 )
 def test_subscribe_reports_whether_an_email_was_sent(anon_client, smtp, allowed, queued, sent):
     with (
-        patch("app.subscriptions._get_smtp_config", return_value=smtp),
+        patch("app.mail_server.get_smtp_config", return_value=smtp),
+        patch("app.subscriptions.get_smtp_config", return_value=smtp),
         patch("app.subscriptions.check_public_confirm_email_rate_limit", return_value=allowed),
         patch("app.subscriptions.send_direct_email", return_value=int(queued)),
     ):

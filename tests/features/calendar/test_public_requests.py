@@ -94,7 +94,7 @@ def test_one_address_gets_three_reservation_mails_an_hour(anon_client, admin_cli
     from app.city_calendar import routes as calendar_routes
 
     limit_rates(monkeypatch)
-    monkeypatch.setattr(calendar_routes, "_get_smtp_config", lambda conn: ("smtp.example.com",))
+    monkeypatch.setattr(calendar_routes, "get_smtp_config", lambda conn: ("smtp.example.com",))
     monkeypatch.setenv("APP_BASE_URL", "https://city.example.com")
     assert [reserve(anon_client, "kim@example.com").status_code for _ in range(4)] == [201, 201, 201, 429]
     assert len(mail) == 3

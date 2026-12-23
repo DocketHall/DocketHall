@@ -20,11 +20,13 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 
 from .audit import record_audit
-from .auth import current_user, has_permission, is_demo_mode, require_not_demo_mode, require_permission
+from .auth.sessions import current_user, require_permission
+from .auth.roles import has_permission
+from .auth.config import is_demo_mode, require_not_demo_mode
 from .civic_time import city_timezone, city_today
 from .db import pool
 from .forms import normalize_forward_emails, parse_and_validate_forward_emails
-from .integrations import send_direct_email, send_notification_email
+from .mail import send_direct_email, send_notification_email
 from .registry import is_feature_enabled, is_module_enabled
 from .locks import AdvisoryLock
 from . import rate_limit, tenancy

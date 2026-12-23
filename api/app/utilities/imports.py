@@ -29,7 +29,7 @@ from fastapi.responses import Response
 from psycopg import sql
 
 from ..audit import record_audit
-from ..auth import require_not_demo_mode
+from ..auth.config import require_not_demo_mode
 from ..blog_utils import checked_email
 from ..csv_utils import safe_csv_writer
 from ..db import pool

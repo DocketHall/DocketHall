@@ -173,7 +173,7 @@ def test_notifications_role_based_pending_and_resolve(admin_client, anon_client)
 
 def test_all_public_submissions_gavel_and_channel_routing(admin_client, anon_client):
     """All public submissions appear in Gavel and respect per-event user/email/gavel routing."""
-    from app import integrations
+    from app import mail
 
     # Enable full module set so all tables exist
     assert admin_client.post("/api/modules/admin/preset", json={"preset": "full"}).status_code == 200
@@ -256,8 +256,8 @@ def test_all_public_submissions_gavel_and_channel_routing(admin_client, anon_cli
 
     # Verify email recipient resolution respects email_enabled flag
     with pool.connection() as conn:
-        assert integrations._resolve_event_recipients(conn, "complaints_work_order") == []
-        assert integrations._resolve_event_recipients(conn, "complaints_submitted") == ["staff_notif2@example.com"]
+        assert mail._resolve_event_recipients(conn, "complaints_work_order") == []
+        assert mail._resolve_event_recipients(conn, "complaints_submitted") == ["staff_notif2@example.com"]
 
     # Admin (not staff2_id) should no longer see 311 / Work Order or New Complaint
     adm_badges = {it["badge"] for it in admin_client.get("/api/notifications/pending").json()["items"]}
@@ -285,7 +285,7 @@ class ActionItemsTests(unittest.TestCase):
         self.assertEqual(len(ok.item_keys), 2)
 
     def test_should_show_gavel_event_cannot_bypass_module_permission(self):
-        from app.integrations import should_show_gavel_event
+        from app.mail import should_show_gavel_event
 
         routing = {"complaints_submitted": {"gavel_enabled": True, "user_ids": [42]}}
         self.assertFalse(should_show_gavel_event(routing, "complaints_submitted", 42, False))

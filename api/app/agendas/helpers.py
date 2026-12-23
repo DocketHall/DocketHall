@@ -25,7 +25,8 @@ from psycopg import sql
 
 from ..dates import add_months
 from ..civic_time import city_timezone
-from ..auth import current_user, has_permission
+from ..auth.sessions import current_user
+from ..auth.roles import has_permission
 from ..pdf_ua import is_placeholder_alt
 from .schema import (
     ALLOWED_DOCS,

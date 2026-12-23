@@ -50,11 +50,11 @@ def _staff(admin):
 @pytest.fixture()
 def smtp(db, monkeypatch):
     """Working email settings, with messages collected instead of sent."""
-    from app import integrations
+    from app import mail_server
     from app.crypto import encrypt_secret
 
     sent = []
-    monkeypatch.setattr(integrations, "_send_smtp_mail", lambda *a, **k: sent.append(a))
+    monkeypatch.setattr(mail_server, "send_smtp_mail", lambda *a, **k: sent.append(a))
     db("DELETE FROM core_integrations WHERE provider = 'gmail_smtp'")
     db(
         "INSERT INTO core_integrations (provider, enabled, api_key, project_id) VALUES ('gmail_smtp', TRUE, %s, %s)",
@@ -239,10 +239,10 @@ def test_release_check_is_not_repeated_on_every_poll(monkeypatch):
 
 
 def test_email_that_cannot_be_saved_is_not_counted_as_queued(smtp, api_client, monkeypatch):
-    from app import integrations
+    from app import mail
 
     def cannot_save(*_, **__):
         raise RuntimeError("cannot save the message")
 
     monkeypatch.setattr("app.outbox.enqueue", cannot_save)
-    assert integrations.send_direct_email(["a@example.com"], "Hi", "Body") == 0
+    assert mail.send_direct_email(["a@example.com"], "Hi", "Body") == 0

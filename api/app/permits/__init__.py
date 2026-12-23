@@ -19,7 +19,8 @@ from fastapi import APIRouter
 from .compliance import router as compliance_router, run_daily_compliance_digest
 from .documents import router as documents_router
 from .fees_and_renewals import router as fees_router, run_recurring_renewals
-from .helpers import _sync_permit_fee_totals, build_external_payment_url
+from .fees import _sync_permit_fee_totals
+from .notices import build_external_payment_url
 from .imports_and_contractors import router as imports_router
 from .reports import router as reports_router
 from .routes import router as core_router

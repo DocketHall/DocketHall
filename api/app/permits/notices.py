@@ -1,0 +1,250 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Messages to applicants and staff, and payment requests."""
+import logging
+import re
+import urllib.parse
+from fastapi import Request
+
+from .. import tenancy
+from ..auth.roles import effective_permissions, has_permission
+from ..db import pool
+from ..mail import send_direct_email, send_notification_email
+from ..payments.schema import _load_stripe_row
+from .fees import _has_payable_fee
+from .loading import _load_settings
+
+
+logger = logging.getLogger(__name__)
+
+
+def _resolve_applicant_email(conn, permit: dict) -> str:
+    """Address for notices to the applicant, or "" when there is none that may be used.
+
+    An address typed by an applicant is unproven, so notices go to the verified address of the
+    applicant's account. An address entered by staff is used as entered.
+    """
+    typed = (permit.get("applicant_email") or "").strip()
+    row = conn.execute(
+        "SELECT p.applicant_email_set_by, p.applicant_user_id, p.applicant_username, "
+        "u.email, COALESCE(u.email_verified, FALSE), u.role, u.permissions "
+        "FROM permits p LEFT JOIN users u ON u.id = p.applicant_user_id WHERE p.id = %s",
+        (permit["id"],),
+    ).fetchone()
+    if not row:
+        return ""
+    set_by, user_id, username, account_email, verified, role, grants = row
+    is_staff = bool(role) and has_permission(
+        {"permissions": effective_permissions(role, grants if isinstance(grants, list) else None)}, "permits.manage"
+    )
+    # Imported records have no applicant account at all.
+    entered_by_staff = bool(set_by) or is_staff or (user_id is None and not username)
+    account = (account_email or "").strip() if verified or is_staff else ""
+    email = (typed if entered_by_staff else "") or account
+    return email if "@" in email else ""
+
+
+def _applicant_notice_allowed(email: str) -> bool:
+    """Limit the notices an applicant's own actions can send to one address."""
+    from ..rate_limit import is_rate_limiting_enabled, rate_limiter
+
+    if not is_rate_limiting_enabled():
+        return True
+    tenant = (tenancy.get_current_tenant_slug() or "default").lower().strip()
+    allowed, _, _ = rate_limiter.check("permit_applicant_email", f"{tenant}:{email.strip().lower()}", 10, 3600)
+    return allowed
+
+
+def _notify_permit_staff(
+    event_key: str,
+    permit: dict,
+    action_label: str,
+    details: str,
+    actor: str,
+    *,
+    request: Request | None = None,
+    conn=None,
+) -> None:
+    """Queue a staff group notification and per-permit watcher emails with a direct link to the permit.
+
+    With ``conn`` they are saved in the caller's transaction. Without it, this is best effort.
+    """
+    if conn is None:
+        try:
+            with pool.connection() as own, own.transaction():
+                _notify_permit_staff(event_key, permit, action_label, details, actor, request=request, conn=own)
+        except Exception:
+            logger.warning("Failed notifying staff about permit %s", permit.get("id"), exc_info=True)
+        return
+    pnum = permit.get("permit_number") or f"#{permit.get('id')}"
+    addr = permit.get("property_address") or ""
+    header = f"Permit {pnum} ({addr})" if addr else f"Permit {pnum}"
+    body_lines = [f"{header} was updated by {actor}.", f"Update: {action_label}"]
+    if details:
+        body_lines.append(details)
+    subject = f"[DocketHall] Permit {pnum} — {action_label}"
+    body_text = "\n".join(body_lines)
+    link = f"/app#permits-review/{permit['id']}"
+    send_notification_email(
+        event_key,
+        subject,
+        body_text,
+        link_path=link,
+        request=request,
+        conn=conn,
+    )
+    from ..mail import _resolve_event_recipients
+
+    group_emails = {e.lower() for e in _resolve_event_recipients(conn, event_key)}
+    w_rows = conn.execute(
+        "SELECT u.email FROM permit_watchers pw "
+        "JOIN users u ON u.id = pw.user_id "
+        "WHERE pw.permit_id = %s AND u.is_active = TRUE AND u.email <> '' "
+        "AND u.role NOT IN ('applicant', 'read_only')",
+        (permit["id"],),
+    ).fetchall()
+    watcher_emails = [r[0].strip() for r in w_rows if r[0] and r[0].strip().lower() not in group_emails]
+    if watcher_emails:
+        send_direct_email(
+            watcher_emails,
+            subject,
+            body_text,
+            link_path=link,
+            request=request,
+            conn=conn,
+        )
+
+
+def build_external_payment_url(base_url: str, permit: dict) -> str:  # noqa: C901
+    """Build an external payment portal URL (with CP Teller query-string pre-fill when applicable)."""
+    raw = (base_url or "").strip()
+    if not raw:
+        return ""
+    parsed = urllib.parse.urlsplit(raw)
+    host = (parsed.hostname or "").lower()
+    if not (host == "cpteller.com" or host.endswith(".cpteller.com")):
+        return raw
+
+    params = urllib.parse.parse_qs(parsed.query, keep_blank_values=True)
+    pnum = (permit.get("permit_number") or "").strip()
+    if pnum:
+        params["Account"] = [f"~{pnum}"]
+        params["Comments"] = [pnum]
+    fee_raw = (permit.get("fee_amount") or "").strip()
+    m_amt = re.match(r"^\$?\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)\s*$", fee_raw)
+    if m_amt:
+        summary = permit.get("fee_summary") or {}
+        if summary.get("fees_assessed_cents"):
+            balance = int(summary.get("balance_due_cents") or 0)
+            if balance > 0:
+                params["Amount"] = [f"{balance / 100:.2f}"]
+        else:
+            params["Amount"] = [m_amt.group(1).replace(",", "")]
+    full_name = (permit.get("applicant_name") or "").strip()
+    if full_name:
+        parts = full_name.split(None, 1)
+        params["FirstName"] = [parts[0]]
+        if len(parts) > 1:
+            params["LastName"] = [parts[1]]
+    addr = (permit.get("property_address") or "").strip()
+    if addr:
+        params["Address1"] = [addr]
+    email = (permit.get("applicant_email") or "").strip()
+    if email:
+        params["Email"] = [email]
+    phone = (permit.get("applicant_phone") or "").strip()
+    if phone:
+        params["Phone"] = [phone]
+    new_query = urllib.parse.urlencode(params, doseq=True)
+    return urllib.parse.urlunsplit((parsed.scheme, parsed.netloc, parsed.path, new_query, parsed.fragment))
+
+
+def _build_payment_context(conn, permit: dict) -> dict:
+    """Gather payment link/instructions for an unpaid permit with a known fee."""
+    if not _has_payable_fee(permit):
+        return {"payable": False, "pay_url": "", "stripe_enabled": False, "instructions": ""}
+    settings = _load_settings(conn)
+    pay_url = build_external_payment_url(settings.get("payment_url", ""), permit)
+    stripe_enabled = bool(_load_stripe_row(conn).get("enabled"))
+    return {
+        "payable": True,
+        "pay_url": pay_url,
+        "stripe_enabled": stripe_enabled,
+        "instructions": (settings.get("payment_instructions") or "").strip(),
+    }
+
+
+def _payment_amount_text(permit: dict) -> str:
+    summary = permit.get("fee_summary") or {}
+    if summary.get("payments_cents") or summary.get("waivers_cents"):
+        return f"${int(summary.get('balance_due_cents') or 0) / 100:,.2f}"
+    return (permit.get("fee_amount") or "").strip()
+
+
+def _payment_instruction_lines(pay_ctx: dict) -> list[str]:
+    lines = []
+    if pay_ctx.get("stripe_enabled"):
+        lines.append("Please sign in to DocketHall to pay online by card.")
+    elif pay_ctx.get("pay_url"):
+        lines.append(f"Pay online: {pay_ctx['pay_url']}")
+    if pay_ctx.get("instructions"):
+        lines.append(f"Payment Instructions: {pay_ctx['instructions']}")
+    return lines
+
+
+def payment_request_text(permit: dict, pay_ctx: dict) -> str:
+    """A payment request to include in another applicant email, or "" when nothing is payable."""
+    if not pay_ctx.get("payable"):
+        return ""
+    return "\n\n".join([f"Amount due: {_payment_amount_text(permit)}", *_payment_instruction_lines(pay_ctx)])
+
+
+def escrow_notice(permit: dict) -> str:
+    """A paragraph for applicant emails about an escrow deposit still owed, or ""."""
+    due = int((permit.get("fee_summary") or {}).get("escrow_due_cents") or 0)
+    if due <= 0:
+        return ""
+    return f"\n\nA refundable escrow deposit of ${due / 100:,.2f} is also required before the permit can be issued. Contact the city to pay it."
+
+
+def _send_permit_payment_request(
+    applicant_email: str,
+    permit: dict,
+    pay_ctx: dict,
+    *,
+    request: Request | None = None,
+    balance_due_text: str = "",
+    conn=None,
+) -> None:
+    """Email a payment request to the applicant when a payable fee is set."""
+    if not applicant_email or not pay_ctx.get("payable"):
+        return
+    pnum = permit.get("permit_number") or f"#{permit.get('id')}"
+    amt_label = balance_due_text or _payment_amount_text(permit)
+    lines = [
+        f"A fee of {amt_label} has been assessed for your permit application {pnum} "
+        f"({permit.get('permit_type_name', '')} — {permit.get('permit_use_name', '')}) "
+        f"for {permit.get('property_address', '')}.",
+        *_payment_instruction_lines(pay_ctx),
+    ]
+    send_direct_email(
+        [applicant_email],
+        f"[DocketHall] Payment Request for Permit {pnum}: {amt_label}",
+        "\n\n".join(lines),
+        link_path="/app#my-permits",
+        request=request,
+        conn=conn,
+    )

@@ -25,7 +25,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
-from .auth import require_permission
+from .auth.sessions import require_permission
 # The checks that other modules also use on their own; see pdf_check_worker.py.
 from .pdf_check_worker import (  # noqa: F401
     NEEDS_REVIEW,

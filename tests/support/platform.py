@@ -206,7 +206,7 @@ def sign_up(role="applicant", *permissions, client=None, **fields):
     """A signed-in user with this role and these extra permissions. `client.user` has the id, name and email."""
     import json
 
-    from app.auth import hash_password
+    from app.auth.passwords import hash_password
 
     name = f"user_{uuid.uuid4().hex[:8]}"
     user = {"username": name, "email": f"{name}@example.com", "role": role, "permissions": json.dumps(permissions),

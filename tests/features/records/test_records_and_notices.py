@@ -49,7 +49,7 @@ def _viewer(api_app):
 def sent_emails(monkeypatch):
     sent = []
     monkeypatch.setattr(
-        "app.integrations.send_direct_email",
+        "app.mail.send_direct_email",
         lambda to, subject, body, **kw: sent.append({"to": to, "subject": subject, "body": body, **kw}),
     )
     return sent
@@ -220,7 +220,7 @@ def test_staff_open_the_packet_whatever_its_status(admin_client, anon_client, ap
 def test_new_foia_request_email_links_to_the_requests_tab(anon_client, monkeypatch):
     links = []
     monkeypatch.setattr(
-        "app.integrations.send_notification_email", lambda *a, link_path="", **kw: links.append(link_path)
+        "app.mail.send_notification_email", lambda *a, link_path="", **kw: links.append(link_path)
     )
     _foia(anon_client)
     assert links == ["/app#records-repo/foia"]

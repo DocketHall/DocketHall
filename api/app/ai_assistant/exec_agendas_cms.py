@@ -21,20 +21,21 @@ from datetime import date
 from psycopg import sql
 
 from ..agendas.helpers import _require_minutes_editable
-from ..auth import has_permission
+from ..auth.roles import has_permission
 from ..civic_time import CITY_TODAY_SQL
 from .tool_helpers import (
     _extract_search_terms,
 )
 from ..untrusted_text import wrap_untrusted
 from ..tool_call import ToolCall, ToolHandler, ToolResult, dispatch
-from .. import agendas as _agendas, audit, auth, db
+from .. import agendas as _agendas, audit, db
+from ..auth import config as auth_config
 from ..agendas import helpers
 
 
 def add_agenda_item_attachment_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
     """Attach a text document to an agenda item outside an outer DB connection checkout."""
-    if auth.is_demo_mode():
+    if auth_config.is_demo_mode():
         return {"ok": False, "error": "Adding agenda item attachments is disabled in demo mode"}, None
 
     ag_id = int(args["agenda_id"])
@@ -349,7 +350,7 @@ def _create_calendar_event(call: ToolCall) -> ToolResult:
 
 def _update_urgent_alert(call: ToolCall) -> ToolResult:
     conn, name, args = call.conn, call.name, call.args
-    if auth.is_demo_mode():
+    if auth_config.is_demo_mode():
         return {"ok": False, "error": "Updating urgent alerts is disabled in demo mode"}, None
     enabled = bool(args.get("enabled", False))
     msg = str(args.get("message") or "").strip()

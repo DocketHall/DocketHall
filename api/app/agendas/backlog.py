@@ -27,7 +27,7 @@ from fastapi.responses import StreamingResponse
 from psycopg import sql
 
 from ..dates import add_months
-from ..auth import require_not_demo_mode
+from ..auth.config import require_not_demo_mode
 from ..audit import record_audit
 from ..civic_time import city_today
 from ..db import pool

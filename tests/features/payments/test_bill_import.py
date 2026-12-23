@@ -27,7 +27,7 @@ COLUMNS = "reference_number,bill_type,account_number,payer_name,payer_email,amou
 @pytest.fixture()
 def sent(monkeypatch):
     mails = []
-    monkeypatch.setattr("app.integrations.send_direct_email", lambda to, *_a, **_k: mails.append(to))
+    monkeypatch.setattr("app.mail.send_direct_email", lambda to, *_a, **_k: mails.append(to))
     return mails
 
 

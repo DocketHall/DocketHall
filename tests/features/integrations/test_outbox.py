@@ -31,7 +31,7 @@ URL = "/api/integrations/outbox"
 @pytest.fixture()
 def mail(api_client, monkeypatch):
     """Working mail settings and a mail server that can be made to fail. Returns what arrived."""
-    from app import integrations
+    from app import mail_server
 
     class Server(list):
         down = False
@@ -44,12 +44,12 @@ def mail(api_client, monkeypatch):
         server.append((to, subject, body))
 
     mail_settings()
-    monkeypatch.setattr(integrations, "_send_smtp_mail", receive)
+    monkeypatch.setattr(mail_server, "send_smtp_mail", receive)
     return server
 
 
 def queue(subject="Hello", body="Open https://city.example.com/?reset=secret-token", **kwargs) -> int:
-    from app.integrations import send_direct_email
+    from app.mail import send_direct_email
 
     return send_direct_email(["pat@example.com"], subject, body, **kwargs)
 
@@ -127,7 +127,7 @@ def test_the_body_of_an_expired_message_is_cleared(admin_client, mail):
 
 
 def test_two_dispatchers_send_each_message_once(mail, monkeypatch):
-    from app import integrations
+    from app import mail_server
 
     queue("one")
     queue("two")
@@ -140,7 +140,7 @@ def test_two_dispatchers_send_each_message_once(mail, monkeypatch):
             first_is_sending.set()
             assert release.wait(10)
 
-    monkeypatch.setattr(integrations, "_send_smtp_mail", slow)
+    monkeypatch.setattr(mail_server, "send_smtp_mail", slow)
     with ThreadPoolExecutor(max_workers=2) as dispatchers:
         first = dispatchers.submit(deliver)
         try:

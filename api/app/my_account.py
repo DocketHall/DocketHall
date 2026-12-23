@@ -20,7 +20,8 @@ from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
-from .auth import _verify_recent_reauth_for_user, issue_email_verification_token, require_not_demo_mode, require_authenticated
+from .auth.sessions import _verify_recent_reauth_for_user, issue_email_verification_token, require_authenticated
+from .auth.config import require_not_demo_mode
 from .blog_utils import validate_optional_email
 from .civic_time import city_today
 from .crypto import decrypt_secret
@@ -28,8 +29,8 @@ from .db import pool
 from .money import parse_fee_cents
 from .payments.schema import _get_external_payment_url
 from .registry import is_feature_enabled, get_enabled_module_ids
-from .integrations import get_app_base_url
-from . import integrations, rate_limit, tenancy
+from .mail import get_app_base_url
+from . import mail, rate_limit, tenancy
 
 router = APIRouter(prefix="/api/my-account", tags=["my-account"])
 
@@ -148,7 +149,7 @@ def request_my_email_verification(request: Request, user: dict = Depends(require
             f"Requested email verification for {cur_email}",
             conn=conn,
         )
-        integrations.send_direct_email(*email_msg, conn=conn)
+        mail.send_direct_email(*email_msg, conn=conn)
     return {"ok": True, "already_verified": False, "message": f"Verification link sent to {cur_email}."}
 
 

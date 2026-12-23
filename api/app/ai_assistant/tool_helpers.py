@@ -20,7 +20,8 @@ from __future__ import annotations
 from fastapi import HTTPException, Request
 from psycopg import sql
 
-from ..auth import has_permission, is_demo_mode
+from ..auth.roles import has_permission
+from ..auth.config import is_demo_mode
 from ..rate_limit import get_client_ip, rate_limiter
 from ..registry import is_feature_enabled, is_module_enabled, is_public_card_enabled
 from ..slugs import slugify

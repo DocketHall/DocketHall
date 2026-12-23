@@ -34,7 +34,8 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
-from .auth import require_not_demo_mode, require_permission
+from .auth.config import require_not_demo_mode
+from .auth.sessions import require_permission
 from .civic_time import CITY_TODAY_SQL, city_timezone, city_today
 from .db import pool
 from .notification_items import snippet
@@ -48,7 +49,8 @@ from .pdf_status import (
 from .locks import AdvisoryLock
 from .pdf_remediate import _REMEDIATE_TARGET_TABLES, _is_key_in_current_tenant, _resolve_single_target, source_gaps
 from .agendas.schema import _bucket
-from . import auth, integrations, pdf_check, pdf_remediate, registry
+from .auth import roles as auth_roles
+from . import mail, pdf_check, pdf_remediate, registry
 from .pdf_check import OFFICE_EXTENSIONS, check_office_compliance
 from .agendas.helpers import _is_council_finalized
 from .registry import is_public_card_enabled
@@ -639,7 +641,7 @@ _SOURCE_TYPE_PERMS: dict[str, str] = {
 
 def _require_companion_permission(user: dict, source_type: str) -> None:
     req_perm = _SOURCE_TYPE_PERMS.get(source_type, "settings.manage")
-    if not (auth.has_permission(user, "settings.manage") or auth.has_permission(user, req_perm)):
+    if not (auth_roles.has_permission(user, "settings.manage") or auth_roles.has_permission(user, req_perm)):
         raise HTTPException(
             status_code=403,
             detail=f"Permission '{req_perm}' or 'settings.manage' is required for {source_type} companions",
@@ -1037,7 +1039,7 @@ def _contact_line(contact: dict[str, Any]) -> str:
 
 
 def _send_request_email(email: str, subject: str, body: str, *, conn=None) -> bool:
-    return integrations.send_direct_email([email], subject, body, conn=conn) > 0
+    return mail.send_direct_email([email], subject, body, conn=conn) > 0
 
 
 @router.post("/public/remediation-requests")

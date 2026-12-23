@@ -30,9 +30,11 @@ from psycopg import sql
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from .. import integrations
+from .. import mail
 from ..audit import record_audit
-from ..auth import current_user, has_permission, require_not_demo_mode, require_permission
+from ..auth.sessions import current_user, require_permission
+from ..auth.roles import has_permission
+from ..auth.config import require_not_demo_mode
 from ..blog_utils import validate_email_field
 from ..db import pool
 from ..money import parse_fee_cents
@@ -953,7 +955,7 @@ def contest_public_citation(body: ContestCitationIn, request: Request):
             if already:
                 raise HTTPException(status_code=409, detail="Citation has already been contested")
             raise HTTPException(status_code=404, detail="Unpaid citation not found")
-        integrations.send_notification_email(
+        mail.send_notification_email(
             "citations_contested",
             f"[DocketHall] Citation Contested: {ref}",
             f"Citation {ref} was contested online.\nReason: {reason}",

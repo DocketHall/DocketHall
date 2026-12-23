@@ -78,7 +78,7 @@ class EmailTests(unittest.TestCase):
         self.assertEqual(FormSubmitIn().submitter_email, "")
 
     def test_validate_smtp_host_blocks_internal_targets(self):
-        from app.integrations import _validate_smtp_host
+        from app.mail_server import validate_smtp_host
 
         for bad in (
             "localhost",
@@ -92,10 +92,10 @@ class EmailTests(unittest.TestCase):
             "smtp://example.com",
         ):
             with self.assertRaises(ValueError, msg=f"Expected rejection for SMTP host {bad!r}"):
-                _validate_smtp_host(bad, resolve_dns=False)
+                validate_smtp_host(bad, resolve_dns=False)
 
     def test_smtp_target_resolver_blocks_private_and_returns_pinned_ip(self):
-        from app.integrations import _resolve_smtp_target
+        from app.mail_server import _resolve_smtp_target
 
         with mock.patch.dict(os.environ, {"ALLOW_PRIVATE_SMTP_HOST": "false"}, clear=False):
             with self.assertRaises(ValueError):
@@ -115,12 +115,12 @@ class EmailTests(unittest.TestCase):
         import socket
         from unittest import mock
 
-        from app import integrations
+        from app import mail_server
 
         with mock.patch.dict(os.environ, {"ALLOW_PRIVATE_SMTP_HOST": "true"}):
             # RFC1918 relay host is permitted when ALLOW_PRIVATE_SMTP_HOST=true
             self.assertEqual(
-                integrations._validate_smtp_host("10.20.30.40", resolve_dns=False),
+                mail_server.validate_smtp_host("10.20.30.40", resolve_dns=False),
                 "10.20.30.40",
             )
             # Loopback, localhost subdomains, and link-local addresses must be rejected
@@ -134,24 +134,25 @@ class EmailTests(unittest.TestCase):
             ]
             for bad in blocked_hosts:
                 with self.assertRaises(ValueError, msg=f"Expected rejection for {bad}"):
-                    integrations._validate_smtp_host(bad, resolve_dns=False)
+                    mail_server.validate_smtp_host(bad, resolve_dns=False)
 
             # DNS resolution to loopback must be rejected even when private relays are enabled
             fake_addr = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 0))]
             with mock.patch.object(socket, "getaddrinfo", return_value=fake_addr):
                 with self.assertRaises(ValueError):
-                    integrations._validate_smtp_host("smtp.internal.example", resolve_dns=True)
+                    mail_server.validate_smtp_host("smtp.internal.example", resolve_dns=True)
 
             # DNS resolution to RFC1918 relay is permitted
             ok_addr = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("10.0.0.25", 0))]
             with mock.patch.object(socket, "getaddrinfo", return_value=ok_addr):
                 self.assertEqual(
-                    integrations._validate_smtp_host("smtp.internal.example", resolve_dns=True),
+                    mail_server.validate_smtp_host("smtp.internal.example", resolve_dns=True),
                     "smtp.internal.example",
                 )
 
     def test_delimiter_and_quote_emails_rejected_consistently(self):
-        from app import auth, blog_utils, integrations, subscriptions
+        from app.auth import routes as auth_routes
+        from app import blog_utils, integrations, subscriptions
         from fastapi import HTTPException, Response
 
         bad_emails = [
@@ -175,8 +176,8 @@ class EmailTests(unittest.TestCase):
                 )
             self.assertEqual(c3.exception.status_code, 400)
             with self.assertRaises(HTTPException) as c4:
-                auth.register(
-                    auth.RegisterIn(username="validuser", password="password123", email=bad),
+                auth_routes.register(
+                    auth_routes.RegisterIn(username="validuser", password="password123", email=bad),
                     Response(),
                 )
             self.assertEqual(c4.exception.status_code, 400)

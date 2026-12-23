@@ -319,7 +319,7 @@ class ToolRulesTests(unittest.TestCase):
             def execute(self, *args, **kwargs):
                 raise AssertionError("DB should not be touched when demo mode is enabled")
 
-        with patch("app.auth.is_demo_mode", return_value=True):
+        with patch("app.auth.config.is_demo_mode", return_value=True):
             res, act = execute_civic_ext_tool(
                 _NoopConn(),
                 "delete_agenda_item",
@@ -341,7 +341,7 @@ class ToolRulesTests(unittest.TestCase):
             def execute(self, *args, **kwargs):
                 raise AssertionError("DB should not be touched in demo mode")
 
-        with patch("app.auth.is_demo_mode", return_value=True):
+        with patch("app.auth.config.is_demo_mode", return_value=True):
             res1, act1 = execute_civic_ext_tool(
                 _NoopConn(),
                 "merge_agenda_items",
@@ -383,7 +383,7 @@ class ToolRulesTests(unittest.TestCase):
         fake_mod = MagicMock()
         fake_mod.id = "agendas"
         with (
-            patch("app.auth.is_demo_mode", return_value=False),
+            patch("app.auth.config.is_demo_mode", return_value=False),
             patch("app.registry.get_all_registered_modules", return_value=[fake_mod]),
             patch("app.audit.record_audit") as mock_audit,
         ):
@@ -565,7 +565,7 @@ class ToolRulesTests(unittest.TestCase):
         user = {"id": 1, "username": "clerk", "role": "admin"}
 
         # Demo mode blocked
-        with patch("app.auth.is_demo_mode", return_value=True):
+        with patch("app.auth.config.is_demo_mode", return_value=True):
             res, _ = exec_civic.execute_civic_ext_tool(
                 _FakeConn_2([]),
                 "archive_item_to_records",
@@ -583,9 +583,9 @@ class ToolRulesTests(unittest.TestCase):
             [],
         ])
         with (
-            patch("app.auth.is_demo_mode", return_value=False),
+            patch("app.auth.config.is_demo_mode", return_value=False),
             patch("app.registry.is_module_enabled", return_value=True),
-            patch("app.auth.has_permission", return_value=True),
+            patch("app.auth.roles.has_permission", return_value=True),
         ):
             res_draft, _ = exec_civic.execute_civic_ext_tool(
                 conn_draft,
@@ -603,9 +603,9 @@ class ToolRulesTests(unittest.TestCase):
         # Draft agenda rejects explicit is_public=True
         conn_draft_pub = _FakeConn_2([[("Draft Item", "Internal notes", None, "Draft")]])
         with (
-            patch("app.auth.is_demo_mode", return_value=False),
+            patch("app.auth.config.is_demo_mode", return_value=False),
             patch("app.registry.is_module_enabled", return_value=True),
-            patch("app.auth.has_permission", return_value=True),
+            patch("app.auth.roles.has_permission", return_value=True),
         ):
             res_reject, _ = exec_civic.execute_civic_ext_tool(
                 conn_draft_pub,
@@ -624,9 +624,9 @@ class ToolRulesTests(unittest.TestCase):
             [],
         ])
         with (
-            patch("app.auth.is_demo_mode", return_value=False),
+            patch("app.auth.config.is_demo_mode", return_value=False),
             patch("app.registry.is_module_enabled", return_value=True),
-            patch("app.auth.has_permission", return_value=True),
+            patch("app.auth.roles.has_permission", return_value=True),
         ):
             res_final, _ = exec_civic.execute_civic_ext_tool(
                 conn_final,
@@ -655,7 +655,7 @@ class ToolRulesTests(unittest.TestCase):
         removed = []
 
         with (
-            patch("app.auth.is_demo_mode", return_value=False),
+            patch("app.auth.config.is_demo_mode", return_value=False),
             patch("app.db.pool", fake_pool),
             patch("app.ai_tools_ext.exec_civic._check_agenda_mutable", return_value=None),
             patch("app.agendas.helpers._renumber_items"),

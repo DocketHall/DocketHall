@@ -24,7 +24,7 @@ from tests.support.payments import ok
 def mail(monkeypatch):
     """The messages sent to people: [(addresses, subject, body)]."""
     sent = []
-    monkeypatch.setattr("app.integrations.send_direct_email", lambda to, subject, body, **_: sent.append((to, subject, body)))
+    monkeypatch.setattr("app.mail.send_direct_email", lambda to, subject, body, **_: sent.append((to, subject, body)))
     monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
     from app import rate_limit
 

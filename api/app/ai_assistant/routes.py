@@ -46,7 +46,10 @@ from ..ai_tools_ext import (
     describe_ext_action,
 )
 from ..audit import record_audit
-from ..auth import _platform_signing_key, current_user, is_demo_mode, is_managed_hosting, require_infra_admin, require_not_demo_mode, require_permission, require_recent_reauth
+from ..auth.platform_support import _platform_signing_key
+from ..auth.sessions import current_user, require_infra_admin, require_permission, require_recent_reauth
+from ..auth.config import is_demo_mode, require_not_demo_mode
+from ..env import is_managed_hosting
 from ..db import pool
 from ..external_search import normalize_external_urls
 from ..registry import is_feature_enabled, is_module_enabled

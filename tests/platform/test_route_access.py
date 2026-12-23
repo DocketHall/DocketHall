@@ -57,7 +57,7 @@ def _permissions(section):
 
 
 def _all_permissions():
-    from app.auth import ROLE_PRESET_PERMISSIONS
+    from app.auth.roles import ROLE_PRESET_PERMISSIONS
     from app.registry import all_permissions_catalog
 
     given = {p for preset in ROLE_PRESET_PERMISSIONS.values() for p in preset} - {"*"}

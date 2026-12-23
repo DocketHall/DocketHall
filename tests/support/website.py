@@ -101,12 +101,13 @@ def staff_client(admin, *permissions):
 
 def outgoing_mail(monkeypatch) -> list[dict]:
     """Subscriber mail switched on and collected, delivered as soon as each request has answered."""
-    from app import integrations, subscriptions
+    from app import mail_server, subscriptions
     from tests.support.outbox import deliver_after_requests
 
     sent = []
-    monkeypatch.setattr(subscriptions, "_get_smtp_config", lambda conn: ("smtp.example.com", 587, "city@example.com", "pw", ""))
-    monkeypatch.setattr(integrations, "_send_smtp_mail",
+    for module in (subscriptions, mail_server):
+        monkeypatch.setattr(module, "get_smtp_config", lambda conn: ("smtp.example.com", 587, "city@example.com", "pw", ""))
+    monkeypatch.setattr(mail_server, "send_smtp_mail",
                         lambda h, p, s, pw, to, subject, body, **_: sent.append({"to": to, "subject": subject, "body": body}))
     deliver_after_requests(monkeypatch)
     return sent

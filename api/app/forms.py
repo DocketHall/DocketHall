@@ -33,17 +33,18 @@ from .dates import parse_optional_date
 from .blog_utils import validate_email_field, validate_optional_email
 
 from .audit import record_audit
-from .auth import current_user, db_user_id, is_demo_mode, require_not_demo_mode, require_permission
+from .auth.sessions import current_user, db_user_id, require_permission
+from .auth.config import is_demo_mode, require_not_demo_mode
 from .civic_time import city_today
 from .csv_utils import safe_csv_writer
 from .db import pool
 from .field_errors import field_error
 from .registry import require_public_card_enabled
 from .slugs import slugify
-from .integrations import send_notification_email
+from .mail import send_notification_email
 from .tenancy import get_current_tenant_slug
 from .locks import AdvisoryLock
-from . import integrations, subscriptions
+from . import mail, subscriptions
 from .rate_limit import check_form_forward_email_rate_limit, check_public_confirm_email_rate_limit
 from .pdf_ua import esc, kv_table_html, render_pdf_ua
 
@@ -506,7 +507,7 @@ def _voter_key(form_id: int, kind: str, value: str) -> str:
 
 
 def _mail_is_configured(conn) -> bool:
-    return subscriptions._get_smtp_config(conn) is not None
+    return subscriptions.get_smtp_config(conn) is not None
 
 
 def _check_poll_voter(conn, form_id: int, allow_anonymous: bool, user: dict | None) -> tuple[str, str]:
@@ -634,7 +635,7 @@ def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):  # n
             for fld in fields:
                 val = _format_response_value(resp.get(fld["key"], ""))
                 lines.append(f"- {fld.get('label', fld['key'])}: {val}")
-            integrations.send_direct_email(
+            mail.send_direct_email(
                 fwd_recipients,
                 f"[DocketHall] Form Submission: {f_row[2]} (#{s_row[0]})",
                 "\n".join(lines),
@@ -643,7 +644,7 @@ def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):  # n
                 conn=conn,
             )
         if semail and "@" in semail and check_public_confirm_email_rate_limit(semail):
-            integrations.send_direct_email(
+            mail.send_direct_email(
                 [semail],
                 f"[DocketHall] Confirmation: {f_row[2]}",
                 f"Hello,\n\nThank you for submitting '{f_row[2]}'. Your confirmation ID is #{s_row[0]}.",

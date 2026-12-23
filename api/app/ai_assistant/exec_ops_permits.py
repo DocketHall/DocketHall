@@ -27,12 +27,13 @@ import secrets
 from psycopg import sql
 
 from ..civic_time import city_today
-from ..auth import has_permission
+from ..auth.roles import has_permission
 from ..registry import is_feature_enabled
 from .tool_helpers import _extract_document_text, _extract_search_terms, _read_storage_object_limited
 from ..untrusted_text import wrap_untrusted
 from ..tool_call import ToolCall, ToolHandler, ToolResult, dispatch
-from .. import agendas, audit, auth, db, registry, storage
+from .. import agendas, audit, db, registry, storage
+from ..auth import config as auth_config
 
 
 logger = logging.getLogger(__name__)
@@ -348,7 +349,7 @@ def _create_citation(call: ToolCall) -> ToolResult:
 
 def _toggle_module(call: ToolCall) -> ToolResult:
     conn, name, args, username = call.conn, call.name, call.args, call.username
-    if auth.is_demo_mode():
+    if auth_config.is_demo_mode():
         return {"ok": False, "error": "Toggling modules is disabled in demo mode"}, None
     mid = str(args.get("module_id") or "").strip().lower()
     valid_modules = {m.id for m in registry.get_all_registered_modules()}
@@ -376,7 +377,7 @@ def _toggle_module(call: ToolCall) -> ToolResult:
 
 def _update_branding(call: ToolCall) -> ToolResult:
     conn, name, args = call.conn, call.name, call.args
-    if auth.is_demo_mode():
+    if auth_config.is_demo_mode():
         return {"ok": False, "error": "Updating city branding is disabled in demo mode"}, None
     updates: list[sql.Composable] = []
     params = []

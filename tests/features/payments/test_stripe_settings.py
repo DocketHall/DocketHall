@@ -39,13 +39,13 @@ def test_external_payment_page_is_shown_to_the_public(admin_client, anon_client)
 
 
 def test_changing_settings_needs_an_admin_who_recently_gave_their_password(admin_client, applicant_client, monkeypatch):
-    from app import auth
+    from app.auth import sessions as auth_sessions
 
     change = {"external_payment_url": "https://pay.example"}
     assert applicant_client.put(URL, json=change).status_code == 403
     asked = []
-    real = auth._verify_recent_reauth_for_user
-    monkeypatch.setattr(auth, "_verify_recent_reauth_for_user", lambda *a, **k: asked.append(1) or real(*a, **k))
+    real = auth_sessions._verify_recent_reauth_for_user
+    monkeypatch.setattr(auth_sessions, "_verify_recent_reauth_for_user", lambda *a, **k: asked.append(1) or real(*a, **k))
     ok(admin_client.put(URL, json=change))
     assert asked
 
