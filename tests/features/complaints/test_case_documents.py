@@ -92,3 +92,19 @@ def test_a_stored_file_over_the_size_limit_is_not_sent(admin_client, public_file
     assert admin_client.get(public_file).status_code == 200
     monkeypatch.setattr(enforcement, "MAX_COMPLAINT_DOC_BYTES", len(b"evidence") - 1)
     assert admin_client.get(public_file).status_code == 413
+
+
+def test_a_complainant_cannot_open_what_staff_marked_confidential(admin_client, applicant_client, complaint):
+    ok(attach(admin_client, complaint, b"witness", "witness.txt", is_confidential="true"))
+    ok(attach(applicant_client, complaint, b"mine", "mine.txt", is_confidential="true"))
+    (theirs,) = sql("SELECT id FROM complaint_documents WHERE filename = 'witness.txt'")
+
+    (case,) = ok(applicant_client.get("/api/complaints/mine"))["items"]
+    assert [d["filename"] for d in case["documents"]] == ["mine.txt"]
+    assert case["assigned_to"] == ""
+    assert applicant_client.get(f"/api/complaints/documents/{theirs}/download").status_code == 403
+    for res in (
+        attach(applicant_client, complaint),
+        applicant_client.post(f"/api/complaints/{complaint['id']}/messages", json={"body": "Hello"}),
+    ):
+        assert "witness.txt" not in ok(res, res.status_code)["documents"].__repr__()

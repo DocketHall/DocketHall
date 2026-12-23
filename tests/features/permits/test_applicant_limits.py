@@ -131,3 +131,28 @@ def test_the_catalog_hides_account_codes_and_workflow_steps_from_applicants(admi
     their_type, their_use = catalog(applicant_client)
     assert "gl_account_code" not in their_use and "workflow_template" not in their_type
     assert their_type["name"] == "Catalog privacy" and their_use["name"] == "Shed"
+
+
+def test_a_link_to_another_applicants_permit_shows_nothing_about_it(admin_client, applicant_client, api_app):
+    mine = make_permit(admin_client, applicant_client)
+    theirs = make_permit(admin_client, sign_up(api_app))
+    ok(link(admin_client, mine, theirs, "enabled_by"))
+
+    seen = ok(applicant_client.get(f"/api/permits/{mine['id']}"))
+    (shown,) = seen["linked_permits"]
+    assert shown["permit_number"] == "Another applicant's permit"
+    assert (shown["property_address"], shown["project_name"], shown["notes"]) == ("", "", "")
+    # It still counts as an unmet prerequisite.
+    assert [p["link_id"] for p in seen["unmet_prerequisites"]] == [shown["link_id"]]
+    (staff_view,) = ok(admin_client.get(f"/api/permits/{mine['id']}"))["linked_permits"]
+    assert staff_view["permit_number"] == theirs["permit_number"]
+
+
+@pytest.mark.parametrize(("status", "found"), [("active", True), ("suspended", False)])
+def test_applicants_only_find_active_contractors_by_id(admin_client, applicant_client, status, found):
+    (contractor,) = sql(
+        "INSERT INTO contractor_licenses (license_number, business_name, status) VALUES ('MN-1', 'Acme', %s) RETURNING id", status
+    )
+    check = f"/api/permits/contractors/check?contractor_id={contractor}"
+    assert ok(applicant_client.get(check))["matched"] is found
+    assert ok(admin_client.get(check))["matched"] is True

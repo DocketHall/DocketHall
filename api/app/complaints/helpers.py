@@ -45,8 +45,14 @@ def iso_or_empty(v) -> str:
     return v.isoformat() if v else ""
 
 
+def _uploader(name: str, staff: bool, own_uploader: str) -> str:
+    """Staff see who uploaded a file; anyone else only sees their own name."""
+    return name if staff or (own_uploader and name == own_uploader) else ""
+
+
 def fetch_docs(
-    conn: Conn, complaint_id: int, include_confidential: bool, include_pending: bool = False
+    conn: Conn, complaint_id: int, include_confidential: bool, include_pending: bool = False,
+    own_uploader: str = ""
 ) -> list[dict]:
     """Case documents. Resident uploads awaiting review are left out unless asked for:
     only case staff and the filer may see those."""
@@ -56,12 +62,15 @@ def fetch_docs(
         FROM complaint_documents
         WHERE complaint_id = %s
     """
+    params: list = [complaint_id]
     if not include_confidential:
-        sql += " AND is_confidential = FALSE"
+        # Someone may always see what they uploaded themselves.
+        sql += " AND (is_confidential = FALSE OR (%s <> '' AND uploaded_by = %s))"
+        params += [own_uploader, own_uploader]
     if not include_pending:
         sql += " AND pending_review = FALSE"
     sql += " ORDER BY id ASC"
-    rows = conn.execute(sql, (complaint_id,)).fetchall()
+    rows = conn.execute(sql, params).fetchall()
     return [
         {
             "id": r["id"],
@@ -73,7 +82,7 @@ def fetch_docs(
             "filename": r["filename"],
             "content_type": r["content_type"],
             "size_bytes": r["size_bytes"],
-            "uploaded_by": r["uploaded_by"] if include_confidential else "",
+            "uploaded_by": _uploader(r["uploaded_by"], include_confidential, own_uploader),
             "created_at": iso_or_empty(r["created_at"]),
         }
         for r in rows
@@ -206,7 +215,8 @@ def fetch_messages(
 
 
 def batch_fetch_docs(
-    conn: Conn, complaint_ids: list[int], include_confidential: bool, include_pending: bool = False
+    conn: Conn, complaint_ids: list[int], include_confidential: bool, include_pending: bool = False,
+    own_uploader: str = ""
 ) -> dict[int, list[dict]]:
     if not complaint_ids:
         return {}
@@ -216,13 +226,16 @@ def batch_fetch_docs(
         FROM complaint_documents
         WHERE complaint_id = ANY(%s)
     """
+    params: list = [complaint_ids]
     if not include_confidential:
-        sql_q += " AND is_confidential = FALSE"
+        # Someone may always see what they uploaded themselves.
+        sql_q += " AND (is_confidential = FALSE OR (%s <> '' AND uploaded_by = %s))"
+        params += [own_uploader, own_uploader]
     if not include_pending:
         sql_q += " AND pending_review = FALSE"
     sql_q += " ORDER BY id ASC"
     out: dict[int, list[dict]] = {}
-    for r in conn.execute(sql_q, (complaint_ids,)).fetchall():
+    for r in conn.execute(sql_q, params).fetchall():
         out.setdefault(r["complaint_id"], []).append({
             "id": r["id"],
             "complaint_id": r["complaint_id"],
@@ -233,7 +246,7 @@ def batch_fetch_docs(
             "filename": r["filename"],
             "content_type": r["content_type"],
             "size_bytes": r["size_bytes"],
-            "uploaded_by": r["uploaded_by"] if include_confidential else "",
+            "uploaded_by": _uploader(r["uploaded_by"], include_confidential, own_uploader),
             "created_at": iso_or_empty(r["created_at"]),
         })
     return out
@@ -498,7 +511,7 @@ def serialize_private(
             "complainant_email": row["complainant_email"] if include_complainant_private else "",
             "complainant_phone": row["complainant_phone"] if include_complainant_private else "",
             "complainant_address": row["complainant_address"] if include_complainant_private else "",
-            "assigned_to": row["assigned_to"],
+            "assigned_to": row["assigned_to"] if include_internal else "",
             "internal_notes": row["internal_notes"] if include_internal else "",
             "can_view_private": include_complainant_private,
         }

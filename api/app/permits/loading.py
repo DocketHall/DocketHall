@@ -124,12 +124,22 @@ def load_catalog(conn: Conn, active_only: bool) -> dict:
 _SATISFIED_PREREQ_STATUSES = {"approved", "issued", "completed"}
 
 
-def _hydrate_links(conn: Conn, ids: list[int]) -> dict[int, list[dict]]:
+_ANOTHER_APPLICANTS_PERMIT = {
+    "permit_number": "Another applicant's permit",
+    "permit_type_name": "details hidden",
+    "permit_use_name": "",
+    "property_address": "",
+    "project_name": "",
+}
+
+
+def _hydrate_links(conn: Conn, ids: list[int], include_internal: bool, owners: set[int]) -> dict[int, list[dict]]:
     link_rows = conn.execute(
         "SELECT l.id, l.source_permit_id, l.target_permit_id, l.link_type, l.notes, "
         "       sp.permit_number AS source_permit_number, sp.permit_type_name AS source_permit_type_name, "
         "       sp.permit_use_name AS source_permit_use_name, sp.status AS source_status, "
         "       sp.property_address AS source_property_address, sp.project_name AS source_project_name, "
+        "       sp.applicant_user_id AS source_owner, tp.applicant_user_id AS target_owner, "
         "       tp.permit_number AS target_permit_number, tp.permit_type_name AS target_permit_type_name, "
         "       tp.permit_use_name AS target_permit_use_name, tp.status AS target_status, "
         "       tp.property_address AS target_property_address, tp.project_name AS target_project_name "
@@ -154,6 +164,7 @@ def _hydrate_links(conn: Conn, ids: list[int]) -> dict[int, list[dict]]:
                 "status": lr["target_status"],
                 "property_address": lr["target_property_address"],
                 "project_name": lr["target_project_name"],
+                "owner": lr["target_owner"],
                 "direction": "enables" if ltype == "enables" else "related",
                 "link_type": ltype,
                 "notes": notes,
@@ -168,10 +179,20 @@ def _hydrate_links(conn: Conn, ids: list[int]) -> dict[int, list[dict]]:
                 "status": lr["source_status"],
                 "property_address": lr["source_property_address"],
                 "project_name": lr["source_project_name"],
+                "owner": lr["source_owner"],
                 "direction": "prerequisite" if ltype == "enables" else "related",
                 "link_type": ltype,
                 "notes": notes,
             })
+    for links in links_by_permit.values():
+        for link in links:
+            owner = link.pop("owner")
+            if include_internal:
+                continue
+            link["notes"] = ""
+            # The link and its status stay, so an unmet prerequisite still blocks and can be explained.
+            if owner not in owners:
+                link.update(_ANOTHER_APPLICANTS_PERMIT)
     return links_by_permit
 
 
@@ -458,7 +479,9 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
     insp_by_permit = _permit_inspections(conn, ids)
     msgs_by_permit = _permit_messages(conn, ids, include_internal)
     logs_by_permit = _permit_activity(conn, ids)
-    links_by_permit = _hydrate_links(conn, ids)
+    links_by_permit = _hydrate_links(
+        conn, ids, include_internal, {r["applicant_user_id"] for r in rows if r["applicant_user_id"] is not None}
+    )
     fees_by_permit = _permit_fees(conn, ids, include_internal)
     watchers_by_permit = _permit_watchers(conn, ids) if include_internal else {}
     type_meta = _permit_type_meta(conn, list({r["permit_type_id"] for r in rows if r["permit_type_id"] is not None}))
