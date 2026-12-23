@@ -172,7 +172,7 @@ Do this before the large refactors, so that finished work stays finished.
 - [x] Read settings in one place. 69 different environment variables are read in 38 files. Use one typed settings object that checks values at startup and fails with a clear message. Done in `app/env.py`.
 - [x] Generate the environment variable list in `docs/SELF_HOSTING.md` from that object, or test that the two match. Tested by `tests/rules/test_settings.py`.
 - [x] Define the module list once. The default list (`registry.py:99`) is written by hand, and the preset text says "All 10 municipal modules" when there are 13.
-- [ ] Move scheduled jobs and slow work out of the web process into a worker. Done for daily jobs, publishing, email, text messages, webhooks and metrics: `app/worker.py`, off unless `WORKER_REPLICAS=1`. PDF work started by a request still runs in the web process ([why](decisions/0002-one-web-process.md)). **[Check]** the load has not been measured.
+- [ ] Move scheduled jobs and slow work out of the web process into a worker. Done for daily jobs, publishing, email, text messages, webhooks and metrics: `app/worker.py`, off unless `WORKER_REPLICAS=1`. PDF work started by a request still runs in the web process ([why](decisions/0002-one-web-process.md)). The load has been measured ([results](LOAD_TEST.md)).
 - [x] Move the four middleware functions out of `main.py` into their own modules, with tests. Now in `app/middleware/`.
 - [x] Set time limits and a retry policy for outside services in one HTTP client. Several modules call `urlopen` directly. Done in `app/http_client.py`; mail (SMTP) and object storage keep their own clients.
 - [x] Record basic numbers: request time, failed jobs, waiting messages and database pool use. Only logs and error alerts exist now. `app/metrics.py` logs them every five minutes.
@@ -209,7 +209,8 @@ Do this before the large refactors, so that finished work stays finished.
 - [x] Rename tests that carry audit numbers (`..._round15_endpoints`) for what they check, as `tests/README.md` asks.
 - [x] Move backend rules out of `tests/rules/test_frontend.py`. It checks Python star imports and nginx settings.
 - [x] Split `tests/features/permits/test_permits.py` (1,163 lines) by behavior.
-- [ ] Load-test the busiest public pages and a large agenda packet, and record the results. **[Check]**
+- [x] Load-test the busiest public pages and a large agenda packet, and record the results. See [the load test](LOAD_TEST.md), which also covers Pick-a-Spot. Not run on a real server.
+- [ ] Let buyers who share an internet address reserve spots. Three requests for each reservation count towards 30 in 5 minutes ([load test](LOAD_TEST.md)).
 
 ## Phase 7: Docs and housekeeping
 
@@ -241,6 +242,10 @@ From `UI_REVIEW.md` and the archived storefront checklist, deleted on 2026-12-22
 - [ ] Recheck by hand: heading levels, fields labelled only by placeholder, border contrast, and the live voting board at 320px. **[Check]** Heading levels, placeholder-only labels and control borders were checked and fixed by reading the code. Still open: the live voting board, and a check on screen.
 - [ ] Decide on the unbuilt storefront ideas: fees, turnaround and requirements on every service card; a "help me choose" permit finder; facility comparison; sticky action bars on long pages; one top bar for the public site and workspace. **[Check]**
 - [ ] Review what the UI review never covered: Stripe checkout, email, live meetings, offline inspection, custom color themes, hero image layout, Safari and Firefox, real devices and screen readers.
+
+### Last: the old name
+
+- [ ] Replace `civicdesk` in settings, paths, image names and the database name. First accept both names, so existing installs keep working. Move data only in a step that can be undone.
 
 ---
 
