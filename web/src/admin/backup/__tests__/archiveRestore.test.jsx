@@ -19,9 +19,9 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import BackupRestorePage from '../BackupRestorePage.jsx';
-import { ConfirmDialogHost } from '../ConfirmDialog.jsx';
+import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 
-vi.mock('../toast.jsx', () => ({ useToast: () => vi.fn() }));
+vi.mock('../../../core/toast.jsx', () => ({ useToast: () => vi.fn() }));
 
 let answers;
 

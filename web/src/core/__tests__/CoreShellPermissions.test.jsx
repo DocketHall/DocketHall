@@ -13,7 +13,7 @@ vi.mock('../registry.js', async (importOriginal) => {
 });
 vi.mock('../GeneralPrefsPage.jsx', () => ({ default: () => <div>Branding page</div> }));
 vi.mock('../SlaEscalationPage.jsx', () => ({ default: () => <div>SLA page</div> }));
-vi.mock('../BackupRestorePage.jsx', () => ({ default: () => <div>Backup page</div> }));
+vi.mock('../../admin/backup/BackupRestorePage.jsx', () => ({ default: () => <div>Backup page</div> }));
 vi.mock('../PdfAccessibilityPage.jsx', () => ({ default: () => <div>PDF page</div> }));
 
 const PAGES = { 'preferences-general': 'Branding page', 'sla-rules': 'SLA page', 'preferences-backup': 'Backup page', 'pdf-accessibility': 'PDF page' };

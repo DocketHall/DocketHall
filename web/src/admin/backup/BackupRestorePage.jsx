@@ -16,20 +16,20 @@
  */
 
 import React, { useState } from 'react';
-import { tabPanelAttrs } from './a11y.js';
+import { tabPanelAttrs } from '../../core/a11y.js';
 import StorageFilesPanel from './StorageFilesPanel.jsx';
-import { useUrlTab } from './useUrlTab.js';
-import { usePageTitle } from './pageTitle.js';
-import BackupAlerts from './backup/BackupAlerts.jsx';
-import BackupTabs from './backup/BackupTabs.jsx';
-import ManualTab from './backup/ManualTab.jsx';
-import OffsiteTab from './backup/OffsiteTab.jsx';
-import OnboardingTab from './backup/OnboardingTab.jsx';
-import RetentionTab from './backup/RetentionTab.jsx';
-import { useArchiveForms } from './backup/useArchiveForms.js';
-import { useBackupJobs } from './backup/useBackupJobs.js';
-import { useBackupPolicy } from './backup/useBackupPolicy.js';
-import { useReadiness } from './backup/useReadiness.js';
+import { useUrlTab } from '../../core/useUrlTab.js';
+import { usePageTitle } from '../../core/pageTitle.js';
+import BackupAlerts from './BackupAlerts.jsx';
+import BackupTabs from './BackupTabs.jsx';
+import ManualTab from './ManualTab.jsx';
+import OffsiteTab from './OffsiteTab.jsx';
+import OnboardingTab from './OnboardingTab.jsx';
+import RetentionTab from './RetentionTab.jsx';
+import { useArchiveForms } from './useArchiveForms.js';
+import { useBackupJobs } from './useBackupJobs.js';
+import { useBackupPolicy } from './useBackupPolicy.js';
+import { useReadiness } from './useReadiness.js';
 
 const BACKUP_TABS = ['manual', 'offsite', 'retention', 'storage', 'onboarding'];
 const BACKUP_TABS_ADMIN_ONLY = ['manual', 'onboarding'];

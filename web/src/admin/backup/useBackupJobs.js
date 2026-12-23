@@ -16,9 +16,9 @@
  */
 
 import { useState } from 'react';
-import { confirmAction } from '../ConfirmDialog.jsx';
-import { api, downloadOffsiteSnapshot } from '../api.js';
-import { useToast } from '../toast.jsx';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import { api, downloadOffsiteSnapshot } from '../../core/api.js';
+import { useToast } from '../../core/toast.jsx';
 
 /** Running a backup or a cleanup now, and downloading a snapshot. */
 export function useBackupJobs({ onRefreshBackupBanner, refreshAfterJob }) {

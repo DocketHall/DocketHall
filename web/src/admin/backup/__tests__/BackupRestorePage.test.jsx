@@ -18,21 +18,21 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { apiCalls, sentBodies, serveApi } from '../../test/api.js';
+import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
 import BackupRestorePage from '../BackupRestorePage.jsx';
 
 const mockApi = vi.fn();
 const mockConfirm = vi.fn();
 const mockToast = vi.fn();
 const mockDownloadOffsiteSnapshot = vi.fn();
-vi.mock('../api.js', async (importOriginal) => ({
+vi.mock('../../../core/api.js', async (importOriginal) => ({
   ...(await importOriginal()),
   api: (...args) => mockApi(...args),
   downloadBackupArchive: vi.fn(),
   downloadOffsiteSnapshot: (...args) => mockDownloadOffsiteSnapshot(...args),
 }));
-vi.mock('../ConfirmDialog.jsx', async (original) => ({ ...(await original()), confirmAction: (...args) => mockConfirm(...args) }));
-vi.mock('../toast.jsx', () => ({ useToast: () => mockToast }));
+vi.mock('../../../core/ConfirmDialog.jsx', async (original) => ({ ...(await original()), confirmAction: (...args) => mockConfirm(...args) }));
+vi.mock('../../../core/toast.jsx', () => ({ useToast: () => mockToast }));
 
 const serve = (routes) => serveApi(mockApi, routes);
 const calls = (method, path) => apiCalls(mockApi, method, path);

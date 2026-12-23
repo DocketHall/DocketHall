@@ -1,4 +1,9 @@
 {
+  "src/admin/backup/StorageFilesPanel.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
   "src/core/ActionGavel.jsx": {
     "max-lines-per-function": {
       "count": 1
@@ -64,11 +69,6 @@
     "complexity": {
       "count": 1
     },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/core/StorageFilesPanel.jsx": {
     "max-lines-per-function": {
       "count": 1
     }

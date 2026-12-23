@@ -16,10 +16,10 @@
  */
 
 import React from 'react';
-import { downloadBackupArchive } from '../api.js';
-import FormError from '../FormError.jsx';
-import RequiredMark from '../RequiredMark.jsx';
-import { useToast } from '../toast.jsx';
+import { downloadBackupArchive } from '../../core/api.js';
+import FormError from '../../core/FormError.jsx';
+import RequiredMark from '../../core/RequiredMark.jsx';
+import { useToast } from '../../core/toast.jsx';
 
 export default function ManualTab({ isManagedLocked, archive, formErrors, onRefreshBackupBanner, refreshAfterJob }) {
   const { days, setDays, msg, fileRef, handleReminderSave, handleRestore } = archive;

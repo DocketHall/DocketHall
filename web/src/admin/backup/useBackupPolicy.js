@@ -16,8 +16,8 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '../api.js';
-import { useToast } from '../toast.jsx';
+import { api } from '../../core/api.js';
+import { useToast } from '../../core/toast.jsx';
 import { DEFAULT_POLICY, NUMBER_FIELDS, RETENTION_FIELDS } from './policy.js';
 
 /**

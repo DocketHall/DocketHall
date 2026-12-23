@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { formatDate } from '../api.js';
+import { formatDate } from '../../core/api.js';
 
 /** Failures and warnings that show on every tab. */
 export default function BackupAlerts({ policy, offsiteError, policyError, loadPolicy }) {
