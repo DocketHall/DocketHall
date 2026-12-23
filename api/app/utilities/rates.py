@@ -1,0 +1,274 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""The rate schedule, late fee rules and charge calculation."""
+
+import math
+from decimal import Decimal, ROUND_HALF_UP
+
+from fastapi import APIRouter, Depends
+from psycopg import sql
+from psycopg.types.json import Jsonb
+from pydantic import BaseModel, Field, field_validator
+
+from ..audit import record_audit
+from ..db import pool
+from ..money import format_dollars
+from .common import _SETTINGS_COLS, _d, _require_utilities_staff, _row_to_settings
+
+
+settings_router = APIRouter()
+calculate_router = APIRouter()
+
+LATE_FEE_MODES = ("percent", "flat", "both")
+
+
+def _late_fee_on(settings: dict, total: Decimal) -> Decimal:
+    """Late fee the city's rules add to an unpaid `total`."""
+    if total <= 0:
+        return Decimal("0")
+    mode = settings.get("late_fee_mode") or "percent"
+    fee = Decimal("0")
+    if mode in ("flat", "both"):
+        fee += _d(settings.get("late_fee_flat") or 0)
+    if mode != "flat":
+        fee += total * _d(settings.get("late_penalty_pct") or 0) / Decimal("100")
+    return fee.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def _late_fee_label(settings: dict) -> str:
+    """Wording for the statement, e.g. "$15.00 + 5% late payment penalty"."""
+    mode = settings.get("late_fee_mode") or "percent"
+    flat = format_dollars(_d(settings.get("late_fee_flat") or 0))
+    pct = f"{_d(settings.get('late_penalty_pct') or 0).normalize():f}%"
+    amount = {"flat": flat, "both": f"{flat} + {pct}"}.get(mode, pct)
+    return f"{amount} late payment penalty"
+
+
+def calculate_utility_charges(  # noqa: C901, PLR0912, PLR0915
+    settings: dict,
+    water_consumption: float,
+    sewer_consumption: float | None = None,
+    previous_balance: float = 0.0,
+    payments: float = 0.0,
+    adjustments: float = 0.0,
+) -> dict:
+    """Compute itemized water, sewer, and fixed charges from the rate schedule."""
+    w_cons = max(Decimal("0"), _d(water_consumption))
+    s_cons = w_cons if sewer_consumption is None else max(Decimal("0"), _d(sewer_consumption))
+
+    w_div = _d(settings.get("water_unit_divisor") or 1000)
+    if w_div <= 0:
+        w_div = Decimal("1")
+    tiers = settings.get("water_tiers") or []
+
+    if tiers:
+        water_charge = Decimal("0")
+        remaining = w_cons
+        prev_cap = Decimal("0")
+        for tier in tiers:
+            if remaining <= 0:
+                break
+            rate = _d(tier.get("rate") or tier.get("rate_per_unit") or 0)
+            up_to_raw = tier.get("up_to")
+            if up_to_raw is None or str(up_to_raw).strip() == "":
+                billable = remaining
+            else:
+                cap = max(Decimal("0"), _d(up_to_raw) - prev_cap)
+                billable = min(remaining, cap)
+                prev_cap = _d(up_to_raw)
+            water_charge += (billable / w_div) * rate
+            remaining -= billable
+    else:
+        water_charge = (w_cons / w_div) * _d(settings.get("water_rate_per_unit") or 0)
+
+    water_min = _d(settings.get("water_min_charge") or 0)
+    if water_min > 0 and water_charge < water_min:
+        water_charge = water_min
+    water_charge = water_charge.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+    s_div = _d(settings.get("sewer_unit_divisor") or 1000)
+    if s_div <= 0:
+        s_div = Decimal("1")
+    sewer_usage = ((s_cons / s_div) * _d(settings.get("sewer_rate_per_unit") or 0)).quantize(
+        Decimal("0.01"), rounding=ROUND_HALF_UP
+    )
+    sewer_min = _d(settings.get("sewer_min_charge") or 0).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+    line_items: list[dict] = []
+    if water_charge > 0 or _d(settings.get("water_rate_per_unit") or 0) > 0 or tiers:
+        line_items.append({"label": "WATER CONSUMPTION", "amount": format_dollars(water_charge)})
+    if sewer_usage > 0 or _d(settings.get("sewer_rate_per_unit") or 0) > 0:
+        line_items.append({"label": "SEWER CONSUMPTION", "amount": format_dollars(sewer_usage)})
+    if sewer_min > 0:
+        line_items.append({"label": "SEWER MIN CHARGE", "amount": format_dollars(sewer_min)})
+
+    for fc in settings.get("fixed_charges") or []:
+        lbl = str(fc.get("label") or "").strip()
+        amt = _d(fc.get("amount") or 0).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        if lbl and amt != 0:
+            line_items.append({"label": lbl, "amount": format_dollars(amt)})
+
+    current_charges = sum((_d(str(it["amount"]).replace("$", "").replace(",", "")) for it in line_items), Decimal("0"))
+    prev_bal = _d(previous_balance).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    pmt = _d(payments).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    adj = _d(adjustments).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    total_due = (prev_bal - pmt + adj + current_charges).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+    after_due = total_due + _late_fee_on(settings, total_due)
+
+    return {
+        "line_items": line_items,
+        "current_charges": float(current_charges),
+        "current_charges_display": format_dollars(current_charges),
+        "total_due": float(total_due),
+        "total_due_display": format_dollars(total_due),
+        "after_due_date_amount": format_dollars(after_due),
+        "previous_balance_display": format_dollars(prev_bal),
+        "payments_display": f"{format_dollars(pmt)}CR" if pmt > 0 else format_dollars(Decimal("0")),
+        "adjustments_display": "—" if adj == 0 else format_dollars(adj),
+    }
+
+
+class WaterTierIn(BaseModel):
+    label: str = Field("", max_length=120)
+    up_to: float | None = Field(default=None, ge=0, le=1_000_000_000, allow_inf_nan=False)
+    rate: float = Field(default=0.0, ge=0, le=1_000_000, allow_inf_nan=False)
+    rate_per_unit: float | None = Field(default=None, ge=0, le=1_000_000, allow_inf_nan=False)
+
+
+class FixedChargeIn(BaseModel):
+    label: str = Field(..., min_length=1, max_length=120)
+    amount: float = Field(..., ge=-1_000_000, le=1_000_000, allow_inf_nan=False)
+
+
+class LineItemOverrideIn(BaseModel):
+    label: str = Field(..., min_length=1, max_length=120)
+    amount: float | str = Field(...)
+
+    @field_validator("amount")
+    @classmethod
+    def _validate_amount(cls, v):
+        if isinstance(v, (int, float)):
+            if not math.isfinite(float(v)) or abs(float(v)) > 1_000_000:
+                raise ValueError("Line item amount must be finite and within bounds")
+            return v
+        raw = str(v or "").strip().lstrip("$").replace(",", "").strip()
+        try:
+            d = Decimal(raw)
+        except Exception as exc:
+            raise ValueError("Invalid line item amount") from exc
+        if not d.is_finite() or abs(d) > Decimal("1000000"):
+            raise ValueError("Line item amount must be finite and within bounds")
+        return str(v).strip()[:32]
+
+
+class UtilitySettingsIn(BaseModel):
+    utility_name: str = Field("", max_length=200)
+    utility_address_line1: str = Field("", max_length=200)
+    utility_address_line2: str = Field("", max_length=200)
+    billing_phone: str = Field("", max_length=40)
+    water_emergency_phone: str = Field("", max_length=40)
+    sewer_emergency_phone: str = Field("", max_length=40)
+    payable_to: str = Field("", max_length=200)
+    remit_to_name: str = Field("", max_length=200)
+    remit_to_address_line1: str = Field("", max_length=200)
+    remit_to_address_line2: str = Field("", max_length=200)
+    promo_notice: str = Field("", max_length=2000)
+    late_fee_mode: str = Field("percent", max_length=16)
+    late_penalty_pct: float = Field(default=5.0, ge=0, le=100, allow_inf_nan=False)
+    late_fee_flat: float = Field(default=0.0, ge=0, le=1_000_000, allow_inf_nan=False)
+    late_fee_grace_days: int = Field(default=0, ge=0, le=90)
+    tax_cert_min_balance: float = Field(default=0.0, ge=0, le=10_000_000, allow_inf_nan=False)
+    tax_cert_cutoff_month: int = Field(default=11, ge=1, le=12)
+    tax_cert_admin_fee: float = Field(default=0.0, ge=0, le=1_000_000, allow_inf_nan=False)
+    tax_cert_county_name: str = Field("", max_length=160)
+    water_rate_per_unit: float = Field(default=0.0, ge=0, le=1_000_000, allow_inf_nan=False)
+    water_unit_divisor: float = Field(default=1000.0, gt=0, le=1_000_000_000, allow_inf_nan=False)
+    water_min_charge: float = Field(default=0.0, ge=0, le=1_000_000, allow_inf_nan=False)
+    water_tiers: list[WaterTierIn] = Field(default_factory=list, max_length=50)
+    sewer_rate_per_unit: float = Field(default=0.0, ge=0, le=1_000_000, allow_inf_nan=False)
+    sewer_unit_divisor: float = Field(default=1000.0, gt=0, le=1_000_000_000, allow_inf_nan=False)
+    sewer_min_charge: float = Field(default=0.0, ge=0, le=1_000_000, allow_inf_nan=False)
+    fixed_charges: list[FixedChargeIn] = Field(default_factory=list, max_length=50)
+    gl_account_code: str = Field("4000-UTIL", max_length=64)
+
+    @field_validator("late_fee_mode")
+    @classmethod
+    def _validate_late_fee_mode(cls, v: str) -> str:
+        mode = {"": "percent", "pct": "percent"}.get(v.strip(), v.strip())
+        if mode not in LATE_FEE_MODES:
+            raise ValueError("Late fee mode must be percent, flat or both")
+        return mode
+
+
+@settings_router.get("/settings")
+def get_utility_settings(_: dict = Depends(_require_utilities_staff)):
+    with pool.connection() as conn:
+        conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
+        r = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
+    return _row_to_settings(r)
+
+
+@settings_router.put("/settings")
+def update_utility_settings(body: UtilitySettingsIn, user: dict = Depends(_require_utilities_staff)):
+    updates: dict = {}
+    for field in body.model_fields_set:
+        value = getattr(body, field)
+        if field == "water_tiers":
+            value = Jsonb([t.model_dump(exclude_none=True) for t in value])
+        elif field == "fixed_charges":
+            value = Jsonb([fc.model_dump() for fc in value])
+        elif field == "gl_account_code":
+            value = value.strip() or "4000-UTIL"
+        elif isinstance(value, str):
+            value = value.strip()
+        updates[field] = value
+    sets = [sql.SQL("{} = %s").format(sql.Identifier(k)) for k in updates] + [sql.SQL("updated_at = now()")]
+    with pool.connection() as conn:
+        conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
+        r = conn.execute(
+            sql.SQL("UPDATE utility_billing_settings SET {} WHERE id = 1 RETURNING {}").format(
+                sql.SQL(", ").join(sets), sql.SQL(_SETTINGS_COLS)
+            ),
+            tuple(updates.values()),
+        ).fetchone()
+    record_audit(user["username"], "utilities.update_settings", "utility_settings", "1", "Updated utility rates & billing settings")
+    return _row_to_settings(r)
+
+
+class CalculatePreviewIn(BaseModel):
+    water_consumption: float = Field(default=0, ge=0, le=1_000_000_000, allow_inf_nan=False)
+    sewer_consumption: float | None = Field(default=None, ge=0, le=1_000_000_000, allow_inf_nan=False)
+    previous_balance: float = Field(default=0.0, ge=-10_000_000, le=10_000_000, allow_inf_nan=False)
+    payments: float = Field(default=0.0, ge=-10_000_000, le=10_000_000, allow_inf_nan=False)
+    adjustments: float = Field(default=0.0, ge=-10_000_000, le=10_000_000, allow_inf_nan=False)
+
+
+@calculate_router.post("/calculate")
+def preview_utility_calculation(body: CalculatePreviewIn, _: dict = Depends(_require_utilities_staff)):
+    # audit-exempt: read-only utility charge calculation preview
+    with pool.connection() as conn:
+        conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
+        r = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
+    settings = _row_to_settings(r)
+    return calculate_utility_charges(
+        settings,
+        water_consumption=body.water_consumption,
+        sewer_consumption=body.sewer_consumption,
+        previous_balance=body.previous_balance,
+        payments=body.payments,
+        adjustments=body.adjustments,
+    )

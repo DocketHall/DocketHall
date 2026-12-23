@@ -23,7 +23,7 @@ from contextlib import contextmanager
 from datetime import datetime, UTC
 from unittest.mock import MagicMock, patch
 
-from app import calendar_programs
+from app.city_calendar import programs as calendar_programs
 from fastapi import HTTPException
 
 
@@ -170,7 +170,7 @@ def test_public_program_lookup_strips_pii_and_respects_toggle(admin_client, anon
 
 class ProgramsTests(unittest.TestCase):
     def test_delete_facility_and_program_reject_paid_children(self):
-        from app import calendar_mod, calendar_programs
+        from app.city_calendar import programs as calendar_programs, routes as calendar_routes
         from fastapi import HTTPException
 
         class _FakeConn:
@@ -193,11 +193,11 @@ class ProgramsTests(unittest.TestCase):
             yield conn
 
         fac_conn = _FakeConn([(1,), (1,)])
-        with patch.object(calendar_mod, "require_not_demo_mode"), patch.object(
-            calendar_mod.pool, "connection", side_effect=lambda: _fake_pool_conn(fac_conn)
+        with patch.object(calendar_routes, "require_not_demo_mode"), patch.object(
+            calendar_routes.pool, "connection", side_effect=lambda: _fake_pool_conn(fac_conn)
         ):
             with self.assertRaises(HTTPException) as ctx:
-                calendar_mod.delete_facility(1, {"username": "staff"})
+                calendar_routes.delete_facility(1, {"username": "staff"})
             self.assertEqual(ctx.exception.status_code, 409)
             self.assertFalse(any("DELETE FROM reservable_facilities" in q for q in fac_conn.queries))
 
@@ -211,7 +211,7 @@ class ProgramsTests(unittest.TestCase):
             self.assertFalse(any("DELETE FROM recreation_programs" in q for q in prog_conn.queries))
 
     def test_public_program_register_rejects_malformed_email(self):
-        from app.calendar_programs import PublicProgramRegisterIn
+        from app.city_calendar.programs import PublicProgramRegisterIn
         from pydantic import ValidationError
 
         with self.assertRaises(ValidationError):

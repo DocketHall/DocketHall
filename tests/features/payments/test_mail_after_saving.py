@@ -78,7 +78,7 @@ def test_no_fee_is_charged_if_its_mail_cannot_be_saved(admin_client, mail, monke
 
 
 def test_the_daily_late_fees_and_reminders(admin_client, mail):
-    from app.payments.bills import run_daily_late_fees_and_delinquency
+    from app.payments.late_fees import run_daily_late_fees_and_delinquency
 
     make_bill(admin_client, payer_email="pat@example.com", due_date="2020-01-01")
     sql("INSERT INTO billing_automation_settings (id, auto_late_fees_enabled, send_emails) VALUES (1, TRUE, TRUE) "

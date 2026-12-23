@@ -53,7 +53,7 @@ def test_mail_webhook_rate_limit_body_cap_and_uniform_error(anon_client, monkeyp
     assert r_big.status_code == 413
 
     # 3. Unconfigured secret and wrong secret return identical 401 responses (no config probing)
-    monkeypatch.setattr("app.utilities._load_print_mail_runtime", lambda _conn: (True, "lob", "", {}))
+    monkeypatch.setattr("app.utilities.mailing._load_print_mail_runtime", lambda _conn: (True, "lob", "", {}))
     monkeypatch.delenv("PRINT_MAIL_WEBHOOK_SECRET", raising=False)
     r_unconf = anon_client.post(
         "/api/utilities/mail-webhook",
@@ -74,7 +74,7 @@ def test_mail_webhook_rate_limit_body_cap_and_uniform_error(anon_client, monkeyp
 
 class UtilityMailTests(unittest.TestCase):
     def test_custom_webhook_requires_hmac_by_default_and_supports_opt_in_static(self):
-        from app import utilities
+        from app.utilities import mailing as utility_mailing
         from fastapi import HTTPException
 
         secret = "test-mail-secret-123"
@@ -96,50 +96,50 @@ class UtilityMailTests(unittest.TestCase):
                 return False
 
         with (
-            mock.patch.object(utilities.pool, "connection", return_value=_FakeConn()),
-            mock.patch.object(utilities, "_load_print_mail_runtime", return_value=(True, "custom_webhook", "k", {"webhook_secret": secret})),
+            mock.patch.object(utility_mailing.pool, "connection", return_value=_FakeConn()),
+            mock.patch.object(utility_mailing, "_load_print_mail_runtime", return_value=(True, "custom_webhook", "k", {"webhook_secret": secret})),
         ):
             req_static = _FakeRequest({"X-Webhook-Secret": secret}, body)
             with self.assertRaises(HTTPException) as ctx:
-                asyncio.run(utilities.print_mail_webhook(req_static))
+                asyncio.run(utility_mailing.print_mail_webhook(req_static))
             self.assertEqual(ctx.exception.status_code, 401)
 
             ts = str(int(time.time()))
             sig = hmac.new(secret.encode("utf-8"), f"{ts}.".encode() + body, hashlib.sha256).hexdigest()
             req_hmac = _FakeRequest({"X-Webhook-Signature": sig, "X-Webhook-Timestamp": ts}, body)
-            res = asyncio.run(utilities.print_mail_webhook(req_hmac))
+            res = asyncio.run(utility_mailing.print_mail_webhook(req_hmac))
             self.assertTrue(res["ok"])
 
             old_ts = str(int(time.time()) - 600)
             old_sig = hmac.new(secret.encode("utf-8"), f"{old_ts}.".encode() + body, hashlib.sha256).hexdigest()
             req_old = _FakeRequest({"X-Webhook-Signature": old_sig, "X-Webhook-Timestamp": old_ts}, body)
             with self.assertRaises(HTTPException) as ctx_old:
-                asyncio.run(utilities.print_mail_webhook(req_old))
+                asyncio.run(utility_mailing.print_mail_webhook(req_old))
             self.assertEqual(ctx_old.exception.status_code, 401)
 
         with (
-            mock.patch.object(utilities.pool, "connection", return_value=_FakeConn()),
+            mock.patch.object(utility_mailing.pool, "connection", return_value=_FakeConn()),
             mock.patch.object(
-                utilities,
+                utility_mailing,
                 "_load_print_mail_runtime",
                 return_value=(True, "custom_webhook", "k", {"webhook_secret": secret, "allow_static_webhook_secret": True}),
             ),
         ):
             req_static_ok = _FakeRequest({"X-Webhook-Secret": secret}, body)
-            res_ok = asyncio.run(utilities.print_mail_webhook(req_static_ok))
+            res_ok = asyncio.run(utility_mailing.print_mail_webhook(req_static_ok))
             self.assertTrue(res_ok["ok"])
 
     def test_resolve_bill_mailing_address_skips_in_flight_or_mailed_status(self):
-        from app import utilities
+        from app.utilities import mailing as utility_mailing
 
         conn = MagicMock()
         for st in ("sending", "mailed", "in_transit", "delivered"):
-            addr, reason = utilities._resolve_bill_mailing_address(conn, {"mail_status": st})
+            addr, reason = utility_mailing._resolve_bill_mailing_address(conn, {"mail_status": st})
             self.assertIsNone(addr)
             self.assertEqual(reason, "already_mailed")
 
     def test_mail_utility_batch_releases_conn_before_http_send(self):
-        from app import utilities
+        from app.utilities import mailing as utility_mailing
 
         state = {"in_conn": False}
         fake_conn = MagicMock()
@@ -174,14 +174,14 @@ class UtilityMailTests(unittest.TestCase):
             return "ltr_123"
 
         with (
-            patch.object(utilities, "require_not_demo_mode"),
-            patch.object(utilities.pool, "connection", side_effect=_fake_pool),
-            patch.object(utilities, "_load_print_mail_runtime", return_value=(True, "lob", "key", {})),
-            patch.object(utilities, "_row_to_bill", return_value={"id": 1, "reference_number": "UTIL-0001"}),
-            patch.object(utilities, "_resolve_bill_mailing_address", return_value=({"name": "A"}, "")),
-            patch.object(utilities, "_render_utility_statement_pdf", return_value=b"%PDF-1.4"),
-            patch.object(utilities, "_send_letter_to_print_mail_api", side_effect=_fake_http),
-            patch.object(utilities, "record_audit"),
+            patch.object(utility_mailing, "require_not_demo_mode"),
+            patch.object(utility_mailing.pool, "connection", side_effect=_fake_pool),
+            patch.object(utility_mailing, "_load_print_mail_runtime", return_value=(True, "lob", "key", {})),
+            patch.object(utility_mailing, "_row_to_bill", return_value={"id": 1, "reference_number": "UTIL-0001"}),
+            patch.object(utility_mailing, "_resolve_bill_mailing_address", return_value=({"name": "A"}, "")),
+            patch.object(utility_mailing, "_render_utility_statement_pdf", return_value=b"%PDF-1.4"),
+            patch.object(utility_mailing, "_send_letter_to_print_mail_api", side_effect=_fake_http),
+            patch.object(utility_mailing, "record_audit"),
         ):
-            res = utilities.mail_utility_batch("batch-1", user={"username": "staff"})
+            res = utility_mailing.mail_utility_batch("batch-1", user={"username": "staff"})
         self.assertEqual(res["sent_count"], 1)

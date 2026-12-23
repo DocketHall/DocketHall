@@ -315,21 +315,21 @@ class UtilityAccountsTests(unittest.TestCase):
     def test_utilities_behavioral_guards(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app import utilities
+        from app.utilities import accounts as utility_accounts, mailing as utility_mailing
         from fastapi import HTTPException
 
         # 1) apply_for_utility_account blocks non-staff when utilities public card is disabled
-        body = utilities.AccountApplicationIn(
+        body = utility_accounts.AccountApplicationIn(
             customer_name="Jane Citizen",
             service_address="100 Main St",
         )
         applicant = {"username": "citizen1", "role": "applicant", "permissions": ["permits.submit"]}
         with (
-            patch.object(utilities, "require_not_demo_mode"),
-            patch.object(utilities, "is_public_card_enabled", return_value=False),
+            patch.object(utility_accounts, "require_not_demo_mode"),
+            patch.object(utility_accounts, "is_public_card_enabled", return_value=False),
         ):
             with self.assertRaises(HTTPException) as ctx:
-                utilities.apply_for_utility_account(body, user=applicant)
+                utility_accounts.apply_for_utility_account(body, user=applicant)
             self.assertEqual(ctx.exception.status_code, 404)
 
         # 2) delete_utility_account rejects tax-certified account
@@ -346,11 +346,11 @@ class UtilityAccountsTests(unittest.TestCase):
         fake_pool.connection.return_value = _CertifiedConn()
         staff = {"username": "clerk", "role": "staff", "permissions": ["utilities.manage"]}
         with (
-            patch.object(utilities, "require_not_demo_mode"),
-            patch.object(utilities, "pool", fake_pool),
+            patch.object(utility_accounts, "require_not_demo_mode"),
+            patch.object(utility_accounts, "pool", fake_pool),
         ):
             with self.assertRaises(HTTPException) as ctx:
-                utilities.delete_utility_account(7, user=staff)
+                utility_accounts.delete_utility_account(7, user=staff)
             self.assertEqual(ctx.exception.status_code, 409)
 
         # 3) mail_utility_batch skips external API when atomic claim fails (already claimed concurrently)
@@ -378,11 +378,11 @@ class UtilityAccountsTests(unittest.TestCase):
         fake_pool2.connection.return_value = _MailRaceConn()
         send_mock = MagicMock()
         with (
-            patch.object(utilities, "pool", fake_pool2),
-            patch.object(utilities, "_send_letter_to_print_mail_api", send_mock),
-            patch.object(utilities, "record_audit"),
+            patch.object(utility_mailing, "pool", fake_pool2),
+            patch.object(utility_mailing, "_send_letter_to_print_mail_api", send_mock),
+            patch.object(utility_mailing, "record_audit"),
         ):
-            out = utilities.mail_utility_batch("BATCH-1", user=staff)
+            out = utility_mailing.mail_utility_batch("BATCH-1", user=staff)
             self.assertEqual(out["sent_count"], 0)
             self.assertEqual(out["skipped_count"], 1)
             send_mock.assert_not_called()

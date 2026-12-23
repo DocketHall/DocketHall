@@ -1,9 +1,9 @@
 app.agendas.packets_and_comments -> app.agenda_pdf.packet_and_minutes._resolve_minutes_base_url
 app.agendas.speakers_and_board -> app.db._read_secret
 app.ai_assistant.exec_agendas_cms -> app.agendas.helpers._require_minutes_editable
-app.ai_assistant.exec_search_records -> app.calendar_mod._compute_reservation_fee
-app.ai_assistant.exec_search_records -> app.calendar_mod._find_reservation_conflict
-app.ai_assistant.exec_search_records -> app.calendar_mod._parse_hhmm_minutes
+app.ai_assistant.exec_search_records -> app.city_calendar.routes._compute_reservation_fee
+app.ai_assistant.exec_search_records -> app.city_calendar.routes._find_reservation_conflict
+app.ai_assistant.exec_search_records -> app.city_calendar.routes._parse_hhmm_minutes
 app.ai_assistant.routes -> app.auth._platform_signing_key
 app.ai_tools_ext.exec_admin -> app.forms._clean_fields
 app.ai_tools_ext.exec_civic -> app.agendas.helpers._require_agenda_not_finalized
@@ -21,7 +21,7 @@ app.blog.public -> app.agendas._bucket
 app.blog.routes -> app.agendas._bucket
 app.blog.routes -> app.agendas._remove_storage_objects
 app.blog.routes -> app.agendas._storage
-app.calendar_mod -> app.subscriptions._get_smtp_config
+app.city_calendar.routes -> app.subscriptions._get_smtp_config
 app.codification.bulk_import -> app.agendas._bucket
 app.codification.bulk_import -> app.agendas._remove_storage_objects
 app.codification.bulk_import -> app.agendas._storage
@@ -70,6 +70,8 @@ app.search -> app.complaints.schema._load_complaint_settings
 app.sso -> app.auth._token_hash
 app.storage -> app.db._read_secret
 app.users -> app.auth._verify_recent_reauth_for_user
-app.utilities -> app.payments._render_utility_batch_pdf
-app.utilities -> app.payments._render_utility_statement_pdf
-app.utilities -> app.payments._row_to_bill
+app.utilities.billing -> app.payments._render_utility_batch_pdf
+app.utilities.billing -> app.payments._row_to_bill
+app.utilities.imports -> app.payments._row_to_bill
+app.utilities.mailing -> app.payments._render_utility_statement_pdf
+app.utilities.mailing -> app.payments._row_to_bill

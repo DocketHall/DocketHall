@@ -32,7 +32,7 @@ from ..audit import record_audit
 from ..auth import has_permission
 from ..db import pool
 from ..registry import is_module_enabled
-from ..spots_core import refuse_if_sold_by_spot
+from ..city_calendar.spots import refuse_if_sold_by_spot
 from .tool_helpers import _find_cms_record, _format_blog_body
 from ..permits.helpers import apply_permit_status_change, notify_permit_status_change
 from ..permits.fees_and_renewals import add_fee_entry
@@ -85,7 +85,7 @@ from ..blog.helpers import PostIn, PostPatch
 from ..blog.routes import create_post, update_post
 from ..money import parse_fee_cents
 from ..payments.bills import BillPatchIn, bill_ledger_route, update_bill
-from ..calendar_mod import ReservationPatch, update_reservation
+from ..city_calendar.routes import ReservationPatch, update_reservation
 
 _INSPECTION_RESULT_ALIASES = {"pass": "passed", "fail": "failed"}
 

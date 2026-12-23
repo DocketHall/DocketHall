@@ -23,7 +23,7 @@ from contextlib import contextmanager, nullcontext
 from datetime import date, timedelta
 from unittest.mock import MagicMock, patch
 
-from app import calendar_mod, calendar_programs
+from app.city_calendar import programs as calendar_programs, routes as calendar_routes
 from fastapi import HTTPException
 
 
@@ -94,7 +94,7 @@ def test_a_paid_reservation_cannot_be_deleted(admin_client, anon_client):
 
 class ReservationsTests(unittest.TestCase):
     def test_create_facility_unique_violation_returns_409(self):
-        from app import calendar_mod
+        from app.city_calendar import routes as calendar_routes
         from fastapi import HTTPException
         from psycopg.errors import UniqueViolation
 
@@ -103,33 +103,33 @@ class ReservationsTests(unittest.TestCase):
         fake_conn.execute.side_effect = UniqueViolation("duplicate key value")
 
         with (
-            patch.object(calendar_mod, "require_not_demo_mode"),
-            patch.object(calendar_mod.pool, "connection", return_value=nullcontext(fake_conn)),
+            patch.object(calendar_routes, "require_not_demo_mode"),
+            patch.object(calendar_routes.pool, "connection", return_value=nullcontext(fake_conn)),
         ):
-            body = calendar_mod.FacilityIn(name="Community Hall")
+            body = calendar_routes.FacilityIn(name="Community Hall")
             with self.assertRaises(HTTPException) as ctx:
-                calendar_mod.create_facility(body, user={"username": "admin"})
+                calendar_routes.create_facility(body, user={"username": "admin"})
             self.assertEqual(ctx.exception.status_code, 409)
 
     def test_public_reservation_conflict_omits_reservation_number(self):
         conn_pub = _FakeConn([[(1, "RES-2026-0001-ABCD1234", "full_day", "", "")]])
-        _, msg_pub = calendar_mod._find_reservation_conflict(
+        _, msg_pub = calendar_routes._find_reservation_conflict(
             conn_pub, 1, date(2026, 7, 4), "full_day", include_pending=True, include_number=False
         )
         self.assertNotIn("RES-2026-0001-ABCD1234", msg_pub)
 
         conn_staff = _FakeConn([[(1, "RES-2026-0001-ABCD1234", "hourly", "10:00", "12:00")]])
-        _, msg_staff = calendar_mod._find_reservation_conflict(
+        _, msg_staff = calendar_routes._find_reservation_conflict(
             conn_staff, 1, date(2026, 7, 4), "hourly", "11:00", "13:00", include_number=True
         )
         self.assertIn("RES-2026-0001-ABCD1234", msg_staff)
 
     def test_whitespace_only_facility_name_and_program_title_rejected(self):
         with (
-            patch.object(calendar_mod, "require_not_demo_mode"),
+            patch.object(calendar_routes, "require_not_demo_mode"),
             self.assertRaises(HTTPException) as ctx_fac,
         ):
-            calendar_mod.update_facility(1, calendar_mod.FacilityPatch(name="   "), {"username": "staff"})
+            calendar_routes.update_facility(1, calendar_routes.FacilityPatch(name="   "), {"username": "staff"})
         self.assertEqual(ctx_fac.exception.status_code, 400)
 
         with (

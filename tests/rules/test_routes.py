@@ -210,11 +210,11 @@ _MOUNT_PREFIX_BY_PKG = {
     "payments": "/api/payments",
     "permits": "/api/permits",
     "codification": "/api/codification",
+    "city_calendar": "/api/calendar",
+    "utilities": "/api/utilities",
 }
 
 _FILE_PREFIX_OVERRIDE = {
-    "calendar_programs.py": "/api/calendar",
-    "spots_routes.py": "/api/calendar/spots",
     "pdf_remediate.py": "/api/pdf",
 }
 

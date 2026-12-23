@@ -88,9 +88,9 @@ def test_newcomers_cannot_pass_an_existing_waitlist(admin_client, anon_client):
 
 def test_registration_deadline_uses_the_city_date(admin_client, anon_client):
     pid = _program(admin_client, capacity=0, registration_deadline="2030-01-10")
-    with patch("app.calendar_programs.city_today", return_value=date(2030, 1, 10)):
+    with patch("app.city_calendar.programs.city_today", return_value=date(2030, 1, 10)):
         _register(anon_client, pid, "On time")
-    with patch("app.calendar_programs.city_today", return_value=date(2030, 1, 11)):
+    with patch("app.city_calendar.programs.city_today", return_value=date(2030, 1, 11)):
         late = anon_client.post(
             f"/api/calendar/programs/{pid}/register",
             json={"participant_name": "Late", "guardian_name": "Parent", "contact_email": "parent@example.com"},
@@ -127,7 +127,7 @@ def test_calendar_download_has_the_event_times(admin_client, anon_client, start,
         "/api/calendar/events",
         json={"title": "Band Night", "event_date": "2030-01-15", "start_time": start, "end_time": end, "is_public": True},
     ).json()
-    with patch("app.calendar_mod.city_timezone", return_value=ZoneInfo("America/Chicago")):
+    with patch("app.city_calendar.routes.city_timezone", return_value=ZoneInfo("America/Chicago")):
         res = anon_client.get("/api/calendar/public/ics", params={"kind": "event", "item_id": ev["id"]})
     assert res.status_code == 200, res.text
     lines = res.text.replace("\r\n", "\n").split("\n")
@@ -157,7 +157,7 @@ class CalendarAndWaitlistTests(unittest.TestCase):
     def test_public_calendar_and_ics_omit_agendas_when_disabled(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app import calendar_mod
+        from app.city_calendar import routes as calendar_routes
         from fastapi import HTTPException
 
         executed_sql: list[str] = []
@@ -180,10 +180,10 @@ class CalendarAndWaitlistTests(unittest.TestCase):
         fake_pool.connection.return_value = _FakeConn()
 
         with (
-            patch.object(calendar_mod, "pool", fake_pool),
-            patch.object(calendar_mod, "is_public_card_enabled", return_value=False),
+            patch.object(calendar_routes, "pool", fake_pool),
+            patch.object(calendar_routes, "is_public_card_enabled", return_value=False),
         ):
-            data = calendar_mod.get_public_calendar(month="2026-12")
+            data = calendar_routes.get_public_calendar(month="2026-12")
         self.assertEqual(data["items"], [])
         self.assertFalse(any("FROM agendas" in q for q in executed_sql))
 
@@ -191,9 +191,9 @@ class CalendarAndWaitlistTests(unittest.TestCase):
             raise AssertionError("DB must not be queried for disabled agendas in ICS export")
 
         with (
-            patch.object(calendar_mod.pool, "connection", side_effect=_boom),
-            patch.object(calendar_mod, "is_public_card_enabled", return_value=False),
+            patch.object(calendar_routes.pool, "connection", side_effect=_boom),
+            patch.object(calendar_routes, "is_public_card_enabled", return_value=False),
         ):
             with self.assertRaises(HTTPException) as ctx:
-                calendar_mod.download_event_ics(kind="meeting", item_id=1)
+                calendar_routes.download_event_ics(kind="meeting", item_id=1)
             self.assertEqual(ctx.exception.status_code, 404)

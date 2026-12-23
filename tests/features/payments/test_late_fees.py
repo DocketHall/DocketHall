@@ -25,9 +25,10 @@ from datetime import date, timedelta
 from decimal import Decimal
 from unittest.mock import MagicMock, patch
 
-from app import payments, utilities
+from app import payments
+from app.utilities import rates as utility_rates
 from app.db import pool
-from app.payments import bills as bills_mod
+from app.payments import late_fees
 from app.payments import schema as payments_schema
 from fastapi import HTTPException
 
@@ -136,7 +137,7 @@ def test_late_fees_charge_only_the_requested_bill_type_and_can_be_previewed(admi
 def test_contested_citations_get_no_late_fee_or_overdue_notice(admin_client, monkeypatch):
     sent: list[str] = []
     monkeypatch.setattr("app.integrations.send_direct_email", lambda _to, subject, *_a, **_k: sent.append(subject))
-    monkeypatch.setattr(bills_mod, "is_module_enabled", lambda _m: True)
+    monkeypatch.setattr(late_fees, "is_module_enabled", lambda _m: True)
     due = _days_ago(60)
     contested = _create_bill(admin_client, due_date=due, payer_email="a@example.com")
     plain = _create_bill(admin_client, due_date=due, payer_email="b@example.com")
@@ -154,7 +155,7 @@ def test_contested_citations_get_no_late_fee_or_overdue_notice(admin_client, mon
 
         assert reminders() == 1
         with pool.connection() as conn:
-            for days, expected in ((1, 1), (bills_mod.DELINQUENCY_NOTICE_REPEAT_DAYS, 2)):
+            for days, expected in ((1, 1), (late_fees.DELINQUENCY_NOTICE_REPEAT_DAYS, 2)):
                 conn.execute(
                     "UPDATE municipal_bills SET statement_meta = statement_meta || jsonb_build_object('last_delinquency_notice_date', %s::text) WHERE id = %s",
                     (_days_ago(days + (days > 1)), plain["id"]),
@@ -194,7 +195,7 @@ def test_flat_plus_percentage_late_fee_is_kept_and_charged(admin_client):
 
 
 def test_late_fee_label_describes_the_city_rule():
-    assert utilities._late_fee_label({"late_fee_mode": "both", "late_fee_flat": 15, "late_penalty_pct": 10}) == (
+    assert utility_rates._late_fee_label({"late_fee_mode": "both", "late_fee_flat": 15, "late_penalty_pct": 10}) == (
         "$15.00 + 10% late payment penalty"
     )
 
@@ -203,15 +204,15 @@ class LateFeesTests(unittest.TestCase):
     def test_apply_late_fees_impl_rejects_none_and_utility_endpoint_scopes_to_utility(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app import utilities
-        from app.payments import bills
+        from app.utilities import billing as utility_billing
+        from app.payments import late_fees
 
         class _BoomConn(_FakeConnBase):
             def execute(self, *args, **kwargs):
                 raise AssertionError("DB must not be queried when allowed_bill_types is None")
 
         with self.assertRaises(ValueError):
-            bills._apply_late_fees_impl(_BoomConn(), flat_cents=500, pct=0.0, allowed_bill_types=None)
+            late_fees._apply_late_fees_impl(_BoomConn(), flat_cents=500, pct=0.0, allowed_bill_types=None)
 
         executed: list[tuple[str, tuple]] = []
 
@@ -234,8 +235,8 @@ class LateFeesTests(unittest.TestCase):
         fake_pool = MagicMock()
         fake_pool.connection.return_value = _SettingsAndBillsConn()
 
-        with patch.object(utilities, "pool", fake_pool):
-            out = utilities.apply_utility_late_fees(
+        with patch.object(utility_billing, "pool", fake_pool):
+            out = utility_billing.apply_utility_late_fees(
                 request=MagicMock(),
                 send_emails=False,
                 user={"username": "util_clerk"},
@@ -250,7 +251,7 @@ class LateFeesTests(unittest.TestCase):
     def test_apply_late_fees_skips_when_atomic_update_returns_none(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app.payments import bills
+        from app.payments import late_fees
 
         class _LateFeeRaceConn(_FakeConnBase):
             def execute(self, q, params=None):
@@ -270,7 +271,7 @@ class LateFeesTests(unittest.TestCase):
         email_mock = MagicMock()
         deferred_emails: list[tuple[str, str, str]] = []
         with patch("app.integrations.send_direct_email", email_mock):
-            applied, emailed = bills._apply_late_fees_impl(
+            applied, emailed = late_fees._apply_late_fees_impl(
                 _LateFeeRaceConn(),
                 flat_cents=1000,
                 pct=0.0,
@@ -285,7 +286,8 @@ class LateFeesTests(unittest.TestCase):
         email_mock.assert_not_called()
 
     def test_apply_utility_late_fees_saves_email_with_the_fees(self):
-        from app import integrations, utilities
+        from app import integrations
+        from app.utilities import billing as utility_billing
 
         state = {"in_conn": False}
         fake_conn = MagicMock()
@@ -316,16 +318,16 @@ class LateFeesTests(unittest.TestCase):
             self.assertIs(kwargs.get("conn"), fake_conn, "the message must be saved in the fees' transaction")
 
         with (
-            patch.object(utilities.pool, "connection", side_effect=_fake_pool),
+            patch.object(utility_billing.pool, "connection", side_effect=_fake_pool),
             patch.object(
-                utilities,
+                utility_billing,
                 "_row_to_settings",
                 return_value={"late_fee_mode": "flat", "late_fee_flat": 10.0, "late_penalty_pct": 0.0, "late_fee_grace_days": 5},
             ),
-            patch("app.payments.bills._apply_late_fees_impl", side_effect=_fake_apply_impl),
+            patch("app.payments.late_fees._apply_late_fees_impl", side_effect=_fake_apply_impl),
             patch.object(integrations, "send_direct_email", side_effect=_fake_send) as mock_send,
         ):
-            res = utilities.apply_utility_late_fees(MagicMock(), send_emails=True, user={"username": "staff"})
+            res = utility_billing.apply_utility_late_fees(MagicMock(), send_emails=True, user={"username": "staff"})
         self.assertEqual(res["applied"], 1)
         mock_send.assert_called_once()
 
@@ -340,7 +342,9 @@ class LateFeesTests(unittest.TestCase):
             self.assertEqual(ctx.exception.status_code, 400)
 
     def test_decimal_helper_rejects_non_finite_and_models_validate_lists(self):
-        from app.utilities import GenerateBillIn, UtilitySettingsIn, _d
+        from app.utilities.billing import GenerateBillIn
+        from app.utilities.rates import UtilitySettingsIn
+        from app.utilities.common import _d
 
         self.assertEqual(_d("NaN"), Decimal("0"))
         self.assertEqual(_d("sNaN"), Decimal("0"))

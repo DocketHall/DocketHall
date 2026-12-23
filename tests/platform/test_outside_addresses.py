@@ -77,7 +77,7 @@ def _webhook(url, admin, monkeypatch):
 
 
 def _mail_vendor(url, admin, monkeypatch):
-    from app.utilities import _send_letter_to_print_mail_api
+    from app.utilities.mailing import _send_letter_to_print_mail_api
 
     try:
         _send_letter_to_print_mail_api("custom_webhook", "key", {"api_url": url}, {}, b"%PDF-", "Bill", "UTIL-1")

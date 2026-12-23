@@ -57,7 +57,7 @@ from .helpers import (
     _sync_permit_fee_totals,
 )
 from ..pdf_ua import data_table_html, esc, kv_table_html, render_pdf_ua
-from ..spots_core import spot_sold_permit_types
+from ..city_calendar.spots import spot_sold_permit_types
 
 router = APIRouter()
 

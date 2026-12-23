@@ -138,12 +138,12 @@ Do this before the large refactors, so that finished work stays finished.
 
 ### Files to split or rename
 
-- [ ] `utilities.py` (2,258 lines) into a package: accounts, rates, billing, imports, mailing, tax certification.
+- [x] `utilities.py` (2,258 lines) into a package: accounts, rates, billing, imports, mailing, tax certification.
 - [ ] `auth.py` (1,569) into passwords, sessions, two-factor, platform support and routes.
 - [ ] `permits/helpers.py` (1,664) into fees, contractors, workflow, status changes and notices. "Helpers" says nothing about the contents.
-- [ ] `payments/bills.py` (1,664) into bills, imports, late fees and refunds.
+- [x] `payments/bills.py` (1,664) into bills, imports, late fees and refunds.
 - [ ] `integrations.py` (1,376): separate email sending from provider settings.
-- [ ] Rename `calendar_mod.py`, and move it, `calendar_programs.py` and the `spots_*.py` files into a `calendar` package.
+- [x] Rename `calendar_mod.py`, and move it, `calendar_programs.py` and the `spots_*.py` files into a `calendar` package. Named `city_calendar`, so it cannot be mistaken for the standard library module.
 - [ ] Split files named for two things: `permits/imports_and_contractors.py`, `agendas/packets_and_comments.py`, `permits/fees_and_renewals.py`, `payments/pdf_and_reconciliation.py`, `backup/offsite_and_demo.py`.
 - [ ] Merge `ai_tools_ext/` into `ai_assistant/`, and name tool files for their subject instead of `exec_*`.
 - [x] Move `slugify` out of `blog_utils.py`. 28 modules import that file, so it is no longer about the blog.

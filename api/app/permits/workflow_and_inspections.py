@@ -29,7 +29,7 @@ from ..civic_time import city_today
 from ..audit import record_audit
 from ..auth import has_permission, require_not_demo_mode, require_permission
 from ..db import pool
-from ..spots_core import refuse_if_sold_by_spot
+from ..city_calendar.spots import refuse_if_sold_by_spot
 from ..integrations import send_direct_email, send_notification_email
 from ..registry import is_feature_enabled
 from .helpers import (

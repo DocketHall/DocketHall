@@ -25,8 +25,8 @@ from pydantic import BaseModel, Field
 from . import auth, integrations
 from .agendas.notifications import council_proposal_items, public_comment_items, speaker_items
 from .blog.notifications import blog_comment_items
-from .calendar_mod import reservation_request_items
-from .calendar_programs import program_registration_items
+from .city_calendar.routes import reservation_request_items
+from .city_calendar.programs import program_registration_items
 from .complaints.notifications import complaint_items, work_order_items
 from .db import pool
 from .forms import form_submission_items

@@ -18,25 +18,31 @@
 """Online payments, municipal billing, receipts, and GL reconciliation package."""
 from fastapi import APIRouter
 
+from .bill_imports import router as bill_imports_router
 from .bills import (
     _BILL_COLS,
     _row_to_bill,
+    contest_router,
+    payment_router,
     router as bills_router,
-    run_daily_late_fees_and_delinquency,
     upsert_citation_bill,
 )
+from .late_fees import router as late_fees_router, run_daily_late_fees_and_delinquency
 from .pdf_and_reconciliation import (
     _render_bill_pdf,
     _render_utility_batch_pdf,
     _render_utility_statement_pdf,
     router as pdf_router,
 )
+from .refunds import router as refunds_router
 from .schema import SCHEMA, _get_active_stripe_secrets, _stripe_request, bootstrap
 from .stripe_routes import router as stripe_router
 
 router = APIRouter()
 router.include_router(stripe_router, prefix="/api/payments", tags=["payments"])
-router.include_router(bills_router, prefix="/api/payments", tags=["payments"])
+# The order here is the order the bill routes are registered in.
+for _part in (bills_router, bill_imports_router, late_fees_router, payment_router, refunds_router, contest_router):
+    router.include_router(_part, prefix="/api/payments", tags=["payments"])
 router.include_router(pdf_router, prefix="/api/payments", tags=["payments"])
 
 __all__ = [
