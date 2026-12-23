@@ -281,7 +281,6 @@ def split_section_body_into_children(  # noqa: C901, PLR0912, PLR0915
     body: str,
     parent_number: str = "",
     line_meta: dict | None = None,
-    toc: list | None = None,  # noqa: ARG001
 ) -> tuple[str, list[dict], str]:
     """Split a monolithic code section body into recursive child sections across common city formats."""
     raw = (body or "").strip()
@@ -758,7 +757,6 @@ def parse_code_pdf(  # noqa: C901, PLR0912, PLR0915
             body,
             parent_number=sec_num,
             line_meta=doc_info.get("line_styles"),
-            toc=doc_info.get("toc"),
         )
         if len(split_kids) >= 2:
             parent_body = preamble

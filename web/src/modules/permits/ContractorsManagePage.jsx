@@ -24,7 +24,7 @@ import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api, formatDateOnly } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
-import { changedFields } from './useRecordForm.js';
+import { changedRecordFields } from './useRecordForm.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import { useKeepFocus } from '../records/shared/useKeepFocus.js';
 import FormError from '../../core/FormError.jsx';
@@ -130,7 +130,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
         notes: form.notes.trim(),
       };
       if (editId) {
-        await api(`/api/permits/contractors/${editId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, original)) });
+        await api(`/api/permits/contractors/${editId}`, { method: 'PATCH', body: JSON.stringify(changedRecordFields(payload, original)) });
         showToast('Contractor license updated', 'ok');
       } else {
         await api('/api/permits/contractors', { method: 'POST', body: JSON.stringify(payload) });

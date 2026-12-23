@@ -21,7 +21,7 @@ import EmptyState from '../../core/EmptyState.jsx';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import LiveVotingBoardModal from '../../public/LiveVotingBoardModal.jsx';
-import LoadError from './LoadError.jsx';
+import LoadError from '../../core/LoadError.jsx';
 import SpeakerQueuePanel from './SpeakerQueuePanel.jsx';
 import { itemMinutes, rollCallRows, trimmed, voteChange } from './rollCall.js';
 import { useRecordEdits } from './useRecordEdits.js';

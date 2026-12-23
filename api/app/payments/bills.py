@@ -32,7 +32,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from ..audit import record_audit
 from ..auth import current_user, has_permission, is_demo_mode, require_not_demo_mode, require_permission
-from ..blog_utils import validate_optional_email
+from ..blog_utils import validate_email_field, validate_optional_email
 from ..csv_utils import safe_csv_writer
 from ..db import pool
 from ..rate_limit import LoginAttemptTracker, get_client_ip, is_rate_limiting_enabled
@@ -95,10 +95,7 @@ class BillIn(BaseModel):
     gl_account_code: str = Field(default="", max_length=64)
     line_items: list[BillLineItemIn] | None = Field(default=None, max_length=100)
 
-    @field_validator("payer_email")
-    @classmethod
-    def _validate_payer_email(cls, v: str) -> str:
-        return validate_optional_email(v)
+    _validate_payer_email = field_validator("payer_email")(validate_email_field)
 
 
 class BillPatchIn(BaseModel):
@@ -120,12 +117,7 @@ class BillPatchIn(BaseModel):
     gl_account_code: str | None = Field(default=None, max_length=64)
     line_items: list[BillLineItemIn] | None = Field(default=None, max_length=100)
 
-    @field_validator("payer_email")
-    @classmethod
-    def _validate_payer_email(cls, v: str | None) -> str | None:
-        if v is None:
-            return None
-        return validate_optional_email(v)
+    _validate_payer_email = field_validator("payer_email")(validate_email_field)
 
 
 _PUBLIC_SAFE_META_KEYS = {
@@ -989,7 +981,6 @@ def _apply_late_fees_impl(  # noqa: C901, PLR0912, PLR0915
     grace_days: int = 0,
     send_emails: bool = True,
     actor: str = "system",
-    request: Request | None = None,  # noqa: ARG001
     allowed_bill_types: set[str] | frozenset[str] | None = None,
     deferred_emails: list[tuple[str, str, str]] | None = None,
     combine: bool = False,
@@ -1099,7 +1090,6 @@ def apply_late_fees(
             grace_days=0,
             send_emails=body.send_emails,
             actor=user["username"],
-            request=request,
             allowed_bill_types=_allowed_bill_types(user) & {body.bill_type},
             deferred_emails=deferred_emails,
             preview=preview,
@@ -1213,7 +1203,6 @@ def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:
             grace_days=grace_days,
             send_emails=send_emails,
             actor="system",
-            request=request,
             allowed_bill_types=enabled_bill_types,
             deferred_emails=deferred_late_fee_emails,
         )

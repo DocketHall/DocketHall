@@ -14,7 +14,6 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """News Flash, Public Notices, Bids/RFPs, and Job Postings module."""
-from datetime import date, UTC
 import contextlib
 import hashlib
 import os
@@ -30,7 +29,8 @@ from fastapi.responses import RedirectResponse, Response
 from psycopg import sql
 from pydantic import BaseModel, Field, field_validator
 
-from .blog_utils import strip_image_metadata, validate_optional_email
+from .dates import parse_optional_date, parse_optional_timestamp
+from .blog_utils import strip_image_metadata, validate_email_field
 from .civic_time import city_today
 
 from .agendas import _bucket, _remove_storage_objects, _storage
@@ -170,34 +170,6 @@ def _uploaded_attachment_url(notice_id: int) -> str:
     return f"/api/notices/public/{notice_id}/attachment"
 
 
-def _parse_optional_date(val: str | None) -> date | None:
-    if val is None:
-        return None
-    s = val.strip()
-    if not s:
-        return None
-    try:
-        return date.fromisoformat(s)
-    except ValueError:
-        raise HTTPException(status_code=400, detail=f"Invalid date format '{s}'; expected YYYY-MM-DD") from None
-
-
-def _parse_optional_ts(val: str | None):
-    from datetime import datetime
-    if val is None:
-        return None
-    s = val.strip()
-    if not s:
-        return None
-    try:
-        dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
-        if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=UTC)
-        return dt
-    except ValueError:
-        raise HTTPException(status_code=400, detail="publish_at must be an ISO-8601 date/time") from None
-
-
 def _row_to_notice(r, public_only: bool = False) -> dict:
     out = {
         "id": r[0],
@@ -310,9 +282,9 @@ def create_notice(
     require_notice_category(body.category)
     if not title:
         raise HTTPException(status_code=400, detail="Title is required")
-    exp_date = _parse_optional_date(body.expires_at)
-    dead_date = _parse_optional_date(body.deadline_at)
-    pub_dt = _parse_optional_ts(body.publish_at)
+    exp_date = parse_optional_date(body.expires_at)
+    dead_date = parse_optional_date(body.deadline_at)
+    pub_dt = parse_optional_timestamp(body.publish_at, "publish_at must be an ISO-8601 date/time")
     sched_dt = pub_dt if (not body.is_published and pub_dt is not None) else None
     with pool.connection() as conn, conn.transaction():
         row = conn.execute(
@@ -366,9 +338,9 @@ def update_notice(  # noqa: C901
     require_not_demo_mode("Updating notices")
     if body.category is not None:
         require_notice_category(body.category)
-    exp_date = _parse_optional_date(body.expires_at) if body.expires_at is not None else None
-    dead_date = _parse_optional_date(body.deadline_at) if body.deadline_at is not None else None
-    pub_dt = _parse_optional_ts(body.publish_at) if body.publish_at is not None else None
+    exp_date = parse_optional_date(body.expires_at) if body.expires_at is not None else None
+    dead_date = parse_optional_date(body.deadline_at) if body.deadline_at is not None else None
+    pub_dt = parse_optional_timestamp(body.publish_at, "publish_at must be an ISO-8601 date/time") if body.publish_at is not None else None
     clear_exp = body.expires_at is not None and not body.expires_at.strip()
     clear_dead = body.deadline_at is not None and not body.deadline_at.strip()
     clear_pub = body.publish_at is not None and not body.publish_at.strip()
@@ -640,10 +612,7 @@ class NoticeResponseIn(BaseModel):
     organization: str = Field(default="", max_length=200)
     cover_note: str = Field(default="", max_length=5000)
 
-    @field_validator("applicant_email")
-    @classmethod
-    def _validate_email(cls, v: str) -> str:
-        return validate_optional_email(v)
+    _validate_email = field_validator("applicant_email")(validate_email_field)
 
 
 _MAX_RESPONSES_PER_NOTICE = 500

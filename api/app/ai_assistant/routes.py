@@ -103,10 +103,6 @@ def _parse_and_verify_pending_action(
     return (exp, jti)
 
 
-def _verify_pending_action(tool: str, args: dict[str, Any], token: str, user: dict) -> bool:
-    return _parse_and_verify_pending_action(tool, args, token, user) is not None
-
-
 def _pkg_fn(name: str, fallback):
     pkg = sys.modules.get(__package__)
     return getattr(pkg, name, fallback) if pkg else fallback
@@ -705,21 +701,6 @@ def get_public_ai_status():
     return {"enabled": True, "configured": bool(key)}
 
 
-@router.post("/public/command")
-async def run_public_ai_command(body: AiCommandIn, request: Request):
-    if not is_module_enabled("ai_assistant") or not is_feature_enabled("ai_assistant", "public_front_page"):
-        raise HTTPException(status_code=403, detail="Public AI Assistant is not enabled")
-    _check_public_ai_rate_limit(request)
-    history = [{"role": h.role, "text": h.text} for h in body.history]
-    ctx = body.page_context.model_dump() if body.page_context else None
-    if not _PUBLIC_AI_STREAM_SEM.acquire(blocking=False):
-        raise HTTPException(status_code=429, detail="Too many concurrent AI requests. Please try again shortly.")
-    try:
-        return await run_in_threadpool(lambda: _run_ai_command(body.prompt, history, _PUBLIC_USER, ctx, public_mode=True))
-    finally:
-        _PUBLIC_AI_STREAM_SEM.release()
-
-
 @router.post("/public/command/stream")
 async def stream_public_ai_command(body: AiCommandIn, request: Request):
     if not is_module_enabled("ai_assistant") or not is_feature_enabled("ai_assistant", "public_front_page"):
@@ -905,20 +886,6 @@ def _sse_ai_stream(  # noqa: C901, PLR0915
         media_type="text/event-stream",
         headers={"Cache-Control": "private, no-store, no-cache", "X-Accel-Buffering": "no"},
     )
-
-
-@router.post("/command")
-async def run_ai_command(body: AiCommandIn, user: dict = Depends(_require_ai_user)):
-    # audit-exempt: _run_ai_command calls record_audit()
-    _require_ai_module_enabled()
-    hist = [{"role": m.role, "text": m.text} for m in body.history]
-    pctx = body.page_context.model_dump() if body.page_context else None
-    if not _STAFF_AI_STREAM_SEM.acquire(blocking=False):
-        raise HTTPException(status_code=429, detail="Too many concurrent AI requests. Please try again shortly.")
-    try:
-        return await run_in_threadpool(_run_ai_command, body.prompt.strip(), hist, user, pctx)
-    finally:
-        _STAFF_AI_STREAM_SEM.release()
 
 
 @router.post("/command/stream")

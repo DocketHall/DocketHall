@@ -25,8 +25,8 @@ BAD = ["javascript:alert(1)", "//evil.example", "https:", "https:///x", "https:/
 
 @pytest.mark.parametrize("field", FIELDS)
 def test_a_link_must_be_a_plain_web_address(admin_client, field):
-    answers = {url: admin_client.put("/api/agendas/preferences/general", json={field: url}).status_code for url in BAD}
+    answers = {url: admin_client.put("/api/branding", json={field: url}).status_code for url in BAD}
     assert set(answers.values()) <= {400, 422}, answers
-    saved = admin_client.put("/api/agendas/preferences/general", json={field: " https://city.example.com/a "})
+    saved = admin_client.put("/api/branding", json={field: " https://city.example.com/a "})
     assert saved.status_code == 200, saved.text
     assert admin_client.get("/api/agendas/preferences").json()[field] == "https://city.example.com/a"

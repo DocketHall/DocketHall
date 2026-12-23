@@ -28,6 +28,7 @@ import { formatApiError, formatDateOnly } from '../core/api.js';
 import { BILL_STATUS_LABELS, OPEN_BILL_STATUSES, amountToCents, centsToAmount, remainingCents } from '../core/billPayments.js';
 import { safeHttpUrl } from '../core/safeUrl.js';
 import { buildItemPaymentUrl } from '../modules/permits/paymentUrl.js';
+import { publicData, publicRequest } from '../core/publicRequest.js';
 
 export default function PayBillsPublicTab({ billType = '', features = {} }) {
   const [query, setQuery] = useState(() => new URLSearchParams(window.location.search).get('ref') || '');
@@ -48,8 +49,7 @@ export default function PayBillsPublicTab({ billType = '', features = {} }) {
   const payMsgRef = useRef(null);
 
   useEffect(() => {
-    fetch('/api/payments/config')
-      .then((r) => (r.ok ? r.json() : {}))
+    publicData('/api/payments/config', {})
       .then((d) => {
         setPaymentsEnabled(Boolean(d?.enabled));
         setExternalPaymentUrl(String(d?.external_payment_url || '').trim());
@@ -58,11 +58,7 @@ export default function PayBillsPublicTab({ billType = '', features = {} }) {
     const params = new URLSearchParams(window.location.search);
     const sid = params.get('session_id');
     if (params.get('payment') === 'success' && sid) {
-      fetch('/api/payments/verify-session', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
-        body: JSON.stringify({ session_id: sid }),
-      })
+      publicRequest('/api/payments/verify-session', { method: 'POST', json: { session_id: sid } })
         .then((r) => {
           if (!r.ok) throw new Error('Not confirmed');
           return r.json();
@@ -95,7 +91,7 @@ export default function PayBillsPublicTab({ billType = '', features = {} }) {
     try {
       const params = new URLSearchParams({ q: term });
       if (proof.trim()) params.set('verify', proof.trim());
-      const r = await fetch(`/api/payments/bills/public-lookup?${params}`);
+      const r = await publicRequest(`/api/payments/bills/public-lookup?${params}`);
       if (!r.ok) {
         const d = await r.json().catch(() => ({}));
         throw new Error(formatApiError(d, 'Lookup failed'));
@@ -123,14 +119,9 @@ export default function PayBillsPublicTab({ billType = '', features = {} }) {
     setPayingId(bill.id);
     setErr('');
     try {
-      const r = await fetch('/api/payments/checkout', {
+      const r = await publicRequest('/api/payments/checkout', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
-        body: JSON.stringify({
-          item_type: 'bill',
-          item_id: bill.id,
-          reference_number: bill.reference_number || '',
-        }),
+        json: { item_type: 'bill', item_id: bill.id, reference_number: bill.reference_number || '' },
       });
       const d = await r.json().catch(() => ({}));
       const safeUrl = safeHttpUrl(d?.checkout_url);
@@ -307,10 +298,9 @@ export default function PayBillsPublicTab({ billType = '', features = {} }) {
                 setContesting(true);
                 setContestErr('');
                 try {
-                  const r = await fetch('/api/payments/public/bills/contest', {
+                  const r = await publicRequest('/api/payments/public/bills/contest', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
-                    body: JSON.stringify({ reference_number: contestBill.reference_number, verify: proofFor(contestBill), reason: contestReason.trim() }),
+                    json: { reference_number: contestBill.reference_number, verify: proofFor(contestBill), reason: contestReason.trim() },
                   });
                   const updated = await r.json().catch(() => ({}));
                   if (!r.ok) throw new Error(formatApiError(updated, 'Failed to submit contest request.'));

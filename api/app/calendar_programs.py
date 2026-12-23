@@ -890,39 +890,3 @@ def update_program_registration(
         out["promoted_registration_number"] = promoted[0][0]
     return out
 
-
-@router.delete("/programs/registrations/{reg_id}")
-def delete_program_registration(reg_id: int, user: dict = Depends(require_permission("calendar.manage"))):
-    require_not_demo_mode("Deleting program registrations")
-    with pool.connection() as conn, conn.transaction():
-        # Lock parent recreation_programs row before child program_registrations to match register_for_program lock order
-        prog_ref = conn.execute(
-            "SELECT program_id FROM program_registrations WHERE id = %s",
-            (reg_id,),
-        ).fetchone()
-        if not prog_ref:
-            raise HTTPException(status_code=404, detail="Registration not found")
-        prog = conn.execute(
-            "SELECT capacity, title FROM recreation_programs WHERE id = %s FOR UPDATE",
-            (prog_ref[0],),
-        ).fetchone()
-        cur = conn.execute(
-            "SELECT id, registration_number, program_id, status, payment_status "
-            "FROM program_registrations WHERE id = %s FOR UPDATE",
-            (reg_id,),
-        ).fetchone()
-        if not cur:
-            raise HTTPException(status_code=404, detail="Registration not found")
-        if (cur[4] or "").lower() == "paid":
-            raise HTTPException(status_code=409, detail="Cannot delete a paid program registration")
-        prog_id, old_status = cur[2], cur[3]
-        conn.execute("DELETE FROM program_registrations WHERE id = %s", (reg_id,))
-        promoted = []
-        if old_status == "confirmed":
-            promoted = _promote_waitlist(conn, prog_id, int(prog[0] or 0) if prog else 0, limit=1)
-        _email_promotions(promoted, prog[1] if prog else "", conn=conn)
-    record_audit(user["username"], "calendar.registration_delete", "program_registrations", str(reg_id), f"Deleted registration {cur[1]}")
-    out = {"deleted": True, "id": reg_id}
-    if promoted:
-        out["promoted_registration_number"] = promoted[0][0]
-    return out

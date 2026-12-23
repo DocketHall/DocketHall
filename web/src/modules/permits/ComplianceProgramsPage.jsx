@@ -25,7 +25,7 @@ import { api, todayIso, formatDateOnly } from '../../core/api.js';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
-import { changedFields } from './useRecordForm.js';
+import { changedRecordFields } from './useRecordForm.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import { useKeepFocus } from '../records/shared/useKeepFocus.js';
 import FormError from '../../core/FormError.jsx';
@@ -201,7 +201,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
         notes: form.notes.trim(),
       };
       if (editId) {
-        await api(`/api/permits/compliance-programs/${editId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, original)) });
+        await api(`/api/permits/compliance-programs/${editId}`, { method: 'PATCH', body: JSON.stringify(changedRecordFields(payload, original)) });
         showToast('Compliance program updated', 'ok');
       } else {
         await api('/api/permits/compliance-programs', { method: 'POST', body: JSON.stringify(payload) });

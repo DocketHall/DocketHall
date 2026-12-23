@@ -65,7 +65,7 @@ def _lock_mutable_permit(conn, permit_id: int) -> None:
         raise HTTPException(status_code=409, detail="Cannot modify fee ledger on a closed, denied, withdrawn, or expired permit")
 
 
-def _require_mutable_fee_entry(entry_type: str, status: str, payment_method: str, *, action: str) -> None:  # noqa: ARG001
+def _require_mutable_fee_entry(entry_type: str, payment_method: str, *, action: str) -> None:
     if (payment_method or "").strip().lower() == "stripe":
         raise HTTPException(status_code=409, detail=f"Cannot {action} an online Stripe payment ledger entry")
     if (entry_type or "").strip().lower() in ("payment", "refund"):
@@ -205,7 +205,7 @@ def update_fee_entry(
         ).fetchone()
         if not existing:
             raise HTTPException(status_code=404, detail="Fee ledger entry not found")
-        _require_mutable_fee_entry(existing[0], existing[1], existing[2], action="modify")
+        _require_mutable_fee_entry(existing[0], existing[2], action="modify")
         row = conn.execute(
             "UPDATE permit_fee_entries SET "
             "description = COALESCE(%s, description), "
@@ -285,7 +285,7 @@ def delete_fee_entry(
         ).fetchone()
         if not existing:
             raise HTTPException(status_code=404, detail="Fee ledger entry not found")
-        _require_mutable_fee_entry(existing[0], existing[1], existing[2], action="delete")
+        _require_mutable_fee_entry(existing[0], existing[2], action="delete")
         conn.execute(
             "DELETE FROM permit_fee_entries WHERE id = %s AND permit_id = %s",
             (entry_id, permit_id),

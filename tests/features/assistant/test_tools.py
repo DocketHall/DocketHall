@@ -19,6 +19,8 @@ from __future__ import annotations
 
 import pytest
 
+from tests.support.assistant import command
+
 
 def test_ai_blog_notice_page_publish_without_duplication(admin_client):
     from app import ai_assistant
@@ -172,7 +174,7 @@ def test_ai_allowed_in_demo_mode_while_config_blocked(admin_client, monkeypatch)
     r_del = admin_client.delete("/api/ai/config")
     assert r_del.status_code == 403
 
-    # /api/ai/command is allowed in demo mode and still enforces daily budget
+    # Asking is allowed in demo mode and still enforces daily budget
     monkeypatch.setattr(
         ai_assistant,
         "_call_gemini",
@@ -182,7 +184,7 @@ def test_ai_allowed_in_demo_mode_while_config_blocked(admin_client, monkeypatch)
         )[1],
     )
     monkeypatch.setattr(ai_assistant, "_load_gemini_config", lambda: ("test-key-12345", "gemini-3.5-flash-lite", "integrations"))
-    r_cmd = admin_client.post("/api/ai/command", json={"prompt": "Summarize today's agenda", "history": []})
+    r_cmd = command(admin_client,"/api/ai/command/stream", json={"prompt": "Summarize today's agenda", "history": []})
     assert r_cmd.status_code == 200, r_cmd.text
     assert r_cmd.json()["reply"] == "Ready in demo."
 
@@ -298,8 +300,8 @@ def test_ai_receives_current_page_context(admin_client, monkeypatch):
     monkeypatch.setattr(ai_assistant, "_call_gemini", _fake_call)
     monkeypatch.setattr(ai_assistant, "_load_gemini_config", lambda: ("test-key-12345", "gemini-3.5-flash-lite", "integrations"))
 
-    res = admin_client.post(
-        "/api/ai/command",
+    res = command(admin_client,
+        "/api/ai/command/stream",
         json={
             "prompt": "Summarize this agenda",
             "history": [],
@@ -424,7 +426,7 @@ def test_public_ai_feature_toggle_and_data_isolation(admin_client, anon_client, 
     assert st_off.status_code == 200
     assert st_off.json()["enabled"] is False
 
-    cmd_off = anon_client.post("/api/ai/public/command", json={"prompt": "Hello"})
+    cmd_off = command(anon_client,"/api/ai/public/command/stream", json={"prompt": "Hello"})
     assert cmd_off.status_code == 403
 
     # Admin enables public_front_page

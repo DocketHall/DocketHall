@@ -342,7 +342,7 @@ class ActionItemsTests(unittest.TestCase):
                 patch.object(observability.threading, "Thread", return_value=fake_thread),
             ):
                 for i in range(25):
-                    observability.send_error_alert("RuntimeError", f"err {i}", path=f"/api/path/{i}")
+                    observability.send_error_alert("RuntimeError", path=f"/api/path/{i}")
                 self.assertLessEqual(len(observability._LAST_ALERT_AT), 10)
         finally:
             observability._LAST_ALERT_AT.clear()

@@ -48,9 +48,11 @@ def _answers(monkeypatch, status, body=None):
 
 
 def _in_use():
-    from app.integrations import get_google_cloud_api_key
+    """The key saved and switched on."""
+    from app.crypto import decrypt_secret
 
-    return get_google_cloud_api_key()
+    row = sql("SELECT api_key FROM core_integrations WHERE provider = 'google_cloud' AND enabled")
+    return decrypt_secret(row[0]) if row and row[0] else None
 
 
 def test_a_key_is_checked_with_google_and_never_shown_again(admin_client, monkeypatch):

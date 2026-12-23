@@ -23,7 +23,7 @@ import { normalizeSafeHref, sameSiteImageSrc } from './MarkdownMessage.jsx';
 /** A link from one guide to another is written as `other-guide.md#heading`, which also works on GitHub. */
 const GUIDE_LINK = /^(?:\.\/)?([a-z0-9][a-z0-9-]*)\.md(?:#([a-z0-9-]+))?$/;
 
-export const headingId = (text) => String(text).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+const headingId = (text) => String(text).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 
 export const guideUrl = (slug, anchor) => `/app/help/${slug}${anchor ? `#${anchor}` : ''}`;
 

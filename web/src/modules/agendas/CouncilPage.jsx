@@ -23,7 +23,7 @@ import { api, formatSize } from '../../core/api.js';
 import { scrollBehavior } from '../../core/a11y.js';
 import { useToast } from '../../core/toast.jsx';
 import AgendaQuickGuideModal from './AgendaQuickGuideModal.jsx';
-import LoadError from './LoadError.jsx';
+import LoadError from '../../core/LoadError.jsx';
 import { announce } from '../../core/announce.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';

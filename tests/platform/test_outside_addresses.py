@@ -56,7 +56,7 @@ def _error_alert(url, admin, monkeypatch):
     monkeypatch.setenv("ERROR_ALERT_WEBHOOK_URL", url)
     monkeypatch.setattr(observability, "_LAST_ALERT_AT", {})
     monkeypatch.setattr(observability._ALERT_EXECUTOR, "submit", lambda job: job())
-    observability.send_error_alert("RuntimeError", "", "/api/x")
+    observability.send_error_alert("RuntimeError", "/api/x")
 
 
 def _text_messages(url, admin, monkeypatch):

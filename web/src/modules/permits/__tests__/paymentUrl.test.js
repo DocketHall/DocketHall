@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildItemPaymentUrl, buildPermitPaymentUrl, hasPayableFee, payableAmount } from '../paymentUrl.js';
+import { hasPayableFee } from '../../../core/money.js';
+import { buildItemPaymentUrl, buildPermitPaymentUrl, payableAmount } from '../paymentUrl.js';
 
 describe('buildPermitPaymentUrl', () => {
   it('pre-fills CP Teller portal query parameters for flat fees', () => {

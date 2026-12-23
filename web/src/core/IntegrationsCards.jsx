@@ -22,6 +22,7 @@ import { api } from './api.js';
 import BusyButton from './BusyButton.jsx';
 import RequiredMark from './RequiredMark.jsx';
 import FormError from './FormError.jsx';
+import LoadError from './LoadError.jsx';
 
 export function BulletinComposer({ topics, showToast }) {
   const [topic, setTopic] = useState('all');
@@ -103,14 +104,9 @@ export function BulletinComposer({ topics, showToast }) {
   );
 }
 
-function LoadError({ message, onRetry }) {
+function SettingsLoadError({ message, onRetry }) {
   if (!message) return null;
-  return (
-    <div className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>
-      The saved settings could not be loaded, so they cannot be changed yet. {message}{' '}
-      <button type="button" className="btn sm" onClick={onRetry}>Try again</button>
-    </div>
-  );
+  return <LoadError message={`The saved settings could not be loaded, so they cannot be changed yet. ${message}`} onRetry={onRetry} />;
 }
 
 export function StripePaymentsCard({ showToast }) {
@@ -190,7 +186,7 @@ export function StripePaymentsCard({ showToast }) {
         )}
       </div>
 
-      <LoadError message={loadError} onRetry={load} />
+      <SettingsLoadError message={loadError} onRetry={load} />
 
       {cfg?.last_status && (
         <div className="muted" style={{ fontSize: '.82rem', marginBottom: '.65rem' }}>
@@ -378,7 +374,7 @@ export function PrintMailCard({ showToast }) {
         </span>
       </div>
 
-      <LoadError message={loadError} onRetry={load} />
+      <SettingsLoadError message={loadError} onRetry={load} />
 
       <form
         style={{ display: 'grid', gap: '.75rem' }}

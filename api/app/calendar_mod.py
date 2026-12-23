@@ -28,9 +28,10 @@ from psycopg import sql
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field, field_validator
 
+from .money import format_dollars
 from .audit import record_audit
 from .auth import current_user, has_permission, is_demo_mode, require_not_demo_mode, require_permission
-from .blog_utils import validate_optional_email
+from .blog_utils import validate_email_field
 from .civic_time import city_timezone, city_today
 from .confirm_pages import email_link_page
 from .db import pool
@@ -48,7 +49,7 @@ router = APIRouter(prefix="/api/calendar", tags=["calendar"])
 rentals_router = APIRouter(prefix="/api/calendar", tags=["reservations"])
 
 # Statuses staff can set. A request waiting for its email link is "unconfirmed" until the requester opens it.
-RESERVATION_STATUSES = ("pending", "approved", "declined", "cancelled")
+
 PAYMENT_STATUSES = ("unpaid", "paid", "waived")
 EVENT_CATEGORIES = ("Community Event", "Holiday / Closure", "Public Works", "Public Hearing", "Other")
 
@@ -229,10 +230,7 @@ class PublicReservationIn(BaseModel):
     requester_phone: str = Field("", max_length=60)
     notes: str = Field("", max_length=2000)
 
-    @field_validator("requester_email")
-    @classmethod
-    def _validate_requester_email(cls, v: str) -> str:
-        return validate_optional_email(v)
+    _validate_requester_email = field_validator("requester_email")(validate_email_field)
 
 
 class ReservationPatch(BaseModel):
@@ -414,10 +412,6 @@ _FACILITY_FEE_CHECKS = (
 )
 
 
-def _format_money(val: float) -> str:
-    return f"${val:,.2f}"
-
-
 def _find_reservation_conflict(
     conn,
     facility_id: int,
@@ -463,7 +457,7 @@ def _compute_reservation_fee(rental_mode: str, start_min: int, end_min: int, dai
         hours = (end_min - start_min) / 60.0
         rate = parse_plain_cents(hourly_fee)
         # No rate, or "Free", is quoted as written.
-        base = _format_money(rate * hours / 100) if rate else (hourly_fee or "$0.00")
+        base = format_dollars(rate * hours / 100) if rate else (hourly_fee or "$0.00")
     else:
         base = daily_fee or "$0.00"
     dep = (deposit_amount or "").strip()

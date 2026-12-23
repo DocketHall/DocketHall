@@ -32,7 +32,7 @@ import AgendaContentsTab from './AgendaContentsTab.jsx';
 import AgendaMinutesTab from './AgendaMinutesTab.jsx';
 import LiveMeetingTab from './LiveMeetingTab.jsx';
 import ImportAgendaDialog from './ImportAgendaDialog.jsx';
-import LoadError from './LoadError.jsx';
+import LoadError from '../../core/LoadError.jsx';
 import { confirmCategoryChange } from './agendaStatus.js';
 import { useRecordEdits } from './useRecordEdits.js';
 import { announce } from '../../core/announce.js';

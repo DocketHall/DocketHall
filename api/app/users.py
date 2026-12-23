@@ -35,7 +35,7 @@ from .auth import (
     require_admin_recent_reauth,
     require_not_demo_mode,
 )
-from .blog_utils import validate_optional_email
+from .blog_utils import checked_email
 from .db import pool
 from .positions import positions_for
 from .registry import all_permissions_catalog, get_all_registered_modules
@@ -59,12 +59,6 @@ def _validate_permissions(perms: list[str]) -> list[str]:
 UserRole = Literal["council_member", "admin_staff", "non_admin_staff", "applicant", "read_only"]
 _USERNAME_RE = re.compile(r"^[a-zA-Z0-9._-]{2,64}$")
 
-
-def _validate_optional_email(raw_email: str) -> str:
-    try:
-        return validate_optional_email(raw_email)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail="Invalid email address") from exc
 
 _LOWER = "abcdefghjkmnpqrstuvwxyz"
 _UPPER = "ABCDEFGHJKLMNPQRSTUVWXYZ"
@@ -159,12 +153,12 @@ def list_positions(_: dict = Depends(require_admin)):
 @router.post("", status_code=201)
 def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_reauth), request: Request = None):  # noqa: C901
     require_not_demo_mode("Creating user accounts")
-    clean_email = _validate_optional_email(body.email)
+    clean_email = checked_email(body.email)
     username = body.username.strip() or clean_email
     if not username:
         raise HTTPException(status_code=400, detail="Username or email address is required")
     if "@" in username:
-        username = _validate_optional_email(username)
+        username = checked_email(username)
         if not clean_email:
             clean_email = username
     elif not _USERNAME_RE.match(username):
@@ -249,7 +243,7 @@ def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_
             if existing[1] == "admin" and body.is_active is False and not any(r[0] != user_id for r in active_admins):
                 raise HTTPException(status_code=400, detail="Cannot disable the last active administrator")
 
-            new_email = _validate_optional_email(body.email) if body.email is not None else None
+            new_email = checked_email(body.email) if body.email is not None else None
             email_changed = False
             if new_email is not None:
                 if new_email:

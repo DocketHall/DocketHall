@@ -54,6 +54,6 @@ export const ENFORCEMENT_STAGES = [
   { value: 'closed', label: 'Closed / In Compliance' },
 ];
 
-export function StatusBadge({ status }) {
+export function ComplaintStatusBadge({ status }) {
   return <SharedStatusBadge status={status} label={COMPLAINT_STATUSES.find((s) => s.value === status)?.label} />;
 }

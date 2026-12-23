@@ -493,10 +493,6 @@ def verify_totp_step(secret_b32: str, code: str, *, min_step: int = 0, window: i
     return None
 
 
-def verify_totp_code(secret_b32: str, code: str, *, window: int = 1) -> bool:
-    return verify_totp_step(secret_b32, code, window=window) is not None
-
-
 def build_otpauth_uri(secret_b32: str, username: str, issuer: str = "DocketHall") -> str:
     from urllib.parse import quote
 

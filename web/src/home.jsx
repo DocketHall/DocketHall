@@ -37,6 +37,7 @@ import RichTextContent from './core/RichTextContent.jsx';
 import AuthModal from './public/AuthModal.jsx';
 import ModalDialog from './core/ModalDialog.jsx';
 import { GlobalSearchBar, LatestBlogPreviewCard, NotifyMeCard, TransparencySnapshotBar } from './public/PublicHomeWidgets.jsx';
+import { publicData, publicRequest } from './core/publicRequest.js';
 
 const RichTextEditor = lazy(() => import('./core/RichTextEditor.jsx'));
 const PublicAiAssistant = lazy(() => import('./core/PublicAiAssistant.jsx'));
@@ -373,11 +374,10 @@ function PublicHomePage() {
   async function confirmEmail() {
     setVerifyBusy(true);
     try {
-      const r = await fetch('/api/email-verification/confirm', {
+      const r = await publicRequest('/api/email-verification/confirm', {
         method: 'POST',
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
-        body: JSON.stringify({ token: verifyToken }),
+        json: { token: verifyToken },
       });
       const payload = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(formatApiError(payload, 'Email verification link is invalid or expired.'));
@@ -398,8 +398,7 @@ function PublicHomePage() {
       setBranding(b);
     });
 
-    fetch('/api/me', { credentials: 'same-origin' })
-      .then((r) => (r.ok ? r.json() : null))
+    publicData('/api/me', null, { credentials: 'same-origin' })
       .then((user) => {
         setMe(user);
         expireFieldWork(user);
@@ -422,7 +421,7 @@ function PublicHomePage() {
       setVerifyToken(verifyTok);
     }
 
-    fetch('/api/modules/public')
+    publicRequest('/api/modules/public')
       .then((r) => {
         if (!r.ok) throw new Error('modules');
         return r.json();
@@ -598,11 +597,10 @@ function PublicHomePage() {
     setHomeEditBusy(true);
     setHomeEditErr('');
     try {
-      const res = await fetch('/api/branding/home-text', {
+      const res = await publicRequest('/api/branding/home-text', {
         method: 'PUT',
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
-        body: JSON.stringify({
+        json: {
           home_heading: homeHeadingDraft.trim(),
           home_intro_body: homeIntroDraft.trim(),
           home_blog_enabled: homeBlogEnabledDraft,
@@ -610,7 +608,7 @@ function PublicHomePage() {
           home_blog_style: homeBlogStyleDraft,
           home_blog_position: homeBlogPositionDraft,
           home_blog_heading: homeBlogHeadingDraft.trim(),
-        }),
+        },
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(formatApiError(data, `Failed (${res.status})`));

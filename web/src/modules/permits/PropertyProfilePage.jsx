@@ -25,7 +25,7 @@ import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import ParcelAutocompleteInput from './ParcelAutocompleteInput.jsx';
-import { changedFields } from './useRecordForm.js';
+import { changedRecordFields } from './useRecordForm.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import { useKeepFocus } from '../records/shared/useKeepFocus.js';
 import FormError from '../../core/FormError.jsx';
@@ -219,7 +219,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
     try {
       const saved = await api('/api/permits/parcels', {
         method: 'POST',
-        body: JSON.stringify({ ...changedFields(values, original && pid === original.parcel_id ? original : {}), parcel_id: pid }),
+        body: JSON.stringify({ ...changedRecordFields(values, original && pid === original.parcel_id ? original : {}), parcel_id: pid }),
       });
       showToast(`Saved parcel ${saved.parcel_id}`, 'ok');
       setEditingParcel(null);

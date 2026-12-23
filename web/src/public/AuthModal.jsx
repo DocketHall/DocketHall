@@ -21,6 +21,7 @@ import { safeAppRedirectPath } from '../core/safeUrl.js';
 import { ApiError, clearClientSessionCaches, formatApiError } from '../core/api.js';
 import BusyButton from '../core/BusyButton.jsx';
 import FormError from '../core/FormError.jsx';
+import { publicData, publicRequest } from '../core/publicRequest.js';
 
 const MARK = <span aria-hidden="true"> *</span>;
 
@@ -46,8 +47,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
 
   useEffect(() => {
     if (!open) return;
-    fetch('/api/auth/sso-providers', { credentials: 'same-origin' })
-      .then((r) => (r.ok ? r.json() : {}))
+    publicData('/api/auth/sso-providers', {}, { credentials: 'same-origin' })
       .then((d) => setO365Enabled(Boolean(d?.o365_enabled)))
       .catch(() => setO365Enabled(false));
   }, [open]);
@@ -84,11 +84,10 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
     setBusy(true);
     try {
       if (mode === 'forgot') {
-        const r = await fetch('/api/password-reset/request', {
+        const r = await publicRequest('/api/password-reset/request', {
           method: 'POST',
           credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
-          body: JSON.stringify({ identifier: identifier.trim() }),
+          json: { identifier: identifier.trim() },
         });
         const data = await r.json().catch(() => ({}));
         if (!r.ok) {
@@ -104,11 +103,10 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
           setError(new ApiError('Passwords do not match.', 400, [{ loc: ['body', 'confirm_password'], msg: 'Passwords do not match.' }]));
           return;
         }
-        const r = await fetch('/api/password-reset/confirm', {
+        const r = await publicRequest('/api/password-reset/confirm', {
           method: 'POST',
           credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
-          body: JSON.stringify({ token: resetToken, new_password: password }),
+          json: { token: resetToken, new_password: password },
         });
         const data = await r.json().catch(() => ({}));
         if (!r.ok) {
@@ -129,15 +127,12 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
 
       const registerMode = mode === 'register';
       const endpoint = registerMode ? '/api/register' : '/api/login';
-      const r = await fetch(endpoint, {
+      const r = await publicRequest(endpoint, {
         method: 'POST',
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
-        body: JSON.stringify(
-          registerMode
-            ? { email: email.trim(), password }
-            : { username: username.trim(), password, ...(needsCode ? { totp_code: totpCode.trim() } : {}) }
-        ),
+        json: registerMode
+          ? { email: email.trim(), password }
+          : { username: username.trim(), password, ...(needsCode ? { totp_code: totpCode.trim() } : {}) },
       });
       if (r.ok) {
         clearClientSessionCaches();
@@ -208,11 +203,10 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
                   setInfo('');
                   setBusy(true);
                   try {
-                    const r = await fetch('/api/demo-login', {
+                    const r = await publicRequest('/api/demo-login', {
                       method: 'POST',
                       credentials: 'same-origin',
-                      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
-                      body: JSON.stringify({ role }),
+                      json: { role },
                     });
                     if (r.ok) {
                       clearClientSessionCaches();

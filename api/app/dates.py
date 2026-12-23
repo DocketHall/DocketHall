@@ -1,0 +1,57 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Dates and times typed into a form, and calendar arithmetic.
+
+The parsers return None for an empty value and refuse anything else they cannot read with a 400 that
+carries `error`, in which "{value}" stands for what was typed.
+"""
+
+from __future__ import annotations
+
+import calendar
+from datetime import UTC, date, datetime
+
+from fastapi import HTTPException
+
+
+def parse_optional_date(raw: str | None, error: str = "Invalid date format '{value}'; expected YYYY-MM-DD") -> date | None:
+    value = str(raw or "").strip()
+    if not value:
+        return None
+    try:
+        return date.fromisoformat(value)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=error.format(value=value)) from exc
+
+
+def parse_optional_timestamp(raw: str | None, error: str = "Invalid datetime format '{value}'") -> datetime | None:
+    """An ISO-8601 date and time; one without an offset is taken as UTC."""
+    value = str(raw or "").strip()
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=error.format(value=value)) from exc
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+
+
+def add_months(start: date, months: int) -> date:
+    """The same day `months` later, or the last day of that month when it is shorter."""
+    month_index = (start.month - 1) + months
+    year = start.year + month_index // 12
+    month = month_index % 12 + 1
+    return date(year, month, min(start.day, calendar.monthrange(year, month)[1]))

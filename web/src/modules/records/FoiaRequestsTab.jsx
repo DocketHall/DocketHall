@@ -23,11 +23,10 @@ import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import { api, formatDateOnly } from '../../core/api.js';
 import { downloadCsv } from '../../core/csv.js';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
-import { LoadError, LoadMore } from './shared/ListStatus.jsx';
-import { fetchAllPages } from './shared/usePagedList.js';
+import LoadError from '../../core/LoadError.jsx';
+import { LoadMore } from './shared/ListStatus.jsx';
+import { fetchAllPages } from '../../core/fetchAllPages.js';
 import BusyButton from '../../core/BusyButton.jsx';
-
-const EXPORT_PAGE_SIZE = 500;
 
 export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showToast }) {
   const { items: foiaItems, setItems: setFoiaItems } = list;
@@ -37,10 +36,7 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
   async function exportCsv() {
     setExporting(true);
     try {
-      const all = await fetchAllPages(
-        (offset) => api(`/api/records/requests?limit=${EXPORT_PAGE_SIZE}&offset=${offset}`),
-        EXPORT_PAGE_SIZE,
-      );
+      const all = await fetchAllPages('/api/records/requests', { maxPages: Infinity });
       downloadCsv('foia-requests.csv', [
         ['Request #', 'Requester', 'Email', 'Subject', 'Assigned To', 'Due Date', 'Status'],
         ...all.map((f) => [f.request_number, f.requester_name, f.requester_email, f.subject, f.assigned_to, f.due_date, f.status]),

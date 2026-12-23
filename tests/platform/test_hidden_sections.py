@@ -28,10 +28,7 @@ WORD = "Zebrafish"
 # What visitors can still ask for when every section is hidden: signing in, paying, signed links, the frame of the
 # site, and routes that look at each file themselves (tested below). Check a new route before adding it here.
 ALWAYS_OPEN = """
-    GET /api/agendas/preferences/branding
-    GET /api/agendas/preferences/logo
     GET /api/agendas/public/{agenda_id}/documents/{doc_id}/file
-    POST /api/ai/public/command
     POST /api/ai/public/command/stream
     GET /api/ai/public/status
     GET /api/auth/o365/callback

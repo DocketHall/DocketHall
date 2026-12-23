@@ -16,6 +16,7 @@
  */
 
 import { ApiError, formatApiError } from '../../../core/api.js';
+import { publicRequest } from '../../../core/publicRequest.js';
 
 /** JSON request for the public site: no session redirect, and errors carry readable text. */
 export async function publicFetch(url, { body, fallback = 'Request failed. Please try again.', ...opts } = {}) {
@@ -28,7 +29,7 @@ export async function publicFetch(url, { body, fallback = 'Request failed. Pleas
   }
   let r;
   try {
-    r = await fetch(url, init);
+    r = await publicRequest(url, init);
   } catch {
     throw new ApiError('Network error. Check your connection and try again.');
   }

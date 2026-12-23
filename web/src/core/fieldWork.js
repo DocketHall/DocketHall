@@ -39,7 +39,7 @@ function readDrafts(key) {
 }
 
 /** Inspections and photos this user saved on this device that the server does not have yet. */
-export async function pendingFieldWork(me) {
+async function pendingFieldWork(me) {
   if (me?.id == null) return { inspections: 0, photos: 0 };
   const scope = inspectorScope(me);
   const drafts = Object.values(readDrafts(INSPECTOR_DRAFTS_KEY_PREFIX + scope));
@@ -50,7 +50,7 @@ export async function pendingFieldWork(me) {
   };
 }
 
-export async function discardFieldWork(me) {
+async function discardFieldWork(me) {
   const scope = inspectorScope(me);
   localStorage.removeItem(INSPECTOR_DRAFTS_KEY_PREFIX + scope);
   for (const photo of await fieldPhotoStore.list(scope)) await fieldPhotoStore.remove(photo.id);

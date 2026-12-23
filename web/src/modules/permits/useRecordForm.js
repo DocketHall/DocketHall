@@ -16,6 +16,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
+import { changedFields } from '../../core/formFields.js';
 
 const same = (a, b) => (
   typeof a === 'string' && typeof b === 'string'
@@ -23,10 +24,8 @@ const same = (a, b) => (
     : JSON.stringify(a) === JSON.stringify(b)
 );
 
-/** The entries of `next` that differ from `original`, for sending a partial update. */
-export const changedFields = (next, original) => Object.fromEntries(
-  Object.entries(next).filter(([k, v]) => !same(v, original[k] ?? '')),
-);
+/** The entries of `next` that differ from `original` (a missing value counts as blank), for a partial update. */
+export const changedRecordFields = (next, original) => changedFields(next, original, (v, was) => same(v, was ?? ''));
 
 /**
  * Edit form for a record that other actions on the page may also refresh. When the same
@@ -55,7 +54,7 @@ export function useRecordForm(recordId, values) {
   return {
     form,
     setForm,
-    changes: () => changedFields(form, baseRef.current.values),
+    changes: () => changedRecordFields(form, baseRef.current.values),
     markSaved: () => { baseRef.current = { ...baseRef.current, values: form }; },
     reset: () => setForm(baseRef.current.values),
   };

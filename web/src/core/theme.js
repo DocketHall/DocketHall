@@ -15,6 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { publicRequest } from './publicRequest.js';
+
 export const DEFAULT_THEME = {
   theme_primary: '#1d4ed8',
   theme_secondary: '#1d4ed8',
@@ -138,7 +140,7 @@ export function getThemeContrastWarnings(theme = {}) {
  * A shade of an accent that reaches 4.5:1 with white text on it and as text on each light
  * background. The colour itself when it already does, or when no darker shade can.
  */
-export function readableAccent(color, backgrounds) {
+function readableAccent(color, backgrounds) {
   const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(color || '').trim());
   if (!m) return color;
   const full = m[1].length === 3 ? [...m[1]].map((c) => c + c).join('') : m[1];
@@ -226,7 +228,7 @@ export function fetchBrandingWithRetry(onSuccess, { delays = [400, 1000, 2000, 4
   let timerId = null;
 
   const attempt = (idx) => {
-    fetch('/api/branding', { cache: 'no-store' })
+    publicRequest('/api/branding', { cache: 'no-store' })
       .then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return r.json();

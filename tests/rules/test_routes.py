@@ -57,7 +57,6 @@ AUTH_DEP_NAMES = {
     "get_agenda_viewer_user",
     "get_council_or_staff_user",
     "_require_ai_user",
-    "_require_authenticated",
     "_require_billing_staff",
     "_require_platform_token",
     "_require_sla_viewer",
@@ -94,11 +93,8 @@ PUBLIC_ROUTES: set[tuple[str, str]] = {
     ("GET", "/api/public/performance.csv"),
     # Public AI assistant
     ("GET", "/api/ai/public/status"),
-    ("POST", "/api/ai/public/command"),
     ("POST", "/api/ai/public/command/stream"),
     # Public Agendas
-    ("GET", "/api/agendas/preferences/branding"),
-    ("GET", "/api/agendas/preferences/logo"),
     ("GET", "/api/agendas/public"),
     ("GET", "/api/agendas/public/{agenda_id}"),
     ("GET", "/api/agendas/public/{agenda_id}/captions.vtt"),
@@ -145,7 +141,6 @@ PUBLIC_ROUTES: set[tuple[str, str]] = {
     ("GET", "/api/complaints/work-orders/public-lookup"),
     # Public Directory, Forms, Gallery, Notices, Pages, Permits, Records, Subscriptions
     ("GET", "/api/directory/public"),
-    ("GET", "/api/directory/locations/public"),
     ("GET", "/api/forms/public"),
     ("POST", "/api/forms/public/{form_id}/submit"),
     ("GET", "/api/gallery/public/albums"),

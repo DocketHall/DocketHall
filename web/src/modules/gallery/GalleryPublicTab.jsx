@@ -25,9 +25,10 @@ import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import { useConfirmDialog } from '../../core/ConfirmDialog.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
+import { publicRequest } from '../../core/publicRequest.js';
 
 async function getJson(url) {
-  const res = await fetch(url);
+  const res = await publicRequest(url);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(formatApiError(data, `Request failed (${res.status})`), res.status);
   return data;
@@ -131,7 +132,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
   const handleLike = async (photo) => {
     if (!photo || likedIds.has(photo.id)) return;
     try {
-      const res = await fetch(`/api/gallery/public/photos/${photo.id}/like`, { method: 'POST', headers: { 'X-Requested-With': 'fetch' } });
+      const res = await publicRequest(`/api/gallery/public/photos/${photo.id}/like`, { method: 'POST' });
       if (!res.ok) return;
       const updated = await res.json();
       setLikedIds((prev) => new Set([...prev, photo.id]));

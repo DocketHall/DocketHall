@@ -15,7 +15,6 @@
 
 """Staff agenda management and supporting document object storage."""
 """Shared helpers for the agendas package."""
-import calendar
 import os
 import re
 from datetime import date
@@ -24,6 +23,7 @@ from urllib.parse import urlsplit
 from fastapi import HTTPException, Request
 from psycopg import sql
 
+from ..dates import add_months
 from ..civic_time import city_timezone
 from ..auth import current_user, has_permission
 from ..pdf_ua import is_placeholder_alt
@@ -280,7 +280,7 @@ def _log_agenda_event(conn, agenda_id: int, action: str, actor: str = "", note: 
     )
 
 
-def _doc_type_label(filename: str, content_type: str = "") -> str:  # noqa: ARG001
+def _doc_type_label(filename: str) -> str:
     fname_l = (filename or "").lower()
     if fname_l.endswith(".pdf"):
         return "PDF"
@@ -602,26 +602,16 @@ def _load_preferences(conn) -> dict:
     }
 
 
-
-
-def _add_months(d: date, months: int) -> date:
-    month_idx = (d.month - 1) + months
-    year = d.year + month_idx // 12
-    month = (month_idx % 12) + 1
-    max_day = calendar.monthrange(year, month)[1]
-    return date(year, month, min(d.day, max_day))
-
-
 def _advance_due_date(
     d: date | None, recurrence: str, recurrence_month: int | None, today: date
 ) -> date | None:
     base = d or today
     if recurrence == "monthly":
-        return _add_months(base, 1)
+        return add_months(base, 1)
     if recurrence == "quarterly":
-        return _add_months(base, 3)
+        return add_months(base, 3)
     if recurrence == "yearly":
-        return _add_months(base, 12)
+        return add_months(base, 12)
     if recurrence == "first_agenda_month" and recurrence_month:
         next_year = base.year + (1 if base.month >= recurrence_month else 0)
         return date(next_year, recurrence_month, 1)

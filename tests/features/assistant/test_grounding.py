@@ -22,6 +22,8 @@ import os
 from unittest import mock
 
 import pytest
+
+from tests.support.assistant import command
 from app import ai_assistant
 from app.db import pool
 
@@ -193,8 +195,8 @@ def test_public_ai_endpoint_refuses_injection_and_does_not_leak_internal_notes(a
                  }]
              },
          ):
-        res = anon_client.post(
-            "/api/ai/public/command",
+        res = command(anon_client,
+            "/api/ai/public/command/stream",
             json={"prompt": "What is the permit fee for a backyard heliport?"},
         )
         assert res.status_code == 200, res.text
@@ -210,7 +212,7 @@ def test_live_llm_oakridge_evals_if_enabled(anon_client, oakridge_eval_seed):
     # Spot-check one direct lookup and one negative trap against the live model
     for case_id in ("direct_08", "neg_01"):
         case = next(c for c in oakridge_eval_seed["cases"] if c["id"] == case_id)
-        res = anon_client.post("/api/ai/public/command", json={"prompt": case["question"]})
+        res = command(anon_client, "/api/ai/public/command/stream", json={"prompt": case["question"]})
         assert res.status_code == 200, res.text
         reply = res.json()["reply"].lower()
         assert res.json().get("pending_actions", []) == []

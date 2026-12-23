@@ -16,12 +16,12 @@
  */
 
 import { useEffect } from 'react';
+import { publicRequest } from './publicRequest.js';
 
 /** Send one anonymous count. Feedback that cannot be sent is not the reader's problem. */
 export function sendHelpFeedback(kind, subject) {
-  const headers = { 'Content-Type': 'application/json' };
-  return fetch('/api/docs/feedback', {
-    method: 'POST', headers, credentials: 'same-origin', body: JSON.stringify({ kind, subject: subject.slice(0, 80) }),
+  return publicRequest('/api/docs/feedback', {
+    method: 'POST', credentials: 'same-origin', json: { kind, subject: subject.slice(0, 80) },
   }).catch(() => {});
 }
 

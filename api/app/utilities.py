@@ -35,9 +35,10 @@ from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field, field_validator
 
+from .money import format_dollars
 from .audit import record_audit
 from .auth import has_permission, is_demo_mode, require_not_demo_mode, require_permission
-from .blog_utils import validate_optional_email
+from .blog_utils import checked_email
 from .csv_utils import safe_csv_writer
 from .db import pool
 from .money import parse_fee_cents
@@ -54,11 +55,7 @@ _MAX_PRINT_MAIL_RESP_BYTES = 1024 * 1024
 _MAX_PRINT_MAIL_ERR_BYTES = 65536
 
 
-def _validate_optional_email(raw: str) -> str:
-    try:
-        return validate_optional_email(raw)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail="Please enter a valid email address") from exc
+_BAD_EMAIL = "Please enter a valid email address"
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS utility_billing_settings (
@@ -192,11 +189,6 @@ def _d(val) -> Decimal:
         return d if d.is_finite() else Decimal("0")
     except Exception:
         return Decimal("0")
-
-
-def _money(val: Decimal) -> str:
-    q = val.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-    return f"${q:,.2f}"
 
 
 def _require_utilities_staff(user: dict = Depends(require_permission("utilities.manage", "settings.manage"))) -> dict:
@@ -335,7 +327,7 @@ def _late_fee_on(settings: dict, total: Decimal) -> Decimal:
 def _late_fee_label(settings: dict) -> str:
     """Wording for the statement, e.g. "$15.00 + 5% late payment penalty"."""
     mode = settings.get("late_fee_mode") or "percent"
-    flat = _money(_d(settings.get("late_fee_flat") or 0))
+    flat = format_dollars(_d(settings.get("late_fee_flat") or 0))
     pct = f"{_d(settings.get('late_penalty_pct') or 0).normalize():f}%"
     amount = {"flat": flat, "both": f"{flat} + {pct}"}.get(mode, pct)
     return f"{amount} late payment penalty"
@@ -393,17 +385,17 @@ def calculate_utility_charges(  # noqa: C901, PLR0912, PLR0915
 
     line_items: list[dict] = []
     if water_charge > 0 or _d(settings.get("water_rate_per_unit") or 0) > 0 or tiers:
-        line_items.append({"label": "WATER CONSUMPTION", "amount": _money(water_charge)})
+        line_items.append({"label": "WATER CONSUMPTION", "amount": format_dollars(water_charge)})
     if sewer_usage > 0 or _d(settings.get("sewer_rate_per_unit") or 0) > 0:
-        line_items.append({"label": "SEWER CONSUMPTION", "amount": _money(sewer_usage)})
+        line_items.append({"label": "SEWER CONSUMPTION", "amount": format_dollars(sewer_usage)})
     if sewer_min > 0:
-        line_items.append({"label": "SEWER MIN CHARGE", "amount": _money(sewer_min)})
+        line_items.append({"label": "SEWER MIN CHARGE", "amount": format_dollars(sewer_min)})
 
     for fc in settings.get("fixed_charges") or []:
         lbl = str(fc.get("label") or "").strip()
         amt = _d(fc.get("amount") or 0).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         if lbl and amt != 0:
-            line_items.append({"label": lbl, "amount": _money(amt)})
+            line_items.append({"label": lbl, "amount": format_dollars(amt)})
 
     current_charges = sum((_d(str(it["amount"]).replace("$", "").replace(",", "")) for it in line_items), Decimal("0"))
     prev_bal = _d(previous_balance).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
@@ -416,13 +408,13 @@ def calculate_utility_charges(  # noqa: C901, PLR0912, PLR0915
     return {
         "line_items": line_items,
         "current_charges": float(current_charges),
-        "current_charges_display": _money(current_charges),
+        "current_charges_display": format_dollars(current_charges),
         "total_due": float(total_due),
-        "total_due_display": _money(total_due),
-        "after_due_date_amount": _money(after_due),
-        "previous_balance_display": _money(prev_bal),
-        "payments_display": f"{_money(pmt)}CR" if pmt > 0 else _money(Decimal("0")),
-        "adjustments_display": "—" if adj == 0 else _money(adj),
+        "total_due_display": format_dollars(total_due),
+        "after_due_date_amount": format_dollars(after_due),
+        "previous_balance_display": format_dollars(prev_bal),
+        "payments_display": f"{format_dollars(pmt)}CR" if pmt > 0 else format_dollars(Decimal("0")),
+        "adjustments_display": "—" if adj == 0 else format_dollars(adj),
     }
 
 
@@ -618,7 +610,7 @@ def list_utility_accounts(_: dict = Depends(_require_utilities_staff)):
 @router.post("/accounts", status_code=201)
 def create_utility_account(body: UtilityAccountIn, user: dict = Depends(_require_utilities_staff)):
     acct = body.account_number.strip().upper()
-    clean_email = _validate_optional_email(body.customer_email)
+    clean_email = checked_email(body.customer_email, _BAD_EMAIL)
     with pool.connection() as conn:
         try:
             with conn.transaction():
@@ -671,7 +663,7 @@ def update_utility_account(account_id: int, body: UtilityAccountPatchIn, user: d
             raise HTTPException(status_code=400, detail="Invalid account status")
         updates["status"] = clean_status
     if "customer_email" in updates:
-        updates["customer_email"] = _validate_optional_email(str(updates["customer_email"] or ""))
+        updates["customer_email"] = checked_email(str(updates["customer_email"] or ""), _BAD_EMAIL)
     sets = [sql.SQL("{} = %s").format(sql.Identifier(k)) for k in updates] + [sql.SQL("updated_at = now()")]
     vals = [v.strip() if isinstance(v, str) else v for v in updates.values()] + [account_id]
     with pool.connection() as conn:
@@ -792,7 +784,7 @@ def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(_require_ut
 
         account_number = (body.account_number.strip() or (acct_row["account_number"] if acct_row else "")).upper()
         customer_name = body.customer_name.strip() or (acct_row["customer_name"] if acct_row else "")
-        customer_email = _validate_optional_email(body.customer_email.strip() or (acct_row["customer_email"] if acct_row else ""))
+        customer_email = checked_email(body.customer_email.strip() or (acct_row["customer_email"] if acct_row else ""), _BAD_EMAIL)
         mailing1 = body.mailing_address_line1.strip() or (acct_row["mailing_address_line1"] if acct_row else "")
         mailing2 = body.mailing_address_line2.strip() or (acct_row["mailing_address_line2"] if acct_row else "")
         service_addr = body.service_address.strip() or (acct_row["service_address"] if acct_row else "")
@@ -844,8 +836,8 @@ def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(_require_ut
             if total_due_dec < Decimal("0"):
                 raise HTTPException(status_code=400, detail="Calculated total due cannot be negative")
             after_due_dec = total_due_dec + _late_fee_on(settings, total_due_dec)
-            amount_due_str = _money(total_due_dec)
-            after_due_str = _money(after_due_dec)
+            amount_due_str = format_dollars(total_due_dec)
+            after_due_str = format_dollars(after_due_dec)
         else:
             if _d(calc["total_due"]) < Decimal("0"):
                 raise HTTPException(status_code=400, detail="Calculated total due cannot be negative")
@@ -1056,7 +1048,7 @@ async def import_utility_csv(  # noqa: C901, PLR0915
                         errors.append({"row": row_num, "account_number": account_number, "error": "Missing account_number or customer_name"})
                         continue
                     try:
-                        customer_email = _validate_optional_email(row.get("customer_email", ""))
+                        customer_email = checked_email(row.get("customer_email", ""), _BAD_EMAIL)
                     except HTTPException:
                         errors.append({"row": row_num, "account_number": account_number, "error": "Invalid customer_email"})
                         continue
@@ -1777,7 +1769,7 @@ def transfer_utility_account(
                 (
                     new_acct_num,
                     body.new_customer_name.strip(),
-                    _validate_optional_email(body.new_customer_email),
+                    checked_email(body.new_customer_email, _BAD_EMAIL),
                     body.new_mailing_address_line1.strip() or old_acct["service_address"],
                     body.new_mailing_address_line2.strip(),
                     body.new_mailing_city.strip() or old_acct["mailing_city"],
@@ -1821,7 +1813,7 @@ def apply_for_utility_account(
     is_mgr = has_permission(user, "utilities.manage")
     if not is_mgr and not is_public_card_enabled("utilities"):
         raise HTTPException(status_code=404, detail="Utility account applications are currently disabled")
-    clean_email = _validate_optional_email(body.customer_email or user.get("email") or "")
+    clean_email = checked_email(body.customer_email or user.get("email") or "", _BAD_EMAIL)
     clean_addr = body.service_address.strip()
     acct_num = f"APP-{uuid.uuid4().hex[:8].upper()}"
     with pool.connection() as conn, conn.transaction():
@@ -1989,7 +1981,6 @@ def apply_utility_late_fees(
             grace_days=grace,
             send_emails=send_emails,
             actor=user["username"],
-            request=request,
             allowed_bill_types={"utility"},
             deferred_emails=deferred_emails,
             combine=mode == "both",

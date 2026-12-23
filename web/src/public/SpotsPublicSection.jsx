@@ -20,6 +20,7 @@ import SpotDiagram, { formatCents } from '../core/SpotDiagram.jsx';
 import { ApiError, formatApiError } from '../core/api.js';
 import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
 import { publicJson, startCheckout } from './publicJson.js';
+import { publicRequest } from '../core/publicRequest.js';
 
 const STORAGE_KEY = 'dockethall_spot_order';
 const BASE = '/api/calendar/spots/public';
@@ -189,8 +190,8 @@ export default function SpotsPublicSection({ me = null, stripeEnabled = false, p
       const form = new FormData();
       form.append('payload', JSON.stringify({ address, waiver_accepted: accepted, answers }));
       if (file) form.append('file', file);
-      const res = await fetch(`${BASE}/orders/${encodeURIComponent(order.order_number)}/details`, {
-        method: 'POST', headers: { 'X-Requested-With': 'fetch' }, body: form,
+      const res = await publicRequest(`${BASE}/orders/${encodeURIComponent(order.order_number)}/details`, {
+        method: 'POST', body: form,
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new ApiError(formatApiError(data, 'Your application could not be saved'), res.status, data?.detail);

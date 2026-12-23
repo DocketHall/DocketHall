@@ -133,7 +133,6 @@ def test_public_heavy_endpoints_rate_limited_and_search_q_bounded(anon_client):
         f"/api/public/search?q={too_long}",
         f"/api/pages/public?q={too_long}",
         f"/api/directory/public?q={too_long}",
-        f"/api/directory/locations/public?q={too_long}",
         f"/api/notices/public?q={too_long}",
     ]:
         r = anon_client.get(url)
@@ -279,10 +278,9 @@ class RateLimitsTests(unittest.TestCase):
             "/api/payments/checkout",
             "/api/payments/verify-session",
             "/api/payments/public/bill",
-            "/api/ai/public/command",
+            "/api/ai/public/command/stream",
         ):
             self.assertIn(expected, paths)
-        self.assertIsNotNone(match_rate_limit_rule("POST", "/api/ai/public/command/stream"))
         self.assertIsNotNone(match_rate_limit_rule("POST", "/api/agendas/public/42/speakers"))
         self.assertIsNotNone(match_rate_limit_rule("POST", "/api/calendar/programs/7/register"))
         self.assertIsNotNone(match_rate_limit_rule("POST", "/api/gallery/public/photos/9/like"))

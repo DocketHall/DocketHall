@@ -14,7 +14,6 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """General-purpose Standalone Custom Forms & Opinion Polls module."""
-from datetime import date
 import hashlib
 import io
 import json
@@ -30,7 +29,8 @@ from psycopg import sql
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field, field_validator
 
-from .blog_utils import validate_optional_email
+from .dates import parse_optional_date
+from .blog_utils import validate_email_field, validate_optional_email
 
 from .audit import record_audit
 from .auth import current_user, db_user_id, is_demo_mode, require_not_demo_mode, require_permission
@@ -302,15 +302,6 @@ def _clean_fields(fields: list[dict[str, Any]] | None) -> list[dict[str, Any]]: 
     return out
 
 
-def _parse_optional_date(val: str | None) -> date | None:
-    if val is None or not str(val).strip():
-        return None
-    try:
-        return date.fromisoformat(str(val).strip())
-    except ValueError:
-        raise HTTPException(status_code=400, detail=f"Invalid date format '{val}'; expected YYYY-MM-DD") from None
-
-
 def _compute_poll_results(conn, form_id: int, fields: list[dict[str, Any]]) -> dict:
     total = int(
         conn.execute(
@@ -452,10 +443,7 @@ class FormSubmitIn(BaseModel):
     submitter_email: str = Field("", max_length=200)
     responses: dict[str, Any] = Field(default_factory=dict, max_length=_MAX_FORM_RESPONSE_KEYS)
 
-    @field_validator("submitter_email")
-    @classmethod
-    def _validate_email(cls, v: str) -> str:
-        return validate_optional_email(v)
+    _validate_email = field_validator("submitter_email")(validate_email_field)
 
 
 class SubmissionPatch(BaseModel):
@@ -705,7 +693,7 @@ def create_form(body: FormIn, user: dict = Depends(require_permission("forms.man
         raise HTTPException(status_code=400, detail="Title is required")
     base_slug = slugify(body.slug or title, "form", 60)
     fields = _clean_fields(body.fields)
-    closes = _parse_optional_date(body.closes_at)
+    closes = parse_optional_date(body.closes_at)
     with pool.connection() as conn:
         slug = base_slug
         row = None
@@ -748,7 +736,7 @@ def update_form(form_id: int, body: FormPatch, user: dict = Depends(require_perm
     fields = _clean_fields(body.fields) if body.fields is not None else None
     if body.title is not None and not body.title.strip():
         raise HTTPException(status_code=400, detail="Form title cannot be empty")
-    closes = _parse_optional_date(body.closes_at)
+    closes = parse_optional_date(body.closes_at)
     clear_closes = "closes_at" in body.model_fields_set and closes is None
     with pool.connection() as conn:
         row = conn.execute(

@@ -111,17 +111,6 @@ def _mask_key(key: str) -> str:
     return f"{k[:4]}••••••••{k[-4:]}"
 
 
-def get_google_cloud_api_key() -> str | None:
-    """Return the configured Google Cloud API key if enabled, else None."""
-    with pool.connection() as conn:
-        row = conn.execute(
-            "SELECT api_key FROM core_integrations WHERE provider = 'google_cloud' AND enabled = TRUE"
-        ).fetchone()
-    if not row or not (row[0] or "").strip():
-        return None
-    return decrypt_secret(row[0].strip())
-
-
 def _validate_google_api_key(api_key: str) -> tuple[bool, str]:  # noqa: C901
     """Validate a Google Cloud API key by calling Google's Discovery API."""
     from .auth import is_demo_mode

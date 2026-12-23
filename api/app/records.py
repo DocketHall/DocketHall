@@ -31,7 +31,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from .agendas import _bucket, _storage, _remove_storage_objects
 from .audit import record_audit
-from .blog_utils import validate_optional_email
+from .blog_utils import validate_email_field
 from .pdf_check import check_office_compliance, check_pdf_compliance
 from .auth import has_permission, require_not_demo_mode, require_permission
 from .civic_time import CITY_TIMEZONE_SQL, city_today
@@ -372,10 +372,7 @@ class FoiaRequestIn(BaseModel):
     description: str = Field(default="", max_length=5000)
     department: str = Field(default="City Clerk", max_length=120)
 
-    @field_validator("requester_email")
-    @classmethod
-    def _validate_email(cls, v: str) -> str:
-        return validate_optional_email(v)
+    _validate_email = field_validator("requester_email")(validate_email_field)
 
 
 class FoiaRequestPatch(BaseModel):

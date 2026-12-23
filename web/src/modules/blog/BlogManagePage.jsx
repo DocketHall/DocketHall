@@ -38,13 +38,13 @@ import { usePageTitle } from '../../core/pageTitle.js';
 
 const BLOG_TABS = ['posts', 'categories', 'comments', 'settings'];
 
-export const COMMENT_POLICY_OPTIONS = [
+const COMMENT_POLICY_OPTIONS = [
   { value: 'moderated', label: 'Moderated (requires approval)' },
   { value: 'open', label: 'Unmoderated (publish immediately)' },
   { value: 'disabled', label: 'No comments' },
 ];
 
-export const RSS_POLICY_OPTIONS = [
+const RSS_POLICY_OPTIONS = [
   { value: 'always_ask', label: 'Always ask per post' },
   { value: 'include', label: 'Always include in RSS' },
   { value: 'exclude', label: 'Exclude from RSS' },

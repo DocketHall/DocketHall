@@ -94,10 +94,6 @@ def test_forms_and_pages_third_same_day_slug_collision(admin_client):
 
 def test_legal_and_accessibility_templates_seed_idempotently(admin_client, anon_client):
     """Seeding legal & accessibility templates creates hidden drafts once and skips on repeat."""
-    tpls = admin_client.get("/api/pages/legal-templates")
-    assert tpls.status_code == 200
-    assert len(tpls.json()) == 3
-
     s1 = admin_client.post("/api/pages/seed-legal-templates")
     assert s1.status_code == 200
     assert set(s1.json()["created"]) == {"accessibility-statement", "privacy-policy", "terms-of-use"}

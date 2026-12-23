@@ -1,8 +1,6 @@
 import { hasPayableFee } from '../../core/money.js';
 import { safeHttpUrl } from '../../core/safeUrl';
 
-export { hasPayableFee };
-
 /**
  * Build an external payment portal URL for a permit.
  * When pointing at IntelliPay / CP Teller (cpteller.com/terminal/portal/),

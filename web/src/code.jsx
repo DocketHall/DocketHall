@@ -27,6 +27,7 @@ import { DemoBanner, HeaderSearchOverlay, PublicFooter, PublicHeader, UrgentAler
 import { fetchBrandingWithRetry, loadCachedBranding } from './core/theme.js';
 import CodeLibraryViewer from './modules/codification/CodeLibraryViewer.jsx';
 import AuthModal from './public/AuthModal.jsx';
+import { publicData } from './core/publicRequest.js';
 
 function PublicCityCode() {
   const [branding, setBranding] = useState(() => loadCachedBranding());
@@ -35,8 +36,7 @@ function PublicCityCode() {
   const [searchOpen, setSearchOpen] = useState(false);
 
   useEffect(() => {
-    fetch('/api/me', { credentials: 'same-origin' })
-      .then((r) => (r.ok ? r.json() : null))
+    publicData('/api/me', null, { credentials: 'same-origin' })
       .then((u) => { if (u) setMe(u); })
       .catch(() => {});
     return fetchBrandingWithRetry((b) => {

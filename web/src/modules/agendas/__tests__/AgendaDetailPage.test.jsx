@@ -174,7 +174,7 @@ describe('editing and comments', () => {
     await open();
     const alert = (await screen.findByText('Comments offline')).closest('[role="alert"]');
     delete routes['GET /api/agendas/10/comments'];
-    fireEvent.click(within(alert).getByRole('button', { name: 'Try Again' }));
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText(/No online public comments/)).toBeInTheDocument();
   });
 
@@ -295,7 +295,7 @@ describe('running an agenda from its page', () => {
     fireEvent.click(button(/Back to Agendas/));
     expect(onNavigate).toHaveBeenCalledWith('#agendas');
     routes[PAGE] = agenda;
-    fireEvent.click(button('Try Again'));
+    fireEvent.click(button('Try again'));
     expect(await screen.findByLabelText('Agenda Category')).toBeInTheDocument();
   });
 

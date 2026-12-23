@@ -76,7 +76,7 @@ def test_a_facility_or_program_someone_just_paid_for_is_not_deleted(admin_client
     assert sql(f"SELECT count(*) FROM {children}") == (1,)
 
 
-@pytest.mark.parametrize("action", ["approve a reservation", "change a registration", "delete a registration"])
+@pytest.mark.parametrize("action", ["approve a reservation", "change a registration"])
 def test_the_facility_or_program_is_locked_first(admin_client, anon_client, action):
     """Every request locks in this order, so two of them cannot wait for each other."""
     if action == "approve a reservation":
@@ -91,6 +91,6 @@ def test_the_facility_or_program_is_locked_first(admin_client, anon_client, acti
         conn.execute(f"SELECT 1 FROM {child} WHERE id = %s FOR UPDATE NOWAIT", (made["id"],))
 
     status = "approved" if child == "facility_reservations" else "cancelled"
-    call = lambda: admin_client.delete(url) if action.startswith("delete") else admin_client.patch(url, json={"status": status})  # noqa: E731
+    call = lambda: admin_client.patch(url, json={"status": status})  # noqa: E731
     lock = f"SELECT 1 FROM {parent} WHERE id = (SELECT {column} FROM {child} WHERE id = %s) FOR UPDATE"
     ok(during(lock, (made["id"],), call, meanwhile=child_is_free)[0])

@@ -24,6 +24,7 @@ import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
 import RichTextContent from '../core/RichTextContent.jsx';
 import { isExternalHttpUrl, safeHttpUrl } from '../core/safeUrl.js';
 import ServiceIcon from '../core/ServiceIcon.jsx';
+import { publicData, publicRequest } from '../core/publicRequest.js';
 
 export function GlobalSearchBar({ onSelectTab, heroMode = false }) {
   const [q, setQ] = useState('');
@@ -44,7 +45,7 @@ export function GlobalSearchBar({ onSelectTab, heroMode = false }) {
     setHint('');
     setBusy(true);
     try {
-      const r = await fetch(`/api/public/search?q=${encodeURIComponent(term)}`);
+      const r = await publicRequest(`/api/public/search?q=${encodeURIComponent(term)}`);
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(formatApiError(d, 'Please try again in a moment.'));
       const found = Array.isArray(d.results) ? d.results : [];
@@ -185,8 +186,7 @@ export function GlobalSearchBar({ onSelectTab, heroMode = false }) {
 export function TransparencySnapshotBar({ onSelectTab }) {
   const [metrics, setMetrics] = useState([]);
   useEffect(() => {
-    fetch('/api/public/transparency')
-      .then((r) => (r.ok ? r.json() : { metrics: [] }))
+    publicData('/api/public/transparency', { metrics: [] })
       .then((d) => setMetrics(Array.isArray(d.metrics) ? d.metrics : []))
       .catch(() => {});
   }, []);
@@ -235,8 +235,7 @@ export function NotifyMeCard({ t = (k) => k }) {
   const [msg, setMsg] = useState({ text: '', isError: false });
 
   useEffect(() => {
-    fetch('/api/subscriptions/topics')
-      .then((r) => (r.ok ? r.json() : { topics: [] }))
+    publicData('/api/subscriptions/topics', { topics: [] })
       .then((d) => {
         const list = Array.isArray(d.topics) ? d.topics : [];
         setTopics(list);
@@ -260,13 +259,9 @@ export function NotifyMeCard({ t = (k) => k }) {
     }
     setBusy(true);
     try {
-      const r = await fetch('/api/subscriptions/subscribe', {
+      const r = await publicRequest('/api/subscriptions/subscribe', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
-        body: JSON.stringify({
-          email: email.trim(),
-          topics: selected,
-        }),
+        json: { email: email.trim(), topics: selected },
       });
       const data = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(formatApiError(data, 'Subscription failed'));
@@ -346,8 +341,7 @@ export function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 'cards',
       setPosts([]);
       return;
     }
-    fetch(`/api/blog/public?home_only=true&limit=${safeLimit}`)
-      .then((r) => (r.ok ? r.json() : { posts: [] }))
+    publicData(`/api/blog/public?home_only=true&limit=${safeLimit}`, { posts: [] })
       .then((d) => setPosts(Array.isArray(d?.posts) ? d.posts : []))
       .catch(() => setPosts([]));
   }, [enabled, safeLimit]);

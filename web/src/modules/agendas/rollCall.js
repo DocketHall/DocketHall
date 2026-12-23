@@ -35,7 +35,7 @@ function counts(votes) {
   return n;
 }
 
-export function tallyText(votes) {
+function tallyText(votes) {
   const n = counts(votes);
   if (n.aye + n.nay + n.abstain === 0) return '';
   return [

@@ -31,10 +31,12 @@ import ServiceIcon from '../core/ServiceIcon.jsx';
 import StatusBadge, { formatStatusLabel } from '../core/StatusBadge.jsx';
 import Pagination, { usePagination } from '../core/Pagination.jsx';
 import CodeLibraryViewer from '../modules/codification/CodeLibraryViewer.jsx';
-import { LoadError, LoadMore } from '../modules/records/shared/ListStatus.jsx';
+import LoadError from '../core/LoadError.jsx';
+import { LoadMore } from '../modules/records/shared/ListStatus.jsx';
 import { publicFetch } from '../modules/records/shared/publicFetch.js';
 import { usePagedList } from '../modules/records/shared/usePagedList.js';
 import { usePublicResource } from '../modules/records/shared/usePublicResource.js';
+import { publicData, publicRequest } from '../core/publicRequest.js';
 
 const REQUIRED_DOCS = [
   ['requires_plans', 'Plans'],
@@ -73,7 +75,7 @@ function PermitLookupCard() {
     setHint('');
     setBusy(true);
     try {
-      const r = await fetch(`/api/permits/public/lookup?q=${encodeURIComponent(q.trim())}`);
+      const r = await publicRequest(`/api/permits/public/lookup?q=${encodeURIComponent(q.trim())}`);
       const d = await r.json().catch(() => null);
       if (!r.ok || !Array.isArray(d)) {
         setRows(null);
@@ -339,8 +341,7 @@ export function RecordsPublicTab({ me = null, features = {} }) {
   const [foiaLookupRes, setFoiaLookupRes] = useState(null);
 
   useEffect(() => {
-    fetch('/api/pdf/public/companions?source_type=record')
-      .then((r) => (r.ok ? r.json() : null))
+    publicData('/api/pdf/public/companions?source_type=record', null)
       .then((d) => setUpdatingIds(new Set((d?.updating || []).map((c) => Number(c.source_id)))))
       .catch(() => {});
   }, []);

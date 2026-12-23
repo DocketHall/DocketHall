@@ -15,9 +15,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/** Fields of `form` that differ from the values it was opened with. */
-export function changedFields(base, form) {
-  return Object.fromEntries(Object.keys(base).filter((k) => form[k] !== base[k]).map((k) => [k, form[k]]));
+import { changedFields } from '../../../core/formFields.js';
+
+/**
+ * Fields of `form` that differ from the values it was opened with. Only fields present in `base`
+ * count, and values are compared by identity.
+ */
+export function editedFields(base, form) {
+  return changedFields(Object.fromEntries(Object.keys(base).map((k) => [k, form[k]])), base, Object.is);
 }
 
 /**
@@ -27,5 +32,5 @@ export function changedFields(base, form) {
  * @param {object} nextBase
  */
 export function rebaseEdit(edit, nextBase) {
-  return { base: nextBase, form: { ...nextBase, ...changedFields(edit.base, edit.form) } };
+  return { base: nextBase, form: { ...nextBase, ...editedFields(edit.base, edit.form) } };
 }

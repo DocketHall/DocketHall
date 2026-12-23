@@ -67,34 +67,47 @@ Do this before the large refactors, so that finished work stays finished.
 ### Dead code
 
 - [ ] Delete code that nothing uses:
-  - [ ] `_render_note_pdf` (`agenda_pdf/doc_renderers.py:501`)
-  - [ ] `verify_totp_code` (`auth.py:494`)
-  - [ ] `_resolve_public_ip` (`codification/url_discovery.py:45`)
-  - [ ] `COUNCIL_ACCESS_ROLES` (`agendas/schema.py:40`)
-  - [ ] `POST_COMMENT_OVERRIDES` and `RSS_POLICIES` (`blog_utils.py:25`)
-  - [ ] `RESERVATION_STATUSES` (`calendar_mod.py:51`)
-  - [ ] `ASSET_STATUSES` and `ASSET_CONDITIONS` (`complaints/assets.py:32`). First check whether they were meant to validate input.
-  - [ ] `_SAFE_INLINE_TYPES` (`complaints/schema.py:29`). First check that the download it was written for is still restricted.
-  - [ ] `isStaffRole` (`core/api.js:27`)
-- [ ] Remove code used only by tests, and test the real path instead: `_verify_pending_action`, `get_google_cloud_api_key`, `post_commit_delete`.
-- [ ] Decide on each endpoint the web app does not call: add a screen, document it as a supported API, or remove it. **[Check]**
-  - [ ] Billing `automation-settings`, read and update (`payments/bills.py:1122`)
-  - [ ] Bill `transactions` (`payments/bills.py:1280`)
-  - [ ] Utility `generate-bill` and `calculate` (`utilities.py:740`)
-  - [ ] PDF `verapdf` upload (`pdf_check.py:171`)
-- [ ] Remove unused function arguments that Ruff's `ARG001` reports (11), except those a framework requires.
-- [ ] Stop exporting frontend functions used only in their own file, unless a test needs them.
+  - [x] `_render_note_pdf` (`agenda_pdf/doc_renderers.py:501`)
+  - [x] `verify_totp_code` (`auth.py:494`)
+  - [x] `_resolve_public_ip` (`codification/url_discovery.py:45`)
+  - [x] `COUNCIL_ACCESS_ROLES` (`agendas/schema.py:40`)
+  - [x] `POST_COMMENT_OVERRIDES` and `RSS_POLICIES` (`blog_utils.py:25`)
+  - [x] `RESERVATION_STATUSES` (`calendar_mod.py:51`)
+  - [x] `ASSET_STATUSES` and `ASSET_CONDITIONS` (`complaints/assets.py:32`). First check whether they were meant to validate input.
+  - [x] `_SAFE_INLINE_TYPES` (`complaints/schema.py:29`). First check that the download it was written for is still restricted.
+  - [x] `isStaffRole` (`core/api.js:27`)
+- [x] Remove code used only by tests, and test the real path instead: `_verify_pending_action`, `get_google_cloud_api_key`, `post_commit_delete`.
+- [x] Decide on each endpoint the web app does not call: add a screen, document it as a supported API, or remove it. **[Check]** Decided 2026-12-22: routes the web app never called are removed unless a user should be able to do that thing; the kept ones below still need a screen.
+  - [x] Billing `automation-settings`, read and update (`payments/bills.py:1122`) Kept: they drive the daily late-fee job. Needs a Billing settings screen.
+  - [x] Bill `transactions` (`payments/bills.py:1280`) Kept: the payment history of a bill. Needs a place on the Billing ledger.
+  - [x] Utility `generate-bill` and `calculate` (`utilities.py:740`) Kept: billing one account without building a CSV file. Needs a screen.
+  - [x] PDF `verapdf` upload (`pdf_check.py:171`) Kept: the only full PDF/UA check of an uploaded file. Needs a button on PDF Accessibility.
+- [x] Remove unused function arguments that Ruff's `ARG001` reports (11), except those a framework requires.
+  - [x] `_render_note_pdf` (`agenda_pdf/doc_renderers.py:501`)
+  - [x] `verify_totp_code` (`auth.py:494`)
+  - [x] `_resolve_public_ip` (`codification/url_discovery.py:45`)
+  - [x] `COUNCIL_ACCESS_ROLES` (`agendas/schema.py:40`)
+  - [x] `POST_COMMENT_OVERRIDES` and `RSS_POLICIES` (`blog_utils.py:25`)
+  - [x] `RESERVATION_STATUSES` (`calendar_mod.py:51`)
+  - [x] `ASSET_STATUSES` and `ASSET_CONDITIONS` (`complaints/assets.py:32`). First check whether they were meant to validate input.
+  - [x] `_SAFE_INLINE_TYPES` (`complaints/schema.py:29`). First check that the download it was written for is still restricted.
+  - [x] `isStaffRole` (`core/api.js:27`)
+  - [x] Billing `automation-settings`, read and update (`payments/bills.py:1122`)
+  - [x] Bill `transactions` (`payments/bills.py:1280`)
+  - [x] Utility `generate-bill` and `calculate` (`utilities.py:740`)
+  - [x] PDF `verapdf` upload (`pdf_check.py:171`)
+- [x] Stop exporting frontend functions used only in their own file, unless a test needs them.
 
 ### Duplicates
 
 - [ ] Money: one parser and one formatter for each side. There are three backend parsers now.
-- [ ] Dates: one `parse_optional_date` (five copies), one `parse_optional_timestamp` (two) and one `add_months` (two).
-- [ ] Email checks: one shared validator that raises the standard error, in place of the wrappers in `users.py`, `utilities.py`, `directory.py`, `payments/bills.py` and `permits/models.py`.
-- [ ] Coordinates: `_check_finite_coord` is written three times in `complaints/`.
-- [ ] Sign-in check: `my_account.py:35` repeats `auth.require_authenticated`.
-- [ ] PDF helpers: the restricted URL fetcher and the page-list formatter each have two copies. The fetcher is a security control, so keep exactly one.
-- [ ] Frontend: one `LoadError` (three versions), `changedFields` (three, with different comparisons), `fetchAllPages`, `isSafeImageUrl`, `StatusBadge` and `hasPayableFee` (two each).
-- [ ] Public pages: replace raw `fetch(` calls with one public request helper. `api.js`, `publicJson.js` and `records/shared/publicFetch.js` already overlap.
+- [x] Dates: one `parse_optional_date` (five copies), one `parse_optional_timestamp` (two) and one `add_months` (two).
+- [x] Email checks: one shared validator that raises the standard error, in place of the wrappers in `users.py`, `utilities.py`, `directory.py`, `payments/bills.py` and `permits/models.py`.
+- [x] Coordinates: `_check_finite_coord` is written three times in `complaints/`.
+- [x] Sign-in check: `my_account.py:35` repeats `auth.require_authenticated`.
+- [x] PDF helpers: the restricted URL fetcher and the page-list formatter each have two copies. The fetcher is a security control, so keep exactly one.
+- [x] Frontend: one `LoadError` (three versions), `changedFields` (three, with different comparisons), `fetchAllPages`, `isSafeImageUrl`, `StatusBadge` and `hasPayableFee` (two each).
+- [x] Public pages: replace raw `fetch(` calls with one public request helper. `api.js`, `publicJson.js` and `records/shared/publicFetch.js` already overlap.
 - [ ] Combine the shared parts of `web/nginx.conf` and `web/nginx.demo.conf`, so a security header cannot be added to only one. **[Check]**
 
 ## Phase 4: Backend structure

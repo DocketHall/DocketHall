@@ -21,6 +21,7 @@ import BusyButton from './BusyButton.jsx';
 import AccountMenu from './AccountMenu.jsx';
 import CivicAppLauncher from './CivicAppLauncher.jsx';
 import { safeHttpUrl } from './safeUrl.js';
+import { publicRequest } from './publicRequest.js';
 
 const ALERT_THEMES = {
   danger: { bg: '#fef2f2', border: '#ef4444', color: '#991b1b' },
@@ -109,7 +110,7 @@ export function PoweredByDocketHall() {
 }
 
 /** One "Label | number" per line, as typed in General & Branding. */
-export function parseImportantNumbers(text) {
+function parseImportantNumbers(text) {
   return String(text || '')
     .split('\n')
     .map((line) => {
@@ -228,7 +229,7 @@ export function PublicFooter({ branding, onSelectTab, isTabAllowed, features = {
   );
 }
 
-export function DirectoryHeaderLink({ branding }) {
+function DirectoryHeaderLink({ branding }) {
   const url = safeHttpUrl(branding?.directory_url);
   if (!url) return null;
   const label = (branding?.directory_label || '').trim() || 'Contact / Directory';
@@ -376,7 +377,7 @@ export function HeaderSearchOverlay({ open, onClose, onSelectResult }) {
     setHint('');
     setBusy(true);
     try {
-      const r = await fetch(`/api/public/search?q=${encodeURIComponent(term)}`);
+      const r = await publicRequest(`/api/public/search?q=${encodeURIComponent(term)}`);
       if (!r.ok) throw new Error(String(r.status));
       const d = await r.json();
       setSearchError('');

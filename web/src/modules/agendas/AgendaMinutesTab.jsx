@@ -21,7 +21,7 @@ import DataTable from '../../core/DataTable.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import { api, formatDateOnly } from '../../core/api.js';
-import LoadError from './LoadError.jsx';
+import LoadError from '../../core/LoadError.jsx';
 import { itemMinutes, rollCallRows, trimmed, voteChange } from './rollCall.js';
 import { useRecordEdits } from './useRecordEdits.js';
 import { announce } from '../../core/announce.js';

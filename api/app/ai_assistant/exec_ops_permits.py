@@ -69,7 +69,7 @@ def _extract_permit_docs_from_storage(canonical_pnum: str, doc_rows: list[tuple]
     return ({"ok": True, "permit_number": canonical_pnum, "documents": extracted}, None)
 
 
-def read_permit_document_tool(args: dict, user: dict) -> tuple[dict, None]:  # noqa: ARG001
+def read_permit_document_tool(args: dict) -> tuple[dict, None]:
     from ..db import pool
 
     if not is_feature_enabled("ai_assistant", "permit_document_reading"):

@@ -63,3 +63,13 @@ export function isExternalHttpUrl(raw) {
     return false;
   }
 }
+
+/**
+ * Validate the address of a picture written in Markdown: everything `safeHttpUrl` refuses, and also
+ * any backslash (raw or encoded), protocol-relative `//`, and `http:` without its two slashes.
+ */
+export function isSafeImageUrl(raw) {
+  const s = safeHttpUrl(raw);
+  if (!s || s.startsWith('//') || s.includes('\\') || /%5c/i.test(s)) return false;
+  return /^(https?:\/\/|\/)/i.test(s);
+}

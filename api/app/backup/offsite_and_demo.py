@@ -354,7 +354,7 @@ def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = F
         not (cfg.get("s3_bucket") or "").strip() or not (cfg.get("s3_access_key") or "").strip() or not (secret or "").strip()
     ):
         err_msg = "Offsite backup is not configured (missing S3 bucket or credentials)."
-        _record_offsite_error(conn_or_none=None, actor_username=actor_username, error_msg=err_msg)
+        _record_offsite_error(actor_username=actor_username, error_msg=err_msg)
         raise HTTPException(status_code=400, detail=err_msg)
 
     tmp_path = ""
@@ -396,7 +396,7 @@ def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = F
         if isinstance(resp, dict):
             err_code = (resp.get("Error") or {}).get("Code") or ""
         safe_msg = f"Offsite backup failed ({err_code}); check server logs." if err_code else "Offsite backup failed; check server logs."
-        _record_offsite_error(conn_or_none=None, actor_username=actor_username, error_msg=safe_msg)
+        _record_offsite_error(actor_username=actor_username, error_msg=safe_msg)
         raise
     finally:
         if tmp_path and os.path.exists(tmp_path):
@@ -427,7 +427,7 @@ def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = F
     }
 
 
-def _record_offsite_error(*, conn_or_none=None, actor_username: str = "system", error_msg: str = "") -> None:  # noqa: ARG001
+def _record_offsite_error(*, actor_username: str = "system", error_msg: str = "") -> None:
     try:
         with pool.connection() as conn:
             cur_cfg, cur_secret = _load_backup_policy(conn)

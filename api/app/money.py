@@ -35,6 +35,7 @@ _DOLLAR_RE = re.compile(rf"\$\s*({_NUM}){_END}")
 _LEADING_RE = re.compile(rf"({_NUM}){_END}")
 _LATER_RE = re.compile(rf"({_NUM})(?:\s*deposit)?$", re.IGNORECASE)
 _NEGATIVE_RE = re.compile(r"(?:^\s*-\s*\$?\s*\.?[0-9]|-\s*\$\s*\.?[0-9])")
+_ESTIMATE_RE = re.compile(r"-?(?:\d+(?:\.\d+)?|\.\d+)")
 
 # A number with no "$" is only clear when nothing but a unit follows it.
 _BARE_RE = re.compile(rf"{_NUM}\s*(?:deposit|each|/\s*[a-z]+|per [a-z]+)?", re.IGNORECASE)
@@ -44,6 +45,20 @@ _PLAIN_RE = re.compile(rf"\$?\s*({_NUM})")
 
 def _cents(amount: str) -> int:
     return int((Decimal(amount) * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+
+def format_dollars(value: float | Decimal) -> str:
+    """"$1,234.50", rounding half a cent up."""
+    return f"${Decimal(value).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP):,.2f}"
+
+
+def parse_estimate_dollars(text: str | None) -> float:
+    """The first number in a valuation or estimate typed as free text; 0 when it has none.
+
+    For report totals only. What is charged is read by `parse_fee_cents`.
+    """
+    match = _ESTIMATE_RE.search(str(text or "").replace("$", "").replace(",", ""))
+    return float(match.group(0)) if match else 0.0
 
 
 def _segments(text: str | None) -> list[str]:

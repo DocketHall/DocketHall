@@ -22,7 +22,7 @@ from typing import Annotated, Any, Literal
 from fastapi import HTTPException
 from pydantic import BaseModel, Field, field_validator
 
-from ..blog_utils import validate_optional_email
+from ..blog_utils import validate_email_field, validate_optional_email
 
 _MAX_JSONB_BYTES = 64 * 1024
 _MAX_JSONB_DEPTH = 8
@@ -557,10 +557,7 @@ class PermitCreateIn(BaseModel):
     prerequisite_permit_id: int | None = None
     related_permit_id: int | None = None
 
-    @field_validator("applicant_email")
-    @classmethod
-    def _validate_applicant_email(cls, v: str) -> str:
-        return validate_optional_email(v)
+    _validate_applicant_email = field_validator("applicant_email")(validate_email_field)
 
     @field_validator("custom_data")
     @classmethod
@@ -589,10 +586,7 @@ class PermitDraftPatchIn(BaseModel):
     prerequisite_permit_id: int | None = None  # sent only when it was changed; null removes it
     custom_data: dict[str, Any] | None = Field(default=None, max_length=100)
 
-    @field_validator("applicant_email")
-    @classmethod
-    def _validate_applicant_email(cls, v: str | None) -> str | None:
-        return None if v is None else validate_optional_email(v)
+    _validate_applicant_email = field_validator("applicant_email")(validate_email_field)
 
     @field_validator("custom_data")
     @classmethod
@@ -635,10 +629,7 @@ class PermitPatchIn(BaseModel):
     override_unpaid_balance: bool = False
     parcel_verified: bool | None = None
 
-    @field_validator("applicant_email")
-    @classmethod
-    def _validate_applicant_email(cls, v: str | None) -> str | None:
-        return None if v is None else validate_optional_email(v)
+    _validate_applicant_email = field_validator("applicant_email")(validate_email_field)
 
     @field_validator("custom_data", "planning_data")
     @classmethod
@@ -935,10 +926,7 @@ class ComplianceProgramIn(BaseModel):
     status: str = Field(default="active", max_length=120)
     notes: str = Field(default="", max_length=20000)
 
-    @field_validator("local_agent_email")
-    @classmethod
-    def _validate_agent_email(cls, v: str) -> str:
-        return validate_optional_email(v)
+    _validate_agent_email = field_validator("local_agent_email")(validate_email_field)
 
 
 class ComplianceProgramPatch(BaseModel):
@@ -959,10 +947,7 @@ class ComplianceProgramPatch(BaseModel):
     status: str | None = Field(default=None, max_length=120)
     notes: str | None = Field(default=None, max_length=20000)
 
-    @field_validator("local_agent_email")
-    @classmethod
-    def _validate_agent_email(cls, v: str | None) -> str | None:
-        return None if v is None else validate_optional_email(v)
+    _validate_agent_email = field_validator("local_agent_email")(validate_email_field)
 
 
 class ComplianceRecordInspectionIn(BaseModel):

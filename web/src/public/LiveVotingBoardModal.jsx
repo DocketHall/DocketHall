@@ -18,6 +18,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { formatApiError } from '../core/api.js';
 import ModalDialog from '../core/ModalDialog.jsx';
+import { publicRequest } from '../core/publicRequest.js';
 
 function voteStyle(vote) {
   const v = String(vote || '').toLowerCase();
@@ -72,7 +73,7 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
     if (!agendaId) return;
     const request = ++requestRef.current;
     try {
-      const r = await fetch(`/api/agendas/public/${agendaId}/live-board`);
+      const r = await publicRequest(`/api/agendas/public/${agendaId}/live-board`);
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(formatApiError(d, 'Live board unavailable'));
       if (request !== requestRef.current) return;

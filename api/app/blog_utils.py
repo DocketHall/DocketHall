@@ -16,14 +16,13 @@
 """Pure helper functions for municipal blog posts, moderation, images, and RSS feeds."""
 from __future__ import annotations
 
+from fastapi import HTTPException
 from datetime import date, datetime, UTC
 from email.utils import format_datetime
 import re
 import xml.etree.ElementTree as ET
 
 COMMENT_POLICIES = ("disabled", "moderated", "open")
-POST_COMMENT_OVERRIDES = ("inherit", "disabled", "moderated", "open")
-RSS_POLICIES = ("always_ask", "include", "exclude")
 COMMENT_STATUSES = ("pending", "approved", "rejected")
 
 def normalize_tags(raw: list[str] | str | None) -> list[str]:
@@ -209,6 +208,19 @@ def validate_optional_email(raw: str) -> str:
     ):
         raise ValueError("Please enter a valid email address")
     return clean
+
+
+def validate_email_field(value: str | None) -> str | None:
+    """`validate_optional_email` for a request model: `field_validator("email")(validate_email_field)`."""
+    return None if value is None else validate_optional_email(value)
+
+
+def checked_email(raw: str, detail: str = "Invalid email address") -> str:
+    """`validate_optional_email` for a route: refuse with a 400 that says `detail`."""
+    try:
+        return validate_optional_email(raw)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=detail) from exc
 
 
 def validate_comment_input(author_name: str, author_email: str, body: str) -> tuple[str, str, str]:

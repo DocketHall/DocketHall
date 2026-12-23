@@ -31,6 +31,7 @@ from fastapi.responses import Response
 from psycopg import sql
 from psycopg.errors import ForeignKeyViolation, UniqueViolation
 
+from ..dates import parse_optional_date
 from ..civic_time import CITY_TODAY_SQL, city_today
 from ..agendas import _remove_storage_objects
 from ..audit import record_audit
@@ -61,7 +62,6 @@ from .helpers import *  # noqa: F401,F403
 from .helpers import (
     _PERMIT_COLS,
     _applicant_notice_allowed,
-    _parse_optional_date,
     _build_payment_context,
     _carry_draft_payment,
     _check_contractor_compliance,
@@ -891,7 +891,7 @@ def update_permit(  # noqa: C901, PLR0912, PLR0915
                 exp_clause = sql.SQL(", expires_at = %s")
                 exp_params = (exp_val,)
         if body.assessment_final_date is not None:
-            final_date = _parse_optional_date(body.assessment_final_date, "Assessment final date")
+            final_date = parse_optional_date(body.assessment_final_date, "Assessment final date must be YYYY-MM-DD")
             conn.execute("UPDATE permits SET assessment_final_date = %s WHERE id = %s", (final_date, permit_id))
         # Before the update below, so that a payment status sent with the new fee wins over the recomputed one.
         next_fee = body.fee_amount.strip() if body.fee_amount is not None else None

@@ -16,6 +16,7 @@
  */
 import { ApiError, formatApiError } from '../core/api.js';
 import { safeHttpUrl } from '../core/safeUrl.js';
+import { publicRequest } from '../core/publicRequest.js';
 
 /**
  * Fetch JSON for public pages. Unlike `api()`, a 401 does not redirect the visitor.
@@ -28,7 +29,7 @@ export async function publicJson(url, opts = {}, fallback = 'The city website co
   const init = opts.body
     ? { ...opts, headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch', ...(opts.headers || {}) } }
     : opts;
-  const res = await fetch(url, init);
+  const res = await publicRequest(url, init);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(formatApiError(data, fallback), res.status, data?.detail);
   return data;

@@ -24,6 +24,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
 from psycopg import sql
 
+from ..dates import add_months, parse_optional_date
 from ..civic_time import CITY_TIMEZONE_SQL, city_today
 from ..audit import record_audit
 from ..auth import has_permission, is_demo_mode, require_not_demo_mode, require_permission
@@ -38,7 +39,6 @@ _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 from .helpers import *  # noqa: F401,F403
 from .helpers import (
     _CONTRACTOR_COLS,
-    _parse_optional_date,
     _row_to_contractor,
 )
 
@@ -52,15 +52,6 @@ _COMP_COLS = (
     "last_inspected_date, next_inspection_date, last_result, inspector, "
     "certificate_number, status, notes, created_at, updated_at"
 )
-
-
-
-def _add_months(d: date, months: int) -> date:
-    m_idx = (d.month - 1) + max(1, months)
-    yr = d.year + (m_idx // 12)
-    mo = (m_idx % 12) + 1
-    day = min(d.day, [31, 29 if yr % 4 == 0 and (yr % 100 != 0 or yr % 400 == 0) else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mo - 1])
-    return date(yr, mo, day)
 
 
 def _row_to_comp_program(r, today: date) -> dict:
@@ -137,8 +128,8 @@ def create_compliance_program(body: ComplianceProgramIn, user: dict = Depends(re
     res = body.last_result.strip().lower()
     if res not in COMPLIANCE_RESULTS:
         raise HTTPException(status_code=400, detail="Invalid inspection result")
-    last_d = _parse_optional_date(body.last_inspected_date, "Last inspected date")
-    next_d = _parse_optional_date(body.next_inspection_date, "Next inspection date")
+    last_d = parse_optional_date(body.last_inspected_date, "Last inspected date must be YYYY-MM-DD")
+    next_d = parse_optional_date(body.next_inspection_date, "Next inspection date must be YYYY-MM-DD")
     with pool.connection() as conn:
         row = conn.execute(
             "INSERT INTO recurring_compliance_programs "
@@ -188,8 +179,8 @@ def update_compliance_program(
         ).fetchone()
         if not cur:
             raise HTTPException(status_code=404, detail="Compliance program not found")
-        last_d = _parse_optional_date(body.last_inspected_date, "Last inspected date") if body.last_inspected_date is not None else cur[10]
-        next_d = _parse_optional_date(body.next_inspection_date, "Next inspection date") if body.next_inspection_date is not None else cur[11]
+        last_d = parse_optional_date(body.last_inspected_date, "Last inspected date must be YYYY-MM-DD") if body.last_inspected_date is not None else cur[10]
+        next_d = parse_optional_date(body.next_inspection_date, "Next inspection date must be YYYY-MM-DD") if body.next_inspection_date is not None else cur[11]
         row = conn.execute(
             "UPDATE recurring_compliance_programs SET "
             "program_type = COALESCE(%s, program_type), "
@@ -243,7 +234,7 @@ def record_compliance_inspection(
     res = body.result.strip().lower()
     if res not in ("passed", "failed", "conditional"):
         raise HTTPException(status_code=400, detail="Result must be passed, failed, or conditional")
-    given_d = _parse_optional_date(body.inspected_date, "Inspection date")
+    given_d = parse_optional_date(body.inspected_date, "Inspection date must be YYYY-MM-DD")
     with pool.connection() as conn:
         insp_d = given_d or city_today(conn)
         cur = conn.execute(
@@ -253,7 +244,7 @@ def record_compliance_inspection(
         if not cur:
             raise HTTPException(status_code=404, detail="Compliance program not found")
         cycle_months = cur[9] or 12
-        next_d = _add_months(insp_d, cycle_months) if res == "passed" else (insp_d + timedelta(days=30))
+        next_d = add_months(insp_d, max(1, cycle_months)) if res == "passed" else (insp_d + timedelta(days=30))
         next_status = "active" if res == "passed" else ("non_compliant" if res == "failed" else cur[15])
         cert_no = cur[14] or (f"CMP-{insp_d.year}-{prog_id:04d}" if res == "passed" else "")
         notes_val = body.notes.strip() if body.notes.strip() else cur[16]
