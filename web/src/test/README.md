@@ -5,7 +5,7 @@ A test sits beside the code it covers:
 | Folder | What goes in it |
 |---|---|
 | `src/modules/<feature>/__tests__/` | One feature's pages, tabs and helpers |
-| `src/public/__tests__/` | Pages residents see without signing in |
+| `src/public/__tests__/` | The home page and the public pages that no single module owns |
 | `src/core/__tests__/` | Shared components and helpers, and the staff pages in `src/core/` |
 | `src/test/rules/` | Checks that read source files, for rules no rendered page could show |
 | `src/test/` | Shared helpers and Vitest setup |

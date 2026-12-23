@@ -140,7 +140,7 @@ Move each feature a city can turn off into `api/app/modules/<name>/`, as `module
 - [ ] Permits, with Licensing. The largest. `payments/`, `stripe_api.py`, `sla.py` and `sign_in/` read its tables or call it.
 - [ ] Citations. Its bills and contests are in `payments/`; decide which part is shared.
 
-On the web, the older public pages in `web/src/public/` belong in their modules.
+On the web, each module's public pages are in `web/src/modules/<name>/`, and ESLint keeps other code from importing them. Two pairs still share pages: Licensing uses those of Permits, and Reservations those of Calendar. The City Code reader is one of the three HTML entry points, so the build still needs that module's folder.
 
 A module that is off still has its tables, so that every city's database has the same shape, and the server still loads its code, because another city on the same server may use it.
 
