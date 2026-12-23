@@ -99,7 +99,7 @@ MODULE = CivicModule(
             "label": "Pick-a-Spot",
             "section_title": "Staff",
             "permission": "calendar.manage",
-            "items": [{"section": "spots", "label": "Pick-a-Spot", "icon": "calendar", "permission": "calendar.manage"}],
+            "items": [{"section": "spots", "label": "Pick-a-Spot", "icon": "spots", "permission": "calendar.manage"}],
         },
     ],
 )

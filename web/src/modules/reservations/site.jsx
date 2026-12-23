@@ -33,6 +33,7 @@ export default {
       ),
     },
   },
+  sectionIcons: { reservations: 'reserve', 'calendar-manage/reservations': 'reserve' },
   switchesWhenOff: { reservations: false, programs: false },
   tabs: [
     {

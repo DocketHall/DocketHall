@@ -33,7 +33,7 @@ export default {
       ),
     },
   },
-  sectionIcons: { 'preferences-calendar': 'settings', 'calendar-manage': 'calendar' },
+  sectionIcons: { 'preferences-calendar': 'settings', 'calendar-manage': 'calendar', 'calendar-manage/events': 'calendar' },
   actionLabels: { calendar: 'Calendar' },
   // The calendar's staff page is shared with Reservations.
   switchesWhenOff: { events: false },
