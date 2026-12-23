@@ -22,6 +22,7 @@ import re
 
 import pytest
 import yaml
+from security_guard import read_nginx_config
 
 from tests.support.paths import REPO
 
@@ -45,8 +46,7 @@ def _calls():
 
 
 def _nginx(name):
-    limits = (REPO / "web" / "nginx_rate_limits.conf").read_text(encoding="utf-8")
-    return (REPO / "web" / name).read_text(encoding="utf-8").replace("include /etc/nginx/nginx_rate_limits.conf;", limits)
+    return read_nginx_config(f"web/{name}")
 
 
 def _block(conf, start):

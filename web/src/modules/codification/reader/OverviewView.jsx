@@ -90,7 +90,7 @@ export default function OverviewView({
       </div>
 
       {loading ? (
-        <p className="muted">Loading Code of Ordinances…</p>
+        <p className="muted" role="status">Loading Code of Ordinances…</p>
       ) : loadFailed ? (
         <div className="error-msg" role="alert">
           The Code of Ordinances could not be loaded. Check your connection and try again.{' '}

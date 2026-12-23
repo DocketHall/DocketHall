@@ -297,3 +297,18 @@ class SecurityGuardTests(unittest.TestCase):
 
     def test_security_guard_passes_repo_3(self) -> None:
         self.assertEqual(security_guard.main(), 0)
+
+    def test_security_guard_fails_when_a_checked_file_is_missing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            orig = security_guard.ROOT, security_guard.API_APP, security_guard.WEB_SRC
+            try:
+                security_guard.ROOT = Path(tmp)
+                security_guard.API_APP = Path(tmp) / "api" / "app"
+                security_guard.WEB_SRC = Path(tmp) / "web" / "src"
+                findings = security_guard.check_missing_files()
+                self.assertEqual(security_guard.main(), 1)
+            finally:
+                security_guard.ROOT, security_guard.API_APP, security_guard.WEB_SRC = orig
+        joined = "\n".join(findings)
+        for rel in ("api/app/main.py", "api/app/payments/late_fees.py", "web/nginx_server_common.conf", "web/src"):
+            self.assertIn(f"{rel}: ", joined)

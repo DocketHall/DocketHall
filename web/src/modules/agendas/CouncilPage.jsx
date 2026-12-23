@@ -344,7 +344,7 @@ export default function CouncilPage({ onNavigate }) {
           </thead>
           <tbody>
             {!loaded ? (
-              <tr><td colSpan={4} className="muted">{loadErr ? <LoadError message={loadErr} onRetry={() => { setLoadErr(''); loadFirst(); }} /> : 'Loading…'}</td></tr>
+              <tr><td colSpan={4} className="muted">{loadErr ? <LoadError message={loadErr} onRetry={() => { setLoadErr(''); loadFirst(); }} /> : <span role="status">Loading…</span>}</td></tr>
             ) : !submissions.length ? (
               <tr><td colSpan={4} className="muted">No submissions yet.</td></tr>
             ) : submissions.map(s => {

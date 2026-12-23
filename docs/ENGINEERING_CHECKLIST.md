@@ -108,7 +108,7 @@ Do this before the large refactors, so that finished work stays finished.
 - [x] PDF helpers: the restricted URL fetcher and the page-list formatter each have two copies. The fetcher is a security control, so keep exactly one.
 - [x] Frontend: one `LoadError` (three versions), `changedFields` (three, with different comparisons), `fetchAllPages`, `isSafeImageUrl`, `StatusBadge` and `hasPayableFee` (two each).
 - [x] Public pages: replace raw `fetch(` calls with one public request helper. `api.js`, `publicJson.js` and `records/shared/publicFetch.js` already overlap.
-- [ ] Combine the shared parts of `web/nginx.conf` and `web/nginx.demo.conf`, so a security header cannot be added to only one. **[Check]**
+- [x] Combine the shared parts of `web/nginx.conf` and `web/nginx.demo.conf`, so a security header cannot be added to only one. Done: they include `nginx_http_common.conf` and `nginx_server_common.conf`. The two `security_headers*.conf` files stay separate, because the demo allows analytics.
 
 ## Phase 4: Backend structure
 
@@ -156,7 +156,7 @@ Do this before the large refactors, so that finished work stays finished.
 - [ ] Read rows by name. About 3,500 places use a position such as `r[17]`, 663 of them at 10 or higher, so adding a column can silently shift values. Use `dict_row` or `class_row` in new code, then convert payments and permits.
 - [ ] Store money as whole cents. Many amounts are text (`amount_due TEXT`), some are `NUMERIC`, and some are integer cents. New columns use cents; convert bills first, then permits and rentals.
 - [x] Store `percent_fee` as an exact number instead of `DOUBLE PRECISION` (`payments/schema.py:106`).
-- [ ] Compare the 78 foreign keys and 82 indexes with the slowest real queries, and add what is missing. **[Check]** Added 2026-12-22 from reading the code: `permits.renewed_from_id` and `spot_orders.period_id`. Still to do: measure against real queries.
+- [ ] Compare the 78 foreign keys and 82 indexes with the slowest real queries, and add what is missing. **[Check]** Added 2026-12-22 from reading the code: `permits.renewed_from_id`, `spot_orders.period_id` and `council_submissions.submitted_by`. Still to do: measure against real queries.
 
 ### API
 
@@ -223,7 +223,7 @@ Do this before the large refactors, so that finished work stays finished.
 - [ ] Decide what to do with the untracked 2026-12-21 and 2026-12-22 review files in the working folder. They may hold open bugs that are not repeated here.
 - [x] Say in `docs/ARCHITECTURE.md` that `civicdesk` is the old name and still used in settings. Do not rename those settings without a compatibility plan, because installed cities use them.
 - [ ] Remove the one-time `civicdesk_permit_prefill` browser cleanup once old sessions have expired. **[Check]**
-- [ ] Split `scripts/security_guard.py` (783 lines) into one function per rule, and drop rules Ruff already covers. **[Check]**
+- [x] Split `scripts/security_guard.py` (783 lines) into one function per rule, and drop rules Ruff already covers. Done: only rule 7 (dangerous calls) was fully covered. The guard now fails when a file or function it checks is missing.
 - [x] Set review dates for temporary exceptions, such as the ignored Pillow advisory in `ci.yml`.
 
 ---
@@ -236,7 +236,7 @@ From `UI_REVIEW.md` and the archived storefront checklist, deleted on 2026-12-22
 - [ ] Open the create form from a button in Notices and Forms, which still use a "+ Create" tab.
 - [ ] On phones, stop Permit Preferences and the public calendar scrolling sideways inside their cards. **[Check]**
 - [ ] Offer a public language choice or remove the partial translations: `lang` is fixed to `en` in `home.jsx` beside `PUBLIC_I18N`.
-- [ ] Give the remaining "Loading…" messages a status role, so screen readers hear them (for example `ContractorsManagePage`, `CodeLibraryViewer`, `AgendaDetailPage`). **[Check]**
+- [x] Give the remaining "Loading…" messages a status role, so screen readers hear them (for example `ContractorsManagePage`, `CodeLibraryViewer`, `AgendaDetailPage`). Button labels that change to "Loading…" were left as they are. Not checked with a screen reader.
 - [ ] Recheck by hand: heading levels, fields labelled only by placeholder, border contrast, and the live voting board at 320px. **[Check]**
 - [ ] Decide on the unbuilt storefront ideas: fees, turnaround and requirements on every service card; a "help me choose" permit finder; facility comparison; sticky action bars on long pages; one top bar for the public site and workspace. **[Check]**
 - [ ] Review what the UI review never covered: Stripe checkout, email, live meetings, offline inspection, custom color themes, hero image layout, Safari and Firefox, real devices and screen readers.

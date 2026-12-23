@@ -480,7 +480,7 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
                 </td>
               </tr>
             ) : filteredUsers.length === 0 ? (
-              <tr><td colSpan={6} className="muted">{loaded ? 'No users match your search or filter.' : 'Loading…'}</td></tr>
+              <tr><td colSpan={6} className="muted">{loaded ? 'No users match your search or filter.' : <span role="status">Loading…</span>}</td></tr>
             ) : filteredUsers.map(u => {
               const isSelf = me && u.id === me.id;
               const explicit = Array.isArray(u.permissions) ? u.permissions : [];
@@ -829,7 +829,7 @@ function TwoFactorCard({ enabled, loaded, onChanged }) {
       <h2>Two-Factor Sign-In for Your Account</h2>
       <p className="muted">
         Adds a 6-digit code from an authenticator app to your password. Status:{' '}
-        <span className={`badge ${enabled ? 'active' : 'draft'}`}>{!loaded ? 'Loading…' : enabled ? 'On' : 'Off'}</span>
+        <span className={`badge ${enabled ? 'active' : 'draft'}`}>{!loaded ? <span role="status">Loading…</span> : enabled ? 'On' : 'Off'}</span>
       </p>
       {!enabled && !setup && (
         <BusyButton

@@ -80,7 +80,7 @@ function MediaTranscript({ media }) {
       <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Read transcript</summary>
       {error
         ? <p role="alert" className="muted">{error}</p>
-        : <div style={{ whiteSpace: 'pre-wrap', maxHeight: 360, overflow: 'auto', marginTop: '.4rem' }} tabIndex={0} role="region" aria-label={`Transcript of ${media.title}`}>{text || 'Loading transcript…'}</div>}
+        : <div style={{ whiteSpace: 'pre-wrap', maxHeight: 360, overflow: 'auto', marginTop: '.4rem' }} tabIndex={0} role="region" aria-label={`Transcript of ${media.title}`}>{text || <span role="status">Loading transcript…</span>}</div>}
     </details>
   );
 }

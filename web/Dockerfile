@@ -27,6 +27,8 @@ RUN apk update && apk upgrade --no-cache
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY security_headers.conf /etc/nginx/security_headers.conf
 COPY nginx_rate_limits.conf /etc/nginx/nginx_rate_limits.conf
+COPY nginx_http_common.conf /etc/nginx/nginx_http_common.conf
+COPY nginx_server_common.conf /etc/nginx/nginx_server_common.conf
 COPY 05-trusted-proxies.sh /docker-entrypoint.d/05-trusted-proxies.sh
 RUN chmod 0755 /docker-entrypoint.d/05-trusted-proxies.sh
 COPY --from=builder /src/dist /usr/share/nginx/html

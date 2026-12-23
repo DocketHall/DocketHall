@@ -550,7 +550,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
                         Linked Permits for {c.business_name}
                       </strong>
                       {!permitsByCid[c.id] ? (
-                        <span className="muted" style={{ fontSize: '.82rem' }}>Loading permits…</span>
+                        <span className="muted" role="status" style={{ fontSize: '.82rem' }}>Loading permits…</span>
                       ) : permitsByCid[c.id].length === 0 ? (
                         <span className="muted" style={{ fontSize: '.82rem' }}>No permits linked to this contractor registration yet.</span>
                       ) : (

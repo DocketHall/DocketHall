@@ -102,7 +102,7 @@ export default function FinalizedAgendasPage({ onNavigate }) {
           </thead>
           <tbody>
             {!loaded ? (
-              <tr><td colSpan={6} className="muted">{loadErr ? <LoadError message={loadErr} onRetry={() => { setLoadErr(''); loadFirst(); }} /> : 'Loading…'}</td></tr>
+              <tr><td colSpan={6} className="muted">{loadErr ? <LoadError message={loadErr} onRetry={() => { setLoadErr(''); loadFirst(); }} /> : <span role="status">Loading…</span>}</td></tr>
             ) : !filtered.length ? (
               <tr><td colSpan={6} className="muted">No finalized agendas match your filter.</td></tr>
             ) : filtered.map(a => (
