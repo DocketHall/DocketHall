@@ -17,7 +17,7 @@ import GeneralPrefsPage from '../GeneralPrefsPage.jsx';
 import RichTextEditor from '../RichTextEditor.jsx';
 import { GlobalSearchBar } from '../../public/PublicHomeWidgets.jsx';
 import ComplaintsPublicTab from '../../modules/complaints/ComplaintsPublicTab.jsx';
-import CalendarPublicTab from '../../public/CalendarPublicTab.jsx';
+import CalendarPublicTab from '../../modules/calendar/CalendarPublicTab.jsx';
 import PayBillsPublicTab from '../../public/PayBillsPublicTab.jsx';
 import { NoticesPublicTab } from '../../public/DirectoryAndNoticesPublicTabs.jsx';
 import { FormsPublicTab, PagesPublicTab } from '../../public/PagesAndFormsPublicTabs.jsx';

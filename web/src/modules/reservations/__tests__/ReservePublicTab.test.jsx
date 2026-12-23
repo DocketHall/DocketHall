@@ -6,8 +6,8 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { stubFetch } from '../../test/fetch.js';
-import { isPublicTabAllowed } from '../home/tabs.js';
+import { stubFetch } from '../../../test/fetch.js';
+import { isPublicTabAllowed } from '../../../public/home/tabs.js';
 import ReservePublicTab from '../ReservePublicTab.jsx';
 
 const period = (id, name, onSale) => ({

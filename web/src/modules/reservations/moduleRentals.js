@@ -16,7 +16,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { publicJson } from './publicJson.js';
+import { publicJson } from '../../public/publicJson.js';
 
 /**
  * What a module adds to the Reservations & Rentals page, the default export of src/modules/<module id>/reserve.jsx.
@@ -30,7 +30,7 @@ import { publicJson } from './publicJson.js';
 
 /** @type {Record<string, () => Promise<{ default: ModuleRental }>>} */
 const LOADERS = Object.fromEntries(
-  Object.entries(import.meta.glob('../modules/*/reserve.jsx')).map(([path, load]) => [path.split('/').at(-2), /** @type {any} */ (load)]),
+  Object.entries(import.meta.glob('../*/reserve.jsx')).map(([path, load]) => [path.split('/').at(-2), /** @type {any} */ (load)]),
 );
 
 export const addsRentals = (id) => Object.hasOwn(LOADERS, id);

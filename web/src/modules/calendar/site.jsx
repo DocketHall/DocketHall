@@ -17,7 +17,7 @@
 
 import React, { lazy } from 'react';
 
-const CalendarPublicTab = lazy(() => import('../../public/CalendarPublicTab.jsx'));
+const CalendarPublicTab = lazy(() => import('./CalendarPublicTab.jsx'));
 
 /** What the shared pages show of this module. See core/siteParts.js. */
 export default {

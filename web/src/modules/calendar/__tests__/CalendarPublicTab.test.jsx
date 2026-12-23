@@ -18,7 +18,7 @@
 import React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { reply, stubFetch } from '../../test/fetch.js';
+import { reply, stubFetch } from '../../../test/fetch.js';
 import CalendarPublicTab from '../CalendarPublicTab.jsx';
 
 describe('reservations and programs', () => {

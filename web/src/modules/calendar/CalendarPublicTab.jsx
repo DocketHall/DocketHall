@@ -16,14 +16,14 @@
  */
 
 import React, { useState } from 'react';
-import CalendarCard from './calendar/CalendarCard.jsx';
-import FacilityReservationCard from './calendar/FacilityReservationCard.jsx';
-import { useCalendarData } from './calendar/useCalendarData.js';
-import { useReservationForm } from './calendar/useReservationForm.js';
-import { useReservationLookup } from './calendar/useReservationLookup.js';
-import BrowseRentalsCard from './calendar/BrowseRentalsCard.jsx';
-import PaymentNotice from './calendar/PaymentNotice.jsx';
-import { useCheckoutReturn } from './useCheckoutReturn.js';
+import CalendarCard from './public/CalendarCard.jsx';
+import FacilityReservationCard from './public/FacilityReservationCard.jsx';
+import { useCalendarData } from './public/useCalendarData.js';
+import { useReservationForm } from './public/useReservationForm.js';
+import { useReservationLookup } from './public/useReservationLookup.js';
+import BrowseRentalsCard from './public/BrowseRentalsCard.jsx';
+import PaymentNotice from './public/PaymentNotice.jsx';
+import { useCheckoutReturn } from '../../public/useCheckoutReturn.js';
 import ProgramsPublicSection from './ProgramsPublicSection.jsx';
 
 /**

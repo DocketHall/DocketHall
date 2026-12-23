@@ -16,9 +16,9 @@
  */
 
 import React, { lazy } from 'react';
-import { addsRentals } from '../../public/moduleRentals.js';
+import { addsRentals } from './moduleRentals.js';
 
-const ReservePublicTab = lazy(() => import('../../public/ReservePublicTab.jsx'));
+const ReservePublicTab = lazy(() => import('./ReservePublicTab.jsx'));
 
 /** What the shared pages show of this module. See core/siteParts.js. */
 export default {

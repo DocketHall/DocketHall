@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { formatTime12h } from '../../core/api.js';
+import { formatTime12h } from '../../../core/api.js';
 import { WEEKDAYS, kindLabel } from './labels.js';
 
 function DayCell({ dayNum, weekday, iso, items, selected, onPick }) {

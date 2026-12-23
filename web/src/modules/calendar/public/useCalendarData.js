@@ -16,8 +16,8 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useResultAnnouncement } from '../useResultAnnouncement.js';
-import { publicJson } from '../publicJson.js';
+import { useResultAnnouncement } from '../../../public/useResultAnnouncement.js';
+import { publicJson } from '../../../public/publicJson.js';
 
 /** The month on screen (or the one facility of a request page), its facilities, and the day picked. */
 export function useCalendarData({ single, facilityId }) {

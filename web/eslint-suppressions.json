@@ -142,6 +142,14 @@
       "count": 1
     }
   },
+  "src/modules/calendar/ProgramsPublicSection.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
   "src/modules/citations/CitationsContestsTab.jsx": {
     "max-lines-per-function": {
       "count": 1
@@ -227,6 +235,11 @@
       "count": 1
     }
   },
+  "src/modules/reservations/ReservePublicTab.jsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
   "src/modules/spots/SpotOrdersPanel.jsx": {
     "complexity": {
       "count": 1
@@ -274,19 +287,6 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/public/ProgramsPublicSection.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/public/ReservePublicTab.jsx": {
-    "complexity": {
       "count": 1
     }
   }

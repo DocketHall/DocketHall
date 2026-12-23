@@ -19,7 +19,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ProgramsPublicSection from '../ProgramsPublicSection.jsx';
-import { reply, serveFetch } from '../../test/fetch.js';
+import { reply, serveFetch } from '../../../test/fetch.js';
 
 const LIST = 'GET /api/calendar/programs/public';
 const REGISTER = 'POST /api/calendar/programs/7/register';
