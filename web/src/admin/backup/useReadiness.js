@@ -16,8 +16,8 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '../api.js';
-import { useToast } from '../toast.jsx';
+import { api } from '../../core/api.js';
+import { useToast } from '../../core/toast.jsx';
 
 /** The launch checklist and the sample data loader. */
 export function useReadiness() {

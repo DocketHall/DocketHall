@@ -16,11 +16,11 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { confirmAction } from './ConfirmDialog.jsx';
-import DataTable from './DataTable.jsx';
-import { api, formatDate } from './api.js';
-import { useToast } from './toast.jsx';
-import BusyButton from './BusyButton.jsx';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import DataTable from '../../core/DataTable.jsx';
+import { api, formatDate } from '../../core/api.js';
+import { useToast } from '../../core/toast.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
 
 function formatBytes(bytes) {
   const n = Number(bytes || 0);

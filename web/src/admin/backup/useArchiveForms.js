@@ -16,9 +16,9 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
-import { confirmAction } from '../ConfirmDialog.jsx';
-import { api } from '../api.js';
-import { useToast } from '../toast.jsx';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import { api } from '../../core/api.js';
+import { useToast } from '../../core/toast.jsx';
 
 /** The reminder interval and restoring from an archive. */
 export function useArchiveForms({ reminderDays, onRefreshBackupBanner, onRestored, setFormError }) {

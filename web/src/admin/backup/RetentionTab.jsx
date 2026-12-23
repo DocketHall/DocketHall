@@ -16,9 +16,9 @@
  */
 
 import React from 'react';
-import { formatDate } from '../api.js';
-import BusyButton from '../BusyButton.jsx';
-import FormError from '../FormError.jsx';
+import { formatDate } from '../../core/api.js';
+import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
 import RetentionFields from './RetentionFields.jsx';
 import { RETENTION_FIELDS } from './policy.js';
 

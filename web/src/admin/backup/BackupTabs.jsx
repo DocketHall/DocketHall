@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { handleTabListKeyDown, tabAttrs } from '../a11y.js';
+import { handleTabListKeyDown, tabAttrs } from '../../core/a11y.js';
 
 export default function BackupTabs({ tab, setTab, tabs, isManagedLocked }) {
   return (

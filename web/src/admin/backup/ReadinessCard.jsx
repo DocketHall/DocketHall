@@ -16,8 +16,8 @@
  */
 
 import React from 'react';
-import LoadingSkeleton from '../LoadingSkeleton.jsx';
-import { safeHttpUrl } from '../safeUrl.js';
+import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
+import { safeHttpUrl } from '../../core/safeUrl.js';
 
 export default function ReadinessCard({ readiness, readinessErr }) {
   return (

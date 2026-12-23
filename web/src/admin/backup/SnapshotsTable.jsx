@@ -16,8 +16,8 @@
  */
 
 import React from 'react';
-import BusyButton from '../BusyButton.jsx';
-import DataTable from '../DataTable.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
+import DataTable from '../../core/DataTable.jsx';
 
 export default function SnapshotsTable({ snapshots, downloadingKey, downloadSnapshot }) {
   if (snapshots.length === 0) return null;
