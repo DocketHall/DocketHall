@@ -88,8 +88,9 @@ def update_registration(registration_id: int, body: RegistrationPatch) -> dict:
         if body.status == "confirmed" and old_status != "confirmed":
             _require_open_place(conn, program)
         row = queries.update_registration(conn, registration_id, changes, keep_place=keep_place)
-        if old_status == "confirmed" and body.status == "cancelled" and program["status"] != "cancelled":
-            promoted = promote_waitlist(conn, program, limit=1)
+        lost_place = old_status == "confirmed" and body.status in ("cancelled", "waitlisted")
+        if lost_place and program["status"] != "cancelled":
+            promoted = promote_waitlist(conn, program, limit=1, passing_over=registration_id)
         email_promotions(conn, promoted, program)
     result = registration_dict(row)
     if promoted:

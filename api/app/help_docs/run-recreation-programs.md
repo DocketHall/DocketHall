@@ -32,7 +32,8 @@ Have the dates, capacity and fee.
 
 - Residents can register while the status is **Open** and the deadline has not passed. When the program is full they join a waitlist.
 - A new spot may be held until it is paid or confirmed. Select **Confirm** beside a held registration to keep it.
-- Cancelling a confirmed person, or raising capacity, moves people up from the waitlist. They are emailed if they gave an address.
+- Cancelling a confirmed person, setting them back to **Waitlisted**, or raising capacity moves people up from the waitlist. They are emailed if they gave an address.
+- Someone set back to **Waitlisted** keeps their turn by the date they registered, so they may get the next place that opens.
 - Staff chosen for **New Program Registration** under [**Calendar & Rental Settings**](/app/preferences-calendar) are told.
 - Status and payment changes save at once.
 - **Export CSV** downloads the roster. It holds personal and emergency details, so keep it safe.

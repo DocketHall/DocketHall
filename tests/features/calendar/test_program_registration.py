@@ -228,6 +228,23 @@ def test_a_cancelled_place_goes_to_the_one_who_waited_longest(admin_client, anon
     assert body.endswith(f"https://city.example/reserve/program-{pid}")
 
 
+def test_a_place_goes_to_the_next_person_when_staff_move_someone_back_to_the_waitlist(admin_client, anon_client, mail):
+    pid = program(admin_client)
+    first, second, third = (ok(join(anon_client, pid, n, f"{n}@example.com".lower()), 201) for n in ("Ann", "Bo", "Cy"))
+    changed = ok(admin_client.patch(f"{URL}/registrations/{first['id']}", json={"status": "waitlisted"}))
+    assert (changed["status"], changed["promoted_registration_number"]) == ("waitlisted", second["registration_number"])
+    assert [status(r) for r in (first, second, third)] == ["waitlisted", "confirmed", "waitlisted"]
+    assert mail()[-1][:2] == ("bo@example.com", f"Waitlist Spot Open: {second['registration_number']} — Swim")
+
+
+def test_someone_moved_back_to_an_empty_waitlist_does_not_get_the_place_again(admin_client, anon_client):
+    pid = program(admin_client)
+    only = ok(join(anon_client, pid, "Ann"), 201)
+    changed = ok(admin_client.patch(f"{URL}/registrations/{only['id']}", json={"status": "waitlisted"}))
+    assert "promoted_registration_number" not in changed
+    assert status(only) == "waitlisted"
+
+
 def test_someone_leaving_the_waitlist_moves_nobody_up(admin_client, anon_client):
     pid = program(admin_client)
     _, second, third = (ok(join(anon_client, pid, name), 201) for name in ("Ann", "Bo", "Cy"))
