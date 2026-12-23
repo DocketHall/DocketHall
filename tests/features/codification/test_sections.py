@@ -28,7 +28,7 @@ from unittest.mock import MagicMock, patch
 import pymupdf
 import pytest
 from app import webhook_delivery
-from app.codification import bulk_import, bulk_workers, routes, url_discovery
+from app.codification import bulk_import, bulk_workers, code_pdfs, services, url_discovery
 from app.codification import routes as codif_routes
 from app.db import pool
 from fastapi import HTTPException
@@ -46,7 +46,7 @@ def chapter(admin_client):
 @pytest.fixture
 def notices(monkeypatch):
     sent: list[str] = []
-    monkeypatch.setattr(routes, "notify_topic_subscribers", lambda topic, subject, body, **kw: sent.append(subject))
+    monkeypatch.setattr(services, "notify_topic_subscribers", lambda topic, subject, body, **kw: sent.append(subject))
     return sent
 
 def add_section(client, chapter, number, **fields):
@@ -591,8 +591,8 @@ class SectionsTests(unittest.TestCase):
             yield conn_pdf
 
         with (
-            patch.object(codif_routes, "is_public_card_enabled", return_value=True),
-            patch.object(codif_routes, "pool", type("_P", (), {"connection": staticmethod(_ctx_pdf)})()),
+            patch.object(code_pdfs, "is_public_card_enabled", return_value=True),
+            patch.object(code_pdfs, "pool", type("_P", (), {"connection": staticmethod(_ctx_pdf)})()),
             patch.object(codif_routes, "current_user", return_value=None),
             self.assertRaises(HTTPException) as ctx_pdf,
         ):
@@ -620,7 +620,7 @@ class SectionsTests(unittest.TestCase):
     def test_codification_mutations_enforce_demo_mode(self):
         req = MagicMock()
         user = {"username": "demo"}
-        with patch.object(codif_routes, "require_not_demo_mode", side_effect=HTTPException(status_code=403, detail="demo")):
+        with patch("app.auth.config.is_demo_mode", return_value=True):
             with self.assertRaises(HTTPException) as c1:
                 codif_routes.create_chapter(codif_routes.ChapterIn(code_prefix="Ch1", title="General"), user)
             self.assertEqual(c1.exception.status_code, 403)
@@ -660,7 +660,7 @@ class SectionsTests(unittest.TestCase):
             )],
         ])
         with (
-            patch("app.codification.routes.validate_parent_ref") as val_mock,
+            patch.object(bulk_import, "validate_parent_ref") as val_mock,
             self.assertRaises(HTTPException) as ctx_cyc,
         ):
             val_mock.side_effect = HTTPException(status_code=400, detail="cycle")

@@ -31,7 +31,7 @@ def _pdf():
 
 def test_attached_pdfs_are_read_only_up_to_a_total_size(admin_client, anon_client, monkeypatch):
     from app.storage import document_bucket, document_storage
-    from app.codification import routes
+    from app.codification import code_pdfs
 
     data = _pdf()
     chapter = ok(admin_client.post("/api/codification/chapters", json={"code_prefix": uid(), "title": "Zoning", "is_published": True}), 201)
@@ -46,11 +46,11 @@ def test_attached_pdfs_are_read_only_up_to_a_total_size(admin_client, anon_clien
         res = anon_client.get("/api/codification/public/full.pdf")
         assert res.status_code == 200, res.text[:300]
         text = " ".join(page.extract_text() for page in PdfReader(io.BytesIO(res.content)).pages)
-        routes._FULL_CODE_PDF_CACHE.clear()
+        code_pdfs._FULL_CODE_PDF_CACHE.clear()
         assert text.count("The full text of this section is a separate file") == 3
         return " ".join(text.split()).count("separate file (PDF, 1 page)")
 
-    assert routes._MAX_LINKED_PDF_BYTES == 100 * 1024 * 1024
+    assert code_pdfs._MAX_LINKED_PDF_BYTES == 100 * 1024 * 1024
     assert counted() == 3
 
     read = []
@@ -62,8 +62,8 @@ def test_attached_pdfs_are_read_only_up_to_a_total_size(admin_client, anon_clien
             obj.read = lambda *size: read.append(whole(*size)) or read[-1]
             return obj
 
-    monkeypatch.setattr(routes, "document_storage", Storage)
-    monkeypatch.setattr(routes, "_MAX_LINKED_PDF_BYTES", len(data) + 10)
+    monkeypatch.setattr(code_pdfs, "document_storage", Storage)
+    monkeypatch.setattr(code_pdfs, "_MAX_LINKED_PDF_BYTES", len(data) + 10)
     assert counted() == 1
     # One byte past the limit is enough to tell that a file is too big.
     assert [len(part) for part in read] == [len(data), 11, 11]

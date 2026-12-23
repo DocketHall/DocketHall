@@ -13,12 +13,14 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""What the public city code endpoints answer, for the generated API description.
+"""What the city code endpoints accept, and what the public ones answer.
 
-Only the fields listed here are sent; see ``app.answers``.
+Only the fields listed in an answer are sent; see ``app.answers``.
 """
 
 from __future__ import annotations
+
+from pydantic import BaseModel, Field
 
 from ..answers import PublicAnswer
 
@@ -60,3 +62,53 @@ class CodeChapterOut(PublicAnswer):
 
 class CodeOut(PublicAnswer):
     chapters: list[CodeChapterOut]
+
+
+class ChapterIn(BaseModel):
+    code_prefix: str = Field(..., min_length=1, max_length=64)
+    title: str = Field(..., min_length=1, max_length=250)
+    description: str = Field("", max_length=4000)
+    sort_order: int = 0
+    is_published: bool = True
+
+
+class ChapterPatch(BaseModel):
+    code_prefix: str | None = Field(None, max_length=64)
+    title: str | None = Field(None, max_length=250)
+    description: str | None = Field(None, max_length=4000)
+    sort_order: int | None = None
+    is_published: bool | None = None
+
+
+class SectionIn(BaseModel):
+    chapter_id: int
+    parent_id: int | None = None
+    node_type: str = Field(default="section", max_length=32)
+    section_number: str = Field(..., min_length=1, max_length=64)
+    article: str = Field(default="", max_length=200)
+    title: str = Field(..., min_length=1, max_length=300)
+    summary: str = Field("", max_length=4000)
+    body: str = Field("", max_length=500000)
+    ordinance_ref: str = Field("", max_length=120)
+    effective_date: str = Field(default="", max_length=40)
+    source_pdf_url: str = Field(default="", max_length=2000)
+    sort_order: int = 0
+    is_published: bool = False
+
+
+class SectionPatch(BaseModel):
+    parent_id: int | None = None
+    node_type: str | None = Field(None, max_length=32)
+    section_number: str | None = Field(None, max_length=64)
+    article: str | None = Field(None, max_length=200)
+    title: str | None = Field(None, max_length=300)
+    summary: str | None = Field(None, max_length=4000)
+    body: str | None = Field(None, max_length=500000)
+    ordinance_ref: str | None = Field(None, max_length=120)
+    effective_date: str | None = Field(None, max_length=40)
+    source_pdf_url: str | None = Field(None, max_length=2000)
+    sort_order: int | None = None
+    is_published: bool | None = None
+    change_summary: str = Field("", max_length=500)
+    # The updated_at the editor loaded; a mismatch means someone else has saved since
+    expected_updated_at: str | None = Field(None, max_length=64)

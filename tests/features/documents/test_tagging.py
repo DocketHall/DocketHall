@@ -207,23 +207,23 @@ class TaggingTests(unittest.TestCase):
         self.assertNotIn("appended PDF", text)
 
     def test_outline_paragraphs_are_nested_lists(self):
-        from app.codification.routes import _render_code_body_html
+        from app.codification.body_html import code_body_html
 
-        html = "".join(_render_code_body_html("Intro.\na. One.\n(1) Two.\nb. Three.\n\n1. Four."))
+        html = "".join(code_body_html("Intro.\na. One.\n(1) Two.\nb. Three.\n\n1. Four."))
         self.assertEqual(html.count("<li>"), 4)
         self.assertEqual(html.count("<ol"), html.count("</ol>"))
         self.assertEqual(html.count("<li>"), html.count("</li>"))
 
     def test_placeholder_alt_text(self):
-        from app.codification.routes import _image_alt_warnings, _neutralise_placeholder_alts
+        from app.codification.pictures import image_alt_warnings, neutralise_placeholder_alts
         from app.pdf.ua import is_placeholder_alt
 
         for bad in ("", "alternative text", "Image", "IMG_0042", "town-square.jpg"):
             self.assertTrue(is_placeholder_alt(bad), bad)
         self.assertFalse(is_placeholder_alt("Town square with the war memorial"))
         body = "![alternative text](/api/codification/images/1/0123456789ab.png)"
-        self.assertNotIn("alternative text", _neutralise_placeholder_alts(body))
-        self.assertEqual(len(_image_alt_warnings(body)), 1)
+        self.assertNotIn("alternative text", neutralise_placeholder_alts(body))
+        self.assertEqual(len(image_alt_warnings(body)), 1)
 
     def test_renderer_version_rerenders_packets_but_not_approved_minutes(self):
         from app.agendas import packets as packets
@@ -322,7 +322,7 @@ class Tagging2Tests(unittest.TestCase):
         self.assertTrue(rep["compliant"], rep)
 
     def test_codification_body_renders_markdown_table_as_tagged_pdf_ua(self) -> None:
-        from app.codification.routes import _render_code_body_html
+        from app.codification.body_html import code_body_html
 
         md_body = (
             "2. STRUCTURAL HEIGHT LIMITATION:\n\n"
@@ -333,7 +333,7 @@ class Tagging2Tests(unittest.TestCase):
             "| Detached storage shed | 12 feet |\n\n"
             "3. Next clause."
         )
-        parts = _render_code_body_html(md_body)
+        parts = code_body_html(md_body)
         joined = "\n".join(parts)
         self.assertIn('<table class="data-table">', joined)
         self.assertIn('<th scope="col">Structure type</th>', joined)

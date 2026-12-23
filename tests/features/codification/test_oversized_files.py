@@ -34,46 +34,48 @@ def picture(admin_client):
 
 
 def test_a_section_pdf_over_the_limit_is_not_sent(admin_client, anon_client, monkeypatch):
-    from app.codification import routes
+    from app.codification import code_pdfs
 
     section = make_section(admin_client)
     attach_pdf(section)
     url = f"/api/codification/sections/{section}/pdf"
     assert anon_client.get(url).status_code == 200
-    monkeypatch.setattr(routes, "MAX_CODE_PDF_BYTES", 10)
+    monkeypatch.setattr(code_pdfs, "MAX_CODE_PDF_BYTES", 10)
     assert anon_client.get(url).status_code == 413
 
 
 def test_a_picture_over_the_limit_is_not_sent(anon_client, monkeypatch, picture):
-    from app.codification import routes
+    from app.codification import pictures
 
-    assert routes._MAX_CODIF_IMAGE_BYTES == 10 * 1024 * 1024
+    assert pictures.MAX_PICTURE_BYTES == 10 * 1024 * 1024
     assert anon_client.get(picture).status_code == 200
-    monkeypatch.setattr(routes, "_MAX_CODIF_IMAGE_BYTES", 10)
+    monkeypatch.setattr(pictures, "MAX_PICTURE_BYTES", 10)
     assert anon_client.get(picture).status_code == 404
 
 
 @pytest.mark.parametrize(("limit", "drawn"), [
     ({}, True), ({"MAX_IMAGE_DIMENSION": 40, "MAX_IMAGE_PIXELS": 800}, True),
-    ({"MAX_IMAGE_DIMENSION": 39}, False), ({"MAX_IMAGE_PIXELS": 799}, False), ({"_MAX_CODIF_IMAGE_BYTES": 10}, False),
+    ({"MAX_IMAGE_DIMENSION": 39}, False), ({"MAX_IMAGE_PIXELS": 799}, False), ({"MAX_PICTURE_BYTES": 10}, False),
 ])
 def test_a_huge_picture_is_named_in_the_pdf_instead_of_drawn(monkeypatch, picture, limit, drawn):
-    from app.codification import routes
+    from app.codification import pictures
+    from app.codification.body_html import code_body_html
 
     monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", Image.MAX_IMAGE_PIXELS)  # the app changes it for the whole process
     for name, value in limit.items():
-        monkeypatch.setattr(routes, name, value)
-    html = "".join(routes._render_code_body_html(f"![Map of the park]({picture})"))
+        monkeypatch.setattr(pictures, name, value)
+    html = "".join(code_body_html(f"![Map of the park]({picture})"))
     assert ("<img" in html, "[Figure: Map of the park]" in html) == (drawn, not drawn)
 
 
 def test_a_tall_picture_counts_as_huge_too(admin_client, monkeypatch):
-    from app.codification import routes
+    from app.codification import pictures
+    from app.codification.body_html import code_body_html
 
     out = io.BytesIO()
     Image.new("RGB", (20, 40)).save(out, format="PNG")
     section = make_section(admin_client)
     url = ok(admin_client.post(f"/api/codification/sections/{section}/images", files={"file": ("a.png", out.getvalue(), "image/png")}))["url"]
     monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", Image.MAX_IMAGE_PIXELS)
-    monkeypatch.setattr(routes, "MAX_IMAGE_DIMENSION", 39)
-    assert "<img" not in "".join(routes._render_code_body_html(f"![Map]({url})"))
+    monkeypatch.setattr(pictures, "MAX_IMAGE_DIMENSION", 39)
+    assert "<img" not in "".join(code_body_html(f"![Map]({url})"))
