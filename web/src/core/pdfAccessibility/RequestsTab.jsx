@@ -75,14 +75,17 @@ function Request({ r, reqNoteById, setReqNoteById, updateRequestStatus }) {
       )}
       {r.notes && <p style={{ margin: '0 0 .45rem', fontSize: '.86rem' }}>{r.notes}</p>}
       <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap', alignItems: 'center' }}>
-        <input
-          type="text"
-          aria-label={`Resolution note for request ${r.id}`}
-          placeholder="Resolution note (optional)"
-          value={reqNoteById[r.id] ?? r.resolution_note ?? ''}
-          onChange={(e) => { const { value } = e.target; setReqNoteById((prev) => ({ ...prev, [r.id]: value })); }}
-          style={{ flex: '1 1 200px', fontSize: '.82rem' }}
-        />
+        <label className="labelled-field">
+          <span>Resolution note</span>
+          <input
+            type="text"
+            aria-label={`Resolution note for request ${r.id}`}
+            placeholder="Resolution note (optional)"
+            value={reqNoteById[r.id] ?? r.resolution_note ?? ''}
+            onChange={(e) => { const { value } = e.target; setReqNoteById((prev) => ({ ...prev, [r.id]: value })); }}
+            style={{ flex: '1 1 200px', fontSize: '.82rem' }}
+          />
+        </label>
         <RequestActions r={r} updateRequestStatus={updateRequestStatus} />
       </div>
     </div>

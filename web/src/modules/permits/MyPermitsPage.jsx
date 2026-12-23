@@ -29,6 +29,7 @@ import BusyButton from '../../core/BusyButton.jsx';
 import { useKeepFocus } from '../records/shared/useKeepFocus.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { useLoad } from '../../core/useLoad.js';
+import RowActions from '../../core/RowActions.jsx';
 
 export function permitExpiryInfo(expiresAt) {
   if (!expiresAt) return null;
@@ -180,7 +181,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
                     })()}
                   </td>
                   <td>
-                    <div className="actions">
+                    <RowActions label={`More actions for permit ${p.permit_number}`}>
                       {p.status === 'draft' ? (
                         <>
                           <button
@@ -254,7 +255,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
                           )}
                         </>
                       )}
-                    </div>
+                    </RowActions>
                   </td>
                 </tr>
               ))}

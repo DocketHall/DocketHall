@@ -69,7 +69,7 @@ describe('posts and files', () => {
     handlers['PATCH /api/notices/9'] = () => notice(9);
     render(<NoticesManagePage me={{ role: 'admin_staff' }} />);
     await screen.findByText('Notice 1');
-    fireEvent.click(screen.getByRole('tab', { name: '+ Create Post' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Create Post' }));
     fireEvent.change(screen.getByLabelText('Title (required)'), { target: { value: 'Paving bid' } });
     choose();
     fireEvent.click(screen.getByRole('button', { name: 'Publish Post' }));

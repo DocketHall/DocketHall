@@ -20,6 +20,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BlogCategoriesTab, BlogCommentsTab, BlogSettingsTab } from '../BlogSecondaryTabs.jsx';
 import { api } from '../../../core/api.js';
+import { rowAction } from '../../../test/rowMenu.js';
 
 vi.mock('../../../core/api.js', async (importOriginal) => ({ ...(await importOriginal()), api: vi.fn() }));
 
@@ -61,12 +62,11 @@ describe('BlogCategoriesTab', () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     const props = categoryProps();
     render(<BlogCategoriesTab {...props} />);
-    const remove = screen.getByRole('button', { name: 'Delete category City News' });
-    fireEvent.click(remove);
+    fireEvent.click(rowAction('Delete category City News'));
     await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
     expect(api).not.toHaveBeenCalled();
     confirm.mockReturnValue(true);
-    fireEvent.click(remove);
+    fireEvent.click(rowAction('Delete category City News'));
     await waitFor(() => expect(props.loadCategories).toHaveBeenCalled());
     expect(api).toHaveBeenCalledWith('/api/blog/categories/2', { method: 'DELETE' });
   });

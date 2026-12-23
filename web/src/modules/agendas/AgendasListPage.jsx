@@ -36,6 +36,8 @@ import { usePageTitle } from '../../core/pageTitle.js';
 import { focusElement } from '../../core/useViewFocus.js';
 import { holdFocus } from '../../core/holdFocus.js';
 import { agendaReturn } from './agendaReturn.js';
+import ActionMenu from '../../core/ActionMenu.jsx';
+import RowActions from '../../core/RowActions.jsx';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 
 const AGENDA_LIST_TABS = ['agendas', 'queue', 'create'];
@@ -97,39 +99,39 @@ function PaginatedAgendaSection({ sec, categories, onNavigate, onStatusChange, o
                           <option value="">(No Category)</option>
                           {catNames.map(cn => <option key={cn} value={cn}>{cn}</option>)}
                         </select>
-                        <BusyButton
-                          type="button"
-                          className="btn sm"
-                          aria-label={`Clone agenda ${a.title}`}
-                          busy={busy}
-                          onClick={() => runOnce(async () => {
-                            const cloned = await api(`/api/agendas/${a.id}/clone`, { method: 'POST' });
-                            onNavigate(`#agendas/${cloned.id}`);
-                          })}
-                        >
-                          Clone
-                        </BusyButton>
-                        <BusyButton
-                          type="button"
-                          className="btn sm danger"
-                          aria-label={`Delete agenda ${a.title}`}
-                          data-focus-group="agenda-remove"
-                          busy={busy}
-                          onClick={() => runOnce(async () => {
-                            const restore = holdFocus();
-                            if (!(await confirmAction(`Delete agenda "${a.title}"? Unique items will be moved to the Backlog; duplicate/template items will be deleted.`))) return;
-                            const res = await api(`/api/agendas/${a.id}`, { method: 'DELETE' });
-                            if (res?.moved_to_backlog > 0) {
-                              showToast(`Removed agenda; moved ${res.moved_to_backlog} unique item(s) to Backlog folder "${res.folder}"`, 'ok');
-                            } else {
-                              showToast('Agenda removed', 'ok');
-                            }
-                            await onReloadAll();
-                            restore();
-                          })}
-                        >
-                          Delete
-                        </BusyButton>
+                        <ActionMenu
+                          label={`More actions for agenda ${a.title}`}
+                          focusGroup="agenda-remove"
+                          items={[
+                            {
+                              label: 'Clone',
+                              ariaLabel: `Clone agenda ${a.title}`,
+                              disabled: busy,
+                              onClick: () => runOnce(async () => {
+                                const cloned = await api(`/api/agendas/${a.id}/clone`, { method: 'POST' });
+                                onNavigate(`#agendas/${cloned.id}`);
+                              }),
+                            },
+                            {
+                              label: 'Delete',
+                              ariaLabel: `Delete agenda ${a.title}`,
+                              danger: true,
+                              disabled: busy,
+                              onClick: () => runOnce(async () => {
+                                const restore = holdFocus();
+                                if (!(await confirmAction(`Delete agenda "${a.title}"? Unique items will be moved to the Backlog; duplicate/template items will be deleted.`))) return;
+                                const res = await api(`/api/agendas/${a.id}`, { method: 'DELETE' });
+                                if (res?.moved_to_backlog > 0) {
+                                  showToast(`Removed agenda; moved ${res.moved_to_backlog} unique item(s) to Backlog folder "${res.folder}"`, 'ok');
+                                } else {
+                                  showToast('Agenda removed', 'ok');
+                                }
+                                await onReloadAll();
+                                restore();
+                              }),
+                            },
+                          ]}
+                        />
                       </div>
                     </td>
                   </tr>
@@ -230,7 +232,10 @@ function SubmissionRow({ sub, agendas, categories = [], onReloadAll, onReloadSub
             </select>
             {selAgenda === '__new__' && (
               <div style={{ marginTop: '.4rem', display: 'flex', gap: '.35rem' }}>
-                <input aria-label={`New agenda title for ${sub.title}`} placeholder="New agenda title" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} style={{ flex: 1 }} />
+                <label className="labelled-field">
+                  <span>New agenda title</span>
+                  <input aria-label={`New agenda title for ${sub.title}`} placeholder="New agenda title" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
+                </label>
                 <input aria-label={`New agenda date for ${sub.title}`} type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} />
               </div>
             )}
@@ -238,7 +243,7 @@ function SubmissionRow({ sub, agendas, categories = [], onReloadAll, onReloadSub
         )}
       </td>
       <td>
-        <div className="actions">
+        <RowActions label={`More actions for proposal ${sub.title}`} focusGroup="submission-action">
           {sub.status === 'accepted' ? (
             subDocs.filter(d => d.approval_status === 'pending').map(d => (
               <React.Fragment key={d.id}>
@@ -313,7 +318,7 @@ function SubmissionRow({ sub, agendas, categories = [], onReloadAll, onReloadSub
               </BusyButton>
             </>
           )}
-        </div>
+        </RowActions>
       </td>
     </tr>
   );

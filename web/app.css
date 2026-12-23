@@ -27,3 +27,6 @@
 @import './styles/components-surfaces.css';
 @import './styles/layout-chrome.css';
 @import './styles/components-pages.css';
+@import './styles/components-records.css';
+@import './styles/components-permit-workspace.css';
+@import './styles/components-permit-catalog.css';

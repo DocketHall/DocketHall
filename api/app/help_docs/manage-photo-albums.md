@@ -37,7 +37,7 @@ Published photos in a public album appear in the public gallery, within their di
 
 ## How to undo it
 
-Edit a photo and clear **Show This Photo to the Public**, or edit the album and clear **Show on Public Gallery**. **Delete** on an album removes all its photos for good.
+Edit a photo and clear **Show This Photo to the Public**, or edit the album and clear **Show on Public Gallery**. **Delete**, in an album's ⋯ menu, removes all its photos for good.
 
 ## If something goes wrong
 

@@ -26,7 +26,7 @@ Staff with the **Issue & Manage Municipal Citations** permission. The citations 
 3. Enter **Total Amount Due**. Add **Due Date**, **Description**, **Payer Name**, **Payer Email (links to My Account)** and **Service / Property Address**. Set **GL Account Code** if your city uses one.
 4. To break down the amount, type one item per line under **Line Items** as `Label: $Amount`.
 5. Select **Issue Citation**. You return to the [**Citations Ledger**](/app/citations-manage).
-6. Select **PDF** and give or mail the notice to the person.
+6. Select **PDF** (in the menu at the end of the row while the bill is open) and give or mail the notice to the person.
 
 Later, in the ledger, select **Record Payment** to take money. The menu at the end of the row has:
 

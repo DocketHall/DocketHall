@@ -723,9 +723,12 @@ export default function BillingManagePage({ fixedBillType = 'utility', pageTitle
                     </td>
                     <td>
                       <div className="actions">
-                        <a className="btn sm" aria-label={`PDF receipt for bill ${b.reference_number} (opens in new tab)`} href={`/api/payments/bills/${b.id}/receipt.pdf`} target="_blank" rel="noreferrer">
-                          PDF
-                        <span className="sr-only"> (opens in new tab)</span></a>
+                        {!OPEN_BILL_STATUSES.includes(b.payment_status) && (
+                          <a className="btn sm" aria-label={`PDF receipt for bill ${b.reference_number} (opens in new tab)`} href={`/api/payments/bills/${b.id}/receipt.pdf`} target="_blank" rel="noreferrer">
+                            PDF
+                            <span className="sr-only"> (opens in new tab)</span>
+                          </a>
+                        )}
                         {OPEN_BILL_STATUSES.includes(b.payment_status) && (
                           <button type="button" className="btn sm" aria-label={`Record Payment for bill ${b.reference_number}`} onClick={() => handleRecordPayment(b, 'payment')}>
                             Record Payment
@@ -734,6 +737,7 @@ export default function BillingManagePage({ fixedBillType = 'utility', pageTitle
                         <ActionMenu
                           label={`More actions for bill ${b.reference_number}`}
                           items={[
+                            { label: 'PDF', ariaLabel: `PDF receipt for bill ${b.reference_number} (opens in new tab)`, href: `/api/payments/bills/${b.id}/receipt.pdf`, target: '_blank', rel: 'noreferrer', hidden: !OPEN_BILL_STATUSES.includes(b.payment_status) },
                             { label: 'Mark Paid', hidden: !OPEN_BILL_STATUSES.includes(b.payment_status), onClick: () => handleSetStatus(b, 'paid') },
                             { label: 'Refund', hidden: !['paid', 'partial'].includes(b.payment_status), onClick: () => handleRecordPayment(b, 'refund') },
                             { label: 'Waive', hidden: b.payment_status !== 'unpaid', onClick: () => handleSetStatus(b, 'waived') },

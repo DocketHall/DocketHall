@@ -23,26 +23,25 @@ import { api } from '../../../core/api.js';
 
 function StaffChoices({ staffUsers, sendUserIds, setSendUserIds }) {
   if (staffUsers.length === 0) {
-    return <div className="muted" style={{ fontSize: '.84rem' }}>No active staff users configured.</div>;
+    return <div className="muted fine-print">No active staff users configured.</div>;
   }
   return (
-    <div role="group" aria-labelledby="send-review-staff" style={{ display: 'flex', flexWrap: 'wrap', gap: '.45rem .85rem' }}>
+    <div role="group" aria-labelledby="send-review-staff" className="check-list">
       {staffUsers.map((u) => {
         const checked = sendUserIds.includes(u.id);
         const lbl = u.title ? `${u.title} (${u.username})` : `${u.username} (${u.role})`;
         const lacksPerm = u.can_manage_permits === false;
         return (
-          <label key={u.id} style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', fontSize: '.86rem', cursor: 'pointer' }}>
+          <label key={u.id} className="check-label">
             <input
               type="checkbox"
-              style={{ width: 'auto' }}
               checked={checked}
               onChange={() => setSendUserIds((prev) => (
                 checked ? prev.filter((id) => id !== u.id) : [...prev, u.id]
               ))}
             />
             <span>{lbl}</span>
-            {lacksPerm && <span className="muted" style={{ fontSize: '.76rem' }}>(no permit access)</span>}
+            {lacksPerm && <span className="muted fine-print">(no permit access)</span>}
           </label>
         );
       })}
@@ -56,21 +55,13 @@ function MissingPermission({ staffUsers, sendUserIds }) {
   return (
     <div
       role="alert"
-      style={{
-        background: '#fffbeb',
-        border: '1px solid #f59e0b',
-        color: '#92400e',
-        borderRadius: '6px',
-        padding: '.5rem .75rem',
-        fontSize: '.84rem',
-        marginBottom: '.65rem',
-      }}
+      className="notice warning"
     >
       <strong>Missing Permit Permission:</strong>{' '}
       {missingPermUsers.map((u) => u.username).join(', ')}{' '}
       {missingPermUsers.length === 1 ? 'does' : 'do'} not have{' '}
       <strong>Building &amp; Zoning Permits (permits.manage)</strong> permission and will not be able to open or update this permit until an admin grants it in{' '}
-      <a href="/app/users" style={{ color: '#92400e', textDecoration: 'underline' }}>Users</a>.
+      <a href="/app/users">Users</a>.
     </div>
   );
 }
@@ -81,8 +72,7 @@ export default function SendForReviewForm({
 }) {
   return (
     <form
-      className="card"
-      style={{ marginBottom: '.75rem', background: '#f8fafc', border: '1px solid #bfdbfe' }}
+      className="card send-review"
       onSubmit={async (e) => {
         e.preventDefault();
         setSendError(null);
@@ -106,17 +96,17 @@ export default function SendForReviewForm({
       }}
     >
       <FormError error={sendError} />
-      <div className="between" style={{ marginBottom: '.5rem' }}>
-        <strong style={{ fontSize: '.95rem' }}>Send Permit for Staff Review</strong>
+      <div className="between">
+        <strong>Send Permit for Staff Review</strong>
         <button type="button" className="btn sm" onClick={() => setSendReviewOpen(false)}>Cancel</button>
       </div>
-      <div className="field" style={{ marginBottom: '.65rem' }}>
-        <span id="send-review-staff" style={{ fontWeight: 600, fontSize: '.86rem' }}>Staff Member(s) *</span>
+      <div className="field form-block">
+        <span id="send-review-staff" className="field-label">Staff Member(s) *</span>
         <StaffChoices staffUsers={staffUsers} sendUserIds={sendUserIds} setSendUserIds={setSendUserIds} />
       </div>
       <MissingPermission staffUsers={staffUsers} sendUserIds={sendUserIds} />
-      <div className="row" style={{ alignItems: 'flex-end', gap: '.65rem' }}>
-        <div className="field" style={{ flex: 2, minWidth: '240px' }}>
+      <div className="row inline-entry">
+        <div className="field field-wide">
           <label htmlFor="send-review-msg">Optional Message (logged &amp; emailed with permit link)</label>
           <input
             id="send-review-msg"

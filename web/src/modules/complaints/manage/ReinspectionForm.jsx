@@ -47,14 +47,16 @@ export default function ReinspectionForm({ selected, reinspForm, setReinspForm, 
         <option value="non_compliant">Still Non-Compliant</option>
         <option value="extended">Deadline Extended</option>
       </select>
-      <input aria-label="Field observations / notes"
-        className="input"
-        style={{ flex: '1 1 160px' }}
-        placeholder="Field observations / notes..."
-        data-field="notes"
-        value={reinspForm.notes}
-        onChange={(e) => setReinspForm({ ...reinspForm, notes: e.target.value })}
-      />
+      <label className="labelled-field">
+        <span>Field observations / notes</span>
+        <input aria-label="Field observations / notes"
+          className="input"
+          placeholder="Field observations / notes..."
+          data-field="notes"
+          value={reinspForm.notes}
+          onChange={(e) => setReinspForm({ ...reinspForm, notes: e.target.value })}
+        />
+      </label>
       {reinspForm.outcome === 'in_compliance' && (
         <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12 }}>
           <input

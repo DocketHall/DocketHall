@@ -24,7 +24,7 @@ Have the city's rental fees, deposit, capacity and rules.
 2. Under **Reservable Facilities**, enter **Facility Name** and **Daily Fee**.
 3. Add **Hourly Fee (opt.)** to allow hourly rental. Add **Deposit (opt.)**, **Capacity (optional)**, **Description** and **Rental Rules / Notes**.
 4. Select **Add Reservable Facility**.
-5. Select **View page** to check the public page, or **Copy link** to share it.
+5. In the facility's ⋯ menu, select **View page** to check the public page, or **Copy link** to share it.
 6. To change a fee later, type in its box in the table. It saves when you leave the box.
 7. Under **Reservation Email Notifications**, choose who is told about **New Facility Reservation Request**, then save.
 
@@ -36,7 +36,7 @@ Have the city's rental fees, deposit, capacity and rules.
 
 ## How to undo it
 
-Select **Hide** to stop new requests, and **Enable** to restore. **Delete** also deletes the facility's reservations, and is refused if any is paid.
+Select **Hide** to stop new requests, and **Enable** to restore. **Delete**, in the ⋯ menu, also deletes the facility's reservations, and is refused if any is paid.
 
 ## If something goes wrong
 

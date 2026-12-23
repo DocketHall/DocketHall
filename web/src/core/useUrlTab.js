@@ -23,8 +23,11 @@ export function pushAppUrl(url, { replace = false } = {}) {
 /**
  * Sync an in-page tab state with `/app/<baseSection>/<tab>` URLs
  * so every sub-view has its own bookmarkable/shareable URL.
+ *
+ * `guard: false` is for views that keep what was typed while hidden, so switching
+ * between them loses nothing and needs no warning.
  */
-export function useUrlTab(baseSection, validTabs, defaultTab, initialTab = '') {
+export function useUrlTab(baseSection, validTabs, defaultTab, initialTab = '', { guard = true } = {}) {
   const resolveTab = useCallback(() => {
     const clean = String(initialTab || '').trim();
     if (clean && validTabs.includes(clean)) return clean;
@@ -64,9 +67,10 @@ export function useUrlTab(baseSection, validTabs, defaultTab, initialTab = '') {
           }
         }
       };
-      guardNavigation(go);
+      if (guard) guardNavigation(go);
+      else go();
     },
-    [baseSection, defaultTab, validTabs],
+    [baseSection, defaultTab, guard, validTabs],
   );
 
   return [tab, setTab];
@@ -75,8 +79,11 @@ export function useUrlTab(baseSection, validTabs, defaultTab, initialTab = '') {
 /**
  * Sync an item-detail selection ID with `/app/<baseSection>/<id>` URLs
  * so opening/closing a record updates the browser URL and supports reload/Back.
+ *
+ * A page whose tabs are part of the address passes `within` (the page's own section) and
+ * `closed` (the address to return to when no record is open).
  */
-export function useUrlItemId(baseSection, initialId = null) {
+export function useUrlItemId(baseSection, initialId = null, { within = baseSection, closed = baseSection, guard = true } = {}) {
   const resolveId = useCallback(() => {
     if (initialId !== null && initialId !== undefined && initialId !== '') {
       const n = Number(initialId);
@@ -103,23 +110,25 @@ export function useUrlItemId(baseSection, initialId = null) {
   const setSelectedId = useCallback(
     (nextId, { skipUrl = false } = {}) => {
       const clean = nextId ? Number(nextId) : null;
-      guardNavigation(() => {
+      const go = () => {
         setSelectedIdState(clean);
         if (
           !skipUrl
           && typeof history !== 'undefined'
           && typeof location !== 'undefined'
-          && (location.pathname === `/app/${baseSection}` || location.pathname.startsWith(`/app/${baseSection}/`))
+          && (location.pathname === `/app/${within}` || location.pathname.startsWith(`/app/${within}/`))
         ) {
           const search = location.search || '';
-          const target = (clean ? `/app/${baseSection}/${clean}` : `/app/${baseSection}`) + search;
+          const target = (clean ? `/app/${baseSection}/${clean}` : `/app/${closed}`) + search;
           if ((location.pathname + search) !== target) {
             pushAppUrl(target);
           }
         }
-      });
+      };
+      if (guard) guardNavigation(go);
+      else go();
     },
-    [baseSection],
+    [baseSection, closed, guard, within],
   );
 
   return [selectedId, setSelectedId];

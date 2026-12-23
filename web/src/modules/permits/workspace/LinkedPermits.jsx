@@ -30,20 +30,10 @@ function LinkedPermit({ lp, permit, busy, setBusy, onUpdated, showToast }) {
   return (
     <div
       key={lp.link_id}
-      style={{
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        gap: '.5rem',
-        padding: '.45rem .65rem',
-        background: '#f8fafc',
-        border: '1px solid #e2e8f0',
-        borderRadius: 6,
-        fontSize: '.86rem',
-      }}
+      className="item-row"
     >
       <div>
-        <span className="badge neutral" style={{ marginRight: '.4rem' }}>{dirLabel}</span>
+        <span className="badge neutral tag">{dirLabel}</span>
         <strong>{lp.permit_number}</strong> — {lp.permit_type_name} ({lp.permit_use_name}){' '}
         <StatusBadge status={lp.status} />
         {lp.project_name && <span className="muted"> · {lp.project_name}</span>}
@@ -78,8 +68,7 @@ function LinkForm({
 }) {
   return (
     <form
-      className="row"
-      style={{ alignItems: 'flex-end', gap: '.5rem' }}
+      className="row inline-entry"
       onSubmit={async (e) => {
         e.preventDefault();
         setLinkError(null);
@@ -104,7 +93,7 @@ function LinkForm({
       }}
     >
       <FormError error={linkError} />
-      <div className="field" style={{ flex: '1 1 340px', minWidth: 0 }}>
+      <div className="field field-wide">
         <label htmlFor="permitdetailworkspace-relationship">Relationship</label>
         <select id="permitdetailworkspace-relationship" name="relationship" value={linkRel} onChange={(e) => setLinkRel(e.target.value)}>
           <option value="enabled_by">Requires Prerequisite Permit (e.g. Variance)</option>
@@ -112,7 +101,7 @@ function LinkForm({
           <option value="related">Related Project Permit</option>
         </select>
       </div>
-      <div className="field" style={{ flex: '1 1 260px', minWidth: 0 }}>
+      <div className="field field-wide">
         <label htmlFor="permitdetailworkspace-select-permit">Select Permit</label>
         <select id="permitdetailworkspace-select-permit" name="related_permit_id" value={linkTargetId} onChange={(e) => setLinkTargetId(e.target.value)}>
           <option value="">Choose a permit...</option>
@@ -133,16 +122,16 @@ function LinkForm({
 export default function LinkedPermits(props) {
   const { permit, busy, setBusy, onUpdated, showToast } = props;
   return (
-    <details open={(permit.linked_permits || []).length > 0} style={{ marginTop: '1.25rem', borderTop: '1px solid #e2e8f0', paddingTop: '1rem' }}>
-      <summary style={{ cursor: 'pointer', fontWeight: 700, fontSize: '1rem', marginBottom: '.5rem' }}>
+    <details open={(permit.linked_permits || []).length > 0} className="divided-section">
+      <summary className="disclosure-summary">
         Linked &amp; Prerequisite Permits ({(permit.linked_permits || []).length})
       </summary>
       {(permit.linked_permits || []).length === 0 ? (
-        <p className="muted" style={{ margin: '0 0 .65rem', fontSize: '.88rem' }}>
+        <p className="muted card-intro">
           No linked permits yet. Link a prerequisite (e.g., Variance) or a follow-up permit for this project.
         </p>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '.4rem', marginBottom: '.75rem' }}>
+        <div className="item-stack">
           {(permit.linked_permits || []).map((lp) => (
             <LinkedPermit key={lp.link_id} lp={lp} permit={permit} busy={busy} setBusy={setBusy} onUpdated={onUpdated} showToast={showToast} />
           ))}

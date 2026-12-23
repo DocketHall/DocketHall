@@ -380,14 +380,16 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
             }
           }}
         >
-          <input
-            aria-label="Registration number (required)"
-            required
-            placeholder="Registration # (required), e.g. REG-2026-0001"
-            value={lookupNum}
-            onChange={(e) => setLookupNum(e.target.value)}
-            style={{ flex: 1 }}
-          />
+          <label className="labelled-field">
+            <span>Registration number (required)</span>
+            <input
+              aria-label="Registration number (required)"
+              required
+              placeholder="Registration # (required), e.g. REG-2026-0001"
+              value={lookupNum}
+              onChange={(e) => setLookupNum(e.target.value)}
+            />
+          </label>
           <BusyButton type="submit" className="btn sm" busy={lookupBusy}>{lookupBusy ? 'Checking…' : 'Check Status'}</BusyButton>
         </form>
         {lookupErr && <div className="error-msg" role="alert" style={{ marginTop: '.4rem' }}>{lookupErr}</div>}

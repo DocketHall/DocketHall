@@ -36,7 +36,7 @@ Know the address, the owner or local agent, and how often your city inspects thi
 
 ## How to undo it
 
-Select **Edit** to correct dates, status or certificate number, then **Save Program**. **Delete** removes the program for good. Sent reminders cannot be recalled.
+Select **Edit** to correct dates, status or certificate number, then **Save Program**. **Delete**, in the row's ⋯ menu, removes the program for good. Sent reminders cannot be recalled.
 
 ## If something goes wrong
 

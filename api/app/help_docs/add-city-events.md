@@ -35,7 +35,7 @@ Public events appear on the [public calendar](/calendar). Nobody is emailed.
 
 ## How to undo it
 
-Edit the event and clear **Public Event**, or select **Delete** to remove it for good.
+Edit the event and clear **Public Event**, or select **Delete** in the row's ⋯ menu to remove it for good.
 
 ## If something goes wrong
 

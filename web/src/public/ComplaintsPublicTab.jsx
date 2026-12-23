@@ -38,10 +38,19 @@ import { usePagedList } from '../modules/records/shared/usePagedList.js';
 
 const LOG_PAGE_SIZE = 100;
 
+// /complaints/report and /complaints/request are the two forms; anything else names a complaint.
+const VIEW_OF_SLUG = { report: 'file', request: '311' };
+
 export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, initialItemId = '', onItemChange }) {
   const initialContact = loadKnownContact(me);
   const presets = useOrdinancePresets();
-  const [subView, setSubView] = useState('log'); // 'log' | 'file' | '311'
+  const [subView, setSubView] = useState(VIEW_OF_SLUG[initialItemId] || 'log'); // 'log' | 'file' | '311'
+  useEffect(() => { setSubView(VIEW_OF_SLUG[initialItemId] || 'log'); }, [initialItemId]);
+  const recordSlug = VIEW_OF_SLUG[initialItemId] ? '' : initialItemId;
+  const showView = (view, slug) => {
+    setSubView(view);
+    onItemChange?.(slug);
+  };
   const [woForm, setWoForm] = useState({
     category: 'Pothole / Street',
     location: '',
@@ -108,26 +117,26 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
   usePageTitle(selected?.complaint_number);
   useResultAnnouncement(`${q}|${statusFilter}`, log.loading ? null : countFound(items.length, 'complaint'));
   const selectedKey = selected ? [selected.complaint_number, String(selected.id)] : null;
-  const isOpen = Boolean(selectedKey?.includes(String(initialItemId)));
+  const isOpen = Boolean(selectedKey?.includes(String(recordSlug)));
   useEffect(() => {
-    if (!initialItemId) setSelected(null);
-  }, [initialItemId]);
+    if (!recordSlug) setSelected(null);
+  }, [recordSlug]);
 
   useEffect(() => {
-    if (!initialItemId || isOpen) return undefined;
-    const match = items.find((c) => c.complaint_number === initialItemId || String(c.id) === String(initialItemId));
+    if (!recordSlug || isOpen) return undefined;
+    const match = items.find((c) => c.complaint_number === recordSlug || String(c.id) === String(recordSlug));
     if (match) {
       setSelected(match);
       return undefined;
     }
-    if (!log.loaded || /^\d+$/.test(String(initialItemId))) return undefined;
+    if (!log.loaded || /^\d+$/.test(String(recordSlug))) return undefined;
     // Linked complaints can be older than the entries loaded so far.
     let active = true;
-    publicFetch(`/api/complaints/public-lookup?number=${encodeURIComponent(initialItemId)}`, { fallback: 'Complaint not found' })
+    publicFetch(`/api/complaints/public-lookup?number=${encodeURIComponent(recordSlug)}`, { fallback: 'Complaint not found' })
       .then((d) => { if (active) setSelected(d); })
       .catch((err) => { if (active) setTrackErr(err.message); });
     return () => { active = false; };
-  }, [initialItemId, isOpen, items, log.loaded]);
+  }, [recordSlug, isOpen, items, log.loaded]);
 
   function finishFiling(created) {
     setPending(null);
@@ -217,14 +226,14 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
         </p>
         <div className="actions">
           {features.work_orders !== false && (
-            <button type="button" aria-pressed={subView === '311'} className={`category-chip${subView === '311' ? ' active' : ''}`} onClick={() => setSubView('311')}>
+            <button type="button" aria-pressed={subView === '311'} className={`category-chip${subView === '311' ? ' active' : ''}`} onClick={() => showView('311', 'request')}>
               Request a City Service (311)
             </button>
           )}
-          <button type="button" aria-pressed={subView === 'file'} className={`category-chip${subView === 'file' ? ' active' : ''}`} onClick={() => setSubView('file')}>
+          <button type="button" aria-pressed={subView === 'file'} className={`category-chip${subView === 'file' ? ' active' : ''}`} onClick={() => showView('file', 'report')}>
             File a Code Complaint
           </button>
-          <button type="button" aria-pressed={subView === 'log'} className={`category-chip${subView === 'log' ? ' active' : ''}`} onClick={() => setSubView('log')}>
+          <button type="button" aria-pressed={subView === 'log'} className={`category-chip${subView === 'log' ? ' active' : ''}`} onClick={() => showView('log', '')}>
             Complaint Log Book
           </button>
         </div>

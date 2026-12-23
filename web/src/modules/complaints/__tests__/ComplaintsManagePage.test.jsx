@@ -22,6 +22,7 @@ import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
 import { stubFetch } from '../../../test/fetch.js';
 import ComplaintsManagePage from '../ComplaintsManagePage.jsx';
 import { FeaturesContext } from '../../../core/features.js';
+import { rowAction } from '../../../test/rowMenu.js';
 
 const mockApi = vi.fn();
 const mockToast = vi.fn();
@@ -312,7 +313,7 @@ const BASE = '/api/complaints';
 const CASE = `${BASE}/41`;
 
 const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 5); }); });
-const press = (name) => fireEvent.click(screen.getByRole('button', { name }));
+const press = (name) => fireEvent.click(rowAction(name));
 const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const writes = () => mockApi.mock.calls.filter(([, opts]) => opts?.method && opts.method !== 'GET');
 const sent = (method, path) => sentBodies(mockApi, method, path).at(-1);

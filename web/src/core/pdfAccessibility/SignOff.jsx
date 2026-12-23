@@ -100,14 +100,17 @@ export default function SignOff(props) {
       <Publication {...props} />
       <FormError error={approveError} fields={{ keep_pdf_reason: 'pdf-keep-reason' }} />
       <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
-        <input
-          type="text"
-          aria-label="Optional reviewer note"
-          placeholder="Optional reviewer note"
-          value={checklist.review_note}
-          onChange={(e) => { const { value } = e.target; setChecklist((c) => ({ ...c, review_note: value })); }}
-          style={{ flex: '1 1 220px', fontSize: '.84rem' }}
-        />
+        <label className="labelled-field">
+          <span>Optional reviewer note</span>
+          <input
+            type="text"
+            aria-label="Optional reviewer note"
+            placeholder="Optional reviewer note"
+            value={checklist.review_note}
+            onChange={(e) => { const { value } = e.target; setChecklist((c) => ({ ...c, review_note: value })); }}
+            style={{ flex: '1 1 220px', fontSize: '.84rem' }}
+          />
+        </label>
         <BusyButton
           className="btn sm primary"
           busy={companionBusy}

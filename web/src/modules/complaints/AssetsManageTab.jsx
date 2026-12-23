@@ -30,6 +30,7 @@ import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { holdFocus } from '../../core/holdFocus.js';
+import RowActions from '../../core/RowActions.jsx';
 
 const ASSET_CATEGORIES = [
   'Streets & Sidewalks',
@@ -381,7 +382,7 @@ export default function AssetsManageTab() {
                       </td>
                     )}
                     <td style={{ whiteSpace: 'nowrap' }}>
-                      <div style={{ display: 'flex', gap: '.35rem', flexWrap: 'wrap' }}>
+                      <RowActions label={`More actions for asset ${a.asset_tag}`} focusGroup="asset-delete">
                         {workOrdersOn && (
                           <button type="button" className="btn sm primary" aria-label={`+ Work Order: ${a.asset_tag}`} data-focus-key={`asset-wo-${a.id}`} onClick={() => createWoForAsset(a)}>
                             + Work Order
@@ -389,7 +390,7 @@ export default function AssetsManageTab() {
                         )}
                         <button type="button" className="btn sm" aria-label={`Edit asset ${a.asset_tag}`} data-focus-key={`asset-edit-${a.id}`} onClick={() => startEdit(a)}>Edit</button>
                         <button type="button" className="btn sm danger" aria-label={`Delete asset ${a.asset_tag}`} data-focus-group="asset-delete" onClick={() => deleteAsset(a)}>Delete</button>
-                      </div>
+                      </RowActions>
                     </td>
                   </tr>
                 ))}

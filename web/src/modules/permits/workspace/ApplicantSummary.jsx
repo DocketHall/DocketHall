@@ -39,7 +39,7 @@ function ParcelLine({ permit, isManager, confirmingParcel, confirmParcel }) {
       {isManager && (permit.parcel_id || permit.property_address) && (
         <a
           href={`/app/properties?parcel=${encodeURIComponent(permit.parcel_id || '')}&address=${encodeURIComponent(permit.property_address || '')}`}
-          style={{ marginLeft: '.5rem', fontSize: '.82rem' }}
+          className="aside-link"
         >
           Property &amp; Parcel Profile &rarr;
         </a>
@@ -61,16 +61,14 @@ function ContractorStanding({ check: contractorCheck, isManager }) {
   return (
     <>
       <span
-        className={`badge ${contractorCheck.compliant ? 'active' : 'disabled'}`}
-        style={{ marginLeft: '.45rem' }}
+        className={`permit-contractor-state badge ${contractorCheck.compliant ? 'active' : 'disabled'}`}
         title={contractorCheck.issues?.join('; ') || 'Compliant'}
       >
         {contractorCheck.compliant ? 'Licensed & Insured' : `Compliance Blocked: ${contractorCheck.issues.join('; ')}`}
       </span>
       {contractorCheck.contractor?.coi_on_file && (
         <a
-          className="badge"
-          style={{ marginLeft: '.35rem', background: '#eff6ff', color: '#1d4ed8', textDecoration: 'none' }}
+          className="badge contractor-link"
           href={`/api/permits/contractors/${contractorCheck.contractor.id}/coi/download`}
           target="_blank"
           rel="noreferrer"
@@ -82,7 +80,7 @@ function ContractorStanding({ check: contractorCheck, isManager }) {
       {isManager && (
         <a
           href="/app/contractors"
-          style={{ marginLeft: '.45rem', fontSize: '.82rem' }}
+          className="aside-link"
         >
           View Registration &rarr;
         </a>
@@ -106,7 +104,7 @@ export default function ApplicantSummary(props) {
   const { permit } = props;
   return (
     <>
-      <div style={{ fontSize: '.9rem', lineHeight: 1.55 }}>
+      <div className="overview-facts">
         {permit.project_name && <div><strong>Project:</strong> {permit.project_name}</div>}
         <div><strong>Applicant:</strong> {permit.applicant_name} ({permit.applicant_username || '—'})</div>
         <div><strong>Contact:</strong> {permit.applicant_email || '—'} · {permit.applicant_phone || '—'}</div>
@@ -123,9 +121,9 @@ export default function ApplicantSummary(props) {
         {permit.closed_at && <div><strong>Closed:</strong> {formatDate(permit.closed_at)}</div>}
       </div>
       {permit.project_description && (
-        <div style={{ marginTop: '.65rem' }}>
+        <div className="permit-description">
           <strong>{permit.permit_kind === 'annual_license' ? 'Vessel / Item Details:' : 'Project Description:'}</strong>
-          <p className="muted" style={{ margin: '.25rem 0 0' }}>{permit.project_description}</p>
+          <p className="muted">{permit.project_description}</p>
         </div>
       )}
     </>

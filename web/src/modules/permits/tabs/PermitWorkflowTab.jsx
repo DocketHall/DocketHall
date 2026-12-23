@@ -97,12 +97,12 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+    <div className="workflow-tab">
       <div className="card">
         <h2>{isManager ? 'Department Review Workflow' : 'Review Progress'}</h2>
 
         {isManager && activeReviews.length > 0 && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '.5rem', marginBottom: '1rem' }}>
+          <div className="review-list">
             {activeReviews.map((w) => {
               const who = w.department && w.assigned_to
                 ? `${w.department} (${w.assigned_to})`
@@ -110,27 +110,17 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
               return (
                 <div
                   key={`active-${w.id}`}
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    flexWrap: 'wrap',
-                    gap: '.6rem',
-                    padding: '.65rem .85rem',
-                    borderRadius: '8px',
-                    background: '#eff6ff',
-                    border: '1px solid #bfdbfe',
-                  }}
+                  className="item-row notice info"
                 >
                   <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '.45rem', flexWrap: 'wrap' }}>
-                      <span className="badge" style={{ background: '#dbeafe', color: '#1e40af', fontWeight: 600 }}>
+                    <div className="review-waiting">
+                      <span className="badge review-tag">
                         Outstanding: {who}
                       </span>
                       <strong>{w.step_name}</strong>
                     </div>
                     {w.notes && (
-                      <div className="muted" style={{ fontSize: '.84rem', marginTop: '.25rem' }}>
+                      <div className="muted fine-print">
                         {w.notes}
                       </div>
                     )}
@@ -160,7 +150,7 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
         )}
 
         {isManager && changesStep && (
-          <div style={{ marginBottom: '1rem' }}>
+          <div className="change-request">
             <strong>Request changes: {changesStep.step_name}</strong>
             <RequestChangesForm key={changesStep.id} permit={permit} step={changesStep} onUpdated={onUpdated} onClose={() => setChangesStepId(null)} />
           </div>
@@ -168,8 +158,7 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
 
         {isManager && (
           <form
-            className="row"
-            style={{ marginBottom: '1rem', alignItems: 'flex-end' }}
+            className="row entry-form"
             onSubmit={async (e) => {
               e.preventDefault();
               setStepError(null);
@@ -196,11 +185,11 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
             }}
           >
             <FormError error={stepError} />
-            <div className="field" style={{ flex: 2, minWidth: '180px' }}>
+            <div className="field field-wide">
               <label htmlFor="permitworkflowtab-review-step">Review Step (required)</label>
               <input id="permitworkflowtab-review-step" placeholder="e.g. Zoning Review, Plan Check, Engineering" required name="step_name" value={wfName} onChange={(e) => setWfName(e.target.value)} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: '170px' }}>
+            <div className="field field-grow">
               <label htmlFor="permitworkflowtab-assignee">Assignee</label>
               {staffUsers.length > 0 ? (
                 <select id="permitworkflowtab-assignee"
@@ -226,7 +215,7 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
         {!workflow.length ? (
           <EmptyState>No workflow steps recorded yet.</EmptyState>
         ) : (
-          <div role="region" tabIndex={0} aria-label="Permit workflow" style={{ overflowX: 'auto' }}>
+          <div role="region" tabIndex={0} aria-label="Permit workflow" className="table-scroll">
           <DataTable aria-label="Permit workflow">
             <thead>
               <tr><th scope="col">Step</th><th scope="col">Department / Title</th><th scope="col">Assignee</th><th scope="col">Status</th><th scope="col">Notes</th>{isManager && <th scope="col">Actions</th>}</tr>
@@ -239,8 +228,7 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
                   <td>
                     {isManager && staffUsers.length > 0 ? (
                       <select aria-label={`Assignee for ${w.step_name}`}
-                        className="btn sm"
-                        style={{ width: 'auto' }}
+                        className="btn sm inline-select"
                         value={w.assigned_to || ''}
                         aria-disabled={busy || undefined}
                         aria-describedby="workflow-autosave-hint"
@@ -275,8 +263,7 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
                   <td>
                     {isManager ? (
                       <select aria-label={`Status of ${w.step_name}`}
-                        className="btn sm"
-                        style={{ width: 'auto' }}
+                        className="btn sm inline-select"
                         value={w.status}
                         aria-disabled={busy || undefined}
                         aria-describedby="workflow-autosave-hint"
@@ -335,8 +322,8 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
       </div>
 
       <div className="card">
-        <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
-          <h2 style={{ margin: 0 }}>Messages{isManager ? ' & Activity Log' : ''}</h2>
+        <div className="between section-heading">
+          <h2>Messages{isManager ? ' & Activity Log' : ''}</h2>
           {isManager && (
             <div className="actions">
               <button aria-pressed={feedMode === 'messages'}
@@ -357,7 +344,7 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
           )}
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '.5rem', marginBottom: '1rem' }}>
+        <div className="review-list">
           {!combinedFeed.length ? (
             <EmptyState>No messages yet.</EmptyState>
           ) : combinedFeed.map((entry) => {
@@ -366,20 +353,10 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
               return (
                 <div
                   key={entry.key}
-                  style={{
-                    padding: '.4rem .75rem',
-                    borderRadius: '6px',
-                    border: '1px dashed #cbd5e1',
-                    background: '#ffffff',
-                    fontSize: '.82rem',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    gap: '.5rem',
-                    flexWrap: 'wrap',
-                  }}
+                  className="log-line"
                 >
                   <span>
-                    <span className="badge neutral" style={{ marginRight: '.4rem' }}>{l.action}</span>
+                    <span className="badge neutral tag">{l.action}</span>
                     <strong>{l.actor || 'system'}</strong>
                     {l.note && <span className="muted"> — {l.note}</span>}
                   </span>
@@ -391,21 +368,16 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
             return (
               <div
                 key={entry.key}
-                style={{
-                  padding: '.6rem .8rem',
-                  borderRadius: '6px',
-                  border: '1px solid #e2e8f0',
-                  background: m.is_internal ? '#fef3c7' : '#f8fafc',
-                }}
+                className={`message${m.is_internal ? ' internal' : ''}`}
               >
-                <div className="between" style={{ marginBottom: '.25rem', fontSize: '.82rem' }}>
+                <div className="between message-meta">
                   <span>
                     <strong>{m.sender_username}</strong> ({m.sender_role})
-                    {m.is_internal && <span className="badge draft" style={{ marginLeft: '.4rem' }}>Internal Staff Note</span>}
+                    {m.is_internal && <span className="badge draft">Internal Staff Note</span>}
                   </span>
                   <span className="muted">{formatDate(m.created_at)}</span>
                 </div>
-                <div style={{ fontSize: '.9rem', whiteSpace: 'pre-wrap' }}>{m.body}</div>
+                <div className="message-body preserve-lines">{m.body}</div>
               </div>
             );
           })}
@@ -433,13 +405,16 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
           }}
         >
           <FormError error={messageError} />
-          <div className="field" style={{ marginBottom: '.55rem' }}>
-            <textarea aria-label="Write a message (required)" rows={2} required placeholder="Write a message (required)..." name="body" value={msgText} onChange={(e) => setMsgText(e.target.value)} />
+          <div className="field message-compose">
+            <label className="labelled-field">
+              <span>Write a message (required)</span>
+              <textarea aria-label="Write a message (required)" rows={2} required placeholder="Write a message (required)..." name="body" value={msgText} onChange={(e) => setMsgText(e.target.value)} />
+            </label>
           </div>
           <div className="between">
             {isManager ? (
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', fontSize: '.86rem', cursor: 'pointer' }}>
-                <input type="checkbox" style={{ width: 'auto' }} checked={msgInternal} onChange={(e) => setMsgInternal(e.target.checked)} />
+              <label className="check-label">
+                <input type="checkbox" checked={msgInternal} onChange={(e) => setMsgInternal(e.target.checked)} />
                 <span>Internal staff-only note (hidden from applicant)</span>
               </label>
             ) : <span />}

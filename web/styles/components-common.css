@@ -271,3 +271,18 @@ dialog .dialog-actions { display: flex; justify-content: flex-end; gap: .5rem; m
   padding: .25rem .55rem; min-width: 24px; min-height: 24px; font-size: .8rem; font-weight: 600; cursor: pointer; white-space: nowrap;
 }
 .toast button:hover { background: rgba(255,255,255,.3); }
+/* One button on a list row, with the rest in a menu fixed to the window so a scrolling table cannot cut it off. */
+.row-actions { flex-wrap: nowrap; }
+.action-menu-anchor { position: relative; display: inline-block; }
+.action-menu {
+  position: fixed; z-index: 60; min-width: 190px; display: flex; flex-direction: column; gap: .15rem; padding: .3rem;
+  background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; box-shadow: 0 10px 25px rgba(15, 23, 42, .12);
+}
+.menu-item {
+  display: block; width: 100%; padding: .45rem .65rem; border: none; border-radius: 6px; background: transparent;
+  color: #1e293b; font: inherit; font-size: .88rem; font-weight: 500; text-align: left; text-decoration: none; cursor: pointer;
+}
+.menu-item:hover { background: var(--cd-tint); }
+.menu-item.danger { color: #b91c1c; }
+.menu-item:disabled, .menu-item[aria-disabled="true"] { cursor: default; opacity: .6; }
+.card-actions { margin-top: auto; }

@@ -24,7 +24,7 @@ Staff with the **Manage City Calendar, Events & Reservations** permission. The r
 2. To record a paper application, select the open spots. Fill in **Applicant name** and contact details, choose **Paid by** and enter the check or receipt number. Check **The signed application and the payment are both in hand**, then select the **Record** button.
 3. For online buyers who chose to pay later, find them under **Awaiting payment**. Choose **Paid by**, enter the number and select **Record payment**. Select **Release** to put unpaid spots back on sale.
 4. In the reservations table, type a **Sticker / ticket #** if you issue one. It saves when you leave the box.
-5. To cancel a spot, select **Cancel & refund** or **Cancel only**. For a check or cash refund, first fill in **Refund check number**.
+5. To cancel a spot, select **Cancel & refund**, or open the ⋯ menu beside it and select **Cancel only**. For a check or cash refund, first fill in **Refund check number**.
 
 ## What happens next
 

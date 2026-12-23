@@ -30,6 +30,7 @@ import { useKeepFocus } from '../records/shared/useKeepFocus.js';
 import FormError from '../../core/FormError.jsx';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { usePageTitle } from '../../core/pageTitle.js';
+import RowActions from '../../core/RowActions.jsx';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 
 const CONTRACTOR_TABS = ['directory', 'add'];
@@ -475,7 +476,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
                     )}
                   </td>
                   <td>
-                    <div className="actions">
+                    <RowActions label={`More actions for contractor ${c.business_name || c.license_number}`}>
                       <button
                         type="button"
                         className="btn sm"
@@ -541,7 +542,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
                       >
                         Delete
                       </button>
-                    </div>
+                    </RowActions>
                   </td>
                 </tr>
                 {openPermitsId === c.id && (

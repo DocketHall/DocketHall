@@ -35,17 +35,19 @@ export default function ExternalUrlsField({ externalUrls, setExternalUrls }) {
       </div>
       {externalUrls.map((url, idx) => (
         <div key={idx} style={{ display: 'flex', gap: '.5rem', marginBottom: '.4rem' }}>
-          <input aria-label={`External website URL ${idx + 1}`}
-            style={{ flex: 1 }}
-            type="url"
-            placeholder="https://example.gov/"
-            value={url}
-            onChange={(e) => {
-              const next = [...externalUrls];
-              next[idx] = e.target.value;
-              setExternalUrls(next);
-            }}
-          />
+          <label className="labelled-field">
+            <span>External website URL</span>
+            <input aria-label={`External website URL ${idx + 1}`}
+              type="url"
+              placeholder="https://example.gov/"
+              value={url}
+              onChange={(e) => {
+                const next = [...externalUrls];
+                next[idx] = e.target.value;
+                setExternalUrls(next);
+              }}
+            />
+          </label>
           <button
             type="button"
             className="btn sm"

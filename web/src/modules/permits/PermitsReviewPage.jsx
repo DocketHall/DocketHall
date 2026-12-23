@@ -31,6 +31,7 @@ import BusyButton from '../../core/BusyButton.jsx';
 import { useKeepFocus } from '../records/shared/useKeepFocus.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import FormError from '../../core/FormError.jsx';
+import RowActions from '../../core/RowActions.jsx';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 
 /** Statuses where the city has something to do; keep in step with _QUEUE_FILTER_SQL in routes.py. */
@@ -450,7 +451,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
                   </td>
                   <td className="muted">{formatDate(p.created_at)}</td>
                   <td>
-                    <div className="actions">
+                    <RowActions label={`More actions for permit ${p.permit_number}`}>
                       <button type="button" className="btn sm primary" aria-label={`Manage permit ${p.permit_number}`} onClick={() => setSelectedId(p.id)}>Manage</button>
                       {(p.permit_kind === 'annual_license' || p.expires_at) && (p.status === 'issued' || p.status === 'closed') && (
                         <BusyButton
@@ -473,7 +474,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
                           Renew
                         </BusyButton>
                       )}
-                    </div>
+                    </RowActions>
                   </td>
                 </tr>
               ))}

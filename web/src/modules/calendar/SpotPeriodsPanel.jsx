@@ -23,6 +23,7 @@ import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import PageLinks from '../../core/PageLinks.jsx';
 import { reservePath } from '../../core/reservePaths.js';
+import RowActions from '../../core/RowActions.jsx';
 
 const BASE = '/api/calendar/spots';
 const EMPTY = {
@@ -129,11 +130,13 @@ export default function SpotPeriodsPanel({ maps, periods, onChange }) {
                     <td>{formatCents(p.price_cents)}</td>
                     <td>{!p.is_active ? 'Off' : p.on_sale ? 'On sale' : 'Scheduled or ended'}</td>
                     <td>
-                      <PageLinks path={reservePath(p.link_name)} name={p.name} />{' '}
-                      <button type="button" className="btn sm" aria-label={`Edit ${p.name}`} onClick={() => { setEditing(p.id); setForm(toForm(p)); }}>Edit</button>{' '}
-                      <button type="button" className="btn sm" disabled={busy} aria-label={`Copy ${p.name} to next year`} onClick={() => run(() => api(`${BASE}/periods/${p.id}/copy`, { method: 'POST' }), 'Copied. Review it, then turn it on.')}>Copy to next year</button>{' '}
+                      <RowActions label={`More actions for ${p.name}`}>
+                      <PageLinks path={reservePath(p.link_name)} name={p.name} />
+                      <button type="button" className="btn sm" aria-label={`Edit ${p.name}`} onClick={() => { setEditing(p.id); setForm(toForm(p)); }}>Edit</button>
+                      <button type="button" className="btn sm" disabled={busy} aria-label={`Copy ${p.name} to next year`} onClick={() => run(() => api(`${BASE}/periods/${p.id}/copy`, { method: 'POST' }), 'Copied. Review it, then turn it on.')}>Copy to next year</button>
                       <button type="button" className="btn sm danger" disabled={busy} aria-label={`Delete ${p.name}`} onClick={async () => { if (await confirmAction(`Delete "${p.name}"?`)) run(() => api(`${BASE}/periods/${p.id}`, { method: 'DELETE' }), 'Deleted'); }}>Delete</button>
-                    </td>
+                    </RowActions>
+                  </td>
                   </tr>
                 ))}
               </tbody>

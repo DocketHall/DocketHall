@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, serveApi } from '../../../test/api.js';
 import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 import MyPermitsPage from '../MyPermitsPage.jsx';
+import { findRowAction } from '../../../test/rowMenu.js';
 
 const mockApi = vi.fn();
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
@@ -39,7 +40,7 @@ describe('MyPermitsPage', () => {
   it('asks before deleting a draft', async () => {
     serve({ 'GET /api/permits/mine': [{ ...permit, status: 'draft' }] });
     render(<><ConfirmDialogHost /><MyPermitsPage onNavigate={vi.fn()} /></>);
-    fireEvent.click(await screen.findByRole('button', { name: /Delete draft permit/ }));
+    fireEvent.click(await findRowAction(/Delete draft permit/));
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
     await act(async () => {});
     expect(callsTo('/api/permits/42', 'DELETE')).toHaveLength(0);

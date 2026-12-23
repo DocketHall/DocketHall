@@ -20,6 +20,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, serveApi } from '../../../test/api.js';
 import SpotOrdersPanel from '../SpotOrdersPanel.jsx';
+import { rowAction } from '../../../test/rowMenu.js';
 
 const mockApi = vi.fn();
 const mockConfirm = vi.fn();
@@ -56,7 +57,7 @@ const ORDERS = '/api/calendar/spots/orders?period_id=8';
 const calls = (method, path) => apiCalls(mockApi, method, path);
 const writes = () => mockApi.mock.calls.filter(([, opts]) => opts?.method && opts.method !== 'GET');
 const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0); }); });
-const press = (name) => fireEvent.click(screen.getByRole('button', { name }));
+const press = (name) => fireEvent.click(rowAction(name));
 const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
 /** Open the panel with these reservations. The answers may be changed later. */

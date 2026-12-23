@@ -29,6 +29,7 @@ import SpotsPublicSection from './SpotsPublicSection.jsx';
 import { hasPayableFee } from '../core/money.js';
 import { publicJson, startCheckout } from './publicJson.js';
 import { useCheckoutReturn } from './useCheckoutReturn.js';
+import DataTable from '../core/DataTable.jsx';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const kindLabel = (it) => (it.kind === 'meeting' ? 'Mtg' : it.kind === 'reservation' ? 'Booked' : 'Event');
@@ -261,9 +262,9 @@ export default function CalendarPublicTab({ me = null, features = {}, mode = 'al
           </div>
           {evDate && evDate.startsWith(month) && (
             <section aria-labelledby="cal-day-heading" style={{ marginTop: '.85rem' }}>
-              <h3 id="cal-day-heading" style={{ margin: '0 0 .35rem', fontSize: '1rem' }}>
+              <h2 id="cal-day-heading" style={{ margin: '0 0 .35rem', fontSize: '1rem' }}>
                 {new Date(`${evDate}T00:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
-              </h3>
+              </h2>
               {(itemsByDay[evDate] || []).length === 0 ? (
                 <p className="muted" style={{ margin: 0 }}>Nothing is scheduled on this day.</p>
               ) : (
@@ -341,7 +342,7 @@ export default function CalendarPublicTab({ me = null, features = {}, mode = 'al
           {!single && (
           <>
           <div className="table-scroll" role="region" tabIndex={0} aria-label="Facility rental comparison" style={{ marginBottom: '1rem' }}>
-            <table aria-label="Facility rental comparison">
+            <DataTable aria-label="Facility rental comparison">
               <thead>
                 <tr>
                   <th scope="col">Facility</th>
@@ -370,7 +371,7 @@ export default function CalendarPublicTab({ me = null, features = {}, mode = 'al
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
           </div>
           <p className="muted" style={{ marginTop: 0 }}>
             Click a date on the calendar above or choose a date below to request a reservation.
@@ -503,16 +504,18 @@ export default function CalendarPublicTab({ me = null, features = {}, mode = 'al
                 }
               }}
             >
-              <input
-                aria-label="Reservation number (required)"
-                required
-                aria-invalid={Boolean(resLookupErr) || undefined}
-                aria-describedby={resLookupErr ? 'res-lookup-err' : undefined}
-                placeholder="Enter Reservation # (e.g. RES-2026-0001)"
-                value={resLookupNum}
-                onChange={(e) => setResLookupNum(e.target.value)}
-                style={{ flex: 1 }}
-              />
+              <label className="labelled-field">
+                <span>Reservation number (required)</span>
+                <input
+                  aria-label="Reservation number (required)"
+                  required
+                  aria-invalid={Boolean(resLookupErr) || undefined}
+                  aria-describedby={resLookupErr ? 'res-lookup-err' : undefined}
+                  placeholder="Enter Reservation # (e.g. RES-2026-0001)"
+                  value={resLookupNum}
+                  onChange={(e) => setResLookupNum(e.target.value)}
+                />
+              </label>
               <BusyButton type="submit" className="btn sm" busy={resLookupBusy}>{resLookupBusy ? 'Checking…' : 'Check Status'}</BusyButton>
             </form>
             {resLookupErr && <div id="res-lookup-err" className="error-msg" role="alert" style={{ marginTop: '.4rem' }}>{resLookupErr}</div>}

@@ -61,19 +61,13 @@ function Report({ rev }) {
   return (
     <div
       key={rev.id}
-      style={{
-        background: '#f8fafc',
-        border: '1px solid #e2e8f0',
-        borderRadius: '8px',
-        padding: '.75rem .9rem',
-        fontSize: '.88rem',
-      }}
+      className="ai-review-intro"
     >
-      <div className="between" style={{ marginBottom: '.4rem', flexWrap: 'wrap', gap: '.4rem' }}>
-        <span className="badge" style={{ background: '#f5f3ff', color: '#6d28d9' }}>
+      <div className="between ai-review-heading">
+        <span className="badge ai-check">
           {rev.check_type === 'completeness' ? 'Completeness Check' : 'City Code Check'}
         </span>
-        <span className="muted" style={{ fontSize: '.78rem' }}>
+        <span className="muted fine-print">
           {formatDate(rev.created_at)} · by {rev.created_by || 'staff'}{rev.model ? ` · ${rev.model}` : ''}
         </span>
       </div>
@@ -86,11 +80,11 @@ function Report({ rev }) {
 
 export default function AiReviewSection({ aiState, aiBusy, aiError, runAiEvaluation }) {
   return (
-    <div style={{ marginTop: '1.25rem', borderTop: '1px solid #e2e8f0', paddingTop: '1rem' }}>
-      <div className="between" style={{ marginBottom: '.5rem', flexWrap: 'wrap', gap: '.5rem' }}>
+    <div className="divided-section">
+      <div className="between card-heading">
         <div>
-          <h2 style={{ margin: 0, fontSize: '1rem' }}>AI Permit Review (On-Demand)</h2>
-          <div className="muted" style={{ fontSize: '.8rem', marginTop: '.15rem' }}>
+          <h2>AI Permit Review (On-Demand)</h2>
+          <div className="muted fine-print">
             Advisory only — AI may make mistakes or omit details. Always verify findings against the City Code.
           </div>
         </div>
@@ -106,25 +100,17 @@ export default function AiReviewSection({ aiState, aiBusy, aiError, runAiEvaluat
       {aiError && (
         <div
           role="alert"
-          style={{
-            background: '#fef2f2',
-            border: '1px solid #fecaca',
-            color: '#991b1b',
-            borderRadius: '6px',
-            padding: '.5rem .75rem',
-            fontSize: '.85rem',
-            marginBottom: '.6rem',
-          }}
+          className="notice danger"
         >
           {aiError}
         </div>
       )}
       {aiState.reviews.length === 0 ? (
-        <div className="muted" style={{ fontSize: '.85rem' }}>
+        <div className="muted">
           No AI evaluations saved on this permit yet. Click a button above to run one.
         </div>
       ) : (
-        <div style={{ display: 'grid', gap: '.65rem', marginTop: '.6rem' }}>
+        <div className="ai-reports">
           {aiState.reviews.map((rev) => <Report key={rev.id} rev={rev} />)}
         </div>
       )}

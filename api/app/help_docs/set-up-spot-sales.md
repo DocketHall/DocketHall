@@ -29,13 +29,13 @@ Staff with the **Manage City Calendar, Events & Reservations** permission. The r
 6. Select **Seasons & Sales**. Fill in **Name**, **Sales open**, **Starts**, **Ends** and **Price per spot ($)**.
 7. Set **Hold while filling in (minutes)**. Set **Days to pay by check or in person** above 0 to allow paying later.
 8. Check the maps on sale, add any questions and agreement text, check **Turned on** and select **Save**.
-9. Select **View page** or **Copy link** to check or share the sale page.
+9. In the sale's ⋯ menu, select **View page** or **Copy link** to check or share the sale page.
 
 ## What happens next
 
 - From the sales opening, residents can choose spots on the public page.
 - Seasons with the same **Link name** share one page.
-- **Copy to next year** makes a copy to review before you turn it on.
+- **Copy to next year**, in the ⋯ menu, makes a copy to review before you turn it on.
 
 ## How to undo it
 

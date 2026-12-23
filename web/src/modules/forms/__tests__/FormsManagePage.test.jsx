@@ -20,6 +20,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../../core/toast.jsx';
 import FormsManagePage from '../FormsManagePage.jsx';
+import { findRowAction } from '../../../test/rowMenu.js';
 
 const mockApi = vi.fn();
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
@@ -53,7 +54,7 @@ describe('editing a saved form', () => {
 
   it('updates the right question after an earlier one is removed', async () => {
     show();
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit form Survey' }));
+    fireEvent.click(await findRowAction('Edit form Survey'));
     fireEvent.click(screen.getAllByRole('button', { name: /^Edit field:/ })[1]);
     fireEvent.click(screen.getByRole('button', { name: 'Remove question Question a' }));
     fireEvent.change(screen.getByLabelText('Question / Field Label'), { target: { value: 'Renamed b' } });

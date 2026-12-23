@@ -23,11 +23,11 @@ import { api } from '../../../core/api.js';
 function WatcherChoices({ staff, watchers }) {
   const watcherIds = watchers.form.ids;
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.45rem .85rem', marginBottom: '.55rem' }}>
+    <div className="check-list form-block">
       {staff.map((u) => {
         const checked = watcherIds.includes(u.id);
         return (
-          <label key={u.id} style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', fontSize: '.84rem', cursor: 'pointer' }}>
+          <label key={u.id} className="check-label">
             <input
               type="checkbox"
               checked={checked}
@@ -36,7 +36,7 @@ function WatcherChoices({ staff, watchers }) {
               }))}
             />
             <span>{u.username}</span>
-            {(u.title || u.role) && <span className="muted" style={{ fontSize: '.76rem' }}>({u.title || u.role})</span>}
+            {(u.title || u.role) && <span className="muted fine-print">({u.title || u.role})</span>}
           </label>
         );
       })}
@@ -48,15 +48,15 @@ export default function WatchersPanel({ permit, staffUsers, watchers, watchersBu
   const watcherIds = watchers.form.ids;
   const withEmail = staffUsers.filter((u) => u.email);
   return (
-    <details open={watcherIds.length > 0} style={{ marginTop: '.9rem', paddingTop: '.85rem', borderTop: '1px solid #e2e8f0' }}>
-      <summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: '.9rem', marginBottom: '.25rem' }}>
+    <details open={watcherIds.length > 0} className="watchers">
+      <summary className="disclosure-summary">
         Watchers (Per-Permit Email Notifications{watcherIds.length > 0 ? ` · ${watcherIds.length}` : ''})
       </summary>
-      <div className="muted" style={{ fontSize: '.8rem', marginBottom: '.5rem' }}>
+      <div className="muted fine-print">
         Watched staff receive an email with what changed and a link to this permit on updates or document uploads.
       </div>
       {withEmail.length === 0 ? (
-        <div className="muted" style={{ fontSize: '.82rem' }}>No active staff users with email addresses configured.</div>
+        <div className="muted fine-print">No active staff users with email addresses configured.</div>
       ) : (
         <>
           <WatcherChoices staff={withEmail} watchers={watchers} />

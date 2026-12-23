@@ -32,6 +32,7 @@ import { useKeepFocus } from '../records/shared/useKeepFocus.js';
 import FormError from '../../core/FormError.jsx';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { usePageTitle } from '../../core/pageTitle.js';
+import RowActions from '../../core/RowActions.jsx';
 
 const DIRECTORY_TABS = ['contacts', 'resources', 'boards', 'locations', 'faqs'];
 
@@ -406,7 +407,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
                       </td>
                       <td><span className={`badge ${c.is_public ? 'active' : 'disabled'}`}>{c.is_public ? 'Public' : 'Hidden'}</span></td>
                       <td>
-                        <div className="actions">
+                        <RowActions label={`More actions for contact ${c.name}`}>
                           <button type="button" className="btn sm" aria-label={`Edit contact ${c.name}`} onClick={() => { openedRef.current.contact = c; setEditContactId(c.id); setContactForm({ ...c }); }}>Edit</button>
                           <button
                             type="button"
@@ -420,7 +421,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
                           >
                             Delete
                           </button>
-                        </div>
+                        </RowActions>
                       </td>
                     </tr>
                   ))}
@@ -536,7 +537,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
                       </td>
                       <td><span className={`badge ${r.is_public ? 'active' : 'disabled'}`}>{r.is_public ? 'Public' : 'Hidden'}</span></td>
                       <td>
-                        <div className="actions">
+                        <RowActions label={`More actions for resource ${r.name}`}>
                           <button type="button" className="btn sm" aria-label={`Edit resource ${r.name}`} onClick={() => { openedRef.current.resource = r; setEditResourceId(r.id); setResourceForm({ ...r }); }}>Edit</button>
                           <button
                             type="button"
@@ -550,7 +551,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
                           >
                             Delete
                           </button>
-                        </div>
+                        </RowActions>
                       </td>
                     </tr>
                   ))}
@@ -658,10 +659,10 @@ export default function DirectoryManagePage({ initialTab = '' }) {
                     <td>{b.is_vacant ? <span className="badge draft">Vacant Seat</span> : (b.member_name || '—')}</td>
                     <td style={{ fontSize: '.83rem' }}>{formatDateOnly(b.term_start, '—')} &rarr; {formatDateOnly(b.term_end, '—')}</td>
                     <td>
-                      <div className="actions">
+                      <RowActions label={`More actions for ${b.board_name} seat ${b.seat_name || b.member_name || 'member'}`}>
                         <button type="button" className="btn sm" aria-label={`Edit ${b.board_name} seat ${b.seat_name || b.member_name || 'member'}`} onClick={() => { openedRef.current.board = b; setEditBoardId(b.id); setBoardForm({ ...b }); }}>Edit</button>
                         <button type="button" className="btn sm danger" aria-label={`Delete ${b.board_name} seat ${b.seat_name || b.member_name || 'member'}`} onClick={async () => { if (!(await confirmAction(`Delete ${b.board_name} seat "${b.seat_name || b.member_name || 'member'}"?`))) return; await api(`/api/directory/boards/${b.id}`, { method: 'DELETE' }); await loadAll(); }}>Delete</button>
-                      </div>
+                      </RowActions>
                     </td>
                   </tr>
                 ))}
@@ -735,7 +736,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
                       <td><span className="badge neutral">{fq.category}</span></td>
                       <td><span className={`badge ${fq.is_public ? 'active' : 'disabled'}`}>{fq.is_public ? 'Public' : 'Hidden'}</span></td>
                       <td>
-                        <div className="actions">
+                        <RowActions label={`More actions for FAQ ${fq.question}`}>
                           <button type="button" className="btn sm" aria-label={`Edit FAQ ${fq.question}`} onClick={() => { openedRef.current.faq = fq; setEditFaqId(fq.id); setFaqForm({ ...fq }); }}>Edit</button>
                           <button
                             type="button"
@@ -749,7 +750,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
                           >
                             Delete
                           </button>
-                        </div>
+                        </RowActions>
                       </td>
                     </tr>
                   ))}
@@ -897,7 +898,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
                       </td>
                       <td><span className={`badge ${loc.is_public ? 'active' : 'disabled'}`}>{loc.is_public ? 'Public' : 'Hidden'}</span></td>
                       <td>
-                        <div className="actions">
+                        <RowActions label={`More actions for location ${loc.name}`}>
                           <button type="button" className="btn sm" aria-label={`Edit location ${loc.name}`} onClick={() => { openedRef.current.location = loc; setEditLocId(loc.id); setLocForm({ ...loc }); }}>Edit</button>
                           <button
                             type="button"
@@ -911,7 +912,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
                           >
                             Delete
                           </button>
-                        </div>
+                        </RowActions>
                       </td>
                     </tr>
                   ))}

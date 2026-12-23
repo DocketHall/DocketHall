@@ -41,6 +41,7 @@ import FormError from '../../core/FormError.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { holdFocus } from '../../core/holdFocus.js';
+import RowActions from '../../core/RowActions.jsx';
 
 const PAGE_SIZE = 200;
 
@@ -128,7 +129,7 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
   const showToast = useToast();
   const { uploadFile, overrideDialog } = usePdfUpload(me);
   const [saveErr, setSaveErr] = useState(null);
-  const editHeadingRef = useViewFocus(tab === 'create' ? editingId : null);
+  const editHeadingRef = useViewFocus(tab === 'create' ? editingId || 'new' : null);
   const responsesHeadingRef = useViewFocus(respPanel?.notice.id);
   usePageTitle(tab === 'create' ? (editingId ? `Edit: ${baseForm.title}` : 'Create Post')
     : tab === 'notifications' ? 'Email Notifications'
@@ -291,22 +292,19 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
     <section id="section-notices-manage">
       <div className="between" style={{ marginBottom: '1rem' }}>
         <h1 style={{ margin: 0 }}>News, Notices, Bids &amp; Jobs</h1>
-        <a href="/notices" target="_blank" rel="noreferrer" className="btn sm">View Public Notices<span className="sr-only"> (opens in new tab)</span></a>
+        <div className="actions">
+          {tab !== 'create' && (
+            <button type="button" className="btn primary" onClick={() => { if (editingId) stopEditing(); setTab('create'); }}>
+              + Create Post
+            </button>
+          )}
+          <a href="/notices" target="_blank" rel="noreferrer" className="btn sm">View Public Notices<span className="sr-only"> (opens in new tab)</span></a>
+        </div>
       </div>
 
       <div className="tabs" role="tablist" aria-label="Public notices sections" onKeyDown={handleTabListKeyDown}>
-        <button role="tab" aria-selected={tab === 'list'} tabIndex={tab === 'list' ? 0 : -1} type="button" className={`btn sm${tab === 'list' ? ' active' : ''}`} onClick={() => setTab('list')}>
+        <button role="tab" aria-selected={tab !== 'notifications'} tabIndex={tab !== 'notifications' ? 0 : -1} type="button" className={`btn sm${tab !== 'notifications' ? ' active' : ''}`} onClick={() => setTab('list')}>
           All Posts ({items.length}{list.hasMore ? '+' : ''})
-        </button>
-        <button role="tab" aria-selected={tab === 'create'} tabIndex={tab === 'create' ? 0 : -1}
-          type="button"
-          className={`btn sm${tab === 'create' ? ' active' : ''}`}
-          onClick={() => {
-            if (editingId) stopEditing();
-            setTab('create');
-          }}
-        >
-          {editingId ? 'Edit Post' : '+ Create Post'}
         </button>
         <button role="tab" aria-selected={tab === 'notifications'} tabIndex={tab === 'notifications' ? 0 : -1} type="button" className={`btn sm${tab === 'notifications' ? ' active' : ''}`} onClick={() => setTab('notifications')}>
           Email Notifications
@@ -466,15 +464,13 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
             <BusyButton type="submit" className="btn primary" busy={saving}>
               {saving ? 'Saving…' : (editingId ? 'Save Changes' : 'Publish Post')}
             </BusyButton>
-            {editingId && (
-              <button
-                type="button"
-                className="btn"
-                onClick={() => { stopEditing(); setTab('list'); }}
-              >
-                Cancel
-              </button>
-            )}
+            <button
+              type="button"
+              className="btn"
+              onClick={() => { stopEditing(); setTab('list'); }}
+            >
+              Cancel
+            </button>
           </div>
         </form>
       </div>
@@ -539,7 +535,7 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
                     </span>
                   </td>
                   <td>
-                    <div className="actions">
+                    <RowActions label={`More actions for notice ${n.title}`} focusGroup="notice-delete">
                       <button type="button" className="btn sm" aria-label={`Edit notice ${n.title}`} data-focus-key={`notice-edit-${n.id}`} onClick={() => startEdit(n)}>Edit</button>
                       {(n.category === 'job' || n.category === 'bid') && (
                         <button
@@ -586,7 +582,7 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
                       >
                         Delete
                       </button>
-                    </div>
+                    </RowActions>
                   </td>
                 </tr>
               ))}

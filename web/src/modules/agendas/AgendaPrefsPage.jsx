@@ -292,19 +292,22 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
           </div>
           <div className="row" style={{ marginBottom: '1.1rem' }}>
             <div className="field" style={{ minWidth: '220px' }}>
-              <input aria-label="Add governing body (e.g. Finance Committee)"
-                placeholder="Add governing body (e.g. Finance Committee)"
-                value={newBody}
-                onChange={(e) => setNewBody(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    const v = newBody.trim();
-                    if (v && !bodies.includes(v)) setBodies(prev => [...prev, v]);
-                    setNewBody('');
-                  }
-                }}
-              />
+              <label className="labelled-field">
+                <span>Add governing body</span>
+                <input aria-label="Add governing body (e.g. Finance Committee)"
+                  placeholder="Add governing body (e.g. Finance Committee)"
+                  value={newBody}
+                  onChange={(e) => setNewBody(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      const v = newBody.trim();
+                      if (v && !bodies.includes(v)) setBodies(prev => [...prev, v]);
+                      setNewBody('');
+                    }
+                  }}
+                />
+              </label>
             </div>
             <button
               type="button"
@@ -341,19 +344,22 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
           </div>
           <div className="row" style={{ marginBottom: '1.1rem' }}>
             <div className="field" style={{ minWidth: '220px' }}>
-              <input aria-label="Add section (e.g. Executive Session)"
-                placeholder="Add section (e.g. Executive Session)"
-                value={newSection}
-                onChange={(e) => setNewSection(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    const v = newSection.trim();
-                    if (v && !sections.includes(v)) setSections(prev => [...prev, v]);
-                    setNewSection('');
-                  }
-                }}
-              />
+              <label className="labelled-field">
+                <span>Add section</span>
+                <input aria-label="Add section (e.g. Executive Session)"
+                  placeholder="Add section (e.g. Executive Session)"
+                  value={newSection}
+                  onChange={(e) => setNewSection(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      const v = newSection.trim();
+                      if (v && !sections.includes(v)) setSections(prev => [...prev, v]);
+                      setNewSection('');
+                    }
+                  }}
+                />
+              </label>
             </div>
             <button
               type="button"
@@ -404,22 +410,25 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
           </div>
           <div className="row" style={{ marginBottom: '1.1rem', alignItems: 'center' }}>
             <div className="field" style={{ minWidth: '220px' }}>
-              <input aria-label="Add category (e.g. Archived Agendas)"
-                placeholder="Add category (e.g. Archived Agendas)"
-                value={newCatName}
-                onChange={(e) => setNewCatName(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    const v = newCatName.trim();
-                    if (v && !categories.some(c => c.name === v)) {
-                      setCategories(prev => [...prev, { name: v, warn_on_leave: newCatWarn }]);
+              <label className="labelled-field">
+                <span>Add category</span>
+                <input aria-label="Add category (e.g. Archived Agendas)"
+                  placeholder="Add category (e.g. Archived Agendas)"
+                  value={newCatName}
+                  onChange={(e) => setNewCatName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      const v = newCatName.trim();
+                      if (v && !categories.some(c => c.name === v)) {
+                        setCategories(prev => [...prev, { name: v, warn_on_leave: newCatWarn }]);
+                      }
+                      setNewCatName('');
+                      setNewCatWarn(false);
                     }
-                    setNewCatName('');
-                    setNewCatWarn(false);
-                  }
-                }}
-              />
+                  }}
+                />
+              </label>
             </div>
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', fontSize: '.88rem', cursor: 'pointer' }}>
               <input type="checkbox" aria-label="Final: new category" style={{ width: 'auto' }} checked={newCatWarn} onChange={(e) => setNewCatWarn(e.target.checked)} />

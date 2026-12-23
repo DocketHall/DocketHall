@@ -13,6 +13,7 @@ DocketHall puts meeting agendas, permits, city code, public records, service req
 
 - The public website needs no account. Anyone can read published agendas and the city code, look up permit fees, see the calendar, report a problem and sign up for email alerts.
 - The workspace is where you sign in. The menu on the left shows only what your account is allowed to use.
+- In most lists a row shows one button. Its other actions are in the ⋯ menu beside it.
 
 ## Your account
 

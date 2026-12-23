@@ -21,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OralIntakeTab, ReinspectionQueueTab, WorkOrdersTab } from '../ComplaintsSecondaryTabs.jsx';
 import { api } from '../../../core/api.js';
 import { reply, stubFetch } from '../../../test/fetch.js';
+import { rowAction } from '../../../test/rowMenu.js';
 
 vi.mock('../../../core/api.js', async (importOriginal) => ({ ...(await importOriginal()), api: vi.fn() }));
 
@@ -61,12 +62,11 @@ describe('WorkOrdersTab', () => {
     vi.mocked(api).mockResolvedValue({});
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     render(<WorkOrders showToast={vi.fn()} setEditingWo={vi.fn()} />);
-    const remove = screen.getByRole('button', { name: 'Delete work order WO-5' });
-    fireEvent.click(remove);
+    fireEvent.click(rowAction('Delete work order WO-5'));
     await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
     expect(api).not.toHaveBeenCalled();
     confirm.mockReturnValue(true);
-    fireEvent.click(remove);
+    fireEvent.click(rowAction('Delete work order WO-5'));
     expect(await screen.findByText('No Public Works work orders yet.')).toBeInTheDocument();
     expect(api).toHaveBeenCalledWith('/api/complaints/work-orders/5', { method: 'DELETE' });
   });

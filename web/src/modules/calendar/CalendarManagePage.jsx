@@ -40,6 +40,7 @@ import { usePageTitle } from '../../core/pageTitle.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { holdFocus } from '../../core/holdFocus.js';
 import { useFeature } from '../../core/features.js';
+import RowActions from '../../core/RowActions.jsx';
 
 const EMPTY_EVENT = {
   title: '',
@@ -307,21 +308,16 @@ export default function CalendarManagePage({ initialTab = '' }) {
                             Approve
                           </BusyButton>
                         )}
-                        {r.status === 'pending' && (
-                          <BusyButton
-                            type="button"
-                            className="btn sm"
-                            aria-label={`Decline reservation ${r.reservation_number}`}
-                            data-focus-group="res-decline"
-                            busy={busyResId === r.id}
-                            onClick={() => patchReservation(r, { status: 'declined' }, `${r.reservation_number} declined`)}
-                          >
-                            Decline
-                          </BusyButton>
-                        )}
                         <ActionMenu
                           label={`More actions for reservation ${r.reservation_number}`}
                           items={[
+                            {
+                              label: 'Decline',
+                              ariaLabel: `Decline reservation ${r.reservation_number}`,
+                              hidden: r.status !== 'pending',
+                              disabled: busyResId === r.id,
+                              onClick: () => patchReservation(r, { status: 'declined' }, `${r.reservation_number} declined`),
+                            },
                             {
                               label: 'Edit Notes & Fee',
                               onClick: () => setEditingRes({
@@ -475,7 +471,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
                     <td className="muted">{[[ev.start_time, ev.end_time].filter(Boolean).map(formatTime12h).join('–'), ev.location].filter(Boolean).join(' · ') || '—'}</td>
                     <td><span className={`badge ${ev.is_public ? 'active' : 'draft'}`}>{ev.is_public ? 'Public' : 'Internal'}</span></td>
                     <td>
-                      <div className="actions">
+                      <RowActions label={`More actions for event ${ev.title}`} focusGroup="event-remove">
                         <button
                           type="button"
                           className="btn sm"
@@ -506,7 +502,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
                         >
                           Delete
                         </button>
-                      </div>
+                      </RowActions>
                     </td>
                   </tr>
                 ))}

@@ -22,7 +22,7 @@ import { INSPECTOR_DRAFTS_KEY_PREFIX, api, todayIso, formatDateOnly } from '../.
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { inspectorScope } from '../../core/fieldWork.js';
 import { useToast } from '../../core/toast.jsx';
-import { useUrlTab } from '../../core/useUrlTab.js';
+import { useUrlItemId, useUrlTab } from '../../core/useUrlTab.js';
 import { fieldPhotoStore } from '../../core/fieldPhotoStore.js';
 import { announce } from '../../core/announce.js';
 import FormError from '../../core/FormError.jsx';
@@ -263,14 +263,30 @@ function SignaturePad({ value, onChange }) {
   );
 }
 
-export default function FieldInspectorPage({ me, initialTab = '' }) {
+/** What the inspection form starts with: the unsynced draft on this device, then the record. */
+function formValues(ins, draft, me) {
+  const saved = draft || {};
+  const checklist = Array.isArray(ins.checklist) ? ins.checklist.map((c) => ({ ...c })) : [];
+  return {
+    checklist: saved.checklist || checklist,
+    result: saved.result || ins.result || 'scheduled',
+    notes: saved.notes ?? ins.notes ?? '',
+    signedBy: saved.signed_by ?? ins.signed_by ?? me?.username ?? '',
+    signatureData: saved.signature_data ?? ins.signature_data ?? '',
+  };
+}
+
+export default function FieldInspectorPage({ me, initialTab = '', initialInspectionId = null }) {
   const { scope, draftsKey, cacheKey, parcelsKey } = useMemo(() => inspectorStorageKeys(me), [me]);
   const [queue, setQueue] = useState(() => readJsonStorage(cacheKey, []));
   const [drafts, setDrafts] = useState(() => readJsonStorage(draftsKey, {}));
   const [online, setOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
   const [tab, setTab] = useUrlTab('field-inspector', FIELD_TABS, 'today', initialTab);
   const [search, setSearch] = useState('');
-  const [selectedId, setSelectedId] = useState(null);
+  // Unsynced edits are saved as drafts, and leaving the page still warns.
+  const [selectedId, setSelectedId] = useUrlItemId(`field-inspector/${tab}`, initialInspectionId, {
+    within: 'field-inspector', closed: tab === 'today' ? 'field-inspector' : `field-inspector/${tab}`, guard: false,
+  });
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const syncingRef = useRef(false);
@@ -500,23 +516,24 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
 
   const activeIns = useMemo(() => queue.find((i) => i.id === selectedId) || null, [queue, selectedId]);
 
+  // The form is filled when a different inspection appears, however it was reached:
+  // a row, a map stop, its address after a reload, or Back.
+  const [shownId, setShownId] = useState(null);
+  if ((activeIns?.id ?? null) !== shownId) {
+    setShownId(activeIns?.id ?? null);
+    if (activeIns) {
+      const form = formValues(activeIns, drafts[String(activeIns.id)], me);
+      setChecklist(form.checklist);
+      setResult(form.result);
+      setNotes(form.notes);
+      setSignedBy(form.signedBy);
+      setSignatureData(form.signatureData);
+      setFormError('');
+    }
+  }
+
   function openInspection(ins) {
     setSelectedId(ins.id);
-    const draft = drafts[String(ins.id)];
-    if (draft) {
-      setChecklist(draft.checklist || (Array.isArray(ins.checklist) ? ins.checklist.map((c) => ({ ...c })) : []));
-      setResult(draft.result || ins.result || 'scheduled');
-      setNotes(draft.notes ?? ins.notes ?? '');
-      setSignedBy(draft.signed_by ?? ins.signed_by ?? me?.username ?? '');
-      setSignatureData(draft.signature_data ?? ins.signature_data ?? '');
-    } else {
-      setChecklist(Array.isArray(ins.checklist) ? ins.checklist.map((c) => ({ ...c })) : []);
-      setResult(ins.result || 'scheduled');
-      setNotes(ins.notes || '');
-      setSignedBy(ins.signed_by || me?.username || '');
-      setSignatureData(ins.signature_data || '');
-    }
-    setFormError('');
   }
 
   function setChecklistStatus(idx, nextStatus) {
@@ -935,7 +952,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
                               fontWeight: 600,
                               background: active ? color : '#fff',
                               color: active ? '#fff' : '#334155',
-                              borderColor: active ? color : '#cbd5e1',
+                              borderColor: active ? color : 'var(--cd-border-interactive)',
                             }}
                           >
                             {lbl}

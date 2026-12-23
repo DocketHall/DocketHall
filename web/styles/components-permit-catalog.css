@@ -1,0 +1,67 @@
+/* Permit Preferences: categories, their questions and review steps, and permit items. */
+.permit-category { margin-bottom: .65rem; padding: .75rem .85rem; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; }
+.permit-category-header { gap: .5rem; flex-wrap: wrap; }
+.permit-category-header.open { margin-bottom: .65rem; }
+.permit-category-summary { flex: 1 1 min(240px, 100%); min-width: 0; cursor: pointer; }
+.disclosure-mark { display: inline-block; width: 1.1rem; font-weight: 700; color: #475569; }
+.permit-category-summary strong { font-size: 1.02rem; }
+.permit-category-summary .badge { margin-left: .35rem; }
+.permit-category-summary .badge.instant-price { background: #ecfdf5; color: #065f46; }
+.permit-category-summary .badge.as-built { background: #fef3c7; color: #92400e; }
+.permit-category-counts { margin-left: .5rem; font-size: .82rem; }
+.permit-category-description { margin: 2px 0 0 1.1rem; font-size: .84rem; }
+
+.category-editor { margin-bottom: .75rem; }
+.category-editor .row, .category-editor form > .field { margin-bottom: .55rem; }
+.category-editor .row > .field { margin-bottom: 0; }
+.field-fee { flex: 0 1 150px; }
+.option-box { margin-bottom: .55rem; padding: .55rem .65rem; background: #fff; border: 1px solid #e2e8f0; border-radius: 6px; }
+.option-box .row { align-items: center; margin-bottom: 0; }
+.option-box .row + .field { margin: .45rem 0 0; }
+.option-box .check-label { font-weight: 600; }
+.required-field-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr)); gap: .4rem .9rem; align-items: start;
+  padding: .55rem .65rem; background: #fff; border: 1px solid #e2e8f0; border-radius: 4px;
+}
+.required-field-grid .check-label { align-items: flex-start; line-height: 1.3; }
+.required-field-grid input { margin: .15rem 0 0; }
+.category-editor .actions { margin-bottom: .4rem; }
+
+/* The question and review-step builders are denser than the forms around them. */
+.question-builder { margin-top: .5rem; margin-bottom: 0; padding: .6rem; }
+.workflow-builder { margin-top: .6rem; padding-top: .6rem; border-top: 1px dashed #cbd5e1; }
+.builder-heading { margin-bottom: .4rem; flex-wrap: wrap; gap: .4rem; font-size: .82rem; font-weight: 600; }
+.btn.compact { padding: 2px 8px; font-size: .74rem; }
+.builder-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr)); gap: .3rem; align-items: center; }
+.builder-form input, .builder-form select { padding: 3px 6px; font-size: .76rem; }
+.builder-form input[type="checkbox"] { width: auto; }
+.builder-form .span-all { grid-column: 1 / -1; }
+.builder-form .item-actions { justify-content: flex-end; }
+.builder-list { display: grid; gap: .3rem; margin-bottom: .6rem; }
+.builder-item { padding: 4px 8px; font-size: .78rem; background: #fff; border: 1px solid #e2e8f0; border-radius: 4px; }
+.builder-line { display: flex; justify-content: space-between; align-items: center; gap: .4rem; }
+.builder-line .btn { min-width: 24px; min-height: 24px; }
+
+.permit-item-editing { background: #f8fafc; }
+.permit-item-editing input, .new-permit-item input { padding: 3px 6px; font-size: .85rem; }
+.permit-item-editing input[type="checkbox"], .new-permit-item input[type="checkbox"] { width: auto; }
+.money-input { max-width: 110px; }
+.permit-item-editing label { font-size: .76rem; }
+.stacked-label { display: block; margin-top: 4px; }
+.stacked-label input { display: block; }
+.attachment-choices { display: flex; flex-wrap: wrap; gap: .5rem; }
+.attachment-choices .check-label { gap: .25rem; }
+.actions-column { width: 150px; }
+.submission-charge { font-size: .78rem; }
+.new-permit-item { margin-top: .6rem; padding-top: .55rem; border-top: 1px dashed #e2e8f0; align-items: center; gap: .5rem; }
+.new-permit-item input:not([type="checkbox"]) { font-size: .84rem; padding: 4px 8px; }
+.new-permit-item .labelled-field { flex: 0 1 140px; }
+.new-permit-item .labelled-field:first-of-type { flex: 2 1 min(180px, 100%); }
+.new-permit-item .check-label { font-size: .8rem; gap: .25rem; }
+
+.new-category { margin-bottom: 1.1rem; padding-bottom: .9rem; align-items: flex-end; border-bottom: 1px solid #e2e8f0; }
+.bracket-card.card { margin-top: 1rem; }
+.bracket-table { margin-bottom: .85rem; }
+.bracket-table input[type="number"] { min-width: 85px; }
+.bracket-table input[type="checkbox"] { width: auto; }
+.bracket-table td.centered { text-align: center; }

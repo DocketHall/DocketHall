@@ -110,13 +110,16 @@ function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved }) {
           <div className="between" style={{ marginBottom: '.4rem', flexWrap: 'wrap', gap: '.4rem' }}>
             <strong style={{ fontSize: '.86rem' }}>Roll-Call Votes</strong>
             <div style={{ display: 'flex', gap: '.35rem' }}>
-              <input aria-label={`Add councilmember for item ${item.position}`}
-                style={{ width: 180 }}
-                placeholder="Add councilmember…"
-                value={newMember}
-                onChange={(e) => setNewMember(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addMemberToRollCall(); } }}
-              />
+              <label className="labelled-field">
+                <span>Add councilmember</span>
+                <input aria-label={`Add councilmember for item ${item.position}`}
+                  style={{ width: 180 }}
+                  placeholder="Add councilmember…"
+                  value={newMember}
+                  onChange={(e) => setNewMember(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addMemberToRollCall(); } }}
+                />
+              </label>
               <button type="button" className="btn sm" aria-label={`+ Member: item ${item.position}`} onClick={addMemberToRollCall}>+ Member</button>
             </div>
           </div>

@@ -32,6 +32,7 @@ import { useKeepFocus } from '../records/shared/useKeepFocus.js';
 import FormError from '../../core/FormError.jsx';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { usePageTitle } from '../../core/pageTitle.js';
+import RowActions from '../../core/RowActions.jsx';
 
 const EMPTY_PAGE = {
   title: '',
@@ -266,7 +267,7 @@ export default function PagesManagePage({ initialTab = '' }) {
                     <td><span className="badge neutral">{p.category}</span></td>
                     <td><span className={`badge ${p.is_public ? 'active' : 'disabled'}`}>{p.is_public ? 'Public' : 'Hidden'}</span></td>
                     <td>
-                      <div className="actions">
+                      <RowActions label={`More actions for page ${p.title}`}>
                         <button type="button" className="btn sm" aria-label={`Edit page ${p.title}`} onClick={() => { openedRef.current.page = p; setEditPageId(p.id); setPageForm({ ...p }); window.scrollTo({ top: 0, behavior: scrollBehavior() }); }}>Edit</button>
                         <button
                           type="button"
@@ -280,7 +281,7 @@ export default function PagesManagePage({ initialTab = '' }) {
                         >
                           Delete
                         </button>
-                      </div>
+                      </RowActions>
                     </td>
                   </tr>
                 ))}
@@ -354,7 +355,7 @@ export default function PagesManagePage({ initialTab = '' }) {
                     <td className="muted" style={{ fontSize: '.84rem' }}>{l.url}</td>
                     <td><span className={`badge ${l.is_public ? 'active' : 'disabled'}`}>{l.is_public ? 'Public' : 'Hidden'}</span></td>
                     <td>
-                      <div className="actions">
+                      <RowActions label={`More actions for quick link ${l.label}`}>
                         <button type="button" className="btn sm" aria-label={`Edit quick link ${l.label}`} onClick={() => { openedRef.current.link = l; setEditLinkId(l.id); setLinkForm({ ...l }); }}>Edit</button>
                         <button
                           type="button"
@@ -368,7 +369,7 @@ export default function PagesManagePage({ initialTab = '' }) {
                         >
                           Delete
                         </button>
-                      </div>
+                      </RowActions>
                     </td>
                   </tr>
                 ))}

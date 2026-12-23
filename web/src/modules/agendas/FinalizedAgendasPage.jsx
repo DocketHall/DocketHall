@@ -20,6 +20,7 @@ import { formatTime12h, formatDateOnly, formatDate } from '../../core/api.js';
 import DataTable from '../../core/DataTable.jsx';
 import { safeHttpUrl } from '../../core/safeUrl.js';
 import LoadError from '../../core/LoadError.jsx';
+import RowActions from '../../core/RowActions.jsx';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 
 export default function FinalizedAgendasPage({ onNavigate }) {
@@ -119,9 +120,9 @@ export default function FinalizedAgendasPage({ onNavigate }) {
                 <td>{a.meeting_time ? formatTime12h(a.meeting_time) : '—'}</td>
                 <td>{a.item_count}</td>
                 <td>
-                  <div className="actions">
-                    <a className="btn sm" aria-label={`Summary for ${a.title} (opens in new tab)`} href={`/api/agendas/${a.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer">Summary<span className="sr-only"> (opens in new tab)</span></a>
+                  <RowActions label={`More actions for ${a.title}`}>
                     <a className="btn sm primary" aria-label={`Full Packet for ${a.title} (opens in new tab)`} href={`/api/agendas/${a.id}/packet.pdf`} target="_blank" rel="noreferrer">Full Packet<span className="sr-only"> (opens in new tab)</span></a>
+                    <a className="btn sm" aria-label={`Summary for ${a.title} (opens in new tab)`} href={`/api/agendas/${a.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer">Summary<span className="sr-only"> (opens in new tab)</span></a>
                     <a className="btn sm" aria-label={`Download packet for ${a.title} (opens in new tab)`} href={`/api/agendas/${a.id}/packet.pdf?download=1`} target="_blank" rel="noreferrer">Download<span className="sr-only"> (opens in new tab)</span></a>
                     <a className="btn sm" aria-label={`${a.minutes_status === 'approved' ? 'Minutes' : 'Minutes (Draft)'} for ${a.title} (opens in new tab)`} href={`/api/agendas/${a.id}/minutes.pdf`} target="_blank" rel="noreferrer">
                       {a.minutes_status === 'approved' ? 'Minutes' : 'Minutes (Draft)'}
@@ -131,7 +132,7 @@ export default function FinalizedAgendasPage({ onNavigate }) {
                         {a.media_type === 'audio' ? 'Listen Audio' : 'Watch Video'}
                       <span className="sr-only"> (opens in new tab)</span></a>
                     )}
-                  </div>
+                  </RowActions>
                 </td>
               </tr>
             ))}

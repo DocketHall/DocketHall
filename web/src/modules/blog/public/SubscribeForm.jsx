@@ -31,15 +31,18 @@ export default function SubscribeForm({ handleSubscribe, subEmail, setSubEmail, 
       }}
     >
       <div className="row" style={{ alignItems: 'center', gap: '.5rem' }}>
-        <input aria-label="Enter your email for new blog post alerts"
-          type="email"
-          autoComplete="email"
-          required
-          placeholder="Enter your email for new blog post alerts…"
-          value={subEmail}
-          onChange={(e) => setSubEmail(e.target.value)}
-          style={{ flex: 1, minWidth: 220 }}
-        />
+        <label className="labelled-field">
+          <span>Enter your email</span>
+          <input aria-label="Enter your email for new blog post alerts"
+            type="email"
+            autoComplete="email"
+            required
+            placeholder="Enter your email for new blog post alerts…"
+            value={subEmail}
+            onChange={(e) => setSubEmail(e.target.value)}
+            style={{ flex: 1, minWidth: 220 }}
+          />
+        </label>
         <BusyButton type="submit" className="btn sm primary" busy={subBusy}>
           {subBusy ? 'Subscribing…' : 'Subscribe'}
         </BusyButton>

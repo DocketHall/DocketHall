@@ -38,7 +38,7 @@ Have a title, and any background and files.
 
 ## How to undo it
 
-While it is waiting, use **Edit** to change it or **Delete** to withdraw it, under **My Submissions**. After staff decide, ask the clerk.
+While it is waiting, use **Edit** to change it or **Delete**, in its ⋯ menu, to withdraw it, under **My Submissions**. After staff decide, ask the clerk.
 
 ## If something goes wrong
 

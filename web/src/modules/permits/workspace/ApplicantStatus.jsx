@@ -38,7 +38,7 @@ function PayFee({ permit, paymentsEnabled, externalPayUrl, amountDue, busy, star
   return (
     <>
       {paymentsEnabled && amountDue && (
-        <div style={{ margin: '.45rem 0' }}>
+        <div className="status-action">
           <BusyButton
             type="button"
             className="btn sm primary"
@@ -50,7 +50,7 @@ function PayFee({ permit, paymentsEnabled, externalPayUrl, amountDue, busy, star
         </div>
       )}
       {!paymentsEnabled && externalPayUrl && amountDue && (
-        <div style={{ margin: '.45rem 0' }}>
+        <div className="status-action">
           <a
             className="btn sm primary"
             href={buildPermitPaymentUrl(externalPayUrl, permit)}
@@ -68,13 +68,13 @@ function PayFee({ permit, paymentsEnabled, externalPayUrl, amountDue, busy, star
 /** What the applicant sees of the review. */
 export default function ApplicantStatus({ permit, ...pay }) {
   return (
-    <div style={{ fontSize: '.9rem', lineHeight: 1.6 }}>
+    <div className="record-facts">
       <div><strong>Status:</strong> {formatStatusLabel(permit.status)}</div>
       <div><strong>Fee:</strong> {permit.fee_amount || 'TBD'} ({formatStatusLabel(permit.payment_status)})</div>
       <PayFee permit={permit} {...pay} />
       {permit.expires_at && <Expiry expiresAt={permit.expires_at} />}
       {permit.review_notes && (
-        <div style={{ marginTop: '.5rem', padding: '.5rem .65rem', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '6px' }}>
+        <div className="staff-notes">
           <strong>Staff Notes:</strong> {permit.review_notes}
         </div>
       )}

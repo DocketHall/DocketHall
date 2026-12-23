@@ -49,13 +49,16 @@ export default function CaseMessages({ selected, msgText, setMsgText, msgInterna
         onSubmit={handleSendMessage}
         style={{ display: 'grid', gap: 6 }}
       >
-        <textarea aria-label="Write an update for the complainant or an internal staff note"
-          rows={2}
-          placeholder="Write an update for the complainant or an internal staff note..."
-          data-field="body"
-          value={msgText}
-          onChange={(e) => setMsgText(e.target.value)}
-        />
+        <label className="labelled-field">
+          <span>Write an update</span>
+          <textarea aria-label="Write an update for the complainant or an internal staff note"
+            rows={2}
+            placeholder="Write an update for the complainant or an internal staff note..."
+            data-field="body"
+            value={msgText}
+            onChange={(e) => setMsgText(e.target.value)}
+          />
+        </label>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
           <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
             <input

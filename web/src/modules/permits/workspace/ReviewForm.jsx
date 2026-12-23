@@ -22,13 +22,10 @@ import FormError from '../../../core/FormError.jsx';
 import { api, formatMoney } from '../../../core/api.js';
 import { issuanceIssuesFor } from './issuanceIssues.js';
 
-const WARNING = { background: '#fffbeb', border: '1px solid #f59e0b', color: '#92400e', borderRadius: '6px', padding: '.55rem .75rem', fontSize: '.84rem', marginBottom: '.65rem' };
-const CHECK_LABEL = { display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontWeight: 600 };
-
 function StatusAndReviewers({ permit, status, setReview, outstandingTags, setSendReviewOpen }) {
   return (
-    <div className="row" style={{ marginBottom: '.6rem' }}>
-      <div className="field" style={{ flex: 1 }}>
+    <div className="row form-row">
+      <div className="field field-grow">
         <label htmlFor="permitdetailworkspace-status">Status</label>
         <select id="permitdetailworkspace-status" name="status" value={status} onChange={setReview('status')}>
           {permit.status === 'draft' && <option value="draft">Draft</option>}
@@ -41,15 +38,15 @@ function StatusAndReviewers({ permit, status, setReview, outstandingTags, setSen
           <option value="closed">Closed</option>
         </select>
       </div>
-      <div className="field" style={{ flex: 1 }}>
-        <span style={{ fontWeight: 600, fontSize: '.86rem' }}>Active Reviewers</span>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '.4rem', flexWrap: 'wrap', paddingTop: '.25rem' }}>
+      <div className="field field-grow">
+        <span className="field-label">Active Reviewers</span>
+        <div className="assigned-reviewers">
           {outstandingTags.length > 0 ? outstandingTags.map((t) => (
-            <span key={t.id} className="badge" style={{ background: '#dbeafe', color: '#1e40af', fontWeight: 600 }}>
+            <span key={t.id} className="badge review-tag">
               {t.label}
             </span>
           )) : (
-            <span className="muted" style={{ fontSize: '.85rem' }}>
+            <span className="muted">
               {permit.assigned_to || 'Unassigned'}
             </span>
           )}
@@ -70,13 +67,13 @@ function FeeAndDates({ form, setReview }) {
   const { fee_amount: fee, payment_status: payStatus, expires_at: expiresAt, assessment_final_date: finalDate, review_notes: notes } = form;
   return (
     <>
-      <div className="row" style={{ marginBottom: '.6rem' }}>
-        <div className="field" style={{ flex: 1 }}>
+      <div className="row form-row">
+        <div className="field field-grow">
           <label htmlFor="permitdetailworkspace-assessed-fee">Assessed Fee</label>
           <input id="permitdetailworkspace-assessed-fee" placeholder="e.g. $150.00" name="fee_amount" value={fee} onChange={setReview('fee_amount')} aria-describedby="permitdetailworkspace-assessed-fee-hint" />
-          <span id="permitdetailworkspace-assessed-fee-hint" className="muted" style={{ fontSize: '.78rem' }}>Sets the total fee. Changes to itemized fees are recorded as adjustments.</span>
+          <span id="permitdetailworkspace-assessed-fee-hint" className="muted fine-print">Sets the total fee. Changes to itemized fees are recorded as adjustments.</span>
         </div>
-        <div className="field" style={{ flex: 1 }}>
+        <div className="field field-grow">
           <label htmlFor="permitdetailworkspace-payment-status">Payment Status</label>
           <select id="permitdetailworkspace-payment-status" name="payment_status" value={payStatus} onChange={setReview('payment_status')}>
             <option value="unpaid">Unpaid</option>
@@ -85,18 +82,18 @@ function FeeAndDates({ form, setReview }) {
           </select>
         </div>
       </div>
-      <div className="row" style={{ marginBottom: '.6rem' }}>
-        <div className="field" style={{ flex: 1 }}>
+      <div className="row form-row">
+        <div className="field field-grow">
           <label htmlFor="permitdetailworkspace-expiration-date-optional">Expiration Date (optional)</label>
           <input id="permitdetailworkspace-expiration-date-optional" type="date" name="expires_at" value={expiresAt} onChange={setReview('expires_at')} />
         </div>
-        <div className="field" style={{ flex: 1 }}>
+        <div className="field field-grow">
           <label htmlFor="permitdetailworkspace-assessment-final-date">Assessment Final Date</label>
           <input id="permitdetailworkspace-assessment-final-date" type="date" value={finalDate} onChange={setReview('assessment_final_date')} />
-          <span className="muted" style={{ fontSize: '.78rem' }}>Sets the tax year for the property improvement.</span>
+          <span className="muted fine-print">Sets the tax year for the property improvement.</span>
         </div>
       </div>
-      <div className="field" style={{ marginBottom: '.65rem' }}>
+      <div className="field form-block">
         <label htmlFor="permitdetailworkspace-review-notes-visible-to-appl">Review Notes (visible to applicant)</label>
         <textarea id="permitdetailworkspace-review-notes-visible-to-appl" rows={3} name="review_notes" value={notes} onChange={setReview('review_notes')} />
       </div>
@@ -106,13 +103,13 @@ function FeeAndDates({ form, setReview }) {
 
 function ReadinessCheck({ issues, overrideChecks, setOverrideChecks }) {
   return (
-    <div role="alert" style={WARNING}>
+    <div role="alert" className="notice warning">
       <strong>Issuance Readiness Check:</strong>
-      <ul style={{ margin: '.3rem 0 .45rem 1.1rem', padding: 0 }}>
+      <ul className="issue-list">
         {issues.map((iss, idx) => <li key={idx}>{iss}</li>)}
       </ul>
-      <label style={CHECK_LABEL}>
-        <input type="checkbox" style={{ width: 'auto' }} checked={overrideChecks} onChange={(e) => setOverrideChecks(e.target.checked)} />
+      <label className="check-label">
+        <input type="checkbox" checked={overrideChecks} onChange={(e) => setOverrideChecks(e.target.checked)} />
         <span>Override readiness &amp; compliance checks and issue anyway</span>
       </label>
     </div>
@@ -121,12 +118,12 @@ function ReadinessCheck({ issues, overrideChecks, setOverrideChecks }) {
 
 function UnpaidBalanceWarning({ balanceCents, overrideUnpaidBalance, setOverrideUnpaidBalance }) {
   return (
-    <div role="alert" style={WARNING}>
+    <div role="alert" className="notice warning">
       <strong>Unpaid Balance Warning:</strong>{' '}
       Balance due of {formatMoney(balanceCents / 100)} remains unpaid.
-      <div style={{ marginTop: '.35rem' }}>
-        <label style={CHECK_LABEL}>
-          <input type="checkbox" style={{ width: 'auto' }} checked={overrideUnpaidBalance} onChange={(e) => setOverrideUnpaidBalance(e.target.checked)} />
+      <div className="override-choice">
+        <label className="check-label">
+          <input type="checkbox" checked={overrideUnpaidBalance} onChange={(e) => setOverrideUnpaidBalance(e.target.checked)} />
           <span>Override unpaid balance and close permit anyway</span>
         </label>
       </div>

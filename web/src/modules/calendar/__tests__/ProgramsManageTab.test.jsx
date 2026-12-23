@@ -21,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse } from '../../../test/fetch.js';
 import { ToastProvider } from '../../../core/toast.jsx';
 import ProgramsManageTab from '../ProgramsManageTab.jsx';
+import { findRowAction } from '../../../test/rowMenu.js';
 
 const mockApi = vi.fn();
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
@@ -62,7 +63,7 @@ describe('rosters and registration', () => {
   });
 
   it('opens unlimited registration only when that is chosen', async () => {
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit program Program 1' }));
+    fireEvent.click(await findRowAction('Edit program Program 1'));
     fireEvent.change(screen.getByLabelText('Capacity (required unless no limit)'), { target: { value: '' } });
     fireEvent.submit(screen.getByRole('button', { name: 'Save Changes' }).closest('form'));
     expect(await screen.findByText(/Enter a capacity of at least 1/)).toBeInTheDocument();
@@ -74,7 +75,7 @@ describe('rosters and registration', () => {
 
   it('names the people confirmed from the waitlist when capacity goes up', async () => {
     patchResult = { promoted_registration_numbers: ['REG-8', 'REG-9'] };
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit program Program 1' }));
+    fireEvent.click(await findRowAction('Edit program Program 1'));
     fireEvent.change(screen.getByLabelText('Capacity (required unless no limit)'), { target: { value: '12' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
     expect(await screen.findByText(/REG-8, REG-9/)).toBeInTheDocument();

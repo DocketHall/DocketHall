@@ -31,7 +31,7 @@ Have the payer's name and email, the amount and the due date.
 
 - A payer whose email matches their account sees the bill under My Account.
 - CSV import and late fees can email payers when you leave that option checked. Late fees show the total before you confirm.
-- A receipt is available from **PDF** on the bill.
+- A receipt is available from **PDF** on the bill, in its actions menu while the bill is open.
 
 ## How to undo it
 

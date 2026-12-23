@@ -38,6 +38,7 @@ import FormError from '../../core/FormError.jsx';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { onLocationChange } from '../../core/router.js';
+import RowActions from '../../core/RowActions.jsx';
 
 const CODIFICATION_TABS = ['tree', 'import'];
 const CODE_URL = '/app/codification-admin';
@@ -322,7 +323,7 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
             {s.body ? ' · Has Text' : ''}
           </td>
           <td>
-            <div className="actions">
+            <RowActions label={`More actions for section ${s.section_number}`}>
               <button
                 type="button"
                 className="btn sm primary"
@@ -345,7 +346,7 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
               >
                 Delete
               </button>
-            </div>
+            </RowActions>
           </td>
         </tr>,
       );

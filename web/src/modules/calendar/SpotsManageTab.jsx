@@ -22,12 +22,14 @@ import SpotMapsPanel from './SpotMapsPanel.jsx';
 import SpotOrdersPanel from './SpotOrdersPanel.jsx';
 import SpotPeriodsPanel from './SpotPeriodsPanel.jsx';
 import { useLoad } from '../../core/useLoad.js';
+import { useUrlTab } from '../../core/useUrlTab.js';
 
 const BASE = '/api/calendar/spots';
 const VIEWS = [['orders', 'Reservations'], ['maps', 'Maps & Layout'], ['periods', 'Seasons & Sales']];
+const VIEW_IDS = VIEWS.map(([id]) => id);
 
 export default function SpotsManageTab() {
-  const [view, setView] = useState('orders');
+  const [view, setView] = useUrlTab('calendar-manage/spots', VIEW_IDS, 'orders');
   const [maps, setMaps] = useState([]);
   const [periods, setPeriods] = useState([]);
   const [permitTypes, setPermitTypes] = useState([]);

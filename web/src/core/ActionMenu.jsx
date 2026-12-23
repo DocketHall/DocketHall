@@ -29,8 +29,10 @@ function place(btn) {
 /**
  * Accessible overflow action menu ("⋯ More actions") with keyboard navigation,
  * Escape-to-close + focus restoration, and outside-click dismissal.
+ *
+ * @param {{ items?: any[], label?: string, focusGroup?: string }} props
  */
-export default function ActionMenu({ items = [], label = 'More actions' }) {
+export default function ActionMenu({ items = [], label = 'More actions', focusGroup }) {
   const [open, setOpen] = useState(false);
   const btnRef = useRef(null);
   const menuRef = useRef(null);
@@ -111,7 +113,7 @@ export default function ActionMenu({ items = [], label = 'More actions' }) {
   };
 
   return (
-    <div style={{ position: 'relative', display: 'inline-block' }}>
+    <div className="action-menu-anchor">
       <button
         ref={btnRef}
         type="button"
@@ -119,6 +121,7 @@ export default function ActionMenu({ items = [], label = 'More actions' }) {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={label}
+        data-focus-group={focusGroup}
         onClick={toggle}
       >
         <span aria-hidden="true">⋯</span>
@@ -130,49 +133,33 @@ export default function ActionMenu({ items = [], label = 'More actions' }) {
           role="menu"
           aria-label={label}
           onKeyDown={handleMenuKeyDown}
-          style={{
-            position: 'fixed',
-            ...pos,
-            minWidth: 190,
-            background: '#fff',
-            border: '1px solid #cbd5e1',
-            borderRadius: 10,
-            boxShadow: '0 10px 25px rgba(15, 23, 42, .12)',
-            padding: '.3rem',
-            zIndex: 60,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '.15rem',
-          }}
+          className="action-menu"
+          style={pos}
         >
-          {visibleItems.map((it, idx) => (
-            <button
-              key={it.key || idx}
-              type="button"
-              role="menuitem"
-              disabled={Boolean(it.disabled)}
-              onClick={() => {
-                // Before onClick, so a dialog it opens returns focus to the opener.
-                btnRef.current?.focus();
-                setOpen(false);
-                it.onClick?.();
-              }}
-              style={{
-                textAlign: 'left',
-                width: '100%',
-                padding: '.45rem .65rem',
-                border: 'none',
-                borderRadius: 6,
-                background: 'transparent',
-                color: it.danger ? '#b91c1c' : '#1e293b',
-                fontSize: '.88rem',
-                fontWeight: 500,
-                cursor: it.disabled ? 'default' : 'pointer',
-              }}
-            >
-              {it.label}
-            </button>
-          ))}
+          {visibleItems.map((it, idx) => {
+            const choose = () => {
+              // Before onClick, so a dialog it opens returns focus to the opener.
+              btnRef.current?.focus();
+              setOpen(false);
+              // The opener stands in for the control pressed, which is now gone.
+              it.onClick?.({ currentTarget: btnRef.current, preventDefault() {}, stopPropagation() {} });
+            };
+            const shared = {
+              role: 'menuitem',
+              'aria-label': it.ariaLabel,
+              className: `menu-item${it.danger ? ' danger' : ''}`,
+              onClick: choose,
+            };
+            return it.href ? (
+              <a key={it.key || idx} {...shared} href={it.href} target={it.target} rel={it.rel} download={it.download}>
+                {it.label}
+              </a>
+            ) : (
+              <button key={it.key || idx} {...shared} type="button" disabled={Boolean(it.disabled)}>
+                {it.label}
+              </button>
+            );
+          })}
         </div>
       )}
     </div>
