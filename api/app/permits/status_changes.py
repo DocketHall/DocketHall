@@ -33,7 +33,7 @@ def _expiration_for_rule(conn, permit_type_id: int | None) -> date | None:
     if not permit_type_id:
         return None
     row = conn.execute("SELECT expiration_rule FROM permit_types WHERE id = %s", (permit_type_id,)).fetchone()
-    rule = row[0] if row else "none"
+    rule = row["expiration_rule"] if row else "none"
     if rule == "calendar_year":
         return date(city_today(conn).year, 12, 31)
     if rule == "one_year":
@@ -233,7 +233,12 @@ def maybe_auto_issue_permit(conn, permit_id: int, actor_username: str) -> bool:
     ).fetchone()
     if not row:
         return False
-    cur_status, pay_status, type_id, pricing_mode, auto_issue, type_template = row
+    cur_status = row["status"]
+    pay_status = row["payment_status"]
+    type_id = row["permit_type_id"]
+    pricing_mode = row["pricing_mode"]
+    auto_issue = row["auto_issue_on_payment"]
+    type_template = row["workflow_template"]
     if (
         pricing_mode == "fixed_instant"
         and bool(auto_issue)

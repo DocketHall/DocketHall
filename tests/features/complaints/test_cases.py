@@ -28,6 +28,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from pydantic import ValidationError
+from tests.support.rows import row
 
 SECRET = "Private sentence from the complainant"
 
@@ -433,7 +434,9 @@ class CasesTests(unittest.TestCase):
                 s = str(q)
                 res = MagicMock()
                 if "upload_token_hash" in s:
-                    res.fetchone.return_value = (1, None, True, "CMP-1", tok_hash)
+                    res.fetchone.return_value = row(
+                        id=1, complainant_user_id=None, is_recent=True, complaint_number="CMP-1", upload_token_hash=tok_hash
+                    )
                 elif "COUNT(*) FROM complaint_documents" in s:
                     call_idx["n"] += 1
                     # First (pre-upload) check sees 9; locked re-check sees 10 (quota full)
@@ -479,8 +482,14 @@ class CasesTests(unittest.TestCase):
 
         mock_conn = MagicMock()
         mock_conn.execute.return_value.fetchall.return_value = [
-            (1, 10, "submitted", "resident_alice", False, "Filed", None),
-            (2, 10, "updated", "clerk_bob", False, "Assigned", None),
+            row(
+                id=1, complaint_id=10, action="submitted", actor_username="resident_alice", is_internal=False, note="Filed",
+                created_at=None, actor_is_public=False,
+            ),
+            row(
+                id=2, complaint_id=10, action="updated", actor_username="clerk_bob", is_internal=False, note="Assigned",
+                created_at=None, actor_is_public=False,
+            ),
         ]
         act = fetch_activity(
             mock_conn,
@@ -493,8 +502,14 @@ class CasesTests(unittest.TestCase):
         self.assertEqual(act[1]["actor_username"], "clerk_bob")
 
         mock_conn.execute.return_value.fetchall.return_value = [
-            (1, 10, "resident_alice", "applicant", False, "Hello", None),
-            (2, 10, "clerk_bob", "admin_staff", False, "Hi", None),
+            row(
+                id=1, complaint_id=10, sender_username="resident_alice", sender_role="applicant", is_internal=False, body="Hello",
+                created_at=None,
+            ),
+            row(
+                id=2, complaint_id=10, sender_username="clerk_bob", sender_role="admin_staff", is_internal=False, body="Hi",
+                created_at=None,
+            ),
         ]
         msgs = fetch_messages(
             mock_conn,

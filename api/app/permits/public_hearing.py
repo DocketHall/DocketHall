@@ -127,7 +127,7 @@ def push_permit_to_agenda_backlog(
         except Exception as exc:
             logger.warning("Agenda backlog unavailable when pushing permit %s", permit_id, exc_info=True)
             raise HTTPException(status_code=400, detail="Agenda backlog unavailable") from exc
-        pd["agenda_backlog_id"] = row[0]
+        pd["agenda_backlog_id"] = row["id"]
         conn.execute(
             "UPDATE permits SET planning_data = %s::jsonb, updated_at = now() WHERE id = %s",
             (json.dumps(pd), permit_id),
@@ -135,14 +135,14 @@ def push_permit_to_agenda_backlog(
         conn.execute(
             "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
             "VALUES (%s, 'Pushed to Agenda Backlog', %s, %s)",
-            (permit_id, user["username"], f"Backlog item #{row[0]} ({target_body})"),
+            (permit_id, user["username"], f"Backlog item #{row['id']} ({target_body})"),
         )
         record_audit(
             user["username"],
             "permits.pushed_to_agenda",
             "permits",
             str(permit_id),
-            f"Backlog item #{row[0]} ({target_body})",
+            f"Backlog item #{row['id']} ({target_body})",
             conn=conn,
         )
         return get_permit_or_404(conn, permit_id, include_internal=True)

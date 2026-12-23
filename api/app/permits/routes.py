@@ -141,13 +141,13 @@ def public_permit_lookup(q: str = Query("", max_length=120)):
         ).fetchall()
     return [
         {
-            "permit_number": r[0],
-            "permit_type_name": r[1],
-            "permit_use_name": r[2],
-            "property_address": r[3],
-            "status": r[4],
-            "created_at": r[5].isoformat() if r[5] else None,
-            "issued_at": r[6].isoformat() if r[6] else None,
+            "permit_number": r["permit_number"],
+            "permit_type_name": r["permit_type_name"],
+            "permit_use_name": r["permit_use_name"],
+            "property_address": r["property_address"],
+            "status": r["status"],
+            "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+            "issued_at": r["issued_at"].isoformat() if r["issued_at"] else None,
         }
         for r in rows
     ]
@@ -178,14 +178,14 @@ def list_permit_staff_users(_: dict = Depends(require_permission("permits.manage
         ).fetchall()
     return [
         {
-            "id": r[0],
-            "username": r[1],
-            "role": r[2],
-            "title": r[3] or "",
-            "email": r[4] or "",
+            "id": r["id"],
+            "username": r["username"],
+            "role": r["role"],
+            "title": r["title"] or "",
+            "email": r["email"] or "",
             "can_manage_permits": (
-                "*" in effective_permissions(r[2], list(r[5]) if r[5] else [])
-                or "permits.manage" in effective_permissions(r[2], list(r[5]) if r[5] else [])
+                "*" in effective_permissions(r["role"], list(r["permissions"]) if r["permissions"] else [])
+                or "permits.manage" in effective_permissions(r["role"], list(r["permissions"]) if r["permissions"] else [])
             ),
         }
         for r in rows
@@ -201,15 +201,15 @@ def validate_submission_fields(t_row, payload: dict) -> dict:
         raise HTTPException(status_code=400, detail="You must accept the application terms")
     if not str(payload.get("applicant_name") or "").strip():
         raise HTTPException(status_code=400, detail="Applicant name is required")
-    req_fields = list(t_row[3]) if isinstance(t_row[3], list) else ["property_address"]
+    req_fields = list(t_row["required_fields"]) if isinstance(t_row["required_fields"], list) else ["property_address"]
     for fld in req_fields:
         val = str(payload.get(fld, "") or "").strip()
         if not val:
             lbl = _REQUIRED_FIELD_LABELS.get(fld, fld)
-            raise HTTPException(status_code=400, detail=f"{lbl} is required for {t_row[1]}")
-    custom_fields = list(t_row[4]) if isinstance(t_row[4], list) else []
+            raise HTTPException(status_code=400, detail=f"{lbl} is required for {t_row['name']}")
+    custom_fields = list(t_row["custom_fields"]) if isinstance(t_row["custom_fields"], list) else []
     custom_data = clean_custom_data(payload.get("custom_data"))
-    validate_custom_data(custom_fields, custom_data, t_row[1])
+    validate_custom_data(custom_fields, custom_data, t_row["name"])
     return custom_data
 
 
@@ -223,13 +223,13 @@ def finalize_permit_submission(
     contractor_license: str = "",
 ) -> list[tuple[str, str]]:
     """Seed workflow steps, create upfront fee entries, log submission, and return reviewer emails."""
-    permit_kind = t_row[2] or "construction"
-    seed_permit_workflow_steps(conn, permit_id, t_row[5], permit_kind)
+    permit_kind = t_row["kind"] or "construction"
+    seed_permit_workflow_steps(conn, permit_id, t_row["workflow_template"], permit_kind)
     link_counter_applications(conn, permit_id=permit_id)
-    pricing_mode = t_row[6] or "quote_required"
-    use_fee_cents = u_row[3]
-    base_fee_cents = t_row[7] if use_fee_cents is None else use_fee_cents
-    surcharge_cents = int(t_row[8] or 0)
+    pricing_mode = t_row["pricing_mode"] or "quote_required"
+    use_fee_cents = u_row["upfront_fee_cents"]
+    base_fee_cents = t_row["base_fee_cents"] if use_fee_cents is None else use_fee_cents
+    surcharge_cents = int(t_row["state_surcharge_cents"] or 0)
     has_base_fee = (use_fee_cents is not None or pricing_mode in ("fixed_instant", "base_plus_review")) and (base_fee_cents or 0) > 0
     carry_draft_payment(conn, permit_id, user["username"], replaces_quote=has_base_fee)
     if has_base_fee:
@@ -237,7 +237,7 @@ def finalize_permit_submission(
             "INSERT INTO permit_fee_entries "
             "(permit_id, entry_type, category, description, amount_cents, status, recorded_by) "
             "VALUES (%s, 'fee', 'base_permit', %s, %s, 'unpaid', %s)",
-            (permit_id, f"{t_row[1]} Base Fee", int(base_fee_cents), user["username"]),
+            (permit_id, f"{t_row['name']} Base Fee", int(base_fee_cents), user["username"]),
         )
         if surcharge_cents > 0:
             conn.execute(
@@ -251,13 +251,13 @@ def finalize_permit_submission(
         conn.execute(
             "UPDATE permits SET fee_amount = %s WHERE id = %s AND payment_status = 'unpaid' "
             "AND NOT EXISTS (SELECT 1 FROM permit_fee_entries e WHERE e.permit_id = permits.id)",
-            ("$0.00" if use_fee_cents == 0 else quoted_fee_for_submission(u_row[2]), permit_id),
+            ("$0.00" if use_fee_cents == 0 else quoted_fee_for_submission(u_row["fee_amount"]), permit_id),
         )
-    conn.execute("UPDATE permits SET escrow_required_cents = %s WHERE id = %s", (int(u_row[4] or 0), permit_id))
+    conn.execute("UPDATE permits SET escrow_required_cents = %s WHERE id = %s", (int(u_row["escrow_cents"] or 0), permit_id))
     conn.execute(
         "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
         "VALUES (%s, 'Submitted', %s, %s)",
-        (permit_id, user["username"], f"{t_row[1]} — {u_row[1]}"),
+        (permit_id, user["username"], f"{t_row['name']} — {u_row['name']}"),
     )
     if contractor_id is not None or contractor_license:
         comp = check_contractor_compliance(conn, contractor_license, contractor_id=contractor_id)
@@ -273,15 +273,18 @@ def finalize_permit_submission(
         "WHERE permit_id = %s AND status = 'in_progress' AND assigned_to <> ''",
         (permit_id,),
     ).fetchall()
-    for uname, dept, sname in wf_in_prog:
+    for row in wf_in_prog:
+        uname = row["assigned_to"]
+        dept = row["department"]
+        sname = row["step_name"]
         u_email_row = conn.execute(
             "SELECT email, title FROM users WHERE username = %s AND is_active = TRUE "
             "AND role NOT IN ('applicant', 'read_only')",
             (uname,),
         ).fetchone()
-        if u_email_row and (u_email_row[0] or "").strip():
+        if u_email_row and (u_email_row["email"] or "").strip():
             initial_reviewer_emails.append(
-                ((u_email_row[0] or "").strip(), (dept or "").strip() or (u_email_row[1] or "").strip() or sname)
+                ((u_email_row["email"] or "").strip(), (dept or "").strip() or (u_email_row["title"] or "").strip() or sname)
             )
     return initial_reviewer_emails
 
@@ -393,13 +396,13 @@ def create_permit(  # noqa: C901, PLR0912, PLR0915
         ).fetchone()
         if not t_row:
             raise HTTPException(status_code=400, detail="Selected permit type not found")
-        permit_kind = t_row[2] or "construction"
+        permit_kind = t_row["kind"] or "construction"
         if is_draft:
             custom_data = clean_custom_data(body.custom_data)
         else:
             custom_data = validate_submission_fields(t_row, body.model_dump())
 
-        refuse_if_sold_by_spot(conn, t_row[0])
+        refuse_if_sold_by_spot(conn, t_row["id"])
 
         u_row = conn.execute(
             "SELECT id, name, fee_amount, upfront_fee_cents, escrow_cents FROM permit_uses "
@@ -421,10 +424,10 @@ def create_permit(  # noqa: C901, PLR0912, PLR0915
                 ).fetchone()
                 if not ref_row:
                     raise HTTPException(status_code=400, detail="Linked permit not found")
-                if not is_mgr and ref_row[1] != user["id"]:
+                if not is_mgr and ref_row["applicant_user_id"] != user["id"]:
                     raise HTTPException(status_code=403, detail="Cannot link to another applicant's permit")
-                if not project_name and ref_row[2]:
-                    project_name = ref_row[2]
+                if not project_name and ref_row["project_name"]:
+                    project_name = ref_row["project_name"]
 
         year = city_today(conn).year
         temp_num = f"PRM-{year}-{uuid.uuid4().hex[:8].upper()}"
@@ -443,10 +446,10 @@ def create_permit(  # noqa: C901, PLR0912, PLR0915
                 temp_num,
                 user["id"],
                 user["username"],
-                t_row[0],
-                u_row[0],
-                t_row[1],
-                u_row[1],
+                t_row["id"],
+                u_row["id"],
+                t_row["name"],
+                u_row["name"],
                 body.applicant_name.strip(),
                 body.applicant_email.strip(),
                 body.applicant_phone.strip(),
@@ -462,14 +465,14 @@ def create_permit(  # noqa: C901, PLR0912, PLR0915
                 body.estimated_value.strip(),
                 bool(body.accepted_terms),
                 init_status,
-                u_row[2] or "",
+                u_row["fee_amount"] or "",
                 permit_kind,
                 project_name,
                 json.dumps(custom_data),
                 user["username"] if is_mgr and body.applicant_email.strip() else "",
             ),
         ).fetchone()
-        permit_id = row[0]
+        permit_id = row["id"]
         final_num = f"PRM-{year}-{permit_id:04d}"
         conn.execute(
             "UPDATE permits SET permit_number = %s WHERE id = %s",
@@ -492,7 +495,7 @@ def create_permit(  # noqa: C901, PLR0912, PLR0915
             conn.execute(
                 "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
                 "VALUES (%s, 'Draft Saved', %s, %s)",
-                (permit_id, user["username"], f"{t_row[1]} — {u_row[1]}"),
+                (permit_id, user["username"], f"{t_row['name']} — {u_row['name']}"),
             )
             return get_permit_or_404(conn, permit_id, include_internal=is_mgr)
 
@@ -506,8 +509,8 @@ def create_permit(  # noqa: C901, PLR0912, PLR0915
             request,
             permit_id,
             final_num,
-            t_row[1],
-            u_row[1],
+            t_row["name"],
+            u_row["name"],
             body.property_address.strip(),
             user,
             result,
@@ -551,19 +554,19 @@ def _change_draft_prerequisite(conn, permit_id: int, new_id: int | None, user: d
         other = conn.execute("SELECT applicant_user_id FROM permits WHERE id = %s", (new_id,)).fetchone()
         if not other:
             raise HTTPException(status_code=400, detail="Linked permit not found")
-        if not is_mgr and other[0] != user["id"]:
+        if not is_mgr and other["applicant_user_id"] != user["id"]:
             raise HTTPException(status_code=403, detail="Cannot link to another applicant's permit")
     first = conn.execute(
         "SELECT l.id, l.source_permit_id, p.applicant_user_id FROM permit_links l JOIN permits p ON p.id = l.source_permit_id "
         "WHERE l.target_permit_id = %s AND l.link_type = 'enables' ORDER BY l.id LIMIT 1",
         (permit_id,),
     ).fetchone()
-    if first and first[1] == new_id:
+    if first and first["source_permit_id"] == new_id:
         return
     if first:
-        if not is_mgr and first[2] != user["id"]:
+        if not is_mgr and first["applicant_user_id"] != user["id"]:
             raise HTTPException(status_code=403, detail="The city chose this prerequisite permit. Contact the city to change it.")
-        conn.execute("DELETE FROM permit_links WHERE id = %s", (first[0],))
+        conn.execute("DELETE FROM permit_links WHERE id = %s", (first["id"],))
     if new_id is not None:
         conn.execute(
             "INSERT INTO permit_links (source_permit_id, target_permit_id, link_type) "
@@ -608,9 +611,9 @@ def update_draft_permit(  # noqa: C901
         if not u_row:
             raise HTTPException(status_code=400, detail="Selected permit use not found")
 
-        next_fee = u_row[2] or ""
+        next_fee = u_row["fee_amount"] or ""
         if permit_payment_received(conn, cur):
-            if t_row[0] != cur.get("permit_type_id") or u_row[0] != cur.get("permit_use_id"):
+            if t_row["id"] != cur.get("permit_type_id") or u_row["id"] != cur.get("permit_use_id"):
                 raise HTTPException(
                     status_code=409,
                     detail=(
@@ -648,7 +651,7 @@ def update_draft_permit(  # noqa: C901
             "custom_data = %s::jsonb, updated_at = now() "
             "WHERE id = %s",
             (
-                t_row[0], u_row[0], t_row[1], u_row[1], t_row[2] or "construction", next_fee,
+                t_row["id"], u_row["id"], t_row["name"], u_row["name"], t_row["kind"] or "construction", next_fee,
                 body.applicant_name.strip() if body.applicant_name is not None else None,
                 next_email,
                 email_changed, user["username"] if is_mgr else "",
@@ -767,8 +770,8 @@ def submit_draft_permit(
             request,
             permit_id,
             result["permit_number"],
-            t_row[1],
-            u_row[1],
+            t_row["name"],
+            u_row["name"],
             (cur.get("property_address") or "").strip(),
             user,
             result,
@@ -844,12 +847,12 @@ def export_permits_csv(
     ])
     for r in rows:
         w.writerow([
-            r[0], r[1], r[2], r[3],
-            r[4], r[5], r[6], r[7],
-            r[8], r[9], r[10],
-            r[11].isoformat() if r[11] else "",
-            r[12].isoformat() if r[12] else "",
-            r[13].isoformat() if r[13] else "",
+            r["permit_number"], r["status"], r["permit_type_name"], r["permit_use_name"],
+            r["applicant_name"], r["applicant_email"], r["property_address"], r["parcel_id"],
+            r["fee_amount"], r["payment_status"], r["assigned_to"],
+            r["issued_at"].isoformat() if r["issued_at"] else "",
+            r["expires_at"].isoformat() if r["expires_at"] else "",
+            r["created_at"].isoformat() if r["created_at"] else "",
         ])
     return Response(
         content=buf.getvalue(),
@@ -1134,12 +1137,12 @@ def delete_permit(permit_id: int, user: dict = Depends(require_permission("permi
             raise HTTPException(status_code=404, detail="Permit not found")
         is_mgr = has_permission(user, "permits.manage")
         if not is_mgr:
-            if cur_row[1] != user["id"] or cur_row[2] != "draft":
+            if cur_row["applicant_user_id"] != user["id"] or cur_row["status"] != "draft":
                 raise HTTPException(status_code=403, detail="You can only delete your own draft permits")
-            if permit_payment_received(conn, {"id": permit_id, "payment_status": cur_row[3]}):
+            if permit_payment_received(conn, {"id": permit_id, "payment_status": cur_row["payment_status"]}):
                 raise HTTPException(status_code=409, detail="A payment is recorded on this application. Contact the city to cancel it.")
         keys = [
-            r[0]
+            r["object_key"]
             for r in conn.execute(
                 "SELECT object_key FROM permit_documents WHERE permit_id = %s", (permit_id,)
             ).fetchall()
@@ -1154,7 +1157,7 @@ def delete_permit(permit_id: int, user: dict = Depends(require_permission("permi
         if not row:
             raise HTTPException(status_code=409, detail="Permit could not be deleted in its current state")
     remove_storage_objects(keys)
-    record_audit(user["username"], "permit.deleted", "permits", row[1], f"Deleted permit {row[1]}")
+    record_audit(user["username"], "permit.deleted", "permits", row["permit_number"], f"Deleted permit {row['permit_number']}")
     return {"deleted": True, "id": permit_id}
 
 
@@ -1291,7 +1294,7 @@ def add_permit_link(
         ).fetchone()
         if not other:
             raise HTTPException(status_code=404, detail="Related permit not found")
-        if not is_mgr and other[1] != user["id"]:
+        if not is_mgr and other["applicant_user_id"] != user["id"]:
             raise HTTPException(status_code=403, detail="Cannot link to another applicant's permit")
         if body.relationship == "enabled_by":
             src_id, tgt_id, ltype = body.related_permit_id, permit_id, "enables"
@@ -1307,14 +1310,14 @@ def add_permit_link(
         conn.execute(
             "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
             "VALUES (%s, 'Linked Permit', %s, %s)",
-            (permit_id, user["username"], f"{body.relationship} -> {other[2]}"),
+            (permit_id, user["username"], f"{body.relationship} -> {other['permit_number']}"),
         )
         record_audit(
             user["username"],
             "permits.link_added",
             "permits",
             str(permit_id),
-            f"{body.relationship} -> {other[2]}",
+            f"{body.relationship} -> {other['permit_number']}",
             conn=conn,
         )
         return get_permit_or_404(conn, permit_id, include_internal=is_mgr)
@@ -1341,27 +1344,27 @@ def delete_permit_link(
         if not is_mgr:
             if cur["status"] != "draft":
                 raise HTTPException(status_code=403, detail="Only staff can remove permit links after submission")
-            if (link[3] or "").lower() == "enables":
+            if (link["link_type"] or "").lower() == "enables":
                 raise HTTPException(status_code=403, detail="Prerequisite permit links can only be removed by staff")
-            other_id = link[2] if link[1] == permit_id else link[1]
+            other_id = link["target_permit_id"] if link["source_permit_id"] == permit_id else link["source_permit_id"]
             other = conn.execute(
                 "SELECT applicant_user_id FROM permits WHERE id = %s",
                 (other_id,),
             ).fetchone()
-            if not other or other[0] != user["id"]:
+            if not other or other["applicant_user_id"] != user["id"]:
                 raise HTTPException(status_code=403, detail="Cannot remove a link to another applicant's permit")
         conn.execute("DELETE FROM permit_links WHERE id = %s", (link_id,))
         conn.execute(
             "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
             "VALUES (%s, 'Unlinked Permit', %s, %s)",
-            (permit_id, user["username"], f"Removed {link[3]} link #{link_id}"),
+            (permit_id, user["username"], f"Removed {link['link_type']} link #{link_id}"),
         )
         record_audit(
             user["username"],
             "permits.link_deleted",
             "permit_links",
             link_id,
-            f"Removed {link[3]} link #{link_id} from permit #{permit_id}",
+            f"Removed {link['link_type']} link #{link_id} from permit #{permit_id}",
             conn=conn,
         )
         return get_permit_or_404(conn, permit_id, include_internal=is_mgr)
@@ -1469,25 +1472,25 @@ def create_permit_type(body: PermitTypeIn, user: dict = Depends(require_permissi
                 body.as_built_approver_role,
             ),
         ).fetchone()
-        record_audit(user["username"], "permits.type_created", "permit_types", row[0], f"Created permit type '{row[1]}'", conn=conn)
+        record_audit(user["username"], "permits.type_created", "permit_types", row["id"], f"Created permit type '{row['name']}'", conn=conn)
     return {
-        "id": row[0],
-        "name": row[1],
-        "description": row[2],
-        "sort_order": row[3],
-        "is_active": bool(row[4]),
-        "kind": row[5],
-        "expiration_rule": row[6],
-        "required_fields": list(row[7]) if isinstance(row[7], list) else [],
-        "custom_fields": list(row[8]) if isinstance(row[8], list) else [],
-        "workflow_template": effective_workflow_template(row[9], row[5] or "construction"),
-        "pricing_mode": row[10] or "quote_required",
-        "base_fee_cents": row[11],
-        "state_surcharge_cents": int(row[12] or 0),
-        "auto_issue_on_payment": bool(row[13]),
-        "requires_as_built": bool(row[14]),
-        "as_built_requirements_text": row[15] or "",
-        "as_built_approver_role": row[16] or "city_engineer",
+        "id": row["id"],
+        "name": row["name"],
+        "description": row["description"],
+        "sort_order": row["sort_order"],
+        "is_active": bool(row["is_active"]),
+        "kind": row["kind"],
+        "expiration_rule": row["expiration_rule"],
+        "required_fields": list(row["required_fields"]) if isinstance(row["required_fields"], list) else [],
+        "custom_fields": list(row["custom_fields"]) if isinstance(row["custom_fields"], list) else [],
+        "workflow_template": effective_workflow_template(row["workflow_template"], row["kind"] or "construction"),
+        "pricing_mode": row["pricing_mode"] or "quote_required",
+        "base_fee_cents": row["base_fee_cents"],
+        "state_surcharge_cents": int(row["state_surcharge_cents"] or 0),
+        "auto_issue_on_payment": bool(row["auto_issue_on_payment"]),
+        "requires_as_built": bool(row["requires_as_built"]),
+        "as_built_requirements_text": row["as_built_requirements_text"] or "",
+        "as_built_approver_role": row["as_built_approver_role"] or "city_engineer",
     }
 
 
@@ -1542,25 +1545,25 @@ def update_permit_type(type_id: int, body: PermitTypePatch, user: dict = Depends
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Permit type not found")
-        record_audit(user["username"], "permits.type_updated", "permit_types", row[0], f"Updated permit type '{row[1]}'", conn=conn)
+        record_audit(user["username"], "permits.type_updated", "permit_types", row["id"], f"Updated permit type '{row['name']}'", conn=conn)
     return {
-        "id": row[0],
-        "name": row[1],
-        "description": row[2],
-        "sort_order": row[3],
-        "is_active": bool(row[4]),
-        "kind": row[5],
-        "expiration_rule": row[6],
-        "required_fields": list(row[7]) if isinstance(row[7], list) else [],
-        "custom_fields": list(row[8]) if isinstance(row[8], list) else [],
-        "workflow_template": effective_workflow_template(row[9], row[5] or "construction"),
-        "pricing_mode": row[10] or "quote_required",
-        "base_fee_cents": row[11],
-        "state_surcharge_cents": int(row[12] or 0),
-        "auto_issue_on_payment": bool(row[13]),
-        "requires_as_built": bool(row[14]),
-        "as_built_requirements_text": row[15] or "",
-        "as_built_approver_role": row[16] or "city_engineer",
+        "id": row["id"],
+        "name": row["name"],
+        "description": row["description"],
+        "sort_order": row["sort_order"],
+        "is_active": bool(row["is_active"]),
+        "kind": row["kind"],
+        "expiration_rule": row["expiration_rule"],
+        "required_fields": list(row["required_fields"]) if isinstance(row["required_fields"], list) else [],
+        "custom_fields": list(row["custom_fields"]) if isinstance(row["custom_fields"], list) else [],
+        "workflow_template": effective_workflow_template(row["workflow_template"], row["kind"] or "construction"),
+        "pricing_mode": row["pricing_mode"] or "quote_required",
+        "base_fee_cents": row["base_fee_cents"],
+        "state_surcharge_cents": int(row["state_surcharge_cents"] or 0),
+        "auto_issue_on_payment": bool(row["auto_issue_on_payment"]),
+        "requires_as_built": bool(row["requires_as_built"]),
+        "as_built_requirements_text": row["as_built_requirements_text"] or "",
+        "as_built_approver_role": row["as_built_approver_role"] or "city_engineer",
     }
 
 
@@ -1571,7 +1574,7 @@ def delete_permit_type(type_id: int, user: dict = Depends(require_permission("pe
         row = conn.execute("DELETE FROM permit_types WHERE id = %s RETURNING id, name", (type_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Permit type not found")
-        record_audit(user["username"], "permits.type_deleted", "permit_types", type_id, f"Deleted permit type '{row[1]}'", conn=conn)
+        record_audit(user["username"], "permits.type_deleted", "permit_types", type_id, f"Deleted permit type '{row['name']}'", conn=conn)
     return {"deleted": True, "id": type_id}
 
 
@@ -1601,14 +1604,14 @@ def create_permit_use(body: PermitUseIn, user: dict = Depends(require_permission
                 body.escrow_cents,
             ),
         ).fetchone()
-        record_audit(user["username"], "permits.use_created", "permit_uses", row[0], f"Created permit use '{row[2]}'", conn=conn)
+        record_audit(user["username"], "permits.use_created", "permit_uses", row["id"], f"Created permit use '{row['name']}'", conn=conn)
     return {
-        "id": row[0], "permit_type_id": row[1], "name": row[2], "description": row[3],
-        "fee_amount": row[4], "requires_plans": bool(row[5]), "requires_coi": bool(row[6]),
-        "requires_survey": bool(row[7]), "sort_order": row[8], "is_active": bool(row[9]),
-        "gl_account_code": row[10],
-        "upfront_fee_cents": row[11],
-        "escrow_cents": int(row[12] or 0),
+        "id": row["id"], "permit_type_id": row["permit_type_id"], "name": row["name"], "description": row["description"],
+        "fee_amount": row["fee_amount"], "requires_plans": bool(row["requires_plans"]), "requires_coi": bool(row["requires_coi"]),
+        "requires_survey": bool(row["requires_survey"]), "sort_order": row["sort_order"], "is_active": bool(row["is_active"]),
+        "gl_account_code": row["gl_account_code"],
+        "upfront_fee_cents": row["upfront_fee_cents"],
+        "escrow_cents": int(row["escrow_cents"] or 0),
     }
 
 
@@ -1650,14 +1653,14 @@ def update_permit_use(use_id: int, body: PermitUsePatch, user: dict = Depends(re
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Permit use not found")
-        record_audit(user["username"], "permits.use_updated", "permit_uses", row[0], f"Updated permit use '{row[2]}'", conn=conn)
+        record_audit(user["username"], "permits.use_updated", "permit_uses", row["id"], f"Updated permit use '{row['name']}'", conn=conn)
     return {
-        "id": row[0], "permit_type_id": row[1], "name": row[2], "description": row[3],
-        "fee_amount": row[4], "requires_plans": bool(row[5]), "requires_coi": bool(row[6]),
-        "requires_survey": bool(row[7]), "sort_order": row[8], "is_active": bool(row[9]),
-        "gl_account_code": row[10],
-        "upfront_fee_cents": row[11],
-        "escrow_cents": int(row[12] or 0),
+        "id": row["id"], "permit_type_id": row["permit_type_id"], "name": row["name"], "description": row["description"],
+        "fee_amount": row["fee_amount"], "requires_plans": bool(row["requires_plans"]), "requires_coi": bool(row["requires_coi"]),
+        "requires_survey": bool(row["requires_survey"]), "sort_order": row["sort_order"], "is_active": bool(row["is_active"]),
+        "gl_account_code": row["gl_account_code"],
+        "upfront_fee_cents": row["upfront_fee_cents"],
+        "escrow_cents": int(row["escrow_cents"] or 0),
     }
 
 
@@ -1668,5 +1671,5 @@ def delete_permit_use(use_id: int, user: dict = Depends(require_permission("perm
         row = conn.execute("DELETE FROM permit_uses WHERE id = %s RETURNING id, name", (use_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Permit use not found")
-        record_audit(user["username"], "permits.use_deleted", "permit_uses", use_id, f"Deleted permit use '{row[1]}'", conn=conn)
+        record_audit(user["username"], "permits.use_deleted", "permit_uses", use_id, f"Deleted permit use '{row['name']}'", conn=conn)
     return {"deleted": True, "id": use_id}

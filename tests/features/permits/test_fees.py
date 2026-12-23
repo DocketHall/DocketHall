@@ -24,6 +24,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from tests.support.paths import REPO
+from tests.support.rows import row
 
 REPO_ROOT = REPO
 
@@ -116,7 +117,7 @@ class FeesTests(unittest.TestCase):
         class _TerminalPermitConn(_FakeConnBase):
             def execute(self, q, params=None):
                 res = MagicMock()
-                res.fetchone.return_value = ("denied",)
+                res.fetchone.return_value = row(status="denied")
                 return res
 
         with self.assertRaises(HTTPException) as ctx:

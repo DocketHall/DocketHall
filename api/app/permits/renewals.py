@@ -75,7 +75,7 @@ def renew_permit(
         if existing_renewal:
             raise HTTPException(
                 status_code=409,
-                detail=f"An active renewal ({existing_renewal[1]}) already exists for this permit",
+                detail=f"An active renewal ({existing_renewal['permit_number']}) already exists for this permit",
             )
         t_row = conn.execute(
             "SELECT id, name, kind, required_fields, custom_fields, workflow_template, "
@@ -94,7 +94,7 @@ def renew_permit(
             raise HTTPException(status_code=400, detail="Selected permit use is no longer active")
 
         custom_data = validate_submission_fields(t_row, src)
-        fee_val = u_row[2] or src.get("fee_amount") or ""
+        fee_val = u_row["fee_amount"] or src.get("fee_amount") or ""
 
         year = city_today(conn).year
         temp_num = f"PRM-{year}-{uuid.uuid4().hex[:8].upper()}"
@@ -112,10 +112,10 @@ def renew_permit(
                 temp_num,
                 src["applicant_user_id"] or user["id"],
                 src["applicant_username"] or user["username"],
-                t_row[0],
-                u_row[0],
-                t_row[1],
-                u_row[1],
+                t_row["id"],
+                u_row["id"],
+                t_row["name"],
+                u_row["name"],
                 src["applicant_name"],
                 src["applicant_email"],
                 src["applicant_phone"],
@@ -131,13 +131,13 @@ def renew_permit(
                 src["estimated_value"],
                 bool(src.get("accepted_terms")),
                 fee_val,
-                t_row[2] or "construction",
+                t_row["kind"] or "construction",
                 src.get("project_name") or "",
                 json.dumps(custom_data),
                 permit_id,
             ),
         ).fetchone()
-        new_id = row[0]
+        new_id = row["id"]
         final_num = f"PRM-{year}-{new_id:04d}"
         conn.execute(
             "UPDATE permits n SET permit_number = %s, parcel_verified_by = s.parcel_verified_by, "
@@ -174,14 +174,14 @@ def renew_permit(
         send_notification_email(
             "permits_submitted",
             f"[DocketHall] Renewal Application {final_num} (from {src['permit_number']})",
-            f"Renewal {final_num} ({t_row[1]} — {u_row[1]}) was submitted by {user['username']}.",
+            f"Renewal {final_num} ({t_row['name']} — {u_row['name']}) was submitted by {user['username']}.",
             link_path=f"/app#permits-review/{new_id}",
             request=request,
             conn=conn,
         )
         if applicant_email and applicant_notice_allowed(applicant_email):
             email_body = (
-                f"Your renewal application {final_num} ({t_row[1]} — {u_row[1]}) "
+                f"Your renewal application {final_num} ({t_row['name']} — {u_row['name']}) "
                 f"from {src['permit_number']} has been received and is now in 'submitted' status."
             )
             if pay_ctx["payable"]:
@@ -256,20 +256,20 @@ def _collect_upcoming_renewals(conn, days_ahead: int = 60) -> list[dict]:
         (earliest, cutoff, list(spot_sold_permit_types(conn))),
     ).fetchall()
     for r in p_rows:
-        exp_d = r[8]
+        exp_d = r["expires_at"]
         yr = exp_d.year if exp_d else today.year
         items.append({
             "category": "business_license",
             "category_label": "Annual License",
-            "source_id": r[0],
-            "reference": r[1],
-            "bill_reference": f"REN-LIC-{r[0]}-{yr}",
+            "source_id": r["id"],
+            "reference": r["permit_number"],
+            "bill_reference": f"REN-LIC-{r['id']}-{yr}",
             "bill_type": "license",
-            "entity_name": r[4] or r[2] or "License Holder",
-            "email": resolve_applicant_email(conn, {"id": r[0], "applicant_email": r[5]}),
-            "address": r[6] or "",
-            "description": f"Annual Renewal: {r[2] or r[1]}",
-            "suggested_fee": (r[7] or "").strip(),
+            "entity_name": r["applicant_name"] or r["permit_type_name"] or "License Holder",
+            "email": resolve_applicant_email(conn, {"id": r["id"], "applicant_email": r["applicant_email"]}),
+            "address": r["property_address"] or "",
+            "description": f"Annual Renewal: {r['permit_type_name'] or r['permit_number']}",
+            "suggested_fee": (r["fee_amount"] or "").strip(),
             "expires_at": exp_d.isoformat() if exp_d else "",
             "days_remaining": (exp_d - today).days if exp_d else 0,
         })
@@ -283,19 +283,19 @@ def _collect_upcoming_renewals(conn, days_ahead: int = 60) -> list[dict]:
         (earliest, cutoff),
     ).fetchall()
     for r in c_rows:
-        exp_d = r[6]
+        exp_d = r["next_inspection_date"]
         yr = exp_d.year if exp_d else today.year
         items.append({
             "category": "compliance_program",
-            "category_label": f"{r[1]} Inspection",
-            "source_id": r[0],
-            "reference": f"COMP-{r[0]}",
-            "bill_reference": f"REN-COMP-{r[0]}-{yr}",
+            "category_label": f"{r['program_type']} Inspection",
+            "source_id": r["id"],
+            "reference": f"COMP-{r['id']}",
+            "bill_reference": f"REN-COMP-{r['id']}-{yr}",
             "bill_type": "misc",
-            "entity_name": r[4] or r[3] or "Property Owner",
-            "email": (r[5] or "").strip(),
-            "address": r[2] or "",
-            "description": f"{r[1]} Inspection Renewal — {r[2]}",
+            "entity_name": r["local_agent_name"] or r["owner_name"] or "Property Owner",
+            "email": (r["local_agent_email"] or "").strip(),
+            "address": r["property_address"] or "",
+            "description": f"{r['program_type']} Inspection Renewal — {r['property_address']}",
             "suggested_fee": "",
             "expires_at": exp_d.isoformat() if exp_d else "",
             "days_remaining": (exp_d - today).days if exp_d else 0,
@@ -310,19 +310,19 @@ def _collect_upcoming_renewals(conn, days_ahead: int = 60) -> list[dict]:
         (earliest, cutoff),
     ).fetchall()
     for r in ctr_rows:
-        exp_d = r[6]
+        exp_d = r["license_expires_at"]
         yr = exp_d.year if exp_d else today.year
         items.append({
             "category": "contractor",
             "category_label": "Contractor Registration",
-            "source_id": r[0],
-            "reference": r[1],
-            "bill_reference": f"REN-CTR-{r[0]}-{yr}",
+            "source_id": r["id"],
+            "reference": r["license_number"],
+            "bill_reference": f"REN-CTR-{r['id']}-{yr}",
             "bill_type": "license",
-            "entity_name": r[2] or r[3] or "Contractor",
-            "email": (r[4] or "").strip(),
-            "address": r[5] or "",
-            "description": f"Contractor Registration Renewal ({r[1]} — {r[2]})",
+            "entity_name": r["business_name"] or r["contact_name"] or "Contractor",
+            "email": (r["email"] or "").strip(),
+            "address": r["address"] or "",
+            "description": f"Contractor Registration Renewal ({r['license_number']} — {r['business_name']})",
             "suggested_fee": "",
             "expires_at": exp_d.isoformat() if exp_d else "",
             "days_remaining": (exp_d - today).days if exp_d else 0,
@@ -336,7 +336,7 @@ def _collect_upcoming_renewals(conn, days_ahead: int = 60) -> list[dict]:
             "SELECT reference_number, payment_status, amount_due FROM municipal_bills WHERE reference_number = ANY(%s)",
             (refs,),
         ).fetchall()
-        b_map = {br[0]: {"payment_status": br[1], "amount_due": br[2]} for br in b_rows}
+        b_map = {br["reference_number"]: {"payment_status": br["payment_status"], "amount_due": br["amount_due"]} for br in b_rows}
         for it in items:
             b = b_map.get(it["bill_reference"])
             it["bill_exists"] = b is not None

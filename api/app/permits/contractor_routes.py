@@ -159,7 +159,7 @@ def _find_user_contractor_row(conn, user: dict, *, for_update: bool = False):
         if row:
             conn.execute(
                 "UPDATE contractor_licenses SET user_id = %s, updated_at = now() WHERE id = %s",
-                (user["id"], row[0]),
+                (user["id"], row["id"]),
             )
             return row
     return None
@@ -251,27 +251,27 @@ def update_my_contractor_profile(
         cur = _find_user_contractor_row(conn, user, for_update=True)
         if not cur:
             raise HTTPException(status_code=404, detail="No contractor registration linked to your account")
-        cur_status = (cur[14] or "").strip().lower()
+        cur_status = (cur["status"] or "").strip().lower()
         if cur_status in ("revoked", "suspended"):
             raise HTTPException(
                 status_code=403,
                 detail=f"Your contractor registration is {cur_status} and cannot be modified online; please contact City Hall for reinstatement.",
             )
-        lic_exp = parse_optional_date(body.license_expires_at, "License expiration date must be YYYY-MM-DD") if body.license_expires_at is not None else cur[8]
-        ins_exp = parse_optional_date(body.insurance_expires_at, "Insurance expiration date must be YYYY-MM-DD") if body.insurance_expires_at is not None else cur[11]
-        bond_exp = parse_optional_date(body.bond_expires_at, "Bond expiration date must be YYYY-MM-DD") if body.bond_expires_at is not None else cur[13]
+        lic_exp = parse_optional_date(body.license_expires_at, "License expiration date must be YYYY-MM-DD") if body.license_expires_at is not None else cur["license_expires_at"]
+        ins_exp = parse_optional_date(body.insurance_expires_at, "Insurance expiration date must be YYYY-MM-DD") if body.insurance_expires_at is not None else cur["insurance_expires_at"]
+        bond_exp = parse_optional_date(body.bond_expires_at, "Bond expiration date must be YYYY-MM-DD") if body.bond_expires_at is not None else cur["bond_expires_at"]
         compliance_changed = any([
-            body.license_number is not None and body.license_number.strip() != (cur[1] or ""),
-            body.business_name is not None and body.business_name.strip() != (cur[2] or ""),
-            body.license_type is not None and body.license_type.strip() != (cur[3] or ""),
-            body.license_expires_at is not None and lic_exp != cur[8],
-            body.insurance_carrier is not None and body.insurance_carrier.strip() != (cur[9] or ""),
-            body.insurance_policy_no is not None and body.insurance_policy_no.strip() != (cur[10] or ""),
-            body.insurance_expires_at is not None and ins_exp != cur[11],
-            body.bond_amount is not None and body.bond_amount.strip() != (cur[12] or ""),
-            body.bond_expires_at is not None and bond_exp != cur[13],
+            body.license_number is not None and body.license_number.strip() != (cur["license_number"] or ""),
+            body.business_name is not None and body.business_name.strip() != (cur["business_name"] or ""),
+            body.license_type is not None and body.license_type.strip() != (cur["license_type"] or ""),
+            body.license_expires_at is not None and lic_exp != cur["license_expires_at"],
+            body.insurance_carrier is not None and body.insurance_carrier.strip() != (cur["insurance_carrier"] or ""),
+            body.insurance_policy_no is not None and body.insurance_policy_no.strip() != (cur["insurance_policy_no"] or ""),
+            body.insurance_expires_at is not None and ins_exp != cur["insurance_expires_at"],
+            body.bond_amount is not None and body.bond_amount.strip() != (cur["bond_amount"] or ""),
+            body.bond_expires_at is not None and bond_exp != cur["bond_expires_at"],
         ])
-        next_status = "pending" if compliance_changed else cur[14]
+        next_status = "pending" if compliance_changed else cur["status"]
         try:
             row = conn.execute(
                 sql.SQL(
@@ -309,7 +309,7 @@ def update_my_contractor_profile(
                     body.bond_amount.strip() if body.bond_amount is not None else None,
                     bond_exp,
                     next_status,
-                    cur[0],
+                    cur["id"],
                 ),
             ).fetchone()
         except Exception as exc:
@@ -355,13 +355,13 @@ async def upload_my_contractor_coi(
             cur = _find_user_contractor_row(conn, user)
             if not cur:
                 raise HTTPException(status_code=404, detail="No contractor registration linked to your account")
-            cur_status = (cur[14] or "").strip().lower()
+            cur_status = (cur["status"] or "").strip().lower()
             if cur_status in ("revoked", "suspended"):
                 raise HTTPException(
                     status_code=403,
                     detail=f"Your contractor registration is {cur_status} and cannot be updated online; please contact City Hall for reinstatement.",
                 )
-            cid_val = cur[0]
+            cid_val = cur["id"]
             doc_cnt = conn.execute(
                 "SELECT COUNT(*) FROM contractor_documents WHERE contractor_id = %s",
                 (cid_val,),
@@ -416,7 +416,7 @@ def list_contractor_permits(
         ).fetchone()
         if not c_row:
             raise HTTPException(status_code=404, detail="Contractor not found")
-        lic = (c_row[1] or "").strip()
+        lic = (c_row["license_number"] or "").strip()
         rows = conn.execute(
             "SELECT id, permit_number, permit_type_name, property_address, status, created_at "
             "FROM permits "
@@ -426,12 +426,12 @@ def list_contractor_permits(
         ).fetchall()
     return [
         {
-            "id": r[0],
-            "permit_number": r[1],
-            "permit_type_name": r[2],
-            "property_address": r[3],
-            "status": r[4],
-            "created_at": r[5].isoformat() if r[5] else None,
+            "id": r["id"],
+            "permit_number": r["permit_number"],
+            "permit_type_name": r["permit_type_name"],
+            "property_address": r["property_address"],
+            "status": r["status"],
+            "created_at": r["created_at"].isoformat() if r["created_at"] else None,
         }
         for r in rows
     ]
@@ -485,7 +485,7 @@ def create_contractor(body: ContractorIn, user: dict = Depends(require_permissio
             ).fetchone()
         except UniqueViolation as exc:
             raise HTTPException(status_code=409, detail=f"License number {lic} already exists") from exc
-    record_audit(user["username"], "permits.contractor_create", "contractor_licenses", str(row[0]), f"{lic} ({biz})")
+    record_audit(user["username"], "permits.contractor_create", "contractor_licenses", str(row["id"]), f"{lic} ({biz})")
     return row_to_contractor(row, city_today())
 
 
@@ -504,9 +504,9 @@ def update_contractor(
         ).fetchone()
         if not cur:
             raise HTTPException(status_code=404, detail="Contractor license not found")
-        lic_exp = parse_optional_date(body.license_expires_at, "License expiration date must be YYYY-MM-DD") if body.license_expires_at is not None else cur[8]
-        ins_exp = parse_optional_date(body.insurance_expires_at, "Insurance expiration date must be YYYY-MM-DD") if body.insurance_expires_at is not None else cur[11]
-        bond_exp = parse_optional_date(body.bond_expires_at, "Bond expiration date must be YYYY-MM-DD") if body.bond_expires_at is not None else cur[13]
+        lic_exp = parse_optional_date(body.license_expires_at, "License expiration date must be YYYY-MM-DD") if body.license_expires_at is not None else cur["license_expires_at"]
+        ins_exp = parse_optional_date(body.insurance_expires_at, "Insurance expiration date must be YYYY-MM-DD") if body.insurance_expires_at is not None else cur["insurance_expires_at"]
+        bond_exp = parse_optional_date(body.bond_expires_at, "Bond expiration date must be YYYY-MM-DD") if body.bond_expires_at is not None else cur["bond_expires_at"]
         try:
             row = conn.execute(
                 "UPDATE contractor_licenses SET "
@@ -564,13 +564,13 @@ def delete_contractor(contractor_id: int, user: dict = Depends(require_permissio
         if not lic_row:
             raise HTTPException(status_code=404, detail="Contractor license not found")
         doc_keys = [
-            r[0]
+            r["object_key"]
             for r in conn.execute(
                 "SELECT object_key FROM contractor_documents WHERE contractor_id = %s AND object_key <> '' FOR UPDATE",
                 (contractor_id,),
             ).fetchall()
         ]
-        keys = ([lic_row[0]] if lic_row[0] else []) + doc_keys
+        keys = ([lic_row["coi_object_key"]] if lic_row["coi_object_key"] else []) + doc_keys
         row = conn.execute(
             "DELETE FROM contractor_licenses WHERE id = %s RETURNING id, license_number, business_name",
             (contractor_id,),
@@ -579,7 +579,7 @@ def delete_contractor(contractor_id: int, user: dict = Depends(require_permissio
             raise HTTPException(status_code=404, detail="Contractor license not found")
     if keys:
         remove_storage_objects(keys)
-    record_audit(user["username"], "permits.contractor_delete", "contractor_licenses", str(contractor_id), f"Deleted {row[1]} ({row[2]})")
+    record_audit(user["username"], "permits.contractor_delete", "contractor_licenses", str(contractor_id), f"Deleted {row['license_number']} ({row['business_name']})")
     return {"deleted": True, "id": contractor_id}
 
 
@@ -620,7 +620,7 @@ async def _store_contractor_coi_doc(  # noqa: C901
                 ).fetchone()
                 if not locked:
                     raise HTTPException(status_code=404, detail="Contractor license not found")
-                locked_status = (locked[0] or "").strip().lower()
+                locked_status = (locked["status"] or "").strip().lower()
                 if reject_suspended and locked_status in ("revoked", "suspended"):
                     raise HTTPException(
                         status_code=403,
@@ -713,16 +713,16 @@ def download_contractor_document(
             "SELECT filename, content_type, object_key FROM contractor_documents WHERE id = %s AND contractor_id = %s",
             (doc_id, contractor_id),
         ).fetchone()
-    if not row or not row[2]:
+    if not row or not row["object_key"]:
         raise HTTPException(status_code=404, detail="Contractor document not found")
-    obj = get_object_or_404(document_bucket(), row[2], detail="Document file not found in storage")
+    obj = get_object_or_404(document_bucket(), row["object_key"], detail="Document file not found in storage")
     try:
         content = storage.read_object_limited(obj, 50 * 1024 * 1024, detail="Document exceeds size limit")
     finally:
         obj.close()
         obj.release_conn()
-    safe = _SAFE_FILENAME_RE.sub("_", row[0] or "coi.pdf")
-    media_type, disp = safe_inline_media_type(content, row[1])
+    safe = _SAFE_FILENAME_RE.sub("_", row["filename"] or "coi.pdf")
+    media_type, disp = safe_inline_media_type(content, row["content_type"])
     return Response(
         content=content,
         media_type=media_type,
@@ -757,7 +757,7 @@ def toggle_contractor_document_superseded(
         ).fetchone()
         c = row_to_contractor(crow, city_today(conn))
         attach_contractor_documents(conn, [c])
-        record_audit(user["username"], "permits.contractor_coi_supersede", "contractor_licenses", str(contractor_id), f"Contractor #{contractor_id} {row[1]} -> superseded={row[2]}", conn=conn)
+        record_audit(user["username"], "permits.contractor_coi_supersede", "contractor_licenses", str(contractor_id), f"Contractor #{contractor_id} {row['filename']} -> superseded={row['is_superseded']}", conn=conn)
     return c
 
 
@@ -784,9 +784,9 @@ def delete_contractor_document(
         ).fetchone()
         c = row_to_contractor(crow, city_today(conn))
         attach_contractor_documents(conn, [c])
-    if row[0]:
-        remove_storage_objects([row[0]])
-    record_audit(user["username"], "permits.contractor_coi_delete", "contractor_licenses", str(contractor_id), f"Deleted {row[1]} from contractor #{contractor_id}")
+    if row["object_key"]:
+        remove_storage_objects([row["object_key"]])
+    record_audit(user["username"], "permits.contractor_coi_delete", "contractor_licenses", str(contractor_id), f"Deleted {row['filename']} from contractor #{contractor_id}")
     return c
 
 
@@ -800,16 +800,16 @@ def download_contractor_coi(
             "SELECT coi_filename, coi_content_type, coi_object_key FROM contractor_licenses WHERE id = %s",
             (contractor_id,),
         ).fetchone()
-    if not row or not row[2]:
+    if not row or not row["coi_object_key"]:
         raise HTTPException(status_code=404, detail="Certificate of Insurance not on file for this contractor")
-    obj = get_object_or_404(document_bucket(), row[2], detail="COI file not found in storage")
+    obj = get_object_or_404(document_bucket(), row["coi_object_key"], detail="COI file not found in storage")
     try:
         content = storage.read_object_limited(obj, 50 * 1024 * 1024, detail="COI file exceeds size limit")
     finally:
         obj.close()
         obj.release_conn()
-    safe = _SAFE_FILENAME_RE.sub("_", row[0] or "coi.pdf")
-    media_type, disp = safe_inline_media_type(content, row[1])
+    safe = _SAFE_FILENAME_RE.sub("_", row["coi_filename"] or "coi.pdf")
+    media_type, disp = safe_inline_media_type(content, row["coi_content_type"])
     return Response(
         content=content,
         media_type=media_type,
@@ -834,7 +834,7 @@ def delete_contractor_coi(
         ).fetchone()
         if not cur:
             raise HTTPException(status_code=404, detail="Contractor license not found")
-        old_key = cur[0] or ""
+        old_key = cur["coi_object_key"] or ""
         if old_key:
             conn.execute(
                 "DELETE FROM contractor_documents WHERE contractor_id = %s AND object_key = %s",

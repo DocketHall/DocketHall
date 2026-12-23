@@ -32,7 +32,14 @@ def complaint_items(cur, can_view_private_complaints: bool) -> list[dict]:
         LIMIT 20
         """
     )
-    for cid, cnum, addr, desc, cname, is_anon, created_at in cur.fetchall():
+    for row in cur.fetchall():
+        cid = row["id"]
+        cnum = row["complaint_number"]
+        addr = row["subject_property_address"]
+        desc = row["conduct_description"]
+        cname = row["complainant_name"]
+        is_anon = row["is_anonymous"]
+        created_at = row["created_at"]
         title = f"{cnum} · {addr}" if (addr or "").strip() else cnum
         who = ((cname or "").strip() or "a resident") if (can_view_private_complaints and not is_anon) else "a resident"
         items.append({
@@ -60,7 +67,14 @@ def work_order_items(cur) -> list[dict]:
         LIMIT 20
         """
     )
-    for woid, wonum, cat, loc, desc, prio, created_at in cur.fetchall():
+    for row in cur.fetchall():
+        woid = row["id"]
+        wonum = row["work_order_number"]
+        cat = row["category"]
+        loc = row["location"]
+        desc = row["description"]
+        prio = row["priority"]
+        created_at = row["created_at"]
         title = f"{wonum} · {cat}" + (f" ({loc})" if (loc or "").strip() else "")
         items.append({
             "key": f"work-order-{woid}",

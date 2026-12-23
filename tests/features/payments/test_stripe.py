@@ -34,6 +34,7 @@ from app.payments import stripe_routes
 from pydantic import ValidationError
 
 from tests.support.paths import REPO
+from tests.support.rows import row
 
 
 def _sign_stripe_payload(payload_bytes: bytes, secret: str) -> str:
@@ -480,9 +481,9 @@ class StripeTests(unittest.TestCase):
 
         # Fee $200.00, partial payment $50.00, partial waiver $25.00 => remaining $125.00 (12500 cents)
         ledger_rows = [
-            ("fee", 20000, "unpaid"),
-            ("payment", 5000, "paid"),
-            ("waiver", 2500, "waived"),
+            row(entry_type="fee", amount_cents=20000, status="unpaid"),
+            row(entry_type="payment", amount_cents=5000, status="paid"),
+            row(entry_type="waiver", amount_cents=2500, status="waived"),
         ]
 
         class _LedgerConn(_FakeConnBase):
@@ -502,7 +503,7 @@ class StripeTests(unittest.TestCase):
                 elif "SELECT fee_amount FROM permits" in s and "FOR UPDATE" in s:
                     res.fetchone.return_value = ("$200.00",)
                 elif "SELECT 1 FROM permit_fee_entries" in s:
-                    res.fetchone.return_value = (1,) if any(e[0] == "fee" for e in self.entries) else None
+                    res.fetchone.return_value = (1,) if any(e["entry_type"] == "fee" for e in self.entries) else None
                 elif "UPDATE permits SET payment_status = 'paid'" in s:
                     res.fetchone.return_value = ("PRM-2026-0001",)
                 elif "INSERT INTO permit_fee_entries" in s:

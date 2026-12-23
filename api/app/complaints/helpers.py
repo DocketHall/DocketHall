@@ -63,17 +63,17 @@ def fetch_docs(
     rows = conn.execute(sql, (complaint_id,)).fetchall()
     return [
         {
-            "id": r[0],
-            "complaint_id": r[1],
-            "doc_category": r[2],
-            "is_confidential": r[3],
-            "pending_review": r[10],
-            "title": r[4],
-            "filename": r[5],
-            "content_type": r[6],
-            "size_bytes": r[7],
-            "uploaded_by": r[8] if include_confidential else "",
-            "created_at": iso_or_empty(r[9]),
+            "id": r["id"],
+            "complaint_id": r["complaint_id"],
+            "doc_category": r["doc_category"],
+            "is_confidential": r["is_confidential"],
+            "pending_review": r["pending_review"],
+            "title": r["title"],
+            "filename": r["filename"],
+            "content_type": r["content_type"],
+            "size_bytes": r["size_bytes"],
+            "uploaded_by": r["uploaded_by"] if include_confidential else "",
+            "created_at": iso_or_empty(r["created_at"]),
         }
         for r in rows
     ]
@@ -149,7 +149,7 @@ def fetch_activity(
 ) -> list[dict]:
     sql_q = """
         SELECT id, complaint_id, action, actor_username, is_internal, note, created_at,
-               EXISTS (SELECT 1 FROM users u WHERE u.username = actor_username AND u.role IN ('applicant', 'read_only'))
+               EXISTS (SELECT 1 FROM users u WHERE u.username = actor_username AND u.role IN ('applicant', 'read_only')) AS actor_is_public
         FROM complaint_activity_log
         WHERE complaint_id = %s
     """
@@ -159,15 +159,15 @@ def fetch_activity(
     rows = conn.execute(sql_q, (complaint_id,)).fetchall()
     return [
         {
-            "id": r[0],
-            "complaint_id": r[1],
-            "action": r[2],
+            "id": r["id"],
+            "complaint_id": r["complaint_id"],
+            "action": r["action"],
             "actor_username": _mask_activity_actor(
-                r[2], r[3] or "", include_internal, include_complainant_private, complainant_username, len(r) > 7 and bool(r[7])
+                r["action"], r["actor_username"] or "", include_internal, include_complainant_private, complainant_username, bool(r["actor_is_public"])
             ),
-            "is_internal": r[4],
-            "note": _activity_note(r[2], r[5], include_internal, include_complainant_private),
-            "created_at": iso_or_empty(r[6]),
+            "is_internal": r["is_internal"],
+            "note": _activity_note(r["action"], r["note"], include_internal, include_complainant_private),
+            "created_at": iso_or_empty(r["created_at"]),
         }
         for r in rows
     ]
@@ -192,13 +192,13 @@ def fetch_messages(
     rows = conn.execute(sql_q, (complaint_id,)).fetchall()
     return [
         {
-            "id": r[0],
-            "complaint_id": r[1],
-            "sender_username": _mask_message_sender(r[2] or "", r[3] or "", include_sender, include_complainant_private, complainant_username),
-            "sender_role": r[3],
-            "is_internal": bool(r[4]),
-            "body": r[5],
-            "created_at": iso_or_empty(r[6]),
+            "id": r["id"],
+            "complaint_id": r["complaint_id"],
+            "sender_username": _mask_message_sender(r["sender_username"] or "", r["sender_role"] or "", include_sender, include_complainant_private, complainant_username),
+            "sender_role": r["sender_role"],
+            "is_internal": bool(r["is_internal"]),
+            "body": r["body"],
+            "created_at": iso_or_empty(r["created_at"]),
         }
         for r in rows
     ]
@@ -222,18 +222,18 @@ def batch_fetch_docs(
     sql_q += " ORDER BY id ASC"
     out: dict[int, list[dict]] = {}
     for r in conn.execute(sql_q, (complaint_ids,)).fetchall():
-        out.setdefault(r[1], []).append({
-            "id": r[0],
-            "complaint_id": r[1],
-            "doc_category": r[2],
-            "is_confidential": r[3],
-            "pending_review": r[10],
-            "title": r[4],
-            "filename": r[5],
-            "content_type": r[6],
-            "size_bytes": r[7],
-            "uploaded_by": r[8] if include_confidential else "",
-            "created_at": iso_or_empty(r[9]),
+        out.setdefault(r["complaint_id"], []).append({
+            "id": r["id"],
+            "complaint_id": r["complaint_id"],
+            "doc_category": r["doc_category"],
+            "is_confidential": r["is_confidential"],
+            "pending_review": r["pending_review"],
+            "title": r["title"],
+            "filename": r["filename"],
+            "content_type": r["content_type"],
+            "size_bytes": r["size_bytes"],
+            "uploaded_by": r["uploaded_by"] if include_confidential else "",
+            "created_at": iso_or_empty(r["created_at"]),
         })
     return out
 
@@ -249,7 +249,7 @@ def batch_fetch_activity(
         return {}
     sql_q = """
         SELECT id, complaint_id, action, actor_username, is_internal, note, created_at,
-               EXISTS (SELECT 1 FROM users u WHERE u.username = actor_username AND u.role IN ('applicant', 'read_only'))
+               EXISTS (SELECT 1 FROM users u WHERE u.username = actor_username AND u.role IN ('applicant', 'read_only')) AS actor_is_public
         FROM complaint_activity_log
         WHERE complaint_id = ANY(%s)
     """
@@ -259,16 +259,16 @@ def batch_fetch_activity(
     cnames = complainant_usernames or {}
     out: dict[int, list[dict]] = {}
     for r in conn.execute(sql_q, (complaint_ids,)).fetchall():
-        out.setdefault(r[1], []).append({
-            "id": r[0],
-            "complaint_id": r[1],
-            "action": r[2],
+        out.setdefault(r["complaint_id"], []).append({
+            "id": r["id"],
+            "complaint_id": r["complaint_id"],
+            "action": r["action"],
             "actor_username": _mask_activity_actor(
-                r[2], r[3] or "", include_internal, include_complainant_private, cnames.get(r[1], ""), len(r) > 7 and bool(r[7])
+                r["action"], r["actor_username"] or "", include_internal, include_complainant_private, cnames.get(r["complaint_id"], ""), bool(r["actor_is_public"])
             ),
-            "is_internal": r[4],
-            "note": _activity_note(r[2], r[5], include_internal, include_complainant_private),
-            "created_at": iso_or_empty(r[6]),
+            "is_internal": r["is_internal"],
+            "note": _activity_note(r["action"], r["note"], include_internal, include_complainant_private),
+            "created_at": iso_or_empty(r["created_at"]),
         })
     return out
 
@@ -294,16 +294,16 @@ def batch_fetch_messages(
     cnames = complainant_usernames or {}
     out: dict[int, list[dict]] = {}
     for r in conn.execute(sql_q, (complaint_ids,)).fetchall():
-        out.setdefault(r[1], []).append({
-            "id": r[0],
-            "complaint_id": r[1],
+        out.setdefault(r["complaint_id"], []).append({
+            "id": r["id"],
+            "complaint_id": r["complaint_id"],
             "sender_username": _mask_message_sender(
-                r[2] or "", r[3] or "", include_sender, include_complainant_private, cnames.get(r[1], "")
+                r["sender_username"] or "", r["sender_role"] or "", include_sender, include_complainant_private, cnames.get(r["complaint_id"], "")
             ),
-            "sender_role": r[3],
-            "is_internal": bool(r[4]),
-            "body": r[5],
-            "created_at": iso_or_empty(r[6]),
+            "sender_role": r["sender_role"],
+            "is_internal": bool(r["is_internal"]),
+            "body": r["body"],
+            "created_at": iso_or_empty(r["created_at"]),
         })
     return out
 
@@ -318,14 +318,14 @@ def batch_fetch_reinspections(conn, complaint_ids: list[int]) -> dict[int, list[
     ).fetchall()
     out: dict[int, list[dict]] = {}
     for r in rows:
-        out.setdefault(r[1], []).append({
-            "id": r[0],
-            "complaint_id": r[1],
-            "inspect_date": r[2],
-            "inspector": r[3],
-            "outcome": r[4],
-            "notes": r[5],
-            "created_at": iso_or_empty(r[6]),
+        out.setdefault(r["complaint_id"], []).append({
+            "id": r["id"],
+            "complaint_id": r["complaint_id"],
+            "inspect_date": r["inspect_date"],
+            "inspector": r["inspector"],
+            "outcome": r["outcome"],
+            "notes": r["notes"],
+            "created_at": iso_or_empty(r["created_at"]),
         })
     return out
 
@@ -337,19 +337,19 @@ def batch_fetch_linked_code_sections(conn, section_ids: list[int]) -> dict[int, 
     try:
         with conn.transaction():
             rows = conn.execute(
-                "SELECT s.id, s.section_number, s.title, s.summary, c.code_prefix, c.title "
+                "SELECT s.id, s.section_number, s.title, s.summary, c.code_prefix, c.title AS chapter_title "
                 "FROM code_sections s LEFT JOIN code_chapters c ON c.id = s.chapter_id "
                 "WHERE s.id = ANY(%s)",
                 (clean_ids,),
             ).fetchall()
         return {
-            r[0]: {
-                "id": r[0],
-                "section_number": r[1] or "",
-                "title": r[2] or "",
-                "summary": r[3] or "",
-                "chapter_number": r[4] or "",
-                "chapter_title": r[5] or "",
+            r["id"]: {
+                "id": r["id"],
+                "section_number": r["section_number"] or "",
+                "title": r["title"] or "",
+                "summary": r["summary"] or "",
+                "chapter_number": r["code_prefix"] or "",
+                "chapter_title": r["chapter_title"] or "",
             }
             for r in rows
         }
@@ -366,13 +366,13 @@ def _fetch_reinspections(conn, complaint_id: int) -> list[dict]:
     ).fetchall()
     return [
         {
-            "id": r[0],
-            "complaint_id": r[1],
-            "inspect_date": r[2],
-            "inspector": r[3],
-            "outcome": r[4],
-            "notes": r[5],
-            "created_at": iso_or_empty(r[6]),
+            "id": r["id"],
+            "complaint_id": r["complaint_id"],
+            "inspect_date": r["inspect_date"],
+            "inspector": r["inspector"],
+            "outcome": r["outcome"],
+            "notes": r["notes"],
+            "created_at": iso_or_empty(r["created_at"]),
         }
         for r in rows
     ]
@@ -384,7 +384,7 @@ def fetch_linked_code_section(conn, code_section_id: int | None) -> dict | None:
     try:
         with conn.transaction():
             row = conn.execute(
-                "SELECT s.id, s.section_number, s.title, s.summary, c.code_prefix, c.title "
+                "SELECT s.id, s.section_number, s.title, s.summary, c.code_prefix, c.title AS chapter_title "
                 "FROM code_sections s LEFT JOIN code_chapters c ON c.id = s.chapter_id "
                 "WHERE s.id = %s",
                 (code_section_id,),
@@ -395,12 +395,12 @@ def fetch_linked_code_section(conn, code_section_id: int | None) -> dict | None:
     if not row:
         return None
     return {
-        "id": row[0],
-        "section_number": row[1],
-        "title": row[2],
-        "summary": row[3] or "",
-        "chapter_number": row[4],
-        "chapter_title": row[5],
+        "id": row["id"],
+        "section_number": row["section_number"],
+        "title": row["title"],
+        "summary": row["summary"] or "",
+        "chapter_number": row["code_prefix"],
+        "chapter_title": row["chapter_title"],
     }
 
 
@@ -431,35 +431,35 @@ def serialize_public(
     Complainant identity, contact info, and internal staff notes are strictly omitted.
     """
     return {
-        "id": row[0],
-        "complaint_number": row[1],
-        "intake_channel": row[2],
-        "is_anonymous": row[3],
-        "is_real_property_complaint": row[4],
-        "subject_property_address": row[11],
-        "subject_person_name": row[12],
-        "ordinance_section": row[13],
-        "conduct_description": row[14],
-        "date_observed": row[15],
-        "status": row[16],
-        "assisting_agency": row[18],
-        "investigation_report": row[19],
-        "nov_issued_at": iso_or_empty(row[21]),
-        "nov_issuing_official": row[22],
-        "nov_violation_datetime": row[23],
-        "nov_required_action": row[24],
-        "nov_compliance_deadline": row[25],
-        "hearing_requested_at": iso_or_empty(row[26]),
-        "council_meeting_date": row[27],
-        "final_resolution": row[28],
-        "resolved_at": iso_or_empty(row[29]),
-        "created_at": iso_or_empty(row[30]),
-        "updated_at": iso_or_empty(row[31]),
-        "code_section_id": row[32] if len(row) > 32 else None,
-        "enforcement_stage": (row[33] or "intake") if len(row) > 33 else "intake",
-        "reinspection_date": (row[34] or "") if len(row) > 34 else "",
-        "citation_amount": (row[35] or "") if len(row) > 35 else "",
-        "citation_issued_at": iso_or_empty(row[36]) if len(row) > 36 else "",
+        "id": row["id"],
+        "complaint_number": row["complaint_number"],
+        "intake_channel": row["intake_channel"],
+        "is_anonymous": row["is_anonymous"],
+        "is_real_property_complaint": row["is_real_property_complaint"],
+        "subject_property_address": row["subject_property_address"],
+        "subject_person_name": row["subject_person_name"],
+        "ordinance_section": row["ordinance_section"],
+        "conduct_description": row["conduct_description"],
+        "date_observed": row["date_observed"],
+        "status": row["status"],
+        "assisting_agency": row["assisting_agency"],
+        "investigation_report": row["investigation_report"],
+        "nov_issued_at": iso_or_empty(row["nov_issued_at"]),
+        "nov_issuing_official": row["nov_issuing_official"],
+        "nov_violation_datetime": row["nov_violation_datetime"],
+        "nov_required_action": row["nov_required_action"],
+        "nov_compliance_deadline": row["nov_compliance_deadline"],
+        "hearing_requested_at": iso_or_empty(row["hearing_requested_at"]),
+        "council_meeting_date": row["council_meeting_date"],
+        "final_resolution": row["final_resolution"],
+        "resolved_at": iso_or_empty(row["resolved_at"]),
+        "created_at": iso_or_empty(row["created_at"]),
+        "updated_at": iso_or_empty(row["updated_at"]),
+        "code_section_id": row["code_section_id"],
+        "enforcement_stage": row["enforcement_stage"] or "intake",
+        "reinspection_date": row["reinspection_date"] or "",
+        "citation_amount": row["citation_amount"] or "",
+        "citation_issued_at": iso_or_empty(row["citation_issued_at"]),
         "linked_code_section": linked_code_section,
         "reinspections": reinspections if reinspections is not None else [],
         "documents": docs if docs is not None else [],
@@ -491,14 +491,14 @@ def serialize_private(
     )
     base.update(
         {
-            "complainant_user_id": row[5] if include_complainant_private else None,
-            "complainant_username": row[6] if include_complainant_private else "",
-            "complainant_name": row[7] if include_complainant_private else "",
-            "complainant_email": row[8] if include_complainant_private else "",
-            "complainant_phone": row[9] if include_complainant_private else "",
-            "complainant_address": row[10] if include_complainant_private else "",
-            "assigned_to": row[17],
-            "internal_notes": row[20] if include_internal else "",
+            "complainant_user_id": row["complainant_user_id"] if include_complainant_private else None,
+            "complainant_username": row["complainant_username"] if include_complainant_private else "",
+            "complainant_name": row["complainant_name"] if include_complainant_private else "",
+            "complainant_email": row["complainant_email"] if include_complainant_private else "",
+            "complainant_phone": row["complainant_phone"] if include_complainant_private else "",
+            "complainant_address": row["complainant_address"] if include_complainant_private else "",
+            "assigned_to": row["assigned_to"],
+            "internal_notes": row["internal_notes"] if include_internal else "",
             "can_view_private": include_complainant_private,
         }
     )
@@ -514,7 +514,7 @@ def load_staff_case(conn, complaint_id: int, can_view_private: bool, row=None) -
         ).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Complaint not found")
-    visibility = {"include_complainant_private": can_view_private, "complainant_username": row[6] or ""}
+    visibility = {"include_complainant_private": can_view_private, "complainant_username": row["complainant_username"] or ""}
     out = serialize_private(
         row,
         docs=fetch_docs(conn, complaint_id, include_confidential=can_view_private, include_pending=True),
@@ -523,7 +523,7 @@ def load_staff_case(conn, complaint_id: int, can_view_private: bool, row=None) -
         include_internal=True,
         include_complainant_private=can_view_private,
         reinspections=_fetch_reinspections(conn, complaint_id),
-        linked_code_section=fetch_linked_code_section(conn, row[32]),
+        linked_code_section=fetch_linked_code_section(conn, row["code_section_id"]),
     )
     out["restricted_document_count"] = restricted_doc_counts(conn, [complaint_id], can_view_private).get(complaint_id, 0)
     return out
@@ -680,7 +680,7 @@ def create_complaint_row(
                 upload_token_hash,
             ),
         ).fetchone()
-        cid = inserted[0]
+        cid = inserted["id"]
         cnum = f"CMP-{year}-{cid:04d}-{secrets.token_hex(4).upper()}"
         row = conn.execute(
             sql.SQL("UPDATE complaints SET complaint_number = %s WHERE id = %s RETURNING {}").format(

@@ -78,22 +78,22 @@ def list_inspection_queue(
         rows = cut_page(response, rows, limit, offset)
     return [
         {
-            "id": r[0],
-            "permit_id": r[1],
-            "permit_number": r[2],
-            "property_address": r[3],
-            "permit_type_name": r[4],
-            "inspection_type": r[5],
-            "scheduled_date": r[6],
-            "requested_window": r[7] or "",
-            "inspector": r[8],
-            "result": r[9],
-            "notes": r[10],
-            "checklist": r[11] if isinstance(r[11], list) else [],
-            "signature_data": r[12] or "",
-            "signed_by": r[13] or "",
-            "completed_at": r[14].isoformat() if r[14] else None,
-            "created_at": r[15].isoformat() if r[15] else None,
+            "id": r["id"],
+            "permit_id": r["permit_id"],
+            "permit_number": r["permit_number"],
+            "property_address": r["property_address"],
+            "permit_type_name": r["permit_type_name"],
+            "inspection_type": r["inspection_type"],
+            "scheduled_date": r["scheduled_date"],
+            "requested_window": r["requested_window"] or "",
+            "inspector": r["inspector"],
+            "result": r["result"],
+            "notes": r["notes"],
+            "checklist": r["checklist"] if isinstance(r["checklist"], list) else [],
+            "signature_data": r["signature_data"] or "",
+            "signed_by": r["signed_by"] or "",
+            "completed_at": r["completed_at"].isoformat() if r["completed_at"] else None,
+            "created_at": r["created_at"].isoformat() if r["created_at"] else None,
         }
         for r in rows
     ]
@@ -240,28 +240,28 @@ def update_inspection(
         conn.execute(
             "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
             "VALUES (%s, 'Inspection Updated', %s, %s)",
-            (permit_id, user["username"], f"{row[0]} -> {row[1]}"),
+            (permit_id, user["username"], f"{row['inspection_type']} -> {row['result']}"),
         )
-        record_audit(user["username"], "permits.inspection_updated", "permits", str(permit_id), f"{row[0]} -> {row[1]}", conn=conn)
-        if row[1] == "passed":
+        record_audit(user["username"], "permits.inspection_updated", "permits", str(permit_id), f"{row['inspection_type']} -> {row['result']}", conn=conn)
+        if row["result"] == "passed":
             maybe_trigger_as_built_pending(conn, permit_id)
         updated = get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
         notify_permit_staff(
             "permits_activity",
             updated,
-            f"Inspection Updated ({row[1].title()})",
-            f"Type: {row[0]} -> {row[1]}",
+            f"Inspection Updated ({row['result'].title()})",
+            f"Type: {row['inspection_type']} -> {row['result']}",
             user["username"],
             request=request,
             conn=conn,
         )
         # Checklist ticks and notes are saved many times per visit; email only when the outcome or time changes.
-        if applicant_email and before and tuple(before) != tuple(row[1:4]):
+        if applicant_email and before and any(before[k] != row[k] for k in ("result", "scheduled_date", "requested_window")):
             send_direct_email(
                 [applicant_email],
-                f"[DocketHall] Inspection Updated ({row[1].title()}) — Permit {permit['permit_number']}",
-                f"Inspection '{row[0]}' for permit {permit['permit_number']} ({permit['property_address']}) is now marked '{row[1]}'"
-                + (f" for {row[2]}" + (f" ({row[3]})" if row[3] else "") if row[1] == "scheduled" and row[2] else "")
+                f"[DocketHall] Inspection Updated ({row['result'].title()}) — Permit {permit['permit_number']}",
+                f"Inspection '{row['inspection_type']}' for permit {permit['permit_number']} ({permit['property_address']}) is now marked '{row['result']}'"
+                + (f" for {row['scheduled_date']}" + (f" ({row['requested_window']})" if row["requested_window"] else "") if row["result"] == "scheduled" and row["scheduled_date"] else "")
                 + ".",
                 link_path="/app#my-permits",
                 request=request,
@@ -290,7 +290,7 @@ def delete_inspection(
                 "permits.inspection_deleted",
                 "permit_inspections",
                 insp_id,
-                f"Deleted inspection '{row[0]}' from permit #{permit_id}",
+                f"Deleted inspection '{row['inspection_type']}' from permit #{permit_id}",
                 conn=conn,
             )
         updated = get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
@@ -299,7 +299,7 @@ def delete_inspection(
                 "permits_activity",
                 updated,
                 "Inspection Removed",
-                f"Type: {row[0]}",
+                f"Type: {row['inspection_type']}",
                 user["username"],
                 request=request,
                 conn=conn,

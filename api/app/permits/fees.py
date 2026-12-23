@@ -112,8 +112,7 @@ def has_payable_fee(permit: dict) -> bool:
 def compute_permit_ledger_cents(entries) -> dict[str, int]:  # noqa: C901
     """Compute permit fee, adjustment, waiver, payment, refund, and escrow totals in integer cents.
 
-    Accepts either dicts (keys: entry_type, amount_cents, status) or 3-tuples
-    (entry_type, amount_cents, status).
+    Each entry is a dict or a database row with entry_type, amount_cents and status.
     """
     fees = 0
     adjustments = 0
@@ -124,14 +123,9 @@ def compute_permit_ledger_cents(entries) -> dict[str, int]:  # noqa: C901
     escrow_dep = 0
     escrow_ref = 0
     for item in entries:
-        if isinstance(item, dict):
-            etype = item.get("entry_type") or ""
-            amt = int(item.get("amount_cents") or 0)
-            st = item.get("status") or ""
-        else:
-            etype = item[0] or ""
-            amt = int(item[1] or 0)
-            st = item[2] or ""
+        etype = item["entry_type"] or ""
+        amt = int(item["amount_cents"] or 0)
+        st = item["status"] or ""
         if etype == "fee":
             fees += amt
             if st == "waived":
@@ -201,24 +195,24 @@ def ensure_quoted_fee_entry(conn, permit_id: int, recorded_by: str) -> bool:
     """
     row = conn.execute(
         "SELECT fee_amount, payment_status, "
-        "EXISTS (SELECT 1 FROM permit_fee_entries e WHERE e.permit_id = permits.id AND e.entry_type = 'fee'), "
-        "EXISTS (SELECT 1 FROM permit_fee_entries e WHERE e.permit_id = permits.id AND e.entry_type = 'payment') "
+        "EXISTS (SELECT 1 FROM permit_fee_entries e WHERE e.permit_id = permits.id AND e.entry_type = 'fee') AS has_fee_entry, "
+        "EXISTS (SELECT 1 FROM permit_fee_entries e WHERE e.permit_id = permits.id AND e.entry_type = 'payment') AS has_payment_entry "
         "FROM permits WHERE id = %s",
         (permit_id,),
     ).fetchone()
-    if not row or row[2]:
+    if not row or row["has_fee_entry"]:
         return False
-    cents = parse_fee_cents(row[0] or "")
+    cents = parse_fee_cents(row["fee_amount"] or "")
     if cents <= 0:
         return False
-    status = row[1] if row[1] in ("paid", "waived") else "unpaid"
+    status = row["payment_status"] if row["payment_status"] in ("paid", "waived") else "unpaid"
     conn.execute(
         "INSERT INTO permit_fee_entries "
         "(permit_id, entry_type, category, description, amount_cents, status, recorded_by, paid_at) "
         "VALUES (%s, 'fee', 'base_permit', %s, %s, %s, %s, CASE WHEN %s = 'paid' THEN now() ELSE NULL END)",
         (permit_id, QUOTED_FEE_DESCRIPTION, cents, status, recorded_by, status),
     )
-    if status == "paid" and not row[3]:
+    if status == "paid" and not row["has_payment_entry"]:
         conn.execute(
             "INSERT INTO permit_fee_entries "
             "(permit_id, entry_type, category, description, amount_cents, status, recorded_by, paid_at) "
@@ -238,16 +232,16 @@ def override_assessed_fee(conn, permit_id: int, status: str, new_fee: str, usern
         "SELECT entry_type, amount_cents, status, category FROM permit_fee_entries WHERE permit_id = %s",
         (permit_id,),
     ).fetchall()
-    if not any(r[0] == "fee" for r in rows):
+    if not any(r["entry_type"] == "fee" for r in rows):
         return False
     target = parse_fee_cents(new_fee)
-    assessed = compute_permit_ledger_cents([r[:3] for r in rows])["fees_assessed_cents"]
+    assessed = compute_permit_ledger_cents(rows)["fees_assessed_cents"]
     if target == assessed:
         return True
     if (status or "").strip().lower() in ("denied", "withdrawn", "expired", "closed"):
         raise HTTPException(status_code=409, detail="Cannot change the fee on a closed, denied, withdrawn, or expired permit")
     # The state surcharge and plan check fees are reported separately, so the city's share cannot go below zero.
-    fixed = sum(int(r[1] or 0) for r in rows if r[0] == "fee" and r[3] in ("state_surcharge", "plan_check"))
+    fixed = sum(int(r["amount_cents"] or 0) for r in rows if r["entry_type"] == "fee" and r["category"] in ("state_surcharge", "plan_check"))
     if target <= 0 or target < fixed:
         least = f" of at least ${fixed / 100:,.2f}" if fixed else ""
         raise HTTPException(

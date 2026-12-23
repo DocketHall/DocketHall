@@ -33,6 +33,7 @@ from ..auth.roles import has_permission
 from ..auth.config import is_demo_mode, require_not_demo_mode
 from ..auth.sessions import require_permission
 from ..db import pool
+from ..rows import Row
 from ..mail import send_direct_email, send_notification_email
 from ..registry import is_feature_enabled, is_module_enabled
 from .models import (
@@ -65,10 +66,10 @@ _COMP_COLS = (
 
 
 def _row_to_comp_program(r, today: date) -> dict:
-    next_d = r[11]
+    next_d = r["next_inspection_date"]
     days_until = (next_d - today).days if next_d else None
-    if r[15] != "active":
-        due_status = r[15]
+    if r["status"] != "active":
+        due_status = r["status"]
     elif days_until is None:
         due_status = "unscheduled"
     elif days_until < 0:
@@ -78,27 +79,27 @@ def _row_to_comp_program(r, today: date) -> dict:
     else:
         due_status = "ok"
     return {
-        "id": r[0],
-        "program_type": r[1],
-        "property_address": r[2],
-        "parcel_id": r[3],
-        "unit_count": r[4],
-        "owner_name": r[5],
-        "local_agent_name": r[6],
-        "local_agent_phone": r[7],
-        "local_agent_email": r[8],
-        "cycle_months": r[9],
-        "last_inspected_date": r[10].isoformat() if r[10] else "",
+        "id": r["id"],
+        "program_type": r["program_type"],
+        "property_address": r["property_address"],
+        "parcel_id": r["parcel_id"],
+        "unit_count": r["unit_count"],
+        "owner_name": r["owner_name"],
+        "local_agent_name": r["local_agent_name"],
+        "local_agent_phone": r["local_agent_phone"],
+        "local_agent_email": r["local_agent_email"],
+        "cycle_months": r["cycle_months"],
+        "last_inspected_date": r["last_inspected_date"].isoformat() if r["last_inspected_date"] else "",
         "next_inspection_date": next_d.isoformat() if next_d else "",
-        "last_result": r[12],
-        "inspector": r[13],
-        "certificate_number": r[14],
-        "status": r[15],
-        "notes": r[16],
+        "last_result": r["last_result"],
+        "inspector": r["inspector"],
+        "certificate_number": r["certificate_number"],
+        "status": r["status"],
+        "notes": r["notes"],
         "due_status": due_status,
         "days_until_due": days_until,
-        "created_at": r[17].isoformat() if r[17] else None,
-        "updated_at": r[18].isoformat() if r[18] else None,
+        "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+        "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
     }
 
 
@@ -168,7 +169,7 @@ def create_compliance_program(body: ComplianceProgramIn, user: dict = Depends(re
                 body.notes.strip(),
             ),
         ).fetchone()
-    record_audit(user["username"], "permits.compliance_create", "recurring_compliance_programs", str(row[0]), f"{body.program_type}: {addr}")
+    record_audit(user["username"], "permits.compliance_create", "recurring_compliance_programs", str(row["id"]), f"{body.program_type}: {addr}")
     return _row_to_comp_program(row, city_today())
 
 
@@ -189,8 +190,8 @@ def update_compliance_program(
         ).fetchone()
         if not cur:
             raise HTTPException(status_code=404, detail="Compliance program not found")
-        last_d = parse_optional_date(body.last_inspected_date, "Last inspected date must be YYYY-MM-DD") if body.last_inspected_date is not None else cur[10]
-        next_d = parse_optional_date(body.next_inspection_date, "Next inspection date must be YYYY-MM-DD") if body.next_inspection_date is not None else cur[11]
+        last_d = parse_optional_date(body.last_inspected_date, "Last inspected date must be YYYY-MM-DD") if body.last_inspected_date is not None else cur["last_inspected_date"]
+        next_d = parse_optional_date(body.next_inspection_date, "Next inspection date must be YYYY-MM-DD") if body.next_inspection_date is not None else cur["next_inspection_date"]
         row = conn.execute(
             "UPDATE recurring_compliance_programs SET "
             "program_type = COALESCE(%s, program_type), "
@@ -253,11 +254,11 @@ def record_compliance_inspection(
         ).fetchone()
         if not cur:
             raise HTTPException(status_code=404, detail="Compliance program not found")
-        cycle_months = cur[9] or 12
+        cycle_months = cur["cycle_months"] or 12
         next_d = add_months(insp_d, max(1, cycle_months)) if res == "passed" else (insp_d + timedelta(days=30))
-        next_status = "active" if res == "passed" else ("non_compliant" if res == "failed" else cur[15])
-        cert_no = cur[14] or (f"CMP-{insp_d.year}-{prog_id:04d}" if res == "passed" else "")
-        notes_val = body.notes.strip() if body.notes.strip() else cur[16]
+        next_status = "active" if res == "passed" else ("non_compliant" if res == "failed" else cur["status"])
+        cert_no = cur["certificate_number"] or (f"CMP-{insp_d.year}-{prog_id:04d}" if res == "passed" else "")
+        notes_val = body.notes.strip() if body.notes.strip() else cur["notes"]
         row = conn.execute(
             "UPDATE recurring_compliance_programs SET "
             "last_inspected_date = %s, next_inspection_date = %s, last_result = %s, "
@@ -348,7 +349,7 @@ def delete_compliance_program(prog_id: int, user: dict = Depends(require_permiss
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Compliance program not found")
-    record_audit(user["username"], "permits.compliance_delete", "recurring_compliance_programs", str(prog_id), f"Deleted compliance program #{prog_id}: {row[1]}")
+    record_audit(user["username"], "permits.compliance_delete", "recurring_compliance_programs", str(prog_id), f"Deleted compliance program #{prog_id}: {row['property_address']}")
     return {"deleted": True, "id": prog_id}
 
 
@@ -393,8 +394,8 @@ def get_property_profile(  # noqa: C901
                 (_address_match_pattern(addr), addr),
             ).fetchone()
 
-        eff_pid = pid or (parcel_row[1] if parcel_row else "")
-        eff_addr = addr or (parcel_row[2] if parcel_row else "")
+        eff_pid = pid or (parcel_row["parcel_id"] if parcel_row else "")
+        eff_addr = addr or (parcel_row["address"] if parcel_row else "")
         eff_addr_re = _address_match_pattern(eff_addr) if eff_addr.strip() else ""
 
         p_clauses = []
@@ -414,7 +415,7 @@ def get_property_profile(  # noqa: C901
             p_params,
         ).fetchall() if p_clauses else []
 
-        permit_ids = [r[0] for r in permits_rows]
+        permit_ids = [r["id"] for r in permits_rows]
         insp_rows = conn.execute(
             "SELECT i.id, i.permit_id, p.permit_number, i.inspection_type, i.scheduled_date, "
             "       i.inspector, i.result, i.notes, i.completed_at "
@@ -450,17 +451,17 @@ def get_property_profile(  # noqa: C901
                 ).fetchall()
                 for cr in ce_rows:
                     code_cases.append({
-                        "id": cr[0],
-                        "complaint_number": cr[1],
-                        "subject_property_address": cr[2],
-                        "ordinance_section": cr[3],
-                        "status": cr[4],
-                        "enforcement_stage": cr[5] or "intake",
-                        "nov_compliance_deadline": cr[6] or "",
-                        "reinspection_date": cr[7] or "",
-                        "citation_amount": cr[8] or "",
-                        "conduct_description": cr[9] or "",
-                        "created_at": cr[10].isoformat() if cr[10] else None,
+                        "id": cr["id"],
+                        "complaint_number": cr["complaint_number"],
+                        "subject_property_address": cr["subject_property_address"],
+                        "ordinance_section": cr["ordinance_section"],
+                        "status": cr["status"],
+                        "enforcement_stage": cr["enforcement_stage"] or "intake",
+                        "nov_compliance_deadline": cr["nov_compliance_deadline"] or "",
+                        "reinspection_date": cr["reinspection_date"] or "",
+                        "citation_amount": cr["citation_amount"] or "",
+                        "conduct_description": cr["conduct_description"] or "",
+                        "created_at": cr["created_at"].isoformat() if cr["created_at"] else None,
                     })
             except Exception:
                 logger.warning("Could not read related complaints", exc_info=True)
@@ -474,39 +475,39 @@ def get_property_profile(  # noqa: C901
                 "LEFT JOIN permits p ON p.id = ps.permit_id "
                 "WHERE ps.property_id = %s "
                 f"ORDER BY COALESCE(ps.survey_date, (ps.created_at AT TIME ZONE {CITY_TIMEZONE_SQL})::date) DESC, ps.id DESC",
-                (parcel_row[0],),
+                (parcel_row["id"],),
             ).fetchall()
             for sr in s_rows:
                 surveys_list.append({
-                    "id": sr[0],
-                    "property_id": sr[1],
-                    "permit_id": sr[2],
-                    "permit_number": sr[3] or "",
-                    "survey_type": sr[4] or "other",
-                    "survey_date": sr[5].isoformat() if sr[5] else None,
-                    "surveyor_name": sr[6] or "",
-                    "filename": sr[7] or "",
-                    "notes": sr[8] or "",
-                    "uploaded_by": sr[9] or "",
-                    "created_at": sr[10].isoformat() if sr[10] else None,
+                    "id": sr["id"],
+                    "property_id": sr["property_id"],
+                    "permit_id": sr["permit_id"],
+                    "permit_number": sr["permit_number"] or "",
+                    "survey_type": sr["survey_type"] or "other",
+                    "survey_date": sr["survey_date"].isoformat() if sr["survey_date"] else None,
+                    "surveyor_name": sr["surveyor_name"] or "",
+                    "filename": sr["filename"] or "",
+                    "notes": sr["notes"] or "",
+                    "uploaded_by": sr["uploaded_by"] or "",
+                    "created_at": sr["created_at"].isoformat() if sr["created_at"] else None,
                 })
 
     return {
         "parcel": (
             {
-                "id": parcel_row[0],
-                "parcel_id": parcel_row[1],
-                "address": parcel_row[2],
-                "building_name": parcel_row[3],
-                "suite_name": parcel_row[4],
-                "owner_name": parcel_row[5],
-                "lot": parcel_row[6],
-                "block": parcel_row[7],
-                "section": parcel_row[8],
-                "notes": parcel_row[9],
-                "zoning_district": parcel_row[10] or "",
-                "latitude": parcel_row[11],
-                "longitude": parcel_row[12],
+                "id": parcel_row["id"],
+                "parcel_id": parcel_row["parcel_id"],
+                "address": parcel_row["address"],
+                "building_name": parcel_row["building_name"],
+                "suite_name": parcel_row["suite_name"],
+                "owner_name": parcel_row["owner_name"],
+                "lot": parcel_row["lot"],
+                "block": parcel_row["block"],
+                "section": parcel_row["section"],
+                "notes": parcel_row["notes"],
+                "zoning_district": parcel_row["zoning_district"] or "",
+                "latitude": parcel_row["latitude"],
+                "longitude": parcel_row["longitude"],
             }
             if parcel_row
             else {
@@ -527,36 +528,36 @@ def get_property_profile(  # noqa: C901
         ),
         "permits": [
             {
-                "id": r[0],
-                "permit_number": r[1],
-                "permit_type_name": r[2],
-                "permit_use_name": r[3],
-                "status": r[4],
-                "applicant_name": r[5],
-                "contractor_name": r[6],
-                "contractor_license": r[7],
-                "property_address": r[8],
-                "parcel_id": r[9],
-                "estimated_value": r[10],
-                "fee_amount": r[11],
-                "payment_status": r[12],
-                "created_at": r[13].isoformat() if r[13] else None,
-                "issued_at": r[14].isoformat() if r[14] else None,
+                "id": r["id"],
+                "permit_number": r["permit_number"],
+                "permit_type_name": r["permit_type_name"],
+                "permit_use_name": r["permit_use_name"],
+                "status": r["status"],
+                "applicant_name": r["applicant_name"],
+                "contractor_name": r["contractor_name"],
+                "contractor_license": r["contractor_license"],
+                "property_address": r["property_address"],
+                "parcel_id": r["parcel_id"],
+                "estimated_value": r["estimated_value"],
+                "fee_amount": r["fee_amount"],
+                "payment_status": r["payment_status"],
+                "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+                "issued_at": r["issued_at"].isoformat() if r["issued_at"] else None,
             }
             for r in permits_rows
         ],
         "surveys": surveys_list,
         "inspections": [
             {
-                "id": r[0],
-                "permit_id": r[1],
-                "permit_number": r[2],
-                "inspection_type": r[3],
-                "scheduled_date": r[4],
-                "inspector": r[5],
-                "result": r[6],
-                "notes": r[7],
-                "completed_at": r[8].isoformat() if r[8] else None,
+                "id": r["id"],
+                "permit_id": r["permit_id"],
+                "permit_number": r["permit_number"],
+                "inspection_type": r["inspection_type"],
+                "scheduled_date": r["scheduled_date"],
+                "inspector": r["inspector"],
+                "result": r["result"],
+                "notes": r["notes"],
+                "completed_at": r["completed_at"].isoformat() if r["completed_at"] else None,
             }
             for r in insp_rows
         ],
@@ -678,38 +679,38 @@ def build_operational_report(conn, *, include_code_enforcement: bool | None = No
     tz = city_timezone(conn)
 
     for pr in p_rows:
-        st = pr[1] or "submitted"
+        st = pr["status"] or "submitted"
         by_status[st] = by_status.get(st, 0) + 1
-        pt = pr[2] or "Other"
+        pt = pr["permit_type_name"] or "Other"
         by_type[pt] = by_type.get(pt, 0) + 1
-        val = parse_estimate_dollars(pr[3])
+        val = parse_estimate_dollars(pr["estimated_value"])
         total_est_value += val
-        if pr[4]:
-            ym = pr[4].astimezone(tz).strftime("%Y-%m")
+        if pr["created_at"]:
+            ym = pr["created_at"].astimezone(tz).strftime("%Y-%m")
             bucket = by_month.setdefault(ym, {"month": ym, "count": 0, "estimated_value": 0.0})
             bucket["count"] += 1
             bucket["estimated_value"] += val
-        if pr[4] and pr[5]:
-            turnaround_days.append(max(0.0, (pr[5] - pr[4]).total_seconds() / 86400.0))
-        sc = compute_statutory_clock(pr[6] if isinstance(pr[6], dict) else {}, st, today)
+        if pr["created_at"] and pr["issued_at"]:
+            turnaround_days.append(max(0.0, (pr["issued_at"] - pr["created_at"]).total_seconds() / 86400.0))
+        sc = compute_statutory_clock(pr["planning_data"] if isinstance(pr["planning_data"], dict) else {}, st, today)
         if sc["urgency"] == "overdue":
             stat_overdue += 1
         elif sc["urgency"] == "warning":
             stat_warning += 1
 
     # Per permit, so that a waived fee is not outstanding and an overpayment does not hide another balance.
-    ledgers: dict[int, list[tuple]] = {}
-    for pid, *entry in conn.execute(
+    ledgers: dict[int, list[Row]] = {}
+    for entry in conn.execute(
         "SELECT permit_id, entry_type, amount_cents, status FROM permit_fee_entries ORDER BY id"
     ).fetchall():
-        ledgers.setdefault(pid, []).append(tuple(entry))
+        ledgers.setdefault(entry["permit_id"], []).append(entry)
     revenue: dict[str, int] = dict.fromkeys(compute_permit_ledger_cents([]), 0)
     for entries in ledgers.values():
         for key, cents in compute_permit_ledger_cents(entries).items():
             revenue[key] += cents
 
-    insp_rows = conn.execute("SELECT result, COUNT(*) FROM permit_inspections GROUP BY result").fetchall()
-    insp_by_result = {r[0]: int(r[1]) for r in insp_rows}
+    insp_rows = conn.execute("SELECT result, COUNT(*) AS n FROM permit_inspections GROUP BY result").fetchall()
+    insp_by_result = {r["result"]: int(r["n"]) for r in insp_rows}
 
     ctr_rows = conn.execute(
         sql.SQL("SELECT {} FROM contractor_licenses").format(sql.SQL(_CONTRACTOR_COLS))
@@ -732,9 +733,9 @@ def build_operational_report(conn, *, include_code_enforcement: bool | None = No
             ).fetchall()
             code_enf["total"] = len(ce_rows)
             for cr in ce_rows:
-                if cr[0] not in ("resolved", "dismissed"):
+                if cr["status"] not in ("resolved", "dismissed"):
                     code_enf["open"] += 1
-                    if (cr[1] and cr[1] < today_s) or (cr[2] and cr[2] < today_s):
+                    if (cr["nov_compliance_deadline"] and cr["nov_compliance_deadline"] < today_s) or (cr["reinspection_date"] and cr["reinspection_date"] < today_s):
                         code_enf["overdue"] += 1
         except Exception:
             logger.debug("Code enforcement summary skipped in operational report", exc_info=True)
@@ -836,30 +837,30 @@ def get_parcels_map(user: dict = Depends(require_permission("permits.manage"))):
         ).fetchall()
         p_counts: dict[str, int] = {}
         for pr in conn.execute("SELECT parcel_id, property_address FROM permits WHERE status NOT IN ('closed','denied')").fetchall():
-            if pr[0]:
-                p_counts[pr[0].lower()] = p_counts.get(pr[0].lower(), 0) + 1
-            if pr[1]:
-                p_counts[pr[1].lower()] = p_counts.get(pr[1].lower(), 0) + 1
+            if pr["parcel_id"]:
+                p_counts[pr["parcel_id"].lower()] = p_counts.get(pr["parcel_id"].lower(), 0) + 1
+            if pr["property_address"]:
+                p_counts[pr["property_address"].lower()] = p_counts.get(pr["property_address"].lower(), 0) + 1
         ce_counts: dict[str, int] = {}
         if is_module_enabled("complaints") and has_permission(user, "complaints.manage"):
             try:
                 for cr in conn.execute("SELECT subject_property_address FROM complaints WHERE status NOT IN ('resolved','dismissed')").fetchall():
-                    if cr[0]:
-                        ce_counts[cr[0].lower()] = ce_counts.get(cr[0].lower(), 0) + 1
+                    if cr["subject_property_address"]:
+                        ce_counts[cr["subject_property_address"].lower()] = ce_counts.get(cr["subject_property_address"].lower(), 0) + 1
             except Exception:
                 logger.warning("Could not count open complaints by address", exc_info=True)
     out = []
     for r in rows:
-        pid = r[1] or ""
-        addr = r[2] or ""
+        pid = r["parcel_id"] or ""
+        addr = r["address"] or ""
         out.append({
-            "id": r[0],
+            "id": r["id"],
             "parcel_id": pid,
             "address": addr,
-            "owner_name": r[3] or "",
-            "zoning_district": r[4] or "",
-            "latitude": r[5],
-            "longitude": r[6],
+            "owner_name": r["owner_name"] or "",
+            "zoning_district": r["zoning_district"] or "",
+            "latitude": r["latitude"],
+            "longitude": r["longitude"],
             "active_permits": p_counts.get(pid.lower(), 0) or p_counts.get(addr.lower(), 0),
             "open_code_cases": ce_counts.get(addr.lower(), 0),
         })
@@ -903,13 +904,13 @@ def list_link_candidates(
                 ).fetchall()
     return [
         {
-            "id": r[0],
-            "permit_number": r[1],
-            "permit_type_name": r[2],
-            "permit_use_name": r[3],
-            "property_address": r[4],
-            "project_name": r[5],
-            "status": r[6],
+            "id": r["id"],
+            "permit_number": r["permit_number"],
+            "permit_type_name": r["permit_type_name"],
+            "permit_use_name": r["permit_use_name"],
+            "property_address": r["property_address"],
+            "project_name": r["project_name"],
+            "status": r["status"],
         }
         for r in rows
     ]

@@ -42,7 +42,15 @@ def resident_permit_items(cur, uid: int, username: str, has_messages: bool) -> l
         """,
         (uid,),
     )
-    for pid, pnum, addr, ptype, status, pay_status, fee, updated_at in cur.fetchall():
+    for row in cur.fetchall():
+        pid = row["id"]
+        pnum = row["permit_number"]
+        addr = row["property_address"]
+        ptype = row["permit_type_name"]
+        status = row["status"]
+        pay_status = row["payment_status"]
+        fee = row["fee_amount"]
+        updated_at = row["updated_at"]
         label = permit_label(pnum, addr, ptype)
         ts = updated_at.isoformat() if updated_at else ""
         if status == "approved" and pay_status == "unpaid":
@@ -100,7 +108,15 @@ def resident_permit_items(cur, uid: int, username: str, has_messages: bool) -> l
             """,
             (uid, username),
         )
-        for mid, pid, pnum, addr, ptype, sender, body, created_at in cur.fetchall():
+        for row in cur.fetchall():
+            mid = row["id"]
+            pid = row["permit_id"]
+            pnum = row["permit_number"]
+            addr = row["property_address"]
+            ptype = row["permit_type_name"]
+            sender = row["sender_username"]
+            body = row["body"]
+            created_at = row["created_at"]
             items.append({
                 "key": f"permit-res-msg-{mid}",
                 "category": "permits",
@@ -140,7 +156,16 @@ def routed_step_items(cur, username: str, user_title: str) -> list[dict]:
         """,
         (username, title_pattern, title_pattern, title_pattern),
     )
-    for sid, pid, pnum, addr, ptype, step_name, dept, st, created_at in cur.fetchall():
+    for row in cur.fetchall():
+        sid = row["id"]
+        pid = row["permit_id"]
+        pnum = row["permit_number"]
+        addr = row["property_address"]
+        ptype = row["permit_type_name"]
+        step_name = row["step_name"]
+        dept = row["department"]
+        st = row["status"]
+        created_at = row["created_at"]
         dept_info = f" ({dept})" if dept else ""
         items.append({
             "key": f"permit-step-{sid}",
@@ -168,7 +193,13 @@ def submitted_permit_items(cur) -> list[dict]:
         LIMIT 20
         """
     )
-    for pid, pnum, addr, ptype, app_name, created_at in cur.fetchall():
+    for row in cur.fetchall():
+        pid = row["id"]
+        pnum = row["permit_number"]
+        addr = row["property_address"]
+        ptype = row["permit_type_name"]
+        app_name = row["applicant_name"]
+        created_at = row["created_at"]
         who = (app_name or "").strip() or "applicant"
         items.append({
             "key": f"permit-submitted-{pid}",
@@ -195,7 +226,12 @@ def as_built_items(cur) -> list[dict]:
         LIMIT 20
         """
     )
-    for pid, pnum, addr, ptype, updated_at in cur.fetchall():
+    for row in cur.fetchall():
+        pid = row["id"]
+        pnum = row["permit_number"]
+        addr = row["property_address"]
+        ptype = row["permit_type_name"]
+        updated_at = row["updated_at"]
         items.append({
             "key": f"permit-as-built-{pid}",
             "category": "permits",
@@ -230,7 +266,16 @@ def permit_feedback_items(cur, username: str) -> list[dict]:
         """,
         (username,),
     )
-    for mid, pid, pnum, addr, ptype, sender, srole, body, created_at in cur.fetchall():
+    for row in cur.fetchall():
+        mid = row["id"]
+        pid = row["permit_id"]
+        pnum = row["permit_number"]
+        addr = row["property_address"]
+        ptype = row["permit_type_name"]
+        sender = row["sender_username"]
+        srole = row["sender_role"]
+        body = row["body"]
+        created_at = row["created_at"]
         role_tag = f" ({srole})" if srole else ""
         items.append({
             "key": f"permit-msg-{mid}",

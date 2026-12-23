@@ -169,7 +169,7 @@ def _preflight_complaint_upload(
     """Returns (is_staff, is_owner, is_filer, pending_review); a filer holds the token issued on filing."""
     with pool.connection() as conn:
         exists = conn.execute(
-            "SELECT id, complainant_user_id, (created_at > now() - interval '10 minutes'), complaint_number, upload_token_hash "
+            "SELECT id, complainant_user_id, (created_at > now() - interval '10 minutes') AS is_recent, complaint_number, upload_token_hash "
             "FROM complaints WHERE id = %s",
             (complaint_id,),
         ).fetchone()
@@ -181,15 +181,15 @@ def _preflight_complaint_upload(
         ).fetchone()[0]
 
     is_staff = bool(user and has_permission(user, "complaints.manage"))
-    is_owner = bool(user and exists[1] is not None and user["id"] == exists[1])
-    stored_token_hash = (exists[4] or "").strip()
+    is_owner = bool(user and exists["complainant_user_id"] is not None and user["id"] == exists["complainant_user_id"])
+    stored_token_hash = (exists["upload_token_hash"] or "").strip()
     provided_token = upload_token.strip()
     has_valid_token = bool(
         stored_token_hash
         and provided_token
         and hmac.compare_digest(hash_upload_token(provided_token), stored_token_hash)
     )
-    is_recent_public = bool(exists[1] is None and exists[2] and has_valid_token)
+    is_recent_public = bool(exists["complainant_user_id"] is None and exists["is_recent"] and has_valid_token)
     if not (is_staff or is_owner or is_recent_public):
         raise HTTPException(status_code=403, detail="Not authorized to upload documents to this complaint")
     if not is_staff and doc_cnt >= MAX_PUBLIC_COMPLAINT_DOCS:
@@ -273,7 +273,7 @@ async def upload_complaint_document(  # noqa: C901
                             )
                     if is_filer and conn.execute(
                         "SELECT is_anonymous FROM complaints WHERE id = %s", (complaint_id,)
-                    ).fetchone()[0]:
+                    ).fetchone()["is_anonymous"]:
                         uploader = "anonymous"
                     conn.execute(
                         """
@@ -326,7 +326,7 @@ async def upload_complaint_document(  # noqa: C901
                         complaint_id,
                         include_internal=False,
                         include_complainant_private=(can_view_private or is_owner),
-                        complainant_username=row[6] or "",
+                        complainant_username=row["complainant_username"] or "",
                     )
 
         if is_owner:
@@ -359,7 +359,13 @@ def download_complaint_document(doc_id: int, request: Request, complaint_number:
         if not row:
             raise HTTPException(status_code=404, detail="Document not found")
 
-    object_key, filename, ctype, is_conf, owner_uid, c_number, pending_review = row
+    object_key = row["object_key"]
+    filename = row["filename"]
+    ctype = row["content_type"]
+    is_conf = row["is_confidential"]
+    owner_uid = row["complainant_user_id"]
+    c_number = row["complaint_number"]
+    pending_review = row["pending_review"]
     is_staff = bool(user and (has_permission(user, "complaints.manage") or has_permission(user, "complaints.view_private")))
     is_owner = bool(user and owner_uid and user["id"] == owner_uid)
     if not (is_staff or is_owner):
@@ -405,7 +411,7 @@ def _lock_document(conn, complaint_id: int, doc_id: int, user: dict) -> tuple:
     ).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Document not found")
-    if row[0] and not has_permission(user, "complaints.view_private"):
+    if row["is_confidential"] and not has_permission(user, "complaints.view_private"):
         raise HTTPException(status_code=403, detail="Confidential document requires complaints.view_private")
     return row
 
@@ -421,7 +427,7 @@ def update_complaint_document(
     require_not_demo_mode("Changing complaint documents")
     with pool.connection() as conn, conn.transaction():
         doc = _lock_document(conn, complaint_id, doc_id, user)
-        if doc[3] or doc[0] != body.is_confidential:
+        if doc["pending_review"] or doc["is_confidential"] != body.is_confidential:
             conn.execute(
                 "UPDATE complaint_documents SET is_confidential = %s, pending_review = FALSE WHERE id = %s",
                 (body.is_confidential, doc_id),
@@ -431,7 +437,7 @@ def update_complaint_document(
                 "complaint.document_visibility",
                 "complaints",
                 str(complaint_id),
-                f"Marked '{doc[1]}' {'confidential' if body.is_confidential else 'public'}",
+                f"Marked '{doc['filename']}' {'confidential' if body.is_confidential else 'public'}",
                 conn=conn,
             )
         return load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"))
@@ -452,11 +458,11 @@ def delete_complaint_document(
             "complaint.document_deleted",
             "complaints",
             str(complaint_id),
-            f"Deleted document '{doc[1]}'",
+            f"Deleted document '{doc['filename']}'",
             conn=conn,
         )
         case = load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"))
-    remove_storage_objects([doc[2]])
+    remove_storage_objects([doc["object_key"]])
     return case
 
 
@@ -487,9 +493,9 @@ def post_complaint_message(  # noqa: C901
             ).fetchone()
             if not row:
                 raise HTTPException(status_code=404, detail="Complaint not found")
-            if not is_mgr and row[5] != user["id"]:
+            if not is_mgr and row["complainant_user_id"] != user["id"]:
                 raise HTTPException(status_code=403, detail="Access denied")
-            if not is_mgr and (row[16] or "").strip().lower() in _TERMINAL_COMPLAINT_STATUSES:
+            if not is_mgr and (row["status"] or "").strip().lower() in _TERMINAL_COMPLAINT_STATUSES:
                 raise HTTPException(status_code=409, detail="Cannot post messages on a closed complaint")
             if not is_mgr:
                 msg_row = conn.execute(
@@ -503,11 +509,11 @@ def post_complaint_message(  # noqa: C901
                         detail=f"Maximum number of messages per complaint reached ({MAX_PUBLIC_COMPLAINT_MESSAGES})",
                     )
 
-            recipient_email = (row[8] or "").strip()
-            if not recipient_email and row[5]:
-                u_row = conn.execute("SELECT email FROM users WHERE id = %s", (row[5],)).fetchone()
-                if u_row and u_row[0]:
-                    recipient_email = u_row[0].strip()
+            recipient_email = (row["complainant_email"] or "").strip()
+            if not recipient_email and row["complainant_user_id"]:
+                u_row = conn.execute("SELECT email FROM users WHERE id = %s", (row["complainant_user_id"],)).fetchone()
+                if u_row and u_row["email"]:
+                    recipient_email = u_row["email"].strip()
 
             conn.execute(
                 "INSERT INTO complaint_messages (complaint_id, sender_username, sender_role, is_internal, body) "
@@ -525,7 +531,7 @@ def post_complaint_message(  # noqa: C901
                     "Internal note added" if internal else MESSAGE_ACTIVITY_NOTE,
                 ),
             )
-            can_priv = can_view_private or row[5] == user["id"]
+            can_priv = can_view_private or row["complainant_user_id"] == user["id"]
             if is_mgr:
                 case = load_staff_case(conn, complaint_id, can_priv, row=row)
             else:
@@ -537,20 +543,20 @@ def post_complaint_message(  # noqa: C901
                     include_internal=False,
                     include_complainant_private=can_priv,
                 )
-            if is_mgr and not internal and recipient_email and "@" in recipient_email and user["id"] != row[5]:
+            if is_mgr and not internal and recipient_email and "@" in recipient_email and user["id"] != row["complainant_user_id"]:
                 mail.send_direct_email(
                     [recipient_email],
-                    f"[DocketHall] Update on Complaint {row[1]}",
-                    f"City staff posted an update regarding complaint {row[1]}:\n\n{text}",
-                    link_path="/app#my-complaints" if row[5] else "/#complaints",
+                    f"[DocketHall] Update on Complaint {row['complaint_number']}",
+                    f"City staff posted an update regarding complaint {row['complaint_number']}:\n\n{text}",
+                    link_path="/app#my-complaints" if row["complainant_user_id"] else "/#complaints",
                     request=request,
                     conn=conn,
                 )
             elif not is_mgr:
                 send_notification_email(
                     "complaints_submitted",
-                    f"[DocketHall] Resident Reply on Complaint {row[1]}",
-                    f"The complainant posted a reply on complaint {row[1]}:\n\n{text}",
+                    f"[DocketHall] Resident Reply on Complaint {row['complaint_number']}",
+                    f"The complainant posted a reply on complaint {row['complaint_number']}:\n\n{text}",
                     link_path=f"/app#complaints-manage/{complaint_id}",
                     request=request,
                     conn=conn,
@@ -570,7 +576,7 @@ def delete_complaint(complaint_id: int, user: dict = Depends(require_permission(
         if not locked:
             raise HTTPException(status_code=404, detail="Complaint not found")
         keys = [
-            r[0]
+            r["object_key"]
             for r in conn.execute(
                 "SELECT object_key FROM complaint_documents WHERE complaint_id = %s",
                 (complaint_id,),
@@ -586,5 +592,5 @@ def delete_complaint(complaint_id: int, user: dict = Depends(require_permission(
             mc.remove_object(bkt, k)
         except Exception:
             logger.warning("Could not delete a stored complaint file", exc_info=True)
-    record_audit(user["username"], "complaint.deleted", "complaints", row[1], f"Deleted complaint {row[1]}")
+    record_audit(user["username"], "complaint.deleted", "complaints", row["complaint_number"], f"Deleted complaint {row['complaint_number']}")
     return {"deleted": True, "id": complaint_id}

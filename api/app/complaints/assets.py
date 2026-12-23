@@ -74,29 +74,29 @@ def _compute_next_due(interval_days: int, last_maint: date | None, installed: da
 
 
 def _row_to_asset(r, today: date) -> dict:
-    next_due = r[13]
-    is_pm_due = bool(next_due and next_due <= today and r[5] != "retired")
+    next_due = r["next_maintenance_due"]
+    is_pm_due = bool(next_due and next_due <= today and r["status"] != "retired")
     return {
-        "id": r[0],
-        "asset_tag": r[1],
-        "name": r[2],
-        "category": r[3],
-        "location": r[4],
-        "status": r[5],
-        "condition": r[6],
-        "manufacturer": r[7],
-        "model_serial": r[8],
-        "installed_date": r[9].isoformat() if r[9] else "",
-        "warranty_expires": r[10].isoformat() if r[10] else "",
-        "maintenance_interval_days": int(r[11] or 0),
-        "last_maintained_at": r[12].isoformat() if r[12] else "",
+        "id": r["id"],
+        "asset_tag": r["asset_tag"],
+        "name": r["name"],
+        "category": r["category"],
+        "location": r["location"],
+        "status": r["status"],
+        "condition": r["condition"],
+        "manufacturer": r["manufacturer"],
+        "model_serial": r["model_serial"],
+        "installed_date": r["installed_date"].isoformat() if r["installed_date"] else "",
+        "warranty_expires": r["warranty_expires"].isoformat() if r["warranty_expires"] else "",
+        "maintenance_interval_days": int(r["maintenance_interval_days"] or 0),
+        "last_maintained_at": r["last_maintained_at"].isoformat() if r["last_maintained_at"] else "",
         "next_maintenance_due": next_due.isoformat() if next_due else "",
         "is_pm_due": is_pm_due,
-        "notes": r[14],
-        "created_at": r[15].isoformat() if r[15] else None,
-        "updated_at": r[16].isoformat() if r[16] else None,
-        "open_work_orders": int(r[17] or 0) if len(r) > 17 else 0,
-        "total_work_orders": int(r[18] or 0) if len(r) > 18 else 0,
+        "notes": r["notes"],
+        "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+        "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
+        "open_work_orders": int(r["open_work_orders"] or 0),
+        "total_work_orders": int(r["total_work_orders"] or 0),
     }
 
 
@@ -105,8 +105,8 @@ _ASSET_SELECT = (
     "a.manufacturer, a.model_serial, a.installed_date, a.warranty_expires, "
     "a.maintenance_interval_days, a.last_maintained_at, a.next_maintenance_due, "
     "a.notes, a.created_at, a.updated_at, "
-    "COALESCE(SUM(CASE WHEN w.status IN ('open', 'assigned', 'in_progress') THEN 1 ELSE 0 END), 0), "
-    "COUNT(w.id) "
+    "COALESCE(SUM(CASE WHEN w.status IN ('open', 'assigned', 'in_progress') THEN 1 ELSE 0 END), 0) AS open_work_orders, "
+    "COUNT(w.id) AS total_work_orders "
     "FROM municipal_assets a "
     "LEFT JOIN public_works_orders w ON w.asset_record_id = a.id "
 )
@@ -184,9 +184,9 @@ def create_asset(body: AssetIn, user: dict = Depends(require_permission("complai
         if not custom_tag:
             conn.execute(
                 "UPDATE municipal_assets SET asset_tag = %s WHERE id = %s",
-                (f"AST-{row[0]:04d}", row[0]),
+                (f"AST-{row['id']:04d}", row["id"]),
             )
-        full = conn.execute(_ASSET_SELECT + "WHERE a.id = %s GROUP BY a.id", (row[0],)).fetchone()
+        full = conn.execute(_ASSET_SELECT + "WHERE a.id = %s GROUP BY a.id", (row["id"],)).fetchone()
     asset = _row_to_asset(full, today)
     record_audit(user["username"], "complaints.asset_create", "municipal_assets", str(asset["id"]), f"Created asset {asset['asset_tag']} ({asset['name']})")
     return asset
@@ -209,9 +209,9 @@ def update_asset(
         ).fetchone()
         if not cur:
             raise HTTPException(status_code=404, detail="Asset not found")
-        next_interval = body.maintenance_interval_days if body.maintenance_interval_days is not None else int(cur[0] or 0)
-        next_last = last_maint if body.last_maintained_at is not None else cur[1]
-        next_inst = inst_date if body.installed_date is not None else cur[2]
+        next_interval = body.maintenance_interval_days if body.maintenance_interval_days is not None else int(cur["maintenance_interval_days"] or 0)
+        next_last = last_maint if body.last_maintained_at is not None else cur["last_maintained_at"]
+        next_inst = inst_date if body.installed_date is not None else cur["installed_date"]
         next_due = _compute_next_due(next_interval, next_last, next_inst, city_today(conn))
 
         try:
@@ -276,7 +276,7 @@ def delete_asset(asset_id: int, user: dict = Depends(require_permission("complai
             "complaints.asset_delete",
             "municipal_assets",
             str(asset_id),
-            f"Deleted asset {row[0]}",
+            f"Deleted asset {row['asset_tag']}",
             conn=conn,
         )
     return {"deleted": True, "id": asset_id}
@@ -302,7 +302,13 @@ def generate_due_pm_work_orders(user: dict = Depends(require_permission("complai
             "ORDER BY a.next_maintenance_due ASC, a.id ASC "
             "FOR UPDATE OF a SKIP LOCKED"
         ).fetchall()
-        for aid, tag, name, cat, loc, due_dt in due_rows:
+        for row in due_rows:
+            aid = row["id"]
+            tag = row["asset_tag"]
+            name = row["name"]
+            cat = row["category"]
+            loc = row["location"]
+            due_dt = row["next_maintenance_due"]
             wo = create_work_order_row(
                 conn,
                 WorkOrderIn(
