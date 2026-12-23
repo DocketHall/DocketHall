@@ -261,7 +261,7 @@ def list_ordinance_passage_history(
             "       a.id AS agenda_id, a.title AS agenda_title, a.body, a.meeting_date "
             "FROM agenda_items i "
             "JOIN agendas a ON a.id = i.agenda_id "
-            "WHERE i.ordinance_number <> '' OR i.title ILIKE '%ordinance%' OR i.title ILIKE '%resolution%' "
+            "WHERE i.ordinance_number <> '' OR i.title ILIKE '%%ordinance%%' OR i.title ILIKE '%%resolution%%' "
             "ORDER BY a.meeting_date DESC NULLS LAST, i.id DESC "
             "LIMIT %s OFFSET %s",
             (limit + 1, offset),
