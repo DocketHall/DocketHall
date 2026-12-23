@@ -13,7 +13,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Permits that come with a purchase from another module, such as a reserved spot.
+"""Permits that come with a purchase from another module, such as a rental.
 
 Other modules issue and revoke permits only through here, on their own connection, so the permit and the purchase
 are saved together.
@@ -50,11 +50,11 @@ class SoldPermit(NamedTuple):
     expires_on: date
 
 
-def refuse_if_sold_by_spot(conn: Conn, permit_type_id: int | None) -> None:
+def refuse_if_sold_by_module(conn: Conn, permit_type_id: int | None) -> None:
     if permit_type_id in permit_types_sold_by_modules(conn):
         raise HTTPException(
             status_code=409,
-            detail="This permit comes with a reserved spot. Choose your spot under Reservations & Rentals to get it.",
+            detail="This permit comes with a reservation. Reserve under Reservations & Rentals to get it.",
         )
 
 

@@ -72,7 +72,7 @@ class PermitTypeOut(PublicAnswer):
     requires_as_built: bool
     as_built_requirements_text: str
     as_built_approver_role: str
-    sold_by_spot: bool
+    comes_with_purchase: bool
 
 
 class PermitUseOut(PublicAnswer):

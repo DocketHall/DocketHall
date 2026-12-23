@@ -42,7 +42,7 @@ from ..csv_utils import safe_csv_writer
 from ..db import pool
 from ..mail import send_direct_email, send_notification_email
 from ..registry import require_public_card_enabled
-from .sold_permits import refuse_if_sold_by_spot
+from .sold_permits import refuse_if_sold_by_module
 from .loading import (
     _PERMIT_COLS,
     check_permit_access,
@@ -413,7 +413,7 @@ def apply_for_permit(  # noqa: C901, PLR0912, PLR0915
         else:
             custom_data = validate_submission_fields(t_row, body.model_dump())
 
-        refuse_if_sold_by_spot(conn, t_row["id"])
+        refuse_if_sold_by_module(conn, t_row["id"])
 
         u_row = conn.execute(
             "SELECT id, name, fee_amount, upfront_fee_cents, escrow_cents FROM permit_uses "
@@ -754,7 +754,7 @@ def submit_draft_permit(
         if cur["status"] != "draft":
             raise HTTPException(status_code=400, detail="Only draft permits can be submitted")
 
-        refuse_if_sold_by_spot(conn, cur.get("permit_type_id"))
+        refuse_if_sold_by_module(conn, cur.get("permit_type_id"))
 
         t_row = conn.execute(
             "SELECT id, name, kind, required_fields, custom_fields, workflow_template, "

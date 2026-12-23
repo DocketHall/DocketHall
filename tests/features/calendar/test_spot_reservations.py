@@ -358,7 +358,7 @@ def test_a_spot_permit_cannot_be_applied_for_or_renewed_without_a_spot(admin_cli
     map_id, period_id, spots = _setup(admin_client)
     catalog = admin_client.get("/api/permits/catalog").json()
     type_id = next(m for m in admin_client.get("/api/calendar/spots/maps").json() if m["id"] == map_id)["permit_type_id"]
-    assert next(t for t in catalog["types"] if t["id"] == type_id)["sold_by_spot"] is True
+    assert next(t for t in catalog["types"] if t["id"] == type_id)["comes_with_purchase"] is True
     use = admin_client.post("/api/permits/admin/uses", json={"permit_type_id": type_id, "name": "Rack slot"})
     assert use.status_code == 201, use.text
     application = {
@@ -368,7 +368,7 @@ def test_a_spot_permit_cannot_be_applied_for_or_renewed_without_a_spot(admin_cli
     for client in (applicant_client, admin_client):
         refused = client.post("/api/permits", json=application)
         assert refused.status_code == 409, refused.text
-        assert "spot" in refused.json()["detail"]
+        assert "reservation" in refused.json()["detail"]
 
     sold = admin_client.post("/api/calendar/spots/orders", json={
         "period_id": period_id, "spot_ids": [spots["1"]], "name": "Walk In", "payment_ref": "9",
@@ -404,7 +404,7 @@ def test_buyer_without_an_account_can_attach_a_large_file(admin_client, anon_cli
     assert send(10 * 1024 * 1024).status_code == 413
 
 
-def test_assistant_does_not_offer_a_permit_sold_by_spot(admin_client):
+def test_assistant_does_not_offer_a_permit_comes_with_purchase(admin_client):
     from app.ai_assistant.rest_actions import find_permit_choice
     from app.db import pool
     from fastapi import HTTPException

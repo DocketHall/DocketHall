@@ -97,9 +97,9 @@ def load_catalog(conn: Conn, active_only: bool) -> dict:
         for r in t_rows
     ]
 
-    sold_by_spot = permit_types_sold_by_modules(conn)
+    comes_with_purchase = permit_types_sold_by_modules(conn)
     for t in types:
-        t["sold_by_spot"] = t["id"] in sold_by_spot
+        t["comes_with_purchase"] = t["id"] in comes_with_purchase
     uses = [
         {
             "id": r["id"],
