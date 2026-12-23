@@ -341,8 +341,8 @@ class RequestHandlingTests(unittest.TestCase):
             return r
 
         with (
-            patch.object(main.rate_limit, "get_client_ip", return_value="127.0.0.1"),
-            patch.object(main.rate_limit, "match_rate_limit_rule", return_value=None),
+            patch.object(rate_limit, "get_client_ip", return_value="127.0.0.1"),
+            patch.object(rate_limit, "match_rate_limit_rule", return_value=None),
         ):
             # Non-allowlisted GET defaults to private, no-store
             r1 = asyncio.run(main.observability_and_rate_limit_middleware(_make_req("/api/permits/public/lookup"), _call_next))
