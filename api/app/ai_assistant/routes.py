@@ -809,27 +809,9 @@ async def confirm_ai_actions(
     return await run_in_threadpool(_execute_confirmed_actions, body.pending_actions, user)
 
 
-def _ensure_permit_ai_reviews_table(conn: Conn) -> None:
-    conn.execute(
-        """
-        CREATE TABLE IF NOT EXISTS permit_ai_reviews (
-            id BIGSERIAL PRIMARY KEY,
-            permit_id BIGINT NOT NULL REFERENCES permits(id) ON DELETE CASCADE,
-            check_type TEXT NOT NULL,
-            model TEXT NOT NULL DEFAULT '',
-            report TEXT NOT NULL,
-            created_by TEXT NOT NULL DEFAULT '',
-            created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-        );
-        CREATE INDEX IF NOT EXISTS permit_ai_reviews_permit_idx ON permit_ai_reviews (permit_id, id DESC);
-        """
-    )
-
-
 def ensure_ai_assistant_schema() -> None:
     """Ensure AI assistant database tables exist."""
     with pool.connection() as conn:
-        _ensure_permit_ai_reviews_table(conn)
         ensure_ai_daily_usage_table(conn)
         _ensure_ai_consumed_tokens_table(conn)
 
@@ -863,7 +845,6 @@ def list_permit_ai_reviews(permit_id: int, _: dict = Depends(require_permission(
     code_enabled = is_feature_enabled("ai_assistant", "permit_code_check")
     key = load_gemini_config()[0]
     with pool.connection() as conn:
-        _ensure_permit_ai_reviews_table(conn)
         last_mod = _permit_last_modified(conn, permit_id)
         rows = conn.execute(
             "SELECT id, check_type, model, report, created_by, created_at "
@@ -897,7 +878,6 @@ def list_permit_ai_reviews(permit_id: int, _: dict = Depends(require_permission(
 
 def _run_and_save_permit_evaluation(permit_id: int, check_type: str, user: dict) -> dict:
     with pool.connection() as conn:
-        _ensure_permit_ai_reviews_table(conn)
         p = conn.execute(
             "SELECT permit_number FROM permits WHERE id = %s",
             (permit_id,),
