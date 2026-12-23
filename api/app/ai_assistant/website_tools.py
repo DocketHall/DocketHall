@@ -20,8 +20,8 @@ import json
 from psycopg import sql
 
 from .. import directory_queries, form_queries, page_queries
-from ..agendas.models import GeneralPreferencesIn
-from ..agendas.preference_queries import save_preference_columns
+from ..site_settings.models import GeneralPreferencesIn
+from ..site_settings.queries import save_preference_columns
 from ..directory import ContactIn, ContactPatch, FaqIn, FaqPatch
 from ..pages import PageIn, PagePatch
 from ..auth.roles import has_permission

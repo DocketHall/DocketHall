@@ -30,10 +30,10 @@ from .db import pool
 from .feature_gate import off_notice_categories
 from .registry import get_enabled_module_ids, is_feature_enabled, is_public_card_enabled, require_public_card_enabled
 from .complaints.schema import load_complaint_settings
-from . import agendas
 from .mail import get_app_base_url
 from .search_models import PerformanceOut, SearchOut, TransparencyOut
 from .rows import Conn, returned_row
+from .site_settings.general import get_preferences_branding
 
 router = APIRouter(prefix="/api/public", tags=["public-search"])
 logger = logging.getLogger(__name__)
@@ -742,7 +742,7 @@ def public_share_card(request: Request, path: str = Query("/", max_length=512)):
     image_path = "/api/branding/logo"
 
     try:
-        b = agendas.get_preferences_branding() or {}
+        b = get_preferences_branding() or {}
         if (b.get("city_title") or "").strip():
             city_title = b["city_title"].strip()
             title = f"{city_title} — Public Portal"

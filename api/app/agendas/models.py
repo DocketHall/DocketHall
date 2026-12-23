@@ -206,40 +206,6 @@ class AgendaCategoryIn(BaseModel):
     warn_on_leave: bool = False
 
 
-class GeneralPreferencesIn(BaseModel):
-    """Site-wide settings. Only the fields sent are changed."""
-
-    city_title: str = Field(default="", max_length=500)
-    city_timezone: str | None = Field(default=None, max_length=64)
-    alert_enabled: bool = False
-    alert_level: Literal["danger", "warning", "info"] = "danger"
-    alert_title: str = Field(default="", max_length=500)
-    alert_message: str = Field(default="", max_length=20000)
-    alert_link_url: str = Field(default="", max_length=2000)
-    alert_link_label: str = Field(default="", max_length=2000)
-    footer_text: str = Field(default="", max_length=20000)
-    footer_important_numbers: str = Field(default="", max_length=2000)
-    city_website_url: str = Field(default="", max_length=2000)
-    city_website_label: str = Field(default="", max_length=500)
-    directory_url: str = Field(default="", max_length=2000)
-    directory_label: str = Field(default="", max_length=500)
-    theme_primary: str = Field(default="#2563eb", max_length=32)
-    theme_secondary: str = Field(default="#1d4ed8", max_length=32)
-    theme_tint: str = Field(default="#e6f0ff", max_length=32)
-    theme_bg: str = Field(default="#f3f5f8", max_length=32)
-    theme_surface: str = Field(default="#ffffff", max_length=32)
-    theme_header_bg: str = Field(default="#ffffff", max_length=32)
-    theme_footer_bg: str = Field(default="", max_length=32)
-    home_heading: str = Field(default="", max_length=500)
-    home_intro_body: str = Field(default="", max_length=200000)
-    home_blog_enabled: bool | None = None
-    home_blog_count: int | None = None
-    home_blog_style: Literal["cards", "full"] | None = None
-    home_blog_position: Literal["above_services", "below_services"] | None = None
-    home_blog_heading: str | None = Field(default=None, max_length=500)
-    home_hidden_cards: list[Annotated[str, Field(max_length=500)]] | None = Field(default=None, max_length=200)
-
-
 class AgendaPreferencesIn(BaseModel):
     include_item_cover_sheets: bool = True
     include_page_numbers: bool = True

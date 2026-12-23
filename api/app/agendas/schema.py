@@ -63,8 +63,6 @@ _ZIP_EXTS = {".docx", ".xlsx", ".pptx"}
 _TEXT_EXTS = {".csv", ".txt", ".md"}
 _SAFE_NAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 MAX_DOC_BYTES = 100 * 1024 * 1024
-MAX_LOGO_BYTES = 5 * 1024 * 1024
-
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS agendas (
     id            BIGSERIAL PRIMARY KEY,

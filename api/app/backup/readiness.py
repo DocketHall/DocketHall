@@ -23,9 +23,9 @@ from ..integrations import load_email_state
 from .archive import (
     load_backup_status,
 )
-from .. import agendas
 from .offsite import load_backup_policy
 from ..rows import returned_row
+from ..site_settings.general import get_preferences_branding
 
 logger = logging.getLogger(__name__)
 
@@ -36,7 +36,7 @@ router = APIRouter()
 def get_launch_readiness(_: dict = Depends(require_permission("settings.manage"))):
     """Return live city launch & onboarding readiness checks."""
 
-    branding = agendas.get_preferences_branding() or {}
+    branding = get_preferences_branding() or {}
     city_title_set = bool((branding.get("city_title") or "").strip())
     logo_set = bool(branding.get("has_city_logo"))
 
