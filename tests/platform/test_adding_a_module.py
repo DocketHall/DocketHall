@@ -207,7 +207,9 @@ def test_its_late_work_is_listed_for_its_staff(admin_client):
     assert late(admin_client) == []
     ok(admin_client.patch("/api/sla/rules/plot_weeding", json={"target_days": 7}))
     ok(admin_client.patch(SWITCH, json={"enabled": False}))
-    assert (late(admin_client), late(keeper)) == ([], [])
+    assert late(admin_client) == []
+    # A module made for one city is not shown at all while it is off.
+    assert keeper.get("/api/sla/alerts").status_code == 403
 
 
 @pytest.mark.usefixtures("shipped")

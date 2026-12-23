@@ -73,7 +73,7 @@ def bootstrap() -> None:
 
 
 def _supplied_rules() -> dict[str, tuple[str, DeadlineRule]]:
-    """The rules of the modules this city may be told about, on or off: key to (module, rule)."""
+    """The rules of the modules this city may be told about (``modules_shown``): key to (module, rule)."""
     return {rule.key: (mod.id, rule) for mod in modules_shown() for rule in mod.deadlines}
 
 
