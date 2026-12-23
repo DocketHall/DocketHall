@@ -54,8 +54,8 @@ MODULE = CivicModule(
     rate_limits=[("GET", "/api/garden-plots/public", 7, 60)],
     public_uploads=[(r"^/api/garden-plots/public/photo$", 5 * 1024 * 1024)],
     assistant_tools=[
-        AssistantTool("list_garden_plots", "List the garden plots.", parts.list_tool, ("garden_plots.manage",), changes_data=False),
-        AssistantTool("clear_garden_plot", "Clear a garden plot.", parts.clear_tool, ("garden_plots.manage",)),
+        AssistantTool("list_garden_plots", "List the garden plots.", ("garden_plots.manage",), parts.list_tool, changes_data=False),
+        AssistantTool("clear_garden_plot", "Clear a garden plot.", ("garden_plots.manage",), parts.clear_tool, title=lambda a: f"Clear plot {a.get('name', '')}"),
     ],
     nav_groups=[{
         "id": "garden-plots-staff",

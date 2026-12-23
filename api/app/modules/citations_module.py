@@ -15,7 +15,7 @@
 
 """Municipal Citations module definition."""
 from ..registry import CivicModule
-from . import citations_parts as parts
+from . import citations_parts as parts, citations_tools
 
 CITATIONS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = []
 
@@ -55,4 +55,5 @@ MODULE = CivicModule(
     presets={
         "standard": {"online_contest": True},
     },
+    assistant_tools=citations_tools.TOOLS,
 )

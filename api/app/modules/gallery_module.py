@@ -46,6 +46,7 @@ MODULE = CivicModule(
     id="gallery",
     position=130,
     public_cards=("gallery",),
+    public_paths={"gallery": "/gallery"},
     name="Photo Gallery",
     description="Organize municipal photos into albums with alt text, captions, display schedules, likes, and slideshow viewing, and insert photos into blog posts and pages.",
     routers=[gallery.router],

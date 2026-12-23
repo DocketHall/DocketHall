@@ -18,7 +18,7 @@ from .. import complaints
 from ..module_parts import RetentionRule, StoredFiles
 from ..complaints.retention import delete_old_complaints
 from ..registry import CivicModule
-from . import complaints_parts as parts
+from . import complaints_parts as parts, complaints_tools
 
 COMPLAINTS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
@@ -102,6 +102,7 @@ MODULE = CivicModule(
     id="complaints",
     position=60,
     public_cards=("complaints",),
+    public_paths={"complaints": "/complaints"},
     name="311 & Code Enforcement",
     description="Zero-fee complaint intake, 311 work orders, municipal asset inventory & PM, investigations, and Notices of Violation.",
     routers=[complaints.router],
@@ -164,4 +165,5 @@ MODULE = CivicModule(
     ],
     storage_folders={"complaints": "311 & Code Enforcement"},
     retention=[RetentionRule("retention_complaints_years", "complaints_pruned", delete_old_complaints)],
+    assistant_tools=complaints_tools.TOOLS,
 )

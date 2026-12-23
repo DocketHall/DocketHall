@@ -457,11 +457,6 @@ def delete_agenda_item_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
     )
 
 
-def _delete_agenda_item(call: ToolCall) -> ToolResult:
-    args, user = call.args, call.user
-    return delete_agenda_item_tool(args, user)
-
-
 def _merge_agenda_items(call: ToolCall) -> ToolResult:
     conn, name, args, user = call.conn, call.name, call.args, call.user
     if auth_config.is_demo_mode():
@@ -634,7 +629,6 @@ TOOLS: dict[str, ToolHandler] = {
     "search_agendas": _search_agendas,
     "get_agenda_details": _get_agenda_details,
     "list_backlog_todos": _list_backlog_todos,
-    "delete_agenda_item": _delete_agenda_item,
     "merge_agenda_items": _merge_agenda_items,
     "update_todo": _update_todo,
     "list_council_submissions": _list_council_submissions,

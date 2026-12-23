@@ -33,6 +33,8 @@ class ToolCall(NamedTuple):
 
 ToolResult = tuple[dict, dict | None]
 ToolHandler = Callable[[ToolCall], ToolResult]
+# Given the arguments and the person, for work that opens its own database connections, such as what a screen calls.
+ToolAction = Callable[[dict, dict], ToolResult]
 
 
 def dispatch(handlers: dict[str, ToolHandler], call: ToolCall) -> ToolResult | None:

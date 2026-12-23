@@ -19,7 +19,7 @@ from ..codification.stored_pdfs import STORED_PDFS
 from ..module_parts import AlertTopic, StoredFiles
 from ..codification.sample import add_sample
 from ..registry import CivicModule
-from . import codification_parts as parts
+from . import codification_parts as parts, codification_tools
 
 CODIFICATION_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
@@ -53,6 +53,7 @@ MODULE = CivicModule(
     id="codification",
     position=40,
     public_cards=("codification",),
+    public_paths={"codification": "/code"},
     name="City Code & Rules",
     description="Manage municipal code chapters, sections, amendments, and public City Code portal.",
     routers=[codification.router],
@@ -83,4 +84,5 @@ MODULE = CivicModule(
     embedded_folders=(parts.IMAGE_FOLDER,),
     content_tables={"code_chapters": "code_chapters"},
     add_samples=add_sample,
+    assistant_tools=codification_tools.TOOLS,
 )

@@ -123,6 +123,8 @@ class CivicModule:
     # Previews of links to its public pages, by the first part of the address. Each is given the second part, and is
     # not asked while the section of the home page with that name is hidden.
     link_previews: dict[str, Callable[[Conn, str], LinkPreview | None]] = field(default_factory=dict)
+    # The addresses of its public pages, by the section of the home page they belong to.
+    public_paths: dict[str, str] = field(default_factory=dict)
     # Lines on the public transparency page, each with a ``label``, a whole-number ``value`` and the ``tab`` it opens.
     public_figures: Callable[[Conn], list[dict]] | None = None
     # A table on the public performance page. Its fields must also be in ``PerformanceOut`` (search_models.py).

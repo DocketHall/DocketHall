@@ -73,7 +73,7 @@ A module can also add to these shared screens and jobs, each through a field of 
 | Files in storage | `stored_files`; `embedded_files` and `embedded_folders` for files named only in text; `storage_folders` |
 | Copies for people to read in a backup | `readable_copy` |
 | Old records a city can have deleted | `retention`, with a setting in the backup policy |
-| Previews of links to its public pages | `link_previews` |
+| Previews of links to its public pages, and their addresses for the assistant | `link_previews`, `public_paths` |
 | A place in the starting sets of modules | `presets` |
 | Examples for a new city, and what counts as its first content | `add_samples`, `content_tables` |
 | A limit on requests, or an upload without an account | `rate_limits`, `public_uploads` |
@@ -115,7 +115,7 @@ Each module or package directly under `api/app/` is in one layer, and may import
 
 Only some features have a separate service or query layer (files named `queries.py`, `*_queries.py` or `services.py`, and `city_calendar/events.py` and `rentals.py`; `writes.py` builds their one-row statements). Most route files check the request, apply the rules and run SQL in the same function. In new and refactored code, keep routes (request and permission), rules and SQL apart; see Phase 4 of the [engineering checklist](ENGINEERING_CHECKLIST.md).
 
-The AI assistant (`ai_assistant/`, one `*_tools.py` file for each subject) can change data. Its actions call the functions the screens' routes call, and run no `INSERT`, `UPDATE` or `DELETE` of their own. New ones should do the same. A route cannot be imported by another feature: put its work in a function beside it, as `create_notice` does with `add_notice` in `notices.py` (`tests/rules/test_import_boundaries.py` checks it).
+What the AI assistant can do is listed by each module in `modules/<name>_tools.py`, or in `ai_assistant/shared_tools.py` for what belongs to none. The work is in `ai_assistant/`, one `*_tools.py` file for each subject. It can change data. Its actions call the functions the screens' routes call, and run no `INSERT`, `UPDATE` or `DELETE` of their own. New ones should do the same. A route cannot be imported by another feature: put its work in a function beside it, as `create_notice` does with `add_notice` in `notices.py` (`tests/rules/test_import_boundaries.py` checks it).
 
 ## Database changes
 

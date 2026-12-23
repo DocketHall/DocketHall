@@ -32,10 +32,12 @@ LISTED = REPO / "tests" / "rules" / "module_names.txt"
 # Finding the modules is this package's job, and features are what the modules are made of.
 NOT_SHARED = {"modules", *LAYERS["features"].split()}
 
-# The same word with another meaning: tables whose allowed values migrations set, the default storage bucket, and
-# a job title.
+# The same word with another meaning: tables whose allowed values migrations set, tables named in the audit log,
+# the default storage bucket, and a job title.
 NOT_THE_MODULE = {
     ("constraints.py", "agendas"), ("constraints.py", "complaints"), ("constraints.py", "permits"),
+    ("ai_assistant/executor.py", "agendas"), ("ai_assistant/executor.py", "complaints"),
+    ("ai_assistant/executor.py", "permits"), ("ai_assistant/executor.py", "records"),
     ("storage.py", "records"), ("positions.py", "communications"),
 }
 
@@ -51,11 +53,14 @@ def _module_ids():
 def _named_on_the_server(ids):
     for path in APP.rglob("*.py"):
         name = str(path.relative_to(APP))
+        # What the modules' own assistant tools do. The assistant is a module too, and may name itself.
+        if name.startswith("ai_assistant/") and name.endswith(("_tools.py", "rest_actions.py")):
+            continue
         if path.relative_to(APP).parts[0].removesuffix(".py") in NOT_SHARED:
             continue
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             named = isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value in ids
-            if named and (name, node.value) not in NOT_THE_MODULE:
+            if named and (name, node.value) not in NOT_THE_MODULE and not name.startswith(f"{node.value}/"):
                 yield path, node.value
 
 

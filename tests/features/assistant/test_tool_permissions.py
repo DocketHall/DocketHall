@@ -18,7 +18,7 @@
 
 import pytest
 from app import ai_assistant
-from app.ai_assistant import tool_helpers
+from app.ai_assistant import catalog
 
 from tests.support.assistant import ADMIN, PUBLIC, refused, run, sql, staff
 
@@ -84,7 +84,7 @@ PUBLIC_TOOLS = {
 CLOSED_IN_DEMO = (
     "search_external_website toggle_module update_branding update_urgent_alert delete_calendar_event update_user_role "
     "delete_agenda_item merge_agenda_items archive_item_to_records create_notice update_notice create_blog_post update_blog_post "
-    "create_page update_page create_form update_form create_directory_entry update_directory_entry create_faq update_faq "
+    "create_page update_page update_form create_directory_entry update_directory_entry create_faq update_faq "
     "create_calendar_event update_calendar_event create_facility decide_facility_reservation create_public_record "
     "update_public_record update_foia_request create_code_chapter create_code_section update_code_section "
     "add_agenda_item_attachment add_contractor_license update_contractor_license"
@@ -102,7 +102,7 @@ def _all_features_on(admin_client):
 
 def test_every_tool_the_assistant_offers_has_a_rule_here():
     listed = [t for _, tools in RULES for t in tools.split()] + ADMIN_ONLY
-    assert sorted(listed) == sorted(d["name"] for d in ai_assistant._TOOL_DECLARATIONS)
+    assert sorted(listed) == sorted(t.name for t in ai_assistant.all_tools())
 
 
 @every_rule
@@ -137,7 +137,7 @@ def test_only_an_administrator_manages_users_modules_and_branding(tool):
 
 
 def test_residents_get_only_the_public_read_tools():
-    declared = {d["name"] for d in ai_assistant._TOOL_DECLARATIONS}
+    declared = {t.name for t in ai_assistant.all_tools()}
     for tool in declared - set(PUBLIC_TOOLS):
         assert "public portal" in refused(tool, PUBLIC), tool
     assert {t for t in declared if ai_assistant.check_tool_access(t, PUBLIC) is None} == set(PUBLIC_TOOLS)
@@ -153,8 +153,9 @@ def test_residents_cannot_reach_a_section_hidden_on_the_portal(tool, card):
 def test_demo_sites_close_the_tools_that_change_published_content(monkeypatch):
     monkeypatch.setenv("DEMO_MODE", "true")
     for tool in CLOSED_IN_DEMO:
-        if tool in ai_assistant._TOOL_ACCESS:
-            assert "Demo Mode" in refused(tool), tool
+        assert "Demo Mode" in refused(tool), tool
+    refusing = {t.name for t in ai_assistant.all_tools() if "Demo Mode" in (ai_assistant.check_tool_access(t.name, ADMIN) or "")}
+    assert refusing == set(CLOSED_IN_DEMO)
 
 
 @pytest.mark.parametrize("tool", [
@@ -163,7 +164,7 @@ def test_demo_sites_close_the_tools_that_change_published_content(monkeypatch):
 ])
 def test_tools_that_remove_or_reconfigure_also_check_demo_mode_themselves(monkeypatch, tool):
     monkeypatch.setenv("DEMO_MODE", "true")
-    monkeypatch.setattr(tool_helpers, "_DEMO_BLOCKED_TOOLS", frozenset())
+    monkeypatch.setattr(catalog, "_closed_in_demo", lambda _tool: False)
     assert "demo mode" in run(tool)["error"]
 
 

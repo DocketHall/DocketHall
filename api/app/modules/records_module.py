@@ -18,7 +18,7 @@ from .. import records
 from ..module_parts import AlertTopic, RetentionRule, StoredFiles
 from ..record_queries import delete_old_requests
 from ..registry import CivicModule, StoredPdfKind
-from . import records_parts as parts
+from . import records_parts as parts, records_tools
 
 RECORDS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
@@ -102,4 +102,5 @@ MODULE = CivicModule(
     ],
     storage_folders={"records": "Records & FOIA", "foia": "Records & FOIA"},
     retention=[RetentionRule("retention_foia_years", "foia_pruned", delete_old_requests)],
+    assistant_tools=records_tools.TOOLS,
 )

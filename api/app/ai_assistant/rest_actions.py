@@ -23,6 +23,7 @@ from __future__ import annotations
 
 from datetime import date
 import math
+from functools import partial
 from typing import Literal
 
 from fastapi import HTTPException
@@ -33,6 +34,7 @@ from ..audit import record_audit
 from ..auth.roles import has_permission
 from ..db import pool
 from ..registry import is_module_enabled
+from ..tool_call import ToolAction
 from ..rows import Row, returned_row
 from ..permits.sold_permits import refuse_if_sold_by_spot
 from .tool_helpers import find_cms_record, format_blog_body
@@ -87,6 +89,7 @@ from ..notices import NoticeIn, NoticePatch, add_notice, edit_notice
 from ..blog.helpers import PostIn, PostPatch, first_category_id
 from ..blog.routes import add_post, edit_post
 from ..money import parse_fee_cents
+from ..payments.bill_queries import BILL_TYPE_MODULES
 from ..payments.bills import BillPatchIn, bill_ledger_route, edit_bill
 from ..city_calendar.routes import ReservationPatch, edit_reservation
 
@@ -765,7 +768,7 @@ def _update_bill(args: dict, user: dict) -> tuple[dict, dict | None]:
         found = conn.execute("SELECT id, bill_type FROM municipal_bills WHERE reference_number = %s", (ref,)).fetchone()
     if not found:
         return {"ok": False, "error": f"Bill or citation {ref} not found"}, None
-    module = {"utility": "utilities", "citation": "citations"}.get(found["bill_type"])
+    module = BILL_TYPE_MODULES.get(found["bill_type"])
     if module and not is_module_enabled(module):
         return {"ok": False, "error": f"The '{module}' module is currently disabled."}, None
     fields = _sent(args, "amount_due", "dispute_status", "notes")
@@ -846,3 +849,8 @@ def run_rest_action(name: str, args: dict, user: dict) -> tuple[dict, dict | Non
         card = {"tool": name, **card}
         record_audit(user["username"], f"ai.{name}", "ai_tool", "", card["summary"])
     return result, card
+
+
+def rest_action(name: str) -> ToolAction:
+    """One of REST_ACTIONS, for ``AssistantTool.action``."""
+    return partial(run_rest_action, name)

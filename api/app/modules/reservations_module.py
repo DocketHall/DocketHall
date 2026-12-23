@@ -17,7 +17,7 @@
 from ..city_calendar import routes as calendar_routes
 from ..city_calendar.online_payments import CALENDAR_PAYMENTS
 from ..registry import CivicModule
-from . import reservations_parts as parts
+from . import reservations_parts as parts, reservations_tools
 
 RESERVATIONS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
@@ -68,6 +68,7 @@ MODULE = CivicModule(
     id="reservations",
     position=80,
     public_cards=("reservations",),
+    public_paths={"reservations": "/reserve"},
     name="Reservations & Rentals",
     description="Residents reserve what the city rents: halls, pavilions and recreation programs.",
     routers=[calendar_routes.rentals_router],
@@ -99,4 +100,5 @@ MODULE = CivicModule(
         "standard": {"reservations": False, "programs": False},
     },
     split_from="calendar",
+    assistant_tools=reservations_tools.TOOLS,
 )

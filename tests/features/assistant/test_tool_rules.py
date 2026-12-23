@@ -25,9 +25,9 @@ from datetime import datetime, UTC
 from unittest import mock
 from unittest.mock import MagicMock, patch
 
-from app.ai_assistant import action_declarations as declarations, agenda_tools, rest_actions
+from app.ai_assistant import agenda_tools, rest_actions
 from app.ai_assistant.executor import run_table_tool
-from app.ai_assistant.tool_helpers import _DEMO_BLOCKED_TOOLS
+from app.ai_assistant.catalog import find_tool
 
 from tests.support.rows import row
 from tests.support.paths import REPO
@@ -110,13 +110,13 @@ class ToolRulesTests(unittest.TestCase):
     def test_secondary_ai_tool_access_blocks_cross_module_escalation(self):
         from unittest import mock
 
-        from app.ai_assistant.tool_helpers import check_tool_access
+        from app.ai_assistant.catalog import check_tool_access
 
         permit_only_user = {"id": 2, "username": "permit_clerk", "role": "non_admin_staff", "permissions": ["permits.manage"]}
         agenda_only_user = {"id": 3, "username": "agenda_clerk", "role": "non_admin_staff", "permissions": ["agendas.manage"]}
         both_user = {"id": 4, "username": "clerk", "role": "non_admin_staff", "permissions": ["permits.manage", "agendas.manage", "records.manage"]}
 
-        with mock.patch("app.ai_assistant.tool_helpers.is_module_enabled", return_value=True):
+        with mock.patch("app.ai_assistant.catalog.is_module_enabled", return_value=True):
             self.assertIsNotNone(check_tool_access("push_permit_to_agenda", permit_only_user))
             self.assertIsNotNone(check_tool_access("archive_item_to_records", agenda_only_user))
             self.assertIsNone(check_tool_access("push_permit_to_agenda", both_user))
@@ -124,7 +124,7 @@ class ToolRulesTests(unittest.TestCase):
 
         # Disabled secondary module must also deny even if user has permissions
         with mock.patch(
-            "app.ai_assistant.tool_helpers.is_module_enabled",
+            "app.ai_assistant.catalog.is_module_enabled",
             side_effect=lambda mod: mod != "records",
         ):
             self.assertIsNotNone(check_tool_access("archive_item_to_records", both_user))
@@ -316,18 +316,8 @@ class ToolRulesTests(unittest.TestCase):
         if str(API_ROOT) not in sys.path:
             pass
 
-        class _NoopConn:
-            def execute(self, *args, **kwargs):
-                raise AssertionError("DB should not be touched when demo mode is enabled")
-
         with patch("app.auth.config.is_demo_mode", return_value=True):
-            res, act = run_table_tool(
-                _NoopConn(),
-                "delete_agenda_item",
-                {"agenda_id": 1, "item_id": 2},
-                {"id": 1, "role": "admin"},
-                "admin",
-            )
+            res, act = agenda_tools.delete_agenda_item_tool({"agenda_id": 1, "item_id": 2}, {"id": 1, "role": "admin"})
         self.assertFalse(res["ok"])
         self.assertIsNone(act)
         self.assertIn("demo mode", res["error"].lower())
@@ -557,7 +547,7 @@ class ToolRulesTests(unittest.TestCase):
             fake_pool.connection.assert_not_called()
 
     def test_archive_item_to_records_demo_mode_and_visibility(self):
-        self.assertIn("archive_item_to_records", _DEMO_BLOCKED_TOOLS)
+        self.assertTrue(find_tool("archive_item_to_records")[1].closed_in_demo)
         user = {"id": 1, "username": "clerk", "role": "admin"}
 
         # Demo mode blocked
@@ -665,8 +655,8 @@ class ToolRulesTests(unittest.TestCase):
         self.assertEqual(removed, ["unique/key.pdf"])
 
     def test_bill_tools_enforce_dynamic_module_gates(self):
-        self.assertIsNone(declarations.EXT_TOOL_ACCESS["record_bill_payment"][0])
-        self.assertIsNone(declarations.EXT_TOOL_ACCESS["update_bill"][0])
+        self.assertEqual(find_tool("record_bill_payment")[0], "")
+        self.assertEqual(find_tool("update_bill")[0], "")
 
         user = {"id": 1, "username": "staff", "role": "staff"}
         conn_pay = _FakeConn_2([[row(id=10, bill_type="citation")]])

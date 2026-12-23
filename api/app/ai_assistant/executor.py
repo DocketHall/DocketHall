@@ -16,41 +16,14 @@
 """AI Assistant tool execution handlers."""
 from __future__ import annotations
 
-
-
 from fastapi import HTTPException
 
-from ..auth.config import is_demo_mode
-from ..db import pool
-from ..external_search import search_external_websites
-from .providers import (
-    load_external_search_urls,
-)
-from .tool_helpers import (
-    check_tool_access,
-)
-
-from .proposals import with_defaults
-from .rest_actions import REST_ACTIONS, run_rest_action
 from .. import audit
-from ..docs import search_guides
-from ..tool_call import ToolCall, ToolHandler, ToolResult, dispatch
-from . import (
-    admin_tools,
-    agenda_tools,
-    billing_tools,
-    calendar_tools,
-    codification_tools,
-    complaint_tools,
-    permit_tools,
-    records_tools,
-    website_tools,
-)
-from .agenda_tools import add_agenda_item_attachment_tool, delete_agenda_item_tool
-from .permit_tools import read_permit_document_tool
-from .records_tools import read_record_file_tool
-from ..registry import find_assistant_tool
+from ..db import pool
 from ..rows import Conn
+from ..tool_call import ToolCall, ToolResult
+from .catalog import check_tool_access, find_tool
+from .proposals import with_defaults
 
 _SELF_AUDITED_TOOLS = {
     "create_form",
@@ -89,29 +62,11 @@ _ENTITY_ID_KEYS = (
 )
 
 
-# Every tool that runs inside one database transaction, gathered from the subject files.
-_TABLE_TOOLS: dict[str, ToolHandler] = {
-    name: handler
-    for module in (
-        admin_tools,
-        agenda_tools,
-        billing_tools,
-        calendar_tools,
-        codification_tools,
-        complaint_tools,
-        permit_tools,
-        records_tools,
-        website_tools,
-    )
-    for name, handler in module.TOOLS.items()
-}
-
-
 def run_table_tool(conn: Conn, name: str, args: dict, user: dict, username: str) -> ToolResult | None:
-    """Run a table tool in the caller's transaction, or return None when there is no such tool."""
-    call = ToolCall(conn, name, args, user, username)
-    found = None if name in _TABLE_TOOLS else find_assistant_tool(name)
-    return found[1].handler(call) if found else dispatch(_TABLE_TOOLS, call)
+    """Run a tool's handler in the caller's transaction, or return None when there is no such tool."""
+    found = find_tool(name)
+    handler = found[1].handler if found else None
+    return handler(ToolCall(conn, name, args, user, username)) if handler else None
 
 
 def _record_ai_tool_audit(conn: Conn, name: str, result_obj: dict, action_card: dict | None, username: str) -> None:
@@ -130,34 +85,16 @@ def _record_ai_tool_audit(conn: Conn, name: str, result_obj: dict, action_card: 
     audit.record_audit(username, f"ai.{name}", target_type, target_id, summary, conn=conn)
 
 
-def execute_tool(name: str, args: dict, user: dict) -> tuple[dict, dict | None]:  # noqa: C901
+def execute_tool(name: str, args: dict, user: dict) -> tuple[dict, dict | None]:
     """Execute a validated tool call after enforcing module and permission checks."""
     denied = check_tool_access(name, user)
     if denied:
         return {"ok": False, "error": denied}, None
     args = with_defaults(name, args)
 
-    if name == "search_external_website":
-        if is_demo_mode():
-            return {"ok": False, "error": "External website search is disabled in Demo Mode."}, None
-        ext_urls = load_external_search_urls()
-        if not ext_urls:
-            return {"ok": False, "error": "No external websites are configured."}, None
-        q = str(args.get("query") or "").strip()
-        site_url = str(args.get("site_url") or "").strip()
-        return search_external_websites(q, ext_urls, site_url), None
-    if name == "search_help":
-        return {"ok": True, "guides": search_guides(user, str(args.get("query") or ""))}, None
-    if name == "read_record_file":
-        return read_record_file_tool(args, user)
-    if name == "read_permit_document":
-        return read_permit_document_tool(args)
-    if name == "add_agenda_item_attachment":
-        return add_agenda_item_attachment_tool(args, user)
-    if name == "delete_agenda_item":
-        return delete_agenda_item_tool(args, user)
-    if name in REST_ACTIONS:
-        return run_rest_action(name, args, user)
+    found = find_tool(name)
+    if found and found[1].action:
+        return found[1].action(args, user)
     try:
         return _execute_in_transaction(name, args, user)
     except HTTPException as exc:

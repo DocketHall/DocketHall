@@ -16,7 +16,7 @@
 """City Calendar module definition."""
 from ..city_calendar import routes as calendar_routes
 from ..registry import CivicModule
-from . import calendar_parts as parts
+from . import calendar_parts as parts, calendar_tools
 
 CALENDAR_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
@@ -31,6 +31,7 @@ MODULE = CivicModule(
     id="calendar",
     position=70,
     public_cards=("calendar",),
+    public_paths={"calendar": "/calendar"},
     name="City Calendar",
     description="Public community calendar of city events and closures, synced with council meetings.",
     routers=[calendar_routes.router],
@@ -56,4 +57,5 @@ MODULE = CivicModule(
     presets={
         "standard": {},
     },
+    assistant_tools=calendar_tools.TOOLS,
 )

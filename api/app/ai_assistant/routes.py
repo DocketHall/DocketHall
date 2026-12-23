@@ -39,11 +39,7 @@ from pydantic import BaseModel, Field, field_validator
 from psycopg.types.json import Jsonb
 
 from ..civic_time import city_today
-from .action_declarations import (
-    EXT_READ_ONLY_TOOLS,
-    describe_action_values,
-    describe_ext_action,
-)
+from .action_text import describe_action_values
 from ..audit import record_audit
 from ..auth.platform_support import platform_signing_key
 from ..auth.sessions import current_user, require_infra_admin, require_permission, require_recent_reauth
@@ -51,12 +47,9 @@ from ..auth.config import is_demo_mode, require_not_demo_mode
 from ..env import is_managed_hosting
 from ..db import pool
 from ..external_search import normalize_external_urls
-from ..registry import find_assistant_tool, is_feature_enabled, is_module_enabled
+from ..registry import is_feature_enabled, is_module_enabled
 from ..tenancy import get_current_tenant_schema, get_current_tenant_slug, tenant_context
-from .declarations import (
-    _PUBLIC_USER,
-    _TOOL_ACCESS,
-)
+from .catalog import PUBLIC_USER, allowed_tools_for_user, check_tool_access, find_tool, is_read_only_tool
 from .providers import (
     DEFAULT_GEMINI_MODEL,
     DEFAULT_MUSE_MODEL,
@@ -72,11 +65,7 @@ from .providers import (
     load_provider_keys,
     stream_gemini_or_meta,
 )
-from .tool_helpers import (
-    allowed_tools_for_user,
-    check_public_ai_rate_limit,
-    check_tool_access,
-)
+from .tool_helpers import check_public_ai_rate_limit
 from .executor import execute_tool
 from .proposals import action_details, resolve_action
 from .models import PublicAiStatusOut
@@ -321,47 +310,6 @@ def delete_ai_config(
     }
 
 
-_READ_ONLY_TOOLS = {
-    "search_help",
-    "list_agendas",
-    "search_agendas",
-    "get_agenda_details",
-    "list_backlog_todos",
-    "list_permits",
-    "get_permit_details",
-    "read_permit_document",
-    "list_inspections",
-    "list_complaints",
-    "get_complaint_details",
-    "list_work_orders",
-    "search_records",
-    "read_record_file",
-    "list_foia_requests",
-    "search_city_code",
-    "get_city_code_section",
-    "search_portal_info",
-    "list_calendar_events",
-    "search_directory",
-    "list_forms",
-    "list_contractor_licenses",
-    "list_compliance_programs",
-    "list_facility_reservations",
-    "list_facilities",
-    "list_utility_bills",
-    "list_citations",
-    "list_notices",
-    "list_blog_posts",
-    "list_pages",
-    "search_external_website",
-} | EXT_READ_ONLY_TOOLS
-
-
-def is_read_only_tool(name: str) -> bool:
-    """Whether a tool runs at once. Every other one is only proposed, and a person confirms it."""
-    found = None if name in _TOOL_ACCESS else find_assistant_tool(name)
-    return name in _READ_ONLY_TOOLS or bool(found and not found[1].changes_data)
-
-
 def describe_proposed_action(name: str, args: dict) -> str:
     """Describe a proposed write action, including every value that will be saved."""
     title = _proposed_action_title(name, args)
@@ -369,77 +317,10 @@ def describe_proposed_action(name: str, args: dict) -> str:
     return f"{title} — {values}" if values else title
 
 
-def _proposed_action_title(name: str, args: dict) -> str:  # noqa: C901, PLR0912
-    a = args or {}
-    if name == "create_agenda":
-        return f"Create agenda '{a.get('title') or 'Meeting Agenda'}' on {a.get('meeting_date', '')} at {a.get('meeting_time') or '6:30 PM'}"
-    if name == "add_agenda_item":
-        return f"Add agenda item '{a.get('title', '')}' to agenda #{a.get('agenda_id', '')} ({a.get('section_name') or 'New Business'})"
-    if name == "update_agenda_item":
-        return f"Update agenda item #{a.get('item_id', '')} on agenda #{a.get('agenda_id', '')}" + (f" ('{a['title']}')" if a.get("title") else "")
-    if name == "add_agenda_item_attachment":
-        return f"Attach '{a.get('title', '')}' to agenda #{a.get('agenda_id', '')}"
-    if name == "finalize_agenda":
-        return f"Finalize agenda #{a.get('agenda_id', '')}"
-    if name == "create_todo":
-        due = f" (due {a['due_date']})" if a.get("due_date") else ""
-        return f"Add backlog todo '{a.get('title', '')}'{due}"
-    if name == "create_notice":
-        return f"{'Publish' if a.get('is_public') else 'Create draft'} notice '{a.get('title', '')}' ({a.get('category') or 'general'})"
-    if name == "update_notice":
-        verb = "Publish" if a.get("is_public") is True else ("Unpublish" if a.get("is_public") is False else "Update")
-        return f"{verb} notice {a.get('title') or a.get('title_match') or '#' + str(a.get('notice_id', ''))}"
-    if name == "create_blog_post":
-        verb = "Publish" if a.get("is_published") else "Create draft"
-        return f"{verb} blog post '{a.get('title', '')}'"
-    if name == "update_blog_post":
-        verb = "Publish" if a.get("is_published") is True else ("Unpublish" if a.get("is_published") is False else "Update")
-        return f"{verb} blog post {a.get('title') or a.get('title_match') or '#' + str(a.get('post_id', ''))}"
-    if name == "create_calendar_event":
-        return f"Create calendar event '{a.get('title', '')}' on {a.get('event_date', '')}"
-    if name == "create_facility":
-        return f"Add reservable facility '{a.get('name', '')}'"
-    if name == "create_facility_reservation":
-        t_range = f" ({a['start_time']} - {a['end_time']})" if a.get("start_time") or a.get("end_time") else ""
-        return f"Create reservation request for '{a.get('facility_name', '')}' on {a.get('event_date', '')}{t_range}"
-    if name == "update_urgent_alert":
-        return f"{'Enable' if a.get('enabled') else 'Clear'} urgent alert banner" + (f": {a.get('message')}" if a.get("enabled") and a.get("message") else "")
-    if name == "create_permit":
-        verb = "Submit" if a.get("accepted_terms") else "Save draft"
-        return f"{verb} {a.get('permit_type_name', 'permit')} application for {a.get('property_address', '')}"
-    if name == "update_permit_status":
-        return f"Update permit {a.get('permit_number', '')} status to '{a.get('status', '')}'"
-    if name == "schedule_inspection":
-        return f"Schedule {a.get('inspection_type', 'inspection')} for permit {a.get('permit_number', '')} on {a.get('scheduled_date', '')}"
-    if name == "create_complaint":
-        return f"Log code-enforcement complaint at {a.get('property_address', '')}"
-    if name == "create_work_order":
-        return f"Create 311 work order ({a.get('category', 'Public Works')}) at {a.get('location', '')}"
-    if name == "create_public_record":
-        return f"Create {a.get('category', 'Record')}: '{a.get('title', '')}'"
-    if name == "create_directory_entry":
-        return f"Add directory contact '{a.get('name', '')}'"
-    if name == "create_faq":
-        return f"Add FAQ: '{a.get('question', '')}'"
-    if name == "create_page":
-        return f"Create info page '{a.get('title', '')}'"
-    if name == "update_page":
-        verb = "Publish" if a.get("is_public") is True else ("Unpublish" if a.get("is_public") is False else "Update")
-        return f"{verb} info page {a.get('title') or a.get('title_match') or '#' + str(a.get('page_id', ''))}"
-    if name == "add_contractor_license":
-        return f"Add contractor license '{a.get('business_name', '')}' ({a.get('license_number', '')})"
-    if name == "create_utility_bill":
-        return f"Create utility bill (${a.get('amount_due', '')}) for {a.get('payer_name', '')}"
-    if name == "create_citation":
-        return f"Issue municipal citation (${a.get('amount_due', '')}) to {a.get('payer_name', '')}"
-    if name == "toggle_module":
-        return f"{'Enable' if a.get('enabled', True) else 'Disable'} module '{a.get('module_id', '')}'"
-    if name == "update_branding":
-        return "Update city preferences / branding"
-    ext_desc = describe_ext_action(name, a)
-    if ext_desc is not None:
-        return ext_desc
-    return f"Execute {name}"
+def _proposed_action_title(name: str, args: dict) -> str:
+    found = find_tool(name)
+    title = found[1].title if found else None
+    return title(args or {}) if title else f"Execute {name}"
 
 
 def _propose_action(name: str, args: dict, user: dict, pending_actions: list[dict]) -> dict:
@@ -726,7 +607,7 @@ async def stream_public_ai_command(body: AiCommandIn, request: Request):
     check_public_ai_rate_limit(request)
     history = [{"role": h.role, "text": h.text} for h in body.history]
     ctx = body.page_context.model_dump() if body.page_context else None
-    return _sse_ai_stream(body.prompt.strip(), history, _PUBLIC_USER, ctx, public_mode=True)
+    return _sse_ai_stream(body.prompt.strip(), history, PUBLIC_USER, ctx, public_mode=True)
 
 
 class AiPendingActionIn(BaseModel):
