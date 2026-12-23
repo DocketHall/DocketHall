@@ -154,8 +154,13 @@ test.describe('Whole tasks by clicking', () => {
     await button(resident, `Read Full Post: ${title}`).click();
     await expect(resident.getByText('Rake leaves to the curb by 7 AM.')).toBeVisible();
 
-    await button(staff, `Unpublish post ${title}`).click();
-    await expect(button(staff, `Publish post ${title}`)).toBeVisible();
+    await button(staff, `More actions for post ${title}`).click();
+    await staff.getByRole('menuitem', { name: `Unpublish post ${title}`, exact: true }).click();
+    // The row is drawn again once the post is saved; its menu then offers the opposite action.
+    await expect(staff.getByRole('row').filter({ hasText: title }).getByText('Published', { exact: true })).toHaveCount(0);
+    await button(staff, `More actions for post ${title}`).click();
+    await expect(staff.getByRole('menuitem', { name: `Publish post ${title}`, exact: true })).toBeVisible();
+    await staff.keyboard.press('Escape');
     await resident.goto('/blog');
     await expect(resident.getByLabel('Search blog posts')).toBeVisible();
     await expect(resident.getByText(title)).toHaveCount(0);
