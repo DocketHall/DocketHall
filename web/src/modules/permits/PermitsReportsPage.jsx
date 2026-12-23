@@ -24,6 +24,7 @@ import { formatStatusLabel } from '../../core/StatusBadge.jsx';
 import { useToast } from '../../core/toast.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import { useKeepFocus } from '../records/shared/useKeepFocus.js';
+import { useLoad } from '../../core/useLoad.js';
 
 const fmtMoney = (cents) =>
   `$${((Number(cents) || 0) / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -47,8 +48,6 @@ export default function PermitsReportsPage({ onNavigate }) {
   const keepRef = useKeepFocus();
   const currentYear = new Date().getFullYear();
   const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
   const [doliYear, setDoliYear] = useState(currentYear);
   const [doliQuarter, setDoliQuarter] = useState('0');
   const [doliData, setDoliData] = useState(null);
@@ -176,19 +175,10 @@ export default function PermitsReportsPage({ onNavigate }) {
     }
   };
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      setData(await api('/api/permits/reports/summary'));
-      setLoadError('');
-    } catch (err) {
-      setLoadError(err.message || 'The report could not be loaded.');
-    } finally {
-      setLoading(false);
-    }
+  const fetchReport = useCallback(async () => {
+    setData(await api('/api/permits/reports/summary'));
   }, []);
-
-  useEffect(() => { load(); }, [load]);
+  const { loading, loadError, reload: load } = useLoad(fetchReport, 'The report could not be loaded.');
   useEffect(() => { loadDoli(doliYear, doliQuarter); }, [doliYear, doliQuarter, loadDoli]);
 
   if (loadError) {

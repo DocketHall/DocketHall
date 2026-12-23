@@ -175,7 +175,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
   }, [load]);
 
   useEffect(() => {
-    const onAiAction = () => load().catch(() => {});
+    const onAiAction = () => load().catch(() => {}); // a background refresh: what is on screen stays
     window.addEventListener('dockethall:ai-action', onAiAction);
     return () => window.removeEventListener('dockethall:ai-action', onAiAction);
   }, [load]);

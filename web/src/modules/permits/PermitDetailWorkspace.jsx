@@ -19,7 +19,7 @@
 import React, { useState } from 'react';
 import { useFeature } from '../../core/features.js';
 import { useToast } from '../../core/toast.jsx';
-import { payableAmount } from './paymentUrl.js';
+import { payableAmount } from '../../core/paymentUrl.js';
 import ApplicantChangesPanel from './ApplicantChangesPanel.jsx';
 import PermitNextStep from './PermitNextStep.jsx';
 import { outstandingReviewTags } from './tabs/PermitWorkflowTab.jsx';

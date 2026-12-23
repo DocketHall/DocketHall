@@ -18,7 +18,7 @@
 
 import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
-import { buildPermitPaymentUrl } from '../paymentUrl.js';
+import { buildPermitPaymentUrl } from '../../../core/paymentUrl.js';
 
 const fmtUsd = (c) => `$${(c / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const DUE = { padding: '.4rem .7rem', border: '1px solid #f59e0b', borderRadius: 6, background: '#fffbeb', fontSize: '.84rem' };

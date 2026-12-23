@@ -29,7 +29,7 @@ import LoadError from '../../core/LoadError.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { useViewFocus } from '../../core/useViewFocus.js';
-import { holdFocus } from '../agendas/holdFocus.js';
+import { holdFocus } from '../../core/holdFocus.js';
 
 const ASSET_CATEGORIES = [
   'Streets & Sidewalks',

@@ -27,7 +27,7 @@ import { useRecordEdits } from './useRecordEdits.js';
 import { announce } from '../../core/announce.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
-import { warnPdf } from './warnPdf.js';
+import { warnPdf } from '../../core/warnPdf.js';
 import { useToast } from '../../core/toast.jsx';
 
 function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved }) {

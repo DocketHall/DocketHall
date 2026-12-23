@@ -22,7 +22,7 @@ import LoadError from '../../core/LoadError.jsx';
 import { announce } from '../../core/announce.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
-import { holdFocus } from './holdFocus.js';
+import { holdFocus } from '../../core/holdFocus.js';
 
 export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker }) {
   const showToast = useToast();

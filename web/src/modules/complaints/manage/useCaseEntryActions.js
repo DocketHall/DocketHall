@@ -19,7 +19,7 @@ import { useState } from 'react';
 import { announce } from '../../../core/announce.js';
 import { api, formatDateOnly } from '../../../core/api.js';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
-import { holdFocus } from '../../agendas/holdFocus.js';
+import { holdFocus } from '../../../core/holdFocus.js';
 import { emptyReinspection } from './caseForms.js';
 
 /** Reinspections and messages on the open case. */

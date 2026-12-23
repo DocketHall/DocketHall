@@ -22,7 +22,7 @@ import ModalDialog from '../../core/ModalDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 import LoadError from '../../core/LoadError.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
-import { holdFocus } from './holdFocus.js';
+import { holdFocus } from '../../core/holdFocus.js';
 
 export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onImported }) {
   const [others, setOthers] = useState([]);

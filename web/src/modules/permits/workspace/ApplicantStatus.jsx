@@ -20,7 +20,7 @@ import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
 import { permitExpiryInfo } from '../MyPermitsPage.jsx';
-import { buildPermitPaymentUrl } from '../paymentUrl.js';
+import { buildPermitPaymentUrl } from '../../../core/paymentUrl.js';
 
 function Expiry({ expiresAt }) {
   const exp = permitExpiryInfo(expiresAt);

@@ -27,7 +27,7 @@ import DataTable from '../core/DataTable.jsx';
 import { formatApiError, formatDateOnly } from '../core/api.js';
 import { BILL_STATUS_LABELS, OPEN_BILL_STATUSES, amountToCents, centsToAmount, remainingCents } from '../core/billPayments.js';
 import { safeHttpUrl } from '../core/safeUrl.js';
-import { buildItemPaymentUrl } from '../modules/permits/paymentUrl.js';
+import { buildItemPaymentUrl } from '../core/paymentUrl.js';
 import { publicData, publicRequest } from '../core/publicRequest.js';
 
 export default function PayBillsPublicTab({ billType = '', features = {} }) {

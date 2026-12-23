@@ -15,17 +15,5 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { checkPdfFileBeforeUpload } from '../../core/a11y.js';
-
-/** Tell staff when a PDF they are uploading fails the accessibility pre-check. */
-export async function warnPdf(file, showToast) {
-  const res = await Promise.resolve(checkPdfFileBeforeUpload(file)).catch(() => null);
-  if (!res || res.compliant) return;
-  const scanned = (res.checks || []).some((c) => c.id === 'text' && c.status === 'fail');
-  showToast(
-    scanned
-      ? `Accessibility warning: "${file.name}" has no selectable text layer (scanned PDF).`
-      : `Accessibility warning: "${file.name}" scored ${res.score}% (${res.summary}).`,
-    'error',
-  );
-}
+/** The agenda to return focus to when the list reappears after "All Agendas" or Back. */
+export const agendaReturn = { id: null };

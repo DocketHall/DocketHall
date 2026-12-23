@@ -158,7 +158,7 @@
       "count": 1
     }
   },
-  "src/core/api.js": {
+  "src/core/http.js": {
     "complexity": {
       "count": 1
     }
