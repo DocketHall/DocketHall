@@ -98,7 +98,7 @@ class LinksAndRenewalsTests(unittest.TestCase):
     def test_renew_permit_validates_and_finalizes_valid_issued_permit(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app.permits import routes as permit_routes
+        from app.permits import applications
         from app.permits import renewals as wf
         from fastapi import HTTPException
 
@@ -176,7 +176,7 @@ class LinksAndRenewalsTests(unittest.TestCase):
             patch.object(wf, "pool", fake_pool),
             patch.object(wf, "get_permit_or_404", side_effect=[issued_src, new_permit]),
             patch.object(wf, "check_permit_access"),
-            patch.object(permit_routes, "finalize_permit_submission", finalized),
+            patch.object(applications, "finalize_permit_submission", finalized),
             patch.object(wf, "send_review_request_email", review_email_mock),
             patch.object(wf, "resolve_applicant_email", return_value="alice@example.com"),
             patch.object(wf, "build_payment_context", return_value={"payable": False}),

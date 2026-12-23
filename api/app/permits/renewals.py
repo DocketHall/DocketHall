@@ -38,8 +38,8 @@ from .notices import (
     escrow_notice,
 )
 from .loading import check_permit_access, get_permit_or_404, load_settings
-from . import routes
-from .routes import validate_submission_fields
+from . import applications
+from .applications import validate_submission_fields
 from .workflow_routes import send_review_request_email
 from ..money import format_cents, parse_fee_cents
 from ..rows import Conn, returned_row
@@ -147,7 +147,7 @@ def renew_permit(
             "applicant_email_set_by = s.applicant_email_set_by FROM permits s WHERE n.id = %s AND s.id = %s",
             (final_num, new_id, permit_id),
         )
-        initial_reviewer_emails = routes.finalize_permit_submission(
+        initial_reviewer_emails = applications.finalize_permit_submission(
             conn,
             new_id,
             t_row,

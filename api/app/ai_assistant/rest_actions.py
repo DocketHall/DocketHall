@@ -70,7 +70,7 @@ from ..records import (
     edit_foia_request,
     edit_record,
 )
-from ..permits.routes import apply_for_permit
+from ..permits.applications import apply_for_permit
 from ..permits.inspections import schedule_inspection, edit_inspection
 from ..permits.messages import add_permit_message
 from ..permits import INSPECTION_RESULTS

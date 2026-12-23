@@ -23,7 +23,7 @@ from tests.support.payments import make_permit, ok, sql, uid
 
 @pytest.mark.parametrize(("role", "is_staff"), [("admin_staff", True), ("applicant", False), ("read_only", False)])
 def test_only_staff_are_asked_to_review_a_new_permit(admin_client, applicant_client, monkeypatch, role, is_staff):
-    from app.permits import routes
+    from app.permits import applications
 
     name = f"reviewer_{uid().lower()}"
     sql("INSERT INTO users (username, password_hash, role, email, is_active) VALUES (%s, 'x', %s, %s, TRUE)",
@@ -33,6 +33,6 @@ def test_only_staff_are_asked_to_review_a_new_permit(admin_client, applicant_cli
     sql("UPDATE permit_types SET workflow_template = %s::jsonb",
         f'[{{"step_name": "Check", "department": "Planning", "assigned_to": "{name}"}}]')
     mailed = []
-    monkeypatch.setattr(routes, "send_direct_email", lambda to, subject, body, **_: mailed.extend(to))
+    monkeypatch.setattr(applications, "send_direct_email", lambda to, subject, body, **_: mailed.extend(to))
     ok(applicant_client.post(f"/api/permits/{draft['id']}/submit", json={"accepted_terms": True}))
     assert (f"{name}@example.com" in mailed) is is_staff

@@ -49,11 +49,11 @@ def test_applicants_cannot_add_to_a_finished_permit(admin_client, applicant_clie
 
 @pytest.mark.parametrize("kind", ["inspections", "messages", "documents", "links"])
 def test_applicants_cannot_add_without_limit(admin_client, applicant_client, monkeypatch, kind):
-    from app.permits import documents, inspections, messages, routes
+    from app.permits import documents, inspections, link_routes, messages
 
     for module, limit in (
         (inspections, "_MAX_INSPECTIONS_PER_PERMIT"), (messages, "_MAX_MESSAGES_PER_PERMIT"),
-        (documents, "MAX_DOCS_PER_PERMIT"), (routes, "_MAX_LINKS_PER_PERMIT"),
+        (documents, "MAX_DOCS_PER_PERMIT"), (link_routes, "_MAX_LINKS_PER_PERMIT"),
     ):
         assert 0 < getattr(module, limit) <= 100
         monkeypatch.setattr(module, limit, 2)
@@ -73,10 +73,10 @@ def test_applicants_cannot_add_without_limit(admin_client, applicant_client, mon
 
 @pytest.mark.parametrize(("draft", "limit"), [(True, "_MAX_DRAFTS_PER_USER"), (False, "_MAX_ACTIVE_PERMITS_PER_USER")])
 def test_applicants_cannot_open_permits_without_limit(admin_client, applicant_client, monkeypatch, draft, limit):
-    from app.permits import routes
+    from app.permits import applications
 
-    assert 0 < getattr(routes, limit) <= 100
-    monkeypatch.setattr(routes, limit, 1)
+    assert 0 < getattr(applications, limit) <= 100
+    monkeypatch.setattr(applications, limit, 1)
     first = make_permit(admin_client, applicant_client, save_as_draft=draft)
     body = {"permit_type_id": first["permit_type_id"], "permit_use_id": first["permit_use_id"], "applicant_name": "Alex Applicant",
             "property_address": "1 Main St", "accepted_terms": True, "save_as_draft": draft}
