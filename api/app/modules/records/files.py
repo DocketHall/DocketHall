@@ -22,14 +22,14 @@ import uuid
 from fastapi import HTTPException
 from fastapi.responses import RedirectResponse, Response
 
-from .. import tenancy
-from ..audit import record_audit
-from ..db import pool
-from ..env import settings as env_settings
-from ..pdf import check as pdf_check
-from ..pdf.check import _TENANT_CHECK_LIMITER, check_office_compliance, check_pdf_compliance
-from ..pdf_accessibility import companions as pdf_companions
-from ..record_queries import (
+from ... import tenancy
+from ...audit import record_audit
+from ...db import pool
+from ...env import settings as env_settings
+from ...pdf import check as pdf_check
+from ...pdf.check import _TENANT_CHECK_LIMITER, check_office_compliance, check_pdf_compliance
+from ...pdf_accessibility import companions as pdf_companions
+from ...record_queries import (
     delete_file_row,
     find_file,
     find_request,
@@ -39,8 +39,8 @@ from ..record_queries import (
     save_request_file,
     share_lock_record,
 )
-from ..rows import Row
-from ..storage import (
+from ...rows import Row
+from ...storage import (
     ALLOWED_RECORDS_DOCUMENT_EXTS,
     document_bucket,
     document_storage,
@@ -51,8 +51,8 @@ from ..storage import (
     staged_object,
     validate_document_upload,
 )
-from .documents import get_record_or_404, readable_file
-from .requests import email_requester, request_answer
+from ...records.documents import get_record_or_404, readable_file
+from ...records.requests import email_requester, request_answer
 
 MAX_REPO_FILE_BYTES = env_settings.max_repo_file_bytes
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")

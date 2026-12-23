@@ -14,9 +14,9 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Tables for contracts, resolutions and other documents, and for requests for public records."""
-from .. import migrations
-from ..db import pool
-from ..locks import AdvisoryLock
+from ... import migrations
+from ...db import pool
+from ...locks import AdvisoryLock
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS repository_documents (
