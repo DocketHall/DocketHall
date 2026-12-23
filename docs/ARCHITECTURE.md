@@ -73,7 +73,7 @@ Each module or package directly under `api/app/` is in one layer, and may import
 
 `tests/rules/test_import_boundaries.py` lists every name by layer and fails on an import that goes up or makes a loop. A new module needs a line there. There are no exceptions: move the shared code down a layer, or have the feature register what the other code needs, as `StoredPdfKind` and `PayableKind` do. That rule covers Python imports only.
 
-**Tables:** a feature may read another feature's tables, but only the owner writes to them. The owner is whichever one creates the table. To change another feature's data, call one of its functions and pass your connection, so that both changes are saved together: `payments/bill_queries.py`, `permits/sold_permits.py`, `codification/adoption.py`, `record_queries.py`, `integration_queries.py` (settings of outside services) and `auth/session_queries.py` are examples. `tests/rules/test_table_owners.py` checks it; `table_writes.txt` lists the few writes that still break the rule.
+**Tables:** a feature may read another feature's tables, but only the owner writes to them. The owner is whichever one creates the table. To change another feature's data, call one of its functions and pass your connection, so that both changes are saved together: `payments/bill_queries.py`, `permits/sold_permits.py`, `codification/adoption.py`, `record_queries.py`, `integration_queries.py` (settings of outside services) and `auth/session_queries.py` are examples. `tests/rules/test_table_owners.py` checks it; `table_writes.txt` lists the few writes that still break the rule. The same test keeps other features from reading the site settings table directly: use `site_settings/queries.py`, such as `load_city_title`.
 
 ### Inside a feature
 

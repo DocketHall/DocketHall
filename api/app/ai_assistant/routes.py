@@ -86,6 +86,7 @@ from ..locks import AdvisoryLock
 from ..bounded_types import validate_jsonb_payload
 from .. import tenancy
 from ..rows import Conn, returned_row
+from ..site_settings.queries import load_city_title_or_name
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/ai", tags=["ai"])
@@ -482,14 +483,9 @@ def _run_ai_command(  # noqa: C901, PLR0912, PLR0915
     if not allowed_decls:
         raise HTTPException(status_code=403, detail="Your account does not have permission to use any AI Assistant tools.")
 
-    city_label = "the municipality"
     with pool.connection() as conn:
         today_str = city_today(conn).isoformat()
-        crow = conn.execute(
-            "SELECT COALESCE(NULLIF(trim(city_title), ''), NULLIF(trim(city_name), ''), '') FROM agenda_preferences WHERE id = 1"
-        ).fetchone()
-        if crow and crow[0]:
-            city_label = crow[0]
+        city_label = load_city_title_or_name(conn) or "the municipality"
     if public_mode:
         sys_instruction = (
             f"You are the public civic assistant for {city_label}. Today's date is {today_str}. "

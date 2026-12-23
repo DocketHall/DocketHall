@@ -36,6 +36,9 @@ OWNED_ELSEWHERE = {"agenda_preferences": "site_settings"}
 # These change every feature's tables, because that is their job.
 EXEMPT = {"migrations", "constraints"}
 
+# The agenda settings share the site's table. Core code cannot import the feature. Backups copy whole tables.
+READS_SITE_SETTINGS = {"site_settings", "agendas", "civic_time", "backup", *EXEMPT}
+
 CREATE = re.compile(r"CREATE TABLE (?:IF NOT EXISTS )?(?:public\.)?(\w+)")
 WRITE = re.compile(r"\b(?:INSERT INTO|UPDATE|DELETE FROM)\s+(?:ONLY\s+)?(?:public\.)?(\w+)")
 HELPERS = {"insert_row", "insert_row_if_new", "upsert_row", "update_row"}
@@ -94,3 +97,12 @@ def test_only_the_owner_writes_to_a_table():
     assert not new, f"These write to another feature's table. Call one of the owner's functions with your connection:{new}"
     fixed = "".join(f"\n  {line}" for line in sorted(listed - found))
     assert not fixed, f"No longer true, so delete from tests/rules/table_writes.txt:{fixed}"
+
+
+def test_site_settings_are_read_through_their_functions():
+    direct = {
+        f"\n  {path.relative_to(REPO)}"
+        for path, text in _strings()
+        if re.search(r"\bFROM agenda_preferences\b", text) and _feature(path) not in READS_SITE_SETTINGS
+    }
+    assert not direct, f"Use a function in site_settings/queries.py, such as load_city_title:{''.join(sorted(direct))}"

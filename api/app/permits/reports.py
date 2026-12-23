@@ -36,6 +36,7 @@ from ..auth.sessions import require_permission
 from ..civic_time import city_now, city_timezone
 from ..csv_utils import safe_csv_writer
 from ..db import pool
+from ..site_settings.queries import load_city_title
 from ..registry import is_module_enabled
 
 MAX_PERMIT_DOC_BYTES = env_settings.max_permit_doc_bytes
@@ -195,13 +196,7 @@ def _build_doli_report(conn: Conn, year: int, quarter: int | None = None) -> dic
         end_date = datetime(year + 1, 1, 1, tzinfo=tz)
         period_label = f"{year} Annual"
 
-    city_title = "DocketHall"
-    try:
-        brow = conn.execute("SELECT city_title FROM agenda_preferences WHERE id = 1").fetchone()
-        if brow and brow["city_title"]:
-            city_title = brow["city_title"]
-    except Exception:
-        logger.debug("Using default city_title for DOLI report", exc_info=True)
+    city_title = _get_city_title(conn)
 
     rows = conn.execute(
         """
@@ -605,9 +600,7 @@ _BAD_DATE = "Invalid date '{value}' (expected YYYY-MM-DD)"
 
 def _get_city_title(conn: Conn) -> str:
     try:
-        brow = conn.execute("SELECT city_title FROM agenda_preferences WHERE id = 1").fetchone()
-        if brow and brow["city_title"]:
-            return brow["city_title"]
+        return load_city_title(conn) or "DocketHall"
     except Exception:
         logger.debug("Using default city_title for report", exc_info=True)
     return "DocketHall"

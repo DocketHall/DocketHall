@@ -20,7 +20,7 @@ They share one row with the agenda settings, in a table named ``agenda_preferenc
 from __future__ import annotations
 
 from psycopg import sql
-from ..rows import Conn
+from ..rows import Conn, Row, returned_row
 
 DEFAULT_THEME_COLORS = {
     "theme_primary": "#2563eb",
@@ -112,6 +112,53 @@ def load_site_settings(conn: Conn) -> dict:
         "hero_image_key": hero_key,
         "has_hero_image": bool(hero_key),
     }
+
+
+def load_city_title(conn: Conn) -> str:
+    """The city's name as residents see it, or "" when it is not set."""
+    row = conn.execute("SELECT city_title FROM agenda_preferences WHERE id = 1").fetchone()
+    return (row["city_title"] or "").strip() if row else ""
+
+
+def load_city_title_or_name(conn: Conn) -> str:
+    """The city's title or, without one, the name printed on its agendas."""
+    row = conn.execute(
+        "SELECT COALESCE(NULLIF(trim(city_title), ''), NULLIF(trim(city_name), ''), '') AS title "
+        "FROM agenda_preferences WHERE id = 1"
+    ).fetchone()
+    return row["title"] if row else ""
+
+
+def set_first_city_title(conn: Conn, title: str) -> None:
+    """Name a new city, unless it already has a title."""
+    conn.execute(
+        "INSERT INTO agenda_preferences (id, city_title) VALUES (1, %s) "
+        "ON CONFLICT (id) DO UPDATE SET city_title = CASE "
+        "WHEN agenda_preferences.city_title = '' THEN EXCLUDED.city_title "
+        "ELSE agenda_preferences.city_title END",
+        (title,),
+    )
+
+
+def hidden_home_cards(conn: Conn) -> list:
+    """The service cards left off the public home page, as saved."""
+    row = conn.execute("SELECT home_hidden_cards FROM agenda_preferences WHERE id = 1").fetchone()
+    return (row[0] or []) if row else []
+
+
+def hide_reservations_card_with_calendar(conn: Conn) -> None:
+    """Where the calendar card is hidden, hide the reservations card too."""
+    if returned_row(conn.execute("SELECT to_regclass('agenda_preferences')"))[0]:
+        conn.execute(
+            "UPDATE agenda_preferences SET home_hidden_cards = home_hidden_cards || '[\"reservations\"]'::jsonb "
+            "WHERE home_hidden_cards ? 'calendar' AND NOT home_hidden_cards ? 'reservations'"
+        )
+
+
+def load_backup_reminder(conn: Conn) -> Row | None:
+    return conn.execute(
+        "SELECT backup_reminder_days, last_backup_at FROM agenda_preferences WHERE id = 1"
+    ).fetchone()
 
 
 def save_preference_columns(conn: Conn, updates: dict) -> None:

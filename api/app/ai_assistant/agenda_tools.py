@@ -89,12 +89,7 @@ def _create_agenda(call: ToolCall) -> ToolResult:
     mtime = str(args.get("meeting_time") or "6:30 PM").strip()
     require_configured_body(helpers.load_preferences(conn), body)
     require_screen_limits(AgendaIn, title=title, body=body, meeting_date=mdate, meeting_time=mtime)
-    cat_row = conn.execute("SELECT categories FROM agenda_preferences WHERE id = 1").fetchone()
-    default_status = "In Progress"
-    if cat_row and isinstance(cat_row["categories"], list) and cat_row["categories"]:
-        first_cat = cat_row["categories"][0]
-        if isinstance(first_cat, dict) and first_cat.get("name"):
-            default_status = first_cat["name"]
+    default_status = helpers.first_category_name(conn)
     row = queries.insert_agenda(
         conn,
         {"title": title, "body": body, "meeting_date": mdate, "meeting_time": mtime, "status": default_status},
@@ -117,12 +112,7 @@ def _add_agenda_item(call: ToolCall) -> ToolResult:
     ).fetchone()
     if not ag_exists:
         return {"ok": False, "error": f"Agenda #{ag_id} not found"}, None
-    cat_row = conn.execute("SELECT categories FROM agenda_preferences WHERE id = 1").fetchone()
-    final_cats = {
-        c["name"]
-        for c in (cat_row["categories"] if cat_row and isinstance(cat_row["categories"], list) else [])
-        if isinstance(c, dict) and (c.get("warn_on_leave") or c.get("is_final")) and c.get("name")
-    }
+    final_cats = set(helpers.final_category_names(conn))
     ag_status = str(ag_exists["status"] or "")
     if ag_exists["finalized_at"] is not None or ag_status.lower().startswith("finalized") or ag_status in final_cats:
         return {
@@ -168,12 +158,7 @@ def _update_agenda_item(call: ToolCall) -> ToolResult:
     ).fetchone()
     if not ag_exists:
         return {"ok": False, "error": f"Agenda #{ag_id} not found"}, None
-    cat_row = conn.execute("SELECT categories FROM agenda_preferences WHERE id = 1").fetchone()
-    final_cats = {
-        c["name"]
-        for c in (cat_row["categories"] if cat_row and isinstance(cat_row["categories"], list) else [])
-        if isinstance(c, dict) and (c.get("warn_on_leave") or c.get("is_final")) and c.get("name")
-    }
+    final_cats = set(helpers.final_category_names(conn))
     ag_status = str(ag_exists["status"] or "")
     if ag_exists["finalized_at"] is not None or ag_status.lower().startswith("finalized") or ag_status in final_cats:
         return {
