@@ -12,7 +12,7 @@ import secrets
 import threading
 import time
 from typing import Literal, NamedTuple
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode, urlsplit
 import urllib.request
 
 from cryptography.hazmat.primitives import hashes
@@ -23,6 +23,7 @@ from pydantic import BaseModel, Field
 
 from .audit import record_audit
 from .auth import (
+    is_reserved_platform_username,
     COOKIE_SECURE,
     REAUTH_TTL_SECONDS,
     SESSION_COOKIE,
@@ -37,6 +38,7 @@ from .auth import (
 from .crypto import decrypt_secret, encrypt_secret
 from .db import pool
 from .integrations import get_app_base_url
+from psycopg.errors import UniqueViolation
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["sso"])
@@ -333,7 +335,6 @@ def _verify_rs256_id_token(id_token: str, cfg: dict, expected_nonce: str) -> dic
 
 
 def _sanitize_next_url(raw: str | None) -> str:
-    from urllib.parse import urlsplit
 
     candidate = (raw or "").strip()
     if not candidate or not candidate.startswith("/") or candidate.startswith("//"):
@@ -570,9 +571,7 @@ def _provision_o365_user(conn, cfg: dict, who: _O365Identity):
 
 def _insert_o365_user(conn, cfg: dict, who: _O365Identity):
     """Insert under the first free username made from the email address."""
-    from psycopg.errors import UniqueViolation
 
-    from .auth import is_reserved_platform_username
 
     raw_local = who.email.split("@", 1)[0]
     base_uname = re.sub(r"[^a-zA-Z0-9._-]+", "_", raw_local).strip("._-")[:32] or "user"
@@ -646,7 +645,6 @@ def o365_login_callback(
     error: str = Query("", max_length=128),
 ):
     if error:
-        from urllib.parse import quote
 
         safe_err = error.strip() if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", (error or "").strip()) else "sso_failed"
         return _o365_redirect(f"/?sso_error={quote(safe_err, safe='')}")

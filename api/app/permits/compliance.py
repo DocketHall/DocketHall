@@ -16,6 +16,7 @@
 """City Permitting module: public catalog, applications, documents, review, and Permit PDFs."""
 """Recurring compliance programs, operational/DOLI reports, digests, and reminders."""
 from datetime import date, timedelta
+from typing import Any
 import logging
 import os
 import re
@@ -25,22 +26,32 @@ from fastapi.responses import Response
 from psycopg import sql
 
 from ..dates import add_months, parse_optional_date
-from ..civic_time import CITY_TIMEZONE_SQL, city_today
+from ..civic_time import CITY_TIMEZONE_SQL, city_timezone, city_today
+from ..money import parse_estimate_dollars
 from ..audit import record_audit
 from ..auth import has_permission, is_demo_mode, require_not_demo_mode, require_permission
 from ..db import pool
 from ..integrations import send_direct_email, send_notification_email
 from ..registry import is_feature_enabled, is_module_enabled
-from .models import *  # noqa: F401,F403
+from .models import (
+    COMPLIANCE_PROGRAM_STATUSES,
+    COMPLIANCE_RESULTS,
+    ComplianceProgramIn,
+    ComplianceProgramPatch,
+    ComplianceRecordInspectionIn,
+)
 
 MAX_PERMIT_DOC_BYTES = int(os.environ.get("MAX_PERMIT_DOC_BYTES", str(50 * 1024 * 1024)))
 logger = logging.getLogger(__name__)
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
-from .helpers import *  # noqa: F401,F403
 from .helpers import (
     _CONTRACTOR_COLS,
+    _compute_statutory_clock,
+    compute_permit_ledger_cents,
     _row_to_contractor,
 )
+from ..pdf_ua import esc, kv_table_html, qr_img_html, render_pdf_ua
+from .. import rate_limit, tenancy
 
 router = APIRouter()
 
@@ -261,7 +272,6 @@ def record_compliance_inspection(
 
 def _qr_verification_html(label: str, verify_url: str) -> str:
     """Attestation box with a QR code. Flex, not a table, so it is not announced as a data table."""
-    from ..pdf_ua import esc, qr_img_html
 
     qr_img = qr_img_html(verify_url, f"QR code: verify {label} at {verify_url}")
     return (
@@ -280,7 +290,6 @@ def _qr_verification_html(label: str, verify_url: str) -> str:
 
 def _render_certificate_pdf(p: dict, base_url: str) -> bytes:
     """Build the tagged PDF certificate for one compliance program row."""
-    from ..pdf_ua import esc, kv_table_html, render_pdf_ua
 
     cert_num = p["certificate_number"] or f"PROG-{p['id']}"
     tbl_rows = [
@@ -310,7 +319,6 @@ def get_compliance_certificate_pdf(
     prog_id: int,
     _: dict = Depends(require_permission("permits.manage")),
 ):
-    from ..tenancy import resolve_tenant_base_url
 
     with pool.connection() as conn:
         row = conn.execute(
@@ -319,7 +327,7 @@ def get_compliance_certificate_pdf(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Compliance program not found")
-    pdf_bytes = _render_certificate_pdf(_row_to_comp_program(row, city_today()), resolve_tenant_base_url())
+    pdf_bytes = _render_certificate_pdf(_row_to_comp_program(row, city_today()), tenancy.resolve_tenant_base_url())
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
@@ -565,12 +573,10 @@ def send_contractor_renewal_reminders(
 ):
     """Send renewal reminder emails to contractors whose license, COI, or bond expires within 30 days or is expired."""
     require_not_demo_mode("Sending contractor renewal reminders")
-    from ..rate_limit import is_rate_limiting_enabled, rate_limiter
-    from ..tenancy import get_current_tenant_slug
 
-    if is_rate_limiting_enabled():
-        tenant = (get_current_tenant_slug() or "default").lower().strip()
-        allowed, _, _ = rate_limiter.check("permits_contractor_reminders", tenant, 1, 300)
+    if rate_limit.is_rate_limiting_enabled():
+        tenant = (tenancy.get_current_tenant_slug() or "default").lower().strip()
+        allowed, _, _ = rate_limit.rate_limiter.check("permits_contractor_reminders", tenant, 1, 300)
         if not allowed:
             raise HTTPException(
                 status_code=429,
@@ -616,12 +622,10 @@ def send_compliance_program_reminders(
 ):
     """Send inspection renewal reminders to property owners/agents due within 30 days or overdue."""
     require_not_demo_mode("Sending compliance program reminders")
-    from ..rate_limit import is_rate_limiting_enabled, rate_limiter
-    from ..tenancy import get_current_tenant_slug
 
-    if is_rate_limiting_enabled():
-        tenant = (get_current_tenant_slug() or "default").lower().strip()
-        allowed, _, _ = rate_limiter.check("permits_compliance_reminders", tenant, 1, 300)
+    if rate_limit.is_rate_limiting_enabled():
+        tenant = (tenancy.get_current_tenant_slug() or "default").lower().strip()
+        allowed, _, _ = rate_limit.rate_limiter.check("permits_compliance_reminders", tenant, 1, 300)
         if not allowed:
             raise HTTPException(
                 status_code=429,
@@ -659,6 +663,119 @@ def send_compliance_program_reminders(
     return {"sent_count": len(sent), "skipped_count": skipped, "recipients": sent}
 
 
+def _build_operational_report(conn, *, include_code_enforcement: bool | None = None) -> dict:  # noqa: C901, PLR0912, PLR0915
+    p_rows = conn.execute(
+        "SELECT id, status, permit_type_name, estimated_value, created_at, issued_at, planning_data "
+        "FROM permits ORDER BY id ASC"
+    ).fetchall()
+    by_status: dict[str, int] = {}
+    by_type: dict[str, int] = {}
+    by_month: dict[str, dict[str, Any]] = {}
+    turnaround_days: list[float] = []
+    total_est_value = 0.0
+    stat_overdue = 0
+    stat_warning = 0
+    today = city_today(conn)
+    tz = city_timezone(conn)
+
+    for pr in p_rows:
+        st = pr[1] or "submitted"
+        by_status[st] = by_status.get(st, 0) + 1
+        pt = pr[2] or "Other"
+        by_type[pt] = by_type.get(pt, 0) + 1
+        val = parse_estimate_dollars(pr[3])
+        total_est_value += val
+        if pr[4]:
+            ym = pr[4].astimezone(tz).strftime("%Y-%m")
+            bucket = by_month.setdefault(ym, {"month": ym, "count": 0, "estimated_value": 0.0})
+            bucket["count"] += 1
+            bucket["estimated_value"] += val
+        if pr[4] and pr[5]:
+            turnaround_days.append(max(0.0, (pr[5] - pr[4]).total_seconds() / 86400.0))
+        sc = _compute_statutory_clock(pr[6] if isinstance(pr[6], dict) else {}, st, today)
+        if sc["urgency"] == "overdue":
+            stat_overdue += 1
+        elif sc["urgency"] == "warning":
+            stat_warning += 1
+
+    # Per permit, so that a waived fee is not outstanding and an overpayment does not hide another balance.
+    ledgers: dict[int, list[tuple]] = {}
+    for pid, *entry in conn.execute(
+        "SELECT permit_id, entry_type, amount_cents, status FROM permit_fee_entries ORDER BY id"
+    ).fetchall():
+        ledgers.setdefault(pid, []).append(tuple(entry))
+    revenue: dict[str, int] = dict.fromkeys(compute_permit_ledger_cents([]), 0)
+    for entries in ledgers.values():
+        for key, cents in compute_permit_ledger_cents(entries).items():
+            revenue[key] += cents
+
+    insp_rows = conn.execute("SELECT result, COUNT(*) FROM permit_inspections GROUP BY result").fetchall()
+    insp_by_result = {r[0]: int(r[1]) for r in insp_rows}
+
+    ctr_rows = conn.execute(
+        sql.SQL("SELECT {} FROM contractor_licenses").format(sql.SQL(_CONTRACTOR_COLS))
+    ).fetchall()
+    ctrs = [_row_to_contractor(r, today) for r in ctr_rows]
+
+    comp_rows = conn.execute(
+        sql.SQL("SELECT {} FROM recurring_compliance_programs").format(sql.SQL(_COMP_COLS))
+    ).fetchall()
+    comps = [_row_to_comp_program(r, today) for r in comp_rows]
+
+    code_enf = {"total": 0, "open": 0, "overdue": 0}
+    if include_code_enforcement is None:
+        include_code_enforcement = is_module_enabled("complaints")
+    if include_code_enforcement:
+        try:
+            today_s = today.isoformat()
+            ce_rows = conn.execute(
+                "SELECT status, nov_compliance_deadline, reinspection_date FROM complaints"
+            ).fetchall()
+            code_enf["total"] = len(ce_rows)
+            for cr in ce_rows:
+                if cr[0] not in ("resolved", "dismissed"):
+                    code_enf["open"] += 1
+                    if (cr[1] and cr[1] < today_s) or (cr[2] and cr[2] < today_s):
+                        code_enf["overdue"] += 1
+        except Exception:
+            logger.debug("Code enforcement summary skipped in operational report", exc_info=True)
+
+    return {
+        "permits": {
+            "total": len(p_rows),
+            "open": sum(v for k, v in by_status.items() if k not in ("issued", "denied", "closed")),
+            "issued": by_status.get("issued", 0) + by_status.get("closed", 0),
+            "avg_turnaround_days": round(sum(turnaround_days) / len(turnaround_days), 1) if turnaround_days else None,
+            "total_estimated_value": round(total_est_value, 2),
+            "by_status": [{"status": k, "count": v} for k, v in sorted(by_status.items())],
+            "by_type": [{"type": k, "count": v} for k, v in sorted(by_type.items(), key=lambda x: -x[1])],
+            "by_month": [by_month[k] for k in sorted(by_month.keys())[-12:]],
+            "statutory_overdue": stat_overdue,
+            "statutory_warning": stat_warning,
+        },
+        "revenue": revenue,
+        "inspections": {
+            "scheduled": insp_by_result.get("scheduled", 0),
+            "passed": insp_by_result.get("passed", 0),
+            "failed": insp_by_result.get("failed", 0),
+            "partial": insp_by_result.get("partial", 0),
+        },
+        "contractors": {
+            "total": len(ctrs),
+            "compliant": sum(1 for c in ctrs if c["compliant"]),
+            "blocked": sum(1 for c in ctrs if not c["compliant"]),
+            "expiring_soon": sum(1 for c in ctrs if c["expiring_soon"]),
+        },
+        "compliance_programs": {
+            "total": len(comps),
+            "overdue": sum(1 for c in comps if c["due_status"] == "overdue"),
+            "due_soon": sum(1 for c in comps if c["due_status"] == "due_soon"),
+            "ok": sum(1 for c in comps if c["due_status"] == "ok"),
+        },
+        "code_enforcement": code_enf,
+    }
+
+
 def run_daily_compliance_digest(
     request: Request | None = None,
     *,
@@ -666,8 +783,6 @@ def run_daily_compliance_digest(
 ) -> dict:
     if is_demo_mode() or not is_module_enabled("permits"):
         return {"sent": False, "items": 0}
-    from .reports import _build_operational_report
-
     with pool.connection() as conn:
         rep = _build_operational_report(conn, include_code_enforcement=include_code_enforcement)
     lines = []
@@ -697,12 +812,10 @@ def trigger_daily_digest(
     user: dict = Depends(require_permission("permits.manage")),
 ):
     require_not_demo_mode("Sending daily compliance digest")
-    from ..rate_limit import is_rate_limiting_enabled, rate_limiter
-    from ..tenancy import get_current_tenant_slug
 
-    if is_rate_limiting_enabled():
-        tenant = (get_current_tenant_slug() or "default").lower().strip()
-        allowed, _, _ = rate_limiter.check("permits_daily_digest", tenant, 1, 300)
+    if rate_limit.is_rate_limiting_enabled():
+        tenant = (tenancy.get_current_tenant_slug() or "default").lower().strip()
+        allowed, _, _ = rate_limit.rate_limiter.check("permits_daily_digest", tenant, 1, 300)
         if not allowed:
             raise HTTPException(
                 status_code=429,
@@ -801,5 +914,3 @@ def list_link_candidates(
         }
         for r in rows
     ]
-
-

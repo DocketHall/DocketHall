@@ -28,7 +28,10 @@ from .helpers import (
 )
 from .item_documents import create_text_document, router as item_documents_router
 from .items import router as items_router
-from .models import *  # noqa: F401,F403
+from .models import (
+    GeneralPreferencesIn,
+    TextDocIn,
+)
 from .packets_and_comments import router as packets_router
 from .speakers_and_board import router as speakers_router
 from .preferences import (

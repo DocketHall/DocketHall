@@ -405,7 +405,7 @@ class TenancyTests(unittest.TestCase):
         fake_cm.__exit__.return_value = False
 
         with patch.object(db_mod, "_raw_pool", MagicMock(connection=MagicMock(return_value=fake_cm))):
-            with patch("app.tenancy.get_current_tenant_schema", return_value="tenant_a"):
+            with patch("app.db.get_current_tenant_schema", return_value="tenant_a"):
                 with patch.object(db_mod.logger, "warning") as mock_warn:
                     with db_mod.pool.connection() as conn:
                         self.assertIs(conn, fake_conn)
@@ -459,7 +459,7 @@ class TenancyTests(unittest.TestCase):
         with (
             patch.object(tenancy, "is_multi_tenant", return_value=True),
             patch.object(tenancy, "raw_connection", _ctx),
-            patch("app.auth.is_managed_hosting", return_value=True),
+            patch("app.tenancy.is_managed_hosting", return_value=True),
         ):
             self.assertIsNone(tenancy.resolve_tenant_for_request("localhost:8080"))
             self.assertIsNone(tenancy.resolve_tenant_for_request("127.0.0.1:8080"))
@@ -473,7 +473,7 @@ class TenancyTests(unittest.TestCase):
         with (
             patch.object(tenancy, "is_multi_tenant", return_value=True),
             patch.object(tenancy, "raw_connection", _ctx_dev),
-            patch("app.auth.is_managed_hosting", return_value=False),
+            patch("app.tenancy.is_managed_hosting", return_value=False),
         ):
             self.assertEqual(tenancy.resolve_tenant_for_request("localhost:8080"), ("default", "public"))
 

@@ -19,6 +19,7 @@ import os
 import re
 
 from ..db import pool
+from ..locks import AdvisoryLock
 
 MAX_CODE_PDF_BYTES = int(os.environ.get("MAX_CODE_PDF_BYTES", str(50 * 1024 * 1024)))
 MAX_ZIP_FILES = int(os.environ.get("MAX_CODIFICATION_ZIP_FILES", "250"))
@@ -175,7 +176,6 @@ _SEED_CODE: list[tuple[str, str, list[tuple[str, str, str]]]] = [
 
 def bootstrap() -> None:
     with pool.connection() as conn:
-        from ..locks import AdvisoryLock
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.CODIFICATION_SCHEMA,))
         conn.execute(SCHEMA)
         if os.environ.get("SEED_SAMPLE_CODE", "").strip().lower() != "true":
@@ -199,4 +199,3 @@ def bootstrap() -> None:
                     "ON CONFLICT (chapter_id, section_number) DO NOTHING",
                     (chap_id, sec_num, s_title, pdf_url, s_idx + 1),
                 )
-

@@ -37,6 +37,7 @@ from .pdf_check_worker import (  # noqa: F401
     table_needs_headers,
     titles_disagree,
 )
+from .pdf_limits import _PDF_CHECK_SEMAPHORE, _TENANT_CHECK_LIMITER
 from .tenancy import get_current_tenant_slug
 
 logger = logging.getLogger(__name__)
@@ -44,7 +45,6 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/pdf", tags=["pdf"])
 
 _MAX_CHECK_BYTES = 50 * 1024 * 1024
-_PDF_CHECK_SEMAPHORE = threading.Semaphore(4)
 
 _WORKER_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pdf_check_worker.py")
 _WORKER_SLOTS = threading.BoundedSemaphore(2)  # also covers upload checks, which do not take the semaphore above
@@ -54,33 +54,6 @@ _CHECK_LIMIT_DETAIL = (
     "This PDF could not be checked because it is too complex or damaged. "
     "Export it again from the original document and retry."
 )
-
-
-class _TenantConcurrencyLimiter:
-    """Thread-safe per-tenant concurrency limiter to prevent single-tenant starvation."""
-
-    def __init__(self, limit: int) -> None:
-        self._limit = limit
-        self._lock = threading.Lock()
-        self._semaphores: dict[str, threading.Semaphore] = {}
-
-    def _get(self, tenant_slug: str) -> threading.Semaphore:
-        slug = (tenant_slug or "default").strip().lower() or "default"
-        with self._lock:
-            sem = self._semaphores.get(slug)
-            if sem is None:
-                sem = threading.Semaphore(self._limit)
-                self._semaphores[slug] = sem
-            return sem
-
-    def acquire(self, tenant_slug: str) -> bool:
-        return self._get(tenant_slug).acquire(blocking=False)
-
-    def release(self, tenant_slug: str) -> None:
-        self._get(tenant_slug).release()
-
-
-_TENANT_CHECK_LIMITER = _TenantConcurrencyLimiter(2)
 
 
 def _worker_arg(value: str) -> str:
@@ -163,7 +136,6 @@ async def check_uploaded_pdf(
         _TENANT_CHECK_LIMITER.release(tenant_slug)
 
 
-from .pdf_remediate import router as _remediate_router  # noqa: E402
 from .pdf_verapdf import validate_pdf_with_verapdf  # noqa: E402
 
 
@@ -189,6 +161,3 @@ async def validate_uploaded_pdf_verapdf(
             _PDF_CHECK_SEMAPHORE.release()
     finally:
         _TENANT_CHECK_LIMITER.release(tenant_slug)
-
-
-router.include_router(_remediate_router)

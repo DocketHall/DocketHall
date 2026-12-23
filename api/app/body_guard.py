@@ -27,6 +27,8 @@ import time
 from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
+from . import auth, rate_limit, tenancy
+from .rate_limit import client_rate_key
 
 logger = logging.getLogger(__name__)
 
@@ -105,14 +107,11 @@ class BodyGuardMiddleware:
             await self.app(scope, receive, send)
             return
 
-        from .auth import current_user
-        from .rate_limit import client_rate_key, get_client_ip
-
         request = Request(scope)
         path = scope["path"]
         public_limit = next((size for pattern, size in _PUBLIC_UPLOADS if pattern.match(path)), None)
         limit = public_limit or ANONYMOUS_BODY_BYTES
-        client = f"ip:{client_rate_key(get_client_ip(request))}"
+        client = f"ip:{client_rate_key(rate_limit.get_client_ip(request))}"
         checked_user = False
         slot: str | None = None
 
@@ -121,7 +120,7 @@ class BodyGuardMiddleware:
             nonlocal limit, client, checked_user, slot
             if size > limit and not checked_user:
                 checked_user = True
-                user = await run_in_threadpool(current_user, request)
+                user = await run_in_threadpool(auth.current_user, request)
                 if not user:
                     raise HTTPException(
                         status_code=413 if public_limit else 401,
@@ -130,9 +129,7 @@ class BodyGuardMiddleware:
                 is_import = path.rstrip("/") == "/api/backup/import" and user.get("role") == "admin"
                 limit = BACKUP_IMPORT_BODY_BYTES if is_import else SIGNED_IN_BODY_BYTES
                 if user.get("id"):
-                    from .tenancy import get_current_tenant_slug
-
-                    client = f"user:{get_current_tenant_slug() or 'default'}:{user['id']}"
+                    client = f"user:{tenancy.get_current_tenant_slug() or 'default'}:{user['id']}"
             if size > limit:
                 raise HTTPException(status_code=413, detail="The request is too large")
             if size > LARGE_BODY_BYTES and slot is None:

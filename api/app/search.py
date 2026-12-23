@@ -29,6 +29,9 @@ from .civic_time import CITY_TIMEZONE_SQL, CITY_TODAY_SQL, city_today
 from .db import pool
 from .feature_gate import off_notice_categories
 from .registry import get_enabled_module_ids, is_feature_enabled, is_public_card_enabled, require_public_card_enabled
+from .complaints.schema import _load_complaint_settings
+from . import agendas
+from .integrations import get_app_base_url
 
 router = APIRouter(prefix="/api/public", tags=["public-search"])
 logger = logging.getLogger(__name__)
@@ -497,7 +500,6 @@ def _department_groups(conn) -> tuple[list[str], list[str]]:
 
 def _code_section_groups(conn) -> tuple[list[str], list[str]]:
     """Map each code section typed on a complaint to a listed complaint type or a published section."""
-    from .complaints.schema import _load_complaint_settings
 
     known = {_group_key(p): p for p in _load_complaint_settings(conn)["ordinance_presets"]}
     sections: dict[str, str] = {}
@@ -736,7 +738,6 @@ def public_share_card(request: Request, path: str = Query("/", max_length=512)):
     description = "Self-service municipal portal for agendas, permits, city code, public records, notices, and 311 requests."
     image_path = "/api/branding/logo"
 
-    from . import agendas
     try:
         b = agendas.get_preferences_branding() or {}
         if (b.get("city_title") or "").strip():
@@ -815,8 +816,6 @@ def public_share_card(request: Request, path: str = Query("/", max_length=512)):
                     description = f"Meeting agenda & minutes ({r[1] or 'Council'}, {r[2] or ''})".strip(" ,()")
         except Exception:
             logger.debug("Optional search/metrics query skipped", exc_info=True)
-
-    from .integrations import get_app_base_url
 
     base = get_app_base_url(request, require_configured=True).rstrip("/")
     canonical = f"{base}/{clean}" if clean else (f"{base}/" if base else "/")

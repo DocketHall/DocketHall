@@ -35,6 +35,7 @@ from .audit import record_audit
 from .auth import current_user, has_permission, is_demo_mode, require_not_demo_mode, require_permission
 from .db import pool
 from .slugs import slugify
+from .locks import AdvisoryLock
 
 router = APIRouter(prefix="/api/docs", tags=["docs"])
 
@@ -128,7 +129,6 @@ def builtin_guides() -> dict[str, BuiltinGuide]:
 
 def bootstrap() -> None:
     with pool.connection() as conn:
-        from .locks import AdvisoryLock
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.DOCS_SCHEMA,))
         conn.execute(SCHEMA)
 

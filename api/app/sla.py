@@ -26,6 +26,8 @@ from .db import pool
 from .forms import normalize_forward_emails, parse_and_validate_forward_emails
 from .integrations import send_direct_email, send_notification_email
 from .registry import is_feature_enabled, is_module_enabled
+from .locks import AdvisoryLock
+from . import rate_limit, tenancy
 
 router = APIRouter(prefix="/api/sla", tags=["sla"])
 
@@ -53,7 +55,6 @@ _DEFAULT_RULES = [
 
 def bootstrap() -> None:
     with pool.connection() as conn, conn.transaction():
-        from .locks import AdvisoryLock
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.SLA_SCHEMA,))
         conn.execute(SCHEMA)
         for key, label, mod_id, target_days, warning_days in _DEFAULT_RULES:
@@ -423,12 +424,10 @@ def trigger_sla_digest(
     user: dict = Depends(require_permission("settings.manage")),
 ):
     require_not_demo_mode("Running SLA escalation digest")
-    from .rate_limit import is_rate_limiting_enabled, rate_limiter
-    from .tenancy import get_current_tenant_slug
 
-    if is_rate_limiting_enabled():
-        tenant = (get_current_tenant_slug() or "default").lower().strip()
-        allowed, _, _ = rate_limiter.check("sla_escalation_digest", tenant, 1, 300)
+    if rate_limit.is_rate_limiting_enabled():
+        tenant = (tenancy.get_current_tenant_slug() or "default").lower().strip()
+        allowed, _, _ = rate_limit.rate_limiter.check("sla_escalation_digest", tenant, 1, 300)
         if not allowed:
             raise HTTPException(
                 status_code=429,

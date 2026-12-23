@@ -35,7 +35,13 @@ from ..civic_time import city_timezone, is_valid_timezone
 from ..db import pool
 from ..storage import staged_object
 from ..tenancy import tenant_object_key
-from .models import *  # noqa: F401,F403
+from .helpers import DEFAULT_THEME_COLORS, _load_preferences, _validate_hex_color, get_staff_user
+from .models import (
+    AgendaPreferencesIn,
+    DocTemplateIn,
+    DocTemplatePatch,
+    GeneralPreferencesIn,
+)
 from .schema import (
     MAX_LOGO_BYTES,
     _bucket,
@@ -43,11 +49,7 @@ from .schema import (
     _remove_storage_objects,
     _storage,
 )
-from .helpers import *  # noqa: F401,F403
-from .helpers import (
-    _load_preferences,
-    _validate_hex_color,
-)
+from .. import storage
 
 router = APIRouter()
 
@@ -372,12 +374,11 @@ def get_preferences_logo():
 
     ext = key.rsplit(".", 1)[-1].lower() if "." in key else "png"
     media_type = _LOGO_MEDIA.get(ext, "image/png")
-    from ..storage import read_object_limited
 
     try:
         obj = _storage().get_object(_bucket(), key)
         try:
-            data = read_object_limited(obj, 10 * 1024 * 1024, detail="City logo exceeds size limit")
+            data = storage.read_object_limited(obj, 10 * 1024 * 1024, detail="City logo exceeds size limit")
         finally:
             obj.close()
             obj.release_conn()
@@ -524,12 +525,11 @@ def get_preferences_hero():
 
     ext = key.rsplit(".", 1)[-1].lower() if "." in key else "webp"
     media_type = _HERO_MEDIA.get(ext, "image/webp")
-    from ..storage import read_object_limited
 
     try:
         obj = _storage().get_object(_bucket(), key)
         try:
-            data = read_object_limited(obj, 10 * 1024 * 1024, detail="Hero banner exceeds size limit")
+            data = storage.read_object_limited(obj, 10 * 1024 * 1024, detail="Hero banner exceeds size limit")
         finally:
             obj.close()
             obj.release_conn()
@@ -765,5 +765,3 @@ def delete_doc_template(tpl_id: int, user: dict = Depends(get_staff_user)):
             conn=conn,
         )
     return {"deleted": True, "id": tpl_id}
-
-

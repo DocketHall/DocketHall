@@ -23,6 +23,11 @@ import os
 import shutil
 import tempfile
 from types import SimpleNamespace
+import socket
+from . import tenancy
+from .tenancy import tenant_object_key
+from .db import _read_secret
+from fastapi import HTTPException
 
 logger = logging.getLogger(__name__)
 
@@ -194,7 +199,6 @@ class LocalStorageClient:
 
 def _pin_botocore_client_to_ip(boto_client, pinned_ip: str) -> None:
     """Pin a boto3 S3 client's urllib3 PoolManager sockets to a pre-validated IP (prevents DNS rebinding)."""
-    import socket
     from urllib3 import connection as u3_conn
     from urllib3 import connectionpool as u3_pool
 
@@ -236,6 +240,7 @@ class BotoS3StorageClient:
         assume_bucket_exists: bool = False,
         pinned_ip: str | None = None,
     ):
+        # Imported here: slow to load.
         import boto3
         from botocore.client import Config
         from botocore.exceptions import ClientError
@@ -359,9 +364,8 @@ class TenantStorage:
     @staticmethod
     def _scope_key(object_name: str) -> str:
         clean = _validate_safe_object_path(object_name)
-        from .tenancy import get_current_tenant_slug, tenant_object_key
 
-        slug = get_current_tenant_slug()
+        slug = tenancy.get_current_tenant_slug()
         if clean.startswith("tenants/"):
             parts = clean.split("/", 2)
             target_slug = parts[1] if len(parts) > 1 else ""
@@ -374,8 +378,7 @@ class TenantStorage:
     @staticmethod
     def _scope_prefix(prefix: str) -> str:
         clean = _validate_safe_object_path(prefix, allow_empty=True)
-        from .tenancy import get_current_tenant_slug
-        slug = get_current_tenant_slug()
+        slug = tenancy.get_current_tenant_slug()
         if slug == "default":
             if clean.startswith("tenants/"):
                 raise PermissionError(
@@ -398,11 +401,9 @@ class TenantStorage:
         self._inner.make_bucket(bucket_name)
 
     def list_objects(self, bucket_name: str, prefix: str = "", recursive: bool = True):
-        from .tenancy import get_current_tenant_slug
-
         scoped_prefix = self._scope_prefix(prefix)
         items = self._inner.list_objects(bucket_name, prefix=scoped_prefix, recursive=recursive)
-        if get_current_tenant_slug() == "default":
+        if tenancy.get_current_tenant_slug() == "default":
             return [
                 obj for obj in items
                 if not (getattr(obj, "object_name", "") or "").lstrip("/").startswith("tenants/")
@@ -450,8 +451,6 @@ def get_raw_storage_client():
         if backend == "local" or not endpoint:
             _storage_client = LocalStorageClient(os.environ.get("LOCAL_RECORDS_DIR", "/data/records"))
         else:
-            from .db import _read_secret
-
             secure = os.environ.get("S3_SECURE", "false").lower() == "true"
             access_key = _read_secret("S3_ACCESS_KEY_FILE", "S3_ACCESS_KEY")
             secret_key = _read_secret("S3_SECRET_KEY_FILE", "S3_SECRET_KEY")
@@ -479,7 +478,6 @@ def read_object_limited(
     detail: str = "Stored file exceeds maximum readable size",
 ) -> bytes:
     """Read at most max_bytes from a storage object response or raise HTTP 413."""
-    from fastapi import HTTPException
 
     data = obj.read(max_bytes + 1)
     if len(data) > max_bytes:
@@ -489,7 +487,6 @@ def read_object_limited(
 
 def get_object_or_404(bucket_name: str, object_name: str, *, detail: str = "File not found in storage"):
     """Fetch an object from storage or raise HTTP 404 if the key is missing."""
-    from fastapi import HTTPException
 
     try:
         return get_storage_client().get_object(bucket_name, object_name)
@@ -604,7 +601,6 @@ def validate_document_upload(  # noqa: C901, PLR0912
     Returns a canonical MIME type derived from the verified extension, or raises
     HTTP 400 if the file extension is disallowed or magic bytes do not match.
     """
-    from fastapi import HTTPException
 
     exts = allowed_exts if allowed_exts is not None else ALLOWED_DOCUMENT_EXTS
     ext = os.path.splitext(os.path.basename(filename or ""))[1].lower()
@@ -665,4 +661,3 @@ def staged_object(
         except Exception:
             logger.exception("Failed to clean up staged object %s/%s", bucket_name, object_name)
         raise
-

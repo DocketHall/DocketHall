@@ -37,6 +37,10 @@ from .bills import (
     load_verified_public_bill,
 )
 from ..money import parse_fee_cents
+from ..pdf_ua import data_table_html, esc, kv_table_html, render_pdf_ua
+import io
+import re
+from fastapi.responses import Response
 
 router = APIRouter()
 
@@ -50,7 +54,6 @@ def _display_date(value: str) -> str:
 
 def _utility_statement_section_html(bill: dict, *, page_break: bool = False) -> str:
     """Build semantic accessible HTML for one utility billing statement page."""
-    from ..pdf_ua import data_table_html, esc, kv_table_html
 
     meta = bill.get("statement_meta") or {}
     cls = ' class="page-break"' if page_break else ""
@@ -155,7 +158,6 @@ def _render_utility_statement_pdf(bill: dict) -> bytes:
 
 def _render_utility_batch_pdf(bills: list[dict]) -> bytes:
     """Render a combined multi-page tagged PDF/UA containing one utility statement per page."""
-    from ..pdf_ua import render_pdf_ua
 
     body = "".join(
         _utility_statement_section_html(bill, page_break=(idx > 0))
@@ -168,7 +170,6 @@ def _render_bill_pdf(bill: dict) -> bytes:
     # Citations and fees also keep bookkeeping values in statement_meta.
     if bill.get("statement_meta") and bill.get("bill_type") == "utility":
         return _render_utility_statement_pdf(bill)
-    from ..pdf_ua import data_table_html, kv_table_html, render_pdf_ua
 
     details = [
         ("Reference #", bill["reference_number"]),
@@ -201,8 +202,6 @@ def _render_bill_pdf(bill: dict) -> bytes:
 
 @router.get("/bills/{bill_id}/receipt.pdf")
 def download_staff_bill_pdf(bill_id: int, user: dict = Depends(_require_billing_staff)):
-    import re
-    from fastapi.responses import Response
     with pool.connection() as conn:
         r = conn.execute(
             sql.SQL("SELECT {} FROM municipal_bills WHERE id = %s").format(sql.SQL(_BILL_COLS)),
@@ -227,8 +226,6 @@ def download_staff_bill_pdf(bill_id: int, user: dict = Depends(_require_billing_
 
 @router.get("/public/bills/{reference_number}/receipt.pdf")
 def download_public_bill_pdf(reference_number: str, request: Request, verify: str = Query("", max_length=64)):
-    import re
-    from fastapi.responses import Response
     with pool.connection() as conn:
         bill = _row_to_bill(load_verified_public_bill(conn, reference_number, verify, request), include_private=False)
     if (
@@ -436,8 +433,6 @@ def export_gl_reconciliation_csv(
     user: dict = Depends(_require_billing_staff),
 ):
     """Export accounting reconciliation batch CSV with GL account codes."""
-    import io
-    from fastapi.responses import Response
 
     items = _query_reconciliation_rows(date_from, date_to, bill_type, payment_status, user=user)
     buf = io.StringIO()

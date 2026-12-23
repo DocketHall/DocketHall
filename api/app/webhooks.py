@@ -37,7 +37,7 @@ from .crypto import decrypt_secret, encrypt_secret
 from .audit import record_audit
 from .auth import is_demo_mode, is_managed_hosting, require_admin, require_infra_admin, require_not_demo_mode, require_recent_reauth
 from .db import pool
-from . import outbox
+from . import external_search, outbox
 from .tenancy import get_current_tenant_slug
 
 logger = logging.getLogger(__name__)
@@ -132,8 +132,6 @@ def _validate_webhook_events(raw_events: list[str] | None, *, default_wildcard: 
 
 
 def _validate_target_url(raw: str) -> str:
-    from .external_search import validate_public_url
-
     url = (raw or "").strip()
     parsed = urlparse(url)
     allow_http = os.environ.get("ALLOW_INSECURE_HTTP_WEBHOOKS", "").strip().lower() in ("1", "true", "yes")
@@ -142,7 +140,7 @@ def _validate_target_url(raw: str) -> str:
         detail = "Webhook URL must start with http:// or https://" if allow_http else "Webhook URL must use https://"
         raise HTTPException(status_code=400, detail=detail)
     try:
-        return validate_public_url(url, resolve_dns=True)
+        return external_search.validate_public_url(url, resolve_dns=True)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -221,9 +219,7 @@ def _send_single_delivery(
     else:
         req = urllib.request.Request(target_url, data=raw_body, headers=headers, method="POST")
         try:
-            from .external_search import ssrf_safe_urlopen
-
-            with ssrf_safe_urlopen(req, timeout=5, max_redirects=0) as resp:
+            with external_search.ssrf_safe_urlopen(req, timeout=5, max_redirects=0) as resp:
                 status_code = int(getattr(resp, "status", 200) or 200)
                 resp_text = resp.read(_MAX_DELIVERY_RESP_CHARS).decode("utf-8", errors="replace")
                 success = 200 <= status_code < 300

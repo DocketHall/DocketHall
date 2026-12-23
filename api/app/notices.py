@@ -41,8 +41,11 @@ from .pdf_ua import is_placeholder_alt
 from .feature_gate import off_notice_categories, require_notice_category
 from .registry import is_module_enabled, require_public_card_enabled
 from .integrations import send_notification_email
-from .storage import staged_object, validate_document_upload
+from .storage import safe_inline_media_type, staged_object, validate_document_upload
 from .tenancy import get_current_tenant_slug, tenant_object_key
+from .locks import AdvisoryLock
+from .pdf_companions import enforce_document_upload_policy, mark_companion_stale_if_changed, web_only_url
+from . import pdf_companions, storage
 
 NOTICE_CATEGORIES = ("news", "public_notice", "bid", "job")
 
@@ -90,7 +93,6 @@ CREATE INDEX IF NOT EXISTS city_notice_responses_idx ON city_notice_responses(no
 
 def bootstrap() -> None:
     with pool.connection() as conn:
-        from .locks import AdvisoryLock
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.NOTICES_SCHEMA,))
         conn.execute(SCHEMA)
 
@@ -417,7 +419,6 @@ def update_notice(  # noqa: C901
         if not row:
             raise HTTPException(status_code=404, detail="Notice not found")
         if drop_file:
-            from .pdf_companions import mark_companion_stale_if_changed
             mark_companion_stale_if_changed(conn, "notice", notice_id, "removed")
         if not was_published and row[12]:
             send_notification_email(
@@ -520,8 +521,7 @@ async def upload_notice_attachment(
             cleaned = raw
         if ext == ".pdf":
             with pool.connection() as conn:
-                from .pdf_companions import enforce_pdf_upload_policy
-                enforce_pdf_upload_policy(
+                pdf_companions.enforce_pdf_upload_policy(
                     conn,
                     user,
                     "notice",
@@ -532,7 +532,6 @@ async def upload_notice_attachment(
                 )
         else:
             with pool.connection() as conn:
-                from .pdf_companions import enforce_document_upload_policy
                 enforce_document_upload_policy(
                     conn, user, "notice", notice_id, raw, filename=orig, override_reason=override_reason,
                 )
@@ -555,7 +554,6 @@ async def upload_notice_attachment(
                     ).format(sql.SQL(_COLS)),
                     (obj_key, orig, public_url, description, notice_id),
                 ).fetchone()
-                from .pdf_companions import mark_companion_stale_if_changed
                 mark_companion_stale_if_changed(conn, "notice", notice_id, hashlib.sha256(cleaned).hexdigest())
         if old_key and old_key != obj_key:
             _remove_storage_objects([old_key])
@@ -576,16 +574,14 @@ def download_notice_attachment(notice_id: int):
         ).fetchone()
     if not row or not row[0]:
         raise HTTPException(status_code=404, detail="Attachment not found")
-    from .pdf_companions import web_only_url
 
     with pool.connection() as conn:
         page = web_only_url(conn, "notice", notice_id)
     if page:
         return RedirectResponse(page, status_code=303, headers={"Cache-Control": "no-store"})
-    from .storage import get_object_or_404, read_object_limited, safe_inline_media_type
-    resp = get_object_or_404(_bucket(), row[0], detail="Attachment file not found in storage")
+    resp = storage.get_object_or_404(_bucket(), row[0], detail="Attachment file not found in storage")
     try:
-        data = read_object_limited(resp, _MAX_NOTICE_BYTES, detail="Attachment exceeds size limit")
+        data = storage.read_object_limited(resp, _MAX_NOTICE_BYTES, detail="Attachment exceeds size limit")
     finally:
         resp.close()
         resp.release_conn()

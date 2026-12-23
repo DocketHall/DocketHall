@@ -41,12 +41,26 @@ from .auth import has_permission, is_demo_mode, require_not_demo_mode, require_p
 from .blog_utils import checked_email
 from .csv_utils import safe_csv_writer
 from .db import pool
-from .money import parse_fee_cents
 from .registry import is_public_card_enabled
 from .tenancy import is_multi_tenant
+from .utility_balances import lock_utility_accounts
 from .civic_time import city_today
-from .payments import _BILL_COLS, _render_utility_batch_pdf, _render_utility_statement_pdf, _row_to_bill
+from .payments import (
+    _BILL_COLS,
+    _render_utility_batch_pdf,
+    _render_utility_statement_pdf,
+    _row_to_bill,
+    bills as bills_mod,
+)
 from .payments.schema import normalize_date
+from .locks import AdvisoryLock
+from .crypto import decrypt_config_secrets, decrypt_secret
+from . import external_search, integrations
+import hashlib
+import hmac
+import time
+from .env import read_env_or_file
+from .pdf_ua import data_table_html, esc, render_pdf_ua
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/utilities", tags=["utilities"])
@@ -178,7 +192,6 @@ _ACCOUNT_COLS = (
 
 def bootstrap() -> None:
     with pool.connection() as conn:
-        from .locks import AdvisoryLock
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.UTILITIES_SCHEMA,))
         conn.execute(SCHEMA)
 
@@ -258,54 +271,6 @@ def _row_to_account(r) -> dict:
         "created_at": r[25].isoformat() if r[25] else None,
         "updated_at": r[26].isoformat() if r[26] else None,
     }
-
-
-def lock_utility_accounts(conn, account_numbers=(), *, bill_id: int | None = None) -> None:
-    """Lock these utility accounts, and the account of `bill_id`, before locking any of their bills.
-
-    Everything that locks both must take accounts first, in id order. Otherwise two requests can
-    each hold what the other needs, and PostgreSQL cancels one of them.
-    """
-    numbers = {(n or "").strip().upper() for n in account_numbers}
-    if bill_id is not None:
-        row = conn.execute(
-            "SELECT account_number FROM municipal_bills WHERE id = %s AND bill_type = 'utility'", (bill_id,)
-        ).fetchone()
-        if row:
-            numbers.add((row[0] or "").strip().upper())
-    numbers.discard("")
-    if numbers:
-        conn.execute(
-            "SELECT id FROM utility_accounts WHERE UPPER(account_number) = ANY(%s) ORDER BY id FOR UPDATE",
-            (sorted(numbers),),
-        )
-
-
-def sync_utility_account_balance(conn, account_number: str) -> float | None:
-    """Recompute utility_accounts.previous_balance from open unpaid/partial utility bills."""
-    acct = (account_number or "").strip().upper()
-    if not acct:
-        return None
-    # Serialize per account: concurrent payments on two of its bills must not each miss the other.
-    conn.execute("SELECT id FROM utility_accounts WHERE UPPER(account_number) = UPPER(%s) FOR UPDATE", (acct,))
-    rows = conn.execute(
-        "SELECT amount_due, amount_paid FROM municipal_bills "
-        "WHERE bill_type = 'utility' AND UPPER(account_number) = UPPER(%s) "
-        "AND payment_status IN ('unpaid', 'partial')",
-        (acct,),
-    ).fetchall()
-    total_cents = 0
-    for due_str, paid_str in rows:
-        due_c = parse_fee_cents(due_str)
-        paid_c = parse_fee_cents(paid_str)
-        total_cents += max(0, due_c - paid_c)
-    bal = round(total_cents / 100.0, 2)
-    conn.execute(
-        "UPDATE utility_accounts SET previous_balance = %s, updated_at = now() "
-        "WHERE UPPER(account_number) = UPPER(%s)",
-        (bal, acct),
-    )
-    return bal
 
 
 LATE_FEE_MODES = ("percent", "flat", "both")
@@ -1415,8 +1380,6 @@ def _resolve_bill_mailing_address(conn, bill: dict) -> tuple[dict | None, str]:
 
 
 def _load_print_mail_runtime(conn) -> tuple[bool, str, str, dict]:
-    from .crypto import decrypt_config_secrets, decrypt_secret
-
     row = conn.execute(
         "SELECT enabled, api_key, config FROM core_integrations WHERE provider = 'print_mail'"
     ).fetchone()
@@ -1508,10 +1471,8 @@ def _send_letter_to_print_mail_api(
             method="POST",
         )
 
-    from .external_search import ssrf_safe_urlopen
-
     try:
-        with ssrf_safe_urlopen(req, timeout=20, max_redirects=0) as resp:
+        with external_search.ssrf_safe_urlopen(req, timeout=20, max_redirects=0) as resp:
             raw_bytes = resp.read(_MAX_PRINT_MAIL_RESP_BYTES + 1)
             if len(raw_bytes) > _MAX_PRINT_MAIL_RESP_BYTES:
                 raise RuntimeError("Mail API response too large")
@@ -1670,11 +1631,6 @@ MAX_MAIL_WEBHOOK_BYTES = 1024 * 1024  # 1 MiB
 @router.post("/mail-webhook")
 async def print_mail_webhook(request: Request):  # noqa: C901, PLR0915
     """Receive delivery/tracking updates from print-and-mail vendors (e.g., Lob)."""
-    import hashlib
-    import hmac
-    import json
-    import time
-    from .auth import _read_env_or_file
 
     content_len = request.headers.get("content-length")
     if content_len:
@@ -1699,7 +1655,7 @@ async def print_mail_webhook(request: Request):  # noqa: C901, PLR0915
         if not enabled:
             raise HTTPException(status_code=403, detail="Print & Mail integration is disabled")
         tenant_secret = (cfg.get("webhook_secret") or "").strip()
-        secret = tenant_secret if is_multi_tenant() else tenant_secret or _read_env_or_file("PRINT_MAIL_WEBHOOK_SECRET")
+        secret = tenant_secret if is_multi_tenant() else tenant_secret or read_env_or_file("PRINT_MAIL_WEBHOOK_SECRET")
         if not secret:
             raise HTTPException(status_code=401, detail="Invalid webhook signature")
 
@@ -2026,8 +1982,6 @@ def apply_utility_late_fees(
     # audit-exempt: _apply_late_fees_impl calls record_audit()
     if send_emails and not dry_run:
         require_not_demo_mode("Sending utility late fee emails")
-    from .integrations import send_direct_email
-    from .payments.bills import _apply_late_fees_impl
 
     deferred_emails: list[tuple[str, str, str]] = []
     preview: dict | None = {} if dry_run else None
@@ -2039,7 +1993,7 @@ def apply_utility_late_fees(
         flat_cents = int(round(float(settings.get("late_fee_flat") or 0) * 100)) if mode in ("flat", "both") else 0
         pct = float(settings.get("late_penalty_pct") or 0) if mode != "flat" else 0.0
         grace = int(settings.get("late_fee_grace_days") or 0)
-        applied, emailed = _apply_late_fees_impl(
+        applied, emailed = bills_mod._apply_late_fees_impl(
             conn,
             flat_cents=flat_cents,
             pct=pct,
@@ -2052,7 +2006,7 @@ def apply_utility_late_fees(
             preview=preview,
         )
         for recipient, subject, body_txt in deferred_emails:
-            send_direct_email([recipient], subject, body_txt, link_path="/#pay", request=request, conn=conn)
+            integrations.send_direct_email([recipient], subject, body_txt, link_path="/#pay", request=request, conn=conn)
     if preview is not None:
         return {"dry_run": True, "mode": mode, **preview}
     return {"applied": applied, "emailed": emailed, "mode": mode, "late_penalty_pct": pct, "late_fee_flat": flat_cents / 100.0}
@@ -2202,7 +2156,6 @@ def export_tax_certification_pdf(
     roll: Literal["auto", "pending", "certified"] = "auto",
     _: dict = Depends(_require_utilities_staff),
 ):
-    from .pdf_ua import data_table_html, esc, render_pdf_ua
 
     with pool.connection() as conn:
         yr = year or city_today(conn).year

@@ -143,6 +143,12 @@ def test_no_new_import_cycles():
     )
 
 
+def test_core_modules_import_no_features():
+    core = {f"app.{name}" for name in ("audit", "civic_time", "crypto", "db", "env", "locks", "tenancy", "tenant_state")}
+    found = {f"{module} -> {target}" for module in core for target, _ in _imports(module) if target not in core}
+    assert not found, f"Every feature may import these, so they must not import a feature: {sorted(found)}"
+
+
 def test_no_new_imports_of_another_features_private_functions():
     _compare(
         _private_imports(),

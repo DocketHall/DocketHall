@@ -43,7 +43,7 @@ from ..db import pool
 from ..rate_limit import is_rate_limiting_enabled, rate_limiter
 from ..storage import staged_object
 from ..tenancy import get_current_tenant_slug, tenant_object_key
-from .routes import _norm_node_type, _require_unchanged, _validate_optional_source_pdf_url
+from .routes import _norm_node_type, _require_unchanged, _section_publicly_visible, _validate_optional_source_pdf_url
 from .schema import (
     MAX_CODE_PDF_BYTES,
     MAX_ZIP_UNCOMPRESSED_BYTES,
@@ -62,6 +62,9 @@ from .url_discovery import (
     _fetch_public_pdf_bytes,
     _unpack_pdf_zip,
 )
+from .. import pdf_companions
+from ..pdf_companions import mark_companion_stale_if_changed
+from . import routes
 
 _MAX_TREE_DEPTH = 10
 _MAX_TREE_NODES = 2000
@@ -77,7 +80,6 @@ def _attach_source_pdf(
     stats: dict,
 ) -> None:
     """Attach the uploaded PDF a section was parsed from, applying the same policy as a direct PDF upload."""
-    from ..pdf_companions import enforce_pdf_upload_policy, mark_companion_stale_if_changed
 
     pdf = (stats.get("_pdf_by_ref") or {}).get(source_ref)
     if pdf is None:
@@ -85,7 +87,7 @@ def _attach_source_pdf(
         return
     fname, raw = pdf
     try:
-        enforce_pdf_upload_policy(
+        pdf_companions.enforce_pdf_upload_policy(
             conn, user, "codification", sec_id, raw, filename=fname, override_reason=stats.get("_override_reason", "")
         )
     except HTTPException as exc:
@@ -123,8 +125,6 @@ def _upsert_section_tree(  # noqa: C901, PLR0912, PLR0915
         ).fetchone()
         or [0]
     )[0]
-
-    from .routes import _section_publicly_visible
 
     for _idx, sec in enumerate(nodes):
         sec_num = str(sec.get("section_number") or "").strip()
@@ -175,8 +175,7 @@ def _upsert_section_tree(  # noqa: C901, PLR0912, PLR0915
                     f"Section {sec_num}: kept the existing text because some pages of the PDF could not be read."
                 )
                 body, child_nodes, ntype = "", [], existing_sec[2]
-            from .routes import _validate_parent_ref
-            _validate_parent_ref(conn, chap_id, sec_id, parent_id)
+            routes._validate_parent_ref(conn, chap_id, sec_id, parent_id)
             next_title = existing_sec[3] if (existing_sec[3] and title.startswith("Section ")) else (title or existing_sec[3])
             next_art = art or existing_sec[4] or ""
             next_body = body if (child_nodes or body) else (existing_sec[5] or "")
@@ -362,14 +361,13 @@ async def upload_section_pdf(  # noqa: C901, PLR0915
     orig_name = _SAFE_FILENAME_RE.sub("_", (file.filename or "section.pdf").strip()) or "section.pdf"
 
     def _upload_and_commit() -> dict:  # noqa: C901, PLR0915
-        from ..pdf_companions import enforce_pdf_upload_policy, mark_companion_stale_if_changed
 
         with pool.connection() as pre_conn:
             current = pre_conn.execute("SELECT body, updated_at FROM code_sections WHERE id = %s", (section_id,)).fetchone()
             if not current:
                 raise HTTPException(status_code=404, detail="Section not found")
             _require_unchanged(current[1], expected_updated_at)
-            enforce_pdf_upload_policy(
+            pdf_companions.enforce_pdf_upload_policy(
                 pre_conn,
                 user,
                 "codification",
@@ -571,7 +569,6 @@ async def extract_section_pdf_text(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
-        import logging
         logging.getLogger(__name__).warning("Could not extract PDF text for section %s", section_id, exc_info=True)
         raise HTTPException(status_code=400, detail="Could not extract PDF text") from exc
 
@@ -1122,5 +1119,3 @@ async def import_code_urls(
     if len(body.items) > MAX_IMPORT_URLS:
         raise HTTPException(status_code=400, detail=f"Cannot import more than {MAX_IMPORT_URLS} URLs per request")
     return await run_in_threadpool(_import_urls_worker, body, user)
-
-

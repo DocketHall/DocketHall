@@ -29,22 +29,26 @@ from ..civic_time import CITY_TODAY_SQL, city_today
 from ..money import require_fee, require_plain_amount
 from ..registry import is_public_card_enabled
 from ..slugs import slugify
-from .declarations import *  # noqa: F401,F403
-from .tool_helpers import *  # noqa: F401,F403
-from .tool_helpers import _extract_document_text, _read_storage_object_limited, _wrap_untrusted
+from .tool_helpers import (
+    _extract_document_text,
+    _extract_search_terms,
+    _find_active_facility,
+    _find_cms_record,
+    _read_storage_object_limited,
+)
+from ..untrusted_text import wrap_untrusted
 from ..tool_call import ToolCall, ToolHandler, ToolResult, dispatch
+from .. import agendas, db, storage
+from ..calendar_mod import _compute_reservation_fee, _find_reservation_conflict, _parse_hhmm_minutes
 
 
 logger = logging.getLogger(__name__)
 
 
 def _read_record_file_from_storage(fid: int, fname_doc: str, ctype: str, obj_key: str) -> tuple[dict, None]:
-    from ..agendas import _bucket
-    from ..storage import get_storage_client
-
-    bucket = _bucket()
+    bucket = agendas._bucket()
     try:
-        obj = get_storage_client().get_object(bucket, obj_key)
+        obj = storage.get_storage_client().get_object(bucket, obj_key)
         try:
             data = _read_storage_object_limited(obj)
         finally:
@@ -61,7 +65,7 @@ def _read_record_file_from_storage(fid: int, fname_doc: str, ctype: str, obj_key
             "ok": True,
             "file_id": fid,
             "filename": fname_doc,
-            "text": _wrap_untrusted(text),
+            "text": wrap_untrusted(text),
             "truncated": truncated,
         },
         None,
@@ -69,12 +73,10 @@ def _read_record_file_from_storage(fid: int, fname_doc: str, ctype: str, obj_key
 
 
 def read_record_file_tool(args: dict, user: dict) -> tuple[dict, None]:
-    from ..db import pool
-
     fid = int(args.get("file_id"))
     pub_only = not has_permission(user, "records.manage")
     pub_vis_d = " AND d.is_public = TRUE AND NOT (d.auto_unpublish_on_expire = TRUE AND d.expiration_date <> '' AND d.expiration_date < %s)"
-    with pool.connection() as conn:
+    with db.pool.connection() as conn:
         frow = conn.execute(
             "SELECT f.filename, f.content_type, f.object_key "
             "FROM repository_files f "
@@ -153,8 +155,8 @@ def _search_records(call: ToolCall) -> ToolResult:
             "id": r[0],
             "doc_number": r[1],
             "category": r[2],
-            "title": _wrap_untrusted(r[3]),
-            "notes": "" if pub_only else _wrap_untrusted((r[4] or "")[:500]),
+            "title": wrap_untrusted(r[3]),
+            "notes": "" if pub_only else wrap_untrusted((r[4] or "")[:500]),
             "tags": r[5] or "",
             "is_public": r[6],
             "files": [
@@ -607,7 +609,7 @@ def _list_foia_requests(call: ToolCall) -> ToolResult:
         {
             "ok": True,
             "foia_requests": [
-                {"request_number": r[0], "requester_name": _wrap_untrusted(r[1]), "subject": _wrap_untrusted(r[2]), "department": r[3], "status": r[4], "due_date": r[5], "assigned_to": r[6]}
+                {"request_number": r[0], "requester_name": wrap_untrusted(r[1]), "subject": wrap_untrusted(r[2]), "department": r[3], "status": r[4], "due_date": r[5], "assigned_to": r[6]}
                 for r in rows
             ],
         },
@@ -733,8 +735,8 @@ def _list_facility_reservations(call: ToolCall) -> ToolResult:
                     "event_date": r[2].isoformat() if r[2] else None,
                     "start_time": r[3],
                     "end_time": r[4],
-                    "event_title": _wrap_untrusted(r[5]),
-                    "requester_name": _wrap_untrusted(r[6]),
+                    "event_title": wrap_untrusted(r[5]),
+                    "requester_name": wrap_untrusted(r[6]),
                     "status": r[7],
                     "payment_status": r[8],
                     "fee_amount": r[9],
@@ -804,7 +806,6 @@ def _create_facility(call: ToolCall) -> ToolResult:
 
 def _create_facility_reservation(call: ToolCall) -> ToolResult:
     conn, name, args, username = call.conn, call.name, call.args, call.username
-    from ..calendar_mod import _compute_reservation_fee, _find_reservation_conflict, _parse_hhmm_minutes
     fname_req = str(args.get("facility_name") or "").strip()
     ev_date = date.fromisoformat(str(args["event_date"]).strip())
     if ev_date < city_today(conn):

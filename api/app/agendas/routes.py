@@ -26,23 +26,30 @@ from ..db import pool
 from ..integrations import send_notification_email
 from ..registry import is_module_enabled, require_public_card_enabled
 from ..subscriptions import notify_topic_subscribers
-from .models import *  # noqa: F401,F403
-from .schema import (
-    _remove_storage_objects,
-)
-from .helpers import *  # noqa: F401,F403
 from .helpers import (
-    _require_image_descriptions,
-    _require_media_accessibility,
-    _media_row,
-    _media_text_problem,
     _COUNCIL_FINALIZED_WHERE,
     _load_agenda,
     _load_preferences,
     _log_agenda_event,
+    _media_row,
+    _media_text_problem,
+    _require_image_descriptions,
+    _require_media_accessibility,
     _validate_media,
+    get_agenda_viewer_user,
+    get_staff_user,
 )
-from datetime import UTC
+from .models import (
+    AgendaIn,
+    AgendaPatch,
+    SaveTemplateIn,
+)
+from .schema import (
+    _remove_storage_objects,
+)
+from datetime import UTC, datetime
+from .packets_and_comments import prewarm_finalized_agenda_pdfs_async
+from .. import webhooks
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -310,7 +317,6 @@ def finalize_agenda(
 
 def prewarm_agenda_pdfs(agenda_id: int) -> None:
     """Render the packet and minutes ahead of the first reader. Call after commit."""
-    from .packets_and_comments import prewarm_finalized_agenda_pdfs_async
 
     prewarm_finalized_agenda_pdfs_async(agenda_id)
 
@@ -334,8 +340,7 @@ def notify_agenda_finalized(agenda: dict, user: dict, request: Request | None = 
         request=request,
         conn=conn,
     )
-    from ..webhooks import dispatch_webhook_event
-    dispatch_webhook_event("agenda.finalized", {"agenda_id": agenda_id, "status": "finalized"}, conn=conn)
+    webhooks.dispatch_webhook_event("agenda.finalized", {"agenda_id": agenda_id, "status": "finalized"}, conn=conn)
 
 
 @router.patch("/{agenda_id}")
@@ -393,7 +398,6 @@ def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dic
         set_sched_pub = body.scheduled_publish_at is not None
         sched_pub_dt = None
         if set_sched_pub and body.scheduled_publish_at.strip():
-            from datetime import datetime
             try:
                 sched_pub_dt = datetime.fromisoformat(body.scheduled_publish_at.strip().replace("Z", "+00:00"))
                 if sched_pub_dt.tzinfo is None:
@@ -712,5 +716,3 @@ def delete_agenda(agenda_id: int, user: dict = Depends(get_staff_user)):  # noqa
         "moved_to_backlog": len(unique_ids),
         "folder": recover_folder if unique_ids else "",
     }
-
-

@@ -42,6 +42,7 @@ logger = logging.getLogger(__name__)
 
 from .url_discovery import _fetch_public_pdf_bytes
 from .bulk_import import _upsert_section_tree
+from . import routes
 
 def _reextract_single_section(
     row_tuple: tuple,
@@ -352,8 +353,7 @@ def _bulk_section_action_worker(body: BulkSectionActionIn, user: dict) -> dict: 
             deleted_section_ids = [r[0] for r in del_rows]
             obj_keys_to_remove = [r[1] for r in del_rows if r[1]]
             if deleted_section_ids:
-                from .routes import _collect_section_image_keys
-                obj_keys_to_remove.extend(_collect_section_image_keys(deleted_section_ids))
+                obj_keys_to_remove.extend(routes._collect_section_image_keys(deleted_section_ids))
             # Deleting selected top/chosen IDs cascades to their descendants
             res = conn.execute("DELETE FROM code_sections WHERE id = ANY(%s)", (raw_ids,))
             deleted_count = res.rowcount or 0

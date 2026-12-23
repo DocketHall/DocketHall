@@ -25,6 +25,7 @@ from .auth import is_demo_mode, require_not_demo_mode, require_permission
 from .blog_utils import validate_email_field
 from .db import pool
 from .registry import is_feature_enabled, require_public_card_enabled
+from .locks import AdvisoryLock
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS city_directory_entries (
@@ -156,7 +157,6 @@ _SEED_RESOURCES = [
 
 def bootstrap() -> None:
     with pool.connection() as conn:
-        from .locks import AdvisoryLock
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.DIRECTORY_SCHEMA,))
         conn.execute(SCHEMA)
         if is_demo_mode() and conn.execute("SELECT COUNT(*) FROM city_community_resources").fetchone()[0] == 0:

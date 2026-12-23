@@ -19,6 +19,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 import logging
+from .locks import AdvisoryLock
+from . import db
 
 logger = logging.getLogger(__name__)
 
@@ -93,7 +95,6 @@ CREATE INDEX IF NOT EXISTS spot_orders_period_idx ON spot_orders (period_id);
 
 def apply_migrations(conn) -> list[str]:
     """Apply all pending migrations in ``MIGRATIONS`` on the active tenant schema."""
-    from .locks import AdvisoryLock
     conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.MIGRATIONS_RUN,))
     conn.execute(_MIGRATIONS_TABLE_SQL)
     applied = {
@@ -119,7 +120,6 @@ def apply_migrations(conn) -> list[str]:
 
 def run_migrations() -> list[str]:
     """Checkout a tenant-scoped connection and apply pending schema migrations."""
-    from .db import pool
 
-    with pool.connection() as conn, conn.transaction():
+    with db.pool.connection() as conn, conn.transaction():
         return apply_migrations(conn)

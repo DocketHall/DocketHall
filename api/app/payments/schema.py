@@ -28,6 +28,7 @@ from fastapi import HTTPException
 from ..crypto import decrypt_secret
 from ..db import pool
 from ..integrations import _mask_key
+from ..locks import AdvisoryLock
 
 logger = logging.getLogger(__name__)
 _MAX_STRIPE_RESP_BYTES = 2 * 1024 * 1024
@@ -169,7 +170,6 @@ def _backfill_due_dates(conn) -> None:
 
 def bootstrap() -> None:
     with pool.connection() as conn:
-        from ..locks import AdvisoryLock
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.PAYMENTS_SCHEMA,))
         conn.execute(SCHEMA)
         _backfill_due_dates(conn)
@@ -281,5 +281,3 @@ def _stripe_request(
     except Exception as exc:
         logger.warning("Stripe API request failed", exc_info=True)
         raise HTTPException(status_code=502, detail="Could not reach Stripe") from exc
-
-

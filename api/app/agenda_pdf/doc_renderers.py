@@ -248,6 +248,7 @@ def _html_to_pdf_bytes(
   {body_html}
 </body>
 </html>"""
+    # Imported here: slow to load.
     from weasyprint import HTML
     full_html = normalize_pdf_text(full_html)
     return HTML(string=full_html, url_fetcher=restricted_weasyprint_url_fetcher).write_pdf(pdf_variant="pdf/ua-1")
@@ -484,4 +485,3 @@ def _render_image_pdf(item: dict, doc: dict, data: bytes) -> bytes:
         logger.warning("Unable to embed image attachment for agenda PDF", exc_info=True)
         parts.append("<p>[Unable to embed image attachment]</p>")
     return _html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
-

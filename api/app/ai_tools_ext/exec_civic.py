@@ -21,12 +21,15 @@ from psycopg import sql
 
 from ..civic_time import city_today
 from ..tool_call import ToolCall, ToolHandler, ToolResult, dispatch
+from fastapi import HTTPException
+from ..agendas.helpers import _require_agenda_not_finalized, _require_minutes_editable
+from .. import audit, auth, db, registry
+from ..agendas import helpers, schema
+from ..auth import db_user_id
+import secrets
 
 
 def _check_agenda_mutable(conn, agenda_id: int, user: dict) -> str | None:
-    from fastapi import HTTPException
-    from ..agendas.helpers import _require_agenda_not_finalized, _require_minutes_editable
-
     try:
         _require_agenda_not_finalized(conn, agenda_id, f"Agenda #{agenda_id} not found")
         _require_minutes_editable(conn, agenda_id, user)
@@ -37,17 +40,12 @@ def _check_agenda_mutable(conn, agenda_id: int, user: dict) -> str | None:
 
 def delete_agenda_item_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
     """Delete an agenda item inside a transaction and remove attached S3 objects post-commit."""
-    from ..auth import is_demo_mode
-    from ..audit import record_audit
-    from ..agendas.helpers import _renumber_items, _touch_agenda
-    from ..agendas.schema import _remove_storage_objects
-    from ..db import pool
 
-    if is_demo_mode():
+    if auth.is_demo_mode():
         return {"ok": False, "error": "Deleting agenda items is disabled in demo mode"}, None
     ag_id, item_id = int(args["agenda_id"]), int(args["item_id"])
     keys: list[str] = []
-    with pool.connection() as conn, conn.transaction():
+    with db.pool.connection() as conn, conn.transaction():
         err = _check_agenda_mutable(conn, ag_id, user)
         if err:
             return {"ok": False, "error": err}, None
@@ -64,8 +62,8 @@ def delete_agenda_item_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
         ).fetchone()
         if not row:
             return {"ok": False, "error": f"Item #{item_id} not found on agenda #{ag_id}"}, None
-        _renumber_items(conn, ag_id)
-        _touch_agenda(conn, ag_id)
+        helpers._renumber_items(conn, ag_id)
+        helpers._touch_agenda(conn, ag_id)
         if keys:
             still_referenced = {
                 r[0]
@@ -75,7 +73,7 @@ def delete_agenda_item_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
                 ).fetchall()
             }
             keys = [k for k in keys if k not in still_referenced]
-        record_audit(
+        audit.record_audit(
             user["username"],
             "agenda.item_deleted",
             "agenda_items",
@@ -84,7 +82,7 @@ def delete_agenda_item_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
             conn=conn,
         )
     if keys:
-        _remove_storage_objects(keys)
+        schema._remove_storage_objects(keys)
     return (
         {"ok": True, "agenda_id": ag_id, "deleted_item_id": item_id},
         {"tool": "delete_agenda_item", "summary": f"Deleted item '{row[0]}' from agenda #{ag_id}", "route": f"/app/agendas/{ag_id}"},
@@ -98,8 +96,7 @@ def _delete_agenda_item(call: ToolCall) -> ToolResult:
 
 def _merge_agenda_items(call: ToolCall) -> ToolResult:
     conn, name, args, user = call.conn, call.name, call.args, call.user
-    from ..auth import is_demo_mode
-    if is_demo_mode():
+    if auth.is_demo_mode():
         return {"ok": False, "error": "Merging agenda items is disabled in demo mode"}, None
     ag_id = int(args["agenda_id"])
     err = _check_agenda_mutable(conn, ag_id, user)
@@ -131,9 +128,8 @@ def _merge_agenda_items(call: ToolCall) -> ToolResult:
         (keep_id, next_doc_pos, rem_id),
     )
     conn.execute("DELETE FROM agenda_items WHERE id = %s AND agenda_id = %s", (rem_id, ag_id))
-    from ..agendas.helpers import _renumber_items, _touch_agenda
-    _renumber_items(conn, ag_id)
-    _touch_agenda(conn, ag_id)
+    helpers._renumber_items(conn, ag_id)
+    helpers._touch_agenda(conn, ag_id)
     return (
         {"ok": True, "agenda_id": ag_id, "kept_item_id": keep_id, "removed_item_id": rem_id, "title": new_title},
         {"tool": name, "summary": f"Merged '{rem_row[1]}' into '{new_title}' on agenda #{ag_id}", "route": f"/app/agendas/{ag_id}"},
@@ -177,10 +173,9 @@ def _update_todo(call: ToolCall) -> ToolResult:
 
 def _list_council_submissions(call: ToolCall) -> ToolResult:
     conn, args, user = call.conn, call.args, call.user
-    from ..auth import has_permission
     lim = max(1, min(int(args.get("limit") or 12), 25))
     st = str(args.get("status") or "").strip().lower()
-    is_mgr = has_permission(user, "agendas.manage")
+    is_mgr = auth.has_permission(user, "agendas.manage")
     clauses: list[sql.Composable] = []
     params: list = []
     if not is_mgr:
@@ -226,7 +221,6 @@ def _propose_agenda_item(call: ToolCall) -> ToolResult:
             "ok": False,
             "error": f"You already have a pending proposal titled '{title}' (submission_id={existing[0]}). Use update_council_submission to change it.",
         }, None
-    from ..auth import db_user_id
     actor_uid = db_user_id(user)
     row = conn.execute(
         "INSERT INTO council_submissions "
@@ -282,13 +276,11 @@ def _update_council_submission(call: ToolCall) -> ToolResult:
 
 def _archive_item_to_records(call: ToolCall) -> ToolResult:
     conn, name, args, user, username = call.conn, call.name, call.args, call.user, call.username
-    from ..auth import has_permission, is_demo_mode
-    from ..registry import is_module_enabled
-    if is_demo_mode():
+    if auth.is_demo_mode():
         return {"ok": False, "error": "Archiving agenda items is disabled in demo mode"}, None
-    if not is_module_enabled("records"):
+    if not registry.is_module_enabled("records"):
         return {"ok": False, "error": "The 'records' module is currently disabled."}, None
-    if not has_permission(user, "records.manage"):
+    if not auth.has_permission(user, "records.manage"):
         return {"ok": False, "error": "Insufficient permissions: records.manage required"}, None
     ag_id, item_id = int(args["agenda_id"]), int(args["item_id"])
     cat = str(args.get("category") or "Resolution").strip()
@@ -304,7 +296,6 @@ def _archive_item_to_records(call: ToolCall) -> ToolResult:
     is_finalized = bool(it[2] is not None or str(it[3] or "").lower().startswith("finalized"))
     if is_public and not is_finalized:
         return {"ok": False, "error": "Cannot publish an unfinalized draft agenda item publicly; finalize the agenda first or set is_public=false."}, None
-    import secrets
     year = city_today(conn).year
     tmp_doc_num = f"REC-{year}-TMP-{secrets.token_hex(4).upper()}"
     row = conn.execute(
@@ -321,11 +312,9 @@ def _archive_item_to_records(call: ToolCall) -> ToolResult:
 
 def _push_permit_to_agenda(call: ToolCall) -> ToolResult:
     conn, name, args, user = call.conn, call.name, call.args, call.user
-    from ..auth import has_permission
-    from ..registry import is_module_enabled
-    if not is_module_enabled("agendas"):
+    if not registry.is_module_enabled("agendas"):
         return {"ok": False, "error": "The 'agendas' module is currently disabled."}, None
-    if not has_permission(user, "agendas.manage"):
+    if not auth.has_permission(user, "agendas.manage"):
         return {"ok": False, "error": "Insufficient permissions: agendas.manage required"}, None
     pnum, ag_id = str(args["permit_number"]).strip(), int(args["agenda_id"])
     sec = str(args.get("section_name") or "New Business").strip() or "New Business"
@@ -342,8 +331,7 @@ def _push_permit_to_agenda(call: ToolCall) -> ToolResult:
         "INSERT INTO agenda_items (agenda_id, position, section, title, description) VALUES (%s, %s, %s, %s, %s) RETURNING id",
         (ag_id, next_pos, sec, title, desc),
     ).fetchone()
-    from ..agendas.helpers import _touch_agenda
-    _touch_agenda(conn, ag_id)
+    helpers._touch_agenda(conn, ag_id)
     return (
         {"ok": True, "item_id": it[0], "agenda_id": ag_id, "permit_number": pnum},
         {"tool": name, "summary": f"Pushed {pnum} onto agenda #{ag_id}", "route": f"/app/agendas/{ag_id}"},

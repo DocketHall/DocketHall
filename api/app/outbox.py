@@ -39,7 +39,7 @@ from .auth import is_demo_mode, require_admin, require_not_demo_mode
 from .crypto import decrypt_secret, encrypt_secret
 from .db import pool
 from .registry import is_module_enabled
-from . import tenancy
+from . import external_search, tenancy
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/integrations/outbox", tags=["integrations"])
@@ -119,8 +119,6 @@ def _send_email(msg: dict) -> None:
 
 
 def _send_sms(msg: dict) -> None:
-    from .external_search import ssrf_safe_urlopen
-
     url = (os.environ.get("SMS_WEBHOOK_URL") or "").strip()
     if not url:
         raise _Drop
@@ -128,7 +126,7 @@ def _send_sms(msg: dict) -> None:
         req = urllib.request.Request(
             url, data=json.dumps(msg).encode("utf-8"), headers={"Content-Type": "application/json"}, method="POST"
         )
-        with ssrf_safe_urlopen(req, timeout=8, max_redirects=0):
+        with external_search.ssrf_safe_urlopen(req, timeout=8, max_redirects=0):
             pass
     except Exception as exc:
         raise _SendFailed(f"Could not reach the text message service ({type(exc).__name__})") from exc

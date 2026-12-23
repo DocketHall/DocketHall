@@ -38,18 +38,24 @@ from .auth import require_not_demo_mode, require_permission
 from .civic_time import CITY_TODAY_SQL, city_timezone, city_today
 from .db import pool
 from .notification_items import snippet
+from .pdf_status import (
+    _CONTACT_KEYS,
+    _VALID_SOURCE_TYPES,
+    get_accessibility_contact,
+    mark_companion_stale_if_changed,  # noqa: F401
+    setup_warnings,
+)
+from .locks import AdvisoryLock
+from .pdf_remediate import _REMEDIATE_TARGET_TABLES, _is_key_in_current_tenant, _resolve_single_target, source_gaps
+from .agendas.schema import _bucket
+from . import auth, integrations, pdf_check, pdf_remediate, registry
+from .pdf_check import OFFICE_EXTENSIONS, check_office_compliance
+from .agendas.helpers import _is_council_finalized
+from .registry import is_public_card_enabled
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/pdf", tags=["pdf"])
 
-_VALID_SOURCE_TYPES = (
-    "agenda_document",
-    "agenda_packet",
-    "agenda_minutes",
-    "notice",
-    "codification",
-    "record",
-)
 _VALID_METHODS = ("ocr_deterministic", "ai_draft", "manual")
 _VALID_TRIAGE_STATUSES = ("active", "archive_candidate", "archived_exempt")
 _VALID_REQUEST_STATUSES = ("open", "in_progress", "fulfilled", "declined")
@@ -65,7 +71,6 @@ _EXEMPTION_CONDITIONS: dict[str, tuple[str, ...]] = {
     "preexisting_document": ("posted_before_compliance_date", "not_in_current_use"),
 }
 _DEFAULT_COMPLIANCE_DATE = date(2027, 4, 26)
-_CONTACT_KEYS = ("contact_name", "contact_title", "contact_phone", "contact_email", "remediation_target")
 _MAX_CONFIRMATIONS_PER_ADDRESS_PER_DAY = 3
 _REQUIRED_CHECKLIST_KEYS = (
     "numbers_dates_checked",
@@ -188,7 +193,6 @@ CREATE TABLE IF NOT EXISTS pdf_human_reviews (
 
 def bootstrap() -> None:
     with pool.connection() as conn:
-        from .locks import AdvisoryLock
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.PDF_COMPANIONS_SCHEMA,))
         conn.execute(COMPANIONS_SCHEMA)
         conn.execute(
@@ -200,9 +204,6 @@ def bootstrap() -> None:
 
 def _stored_source_key(conn, source_type: str, source_id: int, lock: bool = False) -> str:
     """Object key of the PDF a companion describes, or '' when no PDF is stored for it."""
-    from psycopg import sql
-
-    from .pdf_remediate import _REMEDIATE_TARGET_TABLES, _is_key_in_current_tenant
 
     table, key_col, _ = _REMEDIATE_TARGET_TABLES[source_type]
     row = conn.execute(
@@ -215,10 +216,7 @@ def _stored_source_key(conn, source_type: str, source_id: int, lock: bool = Fals
 
 
 def _hash_stored_pdf(object_key: str) -> str:
-    from .agendas.schema import _bucket
-    from .pdf_remediate import _read_bounded_storage_pdf
-
-    return hashlib.sha256(_read_bounded_storage_pdf(_bucket(), object_key)).hexdigest()
+    return hashlib.sha256(pdf_remediate._read_bounded_storage_pdf(_bucket(), object_key)).hexdigest()
 
 
 def _confirm_unhashed_companions() -> None:
@@ -371,35 +369,6 @@ def html_to_plain_text(safe_html: str) -> str:
     return " ".join(html.unescape(txt).split())
 
 
-def mark_companion_stale_if_changed(conn, source_type: str, source_id: int, new_sha256: str) -> bool:
-    """Mark an approved/draft companion stale and auto-revoke archived_exempt when source PDF changes."""
-    if not new_sha256 or source_type not in _VALID_SOURCE_TYPES:
-        return False
-    cur = conn.execute(
-        "UPDATE accessible_html_companions "
-        "SET status = 'stale', updated_at = now() "
-        "WHERE source_type = %s AND source_id = %s "
-        "AND source_sha256 <> %s "
-        "AND status IN ('approved', 'draft') "
-        "RETURNING id",
-        (source_type, source_id, new_sha256),
-    ).fetchone()
-    # ADA Title II archived web content must remain unmodified: revoke archived_exempt if file changed.
-    conn.execute(
-        "UPDATE pdf_triage_status "
-        "SET triage_status = 'active', "
-        "    exempt_reason = '', "
-        "    source_sha256 = %s, "
-        "    updated_by = 'system:file-changed', "
-        "    updated_at = now() "
-        "WHERE source_type = %s AND source_id = %s "
-        "AND triage_status = 'archived_exempt' "
-        "AND (source_sha256 = '' OR source_sha256 <> %s)",
-        (new_sha256, source_type, source_id, new_sha256),
-    )
-    return cur is not None
-
-
 def _get_pdf_settings_row(conn) -> dict[str, Any]:
     row = conn.execute(
         "SELECT publish_policy, remediation_sla_days, updated_by, updated_at, compliance_date "
@@ -483,9 +452,8 @@ def enforce_pdf_upload_policy(
     override_reason: str = "",
 ) -> dict[str, Any]:
     """Run PDF accessibility checks and enforce tenant strict/advisory policy on upload."""
-    from .pdf_check import check_pdf_compliance
 
-    report = check_pdf_compliance(pdf_bytes, filename=filename)
+    report = pdf_check.check_pdf_compliance(pdf_bytes, filename=filename)
     passing = bool(report.get("compliant"))
     res = check_pdf_publish_policy(
         conn,
@@ -522,7 +490,6 @@ def enforce_document_upload_policy(
     override_reason: str = "",
 ) -> dict[str, Any] | None:
     """Apply the publishing policy to a Word, Excel or PowerPoint upload. Other file types pass."""
-    from .pdf_check import OFFICE_EXTENSIONS, check_office_compliance
 
     ext = filename[filename.rfind("."):].lower() if "." in filename else ""
     if ext in (".doc", ".ppt"):
@@ -590,37 +557,6 @@ def public_file_states(conn, source_type: str, source_ids: list[int]) -> dict[in
         (source_type, source_ids),
     ).fetchall():
         out[sid]["archived"] = True
-    return out
-
-
-def get_accessibility_contact(conn) -> dict[str, Any]:
-    """The city's configured accessibility contact. Empty strings mean staff have not filled it in."""
-    row = conn.execute(
-        f"SELECT {', '.join(_CONTACT_KEYS)}, remediation_sla_days FROM pdf_accessibility_settings WHERE id = 1"
-    ).fetchone()
-    values = row or ("",) * len(_CONTACT_KEYS) + (5,)
-    return {**dict(zip(_CONTACT_KEYS, values, strict=False)), "response_business_days": int(values[-1] or 5)}
-
-
-def setup_warnings(conn) -> list[str]:
-    """What staff still have to do before the accessibility information residents see is complete."""
-    contact = get_accessibility_contact(conn)
-    out: list[str] = []
-    if not contact["contact_phone"] or not contact["contact_email"]:
-        out.append("Add the accessibility contact's phone number and email. Residents currently see no direct way to reach someone.")
-    if not contact["remediation_target"]:
-        out.append("Say by when older documents will be fixed. The accessibility statement currently says no date is set.")
-    try:
-        with conn.transaction():
-            row = conn.execute("SELECT body, is_public FROM city_pages WHERE slug = 'accessibility-statement'").fetchone()
-    except UndefinedTable:
-        row = None
-    if row:
-        body = (row[0] or "").lower()
-        if "fully conforms" in body or "fully compliant" in body:
-            out.append("The accessibility statement page still claims full conformance. Edit it, or replace it with the current template.")
-        if "[phone number]" in body or "[name / title]" in body or "@yourcity.gov" in body:
-            out.append("The accessibility statement page still contains placeholder contact details.")
     return out
 
 
@@ -702,10 +638,8 @@ _SOURCE_TYPE_PERMS: dict[str, str] = {
 
 
 def _require_companion_permission(user: dict, source_type: str) -> None:
-    from .auth import has_permission
-
     req_perm = _SOURCE_TYPE_PERMS.get(source_type, "settings.manage")
-    if not (has_permission(user, "settings.manage") or has_permission(user, req_perm)):
+    if not (auth.has_permission(user, "settings.manage") or auth.has_permission(user, req_perm)):
         raise HTTPException(
             status_code=403,
             detail=f"Permission '{req_perm}' or 'settings.manage' is required for {source_type} companions",
@@ -790,10 +724,7 @@ def upsert_companion_draft(
 
 
 def _stored_gaps(object_key: str) -> list[dict[str, str]]:
-    from .agendas.schema import _bucket
-    from .pdf_remediate import _read_bounded_storage_pdf, source_gaps
-
-    return source_gaps(_read_bounded_storage_pdf(_bucket(), object_key))
+    return source_gaps(pdf_remediate._read_bounded_storage_pdf(_bucket(), object_key))
 
 
 class _TableHeaderCheck(HTMLParser):
@@ -1106,9 +1037,7 @@ def _contact_line(contact: dict[str, Any]) -> str:
 
 
 def _send_request_email(email: str, subject: str, body: str, *, conn=None) -> bool:
-    from .integrations import send_direct_email
-
-    return send_direct_email([email], subject, body, conn=conn) > 0
+    return integrations.send_direct_email([email], subject, body, conn=conn) > 0
 
 
 @router.post("/public/remediation-requests")
@@ -1355,13 +1284,9 @@ def delete_companion(
 
 def _is_parent_publicly_visible(conn, source_type: str, source_id: int) -> bool:  # noqa: C901, PLR0912
     """Fail-closed check ensuring the source PDF record is currently publicly visible."""
-    from datetime import date
-
-    from .agendas.helpers import _is_council_finalized
-    from .registry import is_module_enabled, is_public_card_enabled
 
     if source_type in ("agenda_document", "agenda_packet", "agenda_minutes"):
-        if not is_module_enabled("agendas") or not is_public_card_enabled("agendas"):
+        if not registry.is_module_enabled("agendas") or not is_public_card_enabled("agendas"):
             return False
         if source_type == "agenda_document":
             row = conn.execute(
@@ -1378,7 +1303,7 @@ def _is_parent_publicly_visible(conn, source_type: str, source_id: int) -> bool:
         return bool(m_row and (m_row[0] or "draft") == "approved")
 
     if source_type == "notice":
-        if not is_module_enabled("communications") or not is_public_card_enabled("notices"):
+        if not registry.is_module_enabled("communications") or not is_public_card_enabled("notices"):
             return False
         row = conn.execute(
             "SELECT 1 FROM city_notices WHERE id = %s AND is_published = TRUE "
@@ -1389,7 +1314,7 @@ def _is_parent_publicly_visible(conn, source_type: str, source_id: int) -> bool:
         return row is not None
 
     if source_type == "codification":
-        if not is_module_enabled("codification") or not is_public_card_enabled("codification"):
+        if not registry.is_module_enabled("codification") or not is_public_card_enabled("codification"):
             return False
         row = conn.execute(
             "WITH RECURSIVE anc AS ("
@@ -1409,7 +1334,7 @@ def _is_parent_publicly_visible(conn, source_type: str, source_id: int) -> bool:
         return row is not None
 
     if source_type == "record":
-        if not is_module_enabled("records") or not is_public_card_enabled("records"):
+        if not registry.is_module_enabled("records") or not is_public_card_enabled("records"):
             return False
         row = conn.execute(
             "SELECT d.is_public, d.auto_unpublish_on_expire, d.expiration_date "
@@ -1691,7 +1616,6 @@ def _public_pdf_url(source_type: str, source_id: int, agenda_id: int | None) -> 
 @router.get("/public/archive")
 def public_document_archive(request: Request, output_format: str = Query("", alias="format", max_length=16)):
     """Exempt documents, listed in one place clearly marked as an archive."""
-    from .pdf_remediate import _resolve_single_target
 
     items: list[dict[str, Any]] = []
     with pool.connection() as conn:

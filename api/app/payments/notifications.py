@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from .. import auth
 from ..notification_items import snippet
+from .bills import _allowed_bill_types, bill_ledger_route
 
 
 def contested_citation_items(cur) -> list[dict]:
@@ -51,7 +52,6 @@ def contested_citation_items(cur) -> list[dict]:
 def unapplied_payment_items(cur, user: dict) -> list[dict]:
     """Captured online payments that could not be credited."""
     items: list[dict] = []
-    from .bills import _allowed_bill_types, bill_ledger_route
 
     bill_types = sorted(_allowed_bill_types(user))
     cur.execute(

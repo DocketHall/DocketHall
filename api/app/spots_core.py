@@ -27,6 +27,7 @@ from psycopg.errors import ExclusionViolation
 
 from .civic_time import city_timezone, city_today
 from .reserve_links import spot_order_page
+import json
 
 SPOT_SCHEMA = """
 CREATE EXTENSION IF NOT EXISTS btree_gist WITH SCHEMA public;
@@ -223,8 +224,6 @@ def _issue_permit(conn, booking_id: int, actor: str) -> None:
 
 
 def _json(value) -> str:
-    import json
-
     return json.dumps(value or {})
 
 

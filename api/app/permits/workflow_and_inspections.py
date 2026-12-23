@@ -32,8 +32,23 @@ from ..db import pool
 from ..spots_core import refuse_if_sold_by_spot
 from ..integrations import send_direct_email, send_notification_email
 from ..registry import is_feature_enabled
-from .models import *  # noqa: F401,F403
+from .helpers import (
+    _applicant_notice_allowed,
+    _build_payment_context,
+    _check_permit_access,
+    _get_permit_or_404,
+    _maybe_trigger_as_built_pending,
+    _notify_permit_staff,
+    _reopen_on_applicant_resubmission,
+    _resolve_applicant_email,
+    escrow_notice,
+)
 from .models import (
+    InspectionIn,
+    InspectionPatch,
+    PermitMessageIn,
+    WorkflowStepIn,
+    WorkflowStepPatch,
     _clean_checklist,
     _default_checklist_for,
 )
@@ -45,16 +60,8 @@ from .schema import (
 MAX_PERMIT_DOC_BYTES = int(os.environ.get("MAX_PERMIT_DOC_BYTES", str(50 * 1024 * 1024)))
 logger = logging.getLogger(__name__)
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
-from .helpers import *  # noqa: F401,F403
-from .helpers import (
-    _build_payment_context,
-    _check_permit_access,
-    _get_permit_or_404,
-    _notify_permit_staff,
-    _reopen_on_applicant_resubmission,
-    _applicant_notice_allowed,
-    _resolve_applicant_email,
-)
+from . import routes
+from .routes import _validate_submission_fields
 
 router = APIRouter()
 
@@ -705,7 +712,6 @@ def update_inspection(
         )
         record_audit(user["username"], "permits.inspection_updated", "permits", str(permit_id), f"{row[0]} -> {row[1]}", conn=conn)
         if row[1] == "passed":
-            from .helpers import _maybe_trigger_as_built_pending
             _maybe_trigger_as_built_pending(conn, permit_id)
         updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
         _notify_permit_staff(
@@ -848,7 +854,6 @@ def renew_permit(
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     """Clone an existing permit or annual license into a fresh renewal application."""
-    from .routes import _finalize_permit_submission, _validate_submission_fields
 
     with pool.connection() as conn, conn.transaction():
         src = _get_permit_or_404(conn, permit_id)
@@ -938,7 +943,7 @@ def renew_permit(
             "applicant_email_set_by = s.applicant_email_set_by FROM permits s WHERE n.id = %s AND s.id = %s",
             (final_num, new_id, permit_id),
         )
-        initial_reviewer_emails = _finalize_permit_submission(
+        initial_reviewer_emails = routes._finalize_permit_submission(
             conn,
             new_id,
             t_row,
@@ -992,5 +997,3 @@ def renew_permit(
                 conn=conn,
             )
     return result
-
-

@@ -48,7 +48,7 @@ from ..db import pool
 from ..integrations import get_app_base_url
 from ..registry import is_public_card_enabled, require_public_card_enabled
 from ..render_limits import render_gate
-from ..storage import staged_object
+from ..storage import safe_inline_media_type, staged_object
 from ..subscriptions import notify_topic_subscribers
 from ..tenancy import get_current_tenant_slug, resolve_tenant_base_url, tenant_object_key
 from .schema import (
@@ -56,6 +56,8 @@ from .schema import (
     _ALLOWED_NODE_TYPES,
     _SAFE_FILENAME_RE,
 )
+from .. import storage
+from psycopg.errors import ForeignKeyViolation, UniqueViolation
 
 router = APIRouter(prefix="/api/codification", tags=["codification"])
 _MAX_CODIF_IMAGE_BYTES = 10 * 1024 * 1024
@@ -299,8 +301,8 @@ def _build_pdf_image_html(img_url: str, alt_text: str) -> str | None:
         data = _read_storage_limited(_storage().get_object(_bucket(), key), _MAX_CODIF_IMAGE_BYTES)
         if not data:
             return None
+        # Imported here: slow to load.
         from PIL import Image as PILImage
-
 
         PILImage.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
         with PILImage.open(io.BytesIO(data)) as im:
@@ -703,10 +705,9 @@ def get_section_pdf(section_id: int, request: Request):  # noqa: C901
     draft_headers = {} if is_public else {"Cache-Control": "private, no-store"}
     safe_sec = _SAFE_FILENAME_RE.sub("_", str(row[0] or "section")).strip("._") or "section"
     if row[6]:
-        from ..storage import get_object_or_404, read_object_limited, safe_inline_media_type
-        resp = get_object_or_404(_bucket(), row[6], detail="Stored PDF not found")
+        resp = storage.get_object_or_404(_bucket(), row[6], detail="Stored PDF not found")
         try:
-            data = read_object_limited(resp, MAX_CODE_PDF_BYTES, detail="Stored PDF exceeds size limit")
+            data = storage.read_object_limited(resp, MAX_CODE_PDF_BYTES, detail="Stored PDF exceeds size limit")
         finally:
             resp.close()
             resp.release_conn()
@@ -736,8 +737,6 @@ def get_section_pdf(section_id: int, request: Request):  # noqa: C901
             return RedirectResponse(url=src_url, status_code=302)
 
     def render() -> bytes:
-        from ..pdf_ua import esc, render_pdf_ua
-
         parts = [
             f'<p class="meta">{esc(row[7] or "")} {esc(row[8] or "")}</p>',
             f"<h1>Section {esc(row[0] or '')} — {esc(row[1] or '')}</h1>",
@@ -787,7 +786,6 @@ def create_chapter(body: ChapterIn, user: dict = Depends(require_permission("cod
     title = body.title.strip()
     if not prefix or not title:
         raise HTTPException(status_code=400, detail="Code prefix and title are required")
-    from psycopg.errors import UniqueViolation
     with pool.connection() as conn:
         try:
             row = conn.execute(
@@ -805,7 +803,6 @@ def create_chapter(body: ChapterIn, user: dict = Depends(require_permission("cod
 @router.patch("/chapters/{chapter_id}")
 def update_chapter(chapter_id: int, body: ChapterPatch, user: dict = Depends(require_permission("codification.manage"))):
     require_not_demo_mode("Updating code chapters")
-    from psycopg.errors import UniqueViolation
     with pool.connection() as conn:
         try:
             row = conn.execute(
@@ -904,7 +901,6 @@ def create_section(body: SectionIn, request: Request, user: dict = Depends(requi
         raise HTTPException(status_code=400, detail="Section number and title are required")
     clean_pdf_url = _validate_optional_source_pdf_url(body.source_pdf_url)
     ntype = _norm_node_type(body.node_type)
-    from psycopg.errors import ForeignKeyViolation, UniqueViolation
     with pool.connection() as conn, conn.transaction():
         _validate_parent_ref(conn, body.chapter_id, None, body.parent_id)
         try:
@@ -1073,7 +1069,6 @@ def announce_section_update(section: dict, request: Request | None = None, *, co
 @router.patch("/sections/{section_id}")
 def update_section(section_id: int, body: SectionPatch, request: Request, user: dict = Depends(require_permission("codification.manage"))):
     require_not_demo_mode("Updating code sections")
-    from psycopg.errors import UniqueViolation
     changes = body.model_dump(include=body.model_fields_set)
     try:
         with pool.connection() as conn, conn.transaction():
@@ -1196,4 +1191,3 @@ def serve_section_image(section_id: int, filename: str, request: Request):
         media_type=_CODIF_IMAGE_EXT_MIME.get(ext, "application/octet-stream"),
         headers={"Cache-Control": cache_hdr, "X-Content-Type-Options": "nosniff"},
     )
-

@@ -39,7 +39,7 @@ from .civic_time import CITY_TODAY_SQL
 from .db import pool
 from .public_limits import within_limit
 from .rate_limit import get_client_ip
-from .registry import require_public_card_enabled
+from .registry import is_public_card_enabled, require_public_card_enabled
 from .slugs import slugify
 from .storage import get_object_or_404, read_object_limited, staged_object
 from .tenancy import tenant_object_key
@@ -297,7 +297,6 @@ def get_public_album(album_ref: str, offset: int = Query(0, ge=0)):
 def get_photo_image(photo_id: int, request: Request):
     user = current_user(request)
     is_mgr = bool(user and has_permission(user, "gallery.manage"))
-    from .registry import is_public_card_enabled
     card_public = any(is_public_card_enabled(card) for card in ("gallery", "blog", "pages"))
     if not is_mgr and not card_public:
         raise HTTPException(status_code=404, detail="Photo not found")

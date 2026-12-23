@@ -114,10 +114,10 @@ Do this before the large refactors, so that finished work stays finished.
 
 ### Boundaries
 
-- [ ] Replace every star import with explicit names, one package at a time: `agendas`, `permits`, `complaints`, `ai_assistant`, `blog`, `codification_parser`. Then turn Ruff's `F403` and `F405` back on and delete the custom test that covers the gap (`tests/rules/test_frontend.py:227`).
-- [ ] Break the core import cycle. `db`, `crypto`, `civic_time`, `tenancy` and `audit` should not import features. Today they form a loop with `auth`, `payments.schema`, `permits.helpers`, `integrations` and others.
-- [ ] Break the smaller loops: `payments` with `utilities`, the PDF modules, `permits.compliance` with `permits.reports`, and the two AI packages.
-- [ ] Move imports out of functions once the loops are gone. Keep any that delay a slow library, with a comment.
+- [x] Replace every star import with explicit names, one package at a time: `agendas`, `permits`, `complaints`, `ai_assistant`, `blog`, `codification_parser`. Then turn Ruff's `F403` and `F405` back on and delete the custom test that covers the gap (`tests/rules/test_frontend.py:227`).
+- [x] Break the core import cycle. `db`, `crypto`, `civic_time`, `tenancy` and `audit` should not import features. Today they form a loop with `auth`, `payments.schema`, `permits.helpers`, `integrations` and others.
+- [x] Break the smaller loops: `payments` with `utilities`, the PDF modules, `permits.compliance` with `permits.reports`, and the two AI packages.
+- [ ] Move imports out of functions once the loops are gone. Keep any that delay a slow library, with a comment. Done where the loop is gone. About 50 remain: most sit in the loop still joining `auth`, `integrations`, `outbox`, `registry`, `subscriptions`, `webhooks`, `rate_limit` and `permits.helpers` (and `payments.stripe_routes` with `payments`), and a few would loop through a package's `__init__`.
 - [ ] Give each feature a small public interface. Private functions are now imported across modules 422 times. Rename the shared ones without the underscore.
 - [ ] Separate three layers in new and refactored code: routes (request and permission), services (rules and transactions), queries (SQL). Start with permits and payments.
 - [ ] Have AI tools call the same services as the screens. The five `exec_*.py` files contain about 39 lines with their own `INSERT`, `UPDATE` or `DELETE`, so a rule added to a screen can be missed there.
@@ -146,7 +146,7 @@ Do this before the large refactors, so that finished work stays finished.
 - [ ] Rename `calendar_mod.py`, and move it, `calendar_programs.py` and the `spots_*.py` files into a `calendar` package.
 - [ ] Split files named for two things: `permits/imports_and_contractors.py`, `agendas/packets_and_comments.py`, `permits/fees_and_renewals.py`, `payments/pdf_and_reconciliation.py`, `backup/offsite_and_demo.py`.
 - [ ] Merge `ai_tools_ext/` into `ai_assistant/`, and name tool files for their subject instead of `exec_*`.
-- [ ] Move `slugify` out of `blog_utils.py`. 28 modules import that file, so it is no longer about the blog.
+- [x] Move `slugify` out of `blog_utils.py`. 28 modules import that file, so it is no longer about the blog.
 - [ ] Group the six `pdf_*.py` files in a `pdf` package.
 
 ### Data and database

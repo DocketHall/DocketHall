@@ -32,7 +32,18 @@ from ..db import pool
 from ..integrations import send_direct_email, send_notification_email
 from ..storage import staged_object
 from ..tenancy import tenant_object_key
-from .models import *  # noqa: F401,F403
+from .helpers import (
+    _final_category_names,
+    _load_preferences,
+    _log_agenda_event,
+    _next_item_position,
+    _require_agenda_not_finalized,
+    _require_minutes_editable,
+    _touch_agenda,
+    _validate_doc,
+    get_council_or_staff_user,
+    get_staff_user,
+)
 from .schema import (
     CopySource,
     MAX_DOC_BYTES,
@@ -40,17 +51,6 @@ from .schema import (
     _read_upload_limited,
     _remove_storage_objects,
     _storage,
-)
-from .helpers import *  # noqa: F401,F403
-from .helpers import (
-    _next_item_position,
-    _final_category_names,
-    _load_preferences,
-    _log_agenda_event,
-    _require_agenda_not_finalized,
-    _require_minutes_editable,
-    _touch_agenda,
-    _validate_doc,
 )
 
 router = APIRouter()
@@ -800,5 +800,3 @@ def delete_council_submission(sub_id: int, user: dict = Depends(get_council_or_s
         )
     _remove_storage_objects(keys)
     return {"status": "deleted"}
-
-

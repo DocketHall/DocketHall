@@ -31,10 +31,27 @@ from ..auth import require_not_demo_mode
 from ..audit import record_audit
 from ..civic_time import city_today
 from ..db import pool
-from ..storage import staged_object
+from ..storage import safe_inline_media_type, staged_object
 from ..tenancy import tenant_object_key
 from .items import _copy_sources_in_storage, _fetch_copy_sources, _insert_copied_item
-from .models import *  # noqa: F401,F403
+from .helpers import (
+    _advance_due_date,
+    _clear_item_minutes,
+    _doc_type_label,
+    _log_agenda_event,
+    _next_item_position,
+    _renumber_docs,
+    _require_agenda_not_finalized,
+    _require_minutes_editable,
+    _touch_agenda,
+    _validate_doc,
+    get_staff_user,
+)
+from .models import (
+    BacklogItemIn,
+    BacklogItemPatch,
+    MoveItemIn,
+)
 from .schema import (
     MAX_DOC_BYTES,
     _SAFE_NAME_RE,
@@ -42,19 +59,6 @@ from .schema import (
     _read_upload_limited,
     _remove_storage_objects,
     _storage,
-)
-from .helpers import *  # noqa: F401,F403
-from .helpers import (
-    _next_item_position,
-    _advance_due_date,
-    _clear_item_minutes,
-    _doc_type_label,
-    _log_agenda_event,
-    _renumber_docs,
-    _require_agenda_not_finalized,
-    _require_minutes_editable,
-    _touch_agenda,
-    _validate_doc,
 )
 
 router = APIRouter()
@@ -453,7 +457,6 @@ def download_backlog_document(doc_id: int, _: dict = Depends(get_staff_user)):
         obj = _storage().get_object(_bucket(), object_key)
     except Exception as exc:
         raise HTTPException(status_code=404, detail="Document file not found") from exc
-    from ..storage import safe_inline_media_type
 
     head = obj.read(4096)
     effective_ctype = (

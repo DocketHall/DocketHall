@@ -27,6 +27,7 @@ from pydantic import BaseModel, Field
 from .audit import record_audit
 from .auth import current_user, has_permission, is_demo_mode, require_admin, require_not_demo_mode
 from .db import pool
+from .locks import AdvisoryLock
 
 logger = logging.getLogger(__name__)
 
@@ -107,7 +108,6 @@ def _default_enabled_set() -> set[str]:
 def bootstrap() -> None:
     defaults = _default_enabled_set()
     with pool.connection() as conn:
-        from .locks import AdvisoryLock
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.REGISTRY_SCHEMA,))
         conn.execute(SCHEMA)
         new_city = conn.execute("SELECT 1 FROM core_modules LIMIT 1").fetchone() is None

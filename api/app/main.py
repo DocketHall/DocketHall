@@ -28,11 +28,46 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from psycopg import DataError
 
-from . import ai_assistant, audit, auth, backup, blog, body_guard, branding, docs, integrations, job_runs, migrations, my_account, notices, notifications, observability, outbox, payments, pdf_check, pdf_companions, permits, rate_limit, registry, search, sla, sso, storage, subscriptions, tenancy, updates, users
-from . import feature_gate
-from . import agendas as agendas_mod
+from . import (
+    agendas as agendas_mod,
+    ai_assistant,
+    audit,
+    audit_routes,
+    auth,
+    backup,
+    blog,
+    body_guard,
+    branding,
+    docs,
+    feature_gate,
+    integrations,
+    job_runs,
+    migrations,
+    my_account,
+    notices,
+    notifications,
+    observability,
+    outbox,
+    payments,
+    pdf_check,
+    pdf_companions,
+    pdf_remediate,
+    permits,
+    rate_limit,
+    registry,
+    search,
+    sla,
+    sso,
+    storage,
+    subscriptions,
+    tenancy,
+    updates,
+    users,
+)
 from .db import open_pool, pool, raw_connection
 from .modules import register_builtin_modules
+from .locks import AdvisoryLock
+from urllib.parse import urlparse
 
 observability.configure_structured_logging()
 logger = logging.getLogger(__name__)
@@ -83,8 +118,6 @@ def _advisory_lock(lock_id: int):
 
 
 def _run_scheduled_publishing_for_all_tenants() -> None:
-    from .locks import AdvisoryLock
-
     with _advisory_lock(AdvisoryLock.SCHEDULED_PUBLISH) as acquired:
         if not acquired:
             return
@@ -105,7 +138,6 @@ def _run_scheduled_publishing_for_all_tenants() -> None:
 def _run_daily_jobs_for_all_tenants() -> None:
     if auth.is_demo_mode():
         return
-    from .locks import AdvisoryLock
 
     with _advisory_lock(AdvisoryLock.DAILY_JOBS) as acquired:
         if not acquired:
@@ -254,8 +286,6 @@ async def demo_mode_infra_guard_middleware(request: Request, call_next):
 @app.middleware("http")
 async def origin_csrf_middleware(request: Request, call_next):  # noqa: C901, PLR0912
     if request.method in ("POST", "PUT", "PATCH", "DELETE") and request.url.path not in ("/api/payments/webhook", "/api/utilities/mail-webhook"):
-        from urllib.parse import urlparse
-
         req_host = (request.headers.get("host") or "").lower()
         app_url = (os.environ.get("APP_BASE_URL") or "").strip()
         parsed_app = urlparse(app_url) if app_url else None
@@ -446,7 +476,7 @@ async def tenant_middleware(request: Request, call_next):
 
 app.include_router(tenancy.router)
 app.include_router(auth.router)
-app.include_router(audit.router)
+app.include_router(audit_routes.router)
 app.include_router(users.router)
 app.include_router(branding.router)
 app.include_router(integrations.router)
@@ -455,6 +485,7 @@ app.include_router(sso.router)
 app.include_router(sla.router)
 app.include_router(payments.router)
 app.include_router(pdf_check.router)
+app.include_router(pdf_remediate.router, prefix="/api/pdf", tags=["pdf"])
 app.include_router(pdf_companions.router)
 app.include_router(my_account.router)
 app.include_router(notifications.router)

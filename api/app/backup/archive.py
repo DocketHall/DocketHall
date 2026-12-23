@@ -42,6 +42,9 @@ from ..csv_utils import safe_csv_writer
 from ..db import pool
 from ..registry import get_module_backup_tables
 from ..tenancy import get_current_tenant_slug, strip_tenant_prefix, tenant_object_key
+from .. import external_search, storage
+from ..webhooks import _validate_target_url
+from .s3_endpoint import _resolve_s3_endpoint_target
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -722,11 +725,9 @@ def _write_stored_files(
             continue
         seen_keys.add(key)
         try:
-            from ..storage import read_object_limited
-
             obj = storage_client.get_object(bucket, key)
             try:
-                raw = read_object_limited(obj, 100 * 1024 * 1024)
+                raw = storage.read_object_limited(obj, 100 * 1024 * 1024)
             finally:
                 obj.close()
                 obj.release_conn()
@@ -901,10 +902,8 @@ def _sha256_zip_member(zf: zipfile.ZipFile, arc_path: str, max_bytes: int = MAX_
 
 def _has_unsafe_imported_url(tname: str, row: dict) -> bool:  # noqa: C901, PLR0912
     """Return True if an imported webhook or integration row contains an unvalidated or private/loopback URL."""
-    from ..external_search import validate_public_url
 
     if tname == "outbound_webhooks":
-        from ..webhooks import _validate_target_url
         url = str(row.get("target_url") or "").strip()
         if not url:
             return False
@@ -920,7 +919,6 @@ def _has_unsafe_imported_url(tname: str, row: dict) -> bool:  # noqa: C901, PLR0
             return False
         s3_ep = str(cfg.get("s3_endpoint") or "").strip()
         if s3_ep:
-            from .offsite_and_demo import _resolve_s3_endpoint_target
             try:
                 _resolve_s3_endpoint_target(s3_ep, require_https=False)
             except Exception:
@@ -929,7 +927,7 @@ def _has_unsafe_imported_url(tname: str, row: dict) -> bool:  # noqa: C901, PLR0
             u = str(cfg.get(key) or "").strip()
             if u:
                 try:
-                    validate_public_url(u)
+                    external_search.validate_public_url(u)
                 except Exception:
                     return True
         ext_urls = cfg.get("external_search_urls")
@@ -938,7 +936,7 @@ def _has_unsafe_imported_url(tname: str, row: dict) -> bool:  # noqa: C901, PLR0
                 su = str(u or "").strip()
                 if su:
                     try:
-                        validate_public_url(su)
+                        external_search.validate_public_url(su)
                     except Exception:
                         return True
     return False

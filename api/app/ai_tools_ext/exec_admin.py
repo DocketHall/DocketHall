@@ -17,20 +17,27 @@
 from __future__ import annotations
 
 from psycopg import sql
+from ..untrusted_text import wrap_untrusted
 from ..tool_call import ToolCall, ToolHandler, ToolResult, dispatch
+from .. import audit, auth, registry
+from ..blog_utils import validate_optional_email
+import json
+import math
+from ..dates import parse_optional_date
+from ..forms import _clean_fields, normalize_forward_emails
+from fastapi import HTTPException
+from ..payments.bills import apply_bill_payment, bill_ledger_route
 
 
 def _delete_calendar_event(call: ToolCall) -> ToolResult:
     conn, name, args, username = call.conn, call.name, call.args, call.username
-    from ..audit import record_audit
-    from ..auth import is_demo_mode
-    if is_demo_mode():
+    if auth.is_demo_mode():
         return {"ok": False, "error": "Deleting calendar events is disabled in demo mode"}, None
     eid = int(args["event_id"])
     row = conn.execute("DELETE FROM calendar_events WHERE id = %s RETURNING title", (eid,)).fetchone()
     if not row:
         return {"ok": False, "error": f"Calendar event #{eid} not found"}, None
-    record_audit(username, "calendar.event_deleted", "calendar_events", eid, f"Deleted calendar event '{row[0]}' via AI assistant", conn=conn)
+    audit.record_audit(username, "calendar.event_deleted", "calendar_events", eid, f"Deleted calendar event '{row[0]}' via AI assistant", conn=conn)
     return (
         {"ok": True, "deleted_event_id": eid},
         {"tool": name, "summary": f"Deleted calendar event '{row[0]}'", "route": "/app/calendar-manage"},
@@ -39,8 +46,6 @@ def _delete_calendar_event(call: ToolCall) -> ToolResult:
 
 def _update_directory_entry(call: ToolCall) -> ToolResult:
     conn, name, args, username = call.conn, call.name, call.args, call.username
-    from ..audit import record_audit
-    from ..blog_utils import validate_optional_email
     eid = args.get("entry_id")
     nmatch = str(args.get("name_match") or "").strip()
     where = sql.SQL("id = %s") if eid is not None else sql.SQL("LOWER(trim(name)) = LOWER(%s)")
@@ -77,7 +82,7 @@ def _update_directory_entry(call: ToolCall) -> ToolResult:
     ).fetchone()
     if not row:
         return {"ok": False, "error": "Directory contact not found"}, None
-    record_audit(username, "directory.updated", "city_directory_entries", row[0], f"Updated directory contact '{row[1]}' via AI assistant", conn=conn)
+    audit.record_audit(username, "directory.updated", "city_directory_entries", row[0], f"Updated directory contact '{row[1]}' via AI assistant", conn=conn)
     return (
         {"ok": True, "entry_id": row[0], "name": row[1]},
         {"tool": name, "summary": f"Updated directory contact '{row[1]}'", "route": "/app/directory-manage"},
@@ -86,10 +91,9 @@ def _update_directory_entry(call: ToolCall) -> ToolResult:
 
 def _list_faqs(call: ToolCall) -> ToolResult:
     conn, args, user = call.conn, call.args, call.user
-    from ..auth import has_permission
     lim = max(1, min(int(args.get("limit") or 15), 30))
     q = str(args.get("search") or "").strip()
-    is_mgr = has_permission(user, "directory.manage")
+    is_mgr = auth.has_permission(user, "directory.manage")
     if q:
         where = (
             sql.SQL("(question ILIKE %s OR answer ILIKE %s)")
@@ -114,7 +118,6 @@ def _list_faqs(call: ToolCall) -> ToolResult:
 
 def _update_faq(call: ToolCall) -> ToolResult:
     conn, name, args, username = call.conn, call.name, call.args, call.username
-    from ..audit import record_audit
     fid = int(args["faq_id"])
     sets: list[sql.Composable] = [sql.SQL("updated_at = now()")]
     params = []
@@ -134,7 +137,7 @@ def _update_faq(call: ToolCall) -> ToolResult:
     ).fetchone()
     if not row:
         return {"ok": False, "error": f"FAQ #{fid} not found"}, None
-    record_audit(username, "faq.updated", "city_faqs", row[0], f"Updated FAQ #{row[0]} via AI assistant", conn=conn)
+    audit.record_audit(username, "faq.updated", "city_faqs", row[0], f"Updated FAQ #{row[0]} via AI assistant", conn=conn)
     return (
         {"ok": True, "faq_id": row[0], "question": row[1]},
         {"tool": name, "summary": f"Updated FAQ #{row[0]}", "route": "/app/directory-manage"},
@@ -143,8 +146,6 @@ def _update_faq(call: ToolCall) -> ToolResult:
 
 def _list_form_submissions(call: ToolCall) -> ToolResult:
     conn, args = call.conn, call.args
-    import json
-    from ..ai_assistant.tool_helpers import _wrap_untrusted
     fid = int(args["form_id"])
     lim = max(1, min(int(args.get("limit") or 15), 30))
     rows = conn.execute(
@@ -152,16 +153,13 @@ def _list_form_submissions(call: ToolCall) -> ToolResult:
         (fid, lim),
     ).fetchall()
     return (
-        {"ok": True, "submissions": [{"id": r[0], "submitter_name": _wrap_untrusted(r[1]), "submitter_email": _wrap_untrusted(r[2]), "responses": _wrap_untrusted(json.dumps(r[3])) if r[3] is not None else "", "status": r[4], "created_at": r[5].isoformat() if r[5] else None} for r in rows]},
+        {"ok": True, "submissions": [{"id": r[0], "submitter_name": wrap_untrusted(r[1]), "submitter_email": wrap_untrusted(r[2]), "responses": wrap_untrusted(json.dumps(r[3])) if r[3] is not None else "", "status": r[4], "created_at": r[5].isoformat() if r[5] else None} for r in rows]},
         None,
     )
 
 
 def _form_changes(args: dict) -> tuple[list, list] | str:
     """The SET clauses and values for ``update_form``, or why they were refused."""
-    import json
-    from ..dates import parse_optional_date
-    from ..forms import _clean_fields, normalize_forward_emails
     sets = [sql.SQL("updated_at = now()")]
     params = []
     for k in ("title", "description"):
@@ -192,7 +190,6 @@ def _form_changes(args: dict) -> tuple[list, list] | str:
 
 def _update_form(call: ToolCall) -> ToolResult:
     conn, name, args, username = call.conn, call.name, call.args, call.username
-    from ..audit import record_audit
     fid = args.get("form_id")
     fslug = str(args.get("slug") or "").strip()
     if fid is None and not fslug:
@@ -215,7 +212,7 @@ def _update_form(call: ToolCall) -> ToolResult:
     ).fetchone()
     if not row:
         return {"ok": False, "error": "Form not found"}, None
-    record_audit(username, "form.updated", "city_forms", row[0], f"Updated form '{row[2]}' via AI assistant", conn=conn)
+    audit.record_audit(username, "form.updated", "city_forms", row[0], f"Updated form '{row[2]}' via AI assistant", conn=conn)
     return (
         {"ok": True, "form_id": row[0], "slug": row[1], "title": row[2]},
         {"tool": name, "summary": f"Updated form '{row[2]}' (#{row[0]})", "route": "/app/forms-manage"},
@@ -224,21 +221,18 @@ def _update_form(call: ToolCall) -> ToolResult:
 
 def _bill_payment_refusal(user: dict, bill_type: str, ref: str) -> str | None:
     """Why this user may not record a payment on a bill of this type, or None."""
-    from ..auth import has_permission
-    from ..registry import is_module_enabled
-    if bill_type == "utility" and not is_module_enabled("utilities"):
+    if bill_type == "utility" and not registry.is_module_enabled("utilities"):
         return "The 'utilities' module is currently disabled."
-    if bill_type == "citation" and not is_module_enabled("citations"):
+    if bill_type == "citation" and not registry.is_module_enabled("citations"):
         return "The 'citations' module is currently disabled."
     req_perm = "utilities.manage" if bill_type == "utility" else ("citations.manage" if bill_type == "citation" else "settings.manage")
-    if not (has_permission(user, "settings.manage") or has_permission(user, req_perm)):
+    if not (auth.has_permission(user, "settings.manage") or auth.has_permission(user, req_perm)):
         return f"Insufficient permissions to record payment on {bill_type} bill {ref}"
     return None
 
 
 def _payment_cents(value) -> int | str:
     """A typed payment amount in cents, or why it was refused."""
-    import math
     raw_amt = str(value).strip().lstrip("$").replace(",", "")
     try:
         amt_val = float(raw_amt)
@@ -254,8 +248,6 @@ def _payment_cents(value) -> int | str:
 
 def _record_bill_payment(call: ToolCall) -> ToolResult:
     conn, name, args, user, username = call.conn, call.name, call.args, call.user, call.username
-    from fastapi import HTTPException
-    from ..payments.bills import apply_bill_payment, bill_ledger_route
     ref = str(args["reference_number"]).strip()
     existing = conn.execute(
         "SELECT id, bill_type FROM municipal_bills WHERE reference_number = %s",
@@ -338,9 +330,7 @@ def _role_updates(new_role: str | None, cur_role: str, new_active: bool | None) 
 
 def _update_user_role(call: ToolCall) -> ToolResult:
     conn, name, args, user, username = call.conn, call.name, call.args, call.user, call.username
-    from ..audit import record_audit
-    from ..auth import is_demo_mode
-    if is_demo_mode():
+    if auth.is_demo_mode():
         return {"ok": False, "error": "User role changes are disabled in demo mode"}, None
     uname = str(args["username"]).strip()
     target = conn.execute(
@@ -370,7 +360,7 @@ def _update_user_role(call: ToolCall) -> ToolResult:
     if new_active is False:
         conn.execute("DELETE FROM sessions WHERE user_id = %s", (target_id,))
         conn.execute("DELETE FROM password_reset_tokens WHERE user_id = %s AND used_at IS NULL", (target_id,))
-    record_audit(
+    audit.record_audit(
         username,
         "user.update",
         "users",
@@ -386,7 +376,6 @@ def _update_user_role(call: ToolCall) -> ToolResult:
 
 def _list_audit_log(call: ToolCall) -> ToolResult:
     conn, args = call.conn, call.args
-    from ..ai_assistant.tool_helpers import _wrap_untrusted
     lim = max(1, min(int(args.get("limit") or 20), 50))
     q = str(args.get("action_filter") or "").strip()
     if q:
@@ -400,7 +389,7 @@ def _list_audit_log(call: ToolCall) -> ToolResult:
             (lim,),
         ).fetchall()
     return (
-        {"ok": True, "audit_log": [{"id": r[0], "actor": r[1], "action": r[2], "target_type": r[3], "summary": _wrap_untrusted(r[4]), "created_at": r[5].isoformat() if r[5] else None} for r in rows]},
+        {"ok": True, "audit_log": [{"id": r[0], "actor": r[1], "action": r[2], "target_type": r[3], "summary": wrap_untrusted(r[4]), "created_at": r[5].isoformat() if r[5] else None} for r in rows]},
         None,
     )
 

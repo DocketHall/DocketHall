@@ -25,6 +25,8 @@ import psycopg
 from psycopg import sql
 from psycopg_pool import ConnectionPool
 
+from .tenant_state import get_current_tenant_schema
+
 logger = logging.getLogger(__name__)
 
 
@@ -162,8 +164,6 @@ class _TenantAwarePool:
 
     @contextmanager
     def connection(self):
-        from .tenancy import get_current_tenant_schema
-
         schema = get_current_tenant_schema()
         with _raw_pool.connection() as conn:
             conn.execute(sql.SQL("SET search_path TO {}").format(sql.Identifier(schema)))

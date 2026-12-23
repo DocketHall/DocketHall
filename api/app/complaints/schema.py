@@ -24,6 +24,7 @@ import re
 from ..civic_time import city_today
 from ..db import pool
 from ..auth import is_demo_mode
+from ..locks import AdvisoryLock
 
 
 MAX_COMPLAINT_DOC_BYTES = 25 * 1024 * 1024
@@ -266,7 +267,6 @@ def _load_complaint_settings(conn) -> dict:
 
 def bootstrap() -> None:
     with pool.connection() as conn, conn.transaction():
-        from ..locks import AdvisoryLock
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.COMPLAINTS_SCHEMA,))
         conn.execute(SCHEMA)
         if is_demo_mode() and conn.execute("SELECT COUNT(*) FROM public_works_orders").fetchone()[0] == 0:
@@ -281,5 +281,3 @@ def bootstrap() -> None:
                     "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT (work_order_number) DO NOTHING",
                     wo,
                 )
-
-

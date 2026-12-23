@@ -42,6 +42,10 @@ from ..tenancy import get_current_tenant_slug, is_multi_tenant, resolve_active_t
 
 from ..money import parse_fee_cents
 from .schema import _get_external_payment_url, _load_stripe_row
+from ..spots_core import confirm_order, send_confirmation
+from ..utility_balances import lock_utility_accounts, sync_utility_account_balance
+from .. import integrations, webhooks
+from .bills import bill_ledger_route
 
 
 def _get_active_stripe_secrets():
@@ -394,7 +398,6 @@ def _mark_spot_order_paid(conn, item_id: int, session_id: str, paid_amount_cents
     if paid_amount_cents is not None and paid_amount_cents < prev[0]:
         raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
     _claim_stripe_session(conn, session_id, "spot_order", item_id)
-    from ..spots_core import confirm_order
 
     if confirm_order(conn, item_id, method="stripe", reference=session_id, actor="stripe"):
         return True
@@ -427,7 +430,6 @@ def _mark_program_registration_paid(conn, item_id: int, session_id: str, paid_am
 
 def _mark_bill_paid(conn, item_id: int, session_id: str, paid_amount_cents: int | None) -> bool:
     """Credit a bill, fully or partly, and bring a utility account up to date."""
-    from ..utilities import lock_utility_accounts
     lock_utility_accounts(conn, bill_id=item_id)
     prev = conn.execute(
         "SELECT amount_due, amount_paid FROM municipal_bills "
@@ -462,7 +464,6 @@ def _mark_bill_paid(conn, item_id: int, session_id: str, paid_amount_cents: int 
                 (item_id, recorded_cents, session_id),
             )
         if row[1] == "utility" and row[2]:
-            from ..utilities import sync_utility_account_balance
             sync_utility_account_balance(conn, row[2])
     return bool(row)
 
@@ -571,11 +572,8 @@ def _settle_captured_payment(  # noqa: C901, PLR0912
             if not changed:
                 held = _hold_unapplied_payment(conn, item_type, item_id, session_id, amount_cents, currency, reason)
             if held:
-                from ..integrations import send_notification_email
-                from .bills import bill_ledger_route
-
                 reference, reason, bill_type = held
-                send_notification_email(
+                integrations.send_notification_email(
                     "payment_unapplied",
                     f"[DocketHall] Online payment needs attention: {reference or item_type}",
                     f"A payment of ${amount_cents / 100:.2f} was received but could not be credited ({reason}).\n"
@@ -585,12 +583,9 @@ def _settle_captured_payment(  # noqa: C901, PLR0912
                 )
             if changed:
                 if item_type == "spot_order":
-                    from ..spots_core import send_confirmation
-
                     send_confirmation(applied_id, conn=conn)
-                from ..webhooks import dispatch_webhook_event
 
-                dispatch_webhook_event(
+                webhooks.dispatch_webhook_event(
                     "payment.succeeded",
                     {"id": applied_id, "bill_type": item_type, "reference_number": session_id, "status": "paid"},
                     conn=conn,

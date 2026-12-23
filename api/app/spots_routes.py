@@ -43,6 +43,8 @@ from .reserve_links import LINK_NAME_MAX, is_link_name, new_link_name, period_li
 from .integrations import send_direct_email, send_notification_email
 from .spots_core import UNPAID_STATES, cancel_booking_permit, confirm_order, expire_holds
 from .storage import get_object_or_404, get_storage_client, read_object_limited, staged_object, validate_document_upload
+from . import payments, tenancy
+from .rate_limit import check_public_confirm_email_rate_limit
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/calendar/spots", tags=["spots"])
@@ -428,9 +430,8 @@ def public_map(period_id: int, map_id: int):
 @router.post("/public/orders", status_code=201, dependencies=_PUBLIC)
 def hold_spots(body: HoldIn):
     require_not_demo_mode("Online reservations")
-    from .payments import _get_active_stripe_secrets
 
-    card_payments = bool(_get_active_stripe_secrets())
+    card_payments = bool(payments._get_active_stripe_secrets())
     email = body.email.strip().lower()
     if not email:
         raise HTTPException(status_code=400, detail="An email address is required")
@@ -575,7 +576,6 @@ def promise_to_pay(order_number: str, request: Request):
             request=request,
             conn=conn,
         )
-        from .rate_limit import check_public_confirm_email_rate_limit
 
         if check_public_confirm_email_rate_limit(email):
             send_direct_email(
@@ -1045,21 +1045,18 @@ def update_booking(booking_id: int, body: BookingPatch, user: dict = Depends(req
 
 
 def _stripe_refund(session_id: str, booking_id: int, amount_cents: int) -> str:
-    from .payments import _get_active_stripe_secrets, _stripe_request
-    from .tenancy import get_current_tenant_slug
-
-    stripe = _get_active_stripe_secrets()
+    stripe = payments._get_active_stripe_secrets()
     if not stripe:
         raise HTTPException(status_code=400, detail="Stripe is not enabled, so the card cannot be refunded")
-    session = _stripe_request("GET", f"/v1/checkout/sessions/{urllib.parse.quote(session_id, safe='')}", stripe[0])
+    session = payments._stripe_request("GET", f"/v1/checkout/sessions/{urllib.parse.quote(session_id, safe='')}", stripe[0])
     intent = session.get("payment_intent")
     if not intent:
         raise HTTPException(status_code=409, detail="No card payment was found to refund")
-    refund = _stripe_request(
+    refund = payments._stripe_request(
         "POST", "/v1/refunds", stripe[0],
         form_data={"payment_intent": intent, "amount": str(amount_cents)},
         # A retry after a lost response must not refund twice.
-        idempotency_key=f"spot-refund-{get_current_tenant_slug() or 'default'}-{booking_id}",
+        idempotency_key=f"spot-refund-{tenancy.get_current_tenant_slug() or 'default'}-{booking_id}",
     )
     return str(refund.get("id") or "")
 

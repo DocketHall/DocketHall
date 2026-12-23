@@ -26,14 +26,21 @@ from ..ai_tools_ext import (
 from ..auth import is_demo_mode
 from ..db import pool
 from ..external_search import search_external_websites
-from .declarations import *  # noqa: F401,F403
-from .tool_helpers import *  # noqa: F401,F403
+from .providers import (
+    _load_external_search_urls,
+)
+from .tool_helpers import (
+    _check_tool_access,
+)
 
-from .exec_agendas_cms import execute_agendas_cms_tool
-from .exec_ops_permits import execute_ops_permits_tool
-from .exec_search_records import execute_search_records_tool
+from .exec_agendas_cms import add_agenda_item_attachment_tool, execute_agendas_cms_tool
+from .exec_ops_permits import execute_ops_permits_tool, read_permit_document_tool
+from .exec_search_records import execute_search_records_tool, read_record_file_tool
 from .proposals import with_defaults
 from .rest_actions import REST_ACTIONS, run_rest_action
+from .. import audit
+from ..docs import search_guides
+from ..ai_tools_ext.exec_civic import delete_agenda_item_tool
 
 _SELF_AUDITED_TOOLS = {
     "create_form",
@@ -75,7 +82,6 @@ _ENTITY_ID_KEYS = (
 def _record_ai_tool_audit(conn, name: str, result_obj: dict, action_card: dict | None, username: str) -> None:
     if name in _SELF_AUDITED_TOOLS or not action_card or not result_obj.get("ok"):
         return
-    from ..audit import record_audit
 
     target_type = "ai_tool"
     target_id = ""
@@ -86,7 +92,7 @@ def _record_ai_tool_audit(conn, name: str, result_obj: dict, action_card: dict |
             target_id = str(val)
             break
     summary = str(action_card.get("summary") or name)[:500]
-    record_audit(username, f"ai.{name}", target_type, target_id, summary, conn=conn)
+    audit.record_audit(username, f"ai.{name}", target_type, target_id, summary, conn=conn)
 
 
 def _execute_tool(name: str, args: dict, user: dict) -> tuple[dict, dict | None]:  # noqa: C901
@@ -106,24 +112,14 @@ def _execute_tool(name: str, args: dict, user: dict) -> tuple[dict, dict | None]
         site_url = str(args.get("site_url") or "").strip()
         return search_external_websites(q, ext_urls, site_url), None
     if name == "search_help":
-        from ..docs import search_guides
-
         return {"ok": True, "guides": search_guides(user, str(args.get("query") or ""))}, None
     if name == "read_record_file":
-        from .exec_search_records import read_record_file_tool
-
         return read_record_file_tool(args, user)
     if name == "read_permit_document":
-        from .exec_ops_permits import read_permit_document_tool
-
         return read_permit_document_tool(args)
     if name == "add_agenda_item_attachment":
-        from .exec_agendas_cms import add_agenda_item_attachment_tool
-
         return add_agenda_item_attachment_tool(args, user)
     if name == "delete_agenda_item":
-        from ..ai_tools_ext.exec_civic import delete_agenda_item_tool
-
         return delete_agenda_item_tool(args, user)
     if name in REST_ACTIONS:
         return run_rest_action(name, args, user)

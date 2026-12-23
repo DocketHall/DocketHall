@@ -21,6 +21,7 @@ from typing import Any
 
 from ..civic_time import city_today
 from ..db import pool
+from ..locks import AdvisoryLock
 
 PERMIT_STATUSES = ("draft", "submitted", "under_review", "needs_info", "approved", "issued", "denied", "closed")
 PAYMENT_STATUSES = ("unpaid", "paid", "waived")
@@ -491,7 +492,6 @@ def _add_parcel_verified_by(conn) -> None:
 
 def bootstrap() -> None:  # noqa: C901
     with pool.connection() as conn:
-        from ..locks import AdvisoryLock
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.PERMITS_SCHEMA,))
         conn.execute(SCHEMA)
         _add_parcel_verified_by(conn)
@@ -661,4 +661,3 @@ def bootstrap() -> None:  # noqa: C901
                     "UPDATE permits SET assigned_to = %s WHERE id = %s AND assigned_to = ''",
                     (str(steps[0]["assigned_to"]).strip(), p_id),
                 )
-

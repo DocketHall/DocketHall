@@ -36,16 +36,29 @@ from ..audit import record_audit
 from ..auth import current_user, has_permission, require_not_demo_mode, require_permission
 from ..blog_utils import strip_image_metadata
 from ..civic_time import city_now, city_today
-from ..storage import staged_object, validate_document_upload
+from ..storage import safe_inline_media_type, staged_object, validate_document_upload
 from ..db import pool
 from ..tenancy import tenant_object_key
 from ..integrations import send_notification_email
 
 
-from .schema import *
-from .schema import _SAFE_FILENAME_RE, _load_complaint_settings
-from .helpers import *
-from .helpers import _SELECT_COLS, _hash_upload_token, _fetch_activity, _fetch_docs, _fetch_messages, _load_staff_case, _serialize_private, _serialize_public
+from .helpers import (
+    ComplaintDocumentPatch,
+    ComplaintMessageIn,
+    MESSAGE_ACTIVITY_NOTE,
+    NoticeOfViolationIn,
+    _SELECT_COLS,
+    _fetch_activity,
+    _fetch_docs,
+    _fetch_messages,
+    _hash_upload_token,
+    _load_staff_case,
+    _serialize_private,
+    _serialize_public,
+)
+from .schema import MAX_COMPLAINT_DOC_BYTES, VALID_DOC_CATEGORIES, _SAFE_FILENAME_RE, _load_complaint_settings
+from ..registry import is_public_card_enabled
+from .. import integrations, storage
 
 router = APIRouter()
 
@@ -346,7 +359,6 @@ def download_complaint_document(doc_id: int, request: Request, complaint_number:
     is_staff = bool(user and (has_permission(user, "complaints.manage") or has_permission(user, "complaints.view_private")))
     is_owner = bool(user and owner_uid and user["id"] == owner_uid)
     if not (is_staff or is_owner):
-        from ..registry import is_public_card_enabled
         if not is_public_card_enabled("complaints"):
             raise HTTPException(status_code=404, detail='Public feature "complaints" is disabled')
         if not complaint_number.strip() or not hmac.compare_digest(
@@ -360,8 +372,7 @@ def download_complaint_document(doc_id: int, request: Request, complaint_number:
         if not (can_view_private or is_owner):
             raise HTTPException(status_code=403, detail="Confidential document requires complaints.view_private")
 
-    from ..storage import get_object_or_404, safe_inline_media_type
-    obj = get_object_or_404(_bucket(), object_key, detail="Document file not found in storage")
+    obj = storage.get_object_or_404(_bucket(), object_key, detail="Document file not found in storage")
     try:
         data = obj.read(MAX_COMPLAINT_DOC_BYTES + 1)
     finally:
@@ -523,9 +534,7 @@ def post_complaint_message(  # noqa: C901
                     include_complainant_private=can_priv,
                 )
             if is_mgr and not internal and recipient_email and "@" in recipient_email and user["id"] != row[5]:
-                from ..integrations import send_direct_email
-
-                send_direct_email(
+                integrations.send_direct_email(
                     [recipient_email],
                     f"[DocketHall] Update on Complaint {row[1]}",
                     f"City staff posted an update regarding complaint {row[1]}:\n\n{text}",
@@ -542,7 +551,6 @@ def post_complaint_message(  # noqa: C901
                     request=request,
                     conn=conn,
                 )
-
 
     return case
 

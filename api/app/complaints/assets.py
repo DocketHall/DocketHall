@@ -28,6 +28,7 @@ from ..civic_time import CITY_TODAY_SQL, city_today
 from ..audit import record_audit
 from ..auth import require_not_demo_mode, require_permission
 from ..db import pool
+from .public import WorkOrderIn, _create_work_order_row
 
 router = APIRouter()
 
@@ -153,7 +154,6 @@ def create_asset(body: AssetIn, user: dict = Depends(require_permission("complai
     custom_tag = body.asset_tag.strip()
     tmp_tag = custom_tag or f"AST-TMP-{secrets.token_hex(4).upper()}"
 
-    from psycopg.errors import UniqueViolation
     with pool.connection() as conn, conn.transaction():
         try:
             row = conn.execute(
@@ -284,7 +284,6 @@ def delete_asset(asset_id: int, user: dict = Depends(require_permission("complai
 @router.post("/assets/generate-pm-orders")
 def generate_due_pm_work_orders(user: dict = Depends(require_permission("complaints.manage"))):
     """Create preventive-maintenance work orders for all assets with maintenance due today or earlier."""
-    from .public import WorkOrderIn, _create_work_order_row
 
     created: list[dict] = []
     with pool.connection() as conn, conn.transaction():

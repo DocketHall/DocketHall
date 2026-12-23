@@ -54,6 +54,7 @@ from .doc_renderers import (
     _render_xlsx_pdf,
     _text_blocks,
 )
+from .. import tenancy
 
 def _group_by_section(records: list[dict], *, key: str = "section") -> list[tuple[str, list[dict]]]:
     """Group items/entries by section name while preserving first-seen section order."""
@@ -308,9 +309,7 @@ def _resolve_minutes_base_url() -> str:
     """Resolve the public base URL for minutes verification QR codes, respecting multi-tenant hosts."""
     app_base = (os.environ.get("APP_BASE_URL") or "").strip().rstrip("/")
     try:
-        from ..tenancy import resolve_tenant_base_url
-
-        return resolve_tenant_base_url()
+        return tenancy.resolve_tenant_base_url()
     except Exception:
         logger.debug("Could not resolve tenant base URL for minutes QR URL", exc_info=True)
         return app_base

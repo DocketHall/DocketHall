@@ -14,8 +14,6 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Schema-per-tenant resolution, context management, and tenant provisioning."""
-from contextlib import contextmanager
-from contextvars import ContextVar
 import os
 import re
 from collections.abc import Callable
@@ -26,16 +24,21 @@ from pydantic import BaseModel, Field
 
 from .audit import record_audit
 from .db import pool, raw_connection
+from .env import constant_time_equal, is_managed_hosting, read_env_or_file
+# The three from tenant_state are used here and by other modules through this one.
+from .tenant_state import (
+    get_current_tenant_schema,  # noqa: F401
+    get_current_tenant_slug,
+    tenant_context,
+)
+from .locks import AdvisoryLock
+from psycopg.errors import UniqueViolation
 
 _SLUG_RE = re.compile(r"^[a-z][a-z0-9_]{1,39}$")
-_SCHEMA_RE = re.compile(r"^(public|tenant_[a-z][a-z0-9_]{1,39})$")
 _CUSTOM_DOMAIN_RE = re.compile(
     r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$"
 )
 _RESERVED_SLUGS = {"default", "public", "pg_catalog", "information_schema", "platform", "admin"}
-
-_current_slug: ContextVar[str] = ContextVar("civicdesk_tenant_slug", default="default")
-_current_schema: ContextVar[str] = ContextVar("civicdesk_tenant_schema", default="public")
 
 _bootstrap_schema_cb: Callable[[str, str], None] | None = None
 
@@ -81,30 +84,6 @@ def resolve_tenant_base_url() -> str:
     if base_domain:
         return f"{scheme}://{slug.replace('_', '-')}.{base_domain}"
     return ""
-
-
-def get_current_tenant_slug() -> str:
-    return _current_slug.get()
-
-
-def get_current_tenant_schema() -> str:
-    schema = _current_schema.get()
-    if not _SCHEMA_RE.match(schema):
-        raise RuntimeError(f"Invalid tenant schema name: {schema!r}")
-    return schema
-
-
-@contextmanager
-def tenant_context(slug: str, schema: str):
-    if not _SCHEMA_RE.match(schema):
-        raise ValueError(f"Invalid tenant schema name: {schema!r}")
-    tok_slug = _current_slug.set(slug)
-    tok_schema = _current_schema.set(schema)
-    try:
-        yield
-    finally:
-        _current_schema.reset(tok_schema)
-        _current_slug.reset(tok_slug)
 
 
 def validate_tenant_slug(slug: str) -> str:
@@ -165,7 +144,6 @@ def register_schema_bootstrapper(fn: Callable[[str, str], None]) -> None:
 
 def bootstrap() -> None:
     with raw_connection() as conn:
-        from .locks import AdvisoryLock
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.TENANCY_SCHEMA,))
         conn.execute(SCHEMA)
         conn.execute(
@@ -268,27 +246,22 @@ def resolve_tenant_for_request(raw_host: str, header_slug: str = "") -> tuple[st
                     return (row[0], row[1])
             return None
 
-        if host in ("localhost", "127.0.0.1"):
-            from .auth import is_managed_hosting
-
-            if not is_managed_hosting():
-                row = conn.execute(
-                    "SELECT slug, schema_name FROM public.platform_tenants "
-                    "WHERE slug = 'default' AND status = 'active'"
-                ).fetchone()
-                if row:
-                    return (row[0], row[1])
+        if host in ("localhost", "127.0.0.1") and not is_managed_hosting():
+            row = conn.execute(
+                "SELECT slug, schema_name FROM public.platform_tenants "
+                "WHERE slug = 'default' AND status = 'active'"
+            ).fetchone()
+            if row:
+                return (row[0], row[1])
 
     return None
 
 
 def _require_platform_token(x_platform_token: str = Header(default="")) -> None:
-    from .auth import _constant_time_equal, _read_env_or_file
-
-    expected = _read_env_or_file("PLATFORM_ADMIN_TOKEN")
+    expected = read_env_or_file("PLATFORM_ADMIN_TOKEN")
     if not expected:
         raise HTTPException(status_code=503, detail="PLATFORM_ADMIN_TOKEN is not configured")
-    if not x_platform_token or not _constant_time_equal(x_platform_token, expected):
+    if not x_platform_token or not constant_time_equal(x_platform_token, expected):
         raise HTTPException(status_code=403, detail="Invalid platform admin token")
 
 
@@ -337,8 +310,6 @@ def create_tenant(body: TenantCreateIn):
     schema = schema_for_slug(slug)
     domain = _validate_custom_domain(body.custom_domain)
     display_name = (body.display_name or "").strip() or slug.replace("_", " ").title()
-
-    from psycopg.errors import UniqueViolation
 
     with raw_connection() as conn:
         try:
@@ -421,7 +392,6 @@ def update_tenant(slug: str, body: TenantUpdateIn):
         new_status = row[2] if body.status is None else body.status
         if clean_slug == "default" and new_status != "active":
             raise HTTPException(status_code=400, detail="Default tenant cannot be suspended")
-        from psycopg.errors import UniqueViolation
         try:
             conn.execute(
                 "UPDATE public.platform_tenants SET display_name = %s, custom_domain = %s, status = %s WHERE slug = %s",
