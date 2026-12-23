@@ -14,6 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Business & Contractor Licensing, Compliance Programs, and Recurring Renewals module."""
+from ..module_parts import StoredFiles
 from ..registry import CivicModule
 
 LICENSING_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
@@ -93,4 +94,9 @@ MODULE = CivicModule(
         },
     ],
     backup_tables=LICENSING_BACKUP_TABLES,
+    stored_files=[
+        StoredFiles("contractor_licenses", "coi_object_key", "Contractor #{label} active COI"),
+        StoredFiles("contractor_documents", "object_key", "Contractor {label}", "'#' || contractor_id::text || ' ' || COALESCE(NULLIF(filename, ''), id::text)"),
+    ],
+    storage_folders={"contractors": "Permits & Contractors"},
 )

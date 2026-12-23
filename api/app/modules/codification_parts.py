@@ -15,8 +15,13 @@
 
 
 """What the city code adds to the public search."""
+import re
+
 from ..codification.published import VISIBLE_SECTIONS_CTE
 from ..rows import Conn
+
+IMAGE_FOLDER = "codification/images/"
+_IMAGE_LINK = re.compile(r"/api/codification/images/(\d+)/([a-f0-9]{12}\.(?:png|jpg|gif|webp))")
 
 
 def search(conn: Conn, like: str) -> list[dict]:
@@ -38,3 +43,21 @@ def search(conn: Conn, like: str) -> list[dict]:
             "slug": str(r["section_number"]),
         })
     return results
+
+
+def embedded_files(conn: Conn) -> list[tuple[str, str]]:
+    """Pictures in the text of sections, and in the earlier text kept as their history."""
+    files: list[tuple[str, str]] = []
+    for r in conn.execute(
+        "SELECT id, section_number, body FROM code_sections WHERE body LIKE '%/api/codification/images/%'"
+    ).fetchall():
+        label = f"City Code §{r['section_number'] or r['id']} inline image"
+        files += [(f"{IMAGE_FOLDER}{section}/{name}", label) for section, name in _IMAGE_LINK.findall(r["body"] or "")]
+    for r in conn.execute(
+        "SELECT section_id, previous_body, new_body FROM code_revisions "
+        "WHERE previous_body LIKE '%/api/codification/images/%' OR new_body LIKE '%/api/codification/images/%'"
+    ).fetchall():
+        label = f"City Code revision history (section #{r['section_id']})"
+        for text in (r["previous_body"] or "", r["new_body"] or ""):
+            files += [(f"{IMAGE_FOLDER}{section}/{name}", label) for section, name in _IMAGE_LINK.findall(text)]
+    return files

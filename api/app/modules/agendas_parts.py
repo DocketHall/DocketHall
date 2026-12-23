@@ -17,6 +17,7 @@
 """What agendas add to the shared pages: search, transparency figures and the bell."""
 from ..agendas.notifications import council_proposal_items, public_comment_items, speaker_items
 from ..civic_time import CITY_TODAY_SQL
+from ..module_parts import LinkPreview
 from ..notification_items import Bell, table_exists
 from ..registry import is_feature_enabled
 from ..rows import Conn, returned_row
@@ -102,3 +103,17 @@ def action_items(bell: Bell) -> list[dict]:
     if table_exists(bell.cur, "agenda_speakers") and bell.shows("agendas_speaker_signup", "agendas.manage"):
         items += speaker_items(bell.cur)
     return items
+
+
+def preview_agenda(conn: Conn, key: str) -> LinkPreview | None:
+    """A link to a finalized agenda."""
+    if not key.isdigit():
+        return None
+    r = conn.execute(
+        "SELECT title, body, meeting_date FROM agendas "
+        "WHERE id = %s AND (finalized_at IS NOT NULL OR LOWER(status) LIKE 'finalized%%') LIMIT 1",
+        (int(key),),
+    ).fetchone()
+    return LinkPreview(
+        r["title"], f"Meeting agenda & minutes ({r['body'] or 'Council'}, {r['meeting_date'] or ''})".strip(" ,()"),
+    ) if r else None

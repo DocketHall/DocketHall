@@ -76,11 +76,10 @@ def test_facilities_leave_the_public_calendar(admin_client, anon_client):
 def test_a_preset_states_every_switch_of_the_modules_it_turns_on(api_app, preset):
     from app.registry import get_all_registered_modules
 
-    chosen = MODULE_PRESETS[preset]
-    for module in get_all_registered_modules():
-        if module.id in chosen["enabled_modules"]:
-            declared = {f["key"] for f in module.features}
-            assert declared <= set(chosen["features"].get(module.id, {})), f"{preset}: {module.id}"
+    chosen = [m for m in get_all_registered_modules() if preset in m.presets]
+    assert chosen
+    for module in chosen:
+        assert {f["key"] for f in module.features} == set(module.presets[preset]), f"{preset}: {module.id}"
 
 
 def _first_start(sql, *, keep_calendar_row=None):

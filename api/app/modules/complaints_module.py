@@ -15,6 +15,8 @@
 
 """Administrative & Code Complaints module definition."""
 from .. import complaints
+from ..module_parts import RetentionRule, StoredFiles
+from ..complaints.retention import delete_old_complaints
 from ..registry import CivicModule
 from . import complaints_parts as parts
 
@@ -153,4 +155,13 @@ MODULE = CivicModule(
     action_item_keys=("complaint-", "work-order-"),
     alert_groups=("complaints",),
     own_events=("complaints_", "complaint.", "work_order."),
+    presets={
+        "starter": {"work_orders": False, "nov_enforcement": False},
+        "standard": {"work_orders": True, "nov_enforcement": False},
+    },
+    stored_files=[
+        StoredFiles("complaint_documents", "object_key", "Complaint {label}", "'#' || complaint_id::text || ' ' || COALESCE(NULLIF(filename, ''), id::text)"),
+    ],
+    storage_folders={"complaints": "311 & Code Enforcement"},
+    retention=[RetentionRule("retention_complaints_years", "complaints_pruned", delete_old_complaints)],
 )

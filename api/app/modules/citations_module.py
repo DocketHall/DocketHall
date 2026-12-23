@@ -52,4 +52,7 @@ MODULE = CivicModule(
     action_items=parts.action_items,
     action_item_keys=("citation-contested-",),
     alert_groups=("citations",),
+    presets={
+        "standard": {"online_contest": True},
+    },
 )

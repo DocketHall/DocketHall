@@ -39,14 +39,17 @@ from .module_parts import (
     AccountPage,
     AlertTopic,
     AssistantTool,
+    LinkPreview,
     PerformanceReport,
     PublicPage,
+    ReadableCopy,
+    RetentionRule,
     StoredFiles,
 )
 from .notification_items import Bell
 from .payable import PayableKind
 from .rows import Conn
-from .site_settings.queries import hidden_home_cards, hide_reservations_card_with_calendar
+from .site_settings.queries import hidden_home_cards, hide_card_with
 
 logger = logging.getLogger(__name__)
 
@@ -91,6 +94,10 @@ class CivicModule:
     # Made for particular cities. A city neither has it nor sees it on its Modules screen until it is given
     # to that city with ``python -m app.city_modules``.
     city_only: bool = False
+    # The starting sets of modules that include it (``MODULE_PRESETS``), with its switches in each.
+    presets: dict[str, dict[str, bool]] = field(default_factory=dict)
+    # The module this was once part of. At the first start after the split, a city keeps the settings it had there.
+    split_from: str = ""
     routers: list[APIRouter] = field(default_factory=list)
     bootstrap: Callable[[], None] = lambda: None
     permissions: list[dict] = field(default_factory=list)
@@ -113,6 +120,9 @@ class CivicModule:
     # Public search: given a connection and an ILIKE pattern, results in the shape of ``SearchHitOut``. Not asked
     # while the section of the home page with the module's id is hidden.
     search: Callable[[Conn, str], list[dict]] | None = None
+    # Previews of links to its public pages, by the first part of the address. Each is given the second part, and is
+    # not asked while the section of the home page with that name is hidden.
+    link_previews: dict[str, Callable[[Conn, str], LinkPreview | None]] = field(default_factory=dict)
     # Lines on the public transparency page, each with a ``label``, a whole-number ``value`` and the ``tab`` it opens.
     public_figures: Callable[[Conn], list[dict]] | None = None
     # A table on the public performance page. Its fields must also be in ``PerformanceOut`` (search_models.py).
@@ -140,6 +150,18 @@ class CivicModule:
     daily_jobs: dict[str, Callable[[], None]] = field(default_factory=dict)
     minute_jobs: dict[str, Callable[[], None]] = field(default_factory=dict)
     stored_files: list[StoredFiles] = field(default_factory=list)
+    # Files whose keys are in text and not in a column: each key, with what the storage screen calls the file.
+    embedded_files: Callable[[Conn], list[tuple[str, str]]] | None = None
+    # The folders of those files, which a backup copies whole.
+    embedded_folders: tuple[str, ...] = ()
+    # What the storage screen calls each of its folders in storage. A folder named after the module needs no entry.
+    storage_folders: dict[str, str] = field(default_factory=dict)
+    readable_copy: ReadableCopy | None = None
+    retention: list[RetentionRule] = field(default_factory=list)
+    # Tables whose rows show that a new city has added something of its own, by the name of the count.
+    content_tables: dict[str, str] = field(default_factory=dict)
+    # Adds examples, given who asked, if there is nothing yet. Returns how many of each.
+    add_samples: Callable[[Conn, str], dict[str, int]] | None = None
     # (method, address prefix, requests, seconds) for each visitor.
     rate_limits: list[tuple[str, str, int, int]] = field(default_factory=list)
     # (address pattern, bytes) for uploads that need no account, allowing for the form around the file.
@@ -149,38 +171,19 @@ class CivicModule:
 
 _REGISTERED: dict[str, CivicModule] = {}
 
-MODULE_PRESETS: dict[str, dict] = {
+# Which modules are in each: ``CivicModule.presets``. "full" is all of them, with everything on.
+MODULE_PRESETS: dict[str, dict[str, str]] = {
     "starter": {
         "label": "Starter Town",
         "description": "Essential city website & council basics: Agendas & Minutes, Website & Communications, and basic 311 Complaints.",
-        "enabled_modules": ["agendas", "communications", "complaints"],
-        "features": {
-            "agendas": {"backlog": False, "council_submissions": False},
-            "communications": {"blog": True, "bids": False, "jobs": False, "resources": False},
-            "complaints": {"work_orders": False, "nov_enforcement": False},
-        },
     },
     "standard": {
         "label": "Growing Municipality",
         "description": "Adds Online Permits, Public Records/FOIA, City Calendar, and Municipal Citations.",
-        "enabled_modules": ["agendas", "permits", "records", "complaints", "calendar", "reservations", "communications", "citations"],
-        "features": {
-            "agendas": {"backlog": True, "council_submissions": True},
-            "permits": {
-                "inspections": True, "field_inspector": True, "property_360": True, "reports": False,
-            },
-            "records": {"foia_requests": True},
-            "complaints": {"work_orders": True, "nov_enforcement": False},
-            "reservations": {"reservations": False, "programs": False},
-            "communications": {"blog": True, "bids": True, "jobs": True, "resources": True},
-            "citations": {"online_contest": True},
-        },
     },
     "full": {
         "label": "Full Civic Suite",
         "description": "Every municipal module and every advanced capability enabled, including Licensing, Utility Billing, Citations, Code, and Website & Comms.",
-        "enabled_modules": None,  # all registered modules
-        "features": {},  # all features true
     },
 }
 
@@ -218,8 +221,8 @@ def bootstrap() -> None:
             # A city has a city-only module once it has a row for it.
             if mod.city_only and not is_demo_mode():
                 continue
-            if mid == "reservations" and not new_city:
-                _split_reservations_from_calendar(conn)
+            if mod.split_from and not new_city:
+                _keep_settings_of(conn, mod.split_from, mid)
             # A new city starts with the optional programs off. A demo site shows everything.
             features = {}
             if new_city and not is_demo_mode():
@@ -231,17 +234,17 @@ def bootstrap() -> None:
             )
 
 
-def _split_reservations_from_calendar(conn: Conn) -> None:
-    """Reservations used to be part of the calendar. The first start after the split keeps the city as it was."""
+def _keep_settings_of(conn: Conn, old: str, new: str) -> None:
+    """Part of one module became a module. The first start after the split keeps the city as it was."""
     moved = conn.execute(
         "INSERT INTO core_modules (module_id, enabled, features) "
-        "SELECT 'reservations', enabled, features FROM core_modules WHERE module_id = 'calendar' "
-        "ON CONFLICT (module_id) DO NOTHING RETURNING module_id"
+        "SELECT %s, enabled, features FROM core_modules WHERE module_id = %s "
+        "ON CONFLICT (module_id) DO NOTHING RETURNING module_id",
+        (new, old),
     ).fetchone()
-    if not moved:
-        return
-    # A hidden calendar card also hid the reservation forms.
-    hide_reservations_card_with_calendar(conn)
+    if moved:
+        # Hiding the old module's card also hid this part of it.
+        hide_card_with(conn, new, old)
 
 
 def get_enabled_module_ids() -> list[str]:
@@ -549,13 +552,13 @@ def list_modules_admin(_: dict = Depends(require_admin)):
 @router.get("/modules/admin/presets")
 def list_module_presets(_: dict = Depends(require_admin)):
     with pool.connection() as conn:
-        every_module = [m.id for m in modules_of_city(conn)]
+        modules = modules_of_city(conn)
     return [
         {
             "id": pid,
             "label": p["label"],
             "description": p["description"],
-            "enabled_modules": p["enabled_modules"] if p["enabled_modules"] is not None else every_module,
+            "enabled_modules": [m.id for m in modules if pid == "full" or pid in m.presets],
         }
         for pid, p in MODULE_PRESETS.items()
     ]
@@ -564,21 +567,19 @@ def list_module_presets(_: dict = Depends(require_admin)):
 @router.post("/modules/admin/preset")
 def apply_module_preset(body: PresetApplyIn, admin: dict = Depends(require_admin)):
     require_not_demo_mode("Applying module presets")
-    preset = MODULE_PRESETS.get(body.preset)
-    if not preset:
+    if body.preset not in MODULE_PRESETS:
         raise HTTPException(status_code=400, detail="Unknown preset")
-    feat_overrides = preset.get("features") or {}
     with pool.connection() as conn:
         for mod in modules_of_city(conn):
             mid = mod.id
             # The presets are about the modules every city has.
             if mod.city_only and body.preset != "full":
                 continue
-            is_on = preset["enabled_modules"] is None or mid in preset["enabled_modules"]
+            is_on = body.preset == "full" or body.preset in mod.presets
             if body.preset == "full":
                 feats_map = {f["key"]: True for f in mod.features}
             else:
-                ov = feat_overrides.get(mid, {})
+                ov = mod.presets.get(body.preset, {})
                 feats_map = {f["key"]: bool(ov.get(f["key"], f.get("default", True))) for f in mod.features}
             conn.execute(
                 "INSERT INTO core_modules (module_id, enabled, features, updated_at) "

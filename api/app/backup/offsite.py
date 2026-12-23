@@ -25,9 +25,8 @@ from psycopg.types.json import Jsonb
 
 from ..env import settings as env_settings
 from ..audit import delete_old_entries, record_audit
-from ..complaints.retention import delete_old_complaints
 from ..integration_queries import save_provider
-from ..record_queries import delete_old_requests
+from ..registry import get_all_registered_modules
 from ..site_settings.queries import record_backup_time
 from ..auth.config import is_demo_mode, require_not_demo_mode
 from ..auth.sessions import require_infra_admin, require_recent_reauth
@@ -402,40 +401,26 @@ def run_retention_policies(actor_username: str = "system", force: bool = False) 
         if not force and not cfg.get("retention_enabled"):
             return {"ran": False, "reason": "disabled"}
 
-        def _table_ok(name: str) -> bool:
-            r = conn.execute("SELECT to_regclass(%s)", (name,)).fetchone()
-            return bool(r and r[0])
-
-        c_pruned = 0
-        f_pruned = 0
-        a_pruned = 0
+        pruned: dict[str, int] = {"audit_pruned": 0}
         keys_to_remove: list[str] = []
 
-        c_yrs = int(cfg.get("retention_complaints_years") or 0)
-        if c_yrs > 0 and _table_ok("complaints"):
-            c_pruned, keys = delete_old_complaints(conn, c_yrs)
-            keys_to_remove.extend(keys)
-
-        f_yrs = int(cfg.get("retention_foia_years") or 0)
-        if f_yrs > 0 and _table_ok("public_records_requests"):
-            f_pruned, keys = delete_old_requests(conn, f_yrs)
-            keys_to_remove.extend(keys)
+        for rule in (r for m in get_all_registered_modules() for r in m.retention):
+            pruned[rule.counted_as] = 0
+            years = int(cfg.get(rule.setting) or 0)
+            if years > 0:
+                pruned[rule.counted_as], keys = rule.delete(conn, years)
+                keys_to_remove.extend(keys)
 
         a_yrs = int(cfg.get("retention_audit_years") or 0)
-        if a_yrs > 0 and _table_ok("core_audit_log"):
-            a_pruned = delete_old_entries(conn, a_yrs)
+        if a_yrs > 0:
+            pruned["audit_pruned"] = delete_old_entries(conn, a_yrs)
 
         cfg.pop("has_s3_secret", None)
         cfg["last_retention_run_at"] = datetime.now(UTC).isoformat()
         _save_policy_state(conn, cfg, secret, actor_username)
     if keys_to_remove:
         remove_storage_objects(keys_to_remove)
-    return {
-        "ran": True,
-        "complaints_pruned": c_pruned,
-        "foia_pruned": f_pruned,
-        "audit_pruned": a_pruned,
-    }
+    return {"ran": True, **pruned}
 
 
 @router.post("/run-offsite")

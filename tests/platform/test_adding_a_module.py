@@ -15,10 +15,14 @@
 
 """A module is added by adding its folder. The one here is in tests/fixtures/modules/garden_plots."""
 
+import io
+import zipfile
+
 import pytest
 
-from app import background, city_modules, migrations, rate_limit, registry, startup, tenancy
+from app import background, city_modules, migrations, rate_limit, registry, startup, storage, tenancy
 from app.ai_assistant import routes as assistant_routes, tool_helpers
+from app.module_parts import LinkPreview, ReadableCopy
 from tests.support import assistant
 from tests.support.backup import download_archive, restore
 from tests.support.integrations import audits, staff
@@ -218,6 +222,29 @@ def test_its_staff_may_write_to_the_people_who_signed_up():
     assert refused.status_code == 403
     allowed = staff("garden_plots.manage").post("/api/subscriptions/bulletin", json=bulletin)
     assert (allowed.status_code, "SMTP" in allowed.json()["detail"]) == (400, True)
+
+
+def test_links_to_it_are_previewed_until_it_is_hidden(garden_plots, anon_client, monkeypatch):
+    def preview(conn, key):
+        return LinkPreview(f"Plot {key}", "In bloom") if key == "7" else None
+
+    monkeypatch.setattr(garden_plots, "link_previews", {"garden_plots": preview})
+    assert "<h1>Plot 7 — " in anon_client.get("/api/public/share-card?path=/garden_plots/7").text
+    assert "Plot 8" not in anon_client.get("/api/public/share-card?path=/garden_plots/8").text
+    sql("INSERT INTO agenda_preferences (id) VALUES (1) ON CONFLICT DO NOTHING")
+    sql("UPDATE agenda_preferences SET home_hidden_cards = '[\"garden_plots\"]'")
+    assert "Plot 7" not in anon_client.get("/api/public/share-card?path=/garden_plots/7").text
+
+
+def test_its_readable_copy_and_text_files_are_in_the_backup(garden_plots, admin_client, monkeypatch):
+    storage.document_storage().put_object(storage.document_bucket(), "plots/a.txt", io.BytesIO(b"rose"), length=4)
+    sql("INSERT INTO garden_plots (name) VALUES ('Rose Lane')")
+    names = ReadableCopy(("garden_plots",), lambda tables: {"plots.txt": ", ".join(r["name"] for r in tables["garden_plots"])})
+    monkeypatch.setattr(garden_plots, "readable_copy", names)
+    monkeypatch.setattr(garden_plots, "embedded_folders", ("plots/",))
+    with zipfile.ZipFile(io.BytesIO(download_archive(admin_client))) as saved:
+        assert saved.read("human/plots.txt") == b"Rose Lane"
+        assert saved.read("files/plots/a.txt") == b"rose"
 
 
 def test_its_jobs_run_while_it_is_on(garden_plots, admin_client):

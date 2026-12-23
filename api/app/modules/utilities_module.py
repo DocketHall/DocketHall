@@ -14,6 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Utility Billing module definition."""
+from ..payments.sample import add_sample
 from ..registry import CivicModule
 from .. import utilities
 
@@ -91,4 +92,5 @@ MODULE = CivicModule(
         },
     ],
     backup_tables=UTILITIES_BACKUP_TABLES,
+    add_samples=add_sample,
 )

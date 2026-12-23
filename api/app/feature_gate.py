@@ -28,14 +28,9 @@ from fastapi import HTTPException, Request
 
 from .registry import feature_routes, is_feature_enabled
 
-# (module, feature, path pattern)
-
 @cache
 def _pattern(text: str) -> re.Pattern[str]:
     return re.compile(text)
-
-
-_NOTICE_CATEGORY_FEATURES = {"bid": "bids", "job": "jobs"}
 
 
 def enforce_feature_switches(request: Request) -> None:
@@ -43,12 +38,3 @@ def enforce_feature_switches(request: Request) -> None:
     for module, feature, pattern in feature_routes():
         if _pattern(pattern).search(path) and not is_feature_enabled(module, feature):
             raise HTTPException(status_code=404, detail=f'Feature "{feature}" in "{module}" is disabled')
-
-
-def off_notice_categories() -> list[str]:
-    return [c for c, f in _NOTICE_CATEGORY_FEATURES.items() if not is_feature_enabled("communications", f)]
-
-
-def require_notice_category(category: str) -> None:
-    if category in off_notice_categories():
-        raise HTTPException(status_code=404, detail=f'"{category}" notices are turned off')

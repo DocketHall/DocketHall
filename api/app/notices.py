@@ -38,7 +38,7 @@ from .auth.config import is_demo_mode, require_not_demo_mode
 from .auth.sessions import require_permission
 from .db import pool
 from .pdf.ua import is_placeholder_alt
-from .feature_gate import off_notice_categories, require_notice_category
+from .notice_categories import off_notice_categories, require_notice_category
 from .registry import is_module_enabled, require_public_card_enabled
 from .mail import send_notification_email
 from .storage import (

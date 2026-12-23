@@ -1,11 +1,4 @@
 app.agendas.schema -> agenda_preferences
-app.backup.demo -> agenda_items
-app.backup.demo -> agendas
-app.backup.demo -> blog_categories
-app.backup.demo -> blog_posts
-app.backup.demo -> code_chapters
-app.backup.demo -> code_sections
-app.backup.demo -> municipal_bills
 app.my_account -> users
 app.sign_in.routes -> users
 app.sso -> users

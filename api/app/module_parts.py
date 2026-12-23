@@ -50,6 +50,38 @@ class StoredFiles:
 
 
 @dataclass(frozen=True)
+class RetentionRule:
+    """Old records that the city can have deleted after some years (backup/offsite.py)."""
+
+    # The number of years, a setting in ``BackupPolicyIn``. Zero keeps them for good.
+    setting: str
+    # The name of the count in the answer.
+    counted_as: str
+    # Given the years: how many were deleted, and the keys of their files.
+    delete: Callable[[Conn, int], tuple[int, list[str]]]
+
+
+@dataclass(frozen=True)
+class ReadableCopy:
+    """Files for people to read in the backup archive, beside the JSON. A restore does not use them."""
+
+    # The tables ``write`` is given, by name.
+    tables: tuple[str, ...]
+    # File names under ``human/``, and what is in each.
+    write: Callable[[dict[str, list[dict]]], dict[str, str | bytes]]
+
+
+@dataclass(frozen=True)
+class LinkPreview:
+    """What a chat or social network shows for a link to one public page."""
+
+    title: str
+    description: str = ""
+    # An address on this site. The city's logo is shown without one.
+    image_path: str = ""
+
+
+@dataclass(frozen=True)
 class AccountItem:
     """One line on a resident's My Account page."""
 

@@ -15,7 +15,8 @@
 
 """Contracts, Resolutions & Document Repository module definition."""
 from .. import records
-from ..module_parts import AlertTopic
+from ..module_parts import AlertTopic, RetentionRule, StoredFiles
+from ..record_queries import delete_old_requests
 from ..registry import CivicModule, StoredPdfKind
 from . import records_parts as parts
 
@@ -92,4 +93,13 @@ MODULE = CivicModule(
     action_item_keys=("foia-",),
     alert_groups=("records",),
     own_events=("records_",),
+    presets={
+        "standard": {"foia_requests": True},
+    },
+    stored_files=[
+        StoredFiles("repository_files", "object_key", "Records repository: {label}", "COALESCE(NULLIF(filename, ''), id::text)"),
+        StoredFiles("public_records_requests", "fulfillment_object_key", "FOIA request #{label} fulfillment"),
+    ],
+    storage_folders={"records": "Records & FOIA", "foia": "Records & FOIA"},
+    retention=[RetentionRule("retention_foia_years", "foia_pruned", delete_old_requests)],
 )

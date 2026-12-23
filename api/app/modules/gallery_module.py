@@ -15,6 +15,7 @@
 
 """Photo Gallery module definition."""
 from .. import gallery
+from ..module_parts import StoredFiles
 from ..registry import CivicModule
 
 GALLERY_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
@@ -65,4 +66,7 @@ MODULE = CivicModule(
         },
     ],
     backup_tables=GALLERY_BACKUP_TABLES,
+    stored_files=[
+        StoredFiles("photo_items", "object_key", "Photo gallery: {label}", "COALESCE(NULLIF(filename, ''), NULLIF(title, ''), id::text)"),
+    ],
 )

@@ -146,12 +146,13 @@ def hidden_home_cards(conn: Conn) -> list:
     return (row[0] or []) if row else []
 
 
-def hide_reservations_card_with_calendar(conn: Conn) -> None:
-    """Where the calendar card is hidden, hide the reservations card too."""
+def hide_card_with(conn: Conn, card: str, other: str) -> None:
+    """Where the ``other`` card is hidden on the home page, hide ``card`` too."""
     if returned_row(conn.execute("SELECT to_regclass('agenda_preferences')"))[0]:
         conn.execute(
-            "UPDATE agenda_preferences SET home_hidden_cards = home_hidden_cards || '[\"reservations\"]'::jsonb "
-            "WHERE home_hidden_cards ? 'calendar' AND NOT home_hidden_cards ? 'reservations'"
+            "UPDATE agenda_preferences SET home_hidden_cards = home_hidden_cards || to_jsonb(ARRAY[%(card)s::text]) "
+            "WHERE home_hidden_cards ? %(other)s AND NOT home_hidden_cards ? %(card)s",
+            {"card": card, "other": other},
         )
 
 
