@@ -17,8 +17,8 @@
 
 
 import React from 'react';
-import ModalDialog from '../ModalDialog.jsx';
-import RequiredMark from '../RequiredMark.jsx';
+import ModalDialog from '../../core/ModalDialog.jsx';
+import RequiredMark from '../../core/RequiredMark.jsx';
 import { EXEMPTION_CONDITIONS } from './constants.js';
 
 function ExemptFields({ exemption, setExemption }) {

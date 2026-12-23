@@ -17,7 +17,7 @@
 
 
 import React from 'react';
-import BusyButton from '../BusyButton.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
 import { summaryBadge, triageBadge } from './badges.jsx';
 
 function DocumentCell({ it }) {

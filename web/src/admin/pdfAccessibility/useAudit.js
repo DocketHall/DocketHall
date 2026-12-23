@@ -17,7 +17,7 @@
 
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api } from '../api.js';
+import { api } from '../../core/api.js';
 
 const SUMMED_COUNTS = [
   'total', 'scanned', 'needs_review', 'human_reviewed', 'needs_attention', 'non_compliant',

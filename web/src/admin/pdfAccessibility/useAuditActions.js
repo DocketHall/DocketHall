@@ -17,7 +17,7 @@
 
 
 import { useState } from 'react';
-import { api } from '../api.js';
+import { api } from '../../core/api.js';
 import { EMPTY_EXEMPTION } from './constants.js';
 
 /** What staff can do to one stored file: triage it, fix its metadata, or record a review. */

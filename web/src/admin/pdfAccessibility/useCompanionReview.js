@@ -17,8 +17,8 @@
 
 
 import { useEffect, useMemo, useState } from 'react';
-import { api } from '../api.js';
-import { confirmAction } from '../ConfirmDialog.jsx';
+import { api } from '../../core/api.js';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { EMPTY_CHECKLIST, WEB_ONLY_TYPES } from './constants.js';
 import { riskTokensOf, savedPreview } from './previewContent.js';
 

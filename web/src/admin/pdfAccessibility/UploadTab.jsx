@@ -17,9 +17,9 @@
 
 
 import React from 'react';
-import BusyButton from '../BusyButton.jsx';
-import FormError from '../FormError.jsx';
-import RequiredMark from '../RequiredMark.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
+import RequiredMark from '../../core/RequiredMark.jsx';
 import UploadResult from './UploadResult.jsx';
 
 function UploadCheck({ uploadCheck }) {

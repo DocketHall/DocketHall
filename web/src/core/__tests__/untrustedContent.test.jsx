@@ -19,7 +19,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import PermitsPublicTab from '../../modules/permits/PermitsPublicTab.jsx';
-import PdfAccessibilityPage from '../PdfAccessibilityPage.jsx';
+import PdfAccessibilityPage from '../../admin/pdfAccessibility/PdfAccessibilityPage.jsx';
 import RichTextContent from '../RichTextContent.jsx';
 
 vi.mock('../toast.jsx', () => ({ useToast: () => vi.fn() }));
