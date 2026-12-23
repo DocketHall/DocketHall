@@ -129,7 +129,8 @@ def _usage(body: GenerateBillIn) -> _Usage:
 
 
 def _balance_brought_forward(body: GenerateBillIn, account: dict | None) -> float:
-    if account and body.previous_balance == 0.0 and account["previous_balance"] > 0:
+    """The balance typed, or else what the account owes. Below zero is a credit."""
+    if account and body.previous_balance == 0.0:
         return account["previous_balance"]
     return body.previous_balance
 
