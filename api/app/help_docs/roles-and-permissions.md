@@ -16,7 +16,7 @@ Every account has a user type. The type sets the starting permissions. An admini
 | --- | --- |
 | Admin | The person who runs the system. Can do everything. |
 | Administrative Staff | Clerks and office staff who manage the city's records. |
-| Non-Administrative Staff | Other employees who propose items and report issues. |
+| Non-Administrative Staff | Other employees and contract workers. |
 | Council Member | Elected officials. |
 | Applicant / Citizen | Residents and businesses. |
 | Read-Only | People who only view the complaint log. |
@@ -25,22 +25,27 @@ Every account has a user type. The type sets the starting permissions. An admini
 
 A blank cell means no.
 
-| Task | Admin | Administrative Staff | Council Member and Non-Administrative Staff | Applicant / Citizen | Read-Only |
-| --- | --- | --- | --- | --- | --- |
-| Manage agendas | Yes | Yes | | | |
-| Propose agenda items and view final agendas | Yes | | Yes | | |
-| Review permits | Yes | Yes | | | |
-| Apply for permits | Yes | Yes | | Yes | |
-| Report an issue | Yes | Yes | Yes | Yes | |
-| View the complaint log | Yes | Yes | Yes | Yes | Yes |
-| Investigate complaints and work orders | Yes | Yes | | | |
-| See who filed a confidential complaint | Yes | | | | |
-| Manage calendar, notices, directory, pages, forms, blog and photos | Yes | Yes | | | |
-| Manage City Code | Yes | Yes | | | |
-| Manage records and documents | Yes | Yes | | | |
-| Manage licensing, utilities and citations | Yes | Yes | | | |
-| Change city settings and branding | Yes | Yes | | | |
-| Manage users, modules, integrations and the audit log | Yes | | | | |
+| Task | Admin | Administrative Staff | Council Member | Non-Administrative Staff | Applicant / Citizen | Read-Only |
+| --- | --- | --- | --- | --- | --- | --- |
+| Manage agendas | Yes | Yes | | | | |
+| Propose agenda items | Yes | | Yes | | | |
+| View final agendas in the workspace | Yes | Yes | Yes | Yes | | |
+| Review permits | Yes | Yes | | | | |
+| Apply for permits | Yes | Yes | | | Yes | |
+| Report an issue | Yes | Yes | Yes | Yes | Yes | |
+| View the complaint log | Yes | Yes | Yes | Yes | Yes | Yes |
+| Investigate complaints and work orders | Yes | Yes | | | | |
+| See who filed a confidential complaint | Yes | | | | | |
+| Manage calendar, notices, directory, pages, forms, blog and photos | Yes | Yes | | | | |
+| Manage City Code | Yes | Yes | | | | |
+| Manage records and documents | Yes | Yes | | | | |
+| Manage licensing, utilities and citations | Yes | Yes | | | | |
+| Change city settings and branding | Yes | Yes | | | | |
+| Manage users, modules, integrations and the audit log | Yes | | | | | |
+
+## Positions
+
+When you add a person, choose their job under **Position** and DocketHall fills in the type and permissions. Choose **Custom** to set them yourself. Department heads and treasurers can propose agenda items. For anyone else who needs to, check the box to propose agenda items under **Customize**.
 
 ## Good to know
 

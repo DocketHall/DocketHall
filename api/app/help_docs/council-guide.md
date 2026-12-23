@@ -23,6 +23,6 @@ Read the packet for a meeting, and ask for an item to be put on an agenda.
 1. Open [**Propose Agenda Item**](/app/council) in the left menu.
 2. Fill in **Item Title**. Add a section, meeting, recommended motion, fiscal impact and description if you have them.
 3. Attach supporting files.
-4. Select **Submit Agenda Item**.
+4. Select **Submit Item**.
 
 Staff review it and place it on an agenda. Follow it under **My Submissions** on the same page.

@@ -570,3 +570,81 @@ describe('two-factor sign-in', () => {
     expect(screen.queryByText(/for Your Account/)).not.toBeInTheDocument();
   });
 });
+
+describe('positions', () => {
+  const access = {
+    positions: [
+      { key: 'department_head', label: 'Department Head', role: 'non_admin_staff', permissions: ['agendas.submit'] },
+      { key: 'city_clerk', label: 'City Clerk or Deputy Clerk', role: 'admin_staff', permissions: [] },
+    ],
+    type_permissions: {
+      council_member: ['agendas.submit', 'agendas.view'],
+      non_admin_staff: ['agendas.view'],
+      admin_staff: ['permits.manage'],
+      applicant: [],
+      read_only: [],
+    },
+  };
+  const withPositions = [
+    ...catalog,
+    { module: 'agendas', key: 'agendas.view', label: 'View agendas' },
+    { module: 'agendas', key: 'agendas.submit', label: 'Propose items' },
+  ];
+  const open = (people, routes = {}) => openUsers(people, { '/api/users/positions': access, ...routes }, { permissionsCatalog: withPositions });
+  const can = () => screen.queryAllByRole('listitem').map((li) => li.textContent);
+  const choose = async (key) => {
+    await screen.findByRole('option', { name: 'Department Head' });
+    fireEvent.change(screen.getByLabelText(/^Position/), { target: { value: key } });
+  };
+
+  it('fills in the type and permissions of the job, and says what the person can do', async () => {
+    await open([adminRow], { 'POST /api/users': { ...pat, generated_password: 'New#7733wxyz' } });
+    fireEvent.click(screen.getByRole('tab', { name: '+ Add User' }));
+    fireEvent.change(screen.getByLabelText(/^Email/), { target: { value: 'max@oakridge.example' } });
+    await choose('department_head');
+    expect(can()).toEqual(['View agendas', 'Propose items']);
+    fireEvent.click(screen.getByRole('button', { name: 'Create User' }));
+    await screen.findByText('New#7733wxyz');
+    expect(sentBody('POST', '/api/users')).toMatchObject({ role: 'non_admin_staff', permissions: ['agendas.submit'] });
+  });
+
+  it('will not create an account until a job or Custom is chosen', async () => {
+    await open([adminRow]);
+    fireEvent.click(screen.getByRole('tab', { name: '+ Add User' }));
+    fireEvent.change(screen.getByLabelText(/^Email/), { target: { value: 'max@oakridge.example' } });
+    await screen.findByRole('option', { name: 'Department Head' });
+    fireEvent.click(screen.getByRole('button', { name: 'Create User' }));
+    await settle();
+    expect(writes()).toEqual([]);
+  });
+
+  it('calls it Custom once the administrator changes what the job filled in', async () => {
+    await open([adminRow]);
+    fireEvent.click(screen.getByRole('tab', { name: '+ Add User' }));
+    await choose('department_head');
+    fireEvent.click(screen.getByLabelText('Propose items'));
+    expect(screen.getByLabelText(/^Position/)).toHaveValue('custom');
+    await choose('city_clerk');
+    fireEvent.change(screen.getByLabelText('User Type'), { target: { value: 'read_only' } });
+    expect(screen.getByLabelText(/^Position/)).toHaveValue('custom');
+  });
+
+  it('gives an existing account a job, saying first that its type will change', async () => {
+    await open([adminRow, pat], { 'PATCH /api/users/2': {} });
+    fireEvent.click(screen.getByRole('button', { name: `Edit Grants for ${pat.username}` }));
+    const dialog = within(await screen.findByRole('dialog'));
+    fireEvent.change(await dialog.findByLabelText('Position'), { target: { value: 'city_clerk' } });
+    expect(dialog.getByRole('status')).toHaveTextContent('from Non-Administrative Staff to Administrative Staff');
+    fireEvent.click(dialog.getByRole('button', { name: 'Save Grants' }));
+    await waitFor(() => expect(sentBody('PATCH', '/api/users/2')).toEqual({ role: 'admin_staff', permissions: [] }));
+  });
+
+  it('leaves the user type alone when the job uses the same one', async () => {
+    await open([adminRow, pat], { 'PATCH /api/users/2': {} });
+    fireEvent.click(screen.getByRole('button', { name: `Edit Grants for ${pat.username}` }));
+    const dialog = within(await screen.findByRole('dialog'));
+    fireEvent.change(await dialog.findByLabelText('Position'), { target: { value: 'department_head' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Save Grants' }));
+    await waitFor(() => expect(sentBody('PATCH', '/api/users/2')).toEqual({ permissions: ['agendas.submit'] }));
+  });
+});

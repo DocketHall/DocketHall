@@ -582,7 +582,7 @@ def get_packet_attachment_file(agenda_id: int, doc_id: int, request: Request):
         user = current_user(request)
         allowed = bool(user) and (
             has_permission(user, "agendas.manage")
-            or (finalized and has_permission(user, "agendas.submit"))
+            or (finalized and has_permission(user, "agendas.view"))
         )
         if not allowed:
             raise HTTPException(status_code=404, detail="Attachment not found")
@@ -606,7 +606,7 @@ def generate_agenda_pdf(
     agenda_id: int,
     download: bool = False,
     summary: bool = False,
-    user: dict = Depends(get_council_or_staff_user),
+    user: dict = Depends(get_agenda_viewer_user),
 ):
     with pool.connection() as conn:
         agenda = _load_agenda(conn, agenda_id)
@@ -624,7 +624,7 @@ def generate_agenda_pdf(
 def generate_minutes_pdf(
     agenda_id: int,
     download: bool = False,
-    user: dict = Depends(get_council_or_staff_user),
+    user: dict = Depends(get_agenda_viewer_user),
 ):
     with pool.connection() as conn:
         agenda = _load_agenda(conn, agenda_id)
@@ -661,7 +661,7 @@ def _run_guarded_pdf_compliance(render_and_check):
 def check_agenda_packet_pdf_compliance(
     agenda_id: int,
     summary: bool = False,
-    user: dict = Depends(get_council_or_staff_user),
+    user: dict = Depends(get_agenda_viewer_user),
 ):
     with pool.connection() as conn:
         agenda = _load_agenda(conn, agenda_id)
@@ -687,7 +687,7 @@ def check_agenda_packet_pdf_compliance(
 @router.get("/{agenda_id}/minutes.pdf/compliance")
 def check_agenda_minutes_pdf_compliance(
     agenda_id: int,
-    user: dict = Depends(get_council_or_staff_user),
+    user: dict = Depends(get_agenda_viewer_user),
 ):
     with pool.connection() as conn:
         agenda = _load_agenda(conn, agenda_id)

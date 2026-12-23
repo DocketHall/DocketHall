@@ -251,8 +251,8 @@ ROLE_PRESET_PERMISSIONS: dict[str, list[str]] = {
         "utilities.manage", "citations.manage",
         "settings.manage",
     ],
-    "council_member": ["agendas.submit", "complaints.submit", "complaints.log"],
-    "non_admin_staff": ["agendas.submit", "complaints.submit", "complaints.log"],
+    "council_member": ["agendas.submit", "agendas.view", "complaints.submit", "complaints.log"],
+    "non_admin_staff": ["agendas.view", "complaints.submit", "complaints.log"],
     "applicant": ["permits.submit", "complaints.submit", "complaints.log"],
     "read_only": ["complaints.log"],
 }
@@ -263,6 +263,8 @@ def effective_permissions(role: str, explicit: list[str] | None = None) -> list[
     perms = set(ROLE_PRESET_PERMISSIONS.get(role, []))
     if explicit:
         perms.update(str(p).strip() for p in explicit if str(p).strip())
+    if "agendas.submit" in perms:
+        perms.add("agendas.view")  # whoever proposes for a meeting can read it
     return sorted(perms)
 
 

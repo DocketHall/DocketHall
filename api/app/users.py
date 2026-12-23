@@ -16,7 +16,7 @@
 """Admin user management endpoints."""
 import re
 import secrets
-from typing import Annotated, Literal
+from typing import Annotated, Literal, get_args
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from psycopg.errors import UniqueViolation
@@ -37,7 +37,8 @@ from .auth import (
 )
 from .blog_utils import validate_optional_email
 from .db import pool
-from .registry import get_all_registered_modules
+from .positions import positions_for
+from .registry import all_permissions_catalog, get_all_registered_modules
 
 
 def _validate_permissions(perms: list[str]) -> list[str]:
@@ -144,6 +145,15 @@ def list_users(_: dict = Depends(require_admin)):
             "FROM users ORDER BY id"
         ).fetchall()
     return [_row_to_user(r) for r in rows]
+
+
+@router.get("/positions")
+def list_positions(_: dict = Depends(require_admin)):
+    """Suggested access by job, and what each user type already allows."""
+    return {
+        "positions": positions_for({p["key"] for p in all_permissions_catalog()}),
+        "type_permissions": {role: effective_permissions(role) for role in get_args(UserRole)},
+    }
 
 
 @router.post("", status_code=201)

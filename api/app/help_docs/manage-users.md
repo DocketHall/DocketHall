@@ -17,15 +17,15 @@ An administrator.
 ## Before you start
 
 - You have the person's email address.
-- You know their job, so you can choose a user type. See [Who can do what](roles-and-permissions.md).
+- You know their job. See [Who can do what](roles-and-permissions.md).
 
 ## Steps
 
 1. Open [**Manage Users**](/app/users).
 2. Select **Add User**.
 3. Enter the email address, and if you like the name and department.
-4. Choose the **User Type**.
-5. Check any **Additional Module Permissions** the person needs on top of that type.
+4. Choose their job under **Position**, and read the list of what they will be able to do.
+5. To change that, open **Customize**, then choose the **User Type** and any **Additional Module Permissions**.
 6. Select **Create User**.
 7. Copy the temporary password. It is shown only once. Give it to the person in a safe way.
 
@@ -33,7 +33,7 @@ An administrator.
 
 If email is set up, the person gets a message to verify their address. They sign in and should change the password with **Change Password** in the account menu.
 
-To change access later, use the **User Type** column or **Edit Grants** in the list. Changing the type removes extra permissions.
+To change access later, use **Edit Grants** in the list and choose a **Position**, or change the **User Type** column. Changing the type removes extra permissions.
 
 The Actions menu in each row offers these:
 
