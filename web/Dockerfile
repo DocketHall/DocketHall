@@ -24,6 +24,9 @@ FROM nginxinc/nginx-unprivileged:1.31-alpine@sha256:b5047b9b76845eac124358373c68
 USER root
 ARG OS_PATCH_STAMP=""
 RUN apk update && apk upgrade --no-cache
+# Each visitor takes two connections, one to them and one to the API. The image allows 1,024 per worker.
+RUN sed -i 's/worker_connections  1024;/worker_connections  8192;/; 1i worker_rlimit_nofile 32768;' /etc/nginx/nginx.conf \
+ && grep -q 'worker_connections  8192;' /etc/nginx/nginx.conf
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY security_headers.conf /etc/nginx/security_headers.conf
 COPY nginx_rate_limits.conf /etc/nginx/nginx_rate_limits.conf
