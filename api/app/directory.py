@@ -589,7 +589,7 @@ def create_contact(body: ContactIn, user: dict = Depends(require_permission("dir
             "sort_order": body.sort_order,
             "is_public": body.is_public,
         })
-    record_audit(user["username"], "directory.contact_create", "directory_contact", row[0], name)
+    record_audit(user["username"], "directory.contact_create", "directory_contact", row["id"], name)
     return _row_to_contact(row)
 
 
@@ -654,7 +654,7 @@ def create_faq(body: FaqIn, user: dict = Depends(require_permission("directory.m
             "sort_order": body.sort_order,
             "is_public": body.is_public,
         })
-    record_audit(user["username"], "directory.faq_create", "directory_faq", row[0], q_text[:80])
+    record_audit(user["username"], "directory.faq_create", "directory_faq", row["id"], q_text[:80])
     return _row_to_faq(row)
 
 

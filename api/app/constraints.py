@@ -204,14 +204,14 @@ def offenders(conn: Conn) -> list[str]:
             conn,
             f"SELECT id, {check.column} FROM {check.table} WHERE ({check.rule}) IS FALSE ORDER BY id LIMIT {_LISTED}",
         )
-        found += [f"{check.table} id {row[0]}: {check.column} = {str(row[1])[:80]!r} breaks {check.rule}" for row in rows]
+        found += [f"{check.table} id {row['id']}: {check.column} = {str(row[check.column])[:80]!r} breaks {check.rule}" for row in rows]
     for ref in REFERENCES:
         rows = _read(
             conn,
             f"SELECT c.id, c.{ref.column} FROM {ref.table} c WHERE c.{ref.column} IS NOT NULL "
             f"AND NOT EXISTS (SELECT 1 FROM {ref.parent} p WHERE p.id = c.{ref.column}) ORDER BY c.id LIMIT {_LISTED}",
         )
-        found += [f"{ref.table} id {row[0]}: {ref.column} = {row[1]} names no row of {ref.parent}" for row in rows]
+        found += [f"{ref.table} id {row['id']}: {ref.column} = {row[ref.column]} names no row of {ref.parent}" for row in rows]
     return found
 
 

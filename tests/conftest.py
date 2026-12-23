@@ -23,6 +23,7 @@ import pytest
 
 from tests.support.connections import nested, watch_connections
 from tests.support.database import create_worker_database
+from tests.support.row_reads import by_position, watch_row_reads
 
 
 def pytest_configure(config):
@@ -76,6 +77,7 @@ def api_app(test_storage_dir):
     from app.main import app  # noqa: WPS433
 
     watch_connections()
+    watch_row_reads()
     return app
 
 
@@ -113,6 +115,14 @@ def _one_connection_at_a_time():
     nested.clear()
     yield
     assert not nested, "Pass the connection on, or use pool.reading() for a short read:\n" + "\n".join(nested)
+
+
+@pytest.fixture(autouse=True)
+def _columns_by_name():
+    """A row read by position gives the wrong value, without an error, once a column is added before it."""
+    by_position.clear()
+    yield
+    assert not by_position, "Read these columns by name:\n" + "\n".join(sorted(set(by_position)))
 
 
 _started = None

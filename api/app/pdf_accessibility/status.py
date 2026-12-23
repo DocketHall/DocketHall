@@ -67,8 +67,8 @@ def get_accessibility_contact(conn: Conn) -> dict[str, Any]:
     row = conn.execute(
         f"SELECT {', '.join(_CONTACT_KEYS)}, remediation_sla_days FROM pdf_accessibility_settings WHERE id = 1"
     ).fetchone()
-    values = row or ("",) * len(_CONTACT_KEYS) + (5,)
-    return {**dict(zip(_CONTACT_KEYS, values, strict=False)), "response_business_days": int(values[-1] or 5)}
+    contact = {key: row[key] if row else "" for key in _CONTACT_KEYS}
+    return {**contact, "response_business_days": int((row and row["remediation_sla_days"]) or 5)}
 
 
 def setup_warnings(conn: Conn) -> list[str]:
@@ -85,7 +85,7 @@ def setup_warnings(conn: Conn) -> list[str]:
     except UndefinedTable:
         row = None
     if row:
-        body = (row[0] or "").lower()
+        body = (row["body"] or "").lower()
         if "fully conforms" in body or "fully compliant" in body:
             out.append("The accessibility statement page still claims full conformance. Edit it, or replace it with the current template.")
         if "[phone number]" in body or "[name / title]" in body or "@yourcity.gov" in body:
