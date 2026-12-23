@@ -30,7 +30,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from psycopg import sql
 
-from .. import external_search
+from .. import http_client
 from ..audit import record_audit
 from ..auth.config import is_demo_mode, require_not_demo_mode
 from ..crypto import decrypt_config_secrets, decrypt_secret
@@ -199,7 +199,7 @@ def _send_letter_to_print_mail_api(
         )
 
     try:
-        with external_search.ssrf_safe_urlopen(req, timeout=20, max_redirects=0) as resp:
+        with http_client.public_urlopen(http_client.PRINT_MAIL, req) as resp:
             raw_bytes = resp.read(_MAX_PRINT_MAIL_RESP_BYTES + 1)
             if len(raw_bytes) > _MAX_PRINT_MAIL_RESP_BYTES:
                 raise RuntimeError("Mail API response too large")

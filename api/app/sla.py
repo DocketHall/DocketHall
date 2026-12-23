@@ -14,6 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Configurable SLA thresholds and overdue escalation rules across FOIA, 311/Complaints, and Permits."""
+import logging
 from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -30,6 +31,8 @@ from .mail import send_direct_email, send_notification_email
 from .registry import is_feature_enabled, is_module_enabled
 from .locks import AdvisoryLock
 from . import rate_limit, tenancy
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/sla", tags=["sla"])
 
@@ -92,7 +95,7 @@ def get_sla_target_days(rule_key: str, default_days: int = 10) -> int:
             if row and row[1] and int(row[0]) > 0:
                 return int(row[0])
     except Exception:
-        pass
+        logger.warning("Could not read a service-level rule; using the default", exc_info=True)
     return default_days
 
 

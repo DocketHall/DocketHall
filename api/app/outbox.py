@@ -28,19 +28,19 @@ import contextvars
 from datetime import timedelta
 import json
 import logging
-import os
 import threading
 import urllib.request
 
 from fastapi import APIRouter, Depends, HTTPException
 
+from .env import settings as env_settings
 from .audit import record_audit
 from .auth.config import is_demo_mode, require_not_demo_mode
 from .auth.sessions import require_admin
 from .crypto import decrypt_secret, encrypt_secret
 from .db import pool
 from .registry import is_module_enabled
-from . import external_search, mail_server, tenancy
+from . import http_client, mail_server, tenancy
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/integrations/outbox", tags=["integrations"])
@@ -117,14 +117,14 @@ def _send_email(msg: dict) -> None:
 
 
 def _send_sms(msg: dict) -> None:
-    url = (os.environ.get("SMS_WEBHOOK_URL") or "").strip()
+    url = env_settings.sms_webhook_url.strip()
     if not url:
         raise _Drop
     try:
         req = urllib.request.Request(
             url, data=json.dumps(msg).encode("utf-8"), headers={"Content-Type": "application/json"}, method="POST"
         )
-        with external_search.ssrf_safe_urlopen(req, timeout=8, max_redirects=0):
+        with http_client.public_urlopen(http_client.SMS, req):
             pass
     except Exception as exc:
         raise _SendFailed(f"Could not reach the text message service ({type(exc).__name__})") from exc
@@ -185,6 +185,7 @@ def _send_next() -> bool:
     except _SendFailed as exc:
         error = str(exc)
     except Exception as exc:
+        logger.warning("Unexpected error while sending a saved message", exc_info=True)
         error = f"Could not send ({type(exc).__name__})"
 
     with pool.connection() as conn:

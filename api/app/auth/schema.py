@@ -15,11 +15,10 @@
 
 """Tables and first-start setup for accounts."""
 import logging
-import os
 import secrets
 
 from ..db import pool, raw_connection
-from ..env import is_managed_hosting, read_env_or_file
+from ..env import is_managed_hosting, read_env_or_file, settings as env_settings
 from ..locks import AdvisoryLock
 from .config import is_demo_mode
 from .passwords import hash_password, verify_password
@@ -104,15 +103,15 @@ def bootstrap() -> None:
         if not existing_admin:
             initial_pw = read_env_or_file("ADMIN_INITIAL_PASSWORD")
             if not initial_pw:
-                if is_managed_hosting() and not is_demo_mode() and os.environ.get("CIVICDESK_TEST_PG", "").strip() != "1":
+                if is_managed_hosting() and not is_demo_mode() and env_settings.civicdesk_test_pg.strip() != "1":
                     initial_pw = secrets.token_urlsafe(24)
                     logging.getLogger(__name__).warning(
                         "ADMIN_INITIAL_PASSWORD unset in managed hosting; generated random non-default admin password."
                     )
                 elif (
                     is_demo_mode()
-                    or os.environ.get("CIVICDESK_TEST_PG", "").strip() == "1"
-                    or os.environ.get("ALLOW_DEFAULT_ADMIN_PASSWORD", "").strip().lower() in ("1", "true", "yes")
+                    or env_settings.civicdesk_test_pg.strip() == "1"
+                    or env_settings.allow_default_admin_password
                 ):
                     initial_pw = "admin"
                 else:

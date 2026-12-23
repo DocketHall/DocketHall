@@ -21,7 +21,6 @@ import hashlib
 import io
 import json
 import logging
-import os
 import re
 import threading
 from collections.abc import Callable
@@ -37,6 +36,7 @@ from psycopg import sql
 from pydantic import BaseModel, Field
 from pypdf import PdfReader
 
+from ..env import settings as env_settings
 from ..agenda_pdf.office_html import NestedLists
 from ..agenda_pdf.packet_and_minutes import PDF_RENDERER_VERSION
 from ..pdf_ua import NO_DESCRIPTION_ALT, esc, is_placeholder_alt, render_pdf_ua
@@ -323,6 +323,7 @@ def _build_pdf_image_html(img_url: str, alt_text: str) -> str | None:
         alt = esc(NO_DESCRIPTION_ALT if is_placeholder_alt(alt_text) else alt_text)
         return f'<figure style="text-align:center;margin:8pt 0;"><img src="data:image/png;base64,{b64}" alt="{alt}" style="max-width:6.2in;max-height:5.5in;" /></figure>'
     except Exception:
+        logger.warning("Could not place a picture in the PDF", exc_info=True)
         return None
 
 
@@ -730,7 +731,7 @@ def get_section_pdf(section_id: int, request: Request):  # noqa: C901
         app_host = (urlparse(get_app_base_url(request, require_configured=True)).hostname or "").strip().lower()
         allowed_hosts = {
             h.strip().lower()
-            for h in os.environ.get("CODIFICATION_ALLOWED_PDF_HOSTS", "").split(",")
+            for h in env_settings.codification_allowed_pdf_hosts.split(",")
             if h.strip()
         }
         if app_host:
@@ -1184,6 +1185,7 @@ def serve_section_image(section_id: int, filename: str, request: Request):
     try:
         data = _read_storage_limited(_storage().get_object(_bucket(), key), _MAX_CODIF_IMAGE_BYTES)
     except Exception:
+        logger.warning("Could not read a stored picture", exc_info=True)
         data = b""
     if not data:
         raise HTTPException(status_code=404, detail="Image not found")

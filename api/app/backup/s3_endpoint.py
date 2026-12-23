@@ -14,10 +14,10 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Checking an S3 address before the server connects to it."""
-import os
 import ipaddress
 import socket
 from urllib.parse import urlparse
+from ..env import settings as env_settings
 from .. import external_search
 
 
@@ -25,7 +25,7 @@ def _resolve_s3_endpoint_target(raw_endpoint: str, *, require_https: bool = Fals
     s3_ep = (raw_endpoint or "").strip()
     if not s3_ep:
         return "", None
-    allow_private = os.environ.get("ALLOW_PRIVATE_S3_ENDPOINT", "").strip().lower() in ("1", "true", "yes")
+    allow_private = env_settings.allow_private_s3_endpoint
     if allow_private:
         ep_parsed = urlparse(s3_ep if "://" in s3_ep else f"https://{s3_ep}")
         if ep_parsed.username is not None or ep_parsed.password is not None:

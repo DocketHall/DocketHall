@@ -31,9 +31,11 @@ import tempfile
 import threading
 import time
 
-MAX_OCR_PAGES = int(os.environ.get("MAX_OCR_PAGES", "60"))
-MAX_OCR_SECONDS = float(os.environ.get("MAX_OCR_SECONDS", "120"))
-OCR_SLOT_WAIT_SECONDS = float(os.environ.get("OCR_SLOT_WAIT_SECONDS", "30"))
+from ..env import settings as env_settings
+
+MAX_OCR_PAGES = env_settings.max_ocr_pages
+MAX_OCR_SECONDS = env_settings.max_ocr_seconds
+OCR_SLOT_WAIT_SECONDS = env_settings.ocr_slot_wait_seconds
 _MAX_OCR_PIXEL_SIDE = 3500
 _MAX_OCR_PIXEL_AREA = 12_000_000
 from ..pdf_check_worker import format_page_list
@@ -462,6 +464,7 @@ def _page_has_only_text(page) -> bool:
     try:
         return not page.get_images() and not page.get_drawings()
     except Exception:
+        logger.debug("Could not inspect a page for images", exc_info=True)
         return False
 
 
@@ -536,7 +539,7 @@ def _page_layout_lines(page, font_sizes: Counter[float]) -> list[dict]:
                 if line := _layout_line(ln, font_sizes):
                     p_lines.append(line)
     except Exception:
-        pass
+        logger.warning("Could not read the layout of a page", exc_info=True)
     return p_lines
 
 
@@ -711,6 +714,7 @@ def _read_with_pymupdf(out: _Extraction, fitz_mod, raw_bytes: bytes, **ocr_optio
         try:
             out.toc = doc.get_toc(simple=True) or []
         except Exception:
+            logger.debug("Could not read the table of contents", exc_info=True)
             out.toc = []
 
         if len(doc) > 1000:

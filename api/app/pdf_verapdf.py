@@ -25,6 +25,8 @@ import subprocess
 import tempfile
 from typing import Any
 
+from .env import settings as env_settings
+
 logger = logging.getLogger(__name__)
 
 _MAX_VERAPDF_BYTES = 50 * 1024 * 1024
@@ -34,7 +36,7 @@ _VERAPDF_TIMEOUT_SECONDS = 30
 
 def find_verapdf_binary() -> str | None:
     """Return path to the veraPDF CLI executable if installed, else None."""
-    configured = (os.environ.get("VERAPDF_BIN") or "").strip()
+    configured = env_settings.verapdf_bin.strip()
     if configured:
         return configured if os.path.isfile(configured) and os.access(configured, os.X_OK) else None
     return shutil.which("verapdf")

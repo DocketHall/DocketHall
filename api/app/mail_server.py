@@ -15,12 +15,12 @@
 
 """The saved mail server settings, and delivering one message over SMTP."""
 import ipaddress
-import os
 import smtplib
 import socket
 import ssl
 from email.message import EmailMessage
 
+from .env import settings as env_settings
 from . import external_search
 from .crypto import decrypt_secret
 
@@ -49,7 +49,7 @@ def _resolve_smtp_target(raw_host: str, *, resolve_dns: bool = True) -> tuple[st
         host = "smtp.gmail.com"
     if "://" in host or "/" in host or any(c.isspace() for c in host):
         raise ValueError("Invalid SMTP host format")
-    allow_private = os.environ.get("ALLOW_PRIVATE_SMTP_HOST", "").strip().lower() in ("1", "true", "yes")
+    allow_private = env_settings.allow_private_smtp_host
     low = host.lower().strip("[]")
     if low in ("localhost", "localhost.localdomain", "metadata.google.internal") or low.endswith(".localhost"):
         raise ValueError("SMTP host cannot target localhost or metadata hosts")

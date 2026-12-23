@@ -71,10 +71,15 @@ BOUNDED_TYPE_NAMES = {
     "BoundedUrlList",
 }
 
-# Modules explicitly allowlisted to call urllib.request.urlopen (hardcoded vendor hosts / OIDC / SSRF wrapper).
+# The only modules that may call urllib.request.urlopen: the shared client and the SSRF wrapper.
 URLOPEN_ALLOWLIST = {
-    "ai_assistant/providers.py",
     "external_search.py",
+    "http_client.py",
+}
+
+# Modules allowed to open a request without the SSRF checks, because the host is a fixed vendor.
+VENDOR_HOST_ALLOWLIST = {
+    "ai_assistant/providers.py",
     "integrations.py",
     "payments/schema.py",
     "sso.py",
@@ -285,7 +290,11 @@ def check_file(path: Path) -> list[str]:  # noqa: C901, PLR0912, PLR0915
             # 6. Raw urllib.request.urlopen outside allowlist
             if cname == "urllib.request.urlopen" and rel not in URLOPEN_ALLOWLIST:
                 findings.append(
-                    f"{rel}:{node.lineno}: raw urllib.request.urlopen() outside allowlist; use ssrf_safe_urlopen()"
+                    f"{rel}:{node.lineno}: raw urllib.request.urlopen() outside allowlist; use http_client.public_urlopen()"
+                )
+            if cname.endswith("vendor_urlopen") and rel not in VENDOR_HOST_ALLOWLIST and rel != "http_client.py":
+                findings.append(
+                    f"{rel}:{node.lineno}: vendor_urlopen() outside allowlist; use http_client.public_urlopen()"
                 )
 
             # 6b. Raw storage client outside storage.py
@@ -503,7 +512,10 @@ def check_file(path: Path) -> list[str]:  # noqa: C901, PLR0912, PLR0915
             for item in node.items:
                 if isinstance(item.context_expr, ast.Call):
                     cname = _call_name(item.context_expr)
-                    if cname in ("urllib.request.urlopen", "ssrf_safe_urlopen") and isinstance(item.optional_vars, ast.Name):
+                    if cname in (
+                        "urllib.request.urlopen", "ssrf_safe_urlopen", "external_search.ssrf_safe_urlopen",
+                        "http_client.vendor_urlopen", "http_client.public_urlopen",
+                    ) and isinstance(item.optional_vars, ast.Name):
                         urlopen_vars.add(item.optional_vars.id)
             if urlopen_vars:
                 for sub in ast.walk(node):
@@ -684,7 +696,7 @@ def check_structural_invariants() -> list[str]:  # noqa: C901, PLR0912
     main_path = API_APP / "main.py"
     if main_path.is_file():
         main_src = main_path.read_text(encoding="utf-8")
-        if "def demo_mode_infra_guard_middleware" not in main_src:
+        if 'app.middleware("http")(demo_mode_infra_guard_middleware)' not in main_src:
             findings.append("api/app/main.py: missing demo_mode_infra_guard_middleware")
         if "def _run_daily_jobs_for_all_tenants" in main_src:
             idx = main_src.index("def _run_daily_jobs_for_all_tenants")

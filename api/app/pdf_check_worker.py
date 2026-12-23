@@ -45,6 +45,7 @@ def _resolve(obj: Any) -> Any:
     try:
         return obj.get_object()
     except Exception:
+        logger.debug("Could not resolve a PDF object", exc_info=True)
         return obj
 
 
@@ -97,6 +98,7 @@ def analyze_structure(reader: PdfReader) -> dict[str, Any]:  # noqa: C901, PLR09
     try:
         page_numbers = {page.indirect_reference.idnum: n for n, page in enumerate(reader.pages, 1)}
     except Exception:
+        logger.debug("Could not number the pages", exc_info=True)
         page_numbers = {}
 
     def standard_role(name: str) -> str:

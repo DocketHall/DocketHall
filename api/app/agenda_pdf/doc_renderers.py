@@ -270,6 +270,7 @@ def _logo_html(logo_bytes: bytes | None) -> str:
         b64 = _image_bytes_to_png_b64(logo_bytes)
         return f'<img class="logo" src="data:image/png;base64,{b64}" alt="City Logo" />'
     except Exception:
+        logger.warning("Could not draw the city logo", exc_info=True)
         return ""
 
 

@@ -25,6 +25,7 @@ import psycopg
 from psycopg import sql
 from psycopg_pool import ConnectionPool
 
+from .env import settings as env_settings
 from .tenant_state import get_current_tenant_schema
 
 logger = logging.getLogger(__name__)
@@ -102,7 +103,7 @@ def _prepare_app_role_once() -> None:
     """
     global _use_app_role
     _use_app_role = False
-    if os.environ.get("POSTGRES_USE_APP_ROLE", "true").strip().lower() in ("0", "false", "no"):
+    if not env_settings.postgres_use_app_role:
         return
     with psycopg.connect(conninfo()) as conn:
         if not conn.execute("SELECT rolsuper FROM pg_roles WHERE rolname = current_user").fetchone()[0]:  # type: ignore[index]  # always one row
@@ -129,12 +130,12 @@ def _prepare_app_role_once() -> None:
 
 
 def conninfo() -> str:
-    stmt_timeout_ms = int(os.environ.get("DB_STATEMENT_TIMEOUT_MS", "30000"))
+    stmt_timeout_ms = env_settings.db_statement_timeout_ms
     return psycopg.conninfo.make_conninfo(
-        host=os.environ.get("POSTGRES_HOST", "db"),
-        port=os.environ.get("POSTGRES_PORT", "5432"),
-        dbname=os.environ.get("POSTGRES_DB", "civicdesk"),
-        user=os.environ.get("POSTGRES_USER", "civicdesk"),
+        host=env_settings.postgres_host,
+        port=env_settings.postgres_port,
+        dbname=env_settings.postgres_db,
+        user=env_settings.postgres_user,
         password=_read_secret("POSTGRES_PASSWORD_FILE", "POSTGRES_PASSWORD"),
         options=f"-c statement_timeout={stmt_timeout_ms}",
     )
@@ -142,9 +143,9 @@ def conninfo() -> str:
 
 _raw_pool = ConnectionPool(
     _pool_conninfo,
-    min_size=int(os.environ.get("DB_POOL_MIN_SIZE", "1")),
-    max_size=int(os.environ.get("DB_POOL_MAX_SIZE", "10")),
-    timeout=float(os.environ.get("DB_POOL_TIMEOUT", "10.0")),
+    min_size=env_settings.db_pool_min_size,
+    max_size=env_settings.db_pool_max_size,
+    timeout=env_settings.db_pool_timeout,
     open=False,
 )
 

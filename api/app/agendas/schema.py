@@ -17,13 +17,13 @@
 """Agenda database schema, constants, storage helpers, and seed bootstrap."""
 import json
 import logging
-import os
 import re
 from dataclasses import dataclass
 
 from fastapi import HTTPException, UploadFile
 from psycopg import sql
 
+from ..env import settings as env_settings
 from ..db import pool
 from ..storage import get_storage_client
 from .. import storage, tenancy
@@ -352,6 +352,7 @@ def _extract_pdf_text(data: bytes, max_chars: int = 500_000) -> str:
         finally:
             doc.close()
     except Exception:
+        logger.warning("Could not read the text of a PDF", exc_info=True)
         return ""
 
 
@@ -388,6 +389,7 @@ def _backfill_uploaded_pdf_text() -> None:
                         if extracted:
                             updates[col] = extracted
                     except Exception:
+                        logger.warning("Could not extract the text of a stored PDF", exc_info=True)
                         continue
             if updates:
                 sets = sql.SQL(", ").join(
@@ -407,7 +409,7 @@ def _storage():
 
 
 def _bucket() -> str:
-    return os.environ.get("S3_BUCKET") or "records"
+    return env_settings.s3_bucket or "records"
 
 
 def _remove_storage_objects(keys: list[str]) -> None:

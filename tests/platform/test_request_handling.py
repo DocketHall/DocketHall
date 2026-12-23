@@ -214,14 +214,14 @@ class RequestHandlingTests(unittest.TestCase):
             )
 
     def test_resolve_request_id_accepts_safe_values_and_rejects_unsafe(self):
-        from app.main import _resolve_request_id
+        from app.middleware.request_log import resolve_request_id
 
-        self.assertEqual(_resolve_request_id("req-123_abc.456"), "req-123_abc.456")
+        self.assertEqual(resolve_request_id("req-123_abc.456"), "req-123_abc.456")
         max_valid = "A" * 64
-        self.assertEqual(_resolve_request_id(max_valid), max_valid)
+        self.assertEqual(resolve_request_id(max_valid), max_valid)
 
         for bad in ("", "   ", "a" * 65, "bad\r\nheader", "bad value", "<script>", "id/with/slash"):
-            resolved = _resolve_request_id(bad)
+            resolved = resolve_request_id(bad)
             self.assertEqual(len(resolved), 12)
             self.assertRegex(resolved, r"^[0-9a-f]{12}$")
 

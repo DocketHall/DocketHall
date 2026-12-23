@@ -5,15 +5,18 @@
 
 from __future__ import annotations
 
+import logging
 from collections import defaultdict, deque
 import ipaddress
-import os
 import threading
 import time
+from .env import settings as env_settings
 from .db import raw_connection
 from . import tenancy
 import json as _json
 from psycopg.types.json import Jsonb
+
+logger = logging.getLogger(__name__)
 
 _TRUSTED_DEFAULT_NETS = (
     ipaddress.ip_network("127.0.0.0/8"),
@@ -22,7 +25,7 @@ _TRUSTED_DEFAULT_NETS = (
 
 
 def _is_trusted_proxy(host: str) -> bool:
-    raw = (os.environ.get("TRUSTED_PROXIES") or "").strip()
+    raw = env_settings.trusted_proxies.strip()
     if raw == "*":
         return False
     try:
@@ -153,13 +156,11 @@ _RULES: list[tuple[str, str, int, int]] = [
 
 def is_shared_rate_limiting_enabled() -> bool:
     """Return True when shared Postgres-backed rate limiting / lockout is enabled."""
-    raw = os.environ.get("SHARED_RATE_LIMIT", "").strip().lower()
-    if raw in ("1", "true", "yes"):
-        return True
-    if raw in ("0", "false", "no"):
-        return False
+    shared = env_settings.shared_rate_limit
+    if shared is not None:
+        return shared
     try:
-        replicas = int(os.environ.get("API_REPLICAS", "1").strip() or "1")
+        replicas = env_settings.api_replicas
     except ValueError:
         replicas = 1
     return replicas > 1
@@ -195,12 +196,10 @@ def ensure_shared_schema() -> None:
 
 
 def is_rate_limiting_enabled() -> bool:
-    raw = os.environ.get("RATE_LIMIT_ENABLED", "").strip().lower()
-    if raw in ("1", "true", "yes"):
-        return True
-    if raw in ("0", "false", "no"):
-        return False
-    return os.environ.get("CIVICDESK_TEST_PG", "").strip() != "1"
+    enabled = env_settings.rate_limit_enabled
+    if enabled is not None:
+        return enabled
+    return env_settings.civicdesk_test_pg.strip() != "1"
 
 
 def match_rate_limit_rule(method: str, path: str) -> tuple[str, int, int] | None:  # noqa: C901, PLR0912
@@ -317,7 +316,7 @@ class SlidingWindowLimiter:
                     if not conn.autocommit:
                         conn.commit()
             except Exception:
-                pass
+                logger.warning("Could not clear shared rate limits", exc_info=True)
 
     def _evict_if_needed(self, cutoff: float) -> None:
         if len(self._hits) < self.MAX_KEYS:
@@ -359,6 +358,7 @@ class SlidingWindowLimiter:
                 )
                 return True, max(0, limit - len(rows) - 1), 0
         except Exception:
+            logger.warning("Shared rate limit unavailable; limiting in this process", exc_info=True)
             return None
 
     def check(self, rule_key: str, client_ip: str, limit: int, window_sec: int) -> tuple[bool, int, int]:
@@ -421,7 +421,7 @@ class LoginAttemptTracker:
                     if not conn.autocommit:
                         conn.commit()
             except Exception:
-                pass
+                logger.warning("Could not clear shared sign-in lockouts", exc_info=True)
 
     def _evict_if_needed(self, now: float, cutoff: float) -> None:
         if (
@@ -472,7 +472,7 @@ class LoginAttemptTracker:
                         rem = max(rem, max(1, int(float(until) - now_w) + 1))
                 return rem
             except Exception:
-                pass
+                logger.warning("Could not read the shared sign-in lockout", exc_info=True)
         k = (acct, client_ip)
         now = time.monotonic()
         with self._lock:
@@ -527,7 +527,7 @@ class LoginAttemptTracker:
                         )
                 return self.lockout_sec if locked else 0
             except Exception:
-                pass
+                logger.warning("Could not record a failed sign-in in the database", exc_info=True)
         k = (acct, client_ip)
         now = time.monotonic()
         cutoff = now - self.lockout_sec
@@ -562,7 +562,7 @@ class LoginAttemptTracker:
                         (ip_key, acct_key),
                     )
             except Exception:
-                pass
+                logger.warning("Could not clear a shared sign-in lockout", exc_info=True)
         k = (acct, client_ip)
         with self._lock:
             self._failures.pop(k, None)

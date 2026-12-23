@@ -16,8 +16,8 @@
 """Photo Gallery module: albums, captions/credits, alt text, display schedules, likes, and slideshow."""
 from __future__ import annotations
 
+import logging
 from datetime import datetime, UTC
-import contextlib
 import io
 import os
 import re
@@ -45,6 +45,8 @@ from .registry import is_public_card_enabled, require_public_card_enabled
 from .slugs import slugify
 from .storage import get_object_or_404, read_object_limited, staged_object
 from .tenancy import tenant_object_key
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/gallery", tags=["gallery"])
 
@@ -468,8 +470,10 @@ def delete_album(album_id: int, user: dict = Depends(require_permission("gallery
         if not row:
             raise HTTPException(status_code=404, detail="Album not found")
     for k in keys:
-        with contextlib.suppress(Exception):
+        try:
             _storage().remove_object(_bucket(), k)
+        except Exception:
+            logger.warning("Could not delete a stored photo", exc_info=True)
     record_audit(user["username"], "gallery.album_deleted", "photo_albums", album_id, f"Deleted album '{row[0]}'")
     return {"deleted": True, "id": album_id}
 
@@ -650,7 +654,9 @@ def delete_photo(photo_id: int, user: dict = Depends(require_permission("gallery
             (row[2], photo_id),
         )
     if row[0]:
-        with contextlib.suppress(Exception):
+        try:
             _storage().remove_object(_bucket(), row[0])
+        except Exception:
+            logger.warning("Could not delete a stored photo", exc_info=True)
     record_audit(user["username"], "gallery.photo_deleted", "photo_items", photo_id, f"Deleted photo '{row[1]}'")
     return {"deleted": True, "id": photo_id}

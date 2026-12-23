@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Schema-per-tenant resolution, context management, and tenant provisioning."""
-import os
+import logging
 import re
 from collections.abc import Callable
 
@@ -24,7 +24,7 @@ from pydantic import BaseModel, Field
 
 from .audit import record_audit
 from .db import pool, raw_connection
-from .env import constant_time_equal, is_managed_hosting, read_env_or_file
+from .env import constant_time_equal, is_managed_hosting, read_env_or_file, settings as env_settings
 # The three from tenant_state are used here and by other modules through this one.
 from .tenant_state import (
     get_current_tenant_schema,  # noqa: F401
@@ -33,6 +33,8 @@ from .tenant_state import (
 )
 from .locks import AdvisoryLock
 from psycopg.errors import UniqueViolation
+
+logger = logging.getLogger(__name__)
 
 _SLUG_RE = re.compile(r"^[a-z][a-z0-9_]{1,39}$")
 _CUSTOM_DOMAIN_RE = re.compile(
@@ -58,12 +60,12 @@ CREATE UNIQUE INDEX IF NOT EXISTS platform_tenants_domain_idx
 
 
 def is_multi_tenant() -> bool:
-    return os.environ.get("MULTI_TENANT", "false").strip().lower() == "true"
+    return env_settings.multi_tenant
 
 
 def resolve_tenant_base_url() -> str:
     """Resolve the public base URL for the active tenant, falling back to APP_BASE_URL in single-tenant mode."""
-    app_base = (os.environ.get("APP_BASE_URL") or "").strip().rstrip("/")
+    app_base = env_settings.app_base_url.strip().rstrip("/")
     if not is_multi_tenant():
         return app_base
     slug = (get_current_tenant_slug() or "default").strip().lower()
@@ -79,8 +81,8 @@ def resolve_tenant_base_url() -> str:
         if row and (row[0] or "").strip():
             return f"{scheme}://{row[0].strip().lower()}"
     except Exception:
-        pass
-    base_domain = os.environ.get("TENANT_BASE_DOMAIN", "").strip().lower().lstrip(".")
+        logger.warning("Could not read the city's custom domain", exc_info=True)
+    base_domain = env_settings.tenant_base_domain.strip().lower().lstrip(".")
     if base_domain:
         return f"{scheme}://{slug.replace('_', '-')}.{base_domain}"
     return ""
@@ -205,7 +207,7 @@ def resolve_tenant_for_request(raw_host: str, header_slug: str = "") -> tuple[st
     if not is_multi_tenant():
         return ("default", "public")
 
-    if header_slug and os.environ.get("ALLOW_TENANT_HEADER", "false").strip().lower() == "true":
+    if header_slug and env_settings.allow_tenant_header:
         clean_hdr = header_slug.strip().lower().replace("-", "_")
         if clean_hdr == "default":
             return ("default", "public")
@@ -233,7 +235,7 @@ def resolve_tenant_for_request(raw_host: str, header_slug: str = "") -> tuple[st
         if row:
             return (row[0], row[1])
 
-        base_domain = os.environ.get("TENANT_BASE_DOMAIN", "").strip().lower().lstrip(".")
+        base_domain = env_settings.tenant_base_domain.strip().lower().lstrip(".")
         if base_domain and host.endswith(f".{base_domain}"):
             sub = host[: -(len(base_domain) + 1)].replace("-", "_")
             if _SLUG_RE.match(sub):

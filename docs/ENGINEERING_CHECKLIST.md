@@ -167,14 +167,14 @@ Do this before the large refactors, so that finished work stays finished.
 
 ### Errors, settings and background work
 
-- [ ] Review the 232 `except Exception` blocks. Catch the specific error or log it. Start with the 37 places that hide the error completely (`ruff --select S110,S112`), then turn those two rules back on.
-- [ ] Read settings in one place. 69 different environment variables are read in 38 files. Use one typed settings object that checks values at startup and fails with a clear message.
-- [ ] Generate the environment variable list in `docs/SELF_HOSTING.md` from that object, or test that the two match.
+- [x] Review the 232 `except Exception` blocks. Catch the specific error or log it. Start with the 37 places that hide the error completely (`ruff --select S110,S112`), then turn those two rules back on. Every broad catch now re-raises or logs, or was narrowed.
+- [x] Read settings in one place. 69 different environment variables are read in 38 files. Use one typed settings object that checks values at startup and fails with a clear message. Done in `app/env.py`.
+- [x] Generate the environment variable list in `docs/SELF_HOSTING.md` from that object, or test that the two match. Tested by `tests/rules/test_settings.py`.
 - [x] Define the module list once. The default list (`registry.py:99`) is written by hand, and the preset text says "All 10 municipal modules" when there are 13.
 - [ ] Move scheduled jobs and slow work out of the web process into a worker. Daily jobs, publishing, email, webhooks and PDF work share one process with page requests. **[Check]** the load first; the job table from Phase 1 is the foundation.
-- [ ] Move the four middleware functions out of `main.py` into their own modules, with tests.
-- [ ] Set time limits and a retry policy for outside services in one HTTP client. Several modules call `urlopen` directly.
-- [ ] Record basic numbers: request time, failed jobs, waiting messages and database pool use. Only logs and error alerts exist now.
+- [x] Move the four middleware functions out of `main.py` into their own modules, with tests. Now in `app/middleware/`.
+- [x] Set time limits and a retry policy for outside services in one HTTP client. Several modules call `urlopen` directly. Done in `app/http_client.py`; mail (SMTP) and object storage keep their own clients.
+- [x] Record basic numbers: request time, failed jobs, waiting messages and database pool use. Only logs and error alerts exist now. `app/metrics.py` logs them every five minutes.
 
 ## Phase 5: Frontend structure
 

@@ -74,7 +74,7 @@ def verify_password(password: str, stored: str) -> bool:
             "sha256", password.encode(), base64.b64decode(salt_b64), int(iters)
         )
         return hmac.compare_digest(dk, base64.b64decode(hash_b64))
-    except Exception:
+    except (AttributeError, TypeError, ValueError, OverflowError):
         return False
 
 
