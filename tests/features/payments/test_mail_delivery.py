@@ -37,7 +37,7 @@ def mail_on(admin_client):
 @pytest.fixture()
 def letters(mail_on, monkeypatch):
     """Reference numbers of the letters handed to the print service."""
-    from app.utilities import mailing as utility_mailing
+    from app.modules.utilities import mailing as utility_mailing
 
     handed_over = []
 
@@ -80,7 +80,7 @@ def test_a_large_batch_is_mailed_in_parts(admin_client, letters):
 
 @pytest.mark.parametrize(("status", "job"), [("sending", ""), ("mailed", ""), ("in_transit", ""), ("delivered", ""), ("returned", "ltr_9")])
 def test_a_statement_someone_else_just_mailed_is_not_mailed_again(admin_client, letters, monkeypatch, status, job):
-    from app.utilities import mailing as utility_mailing
+    from app.modules.utilities import mailing as utility_mailing
 
     batch = import_batch(admin_client)
     find_address = utility_mailing._resolve_bill_mailing_address
@@ -96,7 +96,7 @@ def test_a_statement_someone_else_just_mailed_is_not_mailed_again(admin_client, 
 
 
 def test_a_statement_is_marked_before_it_is_handed_over(admin_client, mail_on, monkeypatch):
-    from app.utilities import mailing as utility_mailing
+    from app.modules.utilities import mailing as utility_mailing
 
     batch = import_batch(admin_client)
     seen = []
@@ -161,7 +161,7 @@ def test_reports_are_refused_while_mailing_is_off(mail_on, anon_client):
 
 
 def test_the_servers_own_secret_is_not_shared_between_cities(mail_on, anon_client, monkeypatch):
-    from app.utilities import mailing as utility_mailing
+    from app.modules.utilities import mailing as utility_mailing
 
     configure(webhook_secret="")
     monkeypatch.setenv("PRINT_MAIL_WEBHOOK_SECRET", "server-secret")

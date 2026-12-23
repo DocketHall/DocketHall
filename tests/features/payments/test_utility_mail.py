@@ -53,7 +53,7 @@ def test_mail_webhook_rate_limit_body_cap_and_uniform_error(anon_client, monkeyp
     assert r_big.status_code == 413
 
     # 3. Unconfigured secret and wrong secret return identical 401 responses (no config probing)
-    monkeypatch.setattr("app.utilities.mailing._load_print_mail_runtime", lambda _conn: (True, "lob", "", {}))
+    monkeypatch.setattr("app.modules.utilities.mailing._load_print_mail_runtime", lambda _conn: (True, "lob", "", {}))
     monkeypatch.delenv("PRINT_MAIL_WEBHOOK_SECRET", raising=False)
     r_unconf = anon_client.post(
         "/api/utilities/mail-webhook",
@@ -74,7 +74,7 @@ def test_mail_webhook_rate_limit_body_cap_and_uniform_error(anon_client, monkeyp
 
 class UtilityMailTests(unittest.TestCase):
     def test_custom_webhook_requires_hmac_by_default_and_supports_opt_in_static(self):
-        from app.utilities import mailing as utility_mailing
+        from app.modules.utilities import mailing as utility_mailing
         from fastapi import HTTPException
 
         secret = "test-mail-secret-123"
@@ -130,7 +130,7 @@ class UtilityMailTests(unittest.TestCase):
             self.assertTrue(res_ok["ok"])
 
     def test_resolve_bill_mailing_address_skips_in_flight_or_mailed_status(self):
-        from app.utilities import mailing as utility_mailing
+        from app.modules.utilities import mailing as utility_mailing
 
         conn = MagicMock()
         for st in ("sending", "mailed", "in_transit", "delivered"):
@@ -139,7 +139,7 @@ class UtilityMailTests(unittest.TestCase):
             self.assertEqual(reason, "already_mailed")
 
     def test_mail_utility_batch_releases_conn_before_http_send(self):
-        from app.utilities import mailing as utility_mailing
+        from app.modules.utilities import mailing as utility_mailing
 
         state = {"in_conn": False}
         fake_conn = MagicMock()

@@ -31,8 +31,10 @@ from ..db import pool
 from ..money import format_cents, read_cents
 from ..registry import is_feature_enabled
 from ..rows import Conn
-from ..utility_balances import carry_charge_forward, lock_utility_accounts, open_utility_cents
-from .bill_queries import bill_by_reference, insert_numbered_bill, upsert_open_bill, utility_accounts_billed
+from .account_balances import carry_charge_forward, lock_utility_accounts
+from .bill_queries import (
+    bill_by_reference, insert_numbered_bill, open_utility_cents, upsert_open_bill, utility_accounts_billed,
+)
 from .bills import _TERMINAL_BILL_STATUSES, lookup_hint, pay_link, require_bill_type_permission, validate_bill_amount
 from .schema import normalize_date
 

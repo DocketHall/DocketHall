@@ -46,7 +46,7 @@ def test_the_assistant(failing_provider, admin_client):
 
 
 def test_the_print_service(admin_client, monkeypatch):
-    from app.utilities import mailing as utility_mailing
+    from app.modules.utilities import mailing as utility_mailing
 
     def fail(*_args):
         raise RuntimeError(SECRET)

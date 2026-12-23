@@ -67,7 +67,7 @@ def test_utility_account_bill_generation_and_pdf(admin_client):
 
 def test_utility_print_mail_api_batch_and_webhook(admin_client, anon_client, monkeypatch):
     """Configure Print & Mail -> import utility batch -> preview -> mail -> webhook delivery update."""
-    from app.utilities import mailing as utility_mailing
+    from app.modules.utilities import mailing as utility_mailing
 
     # 1. Configure Print & Mail integration
     pm_res = admin_client.put(

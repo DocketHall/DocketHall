@@ -14,10 +14,9 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Utility account locks and balances, used by both utility billing and payments."""
-from collections.abc import Iterable
 from decimal import Decimal
 
-from .rows import Conn
+from ...rows import Conn
 
 
 def lock_utility_accounts(conn: Conn, account_numbers=(), *, bill_id: int | None = None) -> None:
@@ -39,17 +38,6 @@ def lock_utility_accounts(conn: Conn, account_numbers=(), *, bill_id: int | None
             "SELECT id FROM utility_accounts WHERE UPPER(account_number) = ANY(%s) ORDER BY id FOR UPDATE",
             (sorted(numbers),),
         )
-
-
-def open_utility_cents(conn: Conn, account_numbers: Iterable[str]) -> dict[str, int]:
-    """What is still owed on the open utility bills of these accounts, by account number in capitals."""
-    rows = conn.execute(
-        "SELECT UPPER(account_number) AS number, SUM(GREATEST(0, amount_due_cents - COALESCE(amount_paid_cents, 0)))::bigint AS cents "
-        "FROM municipal_bills WHERE bill_type = 'utility' AND payment_status IN ('unpaid', 'partial') "
-        "AND UPPER(account_number) = ANY(%s) GROUP BY UPPER(account_number)",
-        (sorted(account_numbers),),
-    ).fetchall()
-    return {r["number"]: r["cents"] for r in rows}
 
 
 def carry_charge_forward(conn: Conn, account_number: str, amount: Decimal) -> None:

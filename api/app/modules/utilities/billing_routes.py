@@ -24,8 +24,8 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import Response
 
-from ..audit import record_audit
-from ..auth.config import require_not_demo_mode
+from ...audit import record_audit
+from ...auth.config import require_not_demo_mode
 from . import billing
 from .common import require_utilities_staff
 from .models import GenerateBillIn

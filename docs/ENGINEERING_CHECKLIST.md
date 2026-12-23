@@ -129,7 +129,7 @@ Do this before the large refactors, so that finished work stays finished.
 Move each feature a city can turn off into `api/app/modules/<name>/`, as `modules/spots/` and `modules/gallery/` are. The goal is that deleting the folder leaves an app that still starts. `test_module_folders_stand_alone` then keeps it so. Do them in this order, one pull request each:
 
 - [x] Photo Gallery. Nothing imported it.
-- [ ] Utilities. Nothing imports it, but it uses `payments/`, which stays shared. `utility_balances.py` reads its accounts.
+- [x] Utilities. `payments/` stays shared. It changed account balances itself; now it asks the module through `CivicModule.billed_accounts`.
 - [ ] Give each module its own assistant tools. `ai_assistant/*_tools.py` imports every feature below, so none of them can move first. Move each file's work into the module, and leave the shared helpers.
 - [ ] Give each module its own jobs. `background.py` imports agendas, blog, notices and permits; use `daily_jobs` and `minute_jobs`.
 - [ ] Public Records. `sla.py` reads its requests.

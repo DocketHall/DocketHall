@@ -26,7 +26,7 @@ from decimal import Decimal
 from unittest.mock import MagicMock, patch
 
 from app import payments
-from app.utilities import rates as utility_rates
+from app.modules.utilities import rates as utility_rates
 from app.db import pool
 from app.payments import late_fees
 from app.payments import schema as payments_schema
@@ -34,7 +34,7 @@ from fastapi import HTTPException
 
 from tests.support.paths import REPO
 from app.payments.bills import _BILL_COLS
-from app.utilities.common import _SETTINGS_COLS
+from app.modules.utilities.common import _SETTINGS_COLS
 from tests.support.rows import row
 
 
@@ -207,7 +207,7 @@ class LateFeesTests(unittest.TestCase):
     def test_apply_late_fees_impl_rejects_none_and_utility_endpoint_scopes_to_utility(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app.utilities import billing as utility_billing
+        from app.modules.utilities import billing as utility_billing
         from app.payments import late_fees
 
         class _BoomConn(_FakeConnBase):
@@ -286,7 +286,7 @@ class LateFeesTests(unittest.TestCase):
 
     def test_apply_utility_late_fees_saves_email_with_the_fees(self):
         from app import mail
-        from app.utilities import billing as utility_billing
+        from app.modules.utilities import billing as utility_billing
 
         state = {"in_conn": False}
         fake_conn = MagicMock()
@@ -341,9 +341,9 @@ class LateFeesTests(unittest.TestCase):
             self.assertEqual(ctx.exception.status_code, 400)
 
     def test_decimal_helper_rejects_non_finite_and_models_validate_lists(self):
-        from app.utilities.billing import GenerateBillIn
-        from app.utilities.rates import UtilitySettingsIn
-        from app.utilities.common import to_decimal
+        from app.modules.utilities.billing import GenerateBillIn
+        from app.modules.utilities.rates import UtilitySettingsIn
+        from app.modules.utilities.common import to_decimal
 
         self.assertEqual(to_decimal("NaN"), Decimal("0"))
         self.assertEqual(to_decimal("sNaN"), Decimal("0"))

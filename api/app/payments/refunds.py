@@ -25,7 +25,7 @@ from ..audit import record_audit
 from ..auth.roles import has_permission
 from ..db import pool
 from ..money import parse_fee_cents
-from ..utility_balances import lock_utility_accounts, sync_utility_account_balance
+from .account_balances import lock_utility_accounts, sync_utility_account_balance
 from .bills import _BILL_COLS, bill_types_allowed_for, open_status, require_bill_type_permission, require_billing_staff, row_to_bill, validate_bill_amount, apply_bill_payment
 from ..stripe_api import load_stripe_row
 from .models import BillOut, OkOut, UnappliedPaymentOut

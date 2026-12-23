@@ -47,7 +47,7 @@ from .module_parts import (
     StoredFiles,
 )
 from .notification_items import Bell
-from .payable import PayableKind
+from .payable import BilledAccounts, PayableKind
 from .rows import Conn
 from .site_settings.queries import hidden_home_cards, hide_card_with
 
@@ -110,6 +110,8 @@ class CivicModule:
     backup_tables: list[tuple[str, list[str], set[str], bool]] = field(default_factory=list)
     stored_pdfs: list[StoredPdfKind] = field(default_factory=list)
     payables: list[PayableKind] = field(default_factory=list)
+    # The accounts that one type of bill belongs to, when it keeps their balances.
+    billed_accounts: BilledAccounts | None = None
     # The permit types that residents can only get by buying something from this module.
     sold_permit_types: Callable[[Conn], set[int]] | None = None
     # The permits it has sold, which are bought again and not renewed.
@@ -311,6 +313,12 @@ def find_stored_pdf_kind(source_type: str) -> tuple[str, StoredPdfKind] | None:
 def find_payable_kind(item_type: str) -> PayableKind | None:
     """The rules for paying for a kind of item, whether or not its module is on: money may arrive after it is off."""
     return next((kind for mod in _REGISTERED.values() for kind in mod.payables if kind.item_type == item_type), None)
+
+
+def find_billed_accounts(bill_type: str) -> BilledAccounts | None:
+    """Who keeps the accounts that bills of this type belong to, whether or not the module is on."""
+    kept = (mod.billed_accounts for mod in _REGISTERED.values())
+    return next((accounts for accounts in kept if accounts and accounts.bill_type == bill_type), None)
 
 
 def permit_types_sold_by_modules(conn: Conn) -> set[int]:

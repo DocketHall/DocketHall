@@ -23,6 +23,7 @@ from __future__ import annotations
 import hmac
 from collections.abc import Callable
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import NamedTuple
 
 from fastapi import Request
@@ -68,6 +69,23 @@ class PayableKind:
     # (conn, item ID, reference number and second detail given, user or None, request). Refuses a payer who has not
     # shown enough to see the amount, which the checkout page displays. None when the reference number is enough.
     check_payer: Callable[[Conn, int, str, str, dict | None, Request], None] | None = None
+
+
+@dataclass(frozen=True)
+class BilledAccounts:
+    """Accounts that bills of one type belong to, kept by the module that supplies this (``CivicModule.billed_accounts``).
+
+    Payments calls these in its own transaction, whether or not the module is on: money may arrive after it is off.
+    """
+
+    bill_type: str
+    # (conn, account numbers, bill_id=ID or None). Locks these accounts and the bill's. Always called before any of
+    # their bills are locked, so that two requests cannot each hold what the other needs.
+    lock: Callable[..., None]
+    # (conn, account number, amount). Adds a new bill to the account's balance.
+    carry_forward: Callable[[Conn, str, Decimal], None]
+    # (conn, account number). Works out the balance again from the open bills, and returns it.
+    sync: Callable[[Conn, str], float | None]
 
 
 def is_verified_owner(user: dict | None, record_email: str | None) -> bool:

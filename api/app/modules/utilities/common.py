@@ -19,10 +19,10 @@ from decimal import Decimal
 
 from fastapi import Depends
 
-from ..auth.sessions import require_permission
-from ..db import pool
-from ..locks import AdvisoryLock
-from .. import migrations
+from ...auth.sessions import require_permission
+from ...db import pool
+from ...locks import AdvisoryLock
+from ... import migrations
 
 
 SCHEMA = """

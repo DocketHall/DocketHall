@@ -23,7 +23,7 @@ from fastapi import HTTPException, Request
 from ..payable import UNDERPAID, Charge, PayableItem, PayableKind, is_verified_owner
 from ..registry import is_module_enabled, is_public_card_enabled
 from ..rows import Conn, Row
-from ..utility_balances import lock_utility_accounts, sync_utility_account_balance
+from .account_balances import lock_utility_accounts, sync_utility_account_balance
 from .bill_queries import BILL_TYPE_MODULES
 from .bills import bill_types_allowed_for, load_verified_public_bill
 

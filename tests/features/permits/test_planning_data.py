@@ -112,7 +112,7 @@ class PlanningDataTests(unittest.TestCase):
         from app.permits.fee_routes import FeeCalculateIn
         from app.permits.models import FeeEntryIn, ParcelIn
         from app.permits.reports import LedgerConfigIn
-        from app.utilities.rates import UtilitySettingsIn
+        from app.modules.utilities.rates import UtilitySettingsIn
 
         for bad in (float("nan"), float("inf"), float("-inf")):
             with self.assertRaises(ValidationError):

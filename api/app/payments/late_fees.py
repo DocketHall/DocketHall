@@ -31,7 +31,7 @@ from ..civic_time import city_today
 from ..db import pool
 from ..money import format_cents, parse_fee_cents, read_cents
 from ..registry import is_feature_enabled, is_module_enabled
-from ..utility_balances import lock_utility_accounts, sync_utility_account_balance
+from .account_balances import lock_utility_accounts, sync_utility_account_balance
 from .bills import BillType, _BILL_COLS, bill_types_allowed_for, pay_link, require_bill_type_permission, require_billing_staff, validate_bill_amount
 from .models import BillingAutomationOut, LateFeesOut
 from ..rows import Conn

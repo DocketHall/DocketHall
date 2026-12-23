@@ -23,6 +23,7 @@ import unittest
 import uuid
 from unittest.mock import MagicMock, patch
 
+from app import registry
 from app.db import pool
 from app.payments import bills as bills_mod
 
@@ -90,6 +91,18 @@ def test_moving_a_bill_to_another_account_updates_both_balances(admin_client):
     bill = _create_bill(admin_client, bill_type="utility", account_number=first)
     admin_client.patch(f"/api/payments/bills/{bill['id']}", json={"account_number": second})
     assert (_balance(first), _balance(second)) == (0.0, 100.0)
+
+
+def test_a_bill_can_be_paid_without_the_module_that_keeps_its_account(admin_client, monkeypatch):
+    number = f"GONE-{_uid()}"
+    _create_account(admin_client, number)
+    bill = _create_bill(admin_client, bill_type="utility", account_number=number)
+    before = _balance(number)
+    monkeypatch.delitem(registry._REGISTERED, "utilities")
+    with pool.connection() as conn, conn.transaction():
+        paid = bills_mod.apply_bill_payment(conn, bill["id"], 10000, "check", "", "admin")
+    assert paid["payment_status"] == "paid"
+    assert _balance(number) == before == 100.0  # payments leaves the module's table alone
 
 
 def test_concurrent_payments_on_one_account_leave_the_right_balance(admin_client):
@@ -317,7 +330,7 @@ class UtilityAccountsTests(unittest.TestCase):
     def test_utilities_behavioral_guards(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app.utilities import accounts as utility_accounts, mailing as utility_mailing
+        from app.modules.utilities import accounts as utility_accounts, mailing as utility_mailing
         from fastapi import HTTPException
 
         # 1) apply_for_utility_account blocks non-staff when utilities public card is disabled

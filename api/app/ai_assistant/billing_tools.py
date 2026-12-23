@@ -18,10 +18,8 @@ from __future__ import annotations
 
 import math
 import secrets
-from decimal import Decimal
 from fastapi import HTTPException
 
-from ..utility_balances import carry_charge_forward
 from ..civic_time import city_today
 from ..untrusted_text import wrap_untrusted
 from ..tool_call import ToolCall, ToolHandler, ToolResult
@@ -32,47 +30,6 @@ from ..payments.bill_queries import BILL_TYPE_MODULES
 from ..payments.bill_queries import insert_numbered_bill
 from ..payments.bills import BillIn, apply_bill_payment, bill_ledger_route, validate_optional_iso_date
 from .tool_helpers import require_screen_limits
-
-
-def _create_utility_bill(call: ToolCall) -> ToolResult:
-    conn, name, args, username = call.conn, call.name, call.args, call.username
-    acct = str(args.get("account_number") or "").strip()
-    pname = str(args.get("payer_name") or "").strip()
-    addr = str(args.get("service_address") or "").strip()
-    raw_amt = str(args.get("amount_due") or "").strip().lstrip("$").replace(",", "")
-    try:
-        amt_val = float(raw_amt)
-    except (TypeError, ValueError):
-        return {"ok": False, "error": "amount_due must be a valid positive dollar amount"}, None
-    if not math.isfinite(amt_val) or amt_val <= 0.0 or amt_val > 1_000_000.0:
-        return {"ok": False, "error": "amount_due must be a finite value between $0.01 and $1,000,000"}, None
-    amt = f"{amt_val:.2f}"
-    try:
-        due = validate_optional_iso_date(str(args.get("due_date") or ""))
-    except HTTPException as exc:
-        return {"ok": False, "error": str(exc.detail)}, None
-    desc = str(args.get("description") or "Quarterly Utility Bill").strip()
-    require_screen_limits(BillIn, account_number=acct, payer_name=pname, service_address=addr, description=desc)
-    year = city_today(conn).year
-    row = insert_numbered_bill(conn, {
-        "reference_number": f"UTL-{year}-{secrets.token_hex(6).upper()}",
-        "bill_type": "utility",
-        "account_number": acct,
-        "payer_name": pname,
-        "service_address": addr,
-        "description": desc,
-        "amount_due_cents": read_cents(amt),
-        "due_date": due,
-        "created_by": username,
-    }, lambda bill_id: f"UTL-{year}-{bill_id:04d}-{secrets.token_hex(4).upper()}")
-    bid, ref = row["id"], row["reference_number"]
-    if acct:
-        # As for a bill entered by staff: the next statement must carry this charge forward.
-        carry_charge_forward(conn, acct, Decimal(amt))
-    return (
-        {"ok": True, "bill_id": bid, "reference_number": ref, "payer_name": pname, "amount_due": amt},
-        {"tool": name, "summary": f"Created utility bill {ref} (${amt}) for {pname}", "route": "/app/utilities-manage"},
-    )
 
 
 def _create_citation(call: ToolCall) -> ToolResult:
@@ -108,30 +65,6 @@ def _create_citation(call: ToolCall) -> ToolResult:
     return (
         {"ok": True, "citation_id": cid, "reference_number": ref, "payer_name": pname, "amount_due": amt},
         {"tool": name, "summary": f"Issued citation {ref} (${amt}) to {pname}", "route": "/app/citations-manage"},
-    )
-
-
-def _list_utility_bills(call: ToolCall) -> ToolResult:
-    conn, args = call.conn, call.args
-    q = str(args.get("query") or "").strip()
-    st_f = str(args.get("payment_status") or "").strip().lower()
-    like = f"%{q}%"
-    rows = conn.execute(
-        "SELECT reference_number, account_number, payer_name, service_address, amount_due_cents, due_date, payment_status "
-        "FROM municipal_bills WHERE bill_type = 'utility' "
-        "AND (%s = '' OR reference_number ILIKE %s OR account_number ILIKE %s OR payer_name ILIKE %s OR service_address ILIKE %s) "
-        "AND (%s = '' OR LOWER(payment_status) = %s) ORDER BY id DESC LIMIT 20",
-        (q, like, like, like, like, st_f, st_f),
-    ).fetchall()
-    return (
-        {
-            "ok": True,
-            "utility_bills": [
-                {"reference_number": r["reference_number"], "account_number": r["account_number"], "payer_name": wrap_untrusted(r["payer_name"]), "service_address": wrap_untrusted(r["service_address"]), "amount_due": format_cents(r["amount_due_cents"]), "due_date": r["due_date"], "payment_status": r["payment_status"]}
-                for r in rows
-            ],
-        },
-        None,
     )
 
 
@@ -221,9 +154,7 @@ def _record_bill_payment(call: ToolCall) -> ToolResult:
 
 
 TOOLS: dict[str, ToolHandler] = {
-    "create_utility_bill": _create_utility_bill,
     "create_citation": _create_citation,
-    "list_utility_bills": _list_utility_bills,
     "list_citations": _list_citations,
     "record_bill_payment": _record_bill_payment,
 }
