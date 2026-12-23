@@ -34,6 +34,7 @@ AI_ASSISTANT_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
 
 MODULE = CivicModule(
     id="ai_assistant",
+    position=120,
     name="Ask City Hall (AI)",
     description="Floating Gemini-powered chat assistant that answers questions from city documents and executes administrative actions across DocketHall.",
     routers=[],

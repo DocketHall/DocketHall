@@ -44,9 +44,16 @@ Each city has its own PostgreSQL schema. The default city uses `public`; others 
 
 ## Modules
 
-A module is a feature a city can turn off. `api/app/modules/<name>_module.py` defines each one as a `CivicModule` (`registry.py`): its routers, table setup, permissions, feature switches, menu entries, backup tables and the kinds of PDF it stores (`StoredPdfKind`: who may see one and when it is locked, for the accessibility tools), and the kinds of thing residents pay for online (`PayableKind`: who may pay, what is owed and how a payment is credited). `modules/__init__.py` registers them.
+A module is a feature a city can turn off. Each is a `CivicModule` (`registry.py`), which lists what the feature adds to the shared parts of the app: its routers, table setup, permissions, feature switches, menu entries, backup tables, the kinds of PDF it stores (`StoredPdfKind`: who may see one and when it is locked, for the accessibility tools) and the kinds of thing residents pay for online (`PayableKind`: who may pay, what is owed and how a payment is credited).
 
-In the web app, `web/src/core/registry.js` loads `web/src/modules/<name>/index.jsx` for each enabled module. That file lists the module's routes and the permission each needs. `core/` imports a feature only through the `registry*.js` files; ESLint enforces it.
+`modules/__init__.py` finds them by looking in `api/app/modules/`, so nothing else lists them:
+
+- `modules/<name>/` is a module with everything it needs on the server in its own folder. Its `__init__.py` has `MODULE`. Use this for a new one. It may import features and shared code, but nothing outside the folder may import from it.
+- `modules/<name>_module.py` describes a feature whose code is elsewhere under `api/app/`.
+
+In the web app, `web/src/core/registry.js` finds `web/src/modules/<name>/index.jsx` the same way and loads it when the server lists that module. The file has the module's routes and the permission each needs. `core/` imports a feature only through the `registry*.js` files; ESLint enforces it.
+
+Shared code asks every module for what it supplies and does not name one. `tests/rules/module_names.txt` lists where it still does; the list only gets shorter. `tests/fixtures/modules/garden_plots/` is a small made-up module that the tests add and use without a change to shared code.
 
 Code every city needs, such as sign-in, users, payments and backups, is not a module. It is included directly in `main.py`.
 
@@ -113,7 +120,7 @@ To send a message, add it to the outbox on the same connection as the change tha
 | You are adding | Put it in |
 | --- | --- |
 | A route for an existing feature | That feature's package or file in `api/app/`; its router is already registered |
-| A new optional feature | A package in `api/app/`, a `*_module.py` in `api/app/modules/`, and `web/src/modules/<name>/` with an entry in `core/registry.js` |
+| A new optional feature | `api/app/modules/<name>/` and `web/src/modules/<name>/`; see [Modules](#modules) |
 | A staff screen | `web/src/modules/<name>/`, listed in its `index.jsx` |
 | A public page | `web/src/public/`, reached from `home.jsx` |
 | A shared component or helper | `web/src/core/`, which should not import features |

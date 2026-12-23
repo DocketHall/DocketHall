@@ -20,6 +20,7 @@ CITATIONS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = []
 
 MODULE = CivicModule(
     id="citations",
+    position=110,
     name="Municipal Citations",
     description="Parking and municipal code citations, online payment, PDF notices, and hearing/contest requests.",
     routers=[],

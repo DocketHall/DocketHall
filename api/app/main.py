@@ -162,9 +162,15 @@ app.include_router(search.router)
 app.include_router(updates.router)
 app.include_router(ai_assistant.router)
 
-for mod in registry.get_all_registered_modules():
+
+def include_module(mod: registry.CivicModule) -> None:
+    """Add a module's routes. They answer 404 while the city has it switched off."""
     for r in mod.routers:
         app.include_router(r, dependencies=[Depends(registry.require_module_enabled(mod.id))])
+
+
+for mod in registry.get_all_registered_modules():
+    include_module(mod)
 
 
 @app.get("/api/health", response_model=HealthOut, response_model_exclude_unset=True)

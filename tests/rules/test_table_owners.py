@@ -45,7 +45,10 @@ HELPERS = {"insert_row", "insert_row_if_new", "upsert_row", "update_row"}
 
 
 def _feature(path):
-    name = path.relative_to(APP).parts[0].removesuffix(".py")
+    parts = path.relative_to(APP).parts
+    if parts[0] == "modules" and len(parts) > 2:  # a module with a folder of its own
+        return f"modules/{parts[1]}"
+    name = parts[0].removesuffix(".py")
     return PART_OF.get(name, name)
 
 

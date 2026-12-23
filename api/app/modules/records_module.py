@@ -53,6 +53,7 @@ RECORDS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
 
 MODULE = CivicModule(
     id="records",
+    position=50,
     name="Public Documents & Contracts",
     description="Searchable archive of contracts, resolutions, easements, and insurance certificates with expiration tracking.",
     routers=[records.router],

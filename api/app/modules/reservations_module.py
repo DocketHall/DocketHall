@@ -108,6 +108,7 @@ RESERVATIONS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
 
 MODULE = CivicModule(
     id="reservations",
+    position=80,
     name="Reservations & Rentals",
     description="Residents reserve what the city rents: halls, pavilions, numbered spots and recreation programs.",
     routers=[calendar_routes.rentals_router, spot_routes.router],

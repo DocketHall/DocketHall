@@ -16,38 +16,29 @@
  */
 
 /**
- * Frontend pluggable module registry.
- * Each module registers:
+ * The staff pages of each feature a city can turn off, found by looking in src/modules.
+ *
+ * A folder is loaded when the server lists a module with the folder's name. Its index.jsx exports:
  *   - id: string (matches backend CivicModule.id)
- *   - routes: Array<{ match: (hash) => object | null, component: React.LazyExoticComponent }>
+ *   - routes: Array<{ match: (hash) => object | null, permission?: string, component: React.LazyExoticComponent }>
  *   - prefNavItems: Array<{ section: string, label: string, permission?: string }>
  */
-const MODULE_LOADERS = {
-  agendas: () => import('../modules/agendas/index.jsx'),
-  permits: () => import('../modules/permits/index.jsx'),
-  licensing: () => import('../modules/licensing/index.jsx'),
-  codification: () => import('../modules/codification/index.jsx'),
-  records: () => import('../modules/records/index.jsx'),
-  complaints: () => import('../modules/complaints/index.jsx'),
-  calendar: () => import('../modules/calendar/index.jsx'),
-  communications: () => import('../modules/communications/index.jsx'),
-  utilities: () => import('../modules/utilities/index.jsx'),
-  citations: () => import('../modules/citations/index.jsx'),
-  gallery: () => import('../modules/gallery/index.jsx'),
-};
+const FOLDERS = import.meta.glob('../modules/*/index.jsx');
+const MODULE_LOADERS = Object.fromEntries(
+  Object.entries(FOLDERS).map(([path, load]) => [path.split('/').at(-2), load]),
+);
 
-export async function loadEnabledFrontendModules(enabledModuleIds) {
+/** @param {Record<string, () => Promise<any>>} [loaders] The folders to look in; tests pass their own. */
+export async function loadEnabledFrontendModules(enabledModuleIds, loaders = MODULE_LOADERS) {
   const loaded = {};
-  // Reservations are managed on the calendar's staff pages.
-  const ids = enabledModuleIds.includes('reservations') && !enabledModuleIds.includes('calendar')
-    ? [...enabledModuleIds, 'calendar']
-    : enabledModuleIds;
   await Promise.all(
-    ids
-      .filter(id => typeof MODULE_LOADERS[id] === 'function')
+    enabledModuleIds
+      .filter((id) => Object.hasOwn(loaders, id))
       .map(async (id) => {
-        const mod = await MODULE_LOADERS[id]();
-        loaded[id] = mod.default || mod;
+        const mod = await loaders[id]();
+        const found = mod.default || mod;
+        // Two modules may share one set of pages, which is then added once.
+        loaded[found.id] = found;
       }),
   );
   return loaded;

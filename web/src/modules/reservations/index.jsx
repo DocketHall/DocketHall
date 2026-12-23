@@ -15,24 +15,5 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { lazy } from 'react';
-
-const DirectoryManagePage = lazy(() => import('./DirectoryManagePage.jsx'));
-
-const directoryModule = {
-  id: 'directory',
-  prefNavItems: [],
-  routes: [
-    {
-      match: (hash) => {
-        if (hash === 'directory-manage') return {};
-        const m = hash.match(/^directory-manage\/([^/?#]+)$/);
-        return m ? { initialTab: m[1] } : null;
-      },
-      permission: 'directory.manage',
-      component: DirectoryManagePage,
-    },
-  ],
-};
-
-export default directoryModule;
+// The calendar's staff pages also manage reservations.
+export { default } from '../calendar/index.jsx';

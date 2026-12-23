@@ -67,9 +67,16 @@ class StoredPdfKind:
 
 @dataclass
 class CivicModule:
+    """One feature a city can turn off, and everything it adds to the shared parts of the app.
+
+    Shared code asks for these lists and never names a module.
+    """
+
     id: str
     name: str
     description: str
+    # The order of the menus and the Modules screen, lowest first.
+    position: int = 1000
     routers: list[APIRouter] = field(default_factory=list)
     bootstrap: Callable[[], None] = lambda: None
     permissions: list[dict] = field(default_factory=list)

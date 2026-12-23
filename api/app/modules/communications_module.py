@@ -154,6 +154,7 @@ def _bootstrap_communications() -> None:
 
 MODULE = CivicModule(
     id="communications",
+    position=90,
     name="Website & Communications",
     description="Publish blog articles, news, bids & jobs, staff/board directory & FAQs, custom city pages, and online forms/polls.",
     routers=[notices.router, directory.router, pages.router, forms.router, blog.router],
