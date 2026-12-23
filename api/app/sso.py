@@ -11,7 +11,7 @@ import re
 import secrets
 import threading
 import time
-from typing import Literal
+from typing import Literal, NamedTuple
 from urllib.parse import urlencode
 import urllib.request
 
@@ -269,21 +269,15 @@ def _resolve_o365_tenant_guid(tenant_id: str) -> str:
     return m.group(1).lower()
 
 
-def _verify_rs256_id_token(id_token: str, cfg: dict, expected_nonce: str) -> dict:  # noqa: C901, PLR0912
-    parts = id_token.split(".")
-    if len(parts) != 3:
-        raise ValueError("Malformed id_token")
-    header = json.loads(_b64u_decode(parts[0]))
-    claims = json.loads(_b64u_decode(parts[1]))
-    sig = _b64u_decode(parts[2])
-
+def _verify_rs256_signature(parts: list[str], header: dict, sig: bytes, tenant_id: str) -> None:
+    """Raise unless one of the tenant's published keys signed the token."""
     if header.get("alg") != "RS256":
         raise ValueError("Unsupported JWT algorithm")
     kid = header.get("kid")
-    jwks = _fetch_o365_jwks(cfg["tenant_id"])
+    jwks = _fetch_o365_jwks(tenant_id)
     jwk = next((k for k in jwks.get("keys", []) if k.get("kid") == kid), None)
     if not jwk:
-        jwks = _fetch_o365_jwks(cfg["tenant_id"], force_refresh=True)
+        jwks = _fetch_o365_jwks(tenant_id, force_refresh=True)
         jwk = next((k for k in jwks.get("keys", []) if k.get("kid") == kid), None)
     if not jwk or "n" not in jwk or "e" not in jwk:
         raise ValueError("Signing key not found in Microsoft JWKS")
@@ -294,6 +288,29 @@ def _verify_rs256_id_token(id_token: str, cfg: dict, expected_nonce: str) -> dic
     signing_input = f"{parts[0]}.{parts[1]}".encode("ascii")
     pub_key.verify(sig, signing_input, padding.PKCS1v15(), hashes.SHA256())
 
+
+def _check_token_tenant(configured: str, token_tid: str) -> None:
+    """Raise unless the token's tenant is one these settings accept."""
+    cfg_tid = configured.strip().lower()
+    if not _UUID_RE.match(token_tid):
+        raise ValueError("Invalid or missing tenant ID in id_token")
+    if cfg_tid not in ("common", "organizations", "consumers"):
+        expected_tid = cfg_tid if _UUID_RE.match(cfg_tid) else _resolve_o365_tenant_guid(cfg_tid)
+        if token_tid != expected_tid:
+            raise ValueError("Tenant mismatch in id_token")
+    elif cfg_tid == "organizations" and token_tid == _CONSUMERS_TENANT_ID:
+        raise ValueError("Personal consumer accounts are not allowed for organizations tenant")
+
+
+def _verify_rs256_id_token(id_token: str, cfg: dict, expected_nonce: str) -> dict:
+    parts = id_token.split(".")
+    if len(parts) != 3:
+        raise ValueError("Malformed id_token")
+    header = json.loads(_b64u_decode(parts[0]))
+    claims = json.loads(_b64u_decode(parts[1]))
+    sig = _b64u_decode(parts[2])
+    _verify_rs256_signature(parts, header, sig, cfg["tenant_id"])
+
     now = time.time()
     if claims.get("aud") != cfg["client_id"]:
         raise ValueError("Invalid token audience")
@@ -303,16 +320,8 @@ def _verify_rs256_id_token(id_token: str, cfg: dict, expected_nonce: str) -> dic
         raise ValueError("id_token not yet valid")
     if claims.get("nonce") != expected_nonce:
         raise ValueError("Invalid OIDC nonce")
-    cfg_tid = cfg["tenant_id"].strip().lower()
     token_tid = str(claims.get("tid") or "").strip().lower()
-    if not _UUID_RE.match(token_tid):
-        raise ValueError("Invalid or missing tenant ID in id_token")
-    if cfg_tid not in ("common", "organizations", "consumers"):
-        expected_tid = cfg_tid if _UUID_RE.match(cfg_tid) else _resolve_o365_tenant_guid(cfg_tid)
-        if token_tid != expected_tid:
-            raise ValueError("Tenant mismatch in id_token")
-    elif cfg_tid == "organizations" and token_tid == _CONSUMERS_TENANT_ID:
-        raise ValueError("Personal consumer accounts are not allowed for organizations tenant")
+    _check_token_tenant(cfg["tenant_id"], token_tid)
     iss = str(claims.get("iss") or "").strip()
     expected_issuers = {
         f"https://login.microsoftonline.com/{token_tid}/v2.0",
@@ -405,20 +414,15 @@ def o365_reauth_start(
     return o365_login_start(request, next=next, reauth=True)
 
 
-@router.get("/api/auth/o365/callback")
-def o365_login_callback(  # noqa: C901, PLR0912, PLR0915
-    request: Request,
-    code: str = Query("", max_length=4096),
-    state: str = Query("", max_length=256),
-    error: str = Query("", max_length=128),
-):
-    if error:
-        from urllib.parse import quote
+def _o365_redirect(url: str) -> RedirectResponse:
+    """Send the browser on, forgetting this sign-in's state cookie."""
+    resp = RedirectResponse(url=url, status_code=302)
+    resp.delete_cookie(_STATE_COOKIE, path="/")
+    return resp
 
-        safe_err = error.strip() if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", (error or "").strip()) else "sso_failed"
-        err_resp = RedirectResponse(url=f"/?sso_error={quote(safe_err, safe='')}", status_code=302)
-        err_resp.delete_cookie(_STATE_COOKIE, path="/")
-        return err_resp
+
+def _consume_o365_state(request: Request, code: str, state: str) -> dict:
+    """Refuse a callback this browser did not ask for; each state works once."""
     cookie_state = request.cookies.get(_STATE_COOKIE, "")
     if not state or not code or not cookie_state or not secrets.compare_digest(state, cookie_state):
         raise HTTPException(status_code=400, detail="Invalid or missing OIDC state")
@@ -432,8 +436,11 @@ def o365_login_callback(  # noqa: C901, PLR0912, PLR0915
         ).fetchone()
     if not row:
         raise HTTPException(status_code=400, detail="Expired OIDC state")
-    entry = {"nonce": row[0], "verifier": row[1], "next": row[2]}
+    return {"nonce": row[0], "verifier": row[1], "next": row[2]}
 
+
+def _verify_o365_code(request: Request, code: str, entry: dict) -> tuple[dict, dict]:
+    """Trade the code for an id_token and check it. Returns the saved settings and the token's claims."""
     with pool.connection() as conn:
         cfg = _load_o365_config(conn)
     if not _is_o365_ready(cfg):
@@ -451,156 +458,218 @@ def o365_login_callback(  # noqa: C901, PLR0912, PLR0915
     except Exception as exc:
         logger.warning("Microsoft 365 verification failed: %s", exc)
         raise HTTPException(status_code=401, detail="Microsoft 365 verification failed") from exc
+    return cfg, claims
 
+
+class _O365Identity(NamedTuple):
+    email: str
+    verified_email_claim: str  # the token's own "email" claim; blank when only preferred_username was sent
+    claim_verified: bool
+    oid: str
+    sso_key: str
+    is_multi_tenant_cfg: bool
+    allowed_domains: list[str]
+
+    @property
+    def has_verified_email(self) -> bool:
+        return bool(self.verified_email_claim and self.claim_verified)
+
+
+def _o365_identity(cfg: dict, claims: dict) -> _O365Identity:
+    """Who the token describes, refused unless these settings allow that person to sign in."""
     verified_email_claim = str(claims.get("email") or "").strip().lower()
     email = (verified_email_claim or str(claims.get("preferred_username") or "")).strip().lower()
     oid = str(claims.get("oid") or claims.get("sub") or "").strip()
     token_tid = str(claims.get("tid") or "").strip().lower()
     if not email or "@" not in email or not oid or not token_tid:
         raise HTTPException(status_code=401, detail="Microsoft 365 token missing email, subject, or tenant")
-    sso_key = _subject_key(token_tid, oid)
-
-    claim_verified = (
-        claims.get("xms_edov") in (True, 1, "1", "true", "True")
-        or claims.get("email_verified") is True
+    who = _O365Identity(
+        email=email,
+        verified_email_claim=verified_email_claim,
+        claim_verified=(
+            claims.get("xms_edov") in (True, 1, "1", "true", "True")
+            or claims.get("email_verified") is True
+        ),
+        oid=oid,
+        sso_key=_subject_key(token_tid, oid),
+        is_multi_tenant_cfg=cfg["tenant_id"].strip().lower() in ("common", "organizations", "consumers"),
+        allowed_domains=[d.strip().lower() for d in cfg["allowed_domains"].split(",") if d.strip()],
     )
-    allowed_raw = [d.strip().lower() for d in cfg["allowed_domains"].split(",") if d.strip()]
-    is_multi_tenant_cfg = cfg["tenant_id"].strip().lower() in ("common", "organizations", "consumers")
-    if is_multi_tenant_cfg and not (verified_email_claim and claim_verified):
+    if who.is_multi_tenant_cfg and not who.has_verified_email:
         raise HTTPException(status_code=403, detail="Verified email claim is required for multi-tenant Microsoft 365 SSO")
-    if is_multi_tenant_cfg and cfg["auto_provision"] and not allowed_raw:
+    if who.is_multi_tenant_cfg and cfg["auto_provision"] and not who.allowed_domains:
         raise HTTPException(status_code=403, detail="Allowed email domains must be configured for multi-tenant auto-provisioning")
-    domain = (verified_email_claim if is_multi_tenant_cfg else email).split("@", 1)[1]
-    if allowed_raw and domain not in allowed_raw:
+    domain = (verified_email_claim if who.is_multi_tenant_cfg else email).split("@", 1)[1]
+    if who.allowed_domains and domain not in who.allowed_domains:
         raise HTTPException(status_code=403, detail=f"Email domain '{domain}' is not permitted for SSO")
+    return who
 
-    with pool.connection() as conn, conn.transaction():
 
-        row = conn.execute(
-            "SELECT id, username, is_active FROM users WHERE sso_subject = %s AND sso_subject <> ''",
-            (sso_key,),
+def _find_o365_user(conn, who: _O365Identity):
+    """The account already tied to this Microsoft sign-in, moving an old-style link to the new form."""
+    row = conn.execute(
+        "SELECT id, username, is_active FROM users WHERE sso_subject = %s AND sso_subject <> ''",
+        (who.sso_key,),
+    ).fetchone()
+    if not row and not who.is_multi_tenant_cfg:
+        legacy = conn.execute(
+            "SELECT id, username, is_active FROM users "
+            "WHERE sso_subject = %s AND sso_subject <> '' AND is_active = TRUE FOR UPDATE",
+            (who.oid,),
         ).fetchone()
-        if not row and not is_multi_tenant_cfg:
-            legacy = conn.execute(
-                "SELECT id, username, is_active FROM users "
-                "WHERE sso_subject = %s AND sso_subject <> '' AND is_active = TRUE FOR UPDATE",
-                (oid,),
-            ).fetchone()
-            if legacy:
-                conn.execute("UPDATE users SET sso_subject = %s WHERE id = %s AND is_active = TRUE", (sso_key, legacy[0]))
-                row = legacy
-        if not row and verified_email_claim and claim_verified and (not is_multi_tenant_cfg or bool(allowed_raw)):
-            row = conn.execute(
-                "SELECT id, username, is_active FROM users "
-                "WHERE LOWER(email) = %s AND email_verified = TRUE "
-                "AND is_active = TRUE "
-                "AND (sso_subject = '' OR sso_subject IS NULL) "
-                "ORDER BY id ASC LIMIT 1 FOR UPDATE",
-                (verified_email_claim,),
-            ).fetchone()
-            if row:
-                conn.execute(
-                    "UPDATE users SET sso_subject = %s "
-                    "WHERE id = %s AND is_active = TRUE AND (sso_subject = '' OR sso_subject IS NULL)",
-                    (sso_key, row[0]),
-                )
-                # Anyone can self-register an applicant account, so its old password and sessions
-                # end here. The owner can set a new password with a reset email.
-                replaced = conn.execute(
-                    "UPDATE users SET password_hash = %s WHERE id = %s AND role = 'applicant' RETURNING id",
-                    (hash_password(secrets.token_urlsafe(32)), row[0]),
+        if legacy:
+            conn.execute("UPDATE users SET sso_subject = %s WHERE id = %s AND is_active = TRUE", (who.sso_key, legacy[0]))
+            row = legacy
+    return row
+
+
+def _link_o365_user_by_email(conn, who: _O365Identity):
+    """Tie an unlinked account to this sign-in when both sides have verified the same email."""
+    if not (who.has_verified_email and (not who.is_multi_tenant_cfg or bool(who.allowed_domains))):
+        return None
+    row = conn.execute(
+        "SELECT id, username, is_active FROM users "
+        "WHERE LOWER(email) = %s AND email_verified = TRUE "
+        "AND is_active = TRUE "
+        "AND (sso_subject = '' OR sso_subject IS NULL) "
+        "ORDER BY id ASC LIMIT 1 FOR UPDATE",
+        (who.verified_email_claim,),
+    ).fetchone()
+    if row:
+        conn.execute(
+            "UPDATE users SET sso_subject = %s "
+            "WHERE id = %s AND is_active = TRUE AND (sso_subject = '' OR sso_subject IS NULL)",
+            (who.sso_key, row[0]),
+        )
+        # Anyone can self-register an applicant account, so its old password and sessions
+        # end here. The owner can set a new password with a reset email.
+        replaced = conn.execute(
+            "UPDATE users SET password_hash = %s WHERE id = %s AND role = 'applicant' RETURNING id",
+            (hash_password(secrets.token_urlsafe(32)), row[0]),
+        ).fetchone()
+        if replaced:
+            conn.execute("DELETE FROM sessions WHERE user_id = %s", (row[0],))
+    return row
+
+
+def _provision_o365_user(conn, cfg: dict, who: _O365Identity):
+    """Make an account for a new person. Returns its row, or the redirect that turns them away."""
+    # Without a domain list, guests invited to the directory would become staff here.
+    if not cfg["auto_provision"] or not who.allowed_domains:
+        return _o365_redirect("/?sso_error=no_account")
+    if who.is_multi_tenant_cfg and not who.has_verified_email:
+        raise HTTPException(status_code=403, detail="Verified email claim is required for multi-tenant SSO auto-provisioning")
+    existing_email = conn.execute(
+        "SELECT 1 FROM users WHERE LOWER(email) = %s LIMIT 1",
+        (who.email,),
+    ).fetchone()
+    if existing_email:
+        return _o365_redirect("/?sso_error=email_conflict")
+    return _insert_o365_user(conn, cfg, who)
+
+
+def _insert_o365_user(conn, cfg: dict, who: _O365Identity):
+    """Insert under the first free username made from the email address."""
+    from psycopg.errors import UniqueViolation
+
+    from .auth import is_reserved_platform_username
+
+    raw_local = who.email.split("@", 1)[0]
+    base_uname = re.sub(r"[^a-zA-Z0-9._-]+", "_", raw_local).strip("._-")[:32] or "user"
+    uname = base_uname
+    suffix = 1
+    for attempt in range(20):
+        if attempt > 0 or is_reserved_platform_username(uname):
+            uname = (
+                f"{base_uname[:26]}_{suffix}"
+                if attempt < 10
+                else f"{base_uname[:23]}_{secrets.token_hex(4)}"
+            )
+            suffix += 1
+            if is_reserved_platform_username(uname):
+                continue
+        try:
+            with conn.transaction():
+                return conn.execute(
+                    "INSERT INTO users (username, email, password_hash, role, sso_subject, email_verified, is_active) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, TRUE) RETURNING id, username, is_active",
+                    (uname, who.email, hash_password(secrets.token_urlsafe(32)), cfg["default_role"], who.sso_key, who.has_verified_email),
                 ).fetchone()
-                if replaced:
-                    conn.execute("DELETE FROM sessions WHERE user_id = %s", (row[0],))
+        except UniqueViolation as exc:
+            if "email" in str(exc).lower():
+                return _o365_redirect("/?sso_error=email_conflict")
+    raise HTTPException(status_code=409, detail="Unable to provision unique username for SSO user")
 
+
+def _has_totp(conn, user_id: int) -> bool:
+    totp_row = conn.execute(
+        "SELECT totp_enabled, totp_secret FROM users WHERE id = %s",
+        (user_id,),
+    ).fetchone()
+    return bool(totp_row and totp_row[0] and totp_row[1])
+
+
+def _is_fresh_o365_auth(claims: dict) -> bool:
+    """True when the person typed their Microsoft password recently enough to count as reauthentication."""
+    auth_time_raw = claims.get("auth_time")
+    if auth_time_raw is None:
+        return False
+    try:
+        auth_age = time.time() - float(auth_time_raw)
+    except (TypeError, ValueError):
+        return False
+    return -60 <= auth_age <= REAUTH_TTL_SECONDS
+
+
+def _start_o365_session(conn, user_id: int, claims: dict) -> str:
+    session_token = secrets.token_urlsafe(32)
+    if _is_fresh_o365_auth(claims):
+        conn.execute(
+            "INSERT INTO sessions (token_hash, user_id, expires_at, reauthenticated_at) "
+            "VALUES (%s, %s, now() + %s, now())",
+            (_token_hash(session_token), user_id, SESSION_TTL),
+        )
+    else:
+        conn.execute(
+            "INSERT INTO sessions (token_hash, user_id, expires_at, reauthenticated_at) "
+            "VALUES (%s, %s, now() + %s, now() - (%s || ' seconds')::interval)",
+            (_token_hash(session_token), user_id, SESSION_TTL, str(REAUTH_TTL_SECONDS + 60)),
+        )
+    return session_token
+
+
+@router.get("/api/auth/o365/callback")
+def o365_login_callback(
+    request: Request,
+    code: str = Query("", max_length=4096),
+    state: str = Query("", max_length=256),
+    error: str = Query("", max_length=128),
+):
+    if error:
+        from urllib.parse import quote
+
+        safe_err = error.strip() if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", (error or "").strip()) else "sso_failed"
+        return _o365_redirect(f"/?sso_error={quote(safe_err, safe='')}")
+    entry = _consume_o365_state(request, code, state)
+    cfg, claims = _verify_o365_code(request, code, entry)
+    who = _o365_identity(cfg, claims)
+
+    # An HTTPException raised in here rolls the account changes back; a returned redirect keeps them.
+    with pool.connection() as conn, conn.transaction():
+        row = _find_o365_user(conn, who) or _link_o365_user_by_email(conn, who)
         if not row:
-            # Without a domain list, guests invited to the directory would become staff here.
-            if not cfg["auto_provision"] or not allowed_raw:
-                no_acct_resp = RedirectResponse(url="/?sso_error=no_account", status_code=302)
-                no_acct_resp.delete_cookie(_STATE_COOKIE, path="/")
-                return no_acct_resp
-            if is_multi_tenant_cfg and not (verified_email_claim and claim_verified):
-                raise HTTPException(status_code=403, detail="Verified email claim is required for multi-tenant SSO auto-provisioning")
-            existing_email = conn.execute(
-                "SELECT 1 FROM users WHERE LOWER(email) = %s LIMIT 1",
-                (email,),
-            ).fetchone()
-            if existing_email:
-                conflict_resp = RedirectResponse(url="/?sso_error=email_conflict", status_code=302)
-                conflict_resp.delete_cookie(_STATE_COOKIE, path="/")
-                return conflict_resp
-            raw_local = email.split("@", 1)[0]
-            base_uname = re.sub(r"[^a-zA-Z0-9._-]+", "_", raw_local).strip("._-")[:32] or "user"
-            auto_email_verified = bool(verified_email_claim and claim_verified)
-            from psycopg.errors import UniqueViolation
-
-            from .auth import is_reserved_platform_username
-
-            uname = base_uname
-            suffix = 1
-            for attempt in range(20):
-                if attempt > 0 or is_reserved_platform_username(uname):
-                    uname = (
-                        f"{base_uname[:26]}_{suffix}"
-                        if attempt < 10
-                        else f"{base_uname[:23]}_{secrets.token_hex(4)}"
-                    )
-                    suffix += 1
-                    if is_reserved_platform_username(uname):
-                        continue
-                try:
-                    with conn.transaction():
-                        row = conn.execute(
-                            "INSERT INTO users (username, email, password_hash, role, sso_subject, email_verified, is_active) "
-                            "VALUES (%s, %s, %s, %s, %s, %s, TRUE) RETURNING id, username, is_active",
-                            (uname, email, hash_password(secrets.token_urlsafe(32)), cfg["default_role"], sso_key, auto_email_verified),
-                        ).fetchone()
-                    break
-                except UniqueViolation as exc:
-                    if "email" in str(exc).lower():
-                        conflict_resp = RedirectResponse(url="/?sso_error=email_conflict", status_code=302)
-                        conflict_resp.delete_cookie(_STATE_COOKIE, path="/")
-                        return conflict_resp
-            if not row:
-                raise HTTPException(status_code=409, detail="Unable to provision unique username for SSO user")
-
+            row = _provision_o365_user(conn, cfg, who)
+            if isinstance(row, RedirectResponse):
+                return row
         if not row[2]:
             raise HTTPException(status_code=403, detail="Account is disabled")
-        totp_row = conn.execute(
-            "SELECT totp_enabled, totp_secret FROM users WHERE id = %s",
-            (row[0],),
-        ).fetchone()
-        if totp_row and totp_row[0] and totp_row[1]:
-            totp_resp = RedirectResponse(url="/?sso_error=totp_required", status_code=302)
-            totp_resp.delete_cookie(_STATE_COOKIE, path="/")
-            return totp_resp
-
-        session_token = secrets.token_urlsafe(32)
-        auth_time_raw = claims.get("auth_time")
-        fresh_auth = False
-        if auth_time_raw is not None:
-            try:
-                auth_age = time.time() - float(auth_time_raw)
-                fresh_auth = -60 <= auth_age <= REAUTH_TTL_SECONDS
-            except (TypeError, ValueError):
-                fresh_auth = False
-        if fresh_auth:
-            conn.execute(
-                "INSERT INTO sessions (token_hash, user_id, expires_at, reauthenticated_at) "
-                "VALUES (%s, %s, now() + %s, now())",
-                (_token_hash(session_token), row[0], SESSION_TTL),
-            )
-        else:
-            conn.execute(
-                "INSERT INTO sessions (token_hash, user_id, expires_at, reauthenticated_at) "
-                "VALUES (%s, %s, now() + %s, now() - (%s || ' seconds')::interval)",
-                (_token_hash(session_token), row[0], SESSION_TTL, str(REAUTH_TTL_SECONDS + 60)),
-            )
+        if _has_totp(conn, row[0]):
+            return _o365_redirect("/?sso_error=totp_required")
+        session_token = _start_o365_session(conn, row[0], claims)
         conn.execute("UPDATE users SET last_login_at = now() WHERE id = %s", (row[0],))
-        record_audit(row[1], "auth.login_o365", "user", str(row[0]), f"Microsoft 365 SSO login ({email})", conn=conn)
+        record_audit(row[1], "auth.login_o365", "user", str(row[0]), f"Microsoft 365 SSO login ({who.email})", conn=conn)
 
-    resp = RedirectResponse(url=entry["next"], status_code=302)
-    resp.delete_cookie(_STATE_COOKIE, path="/")
+    resp = _o365_redirect(entry["next"])
     resp.set_cookie(
         SESSION_COOKIE,
         session_token,

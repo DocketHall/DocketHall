@@ -292,3 +292,61 @@ def test_an_oversized_answer_from_microsoft_is_refused(linking, anon_client, mon
     res = linking.sign_in(anon_client, email="pat@oakridge.example", email_verified=True)
     assert res.status_code == 401
     assert signed_in_as(anon_client) is None
+
+
+# ------------------------------------------------------------- each refusal at the callback
+def refused(client, res, status, words):
+    assert res.status_code == status and words in res.json()["detail"], res.text
+    assert signed_in_as(client) is None
+
+
+def test_a_sign_in_left_too_long_is_refused(linking, anon_client):
+    asked = linking.start(anon_client)
+    sql("UPDATE oidc_states SET created_at = now() - interval '1 hour'")
+    refused(anon_client, linking.finish(anon_client, asked, email="pat@example.com"), 400, "Expired OIDC state")
+    assert linking.forms == []
+
+
+def test_a_sign_in_under_way_stops_when_microsoft_is_turned_off(linking, anon_client):
+    asked = linking.start(anon_client)
+    sql("UPDATE core_integrations SET enabled = FALSE WHERE provider = 'o365_sso'")
+    refused(anon_client, linking.finish(anon_client, asked, email="pat@example.com"), 400, "not enabled")
+    assert linking.forms == []
+
+
+@pytest.mark.parametrize("claims", [
+    {"aud": "another-app"}, {"nonce": "stale"}, {"tid": CLIENT}, {"iss": "https://evil.example/"}, {"exp": 1},
+])
+def test_a_token_meant_for_something_else_is_refused(linking, anon_client, claims):
+    user = make_user(email_verified=True)
+    refused(anon_client, linking.sign_in(anon_client, email=user["email"], **claims), 401, "verification failed")
+
+
+@pytest.mark.parametrize("claims", [{}, {"email": "pat"}, {"email": "pat@example.com", "oid": ""}])
+def test_a_token_without_an_email_and_subject_is_refused(linking, anon_client, claims):
+    refused(anon_client, linking.sign_in(anon_client, **claims), 401, "missing email, subject, or tenant")
+
+
+def test_an_email_outside_the_listed_domains_is_refused(linking, anon_client):
+    user = make_user(email="pat@oakridge.example", email_verified=True)
+    refused(anon_client, linking.sign_in(anon_client, email=user["email"]), 403, "not permitted")
+
+
+def test_any_organization_accounts_are_never_made_without_listed_domains(admin_client, microsoft, anon_client):
+    turn_on(admin_client, tenant_id="common", auto_provision=True)
+    # The settings screen will not save this, so write it directly.
+    sql("""UPDATE core_integrations SET config = config || '{"allowed_domains": ""}' WHERE provider = 'o365_sso'""")
+    refused(anon_client, microsoft.sign_in(anon_client, email="pat@example.com"), 403, "Allowed email domains")
+
+
+def test_a_disabled_account_stays_shut_even_when_linked(linking, anon_client):
+    make_user("admin_staff", is_active=False, sso_subject=f"{TENANT}:oid-1")
+    refused(anon_client, linking.sign_in(anon_client, email="pat@example.com"), 403, "Account is disabled")
+
+
+def test_an_account_is_not_made_when_no_username_is_free(creating, anon_client, monkeypatch):
+    from app import auth
+
+    monkeypatch.setattr(auth, "is_reserved_platform_username", lambda _name: True)
+    refused(anon_client, creating.sign_in(anon_client, email="pat@example.com"), 409, "unique username")
+    assert sql("SELECT count(*) FROM users WHERE LOWER(email) = %s", "pat@example.com")[0] == 0

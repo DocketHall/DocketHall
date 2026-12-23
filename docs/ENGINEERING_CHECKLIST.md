@@ -133,8 +133,8 @@ Do this before the large refactors, so that finished work stays finished.
 - [x] `create_checkout_session` (225) and `_mark_item_paid` (184): one handler per kind of payment.
 - [x] `_build_backup_zip` (228) and `_restore_archive_sync` (197).
 - [x] `import_utility_csv` (231): separate reading, checking and saving.
-- [ ] `inspect_pdf` (254), `audit_stored_pdfs` (237), `_detect_multi_section_book` (259) and `extract_pdf_document` (230). Add sample-file tests first.
-- [ ] `o365_login_callback` (206). Security-sensitive: add tests for each refusal first.
+- [x] `inspect_pdf` (254), `audit_stored_pdfs` (237), `_detect_multi_section_book` (259) and `extract_pdf_document` (230). Add sample-file tests first.
+- [x] `o365_login_callback` (206). Security-sensitive: add tests for each refusal first.
 
 ### Files to split or rename
 
