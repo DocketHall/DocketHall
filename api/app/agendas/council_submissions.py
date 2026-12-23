@@ -35,7 +35,7 @@ from ..pdf_accessibility import companions as pdf_companions
 from ..mail import send_direct_email, send_notification_email
 from ..storage import document_bucket, document_storage, read_upload_limited, remove_storage_objects, staged_object
 from ..tenancy import tenant_object_key
-from .queries import insert_submission, update_submission
+from .queries import insert_submission, own_submissions, submissions_to_review, update_submission
 from .helpers import (
     final_category_names,
     load_preferences,
@@ -148,33 +148,12 @@ def list_council_submissions(
     user: dict = Depends(get_council_or_staff_user),
 ):
     """List council item submissions (own submissions for council, pending/recent for staff)."""
-    sql = (
-        "SELECT s.id, s.submitted_username, s.title, s.description, s.section, "
-        "       s.recommended_motion, s.fiscal_impact, s.target_date, s.target_note, "
-        "       s.status, s.accepted_agenda_id, a.title AS accepted_agenda_title, "
-        "       a.meeting_date AS accepted_agenda_date, s.reviewed_username, "
-        "       s.review_note, s.created_at, s.reviewed_at, "
-        "       s.target_agenda_id, ta.title AS target_agenda_title, "
-        "       ta.meeting_date AS target_agenda_date "
-        "FROM council_submissions s "
-        "LEFT JOIN agendas a ON a.id = s.accepted_agenda_id "
-        "LEFT JOIN agendas ta ON ta.id = s.target_agenda_id "
-    )
-    params: list = []
-    if not has_permission(user, "agendas.manage"):
-        sql += "WHERE s.submitted_by = %s "
-        params.append(user["id"])
-    else:
-        sql += (
-            "WHERE s.status = 'pending' "
-            "   OR EXISTS (SELECT 1 FROM council_submission_documents sd "
-            "              WHERE sd.submission_id = s.id AND sd.approval_status = 'pending') "
-        )
-    sql += "ORDER BY s.created_at DESC, s.id DESC LIMIT %s OFFSET %s"
-    params += [limit + 1, offset]
-
     with pool.connection() as conn:
-        rows = cut_page(response, conn.execute(sql, params).fetchall(), limit, offset)
+        if has_permission(user, "agendas.manage"):
+            found = submissions_to_review(conn, limit + 1, offset)
+        else:
+            found = own_submissions(conn, user["id"], limit + 1, offset)
+        rows = cut_page(response, found, limit, offset)
         sub_ids = [r["id"] for r in rows]
         docs_by_sub: dict[int, list[dict]] = {sid: [] for sid in sub_ids}
         if sub_ids:

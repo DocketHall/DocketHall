@@ -21,7 +21,7 @@ from psycopg.types.json import Jsonb
 from ..offers import AgendaBacklog, BacklogItem
 from ..writes import NOW, insert_row, update_row
 from ..rows import Conn, Row, returned_row
-from .helpers import _COUNCIL_FINALIZED_WHERE
+from .helpers import AGENDA_IS_FINALIZED
 
 _ANY_AGENDA = object()
 
@@ -44,10 +44,26 @@ def lock_agenda(conn: Conn, agenda_id: int) -> Row | None:
     ).fetchone()
 
 
-def agenda_details(conn: Conn, agenda_id: int) -> Row | None:
+def _published(published_only: bool) -> str:
+    return AGENDA_IS_FINALIZED if published_only else "TRUE"
+
+
+def agenda_details(conn: Conn, agenda_id: int, *, published_only: bool = False) -> Row | None:
+    """Pass ``published_only`` for anyone who does not manage agendas: they may not know of a draft."""
     return conn.execute(
-        "SELECT title, body, meeting_date, meeting_time FROM agendas WHERE id = %s", (agenda_id,)
+        "SELECT a.id, a.title, a.body, a.meeting_date, a.meeting_time, a.status, a.finalized_at, a.minutes_status "
+        f"FROM agendas a WHERE a.id = %s AND {_published(published_only)}",
+        (agenda_id,),
     ).fetchone()
+
+
+def latest_agendas(conn: Conn, limit: int, *, published_only: bool) -> list[Row]:
+    """The assistant's short list, with the latest meeting first."""
+    return conn.execute(
+        "SELECT a.id, a.title, a.body, a.meeting_date, a.meeting_time, a.status FROM agendas a "
+        f"WHERE {_published(published_only)} ORDER BY a.meeting_date DESC NULLS LAST, a.id DESC LIMIT %s",
+        (limit,),
+    ).fetchall()
 
 
 def update_agenda(conn: Conn, agenda_id: int, changes: dict, returning: str = "id") -> Row | None:
@@ -98,7 +114,7 @@ def finalized_agenda_list(conn: Conn, limit: int, offset: int) -> list[Row]:
         "FROM agendas a "
         "LEFT JOIN agenda_items i ON i.agenda_id = a.id "
         "LEFT JOIN agenda_documents d ON d.agenda_item_id = i.id "
-        f"WHERE {_COUNCIL_FINALIZED_WHERE} "
+        f"WHERE {AGENDA_IS_FINALIZED} "
         "GROUP BY a.id ORDER BY a.meeting_date DESC NULLS LAST, a.updated_at DESC, a.id DESC LIMIT %s OFFSET %s",
         (limit, offset),
     ).fetchall()
@@ -149,6 +165,39 @@ def agenda_items(conn: Conn, agenda_id: int) -> list[Row]:
         "FROM agenda_items WHERE agenda_id = %s ORDER BY position, id",
         (agenda_id,),
     ).fetchall()
+
+
+def agenda_item(conn: Conn, agenda_id: int, item_id: int) -> Row | None:
+    return conn.execute(
+        "SELECT id, title FROM agenda_items WHERE id = %s AND agenda_id = %s", (item_id, agenda_id)
+    ).fetchone()
+
+
+def item_title(conn: Conn, item_id: int) -> str:
+    return returned_row(conn.execute("SELECT title FROM agenda_items WHERE id = %s", (item_id,)))["title"]
+
+
+def newest_item(conn: Conn, agenda_id: int) -> Row | None:
+    """The item added last, wherever it is in the meeting."""
+    return conn.execute(
+        "SELECT id, title FROM agenda_items WHERE agenda_id = %s ORDER BY id DESC LIMIT 1", (agenda_id,)
+    ).fetchone()
+
+
+def section_end(conn: Conn, agenda_id: int, section: str) -> Row | None:
+    """A section as the agenda spells it, ignoring capital letters, and the position of its last item."""
+    return conn.execute(
+        "SELECT section, MAX(position) AS last_position FROM agenda_items "
+        "WHERE agenda_id = %s AND LOWER(trim(section)) = LOWER(trim(%s)) "
+        "GROUP BY section ORDER BY MAX(position) DESC LIMIT 1",
+        (agenda_id, section),
+    ).fetchone()
+
+
+def last_item_position(conn: Conn, agenda_id: int) -> int:
+    return returned_row(conn.execute(
+        "SELECT COALESCE(MAX(position), 0) FROM agenda_items WHERE agenda_id = %s", (agenda_id,)
+    ))[0]
 
 
 def item_is_elsewhere(conn: Conn, agenda_id: int, item: Row) -> bool:
@@ -210,6 +259,18 @@ def next_backlog_position(conn: Conn) -> int:
     return returned_row(conn.execute("SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id IS NULL"))[0]
 
 
+def find_backlog_items(conn: Conn, text: str, status: str, limit: int) -> list[Row]:
+    """The newest backlog items with these words and this status in small letters. Either may be ""."""
+    like = f"%{text}%"
+    return conn.execute(
+        "SELECT id, title, description, target_body, target_date, todo_status, assigned_to "
+        "FROM agenda_items WHERE agenda_id IS NULL "
+        "AND (%s = '' OR title ILIKE %s OR description ILIKE %s) "
+        "AND (%s = '' OR LOWER(todo_status) = %s) ORDER BY id DESC LIMIT %s",
+        (text, like, like, status, status, limit),
+    ).fetchall()
+
+
 def add_backlog_item(conn: Conn, values: dict) -> int:
     """Add an item at the end of the backlog, on no agenda."""
     return insert_item(conn, {**values, "agenda_id": None, "position": next_backlog_position(conn)})
@@ -229,6 +290,14 @@ def lock_item_object_keys(conn: Conn, item_id: int) -> list[str]:
     return [r["object_key"] for r in rows]
 
 
+def object_keys_in_use(conn: Conn, object_keys: list[str]) -> set[str]:
+    """Which of these stored files an agenda document still uses."""
+    rows = conn.execute(
+        "SELECT object_key FROM agenda_documents WHERE object_key = ANY(%s)", (object_keys,)
+    ).fetchall()
+    return {r["object_key"] for r in rows}
+
+
 def move_item_documents(conn: Conn, from_item_id: int, to_item_id: int) -> None:
     """Attach one item's documents after the other's."""
     last = returned_row(conn.execute(
@@ -240,8 +309,65 @@ def move_item_documents(conn: Conn, from_item_id: int, to_item_id: int) -> None:
     )
 
 
+_SUBMISSION_LIST = (
+    "SELECT s.id, s.submitted_username, s.title, s.description, s.section, "
+    "       s.recommended_motion, s.fiscal_impact, s.target_date, s.target_note, "
+    "       s.status, s.accepted_agenda_id, a.title AS accepted_agenda_title, "
+    "       a.meeting_date AS accepted_agenda_date, s.reviewed_username, "
+    "       s.review_note, s.created_at, s.reviewed_at, "
+    "       s.target_agenda_id, ta.title AS target_agenda_title, "
+    "       ta.meeting_date AS target_agenda_date "
+    "FROM council_submissions s "
+    "LEFT JOIN agendas a ON a.id = s.accepted_agenda_id "
+    "LEFT JOIN agendas ta ON ta.id = s.target_agenda_id "
+)
+
+
 def insert_submission(conn: Conn, values: dict, returning: str = "id") -> Row:
     return insert_row(conn, "council_submissions", values, returning)
+
+
+def submissions_to_review(conn: Conn, limit: int, offset: int) -> list[Row]:
+    """Proposals that wait for staff, or that have a document that does."""
+    return conn.execute(
+        f"{_SUBMISSION_LIST}WHERE s.status = 'pending' "
+        "   OR EXISTS (SELECT 1 FROM council_submission_documents sd "
+        "              WHERE sd.submission_id = s.id AND sd.approval_status = 'pending') "
+        "ORDER BY s.created_at DESC, s.id DESC LIMIT %s OFFSET %s",
+        (limit, offset),
+    ).fetchall()
+
+
+def own_submissions(conn: Conn, user_id: int, limit: int, offset: int) -> list[Row]:
+    return conn.execute(
+        f"{_SUBMISSION_LIST}WHERE s.submitted_by = %s ORDER BY s.created_at DESC, s.id DESC LIMIT %s OFFSET %s",
+        (user_id, limit, offset),
+    ).fetchall()
+
+
+def newest_submissions(conn: Conn, user_id: int | None, status: str, limit: int, *, everyones: bool) -> list[Row]:
+    """The assistant's short list: one person's proposals, or ``everyones`` for staff. ``status`` may be ""."""
+    whose, person = ("", ()) if everyones else ("submitted_by = %s AND ", (user_id,))
+    return conn.execute(
+        "SELECT id, title, section, submitted_username, status, target_date, description "
+        f"FROM council_submissions WHERE {whose}(%s = '' OR status = %s) ORDER BY id DESC LIMIT %s",
+        (*person, status, status, limit),
+    ).fetchall()
+
+
+def pending_submission_titled(conn: Conn, user_id: int, title: str) -> Row | None:
+    return conn.execute(
+        "SELECT id FROM council_submissions "
+        "WHERE submitted_by = %s AND status = 'pending' AND LOWER(title) = LOWER(%s) "
+        "ORDER BY id DESC LIMIT 1",
+        (user_id, title),
+    ).fetchone()
+
+
+def lock_submission(conn: Conn, submission_id: int) -> Row | None:
+    return conn.execute(
+        "SELECT id, submitted_by, status, title FROM council_submissions WHERE id = %s FOR UPDATE", (submission_id,)
+    ).fetchone()
 
 
 def update_submission(conn: Conn, submission_id: int, changes: dict) -> None:
