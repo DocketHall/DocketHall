@@ -1,0 +1,288 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""PDFs of the City Code: the whole published code, and one section with everything under it."""
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import logging
+import threading
+from collections.abc import Callable
+from typing import NamedTuple
+from urllib.parse import urlparse
+
+from fastapi import HTTPException, Request
+from pypdf import PdfReader
+
+from .. import storage
+from ..db import pool
+from ..env import settings as env_settings
+from ..mail import get_app_base_url
+from ..pdf.ua import esc, render_pdf_ua
+from ..registry import is_public_card_enabled
+from ..render_limits import render_gate
+from ..rows import Row
+from ..site_settings.queries import load_city_title
+from ..storage import document_bucket, document_storage
+from ..tenancy import get_current_tenant_slug, resolve_tenant_base_url
+from . import queries
+from .body_html import code_body_html
+from .published import section_publicly_visible
+from .schema import MAX_CODE_PDF_BYTES
+from .tree import descendants_in_reading_order, load_tree
+
+logger = logging.getLogger(__name__)
+
+_MAX_LINKED_PDF_BYTES = 100 * 1024 * 1024
+_FULL_CODE_PDF_CACHE: dict[str, tuple[str, bytes]] = {}
+_FULL_CODE_PDF_CACHE_LOCK = threading.Lock()
+
+
+# ------------------------------------------------------------------ the whole code
+
+
+def _attached_pdf_html(section_id: int, label: str, data: bytes | None, base_url: str) -> str:
+    """A section whose text exists only as a PDF gets a link: merging it would strip the book's tags."""
+    kind = "PDF"
+    if data:
+        try:
+            count = len(PdfReader(io.BytesIO(data)).pages)
+            kind = f"PDF, {count} page{'' if count == 1 else 's'}"
+        except Exception:
+            logger.warning("Unable to count pages of the PDF for code section %s", section_id, exc_info=True)
+    path = f"/api/codification/sections/{section_id}/pdf"
+    intro = f"<p>The full text of this section is a separate file ({kind}).</p>"
+    if not base_url:
+        return f'{intro}<p class="meta">File address on the city website: {esc(path)}</p>'
+    url = esc(base_url + path)
+    return f'{intro}<p><a href="{url}">Open {esc(label)} ({kind})</a></p><p class="meta">{url}</p>'
+
+
+def _append_pdf_toc_and_html(
+    nodes: list[dict],
+    depth: int,
+    toc_parts: list[str],
+    body_parts: list[str],
+    sec_keys: dict[int, str],
+    base_url: str,
+    read_pdf: Callable[[str], bytes | None],
+) -> None:
+    htag = f"h{min(6, depth + 2)}"
+    toc_parts.append("<ul>")
+    for sec in nodes:
+        label_prefix = "Article" if sec.get("node_type") == "article" else "Sec."
+        label = f"{label_prefix} {sec['section_number']} — {sec['title']}"
+        toc_parts.append(f'<li><a href="#sec-{sec["id"]}">{esc(label)}</a>')
+        if sec.get("article") and depth == 0:
+            body_parts.append(f'<p class="meta"><em>{esc(sec["article"])}</em></p>')
+        body_parts.append(f'<{htag} id="sec-{sec["id"]}">{esc(label)}</{htag}>')
+        if sec.get("ordinance_ref") or sec.get("effective_date"):
+            body_parts.append(
+                f'<p class="meta"><em>Ordinance: {esc(sec.get("ordinance_ref") or "—")} | Effective: {esc(sec.get("effective_date") or "—")}</em></p>'
+            )
+        if sec.get("summary"):
+            body_parts.append(f"<p><strong>Summary:</strong> {esc(sec['summary'])}</p>")
+        body_txt = (sec.get("body") or "").strip()
+        obj_key = sec_keys.get(sec["id"], "")
+        has_children = bool(sec.get("children"))
+        if body_txt:
+            body_parts.extend(code_body_html(body_txt))
+        elif obj_key:
+            body_parts.append(_attached_pdf_html(sec["id"], label, read_pdf(obj_key), base_url))
+        elif not has_children:
+            body_parts.append("<p><em>No body text recorded.</em></p>")
+
+        if has_children:
+            _append_pdf_toc_and_html(
+                sec["children"], depth + 1, toc_parts, body_parts, sec_keys, base_url, read_pdf
+            )
+        toc_parts.append("</li>")
+    toc_parts.append("</ul>")
+
+
+def build_full_code_pdf(
+    city_title: str,
+    chapters: list[dict],
+    sec_keys: dict[int, str],
+    base_url: str,
+    read_pdf: Callable[[str], bytes | None],
+) -> bytes:
+    """Render the published code as one tagged PDF with a linked contents list."""
+    heading_title = f"{city_title} — Municipal City Code" if city_title else "Municipal City Code"
+    toc_parts: list[str] = [f"<h1>{esc(heading_title)}</h1>", "<h2>Table of Contents</h2>"]
+    body_parts: list[str] = []
+
+    if not chapters:
+        toc_parts.append("<p>No published code chapters are currently available.</p>")
+    else:
+        toc_parts.append('<ul class="toc">')
+        for ch in chapters:
+            label = f"{ch['code_prefix']} — {ch['title']}"
+            toc_parts.append(f'<li><a href="#ch-{ch["id"]}">{esc(label)}</a>')
+            body_parts.append(f'<section class="page-break"><h1 id="ch-{ch["id"]}">{esc(label)}</h1>')
+            if ch.get("description"):
+                body_parts.append(f"<p>{esc(ch['description'])}</p>")
+            if ch.get("sections"):
+                _append_pdf_toc_and_html(
+                    ch["sections"], 0, toc_parts, body_parts, sec_keys, base_url, read_pdf
+                )
+            body_parts.append("</section>")
+            toc_parts.append("</li>")
+        toc_parts.append("</ul>")
+
+    return render_pdf_ua(
+        heading_title,
+        "".join(toc_parts) + "".join(body_parts),
+        extra_css='.toc a::after { content: " (page " target-counter(attr(href url), page) ")"; }',
+    )
+
+
+def _reader_of_stored_pdfs(remaining: int) -> Callable[[str], bytes | None]:
+    """Reads stored PDFs, up to this many bytes in all."""
+    def read(obj_key: str) -> bytes | None:
+        """Bytes for the page count, or None when unreadable or over the total budget."""
+        nonlocal remaining
+        if remaining <= 0:
+            return None
+        try:
+            obj = document_storage().get_object(document_bucket(), obj_key)
+            try:
+                raw = obj.read(remaining + 1)
+            finally:
+                obj.close()
+                obj.release_conn()
+        except Exception:
+            logger.warning("Could not read stored PDF %s for the full City Code PDF", obj_key, exc_info=True)
+            return None
+        if len(raw) > remaining:
+            return None
+        remaining -= len(raw)
+        return raw
+
+    return read
+
+
+def full_code_pdf() -> bytes:
+    """All published chapters and sections as one PDF, kept until something in it changes."""
+    with pool.connection() as conn:
+        chapters = load_tree(conn, published_only=True)
+        city_title = load_city_title(conn)
+        sec_keys = queries.stored_pdf_keys(conn)
+
+    tenant_slug = (get_current_tenant_slug() or "default").lower().strip()
+    base_url = resolve_tenant_base_url()
+    fingerprint = hashlib.sha256(
+        json.dumps(
+            {"city_title": city_title, "chapters": chapters, "sec_keys": sorted(sec_keys.items()), "base_url": base_url},
+            sort_keys=True,
+            default=str,
+        ).encode("utf-8")
+    ).hexdigest()
+    with _FULL_CODE_PDF_CACHE_LOCK:
+        cached = _FULL_CODE_PDF_CACHE.get(tenant_slug)
+        if cached and cached[0] == fingerprint:
+            return cached[1]
+
+    def build_and_cache() -> bytes:
+        made = build_full_code_pdf(city_title, chapters, sec_keys, base_url, _reader_of_stored_pdfs(_MAX_LINKED_PDF_BYTES))
+        with _FULL_CODE_PDF_CACHE_LOCK:
+            if len(_FULL_CODE_PDF_CACHE) >= 8 and tenant_slug not in _FULL_CODE_PDF_CACHE:
+                _FULL_CODE_PDF_CACHE.pop(next(iter(_FULL_CODE_PDF_CACHE)), None)
+            _FULL_CODE_PDF_CACHE[tenant_slug] = (fingerprint, made)
+        return made
+
+    return render_gate.run(f"{tenant_slug}:full_code:{fingerprint}", build_and_cache, public=True)
+
+
+# ------------------------------------------------------------------ one section
+
+
+class SectionText(NamedTuple):
+    section_id: int
+    row: Row
+    below: list[tuple]
+    is_public: bool
+
+
+def find_section(section_id: int, may_see_drafts: Callable[[], bool]) -> SectionText:
+    """The section and what is under it. Drafts are found, and included, only for those who may see them."""
+    with pool.connection() as conn:
+        row = queries.section_with_chapter(conn, section_id)
+        if row is None:
+            raise HTTPException(status_code=404, detail="Code section not found")
+        is_public = is_public_card_enabled("codification") and section_publicly_visible(conn, section_id)
+        if not is_public and not may_see_drafts():
+            raise HTTPException(status_code=404, detail="Code section not found")
+        below = descendants_in_reading_order(conn, section_id, include_drafts=not is_public)
+    return SectionText(section_id, row, below, is_public)
+
+
+def read_uploaded_pdf(object_key: str) -> bytes:
+    resp = storage.get_object_or_404(document_bucket(), object_key, detail="Stored PDF not found")
+    try:
+        return storage.read_object_limited(resp, MAX_CODE_PDF_BYTES, detail="Stored PDF exceeds size limit")
+    finally:
+        resp.close()
+        resp.release_conn()
+
+
+def trusted_link(section: SectionText, request: Request) -> str | None:
+    """Where the text is, when the section only links to a PDF on a site the city trusts."""
+    url = (section.row["source_pdf_url"] or "").strip()
+    if (section.row["body"] or "").strip() or section.below or not url.lower().startswith(("http://", "https://")):
+        return None
+    target_host = (urlparse(url).hostname or "").strip().lower()
+    app_host = (urlparse(get_app_base_url(request, require_configured=True)).hostname or "").strip().lower()
+    allowed_hosts = {h.strip().lower() for h in env_settings.codification_allowed_pdf_hosts.split(",") if h.strip()}
+    if app_host:
+        allowed_hosts.add(app_host)
+    return url if target_host and target_host in allowed_hosts else None
+
+
+def _build_section_pdf(section: SectionText) -> bytes:
+    row = section.row
+    parts = [
+        f'<p class="meta">{esc(row["code_prefix"] or "")} {esc(row["chapter_title"] or "")}</p>',
+        f"<h1>Section {esc(row['section_number'] or '')} — {esc(row['title'] or '')}</h1>",
+    ]
+    if row["ordinance_ref"] or row["effective_date"]:
+        parts.append(f'<p class="meta">Ordinance: {esc(row["ordinance_ref"] or "—")} | Effective: {esc(row["effective_date"] or "—")}</p>')
+    if (row["body"] or "").strip():
+        parts.extend(code_body_html(row["body"]))
+    elif not section.below:
+        parts.append("<p>Full text available in the official City Code PDF.</p>")
+
+    for c_num, c_title, c_body, c_ord, c_eff, c_depth in section.below:
+        htag = f"h{min(6, c_depth + 1)}"
+        parts.append(f"<{htag}>Sec. {esc(c_num)} — {esc(c_title)}</{htag}>")
+        if c_ord or c_eff:
+            parts.append(f'<p class="meta"><em>Ordinance: {esc(c_ord or "—")} | Effective: {esc(c_eff or "—")}</em></p>')
+        if (c_body or "").strip():
+            parts.extend(code_body_html(c_body))
+
+    return render_pdf_ua(f"Section {row['section_number'] or ''} — {row['title'] or ''}", "".join(parts))
+
+
+def section_pdf(section: SectionText) -> bytes:
+    """The section and what is under it, made into a PDF."""
+    content_hash = hashlib.sha256(json.dumps([section.row, section.below], default=str).encode("utf-8")).hexdigest()
+    tenant_slug = get_current_tenant_slug() or "default"
+    return render_gate.run(
+        f"{tenant_slug}:section:{section.section_id}:{content_hash}",
+        lambda: _build_section_pdf(section),
+        public=section.is_public,
+    )

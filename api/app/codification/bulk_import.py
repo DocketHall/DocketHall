@@ -44,12 +44,13 @@ from ..db import pool
 from ..rate_limit import is_rate_limiting_enabled, rate_limiter
 from ..storage import document_bucket, document_storage, remove_storage_objects, staged_object
 from ..tenancy import get_current_tenant_slug, tenant_object_key
-from .routes import norm_node_type, require_unchanged, section_publicly_visible, validate_optional_source_pdf_url
+from .published import section_publicly_visible
 from .schema import (
     MAX_CODE_PDF_BYTES,
     MAX_ZIP_UNCOMPRESSED_BYTES,
     _SAFE_FILENAME_RE,
 )
+from .services import norm_node_type, require_unchanged, validate_optional_source_pdf_url, validate_parent_ref
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -65,7 +66,6 @@ from .url_discovery import (
 )
 from ..pdf_accessibility import companions as pdf_companions
 from ..pdf_accessibility.companions import mark_companion_stale_if_changed
-from . import routes
 from ..rows import Conn, returned_row
 
 _MAX_TREE_DEPTH = 10
@@ -177,7 +177,7 @@ def upsert_section_tree(  # noqa: C901, PLR0912, PLR0915
                     f"Section {sec_num}: kept the existing text because some pages of the PDF could not be read."
                 )
                 body, child_nodes, ntype = "", [], existing_sec["node_type"]
-            routes.validate_parent_ref(conn, chap_id, sec_id, parent_id)
+            validate_parent_ref(conn, chap_id, sec_id, parent_id)
             next_title = existing_sec["title"] if (existing_sec["title"] and title.startswith("Section ")) else (title or existing_sec["title"])
             next_art = art or existing_sec["article"] or ""
             next_body = body if (child_nodes or body) else (existing_sec["body"] or "")

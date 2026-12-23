@@ -15,6 +15,9 @@
 
 
 """Which code sections the public may see."""
+from __future__ import annotations
+
+from ..rows import Conn
 
 # City Code sections the public may see: published, in a published chapter, with every parent published.
 VISIBLE_SECTIONS_CTE = (
@@ -30,3 +33,25 @@ VISIBLE_SECTIONS_CTE = (
     "  WHERE cs.is_published = TRUE AND NOT (cs.id = ANY(vis.path))"
     ") "
 )
+
+
+def ancestors_published(conn: Conn, section_id: int) -> bool:
+    """True when the section and every section above it are published."""
+    row = conn.execute(
+        "WITH RECURSIVE anc AS ("
+        "  SELECT id, parent_id, is_published FROM code_sections WHERE id = %s "
+        "  UNION ALL "
+        "  SELECT cs.id, cs.parent_id, cs.is_published FROM code_sections cs JOIN anc ON cs.id = anc.parent_id"
+        ") SELECT bool_and(is_published) FROM anc",
+        (section_id,),
+    ).fetchone()
+    return bool(row and row[0])
+
+
+def section_publicly_visible(conn: Conn, section_id: int) -> bool:
+    """True when the section, every section above it, and its chapter are all published."""
+    row = conn.execute(
+        "SELECT c.is_published FROM code_sections s JOIN code_chapters c ON c.id = s.chapter_id WHERE s.id = %s",
+        (section_id,),
+    ).fetchone()
+    return bool(row and row[0]) and ancestors_published(conn, section_id)

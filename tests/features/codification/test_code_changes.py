@@ -97,7 +97,7 @@ def test_pictures_of_a_hidden_chapter_are_hidden(admin_client, anon_client):
 
 
 def test_sections_nested_in_a_circle_do_not_repeat_endlessly(admin_client):
-    from app.codification.routes import _descendants_in_tree_order
+    from app.codification.tree import descendants_in_reading_order
     from app.db import pool
 
     chapter = make_chapter(admin_client)
@@ -105,6 +105,6 @@ def test_sections_nested_in_a_circle_do_not_repeat_endlessly(admin_client):
     inner = make_section(admin_client, chapter, "1.1", parent_id=outer)
     sql("UPDATE code_sections SET parent_id = %s WHERE id = %s", inner, outer)
     with pool.connection() as conn:
-        found = [row[0] for row in _descendants_in_tree_order(conn, outer, True)]
+        found = [row[0] for row in descendants_in_reading_order(conn, outer, True)]
     assert set(found) == {"1", "1.1"}
     assert len(found) < 5

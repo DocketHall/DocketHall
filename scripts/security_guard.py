@@ -633,7 +633,6 @@ _PUT_OBJECT_ALLOWLIST = {
     ("agendas/packets.py", "_get_or_render_packet_bytes"),
     ("agendas/packets.py", "get_or_render_minutes_bytes"),
     ("agendas/item_documents.py", "update_document"),
-    ("codification/routes.py", "upload_section_image"),
 }
 
 
