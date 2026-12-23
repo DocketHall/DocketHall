@@ -30,9 +30,10 @@ from unittest.mock import patch
 import pymupdf
 import pytest
 from app import pages
-from app.pdf import check as pdf_check, companions as pdf_companions, remediate as pdf_remediate
+from app.pdf import check as pdf_check
+from app.pdf_accessibility import companions as pdf_companions, remediate as pdf_remediate
 from app.db import pool
-from app.pdf.companions import html_to_plain_text, sanitize_accessible_html
+from app.pdf_accessibility.companions import html_to_plain_text, sanitize_accessible_html
 from app.pdf.ua import data_table_html, render_pdf_ua
 from app.pdf.verapdf import parse_verapdf_json, validate_pdf_with_verapdf
 from PIL import Image
@@ -471,7 +472,7 @@ class AccessibleVersionsTests(unittest.TestCase):
         self.assertEqual(html_to_plain_text(clean), "Minutes Approved.")
 
     def test_list_public_companions_filters_visibility_and_rejects_bad_type(self) -> None:
-        from app.pdf.companions import list_public_companions
+        from app.pdf_accessibility.companions import list_public_companions
         from fastapi import HTTPException, Response
 
         class _FakeCursor:
@@ -499,8 +500,8 @@ class AccessibleVersionsTests(unittest.TestCase):
                 return _FakeConn()
 
         resp = Response()
-        with patch("app.pdf.companions.pool", _FakePool()), patch(
-            "app.pdf.companions._is_parent_publicly_visible",
+        with patch("app.pdf_accessibility.companions.pool", _FakePool()), patch(
+            "app.pdf_accessibility.companions._is_parent_publicly_visible",
             side_effect=lambda _conn, _st, sid: sid == 10,
         ):
             out = list_public_companions(resp, source_type="agenda_packet")
@@ -526,7 +527,7 @@ class AccessibleVersionsTests(unittest.TestCase):
 
 def test_every_kind_of_stored_pdf_has_its_features_rules():
     from app.modules import register_builtin_modules
-    from app.pdf.status import _VALID_SOURCE_TYPES
+    from app.pdf_accessibility.status import _VALID_SOURCE_TYPES
     from app.registry import find_stored_pdf_kind
 
     register_builtin_modules()

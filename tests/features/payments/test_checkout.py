@@ -17,7 +17,7 @@
 
 import pytest
 
-from app.payments import schema as payments_schema
+from app import stripe_api
 from tests.support.payments import make_bill, make_permit, make_registration, make_reservation, ok, sql
 
 
@@ -32,8 +32,8 @@ def stripe(monkeypatch):
         return {"id": "cs_test_1", "url": "https://checkout.stripe.com/c/1"}
 
     monkeypatch.setenv("APP_BASE_URL", "https://city.example")
-    monkeypatch.setattr(payments_schema, "get_active_stripe_secrets", lambda: ("sk_test_1", "whsec_test", "usd"))
-    monkeypatch.setattr(payments_schema, "stripe_request", request)
+    monkeypatch.setattr(stripe_api, "get_active_stripe_secrets", lambda: ("sk_test_1", "whsec_test", "usd"))
+    monkeypatch.setattr(stripe_api, "stripe_request", request)
     return forms
 
 

@@ -44,14 +44,15 @@ from ..tenancy import get_current_tenant_slug, is_multi_tenant, resolve_active_t
 
 
 from ..money import parse_fee_cents
-from . import schema as payments_schema
-from .schema import get_external_payment_url, load_stripe_row
+from .. import stripe_api
+from ..stripe_api import get_external_payment_url, load_stripe_row
 from ..city_calendar.spots import confirm_order, send_confirmation
 from ..utility_balances import lock_utility_accounts, sync_utility_account_balance
 from .. import mail, webhooks
 from .bills import bill_ledger_route
 from .models import CheckoutOut, PaymentConfigOut, StripeSettingsOut, VerifySessionOut, WebhookOut
 from ..permits.fees import compute_permit_ledger_cents
+from ..permits import status_changes
 
 
 logger = logging.getLogger(__name__)
@@ -125,7 +126,7 @@ def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_adm
             cur_val_at = None
             new_status = ""
         elif body.validate_key:
-            acct = payments_schema.stripe_request("GET", "/v1/account", new_sk)
+            acct = stripe_api.stripe_request("GET", "/v1/account", new_sk)
             validated_now = True
             mode = "Live" if new_sk.startswith("sk_live_") else "Test"
             acct_name = (acct.get("settings") or {}).get("dashboard", {}).get("display_name") or acct.get("id") or "Stripe"
@@ -174,7 +175,7 @@ def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_adm
 
 @router.get("/config", response_model=PaymentConfigOut, response_model_exclude_unset=True)
 def get_public_payment_config():
-    secrets = payments_schema.get_active_stripe_secrets()
+    secrets = stripe_api.get_active_stripe_secrets()
     with pool.connection() as conn:
         ext_url = get_external_payment_url(conn)
     if not secrets:
@@ -293,9 +294,7 @@ def _record_full_permit_payment(
         "VALUES (%s, 'Payment Received', 'stripe', %s)",
         (item_id, f"Paid online via Stripe ({session_id})"),
     )
-    # Imported here: at the top it loops through a package __init__.
-    from ..permits.status_changes import maybe_auto_issue_permit
-    maybe_auto_issue_permit(conn, item_id, "stripe")
+    status_changes.maybe_auto_issue_permit(conn, item_id, "stripe")
     return True
 
 
@@ -862,7 +861,7 @@ def create_checkout_session(
 ):
     require_not_demo_mode("Online payments")
     user = current_user(request)
-    secrets = payments_schema.get_active_stripe_secrets()
+    secrets = stripe_api.get_active_stripe_secrets()
     if not secrets:
         raise HTTPException(status_code=400, detail="Online payments are not currently enabled")
     secret_key, _, currency = secrets
@@ -878,7 +877,7 @@ def create_checkout_session(
         build = _CHECKOUT_CHARGES.get(body.item_type, _reservation_charge)
         charge = build(conn, body, user, base)
 
-    session = payments_schema.stripe_request(
+    session = stripe_api.stripe_request(
         "POST",
         "/v1/checkout/sessions",
         secret_key,
@@ -902,14 +901,14 @@ def create_checkout_session(
 @router.post("/verify-session", response_model=VerifySessionOut, response_model_exclude_unset=True)
 def verify_checkout_session(body: VerifySessionIn):
     require_not_demo_mode("Verifying online payments")
-    secrets = payments_schema.get_active_stripe_secrets()
+    secrets = stripe_api.get_active_stripe_secrets()
     if not secrets:
         raise HTTPException(status_code=400, detail="Online payments are not enabled")
     secret_key, _, expected_currency = secrets
     sid = body.session_id.strip()
     if not sid or not re.fullmatch(r"cs_(test|live)_[A-Za-z0-9_]+", sid):
         raise HTTPException(status_code=400, detail="Invalid Stripe session_id")
-    session = payments_schema.stripe_request("GET", f"/v1/checkout/sessions/{urllib.parse.quote(sid, safe='')}", secret_key)
+    session = stripe_api.stripe_request("GET", f"/v1/checkout/sessions/{urllib.parse.quote(sid, safe='')}", secret_key)
     paid = session.get("payment_status") == "paid"
     meta = session.get("metadata") or {}
     current_tenant = get_current_tenant_slug() or "default"
@@ -984,7 +983,7 @@ async def stripe_webhook(request: Request):  # noqa: C901
             schema = "public"
 
         with tenant_context(t_slug, schema):
-            secrets = payments_schema.get_active_stripe_secrets()
+            secrets = stripe_api.get_active_stripe_secrets()
             if not secrets:
                 raise HTTPException(status_code=400, detail="Invalid Stripe webhook request")
             _, wh_secret, expected_currency = secrets

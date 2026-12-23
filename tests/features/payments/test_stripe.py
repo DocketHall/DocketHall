@@ -28,7 +28,7 @@ import uuid
 from unittest.mock import MagicMock, patch
 
 import pytest
-from app.payments import schema as payments_schema
+from app import stripe_api
 from app.db import pool
 from app.payments import stripe_routes
 from pydantic import ValidationError
@@ -52,7 +52,7 @@ def _create_bill(client, **over) -> dict:
 
 @pytest.fixture()
 def stripe_on(monkeypatch):
-    monkeypatch.setattr(payments_schema, "get_active_stripe_secrets", lambda: ("sk_test_1", WEBHOOK_SECRET, "usd"))
+    monkeypatch.setattr(stripe_api, "get_active_stripe_secrets", lambda: ("sk_test_1", WEBHOOK_SECRET, "usd"))
 
 def _send_webhook(client, item_type: str, item_id: int, cents: int, session_id: str = "", currency: str = "usd"):
     session_id = session_id or f"cs_test_{uuid.uuid4().hex}"
@@ -117,7 +117,7 @@ class _FakeConnBase:
 def test_h1_stripe_mid_checkout_balance_increase_and_async_ach_webhook(admin_client, anon_client, monkeypatch):
 
     wh_secret = "whsec_test_structural_h1"
-    monkeypatch.setattr(payments_schema, "get_active_stripe_secrets", lambda: ("sk_test_123", wh_secret, "usd"))
+    monkeypatch.setattr(stripe_api, "get_active_stripe_secrets", lambda: ("sk_test_123", wh_secret, "usd"))
 
     bill_res = admin_client.post(
         "/api/payments/bills",
@@ -213,7 +213,7 @@ def test_payer_confirmation_records_a_payment_that_cannot_be_credited(admin_clie
     bill = _create_bill(admin_client)
     admin_client.patch(f"/api/payments/bills/{bill['id']}", json={"payment_status": "waived"})
     session_id = f"cs_test_{uuid.uuid4().hex}"
-    monkeypatch.setattr(payments_schema, "stripe_request", lambda *_a, **_k: {
+    monkeypatch.setattr(stripe_api, "stripe_request", lambda *_a, **_k: {
         "payment_status": "paid", "currency": "usd", "amount_total": 10000,
         "metadata": {"tenant_slug": "default", "item_type": "bill", "item_id": str(bill["id"])},
     })
@@ -227,7 +227,7 @@ def test_payer_confirmation_records_a_payment_that_cannot_be_credited(admin_clie
 def test_confirmation_after_the_webhook_recorded_a_partial_payment(admin_client, anon_client, stripe_on, monkeypatch):
     bill = _create_bill(admin_client)
     session_id, _ = _send_webhook(anon_client, "bill", bill["id"], 4000)
-    monkeypatch.setattr(payments_schema, "stripe_request", lambda *_a, **_k: {
+    monkeypatch.setattr(stripe_api, "stripe_request", lambda *_a, **_k: {
         "payment_status": "paid", "currency": "usd", "amount_total": 4000,
         "metadata": {"tenant_slug": "default", "item_type": "bill", "item_id": str(bill["id"])},
     })
@@ -330,7 +330,7 @@ def test_stripe_cannot_be_enabled_without_a_webhook_secret(admin_client, monkeyp
 
 def test_checkout_requires_auth_for_non_public_bill_types(admin_client, anon_client, monkeypatch):
 
-    monkeypatch.setattr(payments_schema, "get_active_stripe_secrets", lambda: ("sk_test_123", "pk_test_123", "usd"))
+    monkeypatch.setattr(stripe_api, "get_active_stripe_secrets", lambda: ("sk_test_123", "pk_test_123", "usd"))
     ref = f"LIC-SEC-{uuid.uuid4().hex[:6].upper()}"
     created = admin_client.post(
         "/api/payments/bills",
@@ -355,7 +355,7 @@ def test_checkout_requires_auth_for_non_public_bill_types(admin_client, anon_cli
 def test_stripe_checkout_rejects_spoofed_host_when_app_base_url_unset(anon_client, monkeypatch):
 
     monkeypatch.delenv("APP_BASE_URL", raising=False)
-    monkeypatch.setattr(payments_schema, "get_active_stripe_secrets", lambda: ("sk_test_123", "whsec_123", "usd"))
+    monkeypatch.setattr(stripe_api, "get_active_stripe_secrets", lambda: ("sk_test_123", "whsec_123", "usd"))
 
     res = anon_client.post(
         "/api/payments/checkout",
@@ -382,7 +382,7 @@ def test_stripe_request_redacts_internal_exception(monkeypatch):
     import urllib.request
 
     import pytest
-    from app.payments import schema as pay_schema
+    from app import stripe_api
     from fastapi import HTTPException
 
     def boom(*_args, **_kwargs):
@@ -390,7 +390,7 @@ def test_stripe_request_redacts_internal_exception(monkeypatch):
 
     monkeypatch.setattr(urllib.request, "urlopen", boom)
     with pytest.raises(HTTPException) as exc_info:
-        pay_schema.stripe_request("GET", "/v1/balance", "sk_test_dummy")
+        stripe_api.stripe_request("GET", "/v1/balance", "sk_test_dummy")
     assert exc_info.value.status_code == 502
     assert "internal-socket-detail-secret" not in str(exc_info.value.detail)
 
@@ -533,11 +533,11 @@ class StripeTests(unittest.TestCase):
         with (
             patch.object(sr, "require_not_demo_mode"),
             patch.object(sr, "current_user", return_value=user),
-            patch.object(payments_schema, "get_active_stripe_secrets", return_value=("sk_test_123", "whsec_1", "usd")),
+            patch.object(stripe_api, "get_active_stripe_secrets", return_value=("sk_test_123", "whsec_1", "usd")),
             patch.object(sr, "get_app_base_url", return_value="http://localhost:8000"),
             patch.object(sr, "is_module_enabled", return_value=True),
             patch.object(sr, "pool", fake_pool),
-            patch.object(payments_schema, "stripe_request", stripe_mock),
+            patch.object(stripe_api, "stripe_request", stripe_mock),
         ):
             out = sr.create_checkout_session(sr.CheckoutIn(item_type="permit", item_id=1), MagicMock())
         self.assertEqual(out["session_id"], "cs_test_123")

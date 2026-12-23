@@ -25,7 +25,7 @@ from contextlib import contextmanager, nullcontext
 from unittest.mock import MagicMock, patch
 
 from app import db, my_account
-from app.auth import routes as auth_routes
+from app.sign_in import routes as auth_routes
 from fastapi import HTTPException
 
 from tests.support.paths import REPO
@@ -318,7 +318,7 @@ class UsersTests(unittest.TestCase):
 
     def test_unique_violation_maps_to_409_in_auth_users_and_profile(self):
         from app import my_account, users
-        from app.auth import routes as auth_routes
+        from app.sign_in import routes as auth_routes
         from fastapi import HTTPException, Response
         from psycopg.errors import UniqueViolation
 

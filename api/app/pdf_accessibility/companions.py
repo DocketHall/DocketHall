@@ -53,8 +53,9 @@ from .remediate import _REMEDIATE_TARGET_TABLES, is_key_in_current_tenant, resol
 from ..storage import document_bucket
 from ..auth import roles as auth_roles
 from .. import mail, registry
-from . import check as pdf_check, remediate as pdf_remediate
-from .check import OFFICE_EXTENSIONS, check_office_compliance
+from ..pdf import check as pdf_check
+from . import remediate as pdf_remediate
+from ..pdf.check import OFFICE_EXTENSIONS, check_office_compliance
 from .models import (
     AccessibilityContactOut,
     ArchiveOut,

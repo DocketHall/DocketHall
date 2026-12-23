@@ -23,7 +23,7 @@ from .. import tenancy
 from ..auth.roles import effective_permissions, has_permission
 from ..db import pool
 from ..mail import send_direct_email, send_notification_email
-from ..payments.schema import load_stripe_row
+from ..stripe_api import load_stripe_row
 from .fees import has_payable_fee
 from .loading import load_settings
 from .. import mail

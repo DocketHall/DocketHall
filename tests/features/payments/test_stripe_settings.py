@@ -20,7 +20,7 @@ import urllib.error
 
 import pytest
 
-from app.payments import schema as payments_schema
+from app import stripe_api
 from tests.support.payments import ok, sql
 
 URL = "/api/payments/admin/stripe"
@@ -58,7 +58,7 @@ def test_demo_sites_keep_their_settings(admin_client, monkeypatch):
 
 def test_keys_are_checked_with_stripe_stored_encrypted_and_never_shown(admin_client, monkeypatch):
 
-    monkeypatch.setattr(payments_schema, "stripe_request", lambda *_a, **_k: {"id": "acct_1"})
+    monkeypatch.setattr(stripe_api, "stripe_request", lambda *_a, **_k: {"id": "acct_1"})
     res = admin_client.put(URL, json={"secret_key": "sk_live_SECRET1", "webhook_secret": "whsec_SECRET2", "enabled": True})
     assert ok(res)["enabled"] is True
     assert "Live mode: acct_1" in res.text
@@ -68,14 +68,14 @@ def test_keys_are_checked_with_stripe_stored_encrypted_and_never_shown(admin_cli
 
 
 def _stripe_answers(monkeypatch, answer):
-    from app.payments import schema
+    from app import stripe_api
 
     def urlopen(*_a, **_k):
         if isinstance(answer, Exception):
             raise answer
         return io.BytesIO(answer)
 
-    monkeypatch.setattr(schema.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(stripe_api.urllib.request, "urlopen", urlopen)
 
 
 def test_stripe_error_details_stay_out_of_the_answer(admin_client, monkeypatch):
@@ -86,16 +86,16 @@ def test_stripe_error_details_stay_out_of_the_answer(admin_client, monkeypatch):
 
 
 def test_an_endless_answer_from_stripe_is_cut_off(admin_client, monkeypatch):
-    from app.payments import schema
+    from app import stripe_api
 
     class Endless(io.BytesIO):
         def read(self, size=-1):
-            assert 0 <= size <= schema._MAX_STRIPE_RESP_BYTES + 1, "read without a limit"
+            assert 0 <= size <= stripe_api._MAX_STRIPE_RESP_BYTES + 1, "read without a limit"
             asked.append(size)
             return b" " * size
 
     asked = []
-    monkeypatch.setattr(schema.urllib.request, "urlopen", lambda *_a, **_k: Endless())
+    monkeypatch.setattr(stripe_api.urllib.request, "urlopen", lambda *_a, **_k: Endless())
     assert admin_client.put(URL, json={"secret_key": "sk_test_1"}).status_code == 502
     assert asked
 

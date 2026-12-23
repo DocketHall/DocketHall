@@ -33,7 +33,7 @@ from ..audit import record_audit
 from ..auth.roles import has_permission
 from ..auth.config import require_not_demo_mode
 from ..db import pool
-from ..pdf import companions as pdf_companions
+from ..pdf_accessibility import companions as pdf_companions
 from ..storage import (
     document_bucket,
     document_storage,

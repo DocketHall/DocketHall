@@ -32,7 +32,7 @@ from ..auth.config import require_not_demo_mode
 from ..audit import record_audit
 from ..civic_time import city_today
 from ..db import pool
-from ..pdf import companions as pdf_companions
+from ..pdf_accessibility import companions as pdf_companions
 from ..rows import Conn, Row, returned_row
 from ..storage import (
     document_bucket,

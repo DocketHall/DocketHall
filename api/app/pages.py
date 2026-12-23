@@ -30,7 +30,7 @@ from . import page_queries
 from .registry import require_public_card_enabled
 from .slugs import slugify
 from .locks import AdvisoryLock
-from .pdf.companions import get_accessibility_contact
+from .pdf_accessibility.companions import get_accessibility_contact
 from . import migrations
 from .pages_models import PublicPagesOut
 from .rows import Conn, returned_row

@@ -21,7 +21,7 @@ import uuid
 
 import pytest
 
-from app.payments import schema as payments_schema
+from app import stripe_api
 from app.payments import stripe_routes
 from tests.support.payments import sql
 
@@ -35,8 +35,8 @@ def checkout_form(anon_client, monkeypatch):
         sent.append(form_data or {})
         return {"id": "cs_test_1", "url": "https://checkout.stripe.com/c/pay/cs_test_1"}
 
-    monkeypatch.setattr(payments_schema, "get_active_stripe_secrets", lambda: ("sk_test_1", "whsec_t", "usd"))
-    monkeypatch.setattr(payments_schema, "stripe_request", fake)
+    monkeypatch.setattr(stripe_api, "get_active_stripe_secrets", lambda: ("sk_test_1", "whsec_t", "usd"))
+    monkeypatch.setattr(stripe_api, "stripe_request", fake)
     monkeypatch.setattr(stripe_routes, "get_app_base_url", lambda *a, **k: "https://city.example")
 
     def start(item_type, item_id, reference):

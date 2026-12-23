@@ -33,7 +33,7 @@ def check(client, **params):
 
 
 def test_one_check_stops_after_reading_enough(admin_client, notices, monkeypatch):
-    from app.pdf import remediate as pdf_remediate
+    from app.pdf_accessibility import remediate as pdf_remediate
 
     whole = ok(check(admin_client))["summary"]
     assert (whole["scanned"], whole["truncated"], whole["next_offset"]) == (2, False, None)

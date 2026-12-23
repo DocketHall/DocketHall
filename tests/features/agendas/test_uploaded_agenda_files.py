@@ -58,7 +58,7 @@ CLOSED = [("packet", finalize), ("packet", finalize_as_adopted), ("minutes", lam
 
 @pytest.fixture()
 def clerk(api_client, monkeypatch):
-    monkeypatch.setattr("app.pdf.companions.enforce_pdf_upload_policy", lambda *_, **__: None)  # tested on its own
+    monkeypatch.setattr("app.pdf_accessibility.companions.enforce_pdf_upload_policy", lambda *_, **__: None)  # tested on its own
     return staff("agendas.manage")
 
 

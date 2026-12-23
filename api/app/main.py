@@ -50,10 +50,11 @@ from . import (
     updates,
     users,
 )
-from .pdf import check as pdf_check, companions as pdf_companions, remediate as pdf_remediate
+from .pdf import check as pdf_check
+from .pdf_accessibility import companions as pdf_companions, remediate as pdf_remediate
+from .sign_in import routes as auth_routes
 from .auth import (
     roles as auth_roles,
-    routes as auth_routes,
     sessions as auth_sessions,
 )
 from .db import pool

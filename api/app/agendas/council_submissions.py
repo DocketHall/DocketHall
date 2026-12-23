@@ -31,7 +31,7 @@ from ..audit import record_audit
 from ..auth.roles import has_permission
 from ..auth.config import require_not_demo_mode
 from ..db import pool
-from ..pdf import companions as pdf_companions
+from ..pdf_accessibility import companions as pdf_companions
 from ..mail import send_direct_email, send_notification_email
 from ..storage import document_bucket, document_storage, read_upload_limited, remove_storage_objects, staged_object
 from ..tenancy import tenant_object_key

@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from app.agenda_pdf.packet_and_minutes import build_agenda_packet_pdf
 from app.pdf.check import check_pdf_compliance
-from app.pdf.remediate import remediate_pdf_bytes
+from app.pdf_accessibility.remediate import remediate_pdf_bytes
 from app.pdf.ua import data_table_html
 from app.pdf.ua import kv_table_html
 from app.pdf.ua import render_pdf_ua

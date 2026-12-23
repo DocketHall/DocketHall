@@ -22,7 +22,7 @@ import unittest
 import uuid
 from unittest.mock import MagicMock
 
-from app.pdf.companions import (
+from app.pdf_accessibility.companions import (
     _clean_companion_body_html,
     _render_companion_html_page,
     check_pdf_publish_policy,
