@@ -60,7 +60,7 @@ def test_a_citation_number_cannot_be_worked_out_from_the_complaint(api_client):
 
     for number in ("CMP-1", "CMP-2"):
         with pool.connection() as conn:
-            upsert_citation_bill(conn, complaint_number=number, property_address="7 Elm St", ordinance_section="4-2", amount_due="50")
+            upsert_citation_bill(conn, complaint_number=number, property_address="7 Elm St", ordinance_section="4-2", fine_cents=5000)
         reference = sql("SELECT reference_number FROM municipal_bills WHERE account_number = %s", number)[0]
         assert re.fullmatch(f"CIT-{number}-[0-9A-F]{{8}}", reference)
 

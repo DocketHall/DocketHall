@@ -27,7 +27,7 @@ from psycopg import sql
 from ..env import settings as env_settings
 from ..dates import add_months, parse_optional_date
 from ..civic_time import CITY_TIMEZONE_SQL, city_timezone, city_today
-from ..money import parse_estimate_dollars
+from ..money import format_cents, parse_estimate_dollars
 from ..audit import record_audit
 from ..auth.roles import has_permission
 from ..auth.config import is_demo_mode, require_not_demo_mode
@@ -455,7 +455,7 @@ def get_property_profile(  # noqa: C901
                 ce_rows = conn.execute(
                     "SELECT id, complaint_number, subject_property_address, ordinance_section, "
                     "       status, enforcement_stage, nov_compliance_deadline, reinspection_date, "
-                    "       citation_amount, conduct_description, created_at "
+                    "       citation_amount_cents, conduct_description, created_at "
                     "FROM complaints WHERE subject_property_address ~* %s ORDER BY id DESC",
                     (eff_addr_re,),
                 ).fetchall()
@@ -469,7 +469,7 @@ def get_property_profile(  # noqa: C901
                         "enforcement_stage": cr["enforcement_stage"] or "intake",
                         "nov_compliance_deadline": cr["nov_compliance_deadline"] or "",
                         "reinspection_date": cr["reinspection_date"] or "",
-                        "citation_amount": cr["citation_amount"] or "",
+                        "citation_amount": format_cents(cr["citation_amount_cents"]),
                         "conduct_description": cr["conduct_description"] or "",
                         "created_at": cr["created_at"].isoformat() if cr["created_at"] else None,
                     })

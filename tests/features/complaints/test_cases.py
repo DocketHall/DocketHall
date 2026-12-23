@@ -146,6 +146,17 @@ def test_resaving_the_same_fine_keeps_the_late_fee_on_the_bill(admin_client, ano
     assert amount() == 7500
 
 
+def test_a_fine_is_kept_to_the_cent_and_can_be_cleared(admin_client, anon_client):
+    url = f"/api/complaints/{_file(anon_client)['id']}"
+    for typed, shown in (("1250.5", "$1,250.50"), ("$1,000,000", "$1,000,000.00"), ("0", "$0.00"), (" ", "")):
+        saved = admin_client.patch(url, json={"citation_amount": typed})
+        assert (saved.status_code, saved.json()["citation_amount"]) == (200, shown), typed
+    admin_client.patch(url, json={"citation_amount": "20"})
+    for refused in ("-5", "50.005", "1e3", "nan", "fifty", "1,00", "1000000.01"):
+        assert admin_client.patch(url, json={"citation_amount": refused}).status_code == 400, refused
+    assert admin_client.get(url).json()["citation_amount"] == "$20.00"
+
+
 def test_complainant_is_emailed_only_when_the_status_changes(admin_client, anon_client, sent_emails):
     c = _file(anon_client, complainant_name="Pat", complainant_email="pat@example.com")
     url = f"/api/complaints/{c['id']}"

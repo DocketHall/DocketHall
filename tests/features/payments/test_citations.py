@@ -36,10 +36,10 @@ def _get_bill(client, bill_id: int) -> dict:
         ref = conn.execute("SELECT reference_number FROM municipal_bills WHERE id = %s", (bill_id,)).fetchone()[0]
     return next(b for b in client.get("/api/payments/bills", params={"q": ref}).json() if b["id"] == bill_id)
 
-def _save_fine(complaint: str, amount: str) -> None:
+def _save_fine(complaint: str, cents: int) -> None:
     with pool.connection() as conn, conn.transaction():
         payments.upsert_citation_bill(
-            conn, complaint_number=complaint, property_address="1 Elm St", ordinance_section="4-2", amount_due=amount
+            conn, complaint_number=complaint, property_address="1 Elm St", ordinance_section="4-2", fine_cents=cents
         )
 
 def _citation(complaint: str) -> tuple[int, str, list]:
@@ -144,24 +144,24 @@ def test_citation_contest_uphold_and_dismiss_workflow(admin_client, anon_client)
 
 def test_resaving_a_complaint_keeps_late_fees_and_hearing_adjustments(admin_client):
     complaint = f"CMP-{_uid()}"
-    _save_fine(complaint, "50")
+    _save_fine(complaint, 5000)
     bill_id, amount, _ = _citation(complaint)
     assert amount == 5000
     admin_client.patch(f"/api/payments/bills/{bill_id}", json={"due_date": _days_ago(5), "service_address": "2 Elm St"})
     admin_client.post("/api/payments/bills/apply-late-fees", json={"bill_type": "citation", "flat_fee": "10.00"})
     assert _citation(complaint)[1] == 6000
 
-    _save_fine(complaint, "$50.00")
+    _save_fine(complaint, 5000)
     assert _citation(complaint)[1] == 6000
     assert _get_bill(admin_client, bill_id)["service_address"] == "2 Elm St"
 
-    _save_fine(complaint, "75")
+    _save_fine(complaint, 7500)
     _, amount, items = _citation(complaint)
     assert amount == 8500
     assert [i["amount"] for i in items] == ["$75.00", "$10.00"]
 
     admin_client.patch(f"/api/payments/bills/{bill_id}", json={"amount_due": "25.00"})
-    _save_fine(complaint, "75")
+    _save_fine(complaint, 7500)
     assert _citation(complaint)[1] == 2500
 
 
