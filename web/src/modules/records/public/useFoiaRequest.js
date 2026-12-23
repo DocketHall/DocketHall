@@ -16,9 +16,9 @@
  */
 
 import { useEffect, useState } from 'react';
-import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
+import { loadKnownContact, saveKnownContact } from '../../../core/contactPrefill.js';
 
-import { publicFetch } from '../../core/publicFetch.js';
+import { publicFetch } from '../../../core/publicFetch.js';
 
 /** A public records request: the form, what came back, and the status lookup. Kept while the panel is closed. */
 export function useFoiaRequest(me) {

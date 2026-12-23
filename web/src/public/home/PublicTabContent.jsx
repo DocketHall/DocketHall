@@ -22,7 +22,7 @@ import { findTab } from './tabs.js';
 
 const HelpPublicTab = lazy(() => import('../HelpPublicTab.jsx'));
 const PayBillsPublicTab = lazy(() => import('../PayBillsPublicTab.jsx'));
-const TransparencyPublicTab = lazy(() => import('../CivicRecordsPublicTabs.jsx').then((m) => ({ default: m.TransparencyPublicTab })));
+const TransparencyPublicTab = lazy(() => import('../transparency/TransparencyPublicTab.jsx'));
 
 /** The page for an address: a module's own, or one that belongs to no module. */
 function CurrentPage(props) {

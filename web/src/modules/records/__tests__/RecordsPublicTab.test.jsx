@@ -18,8 +18,8 @@
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { reply, serveFetch, stubFetch } from '../../test/fetch.js';
-import { RecordsPublicTab } from '../CivicRecordsPublicTabs.jsx';
+import { reply, serveFetch, stubFetch } from '../../../test/fetch.js';
+import RecordsPublicTab from '../RecordsPublicTab.jsx';
 
 describe('records requests', () => {
   let routes;

@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { safeHttpUrl, isExternalHttpUrl } from '../../core/safeUrl.js';
+import { safeHttpUrl, isExternalHttpUrl } from '../../../core/safeUrl.js';
 
 /** The city's own notes on applying and paying, above the permit search. */
 export default function PermitInstructions({ settings: s }) {

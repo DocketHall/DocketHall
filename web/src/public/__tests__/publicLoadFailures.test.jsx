@@ -19,7 +19,9 @@ import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { reply, serveFetch } from '../../test/fetch.js';
-import { PermitsPublicTab, RecordsPublicTab, TransparencyPublicTab } from '../CivicRecordsPublicTabs.jsx';
+import PermitsPublicTab from '../../modules/permits/PermitsPublicTab.jsx';
+import RecordsPublicTab from '../../modules/records/RecordsPublicTab.jsx';
+import TransparencyPublicTab from '../transparency/TransparencyPublicTab.jsx';
 import ComplaintsPublicTab from '../../modules/complaints/ComplaintsPublicTab.jsx';
 import { DirectoryPublicTab, NoticesPublicTab } from '../DirectoryAndNoticesPublicTabs.jsx';
 

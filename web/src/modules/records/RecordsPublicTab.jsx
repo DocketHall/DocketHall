@@ -20,13 +20,13 @@ import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import LoadError from '../../core/LoadError.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
-import { useResultAnnouncement, countFound } from '../useResultAnnouncement.js';
+import { useResultAnnouncement, countFound } from '../../public/useResultAnnouncement.js';
 import { LoadMore } from '../../core/LoadMore.jsx';
-import RecordFilters from './RecordFilters.jsx';
-import FoiaPanel from './FoiaPanel.jsx';
-import RecordCard from './RecordCard.jsx';
-import { useFoiaRequest } from './useFoiaRequest.js';
-import { useRecordList } from './useRecordList.js';
+import RecordFilters from './public/RecordFilters.jsx';
+import FoiaPanel from './public/FoiaPanel.jsx';
+import RecordCard from './public/RecordCard.jsx';
+import { useFoiaRequest } from './public/useFoiaRequest.js';
+import { useRecordList } from './public/useRecordList.js';
 
 export default function RecordsPublicTab({ me = null, features = /** @type {Record<string, boolean>} */ ({}) }) {
   const [q, setQ] = useState('');
