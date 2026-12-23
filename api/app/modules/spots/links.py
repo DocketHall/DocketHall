@@ -69,4 +69,4 @@ def spot_order_page(conn: Conn, order_id: int) -> str:
         "SELECT p.link_name, p.name FROM spot_orders o JOIN spot_periods p ON p.id = o.period_id WHERE o.id = %s",
         (order_id,),
     ).fetchone()
-    return f"/reserve/{period_link_name(*row)}" if row else "/reserve"
+    return f"/reserve/{period_link_name(row['link_name'], row['name'])}" if row else "/reserve"

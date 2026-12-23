@@ -1,0 +1,180 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""What is on sale and when: a season, a day, a time slot or a single show."""
+from __future__ import annotations
+
+from datetime import datetime, UTC
+
+from fastapi import HTTPException
+from psycopg.types.json import Jsonb
+
+from ...civic_time import city_timezone
+from ...db import pool
+from ...reserve_links import is_link_name
+from ...rows import Conn, Row
+from . import queries
+from .links import new_link_name, period_link_name
+from .models import PeriodIn
+from .orders import expire_holds
+
+
+def _local(value: str, tz, label: str) -> datetime:
+    try:
+        parsed = datetime.fromisoformat(value.strip())
+    except ValueError:
+        raise HTTPException(status_code=400, detail=f"{label} must be a date and time") from None
+    return parsed.replace(tzinfo=tz) if parsed.tzinfo is None else parsed
+
+
+def _wall(value: datetime, tz) -> str:
+    return value.astimezone(tz).strftime("%Y-%m-%dT%H:%M")
+
+
+def period_dict(conn: Conn, row: Row, tz) -> dict:
+    now = datetime.now(UTC)
+    return {
+        "id": row["id"],
+        "name": row["name"],
+        "sales_open_at": _wall(row["sales_open_at"], tz),
+        "starts_at": _wall(row["starts_at"], tz),
+        "ends_at": _wall(row["ends_at"], tz),
+        "price_cents": row["price_cents"],
+        "hold_minutes": row["hold_minutes"],
+        "fields": row["fields"] or [],
+        "waiver_text": row["waiver_text"],
+        "address_required": row["address_required"],
+        "attachment_required": row["attachment_required"],
+        "attachment_label": row["attachment_label"],
+        "is_active": row["is_active"],
+        "pay_later_days": row["pay_later_days"],
+        "pay_later_instructions": row["pay_later_instructions"],
+        "link_name": period_link_name(row["link_name"], row["name"]),
+        "on_sale": bool(row["is_active"]) and row["sales_open_at"] <= now < row["ends_at"],
+        "map_ids": queries.maps_of_period(conn, row["id"]),
+    }
+
+
+def get_period(conn: Conn, period_id: int) -> Row:
+    row = queries.period_row(conn, period_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="Period not found")
+    return row
+
+
+def _load(conn: Conn, period_id: int) -> dict:
+    return period_dict(conn, get_period(conn, period_id), city_timezone(conn))
+
+
+def _link_name(conn: Conn, body: PeriodIn, current: Row | None) -> str:
+    link_name = body.link_name.strip().lower()
+    if link_name and not is_link_name(link_name):
+        raise HTTPException(
+            status_code=400,
+            detail="Link name may use letters, numbers and single hyphens, and cannot be a facility or program address",
+        )
+    if link_name:
+        return link_name
+    return period_link_name(current["link_name"], current["name"]) if current else new_link_name(conn, body.name)
+
+
+def _write(conn: Conn, body: PeriodIn, current: Row | None) -> int:
+    """Add a period, or replace ``current``. Returns its id."""
+    tz = city_timezone(conn)
+    opens = _local(body.sales_open_at, tz, "Sales open")
+    starts = _local(body.starts_at, tz, "Start")
+    ends = _local(body.ends_at, tz, "End")
+    if ends <= starts:
+        raise HTTPException(status_code=400, detail="The end must be after the start")
+    if opens >= ends:
+        raise HTTPException(status_code=400, detail="Sales must open before the period ends")
+    keys = [f.key for f in body.fields]
+    if len(keys) != len(set(keys)):
+        raise HTTPException(status_code=400, detail="Application field keys must be unique")
+    map_ids = sorted(set(body.map_ids))
+    if queries.count_maps(conn, map_ids) != len(map_ids):
+        raise HTTPException(status_code=400, detail="Map not found")
+    values = {
+        **body.model_dump(exclude={"map_ids"}),
+        "name": body.name.strip(),
+        "sales_open_at": opens,
+        "starts_at": starts,
+        "ends_at": ends,
+        "fields": Jsonb([f.model_dump() for f in body.fields]),
+        "attachment_label": body.attachment_label.strip(),
+        "pay_later_instructions": body.pay_later_instructions.strip(),
+        "link_name": _link_name(conn, body, current),
+    }
+    if current is None:
+        period_id = queries.insert_period(conn, values)
+    else:
+        period_id = current["id"]
+        moved = current["starts_at"] != starts or current["ends_at"] != ends
+        if moved and queries.period_has_live_orders(conn, period_id):
+            raise HTTPException(status_code=409, detail="Dates cannot change once spots are reserved")
+        queries.update_period(conn, period_id, values)
+    queries.set_period_maps(conn, period_id, map_ids)
+    return period_id
+
+
+def list_periods() -> list[dict]:
+    with pool.connection() as conn:
+        tz = city_timezone(conn)
+        return [period_dict(conn, r, tz) for r in queries.all_periods(conn)]
+
+
+def create_period(body: PeriodIn) -> dict:
+    with pool.connection() as conn, conn.transaction():
+        return _load(conn, _write(conn, body, None))
+
+
+def replace_period(period_id: int, body: PeriodIn) -> dict:
+    with pool.connection() as conn, conn.transaction():
+        return _load(conn, _write(conn, body, get_period(conn, period_id)))
+
+
+def _next_year(value: str) -> str:
+    dt = datetime.fromisoformat(value)
+    try:
+        dt = dt.replace(year=dt.year + 1)
+    except ValueError:  # 29 February
+        dt = dt.replace(year=dt.year + 1, day=28)
+    return dt.strftime("%Y-%m-%dT%H:%M")
+
+
+def copy_period(period_id: int) -> dict:
+    """Next year's period: same maps, price and form, every date moved one year on."""
+    with pool.connection() as conn, conn.transaction():
+        src = _load(conn, period_id)
+        old_year = src["starts_at"][:4]
+        name = src["name"]
+        src["name"] = name.replace(old_year, str(int(old_year) + 1)) if old_year in name else f"{name} (copy)"
+        for key in ("sales_open_at", "starts_at", "ends_at"):
+            src[key] = _next_year(src[key])
+        src["is_active"] = False
+        body = PeriodIn.model_validate({k: src[k] for k in PeriodIn.model_fields})
+        return _load(conn, _write(conn, body, None))
+
+
+def delete_period(period_id: int) -> str:
+    """Delete a period nobody has reserved in. Returns its name."""
+    with pool.connection() as conn, conn.transaction():
+        name = get_period(conn, period_id)["name"]
+        expire_holds(conn)
+        queries.delete_abandoned_orders(conn, period_id)
+        if queries.period_has_orders(conn, period_id):
+            raise HTTPException(status_code=409, detail="This period has reservations. Turn it off instead.")
+        queries.delete_period(conn, period_id)
+    return name
