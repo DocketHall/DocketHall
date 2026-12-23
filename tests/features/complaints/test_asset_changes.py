@@ -67,3 +67,24 @@ def test_an_asset_someone_is_working_on_is_left_for_the_next_run(admin_client):
     assert during("SELECT 1 FROM municipal_assets WHERE id = %s FOR UPDATE", (busy,), run) == [[free]]
     assert run() == [busy]
     assert audits("complaints.pm") == [("admin", "complaints.pm_generate", "municipal_assets", "pm_batch")] * 2
+
+
+def test_the_list_is_filtered_but_the_summary_counts_everything(admin_client):
+    due = make_asset(admin_client, category="Water", maintenance_interval_days=1, last_maintained_at="2020-01-01")["id"]
+    broken = make_asset(admin_client, category="Parks", status="out_of_service")["id"]
+    for asked, ids in (({}, [broken, due]), ({"category": "water"}, [due]), ({"status": "OUT_OF_SERVICE"}, [broken]),
+                       ({"due_only": True}, [due])):
+        listed = ok(admin_client.get(URL, params=asked))
+        assert [a["id"] for a in listed["items"]] == ids, asked
+        assert listed["summary"] == {"total": 2, "operational": 1, "needs_attention": 1, "pm_due": 1}
+
+
+def test_fields_left_out_of_a_change_are_kept_and_a_date_can_be_cleared(admin_client):
+    made = make_asset(admin_client, location="Oak Ave", installed_date="2020-01-01", warranty_expires="2030-01-01",
+                      maintenance_interval_days=10)
+    assert (made["asset_tag"], made["next_maintenance_due"]) == (f"AST-{made['id']:04d}", "2020-01-11")
+    after = ok(admin_client.patch(f"{URL}/{made['id']}", json={"warranty_expires": "", "last_maintained_at": "2021-01-01", "asset_tag": " "}))
+    assert after == {**made, "warranty_expires": "", "last_maintained_at": "2021-01-01", "next_maintenance_due": "2021-01-11",
+                     "updated_at": after["updated_at"]}
+    assert admin_client.patch(f"{URL}/999999", json={"name": "Lost"}).status_code == 404
+    assert admin_client.patch(f"{URL}/{made['id']}", json={"installed_date": "soon"}).status_code == 400
