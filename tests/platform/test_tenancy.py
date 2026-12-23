@@ -35,6 +35,7 @@ from app.mail import get_app_base_url
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from starlette.requests import Request
+from tests.support.rows import row
 
 class _FakeResult:
     def __init__(self, rows=None):
@@ -464,7 +465,7 @@ class TenancyTests(unittest.TestCase):
             self.assertIsNone(tenancy.resolve_tenant_for_request("localhost:8080"))
             self.assertIsNone(tenancy.resolve_tenant_for_request("127.0.0.1:8080"))
 
-        conn_dev = _FakeConn([None, [("default", "public")]])
+        conn_dev = _FakeConn([None, [row(slug="default", schema_name="public")]])
 
         @contextmanager
         def _ctx_dev():

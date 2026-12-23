@@ -144,21 +144,21 @@ def login(body: LoginIn, request: Request, response: Response):  # noqa: C901, P
 
         ident = body.username.strip()
         row = conn.execute(
-            "SELECT id, username, password_hash, totp_enabled, totp_secret, COALESCE(totp_last_step, 0) "
+            "SELECT id, username, password_hash, totp_enabled, totp_secret, COALESCE(totp_last_step, 0) AS totp_last_step "
             "FROM users WHERE is_active "
             "  AND (LOWER(username) = LOWER(%s) OR (email <> '' AND LOWER(email) = LOWER(%s))) "
             "ORDER BY CASE WHEN LOWER(username) = LOWER(%s) THEN 0 ELSE 1 END "
             "LIMIT 1 FOR UPDATE",
             (ident, ident, ident),
         ).fetchone()
-        ok = verify_password(body.password, row[2] if row else _DUMMY_HASH)
+        ok = verify_password(body.password, row["password_hash"] if row else _DUMMY_HASH)
         if not (row and ok):
             if rl_on:
                 rate_limit.login_tracker.record_failure(account, client_ip)
             raise HTTPException(status_code=401, detail="Invalid username or password")
 
         matched_step: int | None = None
-        if row[3] and row[4]:
+        if row["totp_enabled"] and row["totp_secret"]:
             if not (body.totp_code or "").strip():
                 if rl_on:
                     rate_limit.login_tracker.record_failure(account, client_ip)
@@ -167,7 +167,7 @@ def login(body: LoginIn, request: Request, response: Response):  # noqa: C901, P
                     detail="TOTP verification code required",
                     headers={"X-TOTP-Required": "true"},
                 )
-            matched_step = verify_totp_step(row[4], body.totp_code, min_step=int(row[5] or 0))
+            matched_step = verify_totp_step(row["totp_secret"], body.totp_code, min_step=int(row["totp_last_step"] or 0))
             if matched_step is None:
                 if rl_on:
                     rate_limit.login_tracker.record_failure(account, client_ip)
@@ -179,17 +179,17 @@ def login(body: LoginIn, request: Request, response: Response):  # noqa: C901, P
         conn.execute(
             "INSERT INTO sessions (token_hash, user_id, expires_at) "
             "VALUES (%s, %s, now() + %s)",
-            (session_token_hash(token), row[0], SESSION_TTL),
+            (session_token_hash(token), row["id"], SESSION_TTL),
         )
         if matched_step is not None:
             conn.execute(
                 "UPDATE users SET last_login_at = now(), totp_last_step = %s WHERE id = %s",
-                (matched_step, row[0]),
+                (matched_step, row["id"]),
             )
         else:
-            conn.execute("UPDATE users SET last_login_at = now() WHERE id = %s", (row[0],))
-        canonical_username = row[1]
-        audit.record_audit(canonical_username, "auth.login", "user", str(row[0]), "User logged in", conn=conn)
+            conn.execute("UPDATE users SET last_login_at = now() WHERE id = %s", (row["id"],))
+        canonical_username = row["username"]
+        audit.record_audit(canonical_username, "auth.login", "user", str(row["id"]), "User logged in", conn=conn)
 
     response.set_cookie(
         SESSION_COOKIE, token,
@@ -428,15 +428,15 @@ def reauthenticate_session(body: ReauthIn, request: Request, response: Response,
         return {"reauthenticated": True, "expires_in_seconds": REAUTH_TTL_SECONDS}
     with pool.connection() as conn, conn.transaction():
         row = conn.execute(
-            "SELECT password_hash, totp_enabled, totp_secret, COALESCE(totp_last_step, 0) FROM users WHERE id = %s AND is_active FOR UPDATE",
+            "SELECT password_hash, totp_enabled, totp_secret, COALESCE(totp_last_step, 0) AS totp_last_step FROM users WHERE id = %s AND is_active FOR UPDATE",
             (user["id"],),
         ).fetchone()
-        if not row or not verify_password(body.password, row[0]):
+        if not row or not verify_password(body.password, row["password_hash"]):
             if rl_on:
                 rate_limit.login_tracker.record_failure(user["username"], client_ip)
             raise HTTPException(status_code=401, detail="Invalid password")
         matched_step: int | None = None
-        if row[1] and row[2]:
+        if row["totp_enabled"] and row["totp_secret"]:
             if not (body.totp_code or "").strip():
                 if rl_on:
                     rate_limit.login_tracker.record_failure(user["username"], client_ip)
@@ -445,7 +445,7 @@ def reauthenticate_session(body: ReauthIn, request: Request, response: Response,
                     detail="TOTP verification code required",
                     headers={"X-TOTP-Required": "true"},
                 )
-            matched_step = verify_totp_step(row[2], body.totp_code, min_step=int(row[3] or 0))
+            matched_step = verify_totp_step(row["totp_secret"], body.totp_code, min_step=int(row["totp_last_step"] or 0))
             if matched_step is None:
                 if rl_on:
                     rate_limit.login_tracker.record_failure(user["username"], client_ip)
@@ -513,13 +513,13 @@ def enable_totp(body: TotpVerifyIn, request: Request, user: dict = Depends(requi
             "SELECT password_hash, totp_secret FROM users WHERE id = %s FOR UPDATE",
             (user["id"],),
         ).fetchone()
-        if not row or not verify_password(body.password, row[0]):
+        if not row or not verify_password(body.password, row["password_hash"]):
             if rl_on:
                 rate_limit.login_tracker.record_failure(user["username"], client_ip)
             raise HTTPException(status_code=401, detail="Invalid password")
-        if not row[1]:
+        if not row["totp_secret"]:
             raise HTTPException(status_code=400, detail="Run TOTP setup before enabling 2FA")
-        matched_step = verify_totp_step(row[1], body.code)
+        matched_step = verify_totp_step(row["totp_secret"], body.code)
         if matched_step is None:
             if rl_on:
                 rate_limit.login_tracker.record_failure(user["username"], client_ip)
@@ -559,15 +559,15 @@ def disable_totp(body: TotpVerifyIn, request: Request, user: dict = Depends(requ
             )
     with pool.connection() as conn, conn.transaction():
         row = conn.execute(
-            "SELECT password_hash, totp_enabled, totp_secret, COALESCE(totp_last_step, 0) FROM users WHERE id = %s FOR UPDATE",
+            "SELECT password_hash, totp_enabled, totp_secret, COALESCE(totp_last_step, 0) AS totp_last_step FROM users WHERE id = %s FOR UPDATE",
             (user["id"],),
         ).fetchone()
-        if not row or not verify_password(body.password, row[0]):
+        if not row or not verify_password(body.password, row["password_hash"]):
             if rl_on:
                 rate_limit.login_tracker.record_failure(user["username"], client_ip)
             raise HTTPException(status_code=401, detail="Invalid password")
-        if row[1] and row[2]:
-            matched_step = verify_totp_step(row[2], body.code, min_step=int(row[3] or 0))
+        if row["totp_enabled"] and row["totp_secret"]:
+            matched_step = verify_totp_step(row["totp_secret"], body.code, min_step=int(row["totp_last_step"] or 0))
             if matched_step is None:
                 if rl_on:
                     rate_limit.login_tracker.record_failure(user["username"], client_ip)
@@ -713,7 +713,7 @@ def confirm_email_verification(body: EmailVerificationConfirmIn, user: dict = De
     thash = session_token_hash(raw_token)
     with pool.connection() as conn, conn.transaction():
         trow = conn.execute(
-            "SELECT t.user_id, t.email, u.username, u.email "
+            "SELECT t.user_id, t.email AS token_email, u.username, u.email "
             "FROM email_verification_tokens t "
             "JOIN users u ON u.id = t.user_id "
             "WHERE t.token_hash = %s AND t.used_at IS NULL AND t.expires_at > now() AND u.is_active = TRUE "
@@ -722,7 +722,7 @@ def confirm_email_verification(body: EmailVerificationConfirmIn, user: dict = De
         ).fetchone()
         if not trow:
             raise HTTPException(status_code=400, detail="Invalid or expired email verification link")
-        uid, tok_email, uname, cur_email = trow[0], (trow[1] or "").strip(), trow[2], (trow[3] or "").strip()
+        uid, tok_email, uname, cur_email = trow["user_id"], (trow["token_email"] or "").strip(), trow["username"], (trow["email"] or "").strip()
         if uid != user["id"]:
             raise HTTPException(
                 status_code=403,
@@ -781,7 +781,8 @@ def request_password_reset(body: PasswordResetRequestIn, request: Request):
         if not base_url:
             return generic
         tenant_slug = (tenancy.get_current_tenant_slug() or "default").lower().strip()
-        for uid, uname, uemail in rows:
+        for account_row in rows:
+            uid, uname, uemail = account_row["id"], account_row["username"], account_row["email"]
             allowed_acct, _, _ = rate_limit.rate_limiter.check("password_reset_account", f"{tenant_slug}:{uid}", 3, 3600)
             if not allowed_acct:
                 continue
@@ -826,7 +827,7 @@ def confirm_password_reset(body: PasswordResetConfirmIn):
     thash = session_token_hash(raw_token)
     with pool.connection() as conn, conn.transaction():
         trow = conn.execute(
-            "SELECT t.user_id, u.username, u.role, COALESCE(t.email, ''), COALESCE(u.email, '') "
+            "SELECT t.user_id, u.username, u.role, COALESCE(t.email, '') AS token_email, COALESCE(u.email, '') AS email "
             "FROM password_reset_tokens t "
             "JOIN users u ON u.id = t.user_id "
             "WHERE t.token_hash = %s AND t.used_at IS NULL AND t.expires_at > now() AND u.is_active = TRUE "
@@ -835,8 +836,8 @@ def confirm_password_reset(body: PasswordResetConfirmIn):
         ).fetchone()
         if not trow:
             raise HTTPException(status_code=400, detail="Invalid or expired password reset link")
-        uid, uname, role = trow[0], trow[1], trow[2] or "applicant"
-        tok_email, cur_email = (trow[3] or "").strip(), (trow[4] or "").strip()
+        uid, uname, role = trow["user_id"], trow["username"], trow["role"] or "applicant"
+        tok_email, cur_email = (trow["token_email"] or "").strip(), (trow["email"] or "").strip()
         if tok_email and tok_email.lower() != cur_email.lower():
             raise HTTPException(
                 status_code=400,

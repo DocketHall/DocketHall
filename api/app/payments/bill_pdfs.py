@@ -199,7 +199,7 @@ def download_staff_bill_pdf(bill_id: int, user: dict = Depends(require_billing_s
         ).fetchone()
         if not r:
             raise HTTPException(status_code=404, detail="Bill not found")
-        require_bill_type_permission(user, r[2])
+        require_bill_type_permission(user, r["bill_type"])
         bill = row_to_bill(r, include_private=True)
     pdf = render_bill_pdf(bill)
     safe_ref = re.sub(r"[^A-Za-z0-9._-]+", "_", str(bill.get("reference_number") or "receipt")).strip("_") or "receipt"

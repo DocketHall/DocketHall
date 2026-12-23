@@ -35,14 +35,15 @@ def contested_citation_items(cur) -> list[dict]:
         LIMIT 20
         """
     )
-    for bid, ref_num, bdesc, notes, updated_at in cur.fetchall():
+    for r in cur.fetchall():
+        ref_num, bdesc, updated_at = r["reference_number"], r["description"], r["updated_at"]
         items.append({
-            "key": f"citation-contested-{bid}",
+            "key": f"citation-contested-{r['id']}",
             "category": "citations",
             "badge": "Citation Contested",
             "severity": "urgent",
             "title": f"{ref_num} · {snippet(bdesc, 50)}" if (bdesc or "").strip() else ref_num,
-            "detail": snippet(notes) or "Contested online — hearing/review requested.",
+            "detail": snippet(r["dispute_notes"]) or "Contested online — hearing/review requested.",
             "route": "#citations-manage",
             "created_at": updated_at.isoformat() if updated_at else "",
         })
@@ -60,15 +61,16 @@ def unapplied_payment_items(cur, user: dict) -> list[dict]:
         "AND (%s OR (item_type = 'bill' AND bill_type = ANY(%s))) ORDER BY id LIMIT 20",
         (auth_roles.has_permission(user, "settings.manage"), bill_types),
     )
-    for pid, ref_num, itype, btype, cents, reason, created_at in cur.fetchall():
+    for r in cur.fetchall():
+        ref_num, created_at = r["reference_number"], r["created_at"]
         items.append({
-            "key": f"payment-unapplied-{pid}",
+            "key": f"payment-unapplied-{r['id']}",
             "category": "billing",
             "badge": "Payment Not Credited",
             "severity": "urgent",
-            "title": f"${cents / 100:,.2f} · {ref_num or itype.replace('_', ' ')}",
-            "detail": snippet(reason) or "Apply this payment to a bill or refund it in Stripe.",
-            "route": f"#{bill_ledger_route(btype)}",
+            "title": f"${r['amount_cents'] / 100:,.2f} · {ref_num or r['item_type'].replace('_', ' ')}",
+            "detail": snippet(r["reason"]) or "Apply this payment to a bill or refund it in Stripe.",
+            "route": f"#{bill_ledger_route(r['bill_type'])}",
             "created_at": created_at.isoformat() if created_at else "",
         })
     return items

@@ -43,17 +43,17 @@ def _load_certified_roll(conn, year: int) -> list[dict]:
     ).fetchall()
     return [
         {
-            "account_id": r[0],
-            "account_number": r[1],
-            "parcel_id": r[2],
-            "service_address": r[3],
-            "customer_name": r[4],
-            "status": r[5],
-            "utility_balance": r[6] / 100,
-            "admin_fee": r[7] / 100,
-            "total_certified": (r[6] + r[7]) / 100,
+            "account_id": r["account_id"],
+            "account_number": r["account_number"],
+            "parcel_id": r["parcel_id"],
+            "service_address": r["service_address"],
+            "customer_name": r["customer_name"],
+            "status": r["account_status"],
+            "utility_balance": r["balance_cents"] / 100,
+            "admin_fee": r["admin_fee_cents"] / 100,
+            "total_certified": (r["balance_cents"] + r["admin_fee_cents"]) / 100,
             "tax_certified_year": year,
-            "certified_at": r[8].isoformat(),
+            "certified_at": r["certified_at"].isoformat(),
         }
         for r in rows
     ]

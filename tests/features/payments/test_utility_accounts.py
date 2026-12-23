@@ -27,6 +27,8 @@ from app.db import pool
 from app.payments import bills as bills_mod
 
 from tests.support.paths import REPO
+from app.payments.bills import _BILL_COLS
+from tests.support.rows import row
 
 
 def _uid() -> str:
@@ -337,7 +339,7 @@ class UtilityAccountsTests(unittest.TestCase):
             def execute(self, q, params=None):
                 res = MagicMock()
                 if "SELECT account_number, tax_certified_year" in str(q):
-                    res.fetchone.return_value = ("1001-01", 2026)
+                    res.fetchone.return_value = row(account_number="1001-01", tax_certified_year=2026)
                 else:
                     res.fetchone.return_value = None
                 return res
@@ -359,15 +361,17 @@ class UtilityAccountsTests(unittest.TestCase):
                 qs = str(q)
                 res = MagicMock()
                 if "FROM core_integrations" in qs:
-                    res.fetchone.return_value = (True, "live_key", {"vendor": "lob"})
+                    res.fetchone.return_value = row(enabled=True, api_key="live_key", config={"vendor": "lob"})
                 elif "FROM municipal_bills" in qs:
-                    res.fetchall.return_value = [(
-                        10, "UTIL-1", "utility", "1001", "Jane", "j@example.com",
-                        "1 Main", "Water", "$50.00", "2026-12-31", "unpaid", None,
-                        "", "", "", "clerk", None, None, [], "", False, "", "",
-                        "4000", {"mailing_address_line1": "1 Main", "mailing_city": "Oak", "mailing_state": "MN", "mailing_zip": "55000"},
-                        "", "", "", None,
-                    )]
+                    columns = dict.fromkeys(_BILL_COLS.split(", "))
+                    res.fetchall.return_value = [row(**{
+                        **columns, "id": 10, "reference_number": "UTIL-1", "bill_type": "utility",
+                        "account_number": "1001", "payer_name": "Jane", "amount_due": "$50.00",
+                        "statement_meta": {
+                            "mailing_address_line1": "1 Main", "mailing_city": "Oak",
+                            "mailing_state": "MN", "mailing_zip": "55000",
+                        },
+                    })]
                 elif "mail_status = 'sending'" in qs:
                     res.fetchone.return_value = None  # already claimed by another worker
                 else:

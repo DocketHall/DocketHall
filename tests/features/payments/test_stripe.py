@@ -497,9 +497,12 @@ class StripeTests(unittest.TestCase):
                 if "SELECT entry_type, amount_cents, status FROM permit_fee_entries" in s:
                     res.fetchall.return_value = self.entries
                 elif "SELECT permit_number, payment_status, fee_amount FROM permits" in s:
-                    res.fetchone.return_value = ("PRM-2026-0001", "unpaid", "$200.00")
+                    res.fetchone.return_value = row(permit_number="PRM-2026-0001", payment_status="unpaid", fee_amount="$200.00")
                 elif "SELECT id, permit_number, permit_type_name" in s:
-                    res.fetchone.return_value = (1, "PRM-2026-0001", "Building", "Deck", "$200.00", "unpaid", 7, "approved")
+                    res.fetchone.return_value = row(
+                        id=1, permit_number="PRM-2026-0001", permit_type_name="Building", permit_use_name="Deck",
+                        fee_amount="$200.00", payment_status="unpaid", applicant_user_id=7, status="approved",
+                    )
                 elif "SELECT fee_amount FROM permits" in s and "FOR UPDATE" in s:
                     res.fetchone.return_value = ("$200.00",)
                 elif "SELECT 1 FROM permit_fee_entries" in s:
@@ -579,12 +582,12 @@ class StripeTests(unittest.TestCase):
                 s = str(q)
                 res = MagicMock()
                 if "SELECT amount_due, amount_paid FROM municipal_bills" in s:
-                    res.fetchone.return_value = (self.due, self.paid)
+                    res.fetchone.return_value = row(amount_due=self.due, amount_paid=self.paid)
                 elif "INSERT INTO stripe_processed_sessions" in s:
                     res.fetchone.return_value = (params[0],)
                 elif "UPDATE municipal_bills SET payment_status" in s:
                     self.bill_updates.append(params)
-                    res.fetchone.return_value = ("UTL-2026-0001", "citation", "")
+                    res.fetchone.return_value = row(reference_number="UTL-2026-0001", bill_type="citation", account_number="")
                 elif "INSERT INTO bill_transactions" in s:
                     self.tx_inserts.append(params)
                 return res

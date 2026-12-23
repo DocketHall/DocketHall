@@ -82,14 +82,15 @@ def update_my_profile(body: ProfileUpdateIn, request: Request, user: dict = Depe
                 "email_verified = CASE WHEN %s THEN FALSE ELSE email_verified END, "
                 "first_name = COALESCE(%s, first_name), "
                 "last_name = COALESCE(%s, last_name) "
-                "WHERE id = %s RETURNING email, COALESCE(email_verified, FALSE), COALESCE(first_name, ''), COALESCE(last_name, '')",
+                "WHERE id = %s RETURNING email, COALESCE(email_verified, FALSE) AS email_verified, "
+                "COALESCE(first_name, '') AS first_name, COALESCE(last_name, '') AS last_name",
                 (new_email, email_changed, new_first, new_last, user["id"]),
             ).fetchone()
             if upd:
-                final_email = upd[0] or ""
-                verified_after = bool(upd[1])
-                final_first = upd[2] or ""
-                final_last = upd[3] or ""
+                final_email = upd["email"] or ""
+                verified_after = bool(upd["email_verified"])
+                final_first = upd["first_name"] or ""
+                final_last = upd["last_name"] or ""
             if email_changed:
                 conn.execute("DELETE FROM email_verification_tokens WHERE user_id = %s AND used_at IS NULL", (user["id"],))
                 conn.execute("DELETE FROM password_reset_tokens WHERE user_id = %s AND used_at IS NULL", (user["id"],))
@@ -115,15 +116,15 @@ def request_my_email_verification(request: Request, user: dict = Depends(require
 
     with pool.connection() as conn:
         urow = conn.execute(
-            "SELECT email, COALESCE(email_verified, FALSE) FROM users WHERE id = %s AND is_active = TRUE",
+            "SELECT email, COALESCE(email_verified, FALSE) AS email_verified FROM users WHERE id = %s AND is_active = TRUE",
             (user["id"],),
         ).fetchone()
     if not urow:
         raise HTTPException(status_code=404, detail="User account not found")
-    cur_email = (urow[0] or "").strip()
+    cur_email = (urow["email"] or "").strip()
     if not cur_email:
         raise HTTPException(status_code=400, detail="Save an email address on your profile before requesting verification")
-    if bool(urow[1]):
+    if bool(urow["email_verified"]):
         return {"ok": True, "already_verified": True, "message": "Your email address is already verified."}
 
     base_url = get_app_base_url(request, require_configured=True)
@@ -163,16 +164,16 @@ def _account_permits(conn, uid: int) -> list[dict]:
     ).fetchall()
     return [
         {
-            "id": r[0],
-            "permit_number": r[1],
-            "permit_type_name": r[2],
-            "permit_use_name": r[3],
-            "property_address": r[4],
-            "status": r[5],
-            "fee_amount": r[6] or "",
-            "payment_status": r[7] or "unpaid",
-            "created_at": r[8].isoformat() if r[8] else None,
-            "updated_at": r[9].isoformat() if r[9] else None,
+            "id": r["id"],
+            "permit_number": r["permit_number"],
+            "permit_type_name": r["permit_type_name"],
+            "permit_use_name": r["permit_use_name"],
+            "property_address": r["property_address"],
+            "status": r["status"],
+            "fee_amount": r["fee_amount"] or "",
+            "payment_status": r["payment_status"] or "unpaid",
+            "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+            "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
         }
         for r in p_rows
     ]
@@ -190,15 +191,15 @@ def _account_inspections(conn, uid: int) -> list[dict]:
     ).fetchall()
     return [
         {
-            "id": r[0],
-            "permit_id": r[1],
-            "permit_number": r[2],
-            "property_address": r[3] or "",
-            "inspection_type": r[4],
-            "scheduled_date": r[5] or "",
-            "scheduled_time": r[6] or "",
-            "status": r[7] or "scheduled",
-            "inspector_name": r[8] or "",
+            "id": r["id"],
+            "permit_id": r["permit_id"],
+            "permit_number": r["permit_number"],
+            "property_address": r["property_address"] or "",
+            "inspection_type": r["inspection_type"],
+            "scheduled_date": r["scheduled_date"] or "",
+            "scheduled_time": r["requested_window"] or "",
+            "status": r["result"] or "scheduled",
+            "inspector_name": r["inspector"] or "",
         }
         for r in i_rows
     ]
@@ -213,13 +214,13 @@ def _account_complaints(conn, uid: int) -> list[dict]:
     ).fetchall()
     return [
         {
-            "id": r[0],
-            "complaint_number": r[1],
-            "category": r[2] or "",
-            "property_address": r[3] or "",
-            "status": r[4],
-            "created_at": r[5].isoformat() if r[5] else None,
-            "updated_at": r[6].isoformat() if r[6] else None,
+            "id": r["id"],
+            "complaint_number": r["complaint_number"],
+            "category": r["ordinance_section"] or "",
+            "property_address": r["subject_property_address"] or "",
+            "status": r["status"],
+            "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+            "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
         }
         for r in c_rows
     ]
@@ -236,18 +237,18 @@ def _account_reservations(conn, email: str) -> list[dict]:
     ).fetchall()
     return [
         {
-            "id": r[0],
-            "reservation_number": r[1],
-            "facility_name": r[2],
-            "event_date": r[3].isoformat() if hasattr(r[3], "isoformat") else str(r[3]),
-            "rental_mode": r[4] or "full_day",
-            "start_time": r[5] or "",
-            "end_time": r[6] or "",
-            "event_title": r[7] or "",
-            "fee_amount": r[8] or "",
-            "payment_status": r[9] or "unpaid",
-            "status": r[10],
-            "created_at": r[11].isoformat() if r[11] else None,
+            "id": r["id"],
+            "reservation_number": r["reservation_number"],
+            "facility_name": r["facility_name"],
+            "event_date": r["event_date"].isoformat() if hasattr(r["event_date"], "isoformat") else str(r["event_date"]),
+            "rental_mode": r["rental_mode"] or "full_day",
+            "start_time": r["start_time"] or "",
+            "end_time": r["end_time"] or "",
+            "event_title": r["event_title"] or "",
+            "fee_amount": r["fee_amount"] or "",
+            "payment_status": r["payment_status"] or "unpaid",
+            "status": r["status"],
+            "created_at": r["created_at"].isoformat() if r["created_at"] else None,
         }
         for r in r_rows
     ]
@@ -264,16 +265,16 @@ def _account_records_requests(conn, email: str) -> list[dict]:
     ).fetchall()
     return [
         {
-            "id": r[0],
-            "request_number": r[1],
-            "subject": r[2],
-            "department": r[3],
-            "status": r[4],
-            "due_date": r[5] or "",
-            "fee_estimate": r[6] or "",
-            "fulfillment_filename": r[7] or "",
-            "created_at": r[8].isoformat() if r[8] else None,
-            "updated_at": r[9].isoformat() if r[9] else None,
+            "id": r["id"],
+            "request_number": r["request_number"],
+            "subject": r["subject"],
+            "department": r["department"],
+            "status": r["status"],
+            "due_date": r["due_date"] or "",
+            "fee_estimate": r["fee_estimate"] or "",
+            "fulfillment_filename": r["fulfillment_filename"] or "",
+            "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+            "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
         }
         for r in rr_rows
     ]
@@ -289,12 +290,12 @@ def _account_form_submissions(conn, email: str) -> list[dict]:
     ).fetchall()
     return [
         {
-            "id": r[0],
-            "form_id": r[1],
-            "form_title": r[2],
-            "form_kind": r[3],
-            "status": r[4],
-            "created_at": r[5].isoformat() if r[5] else None,
+            "id": r["id"],
+            "form_id": r["form_id"],
+            "form_title": r["title"],
+            "form_kind": r["form_kind"],
+            "status": r["status"],
+            "created_at": r["created_at"].isoformat() if r["created_at"] else None,
         }
         for r in f_rows
     ]
@@ -308,7 +309,7 @@ def _account_subscriptions(conn, email: str) -> list[dict]:
         (email,),
     ).fetchall()
     return [
-        {"topic": r[0], "created_at": r[1].isoformat() if r[1] else None}
+        {"topic": r["topic"], "created_at": r["created_at"].isoformat() if r["created_at"] else None}
         for r in sub_rows
     ]
 
@@ -329,18 +330,18 @@ def _account_bills(conn, email: str, enabled: set[str]) -> list[dict]:
     ).fetchall()
     return [
         {
-            "id": r[0],
-            "reference_number": r[1],
-            "bill_type": r[2],
-            "account_number": r[3] or "",
-            "service_address": r[4] or "",
-            "description": r[5] or "",
-            "amount_due": r[6] or "",
-            "due_date": r[7] or "",
-            "payment_status": r[8] or "unpaid",
-            "created_at": r[9].isoformat() if r[9] else None,
-            "amount_paid": r[10] or "",
-            "balance_due": _balance_due(r[6], r[10]) if r[8] in ("unpaid", "partial") else "",
+            "id": r["id"],
+            "reference_number": r["reference_number"],
+            "bill_type": r["bill_type"],
+            "account_number": r["account_number"] or "",
+            "service_address": r["service_address"] or "",
+            "description": r["description"] or "",
+            "amount_due": r["amount_due"] or "",
+            "due_date": r["due_date"] or "",
+            "payment_status": r["payment_status"] or "unpaid",
+            "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+            "amount_paid": r["amount_paid"] or "",
+            "balance_due": _balance_due(r["amount_due"], r["amount_paid"]) if r["payment_status"] in ("unpaid", "partial") else "",
         }
         for r in b_rows
     ]
@@ -422,7 +423,7 @@ def get_my_account_summary(user: dict = Depends(require_authenticated)):
         stripe_row = conn.execute(
             "SELECT enabled, api_key FROM core_integrations WHERE provider = 'stripe'"
         ).fetchone()
-        stripe_enabled = bool(stripe_row and stripe_row[0] and decrypt_secret(stripe_row[1] or "").strip())
+        stripe_enabled = bool(stripe_row and stripe_row["enabled"] and decrypt_secret(stripe_row["api_key"] or "").strip())
         external_payment_url = get_external_payment_url(conn)
         lists = _account_lists(conn, uid, email, enabled)
 

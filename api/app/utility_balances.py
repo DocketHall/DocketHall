@@ -66,9 +66,9 @@ def sync_utility_account_balance(conn, account_number: str) -> float | None:
         (acct,),
     ).fetchall()
     total_cents = 0
-    for due_str, paid_str in rows:
-        due_c = parse_fee_cents(due_str)
-        paid_c = parse_fee_cents(paid_str)
+    for r in rows:
+        due_c = parse_fee_cents(r["amount_due"])
+        paid_c = parse_fee_cents(r["amount_paid"])
         total_cents += max(0, due_c - paid_c)
     bal = round(total_cents / 100.0, 2)
     conn.execute(

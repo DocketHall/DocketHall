@@ -24,6 +24,7 @@ from unittest.mock import MagicMock, patch
 from app.auth import passwords as auth_passwords
 from app import users
 from fastapi import HTTPException
+from tests.support.rows import row
 
 
 class _FakeResult:
@@ -122,7 +123,7 @@ class PasswordsTests(unittest.TestCase):
         self.assertEqual(ctx_reauth.exception.status_code, 401)
 
         # Resetting another admin blocked
-        conn_admin = _FakeConn([[(2, "admin2", "admin")]])
+        conn_admin = _FakeConn([[row(id=2, username="admin2", role="admin")]])
 
         @contextmanager
         def _ctx_admin():

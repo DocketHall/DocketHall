@@ -33,6 +33,9 @@ from app.payments import schema as payments_schema
 from fastapi import HTTPException
 
 from tests.support.paths import REPO
+from app.payments.bills import _BILL_COLS
+from app.utilities.common import _SETTINGS_COLS
+from tests.support.rows import row
 
 
 def _uid() -> str:
@@ -222,12 +225,8 @@ class LateFeesTests(unittest.TestCase):
                 executed.append((s, tuple(params) if isinstance(params, (list, tuple)) else (params,)))
                 res = MagicMock()
                 if "FROM utility_billing_settings" in s:
-                    # 28 columns matching _SETTINGS_COLS
-                    res.fetchone.return_value = (
-                        "City Water", "", "", "", "", "", "", "", "", "", "",
-                        "flat", 0.0, 10.0, 0, 0.0, 11, 0.0, "",
-                        0.0, 1000.0, 0.0, [], 0.0, 1000.0, 0.0, [], "4000-UTIL",
-                    )
+                    columns = dict.fromkeys(_SETTINGS_COLS.split(", "))
+                    res.fetchone.return_value = row(**{**columns, "late_fee_mode": "flat", "late_fee_flat": 10.0})
                 else:
                     res.fetchall.return_value = []
                 return res
@@ -258,12 +257,12 @@ class LateFeesTests(unittest.TestCase):
                 qs = str(q)
                 res = MagicMock()
                 if "FOR UPDATE SKIP LOCKED" in qs:
-                    res.fetchall.return_value = [(
-                        1, "UTIL-1", "utility", "1001", "Jane", "j@example.com",
-                        "1 Main", "Water", "$100.00", "2020-01-01", "unpaid", None,
-                        "", "", "", "clerk", None, None, [], "", False, "", "",
-                        "4000", {}, "", "", "", None,
-                    )]
+                    columns = dict.fromkeys(_BILL_COLS.split(", "))
+                    res.fetchall.return_value = [row(**{
+                        **columns, "id": 1, "reference_number": "UTIL-1", "bill_type": "utility",
+                        "account_number": "1001", "payer_name": "Jane", "payer_email": "j@example.com",
+                        "amount_due": "$100.00", "due_date": "2020-01-01", "line_items": [], "amount_paid": "",
+                    })]
                 elif "UPDATE municipal_bills SET amount_due" in qs:
                     res.fetchone.return_value = None  # raced with another worker
                 return res

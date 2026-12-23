@@ -29,6 +29,8 @@ from app.auth import routes as auth_routes
 from fastapi import HTTPException
 
 from tests.support.paths import REPO
+from tests.support.rows import row
+from tests.support.rows import row as db_row
 
 
 class _FakeResult:
@@ -241,9 +243,12 @@ class UsersTests(unittest.TestCase):
                 s = str(q)
                 executed.append((s, params))
                 if s.startswith("SELECT id, role, email FROM users"):
-                    return _FakeResult(row=(2, "admin_staff", "staff@example.com"))
+                    return _FakeResult(row=db_row(id=2, role="admin_staff", email="staff@example.com"))
                 if s.startswith("UPDATE users SET"):
-                    return _FakeResult(row=(2, "staff1", "read_only", True, None, None, [], "staff@example.com", ""))
+                    return _FakeResult(row=db_row(
+                        id=2, username="staff1", role="read_only", is_active=True, created_at=None, last_login_at=None,
+                        permissions=[], email="staff@example.com", title="", email_verified=False, first_name="", last_name="",
+                    ))
                 return _FakeResult()
 
         fake_pool = MagicMock()
@@ -295,7 +300,7 @@ class UsersTests(unittest.TestCase):
         def _fake_pool_conn(conn):
             yield conn
 
-        del_conn = _FakeConn(fetchone_vals=[(2, "other_admin", "admin")])
+        del_conn = _FakeConn(fetchone_vals=[row(id=2, username="other_admin", role="admin")])
         with patch.object(users, "require_not_demo_mode"), patch.object(
             users.pool, "connection", side_effect=lambda: _fake_pool_conn(del_conn)
         ):
@@ -304,7 +309,7 @@ class UsersTests(unittest.TestCase):
             self.assertEqual(ctx.exception.status_code, 400)
             self.assertFalse(any("DELETE FROM users" in q for q in del_conn.queries))
 
-        upd_conn = _FakeConn(fetchone_vals=[(2, "admin", "a@example.com")], fetchall_vals=[[(2,)]])
+        upd_conn = _FakeConn(fetchone_vals=[row(id=2, role="admin", email="a@example.com")], fetchall_vals=[[row(id=2)]])
         with patch.object(users, "require_not_demo_mode"), patch.object(
             users.pool, "connection", side_effect=lambda: _fake_pool_conn(upd_conn)
         ):
@@ -332,7 +337,7 @@ class UsersTests(unittest.TestCase):
                 s = str(q)
                 res = MagicMock()
                 if "SELECT id, role, email FROM users WHERE id = %s FOR UPDATE" in s:
-                    res.fetchone.return_value = (2, "applicant", "old@example.com")
+                    res.fetchone.return_value = row(id=2, role="applicant", email="old@example.com")
                     return res
                 if "SELECT 1 FROM users WHERE LOWER(email)" in s:
                     res.fetchone.return_value = None

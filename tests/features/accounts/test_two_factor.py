@@ -30,6 +30,7 @@ from app.auth import (
     two_factor as auth_two_factor,
 )
 from fastapi import HTTPException
+from tests.support.rows import row
 
 
 class _FakeResult:
@@ -134,7 +135,7 @@ class TwoFactorTests(unittest.TestCase):
         user = {"id": 7, "username": "admin", "role": "admin"}
 
         # Missing TOTP code -> 401 with X-TOTP-Required
-        conn_missing = _FakeConn([[(pw_hash, True, "JBSWY3DPEHPK3PXP", 0)]])
+        conn_missing = _FakeConn([[row(password_hash=pw_hash, totp_enabled=True, totp_secret="JBSWY3DPEHPK3PXP", totp_last_step=0)]])
 
         @contextmanager
         def _ctx_missing():
@@ -150,7 +151,7 @@ class TwoFactorTests(unittest.TestCase):
         self.assertEqual((ctx_req.exception.headers or {}).get("X-TOTP-Required"), "true")
 
         # Valid TOTP code -> updates totp_last_step and reauthenticated_at
-        conn_ok = _FakeConn([[(pw_hash, True, "JBSWY3DPEHPK3PXP", 0)]])
+        conn_ok = _FakeConn([[row(password_hash=pw_hash, totp_enabled=True, totp_secret="JBSWY3DPEHPK3PXP", totp_last_step=0)]])
 
         @contextmanager
         def _ctx_ok():

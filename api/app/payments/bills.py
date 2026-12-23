@@ -148,45 +148,45 @@ _PUBLIC_SAFE_META_KEYS = {
 
 
 def row_to_bill(r, include_private: bool = True) -> dict:
-    raw_meta = r[24] if len(r) > 24 and isinstance(r[24], dict) else {}
+    raw_meta = r["statement_meta"] if isinstance(r["statement_meta"], dict) else {}
     stmt_meta = (
         raw_meta
         if include_private
         else {k: v for k, v in raw_meta.items() if str(k).lower() in _PUBLIC_SAFE_META_KEYS}
     )
     out = {
-        "id": r[0],
-        "reference_number": r[1],
-        "bill_type": r[2],
-        "account_number": r[3],
-        "service_address": r[6],
-        "description": r[7],
-        "amount_due": r[8],
-        "due_date": r[9],
-        "payment_status": r[10],
-        "paid_at": r[11].isoformat() if r[11] else None,
-        "created_at": r[16].isoformat() if r[16] else None,
-        "line_items": r[18] if len(r) > 18 and isinstance(r[18], list) else [],
-        "amount_paid": (r[19] or "") if len(r) > 19 else "",
-        "late_fee_applied": bool(r[20]) if len(r) > 20 else False,
-        "dispute_status": (r[21] or "") if len(r) > 21 else "",
-        "gl_account_code": (r[23] or "") if len(r) > 23 else "",
+        "id": r["id"],
+        "reference_number": r["reference_number"],
+        "bill_type": r["bill_type"],
+        "account_number": r["account_number"],
+        "service_address": r["service_address"],
+        "description": r["description"],
+        "amount_due": r["amount_due"],
+        "due_date": r["due_date"],
+        "payment_status": r["payment_status"],
+        "paid_at": r["paid_at"].isoformat() if r["paid_at"] else None,
+        "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+        "line_items": r["line_items"] if isinstance(r["line_items"], list) else [],
+        "amount_paid": r["amount_paid"] or "",
+        "late_fee_applied": bool(r["late_fee_applied"]),
+        "dispute_status": r["dispute_status"] or "",
+        "gl_account_code": r["gl_account_code"] or "",
         "statement_meta": stmt_meta,
     }
     if include_private:
         out.update({
-            "payer_name": r[4],
-            "payer_email": r[5],
-            "payment_method": r[12],
-            "payment_ref": r[13],
-            "mail_provider": (r[25] or "") if len(r) > 25 else "",
-            "mail_job_id": (r[26] or "") if len(r) > 26 else "",
-            "mail_status": (r[27] or "") if len(r) > 27 else "",
-            "mailed_at": r[28].isoformat() if len(r) > 28 and r[28] else None,
-            "notes": r[14],
-            "created_by": r[15],
-            "updated_at": r[17].isoformat() if r[17] else None,
-            "dispute_notes": (r[22] or "") if len(r) > 22 else "",
+            "payer_name": r["payer_name"],
+            "payer_email": r["payer_email"],
+            "payment_method": r["payment_method"],
+            "payment_ref": r["payment_ref"],
+            "mail_provider": r["mail_provider"] or "",
+            "mail_job_id": r["mail_job_id"] or "",
+            "mail_status": r["mail_status"] or "",
+            "mailed_at": r["mailed_at"].isoformat() if r["mailed_at"] else None,
+            "notes": r["notes"],
+            "created_by": r["created_by"],
+            "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
+            "dispute_notes": r["dispute_notes"] or "",
         })
     return out
 
@@ -234,10 +234,10 @@ def _clean_proof(value: str) -> str:
 
 def _bill_amounts_cents(row) -> set[int]:
     """Amounts a customer may read off this bill: billed, still owed, and billed before a late fee."""
-    due = parse_fee_cents(row[8])
-    items = row[18] if len(row) > 18 and isinstance(row[18], list) else []
+    due = parse_fee_cents(row["amount_due"])
+    items = row["line_items"] if isinstance(row["line_items"], list) else []
     late = sum(parse_fee_cents(i.get("amount")) for i in items if isinstance(i, dict) and i.get("label") == "Past-Due Late Fee")
-    paid = parse_fee_cents(row[19] if len(row) > 19 else "")
+    paid = parse_fee_cents(row["amount_paid"])
     return {c for c in (due, due - late, due - paid) if c > 0}
 
 
@@ -248,8 +248,8 @@ def _matches_bill_amount(row, verify: str) -> bool:
 
 def _account_is_in_reference(row) -> bool:
     """A citation's reference may be built from its complaint number, which then proves nothing more."""
-    account = (row[3] or "").strip().upper()
-    return bool(row[2] == "citation" and account and account in (row[1] or "").upper())
+    account = (row["account_number"] or "").strip().upper()
+    return bool(row["bill_type"] == "citation" and account and account in (row["reference_number"] or "").upper())
 
 
 def _matches_bill_verify(row, verify: str) -> bool:
@@ -262,16 +262,16 @@ def _matches_bill_verify(row, verify: str) -> bool:
     v = _clean_proof(verify)
     if not v:
         return False
-    account = "" if _account_is_in_reference(row) else _clean_proof(row[3])
+    account = "" if _account_is_in_reference(row) else _clean_proof(row["account_number"])
     if account and hmac.compare_digest(v.encode(), account.encode()):
         return True
-    street = _STREET_NUMBER_RE.match((row[6] or "").strip().lower())
+    street = _STREET_NUMBER_RE.match((row["service_address"] or "").strip().lower())
     if street and v == street.group(1):
         return True
-    if len(v) > 1 and _matches_last_name(row[4] or "", v):
+    if len(v) > 1 and _matches_last_name(row["payer_name"] or "", v):
         return True
-    has_other_detail = bool(account or street or (row[4] or "").strip())
-    return (row[2] == "utility" or not has_other_detail) and _matches_bill_amount(row, verify)
+    has_other_detail = bool(account or street or (row["payer_name"] or "").strip())
+    return (row["bill_type"] == "utility" or not has_other_detail) and _matches_bill_amount(row, verify)
 
 
 # An account lookup may be verified with the amount of one of this many newest bills.
@@ -283,9 +283,9 @@ def _matches_account_verify(rows, verify: str) -> bool:
     v = (verify or "").strip().upper()
     if not v:
         return False
-    if any(hmac.compare_digest(v.encode(), str(r[1] or "").strip().upper().encode()) for r in rows):
+    if any(hmac.compare_digest(v.encode(), str(r["reference_number"] or "").strip().upper().encode()) for r in rows):
         return True
-    newest = sorted((r for r in rows if r[2] == "utility"), key=lambda r: r[0], reverse=True)
+    newest = sorted((r for r in rows if r["bill_type"] == "utility"), key=lambda r: r["id"], reverse=True)
     return any(_matches_bill_amount(r, verify) for r in newest[:_RECENT_BILLS_FOR_PROOF])
 
 
@@ -314,7 +314,7 @@ def _record_lookup_failure(term: str, request: Request) -> None:
 def _owns_bill(user: dict | None, row) -> bool:
     """The signed-in customer whose verified email address is on the bill."""
     email = ((user or {}).get("email") or "").strip().lower()
-    return bool(email and (user or {}).get("email_verified") and email == (row[5] or "").strip().lower())
+    return bool(email and (user or {}).get("email_verified") and email == (row["payer_email"] or "").strip().lower())
 
 
 def pay_link(reference_number: str) -> str:
@@ -394,7 +394,7 @@ def public_lookup_bills(
     return [
         row_to_bill(r, include_private=False)
         for r in rows
-        if (r[2] == "utility" and allow_util) or (r[2] == "citation" and allow_cit)
+        if (r["bill_type"] == "utility" and allow_util) or (r["bill_type"] == "citation" and allow_cit)
     ]
 
 
@@ -564,7 +564,7 @@ def create_bill(body: BillIn, user: dict = Depends(require_billing_staff)):
                 carry_charge_forward(conn, body.account_number.strip(), Decimal(parse_fee_cents(clean_amount_due)) / 100)
     except UniqueViolation:
         raise HTTPException(status_code=409, detail=f"Reference number '{ref}' already exists") from None
-    record_audit(user["username"], "bill.created", "municipal_bills", row[0], f"Created {body.bill_type} bill {ref}")
+    record_audit(user["username"], "bill.created", "municipal_bills", row["id"], f"Created {body.bill_type} bill {ref}")
     return row_to_bill(row, include_private=True)
 
 
@@ -620,10 +620,10 @@ def update_bill(  # noqa: C901, PLR0912, PLR0915
         ).fetchone()
         if not existing:
             raise HTTPException(status_code=404, detail="Bill not found")
-        require_bill_type_permission(user, existing[0])
-        if body.bill_type is not None and body.bill_type != existing[0]:
+        require_bill_type_permission(user, existing["bill_type"])
+        if body.bill_type is not None and body.bill_type != existing["bill_type"]:
             require_bill_type_permission(user, body.bill_type)
-        cur_status = (existing[1] or "").strip().lower()
+        cur_status = (existing["payment_status"] or "").strip().lower()
         if cur_status in _TERMINAL_BILL_STATUSES and any(
             v is not None
             for v in (body.amount_due, body.amount_paid, body.payment_status, body.line_items, body.bill_type)
@@ -633,10 +633,10 @@ def update_bill(  # noqa: C901, PLR0912, PLR0915
                 detail=f"Cannot modify financial or payment status fields on a {cur_status} bill",
             )
         # Money only changes together with a ledger entry, so it can be refunded or voided later.
-        prev_paid = parse_fee_cents(existing[3])
+        prev_paid = parse_fee_cents(existing["amount_paid"])
         new_paid = prev_paid if clean_paid_amt is None else parse_fee_cents(clean_paid_amt)
         if body.payment_status == "paid":
-            new_paid = max(new_paid, parse_fee_cents(existing[2] if clean_due_amt is None else clean_due_amt))
+            new_paid = max(new_paid, parse_fee_cents(existing["amount_due"] if clean_due_amt is None else clean_due_amt))
         if new_paid != prev_paid:
             clean_paid_amt = f"${new_paid / 100:.2f}"
         sets: list[sql.Composable] = [sql.SQL("updated_at = now()")]
@@ -687,18 +687,18 @@ def update_bill(  # noqa: C901, PLR0912, PLR0915
                     bill_id,
                     "payment" if new_paid > prev_paid else "refund",
                     abs(new_paid - prev_paid),
-                    row[12],
-                    row[13],
+                    row["payment_method"],
+                    row["payment_ref"],
                     "Marked paid" if body.payment_status == "paid" else "Amount paid corrected",
                     user["username"],
                 ),
             )
-        accounts = {(existing[4] or "").strip().upper()} if existing[0] == "utility" else set()
-        if row[2] == "utility":
-            accounts.add((row[3] or "").strip().upper())
+        accounts = {(existing["account_number"] or "").strip().upper()} if existing["bill_type"] == "utility" else set()
+        if row["bill_type"] == "utility":
+            accounts.add((row["account_number"] or "").strip().upper())
         for acct in sorted(accounts - {""}):
             sync_utility_account_balance(conn, acct)
-    record_audit(user["username"], "bill.updated", "municipal_bills", bill_id, f"Updated bill {row[1]}")
+    record_audit(user["username"], "bill.updated", "municipal_bills", bill_id, f"Updated bill {row['reference_number']}")
     return row_to_bill(row, include_private=True)
 
 
@@ -709,24 +709,24 @@ def delete_bill(bill_id: int, user: dict = Depends(require_billing_staff)):
         lock_utility_accounts(conn, bill_id=bill_id)
         existing = conn.execute(
             "SELECT reference_number, bill_type, account_number, payment_status, amount_paid, "
-            "EXISTS (SELECT 1 FROM bill_transactions t WHERE t.bill_id = municipal_bills.id) "
+            "EXISTS (SELECT 1 FROM bill_transactions t WHERE t.bill_id = municipal_bills.id) AS has_transactions "
             "FROM municipal_bills WHERE id = %s FOR UPDATE",
             (bill_id,),
         ).fetchone()
         if not existing:
             raise HTTPException(status_code=404, detail="Bill not found")
-        require_bill_type_permission(user, existing[1])
-        if (existing[3] or "").lower() in _TERMINAL_BILL_STATUSES:
+        require_bill_type_permission(user, existing["bill_type"])
+        if (existing["payment_status"] or "").lower() in _TERMINAL_BILL_STATUSES:
             raise HTTPException(status_code=409, detail="Cannot delete a paid, rolled-over, or tax-certified bill")
-        if (existing[3] or "").lower() != "unpaid" or existing[5] or parse_fee_cents(existing[4]) > 0:
+        if (existing["payment_status"] or "").lower() != "unpaid" or existing["has_transactions"] or parse_fee_cents(existing["amount_paid"]) > 0:
             raise HTTPException(
                 status_code=409,
                 detail="This bill has payment history that must be kept. Waive it, or refund it and cancel the debt, instead of deleting it.",
             )
         conn.execute("DELETE FROM municipal_bills WHERE id = %s", (bill_id,))
-        if existing[1] == "utility" and existing[2]:
-            sync_utility_account_balance(conn, existing[2])
-    record_audit(user["username"], "bill.deleted", "municipal_bills", bill_id, f"Deleted bill {existing[0]}")
+        if existing["bill_type"] == "utility" and existing["account_number"]:
+            sync_utility_account_balance(conn, existing["account_number"])
+    record_audit(user["username"], "bill.deleted", "municipal_bills", bill_id, f"Deleted bill {existing['reference_number']}")
     return {"deleted": True}
 
 
@@ -761,12 +761,12 @@ def upsert_citation_bill(
         (complaint_number,),
     ).fetchone()
     if existing:
-        items = existing[3] if isinstance(existing[3], list) else []
-        meta = existing[4] if isinstance(existing[4], dict) else {}
+        items = existing["line_items"] if isinstance(existing["line_items"], list) else []
+        meta = existing["statement_meta"] if isinstance(existing["statement_meta"], dict) else {}
         billed_fine = meta.get("citation_fine_cents")
         if billed_fine is None:
-            billed_fine = parse_fee_cents(items[0].get("amount") if items else existing[2])
-        if int(billed_fine) == fine_cents or existing[1] != "unpaid":
+            billed_fine = parse_fee_cents(items[0].get("amount") if items else existing["amount_due"])
+        if int(billed_fine) == fine_cents or existing["payment_status"] != "unpaid":
             return
         line_items += items[1:]
         conn.execute(
@@ -777,7 +777,7 @@ def upsert_citation_bill(
             "WHERE id = %s",
             (
                 f"${sum(parse_fee_cents(it.get('amount')) for it in line_items) / 100:.2f}",
-                due_date, property_address or "", desc, json.dumps(line_items), fine_cents, existing[0],
+                due_date, property_address or "", desc, json.dumps(line_items), fine_cents, existing["id"],
             ),
         )
         return
@@ -811,15 +811,15 @@ def list_bill_transactions(bill_id: int, user: dict = Depends(require_billing_st
         ).fetchall()
     return [
         {
-            "id": r[0],
-            "kind": r[1],
-            "amount": f"${r[2] / 100:.2f}",
-            "amount_cents": r[2],
-            "payment_method": r[3],
-            "payment_ref": r[4],
-            "reason": r[5],
-            "recorded_by": r[6],
-            "created_at": r[7].isoformat() if r[7] else None,
+            "id": r["id"],
+            "kind": r["kind"],
+            "amount": f"${r['amount_cents'] / 100:.2f}",
+            "amount_cents": r["amount_cents"],
+            "payment_method": r["payment_method"],
+            "payment_ref": r["payment_ref"],
+            "reason": r["reason"],
+            "recorded_by": r["recorded_by"],
+            "created_at": r["created_at"].isoformat() if r["created_at"] else None,
         }
         for r in rows
     ]
@@ -851,11 +851,11 @@ def apply_bill_payment(
     ).fetchone()
     if not r:
         return None
-    cur_status = (r[10] or "").strip().lower()
+    cur_status = (r["payment_status"] or "").strip().lower()
     if cur_status in ("paid", "waived", "refunded", "rolled_over", "certified_to_tax"):
         raise HTTPException(status_code=409, detail=f"Cannot record payment on a {cur_status} bill")
-    due_cents = parse_fee_cents(r[8])
-    prev_paid = parse_fee_cents(r[19] if len(r) > 19 else "")
+    due_cents = parse_fee_cents(r["amount_due"])
+    prev_paid = parse_fee_cents(r["amount_paid"])
     remaining = max(0, due_cents - prev_paid)
     if due_cents > 0 and pay_cents > remaining and not allow_overpayment:
         raise HTTPException(
@@ -891,9 +891,9 @@ def apply_bill_payment(
         "VALUES (%s, 'payment', %s, %s, %s, %s)",
         (bill_id, pay_cents, method, payment_ref, actor_username),
     )
-    if row[2] == "utility" and row[3]:
-        sync_utility_account_balance(conn, row[3])
-    record_audit(actor_username, "bill.payment_recorded", "municipal_bills", str(bill_id), f"{row[1]}: +${pay_cents / 100:.2f} via {method}", conn=conn)
+    if row["bill_type"] == "utility" and row["account_number"]:
+        sync_utility_account_balance(conn, row["account_number"])
+    record_audit(actor_username, "bill.payment_recorded", "municipal_bills", str(bill_id), f"{row['reference_number']}: +${pay_cents / 100:.2f} via {method}", conn=conn)
     return row
 
 

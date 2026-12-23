@@ -161,7 +161,7 @@ def list_active_tenants() -> list[tuple[str, str]]:
             "SELECT slug, schema_name FROM public.platform_tenants "
             "WHERE status = 'active' ORDER BY (slug <> 'default'), slug"
         ).fetchall()
-    return [(r[0], r[1]) for r in rows]
+    return [(r["slug"], r["schema_name"]) for r in rows]
 
 
 def all_cities() -> list[tuple[str, str]]:
@@ -182,7 +182,7 @@ def resolve_active_tenant_by_slug(slug: str) -> tuple[str, str] | None:
             "WHERE slug = %s AND status = 'active'",
             (clean,),
         ).fetchone()
-    return (row[0], row[1]) if row else None
+    return (row["slug"], row["schema_name"]) if row else None
 
 
 def _normalize_host(raw_host: str) -> str:
@@ -224,7 +224,7 @@ def resolve_tenant_for_request(raw_host: str, header_slug: str = "") -> tuple[st
                     (clean_hdr,),
                 ).fetchone()
             if row:
-                return (row[0], row[1])
+                return (row["slug"], row["schema_name"])
             return None
 
     host = _normalize_host(raw_host)
@@ -238,7 +238,7 @@ def resolve_tenant_for_request(raw_host: str, header_slug: str = "") -> tuple[st
             (host,),
         ).fetchone()
         if row:
-            return (row[0], row[1])
+            return (row["slug"], row["schema_name"])
 
         base_domain = env_settings.tenant_base_domain.strip().lower().lstrip(".")
         if base_domain and host.endswith(f".{base_domain}"):
@@ -250,7 +250,7 @@ def resolve_tenant_for_request(raw_host: str, header_slug: str = "") -> tuple[st
                     (sub,),
                 ).fetchone()
                 if row:
-                    return (row[0], row[1])
+                    return (row["slug"], row["schema_name"])
             return None
 
         if host in ("localhost", "127.0.0.1") and not is_managed_hosting():
@@ -259,7 +259,7 @@ def resolve_tenant_for_request(raw_host: str, header_slug: str = "") -> tuple[st
                 "WHERE slug = 'default' AND status = 'active'"
             ).fetchone()
             if row:
-                return (row[0], row[1])
+                return (row["slug"], row["schema_name"])
 
     return None
 
@@ -300,12 +300,12 @@ def list_tenants():
         ).fetchall()
     return [
         {
-            "slug": r[0],
-            "schema_name": r[1],
-            "display_name": r[2],
-            "custom_domain": r[3],
-            "status": r[4],
-            "created_at": r[5].isoformat() if r[5] else None,
+            "slug": r["slug"],
+            "schema_name": r["schema_name"],
+            "display_name": r["display_name"],
+            "custom_domain": r["custom_domain"],
+            "status": r["status"],
+            "created_at": r["created_at"].isoformat() if r["created_at"] else None,
         }
         for r in rows
     ]
@@ -394,9 +394,9 @@ def update_tenant(slug: str, body: TenantUpdateIn):
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Tenant not found")
-        new_name = row[0] if body.display_name is None else body.display_name.strip()
-        new_dom = row[1] if body.custom_domain is None else _validate_custom_domain(body.custom_domain)
-        new_status = row[2] if body.status is None else body.status
+        new_name = row["display_name"] if body.display_name is None else body.display_name.strip()
+        new_dom = row["custom_domain"] if body.custom_domain is None else _validate_custom_domain(body.custom_domain)
+        new_status = row["status"] if body.status is None else body.status
         if clean_slug == "default" and new_status != "active":
             raise HTTPException(status_code=400, detail="Default tenant cannot be suspended")
         try:
