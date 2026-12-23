@@ -46,7 +46,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
   const [editingParcel, setEditingParcel] = useState(null);
   const parcelHeadingRef = useViewFocus(editingParcel ? editingParcel.original?.parcel_id || 'new' : null);
   const showToast = useToast();
-  const { parcels, mapParcels, parcelsError, loadParcels, mapRegion, setMapRegion } = useParcelDirectory();
+  const { parcels, mapParcels, parcelsError, mapError, loadParcels, mapRegion, setMapRegion } = useParcelDirectory();
   const allParcels = useMemo(() => (mapParcels.length > 0 ? mapParcels : parcels), [mapParcels, parcels]);
   const map = useParcelMap({ mapParcels, mapRegion, parcelId, address });
   const { loading, loadProfile } = useProfileLoader(setProfile, showToast);
@@ -96,7 +96,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
       </div>
 
       {map.showMap && (
-        <ParcelMapCard map={map} mapParcels={mapParcels} mapRegion={mapRegion} setMapRegion={setMapRegion} openParcel={openParcel} />
+        <ParcelMapCard mapError={mapError} onRetry={loadParcels} map={map} mapParcels={mapParcels} mapRegion={mapRegion} setMapRegion={setMapRegion} openParcel={openParcel} />
       )}
 
       <PropertySearchCard

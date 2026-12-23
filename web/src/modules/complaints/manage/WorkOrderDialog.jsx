@@ -20,7 +20,7 @@ import FormError from '../../../core/FormError.jsx';
 import ModalDialog from '../../../core/ModalDialog.jsx';
 import ModalHeader from '../../../core/ModalHeader.jsx';
 import { api } from '../../../core/api.js';
-import { editedFields } from '../../records/shared/editDiff.js';
+import { editedFields } from '../../../core/recordForm.js';
 import { workOrderToForm } from './caseForms.js';
 
 export default function WorkOrderDialog({

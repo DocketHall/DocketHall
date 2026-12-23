@@ -69,7 +69,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
   const { items: woList, setItems: setWoList } = workOrders;
 
   useCaseRefresh({ items, applyCase, loadAll, selectedIdRef });
-  const codeSections = useCodeSections();
+  const { codeSections, codeSectionsFailed } = useCodeSections();
 
   const { openCase, closeCase, openById } = useCaseNavigation({
     selection, resetCaseDrafts, tab, setTab, queue, initialId, showToast, pushAppUrl,
@@ -119,6 +119,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                 documentActions={documentActions}
                 entryActions={entryActions}
                 codeSections={codeSections}
+                codeSectionsFailed={codeSectionsFailed}
                 novOn={novOn}
                 workOrdersOn={workOrdersOn}
                 canViewPrivate={canViewPrivate}

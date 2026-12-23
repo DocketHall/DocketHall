@@ -17,7 +17,7 @@
 
 import { useEffect, useState } from 'react';
 import { setAfterWrite } from '../api.js';
-import { APP_NAVIGATED_EVENT } from '../useUrlTab.js';
+import { onLocationChange, replaceUrl } from '../router.js';
 import { markSaved, watchUnsavedChanges } from '../unsavedChanges.js';
 import { getWorkspaceRoute } from './routes.js';
 
@@ -44,19 +44,12 @@ export function useRouteHash() {
         const query = new URLSearchParams(location.search);
         new URLSearchParams(hashQuery).forEach((v, k) => query.set(k, v));
         const qs = query.toString();
-        history.replaceState(null, '', `/app/${path}${qs ? `?${qs}` : ''}`);
+        replaceUrl(`/app/${path}${qs ? `?${qs}` : ''}`);
         setHash(getWorkspaceRoute());
       }
     }
     const onRouteChange = () => setHash(getWorkspaceRoute());
-    window.addEventListener('popstate', onRouteChange);
-    window.addEventListener('hashchange', onRouteChange);
-    window.addEventListener(APP_NAVIGATED_EVENT, onRouteChange);
-    return () => {
-      window.removeEventListener('popstate', onRouteChange);
-      window.removeEventListener('hashchange', onRouteChange);
-      window.removeEventListener(APP_NAVIGATED_EVENT, onRouteChange);
-    };
+    return onLocationChange(onRouteChange, { hash: true, app: true });
   }, []);
 
   return { hash, setHash };

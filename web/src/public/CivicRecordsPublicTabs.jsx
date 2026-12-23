@@ -37,6 +37,7 @@ import { publicFetch } from '../modules/records/shared/publicFetch.js';
 import { usePagedList } from '../modules/records/shared/usePagedList.js';
 import { usePublicResource } from '../modules/records/shared/usePublicResource.js';
 import { publicData, publicRequest } from '../core/publicRequest.js';
+import { onHashChange } from '../core/router.js';
 
 const REQUIRED_DOCS = [
   ['requires_plans', 'Plans'],
@@ -61,8 +62,7 @@ function PermitLookupCard() {
       if (location.hash === '#permit-status') inputRef.current?.focus();
     };
     focusLookup();
-    window.addEventListener('hashchange', focusLookup);
-    return () => window.removeEventListener('hashchange', focusLookup);
+    return onHashChange(focusLookup);
   }, []);
 
   const searchPermits = async (e) => {

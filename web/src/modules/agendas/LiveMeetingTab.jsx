@@ -24,7 +24,7 @@ import LiveVotingBoardModal from '../../public/LiveVotingBoardModal.jsx';
 import LoadError from '../../core/LoadError.jsx';
 import SpeakerQueuePanel from './SpeakerQueuePanel.jsx';
 import { itemMinutes, rollCallRows, trimmed, voteChange } from './rollCall.js';
-import { useRecordEdits } from './useRecordEdits.js';
+import { useRecordEdits } from '../../core/recordForm.js';
 import { announce } from '../../core/announce.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import { holdFocus } from '../../core/holdFocus.js';

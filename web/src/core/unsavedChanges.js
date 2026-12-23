@@ -24,6 +24,7 @@
  * Add data-no-unsaved to a control (or a wrapper) that is never worth a warning.
  */
 import { confirmAction } from './ConfirmDialog.jsx';
+import { beforeBackForward, pushUrl } from './router.js';
 
 const baselines = new Map();
 let saveScope = null;
@@ -134,7 +135,7 @@ function onPopState(e) {
     return;
   }
   e.stopImmediatePropagation();
-  history.pushState(null, '', lastUrl);
+  pushUrl(lastUrl);
   guardNavigation(() => {
     bypass = true;
     history.back();
@@ -155,7 +156,7 @@ export function watchUnsavedChanges() {
   document.addEventListener('change', onEdit);
   document.addEventListener('click', onPress, true);
   document.addEventListener('submit', onPress, true);
-  window.addEventListener('popstate', onPopState, true);
+  const stopHoldingBack = beforeBackForward(onPopState);
   window.addEventListener('beforeunload', onBeforeUnload);
   return () => {
     document.removeEventListener('focusin', onFocusIn);
@@ -163,7 +164,7 @@ export function watchUnsavedChanges() {
     document.removeEventListener('change', onEdit);
     document.removeEventListener('click', onPress, true);
     document.removeEventListener('submit', onPress, true);
-    window.removeEventListener('popstate', onPopState, true);
+    stopHoldingBack();
     window.removeEventListener('beforeunload', onBeforeUnload);
     clearUnsavedChanges();
   };

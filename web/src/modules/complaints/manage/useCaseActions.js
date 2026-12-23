@@ -19,7 +19,7 @@ import { useState } from 'react';
 import { api } from '../../../core/api.js';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { focusElement } from '../../../core/useViewFocus.js';
-import { editedFields } from '../../records/shared/editDiff.js';
+import { editedFields } from '../../../core/recordForm.js';
 import { emptyNov } from './caseForms.js';
 
 /** Save, notice of violation, work order and delete for the open case. */

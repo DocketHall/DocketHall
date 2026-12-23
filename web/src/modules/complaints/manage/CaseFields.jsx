@@ -18,7 +18,7 @@
 import { ASSISTING_AGENCIES, COMPLAINT_STATUSES, ENFORCEMENT_STAGES } from '../constants.jsx';
 
 /** The short fields of a case. */
-export default function CaseFields({ editForm, setEditForm, codeSections }) {
+export default function CaseFields({ editForm, setEditForm, codeSections, codeSectionsFailed }) {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))', gap: 8 }}>
       <label>
@@ -97,6 +97,11 @@ export default function CaseFields({ editForm, setEditForm, codeSections }) {
           onChange={(e) => setEditForm({ ...editForm, citation_amount: e.target.value })}
         />
       </label>
+      {codeSectionsFailed && (
+        <div role="status" className="muted" style={{ gridColumn: '1 / -1' }}>
+          City code sections could not be loaded, so none can be linked. Reload the page to try again.
+        </div>
+      )}
       {codeSections.length > 0 && (
         <label style={{ gridColumn: '1 / -1' }}>
           <div className="muted" style={{ fontSize: 12 }}>Link City Code Section (§)</div>

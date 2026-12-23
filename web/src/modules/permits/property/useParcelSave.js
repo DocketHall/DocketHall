@@ -18,7 +18,7 @@
 import { useState } from 'react';
 import { api } from '../../../core/api.js';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
-import { changedRecordFields } from '../useRecordForm.js';
+import { changedRecordFields } from '../../../core/recordForm.js';
 
 /** Save the property form, then reopen the saved parcel. */
 export function useParcelSave({ editingParcel, setEditingParcel, openParcel, loadParcels, showToast }) {

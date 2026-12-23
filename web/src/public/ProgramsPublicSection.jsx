@@ -23,6 +23,7 @@ import StatusBadge from '../core/StatusBadge.jsx';
 import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
 import { hasPayableFee } from '../core/money.js';
 import { publicJson, startCheckout } from './publicJson.js';
+import { replaceUrl } from '../core/router.js';
 
 const EMPTY_REG = {
   participant_name: '',
@@ -122,7 +123,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
       rest.delete('confirm_registration');
       rest.delete('program');
       const qs = rest.toString();
-      window.history.replaceState(window.history.state, '', `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`);
+      replaceUrl(`${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`, window.history.state);
     } catch (err) {
       setRegMsg({ isError: true, text: err.message || 'Your spot could not be confirmed' });
     } finally {

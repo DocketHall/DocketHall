@@ -19,7 +19,7 @@ import React, { useState } from 'react';
 import { useFeature } from '../../../core/features.js';
 import { api, formatDateOnly } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
-import { useRecordForm } from '../useRecordForm.js';
+import { useRecordForm } from '../../../core/recordForm.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 

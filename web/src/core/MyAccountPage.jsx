@@ -34,6 +34,7 @@ import BusyButton from './BusyButton.jsx';
 import FormError from './FormError.jsx';
 import { usePageTitle } from './pageTitle.js';
 import { hasPayableFee } from './money.js';
+import { useLoad } from './useLoad.js';
 
 const ACCOUNT_TABS = ['all', 'permits', 'contractor', 'complaints', 'reservations', 'records', 'bills', 'forms'];
 
@@ -57,8 +58,6 @@ const CLOSED_PERMIT_STATUSES = ['denied', 'withdrawn', 'expired', 'cancelled', '
 export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
   const showToast = useToast();
   const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
   const rentalsOn = useFeature('reservations', 'reservations');
   const foiaOn = useFeature('records', 'foia_requests');
   const contractorsOn = useFeature('licensing', 'contractors');
@@ -74,26 +73,18 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
   const [sendingVerify, setSendingVerify] = useState(false);
   const [payingKey, setPayingKey] = useState('');
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await api('/api/my-account/summary');
-      setData(res);
-      setLoadError('');
-      setFirstNameInput(res?.user?.first_name || '');
-      setLastNameInput(res?.user?.last_name || '');
-      setEmailInput(res?.user?.email || '');
-      const full = [res?.user?.first_name, res?.user?.last_name].filter(Boolean).join(' ');
-      saveKnownContact({ name: full, email: res?.user?.email || '' });
-    } catch (err) {
-      setLoadError(err.message || 'Failed to load account summary');
-    } finally {
-      setLoading(false);
-    }
+  const fetchSummary = useCallback(async () => {
+    const res = await api('/api/my-account/summary');
+    setData(res);
+    setFirstNameInput(res?.user?.first_name || '');
+    setLastNameInput(res?.user?.last_name || '');
+    setEmailInput(res?.user?.email || '');
+    const full = [res?.user?.first_name, res?.user?.last_name].filter(Boolean).join(' ');
+    saveKnownContact({ name: full, email: res?.user?.email || '' });
   }, []);
+  const { loading, loadError, reload: load } = useLoad(fetchSummary, 'Failed to load account summary');
 
   useEffect(() => {
-    load();
     window.addEventListener('dockethall:payment-verified', load);
     return () => window.removeEventListener('dockethall:payment-verified', load);
   }, [load]);

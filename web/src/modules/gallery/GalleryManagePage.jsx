@@ -30,6 +30,7 @@ import { useKeepFocus } from '../records/shared/useKeepFocus.js';
 import FormError from '../../core/FormError.jsx';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { usePageTitle } from '../../core/pageTitle.js';
+import { useLoad } from '../../core/useLoad.js';
 
 const EMPTY_ALBUM = {
   title: '',
@@ -102,9 +103,7 @@ export default function GalleryManagePage() {
   useEffect(() => { setUploadError(null); }, [selectedAlbumId]);
   const [photos, setPhotos] = useState([]);
   const photosPg = usePagination(photos, 50);
-  const [albumsError, setAlbumsError] = useState('');
   const [photosError, setPhotosError] = useState('');
-  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
   // Album create/edit
@@ -126,22 +125,15 @@ export default function GalleryManagePage() {
   const [photoError, setPhotoError] = useState(null);
   useEffect(() => { setPhotoError(null); }, [editingPhoto]);
 
-  const loadAlbums = useCallback(async () => {
-    setLoading(true);
-    try {
-      const list = await api('/api/gallery/albums');
-      const arr = Array.isArray(list) ? list : [];
-      setAlbums(arr);
-      setAlbumsError('');
-      if (selectedAlbumId && !arr.some((a) => a.id === selectedAlbumId)) {
-        setSelectedAlbumId(null);
-      }
-    } catch (err) {
-      setAlbumsError(err.message || 'Request failed');
-    } finally {
-      setLoading(false);
+  const fetchAlbums = useCallback(async () => {
+    const list = await api('/api/gallery/albums');
+    const arr = Array.isArray(list) ? list : [];
+    setAlbums(arr);
+    if (selectedAlbumId && !arr.some((a) => a.id === selectedAlbumId)) {
+      setSelectedAlbumId(null);
     }
   }, [selectedAlbumId]);
+  const { loading, loadError: albumsError, reload: loadAlbums } = useLoad(fetchAlbums, 'Request failed');
 
   const photosSeqRef = useRef(0);
   const loadPhotos = useCallback(async (albumId) => {
@@ -160,10 +152,6 @@ export default function GalleryManagePage() {
       setPhotosError(err.message || 'Request failed');
     }
   }, []);
-
-  useEffect(() => {
-    loadAlbums();
-  }, [loadAlbums]);
 
   useEffect(() => {
     // Never leave another album's photos under this album's title.

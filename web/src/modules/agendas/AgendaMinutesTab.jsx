@@ -23,7 +23,7 @@ import ModalDialog from '../../core/ModalDialog.jsx';
 import { api, formatDateOnly } from '../../core/api.js';
 import LoadError from '../../core/LoadError.jsx';
 import { itemMinutes, rollCallRows, trimmed, voteChange } from './rollCall.js';
-import { useRecordEdits } from './useRecordEdits.js';
+import { useRecordEdits } from '../../core/recordForm.js';
 import { announce } from '../../core/announce.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';

@@ -33,7 +33,7 @@ import { pushAppUrl, useUrlTab } from '../../core/useUrlTab.js';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 
 import FoiaRequestsTab from './FoiaRequestsTab.jsx';
-import { editedFields, rebaseEdit } from './shared/editDiff.js';
+import { editedFields, rebaseEdit } from '../../core/recordForm.js';
 import LoadError from '../../core/LoadError.jsx';
 import { LoadMore } from './shared/ListStatus.jsx';
 import { useDetailFromUrl } from './shared/useDetailFromUrl.js';

@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
@@ -33,6 +33,7 @@ import { useViewFocus } from '../../core/useViewFocus.js';
 import { holdFocus } from '../../core/holdFocus.js';
 import PageLinks from '../../core/PageLinks.jsx';
 import { programSlug, reservePath } from '../../core/reservePaths.js';
+import { useLoad } from '../../core/useLoad.js';
 
 const EMPTY_FORM = {
   title: '',
@@ -81,8 +82,6 @@ export default function ProgramsManageTab({ onCountChange }) {
   const formHeadingRef = useViewFocus(editingId);
   const rosterHeadingRef = useViewFocus(rosterProg?.id);
   usePageTitle(rosterProg ? `Roster: ${rosterProg.title}` : editingId ? `Edit: ${form.title}` : '');
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
   // The program as it was opened, so that saving sends only what was changed.
   const openedRef = useRef(null);
   const rosterSeqRef = useRef(0);
@@ -93,20 +92,13 @@ export default function ProgramsManageTab({ onCountChange }) {
     [form.category],
   );
 
-  const loadPrograms = useCallback(async () => {
-    try {
-      const arr = await fetchAllPages('/api/calendar/programs');
-      setPrograms(arr);
-      setLoadError('');
-      onCountChange?.(arr.length);
-    } catch (err) {
-      setLoadError(err.message || 'Programs could not be loaded');
-    } finally {
-      setLoading(false);
-    }
+  const fetchPrograms = useCallback(async () => {
+    const arr = await fetchAllPages('/api/calendar/programs');
+    setPrograms(arr);
+    onCountChange?.(arr.length);
   }, [onCountChange]);
+  const { loading, loadError, reload: loadPrograms } = useLoad(fetchPrograms, 'Programs could not be loaded', { quiet: true });
 
-  useEffect(() => { loadPrograms(); }, [loadPrograms]);
 
   function closeEditor() {
     openedRef.current = null;

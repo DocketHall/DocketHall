@@ -29,6 +29,7 @@ import { BILL_STATUS_LABELS, OPEN_BILL_STATUSES, amountToCents, centsToAmount, r
 import { safeHttpUrl } from '../core/safeUrl.js';
 import { buildItemPaymentUrl } from '../core/paymentUrl.js';
 import { publicData, publicRequest } from '../core/publicRequest.js';
+import { replaceUrl } from '../core/router.js';
 
 export default function PayBillsPublicTab({ billType = '', features = {} }) {
   const [query, setQuery] = useState(() => new URLSearchParams(window.location.search).get('ref') || '');
@@ -71,7 +72,7 @@ export default function PayBillsPublicTab({ billType = '', features = {} }) {
           rest.delete('payment');
           rest.delete('session_id');
           const qs = rest.toString();
-          window.history.replaceState(window.history.state, '', `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`);
+          replaceUrl(`${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`, window.history.state);
         })
         .catch(() => setPayErr('We could not confirm your payment yet. If you were charged, please do not pay again; contact the city.'));
     }

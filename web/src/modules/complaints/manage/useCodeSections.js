@@ -16,14 +16,15 @@
  */
 
 import { useEffect, useState } from 'react';
-import { publicData } from '../../../core/publicRequest.js';
+import { publicOptionalData } from '../../../core/publicRequest.js';
 
 /** City code sections a case can be linked to. */
 export function useCodeSections() {
   const [codeSections, setCodeSections] = useState([]);
+  const [codeSectionsFailed, setCodeSectionsFailed] = useState(false);
 
   useEffect(() => {
-    publicData('/api/codification/public', null)
+    publicOptionalData('/api/codification/public', null)
       .then((d) => {
         const list = [];
         for (const ch of d?.chapters || []) {
@@ -39,8 +40,8 @@ export function useCodeSections() {
         }
         setCodeSections(list);
       })
-      .catch(() => {});
+      .catch(() => setCodeSectionsFailed(true));
   }, []);
 
-  return codeSections;
+  return { codeSections, codeSectionsFailed };
 }

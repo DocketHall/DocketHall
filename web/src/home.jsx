@@ -18,6 +18,7 @@
 import React, { Suspense, useCallback, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../app.css';
+import { pushUrl } from './core/router.js';
 import ErrorBoundary from './core/ErrorBoundary.jsx';
 import { ConfirmDialogHost } from './core/ConfirmDialog.jsx';
 import { signOutWithFieldWork } from './core/fieldWork.js';
@@ -158,7 +159,7 @@ function useSiteNavigation({ enabledModules, publicFeatures, hiddenCards, catalo
       ? '/'
       : (slug ? `/${tabId}/${encodeURIComponent(slug)}` : `/${tabId}`);
     if (location.pathname !== targetPath || location.hash) {
-      history.pushState(null, '', targetPath);
+      pushUrl(targetPath);
     }
   }
 

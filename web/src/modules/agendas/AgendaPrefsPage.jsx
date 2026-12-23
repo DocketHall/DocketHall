@@ -30,6 +30,7 @@ import FormError from '../../core/FormError.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { holdFocus } from '../../core/holdFocus.js';
+import { useLoad } from '../../core/useLoad.js';
 
 const AGENDA_PREF_TABS = ['cover', 'structure', 'templates', 'notifications'];
 
@@ -520,32 +521,19 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
 
 function DocumentTemplatesCard() {
   const [docTemplates, setDocTemplates] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(null);
   const [newName, setNewName] = useState('');
   const [newKind, setNewKind] = useState('resolution');
   const [newBody, setNewBody] = useState('');
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
-  const [loadErr, setLoadErr] = useState('');
   const [createErr, setCreateErr] = useState(null);
   const editHeadingRef = useViewFocus(editing?.id);
 
-  async function load() {
-    setLoading(true);
-    try {
-      setDocTemplates(await api('/api/agendas/doc-templates'));
-      setLoadErr('');
-    } catch (e) {
-      setLoadErr(e.message);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    load();
+  const fetchTemplates = useCallback(async () => {
+    setDocTemplates(await api('/api/agendas/doc-templates'));
   }, []);
+  const { loading, loadError: loadErr, reload: load } = useLoad(fetchTemplates, 'The templates could not be loaded.');
 
   return (
     <div className="card" style={{ marginTop: '1rem' }}>
