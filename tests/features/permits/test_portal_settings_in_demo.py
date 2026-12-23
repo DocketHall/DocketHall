@@ -25,9 +25,9 @@ from fastapi import HTTPException
 
 class DemoPortalSettingsTests(unittest.TestCase):
     def test_update_portal_settings_blocked_in_demo_mode(self):
-        from app.permits.routes import PortalSettingsIn, update_portal_settings
+        from app.permits.catalog_routes import PortalSettingsIn, update_portal_settings
 
-        with patch("app.permits.routes.require_not_demo_mode", side_effect=HTTPException(status_code=403, detail="demo")):
+        with patch("app.permits.catalog_routes.require_not_demo_mode", side_effect=HTTPException(status_code=403, detail="demo")):
             with self.assertRaises(HTTPException) as ctx:
                 update_portal_settings(PortalSettingsIn(), {"username": "admin", "role": "admin"})
             self.assertEqual(ctx.exception.status_code, 403)

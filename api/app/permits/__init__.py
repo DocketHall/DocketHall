@@ -16,12 +16,15 @@
 """City Permitting package."""
 from fastapi import APIRouter
 
+from .application_routes import router as application_router
+from .catalog_routes import router as catalog_router
 from .compliance import router as compliance_router, run_daily_compliance_digest
 from .contractor_routes import router as contractors_router
 from .documents import router as documents_router
 from .fee_routes import router as fees_router
 from .fees import sync_permit_fee_totals
 from .inspections import router as inspections_router
+from .link_routes import router as links_router
 from .messages import router as messages_router
 from .notices import build_external_payment_url
 from .parcels import router as parcels_router
@@ -36,7 +39,10 @@ from .workflow_routes import router as workflow_router
 router = APIRouter()
 # The order here is the order the permit routes are registered in.
 for _part in (
+    catalog_router,
+    application_router,
     core_router,
+    links_router,
     parcels_router,
     imports_router,
     contractors_router,
