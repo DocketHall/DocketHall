@@ -62,7 +62,7 @@ RESERVATIONS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     ),
     (
         "spot_maps",
-        ["id", "name", "description", "permit_type_id", "is_active", "sort_order", "created_at"],
+        ["id", "name", "description", "permit_type_id", "is_active", "sort_order", "created_at", "scene_above", "scene_below", "group_style"],
         set(),
         True,
     ),
