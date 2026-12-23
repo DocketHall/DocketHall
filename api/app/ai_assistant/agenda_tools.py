@@ -126,14 +126,14 @@ def _add_agenda_item(call: ToolCall) -> ToolResult:
     require_text(title, "Item title is required")
     require_screen_limits(ItemIn, title=title, section=section_name, description=desc)
     sec_match = conn.execute(
-        "SELECT section, MAX(position) FROM agenda_items "
+        "SELECT section, MAX(position) AS last_position FROM agenda_items "
         "WHERE agenda_id = %s AND LOWER(trim(section)) = LOWER(trim(%s)) "
         "GROUP BY section ORDER BY MAX(position) DESC LIMIT 1",
         (ag_id, section_name),
     ).fetchone()
     if sec_match:
         section_name = sec_match["section"]
-        insert_pos = int(sec_match[1]) + 1
+        insert_pos = int(sec_match["last_position"]) + 1
         queries.shift_items_down(conn, ag_id, insert_pos)
     else:
         max_pos = returned_row(conn.execute("SELECT COALESCE(MAX(position), 0) FROM agenda_items WHERE agenda_id = %s", (ag_id,)))[0]

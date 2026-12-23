@@ -333,7 +333,7 @@ def _default_fetch_table(conn: Conn, table: str, cols: list[str]) -> list[dict]:
     order_sql = sql.SQL(" ORDER BY id ASC") if "id" in cols else sql.SQL("")
     query = sql.SQL("SELECT {} FROM {}{}").format(col_sql, sql.Identifier(table), order_sql)
     rows = conn.execute(query).fetchall()
-    return [{c: _json_val(row[i]) for i, c in enumerate(cols)} for row in rows]
+    return [{c: _json_val(row[c]) for c in cols} for row in rows]
 
 
 _fetch_table = _default_fetch_table
@@ -355,7 +355,7 @@ def _iter_table_rows(conn: Conn, table: str, cols: list[str], *, batch_size: int
             if not batch:
                 break
             for row in batch:
-                yield {c: _json_val(row[i]) for i, c in enumerate(cols)}
+                yield {c: _json_val(row[c]) for c in cols}
 
 
 class BackupSettingsIn(BaseModel):
