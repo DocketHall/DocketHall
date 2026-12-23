@@ -1,0 +1,124 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { api } from '../../../core/api.js';
+
+export function buildPayload(form) {
+  const {
+    typeId, useId, applicantName, applicantEmail, applicantPhone, propertyAddress, buildingName, suiteName,
+    parcelId, ownerName, performedBy, contractorId, contractorName, contractorLicense, projectDesc, estValue,
+    projectName, customData, acceptedTerms,
+  } = form;
+  return {
+    permit_type_id: Number(typeId),
+    permit_use_id: Number(useId),
+    applicant_name: applicantName.trim(),
+    applicant_email: applicantEmail.trim(),
+    applicant_phone: applicantPhone.trim(),
+    property_address: propertyAddress.trim(),
+    building_name: buildingName.trim(),
+    suite_name: suiteName.trim(),
+    parcel_id: parcelId.trim(),
+    owner_name: ownerName.trim(),
+    contractor_id: performedBy === 'contractor' && contractorId ? Number(contractorId) : null,
+    contractor_name: performedBy === 'contractor' ? contractorName.trim() : '',
+    contractor_license: performedBy === 'contractor' ? contractorLicense.trim() : '',
+    project_description: projectDesc.trim(),
+    estimated_value: estValue.trim(),
+    project_name: projectName.trim(),
+    custom_data: customData,
+    accepted_terms: acceptedTerms,
+  };
+}
+
+const prerequisiteOf = (permit) => (permit.linked_permits || []).find((l) => l.direction === 'prerequisite') || null;
+
+async function updateDraft(form, payload) {
+  const { draftId, prerequisitePermitId, savedPrerequisite, setSavedPrerequisite } = form;
+  const saved = await api(`/api/permits/${draftId}/draft`, {
+    method: 'PATCH',
+    body: JSON.stringify(prerequisitePermitId === String(savedPrerequisite?.permit_id ?? '')
+      ? payload
+      : { ...payload, prerequisite_permit_id: prerequisitePermitId ? Number(prerequisitePermitId) : null }),
+  });
+  setSavedPrerequisite(prerequisiteOf(saved));
+  return saved;
+}
+
+async function createPermit(form, payload, asDraft) {
+  const { queuedDocs, prerequisitePermitId, setDraftId, setDraftNumber, setSavedPrerequisite, setSubmittedPermit } = form;
+  // With documents to attach, start as a draft: if an upload fails the application
+  // is not submitted without it, and trying again continues the same record.
+  const startAsDraft = asDraft || queuedDocs.length > 0;
+  const saved = await api('/api/permits', {
+    method: 'POST',
+    body: JSON.stringify({
+      ...payload,
+      prerequisite_permit_id: prerequisitePermitId ? Number(prerequisitePermitId) : null,
+      save_as_draft: startAsDraft,
+    }),
+  });
+  if (startAsDraft) {
+    setDraftId(saved.id);
+    setDraftNumber(saved.permit_number || '');
+    setSavedPrerequisite(prerequisiteOf(saved));
+  } else {
+    setSubmittedPermit(saved);
+  }
+  return saved;
+}
+
+async function uploadDocuments(form, saved) {
+  const { queuedDocs, correcting, setQueuedDocs, setDraftDocs } = form;
+  for (const item of queuedDocs) {
+    const fd = new FormData();
+    fd.append('file', item.file);
+    fd.append('doc_category', item.category);
+    try {
+      await api(`/api/permits/${saved.id}/documents`, { method: 'POST', body: fd });
+    } catch (error) {
+      throw new Error(`"${item.file.name}" could not be uploaded: ${error.message} Your ${correcting ? 'changes to' : 'application is saved as draft'} ${saved.permit_number}${correcting ? ' are saved' : ''}. Remove the file or try again.`, { cause: error });
+    }
+    setQueuedDocs((prev) => prev.filter((q) => q !== item));
+    setDraftDocs((prev) => [...prev, item.category]);
+  }
+}
+
+function savedMessage(permit, asDraft, correcting) {
+  if (!asDraft) return `Permit ${permit.permit_number} ${correcting ? 'sent back to the city' : 'submitted'}`;
+  return correcting ? `Changes to ${permit.permit_number} saved; send it back when you are done` : `Draft ${permit.permit_number} saved`;
+}
+
+/** Saves the record, uploads what is queued, then submits unless it is only being saved. */
+export async function saveApplication(form, asDraft) {
+  const { submittedPermit, draftId, queuedDocs, correcting, setSubmittedPermit } = form;
+  const payload = buildPayload(form);
+  let saved;
+  if (submittedPermit) {
+    saved = submittedPermit;
+  } else if (draftId) {
+    saved = await updateDraft(form, payload);
+  } else {
+    saved = await createPermit(form, payload, asDraft);
+  }
+  await uploadDocuments(form, saved);
+  if (!asDraft && (draftId || queuedDocs.length > 0)) {
+    saved = await api(`/api/permits/${saved.id}/${correcting ? 'resubmit' : 'submit'}`, { method: 'POST' });
+    setSubmittedPermit(saved);
+  }
+  return { saved, message: savedMessage(saved, asDraft, correcting) };
+}

@@ -75,14 +75,6 @@
       "count": 1
     }
   },
-  "src/core/IntegrationsPage.jsx": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/core/ModuleNotificationsCard.jsx": {
     "max-lines-per-function": {
       "count": 1
@@ -171,14 +163,6 @@
       "count": 1
     }
   },
-  "src/home.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/modules/agendas/AgendaDetailPage.jsx": {
     "complexity": {
       "count": 1
@@ -256,14 +240,6 @@
       "count": 1
     }
   },
-  "src/modules/blog/BlogPublicTab.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/modules/blog/BlogSecondaryTabs.jsx": {
     "max-lines-per-function": {
       "count": 1
@@ -296,14 +272,6 @@
     }
   },
   "src/modules/citations/CitationsContestsTab.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/modules/codification/CodeLibraryViewer.jsx": {
-    "complexity": {
-      "count": 2
-    },
     "max-lines-per-function": {
       "count": 1
     }
@@ -351,14 +319,6 @@
     }
   },
   "src/modules/complaints/ComplaintsFilePage.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/modules/complaints/ComplaintsManagePage.jsx": {
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }
@@ -439,14 +399,6 @@
       "count": 1
     }
   },
-  "src/modules/permits/PermitApplyPage.jsx": {
-    "complexity": {
-      "count": 3
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/modules/permits/PermitCatalogAdminPage.jsx": {
     "complexity": {
       "count": 1
@@ -469,14 +421,6 @@
     },
     "max-lines-per-function": {
       "count": 1
-    }
-  },
-  "src/modules/permits/PropertyProfilePage.jsx": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 2
     }
   },
   "src/modules/permits/tabs/PermitFeesTab.jsx": {

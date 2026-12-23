@@ -1,0 +1,71 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React from 'react';
+import DataTable from '../../../core/DataTable.jsx';
+import EmptyState from '../../../core/EmptyState.jsx';
+import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
+import { formatDate } from '../../../core/api.js';
+import SurveyForm from './SurveyForm.jsx';
+
+export default function SurveysCard({ profile, survey }) {
+  const { showSurveyForm, setShowSurveyForm } = survey;
+  return (
+    <div className="card" style={{ overflow: 'visible' }}>
+      <div className="between" style={{ marginBottom: '.6rem', flexWrap: 'wrap', gap: '.5rem' }}>
+        <h2 style={{ margin: 0 }}>Surveys on File ({(profile.surveys || []).length})</h2>
+        {profile.parcel?.id && (
+          <button
+            type="button"
+            className="btn sm primary"
+            aria-expanded={showSurveyForm}
+            onClick={() => setShowSurveyForm((v) => !v)}
+          >
+            {showSurveyForm ? 'Cancel' : '+ Upload Historical Survey'}
+          </button>
+        )}
+      </div>
+      {showSurveyForm && profile.parcel?.id && <SurveyForm survey={survey} />}
+      {!(profile.surveys || []).length ? (
+        <EmptyState>No surveys on file for this property yet.</EmptyState>
+      ) : (
+        <div role="region" tabIndex={0} aria-label="Surveys on file" style={{ overflowX: 'auto' }}>
+        <DataTable aria-label="Surveys on file">
+          <thead>
+            <tr><th scope="col">Survey Date</th><th scope="col">Type</th><th scope="col">Surveyor</th><th scope="col">Source Permit #</th><th scope="col">Download</th></tr>
+          </thead>
+          <tbody>
+            {profile.surveys.map((s) => (
+              <tr key={s.id}>
+                <td>{s.survey_date || formatDate(s.created_at) || '—'}</td>
+                <td><span className="badge neutral">{formatStatusLabel(s.survey_type || 'other')}</span></td>
+                <td>{s.surveyor_name || '—'}</td>
+                <td>{s.permit_number || 'Historical Upload'}</td>
+                <td>
+                  <a className="btn sm" href={`/api/permits/surveys/${s.id}/download`} target="_blank" rel="noreferrer">
+                    Download PDF
+                  <span className="sr-only"> (opens in new tab)</span></a>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </DataTable>
+        </div>
+      )}
+    </div>
+  );
+}
