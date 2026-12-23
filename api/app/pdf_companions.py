@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from collections import Counter
 from functools import lru_cache
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 import hashlib
 import html
 from html.parser import HTMLParser
@@ -37,6 +37,7 @@ from .audit import record_audit
 from .auth import require_not_demo_mode, require_permission
 from .civic_time import CITY_TODAY_SQL, city_timezone, city_today
 from .db import pool
+from .notification_items import snippet
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/pdf", tags=["pdf"])
@@ -1845,3 +1846,60 @@ def get_public_companion(
         page = _render_companion_html_page({**payload, "reviewed_date": reviewed_date})
         return HTMLResponse(content=page, headers=_PUBLIC_PAGE_HEADERS)
     return payload
+
+
+def stale_companion_items(cur) -> list[dict]:
+    """Accessible HTML companions whose source PDF changed, for the notification bell."""
+    items: list[dict] = []
+    cur.execute(
+        """
+        SELECT source_type, source_id, title, updated_at
+        FROM accessible_html_companions
+        WHERE status = 'stale'
+        ORDER BY updated_at DESC
+        LIMIT 25
+        """
+    )
+    for st, sid, title, updated_at in cur.fetchall():
+        items.append({
+            "key": f"pdf-stale-{st}-{sid}",
+            "category": "accessibility",
+            "badge": "Stale companion",
+            "severity": "urgent",
+            "title": snippet(title, 64) or f"{st} #{sid}",
+            "detail": "Source PDF was updated — re-review and re-approve its Accessible HTML companion.",
+            "route": "#pdf-accessibility",
+            "created_at": updated_at.isoformat() if updated_at else "",
+        })
+    return items
+
+
+def remediation_request_items(cur) -> list[dict]:
+    """Open accessibility requests, for the notification bell."""
+    items: list[dict] = []
+    cur.execute(
+        """
+        SELECT id, document_title, requester_name, due_at, status, created_at
+        FROM pdf_remediation_requests
+        WHERE status IN ('open', 'in_progress')
+        ORDER BY due_at ASC NULLS LAST, created_at DESC
+        LIMIT 25
+        """
+    )
+    requests = cur.fetchall()
+    tz = city_timezone(cur)
+    for req_id, doc_title, req_name, due_at, req_status, created_at in requests:
+        is_overdue = bool(due_at and due_at < datetime.now(UTC))
+        who = f" from {req_name}" if (req_name or "").strip() else ""
+        due_txt = f" (due {due_at.astimezone(tz).date().isoformat()})" if due_at else ""
+        items.append({
+            "key": f"pdf-req-{req_id}",
+            "category": "accessibility",
+            "badge": "Overdue a11y request" if is_overdue else "Accessibility request",
+            "severity": "urgent" if is_overdue else "normal",
+            "title": snippet(doc_title, 64) or f"Request #{req_id}",
+            "detail": f"Requested{who}{due_txt} · status: {req_status}",
+            "route": "#pdf-accessibility?tab=requests",
+            "created_at": created_at.isoformat() if created_at else "",
+        })
+    return items

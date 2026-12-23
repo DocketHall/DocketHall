@@ -933,3 +933,31 @@ def get_submission_pdf(sub_id: int, user: dict = Depends(require_permission("for
             "Cache-Control": "private, no-store",
         },
     )
+
+
+def form_submission_items(cur) -> list[dict]:
+    """Unreviewed form submissions, for the notification bell."""
+    items: list[dict] = []
+    cur.execute(
+        """
+        SELECT s.id, s.form_id, f.title, s.submitter_name, s.submitter_email, s.created_at
+        FROM city_form_submissions s
+        JOIN city_forms f ON f.id = s.form_id
+        WHERE s.status = 'new'
+        ORDER BY s.id DESC
+        LIMIT 20
+        """
+    )
+    for sub_id, fid, ftitle, sname, semail, created_at in cur.fetchall():
+        who = (sname or "").strip() or (semail or "").strip() or "resident"
+        items.append({
+            "key": f"form-sub-{sub_id}",
+            "category": "forms",
+            "badge": "Form Submission",
+            "severity": "action",
+            "title": ftitle,
+            "detail": f"Submitted by {who} — ready for review.",
+            "route": f"#forms-manage/{fid}/submissions",
+            "created_at": created_at.isoformat() if created_at else "",
+        })
+    return items

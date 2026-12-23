@@ -23,7 +23,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Literal
+from typing import Literal, NamedTuple
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
@@ -256,190 +256,230 @@ def _claim_stripe_session(conn, session_id: str, item_type: str, item_id: int) -
         raise HTTPException(status_code=409, detail="Checkout session has already been redeemed")
 
 
-def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str, *, paid_amount_cents: int | None = None) -> bool:  # noqa: C901, PLR0912, PLR0915
-    if item_type == "permit":
-        prev = conn.execute(
-            "SELECT fee_amount FROM permits "
-            "WHERE id = %s AND payment_status = 'unpaid' "
-            "AND status NOT IN ('draft', 'denied', 'withdrawn', 'expired', 'cancelled', 'revoked', 'closed') "
-            "FOR UPDATE",
-            (item_id,),
-        ).fetchone()
-        if not prev:
-            return False
-        bal_cents = _compute_permit_balance_cents(conn, item_id, prev[0])
-        if paid_amount_cents is not None and paid_amount_cents <= 0:
-            raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
-        recorded_cents = paid_amount_cents if paid_amount_cents is not None else bal_cents
-        fully_paid = recorded_cents >= bal_cents
-        _claim_stripe_session(conn, session_id, item_type, item_id)
-        has_fee_entries = bool(
-            conn.execute(
-                "SELECT 1 FROM permit_fee_entries WHERE permit_id = %s AND entry_type = 'fee' LIMIT 1",
-                (item_id,),
-            ).fetchone()
+def _record_full_permit_payment(
+    conn, item_id: int, session_id: str, bal_cents: int, recorded_cents: int, has_fee_entries: bool
+) -> bool:
+    """Mark the permit paid and add the ledger entries. False if it stopped being payable."""
+    row = conn.execute(
+        "UPDATE permits SET payment_status = 'paid', updated_at = now() "
+        "WHERE id = %s AND payment_status = 'unpaid' "
+        "AND status NOT IN ('draft', 'denied', 'withdrawn', 'expired', 'cancelled', 'revoked', 'closed') "
+        "RETURNING permit_number",
+        (item_id,),
+    ).fetchone()
+    if not row:
+        return False
+    if not has_fee_entries and bal_cents > 0:
+        conn.execute(
+            "INSERT INTO permit_fee_entries "
+            "(permit_id, entry_type, description, amount_cents, recorded_by, status, paid_at) "
+            "VALUES (%s, 'fee', 'Assessed permit fee', %s, 'system', 'paid', now())",
+            (item_id, bal_cents),
         )
-        if fully_paid:
-            row = conn.execute(
-                "UPDATE permits SET payment_status = 'paid', updated_at = now() "
-                "WHERE id = %s AND payment_status = 'unpaid' "
-                "AND status NOT IN ('draft', 'denied', 'withdrawn', 'expired', 'cancelled', 'revoked', 'closed') "
-                "RETURNING permit_number",
-                (item_id,),
-            ).fetchone()
-            if row:
-                if not has_fee_entries and bal_cents > 0:
-                    conn.execute(
-                        "INSERT INTO permit_fee_entries "
-                        "(permit_id, entry_type, description, amount_cents, recorded_by, status, paid_at) "
-                        "VALUES (%s, 'fee', 'Assessed permit fee', %s, 'system', 'paid', now())",
-                        (item_id, bal_cents),
-                    )
-                if recorded_cents > 0:
-                    conn.execute(
-                        "INSERT INTO permit_fee_entries "
-                        "(permit_id, entry_type, description, amount_cents, payment_method, reference_number, recorded_by, status, paid_at) "
-                        "VALUES (%s, 'payment', 'Online payment via Stripe', %s, 'stripe', %s, 'stripe', 'paid', now())",
-                        (item_id, recorded_cents, session_id),
-                    )
-                conn.execute(
-                    "UPDATE permit_fee_entries SET status = 'paid', paid_at = COALESCE(paid_at, now()) "
-                    "WHERE permit_id = %s AND entry_type = 'fee' AND status = 'unpaid'",
-                    (item_id,),
-                )
-                conn.execute(
-                    "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-                    "VALUES (%s, 'Payment Received', 'stripe', %s)",
-                    (item_id, f"Paid online via Stripe ({session_id})"),
-                )
-                from ..permits.helpers import _maybe_auto_issue_permit
-                _maybe_auto_issue_permit(conn, item_id, "stripe")
-                return True
-        else:
-            row = conn.execute(
-                "UPDATE permits SET updated_at = now() "
-                "WHERE id = %s AND payment_status = 'unpaid' "
-                "AND status NOT IN ('draft', 'denied', 'withdrawn', 'expired', 'cancelled', 'revoked', 'closed') "
-                "RETURNING permit_number",
-                (item_id,),
-            ).fetchone()
-            if row:
-                if not has_fee_entries and bal_cents > 0:
-                    conn.execute(
-                        "INSERT INTO permit_fee_entries "
-                        "(permit_id, entry_type, description, amount_cents, recorded_by, status) "
-                        "VALUES (%s, 'fee', 'Assessed permit fee', %s, 'system', 'unpaid')",
-                        (item_id, bal_cents),
-                    )
-                conn.execute(
-                    "INSERT INTO permit_fee_entries "
-                    "(permit_id, entry_type, description, amount_cents, payment_method, reference_number, recorded_by, status, paid_at) "
-                    "VALUES (%s, 'payment', 'Online payment via Stripe', %s, 'stripe', %s, 'stripe', 'paid', now())",
-                    (item_id, recorded_cents, session_id),
-                )
-                conn.execute(
-                    "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-                    "VALUES (%s, 'Partial Payment Received', 'stripe', %s)",
-                    (item_id, f"Partial payment (${recorded_cents / 100:.2f}) received online via Stripe ({session_id})"),
-                )
-                return True
-    elif item_type == "reservation":
-        prev = conn.execute(
-            "SELECT fee_amount FROM facility_reservations "
-            "WHERE id = %s AND payment_status = 'unpaid' AND status NOT IN ('cancelled', 'declined') "
-            "FOR UPDATE",
-            (item_id,),
-        ).fetchone()
-        if not prev:
-            return False
-        bal_cents = parse_fee_cents(prev[0])
-        if paid_amount_cents is not None and paid_amount_cents < bal_cents:
-            raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
-        _claim_stripe_session(conn, session_id, item_type, item_id)
-        row = conn.execute(
-            "UPDATE facility_reservations SET payment_status = 'paid', updated_at = now() "
-            "WHERE id = %s AND payment_status = 'unpaid' AND status NOT IN ('cancelled', 'declined') "
-            "RETURNING reservation_number",
-            (item_id,),
-        ).fetchone()
-        return bool(row)
-    elif item_type == "spot_order":
-        prev = conn.execute(
-            "SELECT total_cents FROM spot_orders WHERE id = %s AND payment_status = 'unpaid' "
-            "AND status IN ('held', 'awaiting_payment', 'expired') FOR UPDATE",
-            (item_id,),
-        ).fetchone()
-        if not prev:
-            return False
-        if paid_amount_cents is not None and paid_amount_cents < prev[0]:
-            raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
-        _claim_stripe_session(conn, session_id, item_type, item_id)
-        from ..spots_core import confirm_order
+    if recorded_cents > 0:
+        conn.execute(
+            "INSERT INTO permit_fee_entries "
+            "(permit_id, entry_type, description, amount_cents, payment_method, reference_number, recorded_by, status, paid_at) "
+            "VALUES (%s, 'payment', 'Online payment via Stripe', %s, 'stripe', %s, 'stripe', 'paid', now())",
+            (item_id, recorded_cents, session_id),
+        )
+    conn.execute(
+        "UPDATE permit_fee_entries SET status = 'paid', paid_at = COALESCE(paid_at, now()) "
+        "WHERE permit_id = %s AND entry_type = 'fee' AND status = 'unpaid'",
+        (item_id,),
+    )
+    conn.execute(
+        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+        "VALUES (%s, 'Payment Received', 'stripe', %s)",
+        (item_id, f"Paid online via Stripe ({session_id})"),
+    )
+    from ..permits.helpers import _maybe_auto_issue_permit
+    _maybe_auto_issue_permit(conn, item_id, "stripe")
+    return True
 
-        if confirm_order(conn, item_id, method="stripe", reference=session_id, actor="stripe"):
-            return True
-        # Raised so the session claim is rolled back and the money is held for staff.
-        raise HTTPException(status_code=400, detail="The held spots were taken before payment arrived")
-    elif item_type == "program_registration":
-        prev = conn.execute(
-            "SELECT fee_amount FROM program_registrations "
-            "WHERE id = %s AND payment_status = 'unpaid' AND status NOT IN ('cancelled', 'declined') "
-            "FOR UPDATE",
+
+def _record_partial_permit_payment(
+    conn, item_id: int, session_id: str, bal_cents: int, recorded_cents: int, has_fee_entries: bool
+) -> bool:
+    """Add a payment that leaves a balance owing. False if the permit stopped being payable."""
+    row = conn.execute(
+        "UPDATE permits SET updated_at = now() "
+        "WHERE id = %s AND payment_status = 'unpaid' "
+        "AND status NOT IN ('draft', 'denied', 'withdrawn', 'expired', 'cancelled', 'revoked', 'closed') "
+        "RETURNING permit_number",
+        (item_id,),
+    ).fetchone()
+    if not row:
+        return False
+    if not has_fee_entries and bal_cents > 0:
+        conn.execute(
+            "INSERT INTO permit_fee_entries "
+            "(permit_id, entry_type, description, amount_cents, recorded_by, status) "
+            "VALUES (%s, 'fee', 'Assessed permit fee', %s, 'system', 'unpaid')",
+            (item_id, bal_cents),
+        )
+    conn.execute(
+        "INSERT INTO permit_fee_entries "
+        "(permit_id, entry_type, description, amount_cents, payment_method, reference_number, recorded_by, status, paid_at) "
+        "VALUES (%s, 'payment', 'Online payment via Stripe', %s, 'stripe', %s, 'stripe', 'paid', now())",
+        (item_id, recorded_cents, session_id),
+    )
+    conn.execute(
+        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+        "VALUES (%s, 'Partial Payment Received', 'stripe', %s)",
+        (item_id, f"Partial payment (${recorded_cents / 100:.2f}) received online via Stripe ({session_id})"),
+    )
+    return True
+
+
+def _mark_permit_paid(conn, item_id: int, session_id: str, paid_amount_cents: int | None) -> bool:
+    """Credit a permit's fees, in full or in part."""
+    prev = conn.execute(
+        "SELECT fee_amount FROM permits "
+        "WHERE id = %s AND payment_status = 'unpaid' "
+        "AND status NOT IN ('draft', 'denied', 'withdrawn', 'expired', 'cancelled', 'revoked', 'closed') "
+        "FOR UPDATE",
+        (item_id,),
+    ).fetchone()
+    if not prev:
+        return False
+    bal_cents = _compute_permit_balance_cents(conn, item_id, prev[0])
+    if paid_amount_cents is not None and paid_amount_cents <= 0:
+        raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
+    recorded_cents = paid_amount_cents if paid_amount_cents is not None else bal_cents
+    fully_paid = recorded_cents >= bal_cents
+    _claim_stripe_session(conn, session_id, "permit", item_id)
+    has_fee_entries = bool(
+        conn.execute(
+            "SELECT 1 FROM permit_fee_entries WHERE permit_id = %s AND entry_type = 'fee' LIMIT 1",
             (item_id,),
         ).fetchone()
-        if not prev:
-            return False
-        bal_cents = parse_fee_cents(prev[0])
-        if paid_amount_cents is not None and paid_amount_cents < bal_cents:
-            raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
-        _claim_stripe_session(conn, session_id, item_type, item_id)
-        row = conn.execute(
-            "UPDATE program_registrations SET payment_status = 'paid', updated_at = now() "
-            "WHERE id = %s AND payment_status = 'unpaid' AND status NOT IN ('cancelled', 'declined') "
-            "RETURNING registration_number",
-            (item_id,),
-        ).fetchone()
-        return bool(row)
-    elif item_type == "bill":
-        from ..utilities import lock_utility_accounts
-        lock_utility_accounts(conn, bill_id=item_id)
-        prev = conn.execute(
-            "SELECT amount_due, amount_paid FROM municipal_bills "
-            "WHERE id = %s AND payment_status NOT IN ('paid', 'waived', 'refunded', 'rolled_over', 'certified_to_tax') "
-            "FOR UPDATE",
-            (item_id,),
-        ).fetchone()
-        if not prev:
-            return False
-        due_cents = parse_fee_cents(prev[0])
-        prev_paid_cents = parse_fee_cents(prev[1])
-        pay_cents = max(0, due_cents - prev_paid_cents)
-        if paid_amount_cents is not None and paid_amount_cents <= 0:
-            raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
-        recorded_cents = paid_amount_cents if paid_amount_cents is not None else pay_cents
-        new_paid_cents = prev_paid_cents + recorded_cents
-        next_status = "paid" if (due_cents <= 0 or new_paid_cents >= due_cents) else "partial"
-        _claim_stripe_session(conn, session_id, item_type, item_id)
-        row = conn.execute(
-            "UPDATE municipal_bills SET payment_status = %s, amount_paid = %s, "
-            "paid_at = CASE WHEN %s = 'paid' THEN COALESCE(paid_at, now()) ELSE paid_at END, "
-            "payment_method = 'stripe', payment_ref = %s, updated_at = now() "
-            "WHERE id = %s AND payment_status NOT IN ('paid', 'waived', 'refunded', 'rolled_over', 'certified_to_tax') "
-            "RETURNING reference_number, bill_type, account_number",
-            (next_status, f"${new_paid_cents / 100:.2f}", next_status, session_id, item_id),
-        ).fetchone()
-        if row:
-            if recorded_cents > 0:
-                conn.execute(
-                    "INSERT INTO bill_transactions (bill_id, kind, amount_cents, payment_method, payment_ref, recorded_by) "
-                    "VALUES (%s, 'payment', %s, 'stripe', %s, 'stripe')",
-                    (item_id, recorded_cents, session_id),
-                )
-            if row[1] == "utility" and row[2]:
-                from ..utilities import sync_utility_account_balance
-                sync_utility_account_balance(conn, row[2])
-        return bool(row)
-    return False
+    )
+    record = _record_full_permit_payment if fully_paid else _record_partial_permit_payment
+    return record(conn, item_id, session_id, bal_cents, recorded_cents, has_fee_entries)
+
+
+def _mark_reservation_paid(conn, item_id: int, session_id: str, paid_amount_cents: int | None) -> bool:
+    """Credit a facility reservation fee, which must be paid in full."""
+    prev = conn.execute(
+        "SELECT fee_amount FROM facility_reservations "
+        "WHERE id = %s AND payment_status = 'unpaid' AND status NOT IN ('cancelled', 'declined') "
+        "FOR UPDATE",
+        (item_id,),
+    ).fetchone()
+    if not prev:
+        return False
+    bal_cents = parse_fee_cents(prev[0])
+    if paid_amount_cents is not None and paid_amount_cents < bal_cents:
+        raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
+    _claim_stripe_session(conn, session_id, "reservation", item_id)
+    row = conn.execute(
+        "UPDATE facility_reservations SET payment_status = 'paid', updated_at = now() "
+        "WHERE id = %s AND payment_status = 'unpaid' AND status NOT IN ('cancelled', 'declined') "
+        "RETURNING reservation_number",
+        (item_id,),
+    ).fetchone()
+    return bool(row)
+
+
+def _mark_spot_order_paid(conn, item_id: int, session_id: str, paid_amount_cents: int | None) -> bool:
+    """Credit a spot order and confirm its spots."""
+    prev = conn.execute(
+        "SELECT total_cents FROM spot_orders WHERE id = %s AND payment_status = 'unpaid' "
+        "AND status IN ('held', 'awaiting_payment', 'expired') FOR UPDATE",
+        (item_id,),
+    ).fetchone()
+    if not prev:
+        return False
+    if paid_amount_cents is not None and paid_amount_cents < prev[0]:
+        raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
+    _claim_stripe_session(conn, session_id, "spot_order", item_id)
+    from ..spots_core import confirm_order
+
+    if confirm_order(conn, item_id, method="stripe", reference=session_id, actor="stripe"):
+        return True
+    # Raised so the session claim is rolled back and the money is held for staff.
+    raise HTTPException(status_code=400, detail="The held spots were taken before payment arrived")
+
+
+def _mark_program_registration_paid(conn, item_id: int, session_id: str, paid_amount_cents: int | None) -> bool:
+    """Credit a program registration fee, which must be paid in full."""
+    prev = conn.execute(
+        "SELECT fee_amount FROM program_registrations "
+        "WHERE id = %s AND payment_status = 'unpaid' AND status NOT IN ('cancelled', 'declined') "
+        "FOR UPDATE",
+        (item_id,),
+    ).fetchone()
+    if not prev:
+        return False
+    bal_cents = parse_fee_cents(prev[0])
+    if paid_amount_cents is not None and paid_amount_cents < bal_cents:
+        raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
+    _claim_stripe_session(conn, session_id, "program_registration", item_id)
+    row = conn.execute(
+        "UPDATE program_registrations SET payment_status = 'paid', updated_at = now() "
+        "WHERE id = %s AND payment_status = 'unpaid' AND status NOT IN ('cancelled', 'declined') "
+        "RETURNING registration_number",
+        (item_id,),
+    ).fetchone()
+    return bool(row)
+
+
+def _mark_bill_paid(conn, item_id: int, session_id: str, paid_amount_cents: int | None) -> bool:
+    """Credit a bill, fully or partly, and bring a utility account up to date."""
+    from ..utilities import lock_utility_accounts
+    lock_utility_accounts(conn, bill_id=item_id)
+    prev = conn.execute(
+        "SELECT amount_due, amount_paid FROM municipal_bills "
+        "WHERE id = %s AND payment_status NOT IN ('paid', 'waived', 'refunded', 'rolled_over', 'certified_to_tax') "
+        "FOR UPDATE",
+        (item_id,),
+    ).fetchone()
+    if not prev:
+        return False
+    due_cents = parse_fee_cents(prev[0])
+    prev_paid_cents = parse_fee_cents(prev[1])
+    pay_cents = max(0, due_cents - prev_paid_cents)
+    if paid_amount_cents is not None and paid_amount_cents <= 0:
+        raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
+    recorded_cents = paid_amount_cents if paid_amount_cents is not None else pay_cents
+    new_paid_cents = prev_paid_cents + recorded_cents
+    next_status = "paid" if (due_cents <= 0 or new_paid_cents >= due_cents) else "partial"
+    _claim_stripe_session(conn, session_id, "bill", item_id)
+    row = conn.execute(
+        "UPDATE municipal_bills SET payment_status = %s, amount_paid = %s, "
+        "paid_at = CASE WHEN %s = 'paid' THEN COALESCE(paid_at, now()) ELSE paid_at END, "
+        "payment_method = 'stripe', payment_ref = %s, updated_at = now() "
+        "WHERE id = %s AND payment_status NOT IN ('paid', 'waived', 'refunded', 'rolled_over', 'certified_to_tax') "
+        "RETURNING reference_number, bill_type, account_number",
+        (next_status, f"${new_paid_cents / 100:.2f}", next_status, session_id, item_id),
+    ).fetchone()
+    if row:
+        if recorded_cents > 0:
+            conn.execute(
+                "INSERT INTO bill_transactions (bill_id, kind, amount_cents, payment_method, payment_ref, recorded_by) "
+                "VALUES (%s, 'payment', %s, 'stripe', %s, 'stripe')",
+                (item_id, recorded_cents, session_id),
+            )
+        if row[1] == "utility" and row[2]:
+            from ..utilities import sync_utility_account_balance
+            sync_utility_account_balance(conn, row[2])
+    return bool(row)
+
+
+_PAYMENT_RECORDERS = {
+    "permit": _mark_permit_paid,
+    "reservation": _mark_reservation_paid,
+    "spot_order": _mark_spot_order_paid,
+    "program_registration": _mark_program_registration_paid,
+    "bill": _mark_bill_paid,
+}
+
+
+def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str, *, paid_amount_cents: int | None = None) -> bool:
+    """Credit a captured payment to its item. False when the item can no longer take it."""
+    record = _PAYMENT_RECORDERS.get(item_type)
+    return record(conn, item_id, session_id, paid_amount_cents) if record else False
 
 
 def _current_statement_for_rolled_over_bill(conn, bill_id: int) -> int | None:
@@ -578,8 +618,247 @@ def _is_verified_owner(user: dict | None, record_email: str | None) -> bool:
     return bool(u_email and r_email and hmac.compare_digest(u_email, r_email))
 
 
+class _Charge(NamedTuple):
+    """What one checkout session asks Stripe to collect, and where it sends the payer afterwards."""
+
+    cents: int
+    desc: str
+    success_url: str
+    cancel_url: str
+    extra_form: dict[str, str] | None = None
+
+
+def _spot_order_charge(conn, body: CheckoutIn, _user: dict | None, base: str) -> _Charge:
+    """A held spot order. Extends the hold past the life of the Stripe session."""
+    if not is_feature_enabled("reservations", "spot_reservations"):
+        raise HTTPException(status_code=404, detail="Spot reservations are disabled")
+    # The order number is the credential, so it must match along with the id.
+    row = conn.execute(
+        "SELECT order_number, total_cents, details_completed_at FROM spot_orders "
+        "WHERE id = %s AND status = 'held' AND payment_status = 'unpaid' AND hold_expires_at >= now() "
+        # Starting checkout again extends the hold, so it cannot go on forever.
+        "AND created_at > now() - interval '2 hours'",
+        (body.item_id,),
+    ).fetchone()
+    provided_ref = body.reference_number.strip().upper()
+    if not row or not provided_ref or not hmac.compare_digest(provided_ref, row[0]):
+        raise HTTPException(status_code=404, detail="This hold has ended. Please choose your spots again.")
+    if row[2] is None:
+        raise HTTPException(status_code=400, detail="Complete the application details before paying")
+    cents = row[1]
+    # Stripe sessions live at least 30 minutes. Hold the spots longer than the session,
+    # so nobody pays for a spot that has gone back on sale.
+    extra_form = {"expires_at": str(int(time.time()) + 31 * 60)}
+    conn.execute(
+        "UPDATE spot_orders SET hold_expires_at = GREATEST(hold_expires_at, now() + interval '33 minutes') "
+        "WHERE id = %s",
+        (body.item_id,),
+    )
+    desc = f"Spot reservation {row[0]}"
+    page = f"{base}{spot_order_page(conn, body.item_id)}"
+    success_url = f"{page}?payment=success&session_id={{CHECKOUT_SESSION_ID}}"
+    cancel_url = f"{page}?payment=cancelled"
+    return _Charge(cents, desc, success_url, cancel_url, extra_form)
+
+
+def _refuse_unpayable_permit(payment_status: str, status: str | None) -> None:
+    if payment_status == "paid":
+        raise HTTPException(status_code=400, detail="This permit fee is already paid")
+    if payment_status == "waived":
+        raise HTTPException(status_code=400, detail="This permit fee has been waived")
+    if payment_status != "unpaid":
+        raise HTTPException(status_code=400, detail=f"Cannot pay a permit with payment status '{payment_status}'")
+    if (status or "").strip().lower() == "draft":
+        raise HTTPException(status_code=400, detail="Submit this permit application before paying its fee")
+    if (status or "").strip().lower() in _TERMINAL_PERMIT_STATUSES:
+        raise HTTPException(status_code=400, detail=f"Cannot pay a {status} permit")
+
+
+def _permit_charge(conn, body: CheckoutIn, user: dict | None, base: str) -> _Charge:
+    """A permit's balance, for its applicant or permit staff."""
+    if not is_module_enabled("permits"):
+        raise HTTPException(status_code=404, detail="Permits module is disabled")
+    if not user:
+        raise HTTPException(status_code=401, detail="Sign in required to pay permit fee")
+    row = conn.execute(
+        "SELECT id, permit_number, permit_type_name, permit_use_name, fee_amount, payment_status, applicant_user_id, status "
+        "FROM permits WHERE id = %s",
+        (body.item_id,),
+    ).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Permit not found")
+    if row[6] != user["id"] and not has_permission(user, "permits.manage"):
+        raise HTTPException(status_code=403, detail="Access denied")
+    _refuse_unpayable_permit(row[5], row[7])
+    cents = _compute_permit_balance_cents(conn, body.item_id, row[4])
+    if cents <= 0:
+        raise HTTPException(status_code=400, detail="No payable dollar fee amount is set on this permit")
+    desc = f"Permit {row[1]} — {row[2]}: {row[3]}"
+    success_url = f"{base}/app?payment=success&session_id={{CHECKOUT_SESSION_ID}}#my-permits"
+    cancel_url = f"{base}/app?payment=cancelled#my-permits"
+    return _Charge(cents, desc, success_url, cancel_url)
+
+
+def _require_bill_payer(user: dict | None, row: tuple, reference_number: str) -> None:
+    """Billing staff and the verified owner may pay; anyone else needs a public bill type and its number."""
+    is_billing_staff = bool(
+        user and any(has_permission(user, p) for p in ("utilities.manage", "citations.manage", "settings.manage"))
+    )
+    is_owner = _is_verified_owner(user, row[8])
+    if not is_billing_staff and not is_owner:
+        if (
+            (row[2] == "utility" and not is_public_card_enabled("utilities"))
+            or (row[2] == "citation" and not is_public_card_enabled("citations"))
+            or row[2] not in ("utility", "citation")
+        ):
+            raise HTTPException(
+                status_code=401 if (row[2] not in ("utility", "citation") and not user) else (403 if row[2] not in ("utility", "citation") else 404),
+                detail="Authentication required to pay this bill"
+                if row[2] not in ("utility", "citation")
+                else "Public payment for this bill type is disabled",
+            )
+        provided_ref = reference_number.strip().upper()
+        expected_ref = str(row[1] or "").strip().upper()
+        if not provided_ref or not expected_ref or not hmac.compare_digest(provided_ref, expected_ref):
+            raise HTTPException(status_code=404, detail="Bill or citation not found")
+
+
+def _refuse_unpayable_bill(payment_status: str) -> None:
+    if payment_status == "paid":
+        raise HTTPException(status_code=400, detail="This bill is already paid")
+    if payment_status == "waived":
+        raise HTTPException(status_code=400, detail="This bill has been waived")
+    if payment_status == "rolled_over":
+        raise HTTPException(status_code=400, detail="This bill has been rolled over to a newer billing cycle")
+    if payment_status == "certified_to_tax":
+        raise HTTPException(status_code=400, detail="This bill has been certified to county property taxes")
+    if payment_status == "refunded":
+        raise HTTPException(status_code=400, detail="This bill was refunded and cancelled")
+
+
+def _bill_charge(conn, body: CheckoutIn, user: dict | None, base: str) -> _Charge:
+    """The unpaid part of a bill or citation."""
+    row = conn.execute(
+        "SELECT id, reference_number, bill_type, account_number, description, amount_due, payment_status, amount_paid, payer_email "
+        "FROM municipal_bills WHERE id = %s",
+        (body.item_id,),
+    ).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Bill or citation not found")
+    bill_mod = _BILL_TYPE_MODULES.get(row[2])
+    if bill_mod and not is_module_enabled(bill_mod):
+        raise HTTPException(status_code=404, detail=f'Module "{bill_mod}" is disabled')
+    _require_bill_payer(user, row, body.reference_number)
+    _refuse_unpayable_bill(row[6])
+    cents = max(0, parse_fee_cents(row[5]) - parse_fee_cents(row[7]))
+    if cents <= 0:
+        raise HTTPException(status_code=400, detail="No payable dollar amount is set on this bill")
+    desc = f"{row[2].title()} {row[1]}" + (f" — {row[4]}" if row[4] else "")
+    success_url = f"{base}/?payment=success&session_id={{CHECKOUT_SESSION_ID}}#pay"
+    cancel_url = f"{base}/?payment=cancelled#pay"
+    return _Charge(cents, desc, success_url, cancel_url)
+
+
+def _require_calendar_payer(
+    user: dict | None, row: tuple | None, reference_number: str, *, disabled: str, missing: str
+) -> None:
+    """Calendar staff and the verified owner may pay; anyone else needs public payment on and the number."""
+    is_cal_staff = bool(
+        user and any(has_permission(user, p) for p in ("calendar.manage", "settings.manage"))
+    )
+    if not is_cal_staff and not (row and _is_verified_owner(user, row[6])):
+        if not is_public_card_enabled("reservations"):
+            raise HTTPException(status_code=404, detail=disabled)
+        if not row:
+            raise HTTPException(status_code=404, detail=missing)
+        provided_ref = reference_number.strip().upper()
+        expected_ref = str(row[1] or "").strip().upper()
+        if not provided_ref or not expected_ref or not hmac.compare_digest(provided_ref, expected_ref):
+            raise HTTPException(status_code=404, detail=missing)
+    if not row:
+        raise HTTPException(status_code=404, detail=missing)
+
+
+def _program_registration_charge(conn, body: CheckoutIn, user: dict | None, base: str) -> _Charge:
+    """A confirmed program registration's fee."""
+    if not is_module_enabled("reservations"):
+        raise HTTPException(status_code=404, detail="Reservations module is disabled")
+    if not is_feature_enabled("reservations", "programs"):
+        raise HTTPException(status_code=404, detail="Recreation programs are turned off")
+    row = conn.execute(
+        "SELECT r.id, r.registration_number, p.title, p.start_date, r.fee_amount, r.payment_status, r.contact_email, r.status "
+        "FROM program_registrations r JOIN recreation_programs p ON p.id = r.program_id "
+        "WHERE r.id = %s",
+        (body.item_id,),
+    ).fetchone()
+    _require_calendar_payer(
+        user, row, body.reference_number,
+        disabled="Public payment for program registrations is disabled",
+        missing="Program registration not found",
+    )
+    if row[5] == "paid":
+        raise HTTPException(status_code=400, detail="This program registration fee is already paid")
+    if row[5] == "waived":
+        raise HTTPException(status_code=400, detail="This program registration fee has been waived")
+    if row[7] in ("cancelled", "declined"):
+        raise HTTPException(status_code=400, detail=f"Cannot pay a {row[7]} program registration")
+    if row[7] != "confirmed":
+        raise HTTPException(status_code=400, detail="Waitlisted registrations cannot be paid until confirmed")
+    cents = parse_fee_cents(row[4])
+    if cents <= 0:
+        raise HTTPException(status_code=400, detail="No payable dollar fee amount is set on this registration")
+    desc = f"Program Registration {row[1]} — {row[2]}"
+    page = f"{base}{registration_page(conn, body.item_id)}"
+    success_url = f"{page}?payment=success&session_id={{CHECKOUT_SESSION_ID}}"
+    cancel_url = f"{page}?payment=cancelled"
+    return _Charge(cents, desc, success_url, cancel_url)
+
+
+def _reservation_charge(conn, body: CheckoutIn, user: dict | None, base: str) -> _Charge:
+    """An approved facility reservation's fee."""
+    if not is_module_enabled("reservations"):
+        raise HTTPException(status_code=404, detail="Reservations module is disabled")
+    if not is_feature_enabled("reservations", "reservations"):
+        raise HTTPException(status_code=404, detail="Facility reservations are turned off")
+    row = conn.execute(
+        "SELECT id, reservation_number, facility_name, event_date, fee_amount, payment_status, requester_email, status "
+        "FROM facility_reservations WHERE id = %s",
+        (body.item_id,),
+    ).fetchone()
+    _require_calendar_payer(
+        user, row, body.reference_number,
+        disabled="Public payment for facility reservations is disabled",
+        missing="Reservation not found",
+    )
+    if row[5] == "paid":
+        raise HTTPException(status_code=400, detail="This reservation fee is already paid")
+    if row[5] == "waived":
+        raise HTTPException(status_code=400, detail="This reservation fee has been waived")
+    if row[7] in ("cancelled", "declined"):
+        raise HTTPException(status_code=400, detail=f"Cannot pay a {row[7]} reservation")
+    if row[7] not in ("approved", "confirmed"):
+        raise HTTPException(status_code=400, detail="Reservation must be approved by staff before payment")
+    cents = parse_fee_cents(row[4])
+    if cents <= 0:
+        raise HTTPException(status_code=400, detail="No payable dollar fee amount is set on this reservation")
+    desc = f"Facility Reservation {row[1]} — {row[2]} ({row[3]})"
+    page = f"{base}{reservation_page(conn, body.item_id)}"
+    success_url = f"{page}?payment=success&session_id={{CHECKOUT_SESSION_ID}}"
+    cancel_url = f"{page}?payment=cancelled"
+    return _Charge(cents, desc, success_url, cancel_url)
+
+
+# Anything else is a facility reservation; CheckoutIn allows no other value.
+_CHECKOUT_CHARGES = {
+    "spot_order": _spot_order_charge,
+    "permit": _permit_charge,
+    "bill": _bill_charge,
+    "program_registration": _program_registration_charge,
+}
+
+
 @router.post("/checkout")
-def create_checkout_session(  # noqa: C901, PLR0912, PLR0915
+def create_checkout_session(
     body: CheckoutIn,
     request: Request,
 ):
@@ -597,193 +876,9 @@ def create_checkout_session(  # noqa: C901, PLR0912, PLR0915
         )
     t_slug = get_current_tenant_slug() or "default"
 
-    extra_form: dict[str, str] = {}
     with pool.connection() as conn:
-        if body.item_type == "spot_order":
-            if not is_feature_enabled("reservations", "spot_reservations"):
-                raise HTTPException(status_code=404, detail="Spot reservations are disabled")
-            # The order number is the credential, so it must match along with the id.
-            row = conn.execute(
-                "SELECT order_number, total_cents, details_completed_at FROM spot_orders "
-                "WHERE id = %s AND status = 'held' AND payment_status = 'unpaid' AND hold_expires_at >= now() "
-                # Starting checkout again extends the hold, so it cannot go on forever.
-                "AND created_at > now() - interval '2 hours'",
-                (body.item_id,),
-            ).fetchone()
-            provided_ref = body.reference_number.strip().upper()
-            if not row or not provided_ref or not hmac.compare_digest(provided_ref, row[0]):
-                raise HTTPException(status_code=404, detail="This hold has ended. Please choose your spots again.")
-            if row[2] is None:
-                raise HTTPException(status_code=400, detail="Complete the application details before paying")
-            cents = row[1]
-            # Stripe sessions live at least 30 minutes. Hold the spots longer than the session,
-            # so nobody pays for a spot that has gone back on sale.
-            extra_form["expires_at"] = str(int(time.time()) + 31 * 60)
-            conn.execute(
-                "UPDATE spot_orders SET hold_expires_at = GREATEST(hold_expires_at, now() + interval '33 minutes') "
-                "WHERE id = %s",
-                (body.item_id,),
-            )
-            desc = f"Spot reservation {row[0]}"
-            page = f"{base}{spot_order_page(conn, body.item_id)}"
-            success_url = f"{page}?payment=success&session_id={{CHECKOUT_SESSION_ID}}"
-            cancel_url = f"{page}?payment=cancelled"
-        elif body.item_type == "permit":
-            if not is_module_enabled("permits"):
-                raise HTTPException(status_code=404, detail="Permits module is disabled")
-            if not user:
-                raise HTTPException(status_code=401, detail="Sign in required to pay permit fee")
-            row = conn.execute(
-                "SELECT id, permit_number, permit_type_name, permit_use_name, fee_amount, payment_status, applicant_user_id, status "
-                "FROM permits WHERE id = %s",
-                (body.item_id,),
-            ).fetchone()
-            if not row:
-                raise HTTPException(status_code=404, detail="Permit not found")
-            if row[6] != user["id"] and not has_permission(user, "permits.manage"):
-                raise HTTPException(status_code=403, detail="Access denied")
-            if row[5] == "paid":
-                raise HTTPException(status_code=400, detail="This permit fee is already paid")
-            if row[5] == "waived":
-                raise HTTPException(status_code=400, detail="This permit fee has been waived")
-            if row[5] != "unpaid":
-                raise HTTPException(status_code=400, detail=f"Cannot pay a permit with payment status '{row[5]}'")
-            if (row[7] or "").strip().lower() == "draft":
-                raise HTTPException(status_code=400, detail="Submit this permit application before paying its fee")
-            if (row[7] or "").strip().lower() in _TERMINAL_PERMIT_STATUSES:
-                raise HTTPException(status_code=400, detail=f"Cannot pay a {row[7]} permit")
-            cents = _compute_permit_balance_cents(conn, body.item_id, row[4])
-            if cents <= 0:
-                raise HTTPException(status_code=400, detail="No payable dollar fee amount is set on this permit")
-            desc = f"Permit {row[1]} — {row[2]}: {row[3]}"
-            success_url = f"{base}/app?payment=success&session_id={{CHECKOUT_SESSION_ID}}#my-permits"
-            cancel_url = f"{base}/app?payment=cancelled#my-permits"
-        elif body.item_type == "bill":
-            row = conn.execute(
-                "SELECT id, reference_number, bill_type, account_number, description, amount_due, payment_status, amount_paid, payer_email "
-                "FROM municipal_bills WHERE id = %s",
-                (body.item_id,),
-            ).fetchone()
-            if not row:
-                raise HTTPException(status_code=404, detail="Bill or citation not found")
-            bill_mod = _BILL_TYPE_MODULES.get(row[2])
-            if bill_mod and not is_module_enabled(bill_mod):
-                raise HTTPException(status_code=404, detail=f'Module "{bill_mod}" is disabled')
-            is_billing_staff = bool(
-                user and any(has_permission(user, p) for p in ("utilities.manage", "citations.manage", "settings.manage"))
-            )
-            is_owner = _is_verified_owner(user, row[8])
-            if not is_billing_staff and not is_owner:
-                if (
-                    (row[2] == "utility" and not is_public_card_enabled("utilities"))
-                    or (row[2] == "citation" and not is_public_card_enabled("citations"))
-                    or row[2] not in ("utility", "citation")
-                ):
-                    raise HTTPException(
-                        status_code=401 if (row[2] not in ("utility", "citation") and not user) else (403 if row[2] not in ("utility", "citation") else 404),
-                        detail="Authentication required to pay this bill"
-                        if row[2] not in ("utility", "citation")
-                        else "Public payment for this bill type is disabled",
-                    )
-                provided_ref = body.reference_number.strip().upper()
-                expected_ref = str(row[1] or "").strip().upper()
-                if not provided_ref or not expected_ref or not hmac.compare_digest(provided_ref, expected_ref):
-                    raise HTTPException(status_code=404, detail="Bill or citation not found")
-            if row[6] == "paid":
-                raise HTTPException(status_code=400, detail="This bill is already paid")
-            if row[6] == "waived":
-                raise HTTPException(status_code=400, detail="This bill has been waived")
-            if row[6] == "rolled_over":
-                raise HTTPException(status_code=400, detail="This bill has been rolled over to a newer billing cycle")
-            if row[6] == "certified_to_tax":
-                raise HTTPException(status_code=400, detail="This bill has been certified to county property taxes")
-            if row[6] == "refunded":
-                raise HTTPException(status_code=400, detail="This bill was refunded and cancelled")
-            cents = max(0, parse_fee_cents(row[5]) - parse_fee_cents(row[7]))
-            if cents <= 0:
-                raise HTTPException(status_code=400, detail="No payable dollar amount is set on this bill")
-            desc = f"{row[2].title()} {row[1]}" + (f" — {row[4]}" if row[4] else "")
-            success_url = f"{base}/?payment=success&session_id={{CHECKOUT_SESSION_ID}}#pay"
-            cancel_url = f"{base}/?payment=cancelled#pay"
-        elif body.item_type == "program_registration":
-            if not is_module_enabled("reservations"):
-                raise HTTPException(status_code=404, detail="Reservations module is disabled")
-            if not is_feature_enabled("reservations", "programs"):
-                raise HTTPException(status_code=404, detail="Recreation programs are turned off")
-            row = conn.execute(
-                "SELECT r.id, r.registration_number, p.title, p.start_date, r.fee_amount, r.payment_status, r.contact_email, r.status "
-                "FROM program_registrations r JOIN recreation_programs p ON p.id = r.program_id "
-                "WHERE r.id = %s",
-                (body.item_id,),
-            ).fetchone()
-            is_cal_staff = bool(
-                user and any(has_permission(user, p) for p in ("calendar.manage", "settings.manage"))
-            )
-            if not is_cal_staff and not (row and _is_verified_owner(user, row[6])):
-                if not is_public_card_enabled("reservations"):
-                    raise HTTPException(status_code=404, detail="Public payment for program registrations is disabled")
-                if not row:
-                    raise HTTPException(status_code=404, detail="Program registration not found")
-                provided_ref = body.reference_number.strip().upper()
-                expected_ref = str(row[1] or "").strip().upper()
-                if not provided_ref or not expected_ref or not hmac.compare_digest(provided_ref, expected_ref):
-                    raise HTTPException(status_code=404, detail="Program registration not found")
-            if not row:
-                raise HTTPException(status_code=404, detail="Program registration not found")
-            if row[5] == "paid":
-                raise HTTPException(status_code=400, detail="This program registration fee is already paid")
-            if row[5] == "waived":
-                raise HTTPException(status_code=400, detail="This program registration fee has been waived")
-            if row[7] in ("cancelled", "declined"):
-                raise HTTPException(status_code=400, detail=f"Cannot pay a {row[7]} program registration")
-            if row[7] != "confirmed":
-                raise HTTPException(status_code=400, detail="Waitlisted registrations cannot be paid until confirmed")
-            cents = parse_fee_cents(row[4])
-            if cents <= 0:
-                raise HTTPException(status_code=400, detail="No payable dollar fee amount is set on this registration")
-            desc = f"Program Registration {row[1]} — {row[2]}"
-            page = f"{base}{registration_page(conn, body.item_id)}"
-            success_url = f"{page}?payment=success&session_id={{CHECKOUT_SESSION_ID}}"
-            cancel_url = f"{page}?payment=cancelled"
-        else:
-            if not is_module_enabled("reservations"):
-                raise HTTPException(status_code=404, detail="Reservations module is disabled")
-            if not is_feature_enabled("reservations", "reservations"):
-                raise HTTPException(status_code=404, detail="Facility reservations are turned off")
-            row = conn.execute(
-                "SELECT id, reservation_number, facility_name, event_date, fee_amount, payment_status, requester_email, status "
-                "FROM facility_reservations WHERE id = %s",
-                (body.item_id,),
-            ).fetchone()
-            is_cal_staff = bool(
-                user and any(has_permission(user, p) for p in ("calendar.manage", "settings.manage"))
-            )
-            if not is_cal_staff and not (row and _is_verified_owner(user, row[6])):
-                if not is_public_card_enabled("reservations"):
-                    raise HTTPException(status_code=404, detail="Public payment for facility reservations is disabled")
-                if not row:
-                    raise HTTPException(status_code=404, detail="Reservation not found")
-                provided_ref = body.reference_number.strip().upper()
-                expected_ref = str(row[1] or "").strip().upper()
-                if not provided_ref or not expected_ref or not hmac.compare_digest(provided_ref, expected_ref):
-                    raise HTTPException(status_code=404, detail="Reservation not found")
-            if not row:
-                raise HTTPException(status_code=404, detail="Reservation not found")
-            if row[5] == "paid":
-                raise HTTPException(status_code=400, detail="This reservation fee is already paid")
-            if row[5] == "waived":
-                raise HTTPException(status_code=400, detail="This reservation fee has been waived")
-            if row[7] in ("cancelled", "declined"):
-                raise HTTPException(status_code=400, detail=f"Cannot pay a {row[7]} reservation")
-            if row[7] not in ("approved", "confirmed"):
-                raise HTTPException(status_code=400, detail="Reservation must be approved by staff before payment")
-            cents = parse_fee_cents(row[4])
-            if cents <= 0:
-                raise HTTPException(status_code=400, detail="No payable dollar fee amount is set on this reservation")
-            desc = f"Facility Reservation {row[1]} — {row[2]} ({row[3]})"
-            page = f"{base}{reservation_page(conn, body.item_id)}"
-            success_url = f"{page}?payment=success&session_id={{CHECKOUT_SESSION_ID}}"
-            cancel_url = f"{page}?payment=cancelled"
+        build = _CHECKOUT_CHARGES.get(body.item_type, _reservation_charge)
+        charge = build(conn, body, user, base)
 
     session = _stripe_request(
         "POST",
@@ -791,16 +886,16 @@ def create_checkout_session(  # noqa: C901, PLR0912, PLR0915
         secret_key,
         form_data={
             "mode": "payment",
-            "success_url": success_url,
-            "cancel_url": cancel_url,
+            "success_url": charge.success_url,
+            "cancel_url": charge.cancel_url,
             "line_items[0][quantity]": "1",
             "line_items[0][price_data][currency]": currency,
-            "line_items[0][price_data][unit_amount]": str(cents),
-            "line_items[0][price_data][product_data][name]": desc[:120],
+            "line_items[0][price_data][unit_amount]": str(charge.cents),
+            "line_items[0][price_data][product_data][name]": charge.desc[:120],
             "metadata[item_type]": body.item_type,
             "metadata[item_id]": str(body.item_id),
             "metadata[tenant_slug]": t_slug,
-            **extra_form,
+            **(charge.extra_form or {}),
         },
     )
     return {"checkout_url": session.get("url"), "session_id": session.get("id")}
@@ -925,5 +1020,3 @@ async def stripe_webhook(request: Request):  # noqa: C901
         return {"received": True}
 
     return await run_in_threadpool(_process_stripe_webhook)
-
-

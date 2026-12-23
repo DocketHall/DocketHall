@@ -33,6 +33,8 @@ from .declarations import *  # noqa: F401,F403
 from .tool_helpers import *  # noqa: F401,F403
 from .tool_helpers import _wrap_untrusted
 from .tool_helpers import _extract_document_text, _read_storage_object_limited
+from ..tool_call import ToolCall, ToolHandler, ToolResult, dispatch
+
 
 logger = logging.getLogger(__name__)
 
@@ -102,461 +104,506 @@ def read_permit_document_tool(args: dict) -> tuple[dict, None]:
     return _extract_permit_docs_from_storage(canonical_pnum, doc_rows)
 
 
-def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: str) -> tuple[dict, dict | None] | None:  # noqa: C901, PLR0912, PLR0915
-    if name == "list_permits":
-        q = str(args.get("query") or "").strip()
-        st_f = str(args.get("status") or "").strip().lower()
-        like = f"%{q}%"
-        rows = conn.execute(
-            "SELECT permit_number, permit_type_name, permit_use_name, property_address, status, fee_amount "
-            "FROM permits WHERE (%s = '' OR property_address ILIKE %s OR permit_number ILIKE %s OR permit_type_name ILIKE %s) "
-            "AND (%s = '' OR status = %s) ORDER BY id DESC LIMIT 12",
-            (q, like, like, like, st_f, st_f),
-        ).fetchall()
-        return (
-            {"ok": True, "permits": [{"permit_number": r[0], "type": r[1], "use": r[2], "address": _wrap_untrusted(r[3]), "status": r[4], "fee": r[5]} for r in rows]},
-            None,
-        )
+def _list_permits(call: ToolCall) -> ToolResult:
+    conn, args = call.conn, call.args
+    q = str(args.get("query") or "").strip()
+    st_f = str(args.get("status") or "").strip().lower()
+    like = f"%{q}%"
+    rows = conn.execute(
+        "SELECT permit_number, permit_type_name, permit_use_name, property_address, status, fee_amount "
+        "FROM permits WHERE (%s = '' OR property_address ILIKE %s OR permit_number ILIKE %s OR permit_type_name ILIKE %s) "
+        "AND (%s = '' OR status = %s) ORDER BY id DESC LIMIT 12",
+        (q, like, like, like, st_f, st_f),
+    ).fetchall()
+    return (
+        {"ok": True, "permits": [{"permit_number": r[0], "type": r[1], "use": r[2], "address": _wrap_untrusted(r[3]), "status": r[4], "fee": r[5]} for r in rows]},
+        None,
+    )
 
-    if name == "get_permit_details":
-        pnum = str(args.get("permit_number") or "").strip()
-        row = conn.execute(
-            "SELECT id, permit_number, permit_type_name, permit_use_name, applicant_name, applicant_email, "
-            "applicant_phone, owner_name, property_address, parcel_id, project_description, estimated_value, "
-            "status, fee_amount, payment_status, review_notes, custom_data, planning_data "
-            "FROM permits WHERE UPPER(permit_number) = UPPER(%s)",
-            (pnum,),
-        ).fetchone()
-        if not row:
-            return {"ok": False, "error": f"Permit '{pnum}' not found"}, None
-        docs = conn.execute(
-            "SELECT id, filename, doc_category, content_type, size_bytes, is_superseded, revision_round "
-            "FROM permit_documents WHERE permit_id = %s ORDER BY id ASC",
-            (row[0],),
-        ).fetchall()
-        return (
-            {
-                "ok": True,
-                "permit": {
-                    "permit_number": row[1],
-                    "type": row[2],
-                    "use": row[3],
-                    "applicant_name": _wrap_untrusted(row[4]),
-                    "applicant_email": row[5],
-                    "applicant_phone": _wrap_untrusted(row[6]),
-                    "owner_name": _wrap_untrusted(row[7]),
-                    "property_address": _wrap_untrusted(row[8]),
-                    "parcel_id": _wrap_untrusted(row[9]),
-                    "project_description": _wrap_untrusted(row[10]),
-                    "estimated_value": _wrap_untrusted(row[11]),
-                    "status": row[12],
-                    "fee_amount": row[13],
-                    "payment_status": row[14],
-                    "review_notes": row[15],
-                    "custom_data": _wrap_untrusted(json.dumps(row[16] or {})),
-                    "planning_data": _wrap_untrusted(json.dumps(row[17] or {})),
-                    "documents": [
-                        {
-                            "id": d[0],
-                            "filename": _wrap_untrusted(d[1]),
-                            "doc_type": d[2],
-                            "content_type": d[3],
-                            "size_bytes": d[4],
-                            "is_superseded": bool(d[5]),
-                            "revision_round": d[6] if d[6] is not None else 1,
-                        }
-                        for d in docs
-                    ],
-                },
-            },
-            None,
-        )
 
-    if name == "list_complaints":
-        q = str(args.get("query") or "").strip()
-        st_f = str(args.get("status") or "").strip().lower()
-        like = f"%{q}%"
-        is_mgr = has_permission(user, "complaints.manage")
-        owner_clause = "" if is_mgr else "AND complainant_user_id = %s "
-        c_params: list = [q, like, like, like, like, st_f, st_f]
-        if not is_mgr:
-            c_params.append(user["id"])
-        rows = conn.execute(
-            "SELECT complaint_number, subject_property_address, ordinance_section, conduct_description, status, enforcement_stage, date_observed "
-            "FROM complaints WHERE (%s = '' OR complaint_number ILIKE %s OR subject_property_address ILIKE %s OR ordinance_section ILIKE %s OR conduct_description ILIKE %s) "
-            f"AND (%s = '' OR LOWER(status) = %s) {owner_clause}ORDER BY id DESC LIMIT 12",
-            tuple(c_params),
-        ).fetchall()
-        return (
-            {
-                "ok": True,
-                "complaints": [
+def _get_permit_details(call: ToolCall) -> ToolResult:
+    conn, args = call.conn, call.args
+    pnum = str(args.get("permit_number") or "").strip()
+    row = conn.execute(
+        "SELECT id, permit_number, permit_type_name, permit_use_name, applicant_name, applicant_email, "
+        "applicant_phone, owner_name, property_address, parcel_id, project_description, estimated_value, "
+        "status, fee_amount, payment_status, review_notes, custom_data, planning_data "
+        "FROM permits WHERE UPPER(permit_number) = UPPER(%s)",
+        (pnum,),
+    ).fetchone()
+    if not row:
+        return {"ok": False, "error": f"Permit '{pnum}' not found"}, None
+    docs = conn.execute(
+        "SELECT id, filename, doc_category, content_type, size_bytes, is_superseded, revision_round "
+        "FROM permit_documents WHERE permit_id = %s ORDER BY id ASC",
+        (row[0],),
+    ).fetchall()
+    return (
+        {
+            "ok": True,
+            "permit": {
+                "permit_number": row[1],
+                "type": row[2],
+                "use": row[3],
+                "applicant_name": _wrap_untrusted(row[4]),
+                "applicant_email": row[5],
+                "applicant_phone": _wrap_untrusted(row[6]),
+                "owner_name": _wrap_untrusted(row[7]),
+                "property_address": _wrap_untrusted(row[8]),
+                "parcel_id": _wrap_untrusted(row[9]),
+                "project_description": _wrap_untrusted(row[10]),
+                "estimated_value": _wrap_untrusted(row[11]),
+                "status": row[12],
+                "fee_amount": row[13],
+                "payment_status": row[14],
+                "review_notes": row[15],
+                "custom_data": _wrap_untrusted(json.dumps(row[16] or {})),
+                "planning_data": _wrap_untrusted(json.dumps(row[17] or {})),
+                "documents": [
                     {
-                        "complaint_number": r[0],
-                        "property_address": _wrap_untrusted(r[1]),
-                        "ordinance_section": _wrap_untrusted(r[2]),
-                        "description": _wrap_untrusted((r[3] or "")[:300]),
-                        "status": r[4],
-                        "enforcement_stage": r[5],
-                        "date_observed": _wrap_untrusted(r[6]),
+                        "id": d[0],
+                        "filename": _wrap_untrusted(d[1]),
+                        "doc_type": d[2],
+                        "content_type": d[3],
+                        "size_bytes": d[4],
+                        "is_superseded": bool(d[5]),
+                        "revision_round": d[6] if d[6] is not None else 1,
                     }
-                    for r in rows
+                    for d in docs
                 ],
             },
-            None,
-        )
+        },
+        None,
+    )
 
-    if name == "get_complaint_details":
-        cnum = str(args.get("complaint_number") or "").strip()
-        candidates = [cnum]
-        m_cmp = re.match(r"^(CMP-\d{4}-)(\d+)$", cnum, re.IGNORECASE)
-        if m_cmp:
-            candidates.append(f"{m_cmp.group(1)}{int(m_cmp.group(2)):04d}")
-        row = None
-        is_mgr = has_permission(user, "complaints.manage")
-        owner_clause = "" if is_mgr else " AND complainant_user_id = %s"
-        for cand in candidates:
-            c_q_params = (cand,) if is_mgr else (cand, user["id"])
-            row = conn.execute(
-                "SELECT id, complaint_number, intake_channel, is_anonymous, complainant_name, "
-                "subject_property_address, subject_person_name, ordinance_section, conduct_description, "
-                "date_observed, status, assigned_to, investigation_report, enforcement_stage, "
-                "nov_required_action, nov_compliance_deadline, final_resolution "
-                f"FROM complaints WHERE UPPER(complaint_number) = UPPER(%s){owner_clause}",
-                c_q_params,
-            ).fetchone()
-            if row:
-                break
-        if not row:
-            return {"ok": False, "error": f"Complaint '{cnum}' not found"}, None
-        can_private = has_permission(user, "complaints.view_private")
-        docs = conn.execute(
-            "SELECT filename, doc_category, title, content_type, size_bytes, is_confidential "
-            "FROM complaint_documents WHERE complaint_id = %s ORDER BY id ASC",
-            (row[0],),
-        ).fetchall()
-        return (
-            {
-                "ok": True,
-                "complaint": {
-                    "complaint_number": row[1],
-                    "intake_channel": row[2],
-                    "is_anonymous": row[3],
-                    "complainant_name": (_wrap_untrusted(row[4]) if can_private and not row[3] else "[Redacted]"),
-                    "subject_property_address": _wrap_untrusted(row[5]),
-                    "subject_person_name": _wrap_untrusted(row[6]),
-                    "ordinance_section": _wrap_untrusted(row[7]),
-                    "conduct_description": _wrap_untrusted(row[8]),
-                    "date_observed": _wrap_untrusted(row[9]),
-                    "status": row[10],
-                    "assigned_to": row[11],
-                    "investigation_report": row[12],
-                    "enforcement_stage": row[13],
-                    "nov_required_action": row[14],
-                    "nov_compliance_deadline": row[15],
-                    "final_resolution": row[16],
-                    "documents": [
-                        {"filename": _wrap_untrusted(d[0]), "category": d[1], "title": _wrap_untrusted(d[2]), "content_type": d[3], "size_bytes": d[4]}
-                        for d in docs
-                        if can_private or not d[5]
-                    ],
-                },
+
+def _list_complaints(call: ToolCall) -> ToolResult:
+    conn, args, user = call.conn, call.args, call.user
+    q = str(args.get("query") or "").strip()
+    st_f = str(args.get("status") or "").strip().lower()
+    like = f"%{q}%"
+    is_mgr = has_permission(user, "complaints.manage")
+    owner_clause = "" if is_mgr else "AND complainant_user_id = %s "
+    c_params: list = [q, like, like, like, like, st_f, st_f]
+    if not is_mgr:
+        c_params.append(user["id"])
+    rows = conn.execute(
+        "SELECT complaint_number, subject_property_address, ordinance_section, conduct_description, status, enforcement_stage, date_observed "
+        "FROM complaints WHERE (%s = '' OR complaint_number ILIKE %s OR subject_property_address ILIKE %s OR ordinance_section ILIKE %s OR conduct_description ILIKE %s) "
+        f"AND (%s = '' OR LOWER(status) = %s) {owner_clause}ORDER BY id DESC LIMIT 12",
+        tuple(c_params),
+    ).fetchall()
+    return (
+        {
+            "ok": True,
+            "complaints": [
+                {
+                    "complaint_number": r[0],
+                    "property_address": _wrap_untrusted(r[1]),
+                    "ordinance_section": _wrap_untrusted(r[2]),
+                    "description": _wrap_untrusted((r[3] or "")[:300]),
+                    "status": r[4],
+                    "enforcement_stage": r[5],
+                    "date_observed": _wrap_untrusted(r[6]),
+                }
+                for r in rows
+            ],
+        },
+        None,
+    )
+
+
+def _get_complaint_details(call: ToolCall) -> ToolResult:
+    conn, args, user = call.conn, call.args, call.user
+    cnum = str(args.get("complaint_number") or "").strip()
+    candidates = [cnum]
+    m_cmp = re.match(r"^(CMP-\d{4}-)(\d+)$", cnum, re.IGNORECASE)
+    if m_cmp:
+        candidates.append(f"{m_cmp.group(1)}{int(m_cmp.group(2)):04d}")
+    row = None
+    is_mgr = has_permission(user, "complaints.manage")
+    owner_clause = "" if is_mgr else " AND complainant_user_id = %s"
+    for cand in candidates:
+        c_q_params = (cand,) if is_mgr else (cand, user["id"])
+        row = conn.execute(
+            "SELECT id, complaint_number, intake_channel, is_anonymous, complainant_name, "
+            "subject_property_address, subject_person_name, ordinance_section, conduct_description, "
+            "date_observed, status, assigned_to, investigation_report, enforcement_stage, "
+            "nov_required_action, nov_compliance_deadline, final_resolution "
+            f"FROM complaints WHERE UPPER(complaint_number) = UPPER(%s){owner_clause}",
+            c_q_params,
+        ).fetchone()
+        if row:
+            break
+    if not row:
+        return {"ok": False, "error": f"Complaint '{cnum}' not found"}, None
+    can_private = has_permission(user, "complaints.view_private")
+    docs = conn.execute(
+        "SELECT filename, doc_category, title, content_type, size_bytes, is_confidential "
+        "FROM complaint_documents WHERE complaint_id = %s ORDER BY id ASC",
+        (row[0],),
+    ).fetchall()
+    return (
+        {
+            "ok": True,
+            "complaint": {
+                "complaint_number": row[1],
+                "intake_channel": row[2],
+                "is_anonymous": row[3],
+                "complainant_name": (_wrap_untrusted(row[4]) if can_private and not row[3] else "[Redacted]"),
+                "subject_property_address": _wrap_untrusted(row[5]),
+                "subject_person_name": _wrap_untrusted(row[6]),
+                "ordinance_section": _wrap_untrusted(row[7]),
+                "conduct_description": _wrap_untrusted(row[8]),
+                "date_observed": _wrap_untrusted(row[9]),
+                "status": row[10],
+                "assigned_to": row[11],
+                "investigation_report": row[12],
+                "enforcement_stage": row[13],
+                "nov_required_action": row[14],
+                "nov_compliance_deadline": row[15],
+                "final_resolution": row[16],
+                "documents": [
+                    {"filename": _wrap_untrusted(d[0]), "category": d[1], "title": _wrap_untrusted(d[2]), "content_type": d[3], "size_bytes": d[4]}
+                    for d in docs
+                    if can_private or not d[5]
+                ],
             },
-            None,
-        )
+        },
+        None,
+    )
 
-    if name == "create_utility_bill":
-        acct = str(args.get("account_number") or "").strip()
-        pname = str(args.get("payer_name") or "").strip()
-        addr = str(args.get("service_address") or "").strip()
-        raw_amt = str(args.get("amount_due") or "").strip().lstrip("$").replace(",", "")
+
+def _create_utility_bill(call: ToolCall) -> ToolResult:
+    conn, name, args, username = call.conn, call.name, call.args, call.username
+    acct = str(args.get("account_number") or "").strip()
+    pname = str(args.get("payer_name") or "").strip()
+    addr = str(args.get("service_address") or "").strip()
+    raw_amt = str(args.get("amount_due") or "").strip().lstrip("$").replace(",", "")
+    try:
+        amt_val = float(raw_amt)
+    except (TypeError, ValueError):
+        return {"ok": False, "error": "amount_due must be a valid positive dollar amount"}, None
+    if not math.isfinite(amt_val) or amt_val <= 0.0 or amt_val > 1_000_000.0:
+        return {"ok": False, "error": "amount_due must be a finite value between $0.01 and $1,000,000"}, None
+    amt = f"{amt_val:.2f}"
+    due = str(args.get("due_date") or "").strip()
+    if due:
         try:
-            amt_val = float(raw_amt)
-        except (TypeError, ValueError):
-            return {"ok": False, "error": "amount_due must be a valid positive dollar amount"}, None
-        if not math.isfinite(amt_val) or amt_val <= 0.0 or amt_val > 1_000_000.0:
-            return {"ok": False, "error": "amount_due must be a finite value between $0.01 and $1,000,000"}, None
-        amt = f"{amt_val:.2f}"
-        due = str(args.get("due_date") or "").strip()
-        if due:
-            try:
-                date.fromisoformat(due)
-            except ValueError:
-                return {"ok": False, "error": "due_date must be a valid YYYY-MM-DD date"}, None
-        desc = str(args.get("description") or "Quarterly Utility Bill").strip()
-        year = city_today(conn).year
-        temp_ref = f"UTL-{year}-{secrets.token_hex(6).upper()}"
-        row = conn.execute(
-            "INSERT INTO municipal_bills (reference_number, bill_type, account_number, payer_name, service_address, description, amount_due, due_date, created_by) "
-            "VALUES (%s, 'utility', %s, %s, %s, %s, %s, %s, %s) RETURNING id",
-            (temp_ref, acct, pname, addr, desc, amt, due, username),
-        ).fetchone()
-        bid = row[0]
-        ref = f"UTL-{year}-{bid:04d}-{secrets.token_hex(4).upper()}"
-        conn.execute("UPDATE municipal_bills SET reference_number = %s WHERE id = %s", (ref, bid))
-        if acct:
-            # As for a bill entered by staff: the next statement must carry this charge forward.
-            conn.execute(
-                "UPDATE utility_accounts SET previous_balance = previous_balance + %s, updated_at = now() "
-                "WHERE UPPER(account_number) = UPPER(%s)",
-                (Decimal(amt), acct),
-            )
-        return (
-            {"ok": True, "bill_id": bid, "reference_number": ref, "payer_name": pname, "amount_due": amt},
-            {"tool": name, "summary": f"Created utility bill {ref} (${amt}) for {pname}", "route": "/app/utilities-manage"},
-        )
-
-    if name == "create_citation":
-        pname = str(args.get("payer_name") or "").strip()
-        addr = str(args.get("service_address") or "").strip()
-        desc = str(args.get("description") or "").strip()
-        raw_amt = str(args.get("amount_due") or "").strip().lstrip("$").replace(",", "")
-        try:
-            amt_val = float(raw_amt)
-        except (TypeError, ValueError):
-            return {"ok": False, "error": "amount_due must be a valid positive dollar amount"}, None
-        if not math.isfinite(amt_val) or amt_val <= 0.0 or amt_val > 1_000_000.0:
-            return {"ok": False, "error": "amount_due must be a finite value between $0.01 and $1,000,000"}, None
-        amt = f"{amt_val:.2f}"
-        due = str(args.get("due_date") or "").strip()
-        if due:
-            try:
-                date.fromisoformat(due)
-            except ValueError:
-                return {"ok": False, "error": "due_date must be a valid YYYY-MM-DD date"}, None
-        year = city_today(conn).year
-        temp_ref = f"CIT-{year}-{secrets.token_hex(6).upper()}"
-        row = conn.execute(
-            "INSERT INTO municipal_bills (reference_number, bill_type, payer_name, service_address, description, amount_due, due_date, created_by) "
-            "VALUES (%s, 'citation', %s, %s, %s, %s, %s, %s) RETURNING id",
-            (temp_ref, pname, addr, desc, amt, due, username),
-        ).fetchone()
-        cid = row[0]
-        ref = f"CIT-{year}-{cid:04d}-{secrets.token_hex(4).upper()}"
-        conn.execute("UPDATE municipal_bills SET reference_number = %s WHERE id = %s", (ref, cid))
-        return (
-            {"ok": True, "citation_id": cid, "reference_number": ref, "payer_name": pname, "amount_due": amt},
-            {"tool": name, "summary": f"Issued citation {ref} (${amt}) to {pname}", "route": "/app/citations-manage"},
-        )
-
-    if name == "toggle_module":
-        from ..audit import record_audit
-        from ..auth import is_demo_mode
-        from ..registry import get_all_registered_modules
-        if is_demo_mode():
-            return {"ok": False, "error": "Toggling modules is disabled in demo mode"}, None
-        mid = str(args.get("module_id") or "").strip().lower()
-        valid_modules = {m.id for m in get_all_registered_modules()}
-        if mid not in valid_modules:
-            return {"ok": False, "error": f"Unknown module '{mid}'"}, None
-        en = bool(args.get("enabled", True))
+            date.fromisoformat(due)
+        except ValueError:
+            return {"ok": False, "error": "due_date must be a valid YYYY-MM-DD date"}, None
+    desc = str(args.get("description") or "Quarterly Utility Bill").strip()
+    year = city_today(conn).year
+    temp_ref = f"UTL-{year}-{secrets.token_hex(6).upper()}"
+    row = conn.execute(
+        "INSERT INTO municipal_bills (reference_number, bill_type, account_number, payer_name, service_address, description, amount_due, due_date, created_by) "
+        "VALUES (%s, 'utility', %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+        (temp_ref, acct, pname, addr, desc, amt, due, username),
+    ).fetchone()
+    bid = row[0]
+    ref = f"UTL-{year}-{bid:04d}-{secrets.token_hex(4).upper()}"
+    conn.execute("UPDATE municipal_bills SET reference_number = %s WHERE id = %s", (ref, bid))
+    if acct:
+        # As for a bill entered by staff: the next statement must carry this charge forward.
         conn.execute(
-            "INSERT INTO core_modules (module_id, enabled, updated_at) VALUES (%s, %s, now()) "
-            "ON CONFLICT (module_id) DO UPDATE SET enabled = EXCLUDED.enabled, updated_at = now()",
-            (mid, en),
+            "UPDATE utility_accounts SET previous_balance = previous_balance + %s, updated_at = now() "
+            "WHERE UPPER(account_number) = UPPER(%s)",
+            (Decimal(amt), acct),
         )
-        record_audit(
-            username,
-            "module.enabled" if en else "module.disabled",
-            "modules",
-            mid,
-            f"{'Enabled' if en else 'Disabled'} module '{mid}' via AI assistant",
-            conn=conn,
-        )
-        return (
-            {"ok": True, "module_id": mid, "enabled": en},
-            {"tool": name, "summary": f"{'Enabled' if en else 'Disabled'} module '{mid}'", "route": "/app/modules"},
-        )
+    return (
+        {"ok": True, "bill_id": bid, "reference_number": ref, "payer_name": pname, "amount_due": amt},
+        {"tool": name, "summary": f"Created utility bill {ref} (${amt}) for {pname}", "route": "/app/utilities-manage"},
+    )
 
-    if name == "update_branding":
-        from ..auth import is_demo_mode
-        if is_demo_mode():
-            return {"ok": False, "error": "Updating city branding is disabled in demo mode"}, None
-        updates: list[sql.Composable] = []
-        params = []
-        for col in ("city_title", "meeting_time", "meeting_location", "footer_text"):
-            if args.get(col) is not None and str(args[col]).strip():
-                updates.append(sql.SQL("{} = %s").format(sql.Identifier(col)))
-                params.append(str(args[col]).strip())
-        if updates:
-            conn.execute(
-                sql.SQL("UPDATE agenda_preferences SET {}, updated_at = now() WHERE id = 1").format(
-                    sql.SQL(", ").join(updates)
-                ),
-                tuple(params),
-            )
-        return (
-            {"ok": True, "updated": list(args.keys())},
-            {"tool": name, "summary": "Updated city branding/preferences", "route": "/app/preferences-general"},
-        )
 
-    if name == "list_inspections":
-        pnum = str(args.get("permit_number") or "").strip()
-        res_f = str(args.get("result") or "").strip().lower()
-        rows = conn.execute(
-            "SELECT p.permit_number, p.property_address, i.inspection_type, i.scheduled_date, i.inspector, i.result, i.notes, i.id "
-            "FROM permit_inspections i JOIN permits p ON p.id = i.permit_id "
-            "WHERE (%s = '' OR UPPER(p.permit_number) = UPPER(%s)) "
-            "AND (%s = '' OR LOWER(i.result) = %s) ORDER BY i.id DESC LIMIT 20",
-            (pnum, pnum, res_f, res_f),
-        ).fetchall()
-        return (
-            {
-                "ok": True,
-                "inspections": [
-                    {"id": r[7], "permit_number": r[0], "property_address": _wrap_untrusted(r[1]), "inspection_type": _wrap_untrusted(r[2]), "scheduled_date": r[3], "inspector": r[4], "result": r[5], "notes": _wrap_untrusted((r[6] or "")[:200])}
-                    for r in rows
-                ],
-            },
-            None,
-        )
+def _create_citation(call: ToolCall) -> ToolResult:
+    conn, name, args, username = call.conn, call.name, call.args, call.username
+    pname = str(args.get("payer_name") or "").strip()
+    addr = str(args.get("service_address") or "").strip()
+    desc = str(args.get("description") or "").strip()
+    raw_amt = str(args.get("amount_due") or "").strip().lstrip("$").replace(",", "")
+    try:
+        amt_val = float(raw_amt)
+    except (TypeError, ValueError):
+        return {"ok": False, "error": "amount_due must be a valid positive dollar amount"}, None
+    if not math.isfinite(amt_val) or amt_val <= 0.0 or amt_val > 1_000_000.0:
+        return {"ok": False, "error": "amount_due must be a finite value between $0.01 and $1,000,000"}, None
+    amt = f"{amt_val:.2f}"
+    due = str(args.get("due_date") or "").strip()
+    if due:
+        try:
+            date.fromisoformat(due)
+        except ValueError:
+            return {"ok": False, "error": "due_date must be a valid YYYY-MM-DD date"}, None
+    year = city_today(conn).year
+    temp_ref = f"CIT-{year}-{secrets.token_hex(6).upper()}"
+    row = conn.execute(
+        "INSERT INTO municipal_bills (reference_number, bill_type, payer_name, service_address, description, amount_due, due_date, created_by) "
+        "VALUES (%s, 'citation', %s, %s, %s, %s, %s, %s) RETURNING id",
+        (temp_ref, pname, addr, desc, amt, due, username),
+    ).fetchone()
+    cid = row[0]
+    ref = f"CIT-{year}-{cid:04d}-{secrets.token_hex(4).upper()}"
+    conn.execute("UPDATE municipal_bills SET reference_number = %s WHERE id = %s", (ref, cid))
+    return (
+        {"ok": True, "citation_id": cid, "reference_number": ref, "payer_name": pname, "amount_due": amt},
+        {"tool": name, "summary": f"Issued citation {ref} (${amt}) to {pname}", "route": "/app/citations-manage"},
+    )
 
-    if name == "list_work_orders":
-        q = str(args.get("query") or "").strip()
-        st_f = str(args.get("status") or "").strip().lower()
-        like = f"%{q}%"
-        rows = conn.execute(
-            "SELECT work_order_number, category, location, description, priority, status, assigned_crew "
-            "FROM public_works_orders "
-            "WHERE (%s = '' OR work_order_number ILIKE %s OR location ILIKE %s OR description ILIKE %s OR category ILIKE %s) "
-            "AND (%s = '' OR LOWER(status) = %s) ORDER BY id DESC LIMIT 15",
-            (q, like, like, like, like, st_f, st_f),
-        ).fetchall()
-        return (
-            {
-                "ok": True,
-                "work_orders": [
-                    {"work_order_number": r[0], "category": _wrap_untrusted(r[1]), "location": _wrap_untrusted(r[2]), "description": _wrap_untrusted((r[3] or "")[:250]), "priority": r[4], "status": r[5], "assigned_crew": r[6]}
-                    for r in rows
-                ],
-            },
-            None,
-        )
 
-    if name == "list_contractor_licenses":
-        q = str(args.get("query") or "").strip()
-        st_f = str(args.get("status") or "").strip().lower()
-        like = f"%{q}%"
-        rows = conn.execute(
-            "SELECT license_number, business_name, license_type, contact_name, email, phone, license_expires_at, status "
-            "FROM contractor_licenses "
-            "WHERE (%s = '' OR business_name ILIKE %s OR license_number ILIKE %s OR license_type ILIKE %s) "
-            "AND (%s = '' OR LOWER(status) = %s) ORDER BY id DESC LIMIT 20",
-            (q, like, like, like, st_f, st_f),
-        ).fetchall()
-        return (
-            {
-                "ok": True,
-                "contractors": [
-                    {"license_number": r[0], "business_name": _wrap_untrusted(r[1]), "license_type": _wrap_untrusted(r[2]), "contact_name": _wrap_untrusted(r[3]), "email": r[4], "phone": _wrap_untrusted(r[5]), "expires_at": r[6].isoformat() if r[6] else None, "status": r[7]}
-                    for r in rows
-                ],
-            },
-            None,
-        )
+def _toggle_module(call: ToolCall) -> ToolResult:
+    conn, name, args, username = call.conn, call.name, call.args, call.username
+    from ..audit import record_audit
+    from ..auth import is_demo_mode
+    from ..registry import get_all_registered_modules
+    if is_demo_mode():
+        return {"ok": False, "error": "Toggling modules is disabled in demo mode"}, None
+    mid = str(args.get("module_id") or "").strip().lower()
+    valid_modules = {m.id for m in get_all_registered_modules()}
+    if mid not in valid_modules:
+        return {"ok": False, "error": f"Unknown module '{mid}'"}, None
+    en = bool(args.get("enabled", True))
+    conn.execute(
+        "INSERT INTO core_modules (module_id, enabled, updated_at) VALUES (%s, %s, now()) "
+        "ON CONFLICT (module_id) DO UPDATE SET enabled = EXCLUDED.enabled, updated_at = now()",
+        (mid, en),
+    )
+    record_audit(
+        username,
+        "module.enabled" if en else "module.disabled",
+        "modules",
+        mid,
+        f"{'Enabled' if en else 'Disabled'} module '{mid}' via AI assistant",
+        conn=conn,
+    )
+    return (
+        {"ok": True, "module_id": mid, "enabled": en},
+        {"tool": name, "summary": f"{'Enabled' if en else 'Disabled'} module '{mid}'", "route": "/app/modules"},
+    )
 
-    if name == "list_utility_bills":
-        q = str(args.get("query") or "").strip()
-        st_f = str(args.get("payment_status") or "").strip().lower()
-        like = f"%{q}%"
-        rows = conn.execute(
-            "SELECT reference_number, account_number, payer_name, service_address, amount_due, due_date, payment_status "
-            "FROM municipal_bills WHERE bill_type = 'utility' "
-            "AND (%s = '' OR reference_number ILIKE %s OR account_number ILIKE %s OR payer_name ILIKE %s OR service_address ILIKE %s) "
-            "AND (%s = '' OR LOWER(payment_status) = %s) ORDER BY id DESC LIMIT 20",
-            (q, like, like, like, like, st_f, st_f),
-        ).fetchall()
-        return (
-            {
-                "ok": True,
-                "utility_bills": [
-                    {"reference_number": r[0], "account_number": r[1], "payer_name": _wrap_untrusted(r[2]), "service_address": _wrap_untrusted(r[3]), "amount_due": r[4], "due_date": r[5], "payment_status": r[6]}
-                    for r in rows
-                ],
-            },
-            None,
-        )
 
-    if name == "list_citations":
-        q = str(args.get("query") or "").strip()
-        st_f = str(args.get("payment_status") or "").strip().lower()
-        like = f"%{q}%"
-        rows = conn.execute(
-            "SELECT reference_number, payer_name, service_address, description, amount_due, due_date, payment_status "
-            "FROM municipal_bills WHERE bill_type = 'citation' "
-            "AND (%s = '' OR reference_number ILIKE %s OR payer_name ILIKE %s OR service_address ILIKE %s OR description ILIKE %s) "
-            "AND (%s = '' OR LOWER(payment_status) = %s) ORDER BY id DESC LIMIT 20",
-            (q, like, like, like, like, st_f, st_f),
-        ).fetchall()
-        return (
-            {
-                "ok": True,
-                "citations": [
-                    {"reference_number": r[0], "payer_name": _wrap_untrusted(r[1]), "service_address": _wrap_untrusted(r[2]), "description": _wrap_untrusted((r[3] or "")[:200]), "amount_due": r[4], "due_date": r[5], "payment_status": r[6]}
-                    for r in rows
-                ],
-            },
-            None,
-        )
-
-    if name == "list_compliance_programs":
-        q = str(args.get("query") or "").strip()
-        ptype = str(args.get("program_type") or "").strip()
-        st_f = str(args.get("status") or "").strip().lower()
-        terms = _extract_search_terms(q)
-        where_parts = []
-        params: list = []
-        where_parts: list[sql.Composable] = []
-        if terms:
-            term_clauses = sql.SQL(" AND ").join(
-                sql.SQL("(property_address ILIKE %s OR parcel_id ILIKE %s OR owner_name ILIKE %s OR certificate_number ILIKE %s OR program_type ILIKE %s)")
-                for _ in terms
-            )
-            where_parts.append(sql.SQL("({})").format(term_clauses))
-            for t in terms:
-                like = f"%{t}%"
-                params.extend([like, like, like, like, like])
-        if ptype:
-            where_parts.append(sql.SQL("program_type ILIKE %s"))
-            params.append(f"%{ptype}%")
-        if st_f:
-            where_parts.append(sql.SQL("LOWER(status) = %s"))
-            params.append(st_f)
-        where_sql = (sql.SQL("WHERE ") + sql.SQL(" AND ").join(where_parts) + sql.SQL(" ")) if where_parts else sql.SQL("")
-        rows = conn.execute(
-            sql.SQL(
-                "SELECT id, program_type, property_address, parcel_id, unit_count, owner_name, local_agent_name, "
-                "cycle_months, last_inspected_date, next_inspection_date, last_result, inspector, certificate_number, status, notes "
-                "FROM recurring_compliance_programs {}ORDER BY next_inspection_date ASC NULLS LAST, id DESC LIMIT 20"
-            ).format(where_sql),
+def _update_branding(call: ToolCall) -> ToolResult:
+    conn, name, args = call.conn, call.name, call.args
+    from ..auth import is_demo_mode
+    if is_demo_mode():
+        return {"ok": False, "error": "Updating city branding is disabled in demo mode"}, None
+    updates: list[sql.Composable] = []
+    params = []
+    for col in ("city_title", "meeting_time", "meeting_location", "footer_text"):
+        if args.get(col) is not None and str(args[col]).strip():
+            updates.append(sql.SQL("{} = %s").format(sql.Identifier(col)))
+            params.append(str(args[col]).strip())
+    if updates:
+        conn.execute(
+            sql.SQL("UPDATE agenda_preferences SET {}, updated_at = now() WHERE id = 1").format(
+                sql.SQL(", ").join(updates)
+            ),
             tuple(params),
-        ).fetchall()
-        return (
-            {
-                "ok": True,
-                "compliance_programs": [
-                    {
-                        "id": r[0],
-                        "program_type": r[1],
-                        "property_address": r[2],
-                        "parcel_id": r[3],
-                        "unit_count": r[4],
-                        "owner_name": r[5],
-                        "local_agent_name": r[6],
-                        "cycle_months": r[7],
-                        "last_inspected_date": r[8].isoformat() if r[8] else None,
-                        "next_inspection_date": r[9].isoformat() if r[9] else None,
-                        "last_result": r[10],
-                        "inspector": r[11],
-                        "certificate_number": r[12],
-                        "status": r[13],
-                        "notes": (r[14] or "")[:300],
-                    }
-                    for r in rows
-                ],
-            },
-            None,
         )
+    return (
+        {"ok": True, "updated": list(args.keys())},
+        {"tool": name, "summary": "Updated city branding/preferences", "route": "/app/preferences-general"},
+    )
 
 
-    return None
+def _list_inspections(call: ToolCall) -> ToolResult:
+    conn, args = call.conn, call.args
+    pnum = str(args.get("permit_number") or "").strip()
+    res_f = str(args.get("result") or "").strip().lower()
+    rows = conn.execute(
+        "SELECT p.permit_number, p.property_address, i.inspection_type, i.scheduled_date, i.inspector, i.result, i.notes, i.id "
+        "FROM permit_inspections i JOIN permits p ON p.id = i.permit_id "
+        "WHERE (%s = '' OR UPPER(p.permit_number) = UPPER(%s)) "
+        "AND (%s = '' OR LOWER(i.result) = %s) ORDER BY i.id DESC LIMIT 20",
+        (pnum, pnum, res_f, res_f),
+    ).fetchall()
+    return (
+        {
+            "ok": True,
+            "inspections": [
+                {"id": r[7], "permit_number": r[0], "property_address": _wrap_untrusted(r[1]), "inspection_type": _wrap_untrusted(r[2]), "scheduled_date": r[3], "inspector": r[4], "result": r[5], "notes": _wrap_untrusted((r[6] or "")[:200])}
+                for r in rows
+            ],
+        },
+        None,
+    )
+
+
+def _list_work_orders(call: ToolCall) -> ToolResult:
+    conn, args = call.conn, call.args
+    q = str(args.get("query") or "").strip()
+    st_f = str(args.get("status") or "").strip().lower()
+    like = f"%{q}%"
+    rows = conn.execute(
+        "SELECT work_order_number, category, location, description, priority, status, assigned_crew "
+        "FROM public_works_orders "
+        "WHERE (%s = '' OR work_order_number ILIKE %s OR location ILIKE %s OR description ILIKE %s OR category ILIKE %s) "
+        "AND (%s = '' OR LOWER(status) = %s) ORDER BY id DESC LIMIT 15",
+        (q, like, like, like, like, st_f, st_f),
+    ).fetchall()
+    return (
+        {
+            "ok": True,
+            "work_orders": [
+                {"work_order_number": r[0], "category": _wrap_untrusted(r[1]), "location": _wrap_untrusted(r[2]), "description": _wrap_untrusted((r[3] or "")[:250]), "priority": r[4], "status": r[5], "assigned_crew": r[6]}
+                for r in rows
+            ],
+        },
+        None,
+    )
+
+
+def _list_contractor_licenses(call: ToolCall) -> ToolResult:
+    conn, args = call.conn, call.args
+    q = str(args.get("query") or "").strip()
+    st_f = str(args.get("status") or "").strip().lower()
+    like = f"%{q}%"
+    rows = conn.execute(
+        "SELECT license_number, business_name, license_type, contact_name, email, phone, license_expires_at, status "
+        "FROM contractor_licenses "
+        "WHERE (%s = '' OR business_name ILIKE %s OR license_number ILIKE %s OR license_type ILIKE %s) "
+        "AND (%s = '' OR LOWER(status) = %s) ORDER BY id DESC LIMIT 20",
+        (q, like, like, like, st_f, st_f),
+    ).fetchall()
+    return (
+        {
+            "ok": True,
+            "contractors": [
+                {"license_number": r[0], "business_name": _wrap_untrusted(r[1]), "license_type": _wrap_untrusted(r[2]), "contact_name": _wrap_untrusted(r[3]), "email": r[4], "phone": _wrap_untrusted(r[5]), "expires_at": r[6].isoformat() if r[6] else None, "status": r[7]}
+                for r in rows
+            ],
+        },
+        None,
+    )
+
+
+def _list_utility_bills(call: ToolCall) -> ToolResult:
+    conn, args = call.conn, call.args
+    q = str(args.get("query") or "").strip()
+    st_f = str(args.get("payment_status") or "").strip().lower()
+    like = f"%{q}%"
+    rows = conn.execute(
+        "SELECT reference_number, account_number, payer_name, service_address, amount_due, due_date, payment_status "
+        "FROM municipal_bills WHERE bill_type = 'utility' "
+        "AND (%s = '' OR reference_number ILIKE %s OR account_number ILIKE %s OR payer_name ILIKE %s OR service_address ILIKE %s) "
+        "AND (%s = '' OR LOWER(payment_status) = %s) ORDER BY id DESC LIMIT 20",
+        (q, like, like, like, like, st_f, st_f),
+    ).fetchall()
+    return (
+        {
+            "ok": True,
+            "utility_bills": [
+                {"reference_number": r[0], "account_number": r[1], "payer_name": _wrap_untrusted(r[2]), "service_address": _wrap_untrusted(r[3]), "amount_due": r[4], "due_date": r[5], "payment_status": r[6]}
+                for r in rows
+            ],
+        },
+        None,
+    )
+
+
+def _list_citations(call: ToolCall) -> ToolResult:
+    conn, args = call.conn, call.args
+    q = str(args.get("query") or "").strip()
+    st_f = str(args.get("payment_status") or "").strip().lower()
+    like = f"%{q}%"
+    rows = conn.execute(
+        "SELECT reference_number, payer_name, service_address, description, amount_due, due_date, payment_status "
+        "FROM municipal_bills WHERE bill_type = 'citation' "
+        "AND (%s = '' OR reference_number ILIKE %s OR payer_name ILIKE %s OR service_address ILIKE %s OR description ILIKE %s) "
+        "AND (%s = '' OR LOWER(payment_status) = %s) ORDER BY id DESC LIMIT 20",
+        (q, like, like, like, like, st_f, st_f),
+    ).fetchall()
+    return (
+        {
+            "ok": True,
+            "citations": [
+                {"reference_number": r[0], "payer_name": _wrap_untrusted(r[1]), "service_address": _wrap_untrusted(r[2]), "description": _wrap_untrusted((r[3] or "")[:200]), "amount_due": r[4], "due_date": r[5], "payment_status": r[6]}
+                for r in rows
+            ],
+        },
+        None,
+    )
+
+
+def _list_compliance_programs(call: ToolCall) -> ToolResult:
+    conn, args = call.conn, call.args
+    q = str(args.get("query") or "").strip()
+    ptype = str(args.get("program_type") or "").strip()
+    st_f = str(args.get("status") or "").strip().lower()
+    terms = _extract_search_terms(q)
+    where_parts = []
+    params: list = []
+    where_parts: list[sql.Composable] = []
+    if terms:
+        term_clauses = sql.SQL(" AND ").join(
+            sql.SQL("(property_address ILIKE %s OR parcel_id ILIKE %s OR owner_name ILIKE %s OR certificate_number ILIKE %s OR program_type ILIKE %s)")
+            for _ in terms
+        )
+        where_parts.append(sql.SQL("({})").format(term_clauses))
+        for t in terms:
+            like = f"%{t}%"
+            params.extend([like, like, like, like, like])
+    if ptype:
+        where_parts.append(sql.SQL("program_type ILIKE %s"))
+        params.append(f"%{ptype}%")
+    if st_f:
+        where_parts.append(sql.SQL("LOWER(status) = %s"))
+        params.append(st_f)
+    where_sql = (sql.SQL("WHERE ") + sql.SQL(" AND ").join(where_parts) + sql.SQL(" ")) if where_parts else sql.SQL("")
+    rows = conn.execute(
+        sql.SQL(
+            "SELECT id, program_type, property_address, parcel_id, unit_count, owner_name, local_agent_name, "
+            "cycle_months, last_inspected_date, next_inspection_date, last_result, inspector, certificate_number, status, notes "
+            "FROM recurring_compliance_programs {}ORDER BY next_inspection_date ASC NULLS LAST, id DESC LIMIT 20"
+        ).format(where_sql),
+        tuple(params),
+    ).fetchall()
+    return (
+        {
+            "ok": True,
+            "compliance_programs": [
+                {
+                    "id": r[0],
+                    "program_type": r[1],
+                    "property_address": r[2],
+                    "parcel_id": r[3],
+                    "unit_count": r[4],
+                    "owner_name": r[5],
+                    "local_agent_name": r[6],
+                    "cycle_months": r[7],
+                    "last_inspected_date": r[8].isoformat() if r[8] else None,
+                    "next_inspection_date": r[9].isoformat() if r[9] else None,
+                    "last_result": r[10],
+                    "inspector": r[11],
+                    "certificate_number": r[12],
+                    "status": r[13],
+                    "notes": (r[14] or "")[:300],
+                }
+                for r in rows
+            ],
+        },
+        None,
+    )
+
+
+_OPS_PERMITS_TOOLS: dict[str, ToolHandler] = {
+    "list_permits": _list_permits,
+    "get_permit_details": _get_permit_details,
+    "list_complaints": _list_complaints,
+    "get_complaint_details": _get_complaint_details,
+    "create_utility_bill": _create_utility_bill,
+    "create_citation": _create_citation,
+    "toggle_module": _toggle_module,
+    "update_branding": _update_branding,
+    "list_inspections": _list_inspections,
+    "list_work_orders": _list_work_orders,
+    "list_contractor_licenses": _list_contractor_licenses,
+    "list_utility_bills": _list_utility_bills,
+    "list_citations": _list_citations,
+    "list_compliance_programs": _list_compliance_programs,
+}
+
+
+def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: str) -> tuple[dict, dict | None] | None:
+    return dispatch(_OPS_PERMITS_TOOLS, ToolCall(conn, name, args, user, username))

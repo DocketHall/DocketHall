@@ -301,10 +301,8 @@ def _contractors_with_insurance(conn, contractor_ids: list[int]) -> set[int]:
     return {r[0] for r in rows}
 
 
-def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> list[dict]:  # noqa: C901, PLR0912
-    if not rows:
-        return []
-    ids = [r[0] for r in rows]
+def _permit_documents(conn, ids: list[int]) -> dict[int, list[dict]]:
+    """Documents, by permit."""
     doc_rows = conn.execute(
         "SELECT id, permit_id, doc_category, title, filename, content_type, "
         "       size_bytes, uploaded_by, created_at, inspection_id, revision_round, is_superseded "
@@ -327,7 +325,11 @@ def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> 
             "revision_round": d[10] if d[10] is not None else 1,
             "is_superseded": bool(d[11]),
         })
+    return docs_by_permit
 
+
+def _permit_workflow_steps(conn, ids: list[int], include_internal: bool) -> dict[int, list[dict]]:
+    """Review steps, by permit."""
     wf_rows = conn.execute(
         "SELECT id, permit_id, step_name, department, assigned_to, status, notes, completed_at, created_at "
         "FROM permit_workflow_steps WHERE permit_id = ANY(%s) ORDER BY id ASC",
@@ -346,7 +348,11 @@ def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> 
             "completed_at": w[7].isoformat() if w[7] else None,
             "created_at": w[8].isoformat() if w[8] else None,
         })
+    return wf_by_permit
 
+
+def _permit_inspections(conn, ids: list[int]) -> dict[int, list[dict]]:
+    """Inspections, by permit."""
     insp_rows = conn.execute(
         "SELECT id, permit_id, inspection_type, scheduled_date, requested_window, inspector, result, notes, checklist, signature_data, signed_by, completed_at, created_at "
         "FROM permit_inspections WHERE permit_id = ANY(%s) ORDER BY id ASC",
@@ -369,7 +375,11 @@ def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> 
             "completed_at": ins[11].isoformat() if ins[11] else None,
             "created_at": ins[12].isoformat() if ins[12] else None,
         })
+    return insp_by_permit
 
+
+def _permit_messages(conn, ids: list[int], include_internal: bool) -> dict[int, list[dict]]:
+    """Messages the reader may see, by permit."""
     msg_rows = conn.execute(
         "SELECT id, permit_id, sender_username, sender_role, is_internal, body, created_at "
         "FROM permit_messages WHERE permit_id = ANY(%s) ORDER BY id ASC",
@@ -388,7 +398,11 @@ def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> 
             "body": m[5],
             "created_at": m[6].isoformat() if m[6] else None,
         })
+    return msgs_by_permit
 
+
+def _permit_activity(conn, ids: list[int]) -> dict[int, list[dict]]:
+    """Activity log entries, by permit."""
     log_rows = conn.execute(
         "SELECT id, permit_id, action, actor_username, note, created_at "
         "FROM permit_activity_log WHERE permit_id = ANY(%s) ORDER BY id ASC",
@@ -403,9 +417,11 @@ def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> 
             "note": l[4],
             "created_at": l[5].isoformat() if l[5] else None,
         })
+    return logs_by_permit
 
-    links_by_permit = _hydrate_links(conn, ids)
 
+def _permit_fees(conn, ids: list[int], include_internal: bool) -> dict[int, list[dict]]:
+    """Fee ledger entries, by permit."""
     fee_rows = conn.execute(
         "SELECT id, permit_id, entry_type, description, amount_cents, payment_method, "
         "       reference_number, recorded_by, notes, category, status, invoice_ref, paid_at, created_at "
@@ -430,123 +446,162 @@ def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> 
             "paid_at": fe[12].isoformat() if fe[12] else None,
             "created_at": fe[13].isoformat() if fe[13] else None,
         })
+    return fees_by_permit
 
+
+def _permit_watchers(conn, ids: list[int]) -> dict[int, list[dict]]:
+    """Active staff watching each permit."""
     watchers_by_permit: dict[int, list[dict]] = {}
-    if include_internal:
-        w_rows = conn.execute(
-            "SELECT pw.permit_id, u.id, u.username, u.role, u.email "
-            "FROM permit_watchers pw "
-            "JOIN users u ON u.id = pw.user_id "
-            "WHERE pw.permit_id = ANY(%s) AND u.is_active = TRUE "
-            "ORDER BY u.username ASC",
-            (ids,),
-        ).fetchall()
-        for w in w_rows:
-            watchers_by_permit.setdefault(w[0], []).append({
-                "user_id": w[1],
-                "username": w[2],
-                "role": w[3],
-                "email": w[4] or "",
-            })
+    w_rows = conn.execute(
+        "SELECT pw.permit_id, u.id, u.username, u.role, u.email "
+        "FROM permit_watchers pw "
+        "JOIN users u ON u.id = pw.user_id "
+        "WHERE pw.permit_id = ANY(%s) AND u.is_active = TRUE "
+        "ORDER BY u.username ASC",
+        (ids,),
+    ).fetchall()
+    for w in w_rows:
+        watchers_by_permit.setdefault(w[0], []).append({
+            "user_id": w[1],
+            "username": w[2],
+            "role": w[3],
+            "email": w[4] or "",
+        })
+    return watchers_by_permit
 
-    type_ids = list({r[4] for r in rows if r[4] is not None})
+
+def _permit_type_meta(conn, type_ids: list[int]) -> dict[int, dict]:
+    """As-built settings for these permit types."""
+    if not type_ids:
+        return {}
     type_meta: dict[int, dict] = {}
-    if type_ids:
-        t_meta_rows = conn.execute(
-            "SELECT id, requires_as_built, as_built_requirements_text, as_built_approver_role "
-            "FROM permit_types WHERE id = ANY(%s)",
-            (type_ids,),
-        ).fetchall()
-        for tm in t_meta_rows:
-            type_meta[tm[0]] = {
-                "requires_as_built": bool(tm[1]),
-                "as_built_requirements_text": tm[2] or "",
-                "as_built_approver_role": tm[3] or "city_engineer",
-            }
+    t_meta_rows = conn.execute(
+        "SELECT id, requires_as_built, as_built_requirements_text, as_built_approver_role "
+        "FROM permit_types WHERE id = ANY(%s)",
+        (type_ids,),
+    ).fetchall()
+    for tm in t_meta_rows:
+        type_meta[tm[0]] = {
+            "requires_as_built": bool(tm[1]),
+            "as_built_requirements_text": tm[2] or "",
+            "as_built_approver_role": tm[3] or "city_engineer",
+        }
+    return type_meta
 
+
+def _missing_documents(r: tuple, documents: list[dict], required: list, insured: set) -> list[str]:
+    """The required document categories the permit does not have yet."""
+    on_file = " ".join(d["doc_category"].lower() for d in documents if not d["is_superseded"])
+    # A registered contractor's certificate covers the permit.
+    if len(r) > 37 and r[37] in insured:
+        on_file += " insurance"
+    missing_docs = [category for category, word in required if word not in on_file]
+    return missing_docs
+
+
+def _fee_summary(r: tuple, f_entries: list[dict]) -> dict:
+    """Ledger totals, including what is still owed into escrow."""
+    fee_summary = compute_permit_ledger_cents(
+        f_entries if r[21] == "draft" else _with_quoted_fee(f_entries, r[22], r[23])
+    )
+    escrow_required = int(r[43] or 0) if len(r) > 43 else 0
+    fee_summary["escrow_required_cents"] = escrow_required
+    # Counts deposits, not the balance held, so releasing escrow does not ask for it again.
+    fee_summary["escrow_due_cents"] = max(0, escrow_required - fee_summary["escrow_deposited_cents"])
+    return fee_summary
+
+
+def _permit_fields(r: tuple, include_internal: bool, type_info: dict, today: date) -> dict:
+    """The values that come from the permit row itself and its type."""
+    return {
+        "id": r[0],
+        "permit_number": r[1],
+        "applicant_user_id": r[2],
+        "applicant_username": r[3],
+        "permit_type_id": r[4],
+        "permit_use_id": r[5],
+        "permit_type_name": r[6],
+        "permit_use_name": r[7],
+        "applicant_name": r[8],
+        "applicant_email": r[9],
+        "applicant_phone": r[10],
+        "property_address": r[11],
+        "building_name": r[12],
+        "suite_name": r[13],
+        "parcel_id": r[14],
+        "owner_name": r[15],
+        "contractor_name": r[16],
+        "contractor_license": r[17],
+        "project_description": r[18],
+        "estimated_value": r[19],
+        "accepted_terms": bool(r[20]),
+        "status": r[21],
+        "fee_amount": r[22],
+        "payment_status": r[23],
+        "review_notes": r[24],
+        "reviewed_by": r[25] if include_internal else "",
+        "assigned_to": r[26] if include_internal else "",
+        "created_at": r[27].isoformat() if r[27] else None,
+        "updated_at": r[28].isoformat() if r[28] else None,
+        "issued_at": r[29].isoformat() if r[29] else None,
+        "closed_at": r[30].isoformat() if r[30] else None,
+        "expires_at": r[31].isoformat() if r[31] else None,
+        "permit_kind": r[32] or "construction",
+        "renewed_from_id": r[33],
+        "project_name": r[34] or "",
+        "custom_data": dict(r[35]) if isinstance(r[35], dict) else {},
+        "planning_data": _visible_planning_data(r[36] if len(r) > 36 else None, include_internal),
+        "contractor_id": r[37] if len(r) > 37 else None,
+        "as_built_status": (r[38] if len(r) > 38 and r[38] else "not_required"),
+        "as_built_approved_by": (r[39] if len(r) > 39 and r[39] else ""),
+        "as_built_approved_at": r[40].isoformat() if len(r) > 40 and r[40] else None,
+        "parcel_verified": bool(len(r) > 41 and r[41]),
+        "assessment_final_date": r[42].isoformat() if len(r) > 42 and r[42] else None,
+        "requires_as_built": bool(type_info.get("requires_as_built", False)),
+        "as_built_requirements_text": type_info.get("as_built_requirements_text", ""),
+        "as_built_approver_role": type_info.get("as_built_approver_role", "city_engineer"),
+        "statutory_clock": _compute_statutory_clock(r[36] if len(r) > 36 else {}, r[21], today),
+    }
+
+
+def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> list[dict]:
+    if not rows:
+        return []
+    ids = [r[0] for r in rows]
+    docs_by_permit = _permit_documents(conn, ids)
+    wf_by_permit = _permit_workflow_steps(conn, ids, include_internal)
+    insp_by_permit = _permit_inspections(conn, ids)
+    msgs_by_permit = _permit_messages(conn, ids, include_internal)
+    logs_by_permit = _permit_activity(conn, ids)
+    links_by_permit = _hydrate_links(conn, ids)
+    fees_by_permit = _permit_fees(conn, ids, include_internal)
+    watchers_by_permit = _permit_watchers(conn, ids) if include_internal else {}
+    type_meta = _permit_type_meta(conn, list({r[4] for r in rows if r[4] is not None}))
     required_docs = _required_documents_by_use(conn, sorted({r[5] for r in rows if r[5]}))
     insured = _contractors_with_insurance(conn, sorted({r[37] for r in rows if len(r) > 37 and r[37]}))
 
-    out = []
     today = city_today(conn)
+    out = []
     for r in rows:
-        t_info = type_meta.get(r[4], {})
-        on_file = " ".join(d["doc_category"].lower() for d in docs_by_permit.get(r[0], []) if not d["is_superseded"])
-        # A registered contractor's certificate covers the permit.
-        if len(r) > 37 and r[37] in insured:
-            on_file += " insurance"
-        missing_docs = [category for category, word in required_docs.get(r[5], []) if word not in on_file]
+        documents = docs_by_permit.get(r[0], [])
         permit_links = links_by_permit.get(r[0], [])
         unmet_prereqs = [
             lp for lp in permit_links
             if lp["direction"] == "prerequisite" and lp["status"] not in _SATISFIED_PREREQ_STATUSES
         ]
         f_entries = fees_by_permit.get(r[0], [])
-        fee_summary = compute_permit_ledger_cents(
-            f_entries if r[21] == "draft" else _with_quoted_fee(f_entries, r[22], r[23])
-        )
-        escrow_required = int(r[43] or 0) if len(r) > 43 else 0
-        fee_summary["escrow_required_cents"] = escrow_required
-        # Counts deposits, not the balance held, so releasing escrow does not ask for it again.
-        fee_summary["escrow_due_cents"] = max(0, escrow_required - fee_summary["escrow_deposited_cents"])
         out.append({
-            "id": r[0],
-            "permit_number": r[1],
-            "applicant_user_id": r[2],
-            "applicant_username": r[3],
-            "permit_type_id": r[4],
-            "permit_use_id": r[5],
-            "permit_type_name": r[6],
-            "permit_use_name": r[7],
-            "applicant_name": r[8],
-            "applicant_email": r[9],
-            "applicant_phone": r[10],
-            "property_address": r[11],
-            "building_name": r[12],
-            "suite_name": r[13],
-            "parcel_id": r[14],
-            "owner_name": r[15],
-            "contractor_name": r[16],
-            "contractor_license": r[17],
-            "project_description": r[18],
-            "estimated_value": r[19],
-            "accepted_terms": bool(r[20]),
-            "status": r[21],
-            "fee_amount": r[22],
-            "payment_status": r[23],
-            "review_notes": r[24],
-            "reviewed_by": r[25] if include_internal else "",
-            "assigned_to": r[26] if include_internal else "",
-            "created_at": r[27].isoformat() if r[27] else None,
-            "updated_at": r[28].isoformat() if r[28] else None,
-            "issued_at": r[29].isoformat() if r[29] else None,
-            "closed_at": r[30].isoformat() if r[30] else None,
-            "expires_at": r[31].isoformat() if r[31] else None,
-            "permit_kind": r[32] or "construction",
-            "renewed_from_id": r[33],
-            "project_name": r[34] or "",
-            "custom_data": dict(r[35]) if isinstance(r[35], dict) else {},
-            "planning_data": _visible_planning_data(r[36] if len(r) > 36 else None, include_internal),
-            "contractor_id": r[37] if len(r) > 37 else None,
-            "as_built_status": (r[38] if len(r) > 38 and r[38] else "not_required"),
-            "as_built_approved_by": (r[39] if len(r) > 39 and r[39] else ""),
-            "as_built_approved_at": r[40].isoformat() if len(r) > 40 and r[40] else None,
-            "parcel_verified": bool(len(r) > 41 and r[41]),
-            "assessment_final_date": r[42].isoformat() if len(r) > 42 and r[42] else None,
-            "requires_as_built": bool(t_info.get("requires_as_built", False)),
-            "as_built_requirements_text": t_info.get("as_built_requirements_text", ""),
-            "as_built_approver_role": t_info.get("as_built_approver_role", "city_engineer"),
-            "statutory_clock": _compute_statutory_clock(r[36] if len(r) > 36 else {}, r[21], today),
+            **_permit_fields(r, include_internal, type_meta.get(r[4], {}), today),
             "linked_permits": permit_links,
             "unmet_prerequisites": unmet_prereqs,
-            "documents": docs_by_permit.get(r[0], []),
-            "missing_documents": missing_docs,
+            "documents": documents,
+            "missing_documents": _missing_documents(r, documents, required_docs.get(r[5], []), insured),
             "workflow_steps": wf_by_permit.get(r[0], []),
             "inspections": insp_by_permit.get(r[0], []),
             "messages": msgs_by_permit.get(r[0], []),
             "activity_log": logs_by_permit.get(r[0], []) if include_internal else [],
             "fee_entries": f_entries,
-            "fee_summary": fee_summary,
+            "fee_summary": _fee_summary(r, f_entries),
             "watchers": watchers_by_permit.get(r[0], []) if include_internal else [],
         })
     return out
@@ -660,8 +715,6 @@ def _check_permit_access(permit: dict, user: dict) -> None:
     if permit["applicant_user_id"] == user["id"]:
         return
     raise HTTPException(status_code=403, detail="Access denied")
-
-
 
 
 # ------------------------------------------------------------------ contractor & business licensing + compliance gate
@@ -1662,5 +1715,3 @@ def _maybe_trigger_as_built_pending(conn, permit_id: int) -> bool:
         )
         return True
     return False
-
-

@@ -26,7 +26,7 @@ import urllib.request
 import uuid
 from decimal import Decimal, ROUND_HALF_UP
 from itertools import islice
-from typing import Annotated, Literal
+from typing import Annotated, Literal, NamedTuple
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
@@ -1000,8 +1000,283 @@ def _num_field(row: dict, key: str, default: float = 0.0) -> float:
 MAX_UTILITY_CSV_ROWS = 5000
 
 
+def _read_utility_csv(raw_bytes: bytes) -> tuple[csv.DictReader, list]:
+    """The rows of an uploaded file, and the account numbers it names (to lock them first)."""
+    try:
+        text = raw_bytes.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = raw_bytes.decode("latin-1")
+
+    reader = csv.DictReader(io.StringIO(text))
+    if not reader.fieldnames:
+        raise HTTPException(status_code=400, detail="CSV file is empty or missing headers")
+    account_column = next((h for h in reader.fieldnames if (h or "").strip().lower() == "account_number"), None)
+    account_numbers = [
+        r.get(account_column) for r in islice(csv.DictReader(io.StringIO(text)), MAX_UTILITY_CSV_ROWS)
+    ] if account_column else []
+    return reader, account_numbers
+
+
+def _imported_previous_balance(conn, row: dict, account_number: str) -> float:
+    """The balance in the file, or else the one on the account."""
+    prev_bal_raw = str(row.get("previous_balance", "") or "").strip()
+    if prev_bal_raw:
+        prev_bal = _num_field(row, "previous_balance", 0.0)
+    else:
+        ex_acct = conn.execute(
+            "SELECT previous_balance FROM utility_accounts WHERE UPPER(account_number) = UPPER(%s)",
+            (account_number,),
+        ).fetchone()
+        prev_bal = float(ex_acct[0] or 0) if ex_acct else 0.0
+    return prev_bal
+
+
+class _RowProblem(ValueError):
+    """Why one row of an import was left out."""
+
+
+class _ImportRow(NamedTuple):
+    """One row that passed every check, with what was worked out from it."""
+
+    account_number: str
+    customer_name: str
+    customer_email: str
+    due_date: str
+    prev_read: float
+    cur_read: float
+    meter_cons: float
+    total_cons: float
+    calc: dict
+
+
+def _check_utility_row(conn, row: dict, settings: dict) -> _ImportRow:
+    """Validate one row and calculate its charges."""
+    account_number = row.get("account_number", "").strip().upper()
+    customer_name = row.get("customer_name", "")
+    if not account_number or not customer_name:
+        raise _RowProblem("Missing account_number or customer_name")
+    try:
+        customer_email = checked_email(row.get("customer_email", ""), _BAD_EMAIL)
+    except HTTPException:
+        raise _RowProblem("Invalid customer_email") from None
+    try:
+        due_date = normalize_date(row.get("due_date", ""))
+    except ValueError:
+        raise _RowProblem("Invalid due_date; expected YYYY-MM-DD or MM/DD/YYYY") from None
+
+    try:
+        prev_read = _num_field(row, "prev_read", 0.0)
+        cur_read = _num_field(row, "cur_read", 0.0)
+        meter_cons = max(0.0, cur_read - prev_read)
+        total_cons_raw = row.get("total_consumption", "")
+        total_cons = _num_field(row, "total_consumption", meter_cons) if total_cons_raw else meter_cons
+        prev_bal = _imported_previous_balance(conn, row, account_number)
+        pmt = _num_field(row, "payments", 0.0)
+        adj = _num_field(row, "adjustments", 0.0)
+    except ValueError as exc:
+        raise _RowProblem(str(exc)) from None
+
+    calc = calculate_utility_charges(
+        settings,
+        water_consumption=total_cons,
+        previous_balance=prev_bal,
+        payments=pmt,
+        adjustments=adj,
+    )
+    if not math.isfinite(calc["total_due"]) or calc["total_due"] < 0:
+        raise _RowProblem("Calculated total due cannot be negative")
+    return _ImportRow(
+        account_number, customer_name, customer_email, due_date, prev_read, cur_read, meter_cons, total_cons, calc
+    )
+
+
+def _imported_meter_rows(row: dict, checked: _ImportRow) -> list[dict]:
+    """The meter reading shown on the statement, when the file names a meter."""
+    meter_id = row.get("meter_id", "")
+    prev_date = row.get("prev_date") or row.get("service_period_from", "")
+    cur_date = row.get("cur_date") or row.get("service_period_to", "")
+    prev_read, cur_read, meter_cons = checked.prev_read, checked.cur_read, checked.meter_cons
+    meter_rows = []
+    if meter_id:
+        meter_rows.append({
+            "meter_id": meter_id,
+            "prev_date": prev_date,
+            "cur_date": cur_date,
+            "prev_read": prev_read,
+            "cur_read": cur_read,
+            "prev_read_display": f"{int(prev_read):,}" if prev_read.is_integer() else f"{prev_read:,}",
+            "cur_read_display": f"{int(cur_read):,}" if cur_read.is_integer() else f"{cur_read:,}",
+            "consumption": meter_cons,
+            "consumption_display": f"{int(meter_cons):,}" if meter_cons.is_integer() else f"{meter_cons:,}",
+        })
+    return meter_rows
+
+
+def _imported_statement_meta(row: dict, checked: _ImportRow, settings: dict, batch_id: str, service_period: str) -> dict:
+    """What the printed statement needs, frozen as it was at import."""
+    calc, total_cons = checked.calc, checked.total_cons
+    account_number, customer_name, due_date = checked.account_number, checked.customer_name, checked.due_date
+    total_cons_display = f"{int(total_cons):,}" if float(total_cons).is_integer() else f"{total_cons:,}"
+    billing_date = row.get("billing_date", "")
+    service_addr = row.get("service_address") or row.get("mailing_address_line1", "")
+    cycle = row.get("billing_cycle") or "1"
+    return {
+        "batch_id": batch_id,
+        "utility_name": settings["utility_name"],
+        "utility_address_line1": settings["utility_address_line1"],
+        "utility_address_line2": settings["utility_address_line2"],
+        "billing_phone": settings["billing_phone"],
+        "water_emergency_phone": settings["water_emergency_phone"],
+        "sewer_emergency_phone": settings["sewer_emergency_phone"],
+        "payable_to": settings["payable_to"] or settings["utility_name"],
+        "remit_to_name": settings["remit_to_name"],
+        "remit_to_address_line1": settings["remit_to_address_line1"],
+        "remit_to_address_line2": settings["remit_to_address_line2"],
+        "promo_notice": settings["promo_notice"],
+        "late_penalty_pct": settings["late_penalty_pct"],
+        "late_fee_label": _late_fee_label(settings),
+        "customer_name": customer_name,
+        "mailing_address_line1": row.get("mailing_address_line1", ""),
+        "mailing_address_line2": row.get("mailing_address_line2", ""),
+        "billing_date": billing_date,
+        "due_date": due_date,
+        "account_number": account_number,
+        "billing_cycle": cycle,
+        "service_address": service_addr,
+        "service_period": service_period,
+        "previous_balance_display": calc["previous_balance_display"],
+        "payments_display": calc["payments_display"],
+        "adjustments_display": calc["adjustments_display"],
+        "meter_readings": _imported_meter_rows(row, checked),
+        "total_consumption_display": total_cons_display,
+        "after_due_date_amount": calc["after_due_date_amount"],
+    }
+
+
+def _save_imported_bill(conn, row: dict, checked: _ImportRow, settings: dict, batch_id: str, username: str) -> dict:
+    """Add the statement and roll the account's earlier unpaid ones into it."""
+    calc, account_number, due_date = checked.calc, checked.account_number, checked.due_date
+    customer_name, customer_email = checked.customer_name, checked.customer_email
+    sp_from = row.get("service_period_from", "")
+    sp_to = row.get("service_period_to", "")
+    service_period = f"From: {sp_from} To: {sp_to}".strip() if (sp_from or sp_to) else ""
+    service_addr = row.get("service_address") or row.get("mailing_address_line1", "")
+    statement_meta = _imported_statement_meta(row, checked, settings, batch_id, service_period)
+
+    ref = f"UTIL-{uuid.uuid4().hex[:8].upper()}"
+    desc = f"Utility Statement ({service_period})" if service_period else "Utility Statement"
+    br = conn.execute(
+        sql.SQL(
+            "INSERT INTO municipal_bills "
+            "(reference_number, bill_type, account_number, payer_name, payer_email, service_address, "
+            "description, amount_due, due_date, line_items, gl_account_code, statement_meta, created_by) "
+            "VALUES (%s, 'utility', %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s::jsonb, %s) "
+            "RETURNING {}"
+        ).format(sql.SQL(_BILL_COLS)),
+        (
+            ref,
+            account_number,
+            customer_name,
+            customer_email,
+            service_addr,
+            desc,
+            calc["total_due_display"],
+            due_date,
+            json.dumps(calc["line_items"]),
+            settings["gl_account_code"],
+            json.dumps(statement_meta),
+            username,
+        ),
+    ).fetchone()
+    bill = _row_to_bill(br, include_private=True)
+    conn.execute(
+        "UPDATE municipal_bills SET payment_status = 'rolled_over', updated_at = now() "
+        "WHERE bill_type = 'utility' AND UPPER(account_number) = UPPER(%s) "
+        "AND id <> %s AND payment_status IN ('unpaid', 'partial')",
+        (account_number, br[0]),
+    )
+    return bill
+
+
+def _save_imported_account(conn, row: dict, checked: _ImportRow, settings: dict) -> None:
+    """Create or update the account the statement belongs to."""
+    calc, account_number, cur_read = checked.calc, checked.account_number, checked.cur_read
+    customer_name, customer_email = checked.customer_name, checked.customer_email
+    service_addr = row.get("service_address") or row.get("mailing_address_line1", "")
+    cycle = row.get("billing_cycle") or "1"
+    meter_id = row.get("meter_id", "")
+    cur_date = row.get("cur_date") or row.get("service_period_to", "")
+    conn.execute(
+        "INSERT INTO utility_accounts "
+        "(account_number, customer_name, customer_email, mailing_address_line1, mailing_address_line2, "
+        "service_address, billing_cycle, meter_id, last_read_date, last_read_value, previous_balance, gl_account_code) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
+        "ON CONFLICT (UPPER(account_number)) DO UPDATE SET "
+        "customer_name=EXCLUDED.customer_name, "
+        "customer_email=COALESCE(NULLIF(EXCLUDED.customer_email, ''), utility_accounts.customer_email), "
+        "mailing_address_line1=COALESCE(NULLIF(EXCLUDED.mailing_address_line1, ''), utility_accounts.mailing_address_line1), "
+        "mailing_address_line2=COALESCE(NULLIF(EXCLUDED.mailing_address_line2, ''), utility_accounts.mailing_address_line2), "
+        "service_address=COALESCE(NULLIF(EXCLUDED.service_address, ''), utility_accounts.service_address), "
+        "meter_id=COALESCE(NULLIF(EXCLUDED.meter_id, ''), utility_accounts.meter_id), "
+        "last_read_date=EXCLUDED.last_read_date, last_read_value=EXCLUDED.last_read_value, "
+        "previous_balance=EXCLUDED.previous_balance, updated_at=now()",
+        (
+            account_number,
+            customer_name,
+            customer_email,
+            row.get("mailing_address_line1", ""),
+            row.get("mailing_address_line2", ""),
+            service_addr,
+            cycle,
+            meter_id,
+            cur_date,
+            cur_read,
+            calc["total_due"],
+            settings["gl_account_code"],
+        ),
+    )
+
+
+def _save_utility_import(raw_bytes: bytes, username: str) -> dict:
+    """Import every acceptable row in one transaction. The others are reported back."""
+    reader, account_numbers = _read_utility_csv(raw_bytes)
+    batch_id = f"BATCH-{uuid.uuid4().hex[:8].upper()}"
+    created_bills: list[dict] = []
+    errors: list[dict] = []
+
+    with pool.connection() as conn:
+        conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
+        sr = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
+        settings = _row_to_settings(sr)
+        with conn.transaction():
+            lock_utility_accounts(conn, account_numbers)
+            for row_num, raw_row in enumerate(reader, start=2):
+                if row_num - 1 > MAX_UTILITY_CSV_ROWS:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"CSV import exceeds maximum of {MAX_UTILITY_CSV_ROWS} rows",
+                    )
+                row = {(k or "").strip().lower(): (v or "").strip() for k, v in raw_row.items() if k}
+                try:
+                    checked = _check_utility_row(conn, row, settings)
+                except _RowProblem as problem:
+                    account_number = row.get("account_number", "").strip().upper()
+                    errors.append({"row": row_num, "account_number": account_number, "error": str(problem)})
+                    continue
+                created_bills.append(_save_imported_bill(conn, row, checked, settings, batch_id, username))
+                _save_imported_account(conn, row, checked, settings)
+
+    return {
+        "batch_id": batch_id,
+        "created_count": len(created_bills),
+        "errors": errors,
+        "bills": created_bills,
+        "pdf_url": f"/api/utilities/batches/{batch_id}/statements.pdf",
+    }
+
+
 @router.post("/import-csv", status_code=201)
-async def import_utility_csv(  # noqa: C901, PLR0915
+async def import_utility_csv(
     file: UploadFile = File(...),
     user: dict = Depends(_require_utilities_staff),
 ):
@@ -1010,228 +1285,18 @@ async def import_utility_csv(  # noqa: C901, PLR0915
     if len(raw_bytes) > 5 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="CSV file exceeds 5 MB limit")
 
-    def _run_utility_import() -> dict:  # noqa: C901, PLR0915
-        try:
-            text = raw_bytes.decode("utf-8-sig")
-        except UnicodeDecodeError:
-            text = raw_bytes.decode("latin-1")
-
-        reader = csv.DictReader(io.StringIO(text))
-        if not reader.fieldnames:
-            raise HTTPException(status_code=400, detail="CSV file is empty or missing headers")
-        account_column = next((h for h in reader.fieldnames if (h or "").strip().lower() == "account_number"), None)
-        account_numbers = [
-            r.get(account_column) for r in islice(csv.DictReader(io.StringIO(text)), MAX_UTILITY_CSV_ROWS)
-        ] if account_column else []
-
-        batch_id = f"BATCH-{uuid.uuid4().hex[:8].upper()}"
-        created_bills: list[dict] = []
-        errors: list[dict] = []
-
-        with pool.connection() as conn:
-            conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
-            sr = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
-            settings = _row_to_settings(sr)
-
-            with conn.transaction():
-                lock_utility_accounts(conn, account_numbers)
-                for row_num, raw_row in enumerate(reader, start=2):
-                    if row_num - 1 > MAX_UTILITY_CSV_ROWS:
-                        raise HTTPException(
-                            status_code=400,
-                            detail=f"CSV import exceeds maximum of {MAX_UTILITY_CSV_ROWS} rows",
-                        )
-                    row = {(k or "").strip().lower(): (v or "").strip() for k, v in raw_row.items() if k}
-                    account_number = row.get("account_number", "").strip().upper()
-                    customer_name = row.get("customer_name", "")
-                    if not account_number or not customer_name:
-                        errors.append({"row": row_num, "account_number": account_number, "error": "Missing account_number or customer_name"})
-                        continue
-                    try:
-                        customer_email = checked_email(row.get("customer_email", ""), _BAD_EMAIL)
-                    except HTTPException:
-                        errors.append({"row": row_num, "account_number": account_number, "error": "Invalid customer_email"})
-                        continue
-
-                    try:
-                        due_date = normalize_date(row.get("due_date", ""))
-                    except ValueError:
-                        errors.append({
-                            "row": row_num,
-                            "account_number": account_number,
-                            "error": "Invalid due_date; expected YYYY-MM-DD or MM/DD/YYYY",
-                        })
-                        continue
-
-                    try:
-                        prev_read = _num_field(row, "prev_read", 0.0)
-                        cur_read = _num_field(row, "cur_read", 0.0)
-                        meter_cons = max(0.0, cur_read - prev_read)
-                        total_cons_raw = row.get("total_consumption", "")
-                        total_cons = _num_field(row, "total_consumption", meter_cons) if total_cons_raw else meter_cons
-
-                        prev_bal_raw = str(row.get("previous_balance", "") or "").strip()
-                        if prev_bal_raw:
-                            prev_bal = _num_field(row, "previous_balance", 0.0)
-                        else:
-                            ex_acct = conn.execute(
-                                "SELECT previous_balance FROM utility_accounts WHERE UPPER(account_number) = UPPER(%s)",
-                                (account_number,),
-                            ).fetchone()
-                            prev_bal = float(ex_acct[0] or 0) if ex_acct else 0.0
-                        pmt = _num_field(row, "payments", 0.0)
-                        adj = _num_field(row, "adjustments", 0.0)
-                    except ValueError as exc:
-                        errors.append({"row": row_num, "account_number": account_number, "error": str(exc)})
-                        continue
-
-                    calc = calculate_utility_charges(
-                        settings,
-                        water_consumption=total_cons,
-                        previous_balance=prev_bal,
-                        payments=pmt,
-                        adjustments=adj,
-                    )
-                    if not math.isfinite(calc["total_due"]) or calc["total_due"] < 0:
-                        errors.append({"row": row_num, "account_number": account_number, "error": "Calculated total due cannot be negative"})
-                        continue
-
-                    meter_id = row.get("meter_id", "")
-                    prev_date = row.get("prev_date") or row.get("service_period_from", "")
-                    cur_date = row.get("cur_date") or row.get("service_period_to", "")
-                    meter_rows = []
-                    if meter_id:
-                        meter_rows.append({
-                            "meter_id": meter_id,
-                            "prev_date": prev_date,
-                            "cur_date": cur_date,
-                            "prev_read": prev_read,
-                            "cur_read": cur_read,
-                            "prev_read_display": f"{int(prev_read):,}" if prev_read.is_integer() else f"{prev_read:,}",
-                            "cur_read_display": f"{int(cur_read):,}" if cur_read.is_integer() else f"{cur_read:,}",
-                            "consumption": meter_cons,
-                            "consumption_display": f"{int(meter_cons):,}" if meter_cons.is_integer() else f"{meter_cons:,}",
-                        })
-
-                    sp_from = row.get("service_period_from", "")
-                    sp_to = row.get("service_period_to", "")
-                    service_period = f"From: {sp_from} To: {sp_to}".strip() if (sp_from or sp_to) else ""
-                    total_cons_display = f"{int(total_cons):,}" if float(total_cons).is_integer() else f"{total_cons:,}"
-                    billing_date = row.get("billing_date", "")
-                    service_addr = row.get("service_address") or row.get("mailing_address_line1", "")
-                    cycle = row.get("billing_cycle") or "1"
-
-                    statement_meta = {
-                        "batch_id": batch_id,
-                        "utility_name": settings["utility_name"],
-                        "utility_address_line1": settings["utility_address_line1"],
-                        "utility_address_line2": settings["utility_address_line2"],
-                        "billing_phone": settings["billing_phone"],
-                        "water_emergency_phone": settings["water_emergency_phone"],
-                        "sewer_emergency_phone": settings["sewer_emergency_phone"],
-                        "payable_to": settings["payable_to"] or settings["utility_name"],
-                        "remit_to_name": settings["remit_to_name"],
-                        "remit_to_address_line1": settings["remit_to_address_line1"],
-                        "remit_to_address_line2": settings["remit_to_address_line2"],
-                        "promo_notice": settings["promo_notice"],
-                        "late_penalty_pct": settings["late_penalty_pct"],
-                        "late_fee_label": _late_fee_label(settings),
-                        "customer_name": customer_name,
-                        "mailing_address_line1": row.get("mailing_address_line1", ""),
-                        "mailing_address_line2": row.get("mailing_address_line2", ""),
-                        "billing_date": billing_date,
-                        "due_date": due_date,
-                        "account_number": account_number,
-                        "billing_cycle": cycle,
-                        "service_address": service_addr,
-                        "service_period": service_period,
-                        "previous_balance_display": calc["previous_balance_display"],
-                        "payments_display": calc["payments_display"],
-                        "adjustments_display": calc["adjustments_display"],
-                        "meter_readings": meter_rows,
-                        "total_consumption_display": total_cons_display,
-                        "after_due_date_amount": calc["after_due_date_amount"],
-                    }
-
-                    ref = f"UTIL-{uuid.uuid4().hex[:8].upper()}"
-                    desc = f"Utility Statement ({service_period})" if service_period else "Utility Statement"
-                    br = conn.execute(
-                        sql.SQL(
-                            "INSERT INTO municipal_bills "
-                            "(reference_number, bill_type, account_number, payer_name, payer_email, service_address, "
-                            "description, amount_due, due_date, line_items, gl_account_code, statement_meta, created_by) "
-                            "VALUES (%s, 'utility', %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s::jsonb, %s) "
-                            "RETURNING {}"
-                        ).format(sql.SQL(_BILL_COLS)),
-                        (
-                            ref,
-                            account_number,
-                            customer_name,
-                            customer_email,
-                            service_addr,
-                            desc,
-                            calc["total_due_display"],
-                            due_date,
-                            json.dumps(calc["line_items"]),
-                            settings["gl_account_code"],
-                            json.dumps(statement_meta),
-                            user["username"],
-                        ),
-                    ).fetchone()
-                    created_bills.append(_row_to_bill(br, include_private=True))
-                    conn.execute(
-                        "UPDATE municipal_bills SET payment_status = 'rolled_over', updated_at = now() "
-                        "WHERE bill_type = 'utility' AND UPPER(account_number) = UPPER(%s) "
-                        "AND id <> %s AND payment_status IN ('unpaid', 'partial')",
-                        (account_number, br[0]),
-                    )
-
-                    conn.execute(
-                        "INSERT INTO utility_accounts "
-                        "(account_number, customer_name, customer_email, mailing_address_line1, mailing_address_line2, "
-                        "service_address, billing_cycle, meter_id, last_read_date, last_read_value, previous_balance, gl_account_code) "
-                        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
-                        "ON CONFLICT (UPPER(account_number)) DO UPDATE SET "
-                        "customer_name=EXCLUDED.customer_name, "
-                        "customer_email=COALESCE(NULLIF(EXCLUDED.customer_email, ''), utility_accounts.customer_email), "
-                        "mailing_address_line1=COALESCE(NULLIF(EXCLUDED.mailing_address_line1, ''), utility_accounts.mailing_address_line1), "
-                        "mailing_address_line2=COALESCE(NULLIF(EXCLUDED.mailing_address_line2, ''), utility_accounts.mailing_address_line2), "
-                        "service_address=COALESCE(NULLIF(EXCLUDED.service_address, ''), utility_accounts.service_address), "
-                        "meter_id=COALESCE(NULLIF(EXCLUDED.meter_id, ''), utility_accounts.meter_id), "
-                        "last_read_date=EXCLUDED.last_read_date, last_read_value=EXCLUDED.last_read_value, "
-                        "previous_balance=EXCLUDED.previous_balance, updated_at=now()",
-                        (
-                            account_number,
-                            customer_name,
-                            customer_email,
-                            row.get("mailing_address_line1", ""),
-                            row.get("mailing_address_line2", ""),
-                            service_addr,
-                            cycle,
-                            meter_id,
-                            cur_date,
-                            cur_read,
-                            calc["total_due"],
-                            settings["gl_account_code"],
-                        ),
-                    )
-
+    def _import_and_audit() -> dict:
+        result = _save_utility_import(raw_bytes, user["username"])
         record_audit(
             user["username"],
             "utilities.import_csv",
             "utility_batch",
-            batch_id,
-            f"Imported {len(created_bills)} utility statements in {batch_id}",
+            result["batch_id"],
+            f"Imported {result['created_count']} utility statements in {result['batch_id']}",
         )
-        return {
-            "batch_id": batch_id,
-            "created_count": len(created_bills),
-            "errors": errors,
-            "bills": created_bills,
-            "pdf_url": f"/api/utilities/batches/{batch_id}/statements.pdf",
-        }
+        return result
 
-    return await run_in_threadpool(_run_utility_import)
+    return await run_in_threadpool(_import_and_audit)
 
 
 @router.get("/batches")

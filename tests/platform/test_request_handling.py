@@ -270,7 +270,7 @@ class RequestHandlingTests(unittest.TestCase):
     def test_escape_like_escapes_wildcards_and_backslash(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app.notifications import _escape_like
+        from app.permits.notifications import _escape_like
 
         self.assertEqual(_escape_like("100%_test\\dir"), "100\\%\\_test\\\\dir")
 

@@ -846,8 +846,6 @@ def export_permits_csv(
     )
 
 
-
-
 @router.get("")
 def list_all_permits(_: dict = Depends(require_permission("permits.manage"))):
     with pool.connection() as conn:
@@ -857,8 +855,197 @@ def list_all_permits(_: dict = Depends(require_permission("permits.manage"))):
         return _hydrate_permits(conn, rows)
 
 
+def _expiry_assignment(expires_at: str | None) -> tuple[sql.Composable, tuple]:
+    """The extra SET clause and value for a new expiration date, empty when none was sent."""
+    if expires_at is None:
+        return sql.SQL(""), ()
+    exp_val = expires_at.strip()
+    if exp_val == "":
+        return sql.SQL(", expires_at = NULL"), ()
+    try:
+        date.fromisoformat(exp_val)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Expiration date must be YYYY-MM-DD") from None
+    return sql.SQL(", expires_at = %s"), (exp_val,)
+
+
+def _save_permit_fields(conn, permit_id: int, body: PermitPatchIn, cur: dict, user: dict) -> None:
+    """Write the edited columns. The caller holds the permit's row lock."""
+    next_cid, next_cname, next_clicense = _next_contractor_link(conn, body, cur)
+    exp_clause, exp_params = _expiry_assignment(body.expires_at)
+    if body.assessment_final_date is not None:
+        final_date = parse_optional_date(body.assessment_final_date, "Assessment final date must be YYYY-MM-DD")
+        conn.execute("UPDATE permits SET assessment_final_date = %s WHERE id = %s", (final_date, permit_id))
+    # Before the update below, so that a payment status sent with the new fee wins over the recomputed one.
+    next_fee = body.fee_amount.strip() if body.fee_amount is not None else None
+    if (
+        next_fee is not None and next_fee != cur["fee_amount"]
+        and _override_assessed_fee(conn, permit_id, cur["status"], next_fee, user["username"])
+    ):
+        next_fee = None  # the ledger has set the formatted total
+    conn.execute(
+        sql.SQL(
+            "UPDATE permits SET "
+            "fee_amount = COALESCE(%s, fee_amount), "
+            "payment_status = COALESCE(%s, payment_status), "
+            "review_notes = COALESCE(%s, review_notes), "
+            "assigned_to = COALESCE(%s, assigned_to), "
+            "applicant_name = COALESCE(%s, applicant_name), "
+            "applicant_email = COALESCE(%s, applicant_email), "
+            "applicant_email_set_by = CASE WHEN %s THEN %s ELSE applicant_email_set_by END, "
+            "applicant_phone = COALESCE(%s, applicant_phone), "
+            "property_address = COALESCE(%s, property_address), "
+            "building_name = COALESCE(%s, building_name), "
+            "suite_name = COALESCE(%s, suite_name), "
+            "parcel_id = COALESCE(%s, parcel_id), "
+            "owner_name = COALESCE(%s, owner_name), "
+            "contractor_id = %s, "
+            "contractor_name = %s, "
+            "contractor_license = %s, "
+            "project_description = COALESCE(%s, project_description), "
+            "estimated_value = COALESCE(%s, estimated_value), "
+            "project_name = COALESCE(%s, project_name), "
+            "custom_data = COALESCE(%s::jsonb, custom_data), "
+            "planning_data = COALESCE(%s::jsonb, planning_data), "
+            "reviewed_by = %s, "
+            "updated_at = now(){} "
+            "WHERE id = %s"
+        ).format(exp_clause),
+        (
+            next_fee,
+            body.payment_status,
+            body.review_notes.strip() if body.review_notes is not None else None,
+            body.assigned_to.strip() if body.assigned_to is not None else None,
+            body.applicant_name.strip() if body.applicant_name is not None else None,
+            body.applicant_email.strip() if body.applicant_email is not None else None,
+            body.applicant_email is not None and body.applicant_email.strip() != (cur.get("applicant_email") or ""),
+            user["username"],
+            body.applicant_phone.strip() if body.applicant_phone is not None else None,
+            body.property_address.strip() if body.property_address is not None else None,
+            body.building_name.strip() if body.building_name is not None else None,
+            body.suite_name.strip() if body.suite_name is not None else None,
+            body.parcel_id.strip() if body.parcel_id is not None else None,
+            body.owner_name.strip() if body.owner_name is not None else None,
+            next_cid,
+            next_cname,
+            next_clicense,
+            body.project_description.strip() if body.project_description is not None else None,
+            body.estimated_value.strip() if body.estimated_value is not None else None,
+            body.project_name.strip() if body.project_name is not None else None,
+            json.dumps(_clean_custom_data(body.custom_data)) if body.custom_data is not None else None,
+            json.dumps(_clean_planning_data(body.planning_data)) if body.planning_data is not None else None,
+            user["username"],
+            *exp_params,
+            permit_id,
+        ),
+    )
+    if body.applicant_email is not None and body.applicant_email.strip() != (cur.get("applicant_email") or ""):
+        link_counter_applications(conn, permit_id=permit_id)
+
+
+def _confirm_parcel(conn, permit_id: int, body: PermitPatchIn, cur: dict, user: dict) -> list[str]:
+    """Record whether the parcel was confirmed, and describe the change."""
+    changes: list[str] = []
+    if body.parcel_verified is not None and body.parcel_verified != cur["parcel_verified"]:
+        conn.execute(
+            "UPDATE permits SET parcel_verified_by = %s WHERE id = %s",
+            (user["username"] if body.parcel_verified else "", permit_id),
+        )
+        if body.parcel_verified:
+            from .documents import _file_permit_surveys
+            _file_permit_surveys(conn, _get_permit_or_404(conn, permit_id), user["username"])
+        changes.append("Parcel Confirmed" if body.parcel_verified else "Parcel Not Confirmed")
+    return changes
+
+
+def _describe_decision_changes(body: PermitPatchIn, cur: dict, changes: list[str], email_changes: list[str]) -> None:
+    """Status, money and assignment changes, for the activity log and the staff email."""
+    if body.status is not None and body.status != cur["status"]:
+        changes.append(f"Status -> {body.status}")
+        email_changes.append(f"Status: {cur['status']} -> {body.status}")
+    if body.payment_status is not None and body.payment_status != cur["payment_status"]:
+        changes.append(f"Payment -> {body.payment_status}")
+        email_changes.append(f"Payment Status: {cur['payment_status']} -> {body.payment_status}")
+    if body.fee_amount is not None and body.fee_amount.strip() != cur["fee_amount"]:
+        changes.append(f"Fee -> {body.fee_amount.strip()}")
+        email_changes.append(f"Fee Amount: {body.fee_amount.strip()}")
+    if body.assigned_to is not None and body.assigned_to.strip() != cur["assigned_to"]:
+        changes.append(f"Assigned -> {body.assigned_to.strip()}")
+        email_changes.append(f"Assigned To: {body.assigned_to.strip() or '(unassigned)'}")
+
+
+def _describe_detail_changes(body: PermitPatchIn, cur: dict, changes: list[str], email_changes: list[str]) -> None:
+    """Changes to the application's details."""
+    changed_detail_fields = [
+        fld for fld in (
+            "applicant_name", "applicant_email", "applicant_phone", "property_address",
+            "building_name", "suite_name", "parcel_id", "owner_name",
+            "contractor_name", "contractor_license", "project_description", "estimated_value",
+            "project_name",
+        )
+        if getattr(body, fld) is not None and getattr(body, fld).strip() != (cur.get(fld) or "")
+    ]
+    if changed_detail_fields:
+        changes.append("Application Details Updated")
+        email_changes.append("Updated Fields: " + ", ".join(f.replace("_", " ") for f in changed_detail_fields))
+    if body.custom_data is not None:
+        email_changes.append("Custom Application Fields updated")
+    if body.planning_data is not None:
+        email_changes.append("Planning & Zoning Data updated")
+    if body.expires_at is not None:
+        email_changes.append(f"Expiration Date: {body.expires_at.strip() or '(cleared)'}")
+    if body.assessment_final_date is not None and body.assessment_final_date.strip() != (cur["assessment_final_date"] or ""):
+        label = f"Assessment Final Date -> {body.assessment_final_date.strip() or '(cleared)'}"
+        changes.append(label)
+        email_changes.append(label)
+
+
+def _log_permit_activity(
+    conn, permit_id: int, body: PermitPatchIn, user: dict,
+    changes: list[str], notes_changed: bool,
+) -> None:
+    if changes or notes_changed:
+        conn.execute(
+            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+            "VALUES (%s, %s, %s, %s)",
+            (
+                permit_id,
+                ", ".join(changes) if changes else "Review Updated",
+                user["username"],
+                (body.review_notes or "").strip(),
+            ),
+        )
+
+
+def _send_permit_update_notices(
+    conn, request: Request, body: PermitPatchIn, cur: dict, user: dict, result: dict,
+    status_change, next_status: str, applicant_email: str, email_changes: list[str],
+) -> None:
+    """Tell the applicant and the staff what changed."""
+    status_changed = body.status is not None and body.status != cur["status"]
+    fee_changed = body.fee_amount is not None and body.fee_amount.strip() != cur["fee_amount"]
+    approved = bool(status_change) and next_status == "approved"
+    pay_ctx = _build_payment_context(conn, result) if fee_changed or approved else {"payable": False}
+    if status_change:
+        owed = f"{payment_request_text(result, pay_ctx)}{escrow_notice(result)}".strip() if approved else ""
+        notify_permit_status_change(status_change, request=request, payment_text=owed, conn=conn)
+    if fee_changed and not approved and pay_ctx["payable"] and applicant_email:
+        _send_permit_payment_request(applicant_email, result, pay_ctx, request=request, conn=conn)
+    if email_changes:
+        action_summary = f"Status: {body.status}" if status_changed else "Details Updated"
+        _notify_permit_staff(
+            "permits_updated",
+            result,
+            action_summary,
+            "\n".join(email_changes),
+            user["username"],
+            request=request,
+            conn=conn,
+        )
+
+
 @router.patch("/{permit_id}")
-def update_permit(  # noqa: C901, PLR0912, PLR0915
+def update_permit(
     permit_id: int,
     body: PermitPatchIn,
     request: Request,
@@ -876,88 +1063,7 @@ def update_permit(  # noqa: C901, PLR0912, PLR0915
         cur = _get_permit_or_404(conn, permit_id)
         applicant_email = _resolve_applicant_email(conn, cur)
         next_status = body.status if body.status is not None else cur["status"]
-        next_cid, next_cname, next_clicense = _next_contractor_link(conn, body, cur)
-        exp_clause = sql.SQL("")
-        exp_params: tuple = ()
-        if body.expires_at is not None:
-            exp_val = body.expires_at.strip()
-            if exp_val == "":
-                exp_clause = sql.SQL(", expires_at = NULL")
-            else:
-                try:
-                    date.fromisoformat(exp_val)
-                except ValueError:
-                    raise HTTPException(status_code=400, detail="Expiration date must be YYYY-MM-DD") from None
-                exp_clause = sql.SQL(", expires_at = %s")
-                exp_params = (exp_val,)
-        if body.assessment_final_date is not None:
-            final_date = parse_optional_date(body.assessment_final_date, "Assessment final date must be YYYY-MM-DD")
-            conn.execute("UPDATE permits SET assessment_final_date = %s WHERE id = %s", (final_date, permit_id))
-        # Before the update below, so that a payment status sent with the new fee wins over the recomputed one.
-        next_fee = body.fee_amount.strip() if body.fee_amount is not None else None
-        if (
-            next_fee is not None and next_fee != cur["fee_amount"]
-            and _override_assessed_fee(conn, permit_id, cur["status"], next_fee, user["username"])
-        ):
-            next_fee = None  # the ledger has set the formatted total
-        conn.execute(
-            sql.SQL(
-                "UPDATE permits SET "
-                "fee_amount = COALESCE(%s, fee_amount), "
-                "payment_status = COALESCE(%s, payment_status), "
-                "review_notes = COALESCE(%s, review_notes), "
-                "assigned_to = COALESCE(%s, assigned_to), "
-                "applicant_name = COALESCE(%s, applicant_name), "
-                "applicant_email = COALESCE(%s, applicant_email), "
-                "applicant_email_set_by = CASE WHEN %s THEN %s ELSE applicant_email_set_by END, "
-                "applicant_phone = COALESCE(%s, applicant_phone), "
-                "property_address = COALESCE(%s, property_address), "
-                "building_name = COALESCE(%s, building_name), "
-                "suite_name = COALESCE(%s, suite_name), "
-                "parcel_id = COALESCE(%s, parcel_id), "
-                "owner_name = COALESCE(%s, owner_name), "
-                "contractor_id = %s, "
-                "contractor_name = %s, "
-                "contractor_license = %s, "
-                "project_description = COALESCE(%s, project_description), "
-                "estimated_value = COALESCE(%s, estimated_value), "
-                "project_name = COALESCE(%s, project_name), "
-                "custom_data = COALESCE(%s::jsonb, custom_data), "
-                "planning_data = COALESCE(%s::jsonb, planning_data), "
-                "reviewed_by = %s, "
-                "updated_at = now(){} "
-                "WHERE id = %s"
-            ).format(exp_clause),
-            (
-                next_fee,
-                body.payment_status,
-                body.review_notes.strip() if body.review_notes is not None else None,
-                body.assigned_to.strip() if body.assigned_to is not None else None,
-                body.applicant_name.strip() if body.applicant_name is not None else None,
-                body.applicant_email.strip() if body.applicant_email is not None else None,
-                body.applicant_email is not None and body.applicant_email.strip() != (cur.get("applicant_email") or ""),
-                user["username"],
-                body.applicant_phone.strip() if body.applicant_phone is not None else None,
-                body.property_address.strip() if body.property_address is not None else None,
-                body.building_name.strip() if body.building_name is not None else None,
-                body.suite_name.strip() if body.suite_name is not None else None,
-                body.parcel_id.strip() if body.parcel_id is not None else None,
-                body.owner_name.strip() if body.owner_name is not None else None,
-                next_cid,
-                next_cname,
-                next_clicense,
-                body.project_description.strip() if body.project_description is not None else None,
-                body.estimated_value.strip() if body.estimated_value is not None else None,
-                body.project_name.strip() if body.project_name is not None else None,
-                json.dumps(_clean_custom_data(body.custom_data)) if body.custom_data is not None else None,
-                json.dumps(_clean_planning_data(body.planning_data)) if body.planning_data is not None else None,
-                user["username"],
-                *exp_params,
-                permit_id,
-            ),
-        )
-        if body.applicant_email is not None and body.applicant_email.strip() != (cur.get("applicant_email") or ""):
-            link_counter_applications(conn, permit_id=permit_id)
+        _save_permit_fields(conn, permit_id, body, cur, user)
         status_change = None
         if next_status != cur["status"]:
             status_change = apply_permit_status_change(
@@ -971,51 +1077,10 @@ def update_permit(  # noqa: C901, PLR0912, PLR0915
                 set_expiration=body.expires_at is None,
                 log_activity=False,
             )
-        changes = []
-        email_changes = []
-        if body.parcel_verified is not None and body.parcel_verified != cur["parcel_verified"]:
-            conn.execute(
-                "UPDATE permits SET parcel_verified_by = %s WHERE id = %s",
-                (user["username"] if body.parcel_verified else "", permit_id),
-            )
-            if body.parcel_verified:
-                from .documents import _file_permit_surveys
-                _file_permit_surveys(conn, _get_permit_or_404(conn, permit_id), user["username"])
-            changes.append("Parcel Confirmed" if body.parcel_verified else "Parcel Not Confirmed")
-        if body.status is not None and body.status != cur["status"]:
-            changes.append(f"Status -> {body.status}")
-            email_changes.append(f"Status: {cur['status']} -> {body.status}")
-        if body.payment_status is not None and body.payment_status != cur["payment_status"]:
-            changes.append(f"Payment -> {body.payment_status}")
-            email_changes.append(f"Payment Status: {cur['payment_status']} -> {body.payment_status}")
-        if body.fee_amount is not None and body.fee_amount.strip() != cur["fee_amount"]:
-            changes.append(f"Fee -> {body.fee_amount.strip()}")
-            email_changes.append(f"Fee Amount: {body.fee_amount.strip()}")
-        if body.assigned_to is not None and body.assigned_to.strip() != cur["assigned_to"]:
-            changes.append(f"Assigned -> {body.assigned_to.strip()}")
-            email_changes.append(f"Assigned To: {body.assigned_to.strip() or '(unassigned)'}")
-        changed_detail_fields = [
-            fld for fld in (
-                "applicant_name", "applicant_email", "applicant_phone", "property_address",
-                "building_name", "suite_name", "parcel_id", "owner_name",
-                "contractor_name", "contractor_license", "project_description", "estimated_value",
-                "project_name",
-            )
-            if getattr(body, fld) is not None and getattr(body, fld).strip() != (cur.get(fld) or "")
-        ]
-        if changed_detail_fields:
-            changes.append("Application Details Updated")
-            email_changes.append("Updated Fields: " + ", ".join(f.replace("_", " ") for f in changed_detail_fields))
-        if body.custom_data is not None:
-            email_changes.append("Custom Application Fields updated")
-        if body.planning_data is not None:
-            email_changes.append("Planning & Zoning Data updated")
-        if body.expires_at is not None:
-            email_changes.append(f"Expiration Date: {body.expires_at.strip() or '(cleared)'}")
-        if body.assessment_final_date is not None and body.assessment_final_date.strip() != (cur["assessment_final_date"] or ""):
-            label = f"Assessment Final Date -> {body.assessment_final_date.strip() or '(cleared)'}"
-            changes.append(label)
-            email_changes.append(label)
+        changes = _confirm_parcel(conn, permit_id, body, cur, user)
+        email_changes: list[str] = []
+        _describe_decision_changes(body, cur, changes, email_changes)
+        _describe_detail_changes(body, cur, changes, email_changes)
         notes_changed = body.review_notes is not None and body.review_notes.strip() != cur["review_notes"]
         if notes_changed:
             email_changes.append("Review Notes updated")
@@ -1027,46 +1092,17 @@ def update_permit(  # noqa: C901, PLR0912, PLR0915
         if body.payment_status == "paid" and _maybe_auto_issue_permit(conn, permit_id, user["username"]):
             changes.append("Auto-Issued on Payment")
             email_changes.append("Status: Auto-Issued upon payment confirmation")
-        if changes or notes_changed:
-            conn.execute(
-                "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-                "VALUES (%s, %s, %s, %s)",
-                (
-                    permit_id,
-                    ", ".join(changes) if changes else "Review Updated",
-                    user["username"],
-                    (body.review_notes or "").strip(),
-                ),
+        _log_permit_activity(conn, permit_id, body, user, changes, notes_changed)
+        if (changes or notes_changed) and not status_change:  # a status change writes its own audit entry
+            record_audit(
+                user["username"], "permit.updated", "permits", cur["permit_number"],
+                f"{cur['permit_number']}: {', '.join(changes) or 'Review notes updated'}", conn=conn,
             )
-            if not status_change:  # a status change writes its own audit entry
-                record_audit(
-                    user["username"], "permit.updated", "permits", cur["permit_number"],
-                    f"{cur['permit_number']}: {', '.join(changes) or 'Review notes updated'}", conn=conn,
-                )
-        status_changed = body.status is not None and body.status != cur["status"]
-        fee_changed = body.fee_amount is not None and body.fee_amount.strip() != cur["fee_amount"]
         result = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
-        approved = bool(status_change) and next_status == "approved"
-        pay_ctx = _build_payment_context(conn, result) if fee_changed or approved else {"payable": False}
-        if status_change:
-            owed = f"{payment_request_text(result, pay_ctx)}{escrow_notice(result)}".strip() if approved else ""
-            notify_permit_status_change(status_change, request=request, payment_text=owed, conn=conn)
-        if fee_changed and not approved and pay_ctx["payable"] and applicant_email:
-            _send_permit_payment_request(applicant_email, result, pay_ctx, request=request, conn=conn)
-        if email_changes:
-            action_summary = f"Status: {body.status}" if status_changed else "Details Updated"
-            _notify_permit_staff(
-                "permits_updated",
-                result,
-                action_summary,
-                "\n".join(email_changes),
-                user["username"],
-                request=request,
-                conn=conn,
-            )
+        _send_permit_update_notices(
+            conn, request, body, cur, user, result, status_change, next_status, applicant_email, email_changes
+        )
     return result
-
-
 
 
 @router.delete("/{permit_id}")
@@ -1617,5 +1653,3 @@ def delete_permit_use(use_id: int, user: dict = Depends(require_permission("perm
             raise HTTPException(status_code=404, detail="Permit use not found")
         record_audit(user["username"], "permits.use_deleted", "permit_uses", use_id, f"Deleted permit use '{row[1]}'", conn=conn)
     return {"deleted": True, "id": use_id}
-
-

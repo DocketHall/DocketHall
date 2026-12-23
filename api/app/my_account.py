@@ -153,207 +153,228 @@ def request_my_email_verification(request: Request, user: dict = Depends(require
     return {"ok": True, "already_verified": False, "message": f"Verification link sent to {cur_email}."}
 
 
-@router.get("/summary")
-def get_my_account_summary(user: dict = Depends(require_authenticated)):
-    enabled = set(get_enabled_module_ids())
-    uid = user["id"]
-    can_match_email = bool(user.get("email_verified"))
-    raw_user_email = (user.get("email") or "").strip()
-    email = raw_user_email if can_match_email else ""
+def _account_permits(conn, uid: int) -> list[dict]:
+    """The person's own permit applications."""
+    p_rows = conn.execute(
+        "SELECT id, permit_number, permit_type_name, permit_use_name, property_address, "
+        "status, fee_amount, payment_status, created_at, updated_at "
+        "FROM permits WHERE applicant_user_id = %s ORDER BY created_at DESC, id DESC LIMIT 50",
+        (uid,),
+    ).fetchall()
+    return [
+        {
+            "id": r[0],
+            "permit_number": r[1],
+            "permit_type_name": r[2],
+            "permit_use_name": r[3],
+            "property_address": r[4],
+            "status": r[5],
+            "fee_amount": r[6] or "",
+            "payment_status": r[7] or "unpaid",
+            "created_at": r[8].isoformat() if r[8] else None,
+            "updated_at": r[9].isoformat() if r[9] else None,
+        }
+        for r in p_rows
+    ]
 
-    permits: list[dict] = []
-    inspections: list[dict] = []
-    complaints: list[dict] = []
-    reservations: list[dict] = []
-    records_requests: list[dict] = []
-    form_submissions: list[dict] = []
-    subscriptions: list[dict] = []
-    bills: list[dict] = []
-    stripe_enabled = False
-    external_payment_url = ""
 
-    with pool.connection() as conn:
-        stripe_row = conn.execute(
-            "SELECT enabled, api_key FROM core_integrations WHERE provider = 'stripe'"
-        ).fetchone()
-        stripe_enabled = bool(stripe_row and stripe_row[0] and decrypt_secret(stripe_row[1] or "").strip())
-        external_payment_url = _get_external_payment_url(conn)
+def _account_inspections(conn, uid: int) -> list[dict]:
+    """Inspections on the person's own permits."""
+    i_rows = conn.execute(
+        "SELECT i.id, i.permit_id, p.permit_number, p.property_address, i.inspection_type, "
+        "i.scheduled_date, i.requested_window, i.result, i.inspector "
+        "FROM permit_inspections i JOIN permits p ON p.id = i.permit_id "
+        "WHERE p.applicant_user_id = %s "
+        "ORDER BY (i.scheduled_date = ''), i.scheduled_date DESC, i.id DESC LIMIT 25",
+        (uid,),
+    ).fetchall()
+    return [
+        {
+            "id": r[0],
+            "permit_id": r[1],
+            "permit_number": r[2],
+            "property_address": r[3] or "",
+            "inspection_type": r[4],
+            "scheduled_date": r[5] or "",
+            "scheduled_time": r[6] or "",
+            "status": r[7] or "scheduled",
+            "inspector_name": r[8] or "",
+        }
+        for r in i_rows
+    ]
 
-        if "permits" in enabled:
-            p_rows = conn.execute(
-                "SELECT id, permit_number, permit_type_name, permit_use_name, property_address, "
-                "status, fee_amount, payment_status, created_at, updated_at "
-                "FROM permits WHERE applicant_user_id = %s ORDER BY created_at DESC, id DESC LIMIT 50",
-                (uid,),
-            ).fetchall()
-            permits = [
-                {
-                    "id": r[0],
-                    "permit_number": r[1],
-                    "permit_type_name": r[2],
-                    "permit_use_name": r[3],
-                    "property_address": r[4],
-                    "status": r[5],
-                    "fee_amount": r[6] or "",
-                    "payment_status": r[7] or "unpaid",
-                    "created_at": r[8].isoformat() if r[8] else None,
-                    "updated_at": r[9].isoformat() if r[9] else None,
-                }
-                for r in p_rows
-            ]
 
-            i_rows = conn.execute(
-                "SELECT i.id, i.permit_id, p.permit_number, p.property_address, i.inspection_type, "
-                "i.scheduled_date, i.requested_window, i.result, i.inspector "
-                "FROM permit_inspections i JOIN permits p ON p.id = i.permit_id "
-                "WHERE p.applicant_user_id = %s "
-                "ORDER BY (i.scheduled_date = ''), i.scheduled_date DESC, i.id DESC LIMIT 25",
-                (uid,),
-            ).fetchall()
-            inspections = [
-                {
-                    "id": r[0],
-                    "permit_id": r[1],
-                    "permit_number": r[2],
-                    "property_address": r[3] or "",
-                    "inspection_type": r[4],
-                    "scheduled_date": r[5] or "",
-                    "scheduled_time": r[6] or "",
-                    "status": r[7] or "scheduled",
-                    "inspector_name": r[8] or "",
-                }
-                for r in i_rows
-            ]
+def _account_complaints(conn, uid: int) -> list[dict]:
+    """Complaints the person filed while signed in."""
+    c_rows = conn.execute(
+        "SELECT id, complaint_number, ordinance_section, subject_property_address, status, created_at, updated_at "
+        "FROM complaints WHERE complainant_user_id = %s ORDER BY id DESC LIMIT 50",
+        (uid,),
+    ).fetchall()
+    return [
+        {
+            "id": r[0],
+            "complaint_number": r[1],
+            "category": r[2] or "",
+            "property_address": r[3] or "",
+            "status": r[4],
+            "created_at": r[5].isoformat() if r[5] else None,
+            "updated_at": r[6].isoformat() if r[6] else None,
+        }
+        for r in c_rows
+    ]
 
-        if "complaints" in enabled:
-            c_rows = conn.execute(
-                "SELECT id, complaint_number, ordinance_section, subject_property_address, status, created_at, updated_at "
-                "FROM complaints WHERE complainant_user_id = %s ORDER BY id DESC LIMIT 50",
-                (uid,),
-            ).fetchall()
-            complaints = [
-                {
-                    "id": r[0],
-                    "complaint_number": r[1],
-                    "category": r[2] or "",
-                    "property_address": r[3] or "",
-                    "status": r[4],
-                    "created_at": r[5].isoformat() if r[5] else None,
-                    "updated_at": r[6].isoformat() if r[6] else None,
-                }
-                for r in c_rows
-            ]
 
-        if email:
-            if is_feature_enabled("reservations", "reservations"):
-                r_rows = conn.execute(
-                    "SELECT id, reservation_number, facility_name, event_date, rental_mode, "
-                    "start_time, end_time, event_title, fee_amount, payment_status, status, created_at "
-                    "FROM facility_reservations WHERE LOWER(requester_email) = LOWER(%s) "
-                    "ORDER BY event_date DESC, id DESC LIMIT 50",
-                    (email,),
-                ).fetchall()
-                reservations = [
-                    {
-                        "id": r[0],
-                        "reservation_number": r[1],
-                        "facility_name": r[2],
-                        "event_date": r[3].isoformat() if hasattr(r[3], "isoformat") else str(r[3]),
-                        "rental_mode": r[4] or "full_day",
-                        "start_time": r[5] or "",
-                        "end_time": r[6] or "",
-                        "event_title": r[7] or "",
-                        "fee_amount": r[8] or "",
-                        "payment_status": r[9] or "unpaid",
-                        "status": r[10],
-                        "created_at": r[11].isoformat() if r[11] else None,
-                    }
-                    for r in r_rows
-                ]
+def _account_reservations(conn, email: str) -> list[dict]:
+    """Facility reservations requested with this address."""
+    r_rows = conn.execute(
+        "SELECT id, reservation_number, facility_name, event_date, rental_mode, "
+        "start_time, end_time, event_title, fee_amount, payment_status, status, created_at "
+        "FROM facility_reservations WHERE LOWER(requester_email) = LOWER(%s) "
+        "ORDER BY event_date DESC, id DESC LIMIT 50",
+        (email,),
+    ).fetchall()
+    return [
+        {
+            "id": r[0],
+            "reservation_number": r[1],
+            "facility_name": r[2],
+            "event_date": r[3].isoformat() if hasattr(r[3], "isoformat") else str(r[3]),
+            "rental_mode": r[4] or "full_day",
+            "start_time": r[5] or "",
+            "end_time": r[6] or "",
+            "event_title": r[7] or "",
+            "fee_amount": r[8] or "",
+            "payment_status": r[9] or "unpaid",
+            "status": r[10],
+            "created_at": r[11].isoformat() if r[11] else None,
+        }
+        for r in r_rows
+    ]
 
-            if "records" in enabled and is_feature_enabled("records", "foia_requests"):
-                rr_rows = conn.execute(
-                    "SELECT id, request_number, subject, department, status, due_date, "
-                    "fee_estimate, fulfillment_filename, created_at, updated_at "
-                    "FROM public_records_requests WHERE LOWER(requester_email) = LOWER(%s) "
-                    "ORDER BY id DESC LIMIT 50",
-                    (email,),
-                ).fetchall()
-                records_requests = [
-                    {
-                        "id": r[0],
-                        "request_number": r[1],
-                        "subject": r[2],
-                        "department": r[3],
-                        "status": r[4],
-                        "due_date": r[5] or "",
-                        "fee_estimate": r[6] or "",
-                        "fulfillment_filename": r[7] or "",
-                        "created_at": r[8].isoformat() if r[8] else None,
-                        "updated_at": r[9].isoformat() if r[9] else None,
-                    }
-                    for r in rr_rows
-                ]
 
-            if "communications" in enabled:
-                f_rows = conn.execute(
-                    "SELECT s.id, s.form_id, f.title, f.form_kind, s.status, s.created_at "
-                    "FROM city_form_submissions s JOIN city_forms f ON f.id = s.form_id "
-                    "WHERE LOWER(s.submitter_email) = LOWER(%s) ORDER BY s.id DESC LIMIT 50",
-                    (email,),
-                ).fetchall()
-                form_submissions = [
-                    {
-                        "id": r[0],
-                        "form_id": r[1],
-                        "form_title": r[2],
-                        "form_kind": r[3],
-                        "status": r[4],
-                        "created_at": r[5].isoformat() if r[5] else None,
-                    }
-                    for r in f_rows
-                ]
+def _account_records_requests(conn, email: str) -> list[dict]:
+    """Records requests made with this address."""
+    rr_rows = conn.execute(
+        "SELECT id, request_number, subject, department, status, due_date, "
+        "fee_estimate, fulfillment_filename, created_at, updated_at "
+        "FROM public_records_requests WHERE LOWER(requester_email) = LOWER(%s) "
+        "ORDER BY id DESC LIMIT 50",
+        (email,),
+    ).fetchall()
+    return [
+        {
+            "id": r[0],
+            "request_number": r[1],
+            "subject": r[2],
+            "department": r[3],
+            "status": r[4],
+            "due_date": r[5] or "",
+            "fee_estimate": r[6] or "",
+            "fulfillment_filename": r[7] or "",
+            "created_at": r[8].isoformat() if r[8] else None,
+            "updated_at": r[9].isoformat() if r[9] else None,
+        }
+        for r in rr_rows
+    ]
 
-            sub_rows = conn.execute(
-                "SELECT topic, created_at FROM public_subscriptions "
-                "WHERE LOWER(email) = LOWER(%s) AND is_active = TRUE ORDER BY topic",
-                (email,),
-            ).fetchall()
-            subscriptions = [
-                {"topic": r[0], "created_at": r[1].isoformat() if r[1] else None}
-                for r in sub_rows
-            ]
 
-            allowed_bill_types = [
-                bt
-                for bt, mod in (("utility", "utilities"), ("citation", "citations"), ("license", "licensing"))
-                if mod in enabled
-            ] + ["misc"]
-            b_rows = conn.execute(
-                "SELECT id, reference_number, bill_type, account_number, service_address, "
-                "description, amount_due, due_date, payment_status, created_at, amount_paid "
-                "FROM municipal_bills WHERE LOWER(payer_email) = LOWER(%s) AND bill_type = ANY(%s) "
-                "ORDER BY (payment_status IN ('unpaid', 'partial')) DESC, id DESC LIMIT 50",
-                (email, allowed_bill_types),
-            ).fetchall()
-            bills = [
-                {
-                    "id": r[0],
-                    "reference_number": r[1],
-                    "bill_type": r[2],
-                    "account_number": r[3] or "",
-                    "service_address": r[4] or "",
-                    "description": r[5] or "",
-                    "amount_due": r[6] or "",
-                    "due_date": r[7] or "",
-                    "payment_status": r[8] or "unpaid",
-                    "created_at": r[9].isoformat() if r[9] else None,
-                    "amount_paid": r[10] or "",
-                    "balance_due": _balance_due(r[6], r[10]) if r[8] in ("unpaid", "partial") else "",
-                }
-                for r in b_rows
-            ]
+def _account_form_submissions(conn, email: str) -> list[dict]:
+    """Forms submitted with this address."""
+    f_rows = conn.execute(
+        "SELECT s.id, s.form_id, f.title, f.form_kind, s.status, s.created_at "
+        "FROM city_form_submissions s JOIN city_forms f ON f.id = s.form_id "
+        "WHERE LOWER(s.submitter_email) = LOWER(%s) ORDER BY s.id DESC LIMIT 50",
+        (email,),
+    ).fetchall()
+    return [
+        {
+            "id": r[0],
+            "form_id": r[1],
+            "form_title": r[2],
+            "form_kind": r[3],
+            "status": r[4],
+            "created_at": r[5].isoformat() if r[5] else None,
+        }
+        for r in f_rows
+    ]
 
+
+def _account_subscriptions(conn, email: str) -> list[dict]:
+    """Active email subscriptions."""
+    sub_rows = conn.execute(
+        "SELECT topic, created_at FROM public_subscriptions "
+        "WHERE LOWER(email) = LOWER(%s) AND is_active = TRUE ORDER BY topic",
+        (email,),
+    ).fetchall()
+    return [
+        {"topic": r[0], "created_at": r[1].isoformat() if r[1] else None}
+        for r in sub_rows
+    ]
+
+
+def _account_bills(conn, email: str, enabled: set[str]) -> list[dict]:
+    """Bills for this address, from the modules that are on."""
+    allowed_bill_types = [
+        bt
+        for bt, mod in (("utility", "utilities"), ("citation", "citations"), ("license", "licensing"))
+        if mod in enabled
+    ] + ["misc"]
+    b_rows = conn.execute(
+        "SELECT id, reference_number, bill_type, account_number, service_address, "
+        "description, amount_due, due_date, payment_status, created_at, amount_paid "
+        "FROM municipal_bills WHERE LOWER(payer_email) = LOWER(%s) AND bill_type = ANY(%s) "
+        "ORDER BY (payment_status IN ('unpaid', 'partial')) DESC, id DESC LIMIT 50",
+        (email, allowed_bill_types),
+    ).fetchall()
+    return [
+        {
+            "id": r[0],
+            "reference_number": r[1],
+            "bill_type": r[2],
+            "account_number": r[3] or "",
+            "service_address": r[4] or "",
+            "description": r[5] or "",
+            "amount_due": r[6] or "",
+            "due_date": r[7] or "",
+            "payment_status": r[8] or "unpaid",
+            "created_at": r[9].isoformat() if r[9] else None,
+            "amount_paid": r[10] or "",
+            "balance_due": _balance_due(r[6], r[10]) if r[8] in ("unpaid", "partial") else "",
+        }
+        for r in b_rows
+    ]
+
+
+def _account_lists(conn, uid: int, email: str, enabled: set[str]) -> dict[str, list[dict]]:
+    """Every list on the page. Those matched by address stay empty until the address is verified."""
+    names = (
+        "permits", "inspections", "complaints", "reservations",
+        "records_requests", "form_submissions", "subscriptions", "bills",
+    )
+    lists: dict[str, list[dict]] = {name: [] for name in names}
+    if "permits" in enabled:
+        lists["permits"] = _account_permits(conn, uid)
+        lists["inspections"] = _account_inspections(conn, uid)
+    if "complaints" in enabled:
+        lists["complaints"] = _account_complaints(conn, uid)
+    if not email:
+        return lists
+    if is_feature_enabled("reservations", "reservations"):
+        lists["reservations"] = _account_reservations(conn, email)
+    if "records" in enabled and is_feature_enabled("records", "foia_requests"):
+        lists["records_requests"] = _account_records_requests(conn, email)
+    if "communications" in enabled:
+        lists["form_submissions"] = _account_form_submissions(conn, email)
+    lists["subscriptions"] = _account_subscriptions(conn, email)
+    lists["bills"] = _account_bills(conn, email, enabled)
+    return lists
+
+
+def _account_counts(lists: dict[str, list[dict]]) -> dict[str, int]:
+    """The totals shown above the lists."""
+    permits, inspections, complaints = lists["permits"], lists["inspections"], lists["complaints"]
+    reservations, bills = lists["reservations"], lists["bills"]
     today_str = city_today().isoformat()
     open_permits = sum(1 for p in permits if p["status"] not in ("closed", "denied", "withdrawn", "expired"))
     unpaid_permits = [
@@ -374,6 +395,36 @@ def get_my_account_summary(user: dict = Depends(require_authenticated)):
         1 for i in inspections
         if i["status"] in ("scheduled", "pending") and (not i["scheduled_date"] or i["scheduled_date"] >= today_str)
     )
+    return {
+        "open_permits": open_permits,
+        "total_permits": len(permits),
+        "unpaid_items": len(unpaid_permits) + len(unpaid_reservations) + len(unpaid_bills),
+        "upcoming_inspections": upcoming_inspections,
+        "open_complaints": open_complaints,
+        "total_complaints": len(complaints),
+        "reservations": len(reservations),
+        "records_requests": len(lists["records_requests"]),
+        "form_submissions": len(lists["form_submissions"]),
+        "subscriptions": len(lists["subscriptions"]),
+        "bills": len(bills),
+    }
+
+
+@router.get("/summary")
+def get_my_account_summary(user: dict = Depends(require_authenticated)):
+    enabled = set(get_enabled_module_ids())
+    uid = user["id"]
+    can_match_email = bool(user.get("email_verified"))
+    raw_user_email = (user.get("email") or "").strip()
+    email = raw_user_email if can_match_email else ""
+
+    with pool.connection() as conn:
+        stripe_row = conn.execute(
+            "SELECT enabled, api_key FROM core_integrations WHERE provider = 'stripe'"
+        ).fetchone()
+        stripe_enabled = bool(stripe_row and stripe_row[0] and decrypt_secret(stripe_row[1] or "").strip())
+        external_payment_url = _get_external_payment_url(conn)
+        lists = _account_lists(conn, uid, email, enabled)
 
     return {
         "user": {
@@ -388,27 +439,8 @@ def get_my_account_summary(user: dict = Depends(require_authenticated)):
         "enabled_modules": sorted(enabled),
         "stripe_enabled": stripe_enabled,
         "external_payment_url": external_payment_url,
-        "counts": {
-            "open_permits": open_permits,
-            "total_permits": len(permits),
-            "unpaid_items": len(unpaid_permits) + len(unpaid_reservations) + len(unpaid_bills),
-            "upcoming_inspections": upcoming_inspections,
-            "open_complaints": open_complaints,
-            "total_complaints": len(complaints),
-            "reservations": len(reservations),
-            "records_requests": len(records_requests),
-            "form_submissions": len(form_submissions),
-            "subscriptions": len(subscriptions),
-            "bills": len(bills),
-        },
-        "permits": permits,
-        "inspections": inspections,
-        "complaints": complaints,
-        "reservations": reservations,
-        "records_requests": records_requests,
-        "form_submissions": form_submissions,
-        "subscriptions": subscriptions,
-        "bills": bills,
+        "counts": _account_counts(lists),
+        **lists,
     }
 
 

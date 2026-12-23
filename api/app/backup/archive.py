@@ -521,195 +521,265 @@ def _sanitize_export_row(tname: str, row: dict) -> dict:
     return row
 
 
-def _build_backup_zip(include_users: bool, exported_by: str) -> str:  # noqa: C901, PLR0912, PLR0915
+def _write_table_json(
+    zf: zipfile.ZipFile, conn, tname: str, cols: list[str], object_keys: list[str], code_section_ids: list[int]
+) -> tuple[int, str, list[dict]]:
+    """Stream one table into the archive. Returns (count, SHA-256, the rows kept for the readable copies).
+
+    Stored-file keys and code section ids found on the way are added to the two lists.
+    """
+    arc_table = f"data/{tname}.json"
+    hasher = hashlib.sha256()
+    rows: list[dict] = []
+    count = 0
+    key_cols = _OBJECT_KEY_COLUMNS.get(tname, ())
+    keep_human = tname in _HUMAN_EXPORT_TABLES
+    is_code_sections = tname == "code_sections"
+
+    with zf.open(arc_table, "w") as out_f:
+        out_f.write(b"[")
+        hasher.update(b"[")
+        first = True
+        for raw_row in _iter_table_rows(conn, tname, cols):
+            row = _sanitize_export_row(tname, raw_row)
+            encoded = json.dumps(row, indent=2).encode("utf-8")
+            chunk = (b"\n" if first else b",\n") + encoded
+            out_f.write(chunk)
+            hasher.update(chunk)
+            first = False
+            count += 1
+
+            if keep_human:
+                rows.append(row)
+            for kc in key_cols:
+                val = row.get(kc)
+                if val:
+                    object_keys.append(val)
+            if is_code_sections and row.get("id") is not None:
+                code_section_ids.append(row["id"])
+
+        tail = b"\n]" if not first else b"]"
+        out_f.write(tail)
+        hasher.update(tail)
+    return count, hasher.hexdigest(), rows
+
+
+def _write_tables(zf: zipfile.ZipFile, include_users: bool) -> dict:
+    """Write every table as JSON, and gather what the rest of the export needs from them."""
+    out: dict = {
+        "row_counts": {},
+        "table_checksums": {},
+        "human_tables": {t: [] for t in _HUMAN_EXPORT_TABLES},
+        "object_keys": [],
+        "code_section_ids": [],
+    }
+    with pool.connection() as conn, conn.transaction():
+        conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        user_names = {
+            str(r[0]): r[1] for r in conn.execute("SELECT id, username FROM users").fetchall()
+        }
+        for tname, cols, _, _ in _get_export_tables():
+            if tname == "users" and not include_users:
+                continue
+            count, checksum, rows = _write_table_json(
+                zf, conn, tname, cols, out["object_keys"], out["code_section_ids"]
+            )
+            if rows:
+                out["human_tables"][tname] = rows
+            out["row_counts"][tname] = count
+            out["table_checksums"][f"data/{tname}.json"] = checksum
+    out["user_names"] = user_names
+    return out
+
+
+def _write_agenda_pages(zf: zipfile.ZipFile, human_tables: dict[str, list[dict]]) -> list[dict]:
+    """A readable page per agenda. Returns the items that are not on an agenda."""
+    items_by_agenda: dict[int, list[dict]] = {}
+    backlog_items: list[dict] = []
+    for it in human_tables["agenda_items"]:
+        if it["agenda_id"] is None:
+            backlog_items.append(it)
+        else:
+            items_by_agenda.setdefault(it["agenda_id"], []).append(it)
+    for lst in items_by_agenda.values():
+        lst.sort(key=lambda x: (x["position"], x["id"]))
+
+    docs_by_item: dict[int, list[dict]] = {}
+    for d in human_tables["agenda_documents"]:
+        docs_by_item.setdefault(d["agenda_item_id"], []).append(d)
+    for lst in docs_by_item.values():
+        lst.sort(key=lambda x: (x["position"], x["id"]))
+
+    logs_by_agenda: dict[int, list[dict]] = {}
+    for lg in human_tables["agenda_status_log"]:
+        logs_by_agenda.setdefault(lg["agenda_id"], []).append(lg)
+
+    for ag in human_tables["agendas"]:
+        folder = f"{ag['meeting_date'] or 'undated'}_{ag['id']}_{_slug(ag['title'])}"
+        md = _render_agenda_md(
+            ag,
+            items_by_agenda.get(ag["id"], []),
+            docs_by_item,
+            logs_by_agenda.get(ag["id"], []),
+        )
+        zf.writestr(f"human/agendas/{folder}/agenda.md", md)
+    return backlog_items
+
+
+def _write_readable_tables(zf: zipfile.ZipFile, human_tables: dict[str, list[dict]], backlog_items: list[dict]) -> None:
+    """The to-do and council submission spreadsheets, and the settings as JSON."""
+    zf.writestr(
+        "human/todos_and_backlog.csv",
+        _csv_bytes(
+            [
+                "id", "title", "todo_status", "target_body", "target_date",
+                "assigned_to", "recurrence", "recurrence_month", "section",
+                "description", "created_at", "completed_at",
+            ],
+            [
+                [
+                    it["id"], it["title"], it["todo_status"], it["target_body"],
+                    it["target_date"] or "", it["assigned_to"], it["recurrence"],
+                    it["recurrence_month"] or "", it["section"], it["description"],
+                    it["created_at"] or "", it["completed_at"] or "",
+                ]
+                for it in backlog_items
+            ],
+        ),
+    )
+    zf.writestr(
+        "human/council_submissions.csv",
+        _csv_bytes(
+            [
+                "id", "submitted_username", "title", "status", "target_agenda_id",
+                "target_date", "target_note", "accepted_agenda_id",
+                "reviewed_username", "review_note", "created_at", "reviewed_at",
+            ],
+            [
+                [
+                    s["id"], s["submitted_username"], s["title"], s["status"],
+                    s["target_agenda_id"] or "", s["target_date"] or "",
+                    s["target_note"], s["accepted_agenda_id"] or "",
+                    s["reviewed_username"], s["review_note"],
+                    s["created_at"] or "", s["reviewed_at"] or "",
+                ]
+                for s in human_tables["council_submissions"]
+            ],
+        ),
+    )
+    zf.writestr("human/preferences.json", json.dumps(human_tables["agenda_preferences"], indent=2))
+    zf.writestr("human/templates.json", json.dumps(human_tables["agenda_templates"], indent=2))
+
+
+def _add_code_image_keys(storage_client, bucket: str, code_section_ids: list[int], object_keys: list[str]) -> None:
+    """Pictures in the city code are found by their folder, not by a column."""
+    for sid in code_section_ids:
+        try:
+            for obj in storage_client.list_objects(bucket, prefix=tenant_object_key(f"codification/images/{sid}/"), recursive=True):
+                k = getattr(obj, "object_name", "")
+                if k:
+                    object_keys.append(k)
+        except Exception:
+            logger.debug("Failed listing codification images for backup section %s", sid, exc_info=True)
+
+
+def _export_key_problem(key: str, current_slug: str) -> str | None:
+    """Why this stored-file key must not be exported, or None. Keeps one city's files out of another's archive."""
+    clean_key = (key or "").strip().lstrip("/")
+    if (
+        not clean_key
+        or "\\" in clean_key
+        or "//" in clean_key
+        or any(ord(c) < 32 or ord(c) == 127 for c in clean_key)
+        or ".." in clean_key.split("/")
+    ):
+        return f"Skipped invalid object key {key}"
+    if current_slug == "default":
+        if clean_key.startswith("tenants/"):
+            return f"Skipped cross-tenant object key {key}"
+    elif not clean_key.startswith(f"tenants/{current_slug}/"):
+        return f"Skipped cross-tenant object key {key}"
+    return None
+
+
+def _write_stored_files(
+    zf: zipfile.ZipFile, object_keys: list[str], code_section_ids: list[int]
+) -> tuple[dict[str, str], list[str]]:
+    """Copy the stored files in. Returns their SHA-256 sums and what could not be included."""
+    file_checksums: dict[str, str] = {}
+    warnings: list[str] = []
+    seen_keys: set[str] = set()
+    current_slug = get_current_tenant_slug()
+    storage_client = _storage()
+    bucket = _bucket()
+    _add_code_image_keys(storage_client, bucket, code_section_ids, object_keys)
+    for key in object_keys:
+        if key in seen_keys:
+            continue
+        problem = _export_key_problem(key, current_slug)
+        if problem:
+            warnings.append(problem)
+            continue
+        seen_keys.add(key)
+        try:
+            from ..storage import read_object_limited
+
+            obj = storage_client.get_object(bucket, key)
+            try:
+                raw = read_object_limited(obj, 100 * 1024 * 1024)
+            finally:
+                obj.close()
+                obj.release_conn()
+            arc_path = f"files/{key}"
+            ext = os.path.splitext(key)[1].lower()
+            compress = (
+                zipfile.ZIP_STORED
+                if ext in {".pdf", ".jpg", ".jpeg", ".png", ".webp", ".gif", ".zip", ".gz"}
+                else zipfile.ZIP_DEFLATED
+            )
+            zf.writestr(arc_path, raw, compress_type=compress)
+            file_checksums[arc_path] = hashlib.sha256(raw).hexdigest()
+        except Exception as exc:
+            warnings.append(f"Missing storage object {key}: {exc}")
+    return file_checksums, warnings
+
+
+def _write_readme(zf: zipfile.ZipFile, include_users: bool) -> None:
+    cred_notice = (
+        "\nSECURITY WARNING: This archive includes user password hashes (data/users.json).\n"
+        "Store it encrypted at rest and never share it over unencrypted channels.\n"
+        if include_users
+        else ""
+    )
+    zf.writestr(
+        "README.txt",
+        "DocketHall Full Archive\n"
+        "======================\n\n"
+        "- human/         Human-readable agendas (Markdown), todos/backlog (CSV),\n"
+        "                 council submissions (CSV), preferences, and templates.\n"
+        "- data/          Machine-reconstructible JSON table exports.\n"
+        "- files/         Uploaded document attachments and logo from object storage.\n"
+        "- manifest.json  Archive metadata and SHA-256 file checksums.\n"
+        + cred_notice
+        + "\nTo restore onto a fresh DocketHall instance:\n"
+        "Sign in as admin -> Manage Users -> Backup & Restore -> upload this .zip.\n",
+    )
+
+
+def _build_backup_zip(include_users: bool, exported_by: str) -> str:
     with tempfile.NamedTemporaryFile(delete=False, prefix=_SPOOL_PREFIX, suffix=".zip", dir=_spool_dir()) as tmp:
         tmp_path = tmp.name
-
-    file_checksums: dict[str, str] = {}
-    table_checksums: dict[str, str] = {}
-    row_counts: dict[str, int] = {}
-    human_tables: dict[str, list[dict]] = {t: [] for t in _HUMAN_EXPORT_TABLES}
-    object_keys: list[str] = []
-    code_section_ids: list[int] = []
-    warnings: list[str] = []
 
     try:
         with zipfile.ZipFile(tmp_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
             # 1. Stream machine-reconstructible JSON tables (never export plaintext integration, webhook, or subscription secrets)
-            # One snapshot for every table, so a child row is never saved without its parent.
-            with pool.connection() as conn, conn.transaction():
-                conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
-                user_names = {
-                    str(r[0]): r[1] for r in conn.execute("SELECT id, username FROM users").fetchall()
-                }
-                for tname, cols, _, _ in _get_export_tables():
-                    if tname == "users" and not include_users:
-                        continue
-                    arc_table = f"data/{tname}.json"
-                    hasher = hashlib.sha256()
-                    count = 0
-                    key_cols = _OBJECT_KEY_COLUMNS.get(tname, ())
-                    keep_human = tname in _HUMAN_EXPORT_TABLES
-                    is_code_sections = tname == "code_sections"
-
-                    with zf.open(arc_table, "w") as out_f:
-                        out_f.write(b"[")
-                        hasher.update(b"[")
-                        first = True
-                        for raw_row in _iter_table_rows(conn, tname, cols):
-                            row = _sanitize_export_row(tname, raw_row)
-                            encoded = json.dumps(row, indent=2).encode("utf-8")
-                            chunk = (b"\n" if first else b",\n") + encoded
-                            out_f.write(chunk)
-                            hasher.update(chunk)
-                            first = False
-                            count += 1
-
-                            if keep_human:
-                                human_tables[tname].append(row)
-                            for kc in key_cols:
-                                val = row.get(kc)
-                                if val:
-                                    object_keys.append(val)
-                            if is_code_sections and row.get("id") is not None:
-                                code_section_ids.append(row["id"])
-
-                        tail = b"\n]" if not first else b"]"
-                        out_f.write(tail)
-                        hasher.update(tail)
-
-                    row_counts[tname] = count
-                    table_checksums[arc_table] = hasher.hexdigest()
-
+            tables = _write_tables(zf, include_users)
             # 2. Human-readable agendas & attachments index
-            items_by_agenda: dict[int, list[dict]] = {}
-            backlog_items: list[dict] = []
-            for it in human_tables["agenda_items"]:
-                if it["agenda_id"] is None:
-                    backlog_items.append(it)
-                else:
-                    items_by_agenda.setdefault(it["agenda_id"], []).append(it)
-            for lst in items_by_agenda.values():
-                lst.sort(key=lambda x: (x["position"], x["id"]))
-
-            docs_by_item: dict[int, list[dict]] = {}
-            for d in human_tables["agenda_documents"]:
-                docs_by_item.setdefault(d["agenda_item_id"], []).append(d)
-            for lst in docs_by_item.values():
-                lst.sort(key=lambda x: (x["position"], x["id"]))
-
-            logs_by_agenda: dict[int, list[dict]] = {}
-            for lg in human_tables["agenda_status_log"]:
-                logs_by_agenda.setdefault(lg["agenda_id"], []).append(lg)
-
-            for ag in human_tables["agendas"]:
-                folder = f"{ag['meeting_date'] or 'undated'}_{ag['id']}_{_slug(ag['title'])}"
-                md = _render_agenda_md(
-                    ag,
-                    items_by_agenda.get(ag["id"], []),
-                    docs_by_item,
-                    logs_by_agenda.get(ag["id"], []),
-                )
-                zf.writestr(f"human/agendas/{folder}/agenda.md", md)
-
+            backlog_items = _write_agenda_pages(zf, tables["human_tables"])
             # 3. Human-readable CSVs & JSON config
-            zf.writestr(
-                "human/todos_and_backlog.csv",
-                _csv_bytes(
-                    [
-                        "id", "title", "todo_status", "target_body", "target_date",
-                        "assigned_to", "recurrence", "recurrence_month", "section",
-                        "description", "created_at", "completed_at",
-                    ],
-                    [
-                        [
-                            it["id"], it["title"], it["todo_status"], it["target_body"],
-                            it["target_date"] or "", it["assigned_to"], it["recurrence"],
-                            it["recurrence_month"] or "", it["section"], it["description"],
-                            it["created_at"] or "", it["completed_at"] or "",
-                        ]
-                        for it in backlog_items
-                    ],
-                ),
-            )
-            zf.writestr(
-                "human/council_submissions.csv",
-                _csv_bytes(
-                    [
-                        "id", "submitted_username", "title", "status", "target_agenda_id",
-                        "target_date", "target_note", "accepted_agenda_id",
-                        "reviewed_username", "review_note", "created_at", "reviewed_at",
-                    ],
-                    [
-                        [
-                            s["id"], s["submitted_username"], s["title"], s["status"],
-                            s["target_agenda_id"] or "", s["target_date"] or "",
-                            s["target_note"], s["accepted_agenda_id"] or "",
-                            s["reviewed_username"], s["review_note"],
-                            s["created_at"] or "", s["reviewed_at"] or "",
-                        ]
-                        for s in human_tables["council_submissions"]
-                    ],
-                ),
-            )
-            zf.writestr("human/preferences.json", json.dumps(human_tables["agenda_preferences"], indent=2))
-            zf.writestr("human/templates.json", json.dumps(human_tables["agenda_templates"], indent=2))
-
+            _write_readable_tables(zf, tables["human_tables"], backlog_items)
             # 4. Binary files from object storage (documents + logo)
-            seen_keys: set[str] = set()
-            current_slug = get_current_tenant_slug()
-            storage_client = _storage()
-            bucket = _bucket()
-            for sid in code_section_ids:
-                try:
-                    for obj in storage_client.list_objects(bucket, prefix=tenant_object_key(f"codification/images/{sid}/"), recursive=True):
-                        k = getattr(obj, "object_name", "")
-                        if k:
-                            object_keys.append(k)
-                except Exception:
-                    logger.debug("Failed listing codification images for backup section %s", sid, exc_info=True)
-            for key in object_keys:
-                if key in seen_keys:
-                    continue
-                clean_key = (key or "").strip().lstrip("/")
-                if (
-                    not clean_key
-                    or "\\" in clean_key
-                    or "//" in clean_key
-                    or any(ord(c) < 32 or ord(c) == 127 for c in clean_key)
-                    or ".." in clean_key.split("/")
-                ):
-                    warnings.append(f"Skipped invalid object key {key}")
-                    continue
-                if current_slug == "default":
-                    if clean_key.startswith("tenants/"):
-                        warnings.append(f"Skipped cross-tenant object key {key}")
-                        continue
-                elif not clean_key.startswith(f"tenants/{current_slug}/"):
-                    warnings.append(f"Skipped cross-tenant object key {key}")
-                    continue
-                seen_keys.add(key)
-                try:
-                    from ..storage import read_object_limited
-
-                    obj = storage_client.get_object(bucket, key)
-                    try:
-                        raw = read_object_limited(obj, 100 * 1024 * 1024)
-                    finally:
-                        obj.close()
-                        obj.release_conn()
-                    arc_path = f"files/{key}"
-                    ext = os.path.splitext(key)[1].lower()
-                    compress = (
-                        zipfile.ZIP_STORED
-                        if ext in {".pdf", ".jpg", ".jpeg", ".png", ".webp", ".gif", ".zip", ".gz"}
-                        else zipfile.ZIP_DEFLATED
-                    )
-                    zf.writestr(arc_path, raw, compress_type=compress)
-                    file_checksums[arc_path] = hashlib.sha256(raw).hexdigest()
-                except Exception as exc:
-                    warnings.append(f"Missing storage object {key}: {exc}")
-
+            file_checksums, warnings = _write_stored_files(zf, tables["object_keys"], tables["code_section_ids"])
             # 5. Manifest & README
             manifest = {
                 "format": BACKUP_FORMAT,
@@ -717,32 +787,14 @@ def _build_backup_zip(include_users: bool, exported_by: str) -> str:  # noqa: C9
                 "exported_by": exported_by,
                 "includes_users": include_users,
                 # Lets a restore without users give each record back to the right account.
-                "user_names": user_names,
-                "row_counts": row_counts,
-                "table_checksums": table_checksums,
+                "user_names": tables["user_names"],
+                "row_counts": tables["row_counts"],
+                "table_checksums": tables["table_checksums"],
                 "file_checksums": file_checksums,
                 "warnings": warnings,
             }
             zf.writestr("manifest.json", json.dumps(manifest, indent=2))
-            cred_notice = (
-                "\nSECURITY WARNING: This archive includes user password hashes (data/users.json).\n"
-                "Store it encrypted at rest and never share it over unencrypted channels.\n"
-                if include_users
-                else ""
-            )
-            zf.writestr(
-                "README.txt",
-                "DocketHall Full Archive\n"
-                "======================\n\n"
-                "- human/         Human-readable agendas (Markdown), todos/backlog (CSV),\n"
-                "                 council submissions (CSV), preferences, and templates.\n"
-                "- data/          Machine-reconstructible JSON table exports.\n"
-                "- files/         Uploaded document attachments and logo from object storage.\n"
-                "- manifest.json  Archive metadata and SHA-256 file checksums.\n"
-                + cred_notice
-                + "\nTo restore onto a fresh DocketHall instance:\n"
-                "Sign in as admin -> Manage Users -> Backup & Restore -> upload this .zip.\n",
-            )
+            _write_readme(zf, include_users)
     except Exception:
         if os.path.exists(tmp_path):
             os.unlink(tmp_path)
@@ -921,8 +973,267 @@ def _map_archived_user_ids(manifest: dict, current_users: list[tuple]) -> dict[i
     return {u[0]: u[0] for u in current_users if u[2] and u[2] <= exported_at}
 
 
+def _read_manifest(zf: zipfile.ZipFile) -> tuple[dict, set[str], int]:
+    """Returns the manifest, the member names and the bytes unpacked so far."""
+    total_uncompressed = sum(info.file_size for info in zf.infolist())
+    if total_uncompressed > MAX_IMPORT_DECOMPRESSED_BYTES:
+        raise HTTPException(status_code=413, detail="Backup archive exceeds maximum uncompressed size")
+    names = set(zf.namelist())
+    if "manifest.json" not in names:
+        raise HTTPException(status_code=400, detail="Archive is missing manifest.json")
+    manifest_bytes = _read_zip_member_bounded(zf, "manifest.json", MAX_IMPORT_MANIFEST_BYTES)
+    actual_decompressed = len(manifest_bytes)
+    manifest = json.loads(manifest_bytes.decode("utf-8"))
+    if not isinstance(manifest, dict) or manifest.get("format") not in _ACCEPTED_BACKUP_FORMATS:
+        raise HTTPException(status_code=400, detail="Unsupported backup archive format")
+    return manifest, names, actual_decompressed
+
+
+def _verify_stored_files(
+    zf: zipfile.ZipFile, manifest: dict, names: set[str], actual_decompressed: int
+) -> tuple[list[tuple[str, str, int]], int]:
+    """Check every stored file before anything changes. Returns (member, key, length) and the bytes unpacked."""
+    raw_file_checksums = manifest.get("file_checksums")
+    if raw_file_checksums is None:
+        raw_file_checksums = {}
+    if not isinstance(raw_file_checksums, dict):
+        raise HTTPException(status_code=400, detail="Archive manifest file_checksums must be an object")
+    file_keys_to_restore: list[tuple[str, str, int]] = []
+    for arc_path, expected_sha in raw_file_checksums.items():
+        if arc_path not in names:
+            raise HTTPException(status_code=400, detail=f"Archive missing file: {arc_path}")
+        info = zf.getinfo(arc_path)
+        remaining_budget = max(0, MAX_IMPORT_DECOMPRESSED_BYTES - actual_decompressed)
+        actual_sha, member_bytes = _sha256_zip_member(zf, arc_path, max_bytes=remaining_budget)
+        actual_decompressed += member_bytes
+        if member_bytes != info.file_size:
+            raise HTTPException(status_code=400, detail=f"Size mismatch for {arc_path}")
+        if actual_sha != expected_sha:
+            raise HTTPException(status_code=400, detail=f"Checksum mismatch for {arc_path}")
+        if arc_path.startswith("files/"):
+            raw_key = arc_path[len("files/"):]
+            try:
+                stripped = strip_tenant_prefix(raw_key)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+            key = tenant_object_key(stripped)
+            if not key:
+                raise HTTPException(status_code=400, detail=f"Invalid object key: {raw_key}")
+            file_keys_to_restore.append((arc_path, key, member_bytes))
+    return file_keys_to_restore, actual_decompressed
+
+
+def _read_archived_tables(
+    zf: zipfile.ZipFile, manifest: dict, names: set[str], export_tables: list, has_users: bool, actual_decompressed: int
+) -> dict[str, list[dict]]:
+    """The rows of each table to restore, each file checked against the manifest."""
+    raw_table_checksums = manifest.get("table_checksums")
+    if not isinstance(raw_table_checksums, dict) or not raw_table_checksums:
+        raise HTTPException(status_code=400, detail="Archive manifest is missing table_checksums")
+    table_rows: dict[str, list[dict]] = {}
+    core_names = {t for t, _, _, _ in _CORE_TABLES}
+    for tname, _, _, _ in export_tables:
+        if tname == "users" and not has_users:
+            continue
+        path = f"data/{tname}.json"
+        if path not in names:
+            if tname in core_names and tname not in _OPTIONAL_CORE_TABLES:
+                raise HTTPException(status_code=400, detail=f"Archive missing {path}")
+            continue
+        expected_tbl_sha = raw_table_checksums.get(path)
+        if not isinstance(expected_tbl_sha, str) or not expected_tbl_sha:
+            raise HTTPException(status_code=400, detail=f"Archive manifest missing checksum for {path}")
+        remaining_budget = max(0, MAX_IMPORT_DECOMPRESSED_BYTES - actual_decompressed)
+        tbl_bytes = _read_zip_member_bounded(zf, path, min(MAX_IMPORT_TABLE_JSON_BYTES, remaining_budget))
+        actual_decompressed += len(tbl_bytes)
+        if hashlib.sha256(tbl_bytes).hexdigest() != expected_tbl_sha:
+            raise HTTPException(status_code=400, detail=f"Checksum mismatch for {path}")
+        parsed_rows = json.loads(tbl_bytes.decode("utf-8"))
+        if not isinstance(parsed_rows, list) or any(not isinstance(r, dict) for r in parsed_rows):
+            raise HTTPException(status_code=400, detail=f"Invalid table payload structure in {path}")
+        table_rows[tname] = parsed_rows
+    return table_rows
+
+
+def _require_active_admin(users: list[dict]) -> None:
+    """Restoring the users table must not leave the site without anyone who can manage it."""
+    if not any(
+        (r.get("role") or "").strip().lower() == "admin" and bool(r.get("is_active"))
+        for r in users
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Archive users.json must contain at least one active admin user",
+        )
+
+
+_OBJECT_KEY_VALUE_COLUMNS = frozenset({
+    "object_key", "coi_object_key", "city_logo_key", "hero_image_key", "fulfillment_object_key",
+    "attachment_key", "uploaded_packet_key", "uploaded_minutes_key", "image_key", "source_object_key",
+})
+
+
+def _restored_account_id(c: str, v, user_id_map: dict[int, int]):
+    """In an archive without users, point references at the same people here."""
+    if (c in _USER_ID_COLUMNS or c == "user_id" or c.endswith("_user_id")) and isinstance(v, int):
+        return user_id_map.get(v)
+    return v
+
+
+def _restored_object_key(v: str) -> str:
+    try:
+        return tenant_object_key(strip_tenant_prefix(v))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+def _must_stay_off(tname: str, row: dict) -> bool:
+    """Whether an imported webhook or integration has to be left disabled."""
+    if _has_unsafe_imported_url(tname, row):
+        return True
+    if tname == "outbound_webhooks" and not str(row.get("secret") or "").strip():
+        return True
+    return (
+        tname == "core_integrations"
+        and not str(row.get("api_key") or "").strip()
+        and row.get("provider") not in ("offsite_backup_policy",)
+    )
+
+
+def _restored_value(tname: str, c: str, v, jsonb_cols):
+    """Fill what older archives leave empty, and wrap JSON columns."""
+    if c == "email" and v is None:
+        v = ""
+    if tname == "public_subscriptions" and c == "token" and not v:
+        v = secrets.token_urlsafe(24)
+    if c == "node_type" and not v:
+        v = "section"
+    if c in jsonb_cols:
+        if v is None and c == "permissions":
+            v = []
+        if v is not None:
+            v = Jsonb(v)
+    return v
+
+
+def _restored_row(
+    tname: str, cols: list[str], jsonb_cols, row: dict, has_users: bool, user_id_map: dict[int, int]
+) -> tuple:
+    vals = []
+    for c in cols:
+        v = row.get(c)
+        if not has_users:
+            v = _restored_account_id(c, v, user_id_map)
+        if c in _OBJECT_KEY_VALUE_COLUMNS and isinstance(v, str) and v:
+            v = _restored_object_key(v)
+        if tname in ("outbound_webhooks", "core_integrations") and c == "enabled" and _must_stay_off(tname, row):
+            v = False
+        vals.append(_restored_value(tname, c, v, jsonb_cols))
+    return tuple(vals)
+
+
+def _restore_table(
+    conn, tname: str, cols: list[str], jsonb_cols, has_serial: bool, rows: list[dict],
+    has_users: bool, user_id_map: dict[int, int],
+) -> None:
+    """Insert one table's rows and move its id sequence past them."""
+    if "parent_id" in cols:
+        rows = _toposort_self_ref_rows(rows)
+    col_sql = sql.SQL(", ").join(sql.Identifier(c) for c in cols)
+    placeholders = sql.SQL(", ").join(sql.Placeholder() for _ in cols)
+    insert_sql = sql.SQL("INSERT INTO {} ({}) VALUES ({})").format(
+        sql.Identifier(tname), col_sql, placeholders
+    )
+    for row in rows:
+        if (
+            not has_users
+            and tname in ("permit_watchers", "user_notification_resolutions")
+            and row.get("user_id") not in user_id_map
+        ):
+            continue
+        conn.execute(insert_sql, _restored_row(tname, cols, jsonb_cols, row, has_users, user_id_map))
+
+    if has_serial:
+        t_ident = sql.Identifier(tname)
+        conn.execute(
+            sql.SQL(
+                "SELECT setval(pg_get_serial_sequence(%s, 'id'), "
+                "COALESCE((SELECT MAX(id) FROM {}), 1), "
+                "(SELECT COUNT(*) > 0 FROM {}))"
+            ).format(t_ident, t_ident),
+            (tname,),
+        )
+
+
+def _restore_database(
+    manifest: dict, table_rows: dict[str, list[dict]], export_tables: list, has_users: bool
+) -> None:
+    """Replace the tables in one transaction, committed before any file is uploaded."""
+    with pool.connection() as conn:
+        user_id_map: dict[int, int] = {}
+        if not has_users:
+            user_id_map = _map_archived_user_ids(
+                manifest, conn.execute("SELECT id, username, created_at FROM users").fetchall()
+            )
+        else:
+            conn.execute("TRUNCATE TABLE sessions, password_reset_tokens, oidc_states CASCADE")
+
+        truncate_targets = [t for t, _, _, _ in reversed(export_tables) if (t != "users" or has_users)]
+        conn.execute(
+            sql.SQL("TRUNCATE TABLE {} RESTART IDENTITY CASCADE").format(
+                sql.SQL(", ").join(sql.Identifier(t) for t in truncate_targets)
+            )
+        )
+        for tname, cols, jsonb_cols, has_serial in export_tables:
+            rows = table_rows.get(tname)
+            if not rows:
+                continue
+            _restore_table(conn, tname, cols, jsonb_cols, has_serial, rows, has_users, user_id_map)
+
+
+def _restore_stored_files(zf: zipfile.ZipFile, file_keys_to_restore: list[tuple[str, str, int]]) -> int:
+    storage_client = _storage()
+    bucket = _bucket()
+    restored_files = 0
+    for arc_path, key, verified_len in file_keys_to_restore:
+        info = zf.getinfo(arc_path)
+        ctype = mimetypes.guess_type(key)[0] or "application/octet-stream"
+        with zf.open(info, "r") as mf:
+            storage_client.put_object(bucket, key, mf, length=verified_len, content_type=ctype)
+        restored_files += 1
+    return restored_files
+
+
+def _restore_archive_sync(tmp_path: str, user: dict) -> dict:
+    """Validate backup ZIP, restore database tables, and upload restored files to object storage."""
+    if not zipfile.is_zipfile(tmp_path):
+        raise HTTPException(status_code=400, detail="Uploaded file is not a valid .zip archive")
+
+    with zipfile.ZipFile(tmp_path, "r") as zf:
+        manifest, names, unpacked = _read_manifest(zf)
+        # Verify binary checksums before modifying state (streaming to avoid memory spikes)
+        file_keys_to_restore, unpacked = _verify_stored_files(zf, manifest, names, unpacked)
+        has_users = ("data/users.json" in names) and (user["role"] == "admin")
+        export_tables = _get_export_tables()
+        table_rows = _read_archived_tables(zf, manifest, names, export_tables, has_users, unpacked)
+        if has_users:
+            _require_active_admin(table_rows.get("users", []))
+        # Commit Postgres restore before uploading files so table locks and pool connections
+        # are not held across object-storage network I/O.
+        _restore_database(manifest, table_rows, export_tables, has_users)
+        restored_files = _restore_stored_files(zf, file_keys_to_restore)
+
+    return {
+        "status": "restored",
+        "restored_by": user["username"],
+        "includes_users": has_users,
+        "row_counts": {k: len(v) for k, v in table_rows.items()},
+        "restored_files": restored_files,
+    }
+
+
 @router.post("/import")
-async def import_archive(  # noqa: C901, PLR0915
+async def import_archive(
     file: UploadFile = File(...),
     user: dict = Depends(require_infra_admin),
     _reauth: dict = Depends(require_recent_reauth),
@@ -932,203 +1243,17 @@ async def import_archive(  # noqa: C901, PLR0915
     tmp = tempfile.NamedTemporaryFile(delete=False, prefix=_SPOOL_PREFIX, suffix=".zip", dir=_spool_dir())  # noqa: SIM115
     tmp_path = tmp.name
 
-    def _restore_archive_sync() -> dict:  # noqa: C901, PLR0912, PLR0915
-        """Validate backup ZIP, restore database tables, and upload restored files to object storage."""
-        if not zipfile.is_zipfile(tmp_path):
-            raise HTTPException(status_code=400, detail="Uploaded file is not a valid .zip archive")
-
-        with zipfile.ZipFile(tmp_path, "r") as zf:
-            total_uncompressed = sum(info.file_size for info in zf.infolist())
-            if total_uncompressed > MAX_IMPORT_DECOMPRESSED_BYTES:
-                raise HTTPException(status_code=413, detail="Backup archive exceeds maximum uncompressed size")
-            names = set(zf.namelist())
-            if "manifest.json" not in names:
-                raise HTTPException(status_code=400, detail="Archive is missing manifest.json")
-            manifest_bytes = _read_zip_member_bounded(zf, "manifest.json", MAX_IMPORT_MANIFEST_BYTES)
-            actual_decompressed = len(manifest_bytes)
-            manifest = json.loads(manifest_bytes.decode("utf-8"))
-            if not isinstance(manifest, dict) or manifest.get("format") not in _ACCEPTED_BACKUP_FORMATS:
-                raise HTTPException(status_code=400, detail="Unsupported backup archive format")
-
-            # Verify binary checksums before modifying state (streaming to avoid memory spikes)
-            raw_file_checksums = manifest.get("file_checksums")
-            if raw_file_checksums is None:
-                raw_file_checksums = {}
-            if not isinstance(raw_file_checksums, dict):
-                raise HTTPException(status_code=400, detail="Archive manifest file_checksums must be an object")
-            file_keys_to_restore: list[tuple[str, str, int]] = []
-            for arc_path, expected_sha in raw_file_checksums.items():
-                if arc_path not in names:
-                    raise HTTPException(status_code=400, detail=f"Archive missing file: {arc_path}")
-                info = zf.getinfo(arc_path)
-                remaining_budget = max(0, MAX_IMPORT_DECOMPRESSED_BYTES - actual_decompressed)
-                actual_sha, member_bytes = _sha256_zip_member(zf, arc_path, max_bytes=remaining_budget)
-                actual_decompressed += member_bytes
-                if member_bytes != info.file_size:
-                    raise HTTPException(status_code=400, detail=f"Size mismatch for {arc_path}")
-                if actual_sha != expected_sha:
-                    raise HTTPException(status_code=400, detail=f"Checksum mismatch for {arc_path}")
-                if arc_path.startswith("files/"):
-                    raw_key = arc_path[len("files/"):]
-                    try:
-                        stripped = strip_tenant_prefix(raw_key)
-                    except ValueError as exc:
-                        raise HTTPException(status_code=400, detail=str(exc)) from exc
-                    key = tenant_object_key(stripped)
-                    if not key:
-                        raise HTTPException(status_code=400, detail=f"Invalid object key: {raw_key}")
-                    file_keys_to_restore.append((arc_path, key, member_bytes))
-
-            raw_table_checksums = manifest.get("table_checksums")
-            if not isinstance(raw_table_checksums, dict) or not raw_table_checksums:
-                raise HTTPException(status_code=400, detail="Archive manifest is missing table_checksums")
-            table_rows: dict[str, list[dict]] = {}
-            has_users = ("data/users.json" in names) and (user["role"] == "admin")
-            core_names = {t for t, _, _, _ in _CORE_TABLES}
-            export_tables = _get_export_tables()
-            for tname, _, _, _ in export_tables:
-                if tname == "users" and not has_users:
-                    continue
-                path = f"data/{tname}.json"
-                if path not in names:
-                    if tname in core_names and tname not in _OPTIONAL_CORE_TABLES:
-                        raise HTTPException(status_code=400, detail=f"Archive missing {path}")
-                    continue
-                expected_tbl_sha = raw_table_checksums.get(path)
-                if not isinstance(expected_tbl_sha, str) or not expected_tbl_sha:
-                    raise HTTPException(status_code=400, detail=f"Archive manifest missing checksum for {path}")
-                remaining_budget = max(0, MAX_IMPORT_DECOMPRESSED_BYTES - actual_decompressed)
-                tbl_bytes = _read_zip_member_bounded(zf, path, min(MAX_IMPORT_TABLE_JSON_BYTES, remaining_budget))
-                actual_decompressed += len(tbl_bytes)
-                if hashlib.sha256(tbl_bytes).hexdigest() != expected_tbl_sha:
-                    raise HTTPException(status_code=400, detail=f"Checksum mismatch for {path}")
-                parsed_rows = json.loads(tbl_bytes.decode("utf-8"))
-                if not isinstance(parsed_rows, list) or any(not isinstance(r, dict) for r in parsed_rows):
-                    raise HTTPException(status_code=400, detail=f"Invalid table payload structure in {path}")
-                table_rows[tname] = parsed_rows
-
-            if has_users and not any(
-                (r.get("role") or "").strip().lower() == "admin" and bool(r.get("is_active"))
-                for r in table_rows.get("users", [])
-            ):
-                raise HTTPException(
-                    status_code=400,
-                    detail="Archive users.json must contain at least one active admin user",
-                )
-
-            # Commit Postgres restore before uploading files so table locks and pool connections
-            # are not held across object-storage network I/O.
-            with pool.connection() as conn:
-                user_id_map: dict[int, int] = {}
-                if not has_users:
-                    user_id_map = _map_archived_user_ids(
-                        manifest, conn.execute("SELECT id, username, created_at FROM users").fetchall()
-                    )
-                else:
-                    conn.execute("TRUNCATE TABLE sessions, password_reset_tokens, oidc_states CASCADE")
-
-                truncate_targets = [t for t, _, _, _ in reversed(export_tables) if (t != "users" or has_users)]
-                conn.execute(
-                    sql.SQL("TRUNCATE TABLE {} RESTART IDENTITY CASCADE").format(
-                        sql.SQL(", ").join(sql.Identifier(t) for t in truncate_targets)
-                    )
-                )
-
-                for tname, cols, jsonb_cols, has_serial in export_tables:
-                    if tname not in table_rows:
-                        continue
-                    rows = table_rows[tname]
-                    if not rows:
-                        continue
-                    if "parent_id" in cols:
-                        rows = _toposort_self_ref_rows(rows)
-                    col_sql = sql.SQL(", ").join(sql.Identifier(c) for c in cols)
-                    placeholders = sql.SQL(", ").join(sql.Placeholder() for _ in cols)
-                    insert_sql = sql.SQL("INSERT INTO {} ({}) VALUES ({})").format(
-                        sql.Identifier(tname), col_sql, placeholders
-                    )
-
-                    object_key_cols = {
-                        "object_key", "coi_object_key", "city_logo_key", "hero_image_key", "fulfillment_object_key",
-                        "attachment_key", "uploaded_packet_key", "uploaded_minutes_key", "image_key", "source_object_key",
-                    }
-                    for row in rows:
-                        if (
-                            not has_users
-                            and tname in ("permit_watchers", "user_notification_resolutions")
-                            and row.get("user_id") not in user_id_map
-                        ):
-                            continue
-                        vals = []
-                        for c in cols:
-                            v = row.get(c)
-                            if (
-                                not has_users
-                                and (c in _USER_ID_COLUMNS or c == "user_id" or c.endswith("_user_id"))
-                                and isinstance(v, int)
-                            ):
-                                v = user_id_map.get(v)
-                            if c in object_key_cols and isinstance(v, str) and v:
-                                try:
-                                    v = tenant_object_key(strip_tenant_prefix(v))
-                                except ValueError as exc:
-                                    raise HTTPException(status_code=400, detail=str(exc)) from exc
-                            if tname in ("outbound_webhooks", "core_integrations") and c == "enabled":
-                                if _has_unsafe_imported_url(tname, row):  # noqa: SIM114
-                                    v = False
-                                elif tname == "outbound_webhooks" and not str(row.get("secret") or "").strip():  # noqa: SIM114
-                                    v = False
-                                elif tname == "core_integrations" and not str(row.get("api_key") or "").strip() and row.get("provider") not in ("offsite_backup_policy",):
-                                    v = False
-                            if c == "email" and v is None:
-                                v = ""
-                            if tname == "public_subscriptions" and c == "token" and not v:
-                                v = secrets.token_urlsafe(24)
-                            if c == "node_type" and not v:
-                                v = "section"
-                            if c in jsonb_cols:
-                                if v is None and c == "permissions":
-                                    v = []
-                                if v is not None:
-                                    v = Jsonb(v)
-                            vals.append(v)
-                        conn.execute(insert_sql, tuple(vals))
-
-                    if has_serial:
-                        t_ident = sql.Identifier(tname)
-                        conn.execute(
-                            sql.SQL(
-                                "SELECT setval(pg_get_serial_sequence(%s, 'id'), "
-                                "COALESCE((SELECT MAX(id) FROM {}), 1), "
-                                "(SELECT COUNT(*) > 0 FROM {}))"
-                            ).format(t_ident, t_ident),
-                            (tname,),
-                        )
-
-            storage_client = _storage()
-            bucket = _bucket()
-            restored_files = 0
-            for arc_path, key, verified_len in file_keys_to_restore:
-                info = zf.getinfo(arc_path)
-                ctype = mimetypes.guess_type(key)[0] or "application/octet-stream"
-                with zf.open(info, "r") as mf:
-                    storage_client.put_object(bucket, key, mf, length=verified_len, content_type=ctype)
-                restored_files += 1
-
+    def _restore_and_audit() -> dict:
+        result = _restore_archive_sync(tmp_path, user)
         record_audit(
             user["username"],
             "backup.imported",
             "backup",
             "archive",
-            f"Restored backup archive ({len(table_rows)} tables, {restored_files} files, includes_users={has_users})",
+            f"Restored backup archive ({len(result['row_counts'])} tables, {result['restored_files']} files, "
+            f"includes_users={result['includes_users']})",
         )
-        return {
-            "status": "restored",
-            "restored_by": user["username"],
-            "includes_users": has_users,
-            "row_counts": {k: len(v) for k, v in table_rows.items()},
-            "restored_files": restored_files,
-        }
+        return result
 
     try:
         total_written = 0
@@ -1140,7 +1265,7 @@ async def import_archive(  # noqa: C901, PLR0915
             tmp.write(chunk)
         tmp.close()
 
-        return await run_in_threadpool(_restore_archive_sync)
+        return await run_in_threadpool(_restore_and_audit)
     finally:
         if os.path.exists(tmp_path):
             os.unlink(tmp_path)
@@ -1164,5 +1289,3 @@ _DEFAULT_BACKUP_POLICY = {
     "last_offsite_key": "",
     "last_retention_run_at": None,
 }
-
-
