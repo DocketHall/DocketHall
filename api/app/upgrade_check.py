@@ -25,13 +25,12 @@ listing the records to correct.
 
 import sys
 
-import psycopg
 from psycopg import sql
 
 from . import migrations, registry, tenancy
 from .db import conninfo
 from .modules import register_builtin_modules
-from .rows import named_rows
+from .rows import Conn, named_rows
 
 PROBLEMS_FOUND = 3
 _LISTED = 50
@@ -41,7 +40,8 @@ def find_problems() -> dict[str, list[str]]:
     """The records that would stop the upgrade, by city. Cities with none are left out."""
     found: dict[str, list[str]] = {}
     # Not the pool, which prepares the database login as it opens.
-    with psycopg.connect(conninfo(), row_factory=named_rows) as conn:
+    connection: Conn = Conn.connect(conninfo(), row_factory=named_rows)
+    with connection as conn:
         conn.read_only = True
         conn.execute("SET LOCAL statement_timeout = 0")  # a large city's tables may take a while to read
         cities = tenancy.active_tenants(conn) if tenancy.is_multi_tenant() else [("default", "public")]
