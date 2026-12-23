@@ -104,13 +104,15 @@ class BacklogItemPatch(BaseModel):
 
 class MoveItemIn(BaseModel):
     target_agenda_id: int
-    copy: bool = False
+    # Sent as "copy", which as a field name would hide BaseModel.copy.
+    make_copy: bool = Field(default=False, alias="copy")
 
 
 class MoveSectionIn(BaseModel):
     section: str = Field(..., max_length=120)
     target_agenda_id: int
-    copy: bool = False
+    # Sent as "copy", which as a field name would hide BaseModel.copy.
+    make_copy: bool = Field(default=False, alias="copy")
 
 
 class MoveToBacklogIn(BaseModel):
@@ -248,6 +250,6 @@ class AgendaPreferencesIn(BaseModel):
     footer_disclosures: str = Field(default="", max_length=20000)
     bodies: list[Annotated[str, Field(max_length=500)]] = Field(default_factory=lambda: list(list(DEFAULT_BODIES)), max_length=200)
     sections: list[Annotated[str, Field(max_length=500)]] = Field(default_factory=lambda: list(list(DEFAULT_SECTIONS)), max_length=200)
-    categories: list[AgendaCategoryIn] = Field(default_factory=lambda: [AgendaCategoryIn(**c) for c in DEFAULT_CATEGORIES], max_length=100)
+    categories: list[AgendaCategoryIn] = Field(default_factory=lambda: [AgendaCategoryIn.model_validate(c) for c in DEFAULT_CATEGORIES], max_length=100)
     posting_notice_hours: int = 72
 

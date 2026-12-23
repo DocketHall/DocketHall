@@ -22,6 +22,7 @@ import json
 import logging
 import os
 from urllib.parse import unquote, urlparse
+from typing import Any
 import uuid
 
 from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadFile
@@ -453,7 +454,7 @@ async def upload_section_pdf(  # noqa: C901, PLR0915
                         (section_id, next_ord, next_eff, f"Uploaded & auto-extracted PDF: {orig_name}", old["body"], parsed_body, user["username"]),
                     )
                     if parsed_children:
-                        stats = {"sections_created": 0, "sections_updated": 0, "sections_skipped": 0, "children_created": 0, "children_updated": 0, "warnings": []}
+                        stats: dict[str, Any] = {"sections_created": 0, "sections_updated": 0, "sections_skipped": 0, "children_created": 0, "children_updated": 0, "warnings": []}
                         upsert_section_tree(conn, chap_id, parsed_children, section_id, True, user, stats, {}, "")
                         children_created = stats["children_created"]
                         warnings.extend(stats["warnings"])
@@ -690,7 +691,7 @@ def split_section_into_children_endpoint(
                 "VALUES (%s, %s, %s, %s, %s, %s, %s)",
                 (section_id, next_ord, next_eff, f"Split into {len(children)} child sections ({scheme})", cur_body, preamble, user["username"]),
             )
-            stats = {"sections_created": 0, "sections_updated": 0, "sections_skipped": 0, "children_created": 0, "children_updated": 0, "warnings": []}
+            stats: dict[str, Any] = {"sections_created": 0, "sections_updated": 0, "sections_skipped": 0, "children_created": 0, "children_updated": 0, "warnings": []}
             upsert_section_tree(conn, chap_id, children, section_id, True, user, stats, {}, "")
             created = stats["children_created"]
             updated = stats["children_updated"]

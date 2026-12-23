@@ -907,8 +907,11 @@ def clean_pdf_pages(pages_text: list[str]) -> str:  # noqa: C901, PLR0912, PLR09
 
         if _TABLE_ROW_RE.match(line):
             # Keep a Markdown table's rows on their own lines, together as one block
-            if prev_non_empty and _TABLE_ROW_RE.match(prev_non_empty) and not had_blank_line and paragraphs:
-                paragraphs[-1].append(line)
+            if (
+                prev_non_empty and _TABLE_ROW_RE.match(prev_non_empty) and not had_blank_line
+                and paragraphs and isinstance(table := paragraphs[-1], list)
+            ):
+                table.append(line)
             else:
                 flush()
                 paragraphs.append([line])

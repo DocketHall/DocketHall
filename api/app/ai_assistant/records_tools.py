@@ -66,7 +66,7 @@ def _read_record_file_from_storage(fid: int, fname_doc: str, ctype: str, obj_key
 
 
 def read_record_file_tool(args: dict, user: dict) -> tuple[dict, None]:
-    fid = int(args.get("file_id"))
+    fid = int(args["file_id"])
     pub_only = not has_permission(user, "records.manage")
     pub_vis_d = " AND d.is_public = TRUE AND NOT (d.auto_unpublish_on_expire = TRUE AND d.expiration_date <> '' AND d.expiration_date < %s)"
     with db.pool.connection() as conn:

@@ -493,7 +493,7 @@ def _iter_sse_json(resp):  # noqa: C901, PLR0912
     data_lines: list[str] = []
     total_bytes = 0
     readline_fn = getattr(resp, "readline", None)
-    resp_iter = None if callable(readline_fn) else iter(resp)
+    resp_iter = iter(()) if callable(readline_fn) else iter(resp)
 
     while True:
         if callable(readline_fn):

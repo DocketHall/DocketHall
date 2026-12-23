@@ -23,8 +23,9 @@ from __future__ import annotations
 
 from datetime import date
 import math
+from typing import Literal
 
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 from psycopg import sql
 from pydantic import ValidationError
 
@@ -91,6 +92,10 @@ from ..payments.bills import BillPatchIn, bill_ledger_route, update_bill
 from ..city_calendar.routes import ReservationPatch, update_reservation
 
 _INSPECTION_RESULT_ALIASES = {"pass": "passed", "fail": "failed"}
+
+# The assistant has no HTTP request. The routes called here only pass theirs on to mail and
+# notification helpers, which accept None, but FastAPI needs the routes to declare a plain `Request`.
+_NO_REQUEST: Request = None  # type: ignore[assignment]
 
 
 def _text(args: dict, key: str, default: str = "") -> str:
@@ -196,7 +201,7 @@ def _add_permit_fee(args: dict, user: dict) -> tuple[dict, dict | None]:
             amount_dollars=amount,
             notes=str(args.get("notes") or ""),
         ),
-        None,
+        _NO_REQUEST,
         user,
     )
     return (
@@ -238,7 +243,7 @@ def _decide_council_submission(args: dict, user: dict) -> tuple[dict, dict | Non
     sub_id = int(args["submission_id"])
     if decision == "decline":
         decline_council_submission(
-            sub_id, DeclineSubmissionIn(review_note=str(args.get("review_note") or "")), None, user
+            sub_id, DeclineSubmissionIn(review_note=str(args.get("review_note") or "")), _NO_REQUEST, user
         )
         return (
             {"ok": True, "submission_id": sub_id, "status": "declined"},
@@ -246,7 +251,7 @@ def _decide_council_submission(args: dict, user: dict) -> tuple[dict, dict | Non
         )
     if args.get("agenda_id") is None:
         return {"ok": False, "error": "agenda_id is required to accept a submission"}, None
-    res = accept_council_submission(sub_id, AcceptSubmissionIn(agenda_id=int(args["agenda_id"])), None, user)
+    res = accept_council_submission(sub_id, AcceptSubmissionIn(agenda_id=int(args["agenda_id"])), _NO_REQUEST, user)
     return (
         {"ok": True, "submission_id": sub_id, **res},
         {
@@ -280,7 +285,7 @@ def _update_code_section(args: dict, user: dict) -> tuple[dict, dict | None]:
     row = update_section(
         int(section_id),
         SectionPatch(**fields, change_summary="Section updated via AI assistant" if changes_text else ""),
-        None,
+        _NO_REQUEST,
         user,
     )
     return (
@@ -355,7 +360,7 @@ def _create_permit(args: dict, user: dict) -> tuple[dict, dict | None]:
             accepted_terms=accepted,
             save_as_draft=not accepted,
         ),
-        None,
+        _NO_REQUEST,
         user,
     )
     number = permit["permit_number"]
@@ -391,7 +396,7 @@ def _schedule_inspection(args: dict, user: dict) -> tuple[dict, dict | None]:
             inspector=_text(args, "inspector"),
             notes=_text(args, "notes"),
         ),
-        None,
+        _NO_REQUEST,
         user,
     )
     inspection_id = max((i["id"] for i in updated.get("inspections") or []), default=None)
@@ -419,7 +424,7 @@ def _update_inspection(args: dict, user: dict) -> tuple[dict, dict | None]:
         ).fetchone()
     if not found:
         return {"ok": False, "error": f"Inspection #{insp_id} not found"}, None
-    update_inspection(found["permit_id"], insp_id, InspectionPatch(**fields), None, user)
+    update_inspection(found["permit_id"], insp_id, InspectionPatch.model_validate(fields), _NO_REQUEST, user)
     result = fields.get("result", found["result"])
     return (
         {"ok": True, "inspection_id": insp_id, "inspection_type": found["inspection_type"], "result": result},
@@ -433,7 +438,7 @@ def _send_permit_message(args: dict, user: dict) -> tuple[dict, dict | None]:
     if not permit:
         return {"ok": False, "error": f"Permit {pnum} not found"}, None
     internal = bool(args.get("is_internal"))
-    post_permit_message(permit["id"], PermitMessageIn(body=_text(args, "body"), is_internal=internal), None, user)
+    post_permit_message(permit["id"], PermitMessageIn(body=_text(args, "body"), is_internal=internal), _NO_REQUEST, user)
     return (
         {"ok": True, "permit_id": permit["id"], "permit_number": permit["permit_number"], "is_internal": internal},
         {"summary": f"Posted {'internal note' if internal else 'message'} on permit {permit['permit_number']}", "route": "/app/permits-review"},
@@ -538,7 +543,7 @@ def _create_complaint(args: dict, user: dict) -> tuple[dict, dict | None]:
             ordinance_section=_text(args, "ordinance_section"),
             conduct_description=_text(args, "description"),
         ),
-        None,
+        _NO_REQUEST,
         user,
     )
     return (
@@ -554,7 +559,7 @@ def _update_complaint(args: dict, user: dict) -> tuple[dict, dict | None]:
     if "status" in fields:
         fields["status"] = fields["status"].lower()
     complaint_id = _id_by_number("complaints", "complaint_number", _text(args, "complaint_number"), "Complaint")
-    row = update_complaint(complaint_id, ComplaintPatchIn(**fields), None, user)
+    row = update_complaint(complaint_id, ComplaintPatchIn.model_validate(fields), _NO_REQUEST, user)
     return (
         {"ok": True, "complaint_id": complaint_id, "complaint_number": row["complaint_number"], "status": row["status"]},
         {"summary": f"Updated complaint {row['complaint_number']} ({row['status']})", "route": "/app/complaints-manage"},
@@ -589,7 +594,7 @@ def _update_work_order(args: dict, user: dict) -> tuple[dict, dict | None]:
     if not fields:
         return {"ok": False, "error": "No fields provided to update"}, None
     wo_id = _id_by_number("public_works_orders", "work_order_number", _text(args, "work_order_number"), "Work order")
-    row = update_work_order(wo_id, WorkOrderPatch(**fields), user)
+    row = update_work_order(wo_id, WorkOrderPatch.model_validate(fields), user)
     return (
         {"ok": True, "work_order_id": row["id"], "work_order_number": row["work_order_number"], "status": row["status"]},
         {"summary": f"Updated work order {row['work_order_number']} ({row['status']})", "route": "/app/complaints-manage"},
@@ -605,7 +610,7 @@ def _create_public_record(args: dict, user: dict) -> tuple[dict, dict | None]:
             notes=_text(args, "notes"),
             is_public=bool(args.get("is_public")),
         ),
-        None,
+        _NO_REQUEST,
         user,
     )
     return (
@@ -665,7 +670,7 @@ def _create_code_section(args: dict, user: dict) -> tuple[dict, dict | None]:
             sort_order=next_sort,
             is_published=bool(args.get("is_published")),
         ),
-        None,
+        _NO_REQUEST,
         user,
     )
     return (
@@ -674,11 +679,10 @@ def _create_code_section(args: dict, user: dict) -> tuple[dict, dict | None]:
     )
 
 
-def _notice_category(args: dict) -> str:
+def _notice_category(args: dict) -> Literal["news", "public_notice", "bid", "job"]:
     raw = _text(args, "category").lower()
-    return {"news": "news", "bid": "bid", "bid / rfp": "bid", "rfp": "bid", "job": "job", "job posting": "job"}.get(
-        raw, "public_notice"
-    )
+    categories: dict[str, Literal["news", "bid", "job"]] = {"news": "news", "bid": "bid", "bid / rfp": "bid", "rfp": "bid", "job": "job", "job posting": "job"}
+    return categories.get(raw, "public_notice")
 
 
 def _create_notice(args: dict, user: dict) -> tuple[dict, dict | None]:
@@ -692,7 +696,7 @@ def _create_notice(args: dict, user: dict) -> tuple[dict, dict | None]:
             body=_text(args, "body", summary or title),
             is_published=bool(args.get("is_public")),
         ),
-        None,
+        _NO_REQUEST,
         user,
     )
     return (
@@ -709,7 +713,7 @@ def _update_notice(args: dict, user: dict) -> tuple[dict, dict | None]:
     fields = _content_fields(args, summary_field="summary", flag="is_public")
     if _text(args, "category"):
         fields["category"] = _notice_category(args)
-    row = update_notice(notice_id, NoticePatch(**fields), None, user)
+    row = update_notice(notice_id, NoticePatch(**fields), _NO_REQUEST, user)
     return (
         {"ok": True, "notice_id": row["id"], "title": row["title"], "is_published": row["is_published"]},
         {"summary": f"Updated notice '{row['title']}' ({_state(row['is_published'])})", "route": "/app/notices-manage"},
@@ -747,7 +751,7 @@ def _create_blog_post(args: dict, user: dict) -> tuple[dict, dict | None]:
             body=format_blog_body(_text(args, "body")),
             is_published=bool(args.get("is_published")),
         ),
-        None,
+        _NO_REQUEST,
         user,
     )
     return (
@@ -764,7 +768,7 @@ def _update_blog_post(args: dict, user: dict) -> tuple[dict, dict | None]:
     fields = _content_fields(args, summary_field="lead_in", flag="is_published")
     if "body" in fields:
         fields["body"] = format_blog_body(fields["body"])
-    row = update_post(post_id, PostPatch(**fields), None, user)
+    row = update_post(post_id, PostPatch(**fields), _NO_REQUEST, user)
     return (
         {"ok": True, "post_id": row["id"], "slug": row["slug"], "title": row["title"], "is_published": row["is_published"]},
         {"summary": f"Updated blog post '{row['title']}' ({_state(row['is_published'])})", "route": "/app/blog-manage"},
@@ -787,7 +791,7 @@ def _update_bill(args: dict, user: dict) -> tuple[dict, dict | None]:
         fields["due_date"] = _iso_date(args, "due_date")
     if not fields:
         return {"ok": False, "error": "No fields provided to update"}, None
-    update_bill(found["id"], BillPatchIn(**fields), user)
+    update_bill(found["id"], BillPatchIn.model_validate(fields), user)
     return (
         {"ok": True, "bill_id": found["id"], "reference_number": ref},
         {"summary": f"Updated {ref}", "route": f"/app/{bill_ledger_route(found['bill_type'])}"},
@@ -798,11 +802,11 @@ def _decide_facility_reservation(args: dict, user: dict) -> tuple[dict, dict | N
     status = _text(args, "status").lower()
     row = update_reservation(
         int(args["reservation_id"]),
-        ReservationPatch(
-            status="declined" if status == "denied" else status,
-            staff_notes=_text(args, "staff_notes") or None,
-        ),
-        None,
+        ReservationPatch.model_validate({
+            "status": "declined" if status == "denied" else status,
+            "staff_notes": _text(args, "staff_notes") or None,
+        }),
+        _NO_REQUEST,
         user,
     )
     return (

@@ -223,7 +223,6 @@ def _list_compliance_programs(call: ToolCall) -> ToolResult:
     ptype = str(args.get("program_type") or "").strip()
     st_f = str(args.get("status") or "").strip().lower()
     terms = extract_search_terms(q)
-    where_parts = []
     params: list = []
     where_parts: list[sql.Composable] = []
     if terms:

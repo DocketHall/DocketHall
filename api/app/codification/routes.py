@@ -114,15 +114,15 @@ class ChapterPatch(BaseModel):
 class SectionIn(BaseModel):
     chapter_id: int
     parent_id: int | None = None
-    node_type: str = Field("section", max_length=32)
+    node_type: str = Field(default="section", max_length=32)
     section_number: str = Field(..., min_length=1, max_length=64)
-    article: str = Field("", max_length=200)
+    article: str = Field(default="", max_length=200)
     title: str = Field(..., min_length=1, max_length=300)
     summary: str = Field("", max_length=4000)
     body: str = Field("", max_length=500000)
     ordinance_ref: str = Field("", max_length=120)
-    effective_date: str = Field("", max_length=40)
-    source_pdf_url: str = Field("", max_length=2000)
+    effective_date: str = Field(default="", max_length=40)
+    source_pdf_url: str = Field(default="", max_length=2000)
     sort_order: int = 0
     is_published: bool = False
 
@@ -368,8 +368,8 @@ def _code_paragraph_indent_level(line: str, state: dict[str, str | int]) -> int:
         lvl = 0 if int(state.get("last_level", 0)) == 0 else 2
         state["last_level"] = lvl
         return lvl
-    if _CODE_PAREN_ROMAN_RE.match(line):
-        roman_num = _CODE_PAREN_ROMAN_RE.match(line).group(1).lower()
+    if roman := _CODE_PAREN_ROMAN_RE.match(line):
+        roman_num = roman.group(1).lower()
         if len(roman_num) > 1 or (roman_num == "i" and state.get("last_alpha") != "h" and int(state.get("last_level", 0)) >= 1):
             state["last_level"] = 2
             return 2
@@ -1031,7 +1031,7 @@ def apply_section_update(conn, section_id: int, changes: dict, user: dict) -> di
             ),
             (*updates.values(), section_id),
         )
-        new = _select_section(conn, section_id)
+        new = _select_section(conn, section_id) or cur
     summary = str(changes.get("change_summary") or "").strip()
     text_changed = any(k in updates for k in _SECTION_TEXT_FIELDS)
     if text_changed or summary:

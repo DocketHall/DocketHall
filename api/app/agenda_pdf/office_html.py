@@ -473,8 +473,9 @@ class _Docx:
                 if merge is not None and merge.get(f"{_W}val") != "restart" and column in merging:
                     merging[column]["rowspan"] = min(merging[column]["rowspan"] + 1, _MAX_SPAN)
                 else:
-                    cell = {"blocks": self.blocks(tc), "colspan": span, "rowspan": 1}
-                    cell["html"] = "".join(cell["blocks"])
+                    blocks = self.blocks(tc)
+                    cell = {"blocks": blocks, "colspan": span, "rowspan": 1}
+                    cell["html"] = "".join(blocks)
                     row.append(cell)
                     merging.pop(column, None)
                     if merge is not None:

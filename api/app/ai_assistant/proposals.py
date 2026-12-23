@@ -121,7 +121,8 @@ def with_defaults(name: str, args: dict | None) -> dict:
 def _load_update_target(conn, name: str, args: dict) -> tuple[Any, str, bool] | None:
     """The ID, title and current visibility of the record an update tool will change."""
     table, id_arg, title_col, visible_col, _ = _UPDATE_TARGETS[name]
-    where, value = sql.SQL("id = %s"), args.get(id_arg)
+    where: sql.Composable = sql.SQL("id = %s")
+    value = args.get(id_arg)
     if name in _TITLE_MATCHED:
         found = find_cms_record(
             conn, table, value, str(args.get("title_match") or args.get("title") or ""), has_slug=_TITLE_MATCHED[name]

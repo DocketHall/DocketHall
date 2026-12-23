@@ -438,7 +438,7 @@ def render_pptx_body_html(data: bytes, *, heading_tag: str = "h2") -> str:
         with zipfile.ZipFile(io.BytesIO(data)) as zf:
             slides = sorted(
                 (n for n in zf.namelist() if re.match(r"^ppt/slides/slide\d+\.xml$", n)),
-                key=lambda s: int(re.search(r"(\d+)\.xml$", s).group(1)),
+                key=lambda s: int(s.removeprefix("ppt/slides/slide").removesuffix(".xml")),
             )
             slides_truncated = len(slides) > _MAX_PPTX_SLIDES
             slides = slides[:_MAX_PPTX_SLIDES]

@@ -567,7 +567,7 @@ def get_packet_attachment_file(agenda_id: int, doc_id: int, request: Request):
     )
     if not public:
         user = current_user(request)
-        allowed = bool(user) and (
+        allowed = user is not None and bool(user) and (
             has_permission(user, "agendas.manage")
             or (finalized and has_permission(user, "agendas.view"))
         )
@@ -667,7 +667,7 @@ def check_agenda_packet_pdf_compliance(
     )
     def _run():
         resp = _build_packet_response(agenda, prefs, agenda_id, summary, False)
-        return check_pdf_compliance(resp.body, f"{agenda['title']} ({suffix}).pdf", context_note=note)
+        return check_pdf_compliance(bytes(resp.body), f"{agenda['title']} ({suffix}).pdf", context_note=note)
     return _run_guarded_pdf_compliance(_run)
 
 
@@ -685,7 +685,7 @@ def check_agenda_minutes_pdf_compliance(
         prefs = load_preferences(conn)
     def _run():
         resp = _build_minutes_response(agenda, prefs, agenda_id, False)
-        return check_pdf_compliance(resp.body, f"{agenda['title']} (Minutes).pdf")
+        return check_pdf_compliance(bytes(resp.body), f"{agenda['title']} (Minutes).pdf")
     return _run_guarded_pdf_compliance(_run)
 
 
@@ -698,5 +698,5 @@ def check_agenda_document_pdf_compliance(
 
     def _run():
         resp = item_documents.view_document_as_pdf(agenda_id, doc_id, user)
-        return check_pdf_compliance(resp.body, f"document_{doc_id}.pdf")
+        return check_pdf_compliance(bytes(resp.body), f"document_{doc_id}.pdf")
     return _run_guarded_pdf_compliance(_run)

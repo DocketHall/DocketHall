@@ -438,7 +438,14 @@ class _BookBuilder:
     def is_only_heading(self, p: str) -> bool:
         """A contents entry repeats a heading found elsewhere; the only heading for a section is the section itself."""
         m = self.section_heading(p)
-        return bool(m) and m.group(1).lower() not in self.listed_numbers
+        return m is not None and m.group(1).lower() not in self.listed_numbers
+
+    @property
+    def chapter(self) -> dict:
+        """The chapter being filled, for callers that run only after one was started."""
+        if self.current_chapter is None:
+            raise RuntimeError("No chapter has been started")
+        return self.current_chapter
 
     def ensure_chapter(self, prefix: str, title: str = "") -> dict:
         norm_p = prefix.strip() or "General"
@@ -478,7 +485,7 @@ class _BookBuilder:
         if target_parent is not None:
             target_parent["children"].append(section)
         else:
-            self.current_chapter["sections"].append(section)
+            self.chapter["sections"].append(section)
         self.current_section = None
         self.section_body_blocks = []
 
@@ -539,15 +546,15 @@ class _BookBuilder:
     def start_article(self, kind_kw: str, art_id: str, art_name: str) -> None:
         self.current_division_node = None
         short_kw = "Art." if kind_kw == "ARTICLE" else "Part"
-        num = self.unique_num(self.current_chapter, f"{short_kw} {art_id}")
+        num = self.unique_num(self.chapter, f"{short_kw} {art_id}")
         label = f"{kind_kw.title()} {art_id} — {art_name}" if art_name else f"{kind_kw.title()} {art_id}"
         self.current_article_node = _book_node(num, "article", label, art_name or f"{kind_kw.title()} {art_id}")
-        self.current_chapter["sections"].append(self.current_article_node)
+        self.chapter["sections"].append(self.current_article_node)
 
     def start_division(self, art_id: str, art_name: str) -> None:
         article = self.current_article_node
         parent_prefix = f"{article['section_number']} / " if article else ""
-        num = self.unique_num(self.current_chapter, f"{parent_prefix}Div. {art_id}")
+        num = self.unique_num(self.chapter, f"{parent_prefix}Div. {art_id}")
         label = f"Division {art_id} — {art_name}" if art_name else f"Division {art_id}"
         self.current_division_node = _book_node(
             num, "division", article["article"] if article else label, art_name or f"Division {art_id}"
@@ -555,7 +562,7 @@ class _BookBuilder:
         if article is not None:
             article["children"].append(self.current_division_node)
         else:
-            self.current_chapter["sections"].append(self.current_division_node)
+            self.chapter["sections"].append(self.current_division_node)
 
     def start_section(self, p: str, sm: re.Match) -> None:
         sec_num = sm.group(1).strip()
@@ -575,7 +582,7 @@ class _BookBuilder:
             if self.current_division_node
             else (self.current_article_node["article"] if self.current_article_node else "")
         )
-        self.current_section = _book_node(self.unique_num(self.current_chapter, sec_num), "section", art_label, sec_title)
+        self.current_section = _book_node(self.unique_num(self.chapter, sec_num), "section", art_label, sec_title)
         if inline_body:
             self.section_body_blocks.append(inline_body)
 
@@ -752,8 +759,7 @@ def parse_code_pdf(  # noqa: C901, PLR0912, PLR0915
                         sec_title = smart_title(ms.group(2).rstrip("."))
                     paragraphs = paragraphs[1:]
 
-    if paragraphs and _ARTICLE_LINE_RE.match(paragraphs[0]):
-        am = _ARTICLE_LINE_RE.match(paragraphs[0])
+    if paragraphs and (am := _ARTICLE_LINE_RE.match(paragraphs[0])):
         art_name = smart_title(am.group(3) or "")
         article = f"{am.group(1).title()} {am.group(2).strip()} — {art_name}" if art_name else f"{am.group(1).title()} {am.group(2).strip()}"
 

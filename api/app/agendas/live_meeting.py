@@ -156,7 +156,7 @@ def _client_key(request: Request, agenda_id: int) -> str:
     address = get_client_ip(request)
     try:
         ip = ipaddress.ip_address(address)
-        if ip.version == 6:
+        if isinstance(ip, ipaddress.IPv6Address):
             # One IPv6 household or office normally holds a whole /64
             address = str(ip.ipv4_mapped or ipaddress.ip_network((ip, 64), strict=False))
     except ValueError:
