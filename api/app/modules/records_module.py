@@ -15,7 +15,7 @@
 
 """Contracts, Resolutions & Document Repository module definition."""
 from .. import records
-from ..registry import CivicModule
+from ..registry import CivicModule, StoredPdfKind
 
 RECORDS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
@@ -57,6 +57,7 @@ MODULE = CivicModule(
     description="Searchable archive of contracts, resolutions, easements, and insurance certificates with expiration tracking.",
     routers=[records.router],
     bootstrap=records.bootstrap,
+    stored_pdfs=[StoredPdfKind("record", "records", is_public=records.is_file_public)],
     permissions=[
         {"key": "records.manage", "label": "Manage Contracts, Resolutions & Public Documents"},
         {"key": "records.view", "label": "View Internal Contracts & Documents"},

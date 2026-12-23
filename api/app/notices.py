@@ -31,7 +31,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from .dates import parse_optional_date, parse_optional_timestamp
 from .blog_utils import strip_image_metadata, validate_email_field
-from .civic_time import city_today
+from .civic_time import CITY_TODAY_SQL, city_today
 
 from .audit import record_audit
 from .auth.config import is_demo_mode, require_not_demo_mode
@@ -57,7 +57,7 @@ from .pdf import companions as pdf_companions
 from .paging import cut_page
 from . import migrations
 from .notices_answers import NoticeResponseReceiptOut, PublicNoticeOut
-from .rows import Cursor, returned_row
+from .rows import Conn, Cursor, returned_row
 
 logger = logging.getLogger(__name__)
 
@@ -790,3 +790,14 @@ def notice_response_items(cur: Cursor) -> list[dict]:
             "created_at": created_at.isoformat() if created_at else "",
         })
     return items
+
+
+def is_notice_public(conn: Conn, notice_id: int) -> bool:
+    """Whether residents can see this notice now."""
+    row = conn.execute(
+        "SELECT 1 FROM city_notices WHERE id = %s AND is_published = TRUE "
+        "AND publish_at <= now() "
+        f"AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL})",
+        (notice_id,),
+    ).fetchone()
+    return row is not None

@@ -15,6 +15,7 @@
 
 """Municipal Codification module definition."""
 from .. import codification
+from ..codification.stored_pdfs import STORED_PDFS
 from ..registry import CivicModule
 
 CODIFICATION_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
@@ -51,6 +52,7 @@ MODULE = CivicModule(
     description="Manage municipal code chapters, sections, amendments, and public City Code portal.",
     routers=[codification.router],
     bootstrap=codification.bootstrap,
+    stored_pdfs=STORED_PDFS,
     permissions=[
         {"key": "codification.manage", "label": "Manage City Code Chapters, Sections & Amendments"},
     ],

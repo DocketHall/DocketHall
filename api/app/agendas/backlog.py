@@ -32,6 +32,7 @@ from ..auth.config import require_not_demo_mode
 from ..audit import record_audit
 from ..civic_time import city_today
 from ..db import pool
+from ..pdf import companions as pdf_companions
 from ..rows import Conn, Row, returned_row
 from ..storage import (
     document_bucket,
@@ -362,9 +363,7 @@ async def upload_backlog_document(
             ).fetchone():
                 raise HTTPException(status_code=404, detail="Backlog item not found")
             if content_type == "application/pdf":
-                # Imported here: at the top it loops through a package __init__.
-                from ..pdf.companions import enforce_pdf_upload_policy
-                enforce_pdf_upload_policy(
+                pdf_companions.enforce_pdf_upload_policy(
                     conn, user, "agenda_document", item_id, data,
                     filename=safe_name, override_reason=override_reason,
                 )

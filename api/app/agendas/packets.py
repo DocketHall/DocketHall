@@ -35,6 +35,7 @@ from ..auth.sessions import current_user
 from ..auth.roles import has_permission
 from ..auth.config import require_not_demo_mode
 from ..db import pool
+from ..pdf import companions as pdf_companions
 from ..storage import document_bucket, document_storage, safe_inline_media_type, staged_object
 from ..pdf.check import _PDF_CHECK_SEMAPHORE, _TENANT_CHECK_LIMITER, check_pdf_compliance
 from ..registry import is_module_enabled, is_public_card_enabled, require_public_card_enabled
@@ -378,9 +379,7 @@ def _upload_standalone_agenda_pdf(  # noqa: C901, PLR0912, PLR0915
                 raise HTTPException(status_code=409, detail="Finalized agenda packet PDF can only be replaced by an administrator")
             if kind == "minutes" and (pre["minutes_status"] or "") == "approved":
                 raise HTTPException(status_code=409, detail="Approved minutes PDF can only be replaced by an administrator")
-        # Imported here: at the top it loops through a package __init__.
-        from ..pdf.companions import enforce_pdf_upload_policy, mark_companion_stale_if_changed
-        enforce_pdf_upload_policy(
+        pdf_companions.enforce_pdf_upload_policy(
             conn,
             user,
             f"agenda_{kind}",
@@ -415,7 +414,7 @@ def _upload_standalone_agenda_pdf(  # noqa: C901, PLR0912, PLR0915
                 ).format(sql.Identifier(key_col), sql.Identifier(name_col), sql.Identifier(text_col)),
                 (new_key, orig_name, extracted_text, agenda_id),
             )
-            mark_companion_stale_if_changed(conn, f"agenda_{kind}", agenda_id, hashlib.sha256(raw).hexdigest())
+            pdf_companions.mark_companion_stale_if_changed(conn, f"agenda_{kind}", agenda_id, hashlib.sha256(raw).hexdigest())
             log_agenda_event(conn, agenda_id, cfg["upload_event"], user["username"], note)
 
     if old_key and old_key != new_key:

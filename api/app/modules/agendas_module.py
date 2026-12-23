@@ -15,6 +15,7 @@
 
 """Agendas & Council Submissions module definition."""
 from .. import agendas
+from ..agendas.stored_pdfs import STORED_PDFS
 from ..registry import CivicModule
 
 AGENDAS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
@@ -147,6 +148,7 @@ MODULE = CivicModule(
     description="Create, organize, and publish meeting agendas, packets, minutes, and submissions.",
     routers=[agendas.router],
     bootstrap=agendas.bootstrap,
+    stored_pdfs=STORED_PDFS,
     permissions=[
         {"key": "agendas.manage", "label": "Manage Agendas, Backlog & Agenda Preferences"},
         {"key": "agendas.view", "label": "View Finalized Agendas & Packets"},

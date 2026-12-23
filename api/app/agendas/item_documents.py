@@ -33,6 +33,7 @@ from ..audit import record_audit
 from ..auth.roles import has_permission
 from ..auth.config import require_not_demo_mode
 from ..db import pool
+from ..pdf import companions as pdf_companions
 from ..storage import (
     document_bucket,
     document_storage,
@@ -94,9 +95,7 @@ async def upload_document(
             ).fetchone():
                 raise HTTPException(status_code=404, detail="Agenda item not found")
             if content_type == "application/pdf":
-                # Imported here: at the top it loops through a package __init__.
-                from ..pdf.companions import enforce_pdf_upload_policy
-                enforce_pdf_upload_policy(
+                pdf_companions.enforce_pdf_upload_policy(
                     conn,
                     user,
                     "agenda_document",

@@ -522,3 +522,13 @@ class AccessibleVersionsTests(unittest.TestCase):
         with self.assertRaises(HTTPException) as ctx:
             list_public_companions(Response(), source_type="invalid_type")
         self.assertEqual(ctx.exception.status_code, 400)
+
+
+def test_every_kind_of_stored_pdf_has_its_features_rules():
+    from app.modules import register_builtin_modules
+    from app.pdf.status import _VALID_SOURCE_TYPES
+    from app.registry import find_stored_pdf_kind
+
+    register_builtin_modules()
+    assert [kind for kind in _VALID_SOURCE_TYPES if not find_stored_pdf_kind(kind)] == []
+    assert find_stored_pdf_kind("invalid_type") is None
