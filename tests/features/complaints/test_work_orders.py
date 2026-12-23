@@ -77,3 +77,15 @@ def test_a_public_request_gets_a_number_that_cannot_be_guessed(anon_client):
     parts = [re.fullmatch(r"WO-\d{4}-(\d{4,})-([0-9A-F]{8})", m["work_order_number"]).groups() for m in made]
     assert [int(number) for number, _ in parts] == [m["id"] for m in made]
     assert len({random for _, random in parts}) == 3
+
+
+def test_orders_can_be_listed_by_status_and_looked_up_by_number(admin_client, anon_client):
+    first, second = make_order(admin_client, location="Oak Ave"), make_order(admin_client)
+    ok(admin_client.patch(f"{URL}/{first['id']}", json={"status": "in_progress", "completion_notes": " Digging "}))
+    assert [o["id"] for o in ok(admin_client.get(URL))] == [second["id"], first["id"]]
+    assert [o["completion_notes"] for o in ok(admin_client.get(URL, params={"status": " In_Progress "}))] == ["Digging"]
+
+    shown = ok(anon_client.get(f"{URL}/public-lookup", params={"work_order_number": first["work_order_number"].lower()}))
+    assert (shown["status"], shown["location"]) == ("in_progress", "Oak Ave")
+    assert [anon_client.get(f"{URL}/public-lookup", params={"work_order_number": n}).status_code for n in ("", "WO-0")] == [400, 404]
+    assert admin_client.patch(f"{URL}/999999", json={"status": "open"}).status_code == 404
