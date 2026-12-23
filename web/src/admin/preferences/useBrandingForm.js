@@ -16,8 +16,8 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api } from '../api.js';
-import { applyTheme } from '../theme.js';
+import { api } from '../../core/api.js';
+import { applyTheme } from '../../core/theme.js';
 import { BLANK_FORM, changedSettings, formFromBranding, themeOf } from './settings.js';
 import { useBrandingImages } from './useBrandingImages.js';
 

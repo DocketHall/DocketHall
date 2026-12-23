@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { THEME_PRESETS, applyTheme, getThemeContrastWarnings } from '../theme.js';
+import { THEME_PRESETS, applyTheme, getThemeContrastWarnings } from '../../core/theme.js';
 import ColorField from './ColorField.jsx';
 import { COLOR_FIELDS, themeOf } from './settings.js';
 

@@ -13,7 +13,7 @@ import PublicAiAssistant from '../PublicAiAssistant.jsx';
 import { ToastProvider } from '../toast.jsx';
 import UsersPage from '../../admin/users/UsersPage.jsx';
 import PdfAccessibilityPage from '../PdfAccessibilityPage.jsx';
-import GeneralPrefsPage from '../GeneralPrefsPage.jsx';
+import GeneralPrefsPage from '../../admin/preferences/GeneralPrefsPage.jsx';
 import RichTextEditor from '../RichTextEditor.jsx';
 import { GlobalSearchBar } from '../../public/PublicHomeWidgets.jsx';
 import ComplaintsPublicTab from '../../modules/complaints/ComplaintsPublicTab.jsx';

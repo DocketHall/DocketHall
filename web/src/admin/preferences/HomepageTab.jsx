@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import RichTextEditor from '../RichTextEditor.jsx';
+import RichTextEditor from '../../core/RichTextEditor.jsx';
 import AlertBannerFields from './AlertBannerFields.jsx';
 
 export default function HomepageTab({ form, setField }) {

@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import TimezoneSelect from '../TimezoneSelect.jsx';
+import TimezoneSelect from '../../core/TimezoneSelect.jsx';
 import FooterFields from './FooterFields.jsx';
 import HeroField from './HeroField.jsx';
 import LogoField from './LogoField.jsx';
