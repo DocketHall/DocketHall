@@ -166,6 +166,24 @@ class AgendaBacklog(Offer):
     add: Callable[[Conn, BacklogItem], int]
 
 
+class PublicMeeting(NamedTuple):
+    id: int
+    title: str
+    body: str
+    meeting_date: date
+    meeting_time: str
+
+
+@dataclass(frozen=True)
+class PublicMeetings(Offer):
+    """Meetings with a published agenda and a date."""
+
+    # From the first day until the day before the second, in order.
+    between: Callable[[Conn, date, date], list[PublicMeeting]]
+    # The meeting with this ID, if it is one of them.
+    find: Callable[[Conn, int], PublicMeeting | None]
+
+
 class SoldPermit(NamedTuple):
     permit_type_id: int
     use_name: str
