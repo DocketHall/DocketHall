@@ -15,6 +15,7 @@
 
 """Website & Communications module (Blog, Notices/Bids/Jobs, Directory/FAQs, City Pages, Forms/Polls)."""
 from .. import blog, directory, forms, notices, pages
+from ..directory_queries import CITY_DEPARTMENTS
 from ..module_parts import AlertTopic, StoredFiles, StoredPdfTable
 from ..blog.sample import add_sample
 from ..registry import CivicModule, StoredPdfKind
@@ -209,6 +210,7 @@ MODULE = CivicModule(
         },
     ],
     backup_tables=COMMUNICATIONS_BACKUP_TABLES,
+    offers=(CITY_DEPARTMENTS,),
     search=parts.search,
     public_figures=parts.public_figures,
     alert_topics=[

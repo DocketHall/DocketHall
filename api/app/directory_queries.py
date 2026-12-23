@@ -19,8 +19,9 @@ The assistant uses it too. Callers check permission and input, and write their o
 """
 from __future__ import annotations
 
+from .offers import CityDepartments
 from .writes import NOW, insert_row, update_row
-from .rows import Conn, Row
+from .rows import Conn, Row, returned_row
 
 CONTACT_COLS = (
     "id, name, title_role, department, email, phone, office_hours, notes, is_elected, sort_order, is_public, created_at"
@@ -214,3 +215,19 @@ def update_location(conn: Conn, location_id: int, changes: dict) -> Row | None:
 
 def delete_location(conn: Conn, location_id: int) -> Row | None:
     return conn.execute("DELETE FROM city_locations WHERE id = %s RETURNING id, name", (location_id,)).fetchone()
+
+
+# ------------------------------------------------------------------ what other modules use
+
+
+def published_departments(conn: Conn) -> list[str]:
+    """The departments in the public staff directory."""
+    if not returned_row(conn.execute("SELECT to_regclass('city_directory_entries')"))[0]:
+        return []
+    rows = conn.execute(
+        "SELECT DISTINCT department FROM city_directory_entries WHERE is_public = TRUE AND TRIM(department) <> ''"
+    ).fetchall()
+    return [r[0].strip() for r in rows]
+
+
+CITY_DEPARTMENTS = CityDepartments(published=published_departments)
