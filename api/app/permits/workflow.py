@@ -54,7 +54,7 @@ def seed_permit_workflow_steps(conn, permit_id: int, raw_template: Any, kind: st
 def reopen_on_applicant_resubmission(conn, permit_id: int, actor_username: str) -> bool:
     """When an applicant responds while permit is needs_info, return it to under_review and resume any revisions_required step."""
     cur_row = conn.execute("SELECT status FROM permits WHERE id = %s", (permit_id,)).fetchone()
-    if not cur_row or cur_row[0] != "needs_info":
+    if not cur_row or cur_row["status"] != "needs_info":
         return False
     conn.execute("UPDATE permits SET status = 'under_review', updated_at = now() WHERE id = %s", (permit_id,))
     rev_rows = conn.execute(
@@ -63,7 +63,7 @@ def reopen_on_applicant_resubmission(conn, permit_id: int, actor_username: str) 
         "RETURNING assigned_to",
         (permit_id,),
     ).fetchall()
-    first_assignee = next((r[0] for r in rev_rows if r[0]), "")
+    first_assignee = next((r["assigned_to"] for r in rev_rows if r["assigned_to"]), "")
     if first_assignee:
         conn.execute("UPDATE permits SET assigned_to = %s WHERE id = %s", (first_assignee, permit_id))
     conn.execute(
@@ -113,7 +113,8 @@ def maybe_trigger_as_built_pending(conn, permit_id: int) -> bool:
     ).fetchone()
     if not row:
         return False
-    cur_ab_status, req_ab = row
+    cur_ab_status = row["as_built_status"]
+    req_ab = row["requires_as_built"]
     if bool(req_ab) and (cur_ab_status or "not_required") == "not_required":
         conn.execute(
             "UPDATE permits SET as_built_status = 'pending_submission', updated_at = now() WHERE id = %s",

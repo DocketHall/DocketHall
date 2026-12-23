@@ -62,10 +62,10 @@ def list_parcels(
             ).fetchall()
     return [
         {
-            "id": r[0], "parcel_id": r[1], "address": r[2], "building_name": r[3],
-            "suite_name": r[4], "owner_name": r[5] if is_mgr else "", "lot": r[6], "block": r[7],
-            "section": r[8], "notes": r[9] if is_mgr else "", "zoning_district": r[10] or "",
-            "latitude": r[11], "longitude": r[12],
+            "id": r["id"], "parcel_id": r["parcel_id"], "address": r["address"], "building_name": r["building_name"],
+            "suite_name": r["suite_name"], "owner_name": r["owner_name"] if is_mgr else "", "lot": r["lot"], "block": r["block"],
+            "section": r["section"], "notes": r["notes"] if is_mgr else "", "zoning_district": r["zoning_district"] or "",
+            "latitude": r["latitude"], "longitude": r["longitude"],
         }
         for r in rows
     ]
@@ -93,12 +93,12 @@ def create_or_update_parcel(body: ParcelIn, user: dict = Depends(require_permiss
             ).format(updates),
             (pid, *(values[c] for c in cols)),
         ).fetchone()
-    record_audit(user["username"], "permits.parcel_upserted", "permit_parcels", str(row[0]), f"Parcel {pid}")
+    record_audit(user["username"], "permits.parcel_upserted", "permit_parcels", str(row["id"]), f"Parcel {pid}")
     return {
-        "id": row[0], "parcel_id": row[1], "address": row[2], "building_name": row[3],
-        "suite_name": row[4], "owner_name": row[5], "lot": row[6], "block": row[7],
-        "section": row[8], "notes": row[9], "zoning_district": row[10] or "",
-        "latitude": row[11], "longitude": row[12],
+        "id": row["id"], "parcel_id": row["parcel_id"], "address": row["address"], "building_name": row["building_name"],
+        "suite_name": row["suite_name"], "owner_name": row["owner_name"], "lot": row["lot"], "block": row["block"],
+        "section": row["section"], "notes": row["notes"], "zoning_district": row["zoning_district"] or "",
+        "latitude": row["latitude"], "longitude": row["longitude"],
     }
 
 
@@ -114,7 +114,7 @@ def delete_parcel(
         if not conn.execute("SELECT id FROM permit_parcels WHERE id = %s FOR UPDATE", (parcel_pk,)).fetchone():
             raise HTTPException(status_code=404, detail="Parcel not found")
         survey_keys = [
-            r[0]
+            r["object_key"]
             for r in conn.execute("SELECT object_key FROM property_surveys WHERE property_id = %s", (parcel_pk,)).fetchall()
         ]
         if survey_keys and not delete_surveys:
@@ -130,13 +130,13 @@ def delete_parcel(
             "permits.parcel_deleted",
             "permit_parcels",
             parcel_pk,
-            f"Deleted parcel {row[1] or ''} ({row[2] or ''})".strip()
+            f"Deleted parcel {row['parcel_id'] or ''} ({row['address'] or ''})".strip()
             + (f" and {len(survey_keys)} survey record(s)" if survey_keys else ""),
             conn=conn,
         )
         # A survey uploaded on a permit shares its stored file with the permit document, which stays.
         orphaned_keys = [
-            r[0]
+            r["k"]
             for r in conn.execute(
                 "SELECT k FROM unnest(%s::text[]) AS k WHERE k <> '' "
                 "AND NOT EXISTS (SELECT 1 FROM permit_documents d WHERE d.object_key = k) "

@@ -42,13 +42,19 @@ def resolve_applicant_email(conn, permit: dict) -> str:
     typed = (permit.get("applicant_email") or "").strip()
     row = conn.execute(
         "SELECT p.applicant_email_set_by, p.applicant_user_id, p.applicant_username, "
-        "u.email, COALESCE(u.email_verified, FALSE), u.role, u.permissions "
+        "u.email, COALESCE(u.email_verified, FALSE) AS email_verified, u.role, u.permissions "
         "FROM permits p LEFT JOIN users u ON u.id = p.applicant_user_id WHERE p.id = %s",
         (permit["id"],),
     ).fetchone()
     if not row:
         return ""
-    set_by, user_id, username, account_email, verified, role, grants = row
+    set_by = row["applicant_email_set_by"]
+    user_id = row["applicant_user_id"]
+    username = row["applicant_username"]
+    account_email = row["email"]
+    verified = row["email_verified"]
+    role = row["role"]
+    grants = row["permissions"]
     is_staff = bool(role) and has_permission(
         {"permissions": effective_permissions(role, grants if isinstance(grants, list) else None)}, "permits.manage"
     )
@@ -116,7 +122,7 @@ def notify_permit_staff(
         "AND u.role NOT IN ('applicant', 'read_only')",
         (permit["id"],),
     ).fetchall()
-    watcher_emails = [r[0].strip() for r in w_rows if r[0] and r[0].strip().lower() not in group_emails]
+    watcher_emails = [r["email"].strip() for r in w_rows if r["email"] and r["email"].strip().lower() not in group_emails]
     if watcher_emails:
         send_direct_email(
             watcher_emails,

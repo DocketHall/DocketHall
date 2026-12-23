@@ -146,28 +146,28 @@ def update_complaint(  # noqa: C901, PLR0912, PLR0915
             ),
             params,
         ).fetchone()
-        status_changed = body.status is not None and row[16] != prev[0]
+        status_changed = body.status is not None and row["status"] != prev["status"]
         # Re-saving the same fine must not reset a bill that has since gained a late fee.
-        if body.citation_amount and body.citation_amount.strip() and not _same_amount(prev[1], body.citation_amount):
+        if body.citation_amount and body.citation_amount.strip() and not _same_amount(prev["citation_amount"], body.citation_amount):
             try:
                 with conn.transaction():
                     upsert_citation_bill(
                         conn,
-                        complaint_number=row[1],
-                        property_address=row[11] or "",
-                        ordinance_section=row[13] or "",
+                        complaint_number=row["complaint_number"],
+                        property_address=row["subject_property_address"] or "",
+                        ordinance_section=row["ordinance_section"] or "",
                         amount_due=body.citation_amount.strip(),
-                        due_date=row[25] or "",
+                        due_date=row["nov_compliance_deadline"] or "",
                         actor_username=user["username"],
                     )
             except Exception:
                 logger.warning("Failed to upsert citation bill for complaint #%s", complaint_id, exc_info=True)
         note_parts = []
         if status_changed:
-            note_parts.append(f"Status set to {row[16]}")
-        if row[28] and row[28] != prev[2]:
+            note_parts.append(f"Status set to {row['status']}")
+        if row["final_resolution"] and row["final_resolution"] != prev["final_resolution"]:
             note_parts.append("Final resolution updated")
-        if row[19] != prev[3]:
+        if row["investigation_report"] != prev["investigation_report"]:
             note_parts.append("Investigation report updated")
         if body.hearing_requested:
             note_parts.append("Public hearing requested")
@@ -184,16 +184,16 @@ def update_complaint(  # noqa: C901, PLR0912, PLR0915
             "complaint.updated",
             "complaints",
             str(complaint_id),
-            f"Updated complaint {row[1]}" + (f": {'; '.join(note_parts)}" if note_parts else ""),
+            f"Updated complaint {row['complaint_number']}" + (f": {'; '.join(note_parts)}" if note_parts else ""),
             conn=conn,
         )
         result = load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"), row=row)
-        if status_changed and row[8]:
+        if status_changed and row["complainant_email"]:
             mail.send_direct_email(
-                [row[8]],
-                f"[DocketHall] Code Complaint {row[1]} Status Updated: {row[16]}",
-                f"Your complaint {row[1]} status has been updated to: {row[16]}.\n\n{row[28] or ''}".strip(),
-                link_path="/app#my-complaints" if row[5] else "/#complaints",
+                [row["complainant_email"]],
+                f"[DocketHall] Code Complaint {row['complaint_number']} Status Updated: {row['status']}",
+                f"Your complaint {row['complaint_number']} status has been updated to: {row['status']}.\n\n{row['final_resolution'] or ''}".strip(),
+                link_path="/app#my-complaints" if row["complainant_user_id"] else "/#complaints",
                 request=request,
                 conn=conn,
             )
@@ -218,17 +218,17 @@ def list_reinspection_queue(_: dict = Depends(require_permission("complaints.man
         today_str = city_today(conn).isoformat()
     return [
         {
-            "id": r[0],
-            "complaint_number": r[1],
-            "subject_property_address": r[2],
-            "ordinance_section": r[3],
-            "enforcement_stage": r[4] or "intake",
-            "reinspection_date": r[5] or "",
-            "nov_compliance_deadline": r[6] or "",
-            "assigned_to": r[7] or "",
-            "status": r[8],
+            "id": r["id"],
+            "complaint_number": r["complaint_number"],
+            "subject_property_address": r["subject_property_address"],
+            "ordinance_section": r["ordinance_section"],
+            "enforcement_stage": r["enforcement_stage"] or "intake",
+            "reinspection_date": r["reinspection_date"] or "",
+            "nov_compliance_deadline": r["nov_compliance_deadline"] or "",
+            "assigned_to": r["assigned_to"] or "",
+            "status": r["status"],
             "is_overdue": bool(
-                (r[5] and r[5] < today_str) or (r[6] and r[6] < today_str)
+                (r["reinspection_date"] and r["reinspection_date"] < today_str) or (r["nov_compliance_deadline"] and r["nov_compliance_deadline"] < today_str)
             ),
         }
         for r in rows
@@ -268,7 +268,7 @@ def add_reinspection(
         if not existing:
             raise HTTPException(status_code=404, detail="Complaint not found")
         if outcome == "extended":
-            insp_date = _check_extension(insp_date, today, existing[0], existing[1])
+            insp_date = _check_extension(insp_date, today, existing["nov_compliance_deadline"], existing["reinspection_date"])
         insp_date = insp_date or today
         conn.execute(
             "INSERT INTO complaint_reinspections (complaint_id, inspect_date, inspector, outcome, notes) "
@@ -352,9 +352,9 @@ def get_nov_pdf(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Complaint not found")
-        code_sec = fetch_linked_code_section(conn, row[32] if len(row) > 32 else None)
+        code_sec = fetch_linked_code_section(conn, row["code_section_id"])
         # The day the notice was issued, however often it is printed: the time to ask for a hearing runs from it.
-        issued = row[21].astimezone(city_timezone(conn)).date().isoformat() if row[21] else "Not issued"
+        issued = row["nov_issued_at"].astimezone(city_timezone(conn)).date().isoformat() if row["nov_issued_at"] else "Not issued"
 
     c = serialize_public(row, linked_code_section=code_sec)
     title_txt = "Administrative Citation & Notice of Violation" if c["citation_amount"] else "Notice of Municipal Code Violation"
@@ -377,7 +377,7 @@ def get_nov_pdf(
         )
     body = (
         f"<h1>{esc(title_txt)}</h1>"
-        f'<p class="meta">Case Number: <strong>{esc(c["complaint_number"])}</strong> · Date Issued: {issued}</p>'
+        f'<p class="meta">Case Number: <strong>{esc(c['complaint_number'])}</strong> · Date Issued: {issued}</p>'
         f"{kv_table_html(rows, caption='Case Summary')}"
         f"{code_html}"
         "<h2>Observed Violation / Conduct</h2>"

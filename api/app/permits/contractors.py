@@ -26,7 +26,7 @@ def contractors_with_insurance(conn, contractor_ids: list[int]) -> set[int]:
     rows = conn.execute(
         "SELECT id FROM contractor_licenses WHERE id = ANY(%s) AND coi_object_key <> ''", (contractor_ids,)
     ).fetchall()
-    return {r[0] for r in rows}
+    return {r["id"] for r in rows}
 
 
 # ------------------------------------------------------------------ contractor & business licensing + compliance gate
@@ -41,10 +41,10 @@ _CONTRACTOR_COLS = (
 
 def row_to_contractor(r, today: date) -> dict:
     issues: list[str] = []
-    status = r[14] or "active"
-    lic_exp = r[8]
-    ins_exp = r[11]
-    bond_exp = r[13]
+    status = r["status"] or "active"
+    lic_exp = r["license_expires_at"]
+    ins_exp = r["insurance_expires_at"]
+    bond_exp = r["bond_expires_at"]
     if status != "active":
         issues.append(f"License status is '{status}'")
     if lic_exp is not None and lic_exp < today:
@@ -57,27 +57,27 @@ def row_to_contractor(r, today: date) -> dict:
     for d in (lic_exp, ins_exp, bond_exp):
         if d is not None and today <= d <= today + timedelta(days=30):
             expiring_soon = True
-    coi_filename = r[18] if len(r) > 18 and r[18] else ""
-    coi_content_type = r[19] if len(r) > 19 and r[19] else ""
-    coi_size_bytes = int(r[20]) if len(r) > 20 and r[20] else 0
-    coi_object_key = r[21] if len(r) > 21 and r[21] else ""
+    coi_filename = r["coi_filename"] if r["coi_filename"] else ""
+    coi_content_type = r["coi_content_type"] if r["coi_content_type"] else ""
+    coi_size_bytes = int(r["coi_size_bytes"]) if r["coi_size_bytes"] else 0
+    coi_object_key = r["coi_object_key"] if r["coi_object_key"] else ""
     return {
-        "id": r[0],
-        "license_number": r[1],
-        "business_name": r[2],
-        "license_type": r[3],
-        "contact_name": r[4],
-        "email": r[5],
-        "phone": r[6],
-        "address": r[7],
+        "id": r["id"],
+        "license_number": r["license_number"],
+        "business_name": r["business_name"],
+        "license_type": r["license_type"],
+        "contact_name": r["contact_name"],
+        "email": r["email"],
+        "phone": r["phone"],
+        "address": r["address"],
         "license_expires_at": lic_exp.isoformat() if lic_exp else "",
-        "insurance_carrier": r[9],
-        "insurance_policy_no": r[10],
+        "insurance_carrier": r["insurance_carrier"],
+        "insurance_policy_no": r["insurance_policy_no"],
         "insurance_expires_at": ins_exp.isoformat() if ins_exp else "",
-        "bond_amount": r[12],
+        "bond_amount": r["bond_amount"],
         "bond_expires_at": bond_exp.isoformat() if bond_exp else "",
         "status": status,
-        "notes": r[15],
+        "notes": r["notes"],
         "coi_filename": coi_filename,
         "coi_content_type": coi_content_type,
         "coi_size_bytes": coi_size_bytes,
@@ -86,8 +86,8 @@ def row_to_contractor(r, today: date) -> dict:
         "compliant": len(issues) == 0,
         "expiring_soon": expiring_soon,
         "compliance_issues": issues,
-        "created_at": r[16].isoformat() if r[16] else None,
-        "updated_at": r[17].isoformat() if r[17] else None,
+        "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+        "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
     }
 
 
@@ -164,14 +164,14 @@ def resolve_contractor_link(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=400, detail="Selected contractor registration not found")
-        return row[0], (row[1] or "").strip() or name, (row[2] or "").strip() or lic
+        return row["id"], (row["business_name"] or "").strip() or name, (row["license_number"] or "").strip() or lic
     if lic:
         row = conn.execute(
             "SELECT id, business_name, license_number FROM contractor_licenses WHERE LOWER(license_number) = LOWER(%s)",
             (lic,),
         ).fetchone()
         if row:
-            return row[0], (row[1] or "").strip() or name, (row[2] or "").strip() or lic
+            return row["id"], (row["business_name"] or "").strip() or name, (row["license_number"] or "").strip() or lic
     return None, name, lic
 
 
@@ -214,18 +214,18 @@ def attach_contractor_documents(conn, contractors: list[dict]) -> list[dict]:
     ).fetchall()
     by_cid: dict[int, list[dict]] = {}
     for d in rows:
-        by_cid.setdefault(d[1], []).append({
-            "id": d[0],
-            "contractor_id": d[1],
-            "doc_category": d[2],
-            "title": d[3],
-            "filename": d[4],
-            "content_type": d[5],
-            "size_bytes": d[6],
-            "uploaded_by": d[7],
-            "revision_round": d[8] if d[8] is not None else 1,
-            "is_superseded": bool(d[9]),
-            "created_at": d[10].isoformat() if d[10] else None,
+        by_cid.setdefault(d["contractor_id"], []).append({
+            "id": d["id"],
+            "contractor_id": d["contractor_id"],
+            "doc_category": d["doc_category"],
+            "title": d["title"],
+            "filename": d["filename"],
+            "content_type": d["content_type"],
+            "size_bytes": d["size_bytes"],
+            "uploaded_by": d["uploaded_by"],
+            "revision_round": d["revision_round"] if d["revision_round"] is not None else 1,
+            "is_superseded": bool(d["is_superseded"]),
+            "created_at": d["created_at"].isoformat() if d["created_at"] else None,
         })
     for c in contractors:
         c["documents"] = by_cid.get(c["id"], [])
@@ -245,7 +245,7 @@ def sync_contractor_active_coi(conn, contractor_id: int) -> None:
             "UPDATE contractor_licenses SET "
             "coi_filename = %s, coi_content_type = %s, coi_size_bytes = %s, coi_object_key = %s, updated_at = now() "
             "WHERE id = %s",
-            (active[0], active[1], active[2], active[3], contractor_id),
+            (active["filename"], active["content_type"], active["size_bytes"], active["object_key"], contractor_id),
         )
     else:
         conn.execute(

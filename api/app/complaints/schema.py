@@ -256,11 +256,11 @@ def load_complaint_settings(conn) -> dict:
             "max_compliance_days": 60,
             "ordinance_presets": list(_DEFAULT_ORDINANCE_PRESETS),
         }
-    presets = [str(p).strip() for p in (row[3] or []) if str(p).strip()]
+    presets = [str(p).strip() for p in (row["ordinance_presets"] or []) if str(p).strip()]
     return {
-        "code_citation": row[0] or "",
-        "privacy_statute": row[1] or "",
-        "max_compliance_days": int(row[2]) if row[2] is not None else 60,
+        "code_citation": row["code_citation"] or "",
+        "privacy_statute": row["privacy_statute"] or "",
+        "max_compliance_days": int(row["max_compliance_days"]) if row["max_compliance_days"] is not None else 60,
         "ordinance_presets": presets or list(_DEFAULT_ORDINANCE_PRESETS),
     }
 

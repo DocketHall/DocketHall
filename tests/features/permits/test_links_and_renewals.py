@@ -27,6 +27,7 @@ import pytest
 from tests.support.paths import REPO
 from tests.support.payments import ok, sql
 from tests.support.permits import permit_with_status, set_status
+from tests.support.rows import row
 
 REPO_ROOT = REPO
 
@@ -130,8 +131,12 @@ class LinksAndRenewalsTests(unittest.TestCase):
             "permit_kind": "construction",
             "status": "issued",
         }
-        t_row = (1, "Building", "construction", ["property_address"], [], [], "fixed_instant", 5000, 100, False)
-        u_row = (2, "Deck", "$50.00")
+        t_row = row(
+            id=1, name="Building", kind="construction", required_fields=["property_address"], custom_fields=[],
+            workflow_template=[], pricing_mode="fixed_instant", base_fee_cents=5000, state_surcharge_cents=100,
+            auto_issue_on_payment=False,
+        )
+        u_row = row(id=2, name="Deck", fee_amount="$50.00", upfront_fee_cents=None, escrow_cents=0)
         user = {"id": 7, "username": "alice", "role": "applicant", "permissions": ["permits.submit"]}
 
         class _RenewConn(_FakeConnBase):
@@ -145,7 +150,7 @@ class LinksAndRenewalsTests(unittest.TestCase):
                 elif "FROM permit_uses" in s:
                     res.fetchone.return_value = u_row
                 elif "INSERT INTO permits" in s:
-                    res.fetchone.return_value = (42,)
+                    res.fetchone.return_value = row(id=42)
                 return res
 
         fake_pool = MagicMock()

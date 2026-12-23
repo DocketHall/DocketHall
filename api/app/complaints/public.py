@@ -169,7 +169,7 @@ def public_complaint_log(
             params,
         ).fetchall()
         rows = cut_page(response, rows, limit, offset)
-        ids = [r[0] for r in rows]
+        ids = [r["id"] for r in rows]
         docs_by_cid: dict[int, list[dict]] = {}
         act_by_cid: dict[int, list[dict]] = {}
         if ids:
@@ -182,17 +182,17 @@ def public_complaint_log(
                 (ids,),
             ).fetchall()
             for dr in doc_rows:
-                docs_by_cid.setdefault(dr[1], []).append({
-                    "id": dr[0],
-                    "complaint_id": dr[1],
-                    "doc_category": dr[2],
-                    "is_confidential": dr[3],
-                    "title": dr[4],
-                    "filename": dr[5],
-                    "content_type": dr[6],
-                    "size_bytes": dr[7],
+                docs_by_cid.setdefault(dr["complaint_id"], []).append({
+                    "id": dr["id"],
+                    "complaint_id": dr["complaint_id"],
+                    "doc_category": dr["doc_category"],
+                    "is_confidential": dr["is_confidential"],
+                    "title": dr["title"],
+                    "filename": dr["filename"],
+                    "content_type": dr["content_type"],
+                    "size_bytes": dr["size_bytes"],
                     "uploaded_by": "",
-                    "created_at": iso_or_empty(dr[9]),
+                    "created_at": iso_or_empty(dr["created_at"]),
                 })
             act_rows = conn.execute(
                 "SELECT id, complaint_id, action, actor_username, is_internal, note, created_at "
@@ -202,17 +202,17 @@ def public_complaint_log(
                 (ids,),
             ).fetchall()
             for ar in act_rows:
-                act_by_cid.setdefault(ar[1], []).append({
-                    "id": ar[0],
-                    "complaint_id": ar[1],
-                    "action": ar[2],
+                act_by_cid.setdefault(ar["complaint_id"], []).append({
+                    "id": ar["id"],
+                    "complaint_id": ar["complaint_id"],
+                    "action": ar["action"],
                     "actor_username": "",
-                    "is_internal": ar[4],
-                    "note": public_activity_note(ar[2], ar[5]),
-                    "created_at": iso_or_empty(ar[6]),
+                    "is_internal": ar["is_internal"],
+                    "note": public_activity_note(ar["action"], ar["note"]),
+                    "created_at": iso_or_empty(ar["created_at"]),
                 })
         items = [
-            serialize_public(r, docs=docs_by_cid.get(r[0], []), activity=act_by_cid.get(r[0], []))
+            serialize_public(r, docs=docs_by_cid.get(r["id"], []), activity=act_by_cid.get(r["id"], []))
             for r in rows
         ]
     return {"items": items}
@@ -231,8 +231,8 @@ def public_complaint_lookup(number: str = Query(..., min_length=3, max_length=64
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail=f"Complaint '{num}' not found")
-        docs = fetch_docs(conn, row[0], include_confidential=False)
-        act = fetch_activity(conn, row[0], include_internal=False)
+        docs = fetch_docs(conn, row["id"], include_confidential=False)
+        act = fetch_activity(conn, row["id"], include_internal=False)
     return serialize_public(row, docs=docs, activity=act, messages=[])
 
 
@@ -246,16 +246,16 @@ def my_complaints(user: dict = Depends(require_permission("complaints.submit", "
             ),
             (user["id"],),
         ).fetchall()
-        ids = [r[0] for r in rows]
+        ids = [r["id"] for r in rows]
         docs_by_cid = batch_fetch_docs(conn, ids, include_confidential=True, include_pending=True)
         act_by_cid = batch_fetch_activity(conn, ids, include_internal=False)
         msgs_by_cid = batch_fetch_messages(conn, ids, include_internal=False, include_sender=True)
         items = [
             serialize_private(
                 r,
-                docs=docs_by_cid.get(r[0], []),
-                activity=act_by_cid.get(r[0], []),
-                messages=msgs_by_cid.get(r[0], []),
+                docs=docs_by_cid.get(r["id"], []),
+                activity=act_by_cid.get(r["id"], []),
+                messages=msgs_by_cid.get(r["id"], []),
                 include_internal=False,
             )
             for r in rows
@@ -308,9 +308,9 @@ def list_complaints_staff(
             (*params, limit + 1, offset),
         ).fetchall()
         rows = cut_page(response, rows, limit, offset)
-        ids = [r[0] for r in rows]
-        cnames = {r[0]: (r[6] or "") for r in rows}
-        sec_ids = [r[32] for r in rows if len(r) > 32 and r[32]]
+        ids = [r["id"] for r in rows]
+        cnames = {r["id"]: (r["complainant_username"] or "") for r in rows}
+        sec_ids = [r["code_section_id"] for r in rows if r["code_section_id"]]
         docs_by_cid = batch_fetch_docs(conn, ids, include_confidential=can_view_private, include_pending=True)
         act_by_cid = batch_fetch_activity(
             conn,
@@ -332,13 +332,13 @@ def list_complaints_staff(
         items = [
             serialize_private(
                 r,
-                docs=docs_by_cid.get(r[0], []),
-                activity=act_by_cid.get(r[0], []),
-                messages=msgs_by_cid.get(r[0], []),
+                docs=docs_by_cid.get(r["id"], []),
+                activity=act_by_cid.get(r["id"], []),
+                messages=msgs_by_cid.get(r["id"], []),
                 include_internal=True,
                 include_complainant_private=can_view_private,
-                reinspections=reinsps_by_cid.get(r[0], []),
-                linked_code_section=code_secs_by_id.get(r[32]) if (len(r) > 32 and r[32]) else None,
+                reinspections=reinsps_by_cid.get(r["id"], []),
+                linked_code_section=code_secs_by_id.get(r["code_section_id"]) if r["code_section_id"] else None,
             )
             for r in rows
         ]
@@ -348,19 +348,19 @@ def list_complaints_staff(
         today_str = city_today(conn).isoformat()
         agg = conn.execute(
             "SELECT "
-            "  COUNT(*), "
-            "  COUNT(*) FILTER (WHERE status NOT IN ('resolved', 'dismissed')), "
-            "  COUNT(*) FILTER (WHERE status = 'notice_of_violation' AND COALESCE(BTRIM(nov_compliance_deadline), '') <> '' AND BTRIM(nov_compliance_deadline) < %s), "
+            "  COUNT(*) AS total, "
+            "  COUNT(*) FILTER (WHERE status NOT IN ('resolved', 'dismissed')) AS open_count, "
+            "  COUNT(*) FILTER (WHERE status = 'notice_of_violation' AND COALESCE(BTRIM(nov_compliance_deadline), '') <> '' AND BTRIM(nov_compliance_deadline) < %s) AS overdue_nov_count, "
             "  ROUND(AVG(GREATEST(0.0, EXTRACT(EPOCH FROM (COALESCE(resolved_at, updated_at) - created_at)) / 86400.0)) "
-            "        FILTER (WHERE status IN ('resolved', 'dismissed') AND created_at IS NOT NULL AND COALESCE(resolved_at, updated_at) IS NOT NULL)::numeric, 1) "
+            "        FILTER (WHERE status IN ('resolved', 'dismissed') AND created_at IS NOT NULL AND COALESCE(resolved_at, updated_at) IS NOT NULL)::numeric, 1) AS avg_resolution_days "
             "FROM complaints",
             (today_str,),
         ).fetchone()
 
-    total = int(agg[0] or 0)
-    open_count = int(agg[1] or 0)
-    overdue_nov_count = int(agg[2] or 0)
-    avg_resolution_days = float(agg[3]) if agg[3] is not None else None
+    total = int(agg["total"] or 0)
+    open_count = int(agg["open_count"] or 0)
+    overdue_nov_count = int(agg["overdue_nov_count"] or 0)
+    avg_resolution_days = float(agg["avg_resolution_days"]) if agg["avg_resolution_days"] is not None else None
     return {
         "items": items,
         "stats": {
@@ -424,26 +424,26 @@ _WO_COLS = (
 
 def _row_to_wo(r) -> dict:
     return {
-        "id": r[0],
-        "work_order_number": r[1],
-        "source_complaint_id": r[2],
-        "category": r[3],
-        "asset_id": r[4],
-        "location": r[5],
-        "description": r[6],
-        "priority": r[7],
-        "status": r[8],
-        "assigned_crew": r[9],
-        "estimated_cost": r[10],
-        "reporter_name": r[11],
-        "reporter_email": r[12],
-        "completion_notes": r[13],
-        "completed_at": iso_or_empty(r[14]),
-        "created_at": iso_or_empty(r[15]),
-        "updated_at": iso_or_empty(r[16]),
-        "latitude": r[17] if len(r) > 17 else None,
-        "longitude": r[18] if len(r) > 18 else None,
-        "asset_record_id": r[19] if len(r) > 19 else None,
+        "id": r["id"],
+        "work_order_number": r["work_order_number"],
+        "source_complaint_id": r["source_complaint_id"],
+        "category": r["category"],
+        "asset_id": r["asset_id"],
+        "location": r["location"],
+        "description": r["description"],
+        "priority": r["priority"],
+        "status": r["status"],
+        "assigned_crew": r["assigned_crew"],
+        "estimated_cost": r["estimated_cost"],
+        "reporter_name": r["reporter_name"],
+        "reporter_email": r["reporter_email"],
+        "completion_notes": r["completion_notes"],
+        "completed_at": iso_or_empty(r["completed_at"]),
+        "created_at": iso_or_empty(r["created_at"]),
+        "updated_at": iso_or_empty(r["updated_at"]),
+        "latitude": r["latitude"],
+        "longitude": r["longitude"],
+        "asset_record_id": r["asset_record_id"],
     }
 
 
@@ -468,7 +468,7 @@ def create_work_order_row(conn, body: WorkOrderIn) -> dict:
         if not arow:
             raise HTTPException(status_code=400, detail="Referenced municipal asset not found")
         if not resolved_asset_id:
-            resolved_asset_id = arow[0]
+            resolved_asset_id = arow["asset_tag"]
     try:
         row = conn.execute(
             "INSERT INTO public_works_orders "
@@ -494,12 +494,12 @@ def create_work_order_row(conn, body: WorkOrderIn) -> dict:
         ).fetchone()
     except ForeignKeyViolation as exc:
         raise HTTPException(status_code=400, detail="Referenced complaint or municipal asset not found") from exc
-    final_num = f"WO-{yr}-{row[0]:04d}-{secrets.token_hex(4).upper()}"
+    final_num = f"WO-{yr}-{row['id']:04d}-{secrets.token_hex(4).upper()}"
     full = conn.execute(
         sql.SQL("UPDATE public_works_orders SET work_order_number = %s WHERE id = %s RETURNING {}").format(
             sql.SQL(_WO_COLS)
         ),
-        (final_num, row[0]),
+        (final_num, row["id"]),
     ).fetchone()
     wo = _row_to_wo(full)
     webhooks.dispatch_webhook_event("work_order.created", {"id": wo["id"], "work_order_number": wo["work_order_number"], "category": wo["category"], "location": wo["location"]}, conn=conn)
@@ -559,15 +559,15 @@ def lookup_public_311_request(work_order_number: str = Query("", max_length=64))
     if not row:
         raise HTTPException(status_code=404, detail="Work order not found")
     return {
-        "work_order_number": row[0],
-        "category": row[1],
-        "location": row[2],
-        "priority": row[3],
-        "status": row[4],
-        "assigned_crew": row[5],
-        "completion_notes": row[6],
-        "completed_at": iso_or_empty(row[7]),
-        "created_at": iso_or_empty(row[8]),
+        "work_order_number": row["work_order_number"],
+        "category": row["category"],
+        "location": row["location"],
+        "priority": row["priority"],
+        "status": row["status"],
+        "assigned_crew": row["assigned_crew"],
+        "completion_notes": row["completion_notes"],
+        "completed_at": iso_or_empty(row["completed_at"]),
+        "created_at": iso_or_empty(row["created_at"]),
     }
 
 
@@ -651,7 +651,7 @@ def update_work_order(wo_id: int, body: WorkOrderPatch, user: dict = Depends(req
             raise HTTPException(status_code=400, detail="Referenced municipal asset not found") from exc
         if not row:
             raise HTTPException(status_code=404, detail="Work order not found")
-        if next_status == "completed" and row[19]:
+        if next_status == "completed" and row["asset_record_id"]:
             conn.execute(
                 "UPDATE municipal_assets SET "
                 f"last_maintained_at = {CITY_TODAY_SQL}, "
@@ -660,23 +660,23 @@ def update_work_order(wo_id: int, body: WorkOrderPatch, user: dict = Depends(req
                 "  ELSE next_maintenance_due END, "
                 "updated_at = now() "
                 "WHERE id = %s",
-                (row[19],),
+                (row["asset_record_id"],),
             )
         record_audit(
             user["username"],
             "complaints.wo_update",
             "public_works_orders",
             str(wo_id),
-            f"Updated {row[1]} -> {row[8]}",
+            f"Updated {row['work_order_number']} -> {row['status']}",
             conn=conn,
         )
         if next_status == "completed":
-            webhooks.dispatch_webhook_event("work_order.completed", {"id": row[0], "work_order_number": row[1], "category": row[3], "location": row[5]}, conn=conn)
-        if row[12] and "@" in row[12] and next_status in ("in_progress", "completed"):
+            webhooks.dispatch_webhook_event("work_order.completed", {"id": row["id"], "work_order_number": row["work_order_number"], "category": row["category"], "location": row["location"]}, conn=conn)
+        if row["reporter_email"] and "@" in row["reporter_email"] and next_status in ("in_progress", "completed"):
             mail.send_direct_email(
-                [row[12]],
-                f"[DocketHall] 311 Request {row[1]} — {row[8].replace('_', ' ').title()}",
-                f"Hello {row[11] or 'Resident'},\n\nYour 311 service request ({row[1]} at {row[5]}) is now '{row[8]}'.\n\n{row[13] or ''}",
+                [row["reporter_email"]],
+                f"[DocketHall] 311 Request {row['work_order_number']} — {row['status'].replace('_', ' ').title()}",
+                f"Hello {row['reporter_name'] or 'Resident'},\n\nYour 311 service request ({row['work_order_number']} at {row['location']}) is now '{row['status']}'.\n\n{row['completion_notes'] or ''}",
                 link_path="/#complaints",
                 conn=conn,
             )
@@ -695,7 +695,7 @@ def delete_work_order(wo_id: int, user: dict = Depends(require_permission("compl
             "complaints.wo_delete",
             "public_works_orders",
             str(wo_id),
-            f"Deleted {row[0]}",
+            f"Deleted {row['work_order_number']}",
             conn=conn,
         )
     return {"deleted": True, "id": wo_id}

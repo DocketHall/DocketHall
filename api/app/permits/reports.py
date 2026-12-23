@@ -173,7 +173,7 @@ def _fmt_mdy(val: Any) -> str:
 def _load_ledger_config(conn) -> dict:
     try:
         row = conn.execute("SELECT ledger_config FROM permit_portal_settings WHERE id = 1").fetchone()
-        return _normalize_ledger_config(row[0] if row else None)
+        return _normalize_ledger_config(row["ledger_config"] if row else None)
     except Exception:
         logger.warning("Could not read the ledger settings; using the defaults", exc_info=True)
         return dict(DEFAULT_LEDGER_CONFIG)
@@ -197,8 +197,8 @@ def _build_doli_report(conn, year: int, quarter: int | None = None) -> dict:  # 
     city_title = "DocketHall"
     try:
         brow = conn.execute("SELECT city_title FROM agenda_preferences WHERE id = 1").fetchone()
-        if brow and brow[0]:
-            city_title = brow[0]
+        if brow and brow["city_title"]:
+            city_title = brow["city_title"]
     except Exception:
         logger.debug("Using default city_title for DOLI report", exc_info=True)
 
@@ -218,7 +218,7 @@ def _build_doli_report(conn, year: int, quarter: int | None = None) -> dict:  # 
         (start_date, end_date),
     ).fetchall()
 
-    permit_ids = [r[0] for r in rows]
+    permit_ids = [r["id"] for r in rows]
     fees_by_permit: dict[int, list[tuple[str, str, int, str, str]]] = {}
     if permit_ids:
         f_rows = conn.execute(
@@ -226,7 +226,13 @@ def _build_doli_report(conn, year: int, quarter: int | None = None) -> dict:  # 
             "FROM permit_fee_entries WHERE permit_id = ANY(%s) ORDER BY id ASC",
             (permit_ids,),
         ).fetchall()
-        for pid, etype, desc, cents, category, status in f_rows:
+        for row in f_rows:
+            pid = row["permit_id"]
+            etype = row["entry_type"]
+            desc = row["description"]
+            cents = row["amount_cents"]
+            category = row["category"]
+            status = row["status"]
             fees_by_permit.setdefault(pid, []).append((etype or "", desc or "", int(cents or 0), category or "other", status or ""))
 
     out_rows: list[dict] = []
@@ -239,7 +245,18 @@ def _build_doli_report(conn, year: int, quarter: int | None = None) -> dict:  # 
     tot_paid = 0.0
 
     for r in rows:
-        pid, ref, ptype, app_name, cont_name, cont_lic, addr, eff_dt, est_val, fee_amt, pay_st, closed_dt = r
+        pid = r["id"]
+        ref = r["permit_number"]
+        ptype = r["permit_type_name"]
+        app_name = r["applicant_name"]
+        cont_name = r["contractor_name"]
+        cont_lic = r["contractor_license"]
+        addr = r["property_address"]
+        eff_dt = r["eff_date"]
+        est_val = r["estimated_value"]
+        fee_amt = r["fee_amount"]
+        pay_st = r["payment_status"]
+        closed_dt = r["closed_at"]
         valuation = round(parse_estimate_dollars(est_val), 2)
 
         entries = fees_by_permit.get(pid, [])
@@ -588,8 +605,8 @@ _BAD_DATE = "Invalid date '{value}' (expected YYYY-MM-DD)"
 def _get_city_title(conn) -> str:
     try:
         brow = conn.execute("SELECT city_title FROM agenda_preferences WHERE id = 1").fetchone()
-        if brow and brow[0]:
-            return brow[0]
+        if brow and brow["city_title"]:
+            return brow["city_title"]
     except Exception:
         logger.debug("Using default city_title for report", exc_info=True)
     return "DocketHall"
@@ -643,23 +660,23 @@ def _build_assessor_rows(
     ).fetchall()
     return [
         {
-            "permit_number": r[0],
-            "file_date": r[8].astimezone(tz).date().isoformat() if r[8] else "",
-            "status": r[12] or "",
-            "closed_date": r[10].astimezone(tz).date().isoformat() if r[10] else "",
-            "permit_type": r[4] or "",
-            "permit_date": r[9].astimezone(tz).date().isoformat() if r[9] else "",
-            "owner_name": r[3] or "",
-            "owner_address": r[2] or "",
-            "project_value": round(parse_estimate_dollars(r[7]), 2),
-            "project_description": r[6] or "",
-            "assessment_final_date": r[11].isoformat() if r[11] else "",
+            "permit_number": r["permit_number"],
+            "file_date": r["created_at"].astimezone(tz).date().isoformat() if r["created_at"] else "",
+            "status": r["status"] or "",
+            "closed_date": r["closed_at"].astimezone(tz).date().isoformat() if r["closed_at"] else "",
+            "permit_type": r["permit_type_name"] or "",
+            "permit_date": r["issued_at"].astimezone(tz).date().isoformat() if r["issued_at"] else "",
+            "owner_name": r["owner_name"] or "",
+            "owner_address": r["property_address"] or "",
+            "project_value": round(parse_estimate_dollars(r["estimated_value"]), 2),
+            "project_description": r["project_description"] or "",
+            "assessment_final_date": r["assessment_final_date"].isoformat() if r["assessment_final_date"] else "",
             # Compatibility fields
-            "parcel_id": r[1] or "",
-            "property_address": r[2] or "",
-            "work_type": " — ".join(x for x in (r[4], r[5]) if x),
-            "estimated_value": r[7] or "",
-            "issued_date": r[9].astimezone(tz).date().isoformat() if r[9] else "",
+            "parcel_id": r["parcel_id"] or "",
+            "property_address": r["property_address"] or "",
+            "work_type": " — ".join(x for x in (r["permit_type_name"], r["permit_use_name"]) if x),
+            "estimated_value": r["estimated_value"] or "",
+            "issued_date": r["issued_at"].astimezone(tz).date().isoformat() if r["issued_at"] else "",
         }
         for r in rows
     ]
@@ -849,7 +866,7 @@ def _build_inspector_rows(  # noqa: C901
         ).format(where_sql),
         params,
     ).fetchall()
-    pids = [r[0] for r in rows]
+    pids = [r["id"] for r in rows]
     pending_insp_by_permit: dict[int, list[str]] = {}
     if pids:
         i_rows = conn.execute(
@@ -857,7 +874,11 @@ def _build_inspector_rows(  # noqa: C901
             "FROM permit_inspections WHERE permit_id = ANY(%s) AND result = 'scheduled' ORDER BY id ASC",
             (pids,),
         ).fetchall()
-        for pid, itype, sdate, insp_name in i_rows:
+        for row in i_rows:
+            pid = row["permit_id"]
+            itype = row["inspection_type"]
+            sdate = row["scheduled_date"]
+            insp_name = row["inspector"]
             if insp_filter and insp_name and insp_filter.lower() not in insp_name.lower():
                 continue
             lbl = itype + (f" ({sdate})" if sdate else "") + (f" [{insp_name}]" if insp_name else "")
@@ -865,24 +886,24 @@ def _build_inspector_rows(  # noqa: C901
 
     out = []
     for r in rows:
-        pid = r[0]
+        pid = r["id"]
         if insp_filter:
             has_matching_insp = pid in pending_insp_by_permit
-            assigned_match = insp_filter.lower() in (r[13] or "").lower()
+            assigned_match = insp_filter.lower() in (r["assigned_to"] or "").lower()
             if not (has_matching_insp or assigned_match):
                 continue
-        contact_parts = [x for x in (r[3], r[5], r[4]) if x]
+        contact_parts = [x for x in (r["applicant_name"], r["contractor_name"], r["applicant_phone"]) if x]
         out.append({
-            "permit_number": r[1],
-            "property_address": r[2] or "",
+            "permit_number": r["permit_number"],
+            "property_address": r["property_address"] or "",
             "contact": " / ".join(contact_parts),
-            "permit_type": " — ".join(x for x in (r[6], r[7]) if x),
-            "scope_summary": r[8] or "",
-            "issued_date": r[9].astimezone(tz).date().isoformat() if r[9] else "",
+            "permit_type": " — ".join(x for x in (r["permit_type_name"], r["permit_use_name"]) if x),
+            "scope_summary": r["project_description"] or "",
+            "issued_date": r["issued_at"].astimezone(tz).date().isoformat() if r["issued_at"] else "",
             "pending_inspections": "; ".join(pending_insp_by_permit.get(pid, [])),
-            "as_built_status": (r[10] or "not_required").replace("_", " "),
-            "latest_note": r[11] or "",
-            "status": r[12] or "",
+            "as_built_status": (r["as_built_status"] or "not_required").replace("_", " "),
+            "latest_note": r["review_notes"] or "",
+            "status": r["status"] or "",
         })
     return out
 

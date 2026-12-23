@@ -527,7 +527,7 @@ def bootstrap() -> None:  # noqa: C901
                 )
                 t_id = conn.execute(
                     "SELECT id FROM permit_types WHERE name = %s", (t_name,)
-                ).fetchone()[0]
+                ).fetchone()["id"]
                 for u_idx, (u_name, req_plans, _req_coi, req_survey) in enumerate(uses):
                     conn.execute(
                         "INSERT INTO permit_uses "
@@ -546,7 +546,7 @@ def bootstrap() -> None:  # noqa: C901
             )
             sc_id = conn.execute(
                 "SELECT id FROM permit_types WHERE name = 'Small Craft Permits'"
-            ).fetchone()[0]
+            ).fetchone()["id"]
             conn.execute(
                 "INSERT INTO permit_uses "
                 "(permit_type_id, name, fee_amount, requires_plans, requires_coi, requires_survey, sort_order) "
@@ -643,7 +643,11 @@ def bootstrap() -> None:  # noqa: C901
             "WHERE p.status IN ('submitted', 'under_review', 'needs_info') "
             "  AND NOT EXISTS (SELECT 1 FROM permit_workflow_steps w WHERE w.permit_id = p.id)"
         ).fetchall()
-        for p_id, p_status, p_kind, raw_tpl in open_no_wf:
+        for row in open_no_wf:
+            p_id = row["id"]
+            p_status = row["status"]
+            p_kind = row["permit_kind"]
+            raw_tpl = row["workflow_template"]
             steps = (
                 [s for s in raw_tpl if isinstance(s, dict) and str(s.get("step_name") or "").strip()]
                 if isinstance(raw_tpl, list) and len(raw_tpl) > 0

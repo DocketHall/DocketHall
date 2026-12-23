@@ -22,6 +22,7 @@ from typing import Any
 
 from ..env import settings as env_settings
 from ..auth.roles import has_permission
+from ..rows import Row
 from ..civic_time import city_today
 from .contractors import contractors_with_insurance
 from .fees import normalize_valuation_brackets, with_quoted_fee, compute_permit_ledger_cents
@@ -44,13 +45,13 @@ def load_settings(conn) -> dict:
         out["valuation_brackets"] = normalize_valuation_brackets(out.get("valuation_brackets"))
         return out
     return {
-        "general_instructions": row[0],
-        "required_documents_note": row[1],
-        "fee_schedule_url": row[2],
-        "fee_schedule_label": row[3],
-        "payment_instructions": row[4],
-        "payment_url": row[5],
-        "valuation_brackets": normalize_valuation_brackets(row[6]),
+        "general_instructions": row["general_instructions"],
+        "required_documents_note": row["required_documents_note"],
+        "fee_schedule_url": row["fee_schedule_url"],
+        "fee_schedule_label": row["fee_schedule_label"],
+        "payment_instructions": row["payment_instructions"],
+        "payment_url": row["payment_url"],
+        "valuation_brackets": normalize_valuation_brackets(row["valuation_brackets"]),
     }
 
 
@@ -75,23 +76,23 @@ def load_catalog(conn, active_only: bool) -> dict:
     ).fetchall()
     types = [
         {
-            "id": r[0],
-            "name": r[1],
-            "description": r[2],
-            "sort_order": r[3],
-            "is_active": bool(r[4]),
-            "kind": r[5] or "construction",
-            "expiration_rule": r[6] or "none",
-            "required_fields": list(r[7]) if isinstance(r[7], list) else ["property_address"],
-            "custom_fields": list(r[8]) if isinstance(r[8], list) else [],
-            "workflow_template": effective_workflow_template(r[9], r[5] or "construction"),
-            "pricing_mode": r[10] or "quote_required",
-            "base_fee_cents": r[11],
-            "state_surcharge_cents": int(r[12] or 0),
-            "auto_issue_on_payment": bool(r[13]),
-            "requires_as_built": bool(r[14]),
-            "as_built_requirements_text": r[15] or "",
-            "as_built_approver_role": r[16] or "city_engineer",
+            "id": r["id"],
+            "name": r["name"],
+            "description": r["description"],
+            "sort_order": r["sort_order"],
+            "is_active": bool(r["is_active"]),
+            "kind": r["kind"] or "construction",
+            "expiration_rule": r["expiration_rule"] or "none",
+            "required_fields": list(r["required_fields"]) if isinstance(r["required_fields"], list) else ["property_address"],
+            "custom_fields": list(r["custom_fields"]) if isinstance(r["custom_fields"], list) else [],
+            "workflow_template": effective_workflow_template(r["workflow_template"], r["kind"] or "construction"),
+            "pricing_mode": r["pricing_mode"] or "quote_required",
+            "base_fee_cents": r["base_fee_cents"],
+            "state_surcharge_cents": int(r["state_surcharge_cents"] or 0),
+            "auto_issue_on_payment": bool(r["auto_issue_on_payment"]),
+            "requires_as_built": bool(r["requires_as_built"]),
+            "as_built_requirements_text": r["as_built_requirements_text"] or "",
+            "as_built_approver_role": r["as_built_approver_role"] or "city_engineer",
         }
         for r in t_rows
     ]
@@ -101,19 +102,19 @@ def load_catalog(conn, active_only: bool) -> dict:
         t["sold_by_spot"] = t["id"] in sold_by_spot
     uses = [
         {
-            "id": r[0],
-            "permit_type_id": r[1],
-            "name": r[2],
-            "description": r[3],
-            "fee_amount": r[4],
-            "requires_plans": bool(r[5]),
-            "requires_coi": bool(r[6]),
-            "requires_survey": bool(r[7]),
-            "sort_order": r[8],
-            "is_active": bool(r[9]),
-            "gl_account_code": r[10] or "",
-            "upfront_fee_cents": r[11],
-            "escrow_cents": int(r[12] or 0),
+            "id": r["id"],
+            "permit_type_id": r["permit_type_id"],
+            "name": r["name"],
+            "description": r["description"],
+            "fee_amount": r["fee_amount"],
+            "requires_plans": bool(r["requires_plans"]),
+            "requires_coi": bool(r["requires_coi"]),
+            "requires_survey": bool(r["requires_survey"]),
+            "sort_order": r["sort_order"],
+            "is_active": bool(r["is_active"]),
+            "gl_account_code": r["gl_account_code"] or "",
+            "upfront_fee_cents": r["upfront_fee_cents"],
+            "escrow_cents": int(r["escrow_cents"] or 0),
         }
         for r in u_rows
     ]
@@ -126,8 +127,12 @@ _SATISFIED_PREREQ_STATUSES = {"approved", "issued", "completed"}
 def _hydrate_links(conn, ids: list[int]) -> dict[int, list[dict]]:
     link_rows = conn.execute(
         "SELECT l.id, l.source_permit_id, l.target_permit_id, l.link_type, l.notes, "
-        "       sp.permit_number, sp.permit_type_name, sp.permit_use_name, sp.status, sp.property_address, sp.project_name, "
-        "       tp.permit_number, tp.permit_type_name, tp.permit_use_name, tp.status, tp.property_address, tp.project_name "
+        "       sp.permit_number AS source_permit_number, sp.permit_type_name AS source_permit_type_name, "
+        "       sp.permit_use_name AS source_permit_use_name, sp.status AS source_status, "
+        "       sp.property_address AS source_property_address, sp.project_name AS source_project_name, "
+        "       tp.permit_number AS target_permit_number, tp.permit_type_name AS target_permit_type_name, "
+        "       tp.permit_use_name AS target_permit_use_name, tp.status AS target_status, "
+        "       tp.property_address AS target_property_address, tp.project_name AS target_project_name "
         "FROM permit_links l "
         "JOIN permits sp ON sp.id = l.source_permit_id "
         "JOIN permits tp ON tp.id = l.target_permit_id "
@@ -138,17 +143,17 @@ def _hydrate_links(conn, ids: list[int]) -> dict[int, list[dict]]:
     links_by_permit: dict[int, list[dict]] = {}
     id_set = set(ids)
     for lr in link_rows:
-        lid, src_id, tgt_id, ltype, notes = lr[0], lr[1], lr[2], lr[3], lr[4]
+        lid, src_id, tgt_id, ltype, notes = lr["id"], lr["source_permit_id"], lr["target_permit_id"], lr["link_type"], lr["notes"]
         if src_id in id_set:
             links_by_permit.setdefault(src_id, []).append({
                 "link_id": lid,
                 "permit_id": tgt_id,
-                "permit_number": lr[11],
-                "permit_type_name": lr[12],
-                "permit_use_name": lr[13],
-                "status": lr[14],
-                "property_address": lr[15],
-                "project_name": lr[16],
+                "permit_number": lr["target_permit_number"],
+                "permit_type_name": lr["target_permit_type_name"],
+                "permit_use_name": lr["target_permit_use_name"],
+                "status": lr["target_status"],
+                "property_address": lr["target_property_address"],
+                "project_name": lr["target_project_name"],
                 "direction": "enables" if ltype == "enables" else "related",
                 "link_type": ltype,
                 "notes": notes,
@@ -157,12 +162,12 @@ def _hydrate_links(conn, ids: list[int]) -> dict[int, list[dict]]:
             links_by_permit.setdefault(tgt_id, []).append({
                 "link_id": lid,
                 "permit_id": src_id,
-                "permit_number": lr[5],
-                "permit_type_name": lr[6],
-                "permit_use_name": lr[7],
-                "status": lr[8],
-                "property_address": lr[9],
-                "project_name": lr[10],
+                "permit_number": lr["source_permit_number"],
+                "permit_type_name": lr["source_permit_type_name"],
+                "permit_use_name": lr["source_permit_use_name"],
+                "status": lr["source_status"],
+                "property_address": lr["source_property_address"],
+                "project_name": lr["source_project_name"],
                 "direction": "prerequisite" if ltype == "enables" else "related",
                 "link_type": ltype,
                 "notes": notes,
@@ -178,7 +183,7 @@ def _required_documents_by_use(conn, use_ids: list[int]) -> dict[int, list[tuple
         "SELECT id, requires_plans, requires_coi, requires_survey FROM permit_uses WHERE id = ANY(%s)", (use_ids,)
     ).fetchall()
     wanted = (("Design Plans", "plan"), ("Certificate of Insurance", "insurance"), ("Land Survey / Photos", "survey"))
-    return {r[0]: [doc for doc, needed in zip(wanted, r[1:4], strict=True) if needed] for r in rows}
+    return {r["id"]: [doc for doc, needed in zip(wanted, (r["requires_plans"], r["requires_coi"], r["requires_survey"]), strict=True) if needed] for r in rows}
 
 
 def _permit_documents(conn, ids: list[int]) -> dict[int, list[dict]]:
@@ -191,19 +196,19 @@ def _permit_documents(conn, ids: list[int]) -> dict[int, list[dict]]:
     ).fetchall()
     docs_by_permit: dict[int, list[dict]] = {}
     for d in doc_rows:
-        docs_by_permit.setdefault(d[1], []).append({
-            "id": d[0],
-            "permit_id": d[1],
-            "doc_category": d[2],
-            "title": d[3],
-            "filename": d[4],
-            "content_type": d[5],
-            "size_bytes": d[6],
-            "uploaded_by": d[7],
-            "created_at": d[8].isoformat() if d[8] else None,
-            "inspection_id": d[9],
-            "revision_round": d[10] if d[10] is not None else 1,
-            "is_superseded": bool(d[11]),
+        docs_by_permit.setdefault(d["permit_id"], []).append({
+            "id": d["id"],
+            "permit_id": d["permit_id"],
+            "doc_category": d["doc_category"],
+            "title": d["title"],
+            "filename": d["filename"],
+            "content_type": d["content_type"],
+            "size_bytes": d["size_bytes"],
+            "uploaded_by": d["uploaded_by"],
+            "created_at": d["created_at"].isoformat() if d["created_at"] else None,
+            "inspection_id": d["inspection_id"],
+            "revision_round": d["revision_round"] if d["revision_round"] is not None else 1,
+            "is_superseded": bool(d["is_superseded"]),
         })
     return docs_by_permit
 
@@ -217,16 +222,16 @@ def _permit_workflow_steps(conn, ids: list[int], include_internal: bool) -> dict
     ).fetchall()
     wf_by_permit: dict[int, list[dict]] = {}
     for w in wf_rows:
-        wf_by_permit.setdefault(w[1], []).append({
-            "id": w[0],
-            "permit_id": w[1],
-            "step_name": w[2],
-            "department": w[3],
-            "assigned_to": w[4] if include_internal else "",
-            "status": w[5],
-            "notes": w[6] if include_internal else "",
-            "completed_at": w[7].isoformat() if w[7] else None,
-            "created_at": w[8].isoformat() if w[8] else None,
+        wf_by_permit.setdefault(w["permit_id"], []).append({
+            "id": w["id"],
+            "permit_id": w["permit_id"],
+            "step_name": w["step_name"],
+            "department": w["department"],
+            "assigned_to": w["assigned_to"] if include_internal else "",
+            "status": w["status"],
+            "notes": w["notes"] if include_internal else "",
+            "completed_at": w["completed_at"].isoformat() if w["completed_at"] else None,
+            "created_at": w["created_at"].isoformat() if w["created_at"] else None,
         })
     return wf_by_permit
 
@@ -240,20 +245,20 @@ def _permit_inspections(conn, ids: list[int]) -> dict[int, list[dict]]:
     ).fetchall()
     insp_by_permit: dict[int, list[dict]] = {}
     for ins in insp_rows:
-        insp_by_permit.setdefault(ins[1], []).append({
-            "id": ins[0],
-            "permit_id": ins[1],
-            "inspection_type": ins[2],
-            "scheduled_date": ins[3],
-            "requested_window": ins[4] or "",
-            "inspector": ins[5],
-            "result": ins[6],
-            "notes": ins[7],
-            "checklist": ins[8] if isinstance(ins[8], list) else [],
-            "signature_data": ins[9] or "",
-            "signed_by": ins[10] or "",
-            "completed_at": ins[11].isoformat() if ins[11] else None,
-            "created_at": ins[12].isoformat() if ins[12] else None,
+        insp_by_permit.setdefault(ins["permit_id"], []).append({
+            "id": ins["id"],
+            "permit_id": ins["permit_id"],
+            "inspection_type": ins["inspection_type"],
+            "scheduled_date": ins["scheduled_date"],
+            "requested_window": ins["requested_window"] or "",
+            "inspector": ins["inspector"],
+            "result": ins["result"],
+            "notes": ins["notes"],
+            "checklist": ins["checklist"] if isinstance(ins["checklist"], list) else [],
+            "signature_data": ins["signature_data"] or "",
+            "signed_by": ins["signed_by"] or "",
+            "completed_at": ins["completed_at"].isoformat() if ins["completed_at"] else None,
+            "created_at": ins["created_at"].isoformat() if ins["created_at"] else None,
         })
     return insp_by_permit
 
@@ -267,16 +272,16 @@ def _permit_messages(conn, ids: list[int], include_internal: bool) -> dict[int, 
     ).fetchall()
     msgs_by_permit: dict[int, list[dict]] = {}
     for m in msg_rows:
-        if m[4] and not include_internal:
+        if m["is_internal"] and not include_internal:
             continue
-        msgs_by_permit.setdefault(m[1], []).append({
-            "id": m[0],
-            "permit_id": m[1],
-            "sender_username": m[2],
-            "sender_role": m[3],
-            "is_internal": bool(m[4]),
-            "body": m[5],
-            "created_at": m[6].isoformat() if m[6] else None,
+        msgs_by_permit.setdefault(m["permit_id"], []).append({
+            "id": m["id"],
+            "permit_id": m["permit_id"],
+            "sender_username": m["sender_username"],
+            "sender_role": m["sender_role"],
+            "is_internal": bool(m["is_internal"]),
+            "body": m["body"],
+            "created_at": m["created_at"].isoformat() if m["created_at"] else None,
         })
     return msgs_by_permit
 
@@ -290,12 +295,12 @@ def _permit_activity(conn, ids: list[int]) -> dict[int, list[dict]]:
     ).fetchall()
     logs_by_permit: dict[int, list[dict]] = {}
     for l in log_rows:
-        logs_by_permit.setdefault(l[1], []).append({
-            "id": l[0],
-            "action": l[2],
-            "actor": l[3],
-            "note": l[4],
-            "created_at": l[5].isoformat() if l[5] else None,
+        logs_by_permit.setdefault(l["permit_id"], []).append({
+            "id": l["id"],
+            "action": l["action"],
+            "actor": l["actor_username"],
+            "note": l["note"],
+            "created_at": l["created_at"].isoformat() if l["created_at"] else None,
         })
     return logs_by_permit
 
@@ -310,21 +315,21 @@ def _permit_fees(conn, ids: list[int], include_internal: bool) -> dict[int, list
     ).fetchall()
     fees_by_permit: dict[int, list[dict]] = {}
     for fe in fee_rows:
-        fees_by_permit.setdefault(fe[1], []).append({
-            "id": fe[0],
-            "permit_id": fe[1],
-            "entry_type": fe[2],
-            "description": fe[3],
-            "amount_cents": fe[4],
-            "payment_method": fe[5] or "",
-            "reference_number": fe[6] or "",
-            "recorded_by": (fe[7] or "") if include_internal else "",
-            "notes": (fe[8] or "") if include_internal else "",
-            "category": fe[9] or "other",
-            "status": fe[10] or "unpaid",
-            "invoice_ref": fe[11] or "",
-            "paid_at": fe[12].isoformat() if fe[12] else None,
-            "created_at": fe[13].isoformat() if fe[13] else None,
+        fees_by_permit.setdefault(fe["permit_id"], []).append({
+            "id": fe["id"],
+            "permit_id": fe["permit_id"],
+            "entry_type": fe["entry_type"],
+            "description": fe["description"],
+            "amount_cents": fe["amount_cents"],
+            "payment_method": fe["payment_method"] or "",
+            "reference_number": fe["reference_number"] or "",
+            "recorded_by": (fe["recorded_by"] or "") if include_internal else "",
+            "notes": (fe["notes"] or "") if include_internal else "",
+            "category": fe["category"] or "other",
+            "status": fe["status"] or "unpaid",
+            "invoice_ref": fe["invoice_ref"] or "",
+            "paid_at": fe["paid_at"].isoformat() if fe["paid_at"] else None,
+            "created_at": fe["created_at"].isoformat() if fe["created_at"] else None,
         })
     return fees_by_permit
 
@@ -341,11 +346,11 @@ def _permit_watchers(conn, ids: list[int]) -> dict[int, list[dict]]:
         (ids,),
     ).fetchall()
     for w in w_rows:
-        watchers_by_permit.setdefault(w[0], []).append({
-            "user_id": w[1],
-            "username": w[2],
-            "role": w[3],
-            "email": w[4] or "",
+        watchers_by_permit.setdefault(w["permit_id"], []).append({
+            "user_id": w["id"],
+            "username": w["username"],
+            "role": w["role"],
+            "email": w["email"] or "",
         })
     return watchers_by_permit
 
@@ -361,93 +366,93 @@ def _permit_type_meta(conn, type_ids: list[int]) -> dict[int, dict]:
         (type_ids,),
     ).fetchall()
     for tm in t_meta_rows:
-        type_meta[tm[0]] = {
-            "requires_as_built": bool(tm[1]),
-            "as_built_requirements_text": tm[2] or "",
-            "as_built_approver_role": tm[3] or "city_engineer",
+        type_meta[tm["id"]] = {
+            "requires_as_built": bool(tm["requires_as_built"]),
+            "as_built_requirements_text": tm["as_built_requirements_text"] or "",
+            "as_built_approver_role": tm["as_built_approver_role"] or "city_engineer",
         }
     return type_meta
 
 
-def _missing_documents(r: tuple, documents: list[dict], required: list, insured: set) -> list[str]:
+def _missing_documents(r: Row, documents: list[dict], required: list, insured: set) -> list[str]:
     """The required document categories the permit does not have yet."""
     on_file = " ".join(d["doc_category"].lower() for d in documents if not d["is_superseded"])
     # A registered contractor's certificate covers the permit.
-    if len(r) > 37 and r[37] in insured:
+    if r["contractor_id"] in insured:
         on_file += " insurance"
     missing_docs = [category for category, word in required if word not in on_file]
     return missing_docs
 
 
-def _fee_summary(r: tuple, f_entries: list[dict]) -> dict:
+def _fee_summary(r: Row, f_entries: list[dict]) -> dict:
     """Ledger totals, including what is still owed into escrow."""
     fee_summary = compute_permit_ledger_cents(
-        f_entries if r[21] == "draft" else with_quoted_fee(f_entries, r[22], r[23])
+        f_entries if r["status"] == "draft" else with_quoted_fee(f_entries, r["fee_amount"], r["payment_status"])
     )
-    escrow_required = int(r[43] or 0) if len(r) > 43 else 0
+    escrow_required = int(r["escrow_required_cents"] or 0)
     fee_summary["escrow_required_cents"] = escrow_required
     # Counts deposits, not the balance held, so releasing escrow does not ask for it again.
     fee_summary["escrow_due_cents"] = max(0, escrow_required - fee_summary["escrow_deposited_cents"])
     return fee_summary
 
 
-def _permit_fields(r: tuple, include_internal: bool, type_info: dict, today: date) -> dict:
+def _permit_fields(r: Row, include_internal: bool, type_info: dict, today: date) -> dict:
     """The values that come from the permit row itself and its type."""
     return {
-        "id": r[0],
-        "permit_number": r[1],
-        "applicant_user_id": r[2],
-        "applicant_username": r[3],
-        "permit_type_id": r[4],
-        "permit_use_id": r[5],
-        "permit_type_name": r[6],
-        "permit_use_name": r[7],
-        "applicant_name": r[8],
-        "applicant_email": r[9],
-        "applicant_phone": r[10],
-        "property_address": r[11],
-        "building_name": r[12],
-        "suite_name": r[13],
-        "parcel_id": r[14],
-        "owner_name": r[15],
-        "contractor_name": r[16],
-        "contractor_license": r[17],
-        "project_description": r[18],
-        "estimated_value": r[19],
-        "accepted_terms": bool(r[20]),
-        "status": r[21],
-        "fee_amount": r[22],
-        "payment_status": r[23],
-        "review_notes": r[24],
-        "reviewed_by": r[25] if include_internal else "",
-        "assigned_to": r[26] if include_internal else "",
-        "created_at": r[27].isoformat() if r[27] else None,
-        "updated_at": r[28].isoformat() if r[28] else None,
-        "issued_at": r[29].isoformat() if r[29] else None,
-        "closed_at": r[30].isoformat() if r[30] else None,
-        "expires_at": r[31].isoformat() if r[31] else None,
-        "permit_kind": r[32] or "construction",
-        "renewed_from_id": r[33],
-        "project_name": r[34] or "",
-        "custom_data": dict(r[35]) if isinstance(r[35], dict) else {},
-        "planning_data": _visible_planning_data(r[36] if len(r) > 36 else None, include_internal),
-        "contractor_id": r[37] if len(r) > 37 else None,
-        "as_built_status": (r[38] if len(r) > 38 and r[38] else "not_required"),
-        "as_built_approved_by": (r[39] if len(r) > 39 and r[39] else ""),
-        "as_built_approved_at": r[40].isoformat() if len(r) > 40 and r[40] else None,
-        "parcel_verified": bool(len(r) > 41 and r[41]),
-        "assessment_final_date": r[42].isoformat() if len(r) > 42 and r[42] else None,
+        "id": r["id"],
+        "permit_number": r["permit_number"],
+        "applicant_user_id": r["applicant_user_id"],
+        "applicant_username": r["applicant_username"],
+        "permit_type_id": r["permit_type_id"],
+        "permit_use_id": r["permit_use_id"],
+        "permit_type_name": r["permit_type_name"],
+        "permit_use_name": r["permit_use_name"],
+        "applicant_name": r["applicant_name"],
+        "applicant_email": r["applicant_email"],
+        "applicant_phone": r["applicant_phone"],
+        "property_address": r["property_address"],
+        "building_name": r["building_name"],
+        "suite_name": r["suite_name"],
+        "parcel_id": r["parcel_id"],
+        "owner_name": r["owner_name"],
+        "contractor_name": r["contractor_name"],
+        "contractor_license": r["contractor_license"],
+        "project_description": r["project_description"],
+        "estimated_value": r["estimated_value"],
+        "accepted_terms": bool(r["accepted_terms"]),
+        "status": r["status"],
+        "fee_amount": r["fee_amount"],
+        "payment_status": r["payment_status"],
+        "review_notes": r["review_notes"],
+        "reviewed_by": r["reviewed_by"] if include_internal else "",
+        "assigned_to": r["assigned_to"] if include_internal else "",
+        "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+        "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
+        "issued_at": r["issued_at"].isoformat() if r["issued_at"] else None,
+        "closed_at": r["closed_at"].isoformat() if r["closed_at"] else None,
+        "expires_at": r["expires_at"].isoformat() if r["expires_at"] else None,
+        "permit_kind": r["permit_kind"] or "construction",
+        "renewed_from_id": r["renewed_from_id"],
+        "project_name": r["project_name"] or "",
+        "custom_data": dict(r["custom_data"]) if isinstance(r["custom_data"], dict) else {},
+        "planning_data": _visible_planning_data(r["planning_data"], include_internal),
+        "contractor_id": r["contractor_id"],
+        "as_built_status": r["as_built_status"] or "not_required",
+        "as_built_approved_by": r["as_built_approved_by"] or "",
+        "as_built_approved_at": r["as_built_approved_at"].isoformat() if r["as_built_approved_at"] else None,
+        "parcel_verified": bool(r["parcel_verified_by"]),
+        "assessment_final_date": r["assessment_final_date"].isoformat() if r["assessment_final_date"] else None,
         "requires_as_built": bool(type_info.get("requires_as_built", False)),
         "as_built_requirements_text": type_info.get("as_built_requirements_text", ""),
         "as_built_approver_role": type_info.get("as_built_approver_role", "city_engineer"),
-        "statutory_clock": compute_statutory_clock(r[36] if len(r) > 36 else {}, r[21], today),
+        "statutory_clock": compute_statutory_clock(r["planning_data"], r["status"], today),
     }
 
 
-def hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> list[dict]:
+def hydrate_permits(conn, rows: list[Row], include_internal: bool = True) -> list[dict]:
     if not rows:
         return []
-    ids = [r[0] for r in rows]
+    ids = [r["id"] for r in rows]
     docs_by_permit = _permit_documents(conn, ids)
     wf_by_permit = _permit_workflow_steps(conn, ids, include_internal)
     insp_by_permit = _permit_inspections(conn, ids)
@@ -456,33 +461,33 @@ def hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> l
     links_by_permit = _hydrate_links(conn, ids)
     fees_by_permit = _permit_fees(conn, ids, include_internal)
     watchers_by_permit = _permit_watchers(conn, ids) if include_internal else {}
-    type_meta = _permit_type_meta(conn, list({r[4] for r in rows if r[4] is not None}))
-    required_docs = _required_documents_by_use(conn, sorted({r[5] for r in rows if r[5]}))
-    insured = contractors_with_insurance(conn, sorted({r[37] for r in rows if len(r) > 37 and r[37]}))
+    type_meta = _permit_type_meta(conn, list({r["permit_type_id"] for r in rows if r["permit_type_id"] is not None}))
+    required_docs = _required_documents_by_use(conn, sorted({r["permit_use_id"] for r in rows if r["permit_use_id"]}))
+    insured = contractors_with_insurance(conn, sorted({r["contractor_id"] for r in rows if r["contractor_id"]}))
 
     today = city_today(conn)
     out = []
     for r in rows:
-        documents = docs_by_permit.get(r[0], [])
-        permit_links = links_by_permit.get(r[0], [])
+        documents = docs_by_permit.get(r["id"], [])
+        permit_links = links_by_permit.get(r["id"], [])
         unmet_prereqs = [
             lp for lp in permit_links
             if lp["direction"] == "prerequisite" and lp["status"] not in _SATISFIED_PREREQ_STATUSES
         ]
-        f_entries = fees_by_permit.get(r[0], [])
+        f_entries = fees_by_permit.get(r["id"], [])
         out.append({
-            **_permit_fields(r, include_internal, type_meta.get(r[4], {}), today),
+            **_permit_fields(r, include_internal, type_meta.get(r["permit_type_id"], {}), today),
             "linked_permits": permit_links,
             "unmet_prerequisites": unmet_prereqs,
             "documents": documents,
-            "missing_documents": _missing_documents(r, documents, required_docs.get(r[5], []), insured),
-            "workflow_steps": wf_by_permit.get(r[0], []),
-            "inspections": insp_by_permit.get(r[0], []),
-            "messages": msgs_by_permit.get(r[0], []),
-            "activity_log": logs_by_permit.get(r[0], []) if include_internal else [],
+            "missing_documents": _missing_documents(r, documents, required_docs.get(r["permit_use_id"], []), insured),
+            "workflow_steps": wf_by_permit.get(r["id"], []),
+            "inspections": insp_by_permit.get(r["id"], []),
+            "messages": msgs_by_permit.get(r["id"], []),
+            "activity_log": logs_by_permit.get(r["id"], []) if include_internal else [],
             "fee_entries": f_entries,
             "fee_summary": _fee_summary(r, f_entries),
-            "watchers": watchers_by_permit.get(r[0], []) if include_internal else [],
+            "watchers": watchers_by_permit.get(r["id"], []) if include_internal else [],
         })
     return out
 

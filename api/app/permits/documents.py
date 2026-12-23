@@ -224,7 +224,7 @@ async def upload_permit_document(  # noqa: C901, PLR0915
                     approver_rows = conn.execute(
                         f"SELECT email FROM users WHERE is_active = TRUE AND email <> '' AND {condition}", params
                     ).fetchall()
-                    approver_emails = [r[0].strip() for r in approver_rows if r[0] and r[0].strip()]
+                    approver_emails = [r["email"].strip() for r in approver_rows if r["email"] and r["email"].strip()]
                 updated = get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
                 if approver_emails:
                     send_direct_email(
@@ -260,14 +260,14 @@ def _find_or_create_parcel_for_permit(conn, permit: dict, *, allow_create: bool 
             (pid_str,),
         ).fetchone()
         if row:
-            return row[0]
+            return row["id"]
     if addr_str:
         row = conn.execute(
             "SELECT id FROM permit_parcels WHERE LOWER(address) = LOWER(%s) ORDER BY id ASC LIMIT 1",
             (addr_str,),
         ).fetchone()
         if row:
-            return row[0]
+            return row["id"]
     if not allow_create:
         return None
     gen_pid = pid_str or f"ADDR-{permit['id']}"
@@ -277,12 +277,12 @@ def _find_or_create_parcel_for_permit(conn, permit: dict, *, allow_create: bool 
         (gen_pid, addr_str, (permit.get("owner_name") or "").strip()),
     ).fetchone()
     if row:
-        return row[0]
+        return row["id"]
     existing = conn.execute(
         "SELECT id FROM permit_parcels WHERE LOWER(parcel_id) = LOWER(%s) LIMIT 1",
         (gen_pid,),
     ).fetchone()
-    return existing[0] if existing else None
+    return existing["id"] if existing else None
 
 
 def file_permit_surveys(conn, permit: dict, username: str) -> int:
@@ -298,7 +298,14 @@ def file_permit_surveys(conn, permit: dict, username: str) -> int:
     if prop_id is None:
         return 0
     tz = city_timezone(conn)
-    for cat, title, filename, ctype, size, key, created in docs:
+    for row in docs:
+        cat = row["doc_category"]
+        title = row["title"]
+        filename = row["filename"]
+        ctype = row["content_type"]
+        size = row["size_bytes"]
+        key = row["object_key"]
+        created = row["created_at"]
         conn.execute(
             "INSERT INTO property_surveys "
             "(property_id, permit_id, survey_type, survey_date, surveyor_name, filename, content_type, size_bytes, object_key, notes, uploaded_by) "
@@ -358,17 +365,17 @@ def lookup_property_surveys(
         return {"count": 0, "latest": None}
     top = rows[0]
     tz = city_timezone()
-    yr = top[2].year if top[2] else (top[5].astimezone(tz).year if top[5] else None)
+    yr = top["survey_date"].year if top["survey_date"] else (top["created_at"].astimezone(tz).year if top["created_at"] else None)
     return {
         "count": len(rows),
         "latest": {
-            "id": top[0],
-            "survey_type": top[1],
-            "survey_date": top[2].isoformat() if top[2] else None,
+            "id": top["id"],
+            "survey_type": top["survey_type"],
+            "survey_date": top["survey_date"].isoformat() if top["survey_date"] else None,
             "year": yr,
-            "surveyor_name": top[3] or "",
-            "filename": top[4] or "",
-            "permit_number": top[6] or "",
+            "surveyor_name": top["surveyor_name"] or "",
+            "filename": top["filename"] or "",
+            "permit_number": top["permit_number"] or "",
         },
     }
 
@@ -421,22 +428,22 @@ async def upload_historical_survey(
                     user["username"],
                     "permits.survey_uploaded",
                     "property_surveys",
-                    str(row[0]),
+                    str(row["id"]),
                     f"Uploaded {stype} survey {orig_name} for parcel #{parcel_db_id}",
                     conn=conn,
                 )
         return {
-            "id": row[0],
-            "property_id": row[1],
-            "permit_id": row[2],
+            "id": row["id"],
+            "property_id": row["property_id"],
+            "permit_id": row["permit_id"],
             "permit_number": "",
-            "survey_type": row[3],
-            "survey_date": row[4].isoformat() if row[4] else None,
-            "surveyor_name": row[5] or "",
-            "filename": row[6] or "",
-            "notes": row[7] or "",
-            "uploaded_by": row[8] or "",
-            "created_at": row[9].isoformat() if row[9] else None,
+            "survey_type": row["survey_type"],
+            "survey_date": row["survey_date"].isoformat() if row["survey_date"] else None,
+            "surveyor_name": row["surveyor_name"] or "",
+            "filename": row["filename"] or "",
+            "notes": row["notes"] or "",
+            "uploaded_by": row["uploaded_by"] or "",
+            "created_at": row["created_at"].isoformat() if row["created_at"] else None,
         }
 
     return await run_in_threadpool(_store_survey)
@@ -452,7 +459,7 @@ def download_property_survey(
             "SELECT filename, content_type, object_key, property_id, permit_id FROM property_surveys WHERE id = %s",
             (survey_id,),
         ).fetchone()
-        if not row or not row[2]:
+        if not row or not row["object_key"]:
             raise HTTPException(status_code=404, detail="Survey file not found")
         if not has_permission(user, "permits.manage"):
             owns = conn.execute(
@@ -464,18 +471,18 @@ def download_property_survey(
                 "      (pp.parcel_id <> '' AND LOWER(p.parcel_id) = LOWER(pp.parcel_id)) "
                 "      OR (pp.address <> '' AND LOWER(p.property_address) = LOWER(pp.address))))) "
                 "LIMIT 1",
-                (row[3], user["id"], row[4]),
+                (row["property_id"], user["id"], row["permit_id"]),
             ).fetchone()
             if not owns:
                 raise HTTPException(status_code=403, detail="Access denied")
-    resp = storage.get_object_or_404(document_bucket(), row[2], detail="Survey file not found in storage")
+    resp = storage.get_object_or_404(document_bucket(), row["object_key"], detail="Survey file not found in storage")
     try:
         data = storage.read_object_limited(resp, 50 * 1024 * 1024, detail="Document exceeds size limit")
     finally:
         resp.close()
         resp.release_conn()
-    safe_name = _SAFE_FILENAME_RE.sub("_", row[0] or "survey.pdf").strip("._") or "survey.pdf"
-    media_type, disp = safe_inline_media_type(data, row[1])
+    safe_name = _SAFE_FILENAME_RE.sub("_", row["filename"] or "survey.pdf").strip("._") or "survey.pdf"
+    media_type, disp = safe_inline_media_type(data, row["content_type"])
     return Response(
         content=data,
         media_type=media_type,
@@ -504,15 +511,15 @@ def download_permit_document(
         if not row:
             raise HTTPException(status_code=404, detail="Document not found")
 
-    obj = storage.get_object_or_404(document_bucket(), row[2], detail="Document file not found in storage")
+    obj = storage.get_object_or_404(document_bucket(), row["object_key"], detail="Document file not found in storage")
     try:
         data = storage.read_object_limited(obj, 50 * 1024 * 1024, detail="Document exceeds size limit")
     finally:
         obj.close()
         obj.release_conn()
 
-    safe_fn = _SAFE_FILENAME_RE.sub("_", row[0] or "document").strip("._") or "document"
-    media_type, disp = safe_inline_media_type(data, row[1])
+    safe_fn = _SAFE_FILENAME_RE.sub("_", row["filename"] or "document").strip("._") or "document"
+    media_type, disp = safe_inline_media_type(data, row["content_type"])
     return Response(
         content=data,
         media_type=media_type,
@@ -546,15 +553,15 @@ def toggle_supersede_document(
             "permits.document_supersede_toggled",
             "permit_documents",
             str(doc_id),
-            f"{'Superseded' if row[3] else 'Restored'} {row[1]} ({row[2]}) on permit #{permit_id}",
+            f"{'Superseded' if row['is_superseded'] else 'Restored'} {row['title']} ({row['filename']}) on permit #{permit_id}",
             conn=conn,
         )
-        state_label = "Marked Superseded" if row[3] else "Restored from Superseded"
+        state_label = "Marked Superseded" if row["is_superseded"] else "Restored from Superseded"
         notify_permit_staff(
             "permits_documents",
             updated,
             f"Document {state_label}",
-            f"File: {row[1]} ({row[2]})",
+            f"File: {row['title']} ({row['filename']})",
             user["username"],
             request=request,
             conn=conn,
@@ -581,7 +588,7 @@ def delete_permit_document(
         permit = get_permit_or_404(conn, permit_id)
         check_permit_access(permit, user)
         is_mgr = has_permission(user, "permits.manage")
-        if not is_mgr and locked_row[0] not in ("draft", "submitted", "needs_info"):
+        if not is_mgr and locked_row["status"] not in ("draft", "submitted", "needs_info"):
             raise HTTPException(status_code=400, detail="Documents cannot be removed after review approval")
         if not is_mgr:
             doc_owner = conn.execute(
@@ -590,7 +597,7 @@ def delete_permit_document(
             ).fetchone()
             if not doc_owner:
                 raise HTTPException(status_code=404, detail="Document not found")
-            if (doc_owner[0] or "") != user["username"]:
+            if (doc_owner["uploaded_by"] or "") != user["username"]:
                 raise HTTPException(status_code=403, detail="You can only remove documents that you uploaded")
         row = conn.execute(
             "DELETE FROM permit_documents WHERE id = %s AND permit_id = %s "
@@ -599,7 +606,7 @@ def delete_permit_document(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Document not found")
-        object_key_to_remove = row[0] or ""
+        object_key_to_remove = row["object_key"] or ""
         conn.execute(
             "DELETE FROM property_surveys WHERE permit_id = %s AND object_key = %s",
             (permit_id, object_key_to_remove),
@@ -608,14 +615,14 @@ def delete_permit_document(
         conn.execute(
             "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
             "VALUES (%s, 'Document Removed', %s, %s)",
-            (permit_id, user["username"], f"{row[1]}: {row[2]} ({row[3]})"),
+            (permit_id, user["username"], f"{row['doc_category']}: {row['title']} ({row['filename']})"),
         )
         record_audit(
             user["username"],
             "permits.document_deleted",
             "permits",
             permit_id,
-            f"Deleted {row[1]}: {row[2]} ({row[3]})",
+            f"Deleted {row['doc_category']}: {row['title']} ({row['filename']})",
             conn=conn,
         )
         updated = get_permit_or_404(conn, permit_id, include_internal=is_mgr)
@@ -624,7 +631,7 @@ def delete_permit_document(
                 "permits_documents",
                 updated,
                 "Document Removed",
-                f"Category: {row[1]}\nFile: {row[2]} ({row[3]})",
+                f"Category: {row['doc_category']}\nFile: {row['title']} ({row['filename']})",
                 user["username"],
                 request=request,
                 conn=conn,
@@ -661,7 +668,7 @@ def get_permit_pdf(  # noqa: C901, PLR0912, PLR0915
     ]
     parts = [
         f"<h1>Permit {esc(permit['permit_number'] or '')}</h1>",
-        f'<p class="meta">Status: <strong>{esc(str(permit["status"] or "").replace("_", " ").title())}</strong></p>',
+        f'<p class="meta">Status: <strong>{esc(str(permit['status'] or "").replace("_", " ").title())}</strong></p>',
         kv_table_html(rows, caption="Permit Summary"),
     ]
     if permit["project_description"]:
@@ -670,7 +677,7 @@ def get_permit_pdf(  # noqa: C901, PLR0912, PLR0915
     if custom_data:
         with pool.connection() as conn:
             cf_row = conn.execute("SELECT custom_fields FROM permit_types WHERE id = %s", (permit["permit_type_id"],)).fetchone()
-        cf_defs = list(cf_row[0]) if cf_row and isinstance(cf_row[0], list) else []
+        cf_defs = list(cf_row["custom_fields"]) if cf_row and isinstance(cf_row["custom_fields"], list) else []
         cf_by_key = {f.get("key"): f for f in cf_defs if isinstance(f, dict) and f.get("key")}
         ordered_keys = [f["key"] for f in cf_defs if isinstance(f, dict) and f.get("key") in custom_data]
         for k in custom_data:
@@ -806,7 +813,7 @@ def get_certificate_of_occupancy(
         )
     body = (
         "<h1>Certificate of Occupancy &amp; Completion</h1>"
-        f'<p class="meta">Permit Number: <strong>{esc(permit["permit_number"] or "")}</strong></p>'
+        f'<p class="meta">Permit Number: <strong>{esc(permit['permit_number'] or "")}</strong></p>'
         "<p>This certifies that the work described under the permit below has been inspected and found to be in "
         "substantial compliance with applicable municipal ordinances and building codes.</p>"
         f"{kv_table_html(rows, caption='Certificate Details')}"

@@ -24,6 +24,7 @@ import uuid
 from datetime import date, timedelta
 
 from app.db import pool
+from tests.support.rows import row
 
 
 @pytest.mark.usefixtures("sample_city")
@@ -248,11 +249,13 @@ class ContractorsTests(unittest.TestCase):
         from app.permits.contractors import check_contractor_compliance
 
         future = date.today() + timedelta(days=90)
-        sample_row = (
-            7, "LIC-100", "Acme Builders", "General", "Jane Doe", "jane@acme.test",
-            "555-0100", "123 Main St", future, "Acme Ins", "POL-999", future,
-            "$50,000", future, "active", "Internal staff note", None, None,
-            "coi.pdf", "application/pdf", 1234, "coi/key.pdf",
+        sample_row = row(
+            id=7, license_number="LIC-100", business_name="Acme Builders", license_type="General",
+            contact_name="Jane Doe", email="jane@acme.test", phone="555-0100", address="123 Main St",
+            license_expires_at=future, insurance_carrier="Acme Ins", insurance_policy_no="POL-999",
+            insurance_expires_at=future, bond_amount="$50,000", bond_expires_at=future, status="active",
+            notes="Internal staff note", created_at=None, updated_at=None, coi_filename="coi.pdf",
+            coi_content_type="application/pdf", coi_size_bytes=1234, coi_object_key="coi/key.pdf",
         )
 
         class _FakeCursor:

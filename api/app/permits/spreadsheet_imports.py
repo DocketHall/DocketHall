@@ -205,7 +205,7 @@ def import_contractors_csv(
                         r.get("address", ""),
                         lic_exp,
                         st,
-                        existing[0],
+                        existing["id"],
                     ),
                 )
             else:
