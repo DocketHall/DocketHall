@@ -31,7 +31,6 @@ from app.ai_assistant.tool_helpers import _DEMO_BLOCKED_TOOLS
 
 from tests.support.rows import row
 from tests.support.paths import REPO
-from tests.support.rows import row
 
 
 class _DummyCursor:
