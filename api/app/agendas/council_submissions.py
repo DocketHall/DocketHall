@@ -22,10 +22,11 @@ import os
 import uuid
 from datetime import date
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, Response
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
+from ..paging import Limit, Offset, cut_page
 from ..audit import record_audit
 from ..auth.roles import has_permission
 from ..auth.config import require_not_demo_mode
@@ -147,7 +148,10 @@ def list_council_target_agendas(_: dict = Depends(get_council_or_staff_user)):
 
 
 @router.get("/council/submissions")
-def list_council_submissions(user: dict = Depends(get_council_or_staff_user)):
+def list_council_submissions(
+    response: Response, limit: Limit = 200, offset: Offset = 0,
+    user: dict = Depends(get_council_or_staff_user),
+):
     """List council item submissions (own submissions for council, pending/recent for staff)."""
     sql = (
         "SELECT s.id, s.submitted_username, s.title, s.description, s.section, "
@@ -171,10 +175,11 @@ def list_council_submissions(user: dict = Depends(get_council_or_staff_user)):
             "   OR EXISTS (SELECT 1 FROM council_submission_documents sd "
             "              WHERE sd.submission_id = s.id AND sd.approval_status = 'pending') "
         )
-    sql += "ORDER BY s.created_at DESC, s.id DESC LIMIT 200"
+    sql += "ORDER BY s.created_at DESC, s.id DESC LIMIT %s OFFSET %s"
+    params += [limit + 1, offset]
 
     with pool.connection() as conn:
-        rows = conn.execute(sql, params).fetchall()
+        rows = cut_page(response, conn.execute(sql, params).fetchall(), limit, offset)
         sub_ids = [r["id"] for r in rows]
         docs_by_sub: dict[int, list[dict]] = {sid: [] for sid in sub_ids}
         if sub_ids:

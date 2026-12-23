@@ -32,6 +32,7 @@ from psycopg.errors import DeadlockDetected, ExclusionViolation, UniqueViolation
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field, field_validator
 
+from ..paging import Limit, Offset, cut_page
 from ..env import settings as env_settings
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
@@ -48,7 +49,7 @@ from ..storage import get_object_or_404, get_storage_client, read_object_limited
 from .. import tenancy
 from ..payments import schema as payments_schema
 from ..rate_limit import check_public_confirm_email_rate_limit
-from ..paging import cut_page
+from .answers import PublicSpotMapOut, PublicSpotOrderOut, ReleasedOut, SpotPeriodsOut
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/calendar/spots", tags=["spots"])
@@ -385,18 +386,17 @@ def _public_order_dict(conn, row) -> dict:
 # ------------------------------------------------------------------ public
 
 
-@router.get("/public", dependencies=_PUBLIC)
-def list_public_periods():
+@router.get("/public", dependencies=_PUBLIC, response_model=SpotPeriodsOut, response_model_exclude_unset=True)
+def list_public_periods(response: Response, limit: Limit = 50, offset: Offset = 0):
     """Periods that are on sale or coming up, with the maps each one covers."""
     with pool.connection() as conn:
         tz = city_timezone(conn)
-        periods = [
-            _period_dict(conn, r, tz)
-            for r in conn.execute(
-                f"SELECT {_PERIOD_COLS} FROM spot_periods WHERE is_active AND ends_at > now() "
-                "ORDER BY starts_at, name LIMIT 50"
-            ).fetchall()
-        ]
+        rows = conn.execute(
+            f"SELECT {_PERIOD_COLS} FROM spot_periods WHERE is_active AND ends_at > now() "
+            "ORDER BY starts_at, name, id LIMIT %s OFFSET %s",
+            (limit + 1, offset),
+        ).fetchall()
+        periods = [_period_dict(conn, r, tz) for r in cut_page(response, rows, limit, offset)]
         maps = {
             r["id"]: {"id": r["id"], "name": r["name"], "description": r["description"]}
             for r in conn.execute("SELECT id, name, description FROM spot_maps WHERE is_active").fetchall()
@@ -406,7 +406,11 @@ def list_public_periods():
     return {"periods": [p for p in periods if p["maps"]]}
 
 
-@router.get("/public/periods/{period_id}/maps/{map_id}", dependencies=_PUBLIC)
+@router.get(
+    "/public/periods/{period_id}/maps/{map_id}", dependencies=_PUBLIC,
+    response_model=PublicSpotMapOut,
+    response_model_exclude_unset=True,
+)
 def public_map(period_id: int, map_id: int):
     """One diagram. Each spot is open or not; nothing says who holds it."""
     with pool.connection() as conn:
@@ -445,7 +449,11 @@ def public_map(period_id: int, map_id: int):
     return {**{key: layout[key] for key in shown}, "groups": groups}
 
 
-@router.post("/public/orders", status_code=201, dependencies=_PUBLIC)
+@router.post(
+    "/public/orders", status_code=201, dependencies=_PUBLIC,
+    response_model=PublicSpotOrderOut,
+    response_model_exclude_unset=True,
+)
 def hold_spots(body: HoldIn):
     require_not_demo_mode("Online reservations")
 
@@ -472,14 +480,22 @@ def hold_spots(body: HoldIn):
         return _public_order_dict(conn, _public_order(conn, number))
 
 
-@router.get("/public/orders/{order_number}", dependencies=_PUBLIC)
+@router.get(
+    "/public/orders/{order_number}", dependencies=_PUBLIC,
+    response_model=PublicSpotOrderOut,
+    response_model_exclude_unset=True,
+)
 def get_public_order(order_number: str):
     with pool.connection() as conn:
         expire_holds(conn)
         return _public_order_dict(conn, _public_order(conn, order_number))
 
 
-@router.delete("/public/orders/{order_number}", dependencies=_PUBLIC)
+@router.delete(
+    "/public/orders/{order_number}", dependencies=_PUBLIC,
+    response_model=ReleasedOut,
+    response_model_exclude_unset=True,
+)
 def release_order(order_number: str):  # audit-exempt: a buyer dropping their own unpaid hold
     require_not_demo_mode("Releasing reservations")
     with pool.connection() as conn, conn.transaction():
@@ -491,7 +507,11 @@ def release_order(order_number: str):  # audit-exempt: a buyer dropping their ow
     return {"released": True}
 
 
-@router.post("/public/orders/{order_number}/details", dependencies=_PUBLIC)
+@router.post(
+    "/public/orders/{order_number}/details", dependencies=_PUBLIC,
+    response_model=PublicSpotOrderOut,
+    response_model_exclude_unset=True,
+)
 def save_order_details(  # noqa: C901
     order_number: str,
     payload: Annotated[str, Form(max_length=40_000)],
@@ -561,7 +581,11 @@ def save_order_details(  # noqa: C901
     return result
 
 
-@router.post("/public/orders/{order_number}/pay-later", dependencies=_PUBLIC)
+@router.post(
+    "/public/orders/{order_number}/pay-later", dependencies=_PUBLIC,
+    response_model=PublicSpotOrderOut,
+    response_model_exclude_unset=True,
+)
 def promise_to_pay(order_number: str, request: Request):
     """Keep the spots while the buyer brings or drops off payment. No permit until it arrives."""
     require_not_demo_mode("Online reservations")

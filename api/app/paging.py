@@ -35,8 +35,17 @@ Offset = Annotated[int, Query(ge=0)]
 
 def cut_page(response: Response, rows: list, limit: int, offset: int) -> list:
     """The rows of this page, saying in the headers whether there are more."""
-    more = len(rows) > limit
+    _say_more(response, len(rows) > limit, limit, offset)
+    return rows[:limit]
+
+
+def cut_pages(response: Response, lists: dict[str, list], limit: int, offset: int) -> dict[str, list]:
+    """``cut_page`` for an answer holding several lists. One offset pages them all, so there is more while any has more."""
+    _say_more(response, any(len(rows) > limit for rows in lists.values()), limit, offset)
+    return {name: rows[:limit] for name, rows in lists.items()}
+
+
+def _say_more(response: Response, more: bool, limit: int, offset: int) -> None:
     response.headers["X-Has-More"] = "true" if more else "false"
     if more:
         response.headers["X-Next-Offset"] = str(offset + limit)
-    return rows[:limit]

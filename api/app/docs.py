@@ -26,16 +26,18 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
+from .paging import Limit, Offset, cut_page
 from . import registry
 from .audit import record_audit
 from .auth.sessions import current_user, require_permission
 from .auth.roles import has_permission
 from .auth.config import is_demo_mode, require_not_demo_mode
 from .db import pool
+from .docs_models import PublicGuideOut
 from .slugs import slugify
 from .locks import AdvisoryLock
 from . import migrations
@@ -259,7 +261,7 @@ def search_guides(user: dict, query: str, limit: int = 3) -> list[dict]:
     ]
 
 
-@router.get("/public")
+@router.get("/public", response_model=list[PublicGuideOut], response_model_exclude_unset=True)
 def list_public_docs():
     return [
         _without_editor_fields(g) for g in _in_use(_all_guides())
@@ -296,11 +298,16 @@ def send_feedback(body: FeedbackIn):
 
 
 @router.get("/feedback")
-def read_feedback(_: dict = Depends(require_permission("settings.manage"))):
+def read_feedback(
+    response: Response, limit: Limit = 200, offset: Offset = 0,
+    _: dict = Depends(require_permission("settings.manage")),
+):
     with pool.connection() as conn:
         rows = conn.execute(
-            "SELECT kind, subject, hits FROM core_help_feedback ORDER BY hits DESC, subject LIMIT 200"
+            "SELECT kind, subject, hits FROM core_help_feedback ORDER BY hits DESC, subject, kind LIMIT %s OFFSET %s",
+            (limit + 1, offset),
         ).fetchall()
+    rows = cut_page(response, rows, limit, offset)
     return [{"kind": r["kind"], "subject": r["subject"], "hits": r["hits"]} for r in rows]
 
 

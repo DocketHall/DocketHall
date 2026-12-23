@@ -30,6 +30,7 @@ from .helpers import (
     is_council_finalized,
     get_staff_user,
 )
+from .answers import SubmittedCommentOut
 
 router = APIRouter()
 
@@ -71,7 +72,11 @@ def _should_send_comment_notification(agenda_id: int) -> bool:
         return True
 
 
-@router.post("/public/{agenda_id}/comments", status_code=201, dependencies=[Depends(require_public_card_enabled("agendas"))])
+@router.post(
+    "/public/{agenda_id}/comments", status_code=201, dependencies=[Depends(require_public_card_enabled("agendas"))],
+    response_model=SubmittedCommentOut,
+    response_model_exclude_unset=True,
+)
 def submit_public_comment(
     agenda_id: int,
     body: PublicCommentIn,

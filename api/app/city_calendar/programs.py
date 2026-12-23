@@ -43,6 +43,7 @@ from ..reserve_links import program_path
 from .. import webhooks
 from ..rate_limit import check_public_confirm_email_rate_limit
 from ..paging import cut_page
+from .answers import ProgramRegistrationOut, PublicProgramOut, RegistrationLookupOut
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -364,7 +365,11 @@ class RegistrationPatch(BaseModel):
     staff_notes: str | None = Field(default=None, max_length=20000)
 
 
-@router.get("/programs/public", dependencies=[Depends(require_public_card_enabled("reservations"))])
+@router.get(
+    "/programs/public", dependencies=[Depends(require_public_card_enabled("reservations"))],
+    response_model=list[PublicProgramOut],
+    response_model_exclude_unset=True,
+)
 def list_public_programs(category: str = Query("", max_length=80)):
     """Publicly list active Parks & Recreation programs with live seat availability."""
     _sweep_program_holds()
@@ -404,7 +409,11 @@ def _confirm_registration(program_id: int, token: str) -> dict:
     return {"id": row["id"], "registration_number": row["registration_number"], "program_id": program_id, "status": row["status"], "program_title": row["title"], "hold_expires_at": None}
 
 
-@router.post("/programs/{program_id}/register", status_code=201, dependencies=[Depends(require_public_card_enabled("reservations"))])
+@router.post(
+    "/programs/{program_id}/register", status_code=201, dependencies=[Depends(require_public_card_enabled("reservations"))],
+    response_model=ProgramRegistrationOut,
+    response_model_exclude_unset=True,
+)
 def register_for_program(program_id: int, body: PublicProgramRegisterIn, request: Request):  # noqa: C901, PLR0912, PLR0915
     """Register a participant for a public program (automatically waitlists if full).
 
@@ -570,7 +579,11 @@ def register_for_program(program_id: int, body: PublicProgramRegisterIn, request
     return out
 
 
-@router.get("/programs/registrations/public-lookup", dependencies=[Depends(require_public_card_enabled("reservations"))])
+@router.get(
+    "/programs/registrations/public-lookup", dependencies=[Depends(require_public_card_enabled("reservations"))],
+    response_model=RegistrationLookupOut,
+    response_model_exclude_unset=True,
+)
 def lookup_public_registration(registration_number: str = Query(..., min_length=3, max_length=64)):
     """Look up a program registration by registration number (PII & staff notes redacted)."""
     _sweep_program_holds()

@@ -36,6 +36,7 @@ from ..rate_limit import get_client_ip
 from ..registry import require_public_card_enabled
 from ..tenancy import get_current_tenant_slug
 from .helpers import is_council_finalized, get_staff_user
+from .answers import LiveBoardOut, PublicSpeakerOut
 
 router = APIRouter()
 
@@ -116,7 +117,11 @@ def _tally_roll_call(roll_call: list) -> dict:
     return {"aye": ayes, "nay": nays, "abstain": abstains}
 
 
-@router.get("/public/{agenda_id}/speakers", dependencies=[Depends(require_public_card_enabled("agendas"))])
+@router.get(
+    "/public/{agenda_id}/speakers", dependencies=[Depends(require_public_card_enabled("agendas"))],
+    response_model=list[PublicSpeakerOut],
+    response_model_exclude_unset=True,
+)
 def list_public_speakers(agenda_id: int, response: Response):
     """Publicly list the speaker sign-up queue for a published agenda."""
     with pool.connection() as conn:
@@ -171,7 +176,11 @@ def _should_send_speaker_notification(agenda_id: int) -> bool:
         return True
 
 
-@router.post("/public/{agenda_id}/speakers", status_code=201, dependencies=[Depends(require_public_card_enabled("agendas"))])
+@router.post(
+    "/public/{agenda_id}/speakers", status_code=201, dependencies=[Depends(require_public_card_enabled("agendas"))],
+    response_model=PublicSpeakerOut,
+    response_model_exclude_unset=True,
+)
 def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Request):
     """Allow a resident to sign up for public comment on a published agenda."""
     name = body.speaker_name.strip()
@@ -236,7 +245,11 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
     return _row_to_speaker(full, include_contact=False)
 
 
-@router.get("/public/{agenda_id}/live-board", dependencies=[Depends(require_public_card_enabled("agendas"))])
+@router.get(
+    "/public/{agenda_id}/live-board", dependencies=[Depends(require_public_card_enabled("agendas"))],
+    response_model=LiveBoardOut,
+    response_model_exclude_unset=True,
+)
 def get_public_live_board(agenda_id: int, response: Response):
     """Return live meeting item, roll-call vote tally, and speaker queue for the public Live Voting Board."""
     with pool.connection() as conn:

@@ -50,7 +50,7 @@ export function useManageLists({ q, statusFilter, tab }) {
   const workOrders = usePagedList(loadWorkOrders, { pageSize: Infinity, enabled: tab === 'work_orders' });
 
   const loadReinspections = useCallback(async () => {
-    const rows = await api('/api/complaints/reinspections/queue');
+    const rows = await fetchAllPages('/api/complaints/reinspections/queue', { firstPageBare: true });
     return Array.isArray(rows) ? rows : [];
   }, []);
   const reinspections = usePagedList(loadReinspections, { pageSize: Infinity, enabled: tab === 'reinspection' });

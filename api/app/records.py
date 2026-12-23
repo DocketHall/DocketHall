@@ -61,6 +61,7 @@ from . import mail, tenancy
 from .pdf import check as pdf_check, companions as pdf_companions
 from .paging import cut_page
 from . import migrations
+from .records_models import RecordOut, RecordsRequestReceiptOut, RecordsRequestStatusOut
 
 MAX_REPO_FILE_BYTES = env_settings.max_repo_file_bytes
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -277,7 +278,7 @@ def _delete_originals(conn, file_ids: list[int]) -> list[str]:
     return [r["object_key"] for r in rows]
 
 
-@router.get("/public", dependencies=[Depends(require_public_card_enabled("records"))])
+@router.get("/public", dependencies=[Depends(require_public_card_enabled("records"))], response_model=list[RecordOut], response_model_exclude_unset=True)
 def list_public_records(
     response: Response,
     q: str = Query("", max_length=120),
@@ -423,7 +424,7 @@ _FOIA_COLS = (
 )
 
 
-@router.post("/requests/public", status_code=201, dependencies=[Depends(require_public_card_enabled("records"))])
+@router.post("/requests/public", status_code=201, dependencies=[Depends(require_public_card_enabled("records"))], response_model=RecordsRequestReceiptOut, response_model_exclude_unset=True)
 def submit_public_foia_request(body: FoiaRequestIn):
     name = body.requester_name.strip()
     subj = body.subject.strip()
@@ -463,7 +464,7 @@ def submit_public_foia_request(body: FoiaRequestIn):
     }
 
 
-@router.get("/requests/public-lookup", dependencies=[Depends(require_public_card_enabled("records"))])
+@router.get("/requests/public-lookup", dependencies=[Depends(require_public_card_enabled("records"))], response_model=RecordsRequestStatusOut, response_model_exclude_unset=True)
 def lookup_public_foia_request(request_number: str = Query("", max_length=64)):
     num = request_number.strip().upper()
     if not num:

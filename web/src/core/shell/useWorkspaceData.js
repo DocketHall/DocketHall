@@ -22,6 +22,7 @@ import { saveKnownContact } from '../contactPrefill.js';
 import { loadEnabledFrontendModules } from '../registry.js';
 import { applyTheme } from '../theme.js';
 import { featuresFromModules, isFeatureOn } from '../features.js';
+import { fetchAllPages } from '../fetchAllPages.js';
 
 /** The city's name and logo, and the backup and backlog reminders. */
 function useCityStatus() {
@@ -125,7 +126,7 @@ export function useWorkspaceData() {
         refreshBackupBanner();
       }
       if (hasPermission(user, 'agendas.manage') && isFeatureOn(featuresFromModules(mods), 'agendas', 'backlog')) {
-        api('/api/agendas/backlog').then(updateBacklogCount).catch(() => {});
+        fetchAllPages('/api/agendas/backlog', { firstPageBare: true }).then(updateBacklogCount).catch(() => {});
       }
       setStartup('ready');
     })().catch(() => setStartup('error'));

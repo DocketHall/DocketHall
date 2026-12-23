@@ -895,7 +895,7 @@ class ContestCitationIn(BaseModel):
     reason: str = Field(default="", max_length=2000)
 
 
-@contest_router.post("/public/bills/contest", dependencies=[Depends(require_public_card_enabled("citations"))])
+@contest_router.post("/public/bills/contest", dependencies=[Depends(require_public_card_enabled("citations"))], response_model=BillOut, response_model_exclude_unset=True)
 def contest_public_citation(body: ContestCitationIn, request: Request):
     ref = body.reference_number.strip().upper()
     reason = body.reason.strip()

@@ -32,6 +32,7 @@ from .registry import get_enabled_module_ids, is_feature_enabled, is_public_card
 from .complaints.schema import load_complaint_settings
 from . import agendas
 from .mail import get_app_base_url
+from .search_models import PerformanceOut, SearchOut, TransparencyOut
 
 router = APIRouter(prefix="/api/public", tags=["public-search"])
 logger = logging.getLogger(__name__)
@@ -373,7 +374,7 @@ def _shows(enabled: set[str], module: str) -> bool:
     return module in enabled and is_public_card_enabled(module)
 
 
-@router.get("/search")
+@router.get("/search", response_model=SearchOut, response_model_exclude_unset=True)
 def global_public_search(q: str = Query("", max_length=200)):
     term = q.strip()
     if len(term) < 2:
@@ -399,7 +400,7 @@ def global_public_search(q: str = Query("", max_length=200)):
     return {"query": term, "results": results[:40]}
 
 
-@router.get("/transparency", dependencies=[Depends(require_public_card_enabled("transparency"))])
+@router.get("/transparency", dependencies=[Depends(require_public_card_enabled("transparency"))], response_model=TransparencyOut, response_model_exclude_unset=True)
 def public_transparency_snapshot():  # noqa: C901
     """Return anonymized YTD & active civic metrics across enabled public modules (no PII)."""
     enabled = set(get_enabled_module_ids())
@@ -663,7 +664,7 @@ def _build_performance_metrics() -> dict:  # noqa: C901
     }
 
 
-@router.get("/performance", dependencies=[Depends(require_public_card_enabled("transparency"))])
+@router.get("/performance", dependencies=[Depends(require_public_card_enabled("transparency"))], response_model=PerformanceOut, response_model_exclude_unset=True)
 def public_performance_dashboard(download: int = 0):
     """Return anonymized public performance metrics (311 response times, permit turnaround, FOIA compliance)."""
     data = _build_performance_metrics()

@@ -59,6 +59,7 @@ from .auth import (
 )
 from .db import pool
 from .env import settings as env_settings
+from .main_models import HealthOut, ReadyOut
 from .middleware.csrf import origin_csrf_middleware
 from .middleware.demo_mode import demo_mode_infra_guard_middleware
 from .middleware.request_log import observability_and_rate_limit_middleware
@@ -166,12 +167,12 @@ for mod in registry.get_all_registered_modules():
         app.include_router(r, dependencies=[Depends(registry.require_module_enabled(mod.id))])
 
 
-@app.get("/api/health")
+@app.get("/api/health", response_model=HealthOut, response_model_exclude_unset=True)
 def health():
     return {"status": "ok"}
 
 
-@app.get("/api/ready")
+@app.get("/api/ready", response_model=ReadyOut, response_model_exclude_unset=True)
 def readiness(request: Request):
     peer = request.client.host if getattr(request, "client", None) and request.client.host else ""
     xff = (request.headers.get("x-forwarded-for") or "").strip()

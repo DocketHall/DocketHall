@@ -234,8 +234,8 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
       api(`/api/agendas/${agendaId}`),
       api('/api/agendas/preferences'),
       fetchAllPages('/api/agendas', { firstPageBare: true }),
-      backlogOn ? api('/api/agendas/backlog') : Promise.resolve([]),
-      backlogOn ? api(`/api/agendas/backlog/for-agenda/${agendaId}`) : Promise.resolve([]),
+      backlogOn ? fetchAllPages('/api/agendas/backlog', { firstPageBare: true }) : Promise.resolve([]),
+      backlogOn ? fetchAllPages(`/api/agendas/backlog/for-agenda/${agendaId}`, { firstPageBare: true }) : Promise.resolve([]),
     ]);
     setDefaultMeetingTime(prefs.meeting_time || '');
     setPostingNoticeHours(Number(prefs.posting_notice_hours ?? 72));

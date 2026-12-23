@@ -16,10 +16,11 @@
 """Custom City Info Pages & Quick Links module."""
 import hashlib
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from psycopg.errors import UndefinedTable, UniqueViolation
 from pydantic import BaseModel, Field
 
+from .paging import Limit, Offset, cut_pages
 from .civic_time import city_today
 from .audit import record_audit
 from .auth.config import is_demo_mode, require_not_demo_mode
@@ -31,6 +32,7 @@ from .slugs import slugify
 from .locks import AdvisoryLock
 from .pdf.companions import get_accessibility_contact
 from . import migrations
+from .pages_models import PublicPagesOut
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS city_pages (
@@ -203,32 +205,38 @@ class QuickLinkPatch(BaseModel):
     is_public: bool | None = None
 
 
-@router.get("/public", dependencies=[Depends(require_public_card_enabled("pages"))])
-def get_public_pages(q: str = Query("", max_length=200)):
+@router.get("/public", dependencies=[Depends(require_public_card_enabled("pages"))], response_model=PublicPagesOut, response_model_exclude_unset=True)
+def get_public_pages(
+    response: Response, q: str = Query("", max_length=200), limit: Limit = 200, offset: Offset = 0,
+):
     ql = f"%{q.strip()}%"
+    page = (limit + 1, offset)
     with pool.connection() as conn:
         if q.strip():
             p_rows = conn.execute(
                 "SELECT id, slug, title, summary, body, category, sort_order, is_public, updated_by, created_at, updated_at "
                 "FROM city_pages WHERE is_public = TRUE AND (title ILIKE %s OR summary ILIKE %s OR body ILIKE %s OR category ILIKE %s) "
-                "ORDER BY sort_order ASC, title ASC LIMIT 200",
-                (ql, ql, ql, ql),
+                "ORDER BY sort_order ASC, title ASC, id ASC LIMIT %s OFFSET %s",
+                (ql, ql, ql, ql, *page),
             ).fetchall()
         else:
             p_rows = conn.execute(
                 "SELECT id, slug, title, summary, body, category, sort_order, is_public, updated_by, created_at, updated_at "
-                "FROM city_pages WHERE is_public = TRUE ORDER BY sort_order ASC, title ASC LIMIT 200"
+                "FROM city_pages WHERE is_public = TRUE ORDER BY sort_order ASC, title ASC, id ASC LIMIT %s OFFSET %s",
+                page,
             ).fetchall()
         l_rows = conn.execute(
             "SELECT id, label, description, url, sort_order, is_public, created_at "
-            "FROM city_quick_links WHERE is_public = TRUE ORDER BY sort_order ASC, id ASC LIMIT 200"
+            "FROM city_quick_links WHERE is_public = TRUE ORDER BY sort_order ASC, id ASC LIMIT %s OFFSET %s",
+            page,
         ).fetchall()
-    public_pages = [_row_to_page(r, public_only=True) for r in p_rows]
+    cut = cut_pages(response, {"pages": p_rows, "quick_links": l_rows}, limit, offset)
+    public_pages = [_row_to_page(r, public_only=True) for r in cut["pages"]]
     with pool.connection() as conn:
         _fill_statement_tokens(conn, public_pages)
     return {
         "pages": public_pages,
-        "quick_links": [_row_to_link(r) for r in l_rows],
+        "quick_links": [_row_to_link(r) for r in cut["quick_links"]],
     }
 
 

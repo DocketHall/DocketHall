@@ -53,6 +53,7 @@ from datetime import UTC, datetime
 from .packets import prewarm_finalized_agenda_pdfs_async
 from .. import webhooks
 from ..paging import PAGE_SIZE, Limit, Offset, cut_page
+from .answers import PublicAgendaListOut
 
 # Printed at the top of the minutes, in the order of update_agenda's `new_details`.
 _PRINTED_DETAILS = ("title", "body", "meeting_date", "meeting_time")
@@ -200,7 +201,11 @@ def _query_finalized_agendas(response: Response, limit: int, offset: int) -> lis
     ]
 
 
-@router.get("/public", dependencies=[Depends(require_public_card_enabled("agendas"))])
+@router.get(
+    "/public", dependencies=[Depends(require_public_card_enabled("agendas"))],
+    response_model=PublicAgendaListOut,
+    response_model_exclude_unset=True,
+)
 def list_public_finalized_agendas(response: Response, limit: Limit = PAGE_SIZE, offset: Offset = 0):
     """Publicly list finalized meeting agendas and minutes."""
     return {"items": _query_finalized_agendas(response, limit, offset)}
@@ -245,7 +250,9 @@ def list_council_roster(_: dict = Depends(get_staff_user)):
 
 
 @router.get("/ordinance-history")
-def list_ordinance_passage_history(_: dict = Depends(get_staff_user)):
+def list_ordinance_passage_history(
+    response: Response, limit: Limit = 100, offset: Offset = 0, _: dict = Depends(get_staff_user),
+):
     """Return passage history for ordinances and resolutions tracked across meeting agendas."""
     with pool.connection() as conn:
         rows = conn.execute(
@@ -256,8 +263,10 @@ def list_ordinance_passage_history(_: dict = Depends(get_staff_user)):
             "JOIN agendas a ON a.id = i.agenda_id "
             "WHERE i.ordinance_number <> '' OR i.title ILIKE '%ordinance%' OR i.title ILIKE '%resolution%' "
             "ORDER BY a.meeting_date DESC NULLS LAST, i.id DESC "
-            "LIMIT 100"
+            "LIMIT %s OFFSET %s",
+            (limit + 1, offset),
         ).fetchall()
+    rows = cut_page(response, rows, limit, offset)
     return {
         "items": [
             {

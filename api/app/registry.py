@@ -32,6 +32,7 @@ from .db import pool
 from .module_queries import save_module
 from .locks import AdvisoryLock
 from . import migrations
+from .registry_models import ModulesOut, PublicModulesOut
 
 logger = logging.getLogger(__name__)
 
@@ -305,7 +306,7 @@ class PresetApplyIn(BaseModel):
     preset: str = Field(..., max_length=1000)
 
 
-@router.get("/modules/public")
+@router.get("/modules/public", response_model=PublicModulesOut, response_model_exclude_unset=True)
 def list_public_modules():
     """Return IDs of currently enabled modules and their enabled sub-features for the public portal."""
     enabled_ids = get_enabled_module_ids()
@@ -316,7 +317,7 @@ def list_public_modules():
     }
 
 
-@router.get("/modules")
+@router.get("/modules", response_model=ModulesOut, response_model_exclude_unset=True)
 def list_modules(request: Request):
     user = current_user(request)
     if not user:

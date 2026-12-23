@@ -21,11 +21,12 @@ import os
 import uuid
 from datetime import date
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from psycopg import sql
 
+from ..paging import PAGE_SIZE, Limit, Offset, cut_page
 from ..dates import add_months
 from ..auth.config import require_not_demo_mode
 from ..audit import record_audit
@@ -67,7 +68,8 @@ from .schema import (
 
 router = APIRouter()
 
-def _load_backlog(conn) -> list[dict]:
+def _load_backlog(conn, limit: int | None = None, offset: int = 0) -> list[dict]:
+    """The backlog in order. Without ``limit``, all of it."""
     item_rows = conn.execute(
         "SELECT i.id, i.position, i.title, i.description, i.section, i.presenter, "
         "       i.recommended_motion, i.fiscal_impact, i.revision_status, "
@@ -78,7 +80,9 @@ def _load_backlog(conn) -> list[dict]:
         "LEFT JOIN agendas a ON a.id = i.source_agenda_id "
         "WHERE i.agenda_id IS NULL "
         "ORDER BY CASE WHEN i.todo_status = 'done' THEN 1 ELSE 0 END, "
-        "         i.target_date ASC NULLS LAST, i.position, i.id"
+        "         i.target_date ASC NULLS LAST, i.position, i.id "
+        "LIMIT %s OFFSET %s",
+        (limit, offset),
     ).fetchall()
     item_ids = [r["id"] for r in item_rows]
     docs_by_item: dict[int, list[dict]] = {iid: [] for iid in item_ids}
@@ -131,13 +135,19 @@ def _load_backlog(conn) -> list[dict]:
 
 
 @router.get("/backlog")
-def list_backlog(_: dict = Depends(get_staff_user)):
+def list_backlog(
+    response: Response, limit: Limit = PAGE_SIZE, offset: Offset = 0, _: dict = Depends(get_staff_user),
+):
     with pool.connection() as conn:
-        return _load_backlog(conn)
+        rows = _load_backlog(conn, limit + 1, offset)
+    return cut_page(response, rows, limit, offset)
 
 
 @router.get("/backlog/for-agenda/{agenda_id}")
-def backlog_for_agenda(agenda_id: int, _: dict = Depends(get_staff_user)):  # noqa: C901
+def backlog_for_agenda(  # noqa: C901
+    agenda_id: int, response: Response, limit: Limit = PAGE_SIZE, offset: Offset = 0,
+    _: dict = Depends(get_staff_user),
+):
     with pool.connection() as conn:
         ag = conn.execute(
             "SELECT id, body, meeting_date FROM agendas WHERE id = %s",
@@ -187,7 +197,7 @@ def backlog_for_agenda(agenda_id: int, _: dict = Depends(get_staff_user)):  # no
                     matching.append(it)
             elif it["target_date"] and date.fromisoformat(it["target_date"]) <= ag_date:
                 matching.append(it)
-        return matching
+        return cut_page(response, matching[offset:offset + limit + 1], limit, offset)
 
 
 @router.post("/backlog", status_code=201)

@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 
+from fastapi import Response
 import pytest
 
 import unittest
@@ -157,7 +158,7 @@ class PublicSiteTests(unittest.TestCase):
             yield conn
 
         with patch.object(pages, "pool", type("_P", (), {"connection": staticmethod(_ctx)})()):
-            out = pages.get_public_pages(q="")
+            out = pages.get_public_pages(Response(), q="")
         self.assertEqual(len(out["pages"]), 1)
         self.assertNotIn("updated_by", out["pages"][0])
 

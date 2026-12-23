@@ -382,7 +382,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
       fetchAllPages('/api/agendas', { firstPageBare: true }),
       api('/api/agendas/preferences'),
       api('/api/agendas/templates'),
-      backlogOn ? api('/api/agendas/backlog') : Promise.resolve([]),
+      backlogOn ? fetchAllPages('/api/agendas/backlog', { firstPageBare: true }) : Promise.resolve([]),
     ]);
     const list = Array.isArray(ags) ? ags : [];
     setAgendas(list);
