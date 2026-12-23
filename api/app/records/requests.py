@@ -1,0 +1,144 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Requests for public records: when one is due, who is told, and what its status allows."""
+from datetime import timedelta
+import logging
+import secrets
+import uuid
+
+from fastapi import HTTPException
+
+from .. import mail
+from ..audit import record_audit
+from ..auth.config import require_not_demo_mode
+from ..civic_time import city_today
+from ..db import pool
+from ..record_queries import change_request, delete_request_row, insert_request, lock_request, number_request
+from ..rows import Conn, Row
+from ..sla import get_sla_target_days
+from ..storage import document_bucket, document_storage
+from .documents import optional_iso_date
+from .models import FoiaRequestIn, FoiaRequestPatch
+
+logger = logging.getLogger(__name__)
+
+FOIA_STATUSES = ("submitted", "in_review", "ready", "fulfilled", "denied")
+
+
+def request_answer(r: Row) -> dict:
+    return {
+        "id": r["id"],
+        "request_number": r["request_number"],
+        "requester_name": r["requester_name"],
+        "requester_email": r["requester_email"],
+        "requester_phone": r["requester_phone"],
+        "subject": r["subject"],
+        "description": r["description"],
+        "department": r["department"],
+        "status": r["status"],
+        "due_date": r["due_date"],
+        "assigned_to": r["assigned_to"],
+        "fee_estimate": r["fee_estimate"],
+        "response_notes": r["response_notes"],
+        "fulfillment_filename": r["fulfillment_filename"] or "",
+        "fulfilled_at": r["fulfilled_at"].isoformat() if r["fulfilled_at"] else None,
+        "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+        "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
+    }
+
+
+def submit_request(body: FoiaRequestIn) -> Row:
+    """Save a resident's request, and tell the staff who answer them."""
+    name = body.requester_name.strip()
+    subj = body.subject.strip()
+    if not name or not subj:
+        raise HTTPException(status_code=400, detail="Your name and request subject are required")
+    today = city_today()
+    due = (today + timedelta(days=get_sla_target_days("foia_deadline", 10))).isoformat()
+    with pool.connection() as conn, conn.transaction():
+        req_id = insert_request(conn, {
+            "request_number": f"PRR-{today.year}-{uuid.uuid4().hex[:8].upper()}",
+            "requester_name": name,
+            "requester_email": body.requester_email.strip(),
+            "requester_phone": body.requester_phone.strip(),
+            "subject": subj,
+            "description": body.description.strip(),
+            "department": body.department.strip() or "City Clerk",
+            "due_date": due,
+        })
+        # The random part keeps others from guessing the number, which is all it takes to look a request up.
+        full = number_request(conn, req_id, f"PRR-{today.year}-{req_id:04d}-{secrets.token_hex(6).upper()}")
+        mail.send_notification_email(
+            "records_foia",
+            f"[DocketHall] New FOIA Request {full['request_number']}: {subj}",
+            f"Requester: {name} ({body.requester_email.strip() or 'no email'})\nDue: {due}\n\n{body.description.strip()}",
+            link_path="/app#records-repo/foia",
+            conn=conn,
+        )
+    return full
+
+
+def email_requester(row: Row, *, conn: Conn) -> None:
+    """Tell the requester their request was answered (packet ready, fulfilled or denied)."""
+    if not row["requester_email"] or "@" not in row["requester_email"]:
+        return
+    mail.send_direct_email(
+        [row["requester_email"]],
+        f"[DocketHall] Public Records Request {row['request_number']} — {row['status'].replace('_', ' ').title()}",
+        f"Hello {row['requester_name']},\n\nYour public records request ({row['request_number']}: {row['subject']}) is now marked '{row['status']}'.\n\n{row['response_notes'] or ''}",
+        link_path="/#records",
+        conn=conn,
+    )
+
+
+def edit_foia_request(req_id: int, body: FoiaRequestPatch, user: dict) -> dict:
+    """Change a records request, and tell the requester when it is ready, fulfilled or denied."""
+    require_not_demo_mode("Updating FOIA requests")
+    norm_status = body.status.strip().lower() if body.status is not None else None
+    if norm_status is not None and norm_status not in FOIA_STATUSES:
+        raise HTTPException(status_code=400, detail="Invalid FOIA request status")
+    due_date = optional_iso_date(body.due_date, "due_date") if body.due_date is not None else None
+    changes = {
+        "status": norm_status,
+        "assigned_to": body.assigned_to.strip() if body.assigned_to is not None else None,
+        "due_date": due_date,
+        "fee_estimate": body.fee_estimate.strip() if body.fee_estimate is not None else None,
+        "response_notes": body.response_notes.strip() if body.response_notes is not None else None,
+    }
+    with pool.connection() as conn, conn.transaction():
+        locked = lock_request(conn, req_id)
+        if not locked:
+            raise HTTPException(status_code=404, detail="Records request not found")
+        prev_status = (locked["status"] or "").strip().lower()
+        row = change_request(conn, req_id, {name: value for name, value in changes.items() if value is not None})
+        if norm_status is not None and norm_status != prev_status and norm_status in ("ready", "fulfilled", "denied"):
+            email_requester(row, conn=conn)
+    record_audit(user["username"], "records.foia_update", "public_records_requests", req_id, f"Updated {row['request_number']} -> {row['status']}")
+    return request_answer(row)
+
+
+def remove_request(req_id: int, user: dict) -> None:
+    require_not_demo_mode("Deleting FOIA requests")
+    with pool.connection() as conn:
+        row = delete_request_row(conn, req_id)
+        if not row:
+            raise HTTPException(status_code=404, detail="Records request not found")
+    if row["fulfillment_object_key"]:
+        try:
+            document_storage().remove_object(document_bucket(), row["fulfillment_object_key"])
+        except Exception:
+            logger.warning("Records notification or storage cleanup failed", exc_info=True)
+    record_audit(user["username"], "records.foia_delete", "public_records_requests", req_id, f"Deleted {row['request_number']}")

@@ -20,10 +20,9 @@ import logging
 
 from ..civic_time import CITY_TIMEZONE_SQL, CITY_TODAY_SQL, city_today
 from ..module_parts import AccountPage, PerformanceReport
-from ..notification_items import Bell, table_exists
-from ..records import foia_request_items
+from ..notification_items import Bell, snippet, table_exists
 from ..registry import is_feature_enabled
-from ..rows import Conn, returned_row
+from ..rows import Conn, Cursor, returned_row
 from .performance_groups import OTHER_GROUP, group_key
 
 logger = logging.getLogger(__name__)
@@ -70,18 +69,20 @@ def public_figures(conn: Conn) -> list[dict]:
     return [{"label": "Published Public Records", "value": int(rc), "tab": "records"}]
 
 
+def _directory_departments(conn: Conn) -> list[str]:
+    """The departments in the public staff directory. This is all that records read from it."""
+    if not returned_row(conn.execute("SELECT to_regclass('city_directory_entries')"))[0]:
+        return []
+    rows = conn.execute(
+        "SELECT DISTINCT department FROM city_directory_entries WHERE is_public = TRUE AND TRIM(department) <> ''"
+    ).fetchall()
+    return [r[0].strip() for r in rows]
+
+
 def _known_departments(conn: Conn) -> dict[str, str]:
     """Department names the city itself publishes, keyed for case-insensitive matching."""
-    names = ["City Clerk"]
-    if returned_row(conn.execute("SELECT to_regclass('city_directory_entries')"))[0]:
-        names += [
-            r[0].strip()
-            for r in conn.execute(
-                "SELECT DISTINCT department FROM city_directory_entries WHERE is_public = TRUE AND TRIM(department) <> ''"
-            ).fetchall()
-        ]
     known: dict[str, str] = {}
-    for name in names:
+    for name in ["City Clerk", *_directory_departments(conn)]:
         known.setdefault(group_key(name), name)
     return known
 
@@ -171,6 +172,34 @@ PERFORMANCE = PerformanceReport(
 )
 
 
+def _new_request_items(cur: Cursor) -> list[dict]:
+    """New records requests, for the notification bell."""
+    items: list[dict] = []
+    cur.execute(
+        """
+        SELECT id, request_number, subject, requester_name, created_at
+        FROM public_records_requests
+        WHERE status = 'submitted'
+        ORDER BY id DESC
+        LIMIT 20
+        """
+    )
+    for r in cur.fetchall():
+        req_id, req_num, subj = r["id"], r["request_number"], r["subject"]
+        req_name, created_at = r["requester_name"], r["created_at"]
+        items.append({
+            "key": f"foia-{req_id}",
+            "category": "records",
+            "badge": "FOIA Request",
+            "severity": "urgent",
+            "title": f"{req_num} · {snippet(subj, 60)}",
+            "detail": f"Submitted by {req_name} — awaiting review.",
+            "route": "#records-repo/foia",
+            "created_at": created_at.isoformat() if created_at else "",
+        })
+    return items
+
+
 def action_items(bell: Bell) -> list[dict]:
     """Records requests."""
     if (
@@ -179,7 +208,7 @@ def action_items(bell: Bell) -> list[dict]:
         and is_feature_enabled("records", "foia_requests")
         and bell.shows("records_foia", "records.manage")
     ):
-        return foia_request_items(bell.cur)
+        return _new_request_items(bell.cur)
     return []
 
 
