@@ -25,6 +25,8 @@ import uuid
 
 import pytest
 
+from app.payments import schema as payments_schema
+
 
 def _setup(admin_client, **period_overrides):
     tag = uuid.uuid4().hex[:6]
@@ -66,7 +68,6 @@ WEBHOOK_SECRET = "whsec_spots"
 @pytest.fixture()
 def stripe_calls(monkeypatch):
     """Turn online payments on and record what would have been sent to Stripe."""
-    from app import payments
     from app.payments import stripe_routes
 
     calls: list[tuple] = []
@@ -79,9 +80,8 @@ def stripe_calls(monkeypatch):
             return {"id": "re_test_1"}
         return {"id": "cs_test_abc", "url": "https://checkout.stripe.com/c/pay/cs_test_abc"}
 
-    monkeypatch.setattr(payments, "_get_active_stripe_secrets", lambda: ("sk_test_1", WEBHOOK_SECRET, "usd"))
-    monkeypatch.setattr(stripe_routes, "_get_active_stripe_secrets", lambda: ("sk_test_1", WEBHOOK_SECRET, "usd"))
-    monkeypatch.setattr(payments, "_stripe_request", fake)
+    monkeypatch.setattr(payments_schema, "get_active_stripe_secrets", lambda: ("sk_test_1", WEBHOOK_SECRET, "usd"))
+    monkeypatch.setattr(payments_schema, "stripe_request", fake)
     monkeypatch.setattr(stripe_routes, "get_app_base_url", lambda *a, **k: "https://city.example")
     return calls
 

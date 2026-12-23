@@ -17,7 +17,7 @@
 """Full backup export/import, offsite S3 snapshots, retention, readiness, and demo seed."""
 from fastapi import APIRouter
 
-from .archive import BACKUP_FORMAT, _build_backup_zip, _get_export_tables, router as archive_router
+from .archive import BACKUP_FORMAT, build_backup_zip, get_export_tables, router as archive_router
 from .demo import router as demo_router
 from .offsite import (
     router as offsite_router,
@@ -36,8 +36,8 @@ router.include_router(storage_admin_router, prefix="/api/backup", tags=["backup"
 
 __all__ = [
     "BACKUP_FORMAT",
-    "_build_backup_zip",
-    "_get_export_tables",
+    "build_backup_zip",
+    "get_export_tables",
     "router",
     "run_retention_policies",
     "run_scheduled_offsite_backup",

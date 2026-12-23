@@ -22,11 +22,11 @@ from ..auth.sessions import require_permission
 from ..db import pool
 from ..mail import send_direct_email
 from .notices import (
-    _notify_permit_staff,
-    _resolve_applicant_email,
+    notify_permit_staff,
+    resolve_applicant_email,
 )
-from .loading import _check_permit_access, _get_permit_or_404
-from .workflow import _reopen_on_applicant_resubmission
+from .loading import check_permit_access, get_permit_or_404
+from .workflow import reopen_on_applicant_resubmission
 from .models import (
     PermitMessageIn,
 )
@@ -52,8 +52,8 @@ def post_permit_message(
     internal = bool(body.is_internal and is_mgr)
     with pool.connection() as conn, conn.transaction():
         conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,))
-        permit = _get_permit_or_404(conn, permit_id)
-        _check_permit_access(permit, user)
+        permit = get_permit_or_404(conn, permit_id)
+        check_permit_access(permit, user)
         if not is_mgr and permit["status"] in ("denied", "withdrawn", "expired", "closed"):
             raise HTTPException(
                 status_code=400,
@@ -70,7 +70,7 @@ def post_permit_message(
                     status_code=429,
                     detail=f"Maximum number of messages per permit reached ({_MAX_MESSAGES_PER_PERMIT})",
                 )
-        applicant_email = _resolve_applicant_email(conn, permit)
+        applicant_email = resolve_applicant_email(conn, permit)
         conn.execute(
             "INSERT INTO permit_messages (permit_id, sender_username, sender_role, is_internal, body) "
             "VALUES (%s, %s, %s, %s, %s)",
@@ -83,9 +83,9 @@ def post_permit_message(
         )
         # audit-exempt: two-way permit messaging logged in permit_activity_log
         if not is_mgr:
-            _reopen_on_applicant_resubmission(conn, permit_id, user["username"])
-        updated = _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
-        _notify_permit_staff(
+            reopen_on_applicant_resubmission(conn, permit_id, user["username"])
+        updated = get_permit_or_404(conn, permit_id, include_internal=is_mgr)
+        notify_permit_staff(
             "permits_activity",
             updated,
             "Internal Note Added" if internal else "New Permit Message",

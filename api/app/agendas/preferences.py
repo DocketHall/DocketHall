@@ -37,7 +37,7 @@ from ..civic_time import city_timezone, is_valid_timezone
 from ..db import pool
 from ..storage import staged_object
 from ..tenancy import tenant_object_key
-from .helpers import DEFAULT_THEME_COLORS, _load_preferences, _validate_hex_color, get_staff_user
+from .helpers import DEFAULT_THEME_COLORS, load_preferences, validate_hex_color, get_staff_user
 from .models import (
     AgendaPreferencesIn,
     DocTemplateIn,
@@ -46,10 +46,10 @@ from .models import (
 )
 from .schema import (
     MAX_LOGO_BYTES,
-    _bucket,
-    _read_upload_limited,
-    _remove_storage_objects,
-    _storage,
+    document_bucket,
+    read_upload_limited,
+    remove_storage_objects,
+    document_storage,
 )
 from .. import storage
 
@@ -58,7 +58,7 @@ router = APIRouter()
 @router.get("/preferences")
 def get_preferences(_: dict = Depends(get_staff_user)):
     with pool.connection() as conn:
-        return _load_preferences(conn)
+        return load_preferences(conn)
 
 
 def get_preferences_branding():
@@ -119,7 +119,7 @@ def _validate_optional_http_url(url: str, field_label: str) -> str:
 def _general_preferences(conn) -> dict:
     row = conn.execute("SELECT city_timezone FROM agenda_preferences WHERE id = 1").fetchone()
     return {
-        **_load_preferences(conn),
+        **load_preferences(conn),
         "city_timezone": (row[0] if row else "") or "",
         # What dates and deadlines use now, including the default when none is chosen.
         "city_timezone_effective": city_timezone(conn).key,
@@ -163,7 +163,7 @@ def _general_preference_updates(body: GeneralPreferencesIn) -> dict:
         elif field in _GENERAL_URL_FIELDS:
             out[field] = _validate_optional_http_url(value, _GENERAL_URL_FIELDS[field])
         elif field in _GENERAL_COLOR_FIELDS:
-            out[field] = _validate_hex_color(value, DEFAULT_THEME_COLORS[field], _GENERAL_COLOR_FIELDS[field])
+            out[field] = validate_hex_color(value, DEFAULT_THEME_COLORS[field], _GENERAL_COLOR_FIELDS[field])
         elif field == "city_timezone":
             out[field] = _clean_timezone(value)
         elif field == "home_hidden_cards":
@@ -276,7 +276,7 @@ _LOGO_MEDIA = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg"}
 
 async def upload_preferences_logo(file: UploadFile, _: dict):  # noqa: C901, PLR0915
     require_not_demo_mode("Uploading city logo")
-    raw = await _read_upload_limited(file, MAX_LOGO_BYTES, "5 MB")
+    raw = await read_upload_limited(file, MAX_LOGO_BYTES, "5 MB")
     if not raw:
         raise HTTPException(status_code=400, detail="Uploaded logo file is empty")
 
@@ -332,8 +332,8 @@ async def upload_preferences_logo(file: UploadFile, _: dict):  # noqa: C901, PLR
 
         new_key = tenant_object_key(f"preferences/city_logo_{uuid.uuid4().hex[:12]}.{ext}")
         with staged_object(  # noqa: SIM117
-            _storage(),
-            _bucket(),
+            document_storage(),
+            document_bucket(),
             new_key,
             io.BytesIO(out_bytes),
             length=len(out_bytes),
@@ -358,10 +358,10 @@ async def upload_preferences_logo(file: UploadFile, _: dict):  # noqa: C901, PLR
                         "Uploaded city logo",
                         conn=conn,
                     )
-                prefs = _load_preferences(conn)
+                prefs = load_preferences(conn)
 
         if old_key and old_key != new_key:
-            _remove_storage_objects([old_key])
+            remove_storage_objects([old_key])
         return prefs
 
     return await run_in_threadpool(_process_and_store_logo)
@@ -369,7 +369,7 @@ async def upload_preferences_logo(file: UploadFile, _: dict):  # noqa: C901, PLR
 
 def get_preferences_logo():
     with pool.connection() as conn:
-        prefs = _load_preferences(conn)
+        prefs = load_preferences(conn)
     key = prefs.get("city_logo_key") or ""
     if not key:
         raise HTTPException(status_code=404, detail="No city logo configured")
@@ -378,7 +378,7 @@ def get_preferences_logo():
     media_type = _LOGO_MEDIA.get(ext, "image/png")
 
     try:
-        obj = _storage().get_object(_bucket(), key)
+        obj = document_storage().get_object(document_bucket(), key)
         try:
             data = storage.read_object_limited(obj, 10 * 1024 * 1024, detail="City logo exceeds size limit")
         finally:
@@ -416,9 +416,9 @@ def delete_preferences_logo(user: dict):
                 "Deleted city logo",
                 conn=conn,
             )
-        prefs = _load_preferences(conn)
+        prefs = load_preferences(conn)
 
-    _remove_storage_objects([old_key] if old_key else [])
+    remove_storage_objects([old_key] if old_key else [])
     return prefs
 
 
@@ -435,7 +435,7 @@ async def upload_preferences_hero(  # noqa: C901, PLR0915
     _: dict = Depends(require_permission("settings.manage")),
 ):
     require_not_demo_mode("Uploading hero banner")
-    raw = await _read_upload_limited(file, 10 * 1024 * 1024, "10 MB")
+    raw = await read_upload_limited(file, 10 * 1024 * 1024, "10 MB")
     if not raw:
         raise HTTPException(status_code=400, detail="Uploaded hero image file is empty")
 
@@ -483,8 +483,8 @@ async def upload_preferences_hero(  # noqa: C901, PLR0915
 
         new_key = tenant_object_key(f"preferences/hero_banner_{uuid.uuid4().hex[:12]}.{ext}")
         with staged_object(  # noqa: SIM117
-            _storage(),
-            _bucket(),
+            document_storage(),
+            document_bucket(),
             new_key,
             io.BytesIO(out_bytes),
             length=len(out_bytes),
@@ -509,10 +509,10 @@ async def upload_preferences_hero(  # noqa: C901, PLR0915
                         "Uploaded hero banner",
                         conn=conn,
                     )
-                prefs = _load_preferences(conn)
+                prefs = load_preferences(conn)
 
         if old_key and old_key != new_key:
-            _remove_storage_objects([old_key])
+            remove_storage_objects([old_key])
         return prefs
 
     return await run_in_threadpool(_process_and_store_hero)
@@ -520,7 +520,7 @@ async def upload_preferences_hero(  # noqa: C901, PLR0915
 
 def get_preferences_hero():
     with pool.connection() as conn:
-        prefs = _load_preferences(conn)
+        prefs = load_preferences(conn)
     key = prefs.get("hero_image_key") or ""
     if not key:
         raise HTTPException(status_code=404, detail="No hero banner configured")
@@ -529,7 +529,7 @@ def get_preferences_hero():
     media_type = _HERO_MEDIA.get(ext, "image/webp")
 
     try:
-        obj = _storage().get_object(_bucket(), key)
+        obj = document_storage().get_object(document_bucket(), key)
         try:
             data = storage.read_object_limited(obj, 10 * 1024 * 1024, detail="Hero banner exceeds size limit")
         finally:
@@ -567,9 +567,9 @@ def delete_preferences_hero(user: dict = Depends(require_permission("settings.ma
                 "Deleted hero banner",
                 conn=conn,
             )
-        prefs = _load_preferences(conn)
+        prefs = load_preferences(conn)
 
-    _remove_storage_objects([old_key] if old_key else [])
+    remove_storage_objects([old_key] if old_key else [])
     return prefs
 
 
@@ -623,7 +623,7 @@ def update_preferences(body: AgendaPreferencesIn, user: dict = Depends(get_staff
                 "Updated agenda preferences",
                 conn=conn,
             )
-        return _load_preferences(conn)
+        return load_preferences(conn)
 
 
 @router.get("/templates")

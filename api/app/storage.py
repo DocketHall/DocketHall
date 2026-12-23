@@ -27,7 +27,7 @@ import socket
 from .env import settings as env_settings
 from . import tenancy
 from .tenancy import tenant_object_key
-from .db import _read_secret
+from .db import read_secret
 from fastapi import HTTPException
 
 logger = logging.getLogger(__name__)
@@ -200,6 +200,7 @@ class LocalStorageClient:
 
 def _pin_botocore_client_to_ip(boto_client, pinned_ip: str) -> None:
     """Pin a boto3 S3 client's urllib3 PoolManager sockets to a pre-validated IP (prevents DNS rebinding)."""
+    # Imported here: slow to load.
     from urllib3 import connection as u3_conn
     from urllib3 import connectionpool as u3_pool
 
@@ -455,8 +456,8 @@ def get_raw_storage_client():
             )
         else:
             secure = env_settings.s3_secure
-            access_key = _read_secret("S3_ACCESS_KEY_FILE", "S3_ACCESS_KEY")
-            secret_key = _read_secret("S3_SECRET_KEY_FILE", "S3_SECRET_KEY")
+            access_key = read_secret("S3_ACCESS_KEY_FILE", "S3_ACCESS_KEY")
+            secret_key = read_secret("S3_SECRET_KEY_FILE", "S3_SECRET_KEY")
             _storage_client = BotoS3StorageClient(
                 endpoint,
                 access_key=access_key,

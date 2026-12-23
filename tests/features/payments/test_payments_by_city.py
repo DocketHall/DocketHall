@@ -18,6 +18,7 @@
 
 import pytest
 
+from app.payments import schema as payments_schema
 from tests.support.payments import deliver, event, ok, sql
 from tests.support.platform import another_city, browser
 
@@ -26,9 +27,8 @@ ADD_BILL = "INSERT INTO {}.municipal_bills (id, bill_type, reference_number, pay
 
 @pytest.fixture()
 def cities(api_client, monkeypatch):
-    from app import payments
 
-    monkeypatch.setattr(payments, "_get_active_stripe_secrets", lambda: ("sk_test_1", "whsec_test", "usd"))
+    monkeypatch.setattr(payments_schema, "get_active_stripe_secrets", lambda: ("sk_test_1", "whsec_test", "usd"))
     with another_city(monkeypatch) as (slug, schema):
         for place in ("public", schema):
             sql(ADD_BILL.format(place))

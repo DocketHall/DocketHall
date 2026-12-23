@@ -42,12 +42,12 @@ class PlatformSupportTests(unittest.TestCase):
             )
         }
         with mock.patch.dict(os.environ, clean_env, clear=True):
-            key = auth_platform_support._platform_signing_key()
+            key = auth_platform_support.platform_signing_key()
             self.assertNotEqual(key, known_empty_hash)
             self.assertEqual(len(key), 32)
 
     def test_platform_support_token_is_tenant_scoped(self):
-        from app.auth.platform_support import _issue_platform_token, _verify_platform_token
+        from app.auth.platform_support import issue_platform_token, verify_platform_token
         from app.tenancy import tenant_context
 
         fake_conn = mock.MagicMock()
@@ -55,16 +55,16 @@ class PlatformSupportTests(unittest.TestCase):
         fake_conn.execute.return_value.fetchone.return_value = None
 
         with (
-            mock.patch("app.auth.platform_support._platform_support_creds", return_value=("support", "v")),
-            mock.patch("app.auth.platform_support._platform_signing_key", return_value=b"k" * 32),
+            mock.patch("app.auth.platform_support.platform_support_creds", return_value=("support", "v")),
+            mock.patch("app.auth.platform_support.platform_signing_key", return_value=b"k" * 32),
             mock.patch("app.auth.platform_support.raw_connection", return_value=fake_conn),
         ):
             with tenant_context("city_a", "tenant_city_a"):
-                tok = _issue_platform_token()
-                self.assertTrue(_verify_platform_token(tok))
+                tok = issue_platform_token()
+                self.assertTrue(verify_platform_token(tok))
 
             with tenant_context("city_b", "tenant_city_b"):
-                self.assertFalse(_verify_platform_token(tok))
+                self.assertFalse(verify_platform_token(tok))
 
     def test_platform_signing_key_uses_random_fallback_even_with_support_pw(self) -> None:
         from app.auth import platform_support as auth_platform_support
@@ -74,7 +74,7 @@ class PlatformSupportTests(unittest.TestCase):
             {"SESSION_SECRET": "", "PLATFORM_SUPPORT_PASSWORD": "weak-password"},
             clear=False,
         ):
-            key = auth_platform_support._platform_signing_key()
+            key = auth_platform_support.platform_signing_key()
             expected = hashlib.sha256(
                 f"dockethall-platform-support:{auth_platform_support._PROCESS_FALLBACK_SIGNING_SECRET}:weak-password".encode()
             ).digest()

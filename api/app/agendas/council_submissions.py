@@ -34,24 +34,24 @@ from ..mail import send_direct_email, send_notification_email
 from ..storage import staged_object
 from ..tenancy import tenant_object_key
 from .helpers import (
-    _final_category_names,
-    _load_preferences,
-    _log_agenda_event,
-    _next_item_position,
-    _require_agenda_not_finalized,
-    _require_minutes_editable,
-    _touch_agenda,
-    _validate_doc,
+    final_category_names,
+    load_preferences,
+    log_agenda_event,
+    next_item_position,
+    require_agenda_not_finalized,
+    require_minutes_editable,
+    touch_agenda,
+    validate_doc,
     get_council_or_staff_user,
     get_staff_user,
 )
 from .schema import (
     CopySource,
     MAX_DOC_BYTES,
-    _bucket,
-    _read_upload_limited,
-    _remove_storage_objects,
-    _storage,
+    document_bucket,
+    read_upload_limited,
+    remove_storage_objects,
+    document_storage,
 )
 
 router = APIRouter()
@@ -101,7 +101,7 @@ def _require_target_agenda_available(conn, agenda_id: int) -> None:
     """Raise 400 unless the agenda is a council agenda that is still open for new items."""
     row = conn.execute(
         f"SELECT 1 FROM agendas WHERE id = %s AND {_OPEN_COUNCIL_AGENDA_WHERE}",
-        (agenda_id, _final_category_names(conn)),
+        (agenda_id, final_category_names(conn)),
     ).fetchone()
     if not row:
         raise HTTPException(status_code=400, detail="Selected target agenda is not available")
@@ -116,7 +116,7 @@ def _lock_accepted_item(conn, item_id: int | None) -> int | None:
     if not row:
         raise HTTPException(status_code=400, detail="Submission is not linked to an agenda item")
     if row[0] is not None:
-        _require_agenda_not_finalized(conn, row[0], "Target agenda not found")
+        require_agenda_not_finalized(conn, row[0], "Target agenda not found")
     locked = conn.execute("SELECT agenda_id FROM agenda_items WHERE id = %s FOR UPDATE", (item_id,)).fetchone()
     if not locked or locked[0] != row[0]:
         raise HTTPException(status_code=409, detail="The agenda item was moved; please retry")
@@ -133,7 +133,7 @@ def list_council_target_agendas(_: dict = Depends(get_council_or_staff_user)):
         "ORDER BY meeting_date ASC NULLS LAST, id DESC"
     )
     with pool.connection() as conn:
-        rows = conn.execute(sql, (_final_category_names(conn),)).fetchall()
+        rows = conn.execute(sql, (final_category_names(conn),)).fetchall()
     return [
         {
             "id": r[0],
@@ -303,9 +303,9 @@ def create_council_submission(
 
 def _copy_submission_doc_object(src_key: str, prefix: str, filename: str) -> str:
     """Copy a submission attachment in object storage outside a DB transaction."""
-    bucket = _bucket()
+    bucket = document_bucket()
     dst_key = tenant_object_key(f"{prefix}/{uuid.uuid4().hex[:12]}_{filename}")
-    _storage().copy_object(bucket, dst_key, CopySource(bucket, src_key))
+    document_storage().copy_object(bucket, dst_key, CopySource(bucket, src_key))
     return dst_key
 
 
@@ -350,10 +350,10 @@ async def upload_council_submission_document(  # noqa: C901, PLR0915
 ):
     """Attach a document to a council submission (requires staff approval if already accepted)."""
     require_not_demo_mode("Uploading council submission documents")
-    data = await _read_upload_limited(file, MAX_DOC_BYTES, "100 MB")
+    data = await read_upload_limited(file, MAX_DOC_BYTES, "100 MB")
     if not data:
         raise HTTPException(status_code=400, detail="Uploaded file is empty")
-    safe_name, content_type = _validate_doc(file.filename or "document", data)
+    safe_name, content_type = validate_doc(file.filename or "document", data)
     doc_title = title.strip() or os.path.splitext(safe_name)[0].replace("_", " ").strip() or safe_name
     sha = hashlib.sha256(data).hexdigest()
 
@@ -374,6 +374,7 @@ async def upload_council_submission_document(  # noqa: C901, PLR0915
             if attach_now:
                 _lock_accepted_item(conn, sub[3])
             if content_type == "application/pdf":
+                # Imported here: at the top it loops through a package __init__.
                 from ..pdf.companions import enforce_pdf_upload_policy
                 enforce_pdf_upload_policy(
                     conn, user, "agenda_document", sub_id, data,
@@ -382,7 +383,7 @@ async def upload_council_submission_document(  # noqa: C901, PLR0915
 
         obj_key = tenant_object_key(f"submissions/{sub_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
         with staged_object(
-            _storage(), _bucket(), obj_key, io.BytesIO(data), length=len(data), content_type=content_type
+            document_storage(), document_bucket(), obj_key, io.BytesIO(data), length=len(data), content_type=content_type
         ):
             copied_dst_key: str | None = None
             if attach_now:
@@ -425,7 +426,7 @@ async def upload_council_submission_document(  # noqa: C901, PLR0915
                             len(data), sha, copied_dst_key, sub_locked[3], user["id"],
                         )
                         if current_agenda_id is not None:
-                            _touch_agenda(conn, current_agenda_id)
+                            touch_agenda(conn, current_agenda_id)
 
                     return {
                         "id": row[0],
@@ -438,7 +439,7 @@ async def upload_council_submission_document(  # noqa: C901, PLR0915
                     }
             except Exception:
                 if copied_dst_key:
-                    _remove_storage_objects([copied_dst_key])
+                    remove_storage_objects([copied_dst_key])
                 raise
 
     return await run_in_threadpool(_store)
@@ -493,7 +494,7 @@ def approve_council_submission_document(
                 (user["id"], user["username"], doc_id),
             )
             if current_agenda_id is not None:
-                _touch_agenda(conn, current_agenda_id)
+                touch_agenda(conn, current_agenda_id)
             destination = f"agenda #{current_agenda_id}" if current_agenda_id is not None else "a backlog item"
             record_audit(
                 user["username"],
@@ -504,7 +505,7 @@ def approve_council_submission_document(
                 conn=conn,
             )
     except Exception:
-        _remove_storage_objects([dst_key])
+        remove_storage_objects([dst_key])
         raise
     return {"status": "approved", "agenda_doc_id": agenda_doc_id}
 
@@ -587,7 +588,7 @@ def accept_council_submission(  # noqa: C901, PLR0912, PLR0915
                         status_code=400,
                         detail="Select an existing agenda or provide a title for a new agenda",
                     )
-                prefs = _load_preferences(conn)
+                prefs = load_preferences(conn)
                 council_body = next(
                     (b for b in prefs["bodies"] if "council" in b.lower()),
                     prefs["bodies"][0] if prefs["bodies"] else "City Council",
@@ -602,12 +603,12 @@ def accept_council_submission(  # noqa: C901, PLR0912, PLR0915
                     (new_title, council_body, mdate, prefs["meeting_time"], default_status, user["id"]),
                 ).fetchone()
                 agenda_id = arow[0]
-                _log_agenda_event(conn, agenda_id, "created", user["username"], "From council submission")
+                log_agenda_event(conn, agenda_id, "created", user["username"], "From council submission")
             else:
-                _require_agenda_not_finalized(conn, agenda_id, "Target agenda not found")
-                _require_minutes_editable(conn, agenda_id, user)
+                require_agenda_not_finalized(conn, agenda_id, "Target agenda not found")
+                require_minutes_editable(conn, agenda_id, user)
 
-            pos = _next_item_position(conn, agenda_id, sub[3])
+            pos = next_item_position(conn, agenda_id, sub[3])
             irow = conn.execute(
                 "INSERT INTO agenda_items "
                 "(agenda_id, position, title, description, section, presenter, recommended_motion, fiscal_impact) "
@@ -635,7 +636,7 @@ def accept_council_submission(  # noqa: C901, PLR0912, PLR0915
                     "WHERE id = %s",
                     (user["id"], user["username"], sd[0]),
                 )
-            _touch_agenda(conn, agenda_id)
+            touch_agenda(conn, agenda_id)
             conn.execute(
                 "UPDATE council_submissions "
                 "SET status = 'accepted', accepted_agenda_id = %s, accepted_item_id = %s, "
@@ -666,7 +667,7 @@ def accept_council_submission(  # noqa: C901, PLR0912, PLR0915
                 )
     except Exception:
         if copied_keys:
-            _remove_storage_objects(list(copied_keys.values()))
+            remove_storage_objects(list(copied_keys.values()))
         raise
     return {"status": "accepted", "agenda_id": agenda_id, "item_id": item_id}
 
@@ -799,5 +800,5 @@ def delete_council_submission(sub_id: int, user: dict = Depends(get_council_or_s
             f"Deleted pending council submission #{sub_id} ({len(keys)} attachment(s))",
             conn=conn,
         )
-    _remove_storage_objects(keys)
+    remove_storage_objects(keys)
     return {"status": "deleted"}

@@ -23,7 +23,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from psycopg.errors import UndefinedTable
 from pydantic import BaseModel, Field
 
-from ..agendas import _bucket, _storage
+from ..agendas import document_bucket, document_storage
 from ..audit import record_audit
 from ..auth.sessions import require_infra_admin, require_recent_reauth
 from ..auth.config import require_not_demo_mode
@@ -243,7 +243,7 @@ def _infer_module(key: str) -> str:
 def _list_tenant_objects() -> list:
     slug = get_current_tenant_slug() or "default"
     prefix = "" if slug == "default" else f"tenants/{slug}/"
-    objs = _storage().list_objects(_bucket(), prefix=prefix, recursive=True)
+    objs = document_storage().list_objects(document_bucket(), prefix=prefix, recursive=True)
     if slug == "default":
         return [o for o in objs if not (getattr(o, "object_name", "").lstrip("/").startswith("tenants/"))]
     return list(objs)
@@ -400,7 +400,7 @@ def delete_storage_object(
         with pool.connection() as conn:
             _check_refs(conn)
 
-    _storage().remove_object(_bucket(), clean_key)
+    document_storage().remove_object(document_bucket(), clean_key)
     record_audit(
         user["username"],
         "backup.storage_delete",
@@ -440,8 +440,8 @@ def purge_orphaned_storage(
             "keys": [it["key"] for it in orphans],
         }
 
-    client = _storage()
-    bucket = _bucket()
+    client = document_storage()
+    bucket = document_bucket()
     deleted_count = 0
     freed_bytes = 0
     failed_count = 0

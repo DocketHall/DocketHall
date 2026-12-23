@@ -15,7 +15,6 @@
 
 """City Permitting module: public catalog, applications, documents, review, and Permit PDFs."""
 """Pydantic request and response models for the permits module."""
-import json
 import re
 from typing import Annotated, Any, Literal
 
@@ -23,43 +22,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field, field_validator
 
 from ..blog_utils import validate_email_field, validate_optional_email
-
-_MAX_JSONB_BYTES = 64 * 1024
-_MAX_JSONB_DEPTH = 8
-_MAX_JSONB_KEYS = 100
-
-
-def _check_json_depth(obj: Any, max_depth: int, _depth: int = 0) -> None:
-    if _depth > max_depth:
-        raise ValueError(f"JSON payload exceeds maximum nesting depth of {max_depth}")
-    if isinstance(obj, dict):
-        for v in obj.values():
-            _check_json_depth(v, max_depth, _depth + 1)
-    elif isinstance(obj, list):
-        for item in obj:
-            _check_json_depth(item, max_depth, _depth + 1)
-
-
-def validate_jsonb_payload(
-    val: Any,
-    *,
-    max_bytes: int = _MAX_JSONB_BYTES,
-    max_depth: int = _MAX_JSONB_DEPTH,
-    max_keys: int = _MAX_JSONB_KEYS,
-) -> Any:
-    if val is None:
-        return None
-    if isinstance(val, dict) and len(val) > max_keys:
-        raise ValueError(f"JSON object exceeds maximum of {max_keys} keys")
-    _check_json_depth(val, max_depth)
-    try:
-        encoded = json.dumps(val, separators=(",", ":")).encode("utf-8")
-    except (TypeError, ValueError) as exc:
-        raise ValueError("Payload must be valid JSON") from exc
-    if len(encoded) > max_bytes:
-        raise ValueError(f"JSON payload exceeds maximum size of {max_bytes} bytes")
-    return val
-
+from ..bounded_types import validate_jsonb_payload
 
 class ValuationBracketIn(BaseModel):
     max_valuation: float | None = Field(default=None, gt=0.0, le=1_000_000_000.0, allow_inf_nan=False)
@@ -336,7 +299,7 @@ ROW_FRANCHISEE_CUSTOM_FIELDS: list[dict[str, Any]] = [
     },
 ]
 
-def _clean_workflow_template(steps: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:
+def clean_workflow_template(steps: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:
     if steps is None:
         return None
     out: list[dict[str, Any]] = []
@@ -357,7 +320,7 @@ def _clean_workflow_template(steps: list[dict[str, Any]] | None) -> list[dict[st
 _VALID_CUSTOM_FIELD_TYPES = {"text", "textarea", "number", "date", "yes_no_explain", "impervious_table"}
 
 
-def _clean_custom_fields(fields: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:
+def clean_custom_fields(fields: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:
     if fields is None:
         return None
     out: list[dict[str, Any]] = []
@@ -400,13 +363,13 @@ def _clean_custom_fields(fields: list[dict[str, Any]] | None) -> list[dict[str, 
     return out
 
 
-def _clean_custom_data(data: Any) -> dict[str, Any]:
+def clean_custom_data(data: Any) -> dict[str, Any]:
     if not isinstance(data, dict):
         return {}
     return {str(k): v for k, v in data.items() if str(k).strip()}
 
 
-def _validate_custom_data(custom_fields: list[dict[str, Any]], custom_data: dict[str, Any], type_name: str) -> None:  # noqa: C901
+def validate_custom_data(custom_fields: list[dict[str, Any]], custom_data: dict[str, Any], type_name: str) -> None:  # noqa: C901
     for f in custom_fields:
         if not f.get("required"):
             continue
@@ -442,7 +405,7 @@ def _validate_custom_data(custom_fields: list[dict[str, Any]], custom_data: dict
                 )
 
 
-def _clean_required_fields(fields: list[str] | None) -> list[str] | None:
+def clean_required_fields(fields: list[str] | None) -> list[str] | None:
     if fields is None:
         return None
     out: list[str] = []
@@ -561,7 +524,7 @@ class PermitCreateIn(BaseModel):
 
     @field_validator("custom_data")
     @classmethod
-    def _validate_custom_data(cls, v: Any) -> Any:
+    def validate_custom_data(cls, v: Any) -> Any:
         return validate_jsonb_payload(v)
 
 
@@ -590,7 +553,7 @@ class PermitDraftPatchIn(BaseModel):
 
     @field_validator("custom_data")
     @classmethod
-    def _validate_custom_data(cls, v: Any) -> Any:
+    def validate_custom_data(cls, v: Any) -> Any:
         return validate_jsonb_payload(v)
 
 
@@ -840,7 +803,7 @@ _INSPECTION_CHECKLIST_TEMPLATES: dict[str, list[str]] = {
 }
 
 
-def _default_checklist_for(inspection_type: str) -> list[dict[str, str]]:
+def default_checklist_for(inspection_type: str) -> list[dict[str, str]]:
     low = inspection_type.strip().lower()
     for key, items in _INSPECTION_CHECKLIST_TEMPLATES.items():
         if key in low:
@@ -851,7 +814,7 @@ def _default_checklist_for(inspection_type: str) -> list[dict[str, str]]:
     ]
 
 
-def _clean_checklist(raw: list[dict[str, Any]] | None) -> list[dict[str, str]]:
+def clean_checklist(raw: list[dict[str, Any]] | None) -> list[dict[str, str]]:
     if not isinstance(raw, list):
         return []
     out: list[dict[str, str]] = []

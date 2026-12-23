@@ -26,7 +26,7 @@ from pydantic import BaseModel, Field, field_validator
 from ..audit import record_audit
 from ..db import pool
 from ..money import format_dollars
-from .common import _SETTINGS_COLS, _d, _require_utilities_staff, _row_to_settings
+from .common import _SETTINGS_COLS, to_decimal, require_utilities_staff, row_to_settings
 
 
 settings_router = APIRouter()
@@ -35,24 +35,24 @@ calculate_router = APIRouter()
 LATE_FEE_MODES = ("percent", "flat", "both")
 
 
-def _late_fee_on(settings: dict, total: Decimal) -> Decimal:
+def late_fee_on(settings: dict, total: Decimal) -> Decimal:
     """Late fee the city's rules add to an unpaid `total`."""
     if total <= 0:
         return Decimal("0")
     mode = settings.get("late_fee_mode") or "percent"
     fee = Decimal("0")
     if mode in ("flat", "both"):
-        fee += _d(settings.get("late_fee_flat") or 0)
+        fee += to_decimal(settings.get("late_fee_flat") or 0)
     if mode != "flat":
-        fee += total * _d(settings.get("late_penalty_pct") or 0) / Decimal("100")
+        fee += total * to_decimal(settings.get("late_penalty_pct") or 0) / Decimal("100")
     return fee.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
-def _late_fee_label(settings: dict) -> str:
+def late_fee_label(settings: dict) -> str:
     """Wording for the statement, e.g. "$15.00 + 5% late payment penalty"."""
     mode = settings.get("late_fee_mode") or "percent"
-    flat = format_dollars(_d(settings.get("late_fee_flat") or 0))
-    pct = f"{_d(settings.get('late_penalty_pct') or 0).normalize():f}%"
+    flat = format_dollars(to_decimal(settings.get("late_fee_flat") or 0))
+    pct = f"{to_decimal(settings.get('late_penalty_pct') or 0).normalize():f}%"
     amount = {"flat": flat, "both": f"{flat} + {pct}"}.get(mode, pct)
     return f"{amount} late payment penalty"
 
@@ -66,10 +66,10 @@ def calculate_utility_charges(  # noqa: C901, PLR0912, PLR0915
     adjustments: float = 0.0,
 ) -> dict:
     """Compute itemized water, sewer, and fixed charges from the rate schedule."""
-    w_cons = max(Decimal("0"), _d(water_consumption))
-    s_cons = w_cons if sewer_consumption is None else max(Decimal("0"), _d(sewer_consumption))
+    w_cons = max(Decimal("0"), to_decimal(water_consumption))
+    s_cons = w_cons if sewer_consumption is None else max(Decimal("0"), to_decimal(sewer_consumption))
 
-    w_div = _d(settings.get("water_unit_divisor") or 1000)
+    w_div = to_decimal(settings.get("water_unit_divisor") or 1000)
     if w_div <= 0:
         w_div = Decimal("1")
     tiers = settings.get("water_tiers") or []
@@ -81,53 +81,53 @@ def calculate_utility_charges(  # noqa: C901, PLR0912, PLR0915
         for tier in tiers:
             if remaining <= 0:
                 break
-            rate = _d(tier.get("rate") or tier.get("rate_per_unit") or 0)
+            rate = to_decimal(tier.get("rate") or tier.get("rate_per_unit") or 0)
             up_to_raw = tier.get("up_to")
             if up_to_raw is None or str(up_to_raw).strip() == "":
                 billable = remaining
             else:
-                cap = max(Decimal("0"), _d(up_to_raw) - prev_cap)
+                cap = max(Decimal("0"), to_decimal(up_to_raw) - prev_cap)
                 billable = min(remaining, cap)
-                prev_cap = _d(up_to_raw)
+                prev_cap = to_decimal(up_to_raw)
             water_charge += (billable / w_div) * rate
             remaining -= billable
     else:
-        water_charge = (w_cons / w_div) * _d(settings.get("water_rate_per_unit") or 0)
+        water_charge = (w_cons / w_div) * to_decimal(settings.get("water_rate_per_unit") or 0)
 
-    water_min = _d(settings.get("water_min_charge") or 0)
+    water_min = to_decimal(settings.get("water_min_charge") or 0)
     if water_min > 0 and water_charge < water_min:
         water_charge = water_min
     water_charge = water_charge.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
-    s_div = _d(settings.get("sewer_unit_divisor") or 1000)
+    s_div = to_decimal(settings.get("sewer_unit_divisor") or 1000)
     if s_div <= 0:
         s_div = Decimal("1")
-    sewer_usage = ((s_cons / s_div) * _d(settings.get("sewer_rate_per_unit") or 0)).quantize(
+    sewer_usage = ((s_cons / s_div) * to_decimal(settings.get("sewer_rate_per_unit") or 0)).quantize(
         Decimal("0.01"), rounding=ROUND_HALF_UP
     )
-    sewer_min = _d(settings.get("sewer_min_charge") or 0).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    sewer_min = to_decimal(settings.get("sewer_min_charge") or 0).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
     line_items: list[dict] = []
-    if water_charge > 0 or _d(settings.get("water_rate_per_unit") or 0) > 0 or tiers:
+    if water_charge > 0 or to_decimal(settings.get("water_rate_per_unit") or 0) > 0 or tiers:
         line_items.append({"label": "WATER CONSUMPTION", "amount": format_dollars(water_charge)})
-    if sewer_usage > 0 or _d(settings.get("sewer_rate_per_unit") or 0) > 0:
+    if sewer_usage > 0 or to_decimal(settings.get("sewer_rate_per_unit") or 0) > 0:
         line_items.append({"label": "SEWER CONSUMPTION", "amount": format_dollars(sewer_usage)})
     if sewer_min > 0:
         line_items.append({"label": "SEWER MIN CHARGE", "amount": format_dollars(sewer_min)})
 
     for fc in settings.get("fixed_charges") or []:
         lbl = str(fc.get("label") or "").strip()
-        amt = _d(fc.get("amount") or 0).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        amt = to_decimal(fc.get("amount") or 0).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         if lbl and amt != 0:
             line_items.append({"label": lbl, "amount": format_dollars(amt)})
 
-    current_charges = sum((_d(str(it["amount"]).replace("$", "").replace(",", "")) for it in line_items), Decimal("0"))
-    prev_bal = _d(previous_balance).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-    pmt = _d(payments).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-    adj = _d(adjustments).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    current_charges = sum((to_decimal(str(it["amount"]).replace("$", "").replace(",", "")) for it in line_items), Decimal("0"))
+    prev_bal = to_decimal(previous_balance).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    pmt = to_decimal(payments).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    adj = to_decimal(adjustments).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     total_due = (prev_bal - pmt + adj + current_charges).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
-    after_due = total_due + _late_fee_on(settings, total_due)
+    after_due = total_due + late_fee_on(settings, total_due)
 
     return {
         "line_items": line_items,
@@ -215,15 +215,15 @@ class UtilitySettingsIn(BaseModel):
 
 
 @settings_router.get("/settings")
-def get_utility_settings(_: dict = Depends(_require_utilities_staff)):
+def get_utility_settings(_: dict = Depends(require_utilities_staff)):
     with pool.connection() as conn:
         conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
         r = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
-    return _row_to_settings(r)
+    return row_to_settings(r)
 
 
 @settings_router.put("/settings")
-def update_utility_settings(body: UtilitySettingsIn, user: dict = Depends(_require_utilities_staff)):
+def update_utility_settings(body: UtilitySettingsIn, user: dict = Depends(require_utilities_staff)):
     updates: dict = {}
     for field in body.model_fields_set:
         value = getattr(body, field)
@@ -246,7 +246,7 @@ def update_utility_settings(body: UtilitySettingsIn, user: dict = Depends(_requi
             tuple(updates.values()),
         ).fetchone()
     record_audit(user["username"], "utilities.update_settings", "utility_settings", "1", "Updated utility rates & billing settings")
-    return _row_to_settings(r)
+    return row_to_settings(r)
 
 
 class CalculatePreviewIn(BaseModel):
@@ -258,12 +258,12 @@ class CalculatePreviewIn(BaseModel):
 
 
 @calculate_router.post("/calculate")
-def preview_utility_calculation(body: CalculatePreviewIn, _: dict = Depends(_require_utilities_staff)):
+def preview_utility_calculation(body: CalculatePreviewIn, _: dict = Depends(require_utilities_staff)):
     # audit-exempt: read-only utility charge calculation preview
     with pool.connection() as conn:
         conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
         r = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
-    settings = _row_to_settings(r)
+    settings = row_to_settings(r)
     return calculate_utility_charges(
         settings,
         water_consumption=body.water_consumption,

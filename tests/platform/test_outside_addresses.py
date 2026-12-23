@@ -69,11 +69,11 @@ def _text_messages(url, admin, monkeypatch):
 
 
 def _webhook(url, admin, monkeypatch):
-    from app import webhooks
+    from app import webhook_delivery
 
-    monkeypatch.setattr(webhooks, "_is_allowed_webhook_scheme", lambda _: True)
+    monkeypatch.setattr(webhook_delivery, "is_allowed_scheme", lambda _: True)
     hook = sql("INSERT INTO outbound_webhooks (name, target_url) VALUES ('Hook', %s) RETURNING id", url)[0]
-    webhooks._send_single_delivery(hook, url, "", "test", {})
+    webhook_delivery.send_delivery(hook, url, "", "test", {})
 
 
 def _mail_vendor(url, admin, monkeypatch):

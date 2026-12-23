@@ -28,7 +28,7 @@ from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadF
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
-from ..agendas import _bucket, _remove_storage_objects, _storage
+from ..agendas import document_bucket, remove_storage_objects, document_storage
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_permission
@@ -44,7 +44,7 @@ from ..db import pool
 from ..rate_limit import is_rate_limiting_enabled, rate_limiter
 from ..storage import staged_object
 from ..tenancy import get_current_tenant_slug, tenant_object_key
-from .routes import _norm_node_type, _require_unchanged, _section_publicly_visible, _validate_optional_source_pdf_url
+from .routes import norm_node_type, require_unchanged, section_publicly_visible, validate_optional_source_pdf_url
 from .schema import (
     MAX_CODE_PDF_BYTES,
     MAX_ZIP_UNCOMPRESSED_BYTES,
@@ -60,8 +60,8 @@ MAX_OVERRIDE_TREE_BYTES = 20 * 1024 * 1024
 
 
 from .url_discovery import (
-    _fetch_public_pdf_bytes,
-    _unpack_pdf_zip,
+    fetch_public_pdf_bytes,
+    unpack_pdf_zip,
 )
 from ..pdf import companions as pdf_companions
 from ..pdf.companions import mark_companion_stale_if_changed
@@ -101,7 +101,7 @@ def _attach_source_pdf(
         stats["_old_keys"].append(old_key)
 
 
-def _upsert_section_tree(  # noqa: C901, PLR0912, PLR0915
+def upsert_section_tree(  # noqa: C901, PLR0912, PLR0915
     conn,
     chap_id: int,
     nodes: list[dict],
@@ -135,13 +135,13 @@ def _upsert_section_tree(  # noqa: C901, PLR0912, PLR0915
         if node_counter[0] > _MAX_TREE_NODES:
             raise HTTPException(status_code=400, detail=f"Section tree exceeds maximum of {_MAX_TREE_NODES} sections")
         title = str(sec.get("title") or "").strip() or f"Section {sec_num}"
-        ntype = _norm_node_type(sec.get("node_type") or ("series" if sec.get("children") else "section"))
+        ntype = norm_node_type(sec.get("node_type") or ("series" if sec.get("children") else "section"))
         art = str(sec.get("article") or "").strip()
         body = str(sec.get("body") or "").strip()
         ord_ref = str(sec.get("ordinance_ref") or "").strip()
         eff_date = str(sec.get("effective_date") or "").strip()
         summary = str(sec.get("summary") or "").strip()
-        src_url = _validate_optional_source_pdf_url(str(sec.get("source_pdf_url") or ""))
+        src_url = validate_optional_source_pdf_url(str(sec.get("source_pdf_url") or ""))
         child_nodes = sec.get("children") if isinstance(sec.get("children"), list) else []
 
         existing_sec = conn.execute(
@@ -159,7 +159,7 @@ def _upsert_section_tree(  # noqa: C901, PLR0912, PLR0915
             ).fetchone()
 
         kept_public = bool(
-            existing_sec and overwrite_existing and not is_published and _section_publicly_visible(conn, existing_sec[0])
+            existing_sec and overwrite_existing and not is_published and section_publicly_visible(conn, existing_sec[0])
         )
         if existing_sec and not overwrite_existing:
             stats["sections_skipped"] += 1
@@ -176,7 +176,7 @@ def _upsert_section_tree(  # noqa: C901, PLR0912, PLR0915
                     f"Section {sec_num}: kept the existing text because some pages of the PDF could not be read."
                 )
                 body, child_nodes, ntype = "", [], existing_sec[2]
-            routes._validate_parent_ref(conn, chap_id, sec_id, parent_id)
+            routes.validate_parent_ref(conn, chap_id, sec_id, parent_id)
             next_title = existing_sec[3] if (existing_sec[3] and title.startswith("Section ")) else (title or existing_sec[3])
             next_art = art or existing_sec[4] or ""
             next_body = body if (child_nodes or body) else (existing_sec[5] or "")
@@ -188,7 +188,7 @@ def _upsert_section_tree(  # noqa: C901, PLR0912, PLR0915
                 "ordinance_ref = %s, effective_date = %s, source_pdf_url = %s, updated_at = now() WHERE id = %s",
                 (parent_id, ntype, next_title, next_art, next_body, next_ord, next_eff, next_src, sec_id),
             )
-            if not is_published and _section_publicly_visible(conn, sec_id):
+            if not is_published and section_publicly_visible(conn, sec_id):
                 # It was hidden by the section above it; the import moved it somewhere public
                 conn.execute("UPDATE code_sections SET is_published = FALSE WHERE id = %s", (sec_id,))
             if next_body != (existing_sec[5] or "") or next_title != existing_sec[3]:
@@ -224,7 +224,7 @@ def _upsert_section_tree(  # noqa: C901, PLR0912, PLR0915
             _attach_source_pdf(conn, sec_id, sec_num, source_ref, existing_sec[8] if existing_sec else "", user, stats)
 
         if child_nodes:
-            _upsert_section_tree(
+            upsert_section_tree(
                 conn,
                 chap_id,
                 child_nodes,
@@ -315,7 +315,7 @@ def _commit_chapters_tree(
             existing_chaps[ch_key] = (chap_id, ch.get("code_prefix"), ch.get("title"))
             stats["chapters_created"] += 1
 
-        _upsert_section_tree(
+        upsert_section_tree(
             conn,
             chap_id,
             ch.get("sections") or [],
@@ -367,7 +367,7 @@ async def upload_section_pdf(  # noqa: C901, PLR0915
             current = pre_conn.execute("SELECT body, updated_at FROM code_sections WHERE id = %s", (section_id,)).fetchone()
             if not current:
                 raise HTTPException(status_code=404, detail="Section not found")
-            _require_unchanged(current[1], expected_updated_at)
+            require_unchanged(current[1], expected_updated_at)
             pdf_companions.enforce_pdf_upload_policy(
                 pre_conn,
                 user,
@@ -380,7 +380,7 @@ async def upload_section_pdf(  # noqa: C901, PLR0915
 
         obj_key = tenant_object_key(f"codification/{section_id}/{uuid.uuid4().hex[:12]}_{orig_name}")
         old_key = ""
-        with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type="application/pdf"):
+        with staged_object(document_storage(), document_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type="application/pdf"):
             parsed_body = ""
             parsed_ord = ""
             parsed_eff = ""
@@ -427,7 +427,7 @@ async def upload_section_pdf(  # noqa: C901, PLR0915
                 ).fetchone()
                 if not old:
                     raise HTTPException(status_code=404, detail="Section not found")
-                _require_unchanged(old[7], expected_updated_at)
+                require_unchanged(old[7], expected_updated_at)
                 chap_id = old[0]
                 old_key = old[1] or ""
                 final_body = old[2] or ""
@@ -454,7 +454,7 @@ async def upload_section_pdf(  # noqa: C901, PLR0915
                     )
                     if parsed_children:
                         stats = {"sections_created": 0, "sections_updated": 0, "sections_skipped": 0, "children_created": 0, "children_updated": 0, "warnings": []}
-                        _upsert_section_tree(conn, chap_id, parsed_children, section_id, True, user, stats, {}, "")
+                        upsert_section_tree(conn, chap_id, parsed_children, section_id, True, user, stats, {}, "")
                         children_created = stats["children_created"]
                         warnings.extend(stats["warnings"])
                 else:
@@ -478,7 +478,7 @@ async def upload_section_pdf(  # noqa: C901, PLR0915
                     "SELECT updated_at FROM code_sections WHERE id = %s", (section_id,)
                 ).fetchone()[0].isoformat()
         if old_key and old_key != obj_key:
-            _remove_storage_objects([old_key])
+            remove_storage_objects([old_key])
         return {
             "ok": True,
             "has_uploaded_pdf": True,
@@ -536,7 +536,7 @@ async def extract_section_pdf_text(
         obj_key, src_url = row[0], (row[1] or "").strip()
         pdf_bytes: bytes | None = None
         if obj_key:
-            obj = _storage().get_object(_bucket(), obj_key)
+            obj = document_storage().get_object(document_bucket(), obj_key)
             try:
                 pdf_bytes = obj.read(MAX_CODE_PDF_BYTES + 1)
             finally:
@@ -545,7 +545,7 @@ async def extract_section_pdf_text(
             if len(pdf_bytes) > MAX_CODE_PDF_BYTES:
                 raise ValueError("Stored PDF exceeds size limit")
         elif src_url.startswith(("https://", "http://")):
-            pdf_bytes = _fetch_public_pdf_bytes(src_url)
+            pdf_bytes = fetch_public_pdf_bytes(src_url)
         else:
             raise ValueError("No uploaded PDF or source PDF URL on this section")
 
@@ -614,7 +614,7 @@ def reformat_section_body(
         cur_body, cur_ord, cur_eff = row[0] or "", row[1] or "", row[2] or ""
         updated_at = row[-1]
         if apply and payload is not None:
-            _require_unchanged(updated_at, payload.expected_updated_at)
+            require_unchanged(updated_at, payload.expected_updated_at)
         source_body = payload.body if (payload is not None and payload.body is not None) else cur_body
         cleaned = clean_pdf_pages([source_body])
         meta = extract_ordinance_metadata(cleaned)
@@ -670,7 +670,7 @@ def split_section_into_children_endpoint(
         chap_id, sec_num, cur_body, cur_ord, cur_eff = row[0], row[1], row[2] or "", row[3] or "", row[4] or ""
         updated_at = row[-1]
         if apply and payload is not None:
-            _require_unchanged(updated_at, payload.expected_updated_at)
+            require_unchanged(updated_at, payload.expected_updated_at)
         source_body = payload.body if (payload is not None and payload.body is not None) else cur_body
         cleaned = clean_pdf_pages([source_body])
         preamble, children, scheme = split_section_body_into_children(cleaned, parent_number=sec_num)
@@ -691,7 +691,7 @@ def split_section_into_children_endpoint(
                 (section_id, next_ord, next_eff, f"Split into {len(children)} child sections ({scheme})", cur_body, preamble, user["username"]),
             )
             stats = {"sections_created": 0, "sections_updated": 0, "sections_skipped": 0, "children_created": 0, "children_updated": 0, "warnings": []}
-            _upsert_section_tree(conn, chap_id, children, section_id, True, user, stats, {}, "")
+            upsert_section_tree(conn, chap_id, children, section_id, True, user, stats, {}, "")
             created = stats["children_created"]
             updated = stats["children_updated"]
             record_audit(
@@ -853,7 +853,7 @@ async def import_code_pdfs(  # noqa: C901, PLR0915
         total_pdf_bytes = 0
         for orig_label, safe_fname, raw in uploaded_inputs:
             if orig_label.lower().endswith(".zip") or raw[:4] == b"PK\x03\x04":
-                for inner_name, inner_bytes in _unpack_pdf_zip(raw, orig_label, warnings):
+                for inner_name, inner_bytes in unpack_pdf_zip(raw, orig_label, warnings):
                     if len(pdf_entries) >= MAX_IMPORT_FILES:
                         warnings.append(f"{inner_name}: skipped (exceeds {MAX_IMPORT_FILES}-file import limit)")
                         break
@@ -932,8 +932,8 @@ async def import_code_pdfs(  # noqa: C901, PLR0915
         }
         old_keys_to_remove: list[str] = []
         with ExitStack() as stack:
-            storage_client = _storage()
-            bucket = _bucket()
+            storage_client = document_storage()
+            bucket = document_bucket()
 
             def _stage_pdf(raw_name: str, raw_bytes: bytes) -> str:
                 obj_key = tenant_object_key(f"codification/bulk/{uuid.uuid4().hex[:12]}_{raw_name}")
@@ -961,7 +961,7 @@ async def import_code_pdfs(  # noqa: C901, PLR0915
                 )
 
         if old_keys_to_remove:
-            _remove_storage_objects(old_keys_to_remove)
+            remove_storage_objects(old_keys_to_remove)
 
         return {
             "mode": "committed",
@@ -1051,7 +1051,7 @@ def _import_urls_worker(body: ImportUrlsIn, user: dict) -> dict:
         parsed_u = urlparse(url)
         fname = unquote(os.path.basename(parsed_u.path)) or "document.pdf"
         try:
-            raw = _fetch_public_pdf_bytes(url)
+            raw = fetch_public_pdf_bytes(url)
             parsed = parse_code_pdf(raw, fname, split_children=body.split_children, enable_ocr=body.enable_ocr)
             files_processed += 1
             if parsed.get("used_ocr"):

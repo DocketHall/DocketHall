@@ -20,7 +20,7 @@ from psycopg import sql
 
 from ..civic_time import city_today
 
-def _contractors_with_insurance(conn, contractor_ids: list[int]) -> set[int]:
+def contractors_with_insurance(conn, contractor_ids: list[int]) -> set[int]:
     if not contractor_ids:
         return set()
     rows = conn.execute(
@@ -39,7 +39,7 @@ _CONTRACTOR_COLS = (
 )
 
 
-def _row_to_contractor(r, today: date) -> dict:
+def row_to_contractor(r, today: date) -> dict:
     issues: list[str] = []
     status = r[14] or "active"
     lic_exp = r[8]
@@ -91,7 +91,7 @@ def _row_to_contractor(r, today: date) -> dict:
     }
 
 
-def _check_contractor_compliance(
+def check_contractor_compliance(
     conn,
     license_number: str = "",
     contractor_id: int | None = None,
@@ -123,9 +123,9 @@ def _check_contractor_compliance(
             "message": "Not found in local city contractor registry (will be verified by staff during review).",
             "contractor": None,
         }
-    c = _row_to_contractor(row, city_today(conn))
+    c = row_to_contractor(row, city_today(conn))
     if include_private:
-        _attach_contractor_documents(conn, [c])
+        attach_contractor_documents(conn, [c])
         contractor_out = c
     else:
         contractor_out = {
@@ -147,7 +147,7 @@ def _check_contractor_compliance(
     }
 
 
-def _resolve_contractor_link(
+def resolve_contractor_link(
     conn,
     contractor_id: int | None,
     contractor_name: str,
@@ -175,7 +175,7 @@ def _resolve_contractor_link(
     return None, name, lic
 
 
-def _next_contractor_link(conn, body, cur: dict) -> tuple[int | None, str, str]:
+def next_contractor_link(conn, body, cur: dict) -> tuple[int | None, str, str]:
     """Contractor link after an edit that may send any of contractor_id, _name, and _license.
 
     A contractor_id of 0 or null unlinks; changing only the license looks the contractor up again.
@@ -187,22 +187,22 @@ def _next_contractor_link(conn, body, cur: dict) -> tuple[int | None, str, str]:
         if body.contractor_id == 0:
             return None, name or "", lic or ""
         if body.contractor_id is None:
-            return _resolve_contractor_link(conn, None, name or "", lic or "")
+            return resolve_contractor_link(conn, None, name or "", lic or "")
         if body.contractor_id != cur_link[0]:
-            return _resolve_contractor_link(conn, body.contractor_id, name or "", lic or "")
+            return resolve_contractor_link(conn, body.contractor_id, name or "", lic or "")
     elif name is None and lic is None:
         return cur_link
     elif name == "" and lic == "":
         return None, "", ""
     next_name = cur_link[1] if name is None else name
     if lic is not None and lic.lower() != cur_link[2].lower() and "contractor_id" not in body.model_fields_set:
-        return _resolve_contractor_link(conn, None, next_name, lic)
+        return resolve_contractor_link(conn, None, next_name, lic)
     if cur_link[0] is None:
-        return _resolve_contractor_link(conn, None, next_name, cur_link[2] if lic is None else lic)
-    return _resolve_contractor_link(conn, cur_link[0], next_name, cur_link[2] if lic is None else lic)
+        return resolve_contractor_link(conn, None, next_name, cur_link[2] if lic is None else lic)
+    return resolve_contractor_link(conn, cur_link[0], next_name, cur_link[2] if lic is None else lic)
 
 
-def _attach_contractor_documents(conn, contractors: list[dict]) -> list[dict]:
+def attach_contractor_documents(conn, contractors: list[dict]) -> list[dict]:
     if not contractors:
         return contractors
     cids = [c["id"] for c in contractors]
@@ -232,7 +232,7 @@ def _attach_contractor_documents(conn, contractors: list[dict]) -> list[dict]:
     return contractors
 
 
-def _sync_contractor_active_coi(conn, contractor_id: int) -> None:
+def sync_contractor_active_coi(conn, contractor_id: int) -> None:
     active = conn.execute(
         "SELECT filename, content_type, size_bytes, object_key "
         "FROM contractor_documents "

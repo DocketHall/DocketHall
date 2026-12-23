@@ -23,16 +23,17 @@ from typing import Any
 from ..env import settings as env_settings
 from ..auth.roles import has_permission
 from ..civic_time import city_today
-from .contractors import _contractors_with_insurance
-from .fees import _normalize_valuation_brackets, _with_quoted_fee, compute_permit_ledger_cents
+from .contractors import contractors_with_insurance
+from .fees import normalize_valuation_brackets, with_quoted_fee, compute_permit_ledger_cents
 from .schema import _DEFAULT_PORTAL_SETTINGS
-from .workflow import _effective_workflow_template
+from .workflow import effective_workflow_template
+from ..city_calendar.spots import spot_sold_permit_types
 
 MAX_PERMIT_DOC_BYTES = env_settings.max_permit_doc_bytes
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 
 
-def _load_settings(conn) -> dict:
+def load_settings(conn) -> dict:
     row = conn.execute(
         "SELECT general_instructions, required_documents_note, fee_schedule_url, "
         "       fee_schedule_label, payment_instructions, payment_url, valuation_brackets "
@@ -40,7 +41,7 @@ def _load_settings(conn) -> dict:
     ).fetchone()
     if not row:
         out = dict(_DEFAULT_PORTAL_SETTINGS)
-        out["valuation_brackets"] = _normalize_valuation_brackets(out.get("valuation_brackets"))
+        out["valuation_brackets"] = normalize_valuation_brackets(out.get("valuation_brackets"))
         return out
     return {
         "general_instructions": row[0],
@@ -49,11 +50,11 @@ def _load_settings(conn) -> dict:
         "fee_schedule_label": row[3],
         "payment_instructions": row[4],
         "payment_url": row[5],
-        "valuation_brackets": _normalize_valuation_brackets(row[6]),
+        "valuation_brackets": normalize_valuation_brackets(row[6]),
     }
 
 
-def _load_catalog(conn, active_only: bool) -> dict:
+def load_catalog(conn, active_only: bool) -> dict:
     where = sql.SQL("WHERE is_active = TRUE ") if active_only else sql.SQL("")
     t_rows = conn.execute(
         sql.SQL(
@@ -83,7 +84,7 @@ def _load_catalog(conn, active_only: bool) -> dict:
             "expiration_rule": r[6] or "none",
             "required_fields": list(r[7]) if isinstance(r[7], list) else ["property_address"],
             "custom_fields": list(r[8]) if isinstance(r[8], list) else [],
-            "workflow_template": _effective_workflow_template(r[9], r[5] or "construction"),
+            "workflow_template": effective_workflow_template(r[9], r[5] or "construction"),
             "pricing_mode": r[10] or "quote_required",
             "base_fee_cents": r[11],
             "state_surcharge_cents": int(r[12] or 0),
@@ -94,7 +95,6 @@ def _load_catalog(conn, active_only: bool) -> dict:
         }
         for r in t_rows
     ]
-    from ..city_calendar.spots import spot_sold_permit_types
 
     sold_by_spot = spot_sold_permit_types(conn)
     for t in types:
@@ -117,7 +117,7 @@ def _load_catalog(conn, active_only: bool) -> dict:
         }
         for r in u_rows
     ]
-    return {"settings": _load_settings(conn), "types": types, "uses": uses}
+    return {"settings": load_settings(conn), "types": types, "uses": uses}
 
 
 _SATISFIED_PREREQ_STATUSES = {"approved", "issued", "completed"}
@@ -382,7 +382,7 @@ def _missing_documents(r: tuple, documents: list[dict], required: list, insured:
 def _fee_summary(r: tuple, f_entries: list[dict]) -> dict:
     """Ledger totals, including what is still owed into escrow."""
     fee_summary = compute_permit_ledger_cents(
-        f_entries if r[21] == "draft" else _with_quoted_fee(f_entries, r[22], r[23])
+        f_entries if r[21] == "draft" else with_quoted_fee(f_entries, r[22], r[23])
     )
     escrow_required = int(r[43] or 0) if len(r) > 43 else 0
     fee_summary["escrow_required_cents"] = escrow_required
@@ -440,11 +440,11 @@ def _permit_fields(r: tuple, include_internal: bool, type_info: dict, today: dat
         "requires_as_built": bool(type_info.get("requires_as_built", False)),
         "as_built_requirements_text": type_info.get("as_built_requirements_text", ""),
         "as_built_approver_role": type_info.get("as_built_approver_role", "city_engineer"),
-        "statutory_clock": _compute_statutory_clock(r[36] if len(r) > 36 else {}, r[21], today),
+        "statutory_clock": compute_statutory_clock(r[36] if len(r) > 36 else {}, r[21], today),
     }
 
 
-def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> list[dict]:
+def hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> list[dict]:
     if not rows:
         return []
     ids = [r[0] for r in rows]
@@ -458,7 +458,7 @@ def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> 
     watchers_by_permit = _permit_watchers(conn, ids) if include_internal else {}
     type_meta = _permit_type_meta(conn, list({r[4] for r in rows if r[4] is not None}))
     required_docs = _required_documents_by_use(conn, sorted({r[5] for r in rows if r[5]}))
-    insured = _contractors_with_insurance(conn, sorted({r[37] for r in rows if len(r) > 37 and r[37]}))
+    insured = contractors_with_insurance(conn, sorted({r[37] for r in rows if len(r) > 37 and r[37]}))
 
     today = city_today(conn)
     out = []
@@ -496,7 +496,7 @@ def _visible_planning_data(raw: Any, include_internal: bool) -> dict:
     return data
 
 
-def _compute_statutory_clock(planning_data: dict | None, status: str, today: date) -> dict:
+def compute_statutory_clock(planning_data: dict | None, status: str, today: date) -> dict:
     pd = planning_data if isinstance(planning_data, dict) else {}
     comp_raw = str(pd.get("complete_date") or "").strip()
     if not comp_raw:
@@ -529,7 +529,7 @@ def _compute_statutory_clock(planning_data: dict | None, status: str, today: dat
     }
 
 
-def _clean_planning_data(raw: dict[str, Any] | None) -> dict[str, Any]:  # noqa: C901
+def clean_planning_data(raw: dict[str, Any] | None) -> dict[str, Any]:  # noqa: C901
     if not isinstance(raw, dict):
         return {}
     out: dict[str, Any] = {}
@@ -579,17 +579,17 @@ _PERMIT_COLS = (
 )
 
 
-def _get_permit_or_404(conn, permit_id: int, include_internal: bool = True) -> dict:
+def get_permit_or_404(conn, permit_id: int, include_internal: bool = True) -> dict:
     row = conn.execute(
         sql.SQL("SELECT {} FROM permits WHERE id = %s").format(sql.SQL(_PERMIT_COLS)),
         (permit_id,),
     ).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Permit not found")
-    return _hydrate_permits(conn, [row], include_internal=include_internal)[0]
+    return hydrate_permits(conn, [row], include_internal=include_internal)[0]
 
 
-def _check_permit_access(permit: dict, user: dict) -> None:
+def check_permit_access(permit: dict, user: dict) -> None:
     if has_permission(user, "permits.manage"):
         return
     if permit["applicant_user_id"] == user["id"]:

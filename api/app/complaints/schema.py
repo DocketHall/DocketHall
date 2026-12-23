@@ -244,7 +244,7 @@ def check_finite_coord(v: float | None) -> float | None:
     return v
 
 
-def _load_complaint_settings(conn) -> dict:
+def load_complaint_settings(conn) -> dict:
     row = conn.execute(
         "SELECT code_citation, privacy_statute, max_compliance_days, ordinance_presets "
         "FROM complaint_settings WHERE id = 1"

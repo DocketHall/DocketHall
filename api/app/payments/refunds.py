@@ -26,8 +26,8 @@ from ..auth.roles import has_permission
 from ..db import pool
 from ..money import parse_fee_cents
 from ..utility_balances import lock_utility_accounts, sync_utility_account_balance
-from .bills import _BILL_COLS, _allowed_bill_types, _open_status, _require_bill_type_permission, _require_billing_staff, _row_to_bill, _validate_bill_amount, apply_bill_payment
-from .schema import _load_stripe_row
+from .bills import _BILL_COLS, bill_types_allowed_for, open_status, require_bill_type_permission, require_billing_staff, row_to_bill, validate_bill_amount, apply_bill_payment
+from .schema import load_stripe_row
 
 
 router = APIRouter()
@@ -44,9 +44,9 @@ class RefundIn(BaseModel):
 def record_bill_refund(
     bill_id: int,
     body: RefundIn,
-    user: dict = Depends(_require_billing_staff),
+    user: dict = Depends(require_billing_staff),
 ):
-    clean_refund = _validate_bill_amount(body.refund_amount, field_name="refund_amount", allow_zero=False)
+    clean_refund = validate_bill_amount(body.refund_amount, field_name="refund_amount", allow_zero=False)
     refund_cents = parse_fee_cents(clean_refund)
     method = body.refund_method.strip() or "check"
     ref = body.refund_ref.strip()
@@ -59,7 +59,7 @@ def record_bill_refund(
         ).fetchone()
         if not r:
             raise HTTPException(status_code=404, detail="Bill not found")
-        _require_bill_type_permission(user, r[2])
+        require_bill_type_permission(user, r[2])
         cur_status = (r[10] or "").strip().lower()
         if cur_status == "certified_to_tax":
             raise HTTPException(status_code=409, detail="Cannot refund a bill certified to county property taxes")
@@ -79,7 +79,7 @@ def record_bill_refund(
         elif body.cancel_debt:
             next_status = "refunded"
         else:
-            next_status = _open_status(due_cents, new_paid)
+            next_status = open_status(due_cents, new_paid)
         row = conn.execute(
             sql.SQL(
                 "UPDATE municipal_bills SET "
@@ -102,7 +102,7 @@ def record_bill_refund(
         if row[2] == "utility" and row[3]:
             sync_utility_account_balance(conn, row[3])
     record_audit(user["username"], "bill.refund_recorded", "municipal_bills", str(bill_id), f"{row[1]}: -${refund_cents / 100:.2f} via {method} ({reason or 'refund'}); bill is now {next_status}")
-    return _row_to_bill(row, include_private=True)
+    return row_to_bill(row, include_private=True)
 
 
 class ReopenIn(BaseModel):
@@ -117,7 +117,7 @@ class ReopenIn(BaseModel):
 
 
 @router.post("/bills/{bill_id}/reopen")
-def reopen_bill(bill_id: int, body: ReopenIn, user: dict = Depends(_require_billing_staff)):
+def reopen_bill(bill_id: int, body: ReopenIn, user: dict = Depends(require_billing_staff)):
     """Undo a mistaken paid, waived or refunded status. The last manual payment on a paid bill is voided."""
     with pool.connection() as conn, conn.transaction():
         lock_utility_accounts(conn, bill_id=bill_id)
@@ -127,7 +127,7 @@ def reopen_bill(bill_id: int, body: ReopenIn, user: dict = Depends(_require_bill
         ).fetchone()
         if not r:
             raise HTTPException(status_code=404, detail="Bill not found")
-        _require_bill_type_permission(user, r[2])
+        require_bill_type_permission(user, r[2])
         cur_status = (r[10] or "").strip().lower()
         if cur_status not in ("paid", "waived", "refunded"):
             raise HTTPException(status_code=409, detail=f"Cannot reopen a {cur_status} bill")
@@ -150,9 +150,9 @@ def reopen_bill(bill_id: int, body: ReopenIn, user: dict = Depends(_require_bill
                 "VALUES (%s, 'void', %s, %s, %s, %s, %s)",
                 (bill_id, void_cents, last[1] if last else "", last[2] if last else "", body.reason, user["username"]),
             )
-            if _open_status(due_cents, paid_cents) == "paid":
+            if open_status(due_cents, paid_cents) == "paid":
                 raise HTTPException(status_code=409, detail="Earlier payments still cover this bill. Record a refund instead.")
-        next_status = _open_status(due_cents, paid_cents)
+        next_status = open_status(due_cents, paid_cents)
         row = conn.execute(
             sql.SQL(
                 "UPDATE municipal_bills SET payment_status = %s, amount_paid = %s, "
@@ -167,17 +167,17 @@ def reopen_bill(bill_id: int, body: ReopenIn, user: dict = Depends(_require_bill
             user["username"], "bill.reopened", "municipal_bills", str(bill_id),
             f"{row[1]}: {cur_status} -> {next_status}, voided ${void_cents / 100:.2f} ({body.reason})", conn=conn,
         )
-    return _row_to_bill(row, include_private=True)
+    return row_to_bill(row, include_private=True)
 
 
 def _can_see_unapplied(user: dict, item_type: str, bill_type: str) -> bool:
     if has_permission(user, "settings.manage"):
         return True
-    return item_type == "bill" and bill_type in _allowed_bill_types(user)
+    return item_type == "bill" and bill_type in bill_types_allowed_for(user)
 
 
 @router.get("/unapplied")
-def list_unapplied_payments(user: dict = Depends(_require_billing_staff)):
+def list_unapplied_payments(user: dict = Depends(require_billing_staff)):
     """Online payments that were captured but could not be credited, waiting for staff."""
     with pool.connection() as conn:
         rows = conn.execute(
@@ -212,7 +212,7 @@ class ResolveUnappliedIn(BaseModel):
 
 @router.post("/unapplied/{payment_id}/resolve")
 def resolve_unapplied_payment(
-    payment_id: int, body: ResolveUnappliedIn, user: dict = Depends(_require_billing_staff)
+    payment_id: int, body: ResolveUnappliedIn, user: dict = Depends(require_billing_staff)
 ):
     """Credit a held payment to a bill, or record how it was settled outside DocketHall."""
     note = body.note.strip()
@@ -228,7 +228,7 @@ def resolve_unapplied_payment(
         if held[0] != "open":
             raise HTTPException(status_code=409, detail="This payment has already been handled")
         if body.action == "apply_to_bill":
-            if held[5] and held[5] != _load_stripe_row(conn)["currency"]:
+            if held[5] and held[5] != load_stripe_row(conn)["currency"]:
                 raise HTTPException(status_code=409, detail=f"This payment was made in {held[5].upper()}. Refund it in Stripe.")
             bill = conn.execute(
                 "SELECT id, bill_type, reference_number FROM municipal_bills WHERE UPPER(reference_number) = UPPER(%s)",
@@ -236,7 +236,7 @@ def resolve_unapplied_payment(
             ).fetchone()
             if not bill:
                 raise HTTPException(status_code=404, detail="No bill has that reference number")
-            _require_bill_type_permission(user, bill[1])
+            require_bill_type_permission(user, bill[1])
             apply_bill_payment(
                 conn, bill[0], held[3], "stripe", held[4], user["username"], allow_overpayment=body.allow_overpayment
             )

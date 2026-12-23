@@ -34,7 +34,7 @@ def _section(conn):
 @pytest.mark.parametrize("only_in_an_earlier_version", [False, True])
 @pytest.mark.parametrize("second_city", [False, True])
 def test_pictures_of_the_code_are_kept_and_backed_up(api_client, monkeypatch, second_city, only_in_an_earlier_version):
-    from app.backup.archive import _build_backup_zip
+    from app.backup.archive import build_backup_zip
     from app.backup.storage_admin import _collect_referenced_keys
     from app.db import pool
     from app.tenancy import tenant_context, tenant_object_key
@@ -51,7 +51,7 @@ def test_pictures_of_the_code_are_kept_and_backed_up(api_client, monkeypatch, se
             key = tenant_object_key(f"codification/images/{section}/{NAME}")
             store(key, b"picture")
             assert key in _collect_referenced_keys(conn)[0]
-        with tenant_context(city, schema), zipfile.ZipFile(_build_backup_zip(False, "pat")) as archive:
+        with tenant_context(city, schema), zipfile.ZipFile(build_backup_zip(False, "pat")) as archive:
             assert [n for n in archive.namelist() if n.endswith(NAME)]
 
     if second_city:

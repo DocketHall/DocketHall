@@ -554,6 +554,32 @@ def list_contacts(_: dict = Depends(require_permission("directory.manage"))):
     return [_row_to_contact(r) for r in rows]
 
 
+def _insert(conn, table: str, values: dict, returning: str):
+    """Columns left out of ``values`` take the table's default."""
+    query = sql.SQL("INSERT INTO {} ({}) VALUES ({}) RETURNING {}").format(
+        sql.Identifier(table),
+        sql.SQL(", ").join(map(sql.Identifier, values)),
+        sql.SQL(", ").join(sql.Placeholder() * len(values)),
+        sql.SQL(returning),
+    )
+    return conn.execute(query, tuple(values.values())).fetchone()
+
+
+def insert_contact(conn, values: dict):
+    """Add a directory entry for the screen or the assistant, which check permission and input first."""
+    return _insert(
+        conn, "city_directory_entries", values,
+        "id, name, title_role, department, email, phone, office_hours, notes, is_elected, sort_order, is_public, created_at",
+    )
+
+
+def insert_faq(conn, values: dict):
+    """Add a FAQ for the screen or the assistant, which check permission and input first."""
+    return _insert(
+        conn, "city_faqs", values, "id, question, answer, category, sort_order, is_public, created_at, updated_at"
+    )
+
+
 @router.post("/contacts", status_code=201)
 def create_contact(body: ContactIn, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Creating directory contacts")
@@ -561,24 +587,18 @@ def create_contact(body: ContactIn, user: dict = Depends(require_permission("dir
     if not name:
         raise HTTPException(status_code=400, detail="Name is required")
     with pool.connection() as conn:
-        row = conn.execute(
-            "INSERT INTO city_directory_entries "
-            "(name, title_role, department, email, phone, office_hours, notes, is_elected, sort_order, is_public) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
-            "RETURNING id, name, title_role, department, email, phone, office_hours, notes, is_elected, sort_order, is_public, created_at",
-            (
-                name,
-                body.title_role.strip(),
-                body.department.strip(),
-                body.email.strip(),
-                body.phone.strip(),
-                body.office_hours.strip(),
-                body.notes.strip(),
-                body.is_elected,
-                body.sort_order,
-                body.is_public,
-            ),
-        ).fetchone()
+        row = insert_contact(conn, {
+            "name": name,
+            "title_role": body.title_role.strip(),
+            "department": body.department.strip(),
+            "email": body.email.strip(),
+            "phone": body.phone.strip(),
+            "office_hours": body.office_hours.strip(),
+            "notes": body.notes.strip(),
+            "is_elected": body.is_elected,
+            "sort_order": body.sort_order,
+            "is_public": body.is_public,
+        })
     record_audit(user["username"], "directory.contact_create", "directory_contact", row[0], name)
     return _row_to_contact(row)
 
@@ -649,12 +669,13 @@ def create_faq(body: FaqIn, user: dict = Depends(require_permission("directory.m
     if not q_text:
         raise HTTPException(status_code=400, detail="Question is required")
     with pool.connection() as conn:
-        row = conn.execute(
-            "INSERT INTO city_faqs (question, answer, category, sort_order, is_public) "
-            "VALUES (%s, %s, %s, %s, %s) "
-            "RETURNING id, question, answer, category, sort_order, is_public, created_at, updated_at",
-            (q_text, body.answer.strip(), body.category.strip() or "General", body.sort_order, body.is_public),
-        ).fetchone()
+        row = insert_faq(conn, {
+            "question": q_text,
+            "answer": body.answer.strip(),
+            "category": body.category.strip() or "General",
+            "sort_order": body.sort_order,
+            "is_public": body.is_public,
+        })
     record_audit(user["username"], "directory.faq_create", "directory_faq", row[0], q_text[:80])
     return _row_to_faq(row)
 

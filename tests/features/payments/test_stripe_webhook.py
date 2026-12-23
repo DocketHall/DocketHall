@@ -19,6 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
+from app.payments import schema as payments_schema
 from tests.support.payments import (
     deliver, event, held, make_bill, make_permit, make_registration, make_reservation, ok, sql,
 )
@@ -27,9 +28,8 @@ from tests.support.waiting import blocked_sessions, wait_until
 
 @pytest.fixture(autouse=True)
 def stripe_on(monkeypatch):
-    from app import payments
 
-    monkeypatch.setattr(payments, "_get_active_stripe_secrets", lambda: ("sk_test_1", "whsec_test", "usd"))
+    monkeypatch.setattr(payments_schema, "get_active_stripe_secrets", lambda: ("sk_test_1", "whsec_test", "usd"))
 
 
 def pay(client, *args, **kwargs):
@@ -43,7 +43,6 @@ def bill_state(bill):
 
 
 def test_untrusted_deliveries_get_one_answer_and_change_nothing(admin_client, anon_client, monkeypatch):
-    from app import payments
     from app.payments import stripe_routes
 
     bill = make_bill(admin_client)
@@ -53,9 +52,9 @@ def test_untrusted_deliveries_get_one_answer_and_change_nothing(admin_client, an
         deliver(anon_client, body, age=301),
         anon_client.post("/api/payments/webhook", json=body),
     ]
-    monkeypatch.setattr(payments, "_get_active_stripe_secrets", lambda: ("sk_test_1", "", "usd"))
+    monkeypatch.setattr(payments_schema, "get_active_stripe_secrets", lambda: ("sk_test_1", "", "usd"))
     answers.append(deliver(anon_client, body, secret=""))
-    monkeypatch.setattr(payments, "_get_active_stripe_secrets", lambda: None)
+    monkeypatch.setattr(payments_schema, "get_active_stripe_secrets", lambda: None)
     answers.append(deliver(anon_client, body))
     monkeypatch.setattr(stripe_routes, "is_multi_tenant", lambda: True)
     monkeypatch.setattr(stripe_routes, "resolve_active_tenant_by_slug", lambda _slug: None)
@@ -167,11 +166,10 @@ def test_bookings_are_settled_only_in_full_while_open(
 
 
 def test_the_payers_own_confirmation_checks_currency_and_city(admin_client, anon_client, monkeypatch):
-    from app import payments
 
     bill = make_bill(admin_client)
     session = event("bill", bill["id"], 10000, currency="cad")["data"]["object"]
-    monkeypatch.setattr(payments, "_stripe_request", lambda *_a, **_k: session)
+    monkeypatch.setattr(payments_schema, "stripe_request", lambda *_a, **_k: session)
     ok(anon_client.post("/api/payments/verify-session", json={"session_id": session["id"]}))
     assert bill_state(bill)[0] == "unpaid"
     assert len(held(admin_client, session["id"])) == 1

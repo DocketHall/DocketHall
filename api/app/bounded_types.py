@@ -17,7 +17,8 @@
 
 from __future__ import annotations
 
-from typing import Annotated
+import json
+from typing import Annotated, Any
 
 from pydantic import Field
 
@@ -31,3 +32,39 @@ LongTextStr = Annotated[str, Field(max_length=100_000)]
 
 BoundedStrList = Annotated[list[ShortStr], Field(max_length=100)]
 BoundedUrlList = Annotated[list[UrlStr], Field(max_length=100)]
+
+_MAX_JSONB_BYTES = 64 * 1024
+_MAX_JSONB_DEPTH = 8
+_MAX_JSONB_KEYS = 100
+
+
+def _check_json_depth(obj: Any, max_depth: int, _depth: int = 0) -> None:
+    if _depth > max_depth:
+        raise ValueError(f"JSON payload exceeds maximum nesting depth of {max_depth}")
+    if isinstance(obj, dict):
+        for v in obj.values():
+            _check_json_depth(v, max_depth, _depth + 1)
+    elif isinstance(obj, list):
+        for item in obj:
+            _check_json_depth(item, max_depth, _depth + 1)
+
+
+def validate_jsonb_payload(
+    val: Any,
+    *,
+    max_bytes: int = _MAX_JSONB_BYTES,
+    max_depth: int = _MAX_JSONB_DEPTH,
+    max_keys: int = _MAX_JSONB_KEYS,
+) -> Any:
+    if val is None:
+        return None
+    if isinstance(val, dict) and len(val) > max_keys:
+        raise ValueError(f"JSON object exceeds maximum of {max_keys} keys")
+    _check_json_depth(val, max_depth)
+    try:
+        encoded = json.dumps(val, separators=(",", ":")).encode("utf-8")
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Payload must be valid JSON") from exc
+    if len(encoded) > max_bytes:
+        raise ValueError(f"JSON payload exceeds maximum size of {max_bytes} bytes")
+    return val

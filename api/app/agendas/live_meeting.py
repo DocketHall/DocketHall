@@ -29,13 +29,13 @@ from pydantic import BaseModel, Field, field_validator
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..blog_utils import validate_optional_email
-from ..db import _read_secret, pool
+from ..db import read_secret, pool
 from ..mail import send_notification_email
 from ..public_names import public_author_name
 from ..rate_limit import get_client_ip
 from ..registry import require_public_card_enabled
 from ..tenancy import get_current_tenant_slug
-from .helpers import _is_council_finalized, get_staff_user
+from .helpers import is_council_finalized, get_staff_user
 
 router = APIRouter()
 
@@ -120,7 +120,7 @@ def _tally_roll_call(roll_call: list) -> dict:
 def list_public_speakers(agenda_id: int, response: Response):
     """Publicly list the speaker sign-up queue for a published agenda."""
     with pool.connection() as conn:
-        if not _is_council_finalized(conn, agenda_id):
+        if not is_council_finalized(conn, agenda_id):
             raise HTTPException(status_code=404, detail="Agenda not found")
         rows = conn.execute(
             _SPEAKER_SELECT
@@ -144,8 +144,8 @@ _SPEAKER_NOTIFY_LOCK = threading.Lock()
 def _client_key(request: Request, agenda_id: int) -> str:
     """One-way code for the visitor's network address on this agenda, so the address itself is not stored."""
     secret = (
-        _read_secret("SESSION_SECRET_FILE", "SESSION_SECRET")
-        or _read_secret("SECRETS_ENCRYPTION_KEY_FILE", "SECRETS_ENCRYPTION_KEY")
+        read_secret("SESSION_SECRET_FILE", "SESSION_SECRET")
+        or read_secret("SECRETS_ENCRYPTION_KEY_FILE", "SECRETS_ENCRYPTION_KEY")
         or _FALLBACK_CLIENT_KEY_SECRET
     )
     address = get_client_ip(request)
@@ -178,7 +178,7 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
     if not name:
         raise HTTPException(status_code=400, detail="Speaker name is required")
     with pool.connection() as conn, conn.transaction():
-        if not _is_council_finalized(conn, agenda_id):
+        if not is_council_finalized(conn, agenda_id):
             raise HTTPException(status_code=404, detail="Agenda not found")
         conn.execute("SELECT id FROM agendas WHERE id = %s FOR UPDATE", (agenda_id,))
         client_key = _client_key(request, agenda_id)
@@ -239,7 +239,7 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
 def get_public_live_board(agenda_id: int, response: Response):
     """Return live meeting item, roll-call vote tally, and speaker queue for the public Live Voting Board."""
     with pool.connection() as conn:
-        if not _is_council_finalized(conn, agenda_id):
+        if not is_council_finalized(conn, agenda_id):
             raise HTTPException(status_code=404, detail="Agenda not found")
         ag = conn.execute(
             "SELECT id, title, meeting_date, meeting_time, status, live_item_id, live_board_active, minutes_status "

@@ -546,7 +546,7 @@ _BLOCKING_ASYNC_CALLS = {
     "subprocess.run",
     "pool.connection",
     "raw_connection",
-    "_storage",
+    "document_storage",
     "staged_object",
     "send_direct_email",
     "tenancy.resolve_tenant_for_request",
@@ -567,7 +567,7 @@ def check_blocking_async_calls(source: Source) -> list[str]:
 
 
 # 12b. Object-storage I/O or SMTP calls nested inside an open pool.connection() block
-_IN_POOL_FORBIDDEN_CALLS = {"staged_object", "send_direct_email", "_remove_storage_objects"}
+_IN_POOL_FORBIDDEN_CALLS = {"staged_object", "send_direct_email", "remove_storage_objects"}
 
 
 def check_io_inside_db_checkout(source: Source) -> list[str]:
@@ -631,7 +631,7 @@ def check_response_iteration(source: Source) -> list[str]:
 # 20. Raw .put_object() calls outside storage.py, backup/, and explicit non-transactional allowlist
 _PUT_OBJECT_ALLOWLIST = {
     ("agendas/packets.py", "_get_or_render_packet_bytes"),
-    ("agendas/packets.py", "_get_or_render_minutes_bytes"),
+    ("agendas/packets.py", "get_or_render_minutes_bytes"),
     ("agendas/item_documents.py", "update_document"),
     ("codification/routes.py", "upload_section_image"),
 }
@@ -691,7 +691,7 @@ _AUDIT_ALLOWLIST = {
     ("integrations.py", "test_email_config"),
 }
 _STAFF_AUTH_RE = re.compile(
-    r"\b(?:require_admin|require_infra_admin|require_staff|_require_ai_user|_require_billing_staff|_require_utilities_staff)\b"
+    r"\b(?:require_admin|require_infra_admin|require_staff|_require_ai_user|require_billing_staff|require_utilities_staff)\b"
     r"|require_permission\((?![\s'\"]*(?:permits|complaints)\.submit['\"\s]*\))"
 )
 
@@ -919,7 +919,7 @@ def check_demo_mode_in_main() -> list[str]:
 def check_demo_blocked_tools() -> list[str]:
     src = _app_source("ai_assistant/tool_helpers.py")
     if "_DEMO_BLOCKED_TOOLS" not in src or "if is_demo_mode() and name in _DEMO_BLOCKED_TOOLS:" not in src:
-        return ["api/app/ai_assistant/tool_helpers.py: _check_tool_access must enforce _DEMO_BLOCKED_TOOLS"]
+        return ["api/app/ai_assistant/tool_helpers.py: check_tool_access must enforce _DEMO_BLOCKED_TOOLS"]
     return []
 
 
@@ -964,7 +964,7 @@ _ROW_LOCK_CHECKS = (
     ("payments/stripe_routes.py", "_mark_spot_order_paid"),
     ("payments/stripe_routes.py", "_mark_program_registration_paid"),
     ("payments/stripe_routes.py", "_mark_bill_paid"),
-    ("payments/late_fees.py", "_apply_late_fees_impl"),
+    ("payments/late_fees.py", "apply_late_fees_impl"),
     ("payments/bills.py", "delete_bill"),
     ("users.py", "update_user"),
     ("users.py", "delete_user"),

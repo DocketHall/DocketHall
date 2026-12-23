@@ -122,7 +122,7 @@ def test_backup_export_and_import_restores_all_stored_data(admin_client):  # noq
     import json
     import zipfile
 
-    from app.backup import _get_export_tables
+    from app.backup import get_export_tables
 
     # Enable all modules (including licensing & codification) and populate data across categories
     assert admin_client.post("/api/modules/admin/preset", json={"preset": "full"}).status_code == 200
@@ -179,7 +179,7 @@ def test_backup_export_and_import_restores_all_stored_data(admin_client):  # noq
     assert export_res.status_code == 200
     zip_bytes = export_res.content
 
-    expected_table_names = {t for t, _, _, _ in _get_export_tables()}
+    expected_table_names = {t for t, _, _, _ in get_export_tables()}
     assert "contractor_licenses" in expected_table_names
     assert "recurring_compliance_programs" in expected_table_names
 
@@ -373,7 +373,7 @@ def test_managed_hosting_locks_infra_for_city_admin_but_allows_platform_support(
 
 def test_backup_covers_all_persistent_tables_and_columns(admin_client):
     """Every persistent table and column in Postgres must be covered by backup export/import."""
-    from app.backup import _get_export_tables
+    from app.backup import get_export_tables
     from app.db import pool
 
     excluded_ephemeral = {
@@ -390,7 +390,7 @@ def test_backup_covers_all_persistent_tables_and_columns(admin_client):
         "rate_limit_hits",
         "login_lockout_state",
     }
-    export_map = {t: set(cols) for t, cols, _, _ in _get_export_tables()}
+    export_map = {t: set(cols) for t, cols, _, _ in get_export_tables()}
 
     with pool.connection() as conn:
         rows = conn.execute(
@@ -419,11 +419,11 @@ def test_backup_export_import_preserves_all_object_keys_and_watchers(admin_clien
     import json
     import zipfile
 
-    from app.agendas import _bucket, _storage
+    from app.agendas import document_bucket, document_storage
     from app.db import pool
 
-    storage = _storage()
-    bucket = _bucket()
+    storage = document_storage()
+    bucket = document_bucket()
     files_to_seed = {
         "blog/cat-banner.png": b"cat-png-bytes",
         "blog/post-hero.jpg": b"post-jpg-bytes",
@@ -627,7 +627,7 @@ def test_backup_policy_requires_infra_admin_and_sanitizes_s3_errors(admin_client
     monkeypatch.setattr(offsite, "_get_offsite_s3_client", _boom)
     monkeypatch.setattr(
         offsite,
-        "_load_backup_policy",
+        "load_backup_policy",
         lambda _conn: (
             {
                 "enabled": True,
@@ -704,7 +704,7 @@ class ExportAndRestoreTests(unittest.TestCase):
             self.assertEqual(ctx2.exception.status_code, 413)
 
     def test_backup_zip_includes_table_checksums_and_supports_excluding_users(self) -> None:
-        from app.backup.archive import _build_backup_zip
+        from app.backup.archive import build_backup_zip
 
         fake_conn = mock.MagicMock()
         fake_pool = mock.MagicMock()
@@ -713,10 +713,10 @@ class ExportAndRestoreTests(unittest.TestCase):
         with (
             mock.patch("app.backup.archive.pool", fake_pool),
             mock.patch("app.backup.archive._fetch_table", return_value=[]),
-            mock.patch("app.backup.archive._storage", return_value=mock.MagicMock()),
-            mock.patch("app.backup.archive._bucket", return_value="test-bucket"),
+            mock.patch("app.backup.archive.document_storage", return_value=mock.MagicMock()),
+            mock.patch("app.backup.archive.document_bucket", return_value="test-bucket"),
         ):
-            zip_no_users = _build_backup_zip(include_users=False, exported_by="admin")
+            zip_no_users = build_backup_zip(include_users=False, exported_by="admin")
             try:
                 with zipfile.ZipFile(zip_no_users, "r") as zf:
                     names = set(zf.namelist())
@@ -728,7 +728,7 @@ class ExportAndRestoreTests(unittest.TestCase):
                 if os.path.exists(zip_no_users):
                     os.unlink(zip_no_users)
 
-            zip_with_users = _build_backup_zip(include_users=True, exported_by="admin")
+            zip_with_users = build_backup_zip(include_users=True, exported_by="admin")
             try:
                 with zipfile.ZipFile(zip_with_users, "r") as zf:
                     names = set(zf.namelist())
@@ -823,11 +823,11 @@ class ExportAndRestoreTests(unittest.TestCase):
         fake_file.read = AsyncMock(side_effect=[buf.getvalue(), b""])
         with (
             patch.object(archive, "require_not_demo_mode"),
-            patch.object(archive, "_get_export_tables", return_value=archive._CORE_TABLES),
+            patch.object(archive, "get_export_tables", return_value=archive._CORE_TABLES),
             patch.object(archive, "pool", fake_pool),
             patch.object(archive, "record_audit"),
-            patch.object(archive, "_storage", return_value=MagicMock()),
-            patch.object(archive, "_bucket", return_value="bkt"),
+            patch.object(archive, "document_storage", return_value=MagicMock()),
+            patch.object(archive, "document_bucket", return_value="bkt"),
         ):
             res = asyncio.run(archive.import_archive(fake_file, {"username": "admin", "role": "admin"}, {}))
 
@@ -861,13 +861,13 @@ class ExportAndRestoreTests(unittest.TestCase):
         with (
             patch.object(archive, "pool", fake_pool),
             patch.object(archive, "get_current_tenant_slug", return_value="oakdale"),
-            patch.object(archive, "_storage", return_value=fake_storage),
-            patch.object(archive, "_bucket", return_value="bkt"),
-            patch.object(archive, "_get_export_tables", return_value=[("agenda_documents", ["id", "agenda_item_id", "position", "title", "filename", "object_key"], set(), True)]),
+            patch.object(archive, "document_storage", return_value=fake_storage),
+            patch.object(archive, "document_bucket", return_value="bkt"),
+            patch.object(archive, "get_export_tables", return_value=[("agenda_documents", ["id", "agenda_item_id", "position", "title", "filename", "object_key"], set(), True)]),
             patch.object(archive, "_fetch_table", return_value=doc_rows),
             patch("app.storage.read_object_limited", return_value=b"%PDF-1.4"),
         ):
-            tmp_path = archive._build_backup_zip(include_users=False, exported_by="admin")
+            tmp_path = archive.build_backup_zip(include_users=False, exported_by="admin")
 
         try:
             fake_storage.get_object.assert_called_once_with("bkt", "tenants/oakdale/agendas/a.pdf")

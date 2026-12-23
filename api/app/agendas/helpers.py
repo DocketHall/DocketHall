@@ -75,7 +75,7 @@ def get_council_or_staff_user(request: Request) -> dict:
 _COUNCIL_FINALIZED_WHERE = "(a.finalized_at IS NOT NULL OR LOWER(a.status) LIKE 'finalized%%')"
 
 
-def _is_council_finalized(conn, agenda_id: int) -> bool:
+def is_council_finalized(conn, agenda_id: int) -> bool:
     """Return True if agenda_id is a finalized agenda."""
     row = conn.execute(
         sql.SQL("SELECT 1 FROM agendas a WHERE a.id = %s AND {}").format(
@@ -86,7 +86,7 @@ def _is_council_finalized(conn, agenda_id: int) -> bool:
     return row is not None
 
 
-def _final_category_names(conn) -> list[str]:
+def final_category_names(conn) -> list[str]:
     """Return the configured category names that mean an agenda is final."""
     row = conn.execute("SELECT categories FROM agenda_preferences WHERE id = 1").fetchone()
     return [
@@ -96,7 +96,7 @@ def _final_category_names(conn) -> list[str]:
     ]
 
 
-def _require_agenda_not_finalized(
+def require_agenda_not_finalized(
     conn,
     agenda_id: int,
     not_found_detail: str = "Agenda not found",
@@ -110,18 +110,18 @@ def _require_agenda_not_finalized(
     if not ag:
         raise HTTPException(status_code=404, detail=not_found_detail)
     ag_status = str(ag[0] or "")
-    if ag[1] is not None or ag_status.lower().startswith("finalized") or ag_status in _final_category_names(conn):
+    if ag[1] is not None or ag_status.lower().startswith("finalized") or ag_status in final_category_names(conn):
         raise HTTPException(status_code=400, detail=conflict_detail)
 
 
-def _require_minutes_editable(conn, agenda_id: int, user: dict) -> None:
+def require_minutes_editable(conn, agenda_id: int, user: dict) -> None:
     """Raise 403 if the agenda's minutes are approved and the user is not an administrator."""
     row = conn.execute("SELECT minutes_status FROM agendas WHERE id = %s", (agenda_id,)).fetchone()
     if row and row[0] == "approved" and user.get("role") != "admin":
         raise HTTPException(status_code=403, detail="Only an administrator can modify approved minutes")
 
 
-def _clear_item_minutes(conn, item_id: int) -> str:
+def clear_item_minutes(conn, item_id: int) -> str:
     """Drop the outcome recorded for an item that leaves its meeting; return it as text for the log."""
     row = conn.execute(
         "SELECT minutes_action, minutes_vote, minutes_motion_by, minutes_second_by, minutes_notes, minutes_roll_call "
@@ -147,9 +147,9 @@ def _clear_item_minutes(conn, item_id: int) -> str:
     return "Recorded outcome cleared on move. " + "; ".join(parts) if parts else ""
 
 
-def _touch_agenda(conn, agenda_id: int, *, mark_amended: bool = True) -> None:
+def touch_agenda(conn, agenda_id: int, *, mark_amended: bool = True) -> None:
     """Update updated_at and mark finalized agendas as amended when items/docs change."""
-    if mark_amended and _is_council_finalized(conn, agenda_id):
+    if mark_amended and is_council_finalized(conn, agenda_id):
         conn.execute(
             "UPDATE agendas SET updated_at = now(), amended_at = now() WHERE id = %s",
             (agenda_id,),
@@ -158,7 +158,7 @@ def _touch_agenda(conn, agenda_id: int, *, mark_amended: bool = True) -> None:
         conn.execute("UPDATE agendas SET updated_at = now() WHERE id = %s", (agenda_id,))
 
 
-def _validate_doc(filename: str, data: bytes) -> tuple[str, str]:
+def validate_doc(filename: str, data: bytes) -> tuple[str, str]:
     ext = os.path.splitext(filename.lower())[1]
     if ext not in ALLOWED_DOCS:
         raise HTTPException(
@@ -179,7 +179,7 @@ def _validate_doc(filename: str, data: bytes) -> tuple[str, str]:
     return safe, ALLOWED_DOCS[ext]
 
 
-def _require_image_descriptions(conn, agenda_id: int) -> None:
+def require_image_descriptions(conn, agenda_id: int) -> None:
     """Block publishing while an attached picture has no description to use as its alt text."""
     rows = conn.execute(
         "SELECT i.position, d.title, d.alt_text FROM agenda_documents d "
@@ -195,7 +195,7 @@ def _require_image_descriptions(conn, agenda_id: int) -> None:
         )
 
 
-def _media_text_problem(media_url: str, media_type: str, transcript: str, confirmed: bool) -> str:
+def media_text_problem(media_url: str, media_type: str, transcript: str, confirmed: bool) -> str:
     """Why this recording is not ready for the public, or "" if it is (WCAG 1.2.1, 1.2.2)."""
     if not media_url:
         return ""
@@ -211,7 +211,7 @@ def _media_text_problem(media_url: str, media_type: str, transcript: str, confir
     )
 
 
-def _media_row(conn, agenda_id: int) -> tuple[str, str, str, bool]:
+def media_row(conn, agenda_id: int) -> tuple[str, str, str, bool]:
     row = conn.execute(
         "SELECT media_url, media_type, media_transcript, media_captions_confirmed FROM agendas WHERE id = %s",
         (agenda_id,),
@@ -219,14 +219,14 @@ def _media_row(conn, agenda_id: int) -> tuple[str, str, str, bool]:
     return (row[0] or "", row[1] or "", row[2] or "", bool(row[3])) if row else ("", "", "", False)
 
 
-def _require_media_accessibility(conn, agenda_id: int) -> None:
+def require_media_accessibility(conn, agenda_id: int) -> None:
     """Block publishing a recording without reviewed captions or a transcript."""
-    problem = _media_text_problem(*_media_row(conn, agenda_id))
+    problem = media_text_problem(*media_row(conn, agenda_id))
     if problem:
         raise HTTPException(status_code=400, detail=problem)
 
 
-def _renumber_items(conn, agenda_id: int) -> None:
+def renumber_items(conn, agenda_id: int) -> None:
     rows = conn.execute(
         "SELECT id FROM agenda_items WHERE agenda_id = %s ORDER BY position, id",
         (agenda_id,),
@@ -237,7 +237,7 @@ def _renumber_items(conn, agenda_id: int) -> None:
         )
 
 
-def _next_item_position(conn, agenda_id: int, section: str) -> int:
+def next_item_position(conn, agenda_id: int, section: str) -> int:
     """Position for a new item: after the last one in its section, or else at the end.
 
     Later items move down to make room.
@@ -261,7 +261,7 @@ def _next_item_position(conn, agenda_id: int, section: str) -> int:
     ).fetchone()[0]
 
 
-def _renumber_docs(conn, item_id: int) -> None:
+def renumber_docs(conn, item_id: int) -> None:
     rows = conn.execute(
         "SELECT id FROM agenda_documents WHERE agenda_item_id = %s ORDER BY position, id",
         (item_id,),
@@ -272,7 +272,7 @@ def _renumber_docs(conn, item_id: int) -> None:
         )
 
 
-def _log_agenda_event(conn, agenda_id: int, action: str, actor: str = "", note: str = "") -> None:
+def log_agenda_event(conn, agenda_id: int, action: str, actor: str = "", note: str = "") -> None:
     conn.execute(
         "INSERT INTO agenda_status_log (agenda_id, action, actor_username, note) "
         "VALUES (%s, %s, %s, %s)",
@@ -280,7 +280,7 @@ def _log_agenda_event(conn, agenda_id: int, action: str, actor: str = "", note: 
     )
 
 
-def _doc_type_label(filename: str) -> str:
+def doc_type_label(filename: str) -> str:
     fname_l = (filename or "").lower()
     if fname_l.endswith(".pdf"):
         return "PDF"
@@ -299,7 +299,7 @@ def _doc_type_label(filename: str) -> str:
     return "TEXT"
 
 
-def _load_agenda(conn, agenda_id: int) -> dict | None:
+def load_agenda(conn, agenda_id: int) -> dict | None:
     row = conn.execute(
         "SELECT id, title, body, meeting_date, meeting_time, status, finalized_at, "
         "       created_at, updated_at, minutes_attendance, minutes_notes, "
@@ -439,7 +439,7 @@ def _load_agenda(conn, agenda_id: int) -> dict | None:
 
 
 
-def _validate_media(media_url: str | None, media_type: str | None) -> tuple[str | None, str | None]:
+def validate_media(media_url: str | None, media_type: str | None) -> tuple[str | None, str | None]:
     if media_url is not None and (
         any(ord(c) < 32 or c == "\x7f" for c in media_url)
         or "\\" in media_url
@@ -479,7 +479,7 @@ DEFAULT_THEME_COLORS = {
 _HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
-def _validate_hex_color(value: str, fallback: str, label: str) -> str:
+def validate_hex_color(value: str, fallback: str, label: str) -> str:
     clean = (value or "").strip()
     if not clean:
         return fallback
@@ -488,7 +488,7 @@ def _validate_hex_color(value: str, fallback: str, label: str) -> str:
     return clean.lower()
 
 
-def _load_preferences(conn) -> dict:
+def load_preferences(conn) -> dict:
     row = conn.execute(
         "SELECT include_item_cover_sheets, include_page_numbers, "
         "       city_name, meeting_location, meeting_time, other_notes, "
@@ -602,7 +602,7 @@ def _load_preferences(conn) -> dict:
     }
 
 
-def _advance_due_date(
+def advance_due_date(
     d: date | None, recurrence: str, recurrence_month: int | None, today: date
 ) -> date | None:
     base = d or today

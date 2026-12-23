@@ -63,9 +63,9 @@ def word(text) -> bytes:
 
 
 OFFICE = {
-    "DOCX": (doc_renderers._render_docx_body_html, word("Budget")),
-    "XLSX": (doc_renderers._render_xlsx_body_html, workbook([["Budget"], ["1"]])),
-    "PPTX": (doc_renderers._render_pptx_body_html, slides("Budget")),
+    "DOCX": (doc_renderers.render_docx_body_html, word("Budget")),
+    "XLSX": (doc_renderers.render_xlsx_body_html, workbook([["Budget"], ["1"]])),
+    "PPTX": (doc_renderers.render_pptx_body_html, slides("Budget")),
 }
 
 
@@ -105,19 +105,19 @@ def test_a_damaged_picture_does_not_show_the_error(monkeypatch):
         raise OSError(SECRET)
 
     monkeypatch.setattr(doc_renderers, "_image_bytes_to_png_b64", fail)
-    monkeypatch.setattr(doc_renderers, "_html_to_pdf_bytes", lambda html, **_: html)
-    html = doc_renderers._render_image_pdf({"position": 1}, {"position": 1, "title": "Map", "filename": "map.png"}, b"")
+    monkeypatch.setattr(doc_renderers, "html_to_pdf_bytes", lambda html, **_: html)
+    html = doc_renderers.render_image_pdf({"position": 1}, {"position": 1, "title": "Map", "filename": "map.png"}, b"")
     assert "Unable to embed" in html and SECRET not in html
 
 
 def test_a_workbook_shows_ten_sheets():
-    html = doc_renderers._render_xlsx_body_html(workbook(*[[[f"Page{n}-"]] for n in range(1, 12)]))
+    html = doc_renderers.render_xlsx_body_html(workbook(*[[[f"Page{n}-"]] for n in range(1, 12)]))
     assert "Page10-" in html and "Page11-" not in html
     assert "truncated to first 10 sheets" in html
 
 
 def test_a_presentation_shows_a_hundred_and_fifty_slides():
-    html = doc_renderers._render_pptx_body_html(slides(*[f"Slide{n}-" for n in range(1, 152)]))
+    html = doc_renderers.render_pptx_body_html(slides(*[f"Slide{n}-" for n in range(1, 152)]))
     assert "Slide150-" in html and "Slide151-" not in html
     assert "truncated to first 150 slides" in html
 
@@ -129,7 +129,7 @@ def as_csv(rows) -> bytes:
 
 
 @pytest.mark.parametrize("render", [
-    lambda rows: doc_renderers._render_xlsx_body_html(workbook(rows)), lambda rows: doc_renderers._render_csv_body_html(as_csv(rows)),
+    lambda rows: doc_renderers.render_xlsx_body_html(workbook(rows)), lambda rows: doc_renderers.render_csv_body_html(as_csv(rows)),
 ], ids=["spreadsheet", "csv"])
 def test_a_table_shows_a_thousand_rows_and_a_thousand_letters_a_cell(render):
     html = render([[f"Row{n}-", "x" * 1500 if n == 1 else ""] for n in range(1, 1003)])
@@ -147,7 +147,7 @@ def test_a_long_csv_is_not_read_to_its_end(monkeypatch):
             yield row
 
     monkeypatch.setattr(doc_renderers.csv, "reader", counting)
-    doc_renderers._render_csv_body_html(b"\n" * 50_000)
+    doc_renderers.render_csv_body_html(b"\n" * 50_000)
     assert len(read) <= 2 * doc_renderers._MAX_SCANNED_ROWS + 2
 
 
@@ -176,7 +176,7 @@ def test_a_document_cannot_make_the_server_fetch_anything():
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         address = f"http://127.0.0.1:{server.server_port}"
-        pdf = doc_renderers._html_to_pdf_bytes(f'<p>Budget</p><img src="{address}/a.png" alt=""><div style="background: url({address}/b.png)">x</div>')
+        pdf = doc_renderers.html_to_pdf_bytes(f'<p>Budget</p><img src="{address}/a.png" alt=""><div style="background: url({address}/b.png)">x</div>')
     finally:
         server.shutdown()
         server.server_close()
@@ -187,7 +187,7 @@ def test_a_document_cannot_make_the_server_fetch_anything():
 @pytest.fixture()
 def packet(monkeypatch):
     """Builds a packet from (type, name, contents) attachments and returns its text before it becomes a PDF."""
-    monkeypatch.setattr(packet_and_minutes, "_html_to_pdf_bytes", lambda html, **_: html)
+    monkeypatch.setattr(packet_and_minutes, "html_to_pdf_bytes", lambda html, **_: html)
 
     def build(*attachments):
         documents = [{"id": n, "position": n, "title": name, "filename": name, "doc_type": kind, "object_key": str(n)}

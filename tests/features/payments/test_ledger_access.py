@@ -57,14 +57,14 @@ def test_one_ledger_can_list_several_bill_types(admin_client):
 
 
 def test_ledger_list_still_checks_permission_for_every_type():
-    from app.payments.bills import _parse_bill_types, _require_bill_type_permission
+    from app.payments.bills import parse_bill_types, require_bill_type_permission
     from fastapi import HTTPException
 
     clerk = {"username": "ledger_clerk", "role": "non_admin_staff", "permissions": ["utilities.manage"]}
-    assert sorted(_parse_bill_types("utility, license")) == ["license", "utility"]
-    _require_bill_type_permission(clerk, "utility")
+    assert sorted(parse_bill_types("utility, license")) == ["license", "utility"]
+    require_bill_type_permission(clerk, "utility")
     with pytest.raises(HTTPException) as denied:
-        _require_bill_type_permission(clerk, "license")
+        require_bill_type_permission(clerk, "license")
     assert denied.value.status_code == 403
 
 

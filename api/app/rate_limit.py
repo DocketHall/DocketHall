@@ -15,6 +15,7 @@ from .db import raw_connection
 from . import tenancy
 import json as _json
 from psycopg.types.json import Jsonb
+from .auth.platform_support import is_reserved_platform_username
 
 logger = logging.getLogger(__name__)
 
@@ -400,8 +401,6 @@ class LoginAttemptTracker:
 
     @staticmethod
     def _tenant_acct_key(username: str) -> str:
-        from .auth.platform_support import is_reserved_platform_username
-
         if is_reserved_platform_username(username):
             # One account serves every tenant, so its failures are counted together.
             return f"platform:{username.lower().strip()}"

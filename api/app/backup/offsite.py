@@ -24,7 +24,7 @@ from pydantic import BaseModel, Field
 from psycopg.types.json import Jsonb
 
 from ..env import settings as env_settings
-from ..agendas import _bucket, _remove_storage_objects, _storage
+from ..agendas import document_bucket, remove_storage_objects, document_storage
 from ..audit import record_audit
 from ..auth.config import is_demo_mode, require_not_demo_mode
 from ..auth.sessions import require_infra_admin, require_recent_reauth
@@ -32,20 +32,20 @@ from ..crypto import decrypt_secret, encrypt_secret
 from ..db import pool
 from ..storage import BotoS3StorageClient
 from ..tenancy import get_current_tenant_slug, strip_tenant_prefix
-from .s3_endpoint import _resolve_s3_endpoint_target
+from .s3_endpoint import resolve_s3_endpoint_target
 from .archive import (
     _DEFAULT_BACKUP_POLICY,
     _SLUG_RE,
-    _build_backup_zip,
-    _record_backup_warning,
-    _restore_problems,
+    build_backup_zip,
+    record_backup_warning,
+    restore_problems,
 )
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-def _load_backup_policy(conn) -> tuple[dict, str]:
+def load_backup_policy(conn) -> tuple[dict, str]:
     row = conn.execute(
         "SELECT enabled, api_key, config FROM core_integrations WHERE provider = 'offsite_backup_policy'"
     ).fetchone()
@@ -61,7 +61,7 @@ def _load_backup_policy(conn) -> tuple[dict, str]:
 
 
 def _validate_s3_endpoint(raw_endpoint: str, *, require_https: bool = False) -> str:
-    ep, _ = _resolve_s3_endpoint_target(raw_endpoint, require_https=require_https)
+    ep, _ = resolve_s3_endpoint_target(raw_endpoint, require_https=require_https)
     return ep
 
 
@@ -105,12 +105,12 @@ def _get_offsite_s3_client(cfg: dict, secret: str) -> tuple[object, str, str]:
         if not endpoint:
             raise ValueError("S3-compatible offsite backups require a non-empty s3_endpoint")
         raw_bucket = (cfg.get("s3_bucket") or "").strip()
-        bucket = _validate_s3_bucket(raw_bucket) if raw_bucket else _bucket()
+        bucket = _validate_s3_bucket(raw_bucket) if raw_bucket else document_bucket()
         allow_private = env_settings.allow_private_s3_endpoint
         secure = bool(cfg.get("s3_secure", True))
         if not secure and not allow_private:
             raise ValueError("Public S3-compatible backups require TLS (s3_secure=true)")
-        validated_ep, pinned_ip = _resolve_s3_endpoint_target(endpoint, require_https=not allow_private)
+        validated_ep, pinned_ip = resolve_s3_endpoint_target(endpoint, require_https=not allow_private)
         client = BotoS3StorageClient(
             validated_ep,
             access_key=(cfg.get("s3_access_key") or "").strip(),
@@ -120,7 +120,7 @@ def _get_offsite_s3_client(cfg: dict, secret: str) -> tuple[object, str, str]:
             pinned_ip=pinned_ip,
         )
         return client, bucket, full_prefix
-    return _storage(), _bucket(), full_prefix
+    return document_storage(), document_bucket(), full_prefix
 
 
 class BackupPolicyIn(BaseModel):
@@ -143,7 +143,7 @@ class BackupPolicyIn(BaseModel):
 @router.get("/policy")
 def get_backup_policy(_: dict = Depends(require_infra_admin)):
     with pool.connection() as conn:
-        cfg, secret = _load_backup_policy(conn)
+        cfg, secret = load_backup_policy(conn)
     snapshots: list[dict] = []
     try:
         client, bucket, full_prefix = _get_offsite_s3_client(cfg, secret)
@@ -175,7 +175,7 @@ def download_offsite_snapshot(
     if any(ord(c) < 32 or c == "\x7f" for c in key) or "\\" in key or ".." in key.strip().split("/"):
         raise HTTPException(status_code=400, detail="Invalid snapshot key")
     with pool.connection() as conn:
-        cfg, secret = _load_backup_policy(conn)
+        cfg, secret = load_backup_policy(conn)
     client, bucket, full_prefix = _get_offsite_s3_client(cfg, secret)
     clean_key = key.strip().lstrip("/")
     stripped_key = strip_tenant_prefix(clean_key)
@@ -219,7 +219,7 @@ def update_backup_policy(
     # Only fields that were sent change; validation then runs on the merged result.
     sent = body.model_fields_set
     with pool.connection() as conn:
-        saved, _ = _load_backup_policy(conn)
+        saved, _ = load_backup_policy(conn)
     body = BackupPolicyIn(**{
         **{k: v for k, v in saved.items() if k in BackupPolicyIn.model_fields and v is not None},
         **body.model_dump(include=sent),
@@ -241,7 +241,7 @@ def update_backup_policy(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     with pool.connection() as conn:
-        cur_cfg, cur_secret = _load_backup_policy(conn)
+        cur_cfg, cur_secret = load_backup_policy(conn)
         next_secret = body.s3_secret_key.strip() if body.s3_secret_key is not None and body.s3_secret_key.strip() else cur_secret
         next_cfg = {
             **cur_cfg,
@@ -268,7 +268,7 @@ def update_backup_policy(
             "updated_by = EXCLUDED.updated_by, updated_at = now()",
             (bool(next_cfg["enabled"]), encrypt_secret(next_secret), Jsonb(next_cfg), user["username"]),
         )
-        saved_cfg, _ = _load_backup_policy(conn)
+        saved_cfg, _ = load_backup_policy(conn)
     record_audit(user["username"], "backup.update_policy", "backup_policy", "offsite_backup_policy", f"Scheduled={saved_cfg['enabled']}, retention={saved_cfg['retention_enabled']}")
     return {"policy": saved_cfg}
 
@@ -280,7 +280,7 @@ def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = F
     if is_demo_mode():
         return {"ran": False, "reason": "demo_mode"}
     with pool.connection() as conn:
-        cfg, secret = _load_backup_policy(conn)
+        cfg, secret = load_backup_policy(conn)
     if not force and not cfg.get("enabled"):
         return {"ran": False, "reason": "disabled"}
     if not force and cfg.get("last_offsite_backup_at"):
@@ -303,8 +303,8 @@ def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = F
     tmp_path = ""
     stamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
     try:
-        tmp_path = _build_backup_zip(include_users=False, exported_by=actor_username)
-        problems = _restore_problems(tmp_path)
+        tmp_path = build_backup_zip(include_users=False, exported_by=actor_username)
+        problems = restore_problems(tmp_path)
         client, bucket, full_prefix = _get_offsite_s3_client(cfg, secret)
         if not client.bucket_exists(bucket):
             try:
@@ -348,7 +348,7 @@ def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = F
     now_iso = datetime.now(UTC).isoformat()
     with pool.connection() as conn:
         conn.execute("UPDATE agenda_preferences SET last_backup_at = now() WHERE id = 1")
-        cur_cfg, cur_secret = _load_backup_policy(conn)
+        cur_cfg, cur_secret = load_backup_policy(conn)
         cur_cfg.pop("has_s3_secret", None)
         cur_cfg.pop("last_offsite_error", None)
         cur_cfg.pop("last_offsite_error_at", None)
@@ -360,7 +360,7 @@ def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = F
             "ON CONFLICT (provider) DO UPDATE SET config = EXCLUDED.config, updated_at = now()",
             (bool(cur_cfg.get("enabled")), encrypt_secret(cur_secret), Jsonb(cur_cfg), actor_username),
         )
-        _record_backup_warning(conn, problems)
+        record_backup_warning(conn, problems)
     return {
         "ran": True,
         "object_key": obj_key,
@@ -373,7 +373,7 @@ def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = F
 def _record_offsite_error(*, actor_username: str = "system", error_msg: str = "") -> None:
     try:
         with pool.connection() as conn:
-            cur_cfg, cur_secret = _load_backup_policy(conn)
+            cur_cfg, cur_secret = load_backup_policy(conn)
             cur_cfg.pop("has_s3_secret", None)
             cur_cfg["last_offsite_error"] = (error_msg or "Offsite backup failed")[:500]
             cur_cfg["last_offsite_error_at"] = datetime.now(UTC).isoformat()
@@ -391,7 +391,7 @@ def run_retention_policies(actor_username: str = "system", force: bool = False) 
     if is_demo_mode():
         return {"ran": False, "reason": "demo_mode"}
     with pool.connection() as conn, conn.transaction():
-        cfg, secret = _load_backup_policy(conn)
+        cfg, secret = load_backup_policy(conn)
         if not force and not cfg.get("retention_enabled"):
             return {"ran": False, "reason": "disabled"}
 
@@ -464,7 +464,7 @@ def run_retention_policies(actor_username: str = "system", force: bool = False) 
             (bool(cfg.get("enabled")), encrypt_secret(secret), Jsonb(cfg), actor_username),
         )
     if keys_to_remove:
-        _remove_storage_objects(keys_to_remove)
+        remove_storage_objects(keys_to_remove)
     return {
         "ran": True,
         "complaints_pruned": c_pruned,

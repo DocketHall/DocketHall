@@ -19,7 +19,7 @@ sys.path.insert(0, str(REPO_ROOT / "scripts"))
 from app.pdf import check as pdf_check  # noqa: E402,F401
 from app.agenda_pdf import build_agenda_packet_pdf, build_minutes_pdf, render_single_document_pdf  # noqa: E402
 from app.codification.routes import build_full_code_pdf  # noqa: E402
-from app.payments.bill_pdfs import _render_utility_batch_pdf  # noqa: E402
+from app.payments.bill_pdfs import render_utility_batch_pdf  # noqa: E402
 from app.permits.compliance import _render_certificate_pdf  # noqa: E402
 
 import pdf_ua_fixtures as fixtures  # noqa: E402
@@ -40,7 +40,7 @@ def generate_samples(out_dir: pathlib.Path) -> list[pathlib.Path]:
         "agenda_minutes.pdf": build_minutes_pdf(agenda, files.__getitem__, preferences=prefs),
         "code_book.pdf": build_full_code_pdf("Exampleville", chapters, sec_keys, BASE_URL, code_files.get),
         "compliance_certificate.pdf": _render_certificate_pdf(fixtures.SAMPLE_COMPLIANCE_PROGRAM, BASE_URL),
-        "utility_statement.pdf": _render_utility_batch_pdf([fixtures.SAMPLE_UTILITY_BILL]),
+        "utility_statement.pdf": render_utility_batch_pdf([fixtures.SAMPLE_UTILITY_BILL]),
     }
     item = agenda["items"][0]
     for doc in item["documents"]:

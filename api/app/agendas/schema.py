@@ -330,7 +330,7 @@ ALTER TABLE agenda_preferences ADD COLUMN IF NOT EXISTS home_blog_heading TEXT N
 ALTER TABLE agenda_preferences ADD COLUMN IF NOT EXISTS home_hidden_cards JSONB NOT NULL DEFAULT '[]'::jsonb;
 """
 
-def _extract_pdf_text(data: bytes, max_chars: int = 500_000) -> str:
+def extract_pdf_text(data: bytes, max_chars: int = 500_000) -> str:
     """Extract plain text from PDF bytes using PyMuPDF, capped at max_chars."""
     if not data:
         return ""
@@ -369,8 +369,8 @@ def _backfill_uploaded_pdf_text() -> None:
             ).fetchall()
         if not rows:
             return
-        client = _storage()
-        bucket = _bucket()
+        client = document_storage()
+        bucket = document_bucket()
         for ag_id, p_key, p_txt, m_key, m_txt in rows:
             updates: dict[str, str] = {}
             for key, cur_txt, col in (
@@ -385,7 +385,7 @@ def _backfill_uploaded_pdf_text() -> None:
                         finally:
                             obj.close()
                             obj.release_conn()
-                        extracted = (_extract_pdf_text(raw) or "").replace("\x00", "")
+                        extracted = (extract_pdf_text(raw) or "").replace("\x00", "")
                         if extracted:
                             updates[col] = extracted
                     except Exception:
@@ -404,19 +404,19 @@ def _backfill_uploaded_pdf_text() -> None:
         logger.warning("Uploaded PDF text backfill failed", exc_info=True)
 
 
-def _storage():
+def document_storage():
     return get_storage_client()
 
 
-def _bucket() -> str:
+def document_bucket() -> str:
     return env_settings.s3_bucket or "records"
 
 
-def _remove_storage_objects(keys: list[str]) -> None:
+def remove_storage_objects(keys: list[str]) -> None:
     if not keys:
         return
-    client = _storage()
-    bucket = _bucket()
+    client = document_storage()
+    bucket = document_bucket()
     for key in keys:
         if not key:
             continue
@@ -426,7 +426,7 @@ def _remove_storage_objects(keys: list[str]) -> None:
             logger.warning("Failed removing storage object", exc_info=True)
 
 
-async def _read_upload_limited(file: UploadFile, max_bytes: int, limit_label: str) -> bytes:
+async def read_upload_limited(file: UploadFile, max_bytes: int, limit_label: str) -> bytes:
     chunks: list[bytes] = []
     total = 0
     while True:

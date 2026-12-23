@@ -465,14 +465,14 @@ def test_search_uploaded_agenda_pdf_public_and_ai(anon_client, admin_client):
     assert not any(r.get("id") == aid and r.get("module_id") == "agendas" for r in pub_draft.json()["results"])
 
     # Staff AI tool CAN see draft
-    staff_res, _ = ai_assistant._execute_tool(
+    staff_res, _ = ai_assistant.execute_tool(
         "search_agendas", {"query": token}, {"id": 1, "username": "admin", "role": "admin", "permissions": ["*"]}
     )
     assert staff_res["ok"] is True
     assert any(a["id"] == aid and token.lower() in a["packet_excerpt"].lower() for a in staff_res["agendas"])
 
     # Public AI tool CANNOT see draft
-    pub_ai_draft, _ = ai_assistant._execute_tool("search_agendas", {"query": token}, ai_assistant._PUBLIC_USER)
+    pub_ai_draft, _ = ai_assistant.execute_tool("search_agendas", {"query": token}, ai_assistant._PUBLIC_USER)
     assert pub_ai_draft["ok"] is True
     assert not any(a["id"] == aid for a in pub_ai_draft["agendas"])
 
@@ -486,7 +486,7 @@ def test_search_uploaded_agenda_pdf_public_and_ai(anon_client, admin_client):
     assert len(matches) == 1
     assert token.lower() in matches[0]["subtitle"].lower()
 
-    pub_ai, _ = ai_assistant._execute_tool("search_agendas", {"query": token}, ai_assistant._PUBLIC_USER)
+    pub_ai, _ = ai_assistant.execute_tool("search_agendas", {"query": token}, ai_assistant._PUBLIC_USER)
     assert pub_ai["ok"] is True
     assert any(a["id"] == aid and token.lower() in a["packet_excerpt"].lower() for a in pub_ai["agendas"])
 
@@ -644,15 +644,15 @@ class GeneratedPdfsTests(unittest.TestCase):
         doc = {"position": 1, "title": "Deck", "filename": "deck.pptx"}
 
         # Malformed inputs produce generic notices without raw exception text
-        txt_pptx = _pdf_text(doc_renderers._render_pptx_pdf(item, doc, b"not-a-zip"))
+        txt_pptx = _pdf_text(doc_renderers.render_pptx_pdf(item, doc, b"not-a-zip"))
         self.assertIn("[Unable to read PPTX attachment]", txt_pptx)
         self.assertNotIn("BadZipFile", txt_pptx)
 
-        txt_xlsx = _pdf_text(doc_renderers._render_xlsx_pdf(item, {**doc, "filename": "bad.xlsx"}, b"not-a-zip"))
+        txt_xlsx = _pdf_text(doc_renderers.render_xlsx_pdf(item, {**doc, "filename": "bad.xlsx"}, b"not-a-zip"))
         self.assertIn("[Unable to read XLSX attachment]", txt_xlsx)
         self.assertNotIn("BadZipFile", txt_xlsx)
 
-        txt_img = _pdf_text(doc_renderers._render_image_pdf(item, {**doc, "filename": "bad.png"}, b"not-an-image"))
+        txt_img = _pdf_text(doc_renderers.render_image_pdf(item, {**doc, "filename": "bad.png"}, b"not-an-image"))
         self.assertIn("[Unable to embed image attachment]", txt_img)
         self.assertNotIn("UnidentifiedImageError", txt_img)
 
@@ -670,7 +670,7 @@ class GeneratedPdfsTests(unittest.TestCase):
                         f"<a:p><a:r><a:t>SlideBody{i}</a:t></a:r></a:p></p:sld>"
                     )
                     zf.writestr(f"ppt/slides/slide{i}.xml", xml)
-            txt_slides = _pdf_text(doc_renderers._render_pptx_pdf(item, doc, buf.getvalue()))
+            txt_slides = _pdf_text(doc_renderers.render_pptx_pdf(item, doc, buf.getvalue()))
             self.assertIn("SlideBody1", txt_slides)
             self.assertIn("SlideBody2", txt_slides)
             self.assertNotIn("SlideBody3", txt_slides)
@@ -679,7 +679,7 @@ class GeneratedPdfsTests(unittest.TestCase):
             # CSV row cap truncates excess rows
             doc_renderers._MAX_TABLE_ROWS = 5
             csv_data = "\n".join(["ColA,ColB"] + [f"Row{i},Val{i}" for i in range(1, 20)]).encode("utf-8")
-            txt_csv = _pdf_text(doc_renderers._render_csv_pdf(item, {**doc, "filename": "a.csv"}, csv_data))
+            txt_csv = _pdf_text(doc_renderers.render_csv_pdf(item, {**doc, "filename": "a.csv"}, csv_data))
             self.assertIn("Row1", txt_csv)
             self.assertNotIn("Row15", txt_csv)
             self.assertIn("truncated to first 5 rows", txt_csv)
@@ -688,10 +688,10 @@ class GeneratedPdfsTests(unittest.TestCase):
             doc_renderers._MAX_TABLE_ROWS = orig_rows
 
     def test_esc_escapes_quotes_preventing_html_attribute_breakout(self):
-        from app.agenda_pdf.doc_renderers import _esc
+        from app.agenda_pdf.doc_renderers import escape_html
 
         payload = 'photo" style="position:fixed" data-x=\'1\''
-        escaped = _esc(payload)
+        escaped = escape_html(payload)
         self.assertNotIn('"', escaped)
         self.assertNotIn("'", escaped)
         self.assertIn("&quot;", escaped)
@@ -712,7 +712,7 @@ class GeneratedPdfsTests(unittest.TestCase):
             self.assertLessEqual(out_im.height, 2000)
 
     def test_minutes_qr_url_resolves_tenant_domain_in_multitenant_mode(self):
-        from app.agenda_pdf.packet_and_minutes import _resolve_minutes_base_url
+        from app.agenda_pdf.packet_and_minutes import resolve_minutes_base_url
         from app.tenancy import tenant_context
 
         env = {
@@ -726,11 +726,11 @@ class GeneratedPdfsTests(unittest.TestCase):
                 mock_conn.__enter__.return_value = mock_conn
                 mock_conn.execute.return_value.fetchone.return_value = ("oakridge.gov",)
                 with patch("app.tenancy.raw_connection", return_value=mock_conn):
-                    self.assertEqual(_resolve_minutes_base_url(), "https://oakridge.gov")
+                    self.assertEqual(resolve_minutes_base_url(), "https://oakridge.gov")
 
                 mock_conn.execute.return_value.fetchone.return_value = ("",)
                 with patch("app.tenancy.raw_connection", return_value=mock_conn):
-                    self.assertEqual(_resolve_minutes_base_url(), "https://oak-ridge.example.com")
+                    self.assertEqual(resolve_minutes_base_url(), "https://oak-ridge.example.com")
 
     def test_minutes_pdf_draft_watermark_vs_approved(self):
         sample_agenda = {

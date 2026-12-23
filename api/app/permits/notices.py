@@ -23,15 +23,17 @@ from .. import tenancy
 from ..auth.roles import effective_permissions, has_permission
 from ..db import pool
 from ..mail import send_direct_email, send_notification_email
-from ..payments.schema import _load_stripe_row
-from .fees import _has_payable_fee
-from .loading import _load_settings
+from ..payments.schema import load_stripe_row
+from .fees import has_payable_fee
+from .loading import load_settings
+from .. import mail
+from .. import rate_limit
 
 
 logger = logging.getLogger(__name__)
 
 
-def _resolve_applicant_email(conn, permit: dict) -> str:
+def resolve_applicant_email(conn, permit: dict) -> str:
     """Address for notices to the applicant, or "" when there is none that may be used.
 
     An address typed by an applicant is unproven, so notices go to the verified address of the
@@ -57,18 +59,17 @@ def _resolve_applicant_email(conn, permit: dict) -> str:
     return email if "@" in email else ""
 
 
-def _applicant_notice_allowed(email: str) -> bool:
+def applicant_notice_allowed(email: str) -> bool:
     """Limit the notices an applicant's own actions can send to one address."""
-    from ..rate_limit import is_rate_limiting_enabled, rate_limiter
 
-    if not is_rate_limiting_enabled():
+    if not rate_limit.is_rate_limiting_enabled():
         return True
     tenant = (tenancy.get_current_tenant_slug() or "default").lower().strip()
-    allowed, _, _ = rate_limiter.check("permit_applicant_email", f"{tenant}:{email.strip().lower()}", 10, 3600)
+    allowed, _, _ = rate_limit.rate_limiter.check("permit_applicant_email", f"{tenant}:{email.strip().lower()}", 10, 3600)
     return allowed
 
 
-def _notify_permit_staff(
+def notify_permit_staff(
     event_key: str,
     permit: dict,
     action_label: str,
@@ -85,7 +86,7 @@ def _notify_permit_staff(
     if conn is None:
         try:
             with pool.connection() as own, own.transaction():
-                _notify_permit_staff(event_key, permit, action_label, details, actor, request=request, conn=own)
+                notify_permit_staff(event_key, permit, action_label, details, actor, request=request, conn=own)
         except Exception:
             logger.warning("Failed notifying staff about permit %s", permit.get("id"), exc_info=True)
         return
@@ -106,9 +107,8 @@ def _notify_permit_staff(
         request=request,
         conn=conn,
     )
-    from ..mail import _resolve_event_recipients
 
-    group_emails = {e.lower() for e in _resolve_event_recipients(conn, event_key)}
+    group_emails = {e.lower() for e in mail.resolve_event_recipients(conn, event_key)}
     w_rows = conn.execute(
         "SELECT u.email FROM permit_watchers pw "
         "JOIN users u ON u.id = pw.user_id "
@@ -172,13 +172,13 @@ def build_external_payment_url(base_url: str, permit: dict) -> str:  # noqa: C90
     return urllib.parse.urlunsplit((parsed.scheme, parsed.netloc, parsed.path, new_query, parsed.fragment))
 
 
-def _build_payment_context(conn, permit: dict) -> dict:
+def build_payment_context(conn, permit: dict) -> dict:
     """Gather payment link/instructions for an unpaid permit with a known fee."""
-    if not _has_payable_fee(permit):
+    if not has_payable_fee(permit):
         return {"payable": False, "pay_url": "", "stripe_enabled": False, "instructions": ""}
-    settings = _load_settings(conn)
+    settings = load_settings(conn)
     pay_url = build_external_payment_url(settings.get("payment_url", ""), permit)
-    stripe_enabled = bool(_load_stripe_row(conn).get("enabled"))
+    stripe_enabled = bool(load_stripe_row(conn).get("enabled"))
     return {
         "payable": True,
         "pay_url": pay_url,
@@ -220,7 +220,7 @@ def escrow_notice(permit: dict) -> str:
     return f"\n\nA refundable escrow deposit of ${due / 100:,.2f} is also required before the permit can be issued. Contact the city to pay it."
 
 
-def _send_permit_payment_request(
+def send_permit_payment_request(
     applicant_email: str,
     permit: dict,
     pay_ctx: dict,

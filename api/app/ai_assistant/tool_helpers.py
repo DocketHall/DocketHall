@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 
+from defusedxml import ElementTree as ET
 from fastapi import HTTPException, Request
 from psycopg import sql
 
@@ -27,7 +28,7 @@ from ..registry import is_feature_enabled, is_module_enabled, is_public_card_ena
 from ..slugs import slugify
 
 
-from .providers import _load_external_search_urls
+from .providers import load_external_search_urls
 from .declarations import _PUBLIC_TOOL_NAMES, _TOOL_ACCESS, _TOOL_DECLARATIONS
 from .. import tenancy
 import io
@@ -38,7 +39,7 @@ _PUBLIC_RATE_LOCK = rate_limiter._lock
 _PUBLIC_RATE_HITS = rate_limiter._hits
 
 
-def _check_public_ai_rate_limit(request: Request, limit: int = 20, window_sec: int = 300) -> None:
+def check_public_ai_rate_limit(request: Request, limit: int = 20, window_sec: int = 300) -> None:
     ip = get_client_ip(request)
     slug = tenancy.get_current_tenant_slug() or "default"
     allowed, _, retry_after = rate_limiter.check(f"{slug}:ai_public", ip, limit, window_sec)
@@ -147,7 +148,7 @@ _DEMO_BLOCKED_TOOLS = frozenset({
 })
 
 
-def _check_tool_access(name: str, user: dict) -> str | None:  # noqa: C901, PLR0912
+def check_tool_access(name: str, user: dict) -> str | None:  # noqa: C901, PLR0912
     """Return None if user may run tool `name`, otherwise a human-readable denial reason."""
     policy = _TOOL_ACCESS.get(name)
     if policy is None:
@@ -188,16 +189,16 @@ def _check_tool_access(name: str, user: dict) -> str | None:  # noqa: C901, PLR0
     return None
 
 
-def _allowed_tools_for_user(user: dict) -> list[dict]:
-    has_ext = (not is_demo_mode()) and bool(_load_external_search_urls())
+def allowed_tools_for_user(user: dict) -> list[dict]:
+    has_ext = (not is_demo_mode()) and bool(load_external_search_urls())
     return [
         decl for decl in _TOOL_DECLARATIONS
-        if _check_tool_access(decl["name"], user) is None
+        if check_tool_access(decl["name"], user) is None
         and (decl["name"] != "search_external_website" or has_ext)
     ]
 
 
-def _find_active_facility(conn, name: str):
+def find_active_facility(conn, name: str):
     """Look up an active reservable facility by its exact name; a near match could book the wrong place."""
     return conn.execute(
         "SELECT id, name, daily_fee, hourly_fee, deposit_amount FROM reservable_facilities "
@@ -206,7 +207,7 @@ def _find_active_facility(conn, name: str):
     ).fetchone()
 
 
-def _find_cms_record(conn, table: str, rec_id, title_match: str, *, has_slug: bool = True):
+def find_cms_record(conn, table: str, rec_id, title_match: str, *, has_slug: bool = True):
     """Find a CMS row (blog_posts, city_notices, city_pages) by ID, or by its exact title or slug.
 
     An ID that does not exist finds nothing, and a title shared by several records is refused:
@@ -242,7 +243,7 @@ def _find_cms_record(conn, table: str, rec_id, title_match: str, *, has_slug: bo
     return None
 
 
-def _format_blog_body(body_txt: str) -> str:
+def format_blog_body(body_txt: str) -> str:
     txt = body_txt.strip()
     if not txt:
         return ""
@@ -257,7 +258,7 @@ _SEARCH_STOPWORDS = {
 }
 
 
-def _extract_search_terms(query: str) -> list[str]:
+def extract_search_terms(query: str) -> list[str]:
     words = [w.strip(".,?!;:\"'()[]{}") for w in (query or "").lower().split()]
     terms = [w for w in words if len(w) >= 2 and w not in _SEARCH_STOPWORDS]
     if not terms and (query or "").strip():
@@ -268,7 +269,7 @@ def _extract_search_terms(query: str) -> list[str]:
 _MAX_AI_DOCUMENT_BYTES = 20 * 1024 * 1024
 
 
-def _read_storage_object_limited(obj, max_bytes: int = _MAX_AI_DOCUMENT_BYTES) -> bytes:
+def read_storage_object_limited(obj, max_bytes: int = _MAX_AI_DOCUMENT_BYTES) -> bytes:
     """Read an object-storage stream with a hard upper bound on bytes read into memory."""
     data = obj.read(max_bytes + 1)
     if len(data) > max_bytes:
@@ -276,7 +277,7 @@ def _read_storage_object_limited(obj, max_bytes: int = _MAX_AI_DOCUMENT_BYTES) -
     return data
 
 
-def _extract_document_text(filename: str, content_type: str, data: bytes, max_chars: int = 12000) -> tuple[str, bool]:
+def extract_document_text(filename: str, content_type: str, data: bytes, max_chars: int = 12000) -> tuple[str, bool]:
     lower = (filename or "").lower()
     ctype = (content_type or "").lower()
     text = ""
@@ -297,7 +298,6 @@ def _extract_document_text(filename: str, content_type: str, data: bytes, max_ch
         finally:
             doc.close()
     elif lower.endswith(".docx") or "wordprocessingml" in ctype:
-        from defusedxml import ElementTree as ET
         max_xml_bytes = 10 * 1024 * 1024
         with zipfile.ZipFile(io.BytesIO(data)) as zf:
             info = zf.getinfo("word/document.xml")
@@ -328,13 +328,13 @@ __all__ = [
     "_PUBLIC_RATE_HITS",
     "_PUBLIC_RATE_LOCK",
     "_SEARCH_STOPWORDS",
-    "_allowed_tools_for_user",
-    "_check_public_ai_rate_limit",
-    "_check_tool_access",
-    "_extract_document_text",
-    "_extract_search_terms",
-    "_find_active_facility",
-    "_find_cms_record",
-    "_format_blog_body",
-    "_read_storage_object_limited",
+    "allowed_tools_for_user",
+    "check_public_ai_rate_limit",
+    "check_tool_access",
+    "extract_document_text",
+    "extract_search_terms",
+    "find_active_facility",
+    "find_cms_record",
+    "format_blog_body",
+    "read_storage_object_limited",
 ]

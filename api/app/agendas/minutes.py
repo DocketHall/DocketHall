@@ -29,14 +29,14 @@ from ..db import pool
 from ..storage import staged_object
 from ..tenancy import tenant_object_key
 from .helpers import (
-    _load_agenda,
-    _load_preferences,
-    _require_agenda_not_finalized,
-    _require_minutes_editable,
+    load_agenda,
+    load_preferences,
+    require_agenda_not_finalized,
+    require_minutes_editable,
     get_staff_user,
 )
-from .schema import _SAFE_NAME_RE, _bucket, _storage
-from .packets import _get_or_render_minutes_bytes
+from .schema import _SAFE_NAME_RE, document_bucket, document_storage
+from .packets import get_or_render_minutes_bytes
 
 router = APIRouter()
 
@@ -62,7 +62,7 @@ def generate_minutes_draft(  # noqa: C901
     with pool.connection() as conn, conn.transaction():
         # Lock first so a concurrent approval is seen rather than undone.
         conn.execute("SELECT 1 FROM agendas WHERE id = %s FOR UPDATE", (agenda_id,))
-        ag = _load_agenda(conn, agenda_id)
+        ag = load_agenda(conn, agenda_id)
         if not ag:
             raise HTTPException(status_code=404, detail="Agenda not found")
         if ag.get("minutes_status") == "approved":
@@ -100,7 +100,7 @@ def generate_minutes_draft(  # noqa: C901
             "UPDATE agendas SET minutes_notes = %s, minutes_status = 'draft', updated_at = now() WHERE id = %s",
             (draft_text, agenda_id),
         )
-        updated = _load_agenda(conn, agenda_id)
+        updated = load_agenda(conn, agenda_id)
     record_audit(user["username"], "agenda.generate_minutes_draft", "agendas", agenda_id, "Auto-generated draft minutes")
     return updated
 
@@ -124,17 +124,17 @@ def send_minutes_for_approval(
         raise HTTPException(status_code=400, detail="Select a different agenda to receive the minutes item.")
 
     with pool.connection() as conn:
-        agenda = _load_agenda(conn, agenda_id)
+        agenda = load_agenda(conn, agenda_id)
         if not agenda:
             raise HTTPException(status_code=404, detail="Source agenda not found")
-        target = _load_agenda(conn, body.target_agenda_id)
+        target = load_agenda(conn, body.target_agenda_id)
         if not target:
             raise HTTPException(status_code=404, detail="Target agenda not found")
-        _require_agenda_not_finalized(conn, body.target_agenda_id, not_found_detail="Target agenda not found")
-        _require_minutes_editable(conn, body.target_agenda_id, user)
-        prefs = _load_preferences(conn)
+        require_agenda_not_finalized(conn, body.target_agenda_id, not_found_detail="Target agenda not found")
+        require_minutes_editable(conn, body.target_agenda_id, user)
+        prefs = load_preferences(conn)
 
-    pdf_bytes = _get_or_render_minutes_bytes(agenda, prefs)
+    pdf_bytes = get_or_render_minutes_bytes(agenda, prefs)
     date_part = f" ({agenda['meeting_date']})" if agenda.get("meeting_date") else ""
     item_title = body.title.strip() or f"Approve Minutes — {agenda['title']}{date_part}"
     rec_motion = (
@@ -149,16 +149,16 @@ def send_minutes_for_approval(
 
     obj_key = tenant_object_key(f"agendas/{body.target_agenda_id}/minutes/{uuid.uuid4().hex[:8]}_{filename}")
     with staged_object(  # noqa: SIM117
-        _storage(),
-        _bucket(),
+        document_storage(),
+        document_bucket(),
         obj_key,
         io.BytesIO(pdf_bytes),
         length=len(pdf_bytes),
         content_type="application/pdf",
     ):
         with pool.connection() as conn, conn.transaction():
-            _require_agenda_not_finalized(conn, body.target_agenda_id, not_found_detail="Target agenda not found")
-            _require_minutes_editable(conn, body.target_agenda_id, user)
+            require_agenda_not_finalized(conn, body.target_agenda_id, not_found_detail="Target agenda not found")
+            require_minutes_editable(conn, body.target_agenda_id, user)
             pos_row = conn.execute(
                 "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
                 (body.target_agenda_id,),

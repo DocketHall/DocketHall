@@ -90,7 +90,7 @@ def test_offsite_archive_failure_is_recorded(admin_client, clean_policy, monkeyp
     def broken(*args, **kwargs):
         raise OSError("No space left on device")
 
-    monkeypatch.setattr(offsite, "_build_backup_zip", broken)
+    monkeypatch.setattr(offsite, "build_backup_zip", broken)
     with contextlib.suppress(Exception):
         offsite.run_scheduled_offsite_backup(force=True)
     assert _policy(admin_client)["last_offsite_error"]

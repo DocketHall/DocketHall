@@ -53,9 +53,9 @@ def audits(prefix) -> list[tuple]:
 
 
 def stored() -> set[str]:
-    from app.agendas import _bucket, _storage
+    from app.agendas import document_bucket, document_storage
 
-    return {o.object_name for o in _storage().list_objects(_bucket(), recursive=True)}
+    return {o.object_name for o in document_storage().list_objects(document_bucket(), recursive=True)}
 
 
 @pytest.fixture()

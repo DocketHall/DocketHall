@@ -421,7 +421,7 @@ class CasesTests(unittest.TestCase):
         from fastapi import HTTPException
 
         tok = "secret-upload-token"
-        tok_hash = enforcement._hash_upload_token(tok)
+        tok_hash = enforcement.hash_upload_token(tok)
         call_idx = {"n": 0}
 
         class _RaceConn:
@@ -454,9 +454,9 @@ class CasesTests(unittest.TestCase):
         with patch.object(enforcement, "require_not_demo_mode"), patch.object(
             enforcement, "current_user", return_value=None
         ), patch.object(enforcement.pool, "connection", side_effect=_fake_pool), patch.object(
-            enforcement, "_storage", return_value=fake_storage
+            enforcement, "document_storage", return_value=fake_storage
         ), patch.object(
-            enforcement, "_bucket", return_value="test-bucket"
+            enforcement, "document_bucket", return_value="test-bucket"
         ):
             with self.assertRaises(HTTPException) as ctx:
                 asyncio.run(
@@ -475,14 +475,14 @@ class CasesTests(unittest.TestCase):
         self.assertIn("complaints/1/", removed[0])
 
     def test_activity_and_messages_mask_complainant_identity_when_not_view_private(self):
-        from app.complaints.helpers import _fetch_activity, _fetch_messages
+        from app.complaints.helpers import fetch_activity, fetch_messages
 
         mock_conn = MagicMock()
         mock_conn.execute.return_value.fetchall.return_value = [
             (1, 10, "submitted", "resident_alice", False, "Filed", None),
             (2, 10, "updated", "clerk_bob", False, "Assigned", None),
         ]
-        act = _fetch_activity(
+        act = fetch_activity(
             mock_conn,
             10,
             include_internal=True,
@@ -496,7 +496,7 @@ class CasesTests(unittest.TestCase):
             (1, 10, "resident_alice", "applicant", False, "Hello", None),
             (2, 10, "clerk_bob", "admin_staff", False, "Hi", None),
         ]
-        msgs = _fetch_messages(
+        msgs = fetch_messages(
             mock_conn,
             10,
             include_internal=True,

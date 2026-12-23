@@ -33,14 +33,14 @@ from ..csv_utils import safe_csv_writer
 from ..db import pool
 from ..registry import is_feature_enabled
 from ..utility_balances import lock_utility_accounts, sync_utility_account_balance
-from .bills import _TERMINAL_BILL_STATUSES, _lookup_hint, _pay_link, _require_bill_type_permission, _require_billing_staff, _validate_bill_amount
+from .bills import _TERMINAL_BILL_STATUSES, lookup_hint, pay_link, require_bill_type_permission, require_billing_staff, validate_bill_amount
 from .schema import normalize_date
 
 
 router = APIRouter()
 
 @router.get("/bills/import-template.csv")
-def download_bills_csv_template(_: dict = Depends(_require_billing_staff)):
+def download_bills_csv_template(_: dict = Depends(require_billing_staff)):
     buf = io.StringIO()
     w = safe_csv_writer(buf)
     w.writerow(["reference_number", "bill_type", "account_number", "payer_name", "payer_email", "service_address", "description", "amount_due", "due_date"])
@@ -71,7 +71,7 @@ async def import_bills_csv(  # noqa: C901, PLR0915
     request: Request,
     file: UploadFile = File(...),
     send_emails: bool = Form(False),
-    user: dict = Depends(_require_billing_staff),
+    user: dict = Depends(require_billing_staff),
 ):
     require_not_demo_mode("Importing bills CSV")
 
@@ -110,13 +110,13 @@ async def import_bills_csv(  # noqa: C901, PLR0915
                 btype = (row.get("bill_type") or "utility").strip().lower()
                 if btype not in ("utility", "citation", "license", "misc"):
                     btype = "utility"
-                _require_bill_type_permission(user, btype)
+                require_bill_type_permission(user, btype)
                 if btype == "utility" and not is_feature_enabled("utilities", "csv_import"):
                     raise HTTPException(status_code=404, detail="Utility CSV import is turned off")
                 ref = (row.get("reference_number") or "").strip().upper()
                 row_label = ref or (row.get("account_number") or row.get("payer_name") or "").strip()
                 try:
-                    amt = _validate_bill_amount(row.get("amount_due") or "", field_name="amount_due", allow_zero=False)
+                    amt = validate_bill_amount(row.get("amount_due") or "", field_name="amount_due", allow_zero=False)
                 except HTTPException as exc:
                     skipped += 1
                     reject(row_label, str(exc.detail))
@@ -161,7 +161,7 @@ async def import_bills_csv(  # noqa: C901, PLR0915
                         (ref,),
                     ).fetchone()
                     if exists:
-                        _require_bill_type_permission(user, exists[1])
+                        require_bill_type_permission(user, exists[1])
                         if (exists[2] or "").strip().lower() in _TERMINAL_BILL_STATUSES:
                             skipped += 1
                             reject(row_label, f"Bill is already {exists[2]} and was not changed")
@@ -197,7 +197,7 @@ async def import_bills_csv(  # noqa: C901, PLR0915
                     pending_emails.append((
                         pemail,
                         f"[DocketHall] New {btype.title()} Statement — {ref}",
-                        f"Hello {pname or 'Resident'},\n\nA municipal statement ({ref}) for {amt} has been issued ({desc or btype}). Due date: {due or 'Upon receipt'}.\n\n{_lookup_hint(btype, ref)}",
+                        f"Hello {pname or 'Resident'},\n\nA municipal statement ({ref}) for {amt} has been issued ({desc or btype}). Due date: {due or 'Upon receipt'}.\n\n{lookup_hint(btype, ref)}",
                         ref,
                     ))
             if affected_utility_accounts:
@@ -208,7 +208,7 @@ async def import_bills_csv(  # noqa: C901, PLR0915
                     [recipient],
                     subject,
                     body_txt,
-                    link_path=_pay_link(ref_num),
+                    link_path=pay_link(ref_num),
                     request=request,
                     conn=conn,
                 )

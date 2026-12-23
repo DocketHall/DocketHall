@@ -28,7 +28,7 @@ from ..civic_time import city_today
 from ..csv_utils import safe_csv_writer
 from ..db import pool
 from ..pdf.ua import data_table_html, esc, render_pdf_ua
-from .common import _ACCOUNT_COLS, _SETTINGS_COLS, _require_utilities_staff, _row_to_account, _row_to_settings
+from .common import _ACCOUNT_COLS, _SETTINGS_COLS, require_utilities_staff, row_to_account, row_to_settings
 
 
 router = APIRouter()
@@ -73,7 +73,7 @@ def _load_tax_certification_rows(
     """Delinquent accounts not yet certified for `year`."""
     conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
     sr = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
-    settings = _row_to_settings(sr)
+    settings = row_to_settings(sr)
     min_bal = float(settings.get("tax_cert_min_balance") or 0)
     admin_fee = round(float(settings.get("tax_cert_admin_fee") or 0), 2)
 
@@ -92,7 +92,7 @@ def _load_tax_certification_rows(
     ).fetchall()
     items = []
     for r in rows:
-        a = _row_to_account(r)
+        a = row_to_account(r)
         bal = round(float(a["previous_balance"]), 2)
         total = round(bal + admin_fee, 2)
         items.append({
@@ -114,7 +114,7 @@ def _load_tax_certification_rows(
 def get_tax_certification_list(
     year: int | None = Query(default=None, ge=2000, le=2100),
     include_certified: bool = False,
-    _: dict = Depends(_require_utilities_staff),
+    _: dict = Depends(require_utilities_staff),
 ):
     with pool.connection() as conn:
         yr = year or city_today(conn).year
@@ -140,7 +140,7 @@ def get_tax_certification_list(
 def export_tax_certification_csv(
     year: int | None = Query(default=None, ge=2000, le=2100),
     roll: Literal["auto", "pending", "certified"] = "auto",
-    _: dict = Depends(_require_utilities_staff),
+    _: dict = Depends(require_utilities_staff),
 ):
     with pool.connection() as conn:
         yr = year or city_today(conn).year
@@ -175,7 +175,7 @@ def export_tax_certification_csv(
 def export_tax_certification_pdf(
     year: int | None = Query(default=None, ge=2000, le=2100),
     roll: Literal["auto", "pending", "certified"] = "auto",
-    _: dict = Depends(_require_utilities_staff),
+    _: dict = Depends(require_utilities_staff),
 ):
 
     with pool.connection() as conn:
@@ -225,7 +225,7 @@ def export_tax_certification_pdf(
 @router.post("/tax-certification/certify")
 def mark_tax_certification_applied(
     year: int | None = Query(default=None, ge=2000, le=2100),
-    user: dict = Depends(_require_utilities_staff),
+    user: dict = Depends(require_utilities_staff),
 ):
     """Mark eligible delinquent utility balances as certified to property taxes for `year` and zero utility ledger balances."""
     require_not_demo_mode("Certifying delinquent utility balances to property taxes")

@@ -36,13 +36,13 @@ from ..db import pool
 from ..storage import safe_inline_media_type, staged_object
 from ..tenancy import tenant_object_key
 from .helpers import (
-    _load_agenda,
-    _load_preferences,
-    _log_agenda_event,
-    _renumber_docs,
-    _require_agenda_not_finalized,
-    _touch_agenda,
-    _validate_doc,
+    load_agenda,
+    load_preferences,
+    log_agenda_event,
+    renumber_docs,
+    require_agenda_not_finalized,
+    touch_agenda,
+    validate_doc,
     get_staff_user,
 )
 from .models import (
@@ -55,10 +55,10 @@ from .schema import (
     CopySource,
     MAX_DOC_BYTES,
     _SAFE_NAME_RE,
-    _bucket,
-    _read_upload_limited,
-    _remove_storage_objects,
-    _storage,
+    document_bucket,
+    read_upload_limited,
+    remove_storage_objects,
+    document_storage,
 )
 from .. import registry, storage as storage_mod
 
@@ -78,22 +78,23 @@ async def upload_document(
     user: dict = Depends(get_staff_user),
 ):
     require_not_demo_mode("Uploading agenda documents")
-    data = await _read_upload_limited(file, MAX_DOC_BYTES, "100 MB")
+    data = await read_upload_limited(file, MAX_DOC_BYTES, "100 MB")
     if not data:
         raise HTTPException(status_code=400, detail="Uploaded file is empty")
-    safe_name, content_type = _validate_doc(file.filename or "", data)
+    safe_name, content_type = validate_doc(file.filename or "", data)
     doc_title = title.strip() or safe_name
     digest = hashlib.sha256(data).hexdigest()
 
     def _store_document() -> dict:
         with pool.connection() as conn:
-            _require_agenda_not_finalized(conn, agenda_id)
+            require_agenda_not_finalized(conn, agenda_id)
             if not conn.execute(
                 "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s",
                 (item_id, agenda_id),
             ).fetchone():
                 raise HTTPException(status_code=404, detail="Agenda item not found")
             if content_type == "application/pdf":
+                # Imported here: at the top it loops through a package __init__.
                 from ..pdf.companions import enforce_pdf_upload_policy
                 enforce_pdf_upload_policy(
                     conn,
@@ -107,15 +108,15 @@ async def upload_document(
 
         object_key = tenant_object_key(f"agendas/{agenda_id}/{item_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
         with staged_object(  # noqa: SIM117
-            _storage(),
-            _bucket(),
+            document_storage(),
+            document_bucket(),
             object_key,
             io.BytesIO(data),
             length=len(data),
             content_type=content_type,
         ):
             with pool.connection() as conn, conn.transaction():
-                _require_agenda_not_finalized(conn, agenda_id)
+                require_agenda_not_finalized(conn, agenda_id)
                 if not conn.execute(
                     "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s FOR UPDATE",
                     (item_id, agenda_id),
@@ -143,8 +144,8 @@ async def upload_document(
                         alt_text.strip() if isinstance(alt_text, str) else "",
                     ),
                 )
-                _touch_agenda(conn, agenda_id)
-                return _load_agenda(conn, agenda_id)
+                touch_agenda(conn, agenda_id)
+                return load_agenda(conn, agenda_id)
 
     return await run_in_threadpool(_store_document)
 
@@ -170,7 +171,7 @@ def create_text_document(
     digest = hashlib.sha256(data).hexdigest()
 
     with pool.connection() as conn:
-        _require_agenda_not_finalized(conn, agenda_id)
+        require_agenda_not_finalized(conn, agenda_id)
         if not conn.execute(
             "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s",
             (item_id, agenda_id),
@@ -179,15 +180,15 @@ def create_text_document(
 
     object_key = tenant_object_key(f"agendas/{agenda_id}/{item_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
     with staged_object(  # noqa: SIM117
-        _storage(),
-        _bucket(),
+        document_storage(),
+        document_bucket(),
         object_key,
         io.BytesIO(data),
         length=len(data),
         content_type="text/plain; charset=utf-8",
     ):
         with pool.connection() as conn, conn.transaction():
-            _require_agenda_not_finalized(conn, agenda_id)
+            require_agenda_not_finalized(conn, agenda_id)
             if not conn.execute(
                 "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s FOR UPDATE",
                 (item_id, agenda_id),
@@ -213,8 +214,8 @@ def create_text_document(
                     user["id"],
                 ),
             )
-            _touch_agenda(conn, agenda_id)
-            return _load_agenda(conn, agenda_id)
+            touch_agenda(conn, agenda_id)
+            return load_agenda(conn, agenda_id)
 
 
 @router.post("/{agenda_id}/items/{item_id}/generate-document", status_code=201)
@@ -234,7 +235,7 @@ def generate_document_from_template(
     eff_date = body.effective_date.strip()
 
     with pool.connection() as conn:
-        _require_agenda_not_finalized(conn, agenda_id)
+        require_agenda_not_finalized(conn, agenda_id)
         ag_row = conn.execute(
             "SELECT meeting_date FROM agendas WHERE id = %s",
             (agenda_id,),
@@ -247,7 +248,7 @@ def generate_document_from_template(
         ).fetchone():
             raise HTTPException(status_code=404, detail="Agenda item not found")
 
-        prefs = _load_preferences(conn)
+        prefs = load_preferences(conn)
 
     city_name = (prefs.get("city_name") or prefs.get("city_title") or "Municipality").strip()
     meeting_date_str = str(ag_row[0]) if ag_row[0] else ""
@@ -278,15 +279,15 @@ def generate_document_from_template(
     digest = hashlib.sha256(pdf_bytes).hexdigest()
     object_key = tenant_object_key(f"agendas/{agenda_id}/{item_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
     with staged_object(  # noqa: SIM117
-        _storage(),
-        _bucket(),
+        document_storage(),
+        document_bucket(),
         object_key,
         io.BytesIO(pdf_bytes),
         length=len(pdf_bytes),
         content_type="application/pdf",
     ):
         with pool.connection() as conn, conn.transaction():
-            _require_agenda_not_finalized(conn, agenda_id)
+            require_agenda_not_finalized(conn, agenda_id)
             if not conn.execute(
                 "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s FOR UPDATE",
                 (item_id, agenda_id),
@@ -317,8 +318,8 @@ def generate_document_from_template(
                     "UPDATE agenda_items SET ordinance_number = %s WHERE id = %s AND agenda_id = %s",
                     (doc_num, item_id, agenda_id),
                 )
-            _touch_agenda(conn, agenda_id)
-            return _load_agenda(conn, agenda_id)
+            touch_agenda(conn, agenda_id)
+            return load_agenda(conn, agenda_id)
 
 
 _NOT_PASSED_RE = re.compile(
@@ -432,14 +433,14 @@ def adopt_ordinance_to_code(  # noqa: C901
                 "WHERE id = %s AND agenda_id = %s",
                 (ord_num, item_id, agenda_id),
             )
-        _log_agenda_event(
+        log_agenda_event(
             conn,
             agenda_id,
             "item_adopted_to_code",
             user["username"],
             f"Adopted {ord_num} to City Code § {sec_num}",
         )
-        _touch_agenda(conn, agenda_id)
+        touch_agenda(conn, agenda_id)
     record_audit(
         user["username"],
         "agenda.adopted_to_code",
@@ -505,8 +506,8 @@ def archive_agenda_item_to_records(
     eff_date = body.effective_date.strip() or (meeting_date.isoformat() if meeting_date else "")
     notes = body.notes.strip() or (item_desc or "").strip()
 
-    bucket = _bucket()
-    storage = _storage()
+    bucket = document_bucket()
+    storage = document_storage()
     copied_files: list[tuple[str, str, str, int, str, str]] = []
     copied_keys: list[str] = []
     try:
@@ -557,17 +558,17 @@ def archive_agenda_item_to_records(
                     (rec_id, d_title, fname, file_ctype, size_bytes, file_sha, dest_key, user["username"]),
                 )
 
-            _log_agenda_event(
+            log_agenda_event(
                 conn,
                 agenda_id,
                 "item_archived_to_records",
                 user["username"],
                 f"Archived '{rec_title}' to Public Records ({rec_cat}, {copied} file(s))",
             )
-            _touch_agenda(conn, agenda_id)
+            touch_agenda(conn, agenda_id)
     except BaseException:
         if copied_keys:
-            _remove_storage_objects(copied_keys)
+            remove_storage_objects(copied_keys)
         raise
 
     record_audit(user["username"], "agenda.archived_to_records", "agendas", agenda_id, f"Archived item #{item_id} to record #{rec_id} ({copied} files)")
@@ -597,7 +598,7 @@ def update_document(  # noqa: C901, PLR0912, PLR0915
     with ExitStack() as stack:
         if body.content is not None:
             with pool.connection() as conn:
-                _require_agenda_not_finalized(conn, agenda_id)
+                require_agenda_not_finalized(conn, agenda_id)
                 cur = conn.execute(
                     "SELECT d.id, d.filename, d.object_key, d.content_type FROM agenda_documents d "
                     "JOIN agenda_items i ON i.id = d.agenda_item_id "
@@ -618,8 +619,8 @@ def update_document(  # noqa: C901, PLR0912, PLR0915
             new_key = tenant_object_key(f"agendas/{agenda_id}/{item_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
             stack.enter_context(
                 staged_object(
-                    _storage(),
-                    _bucket(),
+                    document_storage(),
+                    document_bucket(),
                     new_key,
                     io.BytesIO(new_data),
                     length=len(new_data),
@@ -628,7 +629,7 @@ def update_document(  # noqa: C901, PLR0912, PLR0915
             )
 
         with pool.connection() as conn, conn.transaction():
-            _require_agenda_not_finalized(conn, agenda_id)
+            require_agenda_not_finalized(conn, agenda_id)
             conn.execute(
                 "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s FOR UPDATE",
                 (item_id, agenda_id),
@@ -685,7 +686,7 @@ def update_document(  # noqa: C901, PLR0912, PLR0915
                     "UPDATE agenda_documents SET agenda_item_id = %s, position = %s WHERE id = %s",
                     (dest_item_id, next_pos, doc_id),
                 )
-                _renumber_docs(conn, item_id)
+                renumber_docs(conn, item_id)
 
             if body.position is not None:
                 ordered_ids = [
@@ -705,13 +706,13 @@ def update_document(  # noqa: C901, PLR0912, PLR0915
                             (idx, did),
                         )
             elif dest_item_id != item_id:
-                _renumber_docs(conn, dest_item_id)
+                renumber_docs(conn, dest_item_id)
 
-            _touch_agenda(conn, agenda_id)
-            agenda = _load_agenda(conn, agenda_id)
+            touch_agenda(conn, agenda_id)
+            agenda = load_agenda(conn, agenda_id)
 
     if new_key and old_key and old_key != new_key:
-        _remove_storage_objects([old_key])
+        remove_storage_objects([old_key])
     return agenda
 
 
@@ -722,7 +723,7 @@ def delete_document(
 ):
     require_not_demo_mode("Deleting agenda documents")
     with pool.connection() as conn, conn.transaction():
-        _require_agenda_not_finalized(conn, agenda_id)
+        require_agenda_not_finalized(conn, agenda_id)
         conn.execute(
             "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s FOR UPDATE",
             (item_id, agenda_id),
@@ -735,8 +736,8 @@ def delete_document(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Document not found")
-        _renumber_docs(conn, item_id)
-        _touch_agenda(conn, agenda_id)
+        renumber_docs(conn, item_id)
+        touch_agenda(conn, agenda_id)
         record_audit(
             user["username"],
             "agenda.document_deleted",
@@ -745,12 +746,12 @@ def delete_document(
             f"Deleted document '{row[1] or row[2]}' from item #{item_id} (agenda #{agenda_id})",
             conn=conn,
         )
-        agenda = _load_agenda(conn, agenda_id)
+        agenda = load_agenda(conn, agenda_id)
         still_referenced = bool(
             row[0] and conn.execute("SELECT 1 FROM agenda_documents WHERE object_key = %s LIMIT 1", (row[0],)).fetchone()
         )
     if not still_referenced:
-        _remove_storage_objects([row[0]])
+        remove_storage_objects([row[0]])
     return agenda
 
 
@@ -769,7 +770,7 @@ def download_document(agenda_id: int, doc_id: int, _: dict = Depends(get_staff_u
 
     filename, content_type, object_key = row
     try:
-        obj = _storage().get_object(_bucket(), object_key)
+        obj = document_storage().get_object(document_bucket(), object_key)
     except Exception as exc:
         raise HTTPException(status_code=404, detail="Document file not found") from exc
 
@@ -805,7 +806,7 @@ def download_document(agenda_id: int, doc_id: int, _: dict = Depends(get_staff_u
 @router.get("/{agenda_id}/documents/{doc_id}/pdf")
 def view_document_as_pdf(agenda_id: int, doc_id: int, _: dict = Depends(get_staff_user)):
     with pool.connection() as conn:
-        agenda = _load_agenda(conn, agenda_id)
+        agenda = load_agenda(conn, agenda_id)
     if not agenda:
         raise HTTPException(status_code=404, detail="Agenda not found")
 
@@ -822,7 +823,7 @@ def view_document_as_pdf(agenda_id: int, doc_id: int, _: dict = Depends(get_staf
         raise HTTPException(status_code=404, detail="Document not found")
 
     try:
-        obj = _storage().get_object(_bucket(), target_doc["object_key"])
+        obj = document_storage().get_object(document_bucket(), target_doc["object_key"])
         try:
             raw = storage_mod.read_object_limited(obj, 50 * 1024 * 1024, detail="Document exceeds size limit")
         finally:

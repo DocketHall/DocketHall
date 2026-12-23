@@ -60,16 +60,16 @@ def audits(prefix) -> list[tuple]:
 
 def stored() -> dict[str, bytes]:
     """Every file in storage, by name."""
-    from app.agendas import _bucket, _storage
+    from app.agendas import document_bucket, document_storage
 
     def read(name):
-        obj = _storage().get_object(_bucket(), name)
+        obj = document_storage().get_object(document_bucket(), name)
         try:
             return obj.read()
         finally:
             obj.close()
 
-    return {o.object_name: read(o.object_name) for o in _storage().list_objects(_bucket(), prefix="", recursive=True)}
+    return {o.object_name: read(o.object_name) for o in document_storage().list_objects(document_bucket(), prefix="", recursive=True)}
 
 
 def picture(fmt="JPEG", *, camera="", frames=1) -> bytes:

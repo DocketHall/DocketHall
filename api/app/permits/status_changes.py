@@ -21,11 +21,12 @@ from typing import Any
 from ..audit import record_audit
 from ..civic_time import city_today
 from ..mail import send_direct_email
-from .contractors import _check_contractor_compliance
-from .loading import _get_permit_or_404
-from .notices import _resolve_applicant_email
+from .contractors import check_contractor_compliance
+from .loading import get_permit_or_404
+from .notices import resolve_applicant_email
 from .schema import PERMIT_STATUSES
-from .workflow import _maybe_trigger_as_built_pending
+from .workflow import maybe_trigger_as_built_pending
+from .. import webhooks
 
 def _expiration_for_rule(conn, permit_type_id: int | None) -> date | None:
     """Default expiration date for a newly issued permit of this type, or None."""
@@ -75,7 +76,7 @@ def _enforce_status_gates(
         cid = permit.get("contractor_id")
         lic = permit.get("contractor_license") or ""
         if (cid is not None or lic) and not override_compliance:
-            comp = _check_contractor_compliance(conn, lic, contractor_id=cid)
+            comp = check_contractor_compliance(conn, lic, contractor_id=cid)
             if comp["matched"] and not comp["compliant"]:
                 raise HTTPException(
                     status_code=400,
@@ -105,7 +106,7 @@ def apply_permit_status_change(
         raise HTTPException(status_code=400, detail="Invalid permit status")
     if not conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone():
         raise HTTPException(status_code=404, detail="Permit not found")
-    permit = _get_permit_or_404(conn, permit_id)
+    permit = get_permit_or_404(conn, permit_id)
     previous = permit["status"]
     changed = previous != new_status
     notes = review_notes.strip() if review_notes is not None else None
@@ -148,7 +149,7 @@ def apply_permit_status_change(
                 (permit_id, f"Status -> {new_status}" if changed else "Review Updated", user["username"], notes or ""),
             )
     if new_status == "issued":
-        _maybe_trigger_as_built_pending(conn, permit_id)
+        maybe_trigger_as_built_pending(conn, permit_id)
     if changed:
         record_audit(
             user["username"],
@@ -165,7 +166,7 @@ def apply_permit_status_change(
         "previous_status": previous,
         "status": new_status,
         "changed": changed,
-        "applicant_email": _resolve_applicant_email(conn, permit),
+        "applicant_email": resolve_applicant_email(conn, permit),
         # Applicants see the review notes on the permit; the email carries them when they need to act on them.
         "applicant_note": notes or (permit["review_notes"] if new_status in ("needs_info", "denied") else "") or "",
     }
@@ -175,9 +176,8 @@ def notify_permit_status_change(change: dict, *, request: Request | None = None,
     """Send the webhook and applicant email for a committed `apply_permit_status_change` result."""
     if not change.get("changed"):
         return
-    from ..webhooks import dispatch_webhook_event
 
-    dispatch_webhook_event(
+    webhooks.dispatch_webhook_event(
         "permit.status_changed",
         {"id": change["id"], "permit_number": change["permit_number"], "status": change["status"]},
         conn=conn,
@@ -218,13 +218,13 @@ def _auto_issue_blocker(conn, permit: dict, type_template: Any) -> str:
         return f"Review not finished: {', '.join(waiting)}"
     if (
         permit["contractor_id"] is None and (permit["contractor_name"] or permit["contractor_license"])
-        and not _check_contractor_compliance(conn, permit["contractor_license"])["matched"]
+        and not check_contractor_compliance(conn, permit["contractor_license"])["matched"]
     ):
         return "The contractor is not in the city's contractor registry."
     return ""
 
 
-def _maybe_auto_issue_permit(conn, permit_id: int, actor_username: str) -> bool:
+def maybe_auto_issue_permit(conn, permit_id: int, actor_username: str) -> bool:
     row = conn.execute(
         "SELECT p.status, p.payment_status, p.permit_type_id, pt.pricing_mode, pt.auto_issue_on_payment, pt.workflow_template "
         "FROM permits p LEFT JOIN permit_types pt ON pt.id = p.permit_type_id "
@@ -240,7 +240,7 @@ def _maybe_auto_issue_permit(conn, permit_id: int, actor_username: str) -> bool:
         and pay_status == "paid"
         and cur_status in ("submitted", "under_review", "in_review", "approved")
     ):
-        blocker = _auto_issue_blocker(conn, _get_permit_or_404(conn, permit_id), type_template)
+        blocker = _auto_issue_blocker(conn, get_permit_or_404(conn, permit_id), type_template)
         if blocker:
             conn.execute(
                 "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
@@ -263,6 +263,6 @@ def _maybe_auto_issue_permit(conn, permit_id: int, actor_username: str) -> bool:
             "VALUES (%s, 'Auto-Issued on Payment', %s, 'Fixed-fee permit automatically issued upon payment confirmation.')",
             (permit_id, actor_username),
         )
-        _maybe_trigger_as_built_pending(conn, permit_id)
+        maybe_trigger_as_built_pending(conn, permit_id)
         return True
     return False

@@ -118,7 +118,7 @@ def _limit_text(blocks: Iterable[str]) -> list[str]:
     return kept
 
 
-def _text_blocks(data: bytes) -> list[str]:
+def text_blocks(data: bytes) -> list[str]:
     """Paragraphs of a plain-text attachment, separated by blank lines."""
     text = data.decode("utf-8", errors="replace")
     return _limit_text(b.strip() for b in text.split("\n\n") if b.strip())
@@ -146,7 +146,7 @@ def _collect_table_rows(rows: Iterable[Iterable]) -> tuple[list[list[str]], bool
     return kept, False
 
 
-def _render_docx_body_html(data: bytes, *, heading_tag: str = "h2") -> str:
+def render_docx_body_html(data: bytes, *, heading_tag: str = "h2") -> str:
     """Convert a .docx keeping headings, lists, tables with header rows and image alt text."""
     top = int(heading_tag[1]) if heading_tag in ("h2", "h3", "h4") else 2
     try:
@@ -158,12 +158,12 @@ def _render_docx_body_html(data: bytes, *, heading_tag: str = "h2") -> str:
         return "<p>[Unable to read DOCX contents. Ask the City Clerk for the original file.]</p>"
 
 
-def _esc(text: str) -> str:
+def escape_html(text: str) -> str:
     return html.escape(text, quote=True)
 
 
-def _esc_multiline(text: str) -> str:
-    return "<br/>".join(_esc(line) for line in text.splitlines())
+def esc_multiline(text: str) -> str:
+    return "<br/>".join(escape_html(line) for line in text.splitlines())
 
 
 def _format_time(val: str | None) -> str:
@@ -177,7 +177,7 @@ def _format_time(val: str | None) -> str:
     return s
 
 
-def _html_to_pdf_bytes(
+def html_to_pdf_bytes(
     body_html: str,
     title: str = "DocketHall Document",
     include_page_numbers: bool = True,
@@ -185,14 +185,14 @@ def _html_to_pdf_bytes(
     lang: str = "en-US",
 ) -> bytes:
     """Render semantic HTML to a Tagged PDF/UA-1 document using WeasyPrint."""
-    clean_title = _esc((title or "DocketHall Document").strip())
+    clean_title = escape_html((title or "DocketHall Document").strip())
     page_footer = (
         '@bottom-right { content: "Page " counter(page) " of " counter(pages); font-size: 9pt; color: #475569; }'
         if include_page_numbers else ""
     )
     watermark_html = '<div class="draft-watermark">DRAFT — UNAPPROVED MINUTES</div>' if watermark_draft else ""
     full_html = f"""<!DOCTYPE html>
-<html lang="{_esc(lang)}">
+<html lang="{escape_html(lang)}">
 <head>
   <meta charset="utf-8" />
   <title>{clean_title}</title>
@@ -274,46 +274,46 @@ def _logo_html(logo_bytes: bytes | None) -> str:
         return ""
 
 
-def _agenda_header_html(agenda: dict, prefs: dict, logo_bytes: bytes | None) -> str:
+def agenda_header_html(agenda: dict, prefs: dict, logo_bytes: bytes | None) -> str:
     parts = [_logo_html(logo_bytes)]
     header_parts = [p for p in [prefs.get("city_name"), agenda.get("body")] if p]
     if header_parts:
-        parts.append(f'<div class="kicker">{_esc(" — ".join(header_parts))}</div>')
-    parts.append(f'<h1>{_esc(agenda["title"])}</h1>')
+        parts.append(f'<div class="kicker">{escape_html(" — ".join(header_parts))}</div>')
+    parts.append(f'<h1>{escape_html(agenda["title"])}</h1>')
     meta_parts = []
     if agenda.get("meeting_date"):
-        meta_parts.append(f"<strong>Date:</strong> {_esc(agenda['meeting_date'])}")
+        meta_parts.append(f"<strong>Date:</strong> {escape_html(agenda['meeting_date'])}")
     mtime = _format_time(agenda.get("meeting_time") or prefs.get("meeting_time"))
     if mtime:
-        meta_parts.append(f"<strong>Time:</strong> {_esc(mtime)}")
+        meta_parts.append(f"<strong>Time:</strong> {escape_html(mtime)}")
     if prefs.get("meeting_location"):
-        meta_parts.append(f"<strong>Location:</strong> {_esc(prefs['meeting_location'])}")
+        meta_parts.append(f"<strong>Location:</strong> {escape_html(prefs['meeting_location'])}")
     if agenda.get("finalized_at"):
-        meta_parts.append(f"<strong>Finalized:</strong> {_esc(agenda.get('finalized_date') or agenda['finalized_at'][:10])}")
+        meta_parts.append(f"<strong>Finalized:</strong> {escape_html(agenda.get('finalized_date') or agenda['finalized_at'][:10])}")
     parts.append(f'<p class="meta">{" &nbsp;|&nbsp; ".join(meta_parts) if meta_parts else "Agenda Packet"}</p>')
     if prefs.get("other_notes"):
-        parts.append(f'<p class="notes">{_esc_multiline(prefs["other_notes"])}</p>')
+        parts.append(f'<p class="notes">{esc_multiline(prefs["other_notes"])}</p>')
     return "\n".join(p for p in parts if p)
 
 
-def _render_docx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
+def render_docx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
     parts = [
-        f'<h1>{item["position"]}.{doc["position"]} {_esc(doc["title"])}</h1>',
-        f'<p class="meta">Source file: {_esc(doc["filename"])}</p>',
-        _render_docx_body_html(data, heading_tag="h2"),
+        f'<h1>{item["position"]}.{doc["position"]} {escape_html(doc["title"])}</h1>',
+        f'<p class="meta">Source file: {escape_html(doc["filename"])}</p>',
+        render_docx_body_html(data, heading_tag="h2"),
     ]
-    return _html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
+    return html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
 
 
-def _render_text_pdf(item: dict, doc: dict, data: bytes) -> bytes:
-    blocks = _text_blocks(data)
-    parts = [f'<h1>{item["position"]}.{doc["position"]} {_esc(doc["title"])}</h1>']
+def render_text_pdf(item: dict, doc: dict, data: bytes) -> bytes:
+    blocks = text_blocks(data)
+    parts = [f'<h1>{item["position"]}.{doc["position"]} {escape_html(doc["title"])}</h1>']
     if not blocks:
         parts.append("<p>(Empty text attachment)</p>")
     else:
         for block in blocks:
-            parts.append(f"<p>{_esc_multiline(block)}</p>")
-    return _html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
+            parts.append(f"<p>{esc_multiline(block)}</p>")
+    return html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
 
 
 def _header_row_index(rows: list[list[str]]) -> int:
@@ -329,7 +329,7 @@ def _render_table_html(
     """Render every column that was read; wide tables are split, repeating the first column in each part."""
     trimmed = [r for r in rows if any(str(c or "").strip() for c in r)]
     if not trimmed:
-        return f"<p>{_esc(empty_msg)}</p>"
+        return f"<p>{escape_html(empty_msg)}</p>"
     if len(trimmed) > _MAX_TABLE_ROWS:
         trimmed = trimmed[:_MAX_TABLE_ROWS]
         truncated = True
@@ -337,7 +337,7 @@ def _render_table_html(
     max_cols = max(i + 1 for r in trimmed for i, c in enumerate(r) if c.strip())
     cells = [r[:max_cols] + [""] * max(0, max_cols - len(r)) for r in trimmed]
     start = _header_row_index(cells)
-    parts = [f"<p>{_esc(' '.join(c for c in r if c.strip()))}</p>" for r in cells[:start]]
+    parts = [f"<p>{escape_html(' '.join(c for c in r if c.strip()))}</p>" for r in cells[:start]]
     header, body = cells[start], cells[start + 1:]
 
     if max_cols <= _COLS_PER_TABLE:
@@ -350,8 +350,8 @@ def _render_table_html(
             f"<caption>Columns {columns[1] + 1} to {columns[-1] + 1} of {max_cols}</caption>"
             if len(groups) > 1 else ""
         )
-        thead = "".join(f'<th scope="col">{_esc(header[i])}</th>' for i in columns)
-        tbody = "".join("<tr>" + "".join(f"<td>{_esc(row[i])}</td>" for i in columns) + "</tr>" for row in body)
+        thead = "".join(f'<th scope="col">{escape_html(header[i])}</th>' for i in columns)
+        tbody = "".join("<tr>" + "".join(f"<td>{escape_html(row[i])}</td>" for i in columns) + "</tr>" for row in body)
         parts.append(
             f'<table class="att-table">{caption}<thead><tr>{thead}</tr></thead>'
             + (f"<tbody>{tbody}</tbody>" if tbody else "")
@@ -367,7 +367,7 @@ def _render_table_html(
     return "".join(parts)
 
 
-def _render_xlsx_body_html(data: bytes, *, heading_tag: str = "h2") -> str:
+def render_xlsx_body_html(data: bytes, *, heading_tag: str = "h2") -> str:
     tag = heading_tag if heading_tag in ("h2", "h3", "h4") else "h2"
     parts: list[str] = []
     try:
@@ -384,7 +384,7 @@ def _render_xlsx_body_html(data: bytes, *, heading_tag: str = "h2") -> str:
             sheet_names = list(wb.sheetnames)
             sheets_truncated = len(sheet_names) > _MAX_SPREADSHEET_SHEETS
             for sheet_name in sheet_names[:_MAX_SPREADSHEET_SHEETS]:
-                parts.append(f"<{tag}>{_esc(sheet_name)}</{tag}>")
+                parts.append(f"<{tag}>{escape_html(sheet_name)}</{tag}>")
                 ws = wb[sheet_name]
                 # Without these limits openpyxl fills in every missing row and column of a sparse sheet
                 rows, rows_truncated = _collect_table_rows(
@@ -402,16 +402,16 @@ def _render_xlsx_body_html(data: bytes, *, heading_tag: str = "h2") -> str:
     return "\n".join(parts)
 
 
-def _render_xlsx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
+def render_xlsx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
     parts = [
-        f'<h1>{item["position"]}.{doc["position"]} {_esc(doc["title"])}</h1>',
-        f'<p class="meta">Spreadsheet: {_esc(doc["filename"])}</p>',
-        _render_xlsx_body_html(data, heading_tag="h2"),
+        f'<h1>{item["position"]}.{doc["position"]} {escape_html(doc["title"])}</h1>',
+        f'<p class="meta">Spreadsheet: {escape_html(doc["filename"])}</p>',
+        render_xlsx_body_html(data, heading_tag="h2"),
     ]
-    return _html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
+    return html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
 
 
-def _render_csv_body_html(data: bytes) -> str:
+def render_csv_body_html(data: bytes) -> str:
     text = data.decode("utf-8", errors="replace")
     rows, rows_truncated = _collect_table_rows(csv.reader(io.StringIO(text)))
     wider = any(
@@ -421,16 +421,16 @@ def _render_csv_body_html(data: bytes) -> str:
     return _render_table_html(rows, "(Empty CSV)", truncated=rows_truncated, wider=wider)
 
 
-def _render_csv_pdf(item: dict, doc: dict, data: bytes) -> bytes:
+def render_csv_pdf(item: dict, doc: dict, data: bytes) -> bytes:
     parts = [
-        f'<h1>{item["position"]}.{doc["position"]} {_esc(doc["title"])}</h1>',
-        f'<p class="meta">CSV file: {_esc(doc["filename"])}</p>',
-        _render_csv_body_html(data),
+        f'<h1>{item["position"]}.{doc["position"]} {escape_html(doc["title"])}</h1>',
+        f'<p class="meta">CSV file: {escape_html(doc["filename"])}</p>',
+        render_csv_body_html(data),
     ]
-    return _html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
+    return html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
 
 
-def _render_pptx_body_html(data: bytes, *, heading_tag: str = "h2") -> str:
+def render_pptx_body_html(data: bytes, *, heading_tag: str = "h2") -> str:
     tag = heading_tag if heading_tag in ("h2", "h3", "h4") else "h2"
     parts: list[str] = []
     try:
@@ -455,34 +455,34 @@ def _render_pptx_body_html(data: bytes, *, heading_tag: str = "h2") -> str:
     return "\n".join(parts)
 
 
-def _render_pptx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
+def render_pptx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
     parts = [
-        f'<h1>{item["position"]}.{doc["position"]} {_esc(doc["title"])}</h1>',
-        f'<p class="meta">Presentation: {_esc(doc["filename"])}</p>',
-        _render_pptx_body_html(data, heading_tag="h2"),
+        f'<h1>{item["position"]}.{doc["position"]} {escape_html(doc["title"])}</h1>',
+        f'<p class="meta">Presentation: {escape_html(doc["filename"])}</p>',
+        render_pptx_body_html(data, heading_tag="h2"),
     ]
-    return _html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
+    return html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
 
 
-def _image_attachment_html(doc: dict, data: bytes, style: str = "max-width:100%;max-height:8in;") -> str:
+def image_attachment_html(doc: dict, data: bytes, style: str = "max-width:100%;max-height:8in;") -> str:
     """The attached picture with the staff-written description as its alt text."""
     b64 = _image_bytes_to_png_b64(data)
     description = (doc.get("alt_text") or "").strip()
     alt = description or f"{doc.get('title') or doc.get('filename') or 'Attached image'} (no description provided)"
-    out = f'<p><img src="data:image/png;base64,{b64}" alt="{_esc(alt)}" style="{style}" /></p>'
+    out = f'<p><img src="data:image/png;base64,{b64}" alt="{escape_html(alt)}" style="{style}" /></p>'
     if len(description) > _LONG_DESCRIPTION_CHARS:  # maps and flyers: sighted readers benefit too
-        out += f"<p><strong>Description:</strong> {_esc_multiline(description)}</p>"
+        out += f"<p><strong>Description:</strong> {esc_multiline(description)}</p>"
     return out
 
 
-def _render_image_pdf(item: dict, doc: dict, data: bytes) -> bytes:
+def render_image_pdf(item: dict, doc: dict, data: bytes) -> bytes:
     parts = [
-        f'<h1>{item["position"]}.{doc["position"]} {_esc(doc["title"])}</h1>',
-        f'<p class="meta">Image: {_esc(doc["filename"])}</p>',
+        f'<h1>{item["position"]}.{doc["position"]} {escape_html(doc["title"])}</h1>',
+        f'<p class="meta">Image: {escape_html(doc["filename"])}</p>',
     ]
     try:
-        parts.append(_image_attachment_html(doc, data, "max-width:6.8in;max-height:8.2in;"))
+        parts.append(image_attachment_html(doc, data, "max-width:6.8in;max-height:8.2in;"))
     except Exception:
         logger.warning("Unable to embed image attachment for agenda PDF", exc_info=True)
         parts.append("<p>[Unable to embed image attachment]</p>")
-    return _html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
+    return html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)

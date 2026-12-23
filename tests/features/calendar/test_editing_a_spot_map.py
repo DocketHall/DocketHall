@@ -18,6 +18,7 @@
 
 import pytest
 
+from app.payments import schema as payments_schema
 from tests.support.payments import ok, uid
 
 SPOTS = "/api/calendar/spots"
@@ -43,9 +44,8 @@ def _open_places(client, period, harbor):
 
 @pytest.fixture(autouse=True)
 def _card_payments(monkeypatch):
-    from app import payments
 
-    monkeypatch.setattr(payments, "_get_active_stripe_secrets", lambda: ("sk_test_1", "whsec_spots", "usd"))
+    monkeypatch.setattr(payments_schema, "get_active_stripe_secrets", lambda: ("sk_test_1", "whsec_spots", "usd"))
 
 
 def _hold(client, period, spot):

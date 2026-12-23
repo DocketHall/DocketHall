@@ -31,7 +31,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from psycopg import sql
 
-from ..agendas import _bucket, _remove_storage_objects, _storage
+from ..agendas import document_bucket, remove_storage_objects, document_storage
 from ..audit import record_audit
 from ..auth.sessions import current_user, require_permission
 from ..auth.roles import has_permission
@@ -50,15 +50,15 @@ from .helpers import (
     MESSAGE_ACTIVITY_NOTE,
     NoticeOfViolationIn,
     _SELECT_COLS,
-    _fetch_activity,
-    _fetch_docs,
-    _fetch_messages,
-    _hash_upload_token,
-    _load_staff_case,
-    _serialize_private,
-    _serialize_public,
+    fetch_activity,
+    fetch_docs,
+    fetch_messages,
+    hash_upload_token,
+    load_staff_case,
+    serialize_private,
+    serialize_public,
 )
-from .schema import MAX_COMPLAINT_DOC_BYTES, VALID_DOC_CATEGORIES, _SAFE_FILENAME_RE, _load_complaint_settings
+from .schema import MAX_COMPLAINT_DOC_BYTES, VALID_DOC_CATEGORIES, _SAFE_FILENAME_RE, load_complaint_settings
 from ..registry import is_public_card_enabled
 from .. import mail, storage
 
@@ -99,7 +99,7 @@ def issue_notice_of_violation(
             raise HTTPException(status_code=400, detail="The violation cannot be in the future")
         if dl < today:
             raise HTTPException(status_code=400, detail="Compliance deadline cannot be in the past")
-        settings = _load_complaint_settings(conn)
+        settings = load_complaint_settings(conn)
         max_days = settings["max_compliance_days"]
         if max_days > 0 and dl > today + timedelta(days=max_days):
             raise HTTPException(
@@ -146,7 +146,7 @@ def issue_notice_of_violation(
                 f"Issued Notice of Violation by {official} (deadline {deadline_str})",
                 conn=conn,
             )
-            res = _load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"), row=row)
+            res = load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"), row=row)
             send_notification_email(
                 "complaints_escalated",
                 f"[DocketHall] Notice of Violation Issued: {res['complaint_number']}",
@@ -187,7 +187,7 @@ def _preflight_complaint_upload(
     has_valid_token = bool(
         stored_token_hash
         and provided_token
-        and hmac.compare_digest(_hash_upload_token(provided_token), stored_token_hash)
+        and hmac.compare_digest(hash_upload_token(provided_token), stored_token_hash)
     )
     is_recent_public = bool(exists[1] is None and exists[2] and has_valid_token)
     if not (is_staff or is_owner or is_recent_public):
@@ -246,8 +246,8 @@ async def upload_complaint_document(  # noqa: C901
         object_key = tenant_object_key(f"complaints/{complaint_id}/{secrets.token_hex(8)}_{safe_name}")
 
         with staged_object(  # noqa: SIM117
-            _storage(),
-            _bucket(),
+            document_storage(),
+            document_bucket(),
             object_key,
             io.BytesIO(raw),
             length=len(raw),
@@ -313,15 +313,15 @@ async def upload_complaint_document(  # noqa: C901
                         conn=conn,
                     )
                     if is_staff:
-                        return _load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"))
+                        return load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"))
                     row = conn.execute(
                         sql.SQL("SELECT {} FROM complaints WHERE id = %s").format(sql.SQL(_SELECT_COLS)),
                         (complaint_id,),
                     ).fetchone()
                     can_view_private = bool(user and has_permission(user, "complaints.view_private"))
                     sees_private = can_view_private or is_owner
-                    docs = _fetch_docs(conn, complaint_id, include_confidential=sees_private, include_pending=sees_private)
-                    act = _fetch_activity(
+                    docs = fetch_docs(conn, complaint_id, include_confidential=sees_private, include_pending=sees_private)
+                    act = fetch_activity(
                         conn,
                         complaint_id,
                         include_internal=False,
@@ -330,14 +330,14 @@ async def upload_complaint_document(  # noqa: C901
                     )
 
         if is_owner:
-            return _serialize_private(
+            return serialize_private(
                 row,
                 docs=docs,
                 activity=act,
                 include_internal=False,
                 include_complainant_private=True,
             )
-        return _serialize_public(row, docs=docs, activity=act)
+        return serialize_public(row, docs=docs, activity=act)
 
     return await run_in_threadpool(_store, raw)
 
@@ -376,7 +376,7 @@ def download_complaint_document(doc_id: int, request: Request, complaint_number:
         if not (can_view_private or is_owner):
             raise HTTPException(status_code=403, detail="Confidential document requires complaints.view_private")
 
-    obj = storage.get_object_or_404(_bucket(), object_key, detail="Document file not found in storage")
+    obj = storage.get_object_or_404(document_bucket(), object_key, detail="Document file not found in storage")
     try:
         data = obj.read(MAX_COMPLAINT_DOC_BYTES + 1)
     finally:
@@ -434,7 +434,7 @@ def update_complaint_document(
                 f"Marked '{doc[1]}' {'confidential' if body.is_confidential else 'public'}",
                 conn=conn,
             )
-        return _load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"))
+        return load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"))
 
 
 @router.delete("/{complaint_id}/documents/{doc_id}")
@@ -455,8 +455,8 @@ def delete_complaint_document(
             f"Deleted document '{doc[1]}'",
             conn=conn,
         )
-        case = _load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"))
-    _remove_storage_objects([doc[2]])
+        case = load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"))
+    remove_storage_objects([doc[2]])
     return case
 
 
@@ -527,13 +527,13 @@ def post_complaint_message(  # noqa: C901
             )
             can_priv = can_view_private or row[5] == user["id"]
             if is_mgr:
-                case = _load_staff_case(conn, complaint_id, can_priv, row=row)
+                case = load_staff_case(conn, complaint_id, can_priv, row=row)
             else:
-                case = _serialize_private(
+                case = serialize_private(
                     row,
-                    docs=_fetch_docs(conn, complaint_id, include_confidential=can_priv, include_pending=can_priv),
-                    activity=_fetch_activity(conn, complaint_id, include_internal=False),
-                    messages=_fetch_messages(conn, complaint_id, include_internal=False),
+                    docs=fetch_docs(conn, complaint_id, include_confidential=can_priv, include_pending=can_priv),
+                    activity=fetch_activity(conn, complaint_id, include_internal=False),
+                    messages=fetch_messages(conn, complaint_id, include_internal=False),
                     include_internal=False,
                     include_complainant_private=can_priv,
                 )
@@ -579,8 +579,8 @@ def delete_complaint(complaint_id: int, user: dict = Depends(require_permission(
         row = conn.execute("DELETE FROM complaints WHERE id = %s RETURNING id, complaint_number", (complaint_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Complaint not found")
-    mc = _storage()
-    bkt = _bucket()
+    mc = document_storage()
+    bkt = document_bucket()
     for k in keys:
         try:
             mc.remove_object(bkt, k)

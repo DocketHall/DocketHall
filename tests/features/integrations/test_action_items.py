@@ -256,8 +256,8 @@ def test_all_public_submissions_gavel_and_channel_routing(admin_client, anon_cli
 
     # Verify email recipient resolution respects email_enabled flag
     with pool.connection() as conn:
-        assert mail._resolve_event_recipients(conn, "complaints_work_order") == []
-        assert mail._resolve_event_recipients(conn, "complaints_submitted") == ["staff_notif2@example.com"]
+        assert mail.resolve_event_recipients(conn, "complaints_work_order") == []
+        assert mail.resolve_event_recipients(conn, "complaints_submitted") == ["staff_notif2@example.com"]
 
     # Admin (not staff2_id) should no longer see 311 / Work Order or New Complaint
     adm_badges = {it["badge"] for it in admin_client.get("/api/notifications/pending").json()["items"]}

@@ -58,7 +58,7 @@ class OffsiteTests(unittest.TestCase):
             patch("socket.getaddrinfo", side_effect=OSError("dns failed")),
         ):
             with self.assertRaises(ValueError):
-                offsite_mod._resolve_s3_endpoint_target("https://unresolvable.internal:9000")
+                offsite_mod.resolve_s3_endpoint_target("https://unresolvable.internal:9000")
 
     def test_offsite_s3_endpoint_requires_https_by_default(self) -> None:
         import socket
@@ -94,8 +94,8 @@ class OffsiteTests(unittest.TestCase):
     def test_offsite_local_s3_forces_platform_bucket_and_rejects_blank_s3_compatible_endpoint(self):
         fake_storage = MagicMock()
         with (
-            patch.object(offsite, "_storage", return_value=fake_storage),
-            patch.object(offsite, "_bucket", return_value="platform-bucket"),
+            patch.object(offsite, "document_storage", return_value=fake_storage),
+            patch.object(offsite, "document_bucket", return_value="platform-bucket"),
             patch.object(offsite, "get_current_tenant_slug", return_value="oakdale"),
         ):
             client, bucket, prefix = offsite._get_offsite_s3_client(

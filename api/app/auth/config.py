@@ -44,5 +44,5 @@ def require_not_demo_mode(action: str = "This action") -> None:
         raise HTTPException(status_code=403, detail=f"{action} is disabled in the public demo.")
 
 
-def _token_hash(token: str) -> str:
+def session_token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()

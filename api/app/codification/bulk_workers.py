@@ -23,7 +23,7 @@ from fastapi.concurrency import run_in_threadpool
 from psycopg import sql
 from pydantic import BaseModel, Field
 
-from ..agendas import _bucket, _remove_storage_objects, _storage
+from ..agendas import document_bucket, remove_storage_objects, document_storage
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_permission
@@ -41,8 +41,8 @@ router = APIRouter()
 logger = logging.getLogger(__name__)
 
 
-from .url_discovery import _fetch_public_pdf_bytes
-from .bulk_import import _upsert_section_tree
+from .url_discovery import fetch_public_pdf_bytes
+from .bulk_import import upsert_section_tree
 from . import routes
 
 def _reextract_single_section(
@@ -56,7 +56,7 @@ def _reextract_single_section(
     sec_id, chap_id, sec_num, cur_art, cur_body, cur_ord, cur_eff, src_url, obj_key = row_tuple[:9]
     src = (src_url or "").strip()
     if obj_key:
-        obj = _storage().get_object(_bucket(), obj_key)
+        obj = document_storage().get_object(document_bucket(), obj_key)
         try:
             raw_bytes = obj.read(MAX_CODE_PDF_BYTES + 1)
         finally:
@@ -67,7 +67,7 @@ def _reextract_single_section(
         fname = obj_key.rsplit("/", 1)[-1]
     elif src.startswith(("http://", "https://")):
         require_not_demo_mode("External PDF fetching")
-        raw_bytes = _fetch_public_pdf_bytes(src)
+        raw_bytes = fetch_public_pdf_bytes(src)
         fname = src.rsplit("/", 1)[-1]
     else:
         return (False, False)
@@ -121,7 +121,7 @@ def _reextract_single_section(
             ),
         )
         if next_kids:
-            _upsert_section_tree(conn, chap_id, next_kids, sec_id, True, user, tree_stats, {}, "")
+            upsert_section_tree(conn, chap_id, next_kids, sec_id, True, user, tree_stats, {}, "")
     return (True, used_ocr)
 
 
@@ -159,7 +159,7 @@ def _split_or_reformat_row(
                     "VALUES (%s, %s, %s, %s, %s, %s, %s)",
                     (sec_id, next_ord, next_eff, f"Split monolith into {len(split_kids)} child sections ({scheme})", cur_body, preamble, user["username"]),
                 )
-                _upsert_section_tree(conn, chap_id, split_kids, sec_id, True, user, tree_stats, {}, "")
+                upsert_section_tree(conn, chap_id, split_kids, sec_id, True, user, tree_stats, {}, "")
             return "split"
     if allow_reformat:
         meta = extract_ordinance_metadata(cleaned, src_url)
@@ -354,7 +354,7 @@ def _bulk_section_action_worker(body: BulkSectionActionIn, user: dict) -> dict: 
             deleted_section_ids = [r[0] for r in del_rows]
             obj_keys_to_remove = [r[1] for r in del_rows if r[1]]
             if deleted_section_ids:
-                obj_keys_to_remove.extend(routes._collect_section_image_keys(deleted_section_ids))
+                obj_keys_to_remove.extend(routes.collect_section_image_keys(deleted_section_ids))
             # Deleting selected top/chosen IDs cascades to their descendants
             res = conn.execute("DELETE FROM code_sections WHERE id = ANY(%s)", (raw_ids,))
             deleted_count = res.rowcount or 0
@@ -430,7 +430,7 @@ def _bulk_section_action_worker(body: BulkSectionActionIn, user: dict) -> dict: 
 
     if action == "delete":
         if obj_keys_to_remove:
-            _remove_storage_objects(obj_keys_to_remove)
+            remove_storage_objects(obj_keys_to_remove)
         return {"action": action, "affected": deleted_count, "skipped": 0, "children_created": 0, "children_updated": 0, "ocr_used_count": 0, "failed": []}
 
     if action == "reextract":

@@ -153,7 +153,7 @@ def bootstrap() -> None:
         conn.execute(SCHEMA)
 
 
-def _d(val) -> Decimal:
+def to_decimal(val) -> Decimal:
     try:
         d = Decimal(str(val or 0))
         return d if d.is_finite() else Decimal("0")
@@ -161,11 +161,11 @@ def _d(val) -> Decimal:
         return Decimal("0")
 
 
-def _require_utilities_staff(user: dict = Depends(require_permission("utilities.manage", "settings.manage"))) -> dict:
+def require_utilities_staff(user: dict = Depends(require_permission("utilities.manage", "settings.manage"))) -> dict:
     return user
 
 
-def _row_to_settings(r) -> dict:
+def row_to_settings(r) -> dict:
     return {
         "utility_name": r[0] or "",
         "utility_address_line1": r[1] or "",
@@ -198,7 +198,7 @@ def _row_to_settings(r) -> dict:
     }
 
 
-def _row_to_account(r) -> dict:
+def row_to_account(r) -> dict:
     return {
         "id": r[0],
         "account_number": r[1],

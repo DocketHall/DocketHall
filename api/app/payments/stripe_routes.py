@@ -43,21 +43,14 @@ from ..tenancy import get_current_tenant_slug, is_multi_tenant, resolve_active_t
 
 
 from ..money import parse_fee_cents
-from .schema import _get_external_payment_url, _load_stripe_row
+from . import schema as payments_schema
+from .schema import get_external_payment_url, load_stripe_row
 from ..city_calendar.spots import confirm_order, send_confirmation
 from ..utility_balances import lock_utility_accounts, sync_utility_account_balance
 from .. import mail, webhooks
 from .bills import bill_ledger_route
+from ..permits.fees import compute_permit_ledger_cents
 
-
-def _get_active_stripe_secrets():
-    from .. import payments as _payments_pkg
-    return _payments_pkg._get_active_stripe_secrets()
-
-
-def _stripe_request(*args, **kwargs):
-    from .. import payments as _payments_pkg
-    return _payments_pkg._stripe_request(*args, **kwargs)
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -85,7 +78,7 @@ class VerifySessionIn(BaseModel):
 @router.get("/admin/stripe")
 def get_stripe_config(_: dict = Depends(require_admin)):
     with pool.connection() as conn:
-        return _load_stripe_row(conn)
+        return load_stripe_row(conn)
 
 
 @router.put("/admin/stripe")
@@ -130,7 +123,7 @@ def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_adm
             cur_val_at = None
             new_status = ""
         elif body.validate_key:
-            acct = _stripe_request("GET", "/v1/account", new_sk)
+            acct = payments_schema.stripe_request("GET", "/v1/account", new_sk)
             validated_now = True
             mode = "Live" if new_sk.startswith("sk_live_") else "Test"
             acct_name = (acct.get("settings") or {}).get("dashboard", {}).get("display_name") or acct.get("id") or "Stripe"
@@ -174,14 +167,14 @@ def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_adm
                 (new_enabled, enc_sk, new_pk, Jsonb(new_cfg), cur_val_at, new_status, admin["username"]),
             )
         record_audit(admin["username"], "integrations.stripe_update", "integration", "stripe", f"Updated Stripe configuration (enabled={new_enabled})", conn=conn)
-        return _load_stripe_row(conn)
+        return load_stripe_row(conn)
 
 
 @router.get("/config")
 def get_public_payment_config():
-    secrets = _get_active_stripe_secrets()
+    secrets = payments_schema.get_active_stripe_secrets()
     with pool.connection() as conn:
-        ext_url = _get_external_payment_url(conn)
+        ext_url = get_external_payment_url(conn)
     if not secrets:
         return {"enabled": False, "currency": "usd", "external_payment_url": ext_url}
     return {"enabled": True, "currency": secrets[2], "external_payment_url": ext_url}
@@ -193,7 +186,6 @@ def _compute_permit_balance_cents(conn, permit_id: int, fallback_fee_amount: str
         "SELECT entry_type, amount_cents, status FROM permit_fee_entries WHERE permit_id = %s",
         (permit_id,),
     ).fetchall()
-    from ..permits.fees import compute_permit_ledger_cents
 
     summary = compute_permit_ledger_cents(rows)
     if summary["fees_assessed_cents"] > 0:
@@ -299,8 +291,9 @@ def _record_full_permit_payment(
         "VALUES (%s, 'Payment Received', 'stripe', %s)",
         (item_id, f"Paid online via Stripe ({session_id})"),
     )
-    from ..permits.status_changes import _maybe_auto_issue_permit
-    _maybe_auto_issue_permit(conn, item_id, "stripe")
+    # Imported here: at the top it loops through a package __init__.
+    from ..permits.status_changes import maybe_auto_issue_permit
+    maybe_auto_issue_permit(conn, item_id, "stripe")
     return True
 
 
@@ -861,7 +854,7 @@ def create_checkout_session(
 ):
     require_not_demo_mode("Online payments")
     user = current_user(request)
-    secrets = _get_active_stripe_secrets()
+    secrets = payments_schema.get_active_stripe_secrets()
     if not secrets:
         raise HTTPException(status_code=400, detail="Online payments are not currently enabled")
     secret_key, _, currency = secrets
@@ -877,7 +870,7 @@ def create_checkout_session(
         build = _CHECKOUT_CHARGES.get(body.item_type, _reservation_charge)
         charge = build(conn, body, user, base)
 
-    session = _stripe_request(
+    session = payments_schema.stripe_request(
         "POST",
         "/v1/checkout/sessions",
         secret_key,
@@ -901,14 +894,14 @@ def create_checkout_session(
 @router.post("/verify-session")
 def verify_checkout_session(body: VerifySessionIn):
     require_not_demo_mode("Verifying online payments")
-    secrets = _get_active_stripe_secrets()
+    secrets = payments_schema.get_active_stripe_secrets()
     if not secrets:
         raise HTTPException(status_code=400, detail="Online payments are not enabled")
     secret_key, _, expected_currency = secrets
     sid = body.session_id.strip()
     if not sid or not re.fullmatch(r"cs_(test|live)_[A-Za-z0-9_]+", sid):
         raise HTTPException(status_code=400, detail="Invalid Stripe session_id")
-    session = _stripe_request("GET", f"/v1/checkout/sessions/{urllib.parse.quote(sid, safe='')}", secret_key)
+    session = payments_schema.stripe_request("GET", f"/v1/checkout/sessions/{urllib.parse.quote(sid, safe='')}", secret_key)
     paid = session.get("payment_status") == "paid"
     meta = session.get("metadata") or {}
     current_tenant = get_current_tenant_slug() or "default"
@@ -983,7 +976,7 @@ async def stripe_webhook(request: Request):  # noqa: C901
             schema = "public"
 
         with tenant_context(t_slug, schema):
-            secrets = _get_active_stripe_secrets()
+            secrets = payments_schema.get_active_stripe_secrets()
             if not secrets:
                 raise HTTPException(status_code=400, detail="Invalid Stripe webhook request")
             _, wh_secret, expected_currency = secrets

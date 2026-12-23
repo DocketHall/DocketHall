@@ -24,17 +24,17 @@ from fastapi import HTTPException
 from .. import tenancy
 from ..db import raw_connection
 from ..env import constant_time_equal, is_managed_hosting, read_env_or_file, settings as env_settings
-from .config import SESSION_MAX_LIFETIME, SESSION_TTL, _token_hash
+from .config import SESSION_MAX_LIFETIME, SESSION_TTL, session_token_hash
 from .passwords import _DUMMY_HASH, verify_password
 from .two_factor import verify_totp_step
 
-def _platform_support_creds() -> tuple[str, str]:
+def platform_support_creds() -> tuple[str, str]:
     user = read_env_or_file("PLATFORM_SUPPORT_USERNAME")
     pw = read_env_or_file("PLATFORM_SUPPORT_PASSWORD")
     return user, pw
 
 
-def _verify_platform_totp(code: str) -> str:
+def verify_platform_totp(code: str) -> str:
     """Check the support account's second factor: "" when accepted or not configured, else the problem."""
     secret = read_env_or_file("PLATFORM_SUPPORT_TOTP_SECRET")
     if not secret:
@@ -49,19 +49,19 @@ def _verify_platform_totp(code: str) -> str:
         fresh = rconn.execute(
             "INSERT INTO public.revoked_platform_tokens (token_hash, expires_at) "
             "VALUES (%s, now() + interval '10 minutes') ON CONFLICT (token_hash) DO NOTHING RETURNING token_hash",
-            (_token_hash(f"platform-totp:{step}"),),
+            (session_token_hash(f"platform-totp:{step}"),),
         ).fetchone()
     return "" if fresh else "Invalid TOTP verification code"
 
 
-def _check_platform_password(password: str) -> bool:
-    _, support_pw = _platform_support_creds()
+def check_platform_password(password: str) -> bool:
+    _, support_pw = platform_support_creds()
     # Spend the same time as a normal sign-in, so timing does not reveal the support username.
     verify_password(password, _DUMMY_HASH)
     return bool(support_pw) and constant_time_equal(password, support_pw)
 
 
-def _raise_platform_totp(problem: str) -> None:
+def raise_platform_totp(problem: str) -> None:
     required = problem.endswith("required")
     raise HTTPException(status_code=401, detail=problem, headers={"X-TOTP-Required": "true"} if required else None)
 
@@ -71,9 +71,9 @@ _FALLBACK_SIGNING_WARNED = False
 _logger = logging.getLogger(__name__)
 
 
-def _platform_signing_key() -> bytes:
+def platform_signing_key() -> bytes:
     global _FALLBACK_SIGNING_WARNED
-    _, pw = _platform_support_creds()
+    _, pw = platform_support_creds()
     secret = read_env_or_file("SESSION_SECRET") or read_env_or_file("PLATFORM_ADMIN_TOKEN") or ""
     if is_managed_hosting() and env_settings.civicdesk_test_pg.strip() != "1" and len(secret) < 16:
         raise RuntimeError("SESSION_SECRET must be set to at least 16 characters when MANAGED_HOSTING=true")
@@ -102,7 +102,7 @@ def _platform_signing_key() -> bytes:
     return hashlib.sha256(f"dockethall-platform-support:{secret}:{pw}".encode()).digest()
 
 
-def _issue_platform_token(tenant_slug: str | None = None, auth_time: int | None = None) -> str:
+def issue_platform_token(tenant_slug: str | None = None, auth_time: int | None = None) -> str:
     """Sign a platform-support token. `auth_time` is when the password was last confirmed."""
     slug = (tenant_slug or tenancy.get_current_tenant_slug() or "default").strip().lower()
     now = int(_time.time())
@@ -110,26 +110,26 @@ def _issue_platform_token(tenant_slug: str | None = None, auth_time: int | None 
     exp = min(now + int(SESSION_TTL.total_seconds()), started + int(SESSION_MAX_LIFETIME.total_seconds()))
     nonce = secrets.token_urlsafe(16)
     payload = f"ps.{slug}.{exp}.{started}.{nonce}"
-    sig = hmac.new(_platform_signing_key(), payload.encode("utf-8"), hashlib.sha256).hexdigest()
+    sig = hmac.new(platform_signing_key(), payload.encode("utf-8"), hashlib.sha256).hexdigest()
     return f"{payload}.{sig}"
 
 
-def _platform_token_auth_time(token: str) -> int:
+def platform_token_auth_time(token: str) -> int:
     """When the password behind this (already verified) platform token was last confirmed."""
     return int(token.split(".")[3])
 
 
-def _revoke_platform_token(token: str) -> None:
+def revoke_platform_token(token: str) -> None:
     with raw_connection() as rconn:
         rconn.execute(
             "INSERT INTO public.revoked_platform_tokens (token_hash, expires_at) "
             "VALUES (%s, now() + %s) ON CONFLICT (token_hash) DO NOTHING",
-            (_token_hash(token), SESSION_TTL),
+            (session_token_hash(token), SESSION_TTL),
         )
 
 
-def _verify_platform_token(token: str, expected_tenant_slug: str | None = None) -> bool:
-    user, pw = _platform_support_creds()
+def verify_platform_token(token: str, expected_tenant_slug: str | None = None) -> bool:
+    user, pw = platform_support_creds()
     if not user or not pw:
         return False
     parts = token.split(".")
@@ -146,14 +146,14 @@ def _verify_platform_token(token: str, expected_tenant_slug: str | None = None) 
     if exp <= int(_time.time()):
         return False
     payload = ".".join(parts[:5])
-    expected = hmac.new(_platform_signing_key(), payload.encode("utf-8"), hashlib.sha256).hexdigest()
+    expected = hmac.new(platform_signing_key(), payload.encode("utf-8"), hashlib.sha256).hexdigest()
     if not constant_time_equal(parts[5], expected):
         return False
     try:
         with raw_connection() as conn:
             revoked = conn.execute(
                 "SELECT 1 FROM public.revoked_platform_tokens WHERE token_hash = %s",
-                (_token_hash(token),),
+                (session_token_hash(token),),
             ).fetchone()
             if revoked:
                 return False
@@ -173,5 +173,5 @@ CREATE TABLE IF NOT EXISTS public.revoked_platform_tokens (
 
 def is_reserved_platform_username(username: str) -> bool:
     """Return True when username matches the configured platform-support account."""
-    support_user, _ = _platform_support_creds()
+    support_user, _ = platform_support_creds()
     return bool(support_user and username.strip().lower() == support_user.lower())

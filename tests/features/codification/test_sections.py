@@ -27,7 +27,7 @@ from unittest.mock import MagicMock, patch
 
 import pymupdf
 import pytest
-from app import webhooks
+from app import webhook_delivery
 from app.codification import bulk_import, bulk_workers, routes, url_discovery
 from app.codification import routes as codif_routes
 from app.db import pool
@@ -96,7 +96,7 @@ def db_chapter_sections(chapter):
     return {r[0]: {"body": r[1], "object_key": r[2], "id": r[3]} for r in rows}
 
 def stored_bytes(key):
-    obj = bulk_import._storage().get_object(bulk_import._bucket(), key)
+    obj = bulk_import.document_storage().get_object(bulk_import.document_bucket(), key)
     try:
         return obj.read()
     finally:
@@ -501,7 +501,7 @@ def test_linked_pdf_sync_pages_through_every_section(admin_client, chapter):
 def test_discovered_links_fit_the_import_limits(monkeypatch):
     long_url = "https://example.com/" + "a" * 2100 + ".pdf"
     page = f'<a href="https://example.com/a.pdf">{"Long label " * 60}</a><a href="{long_url}">Too long</a>'
-    monkeypatch.setattr(url_discovery, "_is_safe_public_http_url", lambda url: True)
+    monkeypatch.setattr(url_discovery, "is_safe_public_http_url", lambda url: True)
     monkeypatch.setattr(url_discovery, "_fetch_public_html", lambda url: (url, page))
     out = url_discovery._discover_urls_worker(url_discovery.DiscoverUrlsIn(page_url="https://example.com/"))
     assert [it["url"] for it in out["items"]] == ["https://example.com/a.pdf"]
@@ -567,7 +567,7 @@ def test_codification_demo_guard_and_webhook_error_sanitization(admin_client, mo
     from app import external_search
 
     monkeypatch.setattr(external_search, "ssrf_safe_urlopen", _fail_urlopen)
-    delivery = webhooks._send_single_delivery(wid, "https://example.com/hook", "whsec_test", "webhook.test", {"ok": True})
+    delivery = webhook_delivery.send_delivery(wid, "https://example.com/hook", "whsec_test", "webhook.test", {"ok": True})
     assert delivery["success"] is False
     assert "internal-dns.corp.local" not in delivery["error_message"]
     assert "Delivery failed" in delivery["error_message"]
@@ -634,30 +634,30 @@ class SectionsTests(unittest.TestCase):
         conn = _FakeConn_2([])
         stats = {"sections_created": 0, "sections_updated": 0, "sections_skipped": 0, "children_created": 0, "children_updated": 0, "warnings": []}
         with self.assertRaises(HTTPException) as ctx_depth:
-            bulk_import._upsert_section_tree(
+            bulk_import.upsert_section_tree(
                 conn, 1, [{"section_number": "1.01"}], None, True, {"username": "admin"}, stats, {}, "ch1",
                 depth=bulk_import._MAX_TREE_DEPTH + 1,
             )
         self.assertEqual(ctx_depth.exception.status_code, 400)
 
         with self.assertRaises(HTTPException) as ctx_nodes:
-            bulk_import._upsert_section_tree(
+            bulk_import.upsert_section_tree(
                 conn, 1, [{"section_number": "1.01"}], None, True, {"username": "admin"}, stats, {}, "ch1",
                 node_counter=[bulk_import._MAX_TREE_NODES],
             )
         self.assertEqual(ctx_nodes.exception.status_code, 400)
 
-        # Overwriting an existing section calls _validate_parent_ref
+        # Overwriting an existing section calls validate_parent_ref
         conn_ovr = _FakeConn_2([
             [(0,)],
             [(10, None, "section", "Old Title", "", "", "", "", "", "")],
         ])
         with (
-            patch("app.codification.routes._validate_parent_ref") as val_mock,
+            patch("app.codification.routes.validate_parent_ref") as val_mock,
             self.assertRaises(HTTPException) as ctx_cyc,
         ):
             val_mock.side_effect = HTTPException(status_code=400, detail="cycle")
-            bulk_import._upsert_section_tree(
+            bulk_import.upsert_section_tree(
                 conn_ovr, 1, [{"section_number": "1.01", "title": "New"}], 99, True, {"username": "admin"}, stats, {}, "ch1"
             )
         self.assertEqual(ctx_cyc.exception.status_code, 400)

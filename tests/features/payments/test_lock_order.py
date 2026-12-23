@@ -19,6 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
+from app.payments import schema as payments_schema
 from tests.support.payments import deliver, event, make_bill, ok, sql, uid
 from tests.support.waiting import blocked_sessions, wait_until
 
@@ -27,9 +28,8 @@ BILLS = "/api/payments/bills"
 
 @pytest.fixture(autouse=True)
 def stripe_on(monkeypatch):
-    from app import payments
 
-    monkeypatch.setattr(payments, "_get_active_stripe_secrets", lambda: ("sk_test_1", "whsec_test", "usd"))
+    monkeypatch.setattr(payments_schema, "get_active_stripe_secrets", lambda: ("sk_test_1", "whsec_test", "usd"))
 
 
 def pay(admin, bill):

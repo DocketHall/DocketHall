@@ -109,24 +109,24 @@ class ToolRulesTests(unittest.TestCase):
     def test_secondary_ai_tool_access_blocks_cross_module_escalation(self):
         from unittest import mock
 
-        from app.ai_assistant.tool_helpers import _check_tool_access
+        from app.ai_assistant.tool_helpers import check_tool_access
 
         permit_only_user = {"id": 2, "username": "permit_clerk", "role": "non_admin_staff", "permissions": ["permits.manage"]}
         agenda_only_user = {"id": 3, "username": "agenda_clerk", "role": "non_admin_staff", "permissions": ["agendas.manage"]}
         both_user = {"id": 4, "username": "clerk", "role": "non_admin_staff", "permissions": ["permits.manage", "agendas.manage", "records.manage"]}
 
         with mock.patch("app.ai_assistant.tool_helpers.is_module_enabled", return_value=True):
-            self.assertIsNotNone(_check_tool_access("push_permit_to_agenda", permit_only_user))
-            self.assertIsNotNone(_check_tool_access("archive_item_to_records", agenda_only_user))
-            self.assertIsNone(_check_tool_access("push_permit_to_agenda", both_user))
-            self.assertIsNone(_check_tool_access("archive_item_to_records", both_user))
+            self.assertIsNotNone(check_tool_access("push_permit_to_agenda", permit_only_user))
+            self.assertIsNotNone(check_tool_access("archive_item_to_records", agenda_only_user))
+            self.assertIsNone(check_tool_access("push_permit_to_agenda", both_user))
+            self.assertIsNone(check_tool_access("archive_item_to_records", both_user))
 
         # Disabled secondary module must also deny even if user has permissions
         with mock.patch(
             "app.ai_assistant.tool_helpers.is_module_enabled",
             side_effect=lambda mod: mod != "records",
         ):
-            self.assertIsNotNone(_check_tool_access("archive_item_to_records", both_user))
+            self.assertIsNotNone(check_tool_access("archive_item_to_records", both_user))
 
     def test_ai_add_permit_fee_rejects_invalid_inputs(self):
         from app.ai_assistant.rest_actions import run_rest_action
@@ -647,11 +647,11 @@ class ToolRulesTests(unittest.TestCase):
         with (
             patch("app.auth.config.is_demo_mode", return_value=False),
             patch("app.db.pool", fake_pool),
-            patch("app.ai_assistant.agenda_tools._check_agenda_mutable", return_value=None),
-            patch("app.agendas.helpers._renumber_items"),
-            patch("app.agendas.helpers._touch_agenda"),
+            patch("app.ai_assistant.agenda_tools.check_agenda_mutable", return_value=None),
+            patch("app.agendas.helpers.renumber_items"),
+            patch("app.agendas.helpers.touch_agenda"),
             patch("app.audit.record_audit"),
-            patch("app.agendas.schema._remove_storage_objects", side_effect=removed.extend),
+            patch("app.agendas.schema.remove_storage_objects", side_effect=removed.extend),
         ):
             res, _ = agenda_tools.delete_agenda_item_tool({"agenda_id": 1, "item_id": 2}, user)
 

@@ -68,7 +68,7 @@ class StorageTests(unittest.TestCase):
                     client._resolve("records", bad_key)
 
     def test_bounded_storage_object_reader(self):
-        from app.ai_assistant.tool_helpers import _read_storage_object_limited
+        from app.ai_assistant.tool_helpers import read_storage_object_limited
 
         class _FakeObj:
             def __init__(self, payload: bytes):
@@ -77,10 +77,10 @@ class StorageTests(unittest.TestCase):
             def read(self, amt: int = -1) -> bytes:
                 return self._buf.read(amt)
 
-        self.assertEqual(_read_storage_object_limited(_FakeObj(b"hello"), max_bytes=16), b"hello")
-        self.assertEqual(_read_storage_object_limited(_FakeObj(b"x" * 16), max_bytes=16), b"x" * 16)
+        self.assertEqual(read_storage_object_limited(_FakeObj(b"hello"), max_bytes=16), b"hello")
+        self.assertEqual(read_storage_object_limited(_FakeObj(b"x" * 16), max_bytes=16), b"x" * 16)
         with self.assertRaises(ValueError):
-            _read_storage_object_limited(_FakeObj(b"x" * 17), max_bytes=16)
+            read_storage_object_limited(_FakeObj(b"x" * 17), max_bytes=16)
 
     def test_local_storage_put_object_enforces_length_and_atomic_cleanup(self):
         with tempfile.TemporaryDirectory() as tmpdir:

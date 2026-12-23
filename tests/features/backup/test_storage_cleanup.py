@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import io
 
-from app.agendas import _bucket, _storage
+from app.agendas import document_bucket, document_storage
 from PIL import Image
 
 
@@ -72,7 +72,7 @@ def test_admin_storage_list_delete_and_purge(admin_client, applicant_client, ano
 
     # Seed an unreferenced orphan object directly in storage
     orphan_key = "agendas/9999/orphan_test_file.txt"
-    _storage().put_object(_bucket(), orphan_key, io.BytesIO(b"orphan"), length=6, content_type="text/plain")
+    document_storage().put_object(document_bucket(), orphan_key, io.BytesIO(b"orphan"), length=6, content_type="text/plain")
 
     # With grace_hours=24, newly created orphan shows as "recent"
     res_recent = admin_client.get("/api/backup/storage?grace_hours=24")

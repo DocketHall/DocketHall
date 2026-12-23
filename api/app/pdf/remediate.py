@@ -36,7 +36,7 @@ from pydantic import BaseModel, Field
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import BooleanObject, DictionaryObject, NameObject, TextStringObject
 
-from ..agendas.schema import _bucket, _storage
+from ..agendas.schema import document_bucket, document_storage
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_permission
@@ -47,7 +47,7 @@ from ..storage import staged_object
 from ..tenancy import get_current_tenant_slug, strip_tenant_prefix, tenant_object_key
 from .. import storage
 from . import check as pdf_check
-from ..agendas.helpers import _is_council_finalized, _require_agenda_not_finalized
+from ..agendas.helpers import is_council_finalized, require_agenda_not_finalized
 from .check import (
     NEEDS_REVIEW,
     _TENANT_CHECK_LIMITER,
@@ -664,7 +664,7 @@ def _collect_audit_targets(conn, module_filter: str = "all", limit: int | None =
     return targets
 
 
-def _read_bounded_storage_pdf(bucket: str, object_key: str) -> bytes:
+def read_bounded_storage_pdf(bucket: str, object_key: str) -> bytes:
 
     obj = storage.get_object_or_404(bucket, object_key, detail="Stored PDF not found")
     try:
@@ -678,7 +678,7 @@ def _read_bounded_storage_pdf(bucket: str, object_key: str) -> bytes:
     return raw
 
 
-def _is_key_in_current_tenant(object_key: str) -> bool:
+def is_key_in_current_tenant(object_key: str) -> bool:
     clean_key = (object_key or "").lstrip("/")
     if not clean_key:
         return False
@@ -688,7 +688,7 @@ def _is_key_in_current_tenant(object_key: str) -> bool:
     return not (slug != "default" and not clean_key.startswith(f"tenants/{slug}/"))
 
 
-def _resolve_single_target(conn, source_type: str, source_id: int) -> dict[str, Any]:
+def resolve_single_target(conn, source_type: str, source_id: int) -> dict[str, Any]:
     queries = {
         "agenda_document": (
             "SELECT d.object_key, COALESCE(NULLIF(d.title, ''), NULLIF(d.filename, ''), 'Agenda Document'), i.agenda_id "
@@ -723,7 +723,7 @@ def _resolve_single_target(conn, source_type: str, source_id: int) -> dict[str, 
     if mod_id and not is_module_enabled(mod_id):
         raise HTTPException(status_code=404, detail=f'Module "{mod_id}" is disabled')
     row = conn.execute(spec[0], (source_id,)).fetchone()
-    if not row or not row[0] or not _is_key_in_current_tenant(row[0]):
+    if not row or not row[0] or not is_key_in_current_tenant(row[0]):
         raise HTTPException(status_code=404, detail="Stored PDF record not found")
     return {"object_key": row[0].lstrip("/"), "default_title": row[1], "size_table": spec[1], "agenda_id": row[2]}
 
@@ -860,7 +860,7 @@ def _finalized_target_keys(conn, targets: list[dict[str, Any]]) -> set[tuple[str
         st = str(t["source_type"])
         sid = int(t["source_id"])
         if st in ("agenda_packet", "agenda_minutes"):
-            if _is_council_finalized(conn, sid):
+            if is_council_finalized(conn, sid):
                 finalized_keys.add((st, sid))
         elif st == "agenda_document":
             ag_row = conn.execute(
@@ -868,7 +868,7 @@ def _finalized_target_keys(conn, targets: list[dict[str, Any]]) -> set[tuple[str
                 "JOIN agenda_items i ON i.id = d.agenda_item_id WHERE d.id = %s",
                 (sid,),
             ).fetchone()
-            if ag_row and ag_row[0] is not None and _is_council_finalized(conn, int(ag_row[0])):
+            if ag_row and ag_row[0] is not None and is_council_finalized(conn, int(ag_row[0])):
                 finalized_keys.add((st, sid))
     return finalized_keys
 
@@ -934,7 +934,7 @@ def _check_audit_target(bucket, target: dict[str, Any]) -> tuple[dict[str, Any],
 
     size = 0
     try:
-        raw = _read_bounded_storage_pdf(bucket, target["object_key"])
+        raw = read_bounded_storage_pdf(bucket, target["object_key"])
         size = len(raw)
         ext = os.path.splitext(target["filename"].lower())[1]
         if ext in _OLD_OFFICE_EXTENSIONS:
@@ -993,7 +993,7 @@ def _scan_audit_targets(ctx: _AuditContext, status: str, limit: int) -> tuple[li
     Returns the matching rows, how many documents were scanned, and whether a limit cut the scan short.
     """
 
-    bucket = _bucket()
+    bucket = document_bucket()
     items: list[dict[str, Any]] = []
     bytes_read = 0
     scanned_count = 0
@@ -1158,11 +1158,11 @@ def remediate_stored_pdf(  # noqa: PLR0915
     require_not_demo_mode("Remediating stored PDFs")
 
     with pool.connection() as conn:
-        target = _resolve_single_target(conn, body.source_type, body.source_id)
+        target = resolve_single_target(conn, body.source_type, body.source_id)
         if not target["object_key"].lower().endswith(".pdf"):
             raise HTTPException(status_code=400, detail="Only PDF files can be updated here")
         if target.get("agenda_id") is not None:
-            _require_agenda_not_finalized(
+            require_agenda_not_finalized(
                 conn,
                 int(target["agenda_id"]),
                 conflict_detail="This agenda is finalized, so its stored PDF cannot be modified in place. Use Accessible HTML to publish a web version instead.",
@@ -1175,9 +1175,9 @@ def remediate_stored_pdf(  # noqa: PLR0915
         if not _PDF_OCR_SEMAPHORE.acquire(blocking=False):
             raise HTTPException(status_code=429, detail="Too many concurrent PDF remediation jobs. Please retry shortly.")
         try:
-            client = _storage()
-            bucket = _bucket()
-            raw = _read_bounded_storage_pdf(bucket, target["object_key"])
+            client = document_storage()
+            bucket = document_bucket()
+            raw = read_bounded_storage_pdf(bucket, target["object_key"])
 
             remediated_bytes, before, after, actions = remediate_pdf_bytes(
                 raw,
@@ -1218,7 +1218,7 @@ def remediate_stored_pdf(  # noqa: PLR0915
             if old_key != target["object_key"]:
                 raise HTTPException(status_code=409, detail="This PDF was replaced while it was being fixed. Run the fix again on the new file.")
             if target.get("agenda_id") is not None:
-                _require_agenda_not_finalized(conn, int(target["agenda_id"]))
+                require_agenda_not_finalized(conn, int(target["agenda_id"]))
             if has_size_sha:
                 conn.execute(
                     sql.SQL("UPDATE {} SET {} = %s, size_bytes = %s, sha256 = %s WHERE id = %s").format(
@@ -1266,7 +1266,7 @@ def remediate_stored_pdf(  # noqa: PLR0915
 
 
 def _staff_pdf_response(object_key: str, filename: str) -> Response:
-    data = _read_bounded_storage_pdf(_bucket(), object_key)
+    data = read_bounded_storage_pdf(document_bucket(), object_key)
     safe = re.sub(r"[^A-Za-z0-9._-]+", "_", filename).strip("._") or "document.pdf"
     return Response(
         content=data,
@@ -1287,7 +1287,7 @@ def stored_pdf_file(
 ):
     """The stored PDF, for staff to read beside its web version."""
     with pool.connection() as conn:
-        target = _resolve_single_target(conn, source_type, source_id)
+        target = resolve_single_target(conn, source_type, source_id)
     return _staff_pdf_response(target["object_key"], os.path.basename(target["object_key"]))
 
 
@@ -1303,7 +1303,7 @@ def original_pdf_file(
             "SELECT object_key FROM pdf_original_versions WHERE source_type = %s AND source_id = %s ORDER BY id LIMIT 1",
             (source_type, source_id),
         ).fetchone()
-    if not row or not _is_key_in_current_tenant(row[0]):
+    if not row or not is_key_in_current_tenant(row[0]):
         raise HTTPException(status_code=404, detail="No earlier version is stored for this document")
     return _staff_pdf_response(row[0].lstrip("/"), f"original_{os.path.basename(row[0])}")
 
@@ -1316,7 +1316,7 @@ def stored_pdf_accessible_html(
 ):
     """Return an accessible semantic HTML companion view for a stored PDF."""
     with pool.connection() as conn:
-        target = _resolve_single_target(conn, source_type, source_id)
+        target = resolve_single_target(conn, source_type, source_id)
     tenant_slug = get_current_tenant_slug() or "default"
     if not _TENANT_OCR_LIMITER.acquire(tenant_slug):
         raise HTTPException(status_code=429, detail="Too many concurrent PDF conversion jobs for this organization. Please retry shortly.")
@@ -1324,7 +1324,7 @@ def stored_pdf_accessible_html(
         if not _PDF_OCR_SEMAPHORE.acquire(blocking=False):
             raise HTTPException(status_code=429, detail="Too many concurrent PDF conversion jobs. Please retry shortly.")
         try:
-            raw = _read_bounded_storage_pdf(_bucket(), target["object_key"])
+            raw = read_bounded_storage_pdf(document_bucket(), target["object_key"])
             return pdf_to_accessible_html(raw, title=target["default_title"])
         finally:
             _PDF_OCR_SEMAPHORE.release()

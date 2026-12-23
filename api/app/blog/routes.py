@@ -27,7 +27,7 @@ from fastapi.concurrency import run_in_threadpool
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
-from ..agendas import _bucket, _storage, _remove_storage_objects
+from ..agendas import document_bucket, document_storage, remove_storage_objects
 from ..audit import record_audit
 from ..auth.config import is_demo_mode, require_not_demo_mode
 from ..auth.sessions import require_permission
@@ -59,11 +59,11 @@ from .helpers import (
     _CAT_COLS,
     _POST_COMMENT_COUNTS_JOIN,
     _POST_JOIN_COLS,
-    _parse_expires_at,
-    _parse_publish_at,
-    _row_to_category,
-    _row_to_post,
-    _unique_slug,
+    parse_expires_at,
+    parse_publish_at,
+    row_to_category,
+    row_to_post,
+    unique_slug,
 )
 from .schema import _MAX_IMAGE_BYTES, _SAFE_FILE_RE
 
@@ -82,7 +82,7 @@ def list_categories(_: dict = Depends(require_permission("blog.manage"))):
             ).format(sql.SQL(_CAT_COLS))
         ).fetchall()
     return [
-        _row_to_category(r[:15], post_count=int(r[15] or 0), published_count=int(r[16] or 0))
+        row_to_category(r[:15], post_count=int(r[15] or 0), published_count=int(r[16] or 0))
         for r in rows
     ]
 
@@ -95,7 +95,7 @@ def create_category(body: CategoryIn, user: dict = Depends(require_permission("b
     if not name:
         raise HTTPException(status_code=400, detail="Category name is required")
     with pool.connection() as conn:
-        slug = _unique_slug(conn, "blog_categories", body.slug or name, "category")
+        slug = unique_slug(conn, "blog_categories", body.slug or name, "category")
         row = conn.execute(
             sql.SQL(
                 "INSERT INTO blog_categories "
@@ -118,7 +118,7 @@ def create_category(body: CategoryIn, user: dict = Depends(require_permission("b
             ),
         ).fetchone()
     record_audit(user["username"], "blog.category_create", "blog_categories", str(row[0]), f"Created blog category '{name}'")
-    return _row_to_category(row)
+    return row_to_category(row)
 
 
 @router.patch("/categories/{category_id}")
@@ -163,7 +163,7 @@ def update_category(
         if not row:
             raise HTTPException(status_code=404, detail="Blog category not found")
     record_audit(user["username"], "blog.category_update", "blog_categories", str(category_id), f"Updated blog category #{category_id}")
-    return _row_to_category(row)
+    return row_to_category(row)
 
 
 @router.delete("/categories/{category_id}")
@@ -183,7 +183,7 @@ def delete_category(category_id: int, user: dict = Depends(require_permission("b
         ).fetchall()
         conn.execute("DELETE FROM blog_categories WHERE id = %s", (category_id,))
     keys = [k for k in ([cat_row[2]] + [r[0] for r in post_imgs]) if k]
-    _remove_storage_objects(keys)
+    remove_storage_objects(keys)
     record_audit(user["username"], "blog.category_delete", "blog_categories", str(category_id), f"Deleted blog category #{category_id}: {cat_row[1]}")
     return {"deleted": True, "id": category_id}
 
@@ -226,7 +226,7 @@ async def upload_category_image(
     obj_key, orig, ctype, raw = await _upload_validated_image(file, f"blog/categories/{category_id}")
 
     def _store_cat_img() -> dict:
-        with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):  # noqa: SIM117
+        with staged_object(document_storage(), document_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):  # noqa: SIM117
             with pool.connection() as conn, conn.transaction():
                 locked = conn.execute(
                     "SELECT image_key FROM blog_categories WHERE id = %s FOR UPDATE",
@@ -243,9 +243,9 @@ async def upload_category_image(
                     (obj_key, orig, category_id),
                 ).fetchone()
         if old_key and old_key != obj_key:
-            _remove_storage_objects([old_key])
+            remove_storage_objects([old_key])
         record_audit(user["username"], "blog.category_image", "blog_categories", str(category_id), f"Uploaded {orig} to category #{category_id}")
-        return _row_to_category(row)
+        return row_to_category(row)
 
     return await run_in_threadpool(_store_cat_img)
 
@@ -270,9 +270,9 @@ def delete_category_image(category_id: int, user: dict = Depends(require_permiss
             (category_id,),
         ).fetchone()
     if old_key:
-        _remove_storage_objects([old_key])
+        remove_storage_objects([old_key])
     record_audit(user["username"], "blog.category_image_delete", "blog_categories", str(category_id), f"Removed image from category #{category_id}")
-    return _row_to_category(row)
+    return row_to_category(row)
 
 
 # Same rules as blog_utils.compute_post_status, applied in SQL so paging counts stay right.
@@ -321,7 +321,7 @@ def list_posts(
             ).format(sql.SQL(_POST_JOIN_COLS), sql.SQL(_POST_COMMENT_COUNTS_JOIN), where),
             tuple(params + [limit, offset]),
         ).fetchall()
-    return [_row_to_post(r) for r in rows]
+    return [row_to_post(r) for r in rows]
 
 
 def _maybe_notify_on_publish(
@@ -372,7 +372,7 @@ def run_scheduled_publishing(request: Request | None = None) -> int:
         ).fetchall()
         posts = [
             (
-                _row_to_post(
+                row_to_post(
                     conn.execute(
                         sql.SQL(
                             "SELECT {} FROM blog_posts p "
@@ -404,8 +404,8 @@ def create_post(
     if not title:
         raise HTTPException(status_code=400, detail="Post title is required")
     tags = normalize_tags(body.tags)
-    pub_dt = _parse_publish_at(body.publish_at) or datetime.now(UTC)
-    exp_date = _parse_expires_at(body.expires_at)
+    pub_dt = parse_publish_at(body.publish_at) or datetime.now(UTC)
+    exp_date = parse_expires_at(body.expires_at)
     pending = ""
     if body.is_published and pub_dt > datetime.now(UTC):
         pending = "subscribers" if body.notify_subscribers else "staff"
@@ -419,7 +419,7 @@ def create_post(
             raise HTTPException(status_code=404, detail="Selected blog category not found")
         cat_rss = cat[1]
         in_rss = post_included_in_rss(cat_rss, body.include_in_rss)
-        slug = _unique_slug(conn, "blog_posts", body.slug or title, "post")
+        slug = unique_slug(conn, "blog_posts", body.slug or title, "post")
         row_id = conn.execute(
             "INSERT INTO blog_posts "
             "(category_id, slug, title, lead_in, body, tags, author_name, is_featured, "
@@ -454,7 +454,7 @@ def create_post(
             ).format(sql.SQL(_POST_JOIN_COLS), sql.SQL(_POST_COMMENT_COUNTS_JOIN)),
             (row_id,),
         ).fetchone()
-        post = _row_to_post(full_row)
+        post = row_to_post(full_row)
         _maybe_notify_on_publish(post, send_subscribers=body.notify_subscribers, request=request, conn=conn)
 
     record_audit(user["username"], "blog.post_create", "blog_posts", str(row_id), f"Created blog post '{title}' ({post['computed_status']})")
@@ -476,9 +476,9 @@ def update_post(  # noqa: C901, PLR0912
     # no stop date means "never". A date that was not sent stays as it is.
     pub_dt = None
     if "publish_at" in body.model_fields_set:
-        pub_dt = _parse_publish_at(body.publish_at) or datetime.now(UTC)
+        pub_dt = parse_publish_at(body.publish_at) or datetime.now(UTC)
     set_exp = "expires_at" in body.model_fields_set
-    exp_date = _parse_expires_at(body.expires_at)
+    exp_date = parse_expires_at(body.expires_at)
     tags_json = Jsonb(normalize_tags(body.tags)) if body.tags is not None else None
 
     with pool.connection() as conn, conn.transaction():
@@ -552,7 +552,7 @@ def update_post(  # noqa: C901, PLR0912
             (post_id,),
         ).fetchone()
 
-        post = _row_to_post(full_row)
+        post = row_to_post(full_row)
         was_pending = prev[2] or ""
         if "notify_subscribers" in body.model_fields_set:
             send_subscribers = body.notify_subscribers
@@ -582,7 +582,7 @@ def delete_post(post_id: int, user: dict = Depends(require_permission("blog.mana
         if not row:
             raise HTTPException(status_code=404, detail="Blog post not found")
     if row[2]:
-        _remove_storage_objects([row[2]])
+        remove_storage_objects([row[2]])
     record_audit(user["username"], "blog.post_delete", "blog_posts", str(post_id), f"Deleted blog post #{post_id}: {row[1]}")
     return {"deleted": True, "id": post_id}
 
@@ -607,7 +607,7 @@ async def upload_post_image(
     obj_key, orig, ctype, raw = await _upload_validated_image(file, f"blog/posts/{post_id}")
 
     def _store_post_img() -> dict:
-        with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):  # noqa: SIM117
+        with staged_object(document_storage(), document_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):  # noqa: SIM117
             with pool.connection() as conn, conn.transaction():
                 locked = conn.execute(
                     "SELECT image_key FROM blog_posts WHERE id = %s FOR UPDATE",
@@ -637,9 +637,9 @@ async def upload_post_image(
                     (post_id,),
                 ).fetchone()
         if old_key and old_key != obj_key:
-            _remove_storage_objects([old_key])
+            remove_storage_objects([old_key])
         record_audit(user["username"], "blog.post_image", "blog_posts", str(post_id), f"Uploaded {orig} to blog post #{post_id}")
-        return _row_to_post(full_row)
+        return row_to_post(full_row)
 
     return await run_in_threadpool(_store_post_img)
 
@@ -667,9 +667,9 @@ def delete_post_image(post_id: int, user: dict = Depends(require_permission("blo
             (post_id,),
         ).fetchone()
     if old_key:
-        _remove_storage_objects([old_key])
+        remove_storage_objects([old_key])
     record_audit(user["username"], "blog.post_image_delete", "blog_posts", str(post_id), f"Removed image from blog post #{post_id}")
-    return _row_to_post(full_row)
+    return row_to_post(full_row)
 
 
 @router.get("/comments")

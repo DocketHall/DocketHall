@@ -33,18 +33,18 @@ from ..civic_time import city_today
 from ..db import pool
 from ..storage import safe_inline_media_type, staged_object
 from ..tenancy import tenant_object_key
-from .items import _copy_sources_in_storage, _fetch_copy_sources, _insert_copied_item
+from .items import copy_sources_in_storage, fetch_copy_sources, insert_copied_item
 from .helpers import (
-    _advance_due_date,
-    _clear_item_minutes,
-    _doc_type_label,
-    _log_agenda_event,
-    _next_item_position,
-    _renumber_docs,
-    _require_agenda_not_finalized,
-    _require_minutes_editable,
-    _touch_agenda,
-    _validate_doc,
+    advance_due_date,
+    clear_item_minutes,
+    doc_type_label,
+    log_agenda_event,
+    next_item_position,
+    renumber_docs,
+    require_agenda_not_finalized,
+    require_minutes_editable,
+    touch_agenda,
+    validate_doc,
     get_staff_user,
 )
 from .models import (
@@ -55,10 +55,10 @@ from .models import (
 from .schema import (
     MAX_DOC_BYTES,
     _SAFE_NAME_RE,
-    _bucket,
-    _read_upload_limited,
-    _remove_storage_objects,
-    _storage,
+    document_bucket,
+    read_upload_limited,
+    remove_storage_objects,
+    document_storage,
 )
 
 router = APIRouter()
@@ -91,7 +91,7 @@ def _load_backlog(conn) -> list[dict]:
                 "title": dr[3],
                 "filename": dr[4],
                 "content_type": dr[5],
-                "doc_type": _doc_type_label(dr[4]),
+                "doc_type": doc_type_label(dr[4]),
                 "size_bytes": dr[6],
                 "sha256": dr[7],
                 "object_key": dr[8],
@@ -271,7 +271,7 @@ def update_backlog_item(item_id: int, body: BacklogItemPatch, _: dict = Depends(
             and body.advance_recurring
             and next_rec in ("monthly", "quarterly", "yearly", "first_agenda_month")
         ):
-            next_due = _advance_due_date(next_due, next_rec, next_month, city_today(conn))
+            next_due = advance_due_date(next_due, next_rec, next_month, city_today(conn))
             next_status = "open"
             completed_at_clear = True
         elif body.todo_status == "done" and cur_status != "done":
@@ -346,7 +346,7 @@ def delete_backlog_item(item_id: int, user: dict = Depends(get_staff_user)):
             conn=conn,
         )
         items = _load_backlog(conn)
-    _remove_storage_objects(keys)
+    remove_storage_objects(keys)
     return items
 
 
@@ -359,10 +359,10 @@ async def upload_backlog_document(
     user: dict = Depends(get_staff_user),
 ):
     require_not_demo_mode("Uploading backlog documents")
-    data = await _read_upload_limited(file, MAX_DOC_BYTES, "100 MB")
+    data = await read_upload_limited(file, MAX_DOC_BYTES, "100 MB")
     if not data:
         raise HTTPException(status_code=400, detail="Uploaded file is empty")
-    safe_name, content_type = _validate_doc(file.filename or "", data)
+    safe_name, content_type = validate_doc(file.filename or "", data)
     doc_title = title.strip() or safe_name
     digest = hashlib.sha256(data).hexdigest()
 
@@ -374,6 +374,7 @@ async def upload_backlog_document(
             ).fetchone():
                 raise HTTPException(status_code=404, detail="Backlog item not found")
             if content_type == "application/pdf":
+                # Imported here: at the top it loops through a package __init__.
                 from ..pdf.companions import enforce_pdf_upload_policy
                 enforce_pdf_upload_policy(
                     conn, user, "agenda_document", item_id, data,
@@ -382,8 +383,8 @@ async def upload_backlog_document(
 
         object_key = tenant_object_key(f"backlog/{item_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
         with staged_object(  # noqa: SIM117
-            _storage(),
-            _bucket(),
+            document_storage(),
+            document_bucket(),
             object_key,
             io.BytesIO(data),
             length=len(data),
@@ -422,7 +423,7 @@ def delete_backlog_document(item_id: int, doc_id: int, user: dict = Depends(get_
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Document not found")
-        _renumber_docs(conn, item_id)
+        renumber_docs(conn, item_id)
         record_audit(
             user["username"],
             "agenda.backlog_document_deleted",
@@ -436,7 +437,7 @@ def delete_backlog_document(item_id: int, doc_id: int, user: dict = Depends(get_
             row[0] and conn.execute("SELECT 1 FROM agenda_documents WHERE object_key = %s LIMIT 1", (row[0],)).fetchone()
         )
     if not still_referenced:
-        _remove_storage_objects([row[0]])
+        remove_storage_objects([row[0]])
     return items
 
 
@@ -454,7 +455,7 @@ def download_backlog_document(doc_id: int, _: dict = Depends(get_staff_user)):
         raise HTTPException(status_code=404, detail="Document not found")
     filename, content_type, object_key = row
     try:
-        obj = _storage().get_object(_bucket(), object_key)
+        obj = document_storage().get_object(document_bucket(), object_key)
     except Exception as exc:
         raise HTTPException(status_code=404, detail="Document file not found") from exc
 
@@ -506,8 +507,8 @@ def _place_backlog_item(
     if not item:
         raise HTTPException(status_code=404, detail="Backlog item not found")
     title, recurrence, due, recurrence_month = item
-    _require_agenda_not_finalized(conn, target_agenda_id, "Target agenda not found")
-    _require_minutes_editable(conn, target_agenda_id, user)
+    require_agenda_not_finalized(conn, target_agenda_id, "Target agenda not found")
+    require_minutes_editable(conn, target_agenda_id, user)
     locked = conn.execute(
         "SELECT recurrence FROM agenda_items WHERE id = %s AND agenda_id IS NULL FOR UPDATE",
         (item_id,),
@@ -517,10 +518,10 @@ def _place_backlog_item(
     if (copy or locked[0] != "none") and prepared is None:
         raise HTTPException(status_code=409, detail="Backlog item changed concurrently; please retry")
     own_section = conn.execute("SELECT section FROM agenda_items WHERE id = %s", (item_id,)).fetchone()[0]
-    next_pos = _next_item_position(conn, target_agenda_id, section or own_section)
+    next_pos = next_item_position(conn, target_agenda_id, section or own_section)
     if prepared is not None:
         src, new_docs = prepared[0]
-        placed_id = _insert_copied_item(conn, src, new_docs, target_agenda_id, next_pos)
+        placed_id = insert_copied_item(conn, src, new_docs, target_agenda_id, next_pos)
         conn.execute(
             "INSERT INTO backlog_agenda_links (backlog_item_id, agenda_id) "
             "VALUES (%s, %s) ON CONFLICT DO NOTHING",
@@ -532,19 +533,19 @@ def _place_backlog_item(
             ).fetchone()[0]
             conn.execute(
                 "UPDATE agenda_items SET target_date = %s WHERE id = %s",
-                (_advance_due_date(meeting_date or due, recurrence, recurrence_month, city_today(conn)), item_id),
+                (advance_due_date(meeting_date or due, recurrence, recurrence_month, city_today(conn)), item_id),
             )
     else:
         placed_id = item_id
-        _clear_item_minutes(conn, item_id)
+        clear_item_minutes(conn, item_id)
         conn.execute(
             "UPDATE agenda_items SET agenda_id = %s, position = %s WHERE id = %s",
             (target_agenda_id, next_pos, item_id),
         )
     if section:
         conn.execute("UPDATE agenda_items SET section = %s WHERE id = %s", (section, placed_id))
-    _log_agenda_event(conn, target_agenda_id, f'added "{title}" from Todos & Backlog', user["username"])
-    _touch_agenda(conn, target_agenda_id)
+    log_agenda_event(conn, target_agenda_id, f'added "{title}" from Todos & Backlog', user["username"])
+    touch_agenda(conn, target_agenda_id)
     return placed_id
 
 
@@ -557,7 +558,7 @@ def _backlog_copy_sources(conn, item_id: int, copy: bool) -> list[tuple[tuple, l
     if not item:
         raise HTTPException(status_code=404, detail="Backlog item not found")
     # A recurring todo stays in the backlog; the agenda receives an instance of it.
-    return _fetch_copy_sources(conn, [item_id]) if copy or item[0] != "none" else None
+    return fetch_copy_sources(conn, [item_id]) if copy or item[0] != "none" else None
 
 
 def assign_backlog_item_to_agenda(
@@ -569,15 +570,15 @@ def assign_backlog_item_to_agenda(
     attachments. Raises HTTPException if the item or agenda is missing or the agenda is finalized.
     """
     sources = _backlog_copy_sources(conn, item_id, copy)
-    _require_agenda_not_finalized(conn, agenda_id, "Target agenda not found")
-    prepared, copied_keys = (None, []) if sources is None else _copy_sources_in_storage(sources, agenda_id)
+    require_agenda_not_finalized(conn, agenda_id, "Target agenda not found")
+    prepared, copied_keys = (None, []) if sources is None else copy_sources_in_storage(sources, agenda_id)
     try:
         return _place_backlog_item(
             conn, item_id, agenda_id, user, copy=copy, section=section.strip(), prepared=prepared
         )
     except Exception:
         if copied_keys:
-            _remove_storage_objects(copied_keys)
+            remove_storage_objects(copied_keys)
         raise
 
 
@@ -589,10 +590,10 @@ def assign_backlog_item(
 ):
     with pool.connection() as conn:
         sources = _backlog_copy_sources(conn, item_id, body.copy)
-        _require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
+        require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
     # Copy attachments without holding a database connection.
     prepared, copied_keys = (
-        (None, []) if sources is None else _copy_sources_in_storage(sources, body.target_agenda_id)
+        (None, []) if sources is None else copy_sources_in_storage(sources, body.target_agenda_id)
     )
     try:
         with pool.connection() as conn, conn.transaction():
@@ -602,5 +603,5 @@ def assign_backlog_item(
             return _load_backlog(conn)
     except Exception:
         if copied_keys:
-            _remove_storage_objects(copied_keys)
+            remove_storage_objects(copied_keys)
         raise

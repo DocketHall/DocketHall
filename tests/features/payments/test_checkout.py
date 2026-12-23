@@ -17,13 +17,13 @@
 
 import pytest
 
+from app.payments import schema as payments_schema
 from tests.support.payments import make_bill, make_permit, make_registration, make_reservation, ok, sql
 
 
 @pytest.fixture()
 def stripe(monkeypatch):
     """Online payments switched on. Returns the forms sent to Stripe."""
-    from app import payments
 
     forms = []
 
@@ -32,8 +32,8 @@ def stripe(monkeypatch):
         return {"id": "cs_test_1", "url": "https://checkout.stripe.com/c/1"}
 
     monkeypatch.setenv("APP_BASE_URL", "https://city.example")
-    monkeypatch.setattr(payments, "_get_active_stripe_secrets", lambda: ("sk_test_1", "whsec_test", "usd"))
-    monkeypatch.setattr(payments, "_stripe_request", request)
+    monkeypatch.setattr(payments_schema, "get_active_stripe_secrets", lambda: ("sk_test_1", "whsec_test", "usd"))
+    monkeypatch.setattr(payments_schema, "stripe_request", request)
     return forms
 
 

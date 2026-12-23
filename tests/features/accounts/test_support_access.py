@@ -40,10 +40,10 @@ def test_signing_out_works_in_a_city_with_its_own_schema(api_client, support_acc
     from fastapi import Response
 
     with tenant_context("elmwood", "tenant_elmwood"):
-        token = auth_platform_support._issue_platform_token()
-        assert auth_platform_support._verify_platform_token(token)
+        token = auth_platform_support.issue_platform_token()
+        assert auth_platform_support.verify_platform_token(token)
         auth_routes.logout(request_to(cookie=f"{auth_config.SESSION_COOKIE}={token}"), Response())
-        assert not auth_platform_support._verify_platform_token(token)
+        assert not auth_platform_support.verify_platform_token(token)
 
 
 def test_a_support_session_is_refused_when_sign_outs_cannot_be_checked(api_client, support_account, monkeypatch):
@@ -52,10 +52,10 @@ def test_a_support_session_is_refused_when_sign_outs_cannot_be_checked(api_clien
     def broken():
         raise RuntimeError("no database")
 
-    token = auth_platform_support._issue_platform_token()
-    assert auth_platform_support._verify_platform_token(token)
+    token = auth_platform_support.issue_platform_token()
+    assert auth_platform_support.verify_platform_token(token)
     monkeypatch.setattr(auth_platform_support, "raw_connection", broken)
-    assert not auth_platform_support._verify_platform_token(token)
+    assert not auth_platform_support.verify_platform_token(token)
 
 
 def test_each_start_without_a_configured_secret_signs_with_a_new_key(monkeypatch):
@@ -68,7 +68,7 @@ def test_each_start_without_a_configured_secret_signs_with_a_new_key(monkeypatch
         spec = importlib.util.spec_from_file_location(f"app.auth.platform_support_{start}_start", platform_support.__file__)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
-        keys.add(module._platform_signing_key())
+        keys.add(module.platform_signing_key())
     assert len(keys) == 2
 
 

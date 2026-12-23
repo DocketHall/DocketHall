@@ -53,6 +53,7 @@ Three areas of that shared code are split by job; import each name from the modu
 
 - `auth/`: `config.py` (cookies, demo mode), `roles.py`, `passwords.py`, `two_factor.py`, `platform_support.py`, `sessions.py` (who is signed in and what a request requires), `schema.py` and `routes.py`.
 - `permits/`: `loading.py` (reading), `fees.py`, `contractors.py`, `workflow.py`, `status_changes.py` and `notices.py`.
+- Webhooks: `webhooks.py` is the settings and queues events; `webhook_delivery.py` sends them.
 - Email: `mail.py` queues messages, `mail_server.py` holds the saved server settings and SMTP delivery, and `integrations.py` is the provider settings screens.
 
 ## Layers

@@ -24,7 +24,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
 from psycopg import sql
 
-from ..agendas import _bucket
+from ..agendas import document_bucket
 from ..auth.sessions import current_user
 from ..auth.roles import has_permission
 from ..blog_utils import (
@@ -66,9 +66,9 @@ from .helpers import (
     _CAT_COLS,
     _POST_COMMENT_COUNTS_JOIN,
     _POST_JOIN_COLS,
-    _row_to_category,
-    _row_to_post,
-    _row_to_public_comment,
+    row_to_category,
+    row_to_post,
+    row_to_public_comment,
 )
 
 router = APIRouter()
@@ -99,7 +99,7 @@ def list_public_blog(
                 "ORDER BY sort_order ASC, name ASC"
             ).format(sql.SQL(_CAT_COLS))
         ).fetchall()
-        categories = [_row_to_category(r[:15], post_count=int(r[15] or 0), published_count=int(r[15] or 0)) for r in cat_rows]
+        categories = [row_to_category(r[:15], post_count=int(r[15] or 0), published_count=int(r[15] or 0)) for r in cat_rows]
 
         clauses = [
             sql.SQL("c.is_public = TRUE"),
@@ -144,7 +144,7 @@ def list_public_blog(
             f"AND p.publish_at <= now() AND (p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL})"
         ).fetchall()
 
-    posts = [_row_to_post(r, public=True) for r in post_rows[:safe_limit]]
+    posts = [row_to_post(r, public=True) for r in post_rows[:safe_limit]]
 
     all_tags_map: dict[str, str] = {}
     for (tlist,) in tag_rows:
@@ -205,9 +205,9 @@ def get_public_blog_post(slug_or_id: str, request: Request, preview: int = 0):
         ).fetchall()
 
     return {
-        "post": _row_to_post(post_row, public=not can_preview),
-        "category": _row_to_category(cat_row) if cat_row else None,
-        "comments": [_row_to_public_comment(c) for c in comment_rows],
+        "post": row_to_post(post_row, public=not can_preview),
+        "category": row_to_category(cat_row) if cat_row else None,
+        "comments": [row_to_public_comment(c) for c in comment_rows],
     }
 
 
@@ -293,7 +293,7 @@ def _serve_blog_image(key: str, filename: str, is_visible: bool, request: Reques
         user = current_user(request)
         if not user or not has_permission(user, "blog.manage"):
             raise HTTPException(status_code=404, detail="Image not found")
-    resp = storage.get_object_or_404(_bucket(), key, detail="Image not found in storage")
+    resp = storage.get_object_or_404(document_bucket(), key, detail="Image not found in storage")
     try:
         data = storage.read_object_limited(resp, _MAX_IMAGE_BYTES, detail="Image exceeds size limit")
     finally:

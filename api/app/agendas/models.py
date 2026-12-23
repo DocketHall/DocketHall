@@ -21,6 +21,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, Field, field_validator
 
 from .schema import DEFAULT_BODIES, DEFAULT_CATEGORIES, DEFAULT_SECTIONS
+from ..bounded_types import validate_jsonb_payload
 
 
 class AgendaIn(BaseModel):
@@ -139,7 +140,6 @@ class ItemPatch(BaseModel):
     @field_validator("minutes_roll_call")
     @classmethod
     def _bound_roll_call(cls, v: Any) -> Any:
-        from ..permits.models import validate_jsonb_payload
         return validate_jsonb_payload(v, max_bytes=32 * 1024)
 
 

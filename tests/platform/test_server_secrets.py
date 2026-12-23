@@ -47,10 +47,10 @@ def test_the_platform_token_can_come_from_a_file(secret_file):
 
 @pytest.mark.parametrize(("name", "position"), [("GEMINI_API_KEY", 0), ("META_API_KEY", 2), ("META_AI_API_KEY", 2)])
 def test_an_assistant_key_can_come_from_a_file(secret_file, name, position):
-    from app.ai_assistant.providers import _load_provider_keys
+    from app.ai_assistant.providers import load_provider_keys
 
     secret_file(name)
-    assert _load_provider_keys()[position:position + 2] == (SECRET, "env")
+    assert load_provider_keys()[position:position + 2] == (SECRET, "env")
 
 
 def test_a_mail_report_secret_can_come_from_a_file(secret_file, anon_client):

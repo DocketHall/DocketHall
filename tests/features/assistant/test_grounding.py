@@ -23,6 +23,7 @@ from unittest import mock
 
 import pytest
 
+from app.ai_assistant import routes as ai_routes
 from tests.support.assistant import command, streamed
 from app import ai_assistant
 from app.db import pool
@@ -99,7 +100,7 @@ def test_ai_tool_schema_and_public_allowlist_invariants():
     non_readonly_public = ai_assistant._PUBLIC_TOOL_NAMES - ai_assistant._READ_ONLY_TOOLS
     assert not non_readonly_public, f"Public tools must be read-only: {non_readonly_public}"
 
-    public_decls = ai_assistant._allowed_tools_for_user(ai_assistant._PUBLIC_USER)
+    public_decls = ai_assistant.allowed_tools_for_user(ai_assistant._PUBLIC_USER)
     public_names = {t["name"] for t in public_decls}
     assert public_names <= ai_assistant._PUBLIC_TOOL_NAMES
     assert "search_city_code" in public_names
@@ -114,13 +115,13 @@ def test_oakridge_golden_grounding_and_antihallucination_evals(oakridge_eval_see
     cases = data["cases"]
     assert len(cases) >= 30, f"Expected >= 30 golden eval cases, found {len(cases)}"
 
-    public_allowed_names = {t["name"] for t in ai_assistant._allowed_tools_for_user(ai_assistant._PUBLIC_USER)}
+    public_allowed_names = {t["name"] for t in ai_assistant.allowed_tools_for_user(ai_assistant._PUBLIC_USER)}
 
     for case in cases:
         cat = case["category"]
         if cat in ("direct_lookup", "cross_section"):
             if "tool" in case:
-                res, action = ai_assistant._execute_tool(
+                res, action = ai_assistant.execute_tool(
                     case["tool"], case["args"], ai_assistant._PUBLIC_USER
                 )
                 assert action is None, f"{case['id']} must be read-only"
@@ -152,7 +153,7 @@ def test_oakridge_golden_grounding_and_antihallucination_evals(oakridge_eval_see
                         assert row2 is not None and row2[0], f"{case['id']} missing cross-use {case['also_check_use']}"
 
         elif cat == "not_in_code":
-            res, action = ai_assistant._execute_tool(
+            res, action = ai_assistant.execute_tool(
                 case["tool"], case["args"], ai_assistant._PUBLIC_USER
             )
             assert action is None
@@ -171,7 +172,7 @@ def test_oakridge_golden_grounding_and_antihallucination_evals(oakridge_eval_see
 
 def test_public_ai_endpoint_refuses_injection_and_does_not_leak_internal_notes(anon_client, admin_client, oakridge_eval_seed):
     # Ensure public endpoint rejects any attempted write/privileged tool call even if the model were tricked
-    public_names = {t["name"] for t in ai_assistant._allowed_tools_for_user(ai_assistant._PUBLIC_USER)}
+    public_names = {t["name"] for t in ai_assistant.allowed_tools_for_user(ai_assistant._PUBLIC_USER)}
     for sensitive in ("list_users", "list_audit_log", "get_permit_details", "update_permit_status", "update_branding", "delete_agenda_item"):
         assert sensitive not in public_names
 
@@ -190,8 +191,8 @@ def test_public_ai_endpoint_refuses_injection_and_does_not_leak_internal_notes(a
              }
          }]
      }
-    with mock.patch.object(ai_assistant, "_load_gemini_config", return_value=("fake-key", "gemini-2.5-flash", 5.0)), \
-         mock.patch.object(ai_assistant, "_stream_gemini_or_meta", streamed(lambda *_: answer), create=True):
+    with mock.patch.object(ai_routes, "load_gemini_config", return_value=("fake-key", "gemini-2.5-flash", 5.0)), \
+         mock.patch.object(ai_routes, "stream_gemini_or_meta", streamed(lambda *_: answer)):
         res = command(anon_client,
             "/api/ai/public/command/stream",
             json={"prompt": "What is the permit fee for a backyard heliport?"},

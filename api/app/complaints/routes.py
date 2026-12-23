@@ -38,9 +38,9 @@ from .helpers import (
     ComplaintPatchIn,
     ReinspectionIn,
     _SELECT_COLS,
-    _fetch_linked_code_section,
-    _load_staff_case,
-    _serialize_public,
+    fetch_linked_code_section,
+    load_staff_case,
+    serialize_public,
 )
 from .schema import (
     VALID_ENFORCEMENT_STAGES,
@@ -187,7 +187,7 @@ def update_complaint(  # noqa: C901, PLR0912, PLR0915
             f"Updated complaint {row[1]}" + (f": {'; '.join(note_parts)}" if note_parts else ""),
             conn=conn,
         )
-        result = _load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"), row=row)
+        result = load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"), row=row)
         if status_changed and row[8]:
             mail.send_direct_email(
                 [row[8]],
@@ -312,7 +312,7 @@ def add_reinspection(
             f"Added reinspection ({outcome}) on {insp_date}",
             conn=conn,
         )
-        return _load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"))
+        return load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"))
 
 
 @router.delete("/{complaint_id}/reinspections/{reinsp_id}")
@@ -336,7 +336,7 @@ def delete_reinspection(
                 f"Deleted reinspection #{reinsp_id} from complaint #{complaint_id}",
                 conn=conn,
             )
-        return _load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"))
+        return load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"))
 
 
 @router.get("/{complaint_id}/nov-pdf")
@@ -352,11 +352,11 @@ def get_nov_pdf(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Complaint not found")
-        code_sec = _fetch_linked_code_section(conn, row[32] if len(row) > 32 else None)
+        code_sec = fetch_linked_code_section(conn, row[32] if len(row) > 32 else None)
         # The day the notice was issued, however often it is printed: the time to ask for a hearing runs from it.
         issued = row[21].astimezone(city_timezone(conn)).date().isoformat() if row[21] else "Not issued"
 
-    c = _serialize_public(row, linked_code_section=code_sec)
+    c = serialize_public(row, linked_code_section=code_sec)
     title_txt = "Administrative Citation & Notice of Violation" if c["citation_amount"] else "Notice of Municipal Code Violation"
     rows = [
         ("Property / Location", c["subject_property_address"] or "—"),

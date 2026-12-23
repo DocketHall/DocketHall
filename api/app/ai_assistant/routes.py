@@ -24,7 +24,6 @@ import logging
 import queue
 import re
 import secrets
-import sys
 from concurrent.futures import ThreadPoolExecutor
 import threading
 
@@ -46,7 +45,7 @@ from .action_declarations import (
     describe_ext_action,
 )
 from ..audit import record_audit
-from ..auth.platform_support import _platform_signing_key
+from ..auth.platform_support import platform_signing_key
 from ..auth.sessions import current_user, require_infra_admin, require_permission, require_recent_reauth
 from ..auth.config import is_demo_mode, require_not_demo_mode
 from ..env import is_managed_hosting
@@ -62,26 +61,26 @@ from .providers import (
     DEFAULT_MUSE_MODEL,
     DEMO_GEMINI_MODEL,
     _ALLOWED_MODELS,
-    _call_gemini,
-    _ensure_ai_daily_usage_table,
-    _get_today_usage,
-    _is_muse_model,
-    _load_external_search_urls,
-    _load_gemini_config,
-    _load_gemini_settings,
-    _load_provider_keys,
-    _stream_gemini_or_meta,
+    call_gemini,
+    ensure_ai_daily_usage_table,
+    get_today_usage,
+    is_muse_model,
+    load_external_search_urls,
+    load_gemini_config,
+    load_gemini_settings,
+    load_provider_keys,
+    stream_gemini_or_meta,
 )
 from .tool_helpers import (
-    _allowed_tools_for_user,
-    _check_public_ai_rate_limit,
-    _check_tool_access,
+    allowed_tools_for_user,
+    check_public_ai_rate_limit,
+    check_tool_access,
 )
-from .executor import _execute_tool
+from .executor import execute_tool
 from .proposals import action_details, resolve_action
 from ..crypto import encrypt_secret
 from ..locks import AdvisoryLock
-from ..permits.models import validate_jsonb_payload
+from ..bounded_types import validate_jsonb_payload
 from .. import tenancy
 
 logger = logging.getLogger(__name__)
@@ -102,7 +101,7 @@ def _sign_pending_action(tool: str, args: dict[str, Any], user: dict) -> str:
     exp = int(time.time()) + _AI_CONFIRM_TTL_SEC
     jti = secrets.token_urlsafe(16)
     payload = _ai_confirm_payload(tool, args, user, exp, jti)
-    sig = hmac.new(_platform_signing_key(), payload.encode("utf-8"), hashlib.sha256).hexdigest()
+    sig = hmac.new(platform_signing_key(), payload.encode("utf-8"), hashlib.sha256).hexdigest()
     return f"{exp}.{jti}.{sig}"
 
 
@@ -124,15 +123,11 @@ def _parse_and_verify_pending_action(
     if exp < int(time.time()):
         return None
     payload = _ai_confirm_payload(tool, args, user, exp, jti)
-    expected = hmac.new(_platform_signing_key(), payload.encode("utf-8"), hashlib.sha256).hexdigest()
+    expected = hmac.new(platform_signing_key(), payload.encode("utf-8"), hashlib.sha256).hexdigest()
     if not hmac.compare_digest(sig, expected):
         return None
     return (exp, jti)
 
-
-def _pkg_fn(name: str, fallback):
-    pkg = sys.modules.get(__package__)
-    return getattr(pkg, name, fallback) if pkg else fallback
 
 class AiConfigIn(BaseModel):
     api_key: str | None = Field(default=None, max_length=300)
@@ -178,10 +173,10 @@ def _require_ai_module_enabled() -> None:
 
 @router.get("/status")
 def get_ai_status(user: dict = Depends(_require_ai_user)):
-    g_key, g_src, m_key, m_src, model, limit = _load_provider_keys()
-    active_key = m_key if _is_muse_model(model) else g_key
-    active_source = m_src if _is_muse_model(model) else g_src
-    today_spend, today_requests = _get_today_usage()
+    g_key, g_src, m_key, m_src, model, limit = load_provider_keys()
+    active_key = m_key if is_muse_model(model) else g_key
+    active_source = m_src if is_muse_model(model) else g_src
+    today_spend, today_requests = get_today_usage()
     remaining = round(max(0.0, limit - today_spend), 6) if limit > 0 else None
     demo = is_demo_mode()
     is_infra = user.get("role") == "admin" and (not is_managed_hosting() or bool(user.get("is_platform_support")))
@@ -193,7 +188,7 @@ def get_ai_status(user: dict = Depends(_require_ai_user)):
         "meta_configured": bool(m_key),
         "meta_source": m_src,
         "can_configure": (False if demo else is_infra),
-        "allowed_tools_count": len(_allowed_tools_for_user(user)),
+        "allowed_tools_count": len(allowed_tools_for_user(user)),
         "model": model,
         "source": active_source,
         "available_models": ([DEMO_GEMINI_MODEL] if demo else list(_ALLOWED_MODELS)),
@@ -201,7 +196,7 @@ def get_ai_status(user: dict = Depends(_require_ai_user)):
         "today_spend_usd": round(today_spend, 6),
         "today_requests": today_requests,
         "budget_remaining_usd": remaining,
-        "external_search_urls": ([] if demo else _load_external_search_urls()),
+        "external_search_urls": ([] if demo else load_external_search_urls()),
     }
 
 
@@ -213,14 +208,14 @@ def save_ai_config(  # noqa: C901
 ):
     _require_ai_module_enabled()
     require_not_demo_mode("Configuring AI Assistant keys")
-    g_key, g_src, m_key, m_src, _, existing_limit = _load_provider_keys()
+    g_key, g_src, m_key, m_src, _, existing_limit = load_provider_keys()
     model = body.model.strip() if body.model.strip() in _ALLOWED_MODELS else DEFAULT_GEMINI_MODEL
     new_g_key = (body.api_key or "").strip()
     new_m_key = (body.meta_api_key or "").strip()
     eff_g_key = new_g_key or g_key
     eff_m_key = new_m_key or m_key
 
-    if _is_muse_model(model):
+    if is_muse_model(model):
         if len(eff_m_key) < 10:
             raise HTTPException(status_code=400, detail=f"Meta AI API key is required for {DEFAULT_MUSE_MODEL}")
     else:
@@ -234,24 +229,24 @@ def save_ai_config(  # noqa: C901
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=f"Invalid external website URL: {exc}") from exc
     else:
-        ext_urls = _load_external_search_urls()
+        ext_urls = load_external_search_urls()
 
     # Verify whichever key(s) were supplied or selected as active
-    if _is_muse_model(model) or new_m_key:
+    if is_muse_model(model) or new_m_key:
         if len(eff_m_key) < 10:
             raise HTTPException(status_code=400, detail="Meta AI API key is required")
-        _pkg_fn("_call_gemini", _call_gemini)(
+        call_gemini(
             eff_m_key,
-            DEFAULT_MUSE_MODEL if not _is_muse_model(model) else model,
+            DEFAULT_MUSE_MODEL if not is_muse_model(model) else model,
             {"contents": [{"role": "user", "parts": [{"text": "Reply with OK"}]}]},
             enforce_budget=False,
         )
-    if (not _is_muse_model(model)) or new_g_key:
+    if (not is_muse_model(model)) or new_g_key:
         if len(eff_g_key) < 10:
             raise HTTPException(status_code=400, detail="Gemini API key is required")
-        _pkg_fn("_call_gemini", _call_gemini)(
+        call_gemini(
             eff_g_key,
-            DEFAULT_GEMINI_MODEL if _is_muse_model(model) else model,
+            DEFAULT_GEMINI_MODEL if is_muse_model(model) else model,
             {"contents": [{"role": "user", "parts": [{"text": "Reply with OK"}]}]},
             enforce_budget=False,
         )
@@ -283,7 +278,7 @@ def save_ai_config(  # noqa: C901
     record_audit(user["username"], "ai.configure", "ai_config", model, f"Configured AI Assistant ({model}, cap=${limit:.2f}/day, {len(ext_urls)} external sites)")
     active_source = (
         ("integrations" if new_m_key else m_src)
-        if _is_muse_model(model)
+        if is_muse_model(model)
         else ("integrations" if new_g_key else g_src)
     )
     return {
@@ -317,8 +312,8 @@ def delete_ai_config(
         if provider != "meta":
             conn.execute("UPDATE core_integrations SET api_key = '' WHERE provider = 'gemini_ai'")
     record_audit(user["username"], "ai.clear_config", "ai_config", provider or "all", f"Removed AI Assistant key ({provider or 'all'})")
-    g_key, g_src, m_key, m_src, model, _ = _load_provider_keys()
-    muse = _is_muse_model(model)
+    g_key, g_src, m_key, m_src, model, _ = load_provider_keys()
+    muse = is_muse_model(model)
     return {
         "configured": bool(m_key if muse else g_key),
         "gemini_configured": bool(g_key),
@@ -363,7 +358,7 @@ _READ_ONLY_TOOLS = {
 } | EXT_READ_ONLY_TOOLS
 
 
-def _describe_proposed_action(name: str, args: dict) -> str:
+def describe_proposed_action(name: str, args: dict) -> str:
     """Describe a proposed write action, including every value that will be saved."""
     title = _proposed_action_title(name, args)
     values = describe_action_values(args)
@@ -460,7 +455,7 @@ def _propose_action(name: str, args: dict, user: dict, pending_actions: list[dic
     pending_actions.append({
         "tool": name,
         "args": final_args,
-        "summary": _describe_proposed_action(name, final_args),
+        "summary": describe_proposed_action(name, final_args),
         "title": title,
         "visibility": visibility,
         "details": action_details(final_args),
@@ -481,11 +476,11 @@ def _run_ai_command(  # noqa: C901, PLR0912, PLR0915
     cancel_event: threading.Event | None = None,
 ) -> dict:
     username = user["username"]
-    api_key, model, _ = _pkg_fn("_load_gemini_config", _load_gemini_config)()
+    api_key, model, _ = load_gemini_config()
     if not api_key:
         raise HTTPException(status_code=400, detail="AI API key is not configured. Ask an administrator to add it in the AI Assistant settings.")
 
-    allowed_decls = _allowed_tools_for_user(user)
+    allowed_decls = allowed_tools_for_user(user)
     if allowed_tools is not None:
         allowed_decls = [d for d in allowed_decls if d.get("name") in allowed_tools]
     if not allowed_decls:
@@ -554,7 +549,7 @@ def _run_ai_command(  # noqa: C901, PLR0912, PLR0915
         " FORMATTING: Write any formulas or equations in plain readable text (for example: "
         "'Height = (Average Elevation of Eaves) + 70% of ...') rather than raw LaTeX ($$...$$ or \\text{...})."
     )
-    ext_urls = [] if is_demo_mode() else _load_external_search_urls()
+    ext_urls = [] if is_demo_mode() else load_external_search_urls()
     if ext_urls:
         sys_instruction += (
             f" EXTERNAL WEBSITES: If information is not found in DocketHall, you may also call search_external_website "
@@ -598,9 +593,9 @@ def _run_ai_command(  # noqa: C901, PLR0912, PLR0915
 
     def _invoke_model(model_payload: dict) -> dict:
         if on_event is None:
-            return _pkg_fn("_call_gemini", _call_gemini)(api_key, model, model_payload)
+            return call_gemini(api_key, model, model_payload)
         resp_data: dict = {"candidates": []}
-        stream = _pkg_fn("_stream_gemini_or_meta", _stream_gemini_or_meta)(api_key, model, model_payload)
+        stream = stream_gemini_or_meta(api_key, model, model_payload)
         try:
             for ev in stream:
                 if cancel_event is not None and cancel_event.is_set():
@@ -653,14 +648,14 @@ def _run_ai_command(  # noqa: C901, PLR0912, PLR0915
                 result_obj = {"ok": False, "error": f"Tool '{fname}' is not permitted in this context."}
             elif fname in _READ_ONLY_TOOLS:
                 try:
-                    result_obj, action_card = _execute_tool(fname, fargs, user)
+                    result_obj, action_card = execute_tool(fname, fargs, user)
                 except Exception:
                     logger.warning("AI read-only tool '%s' failed", fname, exc_info=True)
                     result_obj, action_card = {"ok": False, "error": "Tool execution failed"}, None
                 if action_card:
                     actions.append(action_card)
             else:
-                denied = _check_tool_access(fname, user)
+                denied = check_tool_access(fname, user)
                 if denied:
                     result_obj = {"ok": False, "error": denied}
                 elif public_mode:
@@ -721,7 +716,7 @@ def get_public_ai_status():
     enabled = is_module_enabled("ai_assistant") and is_feature_enabled("ai_assistant", "public_front_page")
     if not enabled:
         return {"enabled": False, "configured": False}
-    key, _, _, _ = _load_gemini_settings()
+    key, _, _, _ = load_gemini_settings()
     return {"enabled": True, "configured": bool(key)}
 
 
@@ -729,7 +724,7 @@ def get_public_ai_status():
 async def stream_public_ai_command(body: AiCommandIn, request: Request):
     if not is_module_enabled("ai_assistant") or not is_feature_enabled("ai_assistant", "public_front_page"):
         raise HTTPException(status_code=403, detail="Public AI Assistant is not enabled")
-    _check_public_ai_rate_limit(request)
+    check_public_ai_rate_limit(request)
     history = [{"role": h.role, "text": h.text} for h in body.history]
     ctx = body.page_context.model_dump() if body.page_context else None
     return _sse_ai_stream(body.prompt.strip(), history, _PUBLIC_USER, ctx, public_mode=True)
@@ -803,7 +798,7 @@ def _execute_confirmed_actions(pending: list[AiPendingActionIn], user: dict) -> 
     errors: list[str] = []
     for item in pending:
         try:
-            result_obj, action_card = _execute_tool(item.tool, item.args, user)
+            result_obj, action_card = execute_tool(item.tool, item.args, user)
             if not result_obj.get("ok"):
                 errors.append(result_obj.get("error") or f"Failed: {item.tool}")
             elif action_card:
@@ -955,7 +950,7 @@ def ensure_ai_assistant_schema() -> None:
     """Ensure AI assistant database tables exist."""
     with pool.connection() as conn:
         _ensure_permit_ai_reviews_table(conn)
-        _ensure_ai_daily_usage_table(conn)
+        ensure_ai_daily_usage_table(conn)
         _ensure_ai_consumed_tokens_table(conn)
 
 
@@ -986,7 +981,7 @@ def list_permit_ai_reviews(permit_id: int, _: dict = Depends(require_permission(
         }
     comp_enabled = is_feature_enabled("ai_assistant", "permit_completeness_check")
     code_enabled = is_feature_enabled("ai_assistant", "permit_code_check")
-    key, _, _ = _pkg_fn("_load_gemini_config", _load_gemini_config)()
+    key, _, _ = load_gemini_config()
     with pool.connection() as conn:
         _ensure_permit_ai_reviews_table(conn)
         last_mod = _permit_last_modified(conn, permit_id)
@@ -1083,7 +1078,7 @@ def _run_and_save_permit_evaluation(permit_id: int, check_type: str, user: dict)
     report = (res.get("reply") or "").strip()
     if not report or report == "I couldn't find an answer or propose an action for that request.":
         raise HTTPException(status_code=502, detail="AI returned an empty evaluation. Please try again.")
-    _, model, _ = _pkg_fn("_load_gemini_config", _load_gemini_config)()
+    _, model, _ = load_gemini_config()
     with pool.connection() as conn:
         row = conn.execute(
             "INSERT INTO permit_ai_reviews (permit_id, check_type, model, report, created_by) "

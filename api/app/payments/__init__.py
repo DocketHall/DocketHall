@@ -21,7 +21,7 @@ from fastapi import APIRouter
 from .bill_imports import router as bill_imports_router
 from .bills import (
     _BILL_COLS,
-    _row_to_bill,
+    row_to_bill,
     contest_router,
     payment_router,
     router as bills_router,
@@ -29,14 +29,14 @@ from .bills import (
 )
 from .late_fees import router as late_fees_router, run_daily_late_fees_and_delinquency
 from .bill_pdfs import (
-    _render_bill_pdf,
-    _render_utility_batch_pdf,
-    _render_utility_statement_pdf,
+    render_bill_pdf,
+    render_utility_batch_pdf,
+    render_utility_statement_pdf,
     router as pdf_router,
 )
 from .reconciliation import router as reconciliation_router
 from .refunds import router as refunds_router
-from .schema import SCHEMA, _get_active_stripe_secrets, _stripe_request, bootstrap
+from .schema import SCHEMA, bootstrap
 from .stripe_routes import router as stripe_router
 
 router = APIRouter()
@@ -50,12 +50,10 @@ router.include_router(reconciliation_router, prefix="/api/payments", tags=["paym
 __all__ = [
     "SCHEMA",
     "_BILL_COLS",
-    "_get_active_stripe_secrets",
-    "_render_utility_statement_pdf",
-    "_render_bill_pdf",
-    "_render_utility_batch_pdf",
-    "_row_to_bill",
-    "_stripe_request",
+    "render_utility_statement_pdf",
+    "render_bill_pdf",
+    "render_utility_batch_pdf",
+    "row_to_bill",
     "bootstrap",
     "router",
     "run_daily_late_fees_and_delinquency",

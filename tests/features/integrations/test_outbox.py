@@ -203,10 +203,10 @@ def test_nothing_is_sent_for_a_module_that_was_switched_off(mail):
 
 
 def test_a_webhook_is_retried_until_it_is_accepted(api_client, monkeypatch):
-    from app import webhooks
+    from app import webhook_delivery, webhooks
 
     answers = [False, True]
-    monkeypatch.setattr(webhooks, "_send_single_delivery",
+    monkeypatch.setattr(webhook_delivery, "send_delivery",
                         lambda *_: {"success": answers.pop(0), "error_message": "HTTP 500", "status_code": 500})
     sql("INSERT INTO outbound_webhooks (name, target_url, events) VALUES ('Hook', 'https://hooks.example.com/a', '[\"*\"]'::jsonb)")
     webhooks.dispatch_webhook_event("permit.created", {"id": 1})

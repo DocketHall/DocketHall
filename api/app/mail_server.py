@@ -23,6 +23,7 @@ from email.message import EmailMessage
 from .env import settings as env_settings
 from . import external_search
 from .crypto import decrypt_secret
+from .auth import config as auth_config
 
 def get_smtp_config(conn) -> tuple[str, int, str, str, str] | None:
     row = conn.execute(
@@ -144,8 +145,7 @@ def send_smtp_mail(
     smtp_username: str = "",
     extra_headers: dict[str, str] | None = None,
 ) -> None:
-    from .auth.config import is_demo_mode
-    if is_demo_mode():
+    if auth_config.is_demo_mode():
         return
     smtp_host, pinned_ip = _resolve_smtp_target(smtp_host, resolve_dns=True)
     msg = EmailMessage()

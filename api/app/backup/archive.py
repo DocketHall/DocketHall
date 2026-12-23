@@ -36,7 +36,7 @@ from psycopg.types.json import Jsonb
 from starlette.background import BackgroundTask
 
 from ..env import settings as env_settings
-from ..agendas import _bucket, _storage
+from ..agendas import document_bucket, document_storage
 from ..auth.sessions import require_admin, require_infra_admin, require_recent_reauth
 from ..auth.config import require_not_demo_mode
 from ..audit import record_audit
@@ -45,8 +45,8 @@ from ..db import pool
 from ..registry import get_module_backup_tables
 from ..tenancy import get_current_tenant_slug, strip_tenant_prefix, tenant_object_key
 from .. import external_search, storage
-from ..webhooks import _validate_target_url
-from .s3_endpoint import _resolve_s3_endpoint_target
+from ..webhooks import validate_target_url
+from .s3_endpoint import resolve_s3_endpoint_target
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -288,7 +288,7 @@ _CORE_TABLES: list[tuple[str, list[str], set[str], bool]] = [
 ]
 
 
-def _get_export_tables() -> list[tuple[str, list[str], set[str], bool]]:
+def get_export_tables() -> list[tuple[str, list[str], set[str], bool]]:
     return _CORE_TABLES + get_module_backup_tables()
 
 
@@ -426,7 +426,7 @@ class BackupSettingsIn(BaseModel):
     reminder_days: int = Field(ge=0, le=3650)
 
 
-def _load_backup_status(conn) -> dict:
+def load_backup_status(conn) -> dict:
     row = conn.execute(
         "SELECT backup_reminder_days, last_backup_at FROM agenda_preferences WHERE id = 1"
     ).fetchone()
@@ -453,7 +453,7 @@ def _load_backup_status(conn) -> dict:
 def get_backup_status(_: dict = Depends(require_admin)):
     """Return backup reminder settings and whether a backup is currently overdue."""
     with pool.connection() as conn:
-        return _load_backup_status(conn)
+        return load_backup_status(conn)
 
 
 @router.put("/settings")
@@ -465,7 +465,7 @@ def update_backup_settings(body: BackupSettingsIn, admin: dict = Depends(require
             "UPDATE agenda_preferences SET backup_reminder_days = %s, updated_at = now() WHERE id = 1",
             (body.reminder_days,),
         )
-        status = _load_backup_status(conn)
+        status = load_backup_status(conn)
     record_audit(
         admin["username"],
         "backup.settings_updated",
@@ -583,7 +583,7 @@ def _write_tables(zf: zipfile.ZipFile, include_users: bool) -> dict:
         user_names = {
             str(r[0]): r[1] for r in conn.execute("SELECT id, username FROM users").fetchall()
         }
-        for tname, cols, _, _ in _get_export_tables():
+        for tname, cols, _, _ in get_export_tables():
             if tname == "users" and not include_users:
                 continue
             count, checksum, rows = _write_table_json(
@@ -715,8 +715,8 @@ def _write_stored_files(
     warnings: list[str] = []
     seen_keys: set[str] = set()
     current_slug = get_current_tenant_slug()
-    storage_client = _storage()
-    bucket = _bucket()
+    storage_client = document_storage()
+    bucket = document_bucket()
     _add_code_image_keys(storage_client, bucket, code_section_ids, object_keys)
     for key in object_keys:
         if key in seen_keys:
@@ -770,7 +770,7 @@ def _write_readme(zf: zipfile.ZipFile, include_users: bool) -> None:
     )
 
 
-def _build_backup_zip(include_users: bool, exported_by: str) -> str:
+def build_backup_zip(include_users: bool, exported_by: str) -> str:
     with tempfile.NamedTemporaryFile(delete=False, prefix=_SPOOL_PREFIX, suffix=".zip", dir=_spool_dir()) as tmp:
         tmp_path = tmp.name
 
@@ -806,7 +806,7 @@ def _build_backup_zip(include_users: bool, exported_by: str) -> str:
     return tmp_path
 
 
-def _restore_problems(zip_path: str) -> list[str]:
+def restore_problems(zip_path: str) -> list[str]:
     """Reasons this archive would be refused, or be incomplete, when restored."""
     problems: list[str] = []
     mib = 1024 * 1024
@@ -836,7 +836,7 @@ def _restore_problems(zip_path: str) -> list[str]:
     return problems
 
 
-def _record_backup_warning(conn, problems: list[str]) -> None:
+def record_backup_warning(conn, problems: list[str]) -> None:
     """Remember what was wrong with the latest backup (or clear it) for the Backup page."""
     text = " ".join(problems)[:1000]
     if text:
@@ -858,11 +858,11 @@ def export_archive(
     """Export all DocketHall data in a human-readable and machine-reconstructible .zip archive."""
     require_not_demo_mode("Backup export")
     require_recent_reauth(request)
-    tmp_path = _build_backup_zip(include_users=include_users, exported_by=user["username"])
+    tmp_path = build_backup_zip(include_users=include_users, exported_by=user["username"])
 
     with pool.connection() as conn:
         conn.execute("UPDATE agenda_preferences SET last_backup_at = now() WHERE id = 1")
-        _record_backup_warning(conn, _restore_problems(tmp_path))
+        record_backup_warning(conn, restore_problems(tmp_path))
     record_audit(user["username"], "backup.exported", "backup", "archive", "Exported full backup archive")
 
     stamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
@@ -911,7 +911,7 @@ def _has_unsafe_imported_url(tname: str, row: dict) -> bool:  # noqa: C901, PLR0
         if not url:
             return False
         try:
-            _validate_target_url(url)
+            validate_target_url(url)
         except Exception:
             logger.debug("Address refused", exc_info=True)
             return True
@@ -924,7 +924,7 @@ def _has_unsafe_imported_url(tname: str, row: dict) -> bool:  # noqa: C901, PLR0
         s3_ep = str(cfg.get("s3_endpoint") or "").strip()
         if s3_ep:
             try:
-                _resolve_s3_endpoint_target(s3_ep, require_https=False)
+                resolve_s3_endpoint_target(s3_ep, require_https=False)
             except Exception:
                 logger.debug("Address refused", exc_info=True)
                 return True
@@ -1197,8 +1197,8 @@ def _restore_database(
 
 
 def _restore_stored_files(zf: zipfile.ZipFile, file_keys_to_restore: list[tuple[str, str, int]]) -> int:
-    storage_client = _storage()
-    bucket = _bucket()
+    storage_client = document_storage()
+    bucket = document_bucket()
     restored_files = 0
     for arc_path, key, verified_len in file_keys_to_restore:
         info = zf.getinfo(arc_path)
@@ -1219,7 +1219,7 @@ def _restore_archive_sync(tmp_path: str, user: dict) -> dict:
         # Verify binary checksums before modifying state (streaming to avoid memory spikes)
         file_keys_to_restore, unpacked = _verify_stored_files(zf, manifest, names, unpacked)
         has_users = ("data/users.json" in names) and (user["role"] == "admin")
-        export_tables = _get_export_tables()
+        export_tables = get_export_tables()
         table_rows = _read_archived_tables(zf, manifest, names, export_tables, has_users, unpacked)
         if has_users:
             _require_active_admin(table_rows.get("users", []))

@@ -179,7 +179,7 @@ def test_support_token_expiry_is_bounded_by_password_confirmation():
 
     limit = int(auth_config.SESSION_MAX_LIFETIME.total_seconds())
     started = int(time.time()) - limit + 60
-    token = auth_platform_support._issue_platform_token("default", auth_time=started)
+    token = auth_platform_support.issue_platform_token("default", auth_time=started)
     assert int(token.split(".")[2]) == started + limit
 
 

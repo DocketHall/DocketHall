@@ -40,7 +40,7 @@ from .auth.sessions import require_admin
 from .crypto import decrypt_secret, encrypt_secret
 from .db import pool
 from .registry import is_module_enabled
-from . import http_client, mail_server, tenancy
+from . import http_client, mail_server, tenancy, webhook_delivery
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/integrations/outbox", tags=["integrations"])
@@ -131,15 +131,13 @@ def _send_sms(msg: dict) -> None:
 
 
 def _send_webhook(msg: dict) -> None:
-    from . import webhooks
-
     with pool.connection() as conn:
         hook = conn.execute(
             "SELECT target_url, secret FROM outbound_webhooks WHERE id = %s AND enabled = TRUE", (msg["webhook_id"],)
         ).fetchone()
     if not hook:
         raise _Drop
-    delivery = webhooks._send_single_delivery(
+    delivery = webhook_delivery.send_delivery(
         msg["webhook_id"], hook[0], decrypt_secret(hook[1]), msg["event"], msg["envelope"]
     )
     if not delivery["success"]:

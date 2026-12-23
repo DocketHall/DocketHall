@@ -57,10 +57,10 @@ AUTH_DEP_NAMES = {
     "get_agenda_viewer_user",
     "get_council_or_staff_user",
     "_require_ai_user",
-    "_require_billing_staff",
+    "require_billing_staff",
     "_require_platform_token",
     "_require_sla_viewer",
-    "_require_utilities_staff",
+    "require_utilities_staff",
 }
 
 # Truly public routes (portal, health, login/SSO, public lookups, signed webhooks).

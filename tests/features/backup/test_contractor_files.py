@@ -22,12 +22,12 @@ from tests.support.permits import make_contractor
 
 
 def test_a_backup_holds_contractor_files(admin_client):
-    from app.agendas import _bucket, _storage
+    from app.agendas import document_bucket, document_storage
 
     contractor = make_contractor(admin_client)["id"]
     current, older = (f"contractors/{contractor}/{uid()}.pdf" for _ in range(2))
     for key in (current, older):
-        _storage().put_object(_bucket(), key, io.BytesIO(b"%PDF-"), length=5, content_type="application/pdf")
+        document_storage().put_object(document_bucket(), key, io.BytesIO(b"%PDF-"), length=5, content_type="application/pdf")
     sql("UPDATE contractor_licenses SET coi_object_key = %s WHERE id = %s", current, contractor)
     sql("INSERT INTO contractor_documents (contractor_id, doc_category, filename, object_key) VALUES (%s, 'COI', 'old.pdf', %s)", contractor, older)
     with zipfile.ZipFile(io.BytesIO(admin_client.get("/api/backup/export").content)) as archive:

@@ -37,22 +37,22 @@ MINUTES_DRAFT_END = "[End of auto-generated draft]"
 
 
 from .doc_renderers import (
-    _agenda_header_html,
-    _esc,
-    _esc_multiline,
-    _html_to_pdf_bytes,
-    _image_attachment_html,
-    _render_csv_body_html,
-    _render_csv_pdf,
-    _render_docx_body_html,
-    _render_docx_pdf,
-    _render_image_pdf,
-    _render_pptx_body_html,
-    _render_pptx_pdf,
-    _render_text_pdf,
-    _render_xlsx_body_html,
-    _render_xlsx_pdf,
-    _text_blocks,
+    agenda_header_html,
+    escape_html,
+    esc_multiline,
+    html_to_pdf_bytes,
+    image_attachment_html,
+    render_csv_body_html,
+    render_csv_pdf,
+    render_docx_body_html,
+    render_docx_pdf,
+    render_image_pdf,
+    render_pptx_body_html,
+    render_pptx_pdf,
+    render_text_pdf,
+    render_xlsx_body_html,
+    render_xlsx_pdf,
+    text_blocks,
 )
 from .. import tenancy
 
@@ -72,14 +72,14 @@ def _render_agenda_summary(  # noqa: C901, PLR0912
     include_page_numbers: bool = True,
 ) -> bytes:
     """Render an Agenda-Only Summary PDF as Tagged PDF/UA via WeasyPrint."""
-    parts = [_agenda_header_html(agenda, prefs, logo_bytes)]
+    parts = [agenda_header_html(agenda, prefs, logo_bytes)]
     items = agenda.get("items", [])
     if not items:
         parts.append("<p>No agenda items.</p>")
     else:
         for sec, sec_items in _group_by_section(items):
             if sec:
-                parts.append(f'<h2>{_esc(sec)}</h2>')
+                parts.append(f'<h2>{escape_html(sec)}</h2>')
             for item in sec_items:
                 rev_html = ""
                 if item.get("revision_status") == "revised":
@@ -87,30 +87,30 @@ def _render_agenda_summary(  # noqa: C901, PLR0912
                 elif item.get("revision_status") == "addendum":
                     rev_html = ' <span class="badge-add">[ADDENDUM]</span>'
                 parts.append('<div class="item-block">')
-                parts.append(f'<h3>{item["position"]}. {_esc(item["title"])}{rev_html}</h3>')
+                parts.append(f'<h3>{item["position"]}. {escape_html(item["title"])}{rev_html}</h3>')
                 if item.get("description"):
-                    parts.append(f'<p class="item-meta">{_esc_multiline(item["description"])}</p>')
+                    parts.append(f'<p class="item-meta">{esc_multiline(item["description"])}</p>')
                 for lbl, key in (
                     ("Presenter", "presenter"),
                     ("Recommended Motion", "recommended_motion"),
                     ("Fiscal Impact", "fiscal_impact"),
                 ):
                     if item.get(key):
-                        parts.append(f'<p class="item-meta"><strong>{lbl}:</strong> {_esc_multiline(item[key])}</p>')
+                        parts.append(f'<p class="item-meta"><strong>{lbl}:</strong> {esc_multiline(item[key])}</p>')
                 docs = item.get("documents", [])
                 if docs:
                     parts.append('<ul class="doc-list">')
                     for d in docs:
-                        parts.append(f'<li>{item["position"]}.{d["position"]} {_esc(d["title"])} [{_esc(d["doc_type"])}]</li>')
+                        parts.append(f'<li>{item["position"]}.{d["position"]} {escape_html(d["title"])} [{escape_html(d["doc_type"])}]</li>')
                     parts.append("</ul>")
                 parts.append("</div>")
 
     if prefs.get("footer_disclosures"):
         parts.append("<h2>Additional Notes &amp; Disclosures</h2>")
-        parts.append(f'<p class="notes">{_esc_multiline(prefs["footer_disclosures"])}</p>')
+        parts.append(f'<p class="notes">{esc_multiline(prefs["footer_disclosures"])}</p>')
 
     sum_title = f"{agenda.get('title') or 'Meeting Agenda'} — Summary"
-    return _html_to_pdf_bytes("\n".join(parts), title=sum_title, include_page_numbers=include_page_numbers)
+    return html_to_pdf_bytes("\n".join(parts), title=sum_title, include_page_numbers=include_page_numbers)
 
 
 def render_single_document_pdf(item: dict, doc: dict, data: bytes) -> bytes:
@@ -119,16 +119,16 @@ def render_single_document_pdf(item: dict, doc: dict, data: bytes) -> bytes:
     if dtype == "PDF":
         return data
     if dtype == "TEXT":
-        return _render_text_pdf(item, doc, data)
+        return render_text_pdf(item, doc, data)
     if dtype == "XLSX":
-        return _render_xlsx_pdf(item, doc, data)
+        return render_xlsx_pdf(item, doc, data)
     if dtype == "CSV":
-        return _render_csv_pdf(item, doc, data)
+        return render_csv_pdf(item, doc, data)
     if dtype == "PPTX":
-        return _render_pptx_pdf(item, doc, data)
+        return render_pptx_pdf(item, doc, data)
     if dtype in ("PNG", "JPG"):
-        return _render_image_pdf(item, doc, data)
-    return _render_docx_pdf(item, doc, data)
+        return render_image_pdf(item, doc, data)
+    return render_docx_pdf(item, doc, data)
 
 
 def attachment_file_path(agenda_id, doc_id) -> str:
@@ -144,17 +144,17 @@ def _pdf_attachment_html(agenda: dict, doc: dict, data: bytes, base_url: str) ->
     except Exception:
         logger.warning("Unable to count pages of PDF attachment %s", doc.get("filename"), exc_info=True)
         kind = "PDF, page count unknown"
-    title = _esc(doc["title"] or doc["filename"])
+    title = escape_html(doc["title"] or doc["filename"])
     path = attachment_file_path(agenda.get("id"), doc.get("id"))
     out = [f"<p>This attachment is a separate file and is not copied into this packet ({kind}).</p>"]
     if base_url:
-        url = _esc(base_url + path)
+        url = escape_html(base_url + path)
         out.append(f'<p><a href="{url}">Open {title} ({kind})</a></p><p class="meta">{url}</p>')
     else:
-        out.append(f'<p class="meta">File address on the city website: {_esc(path)}</p>')
+        out.append(f'<p class="meta">File address on the city website: {escape_html(path)}</p>')
     accessible = doc.get("accessible_url")
     if accessible and base_url:
-        out.append(f'<p><a href="{_esc(base_url + accessible)}">Read the accessible web version of {title}</a></p>')
+        out.append(f'<p><a href="{escape_html(base_url + accessible)}">Read the accessible web version of {title}</a></p>')
     return "".join(out)
 
 
@@ -163,18 +163,18 @@ def _attachment_html(agenda: dict, doc: dict, raw: bytes, base_url: str) -> str:
     if dtype == "PDF":
         return _pdf_attachment_html(agenda, doc, raw, base_url)
     if dtype == "TEXT":
-        blocks = _text_blocks(raw) or ["(Empty text attachment)"]
-        return "".join(f"<p>{_esc_multiline(blk)}</p>" for blk in blocks)
+        blocks = text_blocks(raw) or ["(Empty text attachment)"]
+        return "".join(f"<p>{esc_multiline(blk)}</p>" for blk in blocks)
     if dtype in ("PNG", "JPG"):
-        return _image_attachment_html(doc, raw)
+        return image_attachment_html(doc, raw)
     if dtype == "CSV":
-        return _render_csv_body_html(raw)
-    filename = _esc(doc["filename"])
+        return render_csv_body_html(raw)
+    filename = escape_html(doc["filename"])
     if dtype == "XLSX":
-        return f'<p class="meta">Spreadsheet: {filename}</p>' + _render_xlsx_body_html(raw, heading_tag="h4")
+        return f'<p class="meta">Spreadsheet: {filename}</p>' + render_xlsx_body_html(raw, heading_tag="h4")
     if dtype == "PPTX":
-        return f'<p class="meta">Presentation: {filename}</p>' + _render_pptx_body_html(raw, heading_tag="h4")
-    return f'<p class="meta">Source file: {filename}</p>' + _render_docx_body_html(raw, heading_tag="h4")
+        return f'<p class="meta">Presentation: {filename}</p>' + render_pptx_body_html(raw, heading_tag="h4")
+    return f'<p class="meta">Source file: {filename}</p>' + render_docx_body_html(raw, heading_tag="h4")
 
 
 def _render_full_html_packet(  # noqa: C901, PLR0912, PLR0915
@@ -186,9 +186,9 @@ def _render_full_html_packet(  # noqa: C901, PLR0912, PLR0915
     include_page_numbers: bool = True,
 ) -> bytes:
     """Render an entire Agenda Packet (TOC, item covers, attachments) as a single Tagged PDF/UA."""
-    parts = [_agenda_header_html(agenda, prefs, logo_bytes)]
+    parts = [agenda_header_html(agenda, prefs, logo_bytes)]
     items = agenda.get("items", [])
-    base_url = _resolve_minutes_base_url()
+    base_url = resolve_minutes_base_url()
 
     parts.append("<h2>Table of Contents</h2>")
     if not items:
@@ -196,11 +196,11 @@ def _render_full_html_packet(  # noqa: C901, PLR0912, PLR0915
     else:
         for sec, sec_items in _group_by_section(items):
             if sec:
-                parts.append(f'<h3 style="margin-top:12px;margin-bottom:4px;color:#1e3a8a;text-transform:uppercase;font-size:10.5pt;">{_esc(sec)}</h3>')
+                parts.append(f'<h3 style="margin-top:12px;margin-bottom:4px;color:#1e3a8a;text-transform:uppercase;font-size:10.5pt;">{escape_html(sec)}</h3>')
             parts.append('<ul class="toc">')
             for item in sec_items:
                 docs = item.get("documents", [])
-                label = f'{item["position"]}. {_esc(item["title"])}'
+                label = f'{item["position"]}. {escape_html(item["title"])}'
                 if include_item_cover_sheets or docs:
                     label = f'<a href="#item-{item["position"]}">{label}</a>'
                 parts.append(f"<li>{label}")
@@ -209,7 +209,7 @@ def _render_full_html_packet(  # noqa: C901, PLR0912, PLR0915
                     for d in docs:
                         parts.append(
                             f'<li><a href="#doc-{item["position"]}-{d["position"]}">'
-                            f'{item["position"]}.{d["position"]} {_esc(d["title"])} [{_esc(d["doc_type"])}]</a></li>'
+                            f'{item["position"]}.{d["position"]} {escape_html(d["title"])} [{escape_html(d["doc_type"])}]</a></li>'
                         )
                     parts.append("</ul>")
                 parts.append("</li>")
@@ -217,7 +217,7 @@ def _render_full_html_packet(  # noqa: C901, PLR0912, PLR0915
 
     if prefs.get("footer_disclosures"):
         parts.append("<h2>Additional Notes &amp; Disclosures</h2>")
-        parts.append(f'<p class="notes">{_esc_multiline(prefs["footer_disclosures"])}</p>')
+        parts.append(f'<p class="notes">{esc_multiline(prefs["footer_disclosures"])}</p>')
 
     embedded_chars = 0
     for item in items:
@@ -226,7 +226,7 @@ def _render_full_html_packet(  # noqa: C901, PLR0912, PLR0915
             prefix_parts = [p for p in [prefs.get("city_name"), agenda.get("body")] if p]
             if item.get("section"):
                 prefix_parts.append(item["section"])
-            prefix = " — ".join(_esc(p) for p in prefix_parts)
+            prefix = " — ".join(escape_html(p) for p in prefix_parts)
             kicker = f"{prefix} — AGENDA ITEM {item['position']}" if prefix else f"AGENDA ITEM {item['position']}"
             rev_tag = ""
             if item.get("revision_status") == "revised":
@@ -235,23 +235,23 @@ def _render_full_html_packet(  # noqa: C901, PLR0912, PLR0915
                 rev_tag = ' <span class="badge-add">[ADDENDUM]</span>'
             parts.append(f'<section id="item-{item["position"]}" style="page-break-before: always;">')
             parts.append(f'<p class="kicker">{kicker}</p>')
-            parts.append(f'<h2>{item["position"]}. {_esc(item["title"])}{rev_tag}</h2>')
+            parts.append(f'<h2>{item["position"]}. {escape_html(item["title"])}{rev_tag}</h2>')
             if item.get("description"):
-                parts.append(f'<p>{_esc_multiline(item["description"])}</p>')
+                parts.append(f'<p>{esc_multiline(item["description"])}</p>')
             for lbl, key in (
                 ("Presenter", "presenter"),
                 ("Recommended Motion", "recommended_motion"),
                 ("Fiscal Impact", "fiscal_impact"),
             ):
                 if item.get(key):
-                    parts.append(f'<p><strong>{lbl}:</strong> {_esc_multiline(item[key])}</p>')
+                    parts.append(f'<p><strong>{lbl}:</strong> {esc_multiline(item[key])}</p>')
             parts.append("</section>")
         elif docs:
-            parts.append(f'<h2 id="item-{item["position"]}">{item["position"]}. {_esc(item["title"])}</h2>')
+            parts.append(f'<h2 id="item-{item["position"]}">{item["position"]}. {escape_html(item["title"])}</h2>')
 
         for doc in docs:
             parts.append(f'<section id="doc-{item["position"]}-{doc["position"]}" style="page-break-before: always;">')
-            parts.append(f'<h3>{item["position"]}.{doc["position"]} {_esc(doc["title"])}</h3>')
+            parts.append(f'<h3>{item["position"]}.{doc["position"]} {escape_html(doc["title"])}</h3>')
             try:
                 if embedded_chars >= _MAX_PACKET_HTML_CHARS and doc["doc_type"] != "PDF":
                     parts.append(
@@ -264,11 +264,11 @@ def _render_full_html_packet(  # noqa: C901, PLR0912, PLR0915
                     parts.append(block)
             except Exception:
                 logger.warning("Failed to embed attachment %s (%s) into HTML packet", doc.get("filename"), doc.get("doc_type"), exc_info=True)
-                parts.append(f'<p class="meta">Could not embed {_esc(doc["doc_type"])} ({_esc(doc["filename"])})</p>')
+                parts.append(f'<p class="meta">Could not embed {escape_html(doc["doc_type"])} ({escape_html(doc["filename"])})</p>')
             parts.append("</section>")
 
     pkt_title = f"{agenda.get('title') or 'Meeting Agenda'} — Packet"
-    return _html_to_pdf_bytes("\n".join(parts), title=pkt_title, include_page_numbers=include_page_numbers)
+    return html_to_pdf_bytes("\n".join(parts), title=pkt_title, include_page_numbers=include_page_numbers)
 
 
 def build_agenda_packet_pdf(
@@ -306,7 +306,7 @@ def build_agenda_packet_pdf(
     )
 
 
-def _resolve_minutes_base_url() -> str:
+def resolve_minutes_base_url() -> str:
     """Resolve the public base URL for minutes verification QR codes, respecting multi-tenant hosts."""
     app_base = env_settings.app_base_url.strip().rstrip("/")
     try:
@@ -335,17 +335,17 @@ def build_minutes_pdf(  # noqa: C901, PLR0912, PLR0915
 
     kicker_text = "DRAFT MEETING MINUTES (PENDING APPROVAL)" if watermark_draft else "MEETING MINUTES (APPROVED)"
     parts = [
-        f'<p class="kicker" style="color: #1d4ed8;">{_esc(kicker_text)}</p>',
-        _agenda_header_html(agenda, prefs, logo_bytes),
+        f'<p class="kicker" style="color: #1d4ed8;">{escape_html(kicker_text)}</p>',
+        agenda_header_html(agenda, prefs, logo_bytes),
     ]
 
     if agenda.get("minutes_attendance"):
         parts.append("<h2>Attendance &amp; Roll Call</h2>")
-        parts.append(f'<p>{_esc_multiline(agenda["minutes_attendance"])}</p>')
+        parts.append(f'<p>{esc_multiline(agenda["minutes_attendance"])}</p>')
     if agenda.get("minutes_notes"):
         parts.append("<h2>General Meeting Notes</h2>")
         notes = "\n".join(ln for ln in agenda["minutes_notes"].splitlines() if ln.strip() != MINUTES_DRAFT_END)
-        parts.append(f'<p>{_esc_multiline(notes)}</p>')
+        parts.append(f'<p>{esc_multiline(notes)}</p>')
 
     items = agenda.get("items", [])
     if not items:
@@ -355,47 +355,47 @@ def build_minutes_pdf(  # noqa: C901, PLR0912, PLR0915
         for item in items:
             sec = (item.get("section") or "").strip()
             if sec and sec != last_sec:
-                parts.append(f'<h2>{_esc(sec)}</h2>')
+                parts.append(f'<h2>{escape_html(sec)}</h2>')
             last_sec = sec
             parts.append('<div class="item-block">')
-            parts.append(f'<h3>{item["position"]}. {_esc(item["title"])}</h3>')
+            parts.append(f'<h3>{item["position"]}. {escape_html(item["title"])}</h3>')
 
             action_parts = []
             if item.get("minutes_action"):
-                action_parts.append(f"<strong>Action:</strong> {_esc(item['minutes_action'])}")
+                action_parts.append(f"<strong>Action:</strong> {escape_html(item['minutes_action'])}")
             if item.get("minutes_motion_by"):
-                m_str = _esc(item["minutes_motion_by"])
+                m_str = escape_html(item["minutes_motion_by"])
                 if item.get("minutes_second_by"):
-                    m_str += f" (Second: {_esc(item['minutes_second_by'])})"
+                    m_str += f" (Second: {escape_html(item['minutes_second_by'])})"
                 action_parts.append(f"<strong>Motion:</strong> {m_str}")
             elif item.get("minutes_second_by"):
-                action_parts.append(f"<strong>Second:</strong> {_esc(item['minutes_second_by'])}")
+                action_parts.append(f"<strong>Second:</strong> {escape_html(item['minutes_second_by'])}")
             if item.get("minutes_vote"):
-                action_parts.append(f"<strong>Vote:</strong> {_esc(item['minutes_vote'])}")
+                action_parts.append(f"<strong>Vote:</strong> {escape_html(item['minutes_vote'])}")
             if action_parts:
                 parts.append(f'<p class="item-meta">{" &nbsp;|&nbsp; ".join(action_parts)}</p>')
             if item.get("minutes_notes"):
-                parts.append(f'<p class="item-meta">{_esc_multiline(item["minutes_notes"])}</p>')
+                parts.append(f'<p class="item-meta">{esc_multiline(item["minutes_notes"])}</p>')
             elif not action_parts:
                 parts.append('<p class="item-meta"><em>No action or notes recorded.</em></p>')
             parts.append("</div>")
 
     if not watermark_draft:
         aid = agenda.get("id")
-        base_url = _resolve_minutes_base_url()
+        base_url = resolve_minutes_base_url()
         verify_url = f"{base_url}/agendas/{aid}" if (base_url and aid) else (f"/agendas/{aid}" if aid else "")
-        city_label = _esc(prefs.get("city_title") or "Municipality")
+        city_label = escape_html(prefs.get("city_title") or "Municipality")
         qr_html = ""
         if verify_url:
             qr_html = qr_img_html(
                 verify_url, f"QR code: verify the approved minutes of meeting {aid} at {verify_url}", size_pt=54
             )
-        verify_line = f'<p class="item-meta">Verify online: {_esc(verify_url)}</p>' if verify_url else ""
+        verify_line = f'<p class="item-meta">Verify online: {escape_html(verify_url)}</p>' if verify_url else ""
         parts.append(
             '<div style="margin-top: 24px; padding: 12px 14px; border: 1px solid #cbd5e1; border-radius: 6px; background: #f8fafc; display: flex; justify-content: space-between; align-items: center; gap: 16px;">'
             '<div>'
             '<p style="margin: 0 0 4px;"><strong>Official Clerk Attestation</strong></p>'
-            f'<p class="item-meta">Approved public minutes for {city_label} (Meeting ID #{_esc(str(aid or ""))}).</p>'
+            f'<p class="item-meta">Approved public minutes for {city_label} (Meeting ID #{escape_html(str(aid or ""))}).</p>'
             '<p class="item-meta" style="margin-top: 8px;">Attested by Municipal Clerk: ________________________________</p>'
             f'{verify_line}'
             '</div>'
@@ -404,7 +404,7 @@ def build_minutes_pdf(  # noqa: C901, PLR0912, PLR0915
         )
 
     min_title = f"{agenda.get('title') or 'Meeting'} — Minutes"
-    return _html_to_pdf_bytes(
+    return html_to_pdf_bytes(
         "\n".join(parts),
         title=min_title,
         include_page_numbers=include_page_numbers,
@@ -432,15 +432,15 @@ def render_legislative_document_pdf(
         "memo": "MEMORANDUM",
     }
     kind_label = kind_labels.get((doc_kind or "").lower(), "DOCUMENT")
-    city_esc = _esc((city_name or "Municipality").strip())
+    city_esc = escape_html((city_name or "Municipality").strip())
     raw_num = doc_number.strip()
-    title_esc = _esc(title.strip())
+    title_esc = escape_html(title.strip())
 
     meta_bits = []
     if meeting_date.strip():
-        meta_bits.append(f"Meeting Date: {_esc(meeting_date.strip())}")
+        meta_bits.append(f"Meeting Date: {escape_html(meeting_date.strip())}")
     if effective_date.strip():
-        meta_bits.append(f"Effective Date: {_esc(effective_date.strip())}")
+        meta_bits.append(f"Effective Date: {escape_html(effective_date.strip())}")
     meta_html = (
         f'<p style="color:#475569;font-size:9.5pt;margin:4pt 0 14pt;">{" &nbsp;|&nbsp; ".join(meta_bits)}</p>'
         if meta_bits
@@ -459,7 +459,7 @@ def render_legislative_document_pdf(
             if s.lower().endswith("[/center]"):
                 s = s[:-9]
             s = s.strip()
-        escaped = _esc_multiline(s)
+        escaped = esc_multiline(s)
         escaped = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", escaped)
         align = "center" if centered else "justify"
         return f'<p style="margin:0 0 10pt;text-align:{align};">{escaped}</p>'
@@ -472,11 +472,11 @@ def render_legislative_document_pdf(
             '<div style="margin-top:28pt;display:flex;justify-content:space-between;gap:24pt;page-break-inside:avoid;">'
             '<div style="flex:1;">'
             '<div style="border-bottom:1px solid #334155;height:24pt;"></div>'
-            f'<p style="margin:4pt 0 0;font-size:9.5pt;"><strong>{_esc(signatory_primary or "Mayor")}</strong></p>'
+            f'<p style="margin:4pt 0 0;font-size:9.5pt;"><strong>{escape_html(signatory_primary or "Mayor")}</strong></p>'
             '</div>'
             '<div style="flex:1;">'
             '<div style="border-bottom:1px solid #334155;height:24pt;"></div>'
-            f'<p style="margin:4pt 0 0;font-size:9.5pt;"><strong>Attest: {_esc(signatory_secondary or "City Clerk")}</strong></p>'
+            f'<p style="margin:4pt 0 0;font-size:9.5pt;"><strong>Attest: {escape_html(signatory_secondary or "City Clerk")}</strong></p>'
             '</div>'
             '</div>'
         )
@@ -486,11 +486,11 @@ def render_legislative_document_pdf(
         meta_html = f'<p style="color:#475569;font-size:9.5pt;margin:4pt 0 14pt;text-align:center;">{" &nbsp;|&nbsp; ".join(meta_bits)}</p>'
     parts = [
         f'<p style="text-transform:uppercase;letter-spacing:1.2px;font-size:9.5pt;color:#1e3a8a;font-weight:700;margin:0 0 4pt;text-align:{hdr_align};">{city_esc}</p>',
-        f'<h1 style="font-size:15pt;margin:0 0 4pt;text-align:{hdr_align};">{_esc(heading_line)}</h1>',
+        f'<h1 style="font-size:15pt;margin:0 0 4pt;text-align:{hdr_align};">{escape_html(heading_line)}</h1>',
         f'<h2 style="font-size:12pt;border-bottom:1px solid #cbd5e1;padding-bottom:6pt;margin:0 0 8pt;color:#0f172a;text-align:{hdr_align};">{title_esc}</h2>',
         meta_html,
         body_html,
         sig_html,
     ]
     full_title = f"{heading_line} — {title.strip()}" if raw_num else title.strip()
-    return _html_to_pdf_bytes("\n".join(parts), title=full_title, include_page_numbers=True)
+    return html_to_pdf_bytes("\n".join(parts), title=full_title, include_page_numbers=True)

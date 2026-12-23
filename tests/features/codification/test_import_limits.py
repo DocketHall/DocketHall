@@ -56,7 +56,7 @@ def fetched(monkeypatch):
         raise RuntimeError(SECRET)
 
     for module in (bulk_import, bulk_workers):
-        monkeypatch.setattr(module, "_fetch_public_pdf_bytes", fetch)
+        monkeypatch.setattr(module, "fetch_public_pdf_bytes", fetch)
     return asked
 
 

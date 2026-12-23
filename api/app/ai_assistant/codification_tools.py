@@ -20,7 +20,7 @@ from psycopg import sql
 
 from ..auth.roles import has_permission
 from .tool_helpers import (
-    _extract_search_terms,
+    extract_search_terms,
 )
 from ..tool_call import ToolCall, ToolHandler, ToolResult
 
@@ -40,7 +40,7 @@ _PUBLISHED_ANCESTORS_SQL = (
 def _search_city_code(call: ToolCall) -> ToolResult:
     conn, args, user = call.conn, call.args, call.user
     q = str(args.get("query") or "").strip()
-    terms = _extract_search_terms(q)
+    terms = extract_search_terms(q)
     pub_code_clause = (
         None
         if has_permission(user, "codification.manage")

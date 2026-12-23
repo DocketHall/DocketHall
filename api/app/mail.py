@@ -47,7 +47,7 @@ def should_show_gavel_event(routing: dict, event_key: str, user_id: int, has_def
     return True
 
 
-def _resolve_event_recipients(conn, event_key: str) -> list[str]:
+def resolve_event_recipients(conn, event_key: str) -> list[str]:
     routing = load_notification_routing(conn)
     ev = routing.get(event_key)
     if not isinstance(ev, dict):
@@ -198,10 +198,10 @@ def send_notification_email(
     """
     body = _with_link(body, link_path, request)
     if conn is not None:
-        return _queue_email(conn, _resolve_event_recipients(conn, event_key), subject, body, label=event_key)
+        return _queue_email(conn, resolve_event_recipients(conn, event_key), subject, body, label=event_key)
     try:
         with pool.connection() as own:
-            return _queue_email(own, _resolve_event_recipients(own, event_key), subject, body, label=event_key)
+            return _queue_email(own, resolve_event_recipients(own, event_key), subject, body, label=event_key)
     except Exception:
         logger.warning("Could not queue notification email for event %s", event_key, exc_info=True)
         return 0

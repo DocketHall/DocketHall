@@ -44,6 +44,7 @@ from ..registry import is_feature_enabled, is_public_card_enabled, require_publi
 from ..reserve_links import facility_path
 from ..mail import get_app_base_url, send_direct_email, send_notification_email
 from ..mail_server import get_smtp_config
+from .events import delete_event, insert_event, update_event
 from .programs import PROGRAM_SCHEMA, router as _programs_router
 from .spots import SPOT_SCHEMA
 from ..locks import AdvisoryLock
@@ -394,7 +395,7 @@ def get_public_calendar(month: str = Query("", max_length=16)):
     }
 
 
-def _parse_hhmm_minutes(raw: str, label: str) -> int:
+def parse_hhmm_minutes(raw: str, label: str) -> int:
     clean = (raw or "").strip()
     parts = clean.split(":")
     if len(parts) != 2 or not parts[0].isdigit() or not parts[1].isdigit():
@@ -412,7 +413,7 @@ _FACILITY_FEE_CHECKS = (
 )
 
 
-def _find_reservation_conflict(
+def find_reservation_conflict(
     conn,
     facility_id: int,
     ev_date,
@@ -439,20 +440,20 @@ def _find_reservation_conflict(
         params.append(exclude_id)
     existing = conn.execute(sql, tuple(params)).fetchall()
     req_mode = rental_mode or "full_day"
-    start_min = _parse_hhmm_minutes(start_time, "Start time") if (req_mode == "hourly" and start_time) else 0
-    end_min = _parse_hhmm_minutes(end_time, "End time") if (req_mode == "hourly" and end_time) else 24 * 60
+    start_min = parse_hhmm_minutes(start_time, "Start time") if (req_mode == "hourly" and start_time) else 0
+    end_min = parse_hhmm_minutes(end_time, "End time") if (req_mode == "hourly" and end_time) else 24 * 60
     for _, ex_num, ex_mode, ex_start, ex_end in existing:
         num_part = f" ({ex_num})" if include_number else ""
         if (ex_mode or "full_day") == "full_day" or req_mode == "full_day":
             return ex_num, f"already has a conflicting reservation{num_part} on {ev_date}"
-        ex_s = _parse_hhmm_minutes(ex_start, "Existing start") if ex_start else 0
-        ex_e = _parse_hhmm_minutes(ex_end, "Existing end") if ex_end else 24 * 60
+        ex_s = parse_hhmm_minutes(ex_start, "Existing start") if ex_start else 0
+        ex_e = parse_hhmm_minutes(ex_end, "Existing end") if ex_end else 24 * 60
         if start_min < ex_e and end_min > ex_s:
             return ex_num, f"is already reserved{num_part} from {ex_start} to {ex_end} on {ev_date}"
     return None
 
 
-def _compute_reservation_fee(rental_mode: str, start_min: int, end_min: int, daily_fee: str, hourly_fee: str, deposit_amount: str) -> str:
+def compute_reservation_fee(rental_mode: str, start_min: int, end_min: int, daily_fee: str, hourly_fee: str, deposit_amount: str) -> str:
     if rental_mode == "hourly":
         hours = (end_min - start_min) / 60.0
         rate = parse_plain_cents(hourly_fee)
@@ -612,7 +613,7 @@ def _require_slot_available(
     ).fetchone()[0]
     if req_pending >= _MAX_PENDING_PER_REQUESTER:
         raise HTTPException(status_code=429, detail="You already have the maximum number of pending reservation requests")
-    conflict = _find_reservation_conflict(
+    conflict = find_reservation_conflict(
         conn, facility_id, ev_date, rental_mode, start_time, end_time, include_pending=True, include_number=False
     )
     if conflict:
@@ -685,8 +686,8 @@ def create_public_reservation(body: PublicReservationIn, request: Request):  # n
         if not start_time or not end_time:
             missing = [f for f, v in (("start_time", start_time), ("end_time", end_time)) if not v]
             raise field_error("Start time and end time are required for hourly rentals", *missing)
-        start_min = _parse_hhmm_minutes(start_time, "Start time")
-        end_min = _parse_hhmm_minutes(end_time, "End time")
+        start_min = parse_hhmm_minutes(start_time, "Start time")
+        end_min = parse_hhmm_minutes(end_time, "End time")
         if end_min <= start_min:
             raise field_error("End time must be after start time", "end_time")
         start_time = f"{start_min // 60:02d}:{start_min % 60:02d}"
@@ -728,7 +729,7 @@ def create_public_reservation(body: PublicReservationIn, request: Request):  # n
                 status_code=429,
                 detail=f"We already sent several confirmation emails to {email}. Check your inbox and spam folder, or try again in an hour.",
             )
-        fee_str = _compute_reservation_fee(rental_mode, start_min, end_min, fac[2], fac[3], fac[4])
+        fee_str = compute_reservation_fee(rental_mode, start_min, end_min, fac[2], fac[3], fac[4])
         year = city_today(conn).year
         temp_num = f"RES-{year}-{uuid.uuid4().hex[:8].upper()}"
         row = conn.execute(
@@ -1084,7 +1085,7 @@ def update_reservation(
             raise HTTPException(status_code=404, detail="Reservation not found")
         cur = _row_to_reservation(cur_row)
         if body.status == "approved":
-            conflict = _find_reservation_conflict(
+            conflict = find_reservation_conflict(
                 conn,
                 cur["facility_id"],
                 cur_row[4],
@@ -1194,12 +1195,17 @@ def create_calendar_event(body: CalendarEventIn, user: dict = Depends(require_pe
     ev_date = _parse_date(body.event_date, "Event date")
     cat = body.category.strip() if body.category.strip() in EVENT_CATEGORIES else "Community Event"
     with pool.connection() as conn:
-        row = conn.execute(
-            "INSERT INTO calendar_events (title, event_date, start_time, end_time, location, category, description, is_public, created_by) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) "
-            "RETURNING id, title, event_date, start_time, end_time, location, category, description, is_public, created_by, created_at",
-            (title, ev_date, body.start_time.strip(), body.end_time.strip(), body.location.strip(), cat, body.description.strip(), body.is_public, user["username"]),
-        ).fetchone()
+        row = insert_event(conn, {
+            "title": title,
+            "event_date": ev_date,
+            "start_time": body.start_time.strip(),
+            "end_time": body.end_time.strip(),
+            "location": body.location.strip(),
+            "category": cat,
+            "description": body.description.strip(),
+            "is_public": body.is_public,
+            "created_by": user["username"],
+        })
         record_audit(user["username"], "calendar.event_created", "calendar_events", row[0], f"Created event '{row[1]}'", conn=conn)
     return _row_to_event(row)
 
@@ -1218,47 +1224,31 @@ class CalendarEventPatch(BaseModel):
 @router.patch("/events/{ev_id}")
 def update_calendar_event(ev_id: int, body: CalendarEventPatch, user: dict = Depends(require_permission("calendar.manage"))):  # noqa: C901
     require_not_demo_mode("Updating calendar events")
-    sets: list[sql.Composable] = []
-    params: list = []
+    changes: dict = {}
     if body.title is not None:
         t = body.title.strip()
         if not t:
             raise HTTPException(status_code=400, detail="Event title cannot be empty")
-        sets.append(sql.SQL("title = %s"))
-        params.append(t)
+        changes["title"] = t
     if body.event_date is not None:
-        sets.append(sql.SQL("event_date = %s"))
-        params.append(_parse_date(body.event_date, "Event date"))
+        changes["event_date"] = _parse_date(body.event_date, "Event date")
     if body.start_time is not None:
-        sets.append(sql.SQL("start_time = %s"))
-        params.append(body.start_time.strip())
+        changes["start_time"] = body.start_time.strip()
     if body.end_time is not None:
-        sets.append(sql.SQL("end_time = %s"))
-        params.append(body.end_time.strip())
+        changes["end_time"] = body.end_time.strip()
     if body.location is not None:
-        sets.append(sql.SQL("location = %s"))
-        params.append(body.location.strip())
+        changes["location"] = body.location.strip()
     if body.category is not None:
         cat = body.category.strip() if body.category.strip() in EVENT_CATEGORIES else "Community Event"
-        sets.append(sql.SQL("category = %s"))
-        params.append(cat)
+        changes["category"] = cat
     if body.description is not None:
-        sets.append(sql.SQL("description = %s"))
-        params.append(body.description.strip())
+        changes["description"] = body.description.strip()
     if body.is_public is not None:
-        sets.append(sql.SQL("is_public = %s"))
-        params.append(bool(body.is_public))
-    if not sets:
+        changes["is_public"] = bool(body.is_public)
+    if not changes:
         raise HTTPException(status_code=400, detail="No fields to update")
-    params.append(ev_id)
     with pool.connection() as conn:
-        row = conn.execute(
-            sql.SQL(
-                "UPDATE calendar_events SET {} WHERE id = %s "
-                "RETURNING id, title, event_date, start_time, end_time, location, category, description, is_public, created_by, created_at"
-            ).format(sql.SQL(", ").join(sets)),
-            tuple(params),
-        ).fetchone()
+        row = update_event(conn, ev_id, changes)
         if not row:
             raise HTTPException(status_code=404, detail="Event not found")
         record_audit(user["username"], "calendar.event_updated", "calendar_events", ev_id, f"Updated event '{row[1]}'", conn=conn)
@@ -1269,10 +1259,10 @@ def update_calendar_event(ev_id: int, body: CalendarEventPatch, user: dict = Dep
 def delete_calendar_event(ev_id: int, user: dict = Depends(require_permission("calendar.manage"))):
     require_not_demo_mode("Deleting calendar events")
     with pool.connection() as conn:
-        row = conn.execute("DELETE FROM calendar_events WHERE id = %s RETURNING id, title", (ev_id,)).fetchone()
-        if not row:
+        title = delete_event(conn, ev_id)
+        if title is None:
             raise HTTPException(status_code=404, detail="Event not found")
-        record_audit(user["username"], "calendar.event_deleted", "calendar_events", ev_id, f"Deleted event '{row[1]}'", conn=conn)
+        record_audit(user["username"], "calendar.event_deleted", "calendar_events", ev_id, f"Deleted event '{title}'", conn=conn)
     return {"deleted": True, "id": ev_id}
 
 

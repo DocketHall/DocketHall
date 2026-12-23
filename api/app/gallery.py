@@ -31,7 +31,7 @@ from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
 from .dates import parse_optional_date, parse_optional_timestamp
-from .agendas import _bucket, _storage
+from .agendas import document_bucket, document_storage
 from .audit import record_audit
 from .auth.sessions import current_user, db_user_id, require_permission
 from .auth.roles import has_permission
@@ -326,7 +326,7 @@ def get_photo_image(photo_id: int, request: Request):
             ).fetchone()
     if not row or not row[0]:
         raise HTTPException(status_code=404, detail="Photo not found")
-    obj = get_object_or_404(_bucket(), row[0], detail="Photo file not found in storage")
+    obj = get_object_or_404(document_bucket(), row[0], detail="Photo file not found in storage")
     try:
         raw = read_object_limited(obj, _MAX_IMAGE_BYTES, detail="Photo exceeds size limit")
     finally:
@@ -471,7 +471,7 @@ def delete_album(album_id: int, user: dict = Depends(require_permission("gallery
             raise HTTPException(status_code=404, detail="Album not found")
     for k in keys:
         try:
-            _storage().remove_object(_bucket(), k)
+            document_storage().remove_object(document_bucket(), k)
         except Exception:
             logger.warning("Could not delete a stored photo", exc_info=True)
     record_audit(user["username"], "gallery.album_deleted", "photo_albums", album_id, f"Deleted album '{row[0]}'")
@@ -556,7 +556,7 @@ async def upload_photo(
         orig = _SAFE_FILE_RE.sub("_", os.path.basename(file.filename or f"photo.{ext}")) or f"photo.{ext}"
         clean_title = title.strip() or os.path.splitext(orig)[0]
         obj_key = tenant_object_key(f"gallery/{album_id}/{uuid.uuid4().hex[:12]}-{orig}")
-        with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):  # noqa: SIM117
+        with staged_object(document_storage(), document_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):  # noqa: SIM117
             with pool.connection() as conn, conn.transaction():
                 locked_alb = conn.execute(
                     "SELECT id, cover_photo_id FROM photo_albums WHERE id = %s FOR UPDATE",
@@ -655,7 +655,7 @@ def delete_photo(photo_id: int, user: dict = Depends(require_permission("gallery
         )
     if row[0]:
         try:
-            _storage().remove_object(_bucket(), row[0])
+            document_storage().remove_object(document_bucket(), row[0])
         except Exception:
             logger.warning("Could not delete a stored photo", exc_info=True)
     record_audit(user["username"], "gallery.photo_deleted", "photo_items", photo_id, f"Deleted photo '{row[1]}'")

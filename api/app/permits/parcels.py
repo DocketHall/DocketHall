@@ -17,7 +17,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from psycopg import sql
 
-from ..agendas import _remove_storage_objects
+from ..agendas import remove_storage_objects
 from ..audit import record_audit
 from ..auth.roles import has_permission
 from ..auth.config import require_not_demo_mode
@@ -145,5 +145,5 @@ def delete_parcel(
             ).fetchall()
         ]
     if orphaned_keys:
-        _remove_storage_objects(orphaned_keys)
+        remove_storage_objects(orphaned_keys)
     return {"deleted": True, "id": parcel_pk}

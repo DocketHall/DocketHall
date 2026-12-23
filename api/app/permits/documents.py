@@ -29,7 +29,7 @@ from fastapi.responses import Response
 
 from ..env import settings as env_settings
 from ..civic_time import CITY_TIMEZONE_SQL, city_date_text, city_timezone, city_today
-from ..agendas import _bucket, _remove_storage_objects, _storage
+from ..agendas import document_bucket, remove_storage_objects, document_storage
 from ..audit import record_audit
 from ..auth.roles import has_permission
 from ..auth.config import require_not_demo_mode
@@ -43,9 +43,9 @@ MAX_PERMIT_DOC_BYTES = env_settings.max_permit_doc_bytes
 MAX_DOCS_PER_PERMIT = env_settings.max_docs_per_permit
 logger = logging.getLogger(__name__)
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
-from .workflow import _as_built_approver_filter
-from .loading import _check_permit_access, _get_permit_or_404
-from .notices import _notify_permit_staff
+from .workflow import as_built_approver_filter
+from .loading import check_permit_access, get_permit_or_404
+from .notices import notify_permit_staff
 
 router = APIRouter()
 
@@ -59,7 +59,7 @@ _COMP_COLS = (
 )
 
 
-from .compliance import _qr_verification_html
+from .compliance import qr_verification_html
 from .. import storage
 from ..pdf.ua import data_table_html, esc, kv_table_html, render_pdf_ua
 
@@ -69,8 +69,8 @@ def get_permit(
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     with pool.connection() as conn:
-        permit = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
-    _check_permit_access(permit, user)
+        permit = get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+    check_permit_access(permit, user)
     return permit
 
 
@@ -88,8 +88,8 @@ async def upload_permit_document(  # noqa: C901, PLR0915
     require_not_demo_mode("Uploading permit documents")
     def _preflight_permit() -> dict:
         with pool.connection() as conn:
-            permit = _get_permit_or_404(conn, permit_id)
-            _check_permit_access(permit, user)
+            permit = get_permit_or_404(conn, permit_id)
+            check_permit_access(permit, user)
             if not has_permission(user, "permits.manage") and permit["status"] in ("denied", "withdrawn", "expired", "closed"):
                 raise HTTPException(
                     status_code=400,
@@ -132,8 +132,8 @@ async def upload_permit_document(  # noqa: C901, PLR0915
         clean_cat = doc_category.strip() or "Other"
 
         with staged_object(  # noqa: SIM117
-            _storage(),
-            _bucket(),
+            document_storage(),
+            document_bucket(),
             obj_key,
             io.BytesIO(raw),
             length=len(raw),
@@ -144,7 +144,7 @@ async def upload_permit_document(  # noqa: C901, PLR0915
                     "SELECT id, status, as_built_status FROM permits WHERE id = %s FOR UPDATE",
                     (permit_id,),
                 )
-                permit = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+                permit = get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
                 if not has_permission(user, "permits.manage") and permit["status"] in ("denied", "withdrawn", "expired", "closed"):
                     raise HTTPException(
                         status_code=400,
@@ -220,12 +220,12 @@ async def upload_permit_document(  # noqa: C901, PLR0915
                         "VALUES (%s, 'As-Built Submitted', %s, %s)",
                         (permit_id, user["username"], f"As-built drawing uploaded ({orig_name}); awaiting review."),
                     )
-                    condition, params = _as_built_approver_filter(permit.get("as_built_approver_role") or "")
+                    condition, params = as_built_approver_filter(permit.get("as_built_approver_role") or "")
                     approver_rows = conn.execute(
                         f"SELECT email FROM users WHERE is_active = TRUE AND email <> '' AND {condition}", params
                     ).fetchall()
                     approver_emails = [r[0].strip() for r in approver_rows if r[0] and r[0].strip()]
-                updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+                updated = get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
                 if approver_emails:
                     send_direct_email(
                         approver_emails,
@@ -235,7 +235,7 @@ async def upload_permit_document(  # noqa: C901, PLR0915
                         request=request,
                         conn=conn,
                     )
-                _notify_permit_staff(
+                notify_permit_staff(
                     "permits_documents",
                     updated,
                     "Document Uploaded",
@@ -285,7 +285,7 @@ def _find_or_create_parcel_for_permit(conn, permit: dict, *, allow_create: bool 
     return existing[0] if existing else None
 
 
-def _file_permit_surveys(conn, permit: dict, username: str) -> int:
+def file_permit_surveys(conn, permit: dict, username: str) -> int:
     """Add survey and as-built documents already on a permit to its parcel's record."""
     docs = conn.execute(
         "SELECT doc_category, title, filename, content_type, size_bytes, object_key, created_at FROM permit_documents d "
@@ -405,7 +405,7 @@ async def upload_historical_survey(
         orig_name = _SAFE_FILENAME_RE.sub("_", os.path.basename(file.filename or "survey.pdf")) or "survey.pdf"
         ctype = validate_document_upload(orig_name, raw, allowed_exts=ALLOWED_PERMIT_DOCUMENT_EXTS)
         obj_key = tenant_object_key(f"surveys/{parcel_db_id}/{uuid.uuid4().hex}_{orig_name}")
-        with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):  # noqa: SIM117
+        with staged_object(document_storage(), document_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):  # noqa: SIM117
             with pool.connection() as conn:
                 # The parcel may have been deleted while the file was being stored.
                 if not conn.execute("SELECT 1 FROM permit_parcels WHERE id = %s FOR KEY SHARE", (parcel_db_id,)).fetchone():
@@ -468,7 +468,7 @@ def download_property_survey(
             ).fetchone()
             if not owns:
                 raise HTTPException(status_code=403, detail="Access denied")
-    resp = storage.get_object_or_404(_bucket(), row[2], detail="Survey file not found in storage")
+    resp = storage.get_object_or_404(document_bucket(), row[2], detail="Survey file not found in storage")
     try:
         data = storage.read_object_limited(resp, 50 * 1024 * 1024, detail="Document exceeds size limit")
     finally:
@@ -494,8 +494,8 @@ def download_permit_document(
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     with pool.connection() as conn:
-        permit = _get_permit_or_404(conn, permit_id)
-        _check_permit_access(permit, user)
+        permit = get_permit_or_404(conn, permit_id)
+        check_permit_access(permit, user)
         row = conn.execute(
             "SELECT filename, content_type, object_key FROM permit_documents "
             "WHERE id = %s AND permit_id = %s",
@@ -504,7 +504,7 @@ def download_permit_document(
         if not row:
             raise HTTPException(status_code=404, detail="Document not found")
 
-    obj = storage.get_object_or_404(_bucket(), row[2], detail="Document file not found in storage")
+    obj = storage.get_object_or_404(document_bucket(), row[2], detail="Document file not found in storage")
     try:
         data = storage.read_object_limited(obj, 50 * 1024 * 1024, detail="Document exceeds size limit")
     finally:
@@ -540,7 +540,7 @@ def toggle_supersede_document(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Document not found")
-        updated = _get_permit_or_404(conn, permit_id, include_internal=True)
+        updated = get_permit_or_404(conn, permit_id, include_internal=True)
         record_audit(
             user["username"],
             "permits.document_supersede_toggled",
@@ -550,7 +550,7 @@ def toggle_supersede_document(
             conn=conn,
         )
         state_label = "Marked Superseded" if row[3] else "Restored from Superseded"
-        _notify_permit_staff(
+        notify_permit_staff(
             "permits_documents",
             updated,
             f"Document {state_label}",
@@ -578,8 +578,8 @@ def delete_permit_document(
         ).fetchone()
         if not locked_row:
             raise HTTPException(status_code=404, detail="Permit not found")
-        permit = _get_permit_or_404(conn, permit_id)
-        _check_permit_access(permit, user)
+        permit = get_permit_or_404(conn, permit_id)
+        check_permit_access(permit, user)
         is_mgr = has_permission(user, "permits.manage")
         if not is_mgr and locked_row[0] not in ("draft", "submitted", "needs_info"):
             raise HTTPException(status_code=400, detail="Documents cannot be removed after review approval")
@@ -618,9 +618,9 @@ def delete_permit_document(
             f"Deleted {row[1]}: {row[2]} ({row[3]})",
             conn=conn,
         )
-        updated = _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
+        updated = get_permit_or_404(conn, permit_id, include_internal=is_mgr)
         if updated["status"] != "draft":  # the city has not received a draft yet
-            _notify_permit_staff(
+            notify_permit_staff(
                 "permits_documents",
                 updated,
                 "Document Removed",
@@ -630,7 +630,7 @@ def delete_permit_document(
                 conn=conn,
             )
     if object_key_to_remove:
-        _remove_storage_objects([object_key_to_remove])
+        remove_storage_objects([object_key_to_remove])
     return updated
 
 
@@ -641,8 +641,8 @@ def get_permit_pdf(  # noqa: C901, PLR0912, PLR0915
 ):
     is_mgr = has_permission(user, "permits.manage")
     with pool.connection() as conn:
-        permit = _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
-    _check_permit_access(permit, user)
+        permit = get_permit_or_404(conn, permit_id, include_internal=is_mgr)
+    check_permit_access(permit, user)
 
     rows = [
         ("Permit Type", permit["permit_type_name"]),
@@ -728,7 +728,7 @@ def get_permit_pdf(  # noqa: C901, PLR0912, PLR0915
         parts.append(f"<h2>Inspections</h2><ul>{li}</ul>")
     base_url = resolve_tenant_base_url()
     verify_url = f"{base_url}/app/my-permits/{permit['id']}" if base_url else f"/app/my-permits/{permit['id']}"
-    parts.append(_qr_verification_html(f"Permit {permit['permit_number']} ({permit['status'].replace('_', ' ').title()})", verify_url))
+    parts.append(qr_verification_html(f"Permit {permit['permit_number']} ({permit['status'].replace('_', ' ').title()})", verify_url))
     pdf_bytes = render_pdf_ua(f"Permit {permit['permit_number'] or permit_id}", "".join(parts))
     safe_pnum = _SAFE_FILENAME_RE.sub("_", str(permit["permit_number"] or "")).strip("._") or f"permit-{permit_id}"
     return Response(
@@ -749,8 +749,8 @@ def get_certificate_of_occupancy(
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     with pool.connection() as conn:
-        permit = _get_permit_or_404(conn, permit_id)
-    _check_permit_access(permit, user)
+        permit = get_permit_or_404(conn, permit_id)
+    check_permit_access(permit, user)
     if permit["status"] not in ("issued", "closed"):
         raise HTTPException(
             status_code=400,

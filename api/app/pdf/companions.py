@@ -47,13 +47,13 @@ from .status import (
     setup_warnings,
 )
 from ..locks import AdvisoryLock
-from .remediate import _REMEDIATE_TARGET_TABLES, _is_key_in_current_tenant, _resolve_single_target, source_gaps
-from ..agendas.schema import _bucket
+from .remediate import _REMEDIATE_TARGET_TABLES, is_key_in_current_tenant, resolve_single_target, source_gaps
+from ..agendas.schema import document_bucket
 from ..auth import roles as auth_roles
 from .. import mail, registry
 from . import check as pdf_check, remediate as pdf_remediate
 from .check import OFFICE_EXTENSIONS, check_office_compliance
-from ..agendas.helpers import _is_council_finalized
+from ..agendas.helpers import is_council_finalized
 from ..registry import is_public_card_enabled
 
 logger = logging.getLogger(__name__)
@@ -215,11 +215,11 @@ def _stored_source_key(conn, source_type: str, source_id: int, lock: bool = Fals
         ),
         (source_id,),
     ).fetchone()
-    return row[0].lstrip("/") if row and _is_key_in_current_tenant(row[0]) else ""
+    return row[0].lstrip("/") if row and is_key_in_current_tenant(row[0]) else ""
 
 
 def _hash_stored_pdf(object_key: str) -> str:
-    return hashlib.sha256(pdf_remediate._read_bounded_storage_pdf(_bucket(), object_key)).hexdigest()
+    return hashlib.sha256(pdf_remediate.read_bounded_storage_pdf(document_bucket(), object_key)).hexdigest()
 
 
 def _confirm_unhashed_companions() -> None:
@@ -727,7 +727,7 @@ def upsert_companion_draft(
 
 
 def _stored_gaps(object_key: str) -> list[dict[str, str]]:
-    return source_gaps(pdf_remediate._read_bounded_storage_pdf(_bucket(), object_key))
+    return source_gaps(pdf_remediate.read_bounded_storage_pdf(document_bucket(), object_key))
 
 
 class _TableHeaderCheck(HTMLParser):
@@ -1297,10 +1297,10 @@ def _is_parent_publicly_visible(conn, source_type: str, source_id: int) -> bool:
                 "JOIN agenda_items i ON i.id = d.agenda_item_id WHERE d.id = %s",
                 (source_id,),
             ).fetchone()
-            return bool(row and _is_council_finalized(conn, int(row[0])))
+            return bool(row and is_council_finalized(conn, int(row[0])))
         if source_type == "agenda_packet":
-            return _is_council_finalized(conn, source_id)
-        if not _is_council_finalized(conn, source_id):
+            return is_council_finalized(conn, source_id)
+        if not is_council_finalized(conn, source_id):
             return False
         m_row = conn.execute("SELECT minutes_status FROM agendas WHERE id = %s", (source_id,)).fetchone()
         return bool(m_row and (m_row[0] or "draft") == "approved")
@@ -1631,7 +1631,7 @@ def public_document_archive(request: Request, output_format: str = Query("", ali
             if not _is_parent_publicly_visible(conn, st, int(sid)):
                 continue
             try:
-                target = _resolve_single_target(conn, st, int(sid))
+                target = resolve_single_target(conn, st, int(sid))
             except HTTPException:
                 continue
             items.append({

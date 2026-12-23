@@ -24,7 +24,7 @@ from pydantic import BaseModel, Field
 from . import http_client
 from .audit import record_audit
 from .auth.platform_support import is_reserved_platform_username
-from .auth.config import COOKIE_SECURE, SESSION_COOKIE, SESSION_TTL, _token_hash, require_not_demo_mode
+from .auth.config import COOKIE_SECURE, SESSION_COOKIE, SESSION_TTL, session_token_hash, require_not_demo_mode
 from .auth.sessions import REAUTH_TTL_SECONDS, require_admin, require_admin_recent_reauth, require_authenticated
 from .auth.passwords import hash_password
 from .crypto import decrypt_secret, encrypt_secret
@@ -618,13 +618,13 @@ def _start_o365_session(conn, user_id: int, claims: dict) -> str:
         conn.execute(
             "INSERT INTO sessions (token_hash, user_id, expires_at, reauthenticated_at) "
             "VALUES (%s, %s, now() + %s, now())",
-            (_token_hash(session_token), user_id, SESSION_TTL),
+            (session_token_hash(session_token), user_id, SESSION_TTL),
         )
     else:
         conn.execute(
             "INSERT INTO sessions (token_hash, user_id, expires_at, reauthenticated_at) "
             "VALUES (%s, %s, now() + %s, now() - (%s || ' seconds')::interval)",
-            (_token_hash(session_token), user_id, SESSION_TTL, str(REAUTH_TTL_SECONDS + 60)),
+            (session_token_hash(session_token), user_id, SESSION_TTL, str(REAUTH_TTL_SECONDS + 60)),
         )
     return session_token
 

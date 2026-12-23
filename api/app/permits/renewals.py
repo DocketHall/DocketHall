@@ -31,15 +31,15 @@ from ..city_calendar.spots import refuse_if_sold_by_spot, spot_sold_permit_types
 from ..mail import send_direct_email, send_notification_email
 from ..registry import is_module_enabled
 from .notices import (
-    _applicant_notice_allowed,
-    _build_payment_context,
-    _resolve_applicant_email,
+    applicant_notice_allowed,
+    build_payment_context,
+    resolve_applicant_email,
     escrow_notice,
 )
-from .loading import _check_permit_access, _get_permit_or_404, _load_settings
+from .loading import check_permit_access, get_permit_or_404, load_settings
 from . import routes
-from .routes import _validate_submission_fields
-from .workflow_routes import _send_review_request_email
+from .routes import validate_submission_fields
+from .workflow_routes import send_review_request_email
 
 permit_router = APIRouter()
 router = APIRouter()
@@ -57,8 +57,8 @@ def renew_permit(
     """Clone an existing permit or annual license into a fresh renewal application."""
 
     with pool.connection() as conn, conn.transaction():
-        src = _get_permit_or_404(conn, permit_id)
-        _check_permit_access(src, user)
+        src = get_permit_or_404(conn, permit_id)
+        check_permit_access(src, user)
         if (src.get("status") or "").strip().lower() not in _RENEWABLE_PERMIT_STATUSES:
             raise HTTPException(
                 status_code=400,
@@ -93,7 +93,7 @@ def renew_permit(
         if not u_row:
             raise HTTPException(status_code=400, detail="Selected permit use is no longer active")
 
-        custom_data = _validate_submission_fields(t_row, src)
+        custom_data = validate_submission_fields(t_row, src)
         fee_val = u_row[2] or src.get("fee_amount") or ""
 
         year = city_today(conn).year
@@ -144,7 +144,7 @@ def renew_permit(
             "applicant_email_set_by = s.applicant_email_set_by FROM permits s WHERE n.id = %s AND s.id = %s",
             (final_num, new_id, permit_id),
         )
-        initial_reviewer_emails = routes._finalize_permit_submission(
+        initial_reviewer_emails = routes.finalize_permit_submission(
             conn,
             new_id,
             t_row,
@@ -159,11 +159,11 @@ def renew_permit(
             (new_id, user["username"], f"Renewed from {src['permit_number']}"),
         )
         record_audit(user["username"], "permits.renewed", "permits", str(new_id), f"Renewed from {src['permit_number']}", conn=conn)
-        result = _get_permit_or_404(conn, new_id, include_internal=has_permission(user, "permits.manage"))
-        applicant_email = _resolve_applicant_email(conn, result)
-        pay_ctx = _build_payment_context(conn, result)
+        result = get_permit_or_404(conn, new_id, include_internal=has_permission(user, "permits.manage"))
+        applicant_email = resolve_applicant_email(conn, result)
+        pay_ctx = build_payment_context(conn, result)
         for r_email, r_dept in initial_reviewer_emails:
-            _send_review_request_email(
+            send_review_request_email(
                 r_email,
                 r_dept,
                 result,
@@ -179,7 +179,7 @@ def renew_permit(
             request=request,
             conn=conn,
         )
-        if applicant_email and _applicant_notice_allowed(applicant_email):
+        if applicant_email and applicant_notice_allowed(applicant_email):
             email_body = (
                 f"Your renewal application {final_num} ({t_row[1]} — {u_row[1]}) "
                 f"from {src['permit_number']} has been received and is now in 'submitted' status."
@@ -266,7 +266,7 @@ def _collect_upcoming_renewals(conn, days_ahead: int = 60) -> list[dict]:
             "bill_reference": f"REN-LIC-{r[0]}-{yr}",
             "bill_type": "license",
             "entity_name": r[4] or r[2] or "License Holder",
-            "email": _resolve_applicant_email(conn, {"id": r[0], "applicant_email": r[5]}),
+            "email": resolve_applicant_email(conn, {"id": r[0], "applicant_email": r[5]}),
             "address": r[6] or "",
             "description": f"Annual Renewal: {r[2] or r[1]}",
             "suggested_fee": (r[7] or "").strip(),
@@ -374,7 +374,7 @@ def run_recurring_renewals(
     pending_emails: list[tuple[str, str, str]] = []
     with pool.connection() as conn, conn.transaction():
         items = _collect_upcoming_renewals(conn, days_ahead=days_ahead)
-        pay_note = (_load_settings(conn).get("payment_instructions") or "").strip() if send_emails and items else ""
+        pay_note = (load_settings(conn).get("payment_instructions") or "").strip() if send_emails and items else ""
         has_bills = conn.execute("SELECT to_regclass('municipal_bills')").fetchone()
         bills_ok = bool(has_bills and has_bills[0])
         created_bills = 0

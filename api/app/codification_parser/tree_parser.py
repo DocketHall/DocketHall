@@ -82,8 +82,8 @@ _ENGLISH_WORD_RE = re.compile(r"\b[A-Za-z]{3,25}\b")
 
 
 from .ocr_and_clean import (
-    _chapter_prefix_for_section,
-    _smart_title,
+    chapter_prefix_for_section,
+    smart_title,
     clean_pdf_pages,
     count_subsections,
     extract_ordinance_metadata,
@@ -107,24 +107,24 @@ def _split_heading_and_body(rest: str) -> tuple[str, str]:
 
     hm = _CAPS_INLINE_HEAD_RE.match(r)
     if hm:
-        return (_smart_title(hm.group(1)), (hm.group(2) or "").strip())
+        return (smart_title(hm.group(1)), (hm.group(2) or "").strip())
 
     hm = _PUNCT_HEAD_RE.match(r)
     if hm:
-        return (_smart_title(hm.group(1)), (hm.group(2) or "").strip())
+        return (smart_title(hm.group(1)), (hm.group(2) or "").strip())
 
     hm = _CAPS_ONLY_HEAD_RE.match(r)
     if hm:
-        return (_smart_title(hm.group(1)), "")
+        return (smart_title(hm.group(1)), "")
 
     if len(r) <= 95:
-        return (_smart_title(r.rstrip(".:")), "")
+        return (smart_title(r.rstrip(".:")), "")
 
     parts = re.split(r"(?<=[.:])\s+", r, maxsplit=1)
     if parts and len(parts[0]) <= 105:
-        return (_smart_title(parts[0].rstrip(".:")), parts[1].strip() if len(parts) > 1 else "")
+        return (smart_title(parts[0].rstrip(".:")), parts[1].strip() if len(parts) > 1 else "")
 
-    return (_smart_title(r[:80].rstrip(".:")), r)
+    return (smart_title(r[:80].rstrip(".:")), r)
 
 
 def _match_heading_for_scheme(block: str, scheme: str) -> tuple[str, str, str] | None:  # noqa: C901, PLR0912
@@ -521,7 +521,7 @@ class _BookBuilder:
         self.current_division_node = None
         self.current_preamble = None
         ch_id = cm.group(1).strip()
-        ch_title = _smart_title((cm.group(2) or "").lstrip("-–—.: ")) or f"Chapter {ch_id}"
+        ch_title = smart_title((cm.group(2) or "").lstrip("-–—.: ")) or f"Chapter {ch_id}"
         self.ensure_chapter(f"Ch. {ch_id}", ch_title)
 
     def start_article_or_division(self, am: re.Match) -> None:
@@ -530,7 +530,7 @@ class _BookBuilder:
             self.ensure_chapter("General", "General Provisions")
         kind_kw = am.group(1).upper()
         art_id = am.group(2).strip()
-        art_name = _smart_title((am.group(3) or "").lstrip("-–—.: "))
+        art_name = smart_title((am.group(3) or "").lstrip("-–—.: "))
         if kind_kw in ("ARTICLE", "PART"):
             self.start_article(kind_kw, art_id, art_name)
         else:  # DIVISION
@@ -568,7 +568,7 @@ class _BookBuilder:
         sec_title, inline_body = _split_heading_and_body(sec_rest)
         sec_title = sec_title or f"Section {sec_num}"
         if self.current_chapter is None:
-            inferred_pref = _chapter_prefix_for_section(sec_num)
+            inferred_pref = chapter_prefix_for_section(sec_num)
             self.ensure_chapter(inferred_pref, f"Chapter {inferred_pref.replace('Ch. ', '')}")
         art_label = (
             self.current_division_node["article"]
@@ -734,7 +734,7 @@ def parse_code_pdf(  # noqa: C901, PLR0912, PLR0915
             if not sec_num:
                 sec_num = cm.group(1).strip()
             if not sec_title:
-                sec_title = _smart_title(cm.group(2) or "")
+                sec_title = smart_title(cm.group(2) or "")
             paragraphs = paragraphs[1:]
         else:
             top = _TOP_SEC_TITLE_RE.match(paragraphs[0])
@@ -742,19 +742,19 @@ def parse_code_pdf(  # noqa: C901, PLR0912, PLR0915
                 if not sec_num:
                     sec_num = top.group(1).strip()
                 if not sec_title:
-                    sec_title = _smart_title(top.group(2))
+                    sec_title = smart_title(top.group(2))
                 paragraphs = paragraphs[1:]
             else:
                 ms = _PREFIXED_SEC_LINE_RE.match(paragraphs[0])
                 if ms and not sec_num:
                     sec_num = ms.group(1).strip()
                     if not sec_title:
-                        sec_title = _smart_title(ms.group(2).rstrip("."))
+                        sec_title = smart_title(ms.group(2).rstrip("."))
                     paragraphs = paragraphs[1:]
 
     if paragraphs and _ARTICLE_LINE_RE.match(paragraphs[0]):
         am = _ARTICLE_LINE_RE.match(paragraphs[0])
-        art_name = _smart_title(am.group(3) or "")
+        art_name = smart_title(am.group(3) or "")
         article = f"{am.group(1).title()} {am.group(2).strip()} — {art_name}" if art_name else f"{am.group(1).title()} {am.group(2).strip()}"
 
     body = "\n\n".join(paragraphs).strip()
@@ -763,7 +763,7 @@ def parse_code_pdf(  # noqa: C901, PLR0912, PLR0915
         sec_title = sec_title or "Untitled Section"
         warnings.append(no_number_warning)
     sec_title = sec_title or f"Section {sec_num}"
-    ch_prefix = info["chapter_prefix"] if info["chapter_prefix"] != "General" else _chapter_prefix_for_section(sec_num)
+    ch_prefix = info["chapter_prefix"] if info["chapter_prefix"] != "General" else chapter_prefix_for_section(sec_num)
 
     children: list[dict] = []
     detected_scheme = ""

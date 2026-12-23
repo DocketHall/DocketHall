@@ -709,6 +709,7 @@ def check_office_compliance(raw: bytes, filename: str = "") -> dict[str, Any]:
 
 
 def _limit_resources(cpu_seconds: int, memory_bytes: int) -> None:
+    # Imported here: only Unix has it.
     import resource
 
     for kind, value in ((resource.RLIMIT_CPU, cpu_seconds), (resource.RLIMIT_AS, memory_bytes)):

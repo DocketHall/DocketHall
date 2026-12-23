@@ -24,9 +24,9 @@ from ..db import pool
 from ..registry import is_public_card_enabled
 from .bills import (
     _BILL_COLS,
-    _require_bill_type_permission,
-    _require_billing_staff,
-    _row_to_bill,
+    require_bill_type_permission,
+    require_billing_staff,
+    row_to_bill,
     load_verified_public_bill,
 )
 from ..pdf.ua import data_table_html, esc, kv_table_html, render_pdf_ua
@@ -141,12 +141,12 @@ def _utility_statement_section_html(bill: dict, *, page_break: bool = False) -> 
     )
 
 
-def _render_utility_statement_pdf(bill: dict) -> bytes:
+def render_utility_statement_pdf(bill: dict) -> bytes:
     """Render a single-page tagged PDF/UA utility statement."""
-    return _render_utility_batch_pdf([bill])
+    return render_utility_batch_pdf([bill])
 
 
-def _render_utility_batch_pdf(bills: list[dict]) -> bytes:
+def render_utility_batch_pdf(bills: list[dict]) -> bytes:
     """Render a combined multi-page tagged PDF/UA containing one utility statement per page."""
 
     body = "".join(
@@ -156,10 +156,10 @@ def _render_utility_batch_pdf(bills: list[dict]) -> bytes:
     return render_pdf_ua("Municipal Utility Statements", body, margin="0.5in")
 
 
-def _render_bill_pdf(bill: dict) -> bytes:
+def render_bill_pdf(bill: dict) -> bytes:
     # Citations and fees also keep bookkeeping values in statement_meta.
     if bill.get("statement_meta") and bill.get("bill_type") == "utility":
-        return _render_utility_statement_pdf(bill)
+        return render_utility_statement_pdf(bill)
 
     details = [
         ("Reference #", bill["reference_number"]),
@@ -191,7 +191,7 @@ def _render_bill_pdf(bill: dict) -> bytes:
 
 
 @router.get("/bills/{bill_id}/receipt.pdf")
-def download_staff_bill_pdf(bill_id: int, user: dict = Depends(_require_billing_staff)):
+def download_staff_bill_pdf(bill_id: int, user: dict = Depends(require_billing_staff)):
     with pool.connection() as conn:
         r = conn.execute(
             sql.SQL("SELECT {} FROM municipal_bills WHERE id = %s").format(sql.SQL(_BILL_COLS)),
@@ -199,9 +199,9 @@ def download_staff_bill_pdf(bill_id: int, user: dict = Depends(_require_billing_
         ).fetchone()
         if not r:
             raise HTTPException(status_code=404, detail="Bill not found")
-        _require_bill_type_permission(user, r[2])
-        bill = _row_to_bill(r, include_private=True)
-    pdf = _render_bill_pdf(bill)
+        require_bill_type_permission(user, r[2])
+        bill = row_to_bill(r, include_private=True)
+    pdf = render_bill_pdf(bill)
     safe_ref = re.sub(r"[^A-Za-z0-9._-]+", "_", str(bill.get("reference_number") or "receipt")).strip("_") or "receipt"
     return Response(
         content=pdf,
@@ -217,14 +217,14 @@ def download_staff_bill_pdf(bill_id: int, user: dict = Depends(_require_billing_
 @router.get("/public/bills/{reference_number}/receipt.pdf")
 def download_public_bill_pdf(reference_number: str, request: Request, verify: str = Query("", max_length=64)):
     with pool.connection() as conn:
-        bill = _row_to_bill(load_verified_public_bill(conn, reference_number, verify, request), include_private=False)
+        bill = row_to_bill(load_verified_public_bill(conn, reference_number, verify, request), include_private=False)
     if (
         bill["bill_type"] not in ("utility", "citation")
         or (bill["bill_type"] == "utility" and not is_public_card_enabled("utilities"))
         or (bill["bill_type"] == "citation" and not is_public_card_enabled("citations"))
     ):
         raise HTTPException(status_code=404, detail="Bill not found")
-    pdf = _render_bill_pdf(bill)
+    pdf = render_bill_pdf(bill)
     safe_ref = re.sub(r"[^A-Za-z0-9._-]+", "_", str(bill.get("reference_number") or "receipt")).strip("_") or "receipt"
     return Response(
         content=pdf,

@@ -85,7 +85,7 @@ def test_the_storage_key_stays_encrypted_and_usable(admin_client, monkeypatch):
         assert SECRET not in sql("SELECT row_to_json(i)::text FROM core_integrations i WHERE provider = 'offsite_backup_policy'")[0]
         assert SECRET not in admin_client.get("/api/backup/policy").text
         with pool.connection() as conn:
-            assert offsite._load_backup_policy(conn)[1] == SECRET
+            assert offsite.load_backup_policy(conn)[1] == SECRET
 
     ok(admin_client.put("/api/backup/policy", json={"s3_secret_key": SECRET}))
     check()
@@ -97,7 +97,7 @@ def test_the_storage_key_stays_encrypted_and_usable(admin_client, monkeypatch):
     def fail(**_):
         raise OSError(f"refused by 10.0.0.7 with key {SECRET}")
 
-    monkeypatch.setattr(offsite, "_build_backup_zip", fail)
+    monkeypatch.setattr(offsite, "build_backup_zip", fail)
     res = admin_client.post("/api/backup/run-offsite")
     assert res.status_code == 502
     assert SECRET not in res.text and "10.0.0.7" not in res.text

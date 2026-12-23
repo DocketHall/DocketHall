@@ -18,13 +18,12 @@ from __future__ import annotations
 
 import secrets
 from datetime import date
-from psycopg import sql
 from fastapi import HTTPException
 
 from ..auth.roles import has_permission
 from ..civic_time import city_today
 from .tool_helpers import (
-    _find_active_facility,
+    find_active_facility,
 )
 from ..untrusted_text import wrap_untrusted
 from ..tool_call import ToolCall, ToolHandler, ToolResult
@@ -32,7 +31,8 @@ from .. import audit
 from ..auth import config as auth_config
 from ..blog_utils import validate_optional_email
 from ..money import require_fee, require_plain_amount
-from ..city_calendar.routes import _compute_reservation_fee, _find_reservation_conflict, _parse_hhmm_minutes
+from ..city_calendar.events import delete_event, insert_event, update_event
+from ..city_calendar.routes import compute_reservation_fee, find_reservation_conflict, parse_hhmm_minutes
 
 
 def _create_calendar_event(call: ToolCall) -> ToolResult:
@@ -42,11 +42,15 @@ def _create_calendar_event(call: ToolCall) -> ToolResult:
     start_time = str(args.get("start_time") or "").strip()
     location = str(args.get("location") or "").strip()
     desc = str(args.get("description") or "").strip()
-    row = conn.execute(
-        "INSERT INTO calendar_events (title, event_date, start_time, location, description, is_public, created_by) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id",
-        (title, ev_date, start_time, location, desc, bool(args.get("is_public")), username),
-    ).fetchone()
+    row = insert_event(conn, {
+        "title": title,
+        "event_date": ev_date,
+        "start_time": start_time,
+        "location": location,
+        "description": desc,
+        "is_public": bool(args.get("is_public")),
+        "created_by": username,
+    })
     return (
         {"ok": True, "event_id": row[0], "title": title, "event_date": ev_date.isoformat()},
         {"tool": name, "summary": f"Created calendar event: {title} ({ev_date.isoformat()})", "route": "/app/calendar-manage"},
@@ -197,7 +201,7 @@ def _create_facility_reservation(call: ToolCall) -> ToolResult:
         return ({"ok": False, "error": "Please enter a valid requester email address"}, None)
     req_phone = str(args.get("requester_phone") or "").strip()
     notes = str(args.get("notes") or "").strip()
-    fac = _find_active_facility(conn, fname_req)
+    fac = find_active_facility(conn, fname_req)
     if not fac:
         return {
             "ok": False,
@@ -212,8 +216,8 @@ def _create_facility_reservation(call: ToolCall) -> ToolResult:
         if not st_time or not en_time:
             return {"ok": False, "error": "Both start_time and end_time (HH:MM) are required for hourly rentals."}, None
         try:
-            st_min = _parse_hhmm_minutes(st_time, "Start time")
-            en_min = _parse_hhmm_minutes(en_time, "End time")
+            st_min = parse_hhmm_minutes(st_time, "Start time")
+            en_min = parse_hhmm_minutes(en_time, "End time")
         except HTTPException as exc:
             return {"ok": False, "error": str(exc.detail)}, None
         if en_min <= st_min:
@@ -221,13 +225,13 @@ def _create_facility_reservation(call: ToolCall) -> ToolResult:
         st_time = f"{st_min // 60:02d}:{st_min % 60:02d}"
         en_time = f"{en_min // 60:02d}:{en_min % 60:02d}"
     conn.execute("SELECT id FROM reservable_facilities WHERE id = %s FOR UPDATE", (fac[0],))
-    conflict = _find_reservation_conflict(
+    conflict = find_reservation_conflict(
         conn, fac[0], ev_date, rental_mode, st_time, en_time, include_pending=True
     )
     if conflict:
         return {"ok": False, "error": f"Cannot reserve: {fac[1]} {conflict[1]}"}, None
     deposit = (fac[4] if len(fac) > 4 else "") or ""
-    fee_amt = _compute_reservation_fee(rental_mode, st_min, en_min, fac[2] or "", fac[3] or "", deposit)
+    fee_amt = compute_reservation_fee(rental_mode, st_min, en_min, fac[2] or "", fac[3] or "", deposit)
     year = city_today(conn).year
     temp_num = f"RES-{year}-{secrets.token_hex(6).upper()}"
     row = conn.execute(
@@ -251,39 +255,30 @@ def _delete_calendar_event(call: ToolCall) -> ToolResult:
     if auth_config.is_demo_mode():
         return {"ok": False, "error": "Deleting calendar events is disabled in demo mode"}, None
     eid = int(args["event_id"])
-    row = conn.execute("DELETE FROM calendar_events WHERE id = %s RETURNING title", (eid,)).fetchone()
-    if not row:
+    title = delete_event(conn, eid)
+    if title is None:
         return {"ok": False, "error": f"Calendar event #{eid} not found"}, None
-    audit.record_audit(username, "calendar.event_deleted", "calendar_events", eid, f"Deleted calendar event '{row[0]}' via AI assistant", conn=conn)
+    audit.record_audit(username, "calendar.event_deleted", "calendar_events", eid, f"Deleted calendar event '{title}' via AI assistant", conn=conn)
     return (
         {"ok": True, "deleted_event_id": eid},
-        {"tool": name, "summary": f"Deleted calendar event '{row[0]}'", "route": "/app/calendar-manage"},
+        {"tool": name, "summary": f"Deleted calendar event '{title}'", "route": "/app/calendar-manage"},
     )
 
 
 def _update_calendar_event(call: ToolCall) -> ToolResult:
     conn, name, args = call.conn, call.name, call.args
     eid = int(args["event_id"])
-    sets, params = [], []
+    changes: dict = {}
     for k in ("title", "start_time", "location", "description"):
         if args.get(k) is not None:
-            sets.append(sql.SQL("{} = %s").format(sql.Identifier(k)))
-            params.append(str(args[k]).strip())
+            changes[k] = str(args[k]).strip()
     if args.get("event_date"):
-        sets.append(sql.SQL("event_date = %s"))
-        params.append(date.fromisoformat(str(args["event_date"]).strip()))
+        changes["event_date"] = date.fromisoformat(str(args["event_date"]).strip())
     if args.get("is_public") is not None:
-        sets.append(sql.SQL("is_public = %s"))
-        params.append(bool(args["is_public"]))
-    if not sets:
+        changes["is_public"] = bool(args["is_public"])
+    if not changes:
         return {"ok": False, "error": "No fields provided"}, None
-    params.append(eid)
-    row = conn.execute(
-        sql.SQL("UPDATE calendar_events SET {} WHERE id = %s RETURNING id, title, event_date").format(
-            sql.SQL(", ").join(sets)
-        ),
-        tuple(params),
-    ).fetchone()
+    row = update_event(conn, eid, changes)
     if not row:
         return {"ok": False, "error": f"Calendar event #{eid} not found"}, None
     return (

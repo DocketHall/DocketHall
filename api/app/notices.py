@@ -33,7 +33,7 @@ from .dates import parse_optional_date, parse_optional_timestamp
 from .blog_utils import strip_image_metadata, validate_email_field
 from .civic_time import city_today
 
-from .agendas import _bucket, _remove_storage_objects, _storage
+from .agendas import document_bucket, remove_storage_objects, document_storage
 from .audit import record_audit
 from .auth.config import is_demo_mode, require_not_demo_mode
 from .auth.sessions import require_permission
@@ -434,7 +434,7 @@ def update_notice(  # noqa: C901
                 conn=conn,
             )
     if drop_file:
-        _remove_storage_objects([prev[2]])
+        remove_storage_objects([prev[2]])
     record_audit(user["username"], "notice.update", "city_notices", str(notice_id), f"Updated notice #{notice_id}")
     return _row_to_notice(row)
 
@@ -482,7 +482,7 @@ def delete_notice(
             raise HTTPException(status_code=404, detail="Notice not found")
     if row[2]:
         try:
-            _storage().remove_object(_bucket(), row[2])
+            document_storage().remove_object(document_bucket(), row[2])
         except Exception:
             logger.warning("Could not delete a stored attachment", exc_info=True)
     record_audit(user["username"], "notice.delete", "city_notices", str(notice_id), f"Deleted notice #{notice_id}: {row[1]}")
@@ -543,7 +543,7 @@ async def upload_notice_attachment(
                 )
         obj_key = tenant_object_key(f"notices/{notice_id}/{uuid.uuid4().hex[:12]}-{orig}")
         public_url = _uploaded_attachment_url(notice_id)
-        with staged_object(_storage(), _bucket(), obj_key, __import__("io").BytesIO(cleaned), length=len(cleaned), content_type=ctype):  # noqa: SIM117
+        with staged_object(document_storage(), document_bucket(), obj_key, __import__("io").BytesIO(cleaned), length=len(cleaned), content_type=ctype):  # noqa: SIM117
             with pool.connection() as conn, conn.transaction():
                 locked = conn.execute(
                     "SELECT attachment_key FROM city_notices WHERE id = %s FOR UPDATE",
@@ -562,7 +562,7 @@ async def upload_notice_attachment(
                 ).fetchone()
                 mark_companion_stale_if_changed(conn, "notice", notice_id, hashlib.sha256(cleaned).hexdigest())
         if old_key and old_key != obj_key:
-            _remove_storage_objects([old_key])
+            remove_storage_objects([old_key])
         record_audit(user["username"], "notice.attachment", "city_notices", str(notice_id), f"Uploaded {orig} to notice #{notice_id}")
         return _row_to_notice(row)
 
@@ -585,7 +585,7 @@ def download_notice_attachment(notice_id: int):
         page = web_only_url(conn, "notice", notice_id)
     if page:
         return RedirectResponse(page, status_code=303, headers={"Cache-Control": "no-store"})
-    resp = storage.get_object_or_404(_bucket(), row[0], detail="Attachment file not found in storage")
+    resp = storage.get_object_or_404(document_bucket(), row[0], detail="Attachment file not found in storage")
     try:
         data = storage.read_object_limited(resp, _MAX_NOTICE_BYTES, detail="Attachment exceeds size limit")
     finally:

@@ -48,9 +48,9 @@ def test_the_assistants_provider(api_client, monkeypatch, answer, model, streame
     monkeypatch.setattr(providers.urllib.request, "urlopen", answer.urlopen)
     with pytest.raises(HTTPException) as refused:
         if streamed:
-            list(providers._stream_gemini_or_meta("key", model, {"contents": []}, enforce_budget=False))
+            list(providers.stream_gemini_or_meta("key", model, {"contents": []}, enforce_budget=False))
         else:
-            providers._call_gemini("key", model, {"contents": []}, enforce_budget=False)
+            providers.call_gemini("key", model, {"contents": []}, enforce_budget=False)
     assert refused.value.status_code == 502
     assert answer.limited
 
@@ -62,7 +62,7 @@ def test_a_stream_that_ends_but_is_too_long(api_client, monkeypatch, size, lines
     stream = io.BytesIO((b"data: {}".ljust(size) + b"\n") * lines)
     monkeypatch.setattr(providers.urllib.request, "urlopen", lambda *_a, **_k: stream)
     with pytest.raises(HTTPException) as refused:
-        list(providers._stream_gemini_or_meta("key", GEMINI, {"contents": []}, enforce_budget=False))
+        list(providers.stream_gemini_or_meta("key", GEMINI, {"contents": []}, enforce_budget=False))
     assert refused.value.status_code == 502
 
 

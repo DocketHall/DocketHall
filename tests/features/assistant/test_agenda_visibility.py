@@ -25,7 +25,7 @@ def _tool(name, permission="agendas.manage", **args):
     from app import ai_assistant
 
     clerk = {"id": 1, "username": "clerk", "role": "non_admin_staff", "permissions": [permission]}
-    return ai_assistant._execute_tool(name, args, clerk)[0]
+    return ai_assistant.execute_tool(name, args, clerk)[0]
 
 
 @pytest.mark.parametrize(("permission", "titles"), [

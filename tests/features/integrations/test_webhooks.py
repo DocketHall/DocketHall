@@ -172,14 +172,14 @@ class WebhooksTests(unittest.TestCase):
         self.assertEqual(res["recent_deliveries"], [])
 
     def test_webhook_scheme_reenforced_and_payload_minimized(self):
-        from app.webhooks import _is_allowed_webhook_scheme, _minimize_delivery_payload
+        from app.webhook_delivery import _minimize_delivery_payload, is_allowed_scheme
 
         with patch.dict(os.environ, {"ALLOW_INSECURE_HTTP_WEBHOOKS": "false"}, clear=False):
-            self.assertFalse(_is_allowed_webhook_scheme("http://hooks.example.com/ev"))
-            self.assertTrue(_is_allowed_webhook_scheme("https://hooks.example.com/ev"))
+            self.assertFalse(is_allowed_scheme("http://hooks.example.com/ev"))
+            self.assertTrue(is_allowed_scheme("https://hooks.example.com/ev"))
 
         with patch.dict(os.environ, {"ALLOW_INSECURE_HTTP_WEBHOOKS": "true"}, clear=False):
-            self.assertTrue(_is_allowed_webhook_scheme("http://hooks.example.com/ev"))
+            self.assertTrue(is_allowed_scheme("http://hooks.example.com/ev"))
 
         minimized = _minimize_delivery_payload({
             "event": "permit.created",

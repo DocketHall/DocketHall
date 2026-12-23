@@ -107,7 +107,7 @@ def test_a_survey_for_an_unknown_parcel_never_reaches_storage(admin_client, monk
     def fail():
         raise RuntimeError("storage was used")
 
-    monkeypatch.setattr(documents, "_storage", fail)
+    monkeypatch.setattr(documents, "document_storage", fail)
     assert add_survey(admin_client, 999999).status_code == 404
 
 
@@ -126,10 +126,10 @@ def test_a_survey_that_cannot_be_recorded_is_not_kept(admin_client, monkeypatch)
 
 
 def test_a_missing_survey_file_is_not_found(admin_client):
-    from app.agendas import _bucket, _storage
+    from app.agendas import document_bucket, document_storage
 
     survey = ok(add_survey(admin_client, make_parcel(admin_client, f"P-{uid()}")["id"]), 201)
-    _storage().remove_object(_bucket(), sql("SELECT object_key FROM property_surveys WHERE id = %s", survey["id"])[0])
+    document_storage().remove_object(document_bucket(), sql("SELECT object_key FROM property_surveys WHERE id = %s", survey["id"])[0])
     assert admin_client.get(f"/api/permits/surveys/{survey['id']}/download").status_code == 404
 
 

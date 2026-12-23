@@ -19,11 +19,12 @@ from __future__ import annotations
 import json
 from psycopg import sql
 
+from ..directory import insert_contact, insert_faq
 from ..auth.roles import has_permission
 from ..civic_time import CITY_TODAY_SQL
 from .tool_helpers import (
-    _extract_search_terms,
-    _find_cms_record,
+    extract_search_terms,
+    find_cms_record,
 )
 from ..untrusted_text import wrap_untrusted
 from ..tool_call import ToolCall, ToolHandler, ToolResult
@@ -33,7 +34,7 @@ from ..blog_utils import validate_optional_email
 from ..registry import is_public_card_enabled
 from ..slugs import slugify
 from ..dates import parse_optional_date
-from ..forms import _clean_fields, normalize_forward_emails
+from ..forms import clean_fields, normalize_forward_emails
 
 
 def _list_notices(call: ToolCall) -> ToolResult:
@@ -152,7 +153,7 @@ def _update_urgent_alert(call: ToolCall) -> ToolResult:
 def _search_portal_info(call: ToolCall) -> ToolResult:
     conn, args, user = call.conn, call.args, call.user
     q = str(args.get("query") or "").strip()
-    terms = _extract_search_terms(q) or [q]
+    terms = extract_search_terms(q) or [q]
     is_public_user = user.get("role") == "public"
     like_clauses_pages = sql.SQL(" OR ").join(sql.SQL("(title ILIKE %s OR summary ILIKE %s OR body ILIKE %s)") for _ in terms)
     p_params = [f"%{t}%" for t in terms for _ in range(3)]
@@ -243,11 +244,15 @@ def _create_directory_entry(call: ToolCall) -> ToolResult:
         return ({"ok": False, "error": "Please enter a valid email address"}, None)
     phone = str(args.get("phone") or "").strip()
     elected = bool(args.get("is_elected", False))
-    row = conn.execute(
-        "INSERT INTO city_directory_entries (name, title_role, department, email, phone, is_elected, is_public) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id",
-        (entry_name, role, dept, email, phone, elected, bool(args.get("is_public"))),
-    ).fetchone()
+    row = insert_contact(conn, {
+        "name": entry_name,
+        "title_role": role,
+        "department": dept,
+        "email": email,
+        "phone": phone,
+        "is_elected": elected,
+        "is_public": bool(args.get("is_public")),
+    })
     return (
         {"ok": True, "entry_id": row[0], "name": entry_name},
         {"tool": name, "summary": f"Added directory contact: {entry_name}", "route": "/app/directory-manage"},
@@ -259,10 +264,7 @@ def _create_faq(call: ToolCall) -> ToolResult:
     q = str(args.get("question") or "").strip()
     a = str(args.get("answer") or "").strip()
     cat = str(args.get("category") or "General").strip()
-    row = conn.execute(
-        "INSERT INTO city_faqs (question, answer, category, is_public) VALUES (%s, %s, %s, %s) RETURNING id",
-        (q, a, cat, bool(args.get("is_public"))),
-    ).fetchone()
+    row = insert_faq(conn, {"question": q, "answer": a, "category": cat, "is_public": bool(args.get("is_public"))})
     return (
         {"ok": True, "faq_id": row[0], "question": q},
         {"tool": name, "summary": f"Added FAQ: {q[:60]}", "route": "/app/directory-manage"},
@@ -335,7 +337,7 @@ def _list_pages(call: ToolCall) -> ToolResult:
 
 def _update_page(call: ToolCall) -> ToolResult:
     conn, name, args, username = call.conn, call.name, call.args, call.username
-    target = _find_cms_record(conn, "city_pages", args.get("page_id"), str(args.get("title_match") or args.get("title") or ""), has_slug=True)
+    target = find_cms_record(conn, "city_pages", args.get("page_id"), str(args.get("title_match") or args.get("title") or ""), has_slug=True)
     if not target:
         return ({"ok": False, "error": "Page not found. Use list_pages to find the page ID or exact title."}, None)
     pg_id, _ = target
@@ -555,7 +557,7 @@ def _form_changes(args: dict) -> tuple[list, list] | str:
         sets.append(sql.SQL("forward_emails = %s"))
         params.append(clean_fwd)
     if args.get("fields") is not None:
-        cleaned = _clean_fields(list(args["fields"]))
+        cleaned = clean_fields(list(args["fields"]))
         sets.append(sql.SQL("fields = %s::jsonb"))
         params.append(json.dumps(cleaned))
     for k in ("allow_anonymous", "is_public"):

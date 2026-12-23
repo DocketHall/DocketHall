@@ -21,10 +21,10 @@ from tests.support.payments import account, make_account, make_bill, ok, sql
 
 @pytest.fixture()
 def run(admin_client):
-    from app.ai_assistant import _execute_tool
+    from app.ai_assistant import execute_tool
 
     me = ok(admin_client.get("/api/me"))
-    return lambda tool, bill, **args: _execute_tool(tool, {"reference_number": bill["reference_number"], **args}, me)[0]
+    return lambda tool, bill, **args: execute_tool(tool, {"reference_number": bill["reference_number"], **args}, me)[0]
 
 
 def test_a_payment_is_in_the_ledger_the_audit_log_and_the_account(admin_client, run):

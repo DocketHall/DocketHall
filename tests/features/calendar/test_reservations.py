@@ -113,13 +113,13 @@ class ReservationsTests(unittest.TestCase):
 
     def test_public_reservation_conflict_omits_reservation_number(self):
         conn_pub = _FakeConn([[(1, "RES-2026-0001-ABCD1234", "full_day", "", "")]])
-        _, msg_pub = calendar_routes._find_reservation_conflict(
+        _, msg_pub = calendar_routes.find_reservation_conflict(
             conn_pub, 1, date(2026, 7, 4), "full_day", include_pending=True, include_number=False
         )
         self.assertNotIn("RES-2026-0001-ABCD1234", msg_pub)
 
         conn_staff = _FakeConn([[(1, "RES-2026-0001-ABCD1234", "hourly", "10:00", "12:00")]])
-        _, msg_staff = calendar_routes._find_reservation_conflict(
+        _, msg_staff = calendar_routes.find_reservation_conflict(
             conn_staff, 1, date(2026, 7, 4), "hourly", "11:00", "13:00", include_number=True
         )
         self.assertIn("RES-2026-0001-ABCD1234", msg_staff)

@@ -23,28 +23,28 @@ from fastapi import HTTPException, Request, Response
 from .. import tenancy
 from ..db import pool
 from ..env import constant_time_equal, is_managed_hosting
-from .config import COOKIE_SECURE, DEVICE_COOKIE, DEVICE_COOKIE_TTL, SESSION_COOKIE, _token_hash
+from .config import COOKIE_SECURE, DEVICE_COOKIE, DEVICE_COOKIE_TTL, SESSION_COOKIE, session_token_hash
 from .platform_support import (
-    _platform_signing_key,
-    _platform_support_creds,
-    _platform_token_auth_time,
-    _verify_platform_token,
+    platform_signing_key,
+    platform_support_creds,
+    platform_token_auth_time,
+    verify_platform_token,
 )
 from .roles import effective_permissions, has_permission
 
 def _device_signature(account: str, nonce: str) -> str:
     slug = (tenancy.get_current_tenant_slug() or "default").strip().lower()
     msg = f"device:{slug}:{account.strip().lower()}:{nonce}"
-    return hmac.new(_platform_signing_key(), msg.encode("utf-8", "surrogatepass"), hashlib.sha256).hexdigest()
+    return hmac.new(platform_signing_key(), msg.encode("utf-8", "surrogatepass"), hashlib.sha256).hexdigest()
 
 
-def _is_known_device(request: Request, account: str) -> bool:
+def is_known_device(request: Request, account: str) -> bool:
     """Whether this browser has signed in to `account` before (see LoginAttemptTracker.is_locked)."""
     nonce, _, sig = (request.cookies.get(DEVICE_COOKIE) or "").partition(".")
     return bool(nonce and sig) and constant_time_equal(sig, _device_signature(account, nonce))
 
 
-def _remember_device(response: Response, account: str) -> None:
+def remember_device(response: Response, account: str) -> None:
     nonce = secrets.token_hex(16)
     response.set_cookie(
         DEVICE_COOKIE, f"{nonce}.{_device_signature(account, nonce)}",
@@ -57,8 +57,8 @@ def current_user(request: Request) -> dict | None:
     token = request.cookies.get(SESSION_COOKIE)
     if not token:
         return None
-    if token.startswith("ps.") and _verify_platform_token(token):
-        support_user, _ = _platform_support_creds()
+    if token.startswith("ps.") and verify_platform_token(token):
+        support_user, _ = platform_support_creds()
         try:
             exp_iso = datetime.fromtimestamp(int(token.split(".")[2]), tz=UTC).isoformat()
         except (IndexError, ValueError, OverflowError, OSError):
@@ -81,7 +81,7 @@ def current_user(request: Request) -> dict | None:
             "COALESCE(u.first_name, ''), COALESCE(u.last_name, '') "
             "FROM sessions s JOIN users u ON u.id = s.user_id "
             "WHERE s.token_hash = %s AND s.expires_at > now() AND u.is_active",
-            (_token_hash(token),),
+            (session_token_hash(token),),
         ).fetchone()
     if not row:
         return None
@@ -150,7 +150,7 @@ def db_user_id(user: dict | None) -> int | None:
     return uid if isinstance(uid, int) and uid > 0 else None
 
 
-def _verify_recent_reauth_for_user(
+def verify_recent_reauth_for_user(
     request: Request,
     user: dict,
     max_age_seconds: int = REAUTH_TTL_SECONDS,
@@ -162,10 +162,10 @@ def _verify_recent_reauth_for_user(
         raise HTTPException(status_code=401, detail="Not authenticated")
     if token.startswith("ps."):
         # The confirmation time is signed into the token, so extending the session does not refresh it.
-        if not _verify_platform_token(token):
+        if not verify_platform_token(token):
             raise HTTPException(status_code=401, detail="Not authenticated")
         try:
-            if int(datetime.now(UTC).timestamp()) - _platform_token_auth_time(token) > max_age_seconds:
+            if int(datetime.now(UTC).timestamp()) - platform_token_auth_time(token) > max_age_seconds:
                 raise HTTPException(
                     status_code=403,
                     detail="Recent password confirmation required. Please re-authenticate and retry.",
@@ -178,13 +178,13 @@ def _verify_recent_reauth_for_user(
     if conn is not None:
         row = conn.execute(
             "SELECT reauthenticated_at FROM sessions WHERE token_hash = %s AND expires_at > now()",
-            (_token_hash(token),),
+            (session_token_hash(token),),
         ).fetchone()
     else:
         with pool.connection() as own_conn:
             row = own_conn.execute(
                 "SELECT reauthenticated_at FROM sessions WHERE token_hash = %s AND expires_at > now()",
-                (_token_hash(token),),
+                (session_token_hash(token),),
             ).fetchone()
     if not row or not row[0]:
         raise HTTPException(
@@ -203,13 +203,13 @@ def _verify_recent_reauth_for_user(
 def require_recent_reauth(request: Request, max_age_seconds: int = REAUTH_TTL_SECONDS) -> dict:
     """Require that the current infra-admin session was recently password-confirmed."""
     user = require_infra_admin(request)
-    return _verify_recent_reauth_for_user(request, user, max_age_seconds=max_age_seconds)
+    return verify_recent_reauth_for_user(request, user, max_age_seconds=max_age_seconds)
 
 
 def require_admin_recent_reauth(request: Request, max_age_seconds: int = REAUTH_TTL_SECONDS) -> dict:
     """Require that the current admin session was recently password-confirmed."""
     user = require_admin(request)
-    return _verify_recent_reauth_for_user(request, user, max_age_seconds=max_age_seconds)
+    return verify_recent_reauth_for_user(request, user, max_age_seconds=max_age_seconds)
 
 
 def require_permission(*perms: str):
@@ -244,7 +244,7 @@ def issue_email_verification_token(
     conn.execute(
         "INSERT INTO email_verification_tokens (token_hash, user_id, email, expires_at) "
         "VALUES (%s, %s, %s, now() + %s)",
-        (_token_hash(raw_token), user_id, clean_email, EMAIL_VERIFICATION_TTL),
+        (session_token_hash(raw_token), user_id, clean_email, EMAIL_VERIFICATION_TTL),
     )
     verify_url = f"{base_url.rstrip('/')}/?verify_email={raw_token}"
     return (
