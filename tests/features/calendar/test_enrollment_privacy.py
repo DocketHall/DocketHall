@@ -19,7 +19,7 @@
 import re
 
 import pytest
-from app.city_calendar import programs
+from app.city_calendar import program_mail
 from tests.support.payments import ok, sql
 from tests.support.permits import sign_up
 
@@ -30,7 +30,7 @@ CHILD = {"participant_name": "Kid Smith", "contact_email": "mom@example.com"}
 def camp(admin_client, monkeypatch):
     """The sign-up address of a free program, and the mail it sends."""
     mail = []
-    monkeypatch.setattr(programs, "send_direct_email", lambda *_a, **kw: mail.append(kw) or 1)
+    monkeypatch.setattr(program_mail, "send_direct_email", lambda *_a, **kw: mail.append(kw) or 1)
     made = ok(admin_client.post("/api/calendar/programs", json={"title": "Camp", "start_date": "2099-06-01", "capacity": 5}), 201)
     return f"/api/calendar/programs/{made['id']}/register", mail
 
