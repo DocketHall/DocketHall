@@ -17,11 +17,11 @@
 
 import React from 'react';
 
-const BlogManagePage = React.lazy(() => import('../blog/BlogManagePage.jsx'));
-const NoticesManagePage = React.lazy(() => import('../notices/NoticesManagePage.jsx'));
-const DirectoryManagePage = React.lazy(() => import('../directory/DirectoryManagePage.jsx'));
-const PagesManagePage = React.lazy(() => import('../pages/PagesManagePage.jsx'));
-const FormsManagePage = React.lazy(() => import('../forms/FormsManagePage.jsx'));
+const BlogManagePage = React.lazy(() => import('./blog/BlogManagePage.jsx'));
+const NoticesManagePage = React.lazy(() => import('./notices/NoticesManagePage.jsx'));
+const DirectoryManagePage = React.lazy(() => import('./directory/DirectoryManagePage.jsx'));
+const PagesManagePage = React.lazy(() => import('./pages/PagesManagePage.jsx'));
+const FormsManagePage = React.lazy(() => import('./forms/FormsManagePage.jsx'));
 
 const matchTab = (prefix) => (hash) => {
   if (hash === prefix) return {};
