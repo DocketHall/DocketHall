@@ -126,6 +126,8 @@ class FrontendTests(unittest.TestCase):
             # Allow destructured component props like `{ as: Tag = 'span' }`
             for m in re.finditer(r":\s*([A-Z][A-Za-z0-9_]*)\s*(?:=|,|\})", txt):
                 defined.add(m.group(1))
+            # A component passed as a prop, on its own line of a destructured parameter list
+            defined.update(re.findall(r"^\s*([A-Z][A-Za-z0-9_]*),\s*$", txt, re.M))
             for m in _IMPORT_RE.finditer(txt):
                 if m.group(1):
                     defined.add(m.group(1))

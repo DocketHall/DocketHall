@@ -345,8 +345,8 @@ def test_a_disabled_account_stays_shut_even_when_linked(linking, anon_client):
 
 
 def test_an_account_is_not_made_when_no_username_is_free(creating, anon_client, monkeypatch):
-    from app import auth
+    from app import sso
 
-    monkeypatch.setattr(auth, "is_reserved_platform_username", lambda _name: True)
+    monkeypatch.setattr(sso, "is_reserved_platform_username", lambda _name: True)
     refused(anon_client, creating.sign_in(anon_client, email="pat@example.com"), 409, "unique username")
     assert sql("SELECT count(*) FROM users WHERE LOWER(email) = %s", "pat@example.com")[0] == 0
