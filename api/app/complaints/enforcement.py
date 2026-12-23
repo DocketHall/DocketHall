@@ -51,6 +51,7 @@ from ..tenancy import tenant_object_key
 from ..mail import send_notification_email
 
 
+from .models import FiledComplaintOut, PublicComplaintOut
 from .helpers import (
     ComplaintDocumentPatch,
     ComplaintMessageIn,
@@ -209,6 +210,17 @@ def _preflight_complaint_upload(
     return is_staff, is_owner, has_valid_token, pending_review
 
 
+def _as_others_see_it(row: Row, docs: list[dict], activity: list[dict], is_owner: bool) -> dict:
+    """The case for someone who is not staff. Staff get the whole case from the upload route too, so it
+    has no response model and what others get is filtered here."""
+    model: type[PublicComplaintOut] = PublicComplaintOut
+    out = serialize_public(row, docs=docs, activity=activity)
+    if is_owner:
+        model = FiledComplaintOut
+        out = serialize_private(row, docs=docs, activity=activity, include_internal=False, include_complainant_private=True)
+    return model.model_validate(out).model_dump(exclude_unset=True)
+
+
 @router.post("/{complaint_id}/documents")
 async def upload_complaint_document(  # noqa: C901
     complaint_id: int,
@@ -336,15 +348,7 @@ async def upload_complaint_document(  # noqa: C901
                         complainant_username=row["complainant_username"] or "",
                     )
 
-        if is_owner:
-            return serialize_private(
-                row,
-                docs=docs,
-                activity=act,
-                include_internal=False,
-                include_complainant_private=True,
-            )
-        return serialize_public(row, docs=docs, activity=act)
+        return _as_others_see_it(row, docs, act, is_owner)
 
     return await run_in_threadpool(_store, raw)
 

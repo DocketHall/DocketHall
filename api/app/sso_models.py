@@ -15,13 +15,13 @@
 
 """What the public single sign-on endpoint answers, for the generated API description.
 
-See ``app.answers`` for why these can neither drop a field nor add one.
+Only the fields listed here are sent; see ``app.answers``.
 """
 
 from __future__ import annotations
 
-from .answers import Answer
+from .answers import PublicAnswer
 
 
-class SsoProvidersOut(Answer):
+class SsoProvidersOut(PublicAnswer):
     o365_enabled: bool

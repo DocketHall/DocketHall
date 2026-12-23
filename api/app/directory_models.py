@@ -15,15 +15,15 @@
 
 """What the public directory endpoints answer, for the generated API description.
 
-See ``app.answers`` for why these can neither drop a field nor add one.
+Only the fields listed here are sent; see ``app.answers``.
 """
 
 from __future__ import annotations
 
-from .answers import Answer
+from .answers import PublicAnswer
 
 
-class ContactOut(Answer):
+class ContactOut(PublicAnswer):
     id: int
     name: str | None
     title_role: str | None
@@ -31,14 +31,13 @@ class ContactOut(Answer):
     email: str | None
     phone: str | None
     office_hours: str | None
-    notes: str | None
     is_elected: bool
     sort_order: int | None
     is_public: bool
     created_at: str | None
 
 
-class FaqOut(Answer):
+class FaqOut(PublicAnswer):
     id: int
     question: str | None
     answer: str | None
@@ -49,7 +48,7 @@ class FaqOut(Answer):
     updated_at: str | None
 
 
-class ResourceOut(Answer):
+class ResourceOut(PublicAnswer):
     id: int
     name: str | None
     category: str | None
@@ -66,22 +65,20 @@ class ResourceOut(Answer):
     updated_at: str | None
 
 
-class BoardMemberOut(Answer):
+class BoardMemberOut(PublicAnswer):
     id: int
     board_name: str | None
     seat_name: str | None
     member_name: str | None
-    email: str | None
     term_start: str | None
     term_end: str | None
     is_vacant: bool
     is_public: bool
     sort_order: int | None
-    notes: str | None
     created_at: str | None
 
 
-class LocationOut(Answer):
+class LocationOut(PublicAnswer):
     id: int
     name: str | None
     category: str | None
@@ -101,7 +98,7 @@ class LocationOut(Answer):
     updated_at: str | None
 
 
-class PublicDirectoryOut(Answer):
+class PublicDirectoryOut(PublicAnswer):
     contacts: list[ContactOut]
     faqs: list[FaqOut]
     resources: list[ResourceOut]

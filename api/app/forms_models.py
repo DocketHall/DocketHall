@@ -15,29 +15,41 @@
 
 """What the public form and poll endpoints answer, for the generated API description.
 
-See ``app.answers`` for why these can neither drop a field nor add one.
+Only the fields listed here are sent; see ``app.answers``.
 """
 
 from __future__ import annotations
 
-from typing import Any
-
-from .answers import Answer
+from .answers import PublicAnswer
 
 
-class PollResultsOut(Answer):
+class FormFieldOut(PublicAnswer):
+    """One question on a form or poll."""
+
+    key: str | None = None
+    section: str | None = None
+    label: str | None = None
+    type: str | None = None
+    required: bool | None = None
+    help_text: str | None = None
+    options: list[str] | None = None
+    rows: list[str] | None = None
+
+
+class PollResultsOut(PublicAnswer):
     total_votes: int
-    tallies: dict[Any, Any]
-    labels: dict[Any, Any]
+    # Both are keyed by the form's own field keys and choices, which have no fixed names.
+    tallies: dict[str, dict[str, int]]
+    labels: dict[str, str]
 
 
-class PublicFormOut(Answer):
+class PublicFormOut(PublicAnswer):
     id: int
     slug: str | None
     title: str | None
     form_kind: str | None
     description: str | None
-    fields: list[Any]
+    fields: list[FormFieldOut]
     allow_anonymous: bool
     show_poll_results: bool
     closes_at: str | None
@@ -49,7 +61,7 @@ class PublicFormOut(Answer):
     poll_results: PollResultsOut | None
 
 
-class FormReceiptOut(Answer):
+class FormReceiptOut(PublicAnswer):
     id: int
     form_id: int
     created_at: str | None

@@ -15,18 +15,18 @@
 
 """What the payment endpoints answer, for the generated API description.
 
-See ``app.answers`` for why these can neither drop a field nor add one.
+Only the fields listed here are sent; see ``app.answers``.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from ..answers import Answer
+from ..answers import Answer, PublicAnswer, Scalar
 
 
 class BillOut(Answer):
-    """A bill. The fields after ``statement_meta`` are only in the staff view."""
+    """A bill as staff see it. The public view is ``PublicBillOut``."""
 
     id: int
     reference_number: str | None
@@ -57,6 +57,51 @@ class BillOut(Answer):
     created_by: str | None = None
     updated_at: str | None = None
     dispute_notes: str | None = None
+
+
+class BillLineOut(PublicAnswer):
+    label: str | None = None
+    amount: Scalar = None
+
+
+class PublicStatementMetaOut(PublicAnswer):
+    """The billing details a customer may see (``_PUBLIC_SAFE_META_KEYS``)."""
+
+    billing_period: Scalar = None
+    period_start: Scalar = None
+    period_end: Scalar = None
+    statement_date: Scalar = None
+    cycle: Scalar = None
+    meter_number: Scalar = None
+    previous_reading: Scalar = None
+    current_reading: Scalar = None
+    usage: Scalar = None
+    usage_units: Scalar = None
+    rate_tier: Scalar = None
+    service_type: Scalar = None
+    account_type: Scalar = None
+    ordinance_section: Scalar = None
+
+
+class PublicBillOut(PublicAnswer):
+    """A bill as the customer sees it: no payer, payment reference, notes or account code."""
+
+    id: int
+    reference_number: str | None
+    bill_type: str | None
+    account_number: str | None
+    service_address: str | None
+    description: str | None
+    amount_due: str | None
+    due_date: str | None
+    payment_status: str | None
+    paid_at: str | None
+    created_at: str | None
+    line_items: list[BillLineOut]
+    amount_paid: str
+    late_fee_applied: bool
+    dispute_status: str
+    statement_meta: PublicStatementMetaOut
 
 
 class DeletedOut(Answer):
@@ -127,24 +172,24 @@ class BillImportOut(Answer):
     errors: list[ImportErrorOut]
 
 
-class PaymentConfigOut(Answer):
+class PaymentConfigOut(PublicAnswer):
     enabled: bool
     currency: str | None
     external_payment_url: str | None
 
 
-class CheckoutOut(Answer):
+class CheckoutOut(PublicAnswer):
     checkout_url: str | None
     session_id: str | None
 
 
-class VerifySessionOut(Answer):
+class VerifySessionOut(PublicAnswer):
     paid: bool
     item_type: str | None
     item_id: int
 
 
-class WebhookOut(Answer):
+class WebhookOut(PublicAnswer):
     received: bool
 
 

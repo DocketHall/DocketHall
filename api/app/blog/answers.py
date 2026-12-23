@@ -15,17 +15,15 @@
 
 """What the public blog endpoints answer, for the generated API description.
 
-See ``app.answers`` for why these can neither drop a field nor add one.
+Only the fields listed here are sent; see ``app.answers``.
 """
 
 from __future__ import annotations
 
-from typing import Any
-
-from ..answers import Answer
+from ..answers import PublicAnswer
 
 
-class PublicBlogCategoryOut(Answer):
+class PublicBlogCategoryOut(PublicAnswer):
     id: int
     slug: str
     name: str
@@ -46,7 +44,7 @@ class PublicBlogCategoryOut(Answer):
     published_count: int
 
 
-class PublicBlogPostOut(Answer):
+class PublicBlogPostOut(PublicAnswer):
     """A post. The last three fields are only in a staff preview."""
 
     id: int
@@ -55,7 +53,7 @@ class PublicBlogPostOut(Answer):
     title: str
     lead_in: str
     body: str
-    tags: list[Any]
+    tags: list[str]
     author_name: str
     has_image: bool
     image_url: str
@@ -80,19 +78,17 @@ class PublicBlogPostOut(Answer):
     category_is_public: bool
     computed_status: str
     approved_comment_count: int
-    created_by: str | None = None
-    pending_comment_count: int | None = None
     notify_on_publish: bool | None = None
 
 
-class PublicBlogOut(Answer):
+class PublicBlogOut(PublicAnswer):
     categories: list[PublicBlogCategoryOut]
     posts: list[PublicBlogPostOut]
     has_more: bool
     tags: list[str]
 
 
-class PublicBlogCommentOut(Answer):
+class PublicBlogCommentOut(PublicAnswer):
     id: int
     post_id: int
     author_name: str
@@ -100,13 +96,13 @@ class PublicBlogCommentOut(Answer):
     created_at: str | None
 
 
-class PublicBlogPostPageOut(Answer):
+class PublicBlogPostPageOut(PublicAnswer):
     post: PublicBlogPostOut
     category: PublicBlogCategoryOut | None
     comments: list[PublicBlogCommentOut]
 
 
-class SubmittedBlogCommentOut(Answer):
+class SubmittedBlogCommentOut(PublicAnswer):
     """A comment caught as spam answers without ``body`` and ``created_at``."""
 
     id: int

@@ -15,15 +15,15 @@
 
 """What the public photo gallery endpoints answer, for the generated API description.
 
-See ``app.answers`` for why these can neither drop a field nor add one.
+Only the fields listed here are sent; see ``app.answers``.
 """
 
 from __future__ import annotations
 
-from .answers import Answer
+from .answers import PublicAnswer
 
 
-class PublicPhotoOut(Answer):
+class PublicPhotoOut(PublicAnswer):
     id: int
     album_id: int
     album_title: str
@@ -44,7 +44,7 @@ class PublicPhotoOut(Answer):
     image_url: str
 
 
-class PublicAlbumOut(Answer):
+class PublicAlbumOut(PublicAnswer):
     id: int
     slug: str
     title: str
@@ -63,6 +63,6 @@ class PublicAlbumPageOut(PublicAlbumOut):
     photos: list[PublicPhotoOut]
 
 
-class PhotoLikesOut(Answer):
+class PhotoLikesOut(PublicAnswer):
     id: int
     likes_count: int

@@ -15,15 +15,15 @@
 
 """What the public search and transparency endpoints answer, for the generated API description.
 
-See ``app.answers`` for why these can neither drop a field nor add one.
+Only the fields listed here are sent; see ``app.answers``.
 """
 
 from __future__ import annotations
 
-from .answers import Answer
+from .answers import PublicAnswer
 
 
-class SearchHitOut(Answer):
+class SearchHitOut(PublicAnswer):
     """``id``, ``href`` and ``slug`` are only on some kinds of hit."""
 
     module_id: str
@@ -36,22 +36,22 @@ class SearchHitOut(Answer):
     slug: str | None = None
 
 
-class SearchOut(Answer):
+class SearchOut(PublicAnswer):
     query: str
     results: list[SearchHitOut]
 
 
-class TransparencyMetricOut(Answer):
+class TransparencyMetricOut(PublicAnswer):
     label: str
     value: int
     tab: str
 
 
-class TransparencyOut(Answer):
+class TransparencyOut(PublicAnswer):
     metrics: list[TransparencyMetricOut]
 
 
-class FoiaSummaryOut(Answer):
+class FoiaSummaryOut(PublicAnswer):
     total_requests: int
     fulfilled_count: int
     on_time_count: int
@@ -59,27 +59,27 @@ class FoiaSummaryOut(Answer):
     avg_fulfillment_days: float | None
 
 
-class PerformanceSummaryOut(Answer):
+class PerformanceSummaryOut(PublicAnswer):
     complaints_avg_resolution_days: float | None
     permits_avg_turnaround_days: float | None
     foia: FoiaSummaryOut
 
 
-class ComplaintCategoryOut(Answer):
+class ComplaintCategoryOut(PublicAnswer):
     category: str
     total_cases: int
     resolved_cases: int
     avg_resolution_days: float | None
 
 
-class PermitTypeOut(Answer):
+class PermitTypeOut(PublicAnswer):
     permit_type: str
     total_applications: int
     issued_count: int
     avg_turnaround_days: float | None
 
 
-class FoiaDepartmentOut(Answer):
+class FoiaDepartmentOut(PublicAnswer):
     department: str
     total_requests: int
     fulfilled_count: int
@@ -88,7 +88,7 @@ class FoiaDepartmentOut(Answer):
     avg_fulfillment_days: float | None
 
 
-class PerformanceOut(Answer):
+class PerformanceOut(PublicAnswer):
     generated_at: str
     summary: PerformanceSummaryOut
     complaints_by_category: list[ComplaintCategoryOut]

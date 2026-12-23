@@ -288,7 +288,8 @@ def get_public_live_board(agenda_id: int, response: Response):
             shown = ("id", "position", "title", "section", "recommended_motion")
             r = {**{name: r[name] for name in shown}, "minutes_action": "", "minutes_motion_by": "",
                  "minutes_second_by": "", "minutes_vote": "", "minutes_roll_call": []}
-        rc = r["minutes_roll_call"] if isinstance(r["minutes_roll_call"], list) else []
+        stored = r["minutes_roll_call"] if isinstance(r["minutes_roll_call"], list) else []
+        rc = [entry for entry in stored if isinstance(entry, dict)]
         it_obj = {
             "id": r["id"],
             "position": r["position"],

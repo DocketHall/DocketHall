@@ -15,17 +15,15 @@
 
 """What the public calendar, reservation, spot and program endpoints answer, for the generated API description.
 
-See ``app.answers`` for why these can neither drop a field nor add one.
+Only the fields listed here are sent; see ``app.answers``.
 """
 
 from __future__ import annotations
 
-from typing import Any
-
-from ..answers import Answer
+from ..answers import PublicAnswer
 
 
-class FacilityOut(Answer):
+class FacilityOut(PublicAnswer):
     id: int
     name: str
     description: str
@@ -38,7 +36,7 @@ class FacilityOut(Answer):
     sort_order: int
 
 
-class BookedSlotOut(Answer):
+class BookedSlotOut(PublicAnswer):
     """``facility_name`` is only in the public calendar."""
 
     facility_id: int
@@ -49,7 +47,7 @@ class BookedSlotOut(Answer):
     end_time: str
 
 
-class CalendarItemOut(Answer):
+class CalendarItemOut(PublicAnswer):
     """A meeting, event or reservation. Only events have ``end_time``."""
 
     uid: str
@@ -63,19 +61,19 @@ class CalendarItemOut(Answer):
     description: str
 
 
-class PublicCalendarOut(Answer):
+class PublicCalendarOut(PublicAnswer):
     month: str
     facilities: list[FacilityOut]
     items: list[CalendarItemOut]
     booked_slots: list[BookedSlotOut]
 
 
-class PublicFacilitiesOut(Answer):
+class PublicFacilitiesOut(PublicAnswer):
     facilities: list[FacilityOut]
     booked_slots: list[BookedSlotOut]
 
 
-class ReservationLookupOut(Answer):
+class ReservationLookupOut(PublicAnswer):
     id: int
     reservation_number: str
     facility_name: str
@@ -89,7 +87,7 @@ class ReservationLookupOut(Answer):
     status: str
 
 
-class CreatedReservationOut(Answer):
+class CreatedReservationOut(PublicAnswer):
     id: int
     reservation_number: str
     facility_id: int
@@ -100,27 +98,33 @@ class CreatedReservationOut(Answer):
     end_time: str
     event_title: str
     requester_name: str
-    requester_email: str
-    requester_phone: str
     notes: str
     fee_amount: str
     payment_status: str
     status: str
-    staff_notes: str
-    reviewed_by: str
     created_at: str | None
     updated_at: str | None
     contact_verified: bool
     needs_email_confirmation: bool
 
 
-class SpotSaleMapOut(Answer):
+class SpotSaleMapOut(PublicAnswer):
     id: int
     name: str
     description: str
 
 
-class SpotPeriodOut(Answer):
+class SpotFieldOut(PublicAnswer):
+    """One question a spot application asks."""
+
+    key: str | None = None
+    label: str | None = None
+    type: str | None = None
+    options: list[str] | None = None
+    required: bool | None = None
+
+
+class SpotPeriodOut(PublicAnswer):
     """A sale period. ``maps`` is only in the list of periods."""
 
     id: int
@@ -130,7 +134,7 @@ class SpotPeriodOut(Answer):
     ends_at: str
     price_cents: int
     hold_minutes: int
-    fields: Any
+    fields: list[SpotFieldOut]
     waiver_text: str
     address_required: bool
     attachment_required: bool
@@ -144,11 +148,11 @@ class SpotPeriodOut(Answer):
     map_ids: list[int] | None = None
 
 
-class SpotPeriodsOut(Answer):
+class SpotPeriodsOut(PublicAnswer):
     periods: list[SpotPeriodOut]
 
 
-class PublicSpotOut(Answer):
+class PublicSpotOut(PublicAnswer):
     id: int
     label: str
     row: int
@@ -157,7 +161,7 @@ class PublicSpotOut(Answer):
     state: str
 
 
-class PublicSpotGroupOut(Answer):
+class PublicSpotGroupOut(PublicAnswer):
     id: int
     label: str
     pos_row: int
@@ -165,7 +169,7 @@ class PublicSpotGroupOut(Answer):
     spots: list[PublicSpotOut]
 
 
-class PublicSpotMapOut(Answer):
+class PublicSpotMapOut(PublicAnswer):
     id: int
     name: str
     description: str
@@ -175,7 +179,7 @@ class PublicSpotMapOut(Answer):
     groups: list[PublicSpotGroupOut]
 
 
-class PublicSpotBookingOut(Answer):
+class PublicSpotBookingOut(PublicAnswer):
     id: int
     spot_id: int
     spot_label: str
@@ -185,7 +189,7 @@ class PublicSpotBookingOut(Answer):
     tag_number: str
 
 
-class PublicSpotOrderOut(Answer):
+class PublicSpotOrderOut(PublicAnswer):
     id: int
     order_number: str
     status: str
@@ -199,11 +203,11 @@ class PublicSpotOrderOut(Answer):
     bookings: list[PublicSpotBookingOut]
 
 
-class ReleasedOut(Answer):
+class ReleasedOut(PublicAnswer):
     released: bool
 
 
-class PublicProgramOut(Answer):
+class PublicProgramOut(PublicAnswer):
     id: int
     title: str
     category: str
@@ -227,7 +231,7 @@ class PublicProgramOut(Answer):
     is_full: bool
 
 
-class ProgramRegistrationOut(Answer):
+class ProgramRegistrationOut(PublicAnswer):
     """A new registration. Confirming from an emailed link answers only the fields without a default."""
 
     id: int
@@ -239,13 +243,9 @@ class ProgramRegistrationOut(Answer):
     participant_name: str | None = None
     participant_age: str | None = None
     guardian_name: str | None = None
-    contact_email: str | None = None
-    contact_phone: str | None = None
-    emergency_contact: str | None = None
     notes: str | None = None
     fee_amount: str | None = None
     payment_status: str | None = None
-    staff_notes: str | None = None
     created_at: str | None = None
     updated_at: str | None = None
     schedule_summary: str | None = None
@@ -253,7 +253,7 @@ class ProgramRegistrationOut(Answer):
     confirmation_emailed: bool | None = None
 
 
-class RegistrationLookupOut(Answer):
+class RegistrationLookupOut(PublicAnswer):
     id: int
     registration_number: str
     program_id: int

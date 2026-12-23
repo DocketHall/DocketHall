@@ -374,7 +374,10 @@ def test_public_311_strips_staff_fields(admin_client, anon_client):
         },
     )
     assert wo_res.status_code == 201, wo_res.text
-    wo = wo_res.json()
+    created = wo_res.json()
+    assert not {"assigned_crew", "estimated_cost", "asset_id", "asset_record_id", "source_complaint_id"} & set(created)
+    listed = admin_client.get("/api/complaints/work-orders").json()
+    wo = next(row for row in listed if row["id"] == created["id"])
     try:
         assert wo["priority"] == "normal"
         assert wo["assigned_crew"] == ""

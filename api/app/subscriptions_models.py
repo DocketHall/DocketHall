@@ -15,27 +15,26 @@
 
 """What the public subscription endpoints answer, for the generated API description.
 
-See ``app.answers`` for why these can neither drop a field nor add one.
+Only the fields listed here are sent; see ``app.answers``.
 """
 
 from __future__ import annotations
 
-from .answers import Answer
+from .answers import PublicAnswer
 
 
-class TopicOut(Answer):
+class TopicOut(PublicAnswer):
     id: str
     module_id: str
     label: str
     description: str
 
 
-class TopicsOut(Answer):
+class TopicsOut(PublicAnswer):
     topics: list[TopicOut]
 
 
-class SubscribeOut(Answer):
-    email: str
+class SubscribeOut(PublicAnswer):
     subscribed_topics: list[str]
     email_sent: bool
     message: str
