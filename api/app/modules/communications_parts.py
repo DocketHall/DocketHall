@@ -17,9 +17,9 @@
 """What the website and communications add to the shared pages: search, figures, the bell and My Account."""
 from ..blog.notifications import blog_comment_items
 from ..civic_time import CITY_TODAY_SQL
-from ..feature_gate import off_notice_categories
+from ..notice_categories import off_notice_categories
 from ..forms import form_submission_items
-from ..module_parts import AccountPage
+from ..module_parts import AccountPage, LinkPreview
 from ..notices import notice_response_items
 from ..notification_items import Bell, table_exists
 from ..registry import is_feature_enabled, is_public_card_enabled
@@ -245,3 +245,54 @@ def account_submissions(page: AccountPage) -> list[dict]:
 
 def account_counts(lists: dict[str, list[dict]]) -> dict[str, int]:
     return {"form_submissions": len(lists["form_submissions"])}
+
+
+def preview_post(conn: Conn, key: str) -> LinkPreview | None:
+    """A link to a blog post."""
+    if not is_feature_enabled("communications", "blog"):
+        return None
+    r = conn.execute(
+        "SELECT p.id, p.title, p.lead_in, (p.image_key != '') AS has_image FROM blog_posts p "
+        "JOIN blog_categories c ON c.id = p.category_id "
+        "WHERE p.slug = %s AND c.is_public = TRUE AND p.is_published = TRUE "
+        f"AND p.publish_at <= now() AND (p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL}) LIMIT 1",
+        (key,),
+    ).fetchone()
+    return LinkPreview(
+        r["title"], (r["lead_in"] or "").strip(), f"/api/blog/public/posts/{r['id']}/image" if r["has_image"] else "",
+    ) if r else None
+
+
+def preview_page(conn: Conn, key: str) -> LinkPreview | None:
+    """A link to a city page, by its number or its name in the address."""
+    column = "id" if key.isdigit() else "slug"
+    r = conn.execute(
+        f"SELECT title, summary FROM city_pages WHERE {column} = %s AND is_public = TRUE LIMIT 1",
+        (int(key) if key.isdigit() else key,),
+    ).fetchone()
+    return LinkPreview(r["title"], (r["summary"] or "").strip()) if r else None
+
+
+def preview_notice(conn: Conn, key: str) -> LinkPreview | None:
+    """A link to a notice."""
+    if not key.isdigit():
+        return None
+    r = conn.execute(
+        "SELECT title, summary FROM city_notices "
+        "WHERE id = %s AND is_published = TRUE AND publish_at <= now() "
+        f"AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL}) LIMIT 1",
+        (int(key),),
+    ).fetchone()
+    return LinkPreview(r["title"], (r["summary"] or "").strip()) if r else None
+
+
+def preview_form(conn: Conn, key: str) -> LinkPreview | None:
+    """A link to a form."""
+    if not key.isdigit():
+        return None
+    r = conn.execute(
+        "SELECT title, description FROM city_forms "
+        f"WHERE id = %s AND is_public = TRUE AND (closes_at IS NULL OR closes_at >= {CITY_TODAY_SQL}) LIMIT 1",
+        (int(key),),
+    ).fetchone()
+    return LinkPreview(r["title"], (r["description"] or "").strip()) if r else None

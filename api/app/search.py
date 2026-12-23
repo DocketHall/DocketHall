@@ -25,13 +25,11 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import HTMLResponse, Response
 
 from .csv_utils import safe_csv_writer
-from .civic_time import CITY_TODAY_SQL
 from .db import pool
 from .module_parts import PerformanceReport
 from .registry import (
     get_enabled_module_ids,
     get_enabled_modules,
-    is_feature_enabled,
     is_public_card_enabled,
     modules_shown,
     require_public_card_enabled,
@@ -132,7 +130,7 @@ def public_performance_csv():
 
 
 @router.get("/share-card", response_class=HTMLResponse)
-def public_share_card(request: Request, path: str = Query("/", max_length=512)):  # noqa: C901, PLR0912, PLR0915
+def public_share_card(request: Request, path: str = Query("/", max_length=512)):
     """Return OpenGraph / link-preview HTML metadata for social & chat crawlers."""
     raw_clean = urllib.parse.unquote((path or "/").split("?")[0]).replace("\\", "/")
     raw_clean = "".join(c for c in raw_clean if ord(c) >= 32 and c != "\x7f")
@@ -158,70 +156,12 @@ def public_share_card(request: Request, path: str = Query("/", max_length=512)):
 
     with pool.connection() as conn:
         try:
-            if (
-                section == "blog" and item_key and is_public_card_enabled("blog")
-                and is_feature_enabled("communications", "blog")
-            ):
-                r = conn.execute(
-                    "SELECT p.id, p.title, p.lead_in, (p.image_key != '') AS has_image FROM blog_posts p "
-                    "JOIN blog_categories c ON c.id = p.category_id "
-                    "WHERE p.slug = %s AND c.is_public = TRUE AND p.is_published = TRUE "
-                    f"AND p.publish_at <= now() AND (p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL}) "
-                    "LIMIT 1",
-                    (item_key,),
-                ).fetchone()
-                if r:
-                    title = f"{r['title']} — {city_title}"
-                    if (r["lead_in"] or "").strip():
-                        description = r["lead_in"].strip()[:220]
-                    if r["has_image"]:
-                        image_path = f"/api/blog/public/posts/{r['id']}/image"
-            elif section == "pages" and item_key and is_public_card_enabled("pages"):
-                if item_key.isdigit():
-                    r = conn.execute(
-                        "SELECT title, summary FROM city_pages WHERE id = %s AND is_public = TRUE LIMIT 1",
-                        (int(item_key),),
-                    ).fetchone()
-                else:
-                    r = conn.execute(
-                        "SELECT title, summary FROM city_pages WHERE slug = %s AND is_public = TRUE LIMIT 1",
-                        (item_key,),
-                    ).fetchone()
-                if r:
-                    title = f"{r['title']} — {city_title}"
-                    if (r["summary"] or "").strip():
-                        description = r["summary"].strip()[:220]
-            elif section == "notices" and item_key.isdigit() and is_public_card_enabled("notices"):
-                r = conn.execute(
-                    "SELECT title, summary FROM city_notices "
-                    "WHERE id = %s AND is_published = TRUE AND publish_at <= now() "
-                    f"AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL}) LIMIT 1",
-                    (int(item_key),),
-                ).fetchone()
-                if r:
-                    title = f"{r['title']} — {city_title}"
-                    if (r["summary"] or "").strip():
-                        description = r["summary"].strip()[:220]
-            elif section == "forms" and item_key.isdigit() and is_public_card_enabled("forms"):
-                r = conn.execute(
-                    "SELECT title, description FROM city_forms "
-                    "WHERE id = %s AND is_public = TRUE "
-                    f"AND (closes_at IS NULL OR closes_at >= {CITY_TODAY_SQL}) LIMIT 1",
-                    (int(item_key),),
-                ).fetchone()
-                if r:
-                    title = f"{r['title']} — {city_title}"
-                    if (r["description"] or "").strip():
-                        description = r["description"].strip()[:220]
-            elif section == "agendas" and item_key.isdigit() and is_public_card_enabled("agendas"):
-                r = conn.execute(
-                    "SELECT title, body, meeting_date FROM agendas "
-                    "WHERE id = %s AND (finalized_at IS NOT NULL OR LOWER(status) LIKE 'finalized%%') LIMIT 1",
-                    (int(item_key),),
-                ).fetchone()
-                if r:
-                    title = f"{r['title']} — {city_title}"
-                    description = f"Meeting agenda & minutes ({r['body'] or 'Council'}, {r['meeting_date'] or ''})".strip(" ,()")
+            read = next((m.link_previews[section] for m in get_enabled_modules() if section in m.link_previews), None)
+            preview = read(conn, item_key) if read and item_key and is_public_card_enabled(section) else None
+            if preview:
+                title = f"{preview.title} — {city_title}"
+                description = preview.description[:220] or description
+                image_path = preview.image_path or image_path
         except Exception:
             logger.debug("Optional search/metrics query skipped", exc_info=True)
 

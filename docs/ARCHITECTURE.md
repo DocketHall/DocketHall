@@ -70,7 +70,12 @@ A module can also add to these shared screens and jobs, each through a field of 
 | Events for outbound webhooks | `webhook_events` |
 | Messages that are not sent once the module is off | `own_events` |
 | Work once a day or every minute | `daily_jobs`, `minute_jobs` |
-| Files in storage | `stored_files` |
+| Files in storage | `stored_files`; `embedded_files` and `embedded_folders` for files named only in text; `storage_folders` |
+| Copies for people to read in a backup | `readable_copy` |
+| Old records a city can have deleted | `retention`, with a setting in the backup policy |
+| Previews of links to its public pages | `link_previews` |
+| A place in the starting sets of modules | `presets` |
+| Examples for a new city, and what counts as its first content | `add_samples`, `content_tables` |
 | A limit on requests, or an upload without an account | `rate_limits`, `public_uploads` |
 | Something the AI assistant can do | `assistant_tools` |
 | Permits that come with a purchase | `sold_permit_types`, `sold_permits`, with `permits/sold_permits.py` |

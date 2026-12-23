@@ -95,4 +95,8 @@ MODULE = CivicModule(
     action_items=parts.action_items,
     action_item_keys=("reservation-", "program-reg-"),
     own_events=("calendar_reservation_", "program."),
+    presets={
+        "standard": {"reservations": False, "programs": False},
+    },
+    split_from="calendar",
 )

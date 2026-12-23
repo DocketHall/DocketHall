@@ -16,7 +16,8 @@
 """Municipal Codification module definition."""
 from .. import codification
 from ..codification.stored_pdfs import STORED_PDFS
-from ..module_parts import AlertTopic
+from ..module_parts import AlertTopic, StoredFiles
+from ..codification.sample import add_sample
 from ..registry import CivicModule
 from . import codification_parts as parts
 
@@ -74,4 +75,12 @@ MODULE = CivicModule(
     backup_tables=CODIFICATION_BACKUP_TABLES,
     search=parts.search,
     alert_topics=[AlertTopic("codification", "City Code Updates", "Get notified when municipal code sections are added or amended.", "codification.manage")],
+    stored_files=[
+        StoredFiles("code_sections", "object_key", "City Code §{label} PDF", "COALESCE(NULLIF(section_number, ''), id::text)"),
+    ],
+    storage_folders={"codification": "City Code"},
+    embedded_files=parts.embedded_files,
+    embedded_folders=(parts.IMAGE_FOLDER,),
+    content_tables={"code_chapters": "code_chapters"},
+    add_samples=add_sample,
 )

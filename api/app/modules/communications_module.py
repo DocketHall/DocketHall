@@ -15,7 +15,8 @@
 
 """Website & Communications module (Blog, Notices/Bids/Jobs, Directory/FAQs, City Pages, Forms/Polls)."""
 from .. import blog, directory, forms, notices, pages
-from ..module_parts import AlertTopic
+from ..module_parts import AlertTopic, StoredFiles
+from ..blog.sample import add_sample
 from ..registry import CivicModule, StoredPdfKind
 from . import communications_parts as parts
 
@@ -205,4 +206,19 @@ MODULE = CivicModule(
     action_item_keys=("form-sub-", "blog-comment-", "notice-resp-"),
     alert_groups=("notices", "forms", "blog"),
     own_events=("notices_", "blog_"),
+    presets={
+        "starter": {"blog": True, "bids": False, "jobs": False, "resources": False},
+        "standard": {"blog": True, "bids": True, "jobs": True, "resources": True},
+    },
+    stored_files=[
+        StoredFiles("city_notices", "attachment_key", "City notice #{label} attachment"),
+        StoredFiles("blog_categories", "image_key", "Blog category #{label} image"),
+        StoredFiles("blog_posts", "image_key", "Blog post #{label} image"),
+    ],
+    storage_folders={"notices": "City Notices", "blog": "Blog"},
+    link_previews={
+        "blog": parts.preview_post, "pages": parts.preview_page, "notices": parts.preview_notice, "forms": parts.preview_form,
+    },
+    content_tables={"blog_posts": "blog_posts"},
+    add_samples=add_sample,
 )

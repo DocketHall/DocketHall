@@ -14,7 +14,6 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import hashlib
-import io
 import json
 import logging
 import mimetypes
@@ -43,8 +42,8 @@ from ..auth.config import require_not_demo_mode
 from ..audit import record_audit
 from ..integration_queries import merge_provider_config
 from ..site_settings.queries import load_backup_reminder, record_backup_time, save_preference_columns
-from ..csv_utils import safe_csv_writer
 from ..db import pool
+from ..module_parts import ReadableCopy
 from ..registry import get_all_registered_modules, get_module_backup_tables, module_migrations
 from ..tenancy import get_current_tenant_slug, strip_tenant_prefix, tenant_object_key
 from .. import external_search, storage
@@ -98,7 +97,6 @@ def _remove_stale_spool_files(path: str) -> None:
 
 BACKUP_FORMAT = "dockethall-backup-v1"
 _ACCEPTED_BACKUP_FORMATS = {BACKUP_FORMAT, "civicdesk-backup-v1"}
-_SLUG_RE = re.compile(r"[^A-Za-z0-9._-]+")
 _SECRET_CONFIG_KEY_RE = re.compile(r"(secret|password|passwd|token|api_key|apikey|private_key|access_key)", re.IGNORECASE)
 
 
@@ -359,74 +357,6 @@ def _iter_table_rows(conn: Conn, table: str, cols: list[str], *, batch_size: int
                 yield {c: _json_val(row[i]) for i, c in enumerate(cols)}
 
 
-def _csv_bytes(headers: list[str], rows: list[list]) -> bytes:
-    buf = io.StringIO()
-    writer = safe_csv_writer(buf)
-    writer.writerow(headers)
-    writer.writerows(rows)
-    return buf.getvalue().encode("utf-8")
-
-
-def _slug(text: str) -> str:
-    return _SLUG_RE.sub("_", (text or "").strip()).strip("._") or "untitled"
-
-
-def _render_agenda_md(agenda: dict, items: list[dict], docs_by_item: dict[int, list[dict]], logs: list[dict]) -> str:  # noqa: C901, PLR0912
-    lines = [
-        f"# {agenda['title']}",
-        "",
-        f"- **Body:** {agenda['body'] or '—'}",
-        f"- **Meeting Date:** {agenda['meeting_date'] or '—'}",
-        f"- **Meeting Time:** {agenda['meeting_time'] or '—'}",
-        f"- **Status:** {agenda['status'] or '—'}",
-        f"- **Finalized At:** {agenda['finalized_at'] or '—'}",
-    ]
-    if agenda.get("minutes_attendance"):
-        lines.append(f"- **Attendance:** {agenda['minutes_attendance']}")
-    if agenda.get("minutes_notes"):
-        lines.extend(["", "## Minutes Notes", "", agenda["minutes_notes"]])
-
-    lines.extend(["", "## Agenda Items", ""])
-    if not items:
-        lines.append("_No items._")
-    for it in items:
-        lines.append(f"### {it['position']}. {it['title']}")
-        if it.get("section"):
-            lines.append(f"- **Section:** {it['section']}")
-        if it.get("presenter"):
-            lines.append(f"- **Presenter:** {it['presenter']}")
-        if it.get("revision_status"):
-            lines.append(f"- **Revision Status:** {it['revision_status']}")
-        if it.get("recommended_motion"):
-            lines.append(f"- **Recommended Motion:** {it['recommended_motion']}")
-        if it.get("fiscal_impact"):
-            lines.append(f"- **Fiscal Impact:** {it['fiscal_impact']}")
-        if it.get("description"):
-            lines.extend(["", it["description"], ""])
-        if any(it.get(k) for k in ("minutes_action", "minutes_motion_by", "minutes_second_by", "minutes_vote", "minutes_notes")):
-            lines.append(
-                f"- **Minutes:** Action={it.get('minutes_action') or '—'}, "
-                f"Motion={it.get('minutes_motion_by') or '—'}, "
-                f"Second={it.get('minutes_second_by') or '—'}, "
-                f"Vote={it.get('minutes_vote') or '—'}"
-            )
-            if it.get("minutes_notes"):
-                lines.append(f"  - Notes: {it['minutes_notes']}")
-        docs = docs_by_item.get(it["id"], [])
-        if docs:
-            lines.append("- **Attachments:**")
-            for d in docs:
-                lines.append(f"  - `{d['title']}` (`files/{d['object_key']}`, {d['filename']})")
-        lines.append("")
-
-    if logs:
-        lines.extend(["## Status Log", ""])
-        for lg in logs:
-            note = f" — {lg['note']}" if lg.get("note") else ""
-            lines.append(f"- `{lg['created_at']}` **{lg['actor_username'] or 'system'}**: {lg['action']}{note}")
-    return "\n".join(lines) + "\n"
-
-
 class BackupSettingsIn(BaseModel):
     reminder_days: int = Field(ge=0, le=3650)
 
@@ -476,36 +406,18 @@ def update_backup_settings(body: BackupSettingsIn, admin: dict = Depends(require
     return status
 
 
-_HUMAN_EXPORT_TABLES = frozenset({
-    "agendas",
-    "agenda_items",
-    "agenda_documents",
-    "agenda_status_log",
-    "council_submissions",
-    "agenda_preferences",
-    "agenda_templates",
-})
+_SLUG_RE = re.compile(r"[^A-Za-z0-9._-]+")
 
+# Columns that hold the key of a stored file, in tables no module owns.
 _OBJECT_KEY_COLUMNS: dict[str, tuple[str, ...]] = {
-    "agenda_documents": ("object_key",),
-    "agendas": ("uploaded_packet_key", "uploaded_minutes_key"),
-    "council_submission_documents": ("object_key",),
-    "repository_files": ("object_key",),
-    "complaint_documents": ("object_key",),
-    "permit_documents": ("object_key",),
-    "property_surveys": ("object_key",),
-    "code_sections": ("object_key",),
-    "public_records_requests": ("fulfillment_object_key",),
-    "city_notices": ("attachment_key",),
-    "blog_categories": ("image_key",),
-    "blog_posts": ("image_key",),
-    "photo_items": ("object_key",),
-    "contractor_licenses": ("coi_object_key",),
-    "contractor_documents": ("object_key",),
     "agenda_preferences": ("city_logo_key", "hero_image_key"),
     "accessible_html_companions": ("source_object_key",),
     "pdf_original_versions": ("object_key",),
 }
+
+
+def _readable_copies() -> list[ReadableCopy]:
+    return [m.readable_copy for m in get_all_registered_modules() if m.readable_copy]
 
 
 def _sanitize_export_row(tname: str, row: dict) -> dict:
@@ -526,7 +438,7 @@ def _sanitize_export_row(tname: str, row: dict) -> dict:
 
 
 def _write_table_json(
-    zf: zipfile.ZipFile, conn: Conn, tname: str, cols: list[str], object_keys: list[str], code_section_ids: list[int]
+    zf: zipfile.ZipFile, conn: Conn, tname: str, cols: list[str], object_keys: list[str], keep_rows: bool
 ) -> tuple[int, str, list[dict]]:
     """Stream one table into the archive. Returns (count, SHA-256, the rows kept for the readable copies).
 
@@ -539,8 +451,6 @@ def _write_table_json(
     key_cols = _OBJECT_KEY_COLUMNS.get(tname, ()) or tuple(
         files.column for module in get_all_registered_modules() for files in module.stored_files if files.table == tname
     )
-    keep_human = tname in _HUMAN_EXPORT_TABLES
-    is_code_sections = tname == "code_sections"
 
     with zf.open(arc_table, "w") as out_f:
         out_f.write(b"[")
@@ -555,14 +465,12 @@ def _write_table_json(
             first = False
             count += 1
 
-            if keep_human:
+            if keep_rows:
                 rows.append(row)
             for kc in key_cols:
                 val = row.get(kc)
                 if val:
                     object_keys.append(val)
-            if is_code_sections and row.get("id") is not None:
-                code_section_ids.append(row["id"])
 
         tail = b"\n]" if not first else b"]"
         out_f.write(tail)
@@ -572,12 +480,12 @@ def _write_table_json(
 
 def _write_tables(zf: zipfile.ZipFile, include_users: bool) -> dict:
     """Write every table as JSON, and gather what the rest of the export needs from them."""
+    readable = {"agenda_preferences", *(t for copy in _readable_copies() for t in copy.tables)}
     out: dict = {
         "row_counts": {},
         "table_checksums": {},
-        "human_tables": {t: [] for t in _HUMAN_EXPORT_TABLES},
+        "readable": {t: [] for t in readable},
         "object_keys": [],
-        "code_section_ids": [],
     }
     with pool.connection() as conn, conn.transaction():
         conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
@@ -588,105 +496,25 @@ def _write_tables(zf: zipfile.ZipFile, include_users: bool) -> dict:
             if tname == "users" and not include_users:
                 continue
             count, checksum, rows = _write_table_json(
-                zf, conn, tname, cols, out["object_keys"], out["code_section_ids"]
+                zf, conn, tname, cols, out["object_keys"], tname in readable
             )
             if rows:
-                out["human_tables"][tname] = rows
+                out["readable"][tname] = rows
             out["row_counts"][tname] = count
             out["table_checksums"][f"data/{tname}.json"] = checksum
     out["user_names"] = user_names
     return out
 
 
-def _write_agenda_pages(zf: zipfile.ZipFile, human_tables: dict[str, list[dict]]) -> list[dict]:
-    """A readable page per agenda. Returns the items that are not on an agenda."""
-    items_by_agenda: dict[int, list[dict]] = {}
-    backlog_items: list[dict] = []
-    for it in human_tables["agenda_items"]:
-        if it["agenda_id"] is None:
-            backlog_items.append(it)
-        else:
-            items_by_agenda.setdefault(it["agenda_id"], []).append(it)
-    for lst in items_by_agenda.values():
-        lst.sort(key=lambda x: (x["position"], x["id"]))
-
-    docs_by_item: dict[int, list[dict]] = {}
-    for d in human_tables["agenda_documents"]:
-        docs_by_item.setdefault(d["agenda_item_id"], []).append(d)
-    for lst in docs_by_item.values():
-        lst.sort(key=lambda x: (x["position"], x["id"]))
-
-    logs_by_agenda: dict[int, list[dict]] = {}
-    for lg in human_tables["agenda_status_log"]:
-        logs_by_agenda.setdefault(lg["agenda_id"], []).append(lg)
-
-    for ag in human_tables["agendas"]:
-        folder = f"{ag['meeting_date'] or 'undated'}_{ag['id']}_{_slug(ag['title'])}"
-        md = _render_agenda_md(
-            ag,
-            items_by_agenda.get(ag["id"], []),
-            docs_by_item,
-            logs_by_agenda.get(ag["id"], []),
-        )
-        zf.writestr(f"human/agendas/{folder}/agenda.md", md)
-    return backlog_items
-
-
-def _write_readable_tables(zf: zipfile.ZipFile, human_tables: dict[str, list[dict]], backlog_items: list[dict]) -> None:
-    """The to-do and council submission spreadsheets, and the settings as JSON."""
-    zf.writestr(
-        "human/todos_and_backlog.csv",
-        _csv_bytes(
-            [
-                "id", "title", "todo_status", "target_body", "target_date",
-                "assigned_to", "recurrence", "recurrence_month", "section",
-                "description", "created_at", "completed_at",
-            ],
-            [
-                [
-                    it["id"], it["title"], it["todo_status"], it["target_body"],
-                    it["target_date"] or "", it["assigned_to"], it["recurrence"],
-                    it["recurrence_month"] or "", it["section"], it["description"],
-                    it["created_at"] or "", it["completed_at"] or "",
-                ]
-                for it in backlog_items
-            ],
-        ),
-    )
-    zf.writestr(
-        "human/council_submissions.csv",
-        _csv_bytes(
-            [
-                "id", "submitted_username", "title", "status", "target_agenda_id",
-                "target_date", "target_note", "accepted_agenda_id",
-                "reviewed_username", "review_note", "created_at", "reviewed_at",
-            ],
-            [
-                [
-                    s["id"], s["submitted_username"], s["title"], s["status"],
-                    s["target_agenda_id"] or "", s["target_date"] or "",
-                    s["target_note"], s["accepted_agenda_id"] or "",
-                    s["reviewed_username"], s["review_note"],
-                    s["created_at"] or "", s["reviewed_at"] or "",
-                ]
-                for s in human_tables["council_submissions"]
-            ],
-        ),
-    )
-    zf.writestr("human/preferences.json", json.dumps(human_tables["agenda_preferences"], indent=2))
-    zf.writestr("human/templates.json", json.dumps(human_tables["agenda_templates"], indent=2))
-
-
-def _add_code_image_keys(storage_client, bucket: str, code_section_ids: list[int], object_keys: list[str]) -> None:
-    """Pictures in the city code are found by their folder, not by a column."""
-    for sid in code_section_ids:
+def _add_embedded_file_keys(storage_client, bucket: str, object_keys: list[str]) -> None:
+    """Files that are named in text, such as pictures in the city code, are found by their folder."""
+    for folder in (f for m in get_all_registered_modules() for f in m.embedded_folders):
         try:
-            for obj in storage_client.list_objects(bucket, prefix=tenant_object_key(f"codification/images/{sid}/"), recursive=True):
-                k = getattr(obj, "object_name", "")
-                if k:
-                    object_keys.append(k)
+            for obj in storage_client.list_objects(bucket, prefix=tenant_object_key(folder), recursive=True):
+                if key := getattr(obj, "object_name", ""):
+                    object_keys.append(key)
         except Exception:
-            logger.debug("Failed listing codification images for backup section %s", sid, exc_info=True)
+            logger.warning("The files in %s could not be listed for the backup", folder, exc_info=True)
 
 
 def _export_key_problem(key: str, current_slug: str) -> str | None:
@@ -709,7 +537,7 @@ def _export_key_problem(key: str, current_slug: str) -> str | None:
 
 
 def _write_stored_files(
-    zf: zipfile.ZipFile, object_keys: list[str], code_section_ids: list[int]
+    zf: zipfile.ZipFile, object_keys: list[str]
 ) -> tuple[dict[str, str], list[str]]:
     """Copy the stored files in. Returns their SHA-256 sums and what could not be included."""
     file_checksums: dict[str, str] = {}
@@ -718,7 +546,7 @@ def _write_stored_files(
     current_slug = get_current_tenant_slug()
     storage_client = document_storage()
     bucket = document_bucket()
-    _add_code_image_keys(storage_client, bucket, code_section_ids, object_keys)
+    _add_embedded_file_keys(storage_client, bucket, object_keys)
     for key in object_keys:
         if key in seen_keys:
             continue
@@ -779,13 +607,14 @@ def build_backup_zip(include_users: bool, exported_by: str) -> str:
         with zipfile.ZipFile(tmp_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
             # 1. Stream machine-reconstructible JSON tables (never export plaintext integration, webhook, or subscription secrets)
             tables = _write_tables(zf, include_users)
-            # 2. Human-readable agendas & attachments index
-            backlog_items = _write_agenda_pages(zf, tables["human_tables"])
-            # 3. Human-readable CSVs & JSON config
-            _write_readable_tables(zf, tables["human_tables"], backlog_items)
-            # 4. Binary files from object storage (documents + logo)
-            file_checksums, warnings = _write_stored_files(zf, tables["object_keys"], tables["code_section_ids"])
-            # 5. Manifest & README
+            # 2. Copies for people to read, and the settings
+            for copy in _readable_copies():
+                for name, content in copy.write({t: tables["readable"][t] for t in copy.tables}).items():
+                    zf.writestr(f"human/{name}", content)
+            zf.writestr("human/preferences.json", json.dumps(tables["readable"]["agenda_preferences"], indent=2))
+            # 3. Binary files from object storage (documents + logo)
+            file_checksums, warnings = _write_stored_files(zf, tables["object_keys"])
+            # 4. Manifest & README
             manifest = {
                 "format": BACKUP_FORMAT,
                 "exported_at": datetime.now(UTC).isoformat(),

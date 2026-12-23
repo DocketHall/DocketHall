@@ -45,7 +45,7 @@ LAYERS = {
     """,
     "features": """
         agenda_pdf agendas blog branding branding_models city_calendar codification codification_parser complaints directory directory_models
-        directory_queries docs docs_models form_queries forms forms_models gallery gallery_answers notices
+        directory_queries docs docs_models form_queries forms forms_models gallery gallery_answers notice_categories notices
         notices_answers page_queries pages pages_models payments pdf_accessibility permits record_queries records records_models sla
         utilities utility_balances
     """,

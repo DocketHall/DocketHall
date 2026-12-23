@@ -53,4 +53,7 @@ MODULE = CivicModule(
     backup_tables=CALENDAR_BACKUP_TABLES,
     search=parts.search,
     alert_groups=("calendar",),
+    presets={
+        "standard": {},
+    },
 )

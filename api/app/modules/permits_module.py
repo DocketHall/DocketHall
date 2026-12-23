@@ -16,6 +16,7 @@
 """City Permitting module definition."""
 from .. import permits
 from ..permits.online_payments import PERMIT_PAYMENTS
+from ..module_parts import StoredFiles
 from ..registry import CivicModule
 from . import permits_parts as parts
 
@@ -213,4 +214,13 @@ MODULE = CivicModule(
         "permit-as-built-", "permit-msg-",
     ),
     alert_groups=("permits",),
+    presets={
+        "standard": {"inspections": True, "field_inspector": True, "property_360": True, "reports": False},
+    },
+    stored_files=[
+        StoredFiles("permit_documents", "object_key", "Permit {label}", "'#' || permit_id::text || ' ' || COALESCE(NULLIF(filename, ''), id::text)"),
+        StoredFiles("property_surveys", "object_key", "Property survey: {label}", "COALESCE(NULLIF(filename, ''), id::text)"),
+    ],
+    storage_folders={"permits": "Permits & Contractors", "surveys": "Permits & Contractors"},
+    content_tables={"permit_types": "permit_types"},
 )

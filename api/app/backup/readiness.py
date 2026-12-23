@@ -16,6 +16,7 @@
 """Launch readiness checks."""
 import logging
 from fastapi import APIRouter, Depends
+from psycopg import sql
 
 from ..auth.sessions import require_permission
 from ..db import pool
@@ -24,6 +25,7 @@ from .archive import (
     load_backup_status,
 )
 from .offsite import load_backup_policy
+from ..registry import modules_shown
 from ..rows import returned_row
 from ..site_settings.general import get_preferences_branding
 
@@ -47,20 +49,15 @@ def get_launch_readiness(_: dict = Depends(require_permission("settings.manage")
         policy, _secret = load_backup_policy(conn)
         backup_configured = bool(policy.get("enabled") or load_backup_status(conn)["reminder_days"] > 0)
 
-        def _count(sql: str) -> int:
+        def _count(table: str) -> int:
             try:
                 with conn.transaction():
-                    return int(returned_row(conn.execute(sql))[0] or 0)
+                    return int(returned_row(conn.execute(sql.SQL("SELECT COUNT(*) FROM {}").format(sql.Identifier(table))))[0] or 0)
             except Exception:
                 logger.warning("Could not count rows", exc_info=True)
                 return 0
 
-        counts = {
-            "agendas": _count("SELECT COUNT(*) FROM agendas"),
-            "code_chapters": _count("SELECT COUNT(*) FROM code_chapters"),
-            "blog_posts": _count("SELECT COUNT(*) FROM blog_posts"),
-            "permit_types": _count("SELECT COUNT(*) FROM permit_types"),
-        }
+        counts = {name: _count(table) for m in modules_shown() for name, table in m.content_tables.items()}
 
     return {
         "checks": [
