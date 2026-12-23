@@ -16,7 +16,9 @@
 """What the database says about a PDF's web version and the city's accessibility details."""
 from typing import Any
 
+from fastapi import HTTPException
 from psycopg.errors import UndefinedTable
+from ..auth import roles as auth_roles
 from ..rows import Conn
 
 
@@ -30,7 +32,30 @@ _VALID_SOURCE_TYPES = (
 )
 
 
+_SOURCE_TYPE_PERMS: dict[str, str] = {
+    "agenda_document": "agendas.manage",
+    "agenda_packet": "agendas.manage",
+    "agenda_minutes": "agendas.manage",
+    "notice": "notices.manage",
+    "codification": "codification.manage",
+    "record": "records.manage",
+}
+
 _CONTACT_KEYS = ("contact_name", "contact_title", "contact_phone", "contact_email", "remediation_target")
+
+
+def source_types_for(user: dict) -> list[str]:
+    """The kinds of stored document this person's own permissions open."""
+    return [st for st, perm in _SOURCE_TYPE_PERMS.items() if auth_roles.has_permission(user, perm)]
+
+
+def require_source_permission(user: dict, source_type: str) -> None:
+    """Managing settings runs the PDF tools; it does not open another department's documents."""
+    st = (source_type or "").strip().lower()
+    if st not in _VALID_SOURCE_TYPES:
+        raise HTTPException(status_code=400, detail="Unsupported PDF source type")
+    if st not in source_types_for(user):
+        raise HTTPException(status_code=403, detail=f"Permission '{_SOURCE_TYPE_PERMS[st]}' is required for {st} documents")
 
 
 def mark_companion_stale_if_changed(conn: Conn, source_type: str, source_id: int, new_sha256: str) -> bool:

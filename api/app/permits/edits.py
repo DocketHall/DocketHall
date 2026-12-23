@@ -57,7 +57,7 @@ def _expiry_assignment(expires_at: str | None) -> tuple[sql.Composable, tuple]:
 
 def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dict, user: dict) -> None:
     """Write the edited columns. The caller holds the permit's row lock."""
-    next_cid, next_cname, next_clicense = next_contractor_link(conn, body, cur)
+    next_cid, next_cname, next_clicense = next_contractor_link(conn, body, cur, user)
     exp_clause, exp_params = _expiry_assignment(body.expires_at)
     if body.assessment_final_date is not None:
         final_date = parse_optional_date(body.assessment_final_date, "Assessment final date must be YYYY-MM-DD")

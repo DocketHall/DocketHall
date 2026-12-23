@@ -38,6 +38,7 @@ You cannot cancel a registration online. Contact City Hall.
 ## If something goes wrong
 
 - "This participant is already registered for this program": check your email for the number.
+- An email says the participant already has a registration: you need only one. The other spot is released when its hold ends.
 - "Registration deadline has passed": contact City Hall.
 - No confirmation email: contact City Hall before the hold ends.
 

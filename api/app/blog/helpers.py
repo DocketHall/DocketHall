@@ -30,7 +30,7 @@ from ..blog_utils import (
     effective_comment_policy,
     post_included_in_rss,
 )
-from ..public_names import public_author_name
+from ..public_names import public_author_name, public_byline
 from ..slugs import slugify
 from ..rows import Conn, returned_row
 
@@ -249,7 +249,7 @@ def row_to_post(r, public: bool = False) -> dict:
         "lead_in": r["lead_in"],
         "body": r["body"],
         "tags": list(r["tags"]) if isinstance(r["tags"], list) else [],
-        "author_name": r["author_name"],
+        "author_name": public_byline(r["author_name"], r["created_by"]) if public else r["author_name"],
         "has_image": has_img,
         "image_url": f"/api/blog/public/posts/{r['id']}/image" if has_img else "",
         "image_filename": r["image_filename"],

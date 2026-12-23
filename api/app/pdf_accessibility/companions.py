@@ -46,12 +46,13 @@ from .status import (
     _VALID_SOURCE_TYPES,
     get_accessibility_contact,
     mark_companion_stale_if_changed,  # noqa: F401
+    require_source_permission,
     setup_warnings,
+    source_types_for,
 )
 from ..locks import AdvisoryLock
 from .remediate import _REMEDIATE_TARGET_TABLES, is_key_in_current_tenant, resolve_single_target, source_gaps
 from ..storage import document_bucket
-from ..auth import roles as auth_roles
 from .. import mail, registry
 from ..pdf import check as pdf_check
 from . import remediate as pdf_remediate
@@ -645,23 +646,6 @@ class CompanionUpsertIn(BaseModel):
     review_notes: list[Annotated[str, Field(max_length=500)]] = Field(default_factory=list, max_length=50)
 
 
-_SOURCE_TYPE_PERMS: dict[str, str] = {
-    "agenda_document": "agendas.manage",
-    "agenda_packet": "agendas.manage",
-    "agenda_minutes": "agendas.manage",
-    "notice": "notices.manage",
-    "codification": "codification.manage",
-    "record": "records.manage",
-}
-
-
-def _require_companion_permission(user: dict, source_type: str) -> None:
-    req_perm = _SOURCE_TYPE_PERMS.get(source_type, "settings.manage")
-    if not (auth_roles.has_permission(user, "settings.manage") or auth_roles.has_permission(user, req_perm)):
-        raise HTTPException(
-            status_code=403,
-            detail=f"Permission '{req_perm}' or 'settings.manage' is required for {source_type} companions",
-        )
 
 
 @router.get("/companions/{source_type}/{source_id}")
@@ -671,7 +655,7 @@ def get_companion(
     user: dict = Depends(require_permission("agendas.manage", "notices.manage", "codification.manage", "records.manage", "settings.manage")),
 ):
     st = _validate_source_type(source_type)
-    _require_companion_permission(user, st)
+    require_source_permission(user, st)
     with pool.connection() as conn:
         row = conn.execute(
             f"SELECT {_COMPANION_COLS} FROM accessible_html_companions WHERE source_type = %s AND source_id = %s",
@@ -691,7 +675,7 @@ def upsert_companion_draft(
 ):
     require_not_demo_mode("Saving accessible HTML companions")
     st = _validate_source_type(source_type)
-    _require_companion_permission(user, st)
+    require_source_permission(user, st)
     method = body.generation_method if body.generation_method in _VALID_METHODS else "manual"
     safe_html = sanitize_accessible_html(body.html_content)
     if not safe_html:
@@ -792,7 +776,7 @@ def approve_companion(  # noqa: C901, PLR0912
 ):
     require_not_demo_mode("Approving accessible HTML companions")
     st = _validate_source_type(source_type)
-    _require_companion_permission(user, st)
+    require_source_permission(user, st)
     checklist_notes: list[str] = []
     missing = [
         k for k in _REQUIRED_CHECKLIST_KEYS
@@ -901,7 +885,7 @@ def upsert_pdf_triage(
 ):
     require_not_demo_mode("Updating PDF triage status")
     st = _validate_source_type(source_type)
-    _require_companion_permission(user, st)
+    require_source_permission(user, st)
     triage_status = (body.triage_status or "").strip().lower()
     if triage_status not in _VALID_TRIAGE_STATUSES:
         raise HTTPException(status_code=400, detail="Unsupported triage status")
@@ -988,7 +972,7 @@ def record_human_review(
     """A named person's review of the file stored now. Kept apart from the automatic result."""
     require_not_demo_mode("Recording a document review")
     st = _validate_source_type(source_type)
-    _require_companion_permission(user, st)
+    require_source_permission(user, st)
     _, digest = _current_source(st, source_id)
     with pool.connection() as conn:
         conn.execute(
@@ -1293,6 +1277,7 @@ def delete_companion(
 ):
     require_not_demo_mode("Deleting accessible HTML companions")
     st = _validate_source_type(source_type)
+    require_source_permission(user, st)
     with pool.connection() as conn:
         row = conn.execute(
             "DELETE FROM accessible_html_companions WHERE source_type = %s AND source_id = %s RETURNING id",
@@ -1747,17 +1732,18 @@ def get_public_companion(
     return payload
 
 
-def stale_companion_items(cur: Cursor) -> list[dict]:
-    """Accessible HTML companions whose source PDF changed, for the notification bell."""
+def stale_companion_items(cur: Cursor, user: dict) -> list[dict]:
+    """Accessible HTML companions whose source PDF changed, for the notification bell of whoever may open them."""
     items: list[dict] = []
     cur.execute(
         """
         SELECT source_type, source_id, title, updated_at
         FROM accessible_html_companions
-        WHERE status = 'stale'
+        WHERE status = 'stale' AND source_type = ANY(%s)
         ORDER BY updated_at DESC
         LIMIT 25
-        """
+        """,
+        (source_types_for(user),),
     )
     for r in cur.fetchall():
         st, sid = r["source_type"], r["source_id"]

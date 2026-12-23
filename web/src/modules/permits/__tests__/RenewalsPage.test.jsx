@@ -57,6 +57,12 @@ const answer = async (name) => fireEvent.click(within(await screen.findByRole('d
 beforeEach(() => { mockApi.mockReset(); });
 
 describe('upcoming renewals', () => {
+  it('does not guess the status of a bill it was not told about', async () => {
+    serve({ [`${UPCOMING}?days=60`]: upcoming([{ ...contractor, payment_status: '' }]) });
+    show();
+    expect(await screen.findByText('REN-CTR-7-2026')).toBeInTheDocument();
+  });
+
   it('shows what expires, when, and whether it has been billed', async () => {
     serve({});
     show();

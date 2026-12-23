@@ -103,7 +103,7 @@ def _get_complaint_details(call: ToolCall) -> ToolResult:
                 "conduct_description": wrap_untrusted(row["conduct_description"]),
                 "date_observed": wrap_untrusted(row["date_observed"]),
                 "status": row["status"],
-                "assigned_to": row["assigned_to"],
+                "assigned_to": row["assigned_to"] if is_mgr else "",
                 "investigation_report": row["investigation_report"],
                 "enforcement_stage": row["enforcement_stage"],
                 "nov_required_action": row["nov_required_action"],

@@ -34,7 +34,7 @@ Some fields are public. Keep anything that identifies the person who complained 
 
 - If the complaint has an email address, the person is emailed when the status changes, with the final resolution if there is one, and when you send a message that is not internal.
 - **Reinspection & Deadlines** lists open cases with a date coming or passed.
-- The case shows in the public log book.
+- The case shows in the public log book once its status is no longer **Submitted**.
 - The phone and counter form takes no email address, so tell those people yourself.
 
 ## How to undo it

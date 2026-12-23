@@ -103,7 +103,7 @@ export default function ComplaintLogPage({ initialId = null }) {
           onChange={(e) => setStatusFilter(e.target.value)}
         >
           <option value="">All Statuses</option>
-          {COMPLAINT_STATUSES.map((s) => (
+          {COMPLAINT_STATUSES.filter((s) => s.value !== 'submitted').map((s) => (
             <option key={s.value} value={s.value}>{s.label}</option>
           ))}
         </select>

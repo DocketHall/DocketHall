@@ -68,6 +68,7 @@ class CheckoutIn(BaseModel):
     item_type: str = Field(max_length=64)
     item_id: int
     reference_number: str = Field(default="", max_length=64)
+    verify: str = Field(default="", max_length=64)  # the second detail from a bill
 
 
 class VerifySessionIn(BaseModel):
@@ -312,6 +313,8 @@ def create_checkout_session(
     t_slug = get_current_tenant_slug() or "default"
 
     with pool.connection() as conn:
+        if kind.check_payer:
+            kind.check_payer(conn, body.item_id, body.reference_number, body.verify, user, request)
         charge = kind.charge(conn, body.item_id, body.reference_number, user, base)
 
     session = stripe_api.stripe_request(

@@ -25,6 +25,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import NamedTuple
 
+from fastapi import Request
+
 from .rows import Conn
 
 # Raised with a 400 when a captured payment does not cover the fee. Staff see it as the reason the money was held.
@@ -63,6 +65,9 @@ class PayableKind:
     # session, and undoes the credit if the session was recorded before.
     record_payment: Callable[[Conn, int, str, int | None], int | None]
     describe: Callable[[Conn, int], PayableItem | None]
+    # (conn, item ID, reference number and second detail given, user or None, request). Refuses a payer who has not
+    # shown enough to see the amount, which the checkout page displays. None when the reference number is enough.
+    check_payer: Callable[[Conn, int, str, str, dict | None, Request], None] | None = None
 
 
 def is_verified_owner(user: dict | None, record_email: str | None) -> bool:

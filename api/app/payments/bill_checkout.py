@@ -18,14 +18,14 @@ from __future__ import annotations
 
 import hmac
 
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 
-from ..auth.roles import has_permission
 from ..payable import UNDERPAID, Charge, PayableItem, PayableKind, is_verified_owner
 from ..registry import is_module_enabled, is_public_card_enabled
 from ..rows import Conn, Row
 from ..utility_balances import lock_utility_accounts, sync_utility_account_balance
 from .bill_queries import BILL_TYPE_MODULES
+from .bills import bill_types_allowed_for, load_verified_public_bill
 
 
 def _mark_bill_paid(conn: Conn, item_id: int, session_id: str, paid_amount_cents: int | None) -> bool:
@@ -79,13 +79,23 @@ def _current_statement_for_rolled_over_bill(conn: Conn, bill_id: int) -> int | N
     return row[0] if row else None
 
 
+def _is_staff_or_owner(user: dict | None, row: Row) -> bool:
+    """Staff for this type of bill, or the signed-in customer it belongs to."""
+    return bool(user and row["bill_type"] in bill_types_allowed_for(user)) or is_verified_owner(user, row["payer_email"])
+
+
+def _check_bill_payer(conn: Conn, item_id: int, reference_number: str, verify: str, user: dict | None, request: Request) -> None:
+    """The checkout page shows the amount, so the public needs the same second detail as to look the bill up."""
+    row = conn.execute("SELECT bill_type, payer_email, reference_number FROM municipal_bills WHERE id = %s", (item_id,)).fetchone()
+    if not row or _is_staff_or_owner(user, row):
+        return
+    _require_bill_payer(user, row, reference_number)
+    load_verified_public_bill(conn, reference_number, verify, request)
+
+
 def _require_bill_payer(user: dict | None, row: Row, reference_number: str) -> None:
-    """Billing staff and the verified owner may pay; anyone else needs a public bill type and its number."""
-    is_billing_staff = bool(
-        user and any(has_permission(user, p) for p in ("utilities.manage", "citations.manage", "settings.manage"))
-    )
-    is_owner = is_verified_owner(user, row["payer_email"])
-    if not is_billing_staff and not is_owner:
+    """Staff for this type of bill and the verified owner may pay; anyone else needs a public bill type and its number."""
+    if not _is_staff_or_owner(user, row):
         if (
             (row["bill_type"] == "utility" and not is_public_card_enabled("utilities"))
             or (row["bill_type"] == "citation" and not is_public_card_enabled("citations"))
@@ -156,4 +166,6 @@ def _describe_bill(conn: Conn, bill_id: int) -> PayableItem | None:
     return PayableItem(row["reference_number"], row["payment_status"]) if row else None
 
 
-BILL_PAYMENTS = PayableKind("bill", charge=_bill_charge, record_payment=_record_payment, describe=_describe_bill)
+BILL_PAYMENTS = PayableKind(
+    "bill", charge=_bill_charge, record_payment=_record_payment, describe=_describe_bill, check_payer=_check_bill_payer
+)

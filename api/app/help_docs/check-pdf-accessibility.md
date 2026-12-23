@@ -12,7 +12,7 @@ Find PDFs that people using screen readers cannot read, and fix or replace them.
 
 ## Who can do this
 
-Staff with permission to manage city settings or agendas.
+Staff with permission to manage city settings. The audit lists only the documents you can already manage: agendas, notices, city code or records.
 
 ## Before you start
 

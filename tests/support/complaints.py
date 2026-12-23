@@ -27,6 +27,11 @@ def file_complaint(client, path="/public", **fields) -> dict:
     return ok(client.post(f"/api/complaints{path}", json={"conduct_description": f"Tall grass {uid()}", **fields}))
 
 
+def start_work():
+    """Move new complaints on, as staff do, so that they show in the public log."""
+    sql("UPDATE complaints SET status = 'investigating' WHERE status = 'submitted'")
+
+
 def attach(client, complaint, raw=b"evidence", name="note.txt", **data):
     return client.post(f"/api/complaints/{complaint['id']}/documents", data=data,
                        files={"file": (name, raw, "application/octet-stream")})

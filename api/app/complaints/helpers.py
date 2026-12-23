@@ -140,8 +140,9 @@ def _mask_message_sender(
     include_complainant_private: bool,
     complainant_username: str,
 ) -> str:
-    if not include_sender:
-        return "City Staff" if sender_role != "applicant" else "Resident"
+    if not include_sender:  # for the person who complained: their own name, and no staff sign-in names
+        own = bool(complainant_username) and sender.lower() == complainant_username.lower()
+        return sender if own else "City Staff"
     if (
         not include_complainant_private
         and (sender_role == "applicant" or (complainant_username and sender.lower() == complainant_username.lower()))

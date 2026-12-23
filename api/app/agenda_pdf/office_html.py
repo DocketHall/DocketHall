@@ -104,6 +104,10 @@ def _local(tag: str) -> str:
     return tag.rsplit("}", 1)[-1]
 
 
+def _is_on(value: str | None) -> bool:
+    return (value or "").lower() in ("1", "true", "on")
+
+
 class _Package:
     """One Office ZIP: bounded XML reads, relationships, images and what could not be shown."""
 
@@ -264,6 +268,7 @@ class _Docx:
         self.counters: dict[str, dict[int, int]] = {}
         self.heading_stack: list[int] = []
         self.notes: list[tuple[str, str]] = []
+        self.paragraph_hidden = False
 
     def _read_styles(self) -> dict[str, dict]:
         root = self.pkg.xml("word/styles.xml")
@@ -275,6 +280,7 @@ class _Docx:
                 "name": (name.get(f"{_W}val") if name is not None else "") or "",
                 "based": based.get(f"{_W}val") if based is not None else None,
                 "ppr": st.find(f"{_W}pPr"),
+                "rpr": st.find(f"{_W}rPr"),
             }
         return styles
 
@@ -283,9 +289,30 @@ class _Docx:
         while style_id and style_id not in seen:
             seen.add(style_id)
             self.budget.visit()
-            style = self.styles.get(style_id) or {"name": style_id, "based": None, "ppr": None}
+            style = self.styles.get(style_id) or {"name": style_id, "based": None, "ppr": None, "rpr": None}
             yield style
             style_id = style["based"]
+
+    def _hides_text(self, props, style_id: str | None) -> bool | None:
+        """Whether run properties, or else a style, mark text as hidden. None when neither says."""
+        for rpr in [props] + [s["rpr"] for s in self._style_chain(style_id)]:
+            vanish = rpr.find(f"{_W}vanish") if rpr is not None else None
+            if vanish is not None:
+                return _is_on(vanish.get(f"{_W}val", "1"))
+        return None
+
+    def _is_hidden_run(self, run) -> bool:
+        rpr = run.find(f"{_W}rPr")
+        style = rpr.find(f"{_W}rStyle") if rpr is not None else None
+        hidden = self._hides_text(rpr, style.get(f"{_W}val") if style is not None else None)
+        return self.paragraph_hidden if hidden is None else hidden
+
+    def _enter_paragraph(self, p) -> str | None:
+        """Remember whether this paragraph's style hides its text. Returns the style."""
+        style = p.find(f"{_W}pPr/{_W}pStyle")
+        style_id = style.get(f"{_W}val") if style is not None else None
+        self.paragraph_hidden = bool(self._hides_text(None, style_id))
+        return style_id
 
     def _read_numbering(self) -> dict[str, tuple[str, dict[int, tuple[str, str, int]]]]:
         root = self.pkg.xml("word/numbering.xml")
@@ -367,7 +394,9 @@ class _Docx:
             return " "
         if tag in (f"{_W}br", f"{_W}cr"):
             return "" if el.get(f"{_W}type") == "page" or not self.budget.line() else "<br/>"
-        if tag in (f"{_W}del", f"{_W}moveFrom", f"{_W}pPr", f"{_W}rPr", f"{_W}instrText", f"{_MC}Fallback"):
+        if tag in (f"{_W}del", f"{_W}moveFrom", f"{_W}pPr", f"{_W}rPr", f"{_W}instrText", f"{_MC}Fallback") or (
+            tag == f"{_W}r" and self._is_hidden_run(el)
+        ):
             return ""
         if tag in (f"{_W}footnoteReference", f"{_W}endnoteReference"):
             kind = "footnotes" if tag == f"{_W}footnoteReference" else "endnotes"
@@ -389,6 +418,8 @@ class _Docx:
 
     def _drawing(self, el, extra: list) -> str:
         nodes = list(self.budget.walk(el))
+        if any(n.tag == f"{_WP}docPr" and _is_on(n.get("hidden")) for n in nodes):
+            return ""
         extra.extend(n for n in nodes if n.tag == f"{_W}txbxContent")
         if _is_decorative(el, self.budget):
             return ""
@@ -429,8 +460,7 @@ class _Docx:
 
     def _paragraph(self, p, out: list[str], lists: NestedLists) -> None:
         ppr = p.find(f"{_W}pPr")
-        style_el = ppr.find(f"{_W}pStyle") if ppr is not None else None
-        style_id = style_el.get(f"{_W}val") if style_el is not None else None
+        style_id = self._enter_paragraph(p)
         extra: list = []
         content = "".join(self._inline(child, extra) for child in p).strip()
         if content and self.budget.line():
@@ -462,6 +492,9 @@ class _Docx:
         for tr in _table_rows(tbl, self.budget):
             if not self.budget.cell():  # a row costs as much as a cell, so empty rows are bounded too
                 break
+            hidden = tr.find(f"{_W}trPr/{_W}hidden")
+            if hidden is not None and _is_on(hidden.get(f"{_W}val", "1")):
+                continue
             row: list[dict] = []
             column = 0
             for tc in tr.findall(f"{_W}tc"):
@@ -488,6 +521,16 @@ class _Docx:
             return "".join(cell["html"] for row in rows for cell in row)
         return table_html(rows, flagged if 0 < flagged < len(rows) else 1)
 
+    def _note_text(self, el) -> str:
+        self.budget.visit()
+        if el.tag == f"{_W}t":
+            return el.text or ""
+        if el.tag == f"{_W}p":
+            self._enter_paragraph(el)
+        if el.tag == f"{_W}r" and self._is_hidden_run(el):
+            return ""
+        return "".join(self._note_text(child) for child in el)
+
     def note_blocks(self) -> list[str]:
         if not self.notes:
             return []
@@ -495,8 +538,7 @@ class _Docx:
         for kind in ("footnotes", "endnotes"):
             root = self.pkg.xml(f"word/{kind}.xml")
             for note in (root if root is not None else []):
-                text = "".join(t.text or "" for t in self.budget.walk(note) if t.tag == f"{_W}t").strip()
-                found[(kind, note.get(f"{_W}id") or "")] = text
+                found[(kind, note.get(f"{_W}id") or "")] = self._note_text(note).strip()
         return [
             f"<p>[{n}] {escape_html(self.budget.text(found.get(key, '')))}</p>" for n, key in enumerate(self.notes, start=1)
         ]
@@ -536,6 +578,9 @@ def _drawing_text(paragraph, budget: Budget) -> str:
 def _slide_shapes(tree, budget: Budget):
     for el in tree:
         budget.visit()
+        info = el.find(f"*/{_P}cNvPr")
+        if info is not None and _is_on(info.get("hidden")) and el.tag not in (f"{_MC}AlternateContent", f"{_MC}Choice"):
+            continue
         if el.tag in (f"{_P}grpSp", f"{_MC}AlternateContent", f"{_MC}Choice"):
             yield from _slide_shapes(el, budget)
         else:
@@ -619,5 +664,7 @@ def pptx_slide_html(
     for number, name in enumerate(slides, start=1):
         if budget.shortened:
             break
-        parts.append(_slide_html(pkg, name, number, heading_tag, ET.fromstring(read_xml(zf, name))))
+        root = ET.fromstring(read_xml(zf, name))
+        if _is_on(root.get("show", "1")):  # a slide hidden from the show keeps its number and is left out
+            parts.append(_slide_html(pkg, name, number, heading_tag, root))
     return [pkg.notice(), *parts, budget.shortened_note()]

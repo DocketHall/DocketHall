@@ -37,7 +37,7 @@ from ..blog_utils import (
 from ..civic_time import CITY_TODAY_SQL
 from ..db import pool
 from ..site_settings.queries import load_city_title
-from ..public_names import public_author_name
+from ..public_names import public_author_name, public_byline
 from ..registry import require_public_card_enabled
 from ..mail import get_app_base_url, send_notification_email
 from ..tenancy import get_current_tenant_slug
@@ -389,7 +389,7 @@ def get_blog_rss(request: Request, category: str = Query("", max_length=64)):
         where = sql.SQL("WHERE ") + sql.SQL(" AND ").join(clauses)
         rows = conn.execute(
             sql.SQL(
-                "SELECT p.slug, p.title, p.lead_in, p.body, p.tags, p.author_name, p.publish_at, c.name "
+                "SELECT p.slug, p.title, p.lead_in, p.body, p.tags, p.author_name, p.created_by, p.publish_at, c.name "
                 "FROM blog_posts p JOIN blog_categories c ON c.id = p.category_id "
                 "{} ORDER BY p.publish_at DESC, p.id DESC LIMIT 50"
             ).format(where),
@@ -407,7 +407,7 @@ def get_blog_rss(request: Request, category: str = Query("", max_length=64)):
             "lead_in": r["lead_in"],
             "body": r["body"],
             "tags": r["tags"] if isinstance(r["tags"], list) else [],
-            "author": r["author_name"],
+            "author": public_byline(r["author_name"], r["created_by"]),
             "pub_date": r["publish_at"],
             "category": r["name"],
         }

@@ -29,6 +29,7 @@ from unittest.mock import MagicMock, patch
 from app.agenda_pdf import build_minutes_pdf
 from PIL import Image as PILImage
 from pypdf import PdfReader
+from tests.support.agendas import finalize
 
 
 def _agenda_with_item(client) -> tuple[int, int]:
@@ -413,6 +414,7 @@ def test_archive_agenda_item_to_records(admin_client, anon_client):
         data={"title": "Signed Paving Contract", "override_reason": "Archive contract test fixture"},
     )
     assert doc.status_code == 201
+    finalize(admin_client, aid)
 
     arch = admin_client.post(
         f"/api/agendas/{aid}/items/{iid}/archive-to-records",

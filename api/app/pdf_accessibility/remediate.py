@@ -56,7 +56,7 @@ from ..pdf.check import (
     table_needs_headers,
 )
 from ..pdf.limits import _PDF_OCR_SEMAPHORE, _TENANT_OCR_LIMITER
-from .status import mark_companion_stale_if_changed, setup_warnings
+from .status import mark_companion_stale_if_changed, require_source_permission, setup_warnings, source_types_for
 from ..rows import Conn
 
 logger = logging.getLogger(__name__)
@@ -582,7 +582,10 @@ _SOURCE_TYPE_MODULE: dict[str, str] = {
 }
 
 
-def _collect_audit_targets(conn: Conn, module_filter: str = "all", limit: int | None = 100) -> list[dict[str, Any]]:
+def _collect_audit_targets(
+    conn: Conn, module_filter: str = "all", limit: int | None = 100, source_types: list[str] | None = None
+) -> list[dict[str, Any]]:
+    """Stored documents to check. `source_types` limits them to the kinds a person may open."""
     slug = get_current_tenant_slug() or "default"
     specs: list[tuple[str, str, str]] = [
         (
@@ -632,7 +635,7 @@ def _collect_audit_targets(conn: Conn, module_filter: str = "all", limit: int | 
     targets: list[dict[str, Any]] = []
     for source_type, mod_label, sql_query in specs:
         mod_id = _SOURCE_TYPE_MODULE.get(source_type)
-        if mod_id and not is_module_enabled(mod_id):
+        if (mod_id and not is_module_enabled(mod_id)) or (source_types is not None and source_type not in source_types):
             continue
         if module_filter != "all" and module_filter.lower() != mod_label.lower():
             continue
@@ -875,10 +878,12 @@ def _finalized_target_keys(conn: Conn, targets: list[dict[str, Any]]) -> set[tup
     return {(st, sid) for st, sid in keys if _stored_pdf_kind(st).is_locked(conn, sid)}
 
 
-def _load_audit_context(conn: Conn, *, module: str, status: str, triage: str, limit: int, offset: int) -> _AuditContext:
+def _load_audit_context(
+    conn: Conn, *, module: str, status: str, triage: str, limit: int, offset: int, source_types: list[str]
+) -> _AuditContext:
     triage_map: dict[tuple[str, int], tuple[str, str]] = {}
     companion_map: dict[tuple[str, int], tuple[str, str, str | None]] = {}
-    all_targets = _collect_audit_targets(conn, module_filter=module, limit=None)
+    all_targets = _collect_audit_targets(conn, module_filter=module, limit=None, source_types=source_types)
     for r in conn.execute("SELECT source_type, source_id, triage_status, exempt_reason FROM pdf_triage_status").fetchall():
         triage_map[(str(r["source_type"]), int(r["source_id"]))] = (str(r["triage_status"]), str(r["exempt_reason"] or ""))
     for r in conn.execute("SELECT source_type, source_id, status, reviewed_by, reviewed_at FROM accessible_html_companions").fetchall():
@@ -1098,9 +1103,9 @@ def audit_stored_pdfs(
     triage: str = Query("all", pattern="^(all|active|archive_candidate|archived_exempt|companion_approved|stale_companion)$"),
     limit: int = Query(50, ge=1, le=50),
     offset: int = Query(0, ge=0),
-    _: dict = Depends(require_permission("settings.manage")),
+    user: dict = Depends(require_permission("settings.manage")),
 ):
-    """Scan stored PDFs across modules and return WCAG 2.1 AA / PDF/UA compliance scores."""
+    """Scan the stored PDFs this person may open and return WCAG 2.1 AA / PDF/UA compliance scores."""
 
     tenant_slug = get_current_tenant_slug() or "default"
     if not _TENANT_CHECK_LIMITER.acquire(tenant_slug):
@@ -1110,7 +1115,10 @@ def audit_stored_pdfs(
             raise HTTPException(status_code=503, detail="PDF compliance checker is busy. Please retry shortly.")
         try:
             with pool.connection() as conn:
-                ctx = _load_audit_context(conn, module=module, status=status, triage=triage, limit=limit, offset=offset)
+                ctx = _load_audit_context(
+                    conn, module=module, status=status, triage=triage, limit=limit, offset=offset,
+                    source_types=source_types_for(user),
+                )
             items, scanned_count, truncated = _scan_audit_targets(ctx, status, limit)
         finally:
             pdf_check._PDF_CHECK_SEMAPHORE.release()
@@ -1158,6 +1166,7 @@ def remediate_stored_pdf(  # noqa: PLR0915
 ):
     """Remediate a stored PDF via staged object key and return before/after scores."""
     require_not_demo_mode("Remediating stored PDFs")
+    require_source_permission(user, body.source_type)
 
     with pool.connection() as conn:
         target = resolve_single_target(conn, body.source_type, body.source_id)
@@ -1279,9 +1288,10 @@ def _staff_pdf_response(object_key: str, filename: str) -> Response:
 def stored_pdf_file(
     source_type: str,
     source_id: int,
-    _: dict = Depends(require_permission("settings.manage")),
+    user: dict = Depends(require_permission("settings.manage")),
 ):
     """The stored PDF, for staff to read beside its web version."""
+    require_source_permission(user, source_type)
     with pool.connection() as conn:
         target = resolve_single_target(conn, source_type, source_id)
     return _staff_pdf_response(target["object_key"], os.path.basename(target["object_key"]))
@@ -1291,9 +1301,10 @@ def stored_pdf_file(
 def original_pdf_file(
     source_type: str,
     source_id: int,
-    _: dict = Depends(require_permission("settings.manage")),
+    user: dict = Depends(require_permission("settings.manage")),
 ):
     """The file as first received, before any title, language or OCR update."""
+    require_source_permission(user, source_type)
     with pool.connection() as conn:
         row = conn.execute(
             "SELECT object_key FROM pdf_original_versions WHERE source_type = %s AND source_id = %s ORDER BY id LIMIT 1",
@@ -1308,9 +1319,10 @@ def original_pdf_file(
 def stored_pdf_accessible_html(
     source_type: str,
     source_id: int,
-    _: dict = Depends(require_permission("settings.manage")),
+    user: dict = Depends(require_permission("settings.manage")),
 ):
     """Return an accessible semantic HTML companion view for a stored PDF."""
+    require_source_permission(user, source_type)
     with pool.connection() as conn:
         target = resolve_single_target(conn, source_type, source_id)
     tenant_slug = get_current_tenant_slug() or "default"

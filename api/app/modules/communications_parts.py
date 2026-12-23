@@ -279,9 +279,9 @@ def preview_notice(conn: Conn, key: str) -> LinkPreview | None:
         return None
     r = conn.execute(
         "SELECT title, summary FROM city_notices "
-        "WHERE id = %s AND is_published = TRUE AND publish_at <= now() "
+        "WHERE id = %s AND is_published = TRUE AND publish_at <= now() AND NOT category = ANY(%s) "
         f"AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL}) LIMIT 1",
-        (int(key),),
+        (int(key), off_notice_categories()),
     ).fetchone()
     return LinkPreview(r["title"], (r["summary"] or "").strip()) if r else None
 
