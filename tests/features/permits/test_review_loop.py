@@ -18,7 +18,7 @@ def sent(monkeypatch, applicant_client):
     def capture(to_emails, subject, body, **kwargs):
         mails.append({"to": to_emails, "subject": subject, "body": body})
 
-    for mod in ("routes", "helpers", "workflow_and_inspections", "fees_and_renewals"):
+    for mod in ("routes", "notices", "status_changes", "workflow_and_inspections", "fees_and_renewals"):
         monkeypatch.setattr(f"app.permits.{mod}.send_direct_email", capture)
     return mails
 

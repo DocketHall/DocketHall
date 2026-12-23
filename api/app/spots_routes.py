@@ -33,14 +33,15 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field, field_validator
 
 from .audit import record_audit
-from .auth import require_not_demo_mode, require_permission
+from .auth.config import require_not_demo_mode
+from .auth.sessions import require_permission
 from .blog_utils import validate_optional_email
 from .bounded_types import EmailStr, NameStr, ShortStr, TextStr
 from .civic_time import city_timezone, city_today
 from .db import pool
 from .registry import require_feature_enabled, require_public_card_enabled
 from .reserve_links import LINK_NAME_MAX, is_link_name, new_link_name, period_link_name, spot_order_page
-from .integrations import send_direct_email, send_notification_email
+from .mail import send_direct_email, send_notification_email
 from .spots_core import UNPAID_STATES, cancel_booking_permit, confirm_order, expire_holds
 from .storage import get_object_or_404, get_storage_client, read_object_limited, staged_object, validate_document_upload
 from . import payments, tenancy

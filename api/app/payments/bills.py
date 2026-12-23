@@ -31,7 +31,9 @@ from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from ..audit import record_audit
-from ..auth import current_user, has_permission, is_demo_mode, require_not_demo_mode, require_permission
+from ..auth.sessions import current_user, require_permission
+from ..auth.roles import has_permission
+from ..auth.config import is_demo_mode, require_not_demo_mode
 from ..blog_utils import validate_email_field, validate_optional_email
 from ..csv_utils import safe_csv_writer
 from ..db import pool
@@ -47,7 +49,7 @@ from ..utility_balances import lock_utility_accounts, sync_utility_account_balan
 import csv
 import io
 from fastapi.responses import Response
-from .. import integrations
+from .. import mail
 
 router = APIRouter()
 
@@ -944,7 +946,7 @@ async def import_bills_csv(  # noqa: C901, PLR0915
                 for util_acct in sorted(affected_utility_accounts):
                     sync_utility_account_balance(conn, util_acct)
             for recipient, subject, body_txt, ref_num in pending_emails:
-                integrations.send_direct_email(
+                mail.send_direct_email(
                     [recipient],
                     subject,
                     body_txt,
@@ -1084,7 +1086,7 @@ def apply_late_fees(
             preview=preview,
         )
         for recipient, subj, body_txt in deferred_emails:
-            integrations.send_direct_email([recipient], subj, body_txt, link_path="/#pay", request=request, conn=conn)
+            mail.send_direct_email([recipient], subj, body_txt, link_path="/#pay", request=request, conn=conn)
     if preview is not None:
         return {"dry_run": True, **preview}
     return {"applied": applied, "emailed": emailed}
@@ -1225,10 +1227,10 @@ def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:
                     if claimed:
                         pending_delinq_emails.append((r[5], r[1], r[4], r[9], r[8]))
         for recipient, subj, body_txt in deferred_late_fee_emails:
-            integrations.send_direct_email([recipient], subj, body_txt, link_path="/#pay", request=request, conn=conn)
+            mail.send_direct_email([recipient], subj, body_txt, link_path="/#pay", request=request, conn=conn)
         delinq_sent = 0
         for recipient, ref_num, payer_name, orig_due, amt_due in pending_delinq_emails:
-            integrations.send_direct_email(
+            mail.send_direct_email(
                 [recipient],
                 f"[DocketHall] Delinquency Notice — {ref_num}",
                 f"Hello {payer_name or 'Resident'},\n\nStatement {ref_num} (due {orig_due}) remains unpaid/partial. Current amount due: {amt_due}. Please remit payment promptly.",
@@ -1624,7 +1626,7 @@ def contest_public_citation(body: ContestCitationIn, request: Request):
             if already:
                 raise HTTPException(status_code=409, detail="Citation has already been contested")
             raise HTTPException(status_code=404, detail="Unpaid citation not found")
-        integrations.send_notification_email(
+        mail.send_notification_email(
             "citations_contested",
             f"[DocketHall] Citation Contested: {ref}",
             f"Citation {ref} was contested online.\nReason: {reason}",

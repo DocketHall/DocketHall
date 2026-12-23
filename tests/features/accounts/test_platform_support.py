@@ -25,7 +25,7 @@ from unittest import mock
 
 class PlatformSupportTests(unittest.TestCase):
     def test_platform_signing_key_not_empty_constant_when_env_unset(self):
-        from app import auth as auth_mod
+        from app.auth import platform_support as auth_platform_support
 
         known_empty_hash = hashlib.sha256(b"dockethall-platform-support::").digest()
         clean_env = {
@@ -42,12 +42,12 @@ class PlatformSupportTests(unittest.TestCase):
             )
         }
         with mock.patch.dict(os.environ, clean_env, clear=True):
-            key = auth_mod._platform_signing_key()
+            key = auth_platform_support._platform_signing_key()
             self.assertNotEqual(key, known_empty_hash)
             self.assertEqual(len(key), 32)
 
     def test_platform_support_token_is_tenant_scoped(self):
-        from app.auth import _issue_platform_token, _verify_platform_token
+        from app.auth.platform_support import _issue_platform_token, _verify_platform_token
         from app.tenancy import tenant_context
 
         fake_conn = mock.MagicMock()
@@ -55,9 +55,9 @@ class PlatformSupportTests(unittest.TestCase):
         fake_conn.execute.return_value.fetchone.return_value = None
 
         with (
-            mock.patch("app.auth._platform_support_creds", return_value=("support", "v")),
-            mock.patch("app.auth._platform_signing_key", return_value=b"k" * 32),
-            mock.patch("app.auth.raw_connection", return_value=fake_conn),
+            mock.patch("app.auth.platform_support._platform_support_creds", return_value=("support", "v")),
+            mock.patch("app.auth.platform_support._platform_signing_key", return_value=b"k" * 32),
+            mock.patch("app.auth.platform_support.raw_connection", return_value=fake_conn),
         ):
             with tenant_context("city_a", "tenant_city_a"):
                 tok = _issue_platform_token()
@@ -67,16 +67,16 @@ class PlatformSupportTests(unittest.TestCase):
                 self.assertFalse(_verify_platform_token(tok))
 
     def test_platform_signing_key_uses_random_fallback_even_with_support_pw(self) -> None:
-        from app import auth
+        from app.auth import platform_support as auth_platform_support
 
         with mock.patch.dict(
             os.environ,
             {"SESSION_SECRET": "", "PLATFORM_SUPPORT_PASSWORD": "weak-password"},
             clear=False,
         ):
-            key = auth._platform_signing_key()
+            key = auth_platform_support._platform_signing_key()
             expected = hashlib.sha256(
-                f"dockethall-platform-support:{auth._PROCESS_FALLBACK_SIGNING_SECRET}:weak-password".encode()
+                f"dockethall-platform-support:{auth_platform_support._PROCESS_FALLBACK_SIGNING_SECRET}:weak-password".encode()
             ).digest()
             static_pw_only = hashlib.sha256(b"dockethall-platform-support::weak-password").digest()
             self.assertEqual(key, expected)

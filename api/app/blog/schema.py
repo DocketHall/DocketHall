@@ -21,7 +21,7 @@ import re
 from psycopg.types.json import Jsonb
 
 from ..db import pool
-from ..auth import is_demo_mode
+from ..auth.config import is_demo_mode
 from ..locks import AdvisoryLock
 
 _MAX_IMAGE_BYTES = 10 * 1024 * 1024

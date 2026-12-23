@@ -302,7 +302,7 @@ def order_email(conn, order_id: int) -> tuple[str, str, str]:
 
 def send_confirmation(order_id: int, *, conn) -> None:
     """Queue mail to the buyer and staff after an order is paid online, in the payment's transaction."""
-    from .integrations import send_direct_email, send_notification_email
+    from .mail import send_direct_email, send_notification_email
 
     email, number, summary = order_email(conn, order_id)
     page = spot_order_page(conn, order_id)

@@ -49,6 +49,12 @@ In the web app, `web/src/core/registry.js` loads `web/src/modules/<name>/index.j
 
 Code every city needs, such as sign-in, users, payments and backups, is not a module. It is included directly in `main.py`.
 
+Three areas of that shared code are split by job; import each name from the module that owns it:
+
+- `auth/`: `config.py` (cookies, demo mode), `roles.py`, `passwords.py`, `two_factor.py`, `platform_support.py`, `sessions.py` (who is signed in and what a request requires), `schema.py` and `routes.py`.
+- `permits/`: `loading.py` (reading), `fees.py`, `contractors.py`, `workflow.py`, `status_changes.py` and `notices.py`.
+- Email: `mail.py` queues messages, `mail_server.py` holds the saved server settings and SMTP delivery, and `integrations.py` is the provider settings screens.
+
 ## Layers
 
 There is no separate service or query layer yet. Most route files check the request, apply the rules and run SQL in the same function. In new and refactored code, keep routes (request and permission), rules and SQL apart; see Phase 4 of the [engineering checklist](ENGINEERING_CHECKLIST.md).

@@ -1,0 +1,237 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Queueing email: recipients, links and the send helpers features call."""
+import logging
+import os
+from datetime import timedelta
+from fastapi import Request
+from urllib.parse import urlparse
+
+from . import mail_server, outbox, tenancy
+from .db import pool
+
+logger = logging.getLogger(__name__)
+
+
+def load_notification_routing(conn) -> dict:
+    row = conn.execute(
+        "SELECT config FROM core_integrations WHERE provider = 'email_routing'"
+    ).fetchone()
+    return dict(row[0]) if (row and isinstance(row[0], dict)) else {}
+
+
+def should_show_gavel_event(routing: dict, event_key: str, user_id: int, has_default_perm: bool) -> bool:
+    if not has_default_perm:
+        return False
+    rule = routing.get(event_key)
+    if not isinstance(rule, dict):
+        return True
+    if rule.get("gavel_enabled") is False:
+        return False
+    user_ids = [int(uid) for uid in (rule.get("user_ids") or []) if isinstance(uid, int) or str(uid).isdigit()]
+    if user_ids:
+        return user_id in user_ids
+    return True
+
+
+def _resolve_event_recipients(conn, event_key: str) -> list[str]:
+    routing = load_notification_routing(conn)
+    ev = routing.get(event_key)
+    if not isinstance(ev, dict):
+        return []
+    if ev.get("email_enabled") is False:
+        return []
+
+    recipients: list[str] = []
+    seen: set[str] = set()
+
+    user_ids = [int(uid) for uid in (ev.get("user_ids") or []) if isinstance(uid, int) or str(uid).isdigit()]
+    if user_ids:
+        u_rows = conn.execute(
+            "SELECT email FROM users WHERE id = ANY(%s) AND is_active = TRUE AND email <> '' "
+            "AND role NOT IN ('applicant', 'read_only')",
+            (user_ids,),
+        ).fetchall()
+        for (em,) in u_rows:
+            clean = (em or "").strip()
+            if clean and clean.lower() not in seen:
+                seen.add(clean.lower())
+                recipients.append(clean)
+
+    for raw_em in (ev.get("extra_emails") or "").split(","):
+        clean = raw_em.strip()
+        if clean and clean.lower() not in seen:
+            seen.add(clean.lower())
+            recipients.append(clean)
+
+    return recipients
+
+
+def _is_allowed_host(netloc: str) -> bool:
+    """Validate host header against ALLOWED_HOSTS env var (fail-closed when unset)."""
+    raw = os.environ.get("ALLOWED_HOSTS", "").strip()
+    if not raw:
+        return False
+    clean_netloc = (netloc or "").strip()
+    if not clean_netloc or "@" in clean_netloc or "/" in clean_netloc or "\\" in clean_netloc:
+        return False
+    host = clean_netloc.split(":", 1)[0].strip().lower()
+    if not host:
+        return False
+    for pat in (p.strip().lower() for p in raw.split(",") if p.strip()):
+        if pat.startswith("*."):
+            if host == pat[2:] or host.endswith(pat[1:]):
+                return True
+        elif host == pat:
+            return True
+    return False
+
+
+def get_app_base_url(request: Request | None = None, *, require_configured: bool = True) -> str:  # noqa: C901, PLR0912
+    """Resolve the public base URL for links in notification emails."""
+
+    if tenancy.is_multi_tenant():
+        tenant_url = tenancy.resolve_tenant_base_url()
+        if tenant_url:
+            return tenant_url
+        if (tenancy.get_current_tenant_slug() or "default").lower() != "default":
+            return ""
+    env_url = os.environ.get("APP_BASE_URL", "").strip().rstrip("/")
+    if env_url:
+        return env_url
+    if require_configured:
+        # Only trust localhost when APP_BASE_URL is unset so Origin/Host cannot poison reset/SSO links.
+        # Allow FastAPI TestClient's synthetic "testserver" host strictly under CIVICDESK_TEST_PG=1.
+        if request is not None:
+            raw_host = (request.headers.get("host") or "").strip()
+            if "@" in raw_host or "/" in raw_host or "\\" in raw_host:
+                return ""
+            host = raw_host.split(":", 1)[0].strip().lower()
+            allowed_local = ("localhost", "127.0.0.1")
+            if os.environ.get("CIVICDESK_TEST_PG", "").strip() == "1":
+                allowed_local = ("localhost", "127.0.0.1", "testserver")
+            if host in allowed_local:
+                return f"http://{raw_host}"
+        return ""
+    if request is not None:
+        origin = (request.headers.get("origin") or "").strip().rstrip("/")
+        if origin.startswith(("http://", "https://")):
+            po = urlparse(origin)
+            if _is_allowed_host(po.netloc):
+                return origin
+        referer = (request.headers.get("referer") or "").strip()
+        if referer.startswith(("http://", "https://")):
+            p = urlparse(referer)
+            if p.scheme and p.netloc and _is_allowed_host(p.netloc):
+                return f"{p.scheme}://{p.netloc}"
+        raw_proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "http").split(",")[0].strip().lower()
+        proto = raw_proto if raw_proto in ("http", "https") else "http"
+        host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").split(",")[0].strip()
+        if host and _is_allowed_host(host):
+            return f"{proto}://{host}"
+    return "http://localhost:8080"
+
+
+# Notification events whose module is certain. A waiting message is not sent once its module is off.
+_EVENT_MODULES = (
+    ("agendas_", "agendas"),
+    ("complaints_", "complaints"),
+    ("records_", "records"),
+    ("notices_", "communications"),
+    ("blog_", "communications"),
+    ("calendar_reservation_", "reservations"),
+)
+
+
+def _with_link(body: str, link_path: str, request: Request | None) -> str:
+    base = get_app_base_url(request, require_configured=True) if link_path else ""
+    if not base:
+        return body
+    path = link_path if link_path.startswith("/") else f"/{link_path}"
+    return f"{body}\n\nOpen in DocketHall (login required if not signed in): {base}{path}"
+
+
+def _queue_email(conn, recipients, subject: str, body: str, *, label: str, expires_in: timedelta | None = None) -> int:
+    """Save one message on ``conn`` if outgoing email is set up and there is someone to send it to."""
+    if not recipients or not mail_server.get_smtp_config(conn):
+        return 0
+    outbox.enqueue(
+        conn,
+        "email",
+        {"to": recipients, "subject": subject, "body": body},
+        label=label,
+        recipient=", ".join(recipients),
+        subject=subject,
+        module_id=next((m for prefix, m in _EVENT_MODULES if label.startswith(prefix)), ""),
+        expires_in=expires_in,
+    )
+    return len(recipients)
+
+
+def send_notification_email(
+    event_key: str,
+    subject: str,
+    body: str,
+    *,
+    link_path: str = "",
+    request: Request | None = None,
+    conn=None,
+) -> int:
+    """Queue an email notification routed per-module/event to selected users & emails.
+
+    With ``conn`` the message is saved in the caller's transaction and any error is raised.
+    Without it, this is best effort. Returns how many recipients it was queued for
+    (0 when email is off or nobody is selected).
+    """
+    body = _with_link(body, link_path, request)
+    if conn is not None:
+        return _queue_email(conn, _resolve_event_recipients(conn, event_key), subject, body, label=event_key)
+    try:
+        with pool.connection() as own:
+            return _queue_email(own, _resolve_event_recipients(own, event_key), subject, body, label=event_key)
+    except Exception:
+        logger.warning("Could not queue notification email for event %s", event_key, exc_info=True)
+        return 0
+
+
+def send_direct_email(
+    to_emails: list[str],
+    subject: str,
+    body: str,
+    *,
+    link_path: str = "",
+    request: Request | None = None,
+    conn=None,
+    expires_in: timedelta | None = None,
+) -> int:
+    """Queue an email to explicit recipient addresses (e.g. permit applicant).
+
+    ``conn`` works as in ``send_notification_email``. ``expires_in`` is how long the message is
+    still worth sending, for one that holds a link that expires. Returns how many recipients it
+    was queued for.
+    """
+    cleaned = [e.strip() for e in to_emails if e and "@" in e]
+    if not cleaned:
+        return 0
+    body = _with_link(body, link_path, request)
+    if conn is not None:
+        return _queue_email(conn, cleaned, subject, body, label="direct_email", expires_in=expires_in)
+    try:
+        with pool.connection() as own:
+            return _queue_email(own, cleaned, subject, body, label="direct_email", expires_in=expires_in)
+    except Exception:
+        logger.warning("Could not queue a direct email", exc_info=True)
+        return 0

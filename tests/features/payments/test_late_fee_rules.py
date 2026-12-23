@@ -42,7 +42,7 @@ def sent(monkeypatch):
     def send(_to, subject, *_a, conn=None, **_k):
         mails.append((subject.split("] ")[1].split(" —")[0], conn is not None))
 
-    monkeypatch.setattr("app.integrations.send_direct_email", send)
+    monkeypatch.setattr("app.mail.send_direct_email", send)
     return mails
 
 

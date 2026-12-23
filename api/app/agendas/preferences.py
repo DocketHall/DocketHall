@@ -27,7 +27,9 @@ from psycopg import sql
 from psycopg.types.json import Jsonb
 
 from ..audit import record_audit
-from ..auth import is_demo_mode, is_managed_hosting, require_not_demo_mode, require_permission
+from ..auth.config import is_demo_mode, require_not_demo_mode
+from ..env import is_managed_hosting
+from ..auth.sessions import require_permission
 from ..blog_utils import MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS, strip_image_metadata
 
 PILImage.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS

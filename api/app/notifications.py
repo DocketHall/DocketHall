@@ -22,7 +22,8 @@ from typing import Annotated, Any, NamedTuple
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from . import auth, integrations
+from .auth import sessions as auth_sessions, roles as auth_roles
+from . import mail
 from .agendas.notifications import council_proposal_items, public_comment_items, speaker_items
 from .blog.notifications import blog_comment_items
 from .calendar_mod import reservation_request_items
@@ -73,7 +74,7 @@ class ResolveManyIn(BaseModel):
 
 
 def _require_user(request: Request) -> dict:
-    user = auth.current_user(request)
+    user = auth_sessions.current_user(request)
     if not user:
         raise HTTPException(status_code=401, detail="Not authenticated")
     return user
@@ -93,8 +94,8 @@ class _Bell(NamedTuple):
 
     def gavel(self, event: str, permission: str) -> bool:
         """Whether the city's alert routing shows this kind of event to this person."""
-        return integrations.should_show_gavel_event(
-            self.routing, event, self.uid, auth.has_permission(self.user, permission)
+        return mail.should_show_gavel_event(
+            self.routing, event, self.uid, auth_roles.has_permission(self.user, permission)
         )
 
 
@@ -102,7 +103,7 @@ def _permit_items(ctx: _Bell) -> list[dict]:
     """Sections 1 to 3: a person's own permits, steps routed to them, and the clerk queue."""
     if "permits" not in ctx.enabled or not table_exists(ctx.cur, "permits"):
         return []
-    can_manage = auth.has_permission(ctx.user, "permits.manage")
+    can_manage = auth_roles.has_permission(ctx.user, "permits.manage")
     has_messages = table_exists(ctx.cur, "permit_messages")
     items: list[dict] = []
     if ctx.is_resident or not can_manage:
@@ -144,7 +145,7 @@ def _complaint_items(ctx: _Bell) -> list[dict]:
         return []
     items: list[dict] = []
     if table_exists(ctx.cur, "complaints") and ctx.gavel("complaints_submitted", "complaints.manage"):
-        items += complaint_items(ctx.cur, auth.has_permission(ctx.user, "complaints.view_private"))
+        items += complaint_items(ctx.cur, auth_roles.has_permission(ctx.user, "complaints.view_private"))
     if (
         table_exists(ctx.cur, "public_works_orders")
         and is_feature_enabled("complaints", "work_orders")
@@ -215,7 +216,7 @@ def _billing_items(ctx: _Bell) -> list[dict]:
 
 def _accessibility_items(ctx: _Bell) -> list[dict]:
     """Stale accessible companions and open accessibility requests."""
-    if not (auth.has_permission(ctx.user, "settings.manage") or auth.has_permission(ctx.user, "agendas.manage")):
+    if not (auth_roles.has_permission(ctx.user, "settings.manage") or auth_roles.has_permission(ctx.user, "agendas.manage")):
         return []
     items: list[dict] = []
     if table_exists(ctx.cur, "accessible_html_companions"):
@@ -247,7 +248,7 @@ def list_pending_notifications(request: Request):
     enabled = set(get_enabled_module_ids())
 
     with pool.connection() as conn:
-        routing = integrations.load_notification_routing(conn)
+        routing = mail.load_notification_routing(conn)
         with conn.cursor() as cur:
             cur.execute(
                 "SELECT item_key FROM user_notification_resolutions "

@@ -36,7 +36,7 @@ def mail(monkeypatch):
 
     for module in (calendar_mod, calendar_programs):
         monkeypatch.setattr(module, "send_direct_email", send)
-    monkeypatch.setattr(calendar_mod, "_get_smtp_config", lambda conn: ("smtp.example.com", 587, "city@example.com", "pw", ""))
+    monkeypatch.setattr(calendar_mod, "get_smtp_config", lambda conn: ("smtp.example.com", 587, "city@example.com", "pw", ""))
     monkeypatch.setenv("APP_BASE_URL", "https://city.example")
     monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
     rate_limit.rate_limiter.reset()

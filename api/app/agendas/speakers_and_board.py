@@ -27,10 +27,10 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field, field_validator
 
 from ..audit import record_audit
-from ..auth import require_not_demo_mode
+from ..auth.config import require_not_demo_mode
 from ..blog_utils import validate_optional_email
 from ..db import _read_secret, pool
-from ..integrations import send_notification_email
+from ..mail import send_notification_email
 from ..public_names import public_author_name
 from ..rate_limit import get_client_ip
 from ..registry import require_public_card_enabled

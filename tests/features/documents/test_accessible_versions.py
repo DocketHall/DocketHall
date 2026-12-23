@@ -347,7 +347,7 @@ def test_due_date_counts_business_days():
 
 def test_request_emails_confirmation_and_result(admin_client, anon_client, monkeypatch):
     sent: list[tuple[list[str], str, str]] = []
-    monkeypatch.setattr("app.integrations.send_direct_email", lambda to, s, b, **kw: sent.append((to, s, b)) or 1)
+    monkeypatch.setattr("app.mail.send_direct_email", lambda to, s, b, **kw: sent.append((to, s, b)) or 1)
     email = f"resident-{uuid.uuid4().hex[:8]}@example.com"
     url = "/api/pdf/public/remediation-requests"
     res = anon_client.post(url, json={"document_title": "BUY THINGS AT evil.example", "requester_email": email})

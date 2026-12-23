@@ -16,15 +16,15 @@
 """What each role may do, and the check that guards a route."""
 
 import pytest
-from app import auth
+from app.auth import roles as auth_roles, sessions as auth_sessions
 from fastapi import HTTPException
 
 
 def test_only_administrators_hold_every_permission():
-    assert auth.effective_permissions("admin") == ["*"]
-    for role in auth.ROLE_PRESET_PERMISSIONS:
+    assert auth_roles.effective_permissions("admin") == ["*"]
+    for role in auth_roles.ROLE_PRESET_PERMISSIONS:
         if role != "admin":
-            assert "*" not in auth.effective_permissions(role), role
+            assert "*" not in auth_roles.effective_permissions(role), role
 
 
 @pytest.mark.parametrize(("role", "permissions"), [
@@ -33,34 +33,34 @@ def test_only_administrators_hold_every_permission():
     ("no_such_role", []),
 ])
 def test_a_role_grants_only_its_preset(role, permissions):
-    assert auth.effective_permissions(role) == permissions
+    assert auth_roles.effective_permissions(role) == permissions
 
 
 def test_extra_grants_are_added_to_the_role_and_blank_ones_ignored():
-    assert auth.effective_permissions("read_only", [" permits.manage ", "", "  "]) == ["complaints.log", "permits.manage"]
+    assert auth_roles.effective_permissions("read_only", [" permits.manage ", "", "  "]) == ["complaints.log", "permits.manage"]
 
 
 def test_whoever_may_propose_agenda_items_may_read_agendas():
-    assert "agendas.view" in auth.effective_permissions("read_only", ["agendas.submit"])
+    assert "agendas.view" in auth_roles.effective_permissions("read_only", ["agendas.submit"])
 
 
 def test_a_permission_is_matched_exactly():
     user = {"permissions": ["permits.submit"]}
-    assert auth.has_permission(user, "permits.submit")
-    assert not auth.has_permission(user, "permits.manage")
-    assert auth.has_permission({"permissions": ["*"]}, "permits.manage")
-    assert not auth.has_permission({"permissions": None}, "permits.manage")
+    assert auth_roles.has_permission(user, "permits.submit")
+    assert not auth_roles.has_permission(user, "permits.manage")
+    assert auth_roles.has_permission({"permissions": ["*"]}, "permits.manage")
+    assert not auth_roles.has_permission({"permissions": None}, "permits.manage")
 
 
 @pytest.mark.parametrize(("user", "status"), [(None, 401), ({"permissions": ["records.view"]}, 403)])
 def test_a_guarded_route_refuses(monkeypatch, user, status):
-    monkeypatch.setattr(auth, "current_user", lambda _request: user)
+    monkeypatch.setattr(auth_sessions, "current_user", lambda _request: user)
     with pytest.raises(HTTPException) as refused:
-        auth.require_permission("records.manage", "settings.manage")(object())
+        auth_sessions.require_permission("records.manage", "settings.manage")(object())
     assert refused.value.status_code == status
 
 
 def test_any_one_of_the_permissions_opens_a_guarded_route(monkeypatch):
     user = {"permissions": ["settings.manage"]}
-    monkeypatch.setattr(auth, "current_user", lambda _request: user)
-    assert auth.require_permission("records.manage", "settings.manage")(object()) is user
+    monkeypatch.setattr(auth_sessions, "current_user", lambda _request: user)
+    assert auth_sessions.require_permission("records.manage", "settings.manage")(object()) is user

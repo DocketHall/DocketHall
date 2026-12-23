@@ -29,16 +29,16 @@ SMTP = ("smtp.example.com", 587, "city@example.com", "app-password", "")
 @pytest.fixture()
 def outbox(monkeypatch):
     """Turn outgoing mail on and collect what would be sent."""
-    from app import calendar_mod, integrations, subscriptions
+    from app import calendar_mod, mail_server, mail, subscriptions
 
     sent = []
 
     def _capture(host, port, sender, password, to, subject, body, **kwargs):
         sent.append({"to": to, "subject": subject, "body": body, "headers": kwargs.get("extra_headers") or {}})
 
-    monkeypatch.setattr(subscriptions, "_get_smtp_config", lambda conn: SMTP)
-    monkeypatch.setattr(calendar_mod, "_get_smtp_config", lambda conn: SMTP)
-    monkeypatch.setattr(integrations, "_send_smtp_mail", _capture)
+    monkeypatch.setattr(subscriptions, "get_smtp_config", lambda conn: SMTP)
+    monkeypatch.setattr(calendar_mod, "get_smtp_config", lambda conn: SMTP)
+    monkeypatch.setattr(mail_server, "send_smtp_mail", _capture)
     deliver_after_requests(monkeypatch)
 
     def _direct(to, subject, body, **kwargs):
@@ -46,7 +46,7 @@ def outbox(monkeypatch):
         return len(to)
 
     monkeypatch.setattr(calendar_mod, "send_direct_email", _direct)
-    monkeypatch.setattr(integrations, "send_direct_email", _direct)
+    monkeypatch.setattr(mail, "send_direct_email", _direct)
     return sent
 
 @pytest.fixture()
@@ -305,9 +305,9 @@ def test_public_lists_do_not_name_staff(admin_client, anon_client):
 
 
 def test_smtp_password_must_be_retyped_for_a_new_server(admin_client, monkeypatch):
-    from app import integrations
+    from app import mail_server
 
-    monkeypatch.setattr(integrations, "_validate_smtp_host", lambda host, **_: host)
+    monkeypatch.setattr(mail_server, "validate_smtp_host", lambda host, **_: host)
     base = {"sender_email": "city@example.com", "smtp_host": "smtp.example.com", "smtp_port": 587, "smtp_username": "city"}
     url = "/api/integrations/email"
     try:

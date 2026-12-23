@@ -27,7 +27,8 @@ import time
 from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
-from . import auth, rate_limit, tenancy
+from .auth import sessions as auth_sessions
+from . import rate_limit, tenancy
 from .rate_limit import client_rate_key
 
 logger = logging.getLogger(__name__)
@@ -120,7 +121,7 @@ class BodyGuardMiddleware:
             nonlocal limit, client, checked_user, slot
             if size > limit and not checked_user:
                 checked_user = True
-                user = await run_in_threadpool(auth.current_user, request)
+                user = await run_in_threadpool(auth_sessions.current_user, request)
                 if not user:
                     raise HTTPException(
                         status_code=413 if public_limit else 401,

@@ -23,7 +23,7 @@ import re
 
 from ..civic_time import city_today
 from ..db import pool
-from ..auth import is_demo_mode
+from ..auth.config import is_demo_mode
 from ..locks import AdvisoryLock
 
 

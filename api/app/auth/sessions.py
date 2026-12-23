@@ -1,0 +1,259 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Who is signed in, and what a request requires of them."""
+import hashlib
+import hmac
+import secrets
+from datetime import UTC, datetime, timedelta
+from fastapi import HTTPException, Request, Response
+
+from .. import tenancy
+from ..db import pool
+from ..env import constant_time_equal, is_managed_hosting
+from .config import COOKIE_SECURE, DEVICE_COOKIE, DEVICE_COOKIE_TTL, SESSION_COOKIE, _token_hash
+from .platform_support import (
+    _platform_signing_key,
+    _platform_support_creds,
+    _platform_token_auth_time,
+    _verify_platform_token,
+)
+from .roles import effective_permissions, has_permission
+
+def _device_signature(account: str, nonce: str) -> str:
+    slug = (tenancy.get_current_tenant_slug() or "default").strip().lower()
+    msg = f"device:{slug}:{account.strip().lower()}:{nonce}"
+    return hmac.new(_platform_signing_key(), msg.encode("utf-8", "surrogatepass"), hashlib.sha256).hexdigest()
+
+
+def _is_known_device(request: Request, account: str) -> bool:
+    """Whether this browser has signed in to `account` before (see LoginAttemptTracker.is_locked)."""
+    nonce, _, sig = (request.cookies.get(DEVICE_COOKIE) or "").partition(".")
+    return bool(nonce and sig) and constant_time_equal(sig, _device_signature(account, nonce))
+
+
+def _remember_device(response: Response, account: str) -> None:
+    nonce = secrets.token_hex(16)
+    response.set_cookie(
+        DEVICE_COOKIE, f"{nonce}.{_device_signature(account, nonce)}",
+        max_age=int(DEVICE_COOKIE_TTL.total_seconds()),
+        httponly=True, secure=COOKIE_SECURE, samesite="strict", path="/api",
+    )
+
+
+def current_user(request: Request) -> dict | None:
+    token = request.cookies.get(SESSION_COOKIE)
+    if not token:
+        return None
+    if token.startswith("ps.") and _verify_platform_token(token):
+        support_user, _ = _platform_support_creds()
+        try:
+            exp_iso = datetime.fromtimestamp(int(token.split(".")[2]), tz=UTC).isoformat()
+        except Exception:
+            exp_iso = None
+        return {
+            "id": 0,
+            "username": support_user,
+            "role": "admin",
+            "email": support_user if "@" in support_user else "",
+            "first_name": "",
+            "last_name": "",
+            "is_default_password": False,
+            "is_platform_support": True,
+            "permissions": ["*"],
+            "session_expires_at": exp_iso,
+        }
+    with pool.connection() as conn:
+        row = conn.execute(
+            "SELECT u.id, u.username, u.role, u.permissions, u.email, u.is_default_password, u.email_verified, s.expires_at, "
+            "COALESCE(u.first_name, ''), COALESCE(u.last_name, '') "
+            "FROM sessions s JOIN users u ON u.id = s.user_id "
+            "WHERE s.token_hash = %s AND s.expires_at > now() AND u.is_active",
+            (_token_hash(token),),
+        ).fetchone()
+    if not row:
+        return None
+    explicit = list(row[3]) if row[3] else []
+    exp_at = row[7]
+    return {
+        "id": row[0],
+        "username": row[1],
+        "role": row[2],
+        "email": row[4] or "",
+        "first_name": row[8] or "",
+        "last_name": row[9] or "",
+        "is_default_password": bool(row[5]),
+        "email_verified": bool(row[6]),
+        "is_platform_support": False,
+        "permissions": effective_permissions(row[2], explicit),
+        "session_expires_at": exp_at.isoformat() if hasattr(exp_at, "isoformat") else None,
+    }
+
+
+def require_authenticated(request: Request) -> dict:
+    user = current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    return user
+
+
+def require_admin(request: Request) -> dict:
+    user = current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    if user["role"] != "admin":
+        raise HTTPException(status_code=403, detail="Admin access required")
+    return user
+
+
+def can_manage_infra(user: dict | None) -> bool:
+    """Whether this user passes require_infra_admin(). The UI hides controls the API would refuse."""
+    if not user or user.get("role") != "admin":
+        return False
+    if user.get("is_platform_support"):
+        return True
+    return not is_managed_hosting() and not (
+        tenancy.is_multi_tenant() and (tenancy.get_current_tenant_slug() or "default") != "default"
+    )
+
+
+def require_infra_admin(request: Request) -> dict:
+    """Allow local admins in self-hosted mode; require platform support when MANAGED_HOSTING=true or non-default tenant."""
+    user = require_admin(request)
+    if is_managed_hosting() and not user.get("is_platform_support"):
+        raise HTTPException(status_code=403, detail="This setting is managed by your hosting provider.")
+    if tenancy.is_multi_tenant() and (tenancy.get_current_tenant_slug() or "default") != "default" and not user.get("is_platform_support"):
+        raise HTTPException(status_code=403, detail="This setting is managed by the platform administrator.")
+    return user
+
+
+REAUTH_TTL_SECONDS = 600
+
+
+def db_user_id(user: dict | None) -> int | None:
+    """Return the persisted users.id FK value, or None for anonymous/ephemeral support (id=0)."""
+    if not user:
+        return None
+    uid = user.get("id")
+    return uid if isinstance(uid, int) and uid > 0 else None
+
+
+def _verify_recent_reauth_for_user(
+    request: Request,
+    user: dict,
+    max_age_seconds: int = REAUTH_TTL_SECONDS,
+    conn=None,
+) -> dict:
+    """Verify that the given authenticated session was recently password/TOTP-confirmed."""
+    token = request.cookies.get(SESSION_COOKIE)
+    if not token:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    if token.startswith("ps."):
+        # The confirmation time is signed into the token, so extending the session does not refresh it.
+        if not _verify_platform_token(token):
+            raise HTTPException(status_code=401, detail="Not authenticated")
+        try:
+            if int(datetime.now(UTC).timestamp()) - _platform_token_auth_time(token) > max_age_seconds:
+                raise HTTPException(
+                    status_code=403,
+                    detail="Recent password confirmation required. Please re-authenticate and retry.",
+                )
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(status_code=403, detail="Recent password confirmation required.") from exc
+        return user
+    if conn is not None:
+        row = conn.execute(
+            "SELECT reauthenticated_at FROM sessions WHERE token_hash = %s AND expires_at > now()",
+            (_token_hash(token),),
+        ).fetchone()
+    else:
+        with pool.connection() as own_conn:
+            row = own_conn.execute(
+                "SELECT reauthenticated_at FROM sessions WHERE token_hash = %s AND expires_at > now()",
+                (_token_hash(token),),
+            ).fetchone()
+    if not row or not row[0]:
+        raise HTTPException(
+            status_code=403,
+            detail="Recent password confirmation required. Please re-authenticate and retry.",
+        )
+    age = (datetime.now(UTC) - row[0]).total_seconds()
+    if age > max_age_seconds:
+        raise HTTPException(
+            status_code=403,
+            detail="Recent password confirmation required. Please re-authenticate and retry.",
+        )
+    return user
+
+
+def require_recent_reauth(request: Request, max_age_seconds: int = REAUTH_TTL_SECONDS) -> dict:
+    """Require that the current infra-admin session was recently password-confirmed."""
+    user = require_infra_admin(request)
+    return _verify_recent_reauth_for_user(request, user, max_age_seconds=max_age_seconds)
+
+
+def require_admin_recent_reauth(request: Request, max_age_seconds: int = REAUTH_TTL_SECONDS) -> dict:
+    """Require that the current admin session was recently password-confirmed."""
+    user = require_admin(request)
+    return _verify_recent_reauth_for_user(request, user, max_age_seconds=max_age_seconds)
+
+
+def require_permission(*perms: str):
+    """FastAPI dependency requiring at least one of the specified permissions."""
+    def _dep(request: Request) -> dict:
+        user = current_user(request)
+        if not user:
+            raise HTTPException(status_code=401, detail="Not authenticated")
+        if not any(has_permission(user, p) for p in perms):
+            raise HTTPException(status_code=403, detail="Insufficient permissions")
+        return user
+    return _dep
+
+
+EMAIL_VERIFICATION_TTL = timedelta(hours=24)
+
+
+def issue_email_verification_token(
+    conn,
+    user_id: int,
+    username: str,
+    email: str,
+    base_url: str,
+) -> tuple[list[str], str, str]:
+    """Create a 24-hour one-time email verification token bound to `(user_id, email)` and return `(to, subject, body)`."""
+    clean_email = email.strip()
+    raw_token = secrets.token_urlsafe(32)
+    conn.execute(
+        "DELETE FROM email_verification_tokens WHERE user_id = %s AND used_at IS NULL",
+        (user_id,),
+    )
+    conn.execute(
+        "INSERT INTO email_verification_tokens (token_hash, user_id, email, expires_at) "
+        "VALUES (%s, %s, %s, now() + %s)",
+        (_token_hash(raw_token), user_id, clean_email, EMAIL_VERIFICATION_TTL),
+    )
+    verify_url = f"{base_url.rstrip('/')}/?verify_email={raw_token}"
+    return (
+        [clean_email],
+        "[DocketHall] Verify Your Email Address",
+        (
+            f"Hello {username},\n\n"
+            "Please confirm this email address for your DocketHall account.\n"
+            f"Open this link within 24 hours, sign in as {username}, and choose Confirm:\n{verify_url}\n\n"
+            "If you did not create this account, do not confirm it. You can safely ignore this email."
+        ),
+    )

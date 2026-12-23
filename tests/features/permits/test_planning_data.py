@@ -47,7 +47,7 @@ class PlanningDataTests(unittest.TestCase):
             validate_jsonb_payload(too_many_keys)
 
     def test_clean_planning_data_caps_strings_and_abutting_owners(self) -> None:
-        from app.permits.helpers import _clean_planning_data
+        from app.permits.loading import _clean_planning_data
         from fastapi import HTTPException
 
         raw = {

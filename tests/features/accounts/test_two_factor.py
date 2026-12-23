@@ -23,7 +23,12 @@ from contextlib import contextmanager
 from datetime import datetime, UTC
 from unittest.mock import MagicMock, patch
 
-from app import auth
+from app.auth import (
+    config as auth_config,
+    passwords as auth_passwords,
+    routes as auth_routes,
+    two_factor as auth_two_factor,
+)
 from fastapi import HTTPException
 
 
@@ -54,7 +59,7 @@ class _FakeConn:
 
 
 def test_recent_reauth_and_totp_flow(admin_client):
-    from app import auth
+    from app.auth import passwords as auth_passwords
     from app.db import pool
 
     # 1. Recent reauth: fresh login session succeeds on /api/reauth
@@ -82,14 +87,14 @@ def test_recent_reauth_and_totp_flow(admin_client):
     assert r_setup.json()["otpauth_uri"].startswith("otpauth://totp/")
 
     step = int(datetime.now(UTC).timestamp()) // 30
-    code = auth._totp_code(secret, step)
+    code = auth_two_factor._totp_code(secret, step)
 
     # Enable requires valid password + TOTP code
     # Use known admin password from test fixture or skip login check if custom password
     pw = "admin"
     with pool.connection() as conn:
         row = conn.execute("SELECT password_hash FROM users WHERE username = 'admin'").fetchone()
-    if row and auth.verify_password("admin", row[0]):
+    if row and auth_passwords.verify_password("admin", row[0]):
         r_en = admin_client.post("/api/auth/totp/enable", json={"code": code, "password": pw})
         assert r_en.status_code == 200
         assert r_en.json()["totp_enabled"] is True
@@ -107,7 +112,7 @@ def test_recent_reauth_and_totp_flow(admin_client):
         assert r_replay.status_code == 401
 
         # Login with next step code (within window=1) succeeds
-        next_code = auth._totp_code(secret, step + 1)
+        next_code = auth_two_factor._totp_code(secret, step + 1)
         r_with_totp = c2.post("/api/login", json={"username": "admin", "password": pw, "totp_code": next_code})
         assert r_with_totp.status_code == 200
 
@@ -122,9 +127,9 @@ def test_recent_reauth_and_totp_flow(admin_client):
 
 class TwoFactorTests(unittest.TestCase):
     def test_reauthenticate_session_enforces_totp_when_enabled(self):
-        pw_hash = auth.hash_password("CorrectHorse1!")
+        pw_hash = auth_passwords.hash_password("CorrectHorse1!")
         req = MagicMock()
-        req.cookies = {auth.SESSION_COOKIE: "sess-tok"}
+        req.cookies = {auth_config.SESSION_COOKIE: "sess-tok"}
         resp = MagicMock()
         user = {"id": 7, "username": "admin", "role": "admin"}
 
@@ -136,11 +141,11 @@ class TwoFactorTests(unittest.TestCase):
             yield conn_missing
 
         with (
-            patch.object(auth, "pool", type("_P", (), {"connection": staticmethod(_ctx_missing)})()),
+            patch.object(auth_routes, "pool", type("_P", (), {"connection": staticmethod(_ctx_missing)})()),
             patch("app.rate_limit.is_rate_limiting_enabled", return_value=False),
             self.assertRaises(HTTPException) as ctx_req,
         ):
-            auth.reauthenticate_session(auth.ReauthIn(password="CorrectHorse1!"), req, resp, user)
+            auth_routes.reauthenticate_session(auth_routes.ReauthIn(password="CorrectHorse1!"), req, resp, user)
         self.assertEqual(ctx_req.exception.status_code, 401)
         self.assertEqual((ctx_req.exception.headers or {}).get("X-TOTP-Required"), "true")
 
@@ -152,12 +157,12 @@ class TwoFactorTests(unittest.TestCase):
             yield conn_ok
 
         with (
-            patch.object(auth, "pool", type("_P", (), {"connection": staticmethod(_ctx_ok)})()),
-            patch.object(auth, "verify_totp_step", return_value=999999),
+            patch.object(auth_routes, "pool", type("_P", (), {"connection": staticmethod(_ctx_ok)})()),
+            patch.object(auth_routes, "verify_totp_step", return_value=999999),
             patch("app.rate_limit.is_rate_limiting_enabled", return_value=False),
             patch("app.audit.record_audit"),
         ):
-            res = auth.reauthenticate_session(auth.ReauthIn(password="CorrectHorse1!", totp_code="123456"), req, resp, user)
+            res = auth_routes.reauthenticate_session(auth_routes.ReauthIn(password="CorrectHorse1!", totp_code="123456"), req, resp, user)
         self.assertTrue(res["reauthenticated"])
         self.assertTrue(any("totp_last_step" in q for q, _ in conn_ok.executed))
         self.assertTrue(any("reauthenticated_at" in q for q, _ in conn_ok.executed))

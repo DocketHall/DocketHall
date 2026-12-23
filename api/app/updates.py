@@ -29,7 +29,8 @@ import urllib.request
 from fastapi import APIRouter, Depends, HTTPException
 
 from .audit import record_audit
-from .auth import require_infra_admin, require_not_demo_mode, require_recent_reauth
+from .auth.sessions import require_infra_admin, require_recent_reauth
+from .auth.config import require_not_demo_mode
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/system", tags=["system"])

@@ -101,7 +101,7 @@ def sent(monkeypatch):
         mails.append({"to": to_emails, "subject": subject, "body": body, **kwargs})
         return len(to_emails)
 
-    for mod in ("permits.routes", "permits.helpers", "calendar_programs"):
+    for mod in ("permits.routes", "permits.notices", "permits.status_changes", "calendar_programs"):
         monkeypatch.setattr(f"app.{mod}.send_direct_email", capture)
     return mails
 

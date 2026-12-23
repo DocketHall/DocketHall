@@ -22,22 +22,13 @@ from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
-from .auth import (
-    is_reserved_platform_username,
-    COOKIE_SECURE,
-    REAUTH_TTL_SECONDS,
-    SESSION_COOKIE,
-    SESSION_TTL,
-    _token_hash,
-    hash_password,
-    require_admin,
-    require_admin_recent_reauth,
-    require_authenticated,
-    require_not_demo_mode,
-)
+from .auth.platform_support import is_reserved_platform_username
+from .auth.config import COOKIE_SECURE, SESSION_COOKIE, SESSION_TTL, _token_hash, require_not_demo_mode
+from .auth.sessions import REAUTH_TTL_SECONDS, require_admin, require_admin_recent_reauth, require_authenticated
+from .auth.passwords import hash_password
 from .crypto import decrypt_secret, encrypt_secret
 from .db import pool
-from .integrations import get_app_base_url
+from .mail import get_app_base_url
 from psycopg.errors import UniqueViolation
 
 logger = logging.getLogger(__name__)

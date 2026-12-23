@@ -36,7 +36,7 @@ def browser():
 
 def make_user(role="applicant", *, password=PASSWORD, **fields) -> dict:
     """An account straight in the database, for roles and states the API does not hand out."""
-    from app.auth import hash_password
+    from app.auth.passwords import hash_password
 
     name = f"user_{uuid.uuid4().hex[:8]}"
     user = {"username": name, "email": f"{name}@example.com", "role": role, "password_hash": hash_password(password), **fields}

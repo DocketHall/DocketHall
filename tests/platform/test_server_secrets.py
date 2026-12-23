@@ -76,7 +76,7 @@ def test_the_mail_password_is_read_from_a_file_and_kept_encrypted(secret_file, m
     integrations.bootstrap()
     assert SECRET not in sql("SELECT api_key FROM core_integrations WHERE provider = 'gmail_smtp'")[0]
     with pool.connection() as conn:
-        assert subscriptions._get_smtp_config(conn)[3] == SECRET
+        assert subscriptions.get_smtp_config(conn)[3] == SECRET
 
 
 def test_the_saved_google_key_is_the_one_tested(admin_client, monkeypatch):

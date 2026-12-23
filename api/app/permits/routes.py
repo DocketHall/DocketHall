@@ -35,46 +35,50 @@ from ..dates import parse_optional_date
 from ..civic_time import CITY_TODAY_SQL, city_today
 from ..agendas import _remove_storage_objects
 from ..audit import record_audit
-from ..auth import effective_permissions, has_permission, require_not_demo_mode, require_permission
+from ..auth.roles import effective_permissions, has_permission
+from ..auth.config import require_not_demo_mode
+from ..auth.sessions import require_permission
 from ..csv_utils import safe_csv_writer
 from ..db import pool
 from ..spots_core import refuse_if_sold_by_spot
-from ..integrations import send_direct_email, send_notification_email
+from ..mail import send_direct_email, send_notification_email
 from ..registry import require_public_card_enabled
-from .helpers import (
+from .loading import (
     _PERMIT_COLS,
-    _applicant_notice_allowed,
-    _build_payment_context,
-    _carry_draft_payment,
-    _check_contractor_compliance,
     _check_permit_access,
     _clean_planning_data,
-    _effective_workflow_template,
     _get_permit_or_404,
     _hydrate_permits,
     _load_catalog,
     _load_settings,
-    _maybe_auto_issue_permit,
-    _maybe_trigger_as_built_pending,
-    _next_contractor_link,
-    _normalize_valuation_brackets,
+    link_counter_applications,
+)
+from .notices import (
+    _applicant_notice_allowed,
+    _build_payment_context,
     _notify_permit_staff,
+    _resolve_applicant_email,
+    _send_permit_payment_request,
+    escrow_notice,
+    payment_request_text,
+)
+from .fees import (
+    _carry_draft_payment,
+    _normalize_valuation_brackets,
     _override_assessed_fee,
     _permit_payment_received,
-    _reopen_on_applicant_resubmission,
-    _require_as_built_approver,
-    _resolve_applicant_email,
-    _resolve_contractor_link,
-    _seed_permit_workflow_steps,
-    _send_permit_payment_request,
     _sync_permit_fee_totals,
-    apply_permit_status_change,
-    escrow_notice,
-    link_counter_applications,
-    notify_permit_status_change,
-    payment_request_text,
     quoted_fee_for_submission,
 )
+from .contractors import _check_contractor_compliance, _next_contractor_link, _resolve_contractor_link
+from .workflow import (
+    _effective_workflow_template,
+    _maybe_trigger_as_built_pending,
+    _reopen_on_applicant_resubmission,
+    _require_as_built_approver,
+    _seed_permit_workflow_steps,
+)
+from .status_changes import _maybe_auto_issue_permit, apply_permit_status_change, notify_permit_status_change
 from .models import (
     AsBuiltReviewIn,
     PermitCreateIn,

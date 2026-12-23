@@ -30,7 +30,9 @@ from pydantic import BaseModel, Field, field_validator
 
 from .money import format_dollars, parse_plain_cents, require_fee, require_plain_amount
 from .audit import record_audit
-from .auth import current_user, has_permission, is_demo_mode, require_not_demo_mode, require_permission
+from .auth.sessions import current_user, require_permission
+from .auth.roles import has_permission
+from .auth.config import is_demo_mode, require_not_demo_mode
 from .blog_utils import validate_email_field
 from .civic_time import city_timezone, city_today
 from .confirm_pages import email_link_page
@@ -40,8 +42,8 @@ from .public_limits import enforce_visitor_limit
 from .rate_limit import check_public_confirm_email_rate_limit
 from .registry import is_feature_enabled, is_public_card_enabled, require_public_card_enabled
 from .reserve_links import facility_path
-from .integrations import get_app_base_url, send_direct_email, send_notification_email
-from .subscriptions import _get_smtp_config
+from .mail import get_app_base_url, send_direct_email, send_notification_email
+from .mail_server import get_smtp_config
 from .calendar_programs import PROGRAM_SCHEMA, router as _programs_router
 from .spots_core import SPOT_SCHEMA
 from .locks import AdvisoryLock
@@ -697,7 +699,7 @@ def create_public_reservation(body: PublicReservationIn, request: Request):  # n
     known = _is_known_requester(current_user(request), email)
     base = "" if (known or is_demo_mode()) else get_app_base_url(request, require_configured=True)
     with pool.connection() as conn:
-        can_mail = bool(email and base and _get_smtp_config(conn))
+        can_mail = bool(email and base and get_smtp_config(conn))
     confirm_by_email = can_mail and not known
     if not known and not confirm_by_email:
         # Nothing proves who sent this, so staff see it but it does not hold the date.

@@ -99,7 +99,7 @@ def test_late_notices_go_only_to_real_addresses(admin_client, monkeypatch):
 
     sent = []
     monkeypatch.setattr(bills, "send_direct_email", lambda to, *a, **k: sent.append(to), raising=False)
-    monkeypatch.setattr("app.integrations.send_direct_email", lambda to, *a, **k: sent.append(to))
+    monkeypatch.setattr("app.mail.send_direct_email", lambda to, *a, **k: sent.append(to))
     made = [make_bill(admin_client, bill_type="utility", due_date="2020-01-01") for _ in range(3)]
     for bill, email in zip(made, ("pat@example.com", "", "unknown"), strict=True):
         sql("UPDATE municipal_bills SET payer_email = %s WHERE id = %s", email, bill["id"])

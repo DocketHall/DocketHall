@@ -22,7 +22,8 @@ from pydantic import BaseModel, Field
 
 from .civic_time import city_today
 from .audit import record_audit
-from .auth import is_demo_mode, require_not_demo_mode, require_permission
+from .auth.config import is_demo_mode, require_not_demo_mode
+from .auth.sessions import require_permission
 from .db import pool
 from .registry import require_public_card_enabled
 from .slugs import slugify

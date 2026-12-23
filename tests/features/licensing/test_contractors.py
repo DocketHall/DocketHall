@@ -245,7 +245,7 @@ class ContractorsTests(unittest.TestCase):
             ContractorPatch(email="bad@example..com")
 
     def test_check_contractor_compliance_strips_pii_when_include_private_false(self):
-        from app.permits.helpers import _check_contractor_compliance
+        from app.permits.contractors import _check_contractor_compliance
 
         future = date.today() + timedelta(days=90)
         sample_row = (

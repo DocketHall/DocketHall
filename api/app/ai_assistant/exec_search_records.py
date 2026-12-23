@@ -23,7 +23,7 @@ import secrets
 from fastapi import HTTPException
 from psycopg import sql
 
-from ..auth import has_permission
+from ..auth.roles import has_permission
 from ..blog_utils import validate_optional_email
 from ..civic_time import CITY_TODAY_SQL, city_today
 from ..money import require_fee, require_plain_amount

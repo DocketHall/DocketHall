@@ -69,7 +69,7 @@ def test_permit_payment_request_sent_only_when_fee_known(admin_client, monkeypat
         sent.append({"to": to_emails, "subject": subject, "body": body})
 
     monkeypatch.setattr("app.permits.routes.send_direct_email", _capture_email)
-    monkeypatch.setattr("app.permits.helpers.send_direct_email", _capture_email)
+    monkeypatch.setattr("app.permits.notices.send_direct_email", _capture_email)
 
     # Configure external payment_url so we can verify link suppression/inclusion
     cat_res = admin_client.get("/api/permits/admin/catalog")

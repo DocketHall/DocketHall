@@ -68,7 +68,7 @@ def test_a_link_sets_the_password_once_and_ends_every_session(link):
 
 
 def test_two_people_using_a_link_at_once_cannot_both_succeed(link):
-    from app.auth import _token_hash
+    from app.auth.config import _token_hash
 
     _, token = link()
     answers = while_changing(
@@ -106,7 +106,7 @@ def test_a_fourth_request_in_an_hour_sends_nothing_and_keeps_the_last_link(link,
 
 
 def test_requests_in_one_city_do_not_use_up_anothers(link, sent_emails):
-    from app import auth
+    from app.auth import routes as auth_routes
     from app.tenancy import tenant_context
 
     user, _ = link()
@@ -118,17 +118,17 @@ def test_requests_in_one_city_do_not_use_up_anothers(link, sent_emails):
     sql("INSERT INTO tenant_elmwood.users SELECT * FROM public.users WHERE id = %s", user["id"])
     sent_emails.clear()
     with tenant_context("elmwood", "tenant_elmwood"):
-        auth.request_password_reset(auth.PasswordResetRequestIn(identifier=user["username"]), request_to())
+        auth_routes.request_password_reset(auth_routes.PasswordResetRequestIn(identifier=user["username"]), request_to())
     assert len(sent_emails) == 1
 
 
 @pytest.mark.parametrize("headers", [{"host": "evil.example"}, {"host": "evil.example", "origin": "http://evil.example"}])
 def test_no_link_is_sent_for_a_site_address_the_visitor_made_up(api_client, sent_emails, monkeypatch, headers):
-    from app import auth
+    from app.auth import routes as auth_routes
     from fastapi import Response
 
     monkeypatch.delenv("APP_BASE_URL", raising=False)
     user = make_user()
-    auth.request_password_reset(auth.PasswordResetRequestIn(identifier=user["username"]), request_to(**headers))
-    auth.register(auth.RegisterIn(email="new@example.com", password=NEW), Response(), request_to(**headers))
+    auth_routes.request_password_reset(auth_routes.PasswordResetRequestIn(identifier=user["username"]), request_to(**headers))
+    auth_routes.register(auth_routes.RegisterIn(email="new@example.com", password=NEW), Response(), request_to(**headers))
     assert not sent_emails

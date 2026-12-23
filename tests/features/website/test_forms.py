@@ -55,12 +55,12 @@ class _FakeConn:
 
 def test_form_forward_emails_on_submit(admin_client, monkeypatch):
     sent_calls = []
-    from app import integrations
+    from app import mail
 
     def fake_send_direct_email(recipients, subject, body, **kwargs):
         sent_calls.append((list(recipients), subject, body))
 
-    monkeypatch.setattr(integrations, "send_direct_email", fake_send_direct_email)
+    monkeypatch.setattr(mail, "send_direct_email", fake_send_direct_email)
 
     f_res = admin_client.post(
         "/api/forms",

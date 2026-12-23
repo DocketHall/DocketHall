@@ -37,7 +37,9 @@ from pydantic import BaseModel, Field, field_validator
 
 from .money import format_dollars
 from .audit import record_audit
-from .auth import has_permission, is_demo_mode, require_not_demo_mode, require_permission
+from .auth.roles import has_permission
+from .auth.config import is_demo_mode, require_not_demo_mode
+from .auth.sessions import require_permission
 from .blog_utils import checked_email
 from .csv_utils import safe_csv_writer
 from .db import pool
@@ -55,7 +57,7 @@ from .payments import (
 from .payments.schema import normalize_date
 from .locks import AdvisoryLock
 from .crypto import decrypt_config_secrets, decrypt_secret
-from . import external_search, integrations
+from . import external_search, mail
 import hashlib
 import hmac
 import time
@@ -2006,7 +2008,7 @@ def apply_utility_late_fees(
             preview=preview,
         )
         for recipient, subject, body_txt in deferred_emails:
-            integrations.send_direct_email([recipient], subject, body_txt, link_path="/#pay", request=request, conn=conn)
+            mail.send_direct_email([recipient], subject, body_txt, link_path="/#pay", request=request, conn=conn)
     if preview is not None:
         return {"dry_run": True, "mode": mode, **preview}
     return {"applied": applied, "emailed": emailed, "mode": mode, "late_penalty_pct": pct, "late_fee_flat": flat_cents / 100.0}

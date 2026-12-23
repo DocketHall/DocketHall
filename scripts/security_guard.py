@@ -689,8 +689,8 @@ def check_structural_invariants() -> list[str]:  # noqa: C901, PLR0912
         if "def _run_daily_jobs_for_all_tenants" in main_src:
             idx = main_src.index("def _run_daily_jobs_for_all_tenants")
             snippet = main_src[idx : idx + 200]
-            if "auth.is_demo_mode()" not in snippet:
-                findings.append("api/app/main.py: _run_daily_jobs_for_all_tenants must short-circuit on auth.is_demo_mode()")
+            if "is_demo_mode()" not in snippet:
+                findings.append("api/app/main.py: _run_daily_jobs_for_all_tenants must short-circuit on is_demo_mode()")
 
     th_path = API_APP / "ai_assistant" / "tool_helpers.py"
     if th_path.is_file():

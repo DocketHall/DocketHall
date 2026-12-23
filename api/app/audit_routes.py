@@ -17,7 +17,7 @@
 from fastapi import APIRouter, Depends, Query
 from psycopg import sql
 
-from .auth import require_admin
+from .auth.sessions import require_admin
 from .db import pool
 
 router = APIRouter(prefix="/api/audit", tags=["audit"])

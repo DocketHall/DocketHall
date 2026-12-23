@@ -23,7 +23,7 @@ from fastapi import HTTPException
 from ..ai_tools_ext import (
     execute_ext_tool,
 )
-from ..auth import is_demo_mode
+from ..auth.config import is_demo_mode
 from ..db import pool
 from ..external_search import search_external_websites
 from .providers import (

@@ -22,10 +22,10 @@ import pytest
 @pytest.fixture()
 def sent_emails(monkeypatch):
     """Emails that would have been sent, as (to, subject, body)."""
-    from app import integrations
+    from app import mail
 
     sent = []
-    monkeypatch.setattr(integrations, "send_direct_email", lambda to, subject, body, **_: sent.append((to, subject, body)) or True)
+    monkeypatch.setattr(mail, "send_direct_email", lambda to, subject, body, **_: sent.append((to, subject, body)) or True)
     return sent
 
 

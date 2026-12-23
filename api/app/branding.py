@@ -21,7 +21,8 @@ from pydantic import BaseModel, Field
 
 from . import agendas
 from .audit import record_audit
-from .auth import require_not_demo_mode, require_permission
+from .auth.config import require_not_demo_mode
+from .auth.sessions import require_permission
 
 router = APIRouter(prefix="/api/branding", tags=["branding"])
 

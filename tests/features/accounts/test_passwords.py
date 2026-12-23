@@ -21,7 +21,7 @@ import unittest
 from contextlib import contextmanager
 from unittest.mock import MagicMock, patch
 
-from app import auth as auth_mod
+from app.auth import passwords as auth_passwords
 from app import users
 from fastapi import HTTPException
 
@@ -53,7 +53,7 @@ class _FakeConn:
 
 
 def test_password_reset_link_ignores_untrusted_origin_when_unconfigured(monkeypatch):
-    from app.integrations import get_app_base_url
+    from app.mail import get_app_base_url
     from starlette.requests import Request
 
     monkeypatch.delenv("APP_BASE_URL", raising=False)
@@ -72,7 +72,7 @@ def test_password_reset_link_ignores_untrusted_origin_when_unconfigured(monkeypa
 
 class PasswordsTests(unittest.TestCase):
     def test_verify_password_rejects_oversized_input(self):
-        from app.auth import hash_password, verify_password
+        from app.auth.passwords import hash_password, verify_password
 
         stored = hash_password("correct-horse-battery-staple")
         self.assertTrue(verify_password("correct-horse-battery-staple", stored))
@@ -95,10 +95,10 @@ class PasswordsTests(unittest.TestCase):
 
     def test_password_strength_policy(self) -> None:
         with self.assertRaises(HTTPException):
-            auth_mod.validate_password_strength("short123", "staff1", role="admin_staff")
+            auth_passwords.validate_password_strength("short123", "staff1", role="admin_staff")
         with self.assertRaises(HTTPException):
-            auth_mod.validate_password_strength("password123", "resident1", role="applicant")
-        auth_mod.validate_password_strength("StrongerPass!2026", "staff1", role="admin_staff")
+            auth_passwords.validate_password_strength("password123", "resident1", role="applicant")
+        auth_passwords.validate_password_strength("StrongerPass!2026", "staff1", role="admin_staff")
 
     def test_reset_password_blocks_self_other_admin_and_stale_session(self):
         admin = {"id": 1, "username": "admin1", "role": "admin"}

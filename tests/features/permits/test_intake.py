@@ -51,7 +51,7 @@ def test_counter_application_appears_for_the_resident_with_that_verified_address
 
 
 def test_unverified_address_gets_nothing_until_it_is_verified(admin_client, applicant_client, db):
-    from app.auth import issue_email_verification_token
+    from app.auth.sessions import issue_email_verification_token
     from app.db import pool
 
     username, email = _resident(applicant_client, db, verified=False)

@@ -35,7 +35,9 @@ from pydantic import BaseModel, Field
 from .crypto import decrypt_secret, encrypt_secret
 
 from .audit import record_audit
-from .auth import is_demo_mode, is_managed_hosting, require_admin, require_infra_admin, require_not_demo_mode, require_recent_reauth
+from .auth.config import is_demo_mode, require_not_demo_mode
+from .env import is_managed_hosting
+from .auth.sessions import require_admin, require_infra_admin, require_recent_reauth
 from .db import pool
 from . import external_search, outbox
 from .tenancy import get_current_tenant_slug

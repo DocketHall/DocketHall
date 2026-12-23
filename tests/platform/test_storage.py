@@ -26,7 +26,7 @@ from unittest.mock import MagicMock, patch
 
 from app import storage as storage_mod
 from app import tenancy as tenancy_mod
-from app.auth import require_infra_admin
+from app.auth.sessions import require_infra_admin
 from app.backup import storage_admin
 from app.storage import LocalStorageClient, staged_object
 from fastapi import HTTPException

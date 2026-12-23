@@ -539,7 +539,7 @@ def test_clean_and_split_previews_follow_demo_mode_and_a_rate_limit(admin_client
     codes = [admin_client.post(urls[n % 2], json={"body": "Text."}).status_code for n in range(31)]
     assert codes == [200] * 30 + [429]
     monkeypatch.setattr(bulk_import, "is_rate_limiting_enabled", lambda: False)
-    monkeypatch.setattr("app.auth.is_demo_mode", lambda: True)
+    monkeypatch.setattr("app.auth.config.is_demo_mode", lambda: True)
     assert [admin_client.post(u, json={"body": "Text."}).status_code for u in urls] == [403, 403]
 
 

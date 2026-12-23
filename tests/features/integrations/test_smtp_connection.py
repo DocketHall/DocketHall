@@ -46,9 +46,9 @@ def network(monkeypatch):
 
 
 def send(port):
-    from app.integrations import _send_smtp_mail
+    from app.mail_server import send_smtp_mail
 
-    _send_smtp_mail("smtp.example.org", port, "clerk@example.com", "pw", ["pat@example.com"], "Hi", "Hello")
+    send_smtp_mail("smtp.example.org", port, "clerk@example.com", "pw", ["pat@example.com"], "Hi", "Hello")
 
 
 @pytest.mark.parametrize("port", [587, 465])

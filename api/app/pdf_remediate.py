@@ -38,7 +38,8 @@ from pypdf.generic import BooleanObject, DictionaryObject, NameObject, TextStrin
 
 from .agendas.schema import _bucket, _storage
 from .audit import record_audit
-from .auth import require_not_demo_mode, require_permission
+from .auth.config import require_not_demo_mode
+from .auth.sessions import require_permission
 from .codification_parser.ocr_and_clean import extract_pdf_document, format_page_list
 from .db import pool
 from .registry import is_module_enabled

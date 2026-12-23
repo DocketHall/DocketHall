@@ -35,11 +35,12 @@ import urllib.request
 from fastapi import APIRouter, Depends, HTTPException
 
 from .audit import record_audit
-from .auth import is_demo_mode, require_admin, require_not_demo_mode
+from .auth.config import is_demo_mode, require_not_demo_mode
+from .auth.sessions import require_admin
 from .crypto import decrypt_secret, encrypt_secret
 from .db import pool
 from .registry import is_module_enabled
-from . import external_search, tenancy
+from . import external_search, mail_server, tenancy
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/integrations/outbox", tags=["integrations"])
@@ -92,21 +93,18 @@ def enqueue(
 
 
 def _send_email(msg: dict) -> None:
-    from . import integrations
-    from .subscriptions import _get_smtp_config
-
     with pool.connection() as conn:
         token = msg.get("subscription_token")
         if token and not conn.execute(
             "SELECT 1 FROM public_subscriptions WHERE token = %s AND is_active = TRUE", (token,)
         ).fetchone():
             raise _Drop
-        smtp = _get_smtp_config(conn)
+        smtp = mail_server.get_smtp_config(conn)
     if not smtp:
         raise _SendFailed("Outgoing email is turned off or incomplete")
     host, port, sender, password, username = smtp
     try:
-        integrations._send_smtp_mail(
+        mail_server.send_smtp_mail(
             host, port, sender, password, msg["to"], msg["subject"], msg["body"],
             smtp_username=username, extra_headers=msg.get("headers") or {},
         )

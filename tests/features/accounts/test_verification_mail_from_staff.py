@@ -28,7 +28,7 @@ from tests.support.payments import ok, sql
 def sent(monkeypatch):
     monkeypatch.setenv("APP_BASE_URL", "https://city.example.com")
     mail = []
-    monkeypatch.setattr("app.integrations.send_direct_email", lambda to, subject, body, *a, **k: mail.append((to, body, k)))
+    monkeypatch.setattr("app.mail.send_direct_email", lambda to, subject, body, *a, **k: mail.append((to, body, k)))
     return mail
 
 

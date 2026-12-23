@@ -1,0 +1,268 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Changing a permit's status: the gates, expiry and automatic issue."""
+from datetime import date, timedelta
+from fastapi import HTTPException, Request
+from typing import Any
+
+from ..audit import record_audit
+from ..civic_time import city_today
+from ..mail import send_direct_email
+from .contractors import _check_contractor_compliance
+from .loading import _get_permit_or_404
+from .notices import _resolve_applicant_email
+from .schema import PERMIT_STATUSES
+from .workflow import _maybe_trigger_as_built_pending
+
+def _expiration_for_rule(conn, permit_type_id: int | None) -> date | None:
+    """Default expiration date for a newly issued permit of this type, or None."""
+    if not permit_type_id:
+        return None
+    row = conn.execute("SELECT expiration_rule FROM permit_types WHERE id = %s", (permit_type_id,)).fetchone()
+    rule = row[0] if row else "none"
+    if rule == "calendar_year":
+        return date(city_today(conn).year, 12, 31)
+    if rule == "one_year":
+        return city_today(conn) + timedelta(days=365)
+    return None
+
+
+def _enforce_status_gates(
+    conn,
+    permit: dict,
+    new_status: str,
+    *,
+    override_compliance: bool = False,
+    override_gates: bool = False,
+    override_unpaid_balance: bool = False,
+) -> None:
+    """Raise HTTP 400 when `permit` may not move to `new_status`."""
+    if new_status == "closed":
+        if permit.get("requires_as_built") and permit.get("as_built_status") != "approved":
+            raise HTTPException(status_code=400, detail="Waiting on approved As-Built drawing.")
+        bal_cents = int((permit.get("fee_summary") or {}).get("balance_due_cents") or 0)
+        if bal_cents > 0 and not override_unpaid_balance:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Balance due of ${bal_cents / 100:,.2f} remains unpaid. Record payment or check the override option to close.",
+            )
+    if new_status == "issued":
+        if permit.get("unmet_prerequisites") and not override_gates:
+            prereq_list = ", ".join(p["permit_number"] for p in permit["unmet_prerequisites"])
+            raise HTTPException(
+                status_code=400,
+                detail=f"Prerequisite permit(s) must be approved before issuance: {prereq_list}",
+            )
+        escrow_due = int((permit.get("fee_summary") or {}).get("escrow_due_cents") or 0)
+        if escrow_due > 0 and not override_gates:
+            raise HTTPException(
+                status_code=400,
+                detail=f"An escrow deposit of ${escrow_due / 100:,.2f} is required before issuance. Record it under Fees & Escrow.",
+            )
+        cid = permit.get("contractor_id")
+        lic = permit.get("contractor_license") or ""
+        if (cid is not None or lic) and not override_compliance:
+            comp = _check_contractor_compliance(conn, lic, contractor_id=cid)
+            if comp["matched"] and not comp["compliant"]:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Contractor Compliance Gate failed before issuance: " + "; ".join(comp["issues"]),
+                )
+
+
+def apply_permit_status_change(
+    conn,
+    permit_id: int,
+    new_status: str,
+    user: dict,
+    *,
+    review_notes: str | None = None,
+    override_compliance: bool = False,
+    override_gates: bool = False,
+    override_unpaid_balance: bool = False,
+    set_expiration: bool = True,
+    log_activity: bool = True,
+) -> dict:
+    """Change a permit's status under the same rules everywhere.
+
+    Run inside a transaction. Raises HTTPException (400 or 404) when the change is not allowed.
+    Nothing is emailed here: pass the returned dict to `notify_permit_status_change` after commit.
+    """
+    if new_status not in PERMIT_STATUSES:
+        raise HTTPException(status_code=400, detail="Invalid permit status")
+    if not conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone():
+        raise HTTPException(status_code=404, detail="Permit not found")
+    permit = _get_permit_or_404(conn, permit_id)
+    previous = permit["status"]
+    changed = previous != new_status
+    notes = review_notes.strip() if review_notes is not None else None
+    if changed:
+        _enforce_status_gates(
+            conn,
+            permit,
+            new_status,
+            override_compliance=override_compliance,
+            override_gates=override_gates,
+            override_unpaid_balance=override_unpaid_balance,
+        )
+    new_exp = None
+    if changed and new_status == "issued" and set_expiration and not permit.get("expires_at"):
+        new_exp = _expiration_for_rule(conn, permit.get("permit_type_id"))
+    if changed or notes is not None:
+        conn.execute(
+            "UPDATE permits SET status = %s, "
+            "issued_at = CASE WHEN %s THEN COALESCE(issued_at, now()) ELSE issued_at END, "
+            "closed_at = CASE WHEN %s THEN COALESCE(closed_at, now()) ELSE closed_at END, "
+            "expires_at = COALESCE(%s::date, expires_at), "
+            "review_notes = COALESCE(%s, review_notes), "
+            "parcel_verified_by = CASE WHEN %s AND parcel_verified_by = '' THEN %s ELSE parcel_verified_by END, "
+            "reviewed_by = %s, updated_at = now() WHERE id = %s",
+            (
+                new_status,
+                changed and new_status == "issued",
+                changed and new_status == "closed",
+                new_exp,
+                notes,
+                changed and new_status in ("approved", "issued"),
+                user["username"],
+                user["username"],
+                permit_id,
+            ),
+        )
+        if log_activity:
+            conn.execute(
+                "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) VALUES (%s, %s, %s, %s)",
+                (permit_id, f"Status -> {new_status}" if changed else "Review Updated", user["username"], notes or ""),
+            )
+    if new_status == "issued":
+        _maybe_trigger_as_built_pending(conn, permit_id)
+    if changed:
+        record_audit(
+            user["username"],
+            "permit.status_changed",
+            "permits",
+            permit["permit_number"],
+            f"{permit['permit_number']}: {previous} -> {new_status}",
+            conn=conn,
+        )
+    return {
+        "id": permit_id,
+        "permit_number": permit["permit_number"],
+        "property_address": permit["property_address"],
+        "previous_status": previous,
+        "status": new_status,
+        "changed": changed,
+        "applicant_email": _resolve_applicant_email(conn, permit),
+        # Applicants see the review notes on the permit; the email carries them when they need to act on them.
+        "applicant_note": notes or (permit["review_notes"] if new_status in ("needs_info", "denied") else "") or "",
+    }
+
+
+def notify_permit_status_change(change: dict, *, request: Request | None = None, payment_text: str = "", conn=None) -> None:
+    """Send the webhook and applicant email for a committed `apply_permit_status_change` result."""
+    if not change.get("changed"):
+        return
+    from ..webhooks import dispatch_webhook_event
+
+    dispatch_webhook_event(
+        "permit.status_changed",
+        {"id": change["id"], "permit_number": change["permit_number"], "status": change["status"]},
+        conn=conn,
+    )
+    if change.get("applicant_email"):
+        label = change["status"].replace("_", " ")
+        paragraphs = [f"Your permit application {change['permit_number']} ({change['property_address']}) status was updated to '{label}'."]
+        if change.get("applicant_note"):
+            paragraphs.append(f"Notes from the city:\n{change['applicant_note']}")
+        if change["status"] == "needs_info":
+            paragraphs.append("Open the application under My Permits to correct it, add documents and send it back.")
+        if payment_text:
+            paragraphs.append(payment_text)
+        send_direct_email(
+            [change["applicant_email"]],
+            f"[DocketHall] Permit {change['permit_number']} Status Updated: {label.title()}",
+            "\n\n".join(paragraphs),
+            link_path="/app#my-permits",
+            request=request,
+            conn=conn,
+        )
+
+
+def _auto_issue_blocker(conn, permit: dict, type_template: Any) -> str:
+    """Why a paid permit still needs a person before it is issued, or ""."""
+    try:
+        _enforce_status_gates(conn, permit, "issued")
+    except HTTPException as exc:
+        return str(exc.detail)
+    # Every permit gets a default step; only steps the city set up or assigned to someone hold it back.
+    has_own_steps = isinstance(type_template, list) and bool(type_template)
+    waiting = [
+        s["step_name"]
+        for s in permit["workflow_steps"]
+        if s["status"] in ("pending", "in_progress", "revisions_required") and (has_own_steps or s["assigned_to"])
+    ]
+    if waiting:
+        return f"Review not finished: {', '.join(waiting)}"
+    if (
+        permit["contractor_id"] is None and (permit["contractor_name"] or permit["contractor_license"])
+        and not _check_contractor_compliance(conn, permit["contractor_license"])["matched"]
+    ):
+        return "The contractor is not in the city's contractor registry."
+    return ""
+
+
+def _maybe_auto_issue_permit(conn, permit_id: int, actor_username: str) -> bool:
+    row = conn.execute(
+        "SELECT p.status, p.payment_status, p.permit_type_id, pt.pricing_mode, pt.auto_issue_on_payment, pt.workflow_template "
+        "FROM permits p LEFT JOIN permit_types pt ON pt.id = p.permit_type_id "
+        "WHERE p.id = %s",
+        (permit_id,),
+    ).fetchone()
+    if not row:
+        return False
+    cur_status, pay_status, type_id, pricing_mode, auto_issue, type_template = row
+    if (
+        pricing_mode == "fixed_instant"
+        and bool(auto_issue)
+        and pay_status == "paid"
+        and cur_status in ("submitted", "under_review", "in_review", "approved")
+    ):
+        blocker = _auto_issue_blocker(conn, _get_permit_or_404(conn, permit_id), type_template)
+        if blocker:
+            conn.execute(
+                "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+                "VALUES (%s, 'Auto-Issue Held', %s, %s)",
+                (permit_id, actor_username, f"Payment received, but staff must issue this permit: {blocker}"),
+            )
+            return False
+        conn.execute(
+            "UPDATE permits SET status = 'issued', issued_at = COALESCE(issued_at, now()), "
+            "expires_at = COALESCE(expires_at, %s), updated_at = now() WHERE id = %s",
+            (_expiration_for_rule(conn, type_id), permit_id),
+        )
+        conn.execute(
+            "UPDATE permit_workflow_steps SET status = 'na', completed_at = now() "
+            "WHERE permit_id = %s AND status IN ('pending', 'in_progress')",
+            (permit_id,),
+        )
+        conn.execute(
+            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+            "VALUES (%s, 'Auto-Issued on Payment', %s, 'Fixed-fee permit automatically issued upon payment confirmation.')",
+            (permit_id, actor_username),
+        )
+        _maybe_trigger_as_built_pending(conn, permit_id)
+        return True
+    return False

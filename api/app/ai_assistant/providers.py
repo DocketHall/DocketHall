@@ -29,7 +29,7 @@ import urllib.request
 
 from fastapi import HTTPException
 
-from ..auth import is_demo_mode
+from ..auth.config import is_demo_mode
 from ..db import pool
 from ..crypto import decrypt_secret
 from ..env import read_env_or_file

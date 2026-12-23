@@ -13,45 +13,35 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Optional external integrations (e.g. Google Cloud API key configuration & validation)."""
+"""Settings for outside providers (Google Cloud, email, print and mail) and notification routing."""
 import json
 import logging
 import os
 import re
-import smtplib
-import urllib.error
 import urllib.request
-from datetime import timedelta
-from email.message import EmailMessage
-from urllib.parse import urlparse
-
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
+from urllib.parse import urlparse
 
+from . import external_search, mail_server
 from .audit import record_audit
-from .auth import (
-    has_permission,
-    is_managed_hosting,
-    require_admin,
-    require_infra_admin,
-    require_not_demo_mode,
-    require_permission,
-    require_recent_reauth,
-)
-from .crypto import decrypt_config_secrets, decrypt_secret, encrypt_config_secrets, encrypt_secret
+from .auth.roles import has_permission
+from .env import is_managed_hosting
+from .auth.sessions import require_admin, require_infra_admin, require_permission, require_recent_reauth
+from .auth.config import require_not_demo_mode
 from .blog_utils import validate_optional_email
+from .crypto import decrypt_config_secrets, decrypt_secret, encrypt_config_secrets, encrypt_secret
 from .db import pool
-from . import external_search, outbox, tenancy
-from .locks import AdvisoryLock
 from .env import read_env_or_file
-import ipaddress
-import socket
-import ssl
+from .locks import AdvisoryLock
+from .mail import load_notification_routing
+from .webhooks import router as _webhooks_router
 
 router = APIRouter(prefix="/api/integrations", tags=["integrations"])
 logger = logging.getLogger(__name__)
 GOOGLE_DISCOVERY_URL = "https://www.googleapis.com/discovery/v1/apis?fields=kind"
+
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS core_integrations (
@@ -116,7 +106,7 @@ def _mask_key(key: str) -> str:
 
 def _validate_google_api_key(api_key: str) -> tuple[bool, str]:  # noqa: C901
     """Validate a Google Cloud API key by calling Google's Discovery API."""
-    from .auth import is_demo_mode
+    from .auth.config import is_demo_mode
     if is_demo_mode():
         return False, "External API key validation is disabled in the public demo."
     key = (api_key or "").strip()
@@ -410,348 +400,6 @@ def _load_email_state(conn) -> dict:
     }
 
 
-def _resolve_smtp_target(raw_host: str, *, resolve_dns: bool = True) -> tuple[str, str | None]:  # noqa: C901, PLR0912
-
-    host = (raw_host or "").strip()
-    if not host:
-        host = "smtp.gmail.com"
-    if "://" in host or "/" in host or any(c.isspace() for c in host):
-        raise ValueError("Invalid SMTP host format")
-    allow_private = os.environ.get("ALLOW_PRIVATE_SMTP_HOST", "").strip().lower() in ("1", "true", "yes")
-    low = host.lower().strip("[]")
-    if low in ("localhost", "localhost.localdomain", "metadata.google.internal") or low.endswith(".localhost"):
-        raise ValueError("SMTP host cannot target localhost or metadata hosts")
-
-    def _check_ip(addr_str: str) -> str:
-        ip = ipaddress.ip_address(addr_str)
-        if getattr(ip, "ipv4_mapped", None) is not None:
-            ip = ip.ipv4_mapped
-        if allow_private:
-            if ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_unspecified:
-                raise ValueError("SMTP host cannot target loopback or link-local IPs")
-        else:
-            if (
-                ip.is_private
-                or ip.is_loopback
-                or ip.is_link_local
-                or ip.is_multicast
-                or ip.is_reserved
-                or ip.is_unspecified
-            ):
-                raise ValueError("SMTP host cannot target private or internal IP addresses")
-        return str(ip)
-
-    if not allow_private:
-        external_search.validate_public_url(f"https://{host}", resolve_dns=False)
-
-    try:
-        checked = _check_ip(low)
-        return host, checked
-    except ValueError as exc:
-        if "cannot target" in str(exc):
-            raise
-
-    if not resolve_dns:
-        return host, None
-
-    try:
-        infos = socket.getaddrinfo(low, None, type=socket.SOCK_STREAM)
-    except OSError as exc:
-        raise ValueError("SMTP host could not be resolved") from exc
-    if not infos:
-        raise ValueError("SMTP host could not be resolved")
-    pinned_ip: str | None = None
-    for info in infos:
-        sockaddr = info[4]
-        if sockaddr:
-            checked = _check_ip(sockaddr[0])
-            if pinned_ip is None:
-                pinned_ip = checked
-    if pinned_ip is None:
-        raise ValueError("SMTP host could not be resolved")
-    return host, pinned_ip
-
-
-def _validate_smtp_host(raw_host: str, *, resolve_dns: bool = True) -> str:
-    host, _ = _resolve_smtp_target(raw_host, resolve_dns=resolve_dns)
-    return host
-
-
-class _PinnedSMTP(smtplib.SMTP):
-    """SMTP client that connects directly to a pre-validated IP while preserving TLS SNI/hostname."""
-
-    def __init__(self, host: str, port: int, pinned_ip: str, timeout: float = 15):
-        self._pinned_ip = pinned_ip
-        super().__init__(host=host, port=port, timeout=timeout)
-
-    def _get_socket(self, host, port, timeout):  # noqa: ARG002
-        return socket.create_connection((self._pinned_ip, port), timeout, self.source_address)
-
-
-class _PinnedSMTP_SSL(smtplib.SMTP_SSL):
-    """SMTP_SSL client that connects directly to a pre-validated IP while preserving TLS SNI/hostname."""
-
-    def __init__(self, host: str, port: int, pinned_ip: str, timeout: float = 15, context=None):
-        self._pinned_ip = pinned_ip
-        super().__init__(host=host, port=port, timeout=timeout, context=context)
-
-    def _get_socket(self, host, port, timeout):  # noqa: ARG002
-        new_socket = socket.create_connection((self._pinned_ip, port), timeout, self.source_address)
-        return self.context.wrap_socket(new_socket, server_hostname=self._host)
-
-
-def _send_smtp_mail(
-    smtp_host: str,
-    smtp_port: int,
-    sender_email: str,
-    app_password: str,
-    to_emails: list[str],
-    subject: str,
-    body: str,
-    *,
-    smtp_username: str = "",
-    extra_headers: dict[str, str] | None = None,
-) -> None:
-    from .auth import is_demo_mode
-    if is_demo_mode():
-        return
-    smtp_host, pinned_ip = _resolve_smtp_target(smtp_host, resolve_dns=True)
-    msg = EmailMessage()
-    msg["From"] = sender_email
-    msg["To"] = ", ".join(to_emails)
-    msg["Subject"] = subject
-    for name, value in (extra_headers or {}).items():
-        msg[name] = value
-    msg.set_content(body)
-    login_user = (smtp_username or "").strip() or sender_email
-    port_num = int(smtp_port)
-    tls_ctx = ssl.create_default_context()
-    if port_num == 465:
-        with _PinnedSMTP_SSL(smtp_host, port_num, pinned_ip or smtp_host, timeout=15, context=tls_ctx) as smtp:
-            smtp.login(login_user, app_password)
-            smtp.send_message(msg)
-    else:
-        with _PinnedSMTP(smtp_host, port_num, pinned_ip or smtp_host, timeout=15) as smtp:
-            smtp.ehlo()
-            smtp.starttls(context=tls_ctx)
-            smtp.ehlo()
-            smtp.login(login_user, app_password)
-            smtp.send_message(msg)
-
-
-def load_notification_routing(conn) -> dict:
-    row = conn.execute(
-        "SELECT config FROM core_integrations WHERE provider = 'email_routing'"
-    ).fetchone()
-    return dict(row[0]) if (row and isinstance(row[0], dict)) else {}
-
-
-def should_show_gavel_event(routing: dict, event_key: str, user_id: int, has_default_perm: bool) -> bool:
-    if not has_default_perm:
-        return False
-    rule = routing.get(event_key)
-    if not isinstance(rule, dict):
-        return True
-    if rule.get("gavel_enabled") is False:
-        return False
-    user_ids = [int(uid) for uid in (rule.get("user_ids") or []) if isinstance(uid, int) or str(uid).isdigit()]
-    if user_ids:
-        return user_id in user_ids
-    return True
-
-
-def _resolve_event_recipients(conn, event_key: str) -> list[str]:
-    routing = load_notification_routing(conn)
-    ev = routing.get(event_key)
-    if not isinstance(ev, dict):
-        return []
-    if ev.get("email_enabled") is False:
-        return []
-
-    recipients: list[str] = []
-    seen: set[str] = set()
-
-    user_ids = [int(uid) for uid in (ev.get("user_ids") or []) if isinstance(uid, int) or str(uid).isdigit()]
-    if user_ids:
-        u_rows = conn.execute(
-            "SELECT email FROM users WHERE id = ANY(%s) AND is_active = TRUE AND email <> '' "
-            "AND role NOT IN ('applicant', 'read_only')",
-            (user_ids,),
-        ).fetchall()
-        for (em,) in u_rows:
-            clean = (em or "").strip()
-            if clean and clean.lower() not in seen:
-                seen.add(clean.lower())
-                recipients.append(clean)
-
-    for raw_em in (ev.get("extra_emails") or "").split(","):
-        clean = raw_em.strip()
-        if clean and clean.lower() not in seen:
-            seen.add(clean.lower())
-            recipients.append(clean)
-
-    return recipients
-
-
-def _is_allowed_host(netloc: str) -> bool:
-    """Validate host header against ALLOWED_HOSTS env var (fail-closed when unset)."""
-    raw = os.environ.get("ALLOWED_HOSTS", "").strip()
-    if not raw:
-        return False
-    clean_netloc = (netloc or "").strip()
-    if not clean_netloc or "@" in clean_netloc or "/" in clean_netloc or "\\" in clean_netloc:
-        return False
-    host = clean_netloc.split(":", 1)[0].strip().lower()
-    if not host:
-        return False
-    for pat in (p.strip().lower() for p in raw.split(",") if p.strip()):
-        if pat.startswith("*."):
-            if host == pat[2:] or host.endswith(pat[1:]):
-                return True
-        elif host == pat:
-            return True
-    return False
-
-
-def get_app_base_url(request: Request | None = None, *, require_configured: bool = True) -> str:  # noqa: C901, PLR0912
-    """Resolve the public base URL for links in notification emails."""
-
-    if tenancy.is_multi_tenant():
-        tenant_url = tenancy.resolve_tenant_base_url()
-        if tenant_url:
-            return tenant_url
-        if (tenancy.get_current_tenant_slug() or "default").lower() != "default":
-            return ""
-    env_url = os.environ.get("APP_BASE_URL", "").strip().rstrip("/")
-    if env_url:
-        return env_url
-    if require_configured:
-        # Only trust localhost when APP_BASE_URL is unset so Origin/Host cannot poison reset/SSO links.
-        # Allow FastAPI TestClient's synthetic "testserver" host strictly under CIVICDESK_TEST_PG=1.
-        if request is not None:
-            raw_host = (request.headers.get("host") or "").strip()
-            if "@" in raw_host or "/" in raw_host or "\\" in raw_host:
-                return ""
-            host = raw_host.split(":", 1)[0].strip().lower()
-            allowed_local = ("localhost", "127.0.0.1")
-            if os.environ.get("CIVICDESK_TEST_PG", "").strip() == "1":
-                allowed_local = ("localhost", "127.0.0.1", "testserver")
-            if host in allowed_local:
-                return f"http://{raw_host}"
-        return ""
-    if request is not None:
-        origin = (request.headers.get("origin") or "").strip().rstrip("/")
-        if origin.startswith(("http://", "https://")):
-            po = urlparse(origin)
-            if _is_allowed_host(po.netloc):
-                return origin
-        referer = (request.headers.get("referer") or "").strip()
-        if referer.startswith(("http://", "https://")):
-            p = urlparse(referer)
-            if p.scheme and p.netloc and _is_allowed_host(p.netloc):
-                return f"{p.scheme}://{p.netloc}"
-        raw_proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "http").split(",")[0].strip().lower()
-        proto = raw_proto if raw_proto in ("http", "https") else "http"
-        host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").split(",")[0].strip()
-        if host and _is_allowed_host(host):
-            return f"{proto}://{host}"
-    return "http://localhost:8080"
-
-
-# Notification events whose module is certain. A waiting message is not sent once its module is off.
-_EVENT_MODULES = (
-    ("agendas_", "agendas"),
-    ("complaints_", "complaints"),
-    ("records_", "records"),
-    ("notices_", "communications"),
-    ("blog_", "communications"),
-    ("calendar_reservation_", "reservations"),
-)
-
-
-def _with_link(body: str, link_path: str, request: Request | None) -> str:
-    base = get_app_base_url(request, require_configured=True) if link_path else ""
-    if not base:
-        return body
-    path = link_path if link_path.startswith("/") else f"/{link_path}"
-    return f"{body}\n\nOpen in DocketHall (login required if not signed in): {base}{path}"
-
-
-def _queue_email(conn, recipients, subject: str, body: str, *, label: str, expires_in: timedelta | None = None) -> int:
-    """Save one message on ``conn`` if outgoing email is set up and there is someone to send it to."""
-    from .subscriptions import _get_smtp_config
-
-    if not recipients or not _get_smtp_config(conn):
-        return 0
-    outbox.enqueue(
-        conn,
-        "email",
-        {"to": recipients, "subject": subject, "body": body},
-        label=label,
-        recipient=", ".join(recipients),
-        subject=subject,
-        module_id=next((m for prefix, m in _EVENT_MODULES if label.startswith(prefix)), ""),
-        expires_in=expires_in,
-    )
-    return len(recipients)
-
-
-def send_notification_email(
-    event_key: str,
-    subject: str,
-    body: str,
-    *,
-    link_path: str = "",
-    request: Request | None = None,
-    conn=None,
-) -> int:
-    """Queue an email notification routed per-module/event to selected users & emails.
-
-    With ``conn`` the message is saved in the caller's transaction and any error is raised.
-    Without it, this is best effort. Returns how many recipients it was queued for
-    (0 when email is off or nobody is selected).
-    """
-    body = _with_link(body, link_path, request)
-    if conn is not None:
-        return _queue_email(conn, _resolve_event_recipients(conn, event_key), subject, body, label=event_key)
-    try:
-        with pool.connection() as own:
-            return _queue_email(own, _resolve_event_recipients(own, event_key), subject, body, label=event_key)
-    except Exception:
-        logger.warning("Could not queue notification email for event %s", event_key, exc_info=True)
-        return 0
-
-
-def send_direct_email(
-    to_emails: list[str],
-    subject: str,
-    body: str,
-    *,
-    link_path: str = "",
-    request: Request | None = None,
-    conn=None,
-    expires_in: timedelta | None = None,
-) -> int:
-    """Queue an email to explicit recipient addresses (e.g. permit applicant).
-
-    ``conn`` works as in ``send_notification_email``. ``expires_in`` is how long the message is
-    still worth sending, for one that holds a link that expires. Returns how many recipients it
-    was queued for.
-    """
-    cleaned = [e.strip() for e in to_emails if e and "@" in e]
-    if not cleaned:
-        return 0
-    body = _with_link(body, link_path, request)
-    if conn is not None:
-        return _queue_email(conn, cleaned, subject, body, label="direct_email", expires_in=expires_in)
-    try:
-        with pool.connection() as own:
-            return _queue_email(own, cleaned, subject, body, label="direct_email", expires_in=expires_in)
-    except Exception:
-        logger.warning("Could not queue a direct email", exc_info=True)
-        return 0
-
-
 class EmailConfigIn(BaseModel):
     smtp_host: str | None = Field(None, max_length=255)
     smtp_port: int | None = Field(None, ge=1, le=65535)
@@ -861,7 +509,7 @@ def update_email_config(
     if body.smtp_host is not None:
         raw_host = body.smtp_host.strip() or "smtp.gmail.com"
         try:
-            cur_cfg["smtp_host"] = _validate_smtp_host(raw_host, resolve_dns=True)
+            cur_cfg["smtp_host"] = mail_server.validate_smtp_host(raw_host, resolve_dns=True)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
     if body.smtp_port is not None:
@@ -925,7 +573,7 @@ def test_email_config(body: EmailTestIn, admin: dict = Depends(require_infra_adm
         raise HTTPException(status_code=400, detail="Enter a test recipient email address")
 
     try:
-        _send_smtp_mail(
+        mail_server.send_smtp_mail(
             smtp_host,
             smtp_port,
             sender,
@@ -1319,7 +967,5 @@ def update_module_notifications(
     )
     return get_module_notifications(module_id, user)
 
-
-from .webhooks import router as _webhooks_router  # noqa: E402
 
 router.include_router(_webhooks_router)

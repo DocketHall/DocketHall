@@ -29,14 +29,15 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 
 from .audit import record_audit
-from .auth import current_user, require_not_demo_mode, require_permission
+from .auth.sessions import current_user, require_permission
+from .auth.config import require_not_demo_mode
 from .blog_utils import validate_optional_email
 from .csv_utils import safe_csv_writer
 from .civic_time import city_today
 from .db import pool
 from .field_errors import field_error
 from .money import parse_fee_cents, require_fee
-from .integrations import send_direct_email, send_notification_email
+from .mail import send_direct_email, send_notification_email
 from .registry import require_public_card_enabled
 from .reserve_links import program_path
 from . import webhooks
