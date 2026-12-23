@@ -1,0 +1,68 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { useCallback, useState } from 'react';
+import { api } from '../../core/api.js';
+import { usePagination } from '../../core/Pagination.jsx';
+import { usePagedList } from './shared/usePagedList.js';
+import { PAGE_SIZE } from './recordFields.js';
+
+/** The repository list with its filters and paging, and the FOIA list. */
+export function useRecordLists(tab) {
+  const [expiringCount, setExpiringCount] = useState(0);
+
+  const [q, setQ] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [expiringOnly, setExpiringOnly] = useState(false);
+
+  const loadPage = useCallback(async (offset) => {
+    const params = new URLSearchParams();
+    if (q.trim()) params.set('q', q.trim());
+    if (categoryFilter) params.set('category', categoryFilter);
+    if (statusFilter) params.set('status', statusFilter);
+    if (expiringOnly) params.set('expiring_only', 'true');
+    if (offset) params.set('offset', String(offset));
+    const qs = params.toString();
+    const data = await api(`/api/records${qs ? `?${qs}` : ''}`);
+    setExpiringCount(data.expiring_count || 0);
+    return data.items || [];
+  }, [q, categoryFilter, statusFilter, expiringOnly]);
+  const list = usePagedList(loadPage, { pageSize: PAGE_SIZE, delay: q ? 150 : 0 });
+  const { items } = list;
+  const pg = usePagination(items, 25);
+
+  const loadFoiaPage = useCallback(async (offset) => {
+    const rows = await api(`/api/records/requests${offset ? `?offset=${offset}` : ''}`);
+    return Array.isArray(rows) ? rows : [];
+  }, []);
+  const foiaList = usePagedList(loadFoiaPage, { pageSize: PAGE_SIZE, enabled: tab === 'foia' });
+  const { items: foiaItems, setItems: setFoiaItems, reload: loadFoia } = foiaList;
+
+  return {
+    filters: {
+      expiringCount, q, setQ, categoryFilter, setCategoryFilter,
+      statusFilter, setStatusFilter, expiringOnly, setExpiringOnly,
+    },
+    list,
+    pg,
+    foiaList,
+    foiaItems,
+    setFoiaItems,
+    loadFoia,
+  };
+}

@@ -18,8 +18,14 @@
 import { ApiError, formatApiError } from '../../../core/api.js';
 import { publicRequest } from '../../../core/publicRequest.js';
 
-/** JSON request for the public site: no session redirect, and errors carry readable text. */
+/**
+ * JSON request for the public site: no session redirect, and errors carry readable text.
+ * @param {string} url
+ * @param {Omit<RequestInit, 'body'> & { body?: any, fallback?: string }} [options]
+ * @returns {Promise<any>}
+ */
 export async function publicFetch(url, { body, fallback = 'Request failed. Please try again.', ...opts } = {}) {
+  /** @type {RequestInit} */
   const init = { credentials: 'same-origin', ...opts };
   if (body !== undefined) {
     init.method = 'POST';

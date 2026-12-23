@@ -99,9 +99,11 @@ export function useCodeNavigation({
     return onLocationChange(onPop);
   }, [fullChapters, showFromUrl, standalone, setFocusRequest]);
 
-  const updateUrl = useCallback((mode, chPrefix, secNum, anchorId = '') => {
-    pushCodeUrl(standalone, mode, chPrefix, secNum, anchorId);
-  }, [standalone]);
+  const updateUrl = useCallback(/** @type {(mode: string, chPrefix?: string, secNum?: string, anchorId?: string) => void} */ (
+    (mode, chPrefix, secNum, anchorId = '') => {
+      pushCodeUrl(standalone, mode, chPrefix, secNum, anchorId);
+    }
+  ), [standalone]);
 
   const openOverview = useCallback(() => {
     setViewMode('overview');

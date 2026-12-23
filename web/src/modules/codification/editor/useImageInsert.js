@@ -1,0 +1,105 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+
+import { useState } from 'react';
+import { api } from '../../../core/api.js';
+import { safeHttpUrl } from '../../../core/safeUrl.js';
+
+/** The Insert Image dialog's state. It is kept by the editor, so closing the dialog keeps what was typed. */
+export function useImageInsert({ sectionId, body, setBody, taRef, showToast }) {
+  const [imgModalOpen, setImgModalOpen] = useState(false);
+  const [imgFile, setImgFile] = useState(null);
+  const [imgUrlInput, setImgUrlInput] = useState('');
+  const [imgAlt, setImgAlt] = useState('');
+  const [imgCaption, setImgCaption] = useState('');
+  const [imgBusy, setImgBusy] = useState(false);
+  const [imgErr, setImgErr] = useState('');
+
+  const insertImageMarkdown = (url, alt, caption = '') => {
+    // No filler: an empty description is reported to staff by the accessibility check.
+    const cleanAlt = (alt || '').replace(/[[\]]/g, '').trim();
+    const capLine = caption && caption.trim() ? `\n*${caption.trim()}*` : '';
+    const el = taRef.current;
+    const src = String(body || '');
+    const start = el ? el.selectionStart : src.length;
+    const end = el ? el.selectionEnd : src.length;
+    const needBefore = start > 0 && src[start - 1] !== '\n' ? '\n\n' : (start > 1 && src[start - 2] !== '\n' ? '\n' : '');
+    const snippet = `${needBefore}![${cleanAlt}](${url})${capLine}\n\n`;
+    const next = `${src.slice(0, start)}${snippet}${src.slice(end)}`;
+    setBody(next);
+    setImgModalOpen(false);
+    setImgFile(null);
+    setImgUrlInput('');
+    setImgAlt('');
+    setImgCaption('');
+    setImgErr('');
+    requestAnimationFrame(() => {
+      if (!taRef.current) return;
+      taRef.current.focus();
+      const pos = start + snippet.length;
+      taRef.current.setSelectionRange(pos, pos);
+    });
+  };
+
+  const handleUploadImage = async () => {
+    if (!imgFile) {
+      setImgErr('Select an image file (PNG, JPEG, GIF, or WEBP).');
+      return;
+    }
+    if (!imgAlt.trim()) {
+      setImgErr('Alternative (Alt) Text is required for accessibility.');
+      return;
+    }
+    setImgBusy(true);
+    setImgErr('');
+    try {
+      const fd = new FormData();
+      fd.append('file', imgFile);
+      const res = await api(`/api/codification/sections/${sectionId}/images`, {
+        method: 'POST',
+        body: fd,
+      });
+      if (res?.url) {
+        insertImageMarkdown(res.url, imgAlt, imgCaption);
+        showToast('Image uploaded and inserted into section text', 'ok');
+      }
+    } catch (err) {
+      setImgErr(err.message || 'Image upload failed');
+    } finally {
+      setImgBusy(false);
+    }
+  };
+
+  const insertFromUrl = () => {
+    const clean = imgUrlInput.trim();
+    if (!clean.startsWith('/') || !safeHttpUrl(clean)) {
+      setImgErr('Use an image stored on this site (an address starting with /). To use a picture from elsewhere, upload it above.');
+      return;
+    }
+    if (!imgAlt.trim()) {
+      setImgErr('Alternative (Alt) Text is required for accessibility.');
+      return;
+    }
+    insertImageMarkdown(clean, imgAlt, imgCaption);
+  };
+
+  return {
+    imgModalOpen, setImgModalOpen, setImgFile, imgUrlInput, setImgUrlInput, imgAlt, setImgAlt,
+    imgCaption, setImgCaption, imgBusy, imgErr, setImgErr, handleUploadImage, insertFromUrl,
+  };
+}

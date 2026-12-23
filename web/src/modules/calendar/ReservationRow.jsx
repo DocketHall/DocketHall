@@ -1,0 +1,133 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import StatusBadge from '../../core/StatusBadge.jsx';
+import { api, formatTime12h, formatDateOnly } from '../../core/api.js';
+import ActionMenu from '../../core/ActionMenu.jsx';
+import { announce } from '../../core/announce.js';
+import BusyButton from '../../core/BusyButton.jsx';
+import { holdFocus } from '../../core/holdFocus.js';
+
+export default function ReservationRow({ r, busyResId, patchReservation, setEditingRes, loadAll }) {
+  return (
+    <tr>
+      <td><strong>{r.reservation_number}</strong></td>
+      <td>
+        <div><strong>{r.facility_name}</strong></div>
+        {r.event_title && <div className="muted" style={{ fontSize: '.82rem' }}>{r.event_title}</div>}
+        {r.notes && <div className="muted" style={{ fontSize: '.78rem' }}>Note: {r.notes}</div>}
+        {r.staff_notes && <div style={{ fontSize: '.78rem', color: 'var(--cd-sky-700)' }}>Staff: {r.staff_notes}</div>}
+      </td>
+      <td>
+        <div>{formatDateOnly(r.event_date)}</div>
+        <div className="muted" style={{ fontSize: '.8rem' }}>
+          {r.rental_mode === 'hourly' && r.start_time && r.end_time
+            ? `${formatTime12h(r.start_time)}–${formatTime12h(r.end_time)} (Hourly)`
+            : 'Full Day (24hrs)'}
+        </div>
+      </td>
+      <td>
+        <div>{r.requester_name}</div>
+        <div className="muted" style={{ fontSize: '.82rem' }}>
+          {[r.requester_email, r.requester_phone].filter(Boolean).join(' · ') || '—'}
+        </div>
+        {r.contact_verified === false && (
+          <div style={{ fontSize: '.78rem', fontWeight: 600 }}>
+            Contact not verified. {r.status === 'pending' ? 'This request does not hold the date.' : ''}
+          </div>
+        )}
+      </td>
+      <td>
+        <div>{r.fee_amount}</div>
+        <select
+          aria-label={`Payment status for ${r.reservation_number}`}
+          title="Saves when changed"
+          data-focus-key={`res-pay-${r.id}`}
+          value={r.payment_status}
+          style={{ width: 'auto', fontSize: '.78rem', padding: '2px 5px', marginTop: 2 }}
+          aria-disabled={busyResId === r.id || undefined}
+          onChange={(e) => patchReservation(r, { payment_status: e.target.value }, 'Payment status updated')}
+        >
+          <option value="unpaid">Unpaid</option>
+          <option value="paid">Paid</option>
+          <option value="waived">Waived</option>
+        </select>
+      </td>
+      <td>
+        <StatusBadge status={r.status} label={r.status === 'unconfirmed' ? 'Waiting for email confirmation' : undefined} />
+      </td>
+      <td>
+        <div className="actions">
+          {r.status !== 'approved' && (
+            <BusyButton
+              type="button"
+              className="btn sm primary"
+              aria-label={`Approve reservation ${r.reservation_number}`}
+              data-focus-key={`res-approve-${r.id}`}
+              data-focus-group="res-approve"
+              busy={busyResId === r.id}
+              onClick={() => patchReservation(r, { status: 'approved' }, `${r.reservation_number} approved`)}
+            >
+              Approve
+            </BusyButton>
+          )}
+          <ActionMenu
+            label={`More actions for reservation ${r.reservation_number}`}
+            items={[
+              {
+                label: 'Decline',
+                ariaLabel: `Decline reservation ${r.reservation_number}`,
+                hidden: r.status !== 'pending',
+                disabled: busyResId === r.id,
+                onClick: () => patchReservation(r, { status: 'declined' }, `${r.reservation_number} declined`),
+              },
+              {
+                label: 'Edit Notes & Fee',
+                onClick: () => setEditingRes({
+                  original: r,
+                  id: r.id,
+                  reservation_number: r.reservation_number,
+                  fee_amount: r.fee_amount || '',
+                  staff_notes: r.staff_notes || '',
+                }),
+              },
+              {
+                label: 'Cancel Reservation',
+                hidden: r.status === 'cancelled',
+                disabled: busyResId === r.id,
+                onClick: () => patchReservation(r, { status: 'cancelled' }, `${r.reservation_number} cancelled`),
+              },
+              {
+                label: 'Delete',
+                danger: true,
+                onClick: async () => {
+                  const restore = holdFocus();
+                  if (!(await confirmAction(`Delete reservation ${r.reservation_number}?`))) return;
+                  await api(`/api/calendar/reservations/${r.id}`, { method: 'DELETE' });
+                  await loadAll();
+                  announce(`Deleted reservation ${r.reservation_number}`);
+                  restore();
+                },
+              },
+            ]}
+          />
+        </div>
+      </td>
+    </tr>
+  );
+}

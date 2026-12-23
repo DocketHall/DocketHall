@@ -60,7 +60,7 @@ const PROGRAM_CATEGORIES = ['Recreation', 'Youth Sports', 'Fitness', 'Arts & Cra
 // The server stores "no limit" as a capacity of 0. Staff choose it with a checkbox, so an
 // emptied number can never open unlimited registration by accident.
 function toForm(p) {
-  return { ...formPayload(EMPTY_FORM, p), no_limit: !(p.capacity > 0), capacity: p.capacity > 0 ? String(p.capacity) : '' };
+  return /** @type {typeof EMPTY_FORM} */ ({ ...formPayload(EMPTY_FORM, p), no_limit: !(p.capacity > 0), capacity: p.capacity > 0 ? String(p.capacity) : '' });
 }
 
 function toPayload(form) {

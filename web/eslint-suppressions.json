@@ -94,49 +94,16 @@
   "src/modules/agendas/AgendaDetailPage.jsx": {
     "complexity": {
       "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/modules/agendas/AgendaItemsTab.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 3
-    }
-  },
-  "src/modules/agendas/AgendaMinutesTab.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
     }
   },
   "src/modules/agendas/AgendaPrefsPage.jsx": {
     "complexity": {
       "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
     }
   },
   "src/modules/agendas/AgendasListPage.jsx": {
     "complexity": {
-      "count": 3
-    },
-    "max-lines-per-function": {
       "count": 1
-    }
-  },
-  "src/modules/agendas/BacklogPage.jsx": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 2
     }
   },
   "src/modules/agendas/CouncilPage.jsx": {
@@ -160,23 +127,7 @@
       "count": 1
     }
   },
-  "src/modules/blog/BlogManagePage.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/modules/blog/BlogSecondaryTabs.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/modules/calendar/CalendarManagePage.jsx": {
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }
@@ -201,35 +152,6 @@
   },
   "src/modules/citations/CitationsContestsTab.jsx": {
     "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/modules/codification/CodificationAdminPage.jsx": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/modules/codification/CodificationImportStudio.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/modules/codification/SectionEditor.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/modules/codification/codeHelpers.jsx": {
-    "complexity": {
       "count": 1
     }
   },
@@ -263,11 +185,6 @@
     "complexity": {
       "count": 1
     },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/modules/gallery/GalleryManagePage.jsx": {
     "max-lines-per-function": {
       "count": 1
     }
@@ -370,14 +287,6 @@
     }
   },
   "src/modules/permits/tabs/PermitWorkflowTab.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/modules/records/RecordsPage.jsx": {
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }

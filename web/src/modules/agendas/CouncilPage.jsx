@@ -83,7 +83,7 @@ export default function CouncilPage({ onNavigate }) {
   const [queuedFiles, setQueuedFiles] = useState([]);
   const [dropActive, setDropActive] = useState(false);
   const [dragRowId, setDragRowId] = useState(null);
-  const [msg, setMsg] = useState({ text: '', isError: false });
+  const [msg, setMsg] = useState(/** @type {import('./types.js').FormMessage} */ ({ text: '', isError: false }));
   const fileInputRef = useRef(null);
   const showToast = useToast();
   const formHeadingRef = useViewFocus(editingId);

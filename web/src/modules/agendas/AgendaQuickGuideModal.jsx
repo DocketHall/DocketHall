@@ -18,6 +18,10 @@
 import React from 'react';
 import ModalDialog from '../../core/ModalDialog.jsx';
 
+/**
+ * @param {{ open: boolean, onClose: () => void, onNavigate?: (hash: string) => void }} props
+ *   Without `onNavigate` the preferences are named, not linked.
+ */
 export default function AgendaQuickGuideModal({ open, onClose, onNavigate }) {
   if (!open) return null;
 

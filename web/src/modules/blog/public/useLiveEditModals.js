@@ -87,6 +87,7 @@ export function useLiveEditModals({
     setModalBusy(true);
     setModalErr('');
     try {
+      /** @type {Record<string, any>} A new post sends every field, an edit only the changed ones. */
       let payload = postModalPayload(postModal);
       if (postModal.id) {
         payload = changedFields(payload, postModal.original);

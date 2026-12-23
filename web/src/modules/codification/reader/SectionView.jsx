@@ -84,6 +84,10 @@ function Pager({ prevSection, nextSection, openSection }) {
   );
 }
 
+/**
+ * @param {{ ReaderHeading: any, headingRef: any, prevSection: any, nextSection: any }
+ *   & Parameters<typeof SectionChildren>[0]} props
+ */
 export default function SectionView({
   ReaderHeading,
   headingRef,

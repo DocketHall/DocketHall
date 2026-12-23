@@ -108,11 +108,11 @@ export default function SpotMapsPanel({ maps, permitTypes, onChange }) {
                 {permitTypes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </select>
             </div>
-            {[
+            {/** @type {[string, string, string[][]][]} */ ([
               ['scene_above', 'Picture above the spots', SCENE_CHOICES],
               ['scene_below', 'Picture below the spots', SCENE_CHOICES],
               ['group_style', 'Draw groups as', STYLE_CHOICES],
-            ].map(([key, label, choices]) => (
+            ]).map(([key, label, choices]) => (
               <div className="field" key={key}>
                 <label htmlFor={`spot-map-${key}`}>{label}</label>
                 <select id={`spot-map-${key}`} value={current[key] || ''} disabled={busy} onChange={(e) => run(() => api(`${BASE}/maps/${current.id}`, { method: 'PATCH', body: { [key]: e.target.value } }), 'Saved')}>
