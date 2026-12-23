@@ -142,10 +142,10 @@ describe('adding a user', () => {
 });
 
 const catalog = [
-  { key: 'permits.review', label: 'Review permits', module: 'permits' },
-  { key: 'permits.manage', label: 'Manage permits', module: 'permits' },
+  { key: 'permits.review', label: 'Review permits', module: 'permits', module_name: 'City Permitting' },
+  { key: 'permits.manage', label: 'Manage permits', module: 'permits', module_name: 'City Permitting' },
   { key: 'records.manage', label: 'Manage records requests', module: 'records' },
-  { key: 'tree_care.view', label: 'View tree care', module: 'tree_care' },
+  { key: 'tree_care.view', label: 'View tree care', module: 'tree_care', module_name: 'Tree Care' },
 ];
 const admin = { id: 1, username: 'admin', role: 'admin' };
 const person = (over) => ({
@@ -477,7 +477,7 @@ describe('the Add User form', () => {
   it('groups permissions under the name of their part of the site', async () => {
     await openUsers([adminRow]);
     fireEvent.click(screen.getByRole('tab', { name: '+ Add User' }));
-    expect(screen.getByText('Building & Zoning Permits').parentElement).toHaveTextContent('Manage permits');
+    expect(screen.getByText('City Permitting').parentElement).toHaveTextContent('Manage permits');
     expect(screen.getByText('Tree Care').parentElement).toHaveTextContent('View tree care');
   });
 });

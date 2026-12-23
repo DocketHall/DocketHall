@@ -18,6 +18,14 @@
 import React from 'react';
 import PayItemControl from './PayItemControl.jsx';
 
+function ViewItem({ item, onNavigate, setTab }) {
+  const { label, href, to, tab } = item.view;
+  const shared = { className: 'btn sm', 'aria-label': `${label === 'View / Pay' ? label : 'View'} ${item.label}` };
+  const text = <>{label} <span aria-hidden="true">→</span></>;
+  if (href) return <a {...shared} href={href}>{text}</a>;
+  return <button type="button" {...shared} onClick={() => (to ? onNavigate(to) : setTab(tab))}>{text}</button>;
+}
+
 export default function UnpaidItemRow({ item, data, user, displayName, payingKey, handlePayOnline, onNavigate, setTab }) {
   return (
 <div
@@ -46,35 +54,7 @@ export default function UnpaidItemRow({ item, data, user, displayName, payingKey
           payingKey={payingKey}
           handlePayOnline={handlePayOnline}
         />
-    {item.item_type === 'permit' && (
-      <button
-        type="button"
-        className="btn sm"
-        aria-label={`View ${item.label}`}
-        onClick={() => onNavigate(`my-permits/${item.item_id}`)}
-      >
-        View Permit <span aria-hidden="true">→</span>
-      </button>
-    )}
-    {item.item_type === 'reservation' && (
-      <button
-        type="button"
-        className="btn sm"
-        aria-label={`View ${item.label}`}
-        onClick={() => setTab('reservations')}
-      >
-        View Reservation <span aria-hidden="true">→</span>
-      </button>
-    )}
-    {item.item_type === 'bill' && (
-      <a
-        className="btn sm"
-        aria-label={`View / Pay ${item.label}`}
-        href={item.reference_number ? `/pay?ref=${encodeURIComponent(item.reference_number)}` : '/pay'}
-      >
-        View / Pay <span aria-hidden="true">→</span>
-      </a>
-    )}
+    <ViewItem item={item} onNavigate={onNavigate} setTab={setTab} />
   </div>
 </div>
   );

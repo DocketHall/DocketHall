@@ -31,7 +31,8 @@ import { buildItemPaymentUrl } from '../core/paymentUrl.js';
 import { publicData, publicRequest } from '../core/publicRequest.js';
 import { replaceUrl } from '../core/router.js';
 
-export default function PayBillsPublicTab({ billType = '', features = /** @type {Record<string, boolean>} */ ({}) }) {
+export default function PayBillsPublicTab({ billType = '', publicFeatures = /** @type {Record<string, Record<string, boolean>>} */ ({}) }) {
+  const canContest = publicFeatures.citations?.online_contest !== false;
   const [query, setQuery] = useState(() => new URLSearchParams(window.location.search).get('ref') || '');
   const [proof, setProof] = useState('');
   const [searched, setSearched] = useState({ term: '', proof: '' });
@@ -255,7 +256,7 @@ export default function PayBillsPublicTab({ billType = '', features = /** @type 
                             ) : (
                               <span className="muted" style={{ fontSize: '.82rem' }}>Pay at City Hall</span>
                             )}
-                            {features.online_contest !== false && b.bill_type === 'citation' && b.payment_status === 'unpaid' && !b.dispute_status && (
+                            {canContest && b.bill_type === 'citation' && b.payment_status === 'unpaid' && !b.dispute_status && (
                               <button
                                 type="button"
                                 className="btn sm"

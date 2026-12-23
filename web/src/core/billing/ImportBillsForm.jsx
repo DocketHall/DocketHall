@@ -25,7 +25,7 @@ export default function ImportBillsForm({ ledger, csvRef, sendImportEmails, setS
     <form onSubmit={handleImportCsv} className="row" style={{ alignItems: 'flex-end', gap: '.65rem', flexWrap: 'wrap' }}>
       <FormError error={importError} fields={{ file: 'bill-csv-file' }} />
       <div className="field" style={{ flex: 1, minWidth: 240 }}>
-        <label htmlFor="bill-csv-file">{`Import ${ledger.noun === 'citation' ? 'citations' : 'bills'} from a CSV file`}<RequiredMark /></label>
+        <label htmlFor="bill-csv-file">{`Import ${ledger.noun === 'citation' ? 'citation' : 'bill'}s from a CSV file`}<RequiredMark /></label>
         <input id="bill-csv-file" ref={csvRef} type="file" accept=".csv" required />
       </div>
       <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', paddingBottom: '.45rem' }}>

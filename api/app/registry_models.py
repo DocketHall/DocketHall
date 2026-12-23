@@ -63,6 +63,7 @@ class ModuleOut(PublicAnswer):
 
 class PermissionOut(PublicAnswer):
     module: str
+    module_name: str
     key: str
     label: str
 

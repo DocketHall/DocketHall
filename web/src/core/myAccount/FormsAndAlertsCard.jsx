@@ -16,23 +16,13 @@
  */
 
 import React from 'react';
-import SubmittedForms from './SubmittedForms.jsx';
 
-const TOPIC_LABELS = {
-  agendas: 'Meeting Agendas & Minutes',
-  notices: 'Public Notices & News',
-  bids: 'Bids, RFPs & Solicitations',
-  jobs: 'Job Postings',
-  calendar: 'City Calendar & Events',
-  permits: 'Permits & Code Updates',
-  records: 'Public Records',
-};
-
-export default function FormsAndAlertsCard({ user, enabled, formSubmissions, subscriptions }) {
+export default function FormsAndAlertsCard({ user, parts, data }) {
+  const subscriptions = data.subscriptions || [];
   return (
     <div className="card">
       <h2 style={{ marginTop: 0 }}>Form Submissions &amp; Alert Subscriptions</h2>
-      {enabled.has('communications') && <SubmittedForms user={user} formSubmissions={formSubmissions} />}
+      {parts.map(({ moduleId, forms }) => forms && <forms.Card key={moduleId} user={user} items={data[forms.list] || []} />)}
 
     <div>
       <h3>Email Alert Subscriptions ({subscriptions.length})</h3>
@@ -45,7 +35,7 @@ export default function FormsAndAlertsCard({ user, enabled, formSubmissions, sub
         <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
           {subscriptions.map(sub => (
             <span key={sub.topic} className="badge published">
-              {TOPIC_LABELS[sub.topic] || sub.topic}
+              {sub.label || sub.topic}
             </span>
           ))}
         </div>

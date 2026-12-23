@@ -22,6 +22,12 @@
  *   - id: string (matches backend CivicModule.id)
  *   - routes: Array<{ match: (hash) => object | null, permission?: string, component: React.LazyExoticComponent }>
  *   - prefNavItems: Array<{ section: string, label: string, permission?: string }>
+ *   - menuEntries: { [address]: section }, for an address that belongs to another entry of the menu
+ *   - advancedSections: string[], the entries that only the full menu shows
+ *   - featurePages: Array<[RegExp, string]>, pages that exist only while a switch of the module is on
+ *   - badges: Array<{ name, permission, count: () => Promise<number> }>, a number beside the menu entry whose
+ *     `badge` is this name, which is also the name of the switch it belongs to
+ *   - HeaderTool: a component in the header, for staff
  */
 const FOLDERS = import.meta.glob('../modules/*/index.jsx');
 const MODULE_LOADERS = Object.fromEntries(

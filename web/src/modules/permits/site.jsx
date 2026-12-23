@@ -1,0 +1,78 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React, { lazy } from 'react';
+
+const PermitsPublicTab = lazy(() => import('../../public/CivicRecordsPublicTabs.jsx').then((m) => ({ default: m.PermitsPublicTab })));
+
+/** What the shared pages show of this module. See core/siteParts.js. */
+export default {
+  icons: {
+    permits: {
+      color: 'var(--cd-emerald-600)', bg: 'var(--cd-emerald-50)', border: 'var(--cd-emerald-200)',
+      glyph: (
+        <>
+          <rect x="8" y="2" width="8" height="4" rx="1" />
+          <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+          <path d="m9 14 2 2 4-4" />
+        </>
+      ),
+    },
+    inspector: {
+      color: 'var(--cd-emerald-600)', bg: 'var(--cd-emerald-50)', border: 'var(--cd-emerald-200)',
+      glyph: (
+        <>
+          <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+          <circle cx="12" cy="10" r="3" />
+        </>
+      ),
+    },
+    properties: {
+      color: 'var(--cd-teal-600)', bg: 'var(--cd-teal-50)', border: 'var(--cd-teal-200)',
+      glyph: (
+        <>
+          <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+          <polyline points="9 22 9 12 15 12 15 22" />
+        </>
+      ),
+    },
+  },
+  sectionIcons: {
+    'preferences-permits': 'settings', 'permits-review': 'permits', 'permits-apply': 'permits', 'my-permits': 'permits',
+    'field-inspector': 'inspector', 'permits-reports': 'reports',
+  },
+  actionLabels: { permits: 'Permits' },
+  accountLinks: [{ order: 10, icon: 'permits', label: 'My Permits', section: 'my-permits' }],
+  tabs: [
+    {
+      id: 'permits',
+      order: 20,
+      label: 'Permits & Fees',
+      description: 'Search permit types, view fee schedules, and apply online (account required to submit).',
+      actionLabel: 'Explore Permits →',
+      category: 'services',
+      launcher: { order: 10, label: 'Permits' },
+      hero: { order: 10, label: 'Apply for a Permit', primary: true },
+      Page: PermitsPublicTab,
+      props: ({ me, onRequireAuth }) => ({ me, onRequireAuth }),
+    },
+  ],
+  footer: [
+    { column: 'City Services', order: 10, label: 'Permits & Fees', tab: 'permits' },
+    { column: 'City Services', order: 20, label: 'Track Permit Status', tab: 'permits', href: '/permits#permit-status' },
+  ],
+};

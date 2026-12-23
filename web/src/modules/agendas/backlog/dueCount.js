@@ -15,8 +15,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-// Part of the module registry: feature pages that the shell opens by permission alone, without the
-// module's own routes.
-import React from 'react';
+import { todayIso } from '../../../core/api.js';
 
-export const BlogManagePage = React.lazy(() => import('../modules/blog/BlogManagePage.jsx'));
+/** How many backlog items are due, for the number in the menu. */
+export function dueCount(items) {
+  const today = todayIso();
+  return (Array.isArray(items) ? items : []).filter(
+    (it) => it.todo_status !== 'done' && ((it.target_date && it.target_date <= today) || it.recurrence === 'every_agenda'),
+  ).length;
+}

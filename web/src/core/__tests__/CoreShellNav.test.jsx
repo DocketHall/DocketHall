@@ -21,6 +21,7 @@ vi.mock('../registry.js', () => ({
   loadEnabledFrontendModules: async () => ({
     permits: {
       id: 'permits',
+      advancedSections: ['preferences-permits'],
       routes: [
         {
           match: (h) => (h.startsWith('permits-review') ? {} : null),

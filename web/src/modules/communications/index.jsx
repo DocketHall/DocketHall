@@ -48,6 +48,8 @@ const matchNotices = (hash) => {
 };
 
 const matchBlog = (hash) => {
+  const admin = hash.match(/^blog-admin(?:\/([^/?#]*))?/);
+  if (admin) return { initialTab: admin[1] || 'settings' };
   if (hash === 'blog-manage') return {};
   const sub = hash.match(/^blog-manage\/(posts|categories)\/(\d+)$/);
   if (sub) return { initialTab: sub[1], initialItemId: Number(sub[2]) };
@@ -57,6 +59,9 @@ const matchBlog = (hash) => {
 
 const communicationsModule = {
   id: 'communications',
+  menuEntries: { 'blog-admin': 'blog-manage' },
+  advancedSections: ['directory-manage/boards'],
+  featurePages: [[/^blog-(manage|admin)(\/|$)/, 'blog']],
   prefNavItems: [],
   routes: [
     {

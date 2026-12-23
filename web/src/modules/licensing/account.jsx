@@ -15,6 +15,20 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The second half of the module registry: a feature's component that a core page draws inside itself. It
-// is kept apart from registry.js, which the shell loads at once, so it is downloaded only with that page.
-export { default as ContractorProfileCard } from '../modules/permits/ContractorProfileCard.jsx';
+import ContractorProfileCard from '../permits/ContractorProfileCard.jsx';
+
+/** What this module adds to My Account. See core/myAccount/accountParts.js. */
+export default {
+  order: 15,
+  feature: 'contractors',
+  // Contractors register in order to apply for permits.
+  needs: 'permits',
+  links: () => [{ label: 'Contractor Registration →', to: 'my-account/contractor' }],
+  manages: 'contractor credentials',
+  page: {
+    id: 'contractor',
+    title: 'Contractor Registration',
+    text: 'Register your business, upload insurance/COI and bond documents, and keep your municipal license up to date.',
+    Page: ContractorProfileCard,
+  },
+};

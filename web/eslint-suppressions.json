@@ -47,7 +47,7 @@
   },
   "src/core/PublicChrome.jsx": {
     "complexity": {
-      "count": 2
+      "count": 1
     }
   },
   "src/core/RequestAccessibleVersionButton.jsx": {
@@ -58,14 +58,6 @@
   "src/core/RichTextContent.jsx": {
     "complexity": {
       "count": 2
-    }
-  },
-  "src/core/ServiceIcon.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
     }
   },
   "src/core/SlaEscalationPage.jsx": {
@@ -138,14 +130,6 @@
     }
   },
   "src/modules/calendar/ProgramsManageTab.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/modules/spots/SpotOrdersPanel.jsx": {
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }
@@ -235,6 +219,22 @@
       "count": 1
     }
   },
+  "src/modules/spots/SpotOrdersPanel.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/modules/spots/SpotsPublicSection.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
   "src/modules/utilities/UtilityAccountsTab.jsx": {
     "max-lines-per-function": {
       "count": 1
@@ -287,14 +287,6 @@
   },
   "src/public/ReservePublicTab.jsx": {
     "complexity": {
-      "count": 1
-    }
-  },
-  "src/modules/spots/SpotsPublicSection.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
       "count": 1
     }
   }

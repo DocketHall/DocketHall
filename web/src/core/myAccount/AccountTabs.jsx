@@ -18,17 +18,17 @@
 import React from 'react';
 import { handleTabListKeyDown, tabAttrs } from '../a11y.js';
 
-export default function AccountTabs({ tab, setTab, showRentals, showFoia, counts }) {
+export default function AccountTabs({ tab, setTab, parts, data }) {
+  const countOf = (list) => (data[list] || []).length;
   return (
     <div className="card" style={{ padding: '.6rem .8rem' }}>
       <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
         <div className="tabs" style={{ marginBottom: 0 }} role="tablist" aria-label="Account settings sections" onKeyDown={handleTabListKeyDown}>
           {[
             ['all', 'All Activity'],
-            ...(showRentals ? [['reservations', `Reservations (${counts.reservations})`]] : []),
-            ...(showFoia ? [['records', `FOIA Requests (${counts.records})`]] : []),
-            ['bills', `Bills & Citations (${counts.bills})`],
-            ['forms', `Forms & Alerts (${counts.forms})`],
+            ...parts.flatMap(({ tab: own }) => (own ? [[own.id, `${own.label} (${countOf(own.list)})`]] : [])),
+            ['bills', `Bills & Citations (${countOf('bills')})`],
+            ['forms', `Forms & Alerts (${countOf('form_submissions') + countOf('subscriptions')})`],
           ].map(([id, label]) => (
             <button role="tab" aria-selected={tab === id} {...tabAttrs('account', id, tab)} tabIndex={tab === id ? 0 : -1}
               key={id}
@@ -41,9 +41,7 @@ export default function AccountTabs({ tab, setTab, showRentals, showFoia, counts
           ))}
         </div>
         <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap' }}>
-          {showRentals && (
-            <a className="btn sm" href="/reserve">Reserve Facility</a>
-          )}
+          {parts.map(({ moduleId, shortcut }) => shortcut && <a key={moduleId} className="btn sm" href={shortcut.href}>{shortcut.label}</a>)}
         </div>
       </div>
     </div>

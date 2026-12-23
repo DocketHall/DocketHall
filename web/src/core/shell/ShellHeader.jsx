@@ -15,17 +15,16 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
+import React, { Suspense } from 'react';
 import { signOutWithFieldWork } from '../fieldWork.js';
 import CivicAppLauncher from '../CivicAppLauncher.jsx';
 import { DocketHallLogo } from '../PublicChrome.jsx';
 import AccountMenu from '../AccountMenu.jsx';
 import ActionGavel from '../ActionGavel.jsx';
-import AiAssistantBar from '../AiAssistantBar.jsx';
 import { guardNavigation } from '../unsavedChanges.js';
 
 export default function ShellHeader({
-  headerRef, branding, me, mobileMenuToggleRef, mobileNavOpen, toggleMobileNav, showAssistant, navigate, hash,
+  headerRef, branding, me, mobileMenuToggleRef, mobileNavOpen, toggleMobileNav, headerTools, navigate, hash,
   openPasswordDialog, showToast,
 }) {
   return (
@@ -65,7 +64,7 @@ export default function ShellHeader({
             <span>{mobileNavOpen ? 'Close' : 'Menu'}</span>
           </button>
         )}
-        {showAssistant && <AiAssistantBar onNavigate={navigate} currentRoute={hash} />}
+        {headerTools.map((tool) => <Suspense key={tool.id} fallback={null}><tool.Tool onNavigate={navigate} currentRoute={hash} /></Suspense>)}
         <ActionGavel me={me} onNavigate={navigate} />
         <CivicAppLauncher me={me} />
         {me && (

@@ -25,6 +25,8 @@ const ComplaintPrefsPage = lazy(() => import('./ComplaintPrefsPage.jsx'));
 
 const complaintsModule = {
   id: 'complaints',
+  advancedSections: ['complaints-manage/assets', 'preferences-complaints'],
+  featurePages: [[/^complaints-manage\/work_orders$/, 'work_orders']],
   prefNavItems: [
     { section: 'preferences-complaints', label: '311 & Code Preferences', permission: 'complaints.manage' },
   ],

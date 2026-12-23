@@ -15,69 +15,25 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { formatDateOnly } from '../api.js';
 import { OPEN_BILL_STATUSES, centsToAmount, remainingCents } from '../billPayments.js';
-import { hasPayableFee } from '../money.js';
 
-// The same rules checkout applies, so everything listed as unpaid can be paid.
-const CLOSED_PERMIT_STATUSES = ['denied', 'withdrawn', 'expired', 'cancelled', 'revoked', 'closed'];
-
-const permitItems = (data) => {
-  const items = [];
-  for (const p of (data.permits || [])) {
-    if (p.payment_status === 'unpaid' && !CLOSED_PERMIT_STATUSES.includes(p.status) && hasPayableFee(p.fee_amount)) {
-      items.push({
-        key: `permit-${p.id}`,
-        item_type: 'permit',
-        item_id: p.id,
-        label: `Permit ${p.permit_number}`,
-        detail: `${p.permit_type_name}${p.property_address ? ` — ${p.property_address}` : ''}`,
-        fee_amount: p.fee_amount,
-      });
-    }
-  }
-  return items;
-};
-
-const reservationItems = (data, rentalsOn) => {
-  const items = [];
-  for (const r of ((rentalsOn && data.reservations) || [])) {
-    if (r.payment_status === 'unpaid' && ['approved', 'confirmed'].includes(r.status) && hasPayableFee(r.fee_amount)) {
-      items.push({
-        key: `reservation-${r.id}`,
-        item_type: 'reservation',
-        item_id: r.id,
-        label: `Reservation ${r.reservation_number}`,
-        detail: `${r.facility_name} on ${formatDateOnly(r.event_date)}`,
-        fee_amount: r.fee_amount,
-      });
-    }
-  }
-  return items;
-};
-
-const billItems = (data) => {
-  const items = [];
-  for (const b of (data.bills || [])) {
-    if (OPEN_BILL_STATUSES.includes(b.payment_status) && remainingCents(b) > 0) {
-      items.push({
-        key: `bill-${b.id}`,
-        item_type: 'bill',
-        item_id: b.id,
-        bill_type: b.bill_type,
-        reference_number: b.reference_number,
-        label: `${b.bill_type.toUpperCase()} ${b.reference_number}`,
-        detail: b.description || b.service_address || (b.account_number ? `Account ${b.account_number}` : ''),
-        fee_amount: `$${centsToAmount(remainingCents(b))}`,
-        service_address: b.service_address || '',
-      });
-    }
-  }
-  return items;
-};
+const billItems = (data) => (data.bills || [])
+  .filter((b) => OPEN_BILL_STATUSES.includes(b.payment_status) && remainingCents(b) > 0)
+  .map((b) => ({
+    key: `bill-${b.id}`,
+    item_type: 'bill',
+    item_id: b.id,
+    bill_type: b.bill_type,
+    reference_number: b.reference_number,
+    label: `${b.bill_type.toUpperCase()} ${b.reference_number}`,
+    detail: b.description || b.service_address || (b.account_number ? `Account ${b.account_number}` : ''),
+    fee_amount: `$${centsToAmount(remainingCents(b))}`,
+    service_address: b.service_address || '',
+    view: { label: 'View / Pay', href: b.reference_number ? `/pay?ref=${encodeURIComponent(b.reference_number)}` : '/pay' },
+  }));
 
 /** Everything on the account that checkout would take payment for. */
-export function unpaidItemsOf(data, rentalsOn) {
+export function unpaidItemsOf(data, parts) {
   if (!data) return [];
-  return [...permitItems(data), ...reservationItems(data, rentalsOn), ...billItems(data)];
+  return [...parts.flatMap((part) => part.unpaid?.(data) || []), ...billItems(data)];
 }

@@ -18,9 +18,8 @@
 import React from 'react';
 import ServiceIcon from '../ServiceIcon.jsx';
 import { isFeatureOn } from '../features.js';
-import { ADVANCED_SECTIONS } from './constants.js';
 
-function SubmenuItem({ it, mod, hash, activeSection, navigate, backlogDueCount, features }) {
+function SubmenuItem({ it, mod, hash, activeSection, navigate, badges, features }) {
   const cleanHash = hash.split('?')[0];
   const isItemActive = cleanHash === it.section || (activeSection === it.section && !mod.items.some((other) => other.section === cleanHash));
   return (
@@ -33,18 +32,19 @@ function SubmenuItem({ it, mod, hash, activeSection, navigate, backlogDueCount, 
     >
       {<ServiceIcon id={it.icon || it.section} size={13} />}
       <span style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{it.label}</span>
-      {it.badge === 'backlog' && backlogDueCount > 0 && isFeatureOn(features, 'agendas', 'backlog') && (
-        <> <span className="badge draft">{backlogDueCount}</span></>
+      {badges[it.badge] > 0 && isFeatureOn(features, mod.id, it.badge) && (
+        <> <span className="badge draft">{badges[it.badge]}</span></>
       )}
     </button>
   );
 }
 
 /** The entries of a module that pass the Simple/Full setting and the menu filter. */
-function shownItems(mod, { menuFilter, effectiveNavView, uiMode, activeNavMeta }) {
+function shownItems(mod, { menuFilter, effectiveNavView, uiMode, activeNavMeta, frontendMods }) {
   const q = menuFilter.trim().toLowerCase();
+  const advanced = new Set(Object.values(frontendMods).flatMap(m => m.advancedSections || []));
   const modeItems = (effectiveNavView === 'staff' && uiMode === 'simple' && !q)
-    ? mod.items.filter(it => !ADVANCED_SECTIONS.has(it.section) || it.section === activeNavMeta?.section)
+    ? mod.items.filter(it => !advanced.has(it.section) || it.section === activeNavMeta?.section)
     : mod.items;
   if (modeItems.length === 0) return null;
   const modMatches = !q || mod.name.toLowerCase().includes(q);

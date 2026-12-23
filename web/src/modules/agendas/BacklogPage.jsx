@@ -36,8 +36,8 @@ export { default as CreateTodoModal } from './backlog/CreateTodoModal.jsx';
 
 const BACKLOG_TABS = ['list', 'add'];
 
-export default function BacklogPage({ onNavigate, onBacklogCount, embedded = false, onAgendasChanged }) {
-  const { items, agendas, bodies, sections, loaded, loadErr, setLoadErr, loadAll, loadFirst } = useBacklogData(onBacklogCount);
+export default function BacklogPage({ onNavigate, onBadge, embedded = false, onAgendasChanged }) {
+  const { items, agendas, bodies, sections, loaded, loadErr, setLoadErr, loadAll, loadFirst } = useBacklogData(onBadge);
 
   // The same list is reached from the Agendas tabs and from its own menu entry.
   const base = window.location.pathname.startsWith('/app/backlog') ? 'backlog' : 'agendas/queue';

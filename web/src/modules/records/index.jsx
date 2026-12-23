@@ -21,6 +21,7 @@ const RecordsPage = lazy(() => import('./RecordsPage.jsx'));
 
 const recordsModule = {
   id: 'records',
+  featurePages: [[/^records-repo\/foia$/, 'foia_requests']],
   prefNavItems: [],
   routes: [
     {

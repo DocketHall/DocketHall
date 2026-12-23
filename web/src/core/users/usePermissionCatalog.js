@@ -16,12 +16,6 @@
  */
 
 import { useMemo } from 'react';
-import { MODULE_LABELS } from './constants.js';
-
-function moduleTitle(modId) {
-  if (MODULE_LABELS[modId]) return MODULE_LABELS[modId];
-  return (modId || 'Other').replace(/[_-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-}
 
 /** The permissions catalog, grouped by module and indexed by key. */
 export function usePermissionCatalog(permissionsCatalog) {
@@ -35,7 +29,7 @@ export function usePermissionCatalog(permissionsCatalog) {
       groups.get(modId).push(p);
     }
     return {
-      groupedPerms: Array.from(groups.entries()).map(([id, items]) => ({ id, title: moduleTitle(id), items })),
+      groupedPerms: Array.from(groups.entries()).map(([id, items]) => ({ id, title: items[0].module_name || id, items })),
       permByKey: byKey,
     };
   }, [permissionsCatalog]);

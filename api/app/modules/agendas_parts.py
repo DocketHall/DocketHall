@@ -73,6 +73,7 @@ def search(conn: Conn, like: str) -> list[dict]:
             "title": r["title"],
             "subtitle": subtitle,
             "tab": "agendas",
+            "slug": str(r["id"]),
         })
     return results
 

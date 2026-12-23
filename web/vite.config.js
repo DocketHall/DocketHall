@@ -4,7 +4,7 @@ import { resolve } from 'path';
 
 const PUBLIC_ENTRIES = new Set([
   resolve(__dirname, 'src/home.jsx'),
-  resolve(__dirname, 'src/code.jsx'),
+  resolve(__dirname, 'src/modules/codification/reader.jsx'),
 ]);
 
 const publicReachable = new Set();
@@ -93,7 +93,7 @@ export default defineConfig({
               publicReachable.has(id) ||
               id.includes('preload-helper') ||
               id.includes('/src/home.jsx') ||
-              id.includes('/src/code.jsx') ||
+              id.includes('/src/modules/codification/reader.jsx') ||
               id.includes('/src/public/') ||
               id.includes('node_modules')
           );

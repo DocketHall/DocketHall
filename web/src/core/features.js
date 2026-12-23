@@ -4,6 +4,7 @@
  */
 
 import { createContext, useContext } from 'react';
+import { withModulesOff } from './siteParts.js';
 
 /** Module sub-feature switches, as { moduleId: { featureKey: boolean } }. */
 export const FeaturesContext = createContext({});
@@ -13,19 +14,10 @@ export function isFeatureOn(features, moduleId, key) {
   return features?.[moduleId]?.[key] !== false;
 }
 
-export const RESERVATIONS_OFF = { reservations: false, programs: false };
-
-/**
- * The switches in the `modules` list of GET /api/modules. The calendar page is shared with
- * Reservations, so a module of the pair that is missing from the list is turned off here.
- */
+/** The switches in the `modules` list of GET /api/modules. */
 export function featuresFromModules(modules) {
   const features = Object.fromEntries((modules || []).map((m) => [m.id, m.enabled_features || {}]));
-  if (modules?.length) {
-    if (!features.reservations) features.reservations = RESERVATIONS_OFF;
-    if (!features.calendar) features.calendar = { events: false };
-  }
-  return features;
+  return modules?.length ? withModulesOff(features, Object.keys(features)) : features;
 }
 
 export function useFeature(moduleId, key) {

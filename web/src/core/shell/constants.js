@@ -15,42 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export const ADVANCED_SECTIONS = new Set([
-  'preferences-agenda',
-  'field-inspector',
-  'properties',
-  'permits-reports',
-  'preferences-permits',
-  'complaints-manage/assets',
-  'preferences-complaints',
-  'preferences-calendar',
-  'license-fees',
-  'compliance-programs',
-  'renewals',
-  'utilities-manage/delinquency',
-  'utilities-manage/rates',
-  'citations-manage/tools',
-  'citations-manage/reconciliation',
-  'directory-manage/boards',
-  'integrations',
-  'pdf-accessibility',
-  'sla-rules',
-  'audit',
-]);
-
-// Pages that exist only for one module switch. Pages with tabs drop the tab themselves.
-/** @type {Array<[RegExp, string, string]>} [path, module, feature] */
-export const FEATURE_PAGES = [
-  [/^council$/, 'agendas', 'council_submissions'],
-  [/^permits-reports$/, 'permits', 'reports'],
-  [/^properties$/, 'permits', 'property_360'],
-  [/^contractors(\/|$)/, 'licensing', 'contractors'],
-  [/^my-account\/contractor$/, 'licensing', 'contractors'],
-  [/^compliance-programs(\/|$)/, 'licensing', 'compliance_programs'],
-  [/^records-repo\/foia$/, 'records', 'foia_requests'],
-  [/^complaints-manage\/work_orders$/, 'complaints', 'work_orders'],
-  [/^blog-(manage|admin)(\/|$)/, 'communications', 'blog'],
-];
+// Shown only in the full menu. Modules list theirs as `advancedSections`.
+export const ADVANCED_SECTIONS = new Set(['license-fees', 'integrations', 'pdf-accessibility', 'sla-rules', 'audit']);
 
 // Matches validate_password_strength() in the API, which asks more of staff accounts.
 export const PRIVILEGED_ROLES = new Set(['admin', 'admin_staff', 'non_admin_staff', 'council_member']);

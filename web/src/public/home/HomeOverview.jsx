@@ -20,13 +20,13 @@ import { LatestBlogPreviewCard, NotifyMeCard, TransparencySnapshotBar } from '..
 import DemoGuide from './DemoGuide.jsx';
 import ServiceDirectory from './ServiceDirectory.jsx';
 import StoreHero from './StoreHero.jsx';
+import { isTabOn } from './tabs.js';
 
 function HomeBlog({ branding, enabledModules, publicFeatures, selectTab }) {
   return (
     <LatestBlogPreviewCard
       enabled={
-        enabledModules.includes('communications') &&
-        publicFeatures?.communications?.blog !== false &&
+        isTabOn('blog', enabledModules, publicFeatures) &&
         branding.home_blog_enabled !== false
       }
       limit={branding.home_blog_count || 3}

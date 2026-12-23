@@ -4,7 +4,7 @@
  */
 
 import React, { useState } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HeaderSearchOverlay, PublicFooter, searchResultHref } from '../PublicChrome.jsx';
 import { contrastRatio, footerColor } from '../theme.js';
@@ -17,7 +17,7 @@ afterEach(() => {
 
 describe('searchResultHref', () => {
   it('search results always lead somewhere', () => {
-    expect(searchResultHref({ tab: 'agendas', id: 7 })).toBe('/agendas/7');
+    expect(searchResultHref({ tab: 'agendas', slug: '7' })).toBe('/agendas/7');
     expect(searchResultHref({ tab: 'blog', slug: 'a b' })).toBe('/blog/a%20b');
     expect(searchResultHref({ tab: 'pages', href: 'https://example.gov/' })).toBe('https://example.gov/');
     expect(searchResultHref({ tab: 'pages', href: 'javascript:alert(1)' })).toBe('/pages');
@@ -54,6 +54,13 @@ describe('PublicFooter', () => {
   it('links the document archive in the footer', () => {
     render(<PublicFooter branding={{}} />);
     expect(screen.getByRole('link', { name: 'Document Archive' })).toHaveAttribute('href', '/api/pdf/public/archive?format=html');
+  });
+
+  it('puts the links of the modules under the headings, without those that are off', () => {
+    const under = (heading) => within(screen.getByRole('heading', { name: heading }).parentElement).getAllByRole('link').map((a) => a.textContent);
+    render(<PublicFooter branding={{}} isTabAllowed={(tab) => tab !== 'permits'} features={{ records: { foia_requests: false } }} />);
+    expect(under('City Government')).toEqual(['Agendas & Minutes', 'City Code', 'Public Records', 'Document Archive']);
+    expect(under('City Services')).toEqual(['Reservations & Rentals', 'Forms & Polls', 'Report an Issue']);
   });
 
   it('lists 911 and the city numbers, dialling only plain phone numbers', () => {

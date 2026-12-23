@@ -16,7 +16,6 @@
  */
 
 import React, { useEffect, useMemo } from 'react';
-import { useFeature } from './features.js';
 import { tabPanelAttrs } from './a11y.js';
 import UnappliedPaymentsCard from './UnappliedPaymentsCard.jsx';
 import { useUrlTab } from './useUrlTab.js';
@@ -38,11 +37,9 @@ import { useRecordPayment } from './billing/useRecordPayment.js';
 
 const BILLING_TABS = ['ledger', 'create', 'tools', 'reconciliation'];
 
-export default function BillingManagePage({ fixedBillType = 'utility', pageTitle = '', pageSubtitle = '', initialTab = '', hideTabs = false, sectionKey = 'license-fees' }) {
+export default function BillingManagePage({ fixedBillType = 'utility', pageTitle = '', pageSubtitle = '', initialTab = '', hideTabs = false, sectionKey = 'license-fees', lateFeesOn = true }) {
   const ledger = LEDGERS[fixedBillType] || LEDGERS.utility;
   const allTypes = ledger.types.join(',');
-  // The utility ledger's tools are late fees and nothing else.
-  const lateFeesOn = useFeature('utilities', 'late_fees') || fixedBillType !== 'utility';
   const tabs = useMemo(() => BILLING_TABS.filter((t) => t !== 'tools' || lateFeesOn), [lateFeesOn]);
   const [tab, setTab] = useUrlTab(sectionKey, tabs, 'ledger', initialTab);
   usePageTitle(hideTabs ? '' : { ledger: 'Bills & Ledger', create: 'Create Bill', tools: 'Import & Late Fees', reconciliation: 'Reconciliation' }[tab]);

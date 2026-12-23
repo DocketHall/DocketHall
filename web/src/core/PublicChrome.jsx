@@ -22,6 +22,7 @@ import AccountMenu from './AccountMenu.jsx';
 import CivicAppLauncher from './CivicAppLauncher.jsx';
 import { safeHttpUrl } from './safeUrl.js';
 import { publicRequest } from './publicRequest.js';
+import { FOOTER_LINKS } from './siteParts.js';
 
 const ALERT_THEMES = {
   danger: { bg: 'var(--cd-red-50)', border: 'var(--cd-red-500)', color: 'var(--cd-red-800)' },
@@ -123,6 +124,8 @@ function parseImportantNumbers(text) {
     .filter((item) => item.label || item.number);
 }
 
+const FOOTER_HEADINGS = ['City Hall', 'City Government', 'City Services', 'Payments', 'News & Community'];
+
 /**
  * @param {{
  *   branding?: any,
@@ -137,53 +140,40 @@ export function PublicFooter({ branding, onSelectTab, isTabAllowed, features = {
   const websiteUrl = safeHttpUrl(branding?.city_website_url);
   const websiteLabel = (branding?.city_website_label || '').trim() || 'Visit Main City Website';
   const showTab = (tab) => !isTabAllowed || isTabAllowed(tab);
-  const navLink = (label, tab, href = `/${tab}`) => showTab(tab) && {
+  /** @typedef {{ order: number, label: string, href: string, external?: boolean, onClick?: import('react').MouseEventHandler }} FooterLink */
+  /** @returns {FooterLink[]} */
+  const navLink = (order, label, tab, href = '') => (showTab(tab) ? [{
+    order,
     label,
-    href,
-    onClick: onSelectTab ? (e) => { e.preventDefault(); onSelectTab(tab); } : undefined,
+    href: href || `/${tab}`,
+    // An address of its own is not one of the home page's tabs.
+    onClick: onSelectTab && !href ? (e) => { e.preventDefault(); onSelectTab(tab); } : undefined,
+  }] : []);
+  /** @type {Record<string, FooterLink[]>} */
+  const shared = {
+    'City Hall': [
+      ...navLink(30, 'Performance Dashboard', 'transparency'),
+      ...navLink(40, 'Help', 'help'),
+      ...(websiteUrl ? [{ order: 50, label: websiteLabel, href: websiteUrl, external: true }] : []),
+    ],
+    'City Government': [{ order: 40, label: 'Document Archive', href: '/api/pdf/public/archive?format=html' }],
   };
-  /** @typedef {{ label: string, href: string, external?: boolean, onClick?: import('react').MouseEventHandler }} FooterLink */
-  /** @type {Array<[string, (FooterLink | false | '')[]]>} */
-  const columns = [
-    ['City Hall', [
-      navLink('Directory & Contacts', 'directory'),
-      navLink('City Info & Quick Links', 'pages'),
-      navLink('Performance Dashboard', 'transparency'),
-      navLink('Help', 'help'),
-      websiteUrl && { label: websiteLabel, href: websiteUrl, external: true },
-    ]],
-    ['City Government', [
-      navLink('Agendas & Minutes', 'agendas'),
-      { label: 'City Code', href: '/code' },
-      navLink(features.records?.foia_requests === false ? 'Public Records' : 'Public Records & FOIA', 'records'),
-      { label: 'Document Archive', href: '/api/pdf/public/archive?format=html' },
-    ]],
-    ['City Services', [
-      navLink('Permits & Fees', 'permits'),
-      showTab('permits') && { label: 'Track Permit Status', href: '/permits#permit-status' },
-      navLink('Reservations & Rentals', 'reserve'),
-      navLink('Forms & Polls', 'forms'),
-      navLink('Report an Issue', 'complaints'),
-    ]],
-    ['Payments', [
-      navLink('Pay Utility Bill', 'pay'),
-      navLink(features.citations?.online_contest === false ? 'Pay Citation' : 'Pay / Contest Citation', 'pay'),
-    ]],
-    ['News & Community', [
-      navLink('News & Blog', 'blog'),
-      navLink(features.communications?.bids === false ? 'Notices' : 'Notices & Bids', 'notices'),
-      navLink('Photo Gallery', 'gallery'),
-      navLink('City Calendar', 'calendar'),
-    ]],
-  ];
+  /** @type {Array<[string, FooterLink[]]>} */
+  const columns = FOOTER_HEADINGS.map((heading) => [heading, [
+    ...(shared[heading] || []),
+    ...FOOTER_LINKS.filter((link) => link.column === heading).flatMap(({ order, label, tab, href, always }) => {
+      const text = typeof label === 'function' ? label(features) : label;
+      return always ? [{ order, label: text, href }] : navLink(order, text, tab, href);
+    }),
+  ].sort((a, b) => a.order - b.order)]);
   return (
     <footer className="doormat-footer">
       <div className="doormat-grid" role="navigation" aria-label="Footer sitemap">
-        {columns.map(([heading, links]) => links.some(Boolean) && (
+        {columns.map(([heading, links]) => links.length > 0 && (
           <div key={heading} className="doormat-col">
             <h2>{heading}</h2>
             <ul>
-              {/** @type {FooterLink[]} */ (links.filter(Boolean)).map((link) => (
+              {links.map((link) => (
                 <li key={link.label}>
                   {link.external ? (
                     <a href={link.href} target="_blank" rel="noreferrer">
@@ -360,7 +350,7 @@ export function PublicHeader({
 export function searchResultHref(item) {
   const direct = safeHttpUrl(item?.href);
   if (direct) return direct;
-  const slug = item?.slug || (item?.tab === 'agendas' && item?.id ? String(item.id) : '');
+  const slug = item?.slug || '';
   return item?.tab ? `/${encodeURIComponent(item.tab)}${slug ? `/${encodeURIComponent(slug)}` : ''}` : '/';
 }
 

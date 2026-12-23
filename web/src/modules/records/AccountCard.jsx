@@ -16,11 +16,11 @@
  */
 
 import React from 'react';
-import DataTable from '../DataTable.jsx';
-import { formatDateOnly } from '../api.js';
-import { statusBadge } from './statusBadge.jsx';
+import DataTable from '../../core/DataTable.jsx';
+import { formatDateOnly } from '../../core/api.js';
+import { statusBadge } from '../../core/myAccount/statusBadge.jsx';
 
-export default function RecordsRequestsCard({ user, recordsRequests }) {
+export default function AccountCard({ user, items: recordsRequests }) {
   return (
     <div className="card">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.5rem' }}>

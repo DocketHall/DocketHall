@@ -22,8 +22,8 @@ import { saveKnownContact } from '../../core/contactPrefill.js';
 import { safeAppRedirectPath } from '../../core/safeUrl.js';
 import { onLocationChange, replaceUrl } from '../../core/router.js';
 import { publicData, publicRequest } from '../../core/publicRequest.js';
-import { RESERVATIONS_OFF } from '../../core/features.js';
-import { cardOf, isPublicTabAllowed, parsePublicLocation, publicPath } from './tabs.js';
+import { withModulesOff } from '../../core/siteParts.js';
+import { cardOf, findTab, isPublicTabAllowed, parsePublicLocation, publicPath } from './tabs.js';
 
 function loadMe(params, setMe) {
   publicData('/api/me', null, { credentials: 'same-origin' })
@@ -54,11 +54,8 @@ function takeVerifyToken(params, setVerifyToken) {
 
 function openStartingPage(list, feats, { setActiveTab, setActiveItemSlug, setNotFound }) {
   let parsed = parsePublicLocation(location.pathname, location.hash);
-  // Program confirmation emails sent before programs had their own pages point at the calendar.
-  const search = new URLSearchParams(location.search);
-  if (parsed.tab === 'calendar' && search.has('confirm_registration') && Number(search.get('program')) > 0) {
-    parsed = { tab: 'reserve', slug: `program-${Number(search.get('program'))}`, fromHash: true };
-  }
+  const moved = findTab(parsed.tab)?.movedTo?.(new URLSearchParams(location.search));
+  if (moved) parsed = { ...moved, fromHash: true };
   if (isPublicTabAllowed(parsed.tab, list, feats)) {
     setActiveTab(parsed.tab);
     setActiveItemSlug(parsed.slug || '');
@@ -103,9 +100,7 @@ export default function useHomeData(params, setVerifyToken) {
   const [modulePages, setModulePages] = useState([]);
   // A module that is turned off reports no switches, so say its switches are off.
   const switches = useMemo(() => (
-    Array.isArray(enabledModules) && !enabledModules.includes('reservations')
-      ? { ...publicFeatures, reservations: RESERVATIONS_OFF }
-      : publicFeatures
+    Array.isArray(enabledModules) ? withModulesOff(publicFeatures, enabledModules) : publicFeatures
   ), [enabledModules, publicFeatures]);
   // undefined until /api/me answers, then the signed-in user or null.
   const [me, setMe] = useState(undefined);
