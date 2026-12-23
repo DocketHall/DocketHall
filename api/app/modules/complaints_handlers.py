@@ -20,6 +20,7 @@ import re
 
 from ..auth.roles import has_permission
 from ..complaints.helpers import ComplaintCreateIn, ComplaintPatchIn, create_complaint_row
+from ..complaints.listings import case_open_to, cases_open_to
 from ..complaints.public import (
     WorkOrderIn,
     WorkOrderPatch,
@@ -27,6 +28,7 @@ from ..complaints.public import (
     edit_work_order,
 )
 from ..complaints.routes import edit_complaint
+from ..complaints.work_orders import find_orders
 from ..tool_call import ToolCall, ToolResult
 from ..tool_helpers import id_by_number, sent_args, text_arg
 from ..untrusted_text import wrap_untrusted
@@ -43,18 +45,7 @@ def list_complaints_tool(call: ToolCall) -> ToolResult:
     conn, args, user = call.conn, call.args, call.user
     q = str(args.get("query") or "").strip()
     st_f = str(args.get("status") or "").strip().lower()
-    like = f"%{q}%"
-    is_mgr = has_permission(user, "complaints.manage")
-    owner_clause = "" if is_mgr else "AND complainant_user_id = %s "
-    c_params: list = [q, like, like, like, like, st_f, st_f]
-    if not is_mgr:
-        c_params.append(user["id"])
-    rows = conn.execute(
-        "SELECT complaint_number, subject_property_address, ordinance_section, conduct_description, status, enforcement_stage, date_observed "
-        "FROM complaints WHERE (%s = '' OR complaint_number ILIKE %s OR subject_property_address ILIKE %s OR ordinance_section ILIKE %s OR conduct_description ILIKE %s) "
-        f"AND (%s = '' OR LOWER(status) = %s) {owner_clause}ORDER BY id DESC LIMIT 12",
-        tuple(c_params),
-    ).fetchall()
+    rows = cases_open_to(conn, user, q, st_f, limit=12)
     return (
         {
             "ok": True,
@@ -82,53 +73,33 @@ def get_complaint_details_tool(call: ToolCall) -> ToolResult:
     m_cmp = re.match(r"^(CMP-\d{4}-)(\d+)$", cnum, re.IGNORECASE)
     if m_cmp:
         candidates.append(f"{m_cmp.group(1)}{int(m_cmp.group(2)):04d}")
-    row = None
-    is_mgr = has_permission(user, "complaints.manage")
-    owner_clause = "" if is_mgr else " AND complainant_user_id = %s"
-    for cand in candidates:
-        c_q_params = (cand,) if is_mgr else (cand, user["id"])
-        row = conn.execute(
-            "SELECT id, complaint_number, intake_channel, is_anonymous, complainant_name, "
-            "subject_property_address, subject_person_name, ordinance_section, conduct_description, "
-            "date_observed, status, assigned_to, investigation_report, enforcement_stage, "
-            "nov_required_action, nov_compliance_deadline, final_resolution "
-            f"FROM complaints WHERE UPPER(complaint_number) = UPPER(%s){owner_clause}",
-            c_q_params,
-        ).fetchone()
-        if row:
-            break
-    if not row:
+    case = next((found for number in candidates if (found := case_open_to(conn, user, number))), None)
+    if not case:
         return {"ok": False, "error": f"Complaint '{cnum}' not found"}, None
-    can_private = has_permission(user, "complaints.view_private")
-    docs = conn.execute(
-        "SELECT filename, doc_category, title, content_type, size_bytes, is_confidential "
-        "FROM complaint_documents WHERE complaint_id = %s ORDER BY id ASC",
-        (row["id"],),
-    ).fetchall()
+    may_name = case["can_view_private"] and not case["is_anonymous"]
     return (
         {
             "ok": True,
             "complaint": {
-                "complaint_number": row["complaint_number"],
-                "intake_channel": row["intake_channel"],
-                "is_anonymous": row["is_anonymous"],
-                "complainant_name": (wrap_untrusted(row["complainant_name"]) if can_private and not row["is_anonymous"] else "[Redacted]"),
-                "subject_property_address": wrap_untrusted(row["subject_property_address"]),
-                "subject_person_name": wrap_untrusted(row["subject_person_name"]),
-                "ordinance_section": wrap_untrusted(row["ordinance_section"]),
-                "conduct_description": wrap_untrusted(row["conduct_description"]),
-                "date_observed": wrap_untrusted(row["date_observed"]),
-                "status": row["status"],
-                "assigned_to": row["assigned_to"] if is_mgr else "",
-                "investigation_report": row["investigation_report"],
-                "enforcement_stage": row["enforcement_stage"],
-                "nov_required_action": row["nov_required_action"],
-                "nov_compliance_deadline": row["nov_compliance_deadline"],
-                "final_resolution": row["final_resolution"],
+                "complaint_number": case["complaint_number"],
+                "intake_channel": case["intake_channel"],
+                "is_anonymous": case["is_anonymous"],
+                "complainant_name": wrap_untrusted(case["complainant_name"]) if may_name else "[Redacted]",
+                "subject_property_address": wrap_untrusted(case["subject_property_address"]),
+                "subject_person_name": wrap_untrusted(case["subject_person_name"]),
+                "ordinance_section": wrap_untrusted(case["ordinance_section"]),
+                "conduct_description": wrap_untrusted(case["conduct_description"]),
+                "date_observed": wrap_untrusted(case["date_observed"]),
+                "status": case["status"],
+                "assigned_to": case["assigned_to"],
+                "investigation_report": case["investigation_report"],
+                "enforcement_stage": case["enforcement_stage"],
+                "nov_required_action": case["nov_required_action"],
+                "nov_compliance_deadline": case["nov_compliance_deadline"],
+                "final_resolution": case["final_resolution"],
                 "documents": [
                     {"filename": wrap_untrusted(d["filename"]), "category": d["doc_category"], "title": wrap_untrusted(d["title"]), "content_type": d["content_type"], "size_bytes": d["size_bytes"]}
-                    for d in docs
-                    if can_private or not d["is_confidential"]
+                    for d in case["documents"]
                 ],
             },
         },
@@ -140,14 +111,7 @@ def list_work_orders_tool(call: ToolCall) -> ToolResult:
     conn, args = call.conn, call.args
     q = str(args.get("query") or "").strip()
     st_f = str(args.get("status") or "").strip().lower()
-    like = f"%{q}%"
-    rows = conn.execute(
-        "SELECT work_order_number, category, location, description, priority, status, assigned_crew "
-        "FROM public_works_orders "
-        "WHERE (%s = '' OR work_order_number ILIKE %s OR location ILIKE %s OR description ILIKE %s OR category ILIKE %s) "
-        "AND (%s = '' OR LOWER(status) = %s) ORDER BY id DESC LIMIT 15",
-        (q, like, like, like, like, st_f, st_f),
-    ).fetchall()
+    rows = find_orders(conn, st_f, 15, text=q)
     return (
         {
             "ok": True,

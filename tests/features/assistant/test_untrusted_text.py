@@ -188,11 +188,14 @@ class UntrustedTextTests(unittest.TestCase):
 
         # get_complaint_details
         conn_cmp_det = _FakeConn([
-            [row(id=7, complaint_number="CMP-2026-0007", intake_channel="written", is_anonymous=False, complainant_name="Carol Reporter", subject_property_address="789 Pine", subject_person_name="Dan Subject", ordinance_section="Sec 12", conduct_description="tall grass", date_observed="2026-01-15", status="open", assigned_to="staff1", investigation_report="report", enforcement_stage="intake", nov_required_action="mow lawn", nov_compliance_deadline="2026-02-01", final_resolution="")],
+            [row(id=7, complaint_number="CMP-2026-0007", intake_channel="written", is_anonymous=False, complainant_name="Carol Reporter", subject_property_address="789 Pine", subject_person_name="Dan Subject", ordinance_section="Sec 12", conduct_description="tall grass", date_observed="2026-01-15", status="open", assigned_to="staff1", investigation_report="report", enforcement_stage="intake", nov_required_action="mow lawn", nov_compliance_deadline="2026-02-01", final_resolution="",
+                 is_real_property_complaint=True, complainant_user_id=1, complainant_username="", complainant_email="", complainant_phone="", complainant_address="",
+                 assisting_agency="", internal_notes="", nov_issued_at=None, nov_issuing_official="", nov_violation_datetime="", hearing_requested_at=None,
+                 council_meeting_date="", resolved_at=None, created_at=None, updated_at=None, code_section_id=None, reinspection_date="",
+                 citation_amount_cents=None, citation_issued_at=None)],
             [],
         ])
-        with patch("app.modules.complaints_handlers.has_permission", return_value=True):
-            res_cmp_det, _ = run_table_tool(conn_cmp_det, "get_complaint_details", {"complaint_number": "CMP-2026-0007"}, user, "staff1")
+        res_cmp_det, _ = run_table_tool(conn_cmp_det, "get_complaint_details", {"complaint_number": "CMP-2026-0007"}, user, "staff1")
         cd = res_cmp_det["complaint"]
         self.assertTrue(cd["complainant_name"].startswith("<untrusted_document_content>"))
         self.assertTrue(cd["subject_property_address"].startswith("<untrusted_document_content>"))
@@ -200,7 +203,9 @@ class UntrustedTextTests(unittest.TestCase):
         self.assertTrue(cd["ordinance_section"].startswith("<untrusted_document_content>"))
 
         # list_work_orders
-        conn_wo = _FakeConn([[row(work_order_number="WO-2026-0001", category="Pothole", location="1st & Elm", description="deep hole", priority="high", status="open", assigned_crew="crew-a")]])
+        conn_wo = _FakeConn([[row(work_order_number="WO-2026-0001", category="Pothole", location="1st & Elm", description="deep hole", priority="high", status="open", assigned_crew="crew-a",
+                                source_complaint_id=None, asset_id="", estimated_cost="", reporter_name="", reporter_email="", completion_notes="",
+                                completed_at=None, created_at=None, updated_at=None, latitude=None, longitude=None, asset_record_id=None, id=1)]])
         res_wo, _ = run_table_tool(conn_wo, "list_work_orders", {}, user, "staff1")
         wo0 = res_wo["work_orders"][0]
         self.assertTrue(wo0["category"].startswith("<untrusted_document_content>"))
