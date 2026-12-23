@@ -16,8 +16,10 @@
 
 """What the made-up module adds to pages that belong to the whole app."""
 
+from datetime import UTC, datetime, timedelta
+
 from app.auth.roles import has_permission
-from app.module_parts import AccountItem
+from app.module_parts import AccountItem, OpenCase
 
 PLOT = "Rose Lane"
 counted = []
@@ -34,6 +36,10 @@ def search(_conn, like):
 
 def public_figures(_conn):
     return [{"label": "Garden Plots Kept", "value": 1, "tab": "garden_plots"}]
+
+
+def plots_to_weed(_conn, last_day):
+    return [OpenCase(1, "PLOT-1", PLOT, "Weeds", "open", last_day(datetime.now(UTC) - timedelta(days=30)))]
 
 
 def account_items(_conn, user):

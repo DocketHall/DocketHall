@@ -16,7 +16,7 @@
 """Dates and times typed into a form, and calendar arithmetic.
 
 The parsers return None for an empty value and refuse anything else they cannot read with a 400 that
-carries `error`, in which "{value}" stands for what was typed.
+carries `error`, in which "{value}" stands for what was typed. `saved_date` is for text stored unchecked.
 """
 
 from __future__ import annotations
@@ -35,6 +35,14 @@ def parse_optional_date(raw: str | None, error: str = "Invalid date format '{val
         return date.fromisoformat(value)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=error.format(value=value)) from exc
+
+
+def saved_date(raw: str | None) -> date | None:
+    """The date at the start of stored text, or None if there is none."""
+    try:
+        return date.fromisoformat((raw or "").strip()[:10])
+    except ValueError:
+        return None
 
 
 def parse_optional_timestamp(raw: str | None, error: str = "Invalid datetime format '{value}'") -> datetime | None:

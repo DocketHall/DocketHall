@@ -19,7 +19,7 @@ from ...record_queries import delete_old_requests
 from ...records.documents import is_file_public
 from ...registry import CivicModule, StoredPdfKind
 from .. import records_tools
-from . import document_routes, pages, performance, request_routes, schema
+from . import deadlines, document_routes, pages, performance, request_routes, schema
 
 BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
@@ -87,6 +87,7 @@ MODULE = CivicModule(
     search=pages.search,
     public_figures=pages.public_figures,
     performance=performance.PERFORMANCE,
+    deadlines=[deadlines.DEADLINE],
     alert_topics=[AlertTopic("records", "Public Contracts & Records", "Get notified when new public contracts, resolutions, or records are published.", "records.manage")],
     account_lists={"records_requests": pages.account_requests},
     account_counts=pages.account_counts,

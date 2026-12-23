@@ -28,7 +28,7 @@ APP = REPO / "api" / "app"
 WEB = REPO / "web" / "src"
 
 # Finding the modules is this package's job, and features are what the modules are made of.
-NOT_SHARED = {"modules", *LAYERS["features"].split()}
+NOT_SHARED = {"modules", *LAYERS["features"].split()} - {"sla"}
 
 # The same word with another meaning: tables whose allowed values migrations set, tables named in the audit log,
 # the default storage bucket, and a job title.

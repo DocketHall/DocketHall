@@ -210,6 +210,7 @@ MODULE = CivicModule(
     search=parts.search,
     public_figures=parts.public_figures,
     performance=parts.PERFORMANCE,
+    deadlines=[parts.DEADLINE],
     account_lists={"permits": parts.account_permits, "inspections": parts.account_inspections},
     account_counts=parts.account_counts,
     webhook_events={"permit.created": "Permit Application Submitted", "permit.status_changed": "Permit Status Updated / Issued"},

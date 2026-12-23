@@ -17,7 +17,7 @@
 
 If adding something here needs a change to a shared file under api/app, the module is not pluggable.
 """
-from app.module_parts import AlertTopic, AssistantTool, PublicPage
+from app.module_parts import AlertTopic, AssistantTool, DeadlineRule, PublicPage
 from app.migrations import Migration
 from app.registry import CivicModule
 
@@ -43,6 +43,7 @@ MODULE = CivicModule(
     public_page=PublicPage("Garden Plots", "Look after a plot in the community garden.", "See the Gardens", category="city_info"),
     search=parts.search,
     public_figures=parts.public_figures,
+    deadlines=[DeadlineRule("plot_weeding", "Plots to Weed", 7, 2, "garden_plots.manage", "#garden-plots", parts.plots_to_weed)],
     alert_topics=[AlertTopic("garden_plots", "Garden News", "Hear about new plots.", "garden_plots.manage")],
     webhook_events={"garden_plot.requested": "Garden Plot Requested"},
     account_items=parts.account_items,

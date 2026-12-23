@@ -39,6 +39,7 @@ from .module_parts import (
     AccountPage,
     AlertTopic,
     AssistantTool,
+    DeadlineRule,
     LinkPreview,
     PerformanceReport,
     PublicPage,
@@ -139,6 +140,8 @@ class CivicModule:
     public_figures: Callable[[Conn], list[dict]] | None = None
     # A table on the public performance page. Its fields must also be in ``PerformanceOut`` (search_models.py).
     performance: PerformanceReport | None = None
+    # Work that should be finished in some number of days, for the deadline alerts and their daily email.
+    deadlines: list[DeadlineRule] = field(default_factory=list)
     # Topics people can sign up to hear about by email.
     alert_topics: list[AlertTopic] = field(default_factory=list)
     # My Account: the signed-in person's own things. Match by email only if ``user["email_verified"]``.
