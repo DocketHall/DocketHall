@@ -265,6 +265,23 @@ CREATE TABLE IF NOT EXISTS agenda_packet_queue (
 """,
     ),
     Migration(version="0012", name="citation_fines_in_cents", up=_fines_to_cents, check=_unreadable_fines),
+    Migration(
+        version="0013",
+        name="permit_ai_reviews",
+        # Older cities have it already: the assistant made it.
+        up="""
+CREATE TABLE IF NOT EXISTS permit_ai_reviews (
+    id          BIGSERIAL PRIMARY KEY,
+    permit_id   BIGINT NOT NULL REFERENCES permits(id) ON DELETE CASCADE,
+    check_type  TEXT NOT NULL,
+    model       TEXT NOT NULL DEFAULT '',
+    report      TEXT NOT NULL,
+    created_by  TEXT NOT NULL DEFAULT '',
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS permit_ai_reviews_permit_idx ON permit_ai_reviews (permit_id, id DESC);
+""",
+    ),
 )
 
 

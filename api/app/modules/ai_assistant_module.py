@@ -20,12 +20,6 @@ from . import ai_assistant_tools
 
 AI_ASSISTANT_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
-        "permit_ai_reviews",
-        ["id", "permit_id", "check_type", "model", "report", "created_by", "created_at"],
-        set(),
-        True,
-    ),
-    (
         "ai_daily_usage",
         ["usage_date", "prompt_tokens", "output_tokens", "request_count", "estimated_cost_usd", "updated_at"],
         set(),
