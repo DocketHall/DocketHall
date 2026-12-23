@@ -245,7 +245,7 @@ class Release2Tests(unittest.TestCase):
 class Release3Tests(unittest.TestCase):
     def deploy(self, good_signature: bool = True, **env: str) -> tuple[subprocess.CompletedProcess, str]:
         deploy = read(SCRIPTS / "deploy.sh")
-        images = deploy[deploy.index("# 3. Images"):deploy.index("# 4. Deploy")]
+        images = deploy[deploy.index("# 3. Images"):deploy.index("# 4. Stop here")]
         rollout = deploy[deploy.index('echo "==> Deploying stack'):]
         with tempfile.TemporaryDirectory() as tmp:
             write_exec(Path(tmp) / "docker", f"""#!/usr/bin/env bash

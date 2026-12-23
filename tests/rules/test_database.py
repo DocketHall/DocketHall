@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 import ast
 import glob
 import os
@@ -124,6 +125,9 @@ class _FakeConn:
         if sql_str.strip().startswith("INSERT INTO schema_migrations"):
             self.applied[params[0]] = params[1]
         return _FakeResult()
+
+    def transaction(self):
+        return nullcontext()
 
 
 class DatabaseTests(unittest.TestCase):
