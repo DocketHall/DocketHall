@@ -29,6 +29,7 @@ from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_permission
 from ..blog_utils import validate_optional_email
 from ..db import pool
+from . import queries
 from .models import (
     CONTRACTOR_STATUSES,
 )
@@ -277,8 +278,7 @@ def import_historical_permits_csv(
                 pnum = raw_pnum
             else:
                 pnum = f"PRM-HIST-{year}-{uuid.uuid4().hex[:6].upper()}"
-            dup = conn.execute("SELECT id FROM permits WHERE UPPER(permit_number) = UPPER(%s)", (pnum,)).fetchone()
-            if dup:
+            if queries.permit_by_number(conn, pnum):
                 skipped += 1
                 errors.append(f"Row {idx}: duplicate permit_number '{pnum}'")
                 continue

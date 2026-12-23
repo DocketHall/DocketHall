@@ -23,6 +23,7 @@ from ..auth.roles import has_permission
 from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_permission
 from ..db import pool
+from . import queries
 from .models import (
     ParcelIn,
 )
@@ -37,30 +38,8 @@ def list_parcels(
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     is_mgr = has_permission(user, "permits.manage")
-    like = f"%{q.strip()}%"
     with pool.connection() as conn:
-        if q.strip():
-            if is_mgr:
-                rows = conn.execute(
-                    "SELECT id, parcel_id, address, building_name, suite_name, owner_name, lot, block, section, notes, zoning_district, latitude, longitude "
-                    "FROM permit_parcels "
-                    "WHERE parcel_id ILIKE %s OR address ILIKE %s OR owner_name ILIKE %s OR building_name ILIKE %s "
-                    "ORDER BY parcel_id ASC LIMIT 100",
-                    (like, like, like, like),
-                ).fetchall()
-            else:
-                rows = conn.execute(
-                    "SELECT id, parcel_id, address, building_name, suite_name, owner_name, lot, block, section, notes, zoning_district, latitude, longitude "
-                    "FROM permit_parcels "
-                    "WHERE parcel_id ILIKE %s OR address ILIKE %s OR building_name ILIKE %s "
-                    "ORDER BY parcel_id ASC LIMIT 100",
-                    (like, like, like),
-                ).fetchall()
-        else:
-            rows = conn.execute(
-                "SELECT id, parcel_id, address, building_name, suite_name, owner_name, lot, block, section, notes, zoning_district, latitude, longitude "
-                "FROM permit_parcels ORDER BY parcel_id ASC LIMIT 100"
-            ).fetchall()
+        rows = queries.parcels_in_order(conn, q.strip(), by_owner=is_mgr)
     return [
         {
             "id": r["id"], "parcel_id": r["parcel_id"], "address": r["address"], "building_name": r["building_name"],

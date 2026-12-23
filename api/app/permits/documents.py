@@ -51,6 +51,7 @@ MAX_DOCS_PER_PERMIT = env_settings.max_docs_per_permit
 logger = logging.getLogger(__name__)
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 from .workflow import as_built_approver_filter
+from . import queries
 from .loading import check_permit_access, get_permit_or_404
 from .notices import notify_permit_staff
 
@@ -511,11 +512,7 @@ def download_permit_document(
     with pool.connection() as conn:
         permit = get_permit_or_404(conn, permit_id)
         check_permit_access(permit, user)
-        row = conn.execute(
-            "SELECT filename, content_type, object_key FROM permit_documents "
-            "WHERE id = %s AND permit_id = %s",
-            (doc_id, permit_id),
-        ).fetchone()
+        row = queries.permit_document(conn, permit_id, doc_id)
         if not row:
             raise HTTPException(status_code=404, detail="Document not found")
 

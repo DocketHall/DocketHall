@@ -26,6 +26,7 @@ from ..auth.sessions import require_permission
 from ..db import pool
 from ..mail import send_direct_email
 from ..registry import is_feature_enabled
+from . import queries
 from .notices import (
     notify_permit_staff,
     resolve_applicant_email,
@@ -62,19 +63,8 @@ def list_inspection_queue(
     if not (is_feature_enabled("permits", "inspections") or is_feature_enabled("permits", "field_inspector")):
         raise HTTPException(status_code=403, detail="Permit inspections are disabled in Modules -> City Permitting.")
     res_filter = result.strip().lower()
-    insp_filter = f"%{inspector.strip()}%"
     with pool.connection() as conn:
-        rows = conn.execute(
-            "SELECT i.id, i.permit_id, p.permit_number, p.property_address, p.permit_type_name, "
-            "       i.inspection_type, i.scheduled_date, i.requested_window, i.inspector, "
-            "       i.result, i.notes, i.checklist, i.signature_data, i.signed_by, i.completed_at, i.created_at "
-            "FROM permit_inspections i "
-            "JOIN permits p ON p.id = i.permit_id "
-            "WHERE (%s = '' OR i.result = %s) "
-            "AND (%s = '%%' OR i.inspector ILIKE %s) "
-            "ORDER BY CASE WHEN i.scheduled_date = '' THEN 1 ELSE 0 END, i.scheduled_date ASC, i.id ASC LIMIT %s OFFSET %s",
-            (res_filter, res_filter, insp_filter, insp_filter, limit + 1, offset),
-        ).fetchall()
+        rows = queries.inspection_queue(conn, res_filter, inspector.strip(), limit=limit + 1, offset=offset)
         rows = cut_page(response, rows, limit, offset)
     return [
         {

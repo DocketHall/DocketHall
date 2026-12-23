@@ -30,6 +30,7 @@ from ..csv_utils import safe_csv_writer
 from ..db import pool
 from ..mail import send_direct_email
 from ..registry import require_public_card_enabled
+from . import queries
 from .loading import _PERMIT_COLS, get_permit_or_404, hydrate_permits
 from .notices import resolve_applicant_email
 from .fees import permit_payment_received
@@ -208,10 +209,7 @@ def export_permits_csv(
 @router.get("")
 def list_all_permits(response: Response, _: dict = Depends(require_permission("permits.manage")), limit: Limit = PAGE_SIZE, offset: Offset = 0):
     with pool.connection() as conn:
-        rows = conn.execute(
-            sql.SQL("SELECT {} FROM permits WHERE status <> 'draft' ORDER BY created_at DESC, id DESC LIMIT %s OFFSET %s").format(sql.SQL(_PERMIT_COLS)),
-            (limit + 1, offset),
-        ).fetchall()
+        rows = queries.received_permits(conn, limit=limit + 1, offset=offset)
         rows = cut_page(response, rows, limit, offset)
         return hydrate_permits(conn, rows)
 

@@ -207,7 +207,7 @@ def _required_documents_by_use(conn: Conn, use_ids: list[int]) -> dict[int, list
     return {r["id"]: [doc for doc, needed in zip(wanted, (r["requires_plans"], r["requires_coi"], r["requires_survey"]), strict=True) if needed] for r in rows}
 
 
-def _permit_documents(conn: Conn, ids: list[int]) -> dict[int, list[dict]]:
+def documents_by_permit(conn: Conn, ids: list[int]) -> dict[int, list[dict]]:
     """Documents, by permit."""
     doc_rows = conn.execute(
         "SELECT id, permit_id, doc_category, title, filename, content_type, "
@@ -474,7 +474,7 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
     if not rows:
         return []
     ids = [r["id"] for r in rows]
-    docs_by_permit = _permit_documents(conn, ids)
+    docs_by_permit = documents_by_permit(conn, ids)
     wf_by_permit = _permit_workflow_steps(conn, ids, include_internal)
     insp_by_permit = _permit_inspections(conn, ids)
     msgs_by_permit = _permit_messages(conn, ids, include_internal)

@@ -103,7 +103,7 @@ Code every city needs, such as sign-in, users, payments and backups, is not a mo
 Some areas of that shared code are split by job; import each name from the module that owns it:
 
 - `auth/`: `config.py` (cookies, demo mode), `roles.py`, `passwords.py`, `two_factor.py`, `platform_support.py`, `sessions.py` (who is signed in and what a request requires), and `schema.py`. The sign-in, registration and password routes are in `sign_in/`.
-- `permits/`: `loading.py` (reading), `applications.py` (applying and submitting), `edits.py` (what staff change), `fees.py`, `contractors.py`, `workflow.py`, `status_changes.py` and `notices.py`. The routes are in `routes.py` and the `*_routes.py` files.
+- `permits/`: `loading.py` (reading), `queries.py` (the lists and lookups shared by the screens and the assistant), `applications.py` (applying and submitting), `edits.py` (what staff change), `fees.py`, `contractors.py`, `workflow.py`, `status_changes.py` and `notices.py`. The routes are in `routes.py` and the `*_routes.py` files.
 - Webhooks: `webhooks.py` is the settings and queues events; `webhook_delivery.py` sends them.
 - Stripe: `stripe_api.py` holds the settings and sends requests; `payments/` starts a checkout and records what Stripe collected. What can be paid for is in each feature's `online_payments.py` (bills: `payments/bill_checkout.py`), or a module's own folder, listed in `CivicModule.payables` using the types in `payable.py`.
 - Permits that come with a purchase, such as a rental, are issued and revoked through the `PermitSales` offer (`permits/sold_permits.py`).
