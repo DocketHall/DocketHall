@@ -17,10 +17,10 @@
 
 import io
 import json
-import time
 from concurrent.futures import ThreadPoolExecutor
 
 from tests.support.payments import ok, sql, uid
+from tests.support.waiting import wait_until
 
 
 def file_complaint(client, path="/public", **fields) -> dict:
@@ -113,12 +113,8 @@ def during(change, params, *calls, meanwhile=lambda conn: None):
         with pool.connection() as conn, conn.transaction():
             conn.execute(change, params)
             jobs = [threads.submit(call) for call in calls]
-            for _ in range(300):
-                if waiting() + sum(j.done() for j in jobs) >= len(jobs):
-                    break
-                time.sleep(0.05)
-            else:
-                raise AssertionError("the requests neither finished nor waited")
+            wait_until(lambda: waiting() + sum(j.done() for j in jobs) >= len(jobs),
+                       "the requests neither finished nor waited")
             meanwhile(conn)
         return [j.result(timeout=30) for j in jobs]
 

@@ -23,13 +23,13 @@ import importlib.util
 import json
 import os
 import threading
-import time
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from unittest.mock import MagicMock, patch
 
 from tests.support.outbox import deliver
 from tests.support.paths import REPO
+from tests.support.waiting import wait_until
 
 REPO_ROOT = REPO
 
@@ -123,24 +123,19 @@ def test_outbound_webhooks_crud_signing_and_dispatch(admin_client, applicant_cli
         assert wo.status_code == 201, wo.text
         deliver()
 
-        deadline = time.time() + 3.0
-        while len(received) < 2 and time.time() < deadline:
-            time.sleep(0.05)
+        wait_until(lambda: len(received) >= 2, timeout=3, required=False)
         assert len(received) == 2
         assert received[1]["event"] == "work_order.created"
         assert received[1]["json"]["data"]["work_order_number"] == wo.json()["work_order_number"]
 
         # Verify delivery log is recorded (background dispatcher writes to DB right after HTTP 200)
-        deliveries = []
-        log_deadline = time.time() + 3.0
-        while time.time() < log_deadline:
+        def delivery_log():
             listing = admin_client.get("/api/integrations/webhooks")
             assert listing.status_code == 200
             deliveries = listing.json()["recent_deliveries"]
-            if len(deliveries) >= 2:
-                break
-            time.sleep(0.05)
-        assert len(deliveries) >= 2
+            return deliveries if len(deliveries) >= 2 else []
+
+        wait_until(delivery_log, "the deliveries were not logged", timeout=3)
 
         # Delete webhook
         del_res = admin_client.delete(f"/api/integrations/webhooks/{hook['id']}")

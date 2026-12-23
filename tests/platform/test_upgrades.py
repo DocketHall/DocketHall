@@ -81,7 +81,7 @@ class UpgradesTests(unittest.TestCase):
                 self.assertEqual(status_data, {"state": "idle"})
                 self.assertEqual(log_tail, "")
 
-    def test_c6_c7_release_key_upgrade_and_multicity_env_isolation(self) -> None:
+    def test_upgrades_use_verified_releases_and_keep_the_callers_settings(self) -> None:
         key_file = ROOT / "scripts" / "release-signing-key.asc"
         self.assertTrue(key_file.is_file())
         self.assertIn("-----BEGIN PGP PUBLIC KEY BLOCK-----", key_file.read_text(encoding="utf-8"))

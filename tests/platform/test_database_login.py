@@ -17,9 +17,10 @@
 """The app's limited database login belongs to the whole server, so sites with their own database can prepare it together."""
 
 import threading
-import time
 
 import psycopg
+
+from tests.support.waiting import wait_until
 
 
 def test_the_login_is_prepared_even_if_another_site_does_it_at_the_same_time(api_client):
@@ -37,11 +38,10 @@ def test_the_login_is_prepared_even_if_another_site_does_it_at_the_same_time(api
         other_site.execute("ALTER ROLE dockethall_app CONNECTION LIMIT -1")
         start = threading.Thread(target=prepare)
         start.start()
-        deadline = time.monotonic() + 15
-        while not watcher.execute("SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE 'ALTER ROLE%%' "
-                                  "AND datname = current_database()").fetchone():
-            assert start.is_alive() and time.monotonic() < deadline, "it never waited for the other site"
-            time.sleep(0.02)
+        waits = ("SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE 'ALTER ROLE%%' "
+                 "AND datname = current_database()")
+        wait_until(lambda: watcher.execute(waits).fetchone() or not start.is_alive(), "it never waited for the other site")
+        assert start.is_alive(), "it never waited for the other site"
         other_site.commit()
         start.join(timeout=30)
     assert failed == []

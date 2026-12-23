@@ -168,7 +168,7 @@ def test_blog_comments_never_show_an_email_address():
     assert _row_to_public_comment((1, 2, "Pat Doe", "Hi", None))["author_name"] == "Pat Doe"
 
 
-def test_security_review_hardening_regressions(admin_client, anon_client, monkeypatch):
+def test_forged_origins_addresses_files_and_payments_are_refused(admin_client, anon_client, monkeypatch):
     """Verify Origin:null CSRF, nested tenant prefix stripping, AI tool RBAC, complaint upload token, and IP spoofing."""
     from types import SimpleNamespace
 

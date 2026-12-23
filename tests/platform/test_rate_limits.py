@@ -302,7 +302,7 @@ class RateLimitsTests(unittest.TestCase):
                 f"Expected rate-limit rule for {method} {path}",
             )
 
-    def test_rate_limit_rules_cover_round10_public_endpoints(self):
+    def test_public_pdfs_and_lookups_are_rate_limited(self):
         from app.rate_limit import match_rate_limit_rule
 
         cases = [
@@ -354,7 +354,7 @@ class RateLimitsTests(unittest.TestCase):
         self.assertIsNotNone(match_rate_limit_rule("GET", "/api/public/search"))
         self.assertIsNotNone(match_rate_limit_rule("POST", "/api/utilities/accounts/apply"))
 
-    def test_rate_limit_rules_match_round15_endpoints(self):
+    def test_complaint_files_and_insurance_uploads_are_rate_limited(self):
         from app.rate_limit import match_rate_limit_rule
 
         self.assertEqual(
@@ -370,7 +370,7 @@ class RateLimitsTests(unittest.TestCase):
             ("/api/permits/contractors/mine/coi", 5, 600),
         )
 
-    def test_rate_limit_rules_match_round16_endpoints(self):
+    def test_complaint_log_public_records_and_payment_webhook_are_rate_limited(self):
         from app.rate_limit import match_rate_limit_rule
 
         self.assertEqual(
@@ -386,7 +386,7 @@ class RateLimitsTests(unittest.TestCase):
             ("/api/payments/webhook", 60, 60),
         )
 
-    def test_round17_rate_limit_rules(self):
+    def test_mail_webhook_meeting_pdfs_and_public_reports_are_rate_limited(self):
         from app.rate_limit import match_rate_limit_rule
 
         for method, path in (
@@ -400,7 +400,7 @@ class RateLimitsTests(unittest.TestCase):
         ):
             self.assertIsNotNone(match_rate_limit_rule(method, path), f"Missing rule for {method} {path}")
 
-    def test_round18_rate_limit_rules(self):
+    def test_section_pdfs_and_the_news_feed_are_rate_limited(self):
         from app.rate_limit import match_rate_limit_rule
 
         for method, path in (

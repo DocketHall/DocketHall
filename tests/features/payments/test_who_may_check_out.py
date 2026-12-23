@@ -1,0 +1,111 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Who may start a payment, and which permits and bills can still be paid."""
+
+import pytest
+from app.payments import stripe_routes
+from fastapi import HTTPException
+
+VERIFIED = {"id": 5, "email": "Pat@Example.com", "email_verified": True, "permissions": []}
+
+
+def _status(call) -> int:
+    with pytest.raises(HTTPException) as refused:
+        call()
+    return refused.value.status_code
+
+
+def _bill(bill_type, number="CIT-1", email="pat@example.com"):
+    return (1, number, bill_type, "", "", "$10.00", "unpaid", "", email)
+
+
+@pytest.fixture()
+def public_cards(monkeypatch):
+    """Sets whether residents' payment cards are shown, without a database."""
+
+    def show(shown):
+        monkeypatch.setattr(stripe_routes, "is_public_card_enabled", lambda _card: shown)
+
+    show(True)
+    return show
+
+
+def test_an_unpaid_submitted_permit_can_be_paid():
+    stripe_routes._refuse_unpayable_permit("unpaid", "submitted")
+
+
+@pytest.mark.parametrize(("payment_status", "status"), [
+    ("paid", "issued"), ("waived", "issued"), ("refunded", "issued"), ("unpaid", "draft"), ("unpaid", " Denied "),
+    ("unpaid", "withdrawn"), ("unpaid", "expired"), ("unpaid", "cancelled"), ("unpaid", "revoked"), ("unpaid", "closed"),
+])
+def test_a_settled_unsubmitted_or_ended_permit_cannot_be_paid(payment_status, status):
+    assert _status(lambda: stripe_routes._refuse_unpayable_permit(payment_status, status)) == 400
+
+
+@pytest.mark.parametrize("payment_status", ["paid", "waived", "rolled_over", "certified_to_tax", "refunded"])
+def test_a_settled_or_moved_bill_cannot_be_paid(payment_status):
+    assert _status(lambda: stripe_routes._refuse_unpayable_bill(payment_status)) == 400
+
+
+@pytest.mark.parametrize("payment_status", ["unpaid", "partial"])
+def test_an_open_bill_can_be_paid(payment_status):
+    stripe_routes._refuse_unpayable_bill(payment_status)
+
+
+@pytest.mark.parametrize("bill_type", ["utility", "citation"])
+def test_anyone_with_the_number_may_pay_a_public_bill(public_cards, bill_type):
+    stripe_routes._require_bill_payer(None, _bill(bill_type), " cit-1 ")
+
+
+@pytest.mark.parametrize("number", ["", "CIT-2"])
+def test_a_public_bill_needs_its_own_number(public_cards, number):
+    assert _status(lambda: stripe_routes._require_bill_payer(None, _bill("citation"), number)) == 404
+
+
+def test_a_hidden_payment_card_closes_public_payment_but_not_to_the_owner_or_billing_staff(public_cards):
+    public_cards(False)
+    row = _bill("utility")
+    assert _status(lambda: stripe_routes._require_bill_payer(None, row, "CIT-1")) == 404
+    stripe_routes._require_bill_payer(VERIFIED, row, "")
+    stripe_routes._require_bill_payer({"permissions": ["utilities.manage"]}, row, "")
+
+
+def test_other_bill_types_need_the_owner_or_billing_staff(public_cards):
+    row = _bill("license", email="owner@example.com")
+    assert _status(lambda: stripe_routes._require_bill_payer(None, row, "CIT-1")) == 401
+    assert _status(lambda: stripe_routes._require_bill_payer(VERIFIED, row, "CIT-1")) == 403
+
+
+def test_an_unverified_address_does_not_make_someone_the_owner(public_cards):
+    public_cards(False)
+    user = {**VERIFIED, "email_verified": False}
+    assert _status(lambda: stripe_routes._require_bill_payer(user, _bill("utility"), "")) == 404
+
+
+def _calendar(user, row, number):
+    stripe_routes._require_calendar_payer(user, row, number, disabled="off", missing="gone")
+
+
+def test_calendar_fees_are_paid_by_number_owner_or_calendar_staff(public_cards):
+    row = (1, "RES-1", "Hall", "", "$5.00", "unpaid", "pat@example.com", "approved")
+    _calendar(None, row, "res-1")
+    assert _status(lambda: _calendar(None, row, "RES-2")) == 404
+    assert _status(lambda: _calendar(None, None, "RES-1")) == 404
+    public_cards(False)
+    assert _status(lambda: _calendar(None, row, "RES-1")) == 404
+    _calendar(VERIFIED, row, "")
+    _calendar({"permissions": ["calendar.manage"]}, row, "")
+    assert _status(lambda: _calendar({"permissions": ["calendar.manage"]}, None, "")) == 404

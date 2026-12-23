@@ -17,10 +17,10 @@
 """People, files and overlapping requests for permit and licensing tests."""
 
 import json
-import time
 from concurrent.futures import ThreadPoolExecutor
 
 from tests.support.payments import make_permit, ok, sql, uid
+from tests.support.waiting import blocked_sessions, wait_until
 
 PDF = b"%PDF-1.4\n%%EOF"
 
@@ -107,13 +107,8 @@ def during(change, params, *calls):
         with pool.connection() as conn, conn.transaction():
             conn.execute(change, params)
             jobs = [threads.submit(call) for call in calls]
-            for _ in range(200):
-                waiting = sql("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()")[0]
-                if waiting + sum(j.done() for j in jobs) >= len(jobs):
-                    break
-                time.sleep(0.05)
-            else:
-                raise AssertionError("the requests neither finished nor waited")
+            wait_until(lambda: blocked_sessions() + sum(j.done() for j in jobs) >= len(jobs),
+                       "the requests neither finished nor waited")
         return [j.result() for j in jobs]
 
 

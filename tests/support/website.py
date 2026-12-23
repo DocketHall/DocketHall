@@ -17,12 +17,12 @@
 
 import io
 import struct
-import time
 import uuid
 import zlib
 from concurrent.futures import ThreadPoolExecutor
 
 from tests.support.payments import ok, sql
+from tests.support.waiting import blocked_sessions, wait_until
 
 SECRET = b"SecretCamera"
 
@@ -126,11 +126,5 @@ def at_the_same_moment(hold, *calls) -> list:
         with pool.connection() as conn, conn.transaction():
             conn.execute(*hold)
             jobs = [threads.submit(c) for c in calls]
-            for _ in range(200):
-                waiting = sql("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' "
-                              "AND datname = current_database()")[0]
-                if waiting == len(calls):
-                    break
-                time.sleep(0.05)
-            assert waiting == len(calls)
+            wait_until(lambda: blocked_sessions() == len(calls), "the calls were not all held")
         return [j.result() for j in jobs]

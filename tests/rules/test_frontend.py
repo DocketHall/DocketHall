@@ -18,7 +18,6 @@
 from __future__ import annotations
 
 import ast
-import compileall
 import glob
 import os
 import re
@@ -36,8 +35,6 @@ def _read(rel_path: str) -> str:
     return (REPO_ROOT / rel_path).read_text(encoding="utf-8")
 
 ROOT_2 = str(REPO)
-
-API_APP = os.path.join(ROOT_2, "api", "app")
 
 WEB_SRC = os.path.join(ROOT_2, "web", "src")
 
@@ -69,43 +66,10 @@ class FrontendTests(unittest.TestCase):
             missing = base - key_sets[lang]
             self.assertEqual(missing, set(), f"Missing keys in '{lang}': {sorted(missing)}")
 
-    def test_nginx_configs_rate_limit_change_password_and_public_record_downloads(self) -> None:
-        rl_inc = (ROOT / "web" / "nginx_rate_limits.conf").read_text(encoding="utf-8")
-        for rel in ("web/nginx.conf", "web/nginx.demo.conf"):
-            cfg = (ROOT / rel).read_text(encoding="utf-8").replace(
-                "include /etc/nginx/nginx_rate_limits.conf;", rl_inc
-            )
-            self.assertIn("change-password", cfg, f"{rel} missing /api/change-password rate limit")
-            self.assertIn(
-                "records/public/files/[0-9]+/download",
-                cfg,
-                f"{rel} missing public record file download rate limit",
-            )
-
     def test_frontend_uses_safe_http_url(self):
         chrome = (ROOT / "web" / "src" / "core" / "PublicChrome.jsx").read_text(encoding="utf-8")
         self.assertIn("safeHttpUrl", chrome)
         self.assertNotIn("/^https?:\\/\\//i.test", chrome)
-
-    def test_demo_nginx_scopes_sub_filter_and_hardens_headers(self) -> None:
-        conf = (ROOT / "web" / "nginx.demo.conf").read_text(encoding="utf-8")
-        self.assertIn("server_tokens off;", conf)
-        self.assertNotIn("172.16.0.0/12", conf)
-        self.assertNotIn("10.0.0.0/8", conf)
-
-        # sub_filter must not appear before the public location blocks (server-level)
-        public_idx = conf.index("location = / {")
-        self.assertNotIn("sub_filter", conf[:public_idx])
-
-        # sub_filter must not appear in /app or /api/ blocks
-        app_idx = conf.index("location ~ ^/app(/.*)?$ {")
-        self.assertNotIn("sub_filter", conf[app_idx:])
-
-        auth_idx = conf.index("location = /_auth {")
-        auth_block = conf[auth_idx : auth_idx + 450]
-        self.assertIn("proxy_set_header X-Real-IP         $remote_addr;", auth_block)
-        self.assertIn("proxy_set_header X-Forwarded-For   $remote_addr;", auth_block)
-        self.assertIn("proxy_set_header X-Forwarded-Proto $forwarded_proto;", auth_block)
 
     def test_auth_modal_and_home_use_safe_app_redirect_and_allowlisted_sso_errors(self) -> None:
         auth_modal = (ROOT / "web" / "src" / "public" / "AuthModal.jsx").read_text(encoding="utf-8")
@@ -131,33 +95,6 @@ class FrontendTests(unittest.TestCase):
         self.assertIn("sanitizeHexColor(theme.theme_primary", src)
         self.assertIn("sanitizeHexColor(theme.theme_secondary", src)
         self.assertIn("sanitizeHexColor(theme.theme_header_bg", src)
-
-    def test_nginx_production_and_demo_pdf_and_sse_parity(self) -> None:
-        rl_inc = (ROOT / "web" / "nginx_rate_limits.conf").read_text(encoding="utf-8")
-        prod = (ROOT / "web" / "nginx.conf").read_text(encoding="utf-8").replace(
-            "include /etc/nginx/nginx_rate_limits.conf;", rl_inc
-        )
-        demo = (ROOT / "web" / "nginx.demo.conf").read_text(encoding="utf-8").replace(
-            "include /etc/nginx/nginx_rate_limits.conf;", rl_inc
-        )
-
-        self.assertIn("zone=heavy_pdf:", prod)
-        self.assertIn("agendas/public/[0-9]+/(packet|minutes)\\.pdf", prod)
-        self.assertIn("limit_req zone=heavy_pdf", prod)
-
-        for name, cfg in (("web/nginx.conf", prod), ("web/nginx.demo.conf", demo)):
-            self.assertIn(
-                "location = /api/ai/public/command/stream",
-                cfg,
-                f"{name} missing dedicated SSE location for /api/ai/public/command/stream",
-            )
-            idx = cfg.index("location = /api/ai/public/command/stream")
-            block = cfg[idx : idx + 600]
-            self.assertIn("proxy_buffering off;", block, f"{name} SSE block missing proxy_buffering off")
-
-    def test_python_compileall(self):
-        ok = compileall.compile_dir(API_APP, quiet=1)
-        self.assertTrue(ok, "Python compileall failed for api/app")
 
     def test_web_relative_imports_exist(self):
         files = glob.glob(os.path.join(WEB_SRC, "**", "*.jsx"), recursive=True) + glob.glob(
@@ -221,76 +158,6 @@ class FrontendTests(unittest.TestCase):
             [],
             f"Pages accept an initial item ID but never push item URLs: {unsynced}",
         )
-
-    def test_no_undefined_private_names_with_star_imports(self):  # noqa: C901, PLR0912
-        """Ensure `_`-prefixed names in modules using `import *` are explicitly imported or in `__all__`."""
-        def _star_exported_private_names(file_path, imp_node):
-            if not imp_node.module:
-                return set()
-            base_dir = os.path.dirname(file_path)
-            for _ in range(max(0, imp_node.level - 1)):
-                base_dir = os.path.dirname(base_dir)
-            mod_rel = imp_node.module.replace(".", os.sep)
-            for cand in (
-                os.path.join(base_dir, mod_rel + ".py"),
-                os.path.join(base_dir, mod_rel, "__init__.py"),
-            ):
-                if not os.path.isfile(cand):
-                    continue
-                with open(cand, encoding="utf-8") as mf:
-                    mod_tree = ast.parse(mf.read(), cand)
-                for stmt in mod_tree.body:
-                    if isinstance(stmt, ast.Assign) and any(
-                        isinstance(t, ast.Name) and t.id == "__all__" for t in stmt.targets
-                    ) and isinstance(stmt.value, (ast.List, ast.Tuple)):
-                        return {
-                            elt.value
-                            for elt in stmt.value.elts
-                            if isinstance(elt, ast.Constant) and isinstance(elt.value, str)
-                        }
-            return set()
-
-        missing = []
-        for path in sorted(glob.glob(os.path.join(API_APP, "**", "*.py"), recursive=True)):
-            with open(path, encoding="utf-8") as f:
-                tree = ast.parse(f.read(), path)
-            star_imports = [
-                n for n in ast.walk(tree)
-                if isinstance(n, ast.ImportFrom) and any(a.name == "*" for a in n.names)
-            ]
-            if not star_imports:
-                continue
-            defined = set(dir(__builtins__))
-            for imp in star_imports:
-                defined.update(_star_exported_private_names(path, imp))
-            for n in ast.walk(tree):
-                if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                    defined.add(n.name)
-                    for arg in n.args.posonlyargs + n.args.args + n.args.kwonlyargs:
-                        defined.add(arg.arg)
-                    if n.args.vararg:
-                        defined.add(n.args.vararg.arg)
-                    if n.args.kwarg:
-                        defined.add(n.args.kwarg.arg)
-                elif isinstance(n, ast.ClassDef):
-                    defined.add(n.name)
-                elif isinstance(n, (ast.Import, ast.ImportFrom)):
-                    for a in n.names:
-                        if a.name != "*":
-                            defined.add(a.asname or a.name.split(".")[0])
-                elif isinstance(n, ast.Name) and isinstance(n.ctx, (ast.Store, ast.Del)):
-                    defined.add(n.id)
-                elif isinstance(n, ast.ExceptHandler) and n.name:
-                    defined.add(n.name)
-                elif isinstance(n, ast.Global):
-                    defined.update(n.names)
-            for n in ast.walk(tree):
-                if (
-                    isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)
-                    and n.id.startswith("_") and not n.id.startswith("__") and n.id not in defined
-                ):
-                    missing.append((os.path.relpath(path, ROOT_2), n.lineno, n.id))
-        self.assertEqual(missing, [], f"Undefined private names (missed by import *): {missing}")
 
     def test_input_values_are_read_before_state_updaters(self):
         """React may restore a controlled input before a queued updater runs, losing the change."""

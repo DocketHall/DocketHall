@@ -17,7 +17,6 @@
 
 import json
 import threading
-import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -25,6 +24,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import pytest
 
 from tests.support.payments import ok, sql, uid
+from tests.support.waiting import blocked_sessions, wait_until
 
 SUPPORT = {"username": "support@example.com", "password": "Sup3rS3cretSupport!"}
 
@@ -121,11 +121,6 @@ def during(change, params, *calls):
         with pool.connection() as conn, conn.transaction():
             conn.execute(change, params)
             jobs = [threads.submit(call) for call in calls]
-            for _ in range(400):
-                waiting = sql("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()")[0]
-                if waiting + sum(j.done() for j in jobs) >= len(jobs):
-                    break
-                time.sleep(0.05)
-            else:
-                raise AssertionError("the requests neither finished nor waited")
+            wait_until(lambda: blocked_sessions() + sum(j.done() for j in jobs) >= len(jobs),
+                       "the requests neither finished nor waited", timeout=20)
         return [j.result() for j in jobs]

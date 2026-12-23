@@ -30,6 +30,8 @@ from app.agenda_pdf import doc_renderers
 from app.codification_parser import clean_pdf_pages, ocr_and_clean, split_section_body_into_children, tree_parser
 from fastapi import HTTPException
 
+from tests.support.waiting import wait_until
+
 MAX_BODY = 500_000
 
 GENEROUS_SECONDS = 20  # the earlier patterns needed minutes for these
@@ -220,7 +222,7 @@ def test_requests_for_the_same_document_share_one_render():
     assert started.wait(10)
     for t in threads[1:]:
         t.start()
-    time.sleep(0.2)
+    wait_until(lambda: gate._waiting._value == 10 - 3, "the other requests never waited for the render")
     finish.set()
     for t in threads:
         t.join(10)

@@ -15,12 +15,12 @@
 
 """Requests that need a utility account and its bills take the account first, so they cannot block each other forever."""
 
-import time
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
 from tests.support.payments import deliver, event, make_bill, ok, sql, uid
+from tests.support.waiting import blocked_sessions, wait_until
 
 BILLS = "/api/payments/bills"
 
@@ -78,13 +78,8 @@ def test_a_request_waiting_for_an_account_does_not_hold_its_bill(admin_client, n
         with pool.connection() as conn, conn.transaction():
             conn.execute("SELECT 1 FROM utility_accounts WHERE account_number = %s FOR UPDATE", (account,))
             job = threads.submit(ACTIONS[name], admin_client, bill, account)
-            for _ in range(100):
-                waiting = sql("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' "
-                              "AND datname = current_database()")[0]
-                if waiting or job.done():
-                    break
-                time.sleep(0.05)
-            assert waiting, "the request did not wait for the account"
+            wait_until(lambda: blocked_sessions() or job.done(), required=False)
+            assert blocked_sessions(), "the request did not wait for the account"
             conn.execute("SELECT 1 FROM municipal_bills WHERE id = %s FOR UPDATE NOWAIT", (bill["id"],))
         res = job.result(timeout=15)
     assert res.status_code in (200, 201), res.text

@@ -89,7 +89,7 @@ class SecurityGuardTests(unittest.TestCase):
         sg = _load_security_guard()
         self.assertEqual(sg.main(), 0)
 
-    def test_security_guard_catches_round24_regression_patterns(self):
+    def test_security_guard_catches_unbounded_input_and_unsafe_links(self):
         sg = _load_security_guard()
         with tempfile.TemporaryDirectory(dir=ROOT / "api" / "app") as tmpdir:
             bad_py = Path(tmpdir) / "bad_sample.py"
@@ -254,7 +254,7 @@ class SecurityGuardTests(unittest.TestCase):
         src = (ROOT / "scripts" / "security_guard.py").read_text(encoding="utf-8")
         self.assertIn('(".post(", ".patch(", ".put(")', src)
 
-    def test_security_guard_catches_round27_regressions(self) -> None:
+    def test_security_guard_catches_unbounded_models_floats_and_queries(self) -> None:
         # Check 16: unbounded dict/list on BaseModel and same-file subclass
         bad_complex = (
             "from pydantic import BaseModel\n\n"

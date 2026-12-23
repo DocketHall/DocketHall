@@ -16,13 +16,13 @@
 
 """People who sign in, and requests that arrive at the same moment."""
 
-import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
 from fastapi import Request
 
 from tests.support.payments import ok, sql
+from tests.support.waiting import wait_until
 
 PASSWORD = "Correct-Horse-Battery-9"
 
@@ -77,8 +77,6 @@ def while_changing(change, params, *calls):
         with psycopg.connect(conninfo()) as other:
             other.execute(change, params)
             results = [threads.submit(call) for call in calls]
-            deadline = time.monotonic() + 15
-            while watcher.execute(waiting).fetchone()[0] < sum(not r.done() for r in results):
-                assert time.monotonic() < deadline, "the calls never reached the held row"
-                time.sleep(0.02)
+            wait_until(lambda: watcher.execute(waiting).fetchone()[0] >= sum(not r.done() for r in results),
+                       "the calls never reached the held row")
         return [r.result(timeout=30) for r in results]
