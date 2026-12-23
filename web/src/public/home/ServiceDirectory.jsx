@@ -17,7 +17,7 @@
 
 import React from 'react';
 import ServiceIcon from '../../core/ServiceIcon.jsx';
-import { SERVICE_CATEGORIES, SERVICE_CATEGORY_MAP } from './tabs.js';
+import { SERVICE_CATEGORIES, categoryOf } from './tabs.js';
 
 function ServiceTile({ t, selectTab }) {
   return (
@@ -34,7 +34,7 @@ function ServiceTile({ t, selectTab }) {
     >
       <div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '.65rem', marginBottom: '.45rem' }}>
-          <ServiceIcon id={t.id} size={20} badge />
+          <ServiceIcon id={t.icon || t.id} size={20} badge />
           <h3 style={{ margin: 0, fontSize: '1.1rem' }}>
             <button
               type="button"
@@ -84,7 +84,7 @@ export default function ServiceDirectory({ visibleTabs, serviceCategory, setServ
         }}
       >
         {(serviceCategory !== 'all'
-          ? visibleTabs.filter((t) => SERVICE_CATEGORY_MAP[t.id] === serviceCategory)
+          ? visibleTabs.filter((t) => categoryOf(t) === serviceCategory)
           : visibleTabs
         ).map((t) => (
           <ServiceTile key={t.id} t={t} selectTab={selectTab} />

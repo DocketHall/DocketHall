@@ -21,6 +21,7 @@ CITATIONS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = []
 MODULE = CivicModule(
     id="citations",
     position=110,
+    public_cards=("citations",),
     name="Municipal Citations",
     description="Parking and municipal code citations, online payment, PDF notices, and hearing/contest requests.",
     routers=[],
@@ -29,7 +30,7 @@ MODULE = CivicModule(
         {"key": "citations.manage", "label": "Issue & Manage Municipal Citations"},
     ],
     features=[
-        {"key": "online_contest", "label": "Online Citation Contest / Hearing Request", "description": "Let recipients contest unpaid citations and request a hearing online.", "default": True},
+        {"key": "online_contest", "label": "Online Citation Contest / Hearing Request", "description": "Let recipients contest unpaid citations and request a hearing online.", "default": True, "routes": [r"^/api/payments/public/bills/contest$"]},
     ],
     nav_groups=[
         {

@@ -39,6 +39,7 @@ from .webhooks import router as _webhooks_router
 from .webhooks import WEBHOOK_SCHEMA
 from .auth import config as auth_config
 from . import migrations
+from .registry import get_enabled_modules
 from .rows import Conn
 
 router = APIRouter(prefix="/api/integrations", tags=["integrations"])
@@ -861,7 +862,9 @@ def list_notification_users(
 
 
 def _require_module_pref_access(module_id: str, user: dict) -> None:
-    if module_id not in _VALID_NOTIFICATION_MODULES:
+    if module_id not in _VALID_NOTIFICATION_MODULES and module_id not in {
+        m.id for m in get_enabled_modules() if m.has_alerts
+    }:
         raise HTTPException(status_code=404, detail="Unknown notification module")
     if not (has_permission(user, "settings.manage") or has_permission(user, f"{module_id}.manage")):
         raise HTTPException(status_code=403, detail="Insufficient permissions")

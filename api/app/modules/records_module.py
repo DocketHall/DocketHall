@@ -54,6 +54,7 @@ RECORDS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
 MODULE = CivicModule(
     id="records",
     position=50,
+    public_cards=("records",),
     name="Public Documents & Contracts",
     description="Searchable archive of contracts, resolutions, easements, and insurance certificates with expiration tracking.",
     routers=[records.router],
@@ -64,7 +65,7 @@ MODULE = CivicModule(
         {"key": "records.view", "label": "View Internal Contracts & Documents"},
     ],
     features=[
-        {"key": "foia_requests", "label": "FOIA / Public Records Requests", "description": "Online FOIA intake, status tracking, and response file delivery.", "default": True},
+        {"key": "foia_requests", "label": "FOIA / Public Records Requests", "description": "Online FOIA intake, status tracking, and response file delivery.", "default": True, "routes": [r"^/api/records/requests(/|$)"]},
     ],
     nav_groups=[
         {

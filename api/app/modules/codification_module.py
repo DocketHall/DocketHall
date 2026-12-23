@@ -49,6 +49,7 @@ CODIFICATION_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
 MODULE = CivicModule(
     id="codification",
     position=40,
+    public_cards=("codification",),
     name="City Code & Rules",
     description="Manage municipal code chapters, sections, amendments, and public City Code portal.",
     routers=[codification.router],

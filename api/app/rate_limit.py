@@ -155,6 +155,11 @@ _RULES: list[tuple[str, str, int, int]] = [
 ]
 
 
+def add_rules(rules: list[tuple[str, str, int, int]]) -> None:
+    """Add a module's limits. The first rule that matches an address counts, and these come first."""
+    _RULES[:0] = [rule for rule in rules if rule not in _RULES]
+
+
 def is_shared_rate_limiting_enabled() -> bool:
     """Return True when shared Postgres-backed rate limiting / lockout is enabled."""
     shared = env_settings.shared_rate_limit

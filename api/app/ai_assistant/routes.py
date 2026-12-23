@@ -51,10 +51,11 @@ from ..auth.config import is_demo_mode, require_not_demo_mode
 from ..env import is_managed_hosting
 from ..db import pool
 from ..external_search import normalize_external_urls
-from ..registry import is_feature_enabled, is_module_enabled
+from ..registry import find_assistant_tool, is_feature_enabled, is_module_enabled
 from ..tenancy import get_current_tenant_schema, get_current_tenant_slug, tenant_context
 from .declarations import (
     _PUBLIC_USER,
+    _TOOL_ACCESS,
 )
 from .providers import (
     DEFAULT_GEMINI_MODEL,
@@ -355,6 +356,12 @@ _READ_ONLY_TOOLS = {
 } | EXT_READ_ONLY_TOOLS
 
 
+def is_read_only_tool(name: str) -> bool:
+    """Whether a tool runs at once. Every other one is only proposed, and a person confirms it."""
+    found = None if name in _TOOL_ACCESS else find_assistant_tool(name)
+    return name in _READ_ONLY_TOOLS or bool(found and not found[1].changes_data)
+
+
 def describe_proposed_action(name: str, args: dict) -> str:
     """Describe a proposed write action, including every value that will be saved."""
     title = _proposed_action_title(name, args)
@@ -638,7 +645,7 @@ def _run_ai_command(  # noqa: C901, PLR0912, PLR0915
             used_tools.add(fname)
             if allowed_tools is not None and fname not in allowed_tools:
                 result_obj = {"ok": False, "error": f"Tool '{fname}' is not permitted in this context."}
-            elif fname in _READ_ONLY_TOOLS:
+            elif is_read_only_tool(fname):
                 try:
                     result_obj, action_card = execute_tool(fname, fargs, user)
                 except Exception:

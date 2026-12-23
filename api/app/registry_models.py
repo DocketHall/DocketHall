@@ -23,9 +23,18 @@ from __future__ import annotations
 from .answers import PublicAnswer
 
 
+class ModulePageOut(PublicAnswer):
+    id: str
+    label: str
+    description: str
+    action_label: str
+    category: str
+
+
 class PublicModulesOut(PublicAnswer):
     enabled: list[str]
     features: dict[str, dict[str, bool]]
+    pages: list[ModulePageOut]
 
 
 class NavItemOut(PublicAnswer):

@@ -15,6 +15,8 @@
 
 """Unified 'My Account' summary & self-service profile endpoints."""
 
+from dataclasses import asdict
+
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
@@ -31,7 +33,7 @@ from .crypto import decrypt_secret
 from .db import pool
 from .money import format_cents, parse_fee_cents
 from .stripe_api import get_external_payment_url
-from .registry import is_feature_enabled, get_enabled_module_ids
+from .registry import is_feature_enabled, get_enabled_module_ids, get_enabled_modules
 from .mail import get_app_base_url
 from . import mail, rate_limit, tenancy
 from .rows import Conn
@@ -436,6 +438,10 @@ def get_my_account_summary(
         lists = _account_lists(conn, uid, email, enabled, (limit + 1, offset))
         # The totals are of the newest rows, whichever page was asked for.
         newest = _account_lists(conn, uid, email, enabled, (limit, 0)) if offset else None
+        module_lists = [
+            {"id": m.id, "label": m.name, "items": [asdict(item) for item in m.account_items(conn, user)[:limit]]}
+            for m in get_enabled_modules() if m.account_items
+        ]
     lists = cut_pages(response, lists, limit, offset)
 
     return {
@@ -452,6 +458,7 @@ def get_my_account_summary(
         "stripe_enabled": stripe_enabled,
         "external_payment_url": external_payment_url,
         "counts": _account_counts(newest or lists),
+        "module_lists": module_lists,
         **lists,
     }
 

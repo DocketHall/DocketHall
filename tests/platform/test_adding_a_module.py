@@ -17,7 +17,9 @@
 
 import pytest
 
-from app import city_modules, registry, tenancy
+from app import background, city_modules, rate_limit, registry, tenancy
+from app.ai_assistant import routes as assistant_routes, tool_helpers
+from tests.support import assistant
 from tests.support.integrations import audits, staff
 from tests.support.modules import garden_plots_installed
 from tests.support.payments import ok, sql
@@ -134,3 +136,92 @@ def test_a_folder_must_be_named_after_its_module(garden_plots, monkeypatch):
     monkeypatch.setattr(garden_plots, "id", "allotments")
     with pytest.raises(RuntimeError, match="garden_plots"):
         modules.find_modules([str(FOLDER)])
+
+
+@pytest.mark.usefixtures("garden_plots")
+def test_a_switch_turns_off_its_own_addresses(admin_client):
+    ok(admin_client.get("/api/garden-plots/waitlist"))
+    ok(admin_client.patch(SWITCH, json={"features": {"waitlist": False}}))
+    assert admin_client.get("/api/garden-plots/waitlist").status_code == 404
+    ok(admin_client.get("/api/garden-plots"))
+
+
+@pytest.mark.usefixtures("garden_plots")
+def test_its_public_page_and_search_results_close_with_it(admin_client, anon_client):
+    def shown():
+        pages = [(p["id"], p["label"]) for p in ok(anon_client.get("/api/modules/public"))["pages"]]
+        found = [r["title"] for r in ok(anon_client.get("/api/public/search?q=rose"))["results"]]
+        return pages, found
+
+    assert shown() == ([("garden_plots", "Garden Plots")], ["Rose Lane"])
+    sql("INSERT INTO agenda_preferences (id) VALUES (1) ON CONFLICT DO NOTHING")
+    sql("UPDATE agenda_preferences SET home_hidden_cards = '[\"garden_plots\"]'")
+    assert shown()[1] == []
+    sql("UPDATE agenda_preferences SET home_hidden_cards = '[]'")
+    ok(admin_client.patch(SWITCH, json={"enabled": False}))
+    assert shown() == ([], [])
+
+
+@pytest.mark.usefixtures("garden_plots")
+def test_residents_see_their_own_things_on_my_account(admin_client, applicant_client):
+    [mine] = ok(applicant_client.get("/api/my-account/summary"))["module_lists"]
+    assert (mine["label"], mine["items"][0]["title"]) == ("Garden Plots", "Rose Lane")
+    ok(admin_client.patch(SWITCH, json={"enabled": False}))
+    assert ok(applicant_client.get("/api/my-account/summary"))["module_lists"] == []
+
+
+@pytest.mark.usefixtures("garden_plots")
+def test_its_staff_are_told_what_waits_and_can_clear_it():
+    def waiting(client):
+        return [i["key"] for i in ok(client.get("/api/notifications/pending"))["items"] if i["key"].startswith("garden_plots-")]
+
+    keeper = staff("garden_plots.manage")
+    assert waiting(keeper) == ["garden_plots-1"]
+    assert waiting(staff("permits.manage")) == []
+    ok(keeper.post("/api/notifications/resolve", json={"item_key": "garden_plots-1"}))
+    assert waiting(keeper) == []
+
+
+@pytest.mark.usefixtures("garden_plots")
+def test_staff_choose_who_is_told_of_its_events(admin_client):
+    rules = {"garden_plots_requested": {"extra_emails": "garden@example.com"}}
+    saved = ok(admin_client.put("/api/integrations/notifications/garden_plots", json={"rules": rules}))
+    assert saved["rules"]["garden_plots_requested"]["extra_emails"] == "garden@example.com"
+    assert admin_client.get("/api/integrations/notifications/gallery").status_code == 404
+
+
+def test_its_jobs_run_while_it_is_on(garden_plots, admin_client):
+    [counted] = {id(job): job.__globals__["counted"] for job in garden_plots.daily_jobs.values()}.values()
+    background.run_daily_jobs_for_all_tenants()
+    background.run_daily_jobs_for_all_tenants()
+    assert len(counted) == 1
+    background.run_scheduled_publishing_for_all_tenants()
+    background.run_scheduled_publishing_for_all_tenants()
+    assert len(counted) == 3
+    ok(admin_client.patch(SWITCH, json={"enabled": False}))
+    background.run_scheduled_publishing_for_all_tenants()
+    assert len(counted) == 3
+
+
+@pytest.mark.usefixtures("garden_plots")
+def test_its_limits_apply():
+    assert rate_limit.match_rate_limit_rule("GET", "/api/garden-plots/public/1") == ("/api/garden-plots/public", 7, 60)
+    assert registry.public_upload_limit("/api/garden-plots/public/photo") == 5 * 1024 * 1024
+    assert registry.public_upload_limit("/api/garden-plots") is None
+
+
+@pytest.mark.usefixtures("garden_plots")
+def test_the_assistant_offers_its_tools_to_its_staff(admin_client):
+    keeper = assistant.staff("garden_plots.manage")
+    offered = {tool["name"] for tool in tool_helpers.allowed_tools_for_user(keeper)}
+    assert {"list_garden_plots", "clear_garden_plot"} <= offered
+    assert assistant.done("list_garden_plots", keeper)["plots"] == ["Rose Lane"]
+    assert "permission" in assistant.refused("list_garden_plots", assistant.staff("permits.manage"))
+    assert assistant.refused("list_garden_plots", {**keeper, "role": "public"})
+    # A tool that changes something is only proposed until a person confirms it.
+    assert assistant_routes.is_read_only_tool("list_garden_plots")
+    assert not assistant_routes.is_read_only_tool("clear_garden_plot")
+    assistant.done("clear_garden_plot", keeper)
+    assert audits("ai.clear") == [("clerk", "ai.clear_garden_plot", "ai_tool", "")]
+    ok(admin_client.patch(SWITCH, json={"enabled": False}))
+    assert "disabled" in assistant.refused("list_garden_plots", keeper)

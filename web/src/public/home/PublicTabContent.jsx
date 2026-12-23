@@ -17,6 +17,7 @@
 
 import React, { Suspense, lazy } from 'react';
 import ServiceIcon from '../../core/ServiceIcon.jsx';
+import ModulePage from './ModulePage.jsx';
 import PublicAiAssistant from './PublicAiAssistantLazy.js';
 
 const BlogPublicTab = lazy(() => import('../../modules/blog/BlogPublicTab.jsx'));
@@ -150,7 +151,8 @@ function ServiceTabs({ activeTab, publicFeatures, hiddenCards }) {
 }
 
 export default function PublicTabContent(props) {
-  const { activeTab, activeItemSlug, activeTabHeading, selectTab, t } = props;
+  const { activeTab, activeItemSlug, activeTabHeading, selectTab, visibleTabs, me, openAuth, publicFeatures, t } = props;
+  const icon = visibleTabs.find((vt) => vt.id === activeTab)?.icon || activeTab;
   return (
     <Suspense fallback={
       <div className="card" role="status">
@@ -174,7 +176,7 @@ export default function PublicTabContent(props) {
       </div>
       {activeTabHeading && !(activeTab === 'reserve' && activeItemSlug) && (
         <div style={{ display: 'flex', alignItems: 'center', gap: '.65rem' }}>
-          <ServiceIcon id={activeTab} size={22} badge />
+          <ServiceIcon id={icon} size={22} badge />
           <h1 style={{ margin: 0, fontSize: '1.75rem' }}>{activeTabHeading}</h1>
         </div>
       )}
@@ -182,6 +184,14 @@ export default function PublicTabContent(props) {
         <BookingTabs {...props} />
         <CommunityTabs {...props} />
         <ServiceTabs {...props} />
+        <ModulePage
+          id={activeTab}
+          me={me}
+          slug={activeItemSlug}
+          onSelect={(slug) => selectTab(activeTab, slug)}
+          features={publicFeatures[activeTab] || {}}
+          onRequireAuth={openAuth}
+        />
     </div>
     </Suspense>
   );

@@ -98,6 +98,7 @@ COMPLAINTS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
 MODULE = CivicModule(
     id="complaints",
     position=60,
+    public_cards=("complaints",),
     name="311 & Code Enforcement",
     description="Zero-fee complaint intake, 311 work orders, municipal asset inventory & PM, investigations, and Notices of Violation.",
     routers=[complaints.router],
@@ -109,8 +110,8 @@ MODULE = CivicModule(
         {"key": "complaints.log", "label": "View Public Complaint Log Book"},
     ],
     features=[
-        {"key": "work_orders", "label": "311 Public Works Orders", "description": "Dispatch and track public works maintenance orders from 311 requests.", "default": True},
-        {"key": "nov_enforcement", "label": "Notices of Violation & Hearings", "description": "Formal NOV issuance, compliance deadlines, citations, and council hearings.", "default": True},
+        {"key": "work_orders", "label": "311 Public Works Orders", "description": "Dispatch and track public works maintenance orders from 311 requests.", "default": True, "routes": [r"^/api/complaints/work-orders(/|$)"]},
+        {"key": "nov_enforcement", "label": "Notices of Violation & Hearings", "description": "Formal NOV issuance, compliance deadlines, citations, and council hearings.", "default": True, "routes": [r"^/api/complaints/[^/]+/nov(-pdf)?$"]},
     ],
     nav_groups=[
         {

@@ -22,6 +22,7 @@ from urllib.parse import urlparse
 from .env import settings as env_settings
 from . import mail_server, outbox, tenancy
 from .db import pool
+from .registry import get_all_registered_modules
 from .rows import Conn
 
 logger = logging.getLogger(__name__)
@@ -157,6 +158,10 @@ _EVENT_MODULES = (
 )
 
 
+def _module_events() -> list[tuple[str, str]]:
+    return [(f"{m.id}_", m.id) for m in get_all_registered_modules() if m.has_alerts]
+
+
 def _with_link(body: str, link_path: str, request: Request | None) -> str:
     base = get_app_base_url(request, require_configured=True) if link_path else ""
     if not base:
@@ -176,7 +181,7 @@ def _queue_email(conn: Conn, recipients, subject: str, body: str, *, label: str,
         label=label,
         recipient=", ".join(recipients),
         subject=subject,
-        module_id=next((m for prefix, m in _EVENT_MODULES if label.startswith(prefix)), ""),
+        module_id=next((m for prefix, m in (*_EVENT_MODULES, *_module_events()) if label.startswith(prefix)), ""),
         expires_in=expires_in,
     )
     return len(recipients)

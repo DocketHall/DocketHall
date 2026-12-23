@@ -25,7 +25,14 @@ from psycopg import sql
 from ..auth.roles import has_permission
 from ..auth.config import is_demo_mode
 from ..rate_limit import get_client_ip, rate_limiter
-from ..registry import is_feature_enabled, is_module_enabled, is_public_card_enabled
+from ..module_parts import AssistantTool
+from ..registry import (
+    find_assistant_tool,
+    get_all_registered_modules,
+    is_feature_enabled,
+    is_module_enabled,
+    is_public_card_enabled,
+)
 from ..slugs import slugify
 
 
@@ -166,9 +173,24 @@ _DEMO_BLOCKED_TOOLS = frozenset({
 })
 
 
+def _check_module_tool(module_id: str, tool: AssistantTool, user: dict) -> str | None:
+    """The same checks for a tool that a module supplies. These are for staff only."""
+    if tool.changes_data and is_demo_mode():
+        return f"'{tool.name}' is disabled in Demo Mode."
+    if not is_module_enabled(module_id):
+        return f"The '{module_id}' module is currently disabled."
+    if tool.feature and not is_feature_enabled(module_id, tool.feature):
+        return f"'{tool.name}' belongs to a feature that is turned off in Manage Modules."
+    if user.get("role") == "public" or not any(has_permission(user, p) for p in tool.permissions):
+        return f"Insufficient permissions for '{tool.name}' (requires one of: {', '.join(tool.permissions)})."
+    return None
+
+
 def check_tool_access(name: str, user: dict) -> str | None:  # noqa: C901, PLR0912
     """Return None if user may run tool `name`, otherwise a human-readable denial reason."""
     policy = _TOOL_ACCESS.get(name)
+    if policy is None and (found := find_assistant_tool(name)):
+        return _check_module_tool(*found, user)
     if policy is None:
         return f"Unknown or unauthorized tool: {name}"
     if is_demo_mode() and name in _DEMO_BLOCKED_TOOLS:
@@ -209,8 +231,9 @@ def check_tool_access(name: str, user: dict) -> str | None:  # noqa: C901, PLR09
 
 def allowed_tools_for_user(user: dict) -> list[dict]:
     has_ext = (not is_demo_mode()) and bool(load_external_search_urls())
+    of_modules = [tool.declaration for m in get_all_registered_modules() for tool in m.assistant_tools]
     return [
-        decl for decl in _TOOL_DECLARATIONS
+        decl for decl in (*_TOOL_DECLARATIONS, *of_modules)
         if check_tool_access(decl["name"], user) is None
         and (decl["name"] != "search_external_website" or has_ext)
     ]

@@ -155,6 +155,7 @@ def _bootstrap_communications() -> None:
 MODULE = CivicModule(
     id="communications",
     position=90,
+    public_cards=("blog", "notices", "pages", "forms", "directory", "bids", "jobs", "resources"),
     name="Website & Communications",
     description="Publish blog articles, news, bids & jobs, staff/board directory & FAQs, custom city pages, and online forms/polls.",
     routers=[notices.router, directory.router, pages.router, forms.router, blog.router],
@@ -168,10 +169,10 @@ MODULE = CivicModule(
         {"key": "forms.manage", "label": "Manage Custom Forms, Polls & Submissions"},
     ],
     features=[
-        {"key": "blog", "label": "Municipal Blog & Community Articles", "description": "Publish rich-text blog posts, category custom text, RSS feeds, and moderated resident comments.", "default": True},
+        {"key": "blog", "label": "Municipal Blog & Community Articles", "description": "Publish rich-text blog posts, category custom text, RSS feeds, and moderated resident comments.", "default": True, "routes": [r"^/api/blog(/|$)"]},
         {"key": "bids", "label": "Bids, RFPs & Solicitations", "description": "Publish procurement solicitations and bid deadlines.", "default": True},
         {"key": "jobs", "label": "Job Postings", "description": "Publish municipal employment openings.", "default": True},
-        {"key": "resources", "label": "Community Resources & Local Businesses", "description": "Directory of local businesses, nonprofits, utilities, and schools.", "default": True},
+        {"key": "resources", "label": "Community Resources & Local Businesses", "description": "Directory of local businesses, nonprofits, utilities, and schools.", "default": True, "routes": [r"^/api/directory/resources(/|$)"]},
     ],
     nav_groups=[
         {

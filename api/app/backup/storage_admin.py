@@ -29,6 +29,7 @@ from ..auth.sessions import require_infra_admin, require_recent_reauth
 from ..auth.config import require_not_demo_mode
 from ..db import pool
 from ..tenancy import get_current_tenant_slug, tenant_object_key
+from ..registry import get_all_registered_modules
 from ..rows import Conn
 
 logger = logging.getLogger(__name__)
@@ -150,7 +151,14 @@ def _add_ref(refs: dict[str, list[str]], key: str, label: str) -> None:
 def _collect_referenced_keys(conn: Conn) -> tuple[dict[str, list[str]], str]:  # noqa: C901, PLR0912
     """Return (referenced_key -> [labels], offsite_backup_prefix) for the active tenant."""
     refs: dict[str, list[str]] = {}
-    for sql_query, fmt in _KEY_REF_SPECS:
+    of_modules = [
+        (
+            f"SELECT {files.column} AS key, {files.label_sql} AS label FROM {files.table} WHERE {files.column} <> ''",
+            files.label,
+        )
+        for module in get_all_registered_modules() for files in module.stored_files
+    ]
+    for sql_query, fmt in (*_KEY_REF_SPECS, *of_modules):
         try:
             with conn.transaction():
                 rows = conn.execute(sql_query).fetchall()
@@ -240,7 +248,8 @@ def _infer_module(key: str) -> str:
         "complaints": "311 & Code Enforcement",
         "backups": "Offsite Backups",
     }
-    return mapping.get(prefix, "Other")
+    names = {m.id: m.name for m in get_all_registered_modules() if m.stored_files}
+    return mapping.get(prefix) or names.get(prefix, "Other")
 
 
 def _list_tenant_objects() -> list:

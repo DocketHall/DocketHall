@@ -17,9 +17,10 @@
 
 If adding something here needs a change to a shared file under api/app, the module is not pluggable.
 """
+from app.module_parts import AssistantTool, PublicPage
 from app.registry import CivicModule
 
-from . import routes
+from . import parts, routes
 
 MODULE = CivicModule(
     id="garden_plots",
@@ -28,7 +29,20 @@ MODULE = CivicModule(
     description="Residents look after a plot in the community garden.",
     routers=[routes.router],
     permissions=[{"key": "garden_plots.manage", "label": "Manage Garden Plots"}],
-    features=[{"key": "waitlist", "label": "Waiting List", "description": "Keep a list for full gardens.", "default": True}],
+    features=[{"key": "waitlist", "label": "Waiting List", "description": "Keep a list for full gardens.", "default": True, "routes": [r"^/api/garden-plots/waitlist(/|$)"]}],
+    public_page=PublicPage("Garden Plots", "Look after a plot in the community garden.", "See the Gardens", category="city_info"),
+    search=parts.search,
+    account_items=parts.account_items,
+    action_items=parts.action_items,
+    has_alerts=True,
+    daily_jobs={"count_plots": parts.count_plots},
+    minute_jobs={"open_gardens": parts.count_plots},
+    rate_limits=[("GET", "/api/garden-plots/public", 7, 60)],
+    public_uploads=[(r"^/api/garden-plots/public/photo$", 5 * 1024 * 1024)],
+    assistant_tools=[
+        AssistantTool("list_garden_plots", "List the garden plots.", parts.list_tool, ("garden_plots.manage",), changes_data=False),
+        AssistantTool("clear_garden_plot", "Clear a garden plot.", parts.clear_tool, ("garden_plots.manage",)),
+    ],
     nav_groups=[{
         "id": "garden-plots-staff",
         "label": "Garden Plots",
