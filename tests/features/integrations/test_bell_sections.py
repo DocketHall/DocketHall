@@ -1,5 +1,7 @@
 """Every kind of action item the bell can show, with its wording and link."""
 
+import re
+
 from tests.support.payments import ok, sql
 from tests.support.platform import sign_up
 
@@ -87,13 +89,18 @@ def seed(resident):
         "VALUES ('Code book', 'Mo', 'open', '2020-01-02 12:00+00')")
 
 
+def _without_ids(row):
+    return (*row[:-1], re.sub(r"/\d+", "/N", row[-1]))
+
+
 def bell(client):
     items = ok(client.get("/api/notifications/pending"))["items"]
-    return [(i["category"], i["badge"], i["severity"], i["title"], i["detail"], i["route"]) for i in items]
+    # Row ids depend on what ran earlier on the same database, so links are compared without them.
+    return [_without_ids((i["category"], i["badge"], i["severity"], i["title"], i["detail"], i["route"])) for i in items]
 
 
 def test_every_section_of_the_bell(admin_client):
     resident = sign_up("applicant")
     seed(resident.user)
-    assert bell(admin_client) == STAFF
-    assert bell(resident) == RESIDENT
+    assert bell(admin_client) == [_without_ids(row) for row in STAFF]
+    assert bell(resident) == [_without_ids(row) for row in RESIDENT]
