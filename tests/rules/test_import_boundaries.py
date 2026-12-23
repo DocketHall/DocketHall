@@ -17,8 +17,8 @@
 """No new import cycles, no imports of a higher layer, and no new imports of another feature's private functions.
 
 Imports inside functions count. A feature is a module or package directly under ``app``.
-The ``.txt`` files beside this one list what already breaks these rules. Delete a line
-when you fix it; never add one.
+``import_cycles.txt`` and ``private_imports.txt`` beside this file list what already breaks those
+rules. Delete a line when you fix it; never add one. The layers have no exceptions.
 """
 
 import ast
@@ -200,19 +200,12 @@ def test_every_package_has_one_layer():
     )
 
 
-def test_no_new_imports_against_the_layers():
-    _compare(
-        _layer_violations(),
-        "layer_exceptions.txt",
+def test_imports_follow_the_layers():
+    broken = "".join(f"\n  {line}" for line in sorted(_layer_violations()))
+    assert not broken, (
         "These import a higher layer, or make packages in one layer depend on each other in a loop "
-        "(move the shared code down, or pass it in from above):",
+        f"(move the shared code down, or pass it in from above):{broken}"
     )
-
-
-def test_core_modules_import_no_features():
-    core = {f"app.{name}" for name in ("audit", "civic_time", "constraints", "crypto", "db", "env", "field_errors", "locks", "migrations", "money", "rows", "tenancy", "tenant_state")}
-    found = {f"{module} -> {target}" for module in core for target, _ in _imports(module) if target not in core}
-    assert not found, f"Every feature may import these, so they must not import a feature: {sorted(found)}"
 
 
 def test_no_new_imports_of_another_features_private_functions():

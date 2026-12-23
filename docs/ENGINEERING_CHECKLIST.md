@@ -116,6 +116,7 @@ Do this before the large refactors, so that finished work stays finished.
 
 - [x] Replace every star import with explicit names, one package at a time: `agendas`, `permits`, `complaints`, `ai_assistant`, `blog`, `codification_parser`. Then turn Ruff's `F403` and `F405` back on and delete the custom test that covers the gap (`tests/rules/test_frontend.py:227`).
 - [x] Break the core import cycle. `db`, `crypto`, `civic_time`, `tenancy` and `audit` should not import features. Today they form a loop with `auth`, `payments.schema`, `permits.helpers`, `integrations` and others.
+- [x] Put every package in a layer and refuse imports that go up or form a loop between packages ([layers](ARCHITECTURE.md#layers)).
 - [x] Break the smaller loops: `payments` with `utilities`, the PDF modules, `permits.compliance` with `permits.reports`, and the two AI packages.
 - [x] Move imports out of functions once the loops are gone. Keep any that delay a slow library, with a comment. A few others stay because at the top they loop through a package's `__init__` (`agendas` with `pdf.companions`, `payments.stripe_routes` with `permits.status_changes`); each says so.
 - [x] Give each feature a small public interface. Private functions are now imported across modules 422 times. Rename the shared ones without the underscore.
