@@ -16,8 +16,8 @@
 """Versioned per-tenant schema migrations tracked in ``schema_migrations``."""
 from __future__ import annotations
 
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, replace
 import logging
 from .constraints import add_constraints
 from .locks import AdvisoryLock
@@ -201,8 +201,13 @@ CREATE INDEX IF NOT EXISTS spot_bookings_spot_idx ON spot_bookings (spot_id);
 )
 
 
-def apply_migrations(conn: Conn) -> list[str]:
-    """Apply all pending migrations in ``MIGRATIONS`` on the active tenant schema."""
+def of_module(module_id: str, migrations: Iterable[Migration]) -> list[Migration]:
+    """A module's migrations as they are recorded: ``garden_plots:0001``, so each module counts from 0001."""
+    return [replace(m, version=f"{module_id}:{m.version}") for m in migrations]
+
+
+def apply_migrations(conn: Conn, of_modules: Iterable[Migration] = ()) -> list[str]:
+    """Apply all pending migrations on the active tenant schema: ``MIGRATIONS``, then the modules' own."""
     conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.MIGRATIONS_RUN,))
     conn.execute("SET LOCAL statement_timeout = 0")  # an index or a rewrite may take a while on a large city
     conn.execute(_MIGRATIONS_TABLE_SQL)
@@ -211,7 +216,7 @@ def apply_migrations(conn: Conn) -> list[str]:
         for row in conn.execute("SELECT version FROM schema_migrations").fetchall()
     }
     newly_applied: list[str] = []
-    for mig in MIGRATIONS:
+    for mig in (*MIGRATIONS, *of_modules):
         if mig.version in applied:
             continue
         if callable(mig.up):
@@ -227,8 +232,8 @@ def apply_migrations(conn: Conn) -> list[str]:
     return newly_applied
 
 
-def run_migrations() -> list[str]:
+def run_migrations(of_modules: Iterable[Migration] = ()) -> list[str]:
     """Checkout a tenant-scoped connection and apply pending schema migrations."""
 
     with db.pool.connection() as conn, conn.transaction():
-        return apply_migrations(conn)
+        return apply_migrations(conn, of_modules)

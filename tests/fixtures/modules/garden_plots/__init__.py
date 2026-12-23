@@ -18,9 +18,17 @@
 If adding something here needs a change to a shared file under api/app, the module is not pluggable.
 """
 from app.module_parts import AssistantTool, PublicPage
+from app.migrations import Migration
 from app.registry import CivicModule
 
 from . import parts, routes
+
+BACKUP_TABLES = [("garden_plots", ["id", "name", "size_sq_ft"], set(), True)]
+
+MIGRATIONS = (
+    Migration("0001", "garden_plots", "CREATE TABLE garden_plots (id SERIAL PRIMARY KEY, name TEXT NOT NULL)"),
+    Migration("0002", "plot_sizes", "ALTER TABLE garden_plots ADD COLUMN size_sq_ft INTEGER NOT NULL DEFAULT 100"),
+)
 
 MODULE = CivicModule(
     id="garden_plots",
@@ -28,6 +36,8 @@ MODULE = CivicModule(
     city_only=True,
     description="Residents look after a plot in the community garden.",
     routers=[routes.router],
+    migrations=MIGRATIONS,
+    backup_tables=BACKUP_TABLES,
     permissions=[{"key": "garden_plots.manage", "label": "Manage Garden Plots"}],
     features=[{"key": "waitlist", "label": "Waiting List", "description": "Keep a list for full gardens.", "default": True, "routes": [r"^/api/garden-plots/waitlist(/|$)"]}],
     public_page=PublicPage("Garden Plots", "Look after a plot in the community garden.", "See the Gardens", category="city_info"),

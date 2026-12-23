@@ -62,7 +62,7 @@ def bootstrap_tenant_schema(slug: str, schema: str) -> None:
         pdf_companions.bootstrap()
         for mod in registry.get_all_registered_modules():
             mod.bootstrap()
-        migrations.run_migrations()
+        migrations.run_migrations(registry.module_migrations())
 
 
 tenancy.register_schema_bootstrapper(bootstrap_tenant_schema)
