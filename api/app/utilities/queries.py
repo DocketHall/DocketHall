@@ -1,0 +1,68 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""The SQL behind statements, batches and late fees. The rules are in billing."""
+from __future__ import annotations
+
+from psycopg import sql
+
+from ..payments import _BILL_COLS
+from ..rows import Conn, Row, returned_row
+from ..writes import NOW, update_row
+from .common import _ACCOUNT_COLS, _SETTINGS_COLS
+
+
+def billing_settings(conn: Conn) -> Row:
+    """The city's billing settings, added with their defaults if they are missing."""
+    conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
+    return returned_row(conn.execute(
+        sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))
+    ))
+
+
+def locked_account(conn: Conn, account_id: int) -> Row | None:
+    return conn.execute(
+        sql.SQL("SELECT {} FROM utility_accounts WHERE id = %s FOR UPDATE").format(sql.SQL(_ACCOUNT_COLS)),
+        (account_id,),
+    ).fetchone()
+
+
+def update_account(conn: Conn, account_id: int, changes: dict) -> None:
+    update_row(conn, "utility_accounts", {**changes, "updated_at": NOW}, {"id": account_id})
+
+
+def newest_batches(conn: Conn) -> list[Row]:
+    return conn.execute(
+        "SELECT statement_meta->>'batch_id' AS batch_id, "
+        "COUNT(*) AS bill_count, "
+        "COUNT(*) FILTER (WHERE payment_status = 'paid') AS paid_count, "
+        "MIN(created_at) AS created_at, "
+        "MAX(statement_meta->>'billing_date') AS billing_date "
+        "FROM municipal_bills "
+        "WHERE bill_type = 'utility' AND COALESCE(statement_meta->>'batch_id', '') <> '' "
+        "GROUP BY statement_meta->>'batch_id' "
+        "ORDER BY MIN(created_at) DESC LIMIT 25"
+    ).fetchall()
+
+
+def statements_in_batch(conn: Conn, batch_id: str, limit: int, offset: int) -> list[Row]:
+    return conn.execute(
+        sql.SQL(
+            "SELECT {} FROM municipal_bills "
+            "WHERE bill_type = 'utility' AND statement_meta->>'batch_id' = %s "
+            "ORDER BY id ASC LIMIT %s OFFSET %s"
+        ).format(sql.SQL(_BILL_COLS)),
+        (batch_id, limit, offset),
+    ).fetchall()

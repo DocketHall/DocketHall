@@ -17,7 +17,7 @@
 
 from fastapi import APIRouter
 
-from . import accounts, billing, imports, mailing, rates, tax_certification
+from . import accounts, billing_routes, imports, mailing, rates, tax_certification
 from .common import bootstrap
 
 router = APIRouter(prefix="/api/utilities", tags=["utilities"])
@@ -26,12 +26,12 @@ for _part in (
     rates.settings_router,
     accounts.router,
     rates.calculate_router,
-    billing.generate_router,
+    billing_routes.generate_router,
     imports.router,
-    billing.batches_router,
+    billing_routes.batches_router,
     mailing.router,
     accounts.lifecycle_router,
-    billing.late_fees_router,
+    billing_routes.late_fees_router,
     tax_certification.router,
 ):
     router.include_router(_part)
