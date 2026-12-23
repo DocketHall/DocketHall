@@ -38,7 +38,6 @@ from pypdf.generic import BooleanObject, DictionaryObject, NameObject, TextStrin
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_permission
-from ..codification_parser.ocr_and_clean import extract_pdf_document, format_page_list
 from ..db import pool
 from ..registry import StoredPdfKind, find_stored_pdf_kind, is_module_enabled, stored_pdf_kinds
 from ..storage import document_bucket, document_storage, staged_object
@@ -55,6 +54,8 @@ from ..pdf.check import (
     is_placeholder_alt,
     table_needs_headers,
 )
+from ..pdf.check_worker import format_page_list
+from ..pdf.ocr import extract_pdf_document
 from ..pdf.limits import _PDF_OCR_SEMAPHORE, _TENANT_OCR_LIMITER
 from .status import mark_companion_stale_if_changed, require_source_permission, setup_warnings, source_types_for
 from ..rows import Conn

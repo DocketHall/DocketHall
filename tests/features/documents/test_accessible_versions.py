@@ -151,7 +151,7 @@ def test_file_names_and_wrong_titles_are_flagged():
 # ------------------------------------------------------------------ DOC-10
 @pytest.mark.skipif(not shutil.which("tesseract"), reason="tesseract binary not installed")
 def test_ocr_reads_columns_in_order_keeps_table_rows_and_places_words():
-    from app.codification_parser import ocr_and_clean
+    from app.pdf import ocr
 
     src = pymupdf.open()
     page = src.new_page()
@@ -175,7 +175,7 @@ def test_ocr_reads_columns_in_order_keeps_table_rows_and_places_words():
         found = done[0].search_for("Proposed")
     truth = src[0].search_for("Proposed")[0]
     assert found and found[0].intersects(truth)
-    assert ocr_and_clean.tesseract_language("es-US") in ("spa", "eng")
+    assert ocr.tesseract_language("es-US") in ("spa", "eng")
 
 
 # ------------------------------------------------------------------ DOC-09

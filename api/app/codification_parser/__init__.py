@@ -19,13 +19,15 @@ from __future__ import annotations
 from ..pdf.check_worker import (
     format_page_list,
 )
+from ..pdf.ocr import (
+    extract_pdf_document,
+    page_needs_ocr,
+)
 from .ocr_and_clean import (
     clean_pdf_pages,
     count_subsections,
     extract_ordinance_metadata,
-    extract_pdf_document,
     infer_section_info_from_filename,
-    page_needs_ocr,
 )
 from .tree_parser import (
     parse_code_pdf,
