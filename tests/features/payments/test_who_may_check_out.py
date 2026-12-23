@@ -16,7 +16,9 @@
 """Who may start a payment, and which permits and bills can still be paid."""
 
 import pytest
-from app.payments import stripe_routes
+from app.city_calendar import online_payments as calendar_payments
+from app.payments import bill_checkout
+from app.permits import online_payments as permit_payments
 from fastapi import HTTPException
 from tests.support.rows import row
 
@@ -41,14 +43,15 @@ def public_cards(monkeypatch):
     """Sets whether residents' payment cards are shown, without a database."""
 
     def show(shown):
-        monkeypatch.setattr(stripe_routes, "is_public_card_enabled", lambda _card: shown)
+        for module in (bill_checkout, calendar_payments):
+            monkeypatch.setattr(module, "is_public_card_enabled", lambda _card: shown)
 
     show(True)
     return show
 
 
 def test_an_unpaid_submitted_permit_can_be_paid():
-    stripe_routes._refuse_unpayable_permit("unpaid", "submitted")
+    permit_payments._refuse_unpayable_permit("unpaid", "submitted")
 
 
 @pytest.mark.parametrize(("payment_status", "status"), [
@@ -56,51 +59,51 @@ def test_an_unpaid_submitted_permit_can_be_paid():
     ("unpaid", "withdrawn"), ("unpaid", "expired"), ("unpaid", "cancelled"), ("unpaid", "revoked"), ("unpaid", "closed"),
 ])
 def test_a_settled_unsubmitted_or_ended_permit_cannot_be_paid(payment_status, status):
-    assert _status(lambda: stripe_routes._refuse_unpayable_permit(payment_status, status)) == 400
+    assert _status(lambda: permit_payments._refuse_unpayable_permit(payment_status, status)) == 400
 
 
 @pytest.mark.parametrize("payment_status", ["paid", "waived", "rolled_over", "certified_to_tax", "refunded"])
 def test_a_settled_or_moved_bill_cannot_be_paid(payment_status):
-    assert _status(lambda: stripe_routes._refuse_unpayable_bill(payment_status)) == 400
+    assert _status(lambda: bill_checkout._refuse_unpayable_bill(payment_status)) == 400
 
 
 @pytest.mark.parametrize("payment_status", ["unpaid", "partial"])
 def test_an_open_bill_can_be_paid(payment_status):
-    stripe_routes._refuse_unpayable_bill(payment_status)
+    bill_checkout._refuse_unpayable_bill(payment_status)
 
 
 @pytest.mark.parametrize("bill_type", ["utility", "citation"])
 def test_anyone_with_the_number_may_pay_a_public_bill(public_cards, bill_type):
-    stripe_routes._require_bill_payer(None, _bill(bill_type), " cit-1 ")
+    bill_checkout._require_bill_payer(None, _bill(bill_type), " cit-1 ")
 
 
 @pytest.mark.parametrize("number", ["", "CIT-2"])
 def test_a_public_bill_needs_its_own_number(public_cards, number):
-    assert _status(lambda: stripe_routes._require_bill_payer(None, _bill("citation"), number)) == 404
+    assert _status(lambda: bill_checkout._require_bill_payer(None, _bill("citation"), number)) == 404
 
 
 def test_a_hidden_payment_card_closes_public_payment_but_not_to_the_owner_or_billing_staff(public_cards):
     public_cards(False)
     bill = _bill("utility")
-    assert _status(lambda: stripe_routes._require_bill_payer(None, bill, "CIT-1")) == 404
-    stripe_routes._require_bill_payer(VERIFIED, bill, "")
-    stripe_routes._require_bill_payer({"permissions": ["utilities.manage"]}, bill, "")
+    assert _status(lambda: bill_checkout._require_bill_payer(None, bill, "CIT-1")) == 404
+    bill_checkout._require_bill_payer(VERIFIED, bill, "")
+    bill_checkout._require_bill_payer({"permissions": ["utilities.manage"]}, bill, "")
 
 
 def test_other_bill_types_need_the_owner_or_billing_staff(public_cards):
     bill = _bill("license", email="owner@example.com")
-    assert _status(lambda: stripe_routes._require_bill_payer(None, bill, "CIT-1")) == 401
-    assert _status(lambda: stripe_routes._require_bill_payer(VERIFIED, bill, "CIT-1")) == 403
+    assert _status(lambda: bill_checkout._require_bill_payer(None, bill, "CIT-1")) == 401
+    assert _status(lambda: bill_checkout._require_bill_payer(VERIFIED, bill, "CIT-1")) == 403
 
 
 def test_an_unverified_address_does_not_make_someone_the_owner(public_cards):
     public_cards(False)
     user = {**VERIFIED, "email_verified": False}
-    assert _status(lambda: stripe_routes._require_bill_payer(user, _bill("utility"), "")) == 404
+    assert _status(lambda: bill_checkout._require_bill_payer(user, _bill("utility"), "")) == 404
 
 
 def _calendar(user, row, number):
-    stripe_routes._require_calendar_payer(user, row, number, disabled="off", missing="gone")
+    calendar_payments._require_calendar_payer(user, row, number, disabled="off", missing="gone")
 
 
 def test_calendar_fees_are_paid_by_number_owner_or_calendar_staff(public_cards):

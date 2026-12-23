@@ -15,6 +15,7 @@
 
 """City Permitting module definition."""
 from .. import permits
+from ..permits.online_payments import PERMIT_PAYMENTS
 from ..registry import CivicModule
 
 PERMITS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
@@ -160,6 +161,7 @@ MODULE = CivicModule(
     description="Online permit catalog, applications, document uploads, field inspections, and staff review.",
     routers=[permits.router],
     bootstrap=permits.bootstrap,
+    payables=[PERMIT_PAYMENTS],
     permissions=[
         {"key": "permits.manage", "label": "Review Permits & Manage Permit Catalog"},
         {"key": "permits.submit", "label": "Apply for Permits & Track My Permits"},

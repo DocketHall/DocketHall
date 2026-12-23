@@ -27,9 +27,9 @@ from ..auth.roles import has_permission
 from ..auth.config import require_not_demo_mode, is_demo_mode
 from ..auth.sessions import require_permission
 from ..db import pool
-from ..city_calendar.spots import refuse_if_sold_by_spot, spot_sold_permit_types
 from ..mail import send_direct_email, send_notification_email
-from ..registry import is_module_enabled
+from ..registry import is_module_enabled, permit_types_sold_by_modules
+from .sold_permits import refuse_if_sold_by_spot
 from .notices import (
     applicant_notice_allowed,
     build_payment_context,
@@ -255,7 +255,7 @@ def _collect_upcoming_renewals(conn: Conn, days_ahead: int = 60) -> list[dict]:
         + not_from_spots
         + "AND (permit_type_id IS NULL OR NOT permit_type_id = ANY(%s)) "
         "ORDER BY expires_at ASC, id ASC",
-        (earliest, cutoff, list(spot_sold_permit_types(conn))),
+        (earliest, cutoff, list(permit_types_sold_by_modules(conn))),
     ).fetchall()
     for r in p_rows:
         exp_d = r["expires_at"]

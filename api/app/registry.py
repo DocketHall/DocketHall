@@ -33,6 +33,7 @@ from .module_queries import save_module
 from .locks import AdvisoryLock
 from . import migrations
 from .registry_models import ModulesOut, PublicModulesOut
+from .payable import PayableKind
 from .rows import Conn, returned_row
 
 logger = logging.getLogger(__name__)
@@ -75,6 +76,9 @@ class CivicModule:
     features: list[dict] = field(default_factory=list)
     backup_tables: list[tuple[str, list[str], set[str], bool]] = field(default_factory=list)
     stored_pdfs: list[StoredPdfKind] = field(default_factory=list)
+    payables: list[PayableKind] = field(default_factory=list)
+    # The permit types that residents can only get by buying something from this module.
+    sold_permit_types: Callable[[Conn], set[int]] | None = None
 
 
 _REGISTERED: dict[str, CivicModule] = {}
@@ -201,6 +205,16 @@ def find_stored_pdf_kind(source_type: str) -> tuple[str, StoredPdfKind] | None:
             if kind.source_type == source_type:
                 return mod.id, kind
     return None
+
+
+def find_payable_kind(item_type: str) -> PayableKind | None:
+    """The rules for paying for a kind of item, whether or not its module is on: money may arrive after it is off."""
+    return next((kind for mod in _REGISTERED.values() for kind in mod.payables if kind.item_type == item_type), None)
+
+
+def permit_types_sold_by_modules(conn: Conn) -> set[int]:
+    """Permit types that come with a purchase from another module, so residents cannot apply for them."""
+    return {t for mod in _REGISTERED.values() if mod.sold_permit_types for t in mod.sold_permit_types(conn)}
 
 
 def get_enabled_modules() -> list[CivicModule]:

@@ -958,11 +958,11 @@ def check_scheduled_jobs() -> list[str]:
 
 # 27. Row-locking invariants on critical payment & user mutations
 _ROW_LOCK_CHECKS = (
-    ("payments/stripe_routes.py", "_mark_permit_paid"),
-    ("payments/stripe_routes.py", "_mark_reservation_paid"),
-    ("payments/stripe_routes.py", "_mark_spot_order_paid"),
-    ("payments/stripe_routes.py", "_mark_program_registration_paid"),
-    ("payments/stripe_routes.py", "_mark_bill_paid"),
+    ("permits/online_payments.py", "_mark_permit_paid"),
+    ("city_calendar/online_payments.py", "_mark_reservation_paid"),
+    ("city_calendar/online_payments.py", "_mark_spot_order_paid"),
+    ("city_calendar/online_payments.py", "_mark_program_registration_paid"),
+    ("payments/bill_checkout.py", "_mark_bill_paid"),
     ("payments/late_fees.py", "apply_late_fees_impl"),
     ("payments/bills.py", "delete_bill"),
     ("users.py", "update_user"),
