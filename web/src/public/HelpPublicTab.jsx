@@ -21,6 +21,7 @@ import { searchGuides, snippet } from '../core/helpSearch.js';
 import { focusElement } from '../core/useViewFocus.js';
 import HelpFeedback from '../core/HelpFeedback.jsx';
 import { useRecordMiss } from '../core/helpFeedback.js';
+import { publicRequest } from '../core/publicRequest.js';
 
 const slugInUrl = () => window.location.pathname.match(/^\/help\/([a-z0-9-]+)/)?.[1] || null;
 
@@ -35,7 +36,7 @@ export default function HelpPublicTab() {
 
   const load = () => {
     setError('');
-    fetch('/api/docs/public')
+    publicRequest('/api/docs/public')
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error('The help guides could not be loaded.'))))
       .then(setGuides)
       .catch((e) => setError(e.message));

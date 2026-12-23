@@ -41,21 +41,6 @@ from .schema import (
 router = APIRouter()
 
 
-
-def _resolve_public_ip(host: str, port: int) -> str | None:
-    from ..external_search import _validate_and_resolve_public_url
-
-    clean = (host or "").strip()
-    if not clean:
-        return None
-    target = f"https://[{clean}]:{port}/" if ":" in clean and not clean.startswith("[") else f"https://{clean}:{port}/"
-    try:
-        _, pinned = _validate_and_resolve_public_url(target, resolve_dns=True)
-        return pinned
-    except ValueError:
-        return None
-
-
 def _is_safe_public_http_url(url: str) -> bool:
     from ..external_search import _validate_and_resolve_public_url
 

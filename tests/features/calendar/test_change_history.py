@@ -47,6 +47,4 @@ def test_program_changes_are_recorded(admin_client):
 def test_registration_changes_are_recorded(admin_client, anon_client):
     number = make_registration(admin_client, anon_client)["id"]
     ok(admin_client.patch(f"/api/calendar/programs/registrations/{number}", json={"staff_notes": "Called"}))
-    ok(admin_client.delete(f"/api/calendar/programs/registrations/{number}"))
-    assert audits("calendar.registration") == [
-        ("admin", f"calendar.registration_{what}", "program_registrations", str(number)) for what in ("update", "delete")]
+    assert audits("calendar.registration") == [("admin", "calendar.registration_update", "program_registrations", str(number))]

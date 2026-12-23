@@ -5,6 +5,7 @@
 
 import { useEffect, useState } from 'react';
 import { publicJson } from './publicJson.js';
+import { publicData } from '../core/publicRequest.js';
 
 /**
  * Whether card payments are on, and, on a return from checkout, what happened to the payment.
@@ -16,8 +17,7 @@ export function useCheckoutReturn(verify = true) {
   const [payMsg, setPayMsg] = useState({ text: '', isError: false });
 
   useEffect(() => {
-    fetch('/api/payments/config')
-      .then((r) => (r.ok ? r.json() : {}))
+    publicData('/api/payments/config', {})
       .then((d) => setPaymentsEnabled(Boolean(d?.enabled)))
       .catch(() => {});
     const params = new URLSearchParams(window.location.search);

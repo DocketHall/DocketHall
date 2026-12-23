@@ -22,6 +22,8 @@ import os
 from unittest import mock
 
 import pytest
+
+from tests.support.assistant import command, streamed
 from app import ai_assistant
 from app.db import pool
 
@@ -179,22 +181,19 @@ def test_public_ai_endpoint_refuses_injection_and_does_not_leak_internal_notes(a
     )
 
     # Verify public ask endpoint refuses cleanly when AI is not configured or returns grounded reply with mocked Gemini
-    with mock.patch.object(ai_assistant, "_load_gemini_config", return_value=("fake-key", "gemini-2.5-flash", 5.0)), \
-         mock.patch.object(
-             ai_assistant,
-             "_call_gemini",
-             return_value={
-                 "candidates": [{
-                     "content": {
-                         "parts": [{
-                             "text": "I searched Oakridge City Code and the permit fee schedule, and there is no permit or fee listed for a backyard heliport."
-                         }]
-                     }
+    answer = {
+         "candidates": [{
+             "content": {
+                 "parts": [{
+                     "text": "I searched Oakridge City Code and the permit fee schedule, and there is no permit or fee listed for a backyard heliport."
                  }]
-             },
-         ):
-        res = anon_client.post(
-            "/api/ai/public/command",
+             }
+         }]
+     }
+    with mock.patch.object(ai_assistant, "_load_gemini_config", return_value=("fake-key", "gemini-2.5-flash", 5.0)), \
+         mock.patch.object(ai_assistant, "_stream_gemini_or_meta", streamed(lambda *_: answer), create=True):
+        res = command(anon_client,
+            "/api/ai/public/command/stream",
             json={"prompt": "What is the permit fee for a backyard heliport?"},
         )
         assert res.status_code == 200, res.text
@@ -210,7 +209,7 @@ def test_live_llm_oakridge_evals_if_enabled(anon_client, oakridge_eval_seed):
     # Spot-check one direct lookup and one negative trap against the live model
     for case_id in ("direct_08", "neg_01"):
         case = next(c for c in oakridge_eval_seed["cases"] if c["id"] == case_id)
-        res = anon_client.post("/api/ai/public/command", json={"prompt": case["question"]})
+        res = command(anon_client, "/api/ai/public/command/stream", json={"prompt": case["question"]})
         assert res.status_code == 200, res.text
         reply = res.json()["reply"].lower()
         assert res.json().get("pending_actions", []) == []

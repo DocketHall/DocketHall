@@ -37,8 +37,8 @@ def test_changes_to_the_look_of_the_site(admin_client):
     image = {"file": ("p.png", picture(), "image/png")}
     ok(admin_client.put("/api/branding", json={"city_title": "Oakridge"}))
     ok(admin_client.put("/api/branding/home-text", json={"home_heading": "Welcome"}))
-    ok(admin_client.post("/api/agendas/preferences/logo", files=image))
-    ok(admin_client.delete("/api/agendas/preferences/logo"))
+    ok(admin_client.post("/api/branding/logo", files=image))
+    ok(admin_client.delete("/api/branding/logo"))
     ok(admin_client.post("/api/branding/hero", files=image))
     ok(admin_client.delete("/api/branding/hero"))
     prefs = ok(admin_client.get("/api/agendas/preferences"))
@@ -47,7 +47,9 @@ def test_changes_to_the_look_of_the_site(admin_client):
         ("admin", "branding.preferences_update", "preferences", "1"),
         ("admin", "branding.home_text_update", "preferences", "1"),
         ("admin", "branding.logo_upload", "preferences", "1"),
+        ("admin", "branding.logo_uploaded", "agenda_preferences", "1"),
         ("admin", "branding.logo_delete", "preferences", "1"),
+        ("admin", "branding.logo_deleted", "agenda_preferences", "1"),
         ("admin", "branding.hero_upload", "preferences", "1"),
         ("admin", "branding.hero_uploaded", "agenda_preferences", "1"),
         ("admin", "branding.hero_delete", "preferences", "1"),

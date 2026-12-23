@@ -674,18 +674,6 @@ _CONTRACTOR_COLS = (
 )
 
 
-def _parse_optional_date(raw: str | None, label: str) -> date | None:
-    if raw is None:
-        return None
-    val = raw.strip()
-    if not val:
-        return None
-    try:
-        return date.fromisoformat(val)
-    except ValueError:
-        raise HTTPException(status_code=400, detail=f"{label} must be YYYY-MM-DD") from None
-
-
 def _row_to_contractor(r, today: date) -> dict:
     issues: list[str] = []
     status = r[14] or "active"

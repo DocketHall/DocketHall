@@ -64,13 +64,3 @@ export function usePagedList(loadPage, { pageSize, enabled = true, delay = 0 }) 
   const loading = state.loading || (enabled && !state.loaded && !state.error);
   return { ...state, loading, items, setItems, reload, loadMore };
 }
-
-/** Every page of a list, for exports. */
-export async function fetchAllPages(loadPage, pageSize) {
-  const all = [];
-  for (;;) {
-    const rows = await loadPage(all.length);
-    all.push(...rows);
-    if (rows.length < pageSize) return all;
-  }
-}

@@ -23,11 +23,13 @@ import os
 import re
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
 from psycopg import sql
 from pydantic import BaseModel, Field
 
+from ..money import parse_estimate_dollars
+from ..dates import parse_optional_date
 from ..audit import record_audit
 from ..auth import has_permission, require_permission
 from ..civic_time import city_now, city_timezone, city_today
@@ -53,17 +55,6 @@ from .compliance import _COMP_COLS, _row_to_comp_program
 router = APIRouter()
 
 
-
-def _parse_money_dollars(raw: str) -> float:
-    cleaned = re.sub(r"[^0-9.]", "", str(raw or ""))
-    if not cleaned:
-        return 0.0
-    try:
-        return float(cleaned)
-    except ValueError:
-        return 0.0
-
-
 def _build_operational_report(conn, *, include_code_enforcement: bool | None = None) -> dict:  # noqa: C901, PLR0912, PLR0915
     p_rows = conn.execute(
         "SELECT id, status, permit_type_name, estimated_value, created_at, issued_at, planning_data "
@@ -84,7 +75,7 @@ def _build_operational_report(conn, *, include_code_enforcement: bool | None = N
         by_status[st] = by_status.get(st, 0) + 1
         pt = pr[2] or "Other"
         by_type[pt] = by_type.get(pt, 0) + 1
-        val = _parse_money_dollars(pr[3])
+        val = parse_estimate_dollars(pr[3])
         total_est_value += val
         if pr[4]:
             ym = pr[4].astimezone(tz).strftime("%Y-%m")
@@ -228,14 +219,6 @@ def export_operational_report_csv(user: dict = Depends(require_permission("permi
     )
 
 
-def _parse_money_val(raw: str | None) -> float:
-    txt = str(raw or "").strip().replace("$", "").replace(",", "")
-    if not txt or txt.upper() in ("N/A", "NA", "NONE", "-"):
-        return 0.0
-    m = re.search(r"-?\d+(?:\.\d+)?", txt)
-    return float(m.group(0)) if m else 0.0
-
-
 DEFAULT_LEDGER_CONFIG = {
     "city_fee_split": 0.75,
     "plan_check_split": 0.75,
@@ -374,7 +357,7 @@ def _build_doli_report(conn, year: int, quarter: int | None = None) -> dict:  # 
 
     for r in rows:
         pid, ref, ptype, app_name, cont_name, cont_lic, addr, eff_dt, est_val, fee_amt, pay_st, closed_dt = r
-        valuation = round(_parse_money_val(est_val), 2)
+        valuation = round(parse_estimate_dollars(est_val), 2)
 
         entries = fees_by_permit.get(pid, [])
         city_cents = 0
@@ -404,7 +387,7 @@ def _build_doli_report(conn, year: int, quarter: int | None = None) -> dict:  # 
                 else:
                     city_cents += cents
 
-        city_fee = round(city_cents / 100.0, 2) if has_fee_entries else round(_parse_money_val(fee_amt), 2)
+        city_fee = round(city_cents / 100.0, 2) if has_fee_entries else round(parse_estimate_dollars(fee_amt), 2)
         plan_ck = round(plan_cents / 100.0, 2)
         if has_surcharge_entry:
             surcharge = round(surcharge_cents / 100.0, 2)
@@ -632,38 +615,24 @@ def export_doli_report_pdf(  # noqa: C901, PLR0912, PLR0915
         rep = _build_doli_report(conn, target_year, quarter or None)
     cfg = rep["config"]
     headers = ["Permit #", "Permit Type", "Name"]
-    weights = [58, 72, 72]
     if cfg["include_contractor_license"]:
         headers.append("License #")
-        weights.append(52)
     headers.extend(["Project Address", "Issued"])
-    weights.extend([95, 50])
     if cfg["include_valuation"]:
         headers.append("Valuation")
-        weights.append(56)
     headers.append("City Fee")
-    weights.append(48)
     if cfg["include_city_fee_split"]:
         headers.append(f"{cfg['city_fee_split'] * 100:g}%")
-        weights.append(46)
     if cfg["include_plan_check"]:
         headers.append("Plan Ck.")
-        weights.append(46)
         if cfg["include_plan_check_split"]:
             headers.append(f"{cfg['plan_check_split'] * 100:g}%")
-            weights.append(46)
     if cfg["include_surcharge"]:
         headers.append("Surcharge")
-        weights.append(46)
     if cfg["include_paid"]:
         headers.append("Paid")
-        weights.append(28)
     if cfg["include_date_finaled"]:
         headers.append("Finaled")
-        weights.append(50)
-
-    total_w = sum(weights) or 1
-    col_widths = [max(24, int(round(w / total_w * 736))) for w in weights]
 
     data_rows: list[list[str]] = []
     for r in rep["rows"]:
@@ -717,7 +686,6 @@ def export_doli_report_pdf(  # noqa: C901, PLR0912, PLR0915
         subtitle,
         headers,
         data_rows,
-        col_widths,
     )
     q_suffix = f"Q{rep['quarter']}" if rep["quarter"] else "annual"
     return Response(
@@ -731,14 +699,7 @@ def export_doli_report_pdf(  # noqa: C901, PLR0912, PLR0915
     )
 
 
-def _parse_optional_date(raw: str) -> date | None:
-    s = (raw or "").strip()
-    if not s:
-        return None
-    try:
-        return date.fromisoformat(s)
-    except ValueError:
-        raise HTTPException(status_code=400, detail=f"Invalid date '{s}' (expected YYYY-MM-DD)") from None
+_BAD_DATE = "Invalid date '{value}' (expected YYYY-MM-DD)"
 
 
 def _get_city_title(conn) -> str:
@@ -807,7 +768,7 @@ def _build_assessor_rows(
             "permit_date": r[9].astimezone(tz).date().isoformat() if r[9] else "",
             "owner_name": r[3] or "",
             "owner_address": r[2] or "",
-            "project_value": round(_parse_money_val(r[7]), 2),
+            "project_value": round(parse_estimate_dollars(r[7]), 2),
             "project_description": r[6] or "",
             "assessment_final_date": r[11].isoformat() if r[11] else "",
             # Compatibility fields
@@ -829,8 +790,8 @@ def get_assessor_report(
     status: Literal["issued", "closed", "all", "all_statuses"] = "all",
     _: dict = Depends(require_permission("permits.manage")),
 ):
-    sd = _parse_optional_date(start_date)
-    ed = _parse_optional_date(end_date)
+    sd = parse_optional_date(start_date, _BAD_DATE)
+    ed = parse_optional_date(end_date, _BAD_DATE)
     with pool.connection() as conn:
         city_title = _get_city_title(conn)
         rows = _build_assessor_rows(conn, date_field, sd, ed, status)
@@ -851,8 +812,8 @@ def export_assessor_report_csv(
     status: Literal["issued", "closed", "all", "all_statuses"] = "all",
     _: dict = Depends(require_permission("permits.manage")),
 ):
-    sd = _parse_optional_date(start_date)
-    ed = _parse_optional_date(end_date)
+    sd = parse_optional_date(start_date, _BAD_DATE)
+    ed = parse_optional_date(end_date, _BAD_DATE)
     with pool.connection() as conn:
         city_title = _get_city_title(conn)
         rows = _build_assessor_rows(conn, date_field, sd, ed, status)
@@ -901,7 +862,7 @@ def export_assessor_report_csv(
     )
 
 
-def _render_landscape_table_pdf(title: str, subtitle: str, headers: list[str], data_rows: list[list[str]], col_widths: list[int]) -> bytes:  # noqa: ARG001
+def _render_landscape_table_pdf(title: str, subtitle: str, headers: list[str], data_rows: list[list[str]]) -> bytes:
     from ..pdf_ua import data_table_html, esc, render_pdf_ua
 
     rows = data_rows if data_rows else [["No matching permits."] + [""] * (len(headers) - 1)]
@@ -921,8 +882,8 @@ def export_assessor_report_pdf(
     status: Literal["issued", "closed", "all", "all_statuses"] = "all",
     _: dict = Depends(require_permission("permits.manage")),
 ):
-    sd = _parse_optional_date(start_date)
-    ed = _parse_optional_date(end_date)
+    sd = parse_optional_date(start_date, _BAD_DATE)
+    ed = parse_optional_date(end_date, _BAD_DATE)
     with pool.connection() as conn:
         city_title = _get_city_title(conn)
         rows = _build_assessor_rows(conn, date_field, sd, ed, status)
@@ -959,7 +920,6 @@ def export_assessor_report_pdf(
             "Current Use Proposed Changes", "Assessment Final Date",
         ],
         pdf_rows,
-        [56, 48, 46, 48, 66, 48, 72, 86, 56, 160, 50],
     )
     return Response(
         content=pdf_bytes,
@@ -1054,8 +1014,8 @@ def get_inspector_report(
     end_date: str = Query("", max_length=32),
     _: dict = Depends(require_permission("permits.manage")),
 ):
-    sd = _parse_optional_date(start_date)
-    ed = _parse_optional_date(end_date)
+    sd = parse_optional_date(start_date, _BAD_DATE)
+    ed = parse_optional_date(end_date, _BAD_DATE)
     with pool.connection() as conn:
         rows = _build_inspector_rows(conn, inspector, status, sd, ed)
     return {"rows": rows, "count": len(rows)}
@@ -1069,8 +1029,8 @@ def export_inspector_report_csv(
     end_date: str = Query("", max_length=32),
     _: dict = Depends(require_permission("permits.manage")),
 ):
-    sd = _parse_optional_date(start_date)
-    ed = _parse_optional_date(end_date)
+    sd = parse_optional_date(start_date, _BAD_DATE)
+    ed = parse_optional_date(end_date, _BAD_DATE)
     with pool.connection() as conn:
         rows = _build_inspector_rows(conn, inspector, status, sd, ed)
     buf = io.StringIO()
@@ -1118,8 +1078,8 @@ def export_inspector_report_pdf(
     end_date: str = Query("", max_length=32),
     _: dict = Depends(require_permission("permits.manage")),
 ):
-    sd = _parse_optional_date(start_date)
-    ed = _parse_optional_date(end_date)
+    sd = parse_optional_date(start_date, _BAD_DATE)
+    ed = parse_optional_date(end_date, _BAD_DATE)
     with pool.connection() as conn:
         rows = _build_inspector_rows(conn, inspector, status, sd, ed)
     subtitle = f"Inspector: {inspector or 'All'} · Filter: {status} · Total: {len(rows)} (grouped by status & street)"
@@ -1135,7 +1095,6 @@ def export_inspector_report_pdf(
             ]
             for r in rows
         ],
-        [62, 85, 85, 78, 100, 56, 105, 62, 91],
     )
     return Response(
         content=pdf_bytes,

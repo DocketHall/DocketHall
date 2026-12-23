@@ -24,10 +24,6 @@ export const ROLE_LABELS = {
   read_only: 'Read-Only',
 };
 
-export function isStaffRole(role) {
-  return Boolean(role && role !== 'applicant' && role !== 'read_only');
-}
-
 // Unsynced inspection drafts are field work that exists nowhere else, and are stored
 // per user, so they survive session expiry. fieldWork.js asks about them at sign-out
 // and deletes old ones.

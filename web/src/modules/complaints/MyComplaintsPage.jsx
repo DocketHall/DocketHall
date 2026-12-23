@@ -20,9 +20,9 @@ import { api, formatDate } from '../../core/api.js';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import { useToast } from '../../core/toast.jsx';
-import { LoadError } from '../records/shared/ListStatus.jsx';
+import LoadError from '../../core/LoadError.jsx';
 import { usePagedList } from '../records/shared/usePagedList.js';
-import { StatusBadge } from './constants.jsx';
+import { ComplaintStatusBadge } from './constants.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 
@@ -64,7 +64,7 @@ export default function MyComplaintsPage({ onNavigate }) {
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                   <strong>{c.complaint_number} — {c.subject_property_address || c.ordinance_section || 'Complaint'}</strong>
-                  <StatusBadge status={c.status} />
+                  <ComplaintStatusBadge status={c.status} />
                 </div>
                 <div className="muted" style={{ fontSize: 13 }}>
                   Filed {formatDate(c.created_at)} · Ordinance: {c.ordinance_section || 'Unspecified'}

@@ -33,8 +33,8 @@ class ConfirmationTests(unittest.TestCase):
         from app.ai_assistant.routes import (
             AiPendingActionIn,
             _execute_confirmed_actions,
+            _parse_and_verify_pending_action,
             _sign_pending_action,
-            _verify_pending_action,
         )
 
         alice = {"id": 10, "username": "alice", "role": "admin"}
@@ -42,11 +42,11 @@ class ConfirmationTests(unittest.TestCase):
         args = {"title": "Approve agenda"}
         tok = _sign_pending_action("create_todo", args, alice)
 
-        self.assertTrue(_verify_pending_action("create_todo", args, tok, alice))
-        self.assertFalse(_verify_pending_action("create_todo", {"title": "Tampered"}, tok, alice))
-        self.assertFalse(_verify_pending_action("delete_todo", args, tok, alice))
-        self.assertFalse(_verify_pending_action("create_todo", args, tok, bob))
-        self.assertFalse(_verify_pending_action("create_todo", args, "0.deadbeef", alice))
+        self.assertIsNotNone(_parse_and_verify_pending_action("create_todo", args, tok, alice))
+        self.assertIsNone(_parse_and_verify_pending_action("create_todo", {"title": "Tampered"}, tok, alice))
+        self.assertIsNone(_parse_and_verify_pending_action("delete_todo", args, tok, alice))
+        self.assertIsNone(_parse_and_verify_pending_action("create_todo", args, tok, bob))
+        self.assertIsNone(_parse_and_verify_pending_action("create_todo", args, "0.deadbeef", alice))
 
         with self.assertRaises(HTTPException) as ctx:
             _execute_confirmed_actions(
@@ -62,7 +62,6 @@ class ConfirmationTests(unittest.TestCase):
             _execute_confirmed_actions,
             _parse_and_verify_pending_action,
             _sign_pending_action,
-            _verify_pending_action,
         )
 
         user = {"username": "clerk", "role": "staff"}
@@ -76,7 +75,6 @@ class ConfirmationTests(unittest.TestCase):
         self.assertEqual(len(parts2), 3)
         self.assertNotEqual(parts1[1], parts2[1], "Each token must have a unique jti")
 
-        self.assertTrue(_verify_pending_action("create_todo", args, tok1, user))
         parsed = _parse_and_verify_pending_action("create_todo", args, tok1, user)
         self.assertIsNotNone(parsed)
         assert parsed is not None
@@ -127,9 +125,9 @@ def test_a_confirmation_lasts_fifteen_minutes(monkeypatch):
     monkeypatch.setattr(routes.time, "time", lambda: now)
     token = routes._sign_pending_action("create_todo", args, ADMIN)
     monkeypatch.setattr(routes.time, "time", lambda: now + 899)
-    assert routes._verify_pending_action("create_todo", args, token, ADMIN)
+    assert routes._parse_and_verify_pending_action("create_todo", args, token, ADMIN)
     monkeypatch.setattr(routes.time, "time", lambda: now + 901)
-    assert not routes._verify_pending_action("create_todo", args, token, ADMIN)
+    assert not routes._parse_and_verify_pending_action("create_todo", args, token, ADMIN)
 
 
 @pytest.mark.parametrize("tool,args", [

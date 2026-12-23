@@ -34,6 +34,7 @@ import { countFound, useResultAnnouncement } from './useResultAnnouncement.js';
 import Pagination, { usePagination } from '../core/Pagination.jsx';
 import LiveVotingBoardModal from './LiveVotingBoardModal.jsx';
 import SpeakerSignupSection from './SpeakerSignupSection.jsx';
+import { publicData, publicRequest } from '../core/publicRequest.js';
 
 function parseTimestampSeconds(raw) {
   const s = String(raw || '').trim();
@@ -191,7 +192,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
     setLoading(true);
     setLoadErr('');
     try {
-      const r = await fetch('/api/agendas/public');
+      const r = await publicRequest('/api/agendas/public');
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(formatApiError(d, 'Agendas could not be loaded.'));
       setAgendas(d.items || []);
@@ -204,8 +205,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
 
   useEffect(() => {
     loadAgendas();
-    fetch('/api/pdf/public/companions?source_type=agenda_packet,agenda_minutes')
-      .then((r) => (r.ok ? r.json() : { items: [] }))
+    publicData('/api/pdf/public/companions?source_type=agenda_packet,agenda_minutes', { items: [] })
       .then((d) => {
         const keys = (list) => new Set((list || []).map((c) => `${c.source_type}:${c.source_id}`));
         setCompanionKeys(keys(d.items));

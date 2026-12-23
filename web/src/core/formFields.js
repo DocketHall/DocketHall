@@ -19,12 +19,19 @@
  * change does not overwrite what someone else changed in the meantime.
  * @param {Record<string, any>} payload
  * @param {Record<string, any>} original Built the same way as `payload`
+ * @param {(value: any, originalValue: any) => boolean} [same] When two values count as unchanged
  * @returns {Record<string, any>}
  */
-export function changedFields(payload, original) {
-  return Object.fromEntries(
-    Object.entries(payload).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(original?.[key])),
-  );
+export function changedFields(payload, original, same = sameJson) {
+  return Object.fromEntries(Object.entries(payload).filter(([key, value]) => !same(value, original?.[key])));
+}
+
+/**
+ * @param {any} a
+ * @param {any} b
+ */
+function sameJson(a, b) {
+  return JSON.stringify(a) === JSON.stringify(b);
 }
 
 /**

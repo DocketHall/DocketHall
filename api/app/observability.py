@@ -52,7 +52,7 @@ def configure_structured_logging() -> None:
         root.addHandler(handler)
 
 
-def send_error_alert(exc_type: str, message: str, path: str = "", request_id: str = "") -> None:  # noqa: ARG001
+def send_error_alert(exc_type: str, path: str = "", request_id: str = "") -> None:
     """Send a rate-limited webhook alert on unhandled 500 errors if ERROR_ALERT_WEBHOOK_URL is set."""
     webhook_url = (os.environ.get("ERROR_ALERT_WEBHOOK_URL") or "").strip()
     is_prod = (

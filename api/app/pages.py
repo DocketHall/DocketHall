@@ -447,11 +447,6 @@ def _fill_statement_tokens(conn, pages: list[dict]) -> None:
         page["body"] = page["body"].replace("{{accessibility_timeline}}", timeline)
 
 
-@router.get("/legal-templates")
-def list_legal_templates(_: dict = Depends(require_permission("pages.manage"))):
-    return LEGAL_TEMPLATES
-
-
 @router.post("/seed-legal-templates")
 def seed_legal_templates(user: dict = Depends(require_permission("pages.manage"))):
     require_not_demo_mode("Seeding legal template pages")

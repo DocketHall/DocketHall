@@ -127,13 +127,13 @@ describe('what the backlog shows', () => {
     expect(screen.getByText('No matching todos or backlog items.')).toBeInTheDocument();
   });
 
-  it('shows why the backlog did not load and loads it on Try Again', async () => {
+  it('shows why the backlog did not load and loads it on Try again', async () => {
     routes[BACKLOG] = new Error('Backlog offline');
     render(<ToastProvider><BacklogPage /></ToastProvider>);
     expect(await screen.findByText('Backlog offline')).toBeInTheDocument();
     expect(screen.queryByText('No matching todos or backlog items.')).not.toBeInTheDocument();
     routes[BACKLOG] = items;
-    fireEvent.click(button('Try Again'));
+    fireEvent.click(button('Try again'));
     expect(await screen.findByRole('button', { name: 'Mark Done Repair the bridge' })).toBeInTheDocument();
     expect(screen.queryByText('Backlog offline')).not.toBeInTheDocument();
   });

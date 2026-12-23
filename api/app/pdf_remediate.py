@@ -659,7 +659,7 @@ def _collect_audit_targets(conn, module_filter: str = "all", limit: int | None =
     return targets
 
 
-def _read_bounded_storage_pdf(client, bucket: str, object_key: str) -> bytes:  # noqa: ARG001
+def _read_bounded_storage_pdf(bucket: str, object_key: str) -> bytes:
     from .storage import get_object_or_404
 
     obj = get_object_or_404(bucket, object_key, detail="Stored PDF not found")
@@ -900,7 +900,6 @@ def audit_stored_pdfs(  # noqa: C901, PLR0912, PLR0915
                         if ag_row and ag_row[0] is not None and _is_council_finalized(conn, int(ag_row[0])):
                             finalized_keys.add((st, sid))
 
-            client = _storage()
             bucket = _bucket()
             items: list[dict[str, Any]] = []
             bytes_read = 0
@@ -922,7 +921,7 @@ def audit_stored_pdfs(  # noqa: C901, PLR0912, PLR0915
                 scanned_count += 1
                 digest = ""
                 try:
-                    raw = _read_bounded_storage_pdf(client, bucket, t["object_key"])
+                    raw = _read_bounded_storage_pdf(bucket, t["object_key"])
                     bytes_read += len(raw)
                     ext = os.path.splitext(t["filename"].lower())[1]
                     if ext in (".doc", ".xls", ".ppt"):
@@ -1107,7 +1106,7 @@ def remediate_stored_pdf(  # noqa: PLR0915
         try:
             client = _storage()
             bucket = _bucket()
-            raw = _read_bounded_storage_pdf(client, bucket, target["object_key"])
+            raw = _read_bounded_storage_pdf(bucket, target["object_key"])
 
             remediated_bytes, before, after, actions = remediate_pdf_bytes(
                 raw,
@@ -1197,7 +1196,7 @@ def remediate_stored_pdf(  # noqa: PLR0915
 
 
 def _staff_pdf_response(object_key: str, filename: str) -> Response:
-    data = _read_bounded_storage_pdf(_storage(), _bucket(), object_key)
+    data = _read_bounded_storage_pdf(_bucket(), object_key)
     safe = re.sub(r"[^A-Za-z0-9._-]+", "_", filename).strip("._") or "document.pdf"
     return Response(
         content=data,
@@ -1255,7 +1254,7 @@ def stored_pdf_accessible_html(
         if not _PDF_OCR_SEMAPHORE.acquire(blocking=False):
             raise HTTPException(status_code=429, detail="Too many concurrent PDF conversion jobs. Please retry shortly.")
         try:
-            raw = _read_bounded_storage_pdf(_storage(), _bucket(), target["object_key"])
+            raw = _read_bounded_storage_pdf(_bucket(), target["object_key"])
             return pdf_to_accessible_html(raw, title=target["default_title"])
         finally:
             _PDF_OCR_SEMAPHORE.release()

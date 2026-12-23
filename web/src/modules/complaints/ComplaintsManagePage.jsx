@@ -28,8 +28,9 @@ import { useToast } from '../../core/toast.jsx';
 import { pushAppUrl, useUrlTab } from '../../core/useUrlTab.js';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 
-import { changedFields, rebaseEdit } from '../records/shared/editDiff.js';
-import { LoadError, LoadMore } from '../records/shared/ListStatus.jsx';
+import { editedFields, rebaseEdit } from '../records/shared/editDiff.js';
+import LoadError from '../../core/LoadError.jsx';
+import { LoadMore } from '../records/shared/ListStatus.jsx';
 import { useDetailFromUrl } from '../records/shared/useDetailFromUrl.js';
 import { usePagedList } from '../records/shared/usePagedList.js';
 import AssetsManageTab from './AssetsManageTab.jsx';
@@ -43,7 +44,7 @@ import {
   ASSISTING_AGENCIES,
   COMPLAINT_STATUSES,
   ENFORCEMENT_STAGES,
-  StatusBadge,
+  ComplaintStatusBadge,
 } from './constants.jsx';
 import { announce } from '../../core/announce.js';
 import BusyButton from '../../core/BusyButton.jsx';
@@ -312,7 +313,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
   async function handleSaveCase(e) {
     e.preventDefault();
     if (!selected || !edit) return;
-    const changes = changedFields(edit.base, edit.form);
+    const changes = editedFields(edit.base, edit.form);
     if (!Object.keys(changes).length) {
       showToast('No changes to save', 'ok');
       return;
@@ -582,7 +583,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                     {!selected && <td style={{ padding: '8px 6px', whiteSpace: 'nowrap' }}>{formatLocalDate(c.created_at)}</td>}
                     <td style={{ padding: '8px 6px' }}>{c.subject_property_address || '—'}</td>
                     {!selected && <td style={{ padding: '8px 6px' }}>{c.ordinance_section || '—'}</td>}
-                    <td style={{ padding: '8px 6px' }}><StatusBadge status={c.status} /></td>
+                    <td style={{ padding: '8px 6px' }}><ComplaintStatusBadge status={c.status} /></td>
                   </tr>
                 ))}
               </tbody>
@@ -1195,7 +1196,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                   const original = woList.find((x) => x.id === editingWo.id) || {};
                   const updated = await api(`/api/complaints/work-orders/${editingWo.id}`, {
                     method: 'PATCH',
-                    body: JSON.stringify(changedFields(workOrderToForm(original), editingWo)),
+                    body: JSON.stringify(editedFields(workOrderToForm(original), editingWo)),
                   });
                   setWoList((prev) => prev.map((x) => (x.id === editingWo.id ? updated : x)));
                   setEditingWo(null);

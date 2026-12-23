@@ -18,16 +18,6 @@
 import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 
-/** A failed load, never to be confused with an empty list. */
-export function LoadError({ message, onRetry }) {
-  return (
-    <div className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>
-      <span>{message}</span>{' '}
-      <button type="button" className="btn sm" onClick={onRetry}>Try again</button>
-    </div>
-  );
-}
-
 /** Says that the server cut the list off, and offers the next page. */
 export function LoadMore({ list, noun }) {
   if (!list.hasMore) return null;

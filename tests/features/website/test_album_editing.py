@@ -67,11 +67,10 @@ def test_a_deleted_photo_is_gone_with_its_file(admin_client, anon_client, album)
 
 
 def test_the_city_logo_can_be_replaced_and_removed(admin_client, anon_client):
-    public = "/api/agendas/preferences/logo"
+    public = "/api/branding/logo"
     assert anon_client.get(public).status_code == 404
     ok(admin_client.post("/api/branding/logo", files={"file": ("logo.png", picture(), "image/png")}))
-    for url in (public, "/api/branding/logo"):
-        shown = anon_client.get(url)
-        assert (shown.status_code, shown.headers["content-type"], shown.content[:4]) == (200, "image/png", b"\x89PNG")
+    shown = anon_client.get(public)
+    assert (shown.status_code, shown.headers["content-type"], shown.content[:4]) == (200, "image/png", b"\x89PNG")
     ok(admin_client.delete("/api/branding/logo"))
-    assert anon_client.get(public).status_code == anon_client.get("/api/branding/logo").status_code == 404
+    assert anon_client.get(public).status_code == 404

@@ -214,10 +214,10 @@ def _stored_source_key(conn, source_type: str, source_id: int, lock: bool = Fals
 
 
 def _hash_stored_pdf(object_key: str) -> str:
-    from .agendas.schema import _bucket, _storage
+    from .agendas.schema import _bucket
     from .pdf_remediate import _read_bounded_storage_pdf
 
-    return hashlib.sha256(_read_bounded_storage_pdf(_storage(), _bucket(), object_key)).hexdigest()
+    return hashlib.sha256(_read_bounded_storage_pdf(_bucket(), object_key)).hexdigest()
 
 
 def _confirm_unhashed_companions() -> None:
@@ -789,10 +789,10 @@ def upsert_companion_draft(
 
 
 def _stored_gaps(object_key: str) -> list[dict[str, str]]:
-    from .agendas.schema import _bucket, _storage
+    from .agendas.schema import _bucket
     from .pdf_remediate import _read_bounded_storage_pdf, source_gaps
 
-    return source_gaps(_read_bounded_storage_pdf(_storage(), _bucket(), object_key))
+    return source_gaps(_read_bounded_storage_pdf(_bucket(), object_key))
 
 
 class _TableHeaderCheck(HTMLParser):
@@ -940,35 +940,6 @@ class TriageUpdateIn(BaseModel):
     exemption_type: str = Field("", max_length=32)
     document_date: str = Field("", max_length=10)
     conditions: dict[str, bool] = Field(default_factory=dict, max_length=10)
-
-
-@router.get("/triage")
-def list_pdf_triage(
-    _: dict = Depends(require_permission("agendas.manage", "settings.manage")),
-):
-    with pool.connection() as conn:
-        rows = conn.execute(
-            "SELECT source_type, source_id, triage_status, exempt_reason, source_sha256, updated_by, updated_at, "
-            "exemption_type, document_date, conditions "
-            "FROM pdf_triage_status ORDER BY updated_at DESC"
-        ).fetchall()
-    return {
-        "items": [
-            {
-                "source_type": r[0],
-                "source_id": r[1],
-                "triage_status": r[2],
-                "exempt_reason": r[3],
-                "source_sha256": r[4],
-                "updated_by": r[5],
-                "updated_at": r[6].isoformat() if r[6] else None,
-                "exemption_type": r[7],
-                "document_date": r[8].isoformat() if r[8] else "",
-                "conditions": r[9] or {},
-            }
-            for r in rows
-        ]
-    }
 
 
 @router.put("/triage/{source_type}/{source_id}")

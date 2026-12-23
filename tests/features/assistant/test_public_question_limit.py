@@ -28,16 +28,14 @@ def public_assistant(api_client, monkeypatch):
 
     monkeypatch.setattr(routes, "is_module_enabled", lambda _module: True)
     monkeypatch.setattr(routes, "is_feature_enabled", lambda *_: True)
-    monkeypatch.setattr(routes, "_run_ai_command", lambda *_, **__: {"reply": "Hello"})
     monkeypatch.setattr(routes, "_sse_ai_stream", lambda *_, **__: {"reply": "Hello"})
     rate_limiter.reset()
     yield
     rate_limiter.reset()
 
 
-@pytest.mark.parametrize("path", ["command", "command/stream"])
-def test_a_visitor_is_asked_to_wait_after_twenty_questions(public_assistant, path):
+def test_a_visitor_is_asked_to_wait_after_twenty_questions(public_assistant):
     visitor = browser()
-    answers = [visitor.post(f"/api/ai/public/{path}", json={"prompt": "Hello"}) for _ in range(21)]
+    answers = [visitor.post("/api/ai/public/command/stream", json={"prompt": "Hello"}) for _ in range(21)]
     assert [a.status_code for a in answers] == [200] * 20 + [429]
     assert int(answers[-1].headers["retry-after"]) > 0

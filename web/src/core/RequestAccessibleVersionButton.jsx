@@ -23,6 +23,7 @@ import { loadKnownContact, saveKnownContact } from './contactPrefill.js';
 import FormError from './FormError.jsx';
 import ModalDialog from './ModalDialog.jsx';
 import { useToast } from './toast.jsx';
+import { publicData } from './publicRequest.js';
 
 /**
  * Lets anyone, signed in or not, ask for an accessible copy of a document.
@@ -58,8 +59,7 @@ export default function RequestAccessibleVersionButton({
   useEffect(() => {
     if (!open) return undefined;
     let active = true;
-    fetch('/api/pdf/public/accessibility-contact')
-      .then((r) => (r.ok ? r.json() : null))
+    publicData('/api/pdf/public/accessibility-contact', null)
       .then((d) => { if (active) setContact(d); })
       .catch(() => {});
     return () => { active = false; };

@@ -36,6 +36,7 @@ MAX_OCR_SECONDS = float(os.environ.get("MAX_OCR_SECONDS", "120"))
 OCR_SLOT_WAIT_SECONDS = float(os.environ.get("OCR_SLOT_WAIT_SECONDS", "30"))
 _MAX_OCR_PIXEL_SIDE = 3500
 _MAX_OCR_PIXEL_AREA = 12_000_000
+from ..pdf_check_worker import format_page_list
 logger = logging.getLogger(__name__)
 _DEFAULT_OCR_DPI = 200
 
@@ -453,17 +454,6 @@ def _ocr_document_slot(already_held: bool = False):
             _PDF_OCR_SEMAPHORE.release()
     finally:
         _TENANT_OCR_LIMITER.release(tenant_slug)
-
-
-def format_page_list(pages: list[int]) -> str:
-    """Render 1-based page numbers compactly, e.g. [2, 5, 6, 7] -> '2, 5-7'."""
-    ranges: list[list[int]] = []
-    for num in sorted(set(pages)):
-        if ranges and num == ranges[-1][1] + 1:
-            ranges[-1][1] = num
-        else:
-            ranges.append([num, num])
-    return ", ".join(str(lo) if lo == hi else f"{lo}-{hi}" for lo, hi in ranges)
 
 
 def _page_has_only_text(page) -> bool:

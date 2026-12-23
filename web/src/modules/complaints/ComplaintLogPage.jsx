@@ -24,10 +24,11 @@ import EmptyState from '../../core/EmptyState.jsx';
 import { useToast } from '../../core/toast.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import { pushAppUrl } from '../../core/useUrlTab.js';
-import { LoadError, LoadMore } from '../records/shared/ListStatus.jsx';
+import LoadError from '../../core/LoadError.jsx';
+import { LoadMore } from '../records/shared/ListStatus.jsx';
 import { useDetailFromUrl } from '../records/shared/useDetailFromUrl.js';
 import { usePagedList } from '../records/shared/usePagedList.js';
-import { COMPLAINT_STATUSES, StatusBadge } from './constants.jsx';
+import { COMPLAINT_STATUSES, ComplaintStatusBadge } from './constants.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 
@@ -157,7 +158,7 @@ export default function ComplaintLogPage({ initialId = null }) {
                     </td>
                     <td style={{ padding: '8px 6px' }}>{c.ordinance_section || '—'}</td>
                     <td style={{ padding: '8px 6px' }}>
-                      <StatusBadge status={c.status} />
+                      <ComplaintStatusBadge status={c.status} />
                     </td>
                     <td style={{ padding: '8px 6px', maxWidth: 240 }}>
                       {c.final_resolution ? (
@@ -192,7 +193,7 @@ export default function ComplaintLogPage({ initialId = null }) {
                 Close
               </button>
             </div>
-            <div><StatusBadge status={selected.status} /></div>
+            <div><ComplaintStatusBadge status={selected.status} /></div>
 
             <div style={{ display: 'grid', gap: 6, fontSize: 14 }}>
               <div><strong>Property / Location:</strong> {selected.subject_property_address || '—'}</div>

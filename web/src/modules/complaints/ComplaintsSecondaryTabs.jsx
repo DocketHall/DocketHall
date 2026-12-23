@@ -23,7 +23,7 @@ import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import { formatStatusLabel } from '../../core/StatusBadge.jsx';
 import { api, formatDateOnly } from '../../core/api.js';
-import { LoadError } from '../records/shared/ListStatus.jsx';
+import LoadError from '../../core/LoadError.jsx';
 import { useOrdinancePresets } from './useOrdinancePresets.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';

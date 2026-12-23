@@ -353,7 +353,6 @@ async def observability_and_rate_limit_middleware(request: Request, call_next): 
         await run_in_threadpool(
             observability.send_error_alert,
             type(exc).__name__,
-            str(exc),
             request.url.path,
             req_id,
         )
@@ -376,7 +375,7 @@ async def observability_and_rate_limit_middleware(request: Request, call_next): 
     )
     if request.method == "GET" and response.status_code == 200 and "cache-control" not in response.headers:
         p = request.url.path
-        if p in ("/api/branding/logo", "/api/branding/hero", "/api/agendas/preferences/logo"):
+        if p in ("/api/branding/logo", "/api/branding/hero"):
             response.headers["Cache-Control"] = "public, max-age=300, stale-while-revalidate=600"
             response.headers["Vary"] = "Host"
         elif not has_auth_hdr and p in (
@@ -395,7 +394,6 @@ async def observability_and_rate_limit_middleware(request: Request, call_next): 
             "/api/gallery/public/albums",
             "/api/pages/public",
             "/api/directory/public",
-            "/api/directory/locations/public",
             "/api/docs/public",
             "/api/subscriptions/topics",
             "/api/ai/public/status",
@@ -412,7 +410,6 @@ async def observability_and_rate_limit_middleware(request: Request, call_next): 
         await run_in_threadpool(
             observability.send_error_alert,
             f"HTTP_{response.status_code}",
-            "Server error response",
             request.url.path,
             req_id,
         )

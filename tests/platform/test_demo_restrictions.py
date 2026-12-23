@@ -50,11 +50,9 @@ ALLOWED = """
     POST /api/agendas/{agenda_id}/sections/move
     POST /api/agendas/{agenda_id}/speakers
     PATCH /api/agendas/{agenda_id}/speakers/{speaker_id}
-    POST /api/ai/command
     POST /api/ai/command/stream
     POST /api/ai/confirm
     POST /api/ai/permits/{permit_id}/evaluate
-    POST /api/ai/public/command
     POST /api/ai/public/command/stream
     POST /api/blog/public/posts/{post_id}/comments
     POST /api/calendar/programs/{program_id}/register

@@ -21,6 +21,8 @@ import json
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+import httpx
+
 ADMIN = {"id": 1, "username": "admin", "role": "admin", "permissions": ["*"]}
 PUBLIC = {"id": 0, "username": "public", "role": "public", "permissions": []}
 MARK = "<untrusted_document_content>"
@@ -36,6 +38,21 @@ def sql(query, *params):
     with pool.connection() as conn:
         cur = conn.execute(query, params)
         return cur.fetchall() if cur.description else None
+
+
+def command(client, path="/api/ai/command/stream", **request):
+    """Ask the assistant and return how it ended, as an ordinary response: the answer, or the refusal."""
+    res = client.post(path, **request)
+    if res.status_code != 200:
+        return res
+    for block in res.text.split("\n\n"):
+        event, _, data = block.partition("\n")
+        if event in ("event: done", "event: error"):
+            body = json.loads(data.removeprefix("data: "))
+            if event == "event: done":
+                return httpx.Response(200, json=body)
+            return httpx.Response(body["status_code"], json={"detail": body["detail"]})
+    raise AssertionError(f"The answer never ended: {res.text}")
 
 
 def run(tool, /, user=ADMIN, **args):
@@ -73,6 +90,11 @@ def while_uncommitted(query, params, action, meanwhile=lambda: None):
                 time.sleep(0.05)
             meanwhile()
         return job.result(timeout=15)
+
+
+def streamed(call):
+    """Stand in for the streaming provider call with a fake of the plain one."""
+    return lambda key, model, payload: iter([{"type": "response", "data": call(key, model, payload)}])
 
 
 def fake_provider(monkeypatch, *answers):

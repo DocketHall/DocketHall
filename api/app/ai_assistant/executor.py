@@ -116,7 +116,7 @@ def _execute_tool(name: str, args: dict, user: dict) -> tuple[dict, dict | None]
     if name == "read_permit_document":
         from .exec_ops_permits import read_permit_document_tool
 
-        return read_permit_document_tool(args, user)
+        return read_permit_document_tool(args)
     if name == "add_agenda_item_attachment":
         from .exec_agendas_cms import add_agenda_item_attachment_tool
 

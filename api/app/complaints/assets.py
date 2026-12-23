@@ -23,15 +23,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
+from ..dates import parse_optional_date
 from ..civic_time import CITY_TODAY_SQL, city_today
 from ..audit import record_audit
 from ..auth import require_not_demo_mode, require_permission
 from ..db import pool
 
 router = APIRouter()
-
-ASSET_STATUSES = ("operational", "needs_maintenance", "out_of_service", "retired")
-ASSET_CONDITIONS = ("excellent", "good", "fair", "poor", "critical")
 
 
 class AssetIn(BaseModel):
@@ -64,16 +62,6 @@ class AssetPatch(BaseModel):
     maintenance_interval_days: int | None = Field(None, ge=0, le=3650)
     last_maintained_at: str | None = Field(default=None, max_length=64)
     notes: str | None = Field(None, max_length=2000)
-
-
-def _parse_opt_date(raw: str | None, label: str = "Date") -> date | None:
-    s = (raw or "").strip()
-    if not s:
-        return None
-    try:
-        return date.fromisoformat(s)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=f"Invalid {label} (expected YYYY-MM-DD)") from exc
 
 
 def _compute_next_due(interval_days: int, last_maint: date | None, installed: date | None, today: date) -> date | None:
@@ -157,9 +145,9 @@ def create_asset(body: AssetIn, user: dict = Depends(require_permission("complai
     name = body.name.strip()
     if not name:
         raise HTTPException(status_code=400, detail="Asset name is required")
-    inst_date = _parse_opt_date(body.installed_date, "installed_date")
-    war_date = _parse_opt_date(body.warranty_expires, "warranty_expires")
-    last_maint = _parse_opt_date(body.last_maintained_at, "last_maintained_at")
+    inst_date = parse_optional_date(body.installed_date, "Invalid installed_date (expected YYYY-MM-DD)")
+    war_date = parse_optional_date(body.warranty_expires, "Invalid warranty_expires (expected YYYY-MM-DD)")
+    last_maint = parse_optional_date(body.last_maintained_at, "Invalid last_maintained_at (expected YYYY-MM-DD)")
     today = city_today()
     next_due = _compute_next_due(body.maintenance_interval_days, last_maint, inst_date, today)
     custom_tag = body.asset_tag.strip()
@@ -209,9 +197,9 @@ def update_asset(
     body: AssetPatch,
     user: dict = Depends(require_permission("complaints.manage")),
 ):
-    inst_date = _parse_opt_date(body.installed_date, "installed_date") if body.installed_date is not None else None
-    war_date = _parse_opt_date(body.warranty_expires, "warranty_expires") if body.warranty_expires is not None else None
-    last_maint = _parse_opt_date(body.last_maintained_at, "last_maintained_at") if body.last_maintained_at is not None else None
+    inst_date = parse_optional_date(body.installed_date, "Invalid installed_date (expected YYYY-MM-DD)") if body.installed_date is not None else None
+    war_date = parse_optional_date(body.warranty_expires, "Invalid warranty_expires (expected YYYY-MM-DD)") if body.warranty_expires is not None else None
+    last_maint = parse_optional_date(body.last_maintained_at, "Invalid last_maintained_at (expected YYYY-MM-DD)") if body.last_maintained_at is not None else None
 
     with pool.connection() as conn, conn.transaction():
         cur = conn.execute(

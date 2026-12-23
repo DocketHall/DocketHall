@@ -28,10 +28,12 @@ import LoadingSkeleton from '../core/LoadingSkeleton.jsx';
 import EmptyState from '../core/EmptyState.jsx';
 import { formatDateOnly, formatLocalDate } from '../core/api.js';
 import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
-import { LoadError, LoadMore } from '../modules/records/shared/ListStatus.jsx';
+import LoadError from '../core/LoadError.jsx';
+import { LoadMore } from '../modules/records/shared/ListStatus.jsx';
 import { publicFetch } from '../modules/records/shared/publicFetch.js';
 import { usePagedList } from '../modules/records/shared/usePagedList.js';
 import { usePublicResource } from '../modules/records/shared/usePublicResource.js';
+import { publicData } from '../core/publicRequest.js';
 
 const NOTICES_PAGE_SIZE = 100;
 
@@ -336,8 +338,7 @@ export function NoticesPublicTab({ me = null, features = {}, initialItemId = '',
   usePageTitle(items.find((n) => n.id === expandedId)?.title);
 
   useEffect(() => {
-    fetch('/api/pdf/public/companions?source_type=notice')
-      .then((r) => (r.ok ? r.json() : { items: [] }))
+    publicData('/api/pdf/public/companions?source_type=notice', { items: [] })
       .then((d) => {
         setCompanionIds(new Set((d.items || []).map((c) => Number(c.source_id))));
         setUpdatingIds(new Set((d.updating || []).map((c) => Number(c.source_id))));

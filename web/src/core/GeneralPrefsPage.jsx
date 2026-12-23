@@ -25,6 +25,7 @@ import TimezoneSelect from './TimezoneSelect.jsx';
 import { useUrlTab } from './useUrlTab.js';
 import BusyButton from './BusyButton.jsx';
 import { usePageTitle } from './pageTitle.js';
+import { changedFields } from './formFields.js';
 
 const GENERAL_TABS = ['identity', 'homepage', 'theme'];
 const GENERAL_TABS_WITH_UPDATES = [...GENERAL_TABS, 'updates'];
@@ -60,13 +61,10 @@ function formFromBranding(b) {
 
 const BLANK_FORM = formFromBranding(null);
 
-function changedFields(before, after) {
-  const out = {};
-  for (const key of Object.keys(after)) {
-    const value = TEXT_KEYS.includes(key) ? after[key].trim() : after[key];
-    if (JSON.stringify(value) !== JSON.stringify(before[key])) out[key] = value;
-  }
-  return out;
+/** What differs from the saved settings, with the text settings trimmed as they will be sent. */
+function changedSettings(before, after) {
+  const trimmed = Object.entries(after).map(([key, value]) => [key, TEXT_KEYS.includes(key) ? value.trim() : value]);
+  return changedFields(Object.fromEntries(trimmed), before);
 }
 
 export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', user = null }) {
@@ -98,7 +96,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
       const next = formFromBranding(b);
       const { saved: prevSaved, form: prevForm } = latest.current;
       // Keep edits that have not been saved yet when something else reloads the page data.
-      const unsaved = prevSaved ? changedFields(prevSaved, prevForm) : {};
+      const unsaved = prevSaved ? changedSettings(prevSaved, prevForm) : {};
       setSaved(next);
       setForm({ ...next, ...unsaved });
       setTimezoneInUse(b.city_timezone_effective || '');
@@ -195,7 +193,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
   const handleSave = async (e) => {
     e.preventDefault();
     if (!saved) return;
-    const changes = changedFields(saved, form);
+    const changes = changedSettings(saved, form);
     if (!Object.keys(changes).length) {
       setMsg({ text: 'No changes to save.', isError: false });
       return;

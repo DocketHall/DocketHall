@@ -31,6 +31,7 @@ import {
   flattenTreeSections,
   getSearchSnippet,
 } from './codeHelpers.jsx';
+import { publicData, publicRequest } from '../../core/publicRequest.js';
 
 function formatNodePrefix(sec) {
   if (sec?.node_type === 'article' || sec?.node_type === 'division') return sec.section_number;
@@ -313,8 +314,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
 
   useEffect(() => {
     const qs = new URLSearchParams({ source_type: 'codification' }).toString();
-    fetch(`/api/pdf/public/companions?${qs}`)
-      .then((r) => (r.ok ? r.json() : { items: [] }))
+    publicData(`/api/pdf/public/companions?${qs}`, { items: [] })
       .then((d) => setCompanionIds(new Set((d.items || []).map((c) => Number(c.source_id)))))
       .catch(() => setCompanionIds(new Set()));
   }, []);
@@ -378,7 +378,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
     setLoading(true);
     setLoadFailed(false);
     try {
-      const r = await fetch('/api/codification/public');
+      const r = await publicRequest('/api/codification/public');
       if (!r.ok) throw new Error('City Code request failed');
       const data = await r.json();
       setFullChapters(Array.isArray(data?.chapters) ? data.chapters : []);
@@ -417,7 +417,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
     }
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      fetch(`/api/codification/public?q=${encodeURIComponent(term)}`, { signal: controller.signal })
+      publicRequest(`/api/codification/public?q=${encodeURIComponent(term)}`, { signal: controller.signal })
         .then((r) => {
           if (!r.ok) throw new Error('City Code search failed');
           return r.json();

@@ -24,8 +24,8 @@ import StatusBadge from '../../core/StatusBadge.jsx';
 import { api } from '../../core/api.js';
 import CreatePanel from '../../core/CreatePanel.jsx';
 import { useToast } from '../../core/toast.jsx';
-import { changedFields } from '../records/shared/editDiff.js';
-import { LoadError } from '../records/shared/ListStatus.jsx';
+import { editedFields } from '../records/shared/editDiff.js';
+import LoadError from '../../core/LoadError.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { useViewFocus } from '../../core/useViewFocus.js';
@@ -107,7 +107,7 @@ export default function AssetsManageTab() {
     setSaving(true);
     setSaveErr(null);
     try {
-      const payload = editingId ? changedFields(baseForm, form) : { ...form };
+      const payload = editingId ? editedFields(baseForm, form) : { ...form };
       if ('maintenance_interval_days' in payload) {
         payload.maintenance_interval_days = Number(payload.maintenance_interval_days || 0);
       }

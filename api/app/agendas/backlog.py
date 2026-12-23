@@ -23,10 +23,10 @@ from datetime import date
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import Response, StreamingResponse
+from fastapi.responses import StreamingResponse
 from psycopg import sql
 
-from ..agenda_pdf import render_single_document_pdf
+from ..dates import add_months
 from ..auth import require_not_demo_mode
 from ..audit import record_audit
 from ..civic_time import city_today
@@ -46,7 +46,6 @@ from .schema import (
 from .helpers import *  # noqa: F401,F403
 from .helpers import (
     _next_item_position,
-    _add_months,
     _advance_due_date,
     _clear_item_minutes,
     _doc_type_label,
@@ -88,7 +87,7 @@ def _load_backlog(conn) -> list[dict]:
                 "title": dr[3],
                 "filename": dr[4],
                 "content_type": dr[5],
-                "doc_type": _doc_type_label(dr[4], dr[5]),
+                "doc_type": _doc_type_label(dr[4]),
                 "size_bytes": dr[6],
                 "sha256": dr[7],
                 "object_key": dr[8],
@@ -150,7 +149,7 @@ def backlog_for_agenda(agenda_id: int, _: dict = Depends(get_staff_user)):  # no
         is_first_in_month = False
         if ag[2]:
             month_start = date(ag_date.year, ag_date.month, 1)
-            month_end = _add_months(month_start, 1)
+            month_end = add_months(month_start, 1)
             earlier = conn.execute(
                 "SELECT 1 FROM agendas "
                 "WHERE body = %s AND meeting_date >= %s AND meeting_date < %s "
@@ -479,48 +478,6 @@ def download_backlog_document(doc_id: int, _: dict = Depends(get_staff_user)):
         media_type=media_type,
         headers={
             "Content-Disposition": f'{disp}; filename="{safe_fn}"',
-            "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "private, no-store",
-        },
-    )
-
-
-@router.get("/backlog/documents/{doc_id}/pdf")
-def view_backlog_document_as_pdf(doc_id: int, _: dict = Depends(get_staff_user)):
-    with pool.connection() as conn:
-        backlog = _load_backlog(conn)
-    target_item = None
-    target_doc = None
-    for it in backlog:
-        for d in it["documents"]:
-            if d["id"] == doc_id:
-                target_item, target_doc = it, d
-                break
-        if target_doc:
-            break
-    if not target_doc:
-        raise HTTPException(status_code=404, detail="Document not found")
-    from ..storage import read_object_limited
-
-    try:
-        obj = _storage().get_object(_bucket(), target_doc["object_key"])
-        try:
-            raw = read_object_limited(obj, 50 * 1024 * 1024, detail="Document exceeds size limit")
-        finally:
-            obj.close()
-            obj.release_conn()
-    except HTTPException:
-        raise
-    except Exception as exc:
-        raise HTTPException(status_code=404, detail="Document file not found") from exc
-    pdf_bytes = render_single_document_pdf(target_item, target_doc, raw)
-    raw_base = os.path.splitext(os.path.basename(target_doc["filename"] or "document"))[0]
-    base = _SAFE_NAME_RE.sub("_", raw_base).strip("._") or "document"
-    return Response(
-        content=pdf_bytes,
-        media_type="application/pdf",
-        headers={
-            "Content-Disposition": f'inline; filename="{base}.pdf"',
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": "private, no-store",
         },

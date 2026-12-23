@@ -598,9 +598,9 @@ def test_finalized_agenda_pdf_caching_and_invalidation(admin_client, anon_client
 
 class GeneratedPdfsTests(unittest.TestCase):
     def test_zip_budget_and_weasyprint_url_fetcher_guards(self):
+        from app.pdf_ua import restricted_weasyprint_url_fetcher
         from app.agenda_pdf.doc_renderers import (
             _read_zip_xml,
-            _restricted_weasyprint_url_fetcher,
             _validate_zip_archive_budget,
         )
 
@@ -627,7 +627,7 @@ class GeneratedPdfsTests(unittest.TestCase):
             "ftp://example.com/file",
         ):
             with self.assertRaises(ValueError):
-                _restricted_weasyprint_url_fetcher(blocked_url)
+                restricted_weasyprint_url_fetcher(blocked_url)
 
     def test_pdf_renderer_truncation_and_error_sanitization(self):
         try:

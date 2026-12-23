@@ -20,7 +20,7 @@ from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
-from .auth import _verify_recent_reauth_for_user, current_user, issue_email_verification_token, require_not_demo_mode
+from .auth import _verify_recent_reauth_for_user, issue_email_verification_token, require_not_demo_mode, require_authenticated
 from .blog_utils import validate_optional_email
 from .civic_time import city_today
 from .crypto import decrypt_secret
@@ -32,13 +32,6 @@ from .registry import is_feature_enabled, get_enabled_module_ids
 router = APIRouter(prefix="/api/my-account", tags=["my-account"])
 
 
-def _require_authenticated(request: Request) -> dict:
-    user = current_user(request)
-    if not user:
-        raise HTTPException(status_code=401, detail="Not authenticated")
-    return user
-
-
 class ProfileUpdateIn(BaseModel):
     email: str | None = Field(None, max_length=254)
     first_name: str | None = Field(None, max_length=100)
@@ -46,7 +39,7 @@ class ProfileUpdateIn(BaseModel):
 
 
 @router.put("/profile")
-def update_my_profile(body: ProfileUpdateIn, request: Request, user: dict = Depends(_require_authenticated)):
+def update_my_profile(body: ProfileUpdateIn, request: Request, user: dict = Depends(require_authenticated)):
     require_not_demo_mode("Updating account profile")
     if body.email is None and body.first_name is None and body.last_name is None:
         raise HTTPException(status_code=400, detail="No profile fields to update")
@@ -112,7 +105,7 @@ def update_my_profile(body: ProfileUpdateIn, request: Request, user: dict = Depe
 
 
 @router.post("/verify-email/request")
-def request_my_email_verification(request: Request, user: dict = Depends(_require_authenticated)):
+def request_my_email_verification(request: Request, user: dict = Depends(require_authenticated)):
     require_not_demo_mode("Email verification")
     if user.get("is_platform_support"):
         raise HTTPException(status_code=400, detail="Platform support sessions do not have a local profile email")
@@ -161,7 +154,7 @@ def request_my_email_verification(request: Request, user: dict = Depends(_requir
 
 
 @router.get("/summary")
-def get_my_account_summary(user: dict = Depends(_require_authenticated)):
+def get_my_account_summary(user: dict = Depends(require_authenticated)):
     enabled = set(get_enabled_module_ids())
     uid = user["id"]
     can_match_email = bool(user.get("email_verified"))

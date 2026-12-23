@@ -21,8 +21,8 @@ import { api } from '../../core/api.js';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import { useToast } from '../../core/toast.jsx';
-import { changedFields } from '../records/shared/editDiff.js';
-import { LoadError } from '../records/shared/ListStatus.jsx';
+import { editedFields } from '../records/shared/editDiff.js';
+import LoadError from '../../core/LoadError.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 
@@ -83,7 +83,7 @@ export default function ComplaintPrefsPage() {
     setSaving(true);
     setSaveErr(null);
     try {
-      const changes = changedFields(edit.base, edit.form);
+      const changes = editedFields(edit.base, edit.form);
       if ('max_compliance_days' in changes) changes.max_compliance_days = Number(changes.max_compliance_days) || 0;
       if ('ordinance_presets' in changes) {
         changes.ordinance_presets = changes.ordinance_presets.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);

@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from .audit import record_audit
 from .auth import is_demo_mode, require_not_demo_mode, require_permission
-from .blog_utils import validate_optional_email
+from .blog_utils import validate_email_field
 from .db import pool
 from .registry import is_feature_enabled, require_public_card_enabled
 
@@ -196,12 +196,6 @@ def bootstrap() -> None:
 router = APIRouter(prefix="/api/directory", tags=["directory"])
 
 
-def _validate_email_field(v: str | None) -> str | None:
-    if v is None:
-        return None
-    return validate_optional_email(v)
-
-
 def _required_text(value: str | None, detail: str) -> str | None:
     """Strip a name sent in an update; None means it was not sent and stays as it is."""
     if value is None:
@@ -224,7 +218,7 @@ class ContactIn(BaseModel):
     sort_order: int = 0
     is_public: bool = True
 
-    _check_email = field_validator("email")(_validate_email_field)
+    _check_email = field_validator("email")(validate_email_field)
 
 
 class ContactPatch(BaseModel):
@@ -239,7 +233,7 @@ class ContactPatch(BaseModel):
     sort_order: int | None = None
     is_public: bool | None = None
 
-    _check_email = field_validator("email")(_validate_email_field)
+    _check_email = field_validator("email")(validate_email_field)
 
 
 class FaqIn(BaseModel):
@@ -271,7 +265,7 @@ class ResourceIn(BaseModel):
     sort_order: int = 0
     is_public: bool = True
 
-    _check_email = field_validator("email")(_validate_email_field)
+    _check_email = field_validator("email")(validate_email_field)
 
 
 class ResourcePatch(BaseModel):
@@ -287,7 +281,7 @@ class ResourcePatch(BaseModel):
     sort_order: int | None = None
     is_public: bool | None = None
 
-    _check_email = field_validator("email")(_validate_email_field)
+    _check_email = field_validator("email")(validate_email_field)
 
 
 def _clean_optional_url(raw: str) -> str:
@@ -383,7 +377,7 @@ class BoardMemberIn(BaseModel):
     sort_order: int = 0
     notes: str = Field("", max_length=2000)
 
-    _check_email = field_validator("email")(_validate_email_field)
+    _check_email = field_validator("email")(validate_email_field)
 
 
 class BoardMemberPatch(BaseModel):
@@ -398,7 +392,7 @@ class BoardMemberPatch(BaseModel):
     sort_order: int | None = None
     notes: str | None = Field(None, max_length=2000)
 
-    _check_email = field_validator("email")(_validate_email_field)
+    _check_email = field_validator("email")(validate_email_field)
 
 
 def _row_to_location(r) -> dict:
@@ -439,7 +433,7 @@ class LocationIn(BaseModel):
     sort_order: int = 0
     is_public: bool = True
 
-    _check_email = field_validator("email")(_validate_email_field)
+    _check_email = field_validator("email")(validate_email_field)
 
 
 class LocationPatch(BaseModel):
@@ -458,7 +452,7 @@ class LocationPatch(BaseModel):
     sort_order: int | None = None
     is_public: bool | None = None
 
-    _check_email = field_validator("email")(_validate_email_field)
+    _check_email = field_validator("email")(validate_email_field)
 
 
 @router.get("/public", dependencies=[Depends(require_public_card_enabled("directory"))])
@@ -895,23 +889,6 @@ _LOC_COLS = (
     "id, name, category, description, address, hours, phone, email, website_url, "
     "amenities, ada_accessible, latitude, longitude, sort_order, is_public, created_at, updated_at"
 )
-
-
-@router.get("/locations/public", dependencies=[Depends(require_public_card_enabled("directory"))])
-def list_public_locations(q: str = Query("", max_length=200), category: str = Query("", max_length=100)):
-    ql = f"%{q.strip()}%"
-    cat = category.strip()
-    with pool.connection() as conn:
-        rows = conn.execute(
-            sql.SQL(
-                "SELECT {} FROM city_locations "
-                "WHERE is_public = TRUE AND (%s = '' OR category = %s) "
-                "AND (%s = '%%' OR name ILIKE %s OR description ILIKE %s OR address ILIKE %s OR amenities ILIKE %s) "
-                "ORDER BY sort_order ASC, name ASC LIMIT 200"
-            ).format(sql.SQL(_LOC_COLS)),
-            (cat, cat, ql, ql, ql, ql, ql),
-        ).fetchall()
-    return [_row_to_location(r) for r in rows]
 
 
 @router.get("/locations")

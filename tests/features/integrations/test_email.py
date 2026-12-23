@@ -151,7 +151,7 @@ class EmailTests(unittest.TestCase):
                 )
 
     def test_delimiter_and_quote_emails_rejected_consistently(self):
-        from app import auth, blog_utils, integrations, subscriptions, users, utilities
+        from app import auth, blog_utils, integrations, subscriptions
         from fastapi import HTTPException, Response
 
         bad_emails = [
@@ -166,11 +166,8 @@ class EmailTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 blog_utils.validate_comment_input("Jane", bad, "Nice post!")
             with self.assertRaises(HTTPException) as c1:
-                users._validate_optional_email(bad)
+                blog_utils.checked_email(bad)
             self.assertEqual(c1.exception.status_code, 400)
-            with self.assertRaises(HTTPException) as c2:
-                utilities._validate_optional_email(bad)
-            self.assertEqual(c2.exception.status_code, 400)
             with self.assertRaises(HTTPException) as c3:
                 subscriptions.subscribe(
                     subscriptions.SubscribeIn(email=bad, topics=["agendas"]),

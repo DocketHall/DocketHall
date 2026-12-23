@@ -17,7 +17,6 @@
 data protection (MN Stat. 13.44), public complaint log book, investigation reports,
 Notice of Violation (<=60-day deadline), Council referral, and final resolution.
 """
-import math
 import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -26,7 +25,7 @@ from typing import Annotated
 from pydantic import BaseModel, Field, field_validator
 
 from ..audit import record_audit
-from ..blog_utils import validate_optional_email
+from ..blog_utils import validate_email_field
 from ..civic_time import CITY_TODAY_SQL, city_today
 from ..auth import current_user, has_permission, require_not_demo_mode, require_permission
 from ..db import pool
@@ -36,7 +35,7 @@ from ..integrations import send_notification_email
 
 
 from .schema import *
-from .schema import _DEFAULT_ORDINANCE_PRESETS, _load_complaint_settings
+from .schema import _DEFAULT_ORDINANCE_PRESETS, _load_complaint_settings, check_finite_coord
 from .helpers import *
 from .helpers import (
     _SELECT_COLS,
@@ -393,17 +392,9 @@ class WorkOrderIn(BaseModel):
     latitude: float | None = Field(default=None, ge=-90.0, le=90.0, allow_inf_nan=False)
     longitude: float | None = Field(default=None, ge=-180.0, le=180.0, allow_inf_nan=False)
 
-    @field_validator("reporter_email")
-    @classmethod
-    def _validate_email(cls, v: str) -> str:
-        return validate_optional_email(v)
+    _validate_email = field_validator("reporter_email")(validate_email_field)
 
-    @field_validator("latitude", "longitude")
-    @classmethod
-    def _check_finite_coord(cls, v: float | None) -> float | None:
-        if v is not None and not math.isfinite(v):
-            raise ValueError("Coordinate must be a finite number")
-        return v
+    _check_finite_coord = field_validator("latitude", "longitude")(check_finite_coord)
 
 
 class WorkOrderPatch(BaseModel):
@@ -518,17 +509,9 @@ class PublicWorkOrderIn(BaseModel):
     latitude: float | None = Field(default=None, ge=-90.0, le=90.0, allow_inf_nan=False)
     longitude: float | None = Field(default=None, ge=-180.0, le=180.0, allow_inf_nan=False)
 
-    @field_validator("reporter_email")
-    @classmethod
-    def _validate_email(cls, v: str) -> str:
-        return validate_optional_email(v)
+    _validate_email = field_validator("reporter_email")(validate_email_field)
 
-    @field_validator("latitude", "longitude")
-    @classmethod
-    def _check_finite_coord(cls, v: float | None) -> float | None:
-        if v is not None and not math.isfinite(v):
-            raise ValueError("Coordinate must be a finite number")
-        return v
+    _check_finite_coord = field_validator("latitude", "longitude")(check_finite_coord)
 
 
 @router.post("/work-orders/public", status_code=201, dependencies=[Depends(require_public_card_enabled("complaints"))])

@@ -33,8 +33,9 @@ import { pushAppUrl, useUrlTab } from '../../core/useUrlTab.js';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 
 import FoiaRequestsTab from './FoiaRequestsTab.jsx';
-import { changedFields, rebaseEdit } from './shared/editDiff.js';
-import { LoadError, LoadMore } from './shared/ListStatus.jsx';
+import { editedFields, rebaseEdit } from './shared/editDiff.js';
+import LoadError from '../../core/LoadError.jsx';
+import { LoadMore } from './shared/ListStatus.jsx';
 import { useDetailFromUrl } from './shared/useDetailFromUrl.js';
 import { usePagedList } from './shared/usePagedList.js';
 import { warnPdf } from '../agendas/warnPdf.js';
@@ -267,7 +268,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
     e.preventDefault();
     setEditError(null);
     if (!selected || !edit) return;
-    const changes = changedFields(edit.base, edit.form);
+    const changes = editedFields(edit.base, edit.form);
     if (!Object.keys(changes).length) {
       showToast('No changes to save', 'ok');
       return;
@@ -978,7 +979,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                   const base = Object.fromEntries(Object.keys(form).map((k) => [k, row[k] || '']));
                   const updated = await api(`/api/records/requests/${id}`, {
                     method: 'PATCH',
-                    body: JSON.stringify(changedFields(base, form)),
+                    body: JSON.stringify(editedFields(base, form)),
                   });
                   setFoiaItems((prev) => prev.map((x) => (x.id === editingFoia.id ? updated : x)));
                   setEditingFoia(null);

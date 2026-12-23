@@ -125,17 +125,17 @@ class FeesTests(unittest.TestCase):
 
         # Stripe and paid payment entries immutable
         with self.assertRaises(HTTPException) as ctx:
-            fr._require_mutable_fee_entry("payment", "unpaid", "stripe", action="delete")
+            fr._require_mutable_fee_entry("payment", "stripe", action="delete")
         self.assertEqual(ctx.exception.status_code, 409)
 
         with self.assertRaises(HTTPException) as ctx:
-            fr._require_mutable_fee_entry("payment", "paid", "check", action="modify")
+            fr._require_mutable_fee_entry("payment", "check", action="modify")
         self.assertEqual(ctx.exception.status_code, 409)
 
         # A recorded payment or refund is protected whatever its stored status
         for entry_type in ("payment", "refund"):
             with self.assertRaises(HTTPException) as ctx:
-                fr._require_mutable_fee_entry(entry_type, "unpaid", "check", action="delete")
+                fr._require_mutable_fee_entry(entry_type, "check", action="delete")
             self.assertEqual(ctx.exception.status_code, 409)
 
         # Concurrent renewal does not send duplicate email when ON CONFLICT returns None

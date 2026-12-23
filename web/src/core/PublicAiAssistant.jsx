@@ -3,6 +3,7 @@ import BusyButton from './BusyButton.jsx';
 import { attachDialogA11y, scrollBehavior } from './a11y.js';
 import { aiHistoryPayload } from './aiHistory.js';
 import { formatApiError } from './api.js';
+import { publicData, publicRequest } from './publicRequest.js';
 
 const MarkdownMessage = lazy(() => import('./MarkdownMessage.jsx'));
 
@@ -49,8 +50,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
 
   useEffect(() => {
     let active = true;
-    fetch('/api/ai/public/status')
-      .then((res) => (res.ok ? res.json() : { enabled: false, configured: false }))
+    publicData('/api/ai/public/status', { enabled: false, configured: false })
       .then((data) => {
         if (active) {
           setStatus({
@@ -145,16 +145,15 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
       streamAbortRef.current?.abort();
       const ctrl = new AbortController();
       streamAbortRef.current = ctrl;
-      const res = await fetch('/api/ai/public/command/stream', {
+      const res = await publicRequest('/api/ai/public/command/stream', {
         method: 'POST',
         credentials: 'same-origin',
         signal: ctrl.signal,
-        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
-        body: JSON.stringify({
+        json: {
           prompt: text,
           history,
           page_context: { route: embedded ? '/assistant' : '/', title: activeTab || 'home' },
-        }),
+        },
       });
       if (!res.ok || !res.body) {
         const data = await res.json().catch(() => ({}));

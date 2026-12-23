@@ -30,7 +30,7 @@ def test_an_alert_goes_only_to_the_address_that_was_set(web_server, open_network
     monkeypatch.setenv("ERROR_ALERT_WEBHOOK_URL", f"{web_server.address}/alert")
     monkeypatch.setattr(observability, "_LAST_ALERT_AT", {})
     monkeypatch.setattr(observability._ALERT_EXECUTOR, "submit", lambda job: job())
-    observability.send_error_alert("RuntimeError", "", "/api/x")
+    observability.send_error_alert("RuntimeError", "/api/x")
     assert web_server.paths() == ["/alert"]
 
 

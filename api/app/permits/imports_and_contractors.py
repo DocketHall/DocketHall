@@ -28,6 +28,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from psycopg import sql
 
+from ..dates import parse_optional_date
 from ..civic_time import city_today
 from ..agendas import _bucket, _remove_storage_objects, _storage
 from ..audit import record_audit
@@ -51,7 +52,6 @@ from .helpers import (
     _CONTRACTOR_COLS,
     _attach_contractor_documents,
     _check_contractor_compliance,
-    _parse_optional_date,
     _row_to_contractor,
     _sync_contractor_active_coi,
 )
@@ -595,9 +595,9 @@ def self_register_contractor(
     biz = body.business_name.strip()
     if not lic or not biz:
         raise HTTPException(status_code=400, detail="License number and business name are required")
-    lic_exp = _parse_optional_date(body.license_expires_at, "License expiration date")
-    ins_exp = _parse_optional_date(body.insurance_expires_at, "Insurance expiration date")
-    bond_exp = _parse_optional_date(body.bond_expires_at, "Bond expiration date")
+    lic_exp = parse_optional_date(body.license_expires_at, "License expiration date must be YYYY-MM-DD")
+    ins_exp = parse_optional_date(body.insurance_expires_at, "Insurance expiration date must be YYYY-MM-DD")
+    bond_exp = parse_optional_date(body.bond_expires_at, "Bond expiration date must be YYYY-MM-DD")
 
     from psycopg.errors import UniqueViolation
 
@@ -663,9 +663,9 @@ def update_my_contractor_profile(
                 status_code=403,
                 detail=f"Your contractor registration is {cur_status} and cannot be modified online; please contact City Hall for reinstatement.",
             )
-        lic_exp = _parse_optional_date(body.license_expires_at, "License expiration date") if body.license_expires_at is not None else cur[8]
-        ins_exp = _parse_optional_date(body.insurance_expires_at, "Insurance expiration date") if body.insurance_expires_at is not None else cur[11]
-        bond_exp = _parse_optional_date(body.bond_expires_at, "Bond expiration date") if body.bond_expires_at is not None else cur[13]
+        lic_exp = parse_optional_date(body.license_expires_at, "License expiration date must be YYYY-MM-DD") if body.license_expires_at is not None else cur[8]
+        ins_exp = parse_optional_date(body.insurance_expires_at, "Insurance expiration date must be YYYY-MM-DD") if body.insurance_expires_at is not None else cur[11]
+        bond_exp = parse_optional_date(body.bond_expires_at, "Bond expiration date must be YYYY-MM-DD") if body.bond_expires_at is not None else cur[13]
         compliance_changed = any([
             body.license_number is not None and body.license_number.strip() != (cur[1] or ""),
             body.business_name is not None and body.business_name.strip() != (cur[2] or ""),
@@ -857,9 +857,9 @@ def create_contractor(body: ContractorIn, user: dict = Depends(require_permissio
     status = body.status.strip().lower()
     if status not in CONTRACTOR_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid contractor status")
-    lic_exp = _parse_optional_date(body.license_expires_at, "License expiration date")
-    ins_exp = _parse_optional_date(body.insurance_expires_at, "Insurance expiration date")
-    bond_exp = _parse_optional_date(body.bond_expires_at, "Bond expiration date")
+    lic_exp = parse_optional_date(body.license_expires_at, "License expiration date must be YYYY-MM-DD")
+    ins_exp = parse_optional_date(body.insurance_expires_at, "Insurance expiration date must be YYYY-MM-DD")
+    bond_exp = parse_optional_date(body.bond_expires_at, "Bond expiration date must be YYYY-MM-DD")
     from psycopg.errors import UniqueViolation
 
     with pool.connection() as conn:
@@ -917,9 +917,9 @@ def update_contractor(
         ).fetchone()
         if not cur:
             raise HTTPException(status_code=404, detail="Contractor license not found")
-        lic_exp = _parse_optional_date(body.license_expires_at, "License expiration date") if body.license_expires_at is not None else cur[8]
-        ins_exp = _parse_optional_date(body.insurance_expires_at, "Insurance expiration date") if body.insurance_expires_at is not None else cur[11]
-        bond_exp = _parse_optional_date(body.bond_expires_at, "Bond expiration date") if body.bond_expires_at is not None else cur[13]
+        lic_exp = parse_optional_date(body.license_expires_at, "License expiration date must be YYYY-MM-DD") if body.license_expires_at is not None else cur[8]
+        ins_exp = parse_optional_date(body.insurance_expires_at, "Insurance expiration date must be YYYY-MM-DD") if body.insurance_expires_at is not None else cur[11]
+        bond_exp = parse_optional_date(body.bond_expires_at, "Bond expiration date must be YYYY-MM-DD") if body.bond_expires_at is not None else cur[13]
         try:
             row = conn.execute(
                 "UPDATE contractor_licenses SET "

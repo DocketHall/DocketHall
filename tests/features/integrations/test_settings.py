@@ -27,7 +27,7 @@ def _ok(res, status=200):
     return res.json()
 
 def _general(client):
-    return _ok(client.get("/api/agendas/preferences/branding"))
+    return _ok(client.get("/api/branding"))
 
 @pytest.fixture()
 def db(api_client):
@@ -76,11 +76,11 @@ def _conn(db):
 
 
 def test_saving_one_preference_keeps_the_others(admin_client):
-    _ok(admin_client.put("/api/agendas/preferences/general", json={"city_title": "Testville", "home_heading": "Welcome"}))
-    _ok(admin_client.put("/api/agendas/preferences/general", json={"home_heading": "Hello"}))
+    _ok(admin_client.put("/api/branding", json={"city_title": "Testville", "home_heading": "Welcome"}))
+    _ok(admin_client.put("/api/branding", json={"home_heading": "Hello"}))
     saved = _general(admin_client)
     assert (saved["city_title"], saved["home_heading"]) == ("Testville", "Hello")
-    _ok(admin_client.put("/api/agendas/preferences/general", json={"home_heading": ""}))
+    _ok(admin_client.put("/api/branding", json={"home_heading": ""}))
     assert _general(admin_client)["city_title"] == "Testville"
 
 
@@ -88,13 +88,13 @@ def test_city_time_zone_is_checked_saved_and_used(admin_client, db):
     from app.civic_time import city_timezone
     from app.db import pool
 
-    bad = admin_client.put("/api/agendas/preferences/general", json={"city_timezone": "Mars/Olympus"})
+    bad = admin_client.put("/api/branding", json={"city_timezone": "Mars/Olympus"})
     assert bad.status_code == 400
-    _ok(admin_client.put("/api/agendas/preferences/general", json={"city_timezone": "America/Denver"}))
+    _ok(admin_client.put("/api/branding", json={"city_timezone": "America/Denver"}))
     assert _general(admin_client)["city_timezone"] == "America/Denver"
     with pool.connection() as conn:
         assert city_timezone(conn).key == "America/Denver"
-    _ok(admin_client.put("/api/agendas/preferences/general", json={"city_timezone": ""}))
+    _ok(admin_client.put("/api/branding", json={"city_timezone": ""}))
     assert _general(admin_client)["city_timezone_effective"]
 
 

@@ -28,10 +28,12 @@ import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import { pushAppUrl, useUrlTab } from '../../core/useUrlTab.js';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import { downloadCsv } from '../../core/csv.js';
-import { changedFields } from '../records/shared/editDiff.js';
-import { LoadError, LoadMore } from '../records/shared/ListStatus.jsx';
+import { editedFields } from '../records/shared/editDiff.js';
+import LoadError from '../../core/LoadError.jsx';
+import { LoadMore } from '../records/shared/ListStatus.jsx';
 import { useDetailFromUrl } from '../records/shared/useDetailFromUrl.js';
-import { fetchAllPages, usePagedList } from '../records/shared/usePagedList.js';
+import { usePagedList } from '../records/shared/usePagedList.js';
+import { fetchAllPages } from '../../core/fetchAllPages.js';
 import { usePdfUpload } from '../records/shared/usePdfUpload.js';
 import { announce } from '../../core/announce.js';
 import BusyButton from '../../core/BusyButton.jsx';
@@ -41,11 +43,10 @@ import { useViewFocus } from '../../core/useViewFocus.js';
 import { holdFocus } from '../agendas/holdFocus.js';
 
 const PAGE_SIZE = 200;
-const RESPONSES_PAGE_SIZE = 500;
 
 const NOTICE_TABS = ['list', 'create', 'notifications'];
 
-export const NOTICE_CATEGORIES = [
+const NOTICE_CATEGORIES = [
   { value: 'news', label: 'City News' },
   { value: 'public_notice', label: 'Public Notice' },
   { value: 'bid', label: 'Bid / RFP' },
@@ -226,7 +227,7 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
         clearAttachment();
       }
       if (id) {
-        const changes = changedFields(base, payload);
+        const changes = editedFields(base, payload);
         if (Object.keys(changes).length) {
           await api(`/api/notices/${id}`, { method: 'PATCH', body: JSON.stringify(changes) });
         }
@@ -273,10 +274,7 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
 
   async function openResponses(n) {
     try {
-      const rows = await fetchAllPages(
-        async (offset) => (await api(`/api/notices/${n.id}/responses?limit=${RESPONSES_PAGE_SIZE}&offset=${offset}`)).items || [],
-        RESPONSES_PAGE_SIZE,
-      );
+      const rows = await fetchAllPages(`/api/notices/${n.id}/responses`, { rowsOf: (answer) => answer.items || [], maxPages: Infinity });
       setRespPanel({ notice: n, items: rows });
     } catch (err) {
       showToast(err.message || 'Failed to load responses', 'error');

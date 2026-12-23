@@ -33,6 +33,7 @@ import RichTextContent from '../../core/RichTextContent.jsx';
 import RichTextEditor from '../../core/RichTextEditor.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
+import { publicRequest } from '../../core/publicRequest.js';
 
 const COMMENT_POLICY_LABELS = {
   disabled: 'Comments Closed',
@@ -41,7 +42,7 @@ const COMMENT_POLICY_LABELS = {
 };
 
 async function jsonReq(url, opts = {}) {
-  const res = await fetch(url, {
+  const res = await publicRequest(url, {
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch', ...(opts.headers || {}) },
     ...opts,

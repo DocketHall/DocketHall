@@ -239,8 +239,8 @@ def test_confirmation_shows_everything_and_signs_what_it_shows(propose, me):
     details = {d["label"]: d["value"] for d in action["details"]}
     assert details["Body"] == body and details["Is public"] == "yes"
     assert action["visibility"].startswith("Public")
-    assert routes._verify_pending_action("create_notice", action["args"], action["confirm_token"], me)
-    assert not routes._verify_pending_action(
+    assert routes._parse_and_verify_pending_action("create_notice", action["args"], action["confirm_token"], me)
+    assert not routes._parse_and_verify_pending_action(
         "create_notice", {**action["args"], "is_public": False}, action["confirm_token"], me
     )
 

@@ -34,32 +34,6 @@ from fastapi import HTTPException
 TenantStorage = storage_mod.TenantStorage
 
 
-def test_storage_cleanup_bag_post_commit_delete(monkeypatch):
-    from app import storage
-
-    removed: list[tuple[str, str]] = []
-
-    class _FakeStorage:
-        def remove_object(self, bucket, key):
-            removed.append((bucket, key))
-
-    fake = _FakeStorage()
-
-    # Rollback / exception must NOT delete queued keys
-    try:
-        with storage.post_commit_delete(storage=fake, bucket="records") as bag:
-            bag.add("/a/b.pdf", "c/d.pdf")
-            raise RuntimeError("simulated tx failure")
-    except RuntimeError:
-        pass
-    assert removed == []
-
-    # Clean commit deletes all queued keys
-    with storage.post_commit_delete(storage=fake, bucket="records") as bag:
-        bag.add("/a/b.pdf", "c/d.pdf", None, "")
-    assert removed == [("records", "a/b.pdf"), ("records", "c/d.pdf")]
-
-
 class StorageTests(unittest.TestCase):
     def test_read_object_limited_enforces_cap(self):
         from app.storage import read_object_limited

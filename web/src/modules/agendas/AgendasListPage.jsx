@@ -25,7 +25,7 @@ import { useToast } from '../../core/toast.jsx';
 import AgendaQuickGuideModal from './AgendaQuickGuideModal.jsx';
 import BacklogPage, { isAgendaFinalized } from './BacklogPage.jsx';
 import { useFeature } from '../../core/features.js';
-import LoadError from './LoadError.jsx';
+import LoadError from '../../core/LoadError.jsx';
 import { confirmCategoryChange } from './agendaStatus.js';
 import { useUrlTab } from '../../core/useUrlTab.js';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';

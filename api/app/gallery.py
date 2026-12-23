@@ -16,7 +16,7 @@
 """Photo Gallery module: albums, captions/credits, alt text, display schedules, likes, and slideshow."""
 from __future__ import annotations
 
-from datetime import date, datetime, UTC
+from datetime import datetime, UTC
 import contextlib
 import io
 import os
@@ -30,6 +30,7 @@ from psycopg import sql
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
+from .dates import parse_optional_date, parse_optional_timestamp
 from .agendas import _bucket, _storage
 from .audit import record_audit
 from .auth import current_user, db_user_id, has_permission, require_not_demo_mode, require_permission
@@ -110,27 +111,6 @@ def _unique_album_slug(conn, title: str, exclude_id: int | None = None) -> str:
             return candidate
         candidate = f"{base[:58].rstrip('-')}-{suffix}"
         suffix += 1
-
-
-def _parse_optional_ts(val: str | None) -> datetime | None:
-    if val is None or not str(val).strip():
-        return None
-    s = str(val).strip()
-    try:
-        dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
-        return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=f"Invalid datetime format '{s}'") from exc
-
-
-def _parse_optional_date(val: str | None) -> date | None:
-    if val is None or not str(val).strip():
-        return None
-    s = str(val).strip()
-    try:
-        return date.fromisoformat(s)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=f"Invalid date format '{s}'; expected YYYY-MM-DD") from exc
 
 
 def _photo_dict(r, album_title: str = "", *, public_only: bool = False) -> dict:
@@ -560,8 +540,8 @@ async def upload_photo(
             raw = _strip_image_metadata(raw, ext, strict=True)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
-        pub_ts = _parse_optional_ts(publish_at) or datetime.now(UTC)
-        exp_dt = _parse_optional_date(expires_at)
+        pub_ts = parse_optional_timestamp(publish_at) or datetime.now(UTC)
+        exp_dt = parse_optional_date(expires_at)
 
         with pool.connection() as conn:
             alb = conn.execute("SELECT id, title, cover_photo_id FROM photo_albums WHERE id = %s", (album_id,)).fetchone()
@@ -615,8 +595,8 @@ def update_photo(photo_id: int, body: PhotoPatch, user: dict = Depends(require_p
     require_not_demo_mode("Updating gallery photos")
     if body.alt_text is not None and not body.alt_text.strip():
         raise HTTPException(status_code=400, detail="Alternative (Alt) Text cannot be empty")
-    pub_ts = _parse_optional_ts(body.publish_at) if body.publish_at is not None else None
-    exp_dt = _parse_optional_date(body.expires_at) if body.expires_at is not None else None
+    pub_ts = parse_optional_timestamp(body.publish_at) if body.publish_at is not None else None
+    exp_dt = parse_optional_date(body.expires_at) if body.expires_at is not None else None
     clear_exp = "expires_at" in body.model_fields_set and exp_dt is None
     # Clearing the start date means "show it now"; a photo already showing keeps its date.
     clear_pub = "publish_at" in body.model_fields_set and pub_ts is None

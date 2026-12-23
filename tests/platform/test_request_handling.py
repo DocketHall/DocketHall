@@ -241,21 +241,20 @@ class RequestHandlingTests(unittest.TestCase):
             patch.object(observability._ALERT_EXECUTOR, "submit", side_effect=lambda fn, *a, **kw: fn(*a, **kw)),
             patch("app.external_search.ssrf_safe_urlopen", side_effect=_fake_urlopen),
         ):
-            observability.send_error_alert("RuntimeError", "secret=abc123", path="/api/test", request_id="req1")
+            observability.send_error_alert("RuntimeError", path="/api/test", request_id="req1")
         self.assertEqual(sent_bodies, [])
 
-        # https:// succeeds and does NOT forward raw secret message
+        # https:// succeeds; the alert has no field for the error message
         observability._LAST_ALERT_AT.clear()
         with (
             patch.dict(os.environ, {"ERROR_ALERT_WEBHOOK_URL": "https://alerts.example.com/hook", "ENVIRONMENT": "production"}, clear=False),
             patch.object(observability._ALERT_EXECUTOR, "submit", side_effect=lambda fn, *a, **kw: fn(*a, **kw)),
             patch("app.external_search.ssrf_safe_urlopen", side_effect=_fake_urlopen),
         ):
-            observability.send_error_alert("RuntimeError", "SELECT * FROM users WHERE ssn='123-45-6789'", path="/api/test", request_id="req2")
+            observability.send_error_alert("RuntimeError", path="/api/test", request_id="req2")
         self.assertEqual(len(sent_bodies), 1)
         payload = json.loads(sent_bodies[0].decode("utf-8"))
         self.assertNotIn("message", payload)
-        self.assertNotIn("123-45-6789", json.dumps(payload))
         self.assertEqual(payload["error_type"], "RuntimeError")
         self.assertEqual(payload["path"], "/api/test")
         self.assertEqual(payload["request_id"], "req2")

@@ -18,7 +18,6 @@ data protection (MN Stat. 13.44), public complaint log book, investigation repor
 Notice of Violation (<=60-day deadline), Council referral, and final resolution.
 """
 import hashlib
-import math
 import secrets
 
 from fastapi import HTTPException, Request
@@ -26,13 +25,14 @@ from psycopg import sql
 from pydantic import BaseModel, Field, field_validator
 
 from ..civic_time import city_today
-from ..blog_utils import validate_optional_email
+from ..blog_utils import validate_email_field
 from ..db import pool
 from ..field_errors import field_error
 from ..integrations import send_notification_email
 
 
 from .schema import (
+    check_finite_coord,
     VALID_CHANNELS,
 )
 
@@ -552,17 +552,9 @@ class ComplaintCreateIn(BaseModel):
     latitude: float | None = Field(default=None, ge=-90.0, le=90.0, allow_inf_nan=False)
     longitude: float | None = Field(default=None, ge=-180.0, le=180.0, allow_inf_nan=False)
 
-    @field_validator("complainant_email")
-    @classmethod
-    def _validate_email(cls, v: str) -> str:
-        return validate_optional_email(v)
+    _validate_email = field_validator("complainant_email")(validate_email_field)
 
-    @field_validator("latitude", "longitude")
-    @classmethod
-    def _check_finite_coord(cls, v: float | None) -> float | None:
-        if v is not None and not math.isfinite(v):
-            raise ValueError("Coordinate must be a finite number")
-        return v
+    _check_finite_coord = field_validator("latitude", "longitude")(check_finite_coord)
 
 
 class ComplaintPatchIn(BaseModel):

@@ -16,11 +16,7 @@
  */
 
 import React from 'react';
-import { safeHttpUrl } from '../../core/safeUrl.js';
-
-function isSafeImageUrl(raw) {
-  return Boolean(safeHttpUrl(raw));
-}
+import { isSafeImageUrl } from '../../core/safeUrl.js';
 
 const IMAGE_BLOCK_RE = /^!\[([^\]]*)\]\(([^)\s]+)\)(?:\r?\n\*([^*\r\n]+)\*)?$/;
 
@@ -28,7 +24,7 @@ function escapeRegex(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-export function slugifyAnchor(raw) {
+function slugifyAnchor(raw) {
   const clean = String(raw || '')
     .trim()
     .toLowerCase()
@@ -335,7 +331,7 @@ function renderCrossRefSegment(str, sectionMap, currentSectionId, onSelectSectio
   return nodes;
 }
 
-export function LinkedCodeBody({ text, sectionMap, currentSectionId, onSelectSection, query }) {
+function LinkedCodeBody({ text, sectionMap, currentSectionId, onSelectSection, query }) {
   const str = String(text || '');
   if (!str) return null;
   const imgSplitRe = /(!\[[^\]]*\]\([^)\s]+\))/g;

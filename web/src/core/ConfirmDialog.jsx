@@ -23,7 +23,7 @@ let _hostHandler = null;
 /**
  * Accessible replacement for native window.confirm() / window.prompt().
  */
-export function ConfirmDialog({
+function ConfirmDialog({
   open,
   title = 'Confirm action',
   message,

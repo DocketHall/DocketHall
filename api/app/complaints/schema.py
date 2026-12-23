@@ -17,6 +17,7 @@
 data protection (MN Stat. 13.44), public complaint log book, investigation reports,
 Notice of Violation (<=60-day deadline), Council referral, and final resolution.
 """
+import math
 import re
 
 
@@ -27,8 +28,6 @@ from ..auth import is_demo_mode
 
 MAX_COMPLAINT_DOC_BYTES = 25 * 1024 * 1024
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
-_SAFE_INLINE_TYPES = {"application/pdf", "image/png", "image/jpeg", "image/webp", "image/gif", "text/plain"}
-
 VALID_CHANNELS = {"written", "oral", "anonymous"}
 VALID_STATUSES = {
     "submitted",
@@ -236,6 +235,12 @@ _DEFAULT_ORDINANCE_PRESETS = [
     "Sign / Right-of-Way",
     "Other / Unknown",
 ]
+
+
+def check_finite_coord(v: float | None) -> float | None:
+    if v is not None and not math.isfinite(v):
+        raise ValueError("Coordinate must be a finite number")
+    return v
 
 
 def _load_complaint_settings(conn) -> dict:

@@ -99,7 +99,7 @@ describe('editing and listing records', () => {
     handlers['GET /api/records/requests'] = () => [row];
     const full = Array.from({ length: 500 }, (_, i) => ({ ...row, id: i }));
     handlers['GET /api/records/requests?limit=500&offset=0'] = () => full;
-    handlers['GET /api/records/requests?limit=500&offset=500'] = () => [row];
+    handlers['GET /api/records/requests?limit=500&offset=500'] = () => [{ ...row, id: 500 }];
     render(<RecordsPage me={admin} />);
     fireEvent.click(screen.getByRole('tab', { name: /FOIA/ }));
     expect(await screen.findByRole('link', { name: /packet\.pdf/ })).toHaveAttribute('href', '/api/records/requests/7/fulfillment-file');

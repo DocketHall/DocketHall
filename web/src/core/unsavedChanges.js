@@ -87,7 +87,7 @@ export function hasUnsavedChanges() {
   return false;
 }
 
-export function clearUnsavedChanges() {
+function clearUnsavedChanges() {
   baselines.clear();
 }
 

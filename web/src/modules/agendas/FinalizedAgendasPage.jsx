@@ -19,7 +19,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, formatTime12h, formatDateOnly, formatDate } from '../../core/api.js';
 import DataTable from '../../core/DataTable.jsx';
 import { safeHttpUrl } from '../../core/safeUrl.js';
-import LoadError from './LoadError.jsx';
+import LoadError from '../../core/LoadError.jsx';
 
 export default function FinalizedAgendasPage({ onNavigate }) {
   const [agendas, setAgendas] = useState([]);

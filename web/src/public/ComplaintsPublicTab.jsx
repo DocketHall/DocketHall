@@ -28,10 +28,11 @@ import EmptyState from '../core/EmptyState.jsx';
 import { formatStatusLabel } from '../core/StatusBadge.jsx';
 import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
 import Pagination, { usePagination } from '../core/Pagination.jsx';
-import { COMPLAINT_STATUSES, StatusBadge } from '../modules/complaints/constants.jsx';
+import { COMPLAINT_STATUSES, ComplaintStatusBadge } from '../modules/complaints/constants.jsx';
 import { AttachmentRetry, EvidencePrivacy, uploadEvidence } from '../modules/complaints/EvidenceUpload.jsx';
 import { useOrdinancePresets } from '../modules/complaints/useOrdinancePresets.js';
-import { LoadError, LoadMore } from '../modules/records/shared/ListStatus.jsx';
+import LoadError from '../core/LoadError.jsx';
+import { LoadMore } from '../modules/records/shared/ListStatus.jsx';
 import { publicFetch } from '../modules/records/shared/publicFetch.js';
 import { usePagedList } from '../modules/records/shared/usePagedList.js';
 
@@ -570,7 +571,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
                             >
                               {c.complaint_number}
                             </button>
-                            <StatusBadge status={c.status} />
+                            <ComplaintStatusBadge status={c.status} />
                           </div>
                           <div style={{ fontWeight: 600, fontSize: '.94rem', marginBottom: '.25rem', overflowWrap: 'anywhere' }}>
                             {c.subject_property_address || c.subject_person_name || '—'}
@@ -607,7 +608,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
                   <h2 ref={detailHeadingRef} tabIndex={-1} style={{ margin: 0, fontSize: '1.1rem' }}>{selected.complaint_number}</h2>
                   <button type="button" className="btn sm" onClick={() => { setSelected(null); onItemChange?.(''); }}>Close</button>
                 </div>
-                <div><StatusBadge status={selected.status} /></div>
+                <div><ComplaintStatusBadge status={selected.status} /></div>
                 <div><strong>Property:</strong> {selected.subject_property_address || '—'}</div>
                 <div><strong>Ordinance:</strong> {selected.ordinance_section || '—'}</div>
                 <div><strong>Conduct:</strong> {selected.conduct_description}</div>

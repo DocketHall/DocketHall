@@ -21,6 +21,7 @@ import BusyButton from '../core/BusyButton.jsx';
 import FormError from '../core/FormError.jsx';
 import StatusBadge from '../core/StatusBadge.jsx';
 import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
+import { publicRequest } from '../core/publicRequest.js';
 
 const STANCE_LABELS = {
   in_favor: 'In Favor',
@@ -45,7 +46,7 @@ export default function SpeakerSignupSection({ agendaId, items = [] }) {
   const loadSpeakers = useCallback(async () => {
     if (!agendaId) return;
     try {
-      const r = await fetch(`/api/agendas/public/${agendaId}/speakers`);
+      const r = await publicRequest(`/api/agendas/public/${agendaId}/speakers`);
       if (!r.ok) throw new Error('Speaker list unavailable');
       const d = await r.json();
       setSpeakers(Array.isArray(d) ? d : []);
@@ -66,17 +67,16 @@ export default function SpeakerSignupSection({ agendaId, items = [] }) {
     setErr('');
     setMsg('');
     try {
-      const r = await fetch(`/api/agendas/public/${agendaId}/speakers`, {
+      const r = await publicRequest(`/api/agendas/public/${agendaId}/speakers`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
-        body: JSON.stringify({
+        json: {
           agenda_item_id: itemId ? Number(itemId) : null,
           speaker_name: speakerName.trim(),
           organization: organization.trim(),
           email: email.trim(),
           stance,
           topic_note: topicNote.trim(),
-        }),
+        },
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new ApiError(formatApiError(d, 'Could not submit speaker sign-up'), r.status, d?.detail);

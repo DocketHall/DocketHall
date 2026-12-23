@@ -1,6 +1,6 @@
 import React, { useId, useState } from 'react';
 
-export const TERM_GLOSSARY = {
+const TERM_GLOSSARY = {
   Variance: 'Permission to build slightly closer to a property line or outside a standard rule when a lot has a unique hardship.',
   'Conditional Use Permit': 'Special approval for a land use (such as a home business or pool) that requires council/planning review.',
   Escrow: 'A refundable deposit held by the city to cover engineering/review costs or ensure work is completed properly.',

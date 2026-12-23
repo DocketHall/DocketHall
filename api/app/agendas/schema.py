@@ -37,7 +37,6 @@ class CopySource:
 
 
 STAFF_ROLES = {"admin_staff", "admin"}
-COUNCIL_ACCESS_ROLES = STAFF_ROLES | {"council_member", "non_admin_staff"}
 DEFAULT_BODIES = ["City Council", "Parks Committee", "Planning Commission"]
 DEFAULT_SECTIONS = ["Opening", "Consent", "Old Business", "New Business", "Public Hearing", "Closing"]
 DEFAULT_CATEGORIES = [

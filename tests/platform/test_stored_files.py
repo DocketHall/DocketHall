@@ -244,7 +244,7 @@ def _post(admin):
 
 # Places that hold one file: (where to upload, table, key column)
 SLOTS = {
-    "logo": (lambda admin: "/api/agendas/preferences/logo", "agenda_preferences", "city_logo_key"),
+    "logo": (lambda admin: "/api/branding/logo", "agenda_preferences", "city_logo_key"),
     "home picture": (lambda admin: "/api/branding/hero", "agenda_preferences", "hero_image_key"),
     "blog category": (_image_of("/api/blog/categories", _category), "blog_categories", "image_key"),
     "blog post": (_image_of("/api/blog/posts", _post), "blog_posts", "image_key"),

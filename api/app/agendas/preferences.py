@@ -57,7 +57,6 @@ def get_preferences(_: dict = Depends(get_staff_user)):
         return _load_preferences(conn)
 
 
-@router.get("/preferences/branding")
 def get_preferences_branding():
     with pool.connection() as conn:
         prefs = _general_preferences(conn)
@@ -185,8 +184,7 @@ def _save_preference_columns(conn, updates: dict) -> None:
         )
 
 
-@router.put("/preferences/general")
-def update_general_preferences(body: GeneralPreferencesIn, user: dict = Depends(require_permission("settings.manage"))):
+def update_general_preferences(body: GeneralPreferencesIn, user: dict):
     """Change only the settings that were sent, so one form never resets another's (such as an active alert)."""
     require_not_demo_mode("Updating site branding and general preferences")
     updates = _general_preference_updates(body)
@@ -272,11 +270,7 @@ def update_home_text(
 _LOGO_MEDIA = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg"}
 
 
-@router.post("/preferences/logo")
-async def upload_preferences_logo(  # noqa: C901, PLR0915
-    file: UploadFile = File(...),
-    _: dict = Depends(require_permission("settings.manage")),
-):
+async def upload_preferences_logo(file: UploadFile, _: dict):  # noqa: C901, PLR0915
     require_not_demo_mode("Uploading city logo")
     raw = await _read_upload_limited(file, MAX_LOGO_BYTES, "5 MB")
     if not raw:
@@ -369,7 +363,6 @@ async def upload_preferences_logo(  # noqa: C901, PLR0915
     return await run_in_threadpool(_process_and_store_logo)
 
 
-@router.get("/preferences/logo")
 def get_preferences_logo():
     with pool.connection() as conn:
         prefs = _load_preferences(conn)
@@ -400,8 +393,7 @@ def get_preferences_logo():
     )
 
 
-@router.delete("/preferences/logo")
-def delete_preferences_logo(user: dict = Depends(require_permission("settings.manage"))):
+def delete_preferences_logo(user: dict):
     require_not_demo_mode("Deleting city logo")
     with pool.connection() as conn, conn.transaction():
         old_row = conn.execute(

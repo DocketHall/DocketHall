@@ -27,7 +27,7 @@ import zipfile
 from openpyxl import load_workbook
 from PIL import Image as PILImage
 
-from ..pdf_ua import normalize_pdf_text
+from ..pdf_ua import normalize_pdf_text, restricted_weasyprint_url_fetcher
 from .office_html import Budget, docx_html, pptx_slide_html
 
 logger = logging.getLogger(__name__)
@@ -250,19 +250,7 @@ def _html_to_pdf_bytes(
 </html>"""
     from weasyprint import HTML
     full_html = normalize_pdf_text(full_html)
-    return HTML(string=full_html, url_fetcher=_restricted_weasyprint_url_fetcher).write_pdf(pdf_variant="pdf/ua-1")
-
-
-def _restricted_weasyprint_url_fetcher(url: str, *args, **kwargs):
-    """Allow only inline data:image/ URIs during WeasyPrint PDF rendering; block file:// and network fetches."""
-    clean = str(url or "").strip()
-    if clean.lower().startswith("data:image/"):
-        from weasyprint import URLFetcher
-        return URLFetcher(allowed_protocols=("data",)).fetch(clean, *args, **kwargs)
-    raise ValueError(f"Blocked external or file URL in PDF rendering: {clean[:80]}")
-
-
-_restricted_weasyprint_url_fetcher._fail_on_errors = False
+    return HTML(string=full_html, url_fetcher=restricted_weasyprint_url_fetcher).write_pdf(pdf_variant="pdf/ua-1")
 
 
 def _image_bytes_to_png_b64(raw: bytes, max_dim: tuple[int, int] = _MAX_IMAGE_DIM) -> str:
@@ -496,10 +484,4 @@ def _render_image_pdf(item: dict, doc: dict, data: bytes) -> bytes:
         logger.warning("Unable to embed image attachment for agenda PDF", exc_info=True)
         parts.append("<p>[Unable to embed image attachment]</p>")
     return _html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
-
-
-def _render_note_pdf(heading: str, message: str) -> bytes:
-    body = f"<h1>{_esc(heading)}</h1><p>{_esc(message)}</p>"
-    return _html_to_pdf_bytes(body, title=heading, include_page_numbers=False)
-
 

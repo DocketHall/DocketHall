@@ -149,7 +149,8 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
     if name == "update_form":
         import json
         from ..audit import record_audit
-        from ..forms import _clean_fields, _parse_optional_date, normalize_forward_emails
+        from ..dates import parse_optional_date
+        from ..forms import _clean_fields, normalize_forward_emails
         fid = args.get("form_id")
         fslug = str(args.get("slug") or "").strip()
         if fid is None and not fslug:
@@ -178,7 +179,7 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
         if args.get("closes_at") is not None:
             raw_c = str(args["closes_at"]).strip()
             sets.append(sql.SQL("closes_at = %s"))
-            params.append(_parse_optional_date(raw_c) if raw_c else None)
+            params.append(parse_optional_date(raw_c) if raw_c else None)
         if fid is not None:
             where = sql.SQL("id = %s")
             params.append(int(fid))

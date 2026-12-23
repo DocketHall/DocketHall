@@ -254,7 +254,7 @@ def image_only_pages(pdf_bytes: bytes) -> tuple[list[int], int]:
     return pictures, with_text
 
 
-def _page_list(pages: list[int]) -> str:
+def format_page_list(pages: list[int]) -> str:
     """1-based page numbers, compactly: [2, 5, 6, 7] -> '2, 5-7'."""
     ranges: list[list[int]] = []
     for num in sorted(set(pages)):
@@ -403,7 +403,7 @@ def inspect_pdf(  # noqa: C901, PLR0912, PLR0915
     elif with_text < 0:
         add("text", text_label, "fail", "The page text could not be read.")
     elif pictures:
-        add("text", text_label, "fail", f"Page(s) {_page_list(pictures)} are pictures with no selectable text.")
+        add("text", text_label, "fail", f"Page(s) {format_page_list(pictures)} are pictures with no selectable text.")
     elif not with_text:
         add("text", text_label, "fail", "No selectable text found on any page.")
     else:
@@ -422,7 +422,7 @@ def inspect_pdf(  # noqa: C901, PLR0912, PLR0915
             if not structure["content_refs"]:
                 add("tag_content", label, "fail", "The tag tree is empty: no page content is tagged.")
             elif loose:
-                add("tag_content", label, "fail", f"Page(s) {_page_list(loose)} have text or images outside the tags.")
+                add("tag_content", label, "fail", f"Page(s) {format_page_list(loose)} have text or images outside the tags.")
             elif not complete:
                 add("tag_content", label, "warn", "The document is too large to check every page for untagged content.")
             else:
@@ -436,7 +436,7 @@ def inspect_pdf(  # noqa: C901, PLR0912, PLR0915
                 where = [f["page"] for f in missing if f["page"]]
                 add("alt_text", label, "fail",
                     f"{len(missing)} of {len(figures)} image(s) have no description"
-                    + (f" (page(s) {_page_list(where)})." if where else "."))
+                    + (f" (page(s) {format_page_list(where)})." if where else "."))
             elif vague:
                 add("alt_text", label, "warn",
                     f'{len(vague)} image description(s) are placeholders such as "{vague[0]["alt"][:40]}".')
@@ -449,7 +449,7 @@ def inspect_pdf(  # noqa: C901, PLR0912, PLR0915
             if serious:
                 where = [t["page"] for t in serious if t["page"]]
                 add("table_headers", label, "fail",
-                    f"{len(serious)} table(s) have no header cells" + (f" (page(s) {_page_list(where)})." if where else "."))
+                    f"{len(serious)} table(s) have no header cells" + (f" (page(s) {format_page_list(where)})." if where else "."))
             elif headless:
                 add("table_headers", label, "warn",
                     f"{len(headless)} small table(s) have no header cells. Confirm they are used only for layout.")

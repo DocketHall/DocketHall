@@ -23,14 +23,16 @@ const MAX_PAGES = 40;
  * Load every row of a list endpoint that takes `limit` and `offset`, so that long
  * lists are never cut off without notice.
  * @param {string} path
+ * @param {{ rowsOf?: (answer: any) => any, maxPages?: number }} [opts] `rowsOf` picks the list out of an
+ *   answer that wraps it; exports pass `maxPages: Infinity` so that nothing is left out
  * @returns {Promise<any[]>}
  */
-export async function fetchAllPages(path) {
+export async function fetchAllPages(path, { rowsOf = (answer) => answer, maxPages = MAX_PAGES } = {}) {
   const joiner = path.includes('?') ? '&' : '?';
   const rows = [];
   const seen = new Set();
-  for (let page = 0; page < MAX_PAGES; page += 1) {
-    const batch = await api(`${path}${joiner}limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`);
+  for (let page = 0; page < maxPages; page += 1) {
+    const batch = rowsOf(await api(`${path}${joiner}limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`));
     if (!Array.isArray(batch)) break;
     for (const row of batch) {
       // A row added while loading shifts later pages by one; do not list it twice.

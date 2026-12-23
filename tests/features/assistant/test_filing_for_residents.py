@@ -26,9 +26,8 @@ pytestmark = pytest.mark.usefixtures("api_client")
 
 
 @pytest.mark.parametrize("role", ["applicant", "read_only"])
-@pytest.mark.parametrize("path", ["command", "command/stream"])
-def test_residents_and_viewers_cannot_use_the_staff_assistant(role, path):
-    assert sign_up(role).post(f"/api/ai/{path}", json={"prompt": "Hello"}).status_code == 403
+def test_residents_and_viewers_cannot_use_the_staff_assistant(role):
+    assert sign_up(role).post("/api/ai/command/stream", json={"prompt": "Hello"}).status_code == 403
 
 
 @pytest.mark.parametrize(("permission", "channel"), [("complaints.manage", "oral"), ("complaints.submit", "written")])
