@@ -24,9 +24,10 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date
 from typing import NamedTuple, Protocol
 
-from .rows import Conn
+from .rows import Conn, Row
 
 
 class Offer:
@@ -109,3 +110,44 @@ class AgendaBacklog(Offer):
 
     # Adds an item that is on no agenda yet, and returns its ID.
     add: Callable[[Conn, BacklogItem], int]
+
+
+class SoldPermit(NamedTuple):
+    permit_type_id: int
+    use_name: str
+    description: str
+    holder_name: str
+    holder_email: str
+    holder_phone: str
+    address: str
+    accepted_terms: bool
+    answers: dict
+    price_cents: int
+    payment_method: str
+    payment_ref: str
+    # What was bought, such as "Spot reservation". It is kept on the fee entries and the permit's history.
+    source: str
+    expires_on: date
+
+
+class IssuePermit(Protocol):
+    def __call__(self, conn: Conn, sold: SoldPermit, *, actor: str) -> int | None: ...
+
+
+class RevokePermit(Protocol):
+    def __call__(
+        self, conn: Conn, permit_id: int | None, *, actor: str, refund_cents: int, method: str, reference: str, source: str
+    ) -> None: ...
+
+
+@dataclass(frozen=True)
+class PermitSales(Offer):
+    """Permits that come with a purchase, such as a rental."""
+
+    # Returns the permit's ID, or None when its type no longer exists.
+    issue: IssuePermit
+    # Does nothing when there is no permit.
+    revoke: RevokePermit
+    type_exists: Callable[[Conn, int], bool]
+    # The ID and name of each type that can be chosen.
+    active_types: Callable[[Conn], list[Row]]

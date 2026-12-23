@@ -22,11 +22,11 @@ import urllib.parse
 
 from fastapi import HTTPException
 
-from ... import stripe_api, tenancy
+from ... import registry, stripe_api, tenancy
 from ...civic_time import city_timezone
 from ...db import pool
 from ...mail import send_direct_email
-from ...permits.sold_permits import revoke_sold_permit
+from ...offers import PermitSales
 from ...rows import Conn, Row, require_row
 from ...storage import get_object_or_404, read_object_limited
 from . import queries
@@ -191,10 +191,12 @@ def cancel_booking(booking_id: int, body: CancelIn, username: str) -> tuple[dict
             raise HTTPException(status_code=409, detail="Only a confirmed reservation can be cancelled")
         refund = _refund(booking, booking_id, body)
         queries.cancel_booking(conn, booking_id, refund.cents)
-        revoke_sold_permit(
-            conn, booking["permit_id"], actor=username, refund_cents=refund.cents, method=booking["payment_method"],
-            reference=refund.reference, source=PERMIT_SOURCE,
-        )
+        permits = registry.find_offer(PermitSales, even_if_off=True)
+        if permits:
+            permits.revoke(
+                conn, booking["permit_id"], actor=username, refund_cents=refund.cents, method=booking["payment_method"],
+                reference=refund.reference, source=PERMIT_SOURCE,
+            )
         order_id = booking["order_id"]
         totals = queries.order_totals(conn, order_id)
         payment_status = booking["payment_status"]

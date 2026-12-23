@@ -32,10 +32,11 @@ from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...db import pool
+from ...offers import PermitSales
 from ...paging import Limit, Offset, cut_page
-from ...registry import get_hidden_home_cards
+from ...registry import find_offer, get_hidden_home_cards
 from ...storage import validate_document_upload
-from . import buying, layout, periods, queries, staff_orders
+from . import buying, layout, periods, staff_orders
 from .answers import PublicSpotMapOut, PublicSpotOrderOut, ReleasedOut, SpotPeriodsOut
 from .models import (
     BookingPatch, CancelIn, GroupIn, GroupPatch, HoldIn, MapIn, MapPatch, PaymentIn, PeriodIn, SpotPatch, StaffOrderIn,
@@ -161,8 +162,11 @@ def list_maps(_: dict = Depends(require_permission("calendar.manage"))):
 
 @router.get("/permit-types")
 def list_permit_type_choices(_: dict = Depends(require_permission("calendar.manage"))):
+    permits = find_offer(PermitSales, even_if_off=True)
+    if not permits:
+        return []
     with pool.connection() as conn:
-        return [{"id": r["id"], "name": r["name"]} for r in queries.permit_type_choices(conn)]
+        return [{"id": r["id"], "name": r["name"]} for r in permits.active_types(conn)]
 
 
 @router.post("/maps", status_code=201)

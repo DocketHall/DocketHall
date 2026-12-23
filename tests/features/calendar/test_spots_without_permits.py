@@ -4,13 +4,10 @@ import uuid
 
 import pytest
 
-from tests.support.payments import ok, sql
+from tests.support.modules import leave_out, switch_off
+from tests.support.payments import ok, sql, turn_off
 
 SPOTS = "/api/calendar/spots"
-
-
-def _switch_permits(on):
-    sql("UPDATE core_modules SET enabled = %s WHERE module_id = 'permits'", on)
 
 
 @pytest.fixture()
@@ -38,9 +35,10 @@ def _sell(client, period, spot):
     return sold["bookings"][0]
 
 
-def test_a_spot_is_sold_without_a_permit_while_permits_are_off(admin_client, season):
+@pytest.mark.parametrize("take_away", [switch_off, leave_out])
+def test_a_spot_is_sold_without_a_permit_while_permits_are_off_or_gone(admin_client, season, monkeypatch, take_away):
     _, _, period, spot = season
-    _switch_permits(False)
+    take_away(monkeypatch, "permits")
     assert _sell(admin_client, period, spot)["permit_id"] is None
     assert sql("SELECT count(*) FROM permits WHERE applicant_name = 'Pat Doe'") == (0,)
 
@@ -49,14 +47,24 @@ def test_cancelling_revokes_the_permit_even_while_permits_are_off(admin_client, 
     _, _, period, spot = season
     booking = _sell(admin_client, period, spot)
     assert sql("SELECT status FROM permits WHERE id = %s", booking["permit_id"]) == ("issued",)
-    _switch_permits(False)
+    turn_off("permits")
     ok(admin_client.post(f"{SPOTS}/bookings/{booking['id']}/cancel", json={}))
     assert sql("SELECT status FROM permits WHERE id = %s", booking["permit_id"]) == ("revoked",)
 
 
 def test_a_map_keeps_its_choice_of_permit_types_while_permits_are_off(admin_client, season):
     kind, made, _, _ = season
-    _switch_permits(False)
+    turn_off("permits")
     assert kind in [choice["id"] for choice in ok(admin_client.get(f"{SPOTS}/permit-types"))]
     ok(admin_client.patch(f"{SPOTS}/maps/{made}", json={"permit_type_id": kind}))
     assert admin_client.patch(f"{SPOTS}/maps/{made}", json={"permit_type_id": 999999}).status_code == 400
+
+
+def test_a_city_without_permits_still_cancels_a_spot_and_draws_a_map(admin_client, season, monkeypatch):
+    kind, made, period, spot = season
+    booking = _sell(admin_client, period, spot)
+    leave_out(monkeypatch, "permits")
+    ok(admin_client.post(f"{SPOTS}/bookings/{booking['id']}/cancel", json={}))
+    assert ok(admin_client.get(f"{SPOTS}/permit-types")) == []
+    assert admin_client.patch(f"{SPOTS}/maps/{made}", json={"permit_type_id": kind}).status_code == 400
+    ok(admin_client.patch(f"{SPOTS}/maps/{made}", json={"description": "By the pier"}))
