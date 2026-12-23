@@ -33,7 +33,14 @@ from ..audit import record_audit
 from ..civic_time import city_today
 from ..db import pool
 from ..rows import Conn, Row, returned_row
-from ..storage import safe_inline_media_type, staged_object
+from ..storage import (
+    document_bucket,
+    document_storage,
+    read_upload_limited,
+    remove_storage_objects,
+    safe_inline_media_type,
+    staged_object,
+)
 from ..tenancy import tenant_object_key
 from ..writes import NOW
 from .queries import update_item
@@ -57,14 +64,7 @@ from .models import (
     BacklogItemPatch,
     MoveItemIn,
 )
-from .schema import (
-    MAX_DOC_BYTES,
-    _SAFE_NAME_RE,
-    document_bucket,
-    read_upload_limited,
-    remove_storage_objects,
-    document_storage,
-)
+from .schema import MAX_DOC_BYTES, _SAFE_NAME_RE
 
 router = APIRouter()
 

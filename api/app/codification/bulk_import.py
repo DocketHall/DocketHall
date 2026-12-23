@@ -29,7 +29,6 @@ from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadF
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
-from ..agendas import document_bucket, remove_storage_objects, document_storage
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_permission
@@ -43,7 +42,7 @@ from ..codification_parser import (
 )
 from ..db import pool
 from ..rate_limit import is_rate_limiting_enabled, rate_limiter
-from ..storage import staged_object
+from ..storage import document_bucket, document_storage, remove_storage_objects, staged_object
 from ..tenancy import get_current_tenant_slug, tenant_object_key
 from .routes import norm_node_type, require_unchanged, section_publicly_visible, validate_optional_source_pdf_url
 from .schema import (

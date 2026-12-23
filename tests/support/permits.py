@@ -66,7 +66,7 @@ def make_contractor(admin, **over):
 
 
 def stored_files(part=""):
-    from app.agendas import document_bucket, document_storage
+    from app.storage import document_bucket, document_storage
 
     return {o.object_name for o in document_storage().list_objects(document_bucket(), prefix="", recursive=True) if part in o.object_name}
 

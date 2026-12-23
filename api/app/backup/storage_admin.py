@@ -23,7 +23,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from psycopg.errors import UndefinedTable
 from pydantic import BaseModel, Field
 
-from ..agendas import document_bucket, document_storage
+from ..storage import document_bucket, document_storage
 from ..audit import record_audit
 from ..auth.sessions import require_infra_admin, require_recent_reauth
 from ..auth.config import require_not_demo_mode

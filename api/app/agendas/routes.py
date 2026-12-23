@@ -46,9 +46,7 @@ from .models import (
     AgendaPatch,
     SaveTemplateIn,
 )
-from .schema import (
-    remove_storage_objects,
-)
+from ..storage import remove_storage_objects
 from datetime import UTC, datetime
 from .packets import prewarm_finalized_agenda_pdfs_async
 from .. import webhooks

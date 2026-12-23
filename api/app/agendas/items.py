@@ -49,12 +49,8 @@ from .models import (
     MoveToBacklogIn,
     ReorderItemsIn,
 )
-from .schema import (
-    CopySource,
-    document_bucket,
-    remove_storage_objects,
-    document_storage,
-)
+from .schema import CopySource
+from ..storage import document_bucket, document_storage, remove_storage_objects
 
 router = APIRouter()
 logger = logging.getLogger(__name__)

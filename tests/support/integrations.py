@@ -53,7 +53,7 @@ def audits(prefix) -> list[tuple]:
 
 
 def stored() -> set[str]:
-    from app.agendas import document_bucket, document_storage
+    from app.storage import document_bucket, document_storage
 
     return {o.object_name for o in document_storage().list_objects(document_bucket(), recursive=True)}
 

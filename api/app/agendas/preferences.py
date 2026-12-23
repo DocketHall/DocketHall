@@ -35,7 +35,7 @@ from ..blog_utils import MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS, strip_image_meta
 PILImage.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
 from ..civic_time import city_timezone, is_valid_timezone
 from ..db import pool
-from ..storage import staged_object
+from ..storage import document_bucket, document_storage, read_upload_limited, remove_storage_objects, staged_object
 from ..tenancy import tenant_object_key
 from .helpers import DEFAULT_THEME_COLORS, load_preferences, validate_hex_color, get_staff_user
 from .models import (
@@ -44,13 +44,7 @@ from .models import (
     DocTemplatePatch,
     GeneralPreferencesIn,
 )
-from .schema import (
-    MAX_LOGO_BYTES,
-    document_bucket,
-    read_upload_limited,
-    remove_storage_objects,
-    document_storage,
-)
+from .schema import MAX_LOGO_BYTES
 from .. import storage
 from ..rows import Conn, returned_row
 

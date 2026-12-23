@@ -27,14 +27,21 @@ from psycopg.errors import UniqueViolation
 from ..env import settings as env_settings
 from ..dates import parse_optional_date
 from ..civic_time import city_today
-from ..agendas import document_bucket, remove_storage_objects, document_storage
 from ..audit import record_audit
 from ..auth.roles import has_permission
 from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_permission
 from ..db import pool
 from ..mail import send_notification_email
-from ..storage import get_object_or_404, safe_inline_media_type, staged_object, validate_document_upload
+from ..storage import (
+    document_bucket,
+    document_storage,
+    get_object_or_404,
+    remove_storage_objects,
+    safe_inline_media_type,
+    staged_object,
+    validate_document_upload,
+)
 from ..tenancy import tenant_object_key
 from .models import (
     CONTRACTOR_STATUSES,

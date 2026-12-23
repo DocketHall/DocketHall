@@ -32,14 +32,14 @@ from .tool_helpers import (
 )
 from ..untrusted_text import wrap_untrusted
 from ..tool_call import ToolCall, ToolHandler, ToolResult
-from .. import agendas, db, storage, registry
+from .. import db, storage, registry
 from ..auth import config as auth_config, roles as auth_roles
 
 logger = logging.getLogger(__name__)
 
 
 def _read_record_file_from_storage(fid: int, fname_doc: str, ctype: str, obj_key: str) -> tuple[dict, None]:
-    bucket = agendas.document_bucket()
+    bucket = storage.document_bucket()
     try:
         obj = storage.get_storage_client().get_object(bucket, obj_key)
         try:

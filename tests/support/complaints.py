@@ -60,7 +60,7 @@ def audits(prefix) -> list[tuple]:
 
 def stored() -> dict[str, bytes]:
     """Every file in storage, by name."""
-    from app.agendas import document_bucket, document_storage
+    from app.storage import document_bucket, document_storage
 
     def read(name):
         obj = document_storage().get_object(document_bucket(), name)

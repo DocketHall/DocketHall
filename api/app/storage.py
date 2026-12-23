@@ -28,7 +28,7 @@ from .env import settings as env_settings
 from . import tenancy
 from .tenancy import tenant_object_key
 from .db import read_secret
-from fastapi import HTTPException
+from fastapi import HTTPException, UploadFile
 
 logger = logging.getLogger(__name__)
 
@@ -471,6 +471,45 @@ def get_raw_storage_client():
 def get_storage_client() -> TenantStorage:
     """Return a tenant-scoped object storage client."""
     return TenantStorage(get_raw_storage_client())
+
+
+def document_storage():
+    return get_storage_client()
+
+
+def document_bucket() -> str:
+    return env_settings.s3_bucket or "records"
+
+
+def remove_storage_objects(keys: list[str]) -> None:
+    if not keys:
+        return
+    client = document_storage()
+    bucket = document_bucket()
+    for key in keys:
+        if not key:
+            continue
+        try:
+            client.remove_object(bucket, key)
+        except Exception:
+            logger.warning("Failed removing storage object", exc_info=True)
+
+
+async def read_upload_limited(file: UploadFile, max_bytes: int, limit_label: str) -> bytes:
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = await file.read(1024 * 1024)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"Uploaded file exceeds {limit_label} limit",
+            )
+        chunks.append(chunk)
+    return b"".join(chunks)
 
 
 DEFAULT_MAX_OBJECT_READ_BYTES = 100 * 1024 * 1024

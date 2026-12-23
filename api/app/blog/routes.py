@@ -27,7 +27,6 @@ from fastapi.concurrency import run_in_threadpool
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
-from ..agendas import document_bucket, document_storage, remove_storage_objects
 from ..audit import record_audit
 from ..auth.config import is_demo_mode, require_not_demo_mode
 from ..auth.sessions import require_permission
@@ -42,7 +41,7 @@ from ..civic_time import CITY_TODAY_SQL
 from ..db import pool
 from ..mail import send_notification_email
 from ..registry import is_public_card_enabled
-from ..storage import staged_object
+from ..storage import document_bucket, document_storage, remove_storage_objects, staged_object
 from ..subscriptions import notify_topic_subscribers
 from ..tenancy import tenant_object_key
 

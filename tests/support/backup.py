@@ -59,7 +59,7 @@ def rows(archive: bytes, table) -> list[dict]:
 
 
 def store(key, data: bytes) -> str:
-    from app.agendas import document_bucket, document_storage
+    from app.storage import document_bucket, document_storage
 
     document_storage().put_object(document_bucket(), key, io.BytesIO(data), length=len(data))
     return key

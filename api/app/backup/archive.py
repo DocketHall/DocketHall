@@ -37,7 +37,7 @@ from starlette.background import BackgroundTask
 
 from ..rows import Conn, Row
 from ..env import settings as env_settings
-from ..agendas import document_bucket, document_storage
+from ..storage import document_bucket, document_storage
 from ..auth.sessions import require_admin, require_infra_admin, require_recent_reauth
 from ..auth.config import require_not_demo_mode
 from ..audit import record_audit

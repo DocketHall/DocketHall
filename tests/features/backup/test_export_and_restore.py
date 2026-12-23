@@ -420,7 +420,7 @@ def test_backup_export_import_preserves_all_object_keys_and_watchers(admin_clien
     import json
     import zipfile
 
-    from app.agendas import document_bucket, document_storage
+    from app.storage import document_bucket, document_storage
     from app.db import pool
 
     storage = document_storage()

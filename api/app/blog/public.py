@@ -24,7 +24,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
 from psycopg import sql
 
-from ..agendas import document_bucket
+from ..storage import document_bucket
 from ..auth.sessions import current_user
 from ..auth.roles import has_permission
 from ..blog_utils import (

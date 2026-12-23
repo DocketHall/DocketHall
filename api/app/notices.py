@@ -33,7 +33,6 @@ from .dates import parse_optional_date, parse_optional_timestamp
 from .blog_utils import strip_image_metadata, validate_email_field
 from .civic_time import city_today
 
-from .agendas import document_bucket, remove_storage_objects, document_storage
 from .audit import record_audit
 from .auth.config import is_demo_mode, require_not_demo_mode
 from .auth.sessions import require_permission
@@ -42,7 +41,14 @@ from .pdf.ua import is_placeholder_alt
 from .feature_gate import off_notice_categories, require_notice_category
 from .registry import is_module_enabled, require_public_card_enabled
 from .mail import send_notification_email
-from .storage import safe_inline_media_type, staged_object, validate_document_upload
+from .storage import (
+    document_bucket,
+    document_storage,
+    remove_storage_objects,
+    safe_inline_media_type,
+    staged_object,
+    validate_document_upload,
+)
 from .tenancy import get_current_tenant_slug, tenant_object_key
 from .locks import AdvisoryLock
 from .pdf.companions import enforce_document_upload_policy, mark_companion_stale_if_changed, web_only_url

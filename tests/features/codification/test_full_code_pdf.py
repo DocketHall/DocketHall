@@ -30,7 +30,7 @@ def _pdf():
 
 
 def test_attached_pdfs_are_read_only_up_to_a_total_size(admin_client, anon_client, monkeypatch):
-    from app.agendas import document_bucket, document_storage
+    from app.storage import document_bucket, document_storage
     from app.codification import routes
 
     data = _pdf()

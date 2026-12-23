@@ -17,7 +17,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from psycopg import sql
 
-from ..agendas import remove_storage_objects
+from ..storage import remove_storage_objects
 from ..audit import record_audit
 from ..auth.roles import has_permission
 from ..auth.config import require_not_demo_mode

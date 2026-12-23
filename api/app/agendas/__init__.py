@@ -54,13 +54,7 @@ from .routes import (
     router as core_router,
     run_scheduled_publishing,
 )
-from .schema import (
-    CopySource,
-    document_bucket,
-    remove_storage_objects,
-    document_storage,
-    bootstrap,
-)
+from .schema import CopySource, bootstrap
 
 router = APIRouter()
 router.include_router(preferences_router, prefix="/api/agendas", tags=["agendas"])
