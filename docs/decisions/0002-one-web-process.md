@@ -12,4 +12,4 @@
 
 **Left in the API:** PDF work that a request starts (accessibility checks and fixes, rendering on demand) and AI requests, because the person is waiting for the answer. The PDFs of a published agenda wait in a database queue and are made by the worker, if there is one. Long PDFs are typeset in a process of their own, so running out of memory ends that process and not the site. Error alerts stay with the process that had the error.
 
-**Not measured:** the load was not measured first, so the worker is off unless a city turns it on.
+**Measured later:** one process carried 26 busy visitors while six 200-page packets were made, and 1,500 people reserving spots at once ([load test](../LOAD_TEST.md)). The worker therefore stays off unless a city turns it on. The tests did not run a worker.
