@@ -66,27 +66,27 @@ export default function MyComplaintsPage({ onNavigate }) {
                   <strong>{c.complaint_number} — {c.subject_property_address || c.ordinance_section || 'Complaint'}</strong>
                   <ComplaintStatusBadge status={c.status} />
                 </div>
-                <div className="muted" style={{ fontSize: 13 }}>
+                <div className="muted" style={{ fontSize: '.8125rem' }}>
                   Filed {formatDate(c.created_at)} · Ordinance: {c.ordinance_section || 'Unspecified'}
                 </div>
                 <div>{c.conduct_description}</div>
                 {c.investigation_report && (
-                  <div style={{ background: 'var(--cd-slate-50)', padding: 8, borderRadius: 6, fontSize: 13 }}>
+                  <div style={{ background: 'var(--cd-slate-50)', padding: 8, borderRadius: 6, fontSize: '.8125rem' }}>
                     <strong>Investigation Report:</strong> {c.investigation_report}
                   </div>
                 )}
                 {c.final_resolution && (
-                  <div style={{ background: 'var(--cd-green-50)', padding: 8, borderRadius: 6, fontSize: 13 }}>
+                  <div style={{ background: 'var(--cd-green-50)', padding: 8, borderRadius: 6, fontSize: '.8125rem' }}>
                     <strong>Final Resolution:</strong> {c.final_resolution}
                   </div>
                 )}
                 <div style={{ borderTop: '1px solid var(--cd-slate-100)', paddingTop: 8, display: 'grid', gap: 6 }}>
-                  <strong style={{ fontSize: 12 }}>Messages ({(c.messages || []).length})</strong>
+                  <strong style={{ fontSize: '.75rem' }}>Messages ({(c.messages || []).length})</strong>
                   {(c.messages || []).map((m) => (
-                    <div key={m.id} style={{ background: 'var(--cd-slate-50)', padding: '6px 8px', borderRadius: 6, fontSize: 13 }}>
+                    <div key={m.id} style={{ background: 'var(--cd-slate-50)', padding: '6px 8px', borderRadius: 6, fontSize: '.8125rem' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 2 }}>
                         <strong>{m.sender_username || 'City Staff'}</strong>
-                        <span className="muted" style={{ fontSize: 11 }}>{formatDate(m.created_at)}</span>
+                        <span className="muted" style={{ fontSize: '.6875rem' }}>{formatDate(m.created_at)}</span>
                       </div>
                       <div style={{ whiteSpace: 'pre-wrap' }}>{m.body}</div>
                     </div>

@@ -35,7 +35,7 @@ export default function CaseSummary({ selected, canViewPrivate, headingRef, onCl
           border: '1px solid var(--cd-amber-300)',
           borderRadius: 6,
           padding: 10,
-          fontSize: 13,
+          fontSize: '.8125rem',
         }}
       >
         <strong>Confidential Complainant Data (Never in Public Log):</strong>
@@ -54,7 +54,7 @@ export default function CaseSummary({ selected, canViewPrivate, headingRef, onCl
         )}
       </div>
 
-      <div style={{ fontSize: 13 }}>
+      <div style={{ fontSize: '.8125rem' }}>
         <strong>Conduct Reported:</strong> {selected.conduct_description}
       </div>
     </>
