@@ -1,0 +1,155 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""The programs on offer: listing, adding, changing and deleting them."""
+from __future__ import annotations
+
+from datetime import date
+
+from fastapi import HTTPException
+
+from ..db import pool
+from ..money import require_fee
+from ..rows import Row
+from . import program_queries as queries
+from .program_mail import Promotion, email_promotions
+from .program_models import ProgramIn, ProgramPatch
+from .program_places import promote_waitlist, sweep_expired_holds
+
+_TEXTS = {"category", "description", "instructor", "location", "age_group", "schedule_summary", "fee_amount"}
+_SETTINGS = {"capacity", "is_public", "status"}
+
+
+def _read_date(typed: str | None, label: str) -> date | None:
+    text = (typed or "").strip()
+    if not text:
+        return None
+    try:
+        return date.fromisoformat(text)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid {label} (expected YYYY-MM-DD)") from exc
+
+
+def _program_dict(r: Row) -> dict:
+    capacity, enrolled, waitlist = r["capacity"], r["enrolled_count"], r["waitlist_count"]
+    # Open spots belong to the waitlist first, so a program with a waitlist is full to newcomers.
+    is_full = capacity > 0 and (enrolled >= capacity or waitlist > 0)
+    spots_remaining = (0 if is_full else capacity - enrolled) if capacity > 0 else None
+    return {
+        "id": r["id"],
+        "title": r["title"],
+        "category": r["category"],
+        "description": r["description"],
+        "instructor": r["instructor"],
+        "location": r["location"],
+        "age_group": r["age_group"],
+        "schedule_summary": r["schedule_summary"],
+        "start_date": r["start_date"].isoformat(),
+        "end_date": r["end_date"].isoformat() if r["end_date"] else "",
+        "registration_deadline": r["registration_deadline"].isoformat() if r["registration_deadline"] else "",
+        "capacity": capacity,
+        "fee_amount": r["fee_amount"],
+        "is_public": r["is_public"],
+        "status": r["status"],
+        "created_at": r["created_at"].isoformat(),
+        "updated_at": r["updated_at"].isoformat(),
+        "enrolled_count": enrolled,
+        "waitlist_count": waitlist,
+        "spots_remaining": spots_remaining,
+        "is_full": is_full,
+    }
+
+
+def public_programs(category: str) -> list[dict]:
+    sweep_expired_holds()
+    with pool.connection() as conn:
+        return [_program_dict(r) for r in queries.public_programs(conn, category.strip())]
+
+
+def list_programs(limit: int, offset: int) -> list[dict]:
+    sweep_expired_holds()
+    with pool.connection() as conn:
+        return [_program_dict(r) for r in queries.all_programs(conn, limit, offset)]
+
+
+def create_program(body: ProgramIn) -> dict:
+    start = _read_date(body.start_date, "start_date")
+    if not start:
+        raise HTTPException(status_code=400, detail="Start date is required")
+    texts = {name: text.strip() for name, text in body.model_dump(include=_TEXTS | {"title"}).items()}
+    values = {
+        **texts,
+        **body.model_dump(include=_SETTINGS),
+        "category": texts["category"] or "Recreation",
+        "fee_amount": texts["fee_amount"] or "$0.00",
+        "start_date": start,
+        "end_date": _read_date(body.end_date, "end_date"),
+        "registration_deadline": _read_date(body.registration_deadline, "registration_deadline"),
+    }
+    require_fee(body.fee_amount, "fee_amount")
+    with pool.connection() as conn:
+        return _program_dict(queries.program_with_counts(conn, queries.insert_program(conn, values)))
+
+
+def _read_changes(body: ProgramPatch) -> dict:
+    """The columns to change. A text, setting or start date left out or empty stays as it is; the other dates can be cleared."""
+    changes = body.model_dump(include=_SETTINGS, exclude_none=True)
+    changes |= {name: text.strip() for name, text in body.model_dump(include=_TEXTS, exclude_none=True).items()}
+    if body.title is not None:
+        changes["title"] = body.title.strip()
+        if not changes["title"]:
+            raise HTTPException(status_code=400, detail="Program title cannot be empty")
+    if start := _read_date(body.start_date, "start_date"):
+        changes["start_date"] = start
+    for name in ("end_date", "registration_deadline"):
+        if name in body.model_fields_set:
+            changes[name] = _read_date(getattr(body, name), name)
+    return changes
+
+
+def update_program(program_id: int, body: ProgramPatch) -> dict:
+    """Save the changes. New places go to the waitlist, whose registration numbers are added to the answer."""
+    changes = _read_changes(body)
+    promoted: list[Promotion] = []
+    with pool.connection() as conn, conn.transaction():
+        if body.fee_amount is not None:
+            stored = queries.lock_program(conn, program_id)
+            # A fee saved before it was checked must not stop other changes.
+            if stored and changes["fee_amount"] != stored["fee_amount"]:
+                require_fee(body.fee_amount, "fee_amount")
+        program = queries.update_program(conn, program_id, changes)
+        if not program:
+            raise HTTPException(status_code=404, detail="Program not found")
+        if body.capacity is not None and program["status"] != "cancelled":
+            promoted = promote_waitlist(conn, program)
+        result = _program_dict(queries.program_with_counts(conn, program_id))
+        email_promotions(conn, promoted, program)
+    if promoted:
+        result["promoted_registration_numbers"] = [p.number for p in promoted]
+    return result
+
+
+def delete_program(program_id: int) -> str:
+    """Delete a program that nobody has paid for. Returns its title."""
+    with pool.connection() as conn, conn.transaction():
+        program = queries.lock_program(conn, program_id)
+        if not program:
+            raise HTTPException(status_code=404, detail="Program not found")
+        if queries.has_paid_registration(conn, program_id):
+            raise HTTPException(
+                status_code=409, detail="Cannot delete a program with paid registrations; cancel or close it instead"
+            )
+        queries.delete_program(conn, program_id)
+    return program["title"]

@@ -1,0 +1,119 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""The mail about program registrations. Each message is saved with the change it tells of."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from urllib.parse import urlencode
+
+from fastapi import Request
+
+from ..mail import send_direct_email, send_notification_email
+from ..money import parse_fee_cents
+from ..rate_limit import check_public_confirm_email_rate_limit
+from ..reserve_links import program_path
+from ..rows import Conn, Row
+
+
+@dataclass(frozen=True)
+class Promotion:
+    """Someone who got a place from the waitlist."""
+
+    number: str
+    participant: str
+    email: str
+    fee_amount: str
+    hold_days: int | None  # None when the place does not expire
+    token: str  # confirms the place from the emailed link; "" when there is none
+
+
+def _place_note(fee_amount: str, hold_days: int | None, token: str) -> str:
+    """What the registrant must do to keep the place."""
+    if hold_days is None:
+        return "Your spot is confirmed."
+    held = f"Your spot is held for {hold_days} days."
+    if parse_fee_cents(fee_amount) > 0:
+        return f"{held} Pay the fee online or at City Hall to keep it."
+    if token:
+        return f"{held} Open the link below and choose Confirm My Spot to keep it."
+    return f"{held} Contact the city to confirm it."
+
+
+def _program_link(program_id: int, token: str) -> str:
+    page = program_path(program_id, "")
+    if not token:
+        return page
+    return page + "?" + urlencode({"program": program_id, "confirm_registration": token})
+
+
+def email_promotions(conn: Conn, promoted: list[Promotion], program: Row) -> None:
+    for p in promoted:
+        if not p.email:
+            continue
+        send_direct_email(
+            to_emails=[p.email],
+            subject=f"Waitlist Spot Open: {p.number} — {program['title']}",
+            body=(
+                f"Good news! A spot has opened up in {program['title']}.\n\n"
+                f"Participant: {p.participant}\n"
+                f"Registration #: {p.number}\n"
+                f"{_place_note(p.fee_amount, p.hold_days, p.token)}\n"
+            ),
+            link_path=_program_link(program["id"], p.token),
+            conn=conn,
+        )
+
+
+def email_registrant(conn: Conn, registration: Row, program: Row, *, hold_days: int | None, token: str, duplicate: bool) -> bool:
+    """Send the new registration's number and what to do next. False when no message could be sent."""
+    email = registration["contact_email"]
+    if not email or not check_public_confirm_email_rate_limit(email):
+        return False
+    number, fee, status = registration["registration_number"], registration["fee_amount"], registration["status"]
+    if status == "waitlisted":
+        note = "The program is currently at capacity, so you have been placed on the waitlist."
+    else:
+        note = _place_note(fee, hold_days, token)
+    if duplicate:
+        note += "\n\nThis participant already has a registration for this program with this email address. You need only one."
+    return bool(send_direct_email(
+        to_emails=[email],
+        subject=f"Program Registration {number} — {program['title']}",
+        body=(
+            f"Hello,\n\n"
+            f"Registration Number: {number}\n"
+            f"Program: {program['title']}\n"
+            f"Schedule: {program['schedule_summary'] or program['start_date'].isoformat()}\n"
+            f"Status: {status.title() if hold_days is None else 'Held'}\n"
+            f"Fee: {fee} ({registration['payment_status']})\n\n"
+            f"{note}\n"
+        ),
+        link_path=_program_link(program["id"], token),
+        conn=conn,
+    ))
+
+
+def tell_staff(conn: Conn, registration: Row, program: Row, request: Request, *, duplicate: bool) -> None:
+    send_notification_email(
+        "calendar_program_registration",
+        f"[DocketHall] New Program Registration: {registration['registration_number']} — {program['title']}",
+        f"Participant: {registration['participant_name']}\nStatus: {registration['status'].title()}\n"
+        f"Contact: {registration['contact_email'] or registration['contact_phone']}"
+        + ("\nPossible duplicate: this name and contact are already registered." if duplicate else ""),
+        link_path="/app#calendar-manage/programs",
+        request=request,
+        conn=conn,
+    )

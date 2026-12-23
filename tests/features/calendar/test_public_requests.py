@@ -29,7 +29,7 @@ URL = "/api/calendar"
 
 @pytest.fixture()
 def mail(monkeypatch):
-    from app.city_calendar import programs as calendar_programs, routes as calendar_routes
+    from app.city_calendar import program_mail, routes as calendar_routes
 
     sent = []
 
@@ -38,7 +38,7 @@ def mail(monkeypatch):
         return 1
 
     monkeypatch.setattr(calendar_routes, "send_direct_email", send)
-    monkeypatch.setattr(calendar_programs, "send_direct_email", send)
+    monkeypatch.setattr(program_mail, "send_direct_email", send)
     return sent
 
 

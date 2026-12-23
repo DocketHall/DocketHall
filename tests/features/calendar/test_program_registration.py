@@ -24,6 +24,7 @@ import pytest
 from tests.support.complaints import audits, during
 from tests.support.outbox import mail_settings
 from tests.support.payments import ok, sql
+from tests.support.permits import sign_up
 
 URL = "/api/calendar/programs"
 
@@ -115,23 +116,33 @@ def test_nobody_can_register_after_the_deadline(admin_client, anon_client):
     refused(join(anon_client, program(admin_client, registration_deadline="2020-01-01")), 400, "Registration deadline has passed")
 
 
-def test_the_same_participant_registers_once_for_each_contact(admin_client, anon_client):
+def test_staff_are_told_when_a_name_and_contact_register_again(admin_client, anon_client, mail):
     pid = program(admin_client, capacity=9)
-    twice = "This participant is already registered for this program"
-    first = ok(join(anon_client, pid, "Sam", "kim@example.com"), 201)
-    refused(join(anon_client, pid, " sam ", "KIM@example.com"), 409, twice)
-    ok(join(anon_client, pid, "Sam", "lee@example.com"), 201)
-    ok(join(anon_client, pid, "Sam", phone="555-0101"), 201)
-    refused(join(anon_client, pid, "SAM", phone=" 555-0101 "), 409, twice)
+
+    def looks_repeated(*args, **contact) -> bool:
+        ok(join(anon_client, pid, *args, **contact), 201)
+        return "Possible duplicate" in [body for to, _, body in mail() if to == "office@example.com"][-1]
+
+    assert not looks_repeated("Sam", "kim@example.com")
+    assert looks_repeated(" sam ", "KIM@example.com")
+    assert not looks_repeated("Sam", "lee@example.com")
+    assert not looks_repeated("Sam", phone="555-0101")
+    assert looks_repeated("SAM", phone=" 555-0101 ")
+
+
+def test_a_cancelled_registration_can_be_made_again(admin_client, api_app):
+    pid, parent = program(admin_client, capacity=9), sign_up(api_app)
+    first = ok(join(parent, pid, "Sam", parent.user["email"]), 201)
+    refused(join(parent, pid, " sam ", parent.user["email"]), 409, "This participant is already registered for this program")
     ok(admin_client.patch(f"{URL}/registrations/{first['id']}", json={"status": "cancelled"}))
-    ok(join(anon_client, pid, "Sam", "kim@example.com"), 201)
+    ok(join(parent, pid, "Sam", parent.user["email"]), 201)
 
 
-def test_someone_on_the_waitlist_cannot_join_it_again(admin_client, anon_client):
-    pid = program(admin_client)
+def test_someone_on_the_waitlist_cannot_join_it_again(admin_client, api_app):
+    pid, parent = program(admin_client), sign_up(api_app)
     enroll(pid, 1)
-    assert ok(join(anon_client, pid), 201)["status"] == "waitlisted"
-    assert join(anon_client, pid).status_code == 409
+    assert ok(join(parent, pid, "Sam", parent.user["email"]), 201)["status"] == "waitlisted"
+    assert join(parent, pid, "Sam", parent.user["email"]).status_code == 409
 
 
 @pytest.mark.parametrize("contact", [{"email": "Kim@example.com"}, {"phone": "555-0123"}])
@@ -151,12 +162,14 @@ def test_a_program_without_a_limit_still_stops_at_five_thousand(admin_client, an
     refused(join(anon_client, pid, "Lee"), 409, "Program registration cap reached")
 
 
-def test_a_refused_registration_changes_nothing(admin_client, anon_client, mail):
-    pid = program(admin_client, capacity=2)
-    held, _, waiting = (ok(join(anon_client, pid, name, "kim@example.com"), 201) for name in ("Ann", "Bo", "Cy"))
+def test_a_refused_registration_changes_nothing(admin_client, anon_client, api_app, mail):
+    pid, parent = program(admin_client, capacity=2), sign_up(api_app)
+    held = ok(join(anon_client, pid, "Ann", "kim@example.com"), 201)
+    ok(join(parent, pid, "Bo", parent.user["email"]), 201)
+    waiting = ok(join(anon_client, pid, "Cy", "kim@example.com"), 201)
     expire(held)
     before = len(mail())
-    assert join(anon_client, pid, "Bo", "kim@example.com").status_code == 409
+    assert join(parent, pid, "Bo", parent.user["email"]).status_code == 409
     assert (status(held), status(waiting), len(mail())) == ("confirmed", "waitlisted", before)
     assert audits("calendar.registration") == []
 

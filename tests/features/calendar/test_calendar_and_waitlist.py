@@ -88,9 +88,9 @@ def test_newcomers_cannot_pass_an_existing_waitlist(admin_client, anon_client):
 
 def test_registration_deadline_uses_the_city_date(admin_client, anon_client):
     pid = _program(admin_client, capacity=0, registration_deadline="2030-01-10")
-    with patch("app.city_calendar.programs.city_today", return_value=date(2030, 1, 10)):
+    with patch("app.city_calendar.program_registration.city_today", return_value=date(2030, 1, 10)):
         _register(anon_client, pid, "On time")
-    with patch("app.city_calendar.programs.city_today", return_value=date(2030, 1, 11)):
+    with patch("app.city_calendar.program_registration.city_today", return_value=date(2030, 1, 11)):
         late = anon_client.post(
             f"/api/calendar/programs/{pid}/register",
             json={"participant_name": "Late", "guardian_name": "Parent", "contact_email": "parent@example.com"},
