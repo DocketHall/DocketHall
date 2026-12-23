@@ -16,8 +16,7 @@
 """Municipal Citations module definition."""
 from ...payable import BillKind
 from ...registry import CivicModule
-from .. import citations_tools
-from . import bills, notifications, routes
+from . import bills, notifications, routes, tools
 
 MODULE = CivicModule(
     id="citations",
@@ -67,5 +66,5 @@ MODULE = CivicModule(
         "standard": {"online_contest": True},
     },
     rate_limits=[("POST", "/api/payments/public/bills/contest", 20, 60)],
-    assistant_tools=citations_tools.TOOLS,
+    assistant_tools=tools.TOOLS,
 )
