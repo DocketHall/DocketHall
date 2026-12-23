@@ -40,6 +40,9 @@ import { useSectionFocus } from './shell/useSectionFocus.js';
 import { useSession } from './shell/useSession.js';
 import { useWorkspaceData } from './shell/useWorkspaceData.js';
 
+// Residents get the public assistant; the one in the header is for staff.
+const PublicAiAssistant = React.lazy(() => import('./PublicAiAssistant.jsx'));
+
 /** The first page this person works from. */
 function homeSectionFor(me, staffModuleMenus) {
   if (!me) return '';
@@ -140,6 +143,12 @@ export default function CoreShell() {
       </div>
 
       <ShellFooter />
+
+      {shell.me?.role === 'applicant' && shell.modulesMeta.some(m => m.id === 'ai_assistant') && isFeatureOn(shell.features, 'ai_assistant', 'public_front_page') && (
+        <React.Suspense fallback={null}>
+          <PublicAiAssistant activeTab={shell.activeSection} />
+        </React.Suspense>
+      )}
 
       {pwOpen && <PasswordDialog {...password} me={me} setMe={shell.setMe} />}
     </FeaturesContext.Provider>
