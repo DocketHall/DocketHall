@@ -15,18 +15,23 @@
 
 """An adopted ordinance goes into the city code only where the city uses that module."""
 
+import pytest
+
 from tests.support.agendas import make_agenda
 from tests.support.backup import make_chapter
+from tests.support.modules import leave_out, switch_off
 from tests.support.payments import ok, sql
 
 
-def test_nothing_is_adopted_into_a_switched_off_city_code(admin_client):
+@pytest.mark.parametrize("take_away", [switch_off, leave_out])
+def test_nothing_is_adopted_into_a_city_code_that_is_off_or_gone(admin_client, monkeypatch, take_away):
     chapter = make_chapter(admin_client)
     agenda = make_agenda(admin_client, "Ordinance 5")
     url = f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}/adopt-to-code"
     body = {"chapter_id": chapter, "section_number": "1-1", "ordinance_number": "5", "body": "Dogs must be leashed."}
-    sql("UPDATE core_modules SET enabled = FALSE WHERE module_id = 'codification'")
-    res = admin_client.post(url, json=body)
+    with monkeypatch.context() as patch:
+        take_away(patch, "codification")
+        res = admin_client.post(url, json=body)
     assert (res.status_code, res.json()["detail"]) == (404, 'Module "codification" is disabled')
     assert sql("SELECT count(*) FROM code_sections WHERE chapter_id = %s", chapter) == (0,)
     sql("UPDATE core_modules SET enabled = TRUE WHERE module_id = 'codification'")

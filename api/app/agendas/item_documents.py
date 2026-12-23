@@ -30,11 +30,11 @@ from pydantic import BaseModel, Field
 
 from ..agenda_pdf import render_legislative_document_pdf, render_single_document_pdf
 from ..audit import record_audit
-from ..codification.adoption import AdoptedText, adopt_into_code
 from ..record_queries import insert_record, insert_record_file
 from ..auth.roles import has_permission
 from ..auth.config import require_not_demo_mode
 from ..db import pool
+from ..offers import AdoptedText, CodeAdoption
 from ..pdf_accessibility import companions as pdf_companions
 from ..storage import (
     document_bucket,
@@ -354,7 +354,8 @@ def adopt_ordinance_to_code(  # noqa: C901
     require_not_demo_mode("Adopting ordinance to City Code")
     if not has_permission(user, "codification.manage"):
         raise HTTPException(status_code=403, detail="Insufficient permissions: codification.manage required")
-    if not registry.is_module_enabled("codification"):
+    city_code = registry.find_offer(CodeAdoption)
+    if not city_code:
         raise HTTPException(status_code=404, detail='Module "codification" is disabled')
     sec_num = body.section_number.strip()
     if not sec_num:
@@ -384,7 +385,7 @@ def adopt_ordinance_to_code(  # noqa: C901
             raise HTTPException(status_code=400, detail="ordinance_number is required to tag City Code")
 
         eff_date = body.effective_date.strip() or (str(meeting_date) if meeting_date else "")
-        sec_id, action = adopt_into_code(
+        sec_id, action = city_code.adopt(
             conn,
             AdoptedText(
                 chapter_id=body.chapter_id,

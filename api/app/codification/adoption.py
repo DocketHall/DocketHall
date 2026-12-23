@@ -16,26 +16,10 @@
 """Putting adopted ordinance text into the City Code."""
 from __future__ import annotations
 
-from typing import NamedTuple
-
 from fastapi import HTTPException
 
+from ..offers import AdoptedText, CodeAdoption
 from ..rows import Conn, returned_row
-
-
-class AdoptedText(NamedTuple):
-    chapter_id: int
-    section_number: str
-    # Blank keeps the section's current title or text. A new section needs text, and may use `new_title`.
-    title: str
-    new_title: str
-    body: str
-    ordinance_number: str
-    effective_date: str
-    change_summary: str
-    # For a section that exists; None leaves it as it is.
-    is_published: bool | None
-    publish_new: bool
 
 
 def adopt_into_code(conn: Conn, text: AdoptedText, *, edited_by: str) -> tuple[int, str]:
@@ -80,3 +64,6 @@ def adopt_into_code(conn: Conn, text: AdoptedText, *, edited_by: str) -> tuple[i
         (section_id, text.ordinance_number, text.effective_date, text.change_summary, previous_body, new_body, edited_by),
     )
     return section_id, action
+
+
+CODE_ADOPTION = CodeAdoption(adopt=adopt_into_code)
