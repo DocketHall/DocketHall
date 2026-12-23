@@ -106,6 +106,36 @@ def test_an_amount_that_cannot_be_read_exactly_stops_the_upgrade(older_city, amo
     assert _query("SELECT sum(amount_due_cents) FROM municipal_bills") == [(1100,)]
 
 
+def _fine(number, amount):
+    _query("INSERT INTO complaints (complaint_number, citation_amount) VALUES (%s, %s)", number, amount)
+
+
+def test_citation_fines_become_whole_cents(older_city):
+    for number, amount in (("A", "$1,250.00"), ("B", "75.5"), ("C", ""), ("D", "0")):
+        _fine(number, amount)
+    bootstrap_tenant_schema(SLUG, SCHEMA)
+    assert _query("SELECT citation_amount_cents FROM complaints ORDER BY complaint_number") == [(125000,), (7550,), (None,), (0,)]
+
+
+def test_a_fine_that_cannot_be_read_exactly_stops_the_upgrade(older_city):
+    _fine("BAD", "50.005")
+    with pytest.raises(RuntimeError, match="complaints id .*50.005"):
+        bootstrap_tenant_schema(SLUG, SCHEMA)
+    assert _query("SELECT citation_amount FROM complaints") == [("50.005",)]
+
+
+def test_an_archive_with_text_fines_restores_as_cents(admin_client):
+    sql("INSERT INTO complaints (complaint_number, citation_amount_cents) VALUES ('C-1', 5000)")
+    current = download_archive(admin_client)
+    older = rows(current, "complaints")
+    for row in older:
+        del row["citation_amount_cents"]
+        row["citation_amount"] = "$75.50"
+    res = restore(admin_client, rebuild(current, tables={"complaints": older}))
+    assert res.status_code == 200, res.text
+    assert sql("SELECT citation_amount_cents FROM complaints") == (7550,)
+
+
 def test_an_archive_with_text_amounts_restores_as_cents(admin_client):
     """Archives made before the change hold the amounts as text."""
     made = ok(admin_client.post("/api/payments/bills", json={"payer_name": "Pat", "amount_due": "$1,234.50"}), 201)

@@ -710,7 +710,7 @@ def upsert_citation_bill(
     complaint_number: str,
     property_address: str,
     ordinance_section: str,
-    amount_due: str,
+    fine_cents: int,
     due_date: str = "",
     actor_username: str = "system",
 ) -> None:
@@ -719,16 +719,14 @@ def upsert_citation_bill(
     Saving a complaint resends its fine. An unchanged fine must leave the bill alone, or late
     fees and hearing adjustments made on the bill would be lost.
     """
-    fine_cents = parse_fee_cents(amount_due)
     if fine_cents <= 0:
         return
-    amount_due = f"${fine_cents / 100:.2f}"
     try:
         due_date = normalize_date(due_date)
     except ValueError:
         due_date = ""
     desc = f"Code Enforcement Citation ({ordinance_section})" if ordinance_section else f"Code Enforcement Citation ({complaint_number})"
-    line_items = [{"label": desc, "amount": amount_due}]
+    line_items = [{"label": desc, "amount": f"${fine_cents / 100:.2f}"}]
     existing = conn.execute(
         "SELECT id, payment_status, amount_due_cents, line_items, statement_meta FROM municipal_bills "
         "WHERE bill_type = 'citation' AND account_number = %s ORDER BY id DESC LIMIT 1 FOR UPDATE",

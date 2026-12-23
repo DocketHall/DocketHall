@@ -297,7 +297,7 @@ def test_account_lookup_needs_a_reference_or_recent_amount(admin_client, anon_cl
 def test_complaint_details_do_not_open_a_citation(admin_client, anon_client):
     complaint = f"CMP-{_uid()}"
     with pool.connection() as conn, conn.transaction():
-        bills_mod.upsert_citation_bill(conn, complaint_number=complaint, property_address="7 Elm St", ordinance_section="4-2", amount_due="50")
+        bills_mod.upsert_citation_bill(conn, complaint_number=complaint, property_address="7 Elm St", ordinance_section="4-2", fine_cents=5000)
     ref = _sql("SELECT reference_number FROM municipal_bills WHERE account_number = %s", complaint)[0]
     assert _ok(_lookup(anon_client, complaint, "50.00")) == []
     assert _ok(_lookup(anon_client, ref, complaint)) == []

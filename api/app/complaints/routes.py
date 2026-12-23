@@ -48,8 +48,8 @@ from .schema import (
     VALID_REINSPECTION_OUTCOMES,
     VALID_STATUSES,
 )
-import math
 import re as _re
+from ..money import read_cents
 from ..payments import upsert_citation_bill
 from .. import mail
 from ..pdf.ua import esc, kv_table_html, render_pdf_ua
@@ -58,15 +58,18 @@ from ..rows import returned_row
 router = APIRouter()
 
 
-def _same_amount(old: str, new: str) -> bool:
-    """True when two fines are equal however they are written ("50", "$50.00")."""
-    def _num(v: str) -> float | None:
-        try:
-            return float((v or "").strip().lstrip("$").replace(",", ""))
-        except ValueError:
-            return None
+_MAX_FINE_CENTS = 100_000_000
 
-    return _num(old) is not None and _num(old) == _num(new)
+
+def _fine_cents(text: str) -> int | None:
+    """The cents of a fine typed as "50" or "$1,250.00"; None when the box is empty."""
+    try:
+        cents = read_cents(text)
+    except ValueError:
+        cents = -1
+    if cents is not None and not 0 <= cents <= _MAX_FINE_CENTS:
+        raise HTTPException(status_code=400, detail="Invalid citation_amount: enter an amount such as $150.00, up to $1,000,000")
+    return cents
 
 
 def edit_complaint(  # noqa: C901, PLR0912, PLR0915
@@ -100,7 +103,6 @@ def edit_complaint(  # noqa: C901, PLR0912, PLR0915
         "council_meeting_date",
         "final_resolution",
         "reinspection_date",
-        "citation_amount",
     ):
         val = getattr(body, field)
         if val is not None:
@@ -124,15 +126,13 @@ def edit_complaint(  # noqa: C901, PLR0912, PLR0915
         if es == "citation":
             sets.append(sql.SQL("citation_issued_at = COALESCE(citation_issued_at, now())"))
 
-    if body.citation_amount is not None and body.citation_amount.strip():
-        raw_cit = body.citation_amount.strip().lstrip("$").replace(",", "")
-        try:
-            cit_val = float(raw_cit)
-            if not math.isfinite(cit_val) or cit_val < 0 or cit_val > 1_000_000.0:
-                raise ValueError("out of range")
-        except (TypeError, ValueError):
-            raise HTTPException(status_code=400, detail="Invalid citation_amount: must be a non-negative number") from None
-        sets.append(sql.SQL("citation_issued_at = COALESCE(citation_issued_at, now())"))
+    fine = None
+    if body.citation_amount is not None:
+        fine = _fine_cents(body.citation_amount)
+        sets.append(sql.SQL("citation_amount_cents = %s"))
+        params.append(fine)
+        if fine is not None:
+            sets.append(sql.SQL("citation_issued_at = COALESCE(citation_issued_at, now())"))
 
     if body.hearing_requested:
         sets.append(sql.SQL("hearing_requested_at = COALESCE(hearing_requested_at, now())"))
@@ -142,7 +142,7 @@ def edit_complaint(  # noqa: C901, PLR0912, PLR0915
     params.append(complaint_id)
     with pool.connection() as conn, conn.transaction():
         prev = conn.execute(
-            "SELECT status, citation_amount, final_resolution, investigation_report FROM complaints WHERE id = %s FOR UPDATE",
+            "SELECT status, citation_amount_cents, final_resolution, investigation_report FROM complaints WHERE id = %s FOR UPDATE",
             (complaint_id,),
         ).fetchone()
         if not prev:
@@ -155,7 +155,7 @@ def edit_complaint(  # noqa: C901, PLR0912, PLR0915
         ))
         status_changed = body.status is not None and row["status"] != prev["status"]
         # Re-saving the same fine must not reset a bill that has since gained a late fee.
-        if body.citation_amount and body.citation_amount.strip() and not _same_amount(prev["citation_amount"], body.citation_amount):
+        if fine is not None and fine != prev["citation_amount_cents"]:
             try:
                 with conn.transaction():
                     upsert_citation_bill(
@@ -163,7 +163,7 @@ def edit_complaint(  # noqa: C901, PLR0912, PLR0915
                         complaint_number=row["complaint_number"],
                         property_address=row["subject_property_address"] or "",
                         ordinance_section=row["ordinance_section"] or "",
-                        amount_due=body.citation_amount.strip(),
+                        fine_cents=fine,
                         due_date=row["nov_compliance_deadline"] or "",
                         actor_username=user["username"],
                     )
