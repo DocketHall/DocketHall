@@ -14,6 +14,8 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """What differs from one type of bill to the next, and what does not depend on its module."""
 
+from unittest.mock import MagicMock
+
 import pytest
 
 from fastapi import HTTPException
@@ -100,6 +102,39 @@ def test_staff_still_handle_the_bills_of_a_module_that_is_off(admin_client, modu
     assert [b["id"] for b in ok(admin_client.get(BILLS, params={"q": bill["reference_number"]}))] == [bill["id"]]
     paid = ok(admin_client.post(f"{BILLS}/{bill['id']}/record-payment", json={"payment_amount": "100.00"}))
     assert paid["payment_status"] == "paid"
+
+
+@pytest.mark.parametrize(("bill_type", "permissions"), [
+    ("utility", {"utilities.manage", "settings.manage"}),
+    ("citation", {"citations.manage", "settings.manage"}),
+    ("license", {"settings.manage"}),
+    ("misc", {"settings.manage"}),
+])
+def test_the_assistant_records_payments_for_fewer_people_than_the_screen(monkeypatch, bill_type, permissions):
+    from app.ai_assistant.executor import run_table_tool
+
+    monkeypatch.setattr(registry, "is_module_enabled", lambda _module: True)
+    conn = MagicMock()
+    conn.execute.return_value.fetchone.return_value = row(id=1, bill_type=bill_type)
+
+    def reaches_the_amount(permission):
+        user = {"id": 1, "username": "clerk", "role": "non_admin_staff", "permissions": [permission]}
+        answer = run_table_tool(conn, "record_bill_payment", {"reference_number": "R-1", "amount_paid": "none"}, user, "clerk")[0]
+        return "amount_paid" in answer["error"]
+
+    asked = ("utilities.manage", "citations.manage", "licensing.manage", "settings.manage")
+    assert {p for p in asked if reaches_the_amount(p)} == permissions
+
+
+def test_the_assistant_leaves_bills_alone_when_no_module_handles_them(without_citations, monkeypatch):
+    from app.ai_assistant.executor import run_table_tool
+
+    monkeypatch.setattr(registry, "get_enabled_module_ids", lambda: list(registry._REGISTERED))
+    conn = MagicMock()
+    conn.execute.return_value.fetchone.return_value = row(id=1, bill_type="citation")
+    user = {"id": 1, "username": "admin", "role": "admin", "permissions": ["*"]}
+    answer = run_table_tool(conn, "record_bill_payment", {"reference_number": "R-1", "amount_paid": "5"}, user, "admin")[0]
+    assert answer["ok"] is False and "module" in answer["error"]
 
 
 def test_the_assistants_searches_look_in_their_own_columns(admin_client):
