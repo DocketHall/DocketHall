@@ -22,10 +22,15 @@ export function formatCents(cents) {
   return `$${((Number(cents) || 0) / 100).toFixed(2)}`;
 }
 
-/** A lake, a beach and an umbrella. Only a picture: the map's description says the same in words. */
+const LAKE_AT_TOP = /[^.!?]*\blake\b[^.!?]*\btop\b[^.!?]*[.!?]?/i;
+
+/** The description without the sentence that the lake and road pictures stand for. */
+export const withoutLakeNote = (description) => String(description || '').replace(LAKE_AT_TOP, '').trim();
+
+/** A lake, a beach and an umbrella. */
 function Shore() {
   return (
-    <div className="spot-shore" aria-hidden="true">
+    <div className="spot-shore" role="img" aria-label="The lake and beach are above the spots.">
       <div className="spot-lake">Lake</div>
       <div className="spot-beach">
         <span>Beach</span>
@@ -39,11 +44,35 @@ function Shore() {
   );
 }
 
+/** A road with a car towing a kayak on a trailer. */
+function Road() {
+  return (
+    <div className="spot-road" role="img" aria-label="The road is below the spots.">
+      <svg width="190" height="52" viewBox="0 0 190 52" aria-hidden="true">
+        {/* trailer and kayak */}
+        <path d="M4 22 Q40 8 84 22 Q44 32 4 22 Z" fill="#f97316" stroke="#fff" strokeWidth="1.5" />
+        <path d="M18 31 H74 L96 36" stroke="#e2e8f0" strokeWidth="3" fill="none" />
+        <path d="M30 31 V26 M58 31 V27" stroke="#e2e8f0" strokeWidth="2" />
+        {/* car */}
+        <path d="M96 40 V30 Q97 26 104 25 L118 24 L128 12 Q130 10 134 10 H155 Q159 10 162 14 L170 24 L181 27 Q185 28 185 33 V40 Z" fill="#2563eb" stroke="#fff" strokeWidth="1.5" />
+        <path d="M124 24 L132 14 H143 V24 Z M147 14 H156 L164 24 H147 Z" fill="#dbeafe" />
+        {[46, 114, 166].map((x) => (
+          <g key={x}>
+            <circle cx={x} cy="40" r="8" fill="#111827" stroke="#fff" strokeWidth="1.5" />
+            <circle cx={x} cy="40" r="3" fill="#cbd5e1" />
+          </g>
+        ))}
+      </svg>
+      <span>Road</span>
+    </div>
+  );
+}
+
 /**
  * A diagram of numbered spots, grouped into blocks placed on a grid.
  * Every spot is a button whose text says its state, so it never depends on colour.
  * A group with "rack" in its name is drawn as a storage rack. A description
- * saying the lake is at the top draws the shore above the spots.
+ * saying the lake is at the top draws the shore above the spots and the road below.
  *
  * @param {object} props
  * @param {Array<any>} props.groups
@@ -55,10 +84,11 @@ function Shore() {
  */
 export default function SpotDiagram({ groups, description, selected, describe, onPick, groupActions }) {
   if (!groups.length) return <p className="muted">No spots have been laid out yet.</p>;
+  const lakeside = LAKE_AT_TOP.test(description || '');
   return (
     <div className="spot-scroll" role="region" aria-label="Diagram" tabIndex={0}>
       <div className="spot-map">
-        {/\blake\b[^.]*\btop\b/i.test(description || '') && <Shore />}
+        {lakeside && <Shore />}
         <div className="spot-canvas">
           {groups.map((g, gi) => {
             const name = g.label || `Group ${gi + 1}`;
@@ -93,6 +123,7 @@ export default function SpotDiagram({ groups, description, selected, describe, o
             );
           })}
         </div>
+        {lakeside && <Road />}
       </div>
     </div>
   );

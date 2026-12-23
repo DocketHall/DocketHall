@@ -16,7 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
-import SpotDiagram, { formatCents } from '../core/SpotDiagram.jsx';
+import SpotDiagram, { formatCents, withoutLakeNote } from '../core/SpotDiagram.jsx';
 import { ApiError, formatApiError } from '../core/api.js';
 import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
 import { publicJson, startCheckout } from './publicJson.js';
@@ -322,7 +322,7 @@ export default function SpotsPublicSection({ me = null, stripeEnabled = false, p
           {period.on_sale && !stripeEnabled && !period.pay_later_days && <p role="status">Online payment is not available. Please contact city hall to reserve.</p>}
           {!layout ? <p className="muted" role="status">Loading diagram…</p> : (
             <>
-              {layout.description && <p>{layout.description}</p>}
+              {(asList ? layout.description : withoutLakeNote(layout.description)) && <p>{asList ? layout.description : withoutLakeNote(layout.description)}</p>}
               <button type="button" className="btn sm" aria-pressed={asList} onClick={() => setAsList(!asList)}>
                 Show as a list
               </button>
