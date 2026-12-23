@@ -49,14 +49,14 @@ function homeSectionFor(me, staffModuleMenus) {
 }
 
 /** The page for the current address, and whether it exists and is switched on. */
-function useResolvedPage({ data, menus, hash, navigate, features }) {
+function useResolvedPage({ data, menus, hash, navigate, features, findAdminPage }) {
   const { me, modulesMeta, permissionsCatalog, applyBranding, backupStatus, refreshBackupBanner, reloadModules, frontendMods, setBadge, startup } = data;
   const { isAdmin, canManageSettings, canCheckPdfs, staffModuleMenus } = menus;
   const reminderDays = backupStatus.reminder_days;
   const resolved = useMemo(() => resolveRoute({
     me, modulesMeta, hash, isAdmin, canManageSettings, canCheckPdfs, permissionsCatalog, applyBranding,
-    reminderDays, refreshBackupBanner, reloadModules, frontendMods, navigate, setBadge,
-  }), [me, modulesMeta, hash, isAdmin, canManageSettings, canCheckPdfs, permissionsCatalog, applyBranding, reminderDays, refreshBackupBanner, reloadModules, frontendMods, navigate, setBadge]);
+    reminderDays, refreshBackupBanner, reloadModules, frontendMods, navigate, setBadge, findAdminPage,
+  }), [me, modulesMeta, hash, isAdmin, canManageSettings, canCheckPdfs, permissionsCatalog, applyBranding, reminderDays, refreshBackupBanner, reloadModules, frontendMods, navigate, setBadge, findAdminPage]);
 
   const homeSection = homeSectionFor(me, staffModuleMenus);
   const routePathNow = hash.split('?')[0];
@@ -71,7 +71,7 @@ function useResolvedPage({ data, menus, hash, navigate, features }) {
  * The shell's state and effects. The order of these hooks is the order their effects run in:
  * the unsaved-changes guard is registered before anything listens for the address.
  */
-function useShell() {
+function useShell(findAdminPage) {
   const [menuFilter, setMenuFilter] = useState('');
   const headerRef = useRef(null);
   const mainRef = useRef(null);
@@ -87,7 +87,7 @@ function useShell() {
   const mobile = useMobileNav(headerRef);
   const navigate = useNavigate(setHash, mobile.setMobileNavOpen);
   useAutoOpenSubmenu(hash, menus.moduleMenus, prefs.setOpenSubmenus);
-  const page = useResolvedPage({ data, menus, hash, navigate, features });
+  const page = useResolvedPage({ data, menus, hash, navigate, features, findAdminPage });
   const { resolved, homeSection, routeMissing, activeSection } = page;
   useHomeRedirect({ me, resolved, startup: data.startup, hash, homeSection, setHash });
   const { activeNavMeta, sectionTitle } = useActivePage({
@@ -108,8 +108,13 @@ function useShell() {
   };
 }
 
-export default function CoreShell() {
-  const shell = useShell();
+/**
+ * The signed-in workspace.
+ * @param {{ findAdminPage?: (basePath: string, subSeg: string, ctx: any) => any }} props `findAdminPage` is from
+ *   admin/routes.js; core/ does not import the administration pages.
+ */
+export default function CoreShell({ findAdminPage }) {
+  const shell = useShell(findAdminPage);
   const { me, branding, mainRef, sessionWarnMinutes, sessionExpired, activeSection, resolved, switchedOff, password } = shell;
   const { openPasswordDialog, pwOpen } = password;
 

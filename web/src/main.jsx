@@ -19,6 +19,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import '../app.css';
 import { ToastProvider } from './core/toast.jsx';
+import { findAdminPage } from './admin/routes.js';
 import CoreShell from './core/CoreShell.jsx';
 import ErrorBoundary from './core/ErrorBoundary.jsx';
 
@@ -32,7 +33,7 @@ createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <ErrorBoundary>
       <ToastProvider>
-        <CoreShell />
+        <CoreShell findAdminPage={findAdminPage} />
       </ToastProvider>
     </ErrorBoundary>
   </React.StrictMode>,
