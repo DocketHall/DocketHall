@@ -19,6 +19,7 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import UtilityBillingWorkspace from '../UtilityBillingWorkspace.jsx';
+import { findRowAction } from '../../../test/rowMenu.js';
 
 vi.mock('../../../core/toast.jsx', () => ({ useToast: () => vi.fn() }));
 
@@ -56,6 +57,6 @@ it.each([
   answers['/api/utilities/batches'] = [{ batch_id: 'B1', billing_date: '2026-12-01', bill_count: 1, paid_count: 0, pdf_url: address }];
   answers['/api/utilities/import-csv'] = { batch_id: 'B2', created_count: 1, pdf_url: address };
   importReadings();
-  expect(await screen.findByRole('link', { name: /Download All Statements PDF for batch B1/ })).toHaveAttribute('href', linked);
+  expect(await findRowAction(/Download All Statements PDF for batch B1/)).toHaveAttribute('href', linked);
   expect(await screen.findByRole('link', { name: /Download Combined Statements PDF/ })).toHaveAttribute('href', linked);
 });

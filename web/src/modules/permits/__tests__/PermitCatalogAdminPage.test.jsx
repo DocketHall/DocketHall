@@ -254,8 +254,9 @@ describe('form questions', () => {
     click('Edit custom field Lot size');
     const [label] = screen.getAllByLabelText('Question / Field Label');
     fireEvent.change(label, { target: { value: 'Lot area' } });
-    type('Section', 'Site');
-    type('Field type', 'text');
+    // The row being edited comes before the form that adds a question, which has the same labels.
+    fireEvent.change(screen.getAllByLabelText('Section')[0], { target: { value: 'Site' } });
+    fireEvent.change(screen.getAllByLabelText('Field type')[0], { target: { value: 'text' } });
     fireEvent.click(screen.getAllByRole('checkbox', { name: 'Required' })[0]);
     click('Save');
     expect(await screen.findByText('Lot area')).toBeInTheDocument();
@@ -386,7 +387,7 @@ describe('permit items', () => {
     await open();
     click('Edit permit type Deck');
     type('Item name', 'Deck or porch');
-    type('Fee', '$80');
+    fireEvent.change(within(rows()[0]).getByLabelText('Fee'), { target: { value: '$80' } });
     type('GL Code', '');
     fireEvent.click(within(rows()[0]).getByRole('checkbox', { name: 'Plans' }));
     fireEvent.click(within(rows()[0]).getByRole('checkbox', { name: 'Survey' }));
@@ -403,10 +404,10 @@ describe('permit items', () => {
     serveCatalog({}, { [`PATCH ${USES}/7`]: new Error('Permit use not found') });
     await open();
     click('Edit permit type Deck');
-    type('Fee', '$80');
+    fireEvent.change(within(rows()[0]).getByLabelText('Fee'), { target: { value: '$80' } });
     click('Save permit item Deck');
     await message('Permit use not found');
-    expect(screen.getByLabelText('Fee')).toHaveValue('$80');
+    expect(within(rows()[0]).getByLabelText('Fee')).toHaveValue('$80');
     click('Cancel editing Deck');
     expect(cells(rows()[0])[1]).toBe('$75Charged on submission: $150.00');
   });
