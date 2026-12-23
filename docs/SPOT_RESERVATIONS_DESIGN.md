@@ -12,7 +12,7 @@ and concert seats. What differs between cities is data, not code.
 
 | Table | One row is | Holds |
 |---|---|---|
-| `spot_maps` | A diagram (a beach, a park, a venue) | Name, description, linked permit type (optional), active flag |
+| `spot_maps` | A diagram (a beach, a park, a venue) | Name, description, linked permit type (optional), active flag, pictures above and below, how groups are drawn |
 | `spot_groups` | A rack, area or section | Label, diagram row and column, price override |
 | `spots` | One bookable thing | Label, row and column in its group, blocked flag |
 | `spot_periods` | What is on sale | Sales open, use starts, use ends, price, hold minutes, application fields, waiver text, attachment required |

@@ -28,6 +28,29 @@
 .spot:disabled { cursor: default; }
 .spot-group-actions { display: flex; gap: .2rem; margin-top: .35rem; }
 .spot-list-item { display: inline-flex; gap: .35rem; align-items: center; margin: 0 1rem .5rem 0; }
+/* A rack: uprights between the columns, an arm under every spot, and a boat
+   hull on each spot that is in use. The posts and arms are only decoration. */
+.spot-group.rack .spot-grid {
+  --post: .5rem;
+  column-gap: var(--post);
+  row-gap: 1rem;
+  padding: .75rem var(--post) 1.25rem;
+  background: linear-gradient(90deg, #64748b var(--post), transparent 0) repeat-x;
+  background-size: calc((100% - var(--post)) / var(--cols)) 100%;
+  border-bottom: 4px solid #475569;
+}
+.spot-group.rack .spot { position: relative; justify-content: center; max-width: none; margin: 0 .3rem; }
+.spot-group.rack .spot::after { content: ''; position: absolute; top: calc(100% + 2px); left: -.3rem; right: -.3rem; height: .4rem; background: #475569; border-radius: 2px; }
+.spot-group.rack .spot.taken,
+.spot-group.rack .spot.selected { border-radius: 45% 45% 50% 50% / 30% 30% 70% 70%; }
+.spot-map { display: inline-block; min-width: min(100%, 22rem); }
+.spot-shore { margin-bottom: 1rem; text-align: center; font-weight: 700; font-size: .85rem; }
+.spot-lake { padding: 1rem .5rem 1.25rem; border-radius: 8px 8px 0 0; color: #0c4a6e; background: radial-gradient(circle at 10px -4px, transparent 9px, #7dd3fc 10px 11px, transparent 12px) 0 100% / 20px 14px repeat-x, #bae6fd; }
+.spot-beach { display: flex; justify-content: center; align-items: center; gap: .75rem; padding: .25rem .5rem; border-radius: 0 0 8px 8px; background: #fde68a; color: #713f12; }
+.spot-shore.below { display: flex; flex-direction: column-reverse; margin: 1rem 0 0; }
+.spot-road.above { margin: 0 0 1rem; }
+.spot-road { margin-top: 1rem; padding: .25rem .5rem .4rem; border-radius: 8px; text-align: center; font-weight: 700; font-size: .85rem; color: #fff; background: linear-gradient(#e2e8f0, #e2e8f0) 0 3.1rem / 100% 2px no-repeat, #475569; }
+.spot-road svg { display: block; margin: 0 auto .3rem; max-width: 100%; }
 .spot-waiver { max-height: 10rem; overflow: auto; white-space: pre-wrap; border: 1px solid var(--cd-border); border-radius: 6px; padding: .6rem; margin: .5rem 0; font-size: .88rem; }
 @media (max-width: 640px) {
   .spot-canvas { display: flex; flex-direction: column; }
