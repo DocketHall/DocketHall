@@ -363,7 +363,9 @@ def test_request_emails_confirmation_and_result(admin_client, anon_client, monke
     assert done.json()["result_emailed"] and len(sent) == 2
 
     phone = anon_client.post(url, json={"document_title": "Budget", "requester_phone": "555-0100"}).json()
-    assert phone["reply_possible"] and phone["requester_phone"] == "555-0100" and not phone["confirmation_emailed"]
+    assert phone["reply_possible"] and not phone["confirmation_emailed"] and "requester_phone" not in phone
+    listed = admin_client.get("/api/pdf/remediation-requests").json()["items"]
+    assert next(row for row in listed if row["id"] == phone["id"])["requester_phone"] == "555-0100"
     nobody = anon_client.post(url, json={"document_title": "Budget"}).json()
     assert not nobody["reply_possible"] and "cannot reply" in nobody["message"]
     assert anon_client.post(url, json={"document_title": "Budget", "requester_email": "nope"}).status_code == 400

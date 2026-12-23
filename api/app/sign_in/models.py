@@ -15,35 +15,35 @@
 
 """What the public sign-in endpoints answer, for the generated API description.
 
-See ``app.answers`` for why these can neither drop a field nor add one.
+Only the fields listed here are sent; see ``app.answers``.
 """
 
 from __future__ import annotations
 
-from ..answers import Answer
+from ..answers import PublicAnswer
 
 
-class LoginOut(Answer):
+class LoginOut(PublicAnswer):
     """``is_platform_support`` is only there when the platform support account signs in."""
 
     username: str
     is_platform_support: bool | None = None
 
 
-class SignedInOut(Answer):
+class SignedInOut(PublicAnswer):
     username: str
     role: str
 
 
-class OkOut(Answer):
+class OkOut(PublicAnswer):
     ok: bool
 
 
-class PasswordResetRequestOut(Answer):
+class PasswordResetRequestOut(PublicAnswer):
     ok: bool
     message: str
 
 
-class PasswordResetConfirmOut(Answer):
+class PasswordResetConfirmOut(PublicAnswer):
     ok: bool
     username: str

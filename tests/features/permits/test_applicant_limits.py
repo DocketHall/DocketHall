@@ -112,3 +112,22 @@ def test_applicants_can_only_remove_plain_links_from_their_drafts(admin_client, 
     if not allowed:
         ok(unlink(admin_client, permit))
     assert sql("SELECT count(*) FROM permit_activity_log WHERE permit_id = %s AND action = 'Unlinked Permit'", permit["id"]) == (1,)
+
+
+def test_the_catalog_hides_account_codes_and_workflow_steps_from_applicants(admin_client, applicant_client):
+    made = admin_client.post("/api/permits/admin/types", json={"name": "Catalog privacy"})
+    assert made.status_code == 201, made.text
+    use = admin_client.post("/api/permits/admin/uses", json={
+        "permit_type_id": made.json()["id"], "name": "Shed", "gl_account_code": "101-4420"})
+    assert use.status_code == 201, use.text
+
+    def catalog(client):
+        body = client.get("/api/permits/catalog").json()
+        return (next(t for t in body["types"] if t["id"] == made.json()["id"]),
+                next(u for u in body["uses"] if u["id"] == use.json()["id"]))
+
+    staff_type, staff_use = catalog(admin_client)
+    assert staff_use["gl_account_code"] == "101-4420" and "workflow_template" in staff_type
+    their_type, their_use = catalog(applicant_client)
+    assert "gl_account_code" not in their_use and "workflow_template" not in their_type
+    assert their_type["name"] == "Catalog privacy" and their_use["name"] == "Shed"

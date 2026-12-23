@@ -15,15 +15,15 @@
 
 """What the public help guide endpoint answers, for the generated API description.
 
-See ``app.answers`` for why these can neither drop a field nor add one.
+Only the fields listed here are sent; see ``app.answers``.
 """
 
 from __future__ import annotations
 
-from .answers import Answer
+from .answers import PublicAnswer
 
 
-class PublicGuideOut(Answer):
+class PublicGuideOut(PublicAnswer):
     slug: str
     title: str
     category: str

@@ -31,6 +31,7 @@ from fastapi.concurrency import run_in_threadpool
 from psycopg import sql
 
 from .. import http_client
+from ..answers import PublicAnswer
 from ..audit import record_audit
 from ..auth.config import is_demo_mode, require_not_demo_mode
 from ..crypto import decrypt_config_secrets, decrypt_secret
@@ -356,7 +357,16 @@ def mail_utility_batch(
 MAX_MAIL_WEBHOOK_BYTES = 1024 * 1024  # 1 MiB
 
 
-@router.post("/mail-webhook")
+class MailWebhookOut(PublicAnswer):
+    """``ignored`` answers an event with no job; ``updated`` and ``mail_status`` answer one with a job."""
+
+    ok: bool
+    ignored: bool | None = None
+    updated: bool | None = None
+    mail_status: str | None = None
+
+
+@router.post("/mail-webhook", response_model=MailWebhookOut, response_model_exclude_unset=True)
 async def print_mail_webhook(request: Request):  # noqa: C901, PLR0915
     """Receive delivery/tracking updates from print-and-mail vendors (e.g., Lob)."""
 

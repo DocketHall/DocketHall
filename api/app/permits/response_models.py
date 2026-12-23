@@ -15,27 +15,47 @@
 
 """What the public permit endpoints answer, for the generated API description.
 
-See ``app.answers`` for why these can neither drop a field nor add one.
+Only the fields listed here are sent; see ``app.answers``.
 """
 
 from __future__ import annotations
 
-from typing import Any
-
-from ..answers import Answer
+from ..answers import PublicAnswer
 
 
-class PortalSettingsOut(Answer):
+class ValuationBracketOut(PublicAnswer):
+    max_valuation: float | None
+    base_fee: float
+    excess_over: float
+    rate_per_unit: float
+    unit_size: float
+    round_up_fraction: bool
+
+
+class CustomFieldOut(PublicAnswer):
+    """One extra question on the application form."""
+
+    key: str | None = None
+    section: str | None = None
+    label: str | None = None
+    type: str | None = None
+    required: bool | None = None
+    help_text: str | None = None
+    options: list[str] | None = None
+    rows: list[str] | None = None
+
+
+class PortalSettingsOut(PublicAnswer):
     general_instructions: str | None = None
     required_documents_note: str | None = None
     fee_schedule_url: str | None = None
     fee_schedule_label: str | None = None
     payment_instructions: str | None = None
     payment_url: str | None = None
-    valuation_brackets: list[Any]
+    valuation_brackets: list[ValuationBracketOut]
 
 
-class PermitTypeOut(Answer):
+class PermitTypeOut(PublicAnswer):
     id: int
     name: str | None
     description: str | None
@@ -43,9 +63,8 @@ class PermitTypeOut(Answer):
     is_active: bool
     kind: str
     expiration_rule: str
-    required_fields: list[Any]
-    custom_fields: list[Any]
-    workflow_template: list[Any]
+    required_fields: list[str]
+    custom_fields: list[CustomFieldOut]
     pricing_mode: str
     base_fee_cents: int | None
     state_surcharge_cents: int
@@ -56,7 +75,7 @@ class PermitTypeOut(Answer):
     sold_by_spot: bool
 
 
-class PermitUseOut(Answer):
+class PermitUseOut(PublicAnswer):
     id: int
     permit_type_id: int
     name: str | None
@@ -67,18 +86,17 @@ class PermitUseOut(Answer):
     requires_survey: bool
     sort_order: int | None
     is_active: bool
-    gl_account_code: str
     upfront_fee_cents: int | None
     escrow_cents: int
 
 
-class CatalogOut(Answer):
+class CatalogOut(PublicAnswer):
     settings: PortalSettingsOut
     types: list[PermitTypeOut]
     uses: list[PermitUseOut]
 
 
-class PermitStatusOut(Answer):
+class PermitStatusOut(PublicAnswer):
     permit_number: str | None
     permit_type_name: str | None
     permit_use_name: str | None

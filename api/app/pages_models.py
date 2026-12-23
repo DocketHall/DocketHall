@@ -15,15 +15,15 @@
 
 """What the public page endpoints answer, for the generated API description.
 
-See ``app.answers`` for why these can neither drop a field nor add one.
+Only the fields listed here are sent; see ``app.answers``.
 """
 
 from __future__ import annotations
 
-from .answers import Answer
+from .answers import PublicAnswer
 
 
-class PublicPageOut(Answer):
+class PublicPageOut(PublicAnswer):
     id: int
     slug: str | None
     title: str | None
@@ -36,7 +36,7 @@ class PublicPageOut(Answer):
     updated_at: str | None
 
 
-class QuickLinkOut(Answer):
+class QuickLinkOut(PublicAnswer):
     id: int
     label: str | None
     description: str | None
@@ -46,6 +46,6 @@ class QuickLinkOut(Answer):
     created_at: str | None
 
 
-class PublicPagesOut(Answer):
+class PublicPagesOut(PublicAnswer):
     pages: list[PublicPageOut]
     quick_links: list[QuickLinkOut]

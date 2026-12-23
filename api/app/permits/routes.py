@@ -116,9 +116,13 @@ router = APIRouter()
 
 # ------------------------------------------------------------------ catalog
 @router.get("/catalog")
-def get_authenticated_catalog(_: dict = Depends(require_permission("permits.submit", "permits.manage"))):
+def get_authenticated_catalog(user: dict = Depends(require_permission("permits.submit", "permits.manage"))):
     with pool.connection() as conn:
-        return load_catalog(conn, active_only=True)
+        catalog = load_catalog(conn, active_only=True)
+    if has_permission(user, "permits.manage"):
+        return catalog
+    # Applicants see what the public catalog shows: no account codes or staff workflow steps.
+    return CatalogOut.model_validate(catalog).model_dump(exclude_unset=True)
 
 
 @router.get("/public/catalog", dependencies=[Depends(require_public_card_enabled("permits"))], response_model=CatalogOut, response_model_exclude_unset=True)

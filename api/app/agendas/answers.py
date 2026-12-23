@@ -15,17 +15,17 @@
 
 """What the public agenda endpoints answer, for the generated API description.
 
-See ``app.answers`` for why these can neither drop a field nor add one.
+Only the fields listed here are sent; see ``app.answers``.
 """
 
 from __future__ import annotations
 
-from typing import Any
+from datetime import date
 
-from ..answers import Answer
+from ..answers import PublicAnswer
 
 
-class PublicAgendaSummaryOut(Answer):
+class PublicAgendaSummaryOut(PublicAnswer):
     id: int
     title: str
     body: str
@@ -45,11 +45,11 @@ class PublicAgendaSummaryOut(Answer):
     has_captions: bool
 
 
-class PublicAgendaListOut(Answer):
+class PublicAgendaListOut(PublicAnswer):
     items: list[PublicAgendaSummaryOut]
 
 
-class PublicAgendaItemOut(Answer):
+class PublicAgendaItemOut(PublicAnswer):
     id: int
     position: int
     title: str
@@ -60,7 +60,7 @@ class PublicAgendaItemOut(Answer):
     video_timestamp: str
 
 
-class PublicAgendaCommentOut(Answer):
+class PublicAgendaCommentOut(PublicAnswer):
     id: int
     agenda_item_id: int | None
     item_position: int | None
@@ -70,7 +70,7 @@ class PublicAgendaCommentOut(Answer):
     created_at: str | None
 
 
-class PublicAgendaOut(Answer):
+class PublicAgendaOut(PublicAnswer):
     id: int
     title: str
     body: str
@@ -86,7 +86,7 @@ class PublicAgendaOut(Answer):
     public_comments: list[PublicAgendaCommentOut]
 
 
-class SubmittedCommentOut(Answer):
+class SubmittedCommentOut(PublicAnswer):
     id: int
     agenda_item_id: int | None
     item_title: str
@@ -96,7 +96,7 @@ class SubmittedCommentOut(Answer):
     status: str
 
 
-class PublicSpeakerOut(Answer):
+class PublicSpeakerOut(PublicAnswer):
     """A speaker as the public sees one: no email or phone."""
 
     id: int
@@ -114,13 +114,18 @@ class PublicSpeakerOut(Answer):
     item_position: int | None
 
 
-class VoteTallyOut(Answer):
+class VoteTallyOut(PublicAnswer):
     aye: int
     nay: int
     abstain: int
 
 
-class LiveBoardItemOut(Answer):
+class RollCallVoteOut(PublicAnswer):
+    member: str | None = None
+    vote: str | None = None
+
+
+class LiveBoardItemOut(PublicAnswer):
     id: int
     position: int
     title: str
@@ -130,11 +135,11 @@ class LiveBoardItemOut(Answer):
     minutes_motion_by: str
     minutes_second_by: str
     minutes_vote: str
-    minutes_roll_call: list[Any]
+    minutes_roll_call: list[RollCallVoteOut]
     tally: VoteTallyOut
 
 
-class LiveBoardItemSummaryOut(Answer):
+class LiveBoardItemSummaryOut(PublicAnswer):
     id: int
     position: int
     title: str
@@ -142,11 +147,11 @@ class LiveBoardItemSummaryOut(Answer):
     minutes_vote: str
 
 
-class LiveBoardOut(Answer):
+class LiveBoardOut(PublicAnswer):
     agenda_id: int
     agenda_title: str
     # A date, or "" when the meeting has none.
-    meeting_date: Any
+    meeting_date: date | str
     meeting_time: str
     live_board_active: bool
     live_item_id: int | None

@@ -15,17 +15,15 @@
 
 """What the public branding endpoint answers, for the generated API description.
 
-See ``app.answers`` for why these can neither drop a field nor add one.
+Only the fields listed here are sent; see ``app.answers``.
 """
 
 from __future__ import annotations
 
-from typing import Any
-
-from .answers import Answer
+from .answers import PublicAnswer
 
 
-class BrandingOut(Answer):
+class BrandingOut(PublicAnswer):
     city_title: str
     city_timezone: str
     city_timezone_effective: str
@@ -50,7 +48,7 @@ class BrandingOut(Answer):
     home_blog_style: str
     home_blog_position: str
     home_blog_heading: str
-    home_hidden_cards: list[Any]
+    home_hidden_cards: list[str]
     demo_mode: bool
     managed_hosting: bool
     theme_primary: str

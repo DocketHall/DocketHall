@@ -44,7 +44,7 @@ from ..registry import is_public_card_enabled, require_public_card_enabled
 from ..utility_balances import carry_charge_forward, lock_utility_accounts, sync_utility_account_balance
 from .schema import normalize_date
 from ..paging import cut_page
-from .models import BillOut, DeletedOut
+from .models import BillOut, DeletedOut, PublicBillOut
 from ..rows import Conn, Row, returned_row
 
 
@@ -350,7 +350,7 @@ def load_verified_public_bill(conn: Conn, reference_number: str, verify: str, re
     raise HTTPException(status_code=404, detail=BILL_VERIFY_REQUIRED)
 
 
-@router.get("/bills/public-lookup", response_model=list[BillOut], response_model_exclude_unset=True)
+@router.get("/bills/public-lookup", response_model=list[PublicBillOut], response_model_exclude_unset=True)
 def public_lookup_bills(
     request: Request,
     q: str = Query(..., min_length=3, max_length=64),
@@ -896,7 +896,7 @@ class ContestCitationIn(BaseModel):
     reason: str = Field(default="", max_length=2000)
 
 
-@contest_router.post("/public/bills/contest", dependencies=[Depends(require_public_card_enabled("citations"))], response_model=BillOut, response_model_exclude_unset=True)
+@contest_router.post("/public/bills/contest", dependencies=[Depends(require_public_card_enabled("citations"))], response_model=PublicBillOut, response_model_exclude_unset=True)
 def contest_public_citation(body: ContestCitationIn, request: Request):
     ref = body.reference_number.strip().upper()
     reason = body.reason.strip()

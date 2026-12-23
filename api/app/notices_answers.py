@@ -15,15 +15,15 @@
 
 """What the public notice endpoints answer, for the generated API description.
 
-See ``app.answers`` for why these can neither drop a field nor add one.
+Only the fields listed here are sent; see ``app.answers``.
 """
 
 from __future__ import annotations
 
-from .answers import Answer
+from .answers import PublicAnswer
 
 
-class PublicNoticeOut(Answer):
+class PublicNoticeOut(PublicAnswer):
     id: int
     title: str
     category: str
@@ -43,7 +43,7 @@ class PublicNoticeOut(Answer):
     attachment_filename: str
 
 
-class NoticeResponseReceiptOut(Answer):
+class NoticeResponseReceiptOut(PublicAnswer):
     id: int
     notice_id: int
     response_type: str

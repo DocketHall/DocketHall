@@ -15,15 +15,15 @@
 
 """What the public city code endpoints answer, for the generated API description.
 
-See ``app.answers`` for why these can neither drop a field nor add one.
+Only the fields listed here are sent; see ``app.answers``.
 """
 
 from __future__ import annotations
 
-from ..answers import Answer
+from ..answers import PublicAnswer
 
 
-class CodeSectionOut(Answer):
+class CodeSectionOut(PublicAnswer):
     """A section and the ones under it. ``matched`` is only there for a search."""
 
     id: int
@@ -48,7 +48,7 @@ class CodeSectionOut(Answer):
     matched: bool | None = None
 
 
-class CodeChapterOut(Answer):
+class CodeChapterOut(PublicAnswer):
     id: int
     code_prefix: str | None
     title: str | None
@@ -58,5 +58,5 @@ class CodeChapterOut(Answer):
     sections: list[CodeSectionOut]
 
 
-class CodeOut(Answer):
+class CodeOut(PublicAnswer):
     chapters: list[CodeChapterOut]

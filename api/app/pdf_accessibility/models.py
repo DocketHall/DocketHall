@@ -15,15 +15,15 @@
 
 """What the public accessibility endpoints answer, for the generated API description.
 
-See ``app.answers`` for why these can neither drop a field nor add one.
+Only the fields listed here are sent; see ``app.answers``.
 """
 
 from __future__ import annotations
 
-from ..answers import Answer
+from ..answers import PublicAnswer
 
 
-class AccessibilityContactOut(Answer):
+class AccessibilityContactOut(PublicAnswer):
     contact_name: str
     contact_title: str
     contact_phone: str
@@ -32,31 +32,26 @@ class AccessibilityContactOut(Answer):
     response_business_days: int
 
 
-class RemediationRequestReceiptOut(Answer):
+class RemediationRequestReceiptOut(PublicAnswer):
     id: int
     source_type: str
     source_id: int | None
     document_title: str
     document_url: str
     requester_name: str
-    requester_email: str
     notes: str
     status: str
     sla_target_days: int
     due_at: str | None
-    resolution_note: str
-    resolved_by: str
-    resolved_at: str | None
     created_at: str | None
     updated_at: str | None
-    requester_phone: str
     message: str
     reply_possible: bool
     confirmation_emailed: bool
     due_date: str
 
 
-class ArchivedDocumentOut(Answer):
+class ArchivedDocumentOut(PublicAnswer):
     source_type: str
     source_id: int
     title: str | None
@@ -66,12 +61,12 @@ class ArchivedDocumentOut(Answer):
     url: str
 
 
-class ArchiveOut(Answer):
+class ArchiveOut(PublicAnswer):
     items: list[ArchivedDocumentOut]
     contact: AccessibilityContactOut
 
 
-class PublicCompanionLinkOut(Answer):
+class PublicCompanionLinkOut(PublicAnswer):
     """``web_only`` is on approved companions, ``message`` on those being updated."""
 
     source_type: str
@@ -82,12 +77,12 @@ class PublicCompanionLinkOut(Answer):
     message: str | None = None
 
 
-class PublicCompanionsOut(Answer):
+class PublicCompanionsOut(PublicAnswer):
     items: list[PublicCompanionLinkOut]
     updating: list[PublicCompanionLinkOut]
 
 
-class PublicCompanionOut(Answer):
+class PublicCompanionOut(PublicAnswer):
     source_type: str
     source_id: int
     title: str

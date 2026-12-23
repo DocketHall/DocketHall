@@ -15,29 +15,36 @@
 
 """What the module list endpoints answer, for the generated API description.
 
-See ``app.answers`` for why these can neither drop a field nor add one.
+Only the fields listed here are sent; see ``app.answers``.
 """
 
 from __future__ import annotations
 
-from typing import Any
-
-from .answers import Answer
+from .answers import PublicAnswer
 
 
-class PublicModulesOut(Answer):
+class PublicModulesOut(PublicAnswer):
     enabled: list[str]
     features: dict[str, dict[str, bool]]
 
 
-class NavGroupOut(Answer):
+class NavItemOut(PublicAnswer):
+    section: str | None = None
+    label: str | None = None
+    icon: str | None = None
+    badge: str | None = None
+    permission: str | None = None
+    feature: str | None = None
+
+
+class NavGroupOut(PublicAnswer):
     id: str
     label: str
     section_title: str
-    items: list[Any]
+    items: list[NavItemOut]
 
 
-class ModuleOut(Answer):
+class ModuleOut(PublicAnswer):
     id: str
     name: str
     description: str
@@ -45,12 +52,12 @@ class ModuleOut(Answer):
     nav_groups: list[NavGroupOut]
 
 
-class PermissionOut(Answer):
+class PermissionOut(PublicAnswer):
     module: str
     key: str
     label: str
 
 
-class ModulesOut(Answer):
+class ModulesOut(PublicAnswer):
     modules: list[ModuleOut]
     permissions_catalog: list[PermissionOut]

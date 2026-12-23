@@ -13,14 +13,20 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""The base of the response models.
+"""The bases of the response models.
 
-A response model describes what an endpoint already answers, for the generated API description. It
-lets extra keys through, and its routes set ``response_model_exclude_unset=True``, so it can never
-drop a field or add one. Its fields carry no length limits: those guard what callers send, and on an
+``PublicAnswer`` is for what anyone may read without being staff. Only its listed fields are sent, so
+a column added to a table later is not published until someone adds it here. Every object inside it
+must be a ``PublicAnswer`` too.
+
+``Answer`` is for signed-in endpoints. It describes what they already answer and lets extra keys
+through, so it can never drop a field.
+
+Routes with either set ``response_model_exclude_unset=True``, so no field is added. The fields carry
+no length limits: those guard what callers send, and on an
 answer a limit would turn a long stored value into a server error. ``scripts/security_guard.py``
 checks only models that subclass ``BaseModel`` in their own file, so it does not ask for them here.
-Never use this base for a request body.
+Never use these bases for a request body.
 """
 
 from __future__ import annotations
@@ -30,3 +36,15 @@ from pydantic import BaseModel, ConfigDict
 
 class Answer(BaseModel):
     model_config = ConfigDict(extra="allow")
+
+
+class PublicAnswer(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+
+class NoFields(PublicAnswer):
+    """An object the public is shown nothing of: a key that stays for the screens, empty."""
+
+
+# One stored value inside otherwise free-form JSON: never an object or a list.
+Scalar = str | int | float | bool | None

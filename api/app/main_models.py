@@ -15,22 +15,23 @@
 
 """What the health endpoints answer, for the generated API description.
 
-See ``app.answers`` for why these can neither drop a field nor add one.
+Only the fields listed here are sent; see ``app.answers``.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from .answers import Answer
+from .answers import PublicAnswer
 
 
-class HealthOut(Answer):
+class HealthOut(PublicAnswer):
     status: str
 
 
-class ReadyOut(Answer):
+class ReadyOut(PublicAnswer):
     """``checks`` is only shown to a local probe or someone who manages settings."""
 
     status: str
+    # Free-form: what each readiness check reports. Never sent to a stranger.
     checks: dict[str, Any] | None = None

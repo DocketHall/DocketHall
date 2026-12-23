@@ -15,29 +15,28 @@
 
 """What the public records endpoints answer, for the generated API description.
 
-See ``app.answers`` for why these can neither drop a field nor add one.
+Only the fields listed here are sent; see ``app.answers``.
 """
 
 from __future__ import annotations
 
-from .answers import Answer
+from .answers import PublicAnswer
 
 
-class RecordFileOut(Answer):
+class RecordFileOut(PublicAnswer):
     id: int
     document_id: int
     title: str | None
     filename: str | None
     content_type: str | None
     size_bytes: int | None
-    uploaded_by: str | None
     created_at: str | None
     web_page_url: str | None = None
     web_only: bool | None = None
     archived: bool | None = None
 
 
-class RecordOut(Answer):
+class RecordOut(PublicAnswer):
     id: int
     doc_number: str | None
     category: str | None
@@ -48,17 +47,15 @@ class RecordOut(Answer):
     renewal_notice_days: int
     status: str | None
     tags: str | None
-    notes: str | None
     is_public: bool
     auto_unpublish_on_expire: bool
-    created_by: str | None
     created_at: str | None
     updated_at: str | None
     expiry_flag: str
     files: list[RecordFileOut]
 
 
-class RecordsRequestReceiptOut(Answer):
+class RecordsRequestReceiptOut(PublicAnswer):
     request_number: str | None
     subject: str | None
     status: str | None
@@ -66,7 +63,7 @@ class RecordsRequestReceiptOut(Answer):
     created_at: str | None
 
 
-class RecordsRequestStatusOut(Answer):
+class RecordsRequestStatusOut(PublicAnswer):
     request_number: str | None
     subject: str | None
     department: str | None
