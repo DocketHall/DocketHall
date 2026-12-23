@@ -600,7 +600,7 @@ def test_finalized_agenda_pdf_caching_and_invalidation(admin_client, anon_client
 
 class GeneratedPdfsTests(unittest.TestCase):
     def test_zip_budget_and_weasyprint_url_fetcher_guards(self):
-        from app.pdf.ua import restricted_weasyprint_url_fetcher
+        from app.pdf.typesetting import restricted_weasyprint_url_fetcher
         from app.agenda_pdf.doc_renderers import (
             _read_zip_xml,
             _validate_zip_archive_budget,

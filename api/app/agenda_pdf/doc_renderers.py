@@ -28,7 +28,7 @@ from defusedxml import ElementTree as ET
 from openpyxl import load_workbook
 from PIL import Image as PILImage
 
-from ..pdf.ua import normalize_pdf_text, restricted_weasyprint_url_fetcher
+from ..pdf.typesetting import typeset
 from .office_html import Budget, docx_html, pptx_slide_html
 
 logger = logging.getLogger(__name__)
@@ -249,10 +249,7 @@ def html_to_pdf_bytes(
   {body_html}
 </body>
 </html>"""
-    # Imported here: slow to load.
-    from weasyprint import HTML
-    full_html = normalize_pdf_text(full_html)
-    return HTML(string=full_html, url_fetcher=restricted_weasyprint_url_fetcher).write_pdf(pdf_variant="pdf/ua-1")
+    return typeset(full_html)
 
 
 def _image_bytes_to_png_b64(raw: bytes, max_dim: tuple[int, int] = _MAX_IMAGE_DIM) -> str:

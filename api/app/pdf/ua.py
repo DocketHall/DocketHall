@@ -20,47 +20,16 @@ import base64
 import html
 import logging
 import re
-import unicodedata
 from collections.abc import Iterable, Sequence
 
+from .typesetting import typeset
+
 logger = logging.getLogger(__name__)
-
-# Unicode Mathematical Alphanumeric Symbols (U+1D400..U+1D7FF) and letterlike
-# italic/script characters (e.g. U+210E Planck constant 'ℎ' -> 'h') are not
-# present in Liberation Sans and cause veraPDF ISO 14289-1:2014 7.21.8 (.notdef)
-# failures plus poor screen-reader pronunciation.
-_MATH_STYLE_RE = re.compile(r"[\u2100-\u214f\U0001d400-\U0001d7ff]")
-
-
-def normalize_pdf_text(text: str) -> str:
-    """Normalize mathematical-styled Unicode letters/digits to plain glyphs."""
-    if not text or not _MATH_STYLE_RE.search(text):
-        return text
-
-    def _repl(match: re.Match[str]) -> str:
-        ch = match.group(0)
-        norm = unicodedata.normalize("NFKC", ch)
-        return norm if norm.isascii() and norm.isalnum() else ch
-
-    return _MATH_STYLE_RE.sub(_repl, text)
 
 
 def esc(val: object) -> str:
     """HTML-escape any value for safe embedding in PDF/UA templates."""
     return html.escape(str(val if val is not None else ""))
-
-
-def restricted_weasyprint_url_fetcher(url: str, *args, **kwargs):
-    """Allow only inline data:image/ URIs during WeasyPrint PDF rendering; block file:// and network fetches."""
-    clean = str(url or "").strip()
-    if clean.lower().startswith("data:image/"):
-        # Imported here: slow to load.
-        from weasyprint import URLFetcher
-        return URLFetcher(allowed_protocols=("data",)).fetch(clean, *args, **kwargs)
-    raise ValueError(f"Blocked external or file URL in PDF rendering: {clean[:80]}")
-
-
-restricted_weasyprint_url_fetcher._fail_on_errors = False  # type: ignore[attr-defined]
 
 
 _PLACEHOLDER_ALTS = {
@@ -211,7 +180,4 @@ def render_pdf_ua(
   {body_html}
 </body>
 </html>"""
-    # Imported here: slow to load.
-    from weasyprint import HTML
-
-    return HTML(string=normalize_pdf_text(full_html), url_fetcher=restricted_weasyprint_url_fetcher).write_pdf(pdf_variant="pdf/ua-1")
+    return typeset(full_html)
