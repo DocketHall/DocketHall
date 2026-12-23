@@ -203,21 +203,21 @@ export default function AssetsManageTab() {
       {summary && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
           <div className="card" style={{ margin: 0, padding: '.75rem 1rem' }}>
-            <div className="muted" style={{ fontSize: 12 }}>Total Assets</div>
+            <div className="muted" style={{ fontSize: '.75rem' }}>Total Assets</div>
             <div style={{ fontSize: '1.3rem', fontWeight: 700 }}>{summary.total}</div>
           </div>
           <div className="card" style={{ margin: 0, padding: '.75rem 1rem' }}>
-            <div className="muted" style={{ fontSize: 12 }}>Operational</div>
+            <div className="muted" style={{ fontSize: '.75rem' }}>Operational</div>
             <div style={{ fontSize: '1.3rem', fontWeight: 700, color: 'var(--cd-green-800)' }}>{summary.operational}</div>
           </div>
           <div className="card" style={{ margin: 0, padding: '.75rem 1rem' }}>
-            <div className="muted" style={{ fontSize: 12 }}>Needs Attention</div>
+            <div className="muted" style={{ fontSize: '.75rem' }}>Needs Attention</div>
             <div style={{ fontSize: '1.3rem', fontWeight: 700, color: summary.needs_attention ? 'var(--cd-amber-700)' : 'inherit' }}>
               {summary.needs_attention}
             </div>
           </div>
           <div className="card" style={{ margin: 0, padding: '.75rem 1rem' }}>
-            <div className="muted" style={{ fontSize: 12 }}>PM Due / Overdue</div>
+            <div className="muted" style={{ fontSize: '.75rem' }}>PM Due / Overdue</div>
             <div style={{ fontSize: '1.3rem', fontWeight: 700, color: summary.pm_due ? 'var(--cd-red-800)' : 'inherit' }}>
               {summary.pm_due}
             </div>

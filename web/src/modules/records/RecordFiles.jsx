@@ -45,7 +45,7 @@ export default function RecordFiles({ selected, canManage, dragOver, setDragOver
             background: dragOver ? 'var(--cd-blue-50)' : 'var(--cd-slate-50)',
           }}
         >
-          <div style={{ fontSize: 13, marginBottom: 6 }}>
+          <div style={{ fontSize: '.8125rem', marginBottom: 6 }}>
             {uploading ? 'Uploading...' : 'Drag & drop files here or choose a file'}
           </div>
           <input
@@ -88,7 +88,7 @@ export default function RecordFiles({ selected, canManage, dragOver, setDragOver
                 >
                   {f.filename}
                 <span className="sr-only"> (opens in new tab)</span></a>
-                <div className="muted" style={{ fontSize: 12 }}>
+                <div className="muted" style={{ fontSize: '.75rem' }}>
                   {formatSize(f.size_bytes)} · {formatDate(f.created_at)}
                 </div>
               </div>

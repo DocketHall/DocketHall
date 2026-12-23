@@ -58,7 +58,7 @@ export default function ReinspectionForm({ selected, reinspForm, setReinspForm, 
         />
       </label>
       {reinspForm.outcome === 'in_compliance' && (
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12 }}>
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '.75rem' }}>
           <input
             type="checkbox"
             checked={reinspForm.resolve_if_compliant}
@@ -68,7 +68,7 @@ export default function ReinspectionForm({ selected, reinspForm, setReinspForm, 
         </label>
       )}
       {reinspForm.outcome === 'extended' && (
-        <span className="muted" style={{ fontSize: 12 }}>
+        <span className="muted" style={{ fontSize: '.75rem' }}>
           The date is the new deadline (current: {selected.nov_compliance_deadline || selected.reinspection_date || 'none'}).
         </span>
       )}

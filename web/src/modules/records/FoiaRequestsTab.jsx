@@ -88,12 +88,12 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
                 {pg.pageItems.map((fr) => (
                   <tr key={fr.id} style={{ borderBottom: '1px solid var(--cd-gray-100)' }}>
                     <td style={{ padding: 6 }}><strong>{fr.request_number}</strong></td>
-                    <td style={{ padding: 6 }}>{fr.requester_name}<div className="muted" style={{ fontSize: 11 }}>{fr.requester_email || fr.requester_phone}</div></td>
-                    <td style={{ padding: 6 }}>{fr.subject}{fr.description && <div className="muted" style={{ fontSize: 11 }}>{fr.description}</div>}</td>
+                    <td style={{ padding: 6 }}>{fr.requester_name}<div className="muted" style={{ fontSize: '.6875rem' }}>{fr.requester_email || fr.requester_phone}</div></td>
+                    <td style={{ padding: 6 }}>{fr.subject}{fr.description && <div className="muted" style={{ fontSize: '.6875rem' }}>{fr.description}</div>}</td>
                     <td style={{ padding: 6 }}>{formatDateOnly(fr.due_date, '—')}</td>
                     <td style={{ padding: 6 }}>
                       {fr.fulfillment_filename && (
-                        <div style={{ fontSize: 11, marginBottom: 3 }}>
+                        <div style={{ fontSize: '.6875rem', marginBottom: 3 }}>
                           <a href={`/api/records/requests/${fr.id}/fulfillment-file`} target="_blank" rel="noreferrer">{fr.fulfillment_filename}<span className="sr-only"> (opens in new tab)</span></a>
                         </div>
                       )}

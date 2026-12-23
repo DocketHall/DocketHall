@@ -34,7 +34,7 @@ export default function CaseDocuments({ selected, docCategory, setDocCategory, d
   const { uploading, handleUploadDoc, handleDocVisibility, handleDeleteDoc } = actions;
   return (
     <details open={(selected.documents || []).length > 0} style={{ borderTop: '1px solid var(--cd-gray-200)', paddingTop: 10 }}>
-      <summary style={{ cursor: 'pointer', fontWeight: 700, fontSize: 13, marginBottom: 8 }}>
+      <summary style={{ cursor: 'pointer', fontWeight: 700, fontSize: '.8125rem', marginBottom: 8 }}>
         Attachments ({(selected.documents || []).length})
       </summary>
       <div style={{ display: 'grid', gap: 8 }}>
@@ -51,7 +51,7 @@ export default function CaseDocuments({ selected, docCategory, setDocCategory, d
           <option value="correspondence">Correspondence</option>
           <option value="other">Other</option>
         </select>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, cursor: 'pointer' }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '.8125rem', cursor: 'pointer' }}>
           <input
             type="checkbox"
             style={{ width: 'auto', flexShrink: 0 }}
@@ -72,13 +72,13 @@ export default function CaseDocuments({ selected, docCategory, setDocCategory, d
         />
       </div>
       {selected.restricted_document_count > 0 && (
-        <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+        <p className="muted" style={{ margin: 0, fontSize: '.8125rem' }}>
           {selected.restricted_document_count} confidential attachment(s) are hidden. Opening them requires
           permission to view confidential complainant data.
         </p>
       )}
       {(selected.documents || []).map((d) => (
-        <div key={d.id} style={{ fontSize: 13 }}>
+        <div key={d.id} style={{ fontSize: '.8125rem' }}>
           <a href={`/api/complaints/documents/${d.id}/download`} target="_blank" rel="noreferrer">
             {d.filename}
           <span className="sr-only"> (opens in new tab)</span></a>{' '}

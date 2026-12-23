@@ -35,7 +35,7 @@ export default function NovForm({ novForm, setNovForm, onSubmit, busy, error }) 
       <strong>Issue Notice of Violation</strong>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))', gap: 8 }}>
         <label>
-          <div className="muted" style={{ fontSize: 12 }}>Issuing Official (required)</div>
+          <div className="muted" style={{ fontSize: '.75rem' }}>Issuing Official (required)</div>
           <input
             className="input"
             required
@@ -45,7 +45,7 @@ export default function NovForm({ novForm, setNovForm, onSubmit, busy, error }) 
           />
         </label>
         <label>
-          <div className="muted" style={{ fontSize: 12 }}>Date of Violation (required)</div>
+          <div className="muted" style={{ fontSize: '.75rem' }}>Date of Violation (required)</div>
           <input
             type="date"
             className="input"
@@ -57,7 +57,7 @@ export default function NovForm({ novForm, setNovForm, onSubmit, busy, error }) 
           />
         </label>
         <label>
-          <div className="muted" style={{ fontSize: 12 }}>Time of Violation (if known)</div>
+          <div className="muted" style={{ fontSize: '.75rem' }}>Time of Violation (if known)</div>
           <input
             type="time"
             className="input"
@@ -66,7 +66,7 @@ export default function NovForm({ novForm, setNovForm, onSubmit, busy, error }) 
           />
         </label>
         <label>
-          <div className="muted" style={{ fontSize: 12 }}>Compliance Deadline (≤ 60 days) (required)</div>
+          <div className="muted" style={{ fontSize: '.75rem' }}>Compliance Deadline (≤ 60 days) (required)</div>
           <input
             type="date"
             className="input"
@@ -78,7 +78,7 @@ export default function NovForm({ novForm, setNovForm, onSubmit, busy, error }) 
         </label>
       </div>
       <label>
-        <div className="muted" style={{ fontSize: 12 }}>Required Compliance Action (required)</div>
+        <div className="muted" style={{ fontSize: '.75rem' }}>Required Compliance Action (required)</div>
         <textarea
           className="input"
           rows={2}

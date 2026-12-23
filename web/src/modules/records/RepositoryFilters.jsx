@@ -87,7 +87,7 @@ export default function RepositoryFilters({ filters }) {
             <option key={s} value={s}>{s}</option>
           ))}
         </select>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 14, cursor: 'pointer' }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '.875rem', cursor: 'pointer' }}>
           <input
             type="checkbox"
             style={{ width: 'auto', flexShrink: 0 }}

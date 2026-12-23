@@ -17,7 +17,7 @@ Backend paths are relative to `api/app/` and frontend paths to `web/src/` unless
 
 | Measure | Now | Goal |
 | --- | --- | --- |
-| Backend functions over 100 lines | 89 of 1,989 | 0 new; under 20 in total |
+| Backend functions over 100 lines | 59 (89 at the start) | 0 new. Split the ones that make many decisions about money, permissions or public records; leave long but simple ones |
 | Longest backend function | 741 lines | under 150 |
 | Frontend functions over 500 lines (mostly page components) | 39 | 0 |
 | Frontend production files over 500 lines | 46 of 213 | under 15 |
@@ -25,7 +25,7 @@ Backend paths are relative to `api/app/` and frontend paths to `web/src/` unless
 | App imports inside functions | 527 | only where a comment gives the reason |
 | Largest import cycle, counting those | 14 modules | none |
 | `ALTER TABLE` mentions outside the migration system | 250 in 19 files | no new ones |
-| Inline `style={{` | about 4,260 | falling every month |
+| Inline `style={{` | 3,691 (4,260 at the start) | no new ones (`tests/rules/test_page_styles.py`) |
 | Files named in the type check | 5 | all of `core/`, then the rest |
 | Backend CI job | about 12 minutes, one process | under 5 minutes |
 
@@ -194,7 +194,7 @@ Do this before the large refactors, so that finished work stays finished.
 - [x] Move `holdFocus`, `warnPdf` and `LoadError` from `modules/agendas/` to `core/`. Other features already import the first two.
 - [x] Split `core/api.js`. It holds requests, session cleanup, role labels, and date and money formatting. It now only re-exports `http.js`, `session.js`, `roles.js`, `format.js`, `money.js` and `downloads.js`.
 - [x] Move `core/` pages that belong to one feature, such as billing, into that feature. **[Check]** Checked 2026-12-22: none moved. Billing serves license fees, utilities and citations, and SLA rules cover records requests, complaints and permits.
-- [ ] Replace inline styles with shared classes and components, page by page. Start with `PermitDetailWorkspace` (141) and `PermitCatalogAdminPage` (128). Both are done, apart from colors computed at run time, and so is `PermitsReportsPage`; other pages remain.
+- [x] Stop inline styles from growing, and replace them where a change touches the page. Removing them all is no longer a goal: most appear once, colors already follow the theme, and moving them would risk layouts that no test checks. Text sizes in pixels, which ignored a larger text size set in the browser, are gone. First cleaned: `PermitDetailWorkspace`, `PermitCatalogAdminPage` and `PermitsReportsPage`.
 - [x] Replace the 860 color codes written in JSX with theme variables, so contrast and city colors are controlled in one place. Done: fixed colors are named in `web/styles/palette.css`. Left as literals: theme defaults and contrast math, the text colors offered in the editor (saved into content), canvas drawing, the pick-a-spot artwork and the Microsoft logo.
 - [x] Split `web/app.css` (1,754 lines) into base, layout and component files.
 - [x] Review the roughly 85 places that ignore an error. Keep the harmless ones with a comment; elsewhere tell the user what failed. The lookups left to decide (permit workspace and application, workflow staff list, parcel lists, code sections, public home widgets) now say what could not be loaded. A part of the public site the city has turned off stays silently absent.

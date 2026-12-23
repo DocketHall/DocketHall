@@ -26,7 +26,7 @@ export default function NewRecordForm({ newForm, setNewForm, onSubmit, createErr
       <h2 style={{ margin: 0 }}>New Repository Record</h2>
       <NewRecordFields newForm={newForm} setNewForm={setNewForm} />
       <label>
-        <div className="muted" style={{ fontSize: 12 }}>Notes</div>
+        <div className="muted" style={{ fontSize: '.75rem' }}>Notes</div>
         <textarea
           className="input"
           rows={2}

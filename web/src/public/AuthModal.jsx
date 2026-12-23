@@ -252,7 +252,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
               color: 'var(--cd-ink-gray)',
               border: '1px solid var(--cd-paper-muted)',
               borderRadius: '4px',
-              fontSize: '15px',
+              fontSize: '.9375rem',
               fontWeight: 600,
               textDecoration: 'none',
               boxSizing: 'border-box',

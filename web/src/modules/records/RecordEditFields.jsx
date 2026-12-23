@@ -23,7 +23,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
     <>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8 }}>
         <label>
-          <div className="muted" style={{ fontSize: 12 }}>Doc #</div>
+          <div className="muted" style={{ fontSize: '.75rem' }}>Doc #</div>
           <input
             className="input"
             disabled={!canManage}
@@ -33,7 +33,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
           />
         </label>
         <label>
-          <div className="muted" style={{ fontSize: 12 }}>Category</div>
+          <div className="muted" style={{ fontSize: '.75rem' }}>Category</div>
           <select
             className="input"
             disabled={!canManage}
@@ -47,7 +47,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
           </select>
         </label>
         <label>
-          <div className="muted" style={{ fontSize: 12 }}>Status</div>
+          <div className="muted" style={{ fontSize: '.75rem' }}>Status</div>
           <select
             className="input"
             disabled={!canManage}
@@ -61,7 +61,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
           </select>
         </label>
         <label>
-          <div className="muted" style={{ fontSize: 12 }}>Renewal Notice (days)</div>
+          <div className="muted" style={{ fontSize: '.75rem' }}>Renewal Notice (days)</div>
           <input
             type="number"
             min="0"
@@ -75,7 +75,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
           />
         </label>
         <label>
-          <div className="muted" style={{ fontSize: 12 }}>Effective Date</div>
+          <div className="muted" style={{ fontSize: '.75rem' }}>Effective Date</div>
           <input
             type="date"
             className="input"
@@ -88,7 +88,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
           />
         </label>
         <label>
-          <div className="muted" style={{ fontSize: 12 }}>Expiration Date</div>
+          <div className="muted" style={{ fontSize: '.75rem' }}>Expiration Date</div>
           <input
             type="date"
             className="input"
@@ -102,7 +102,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
         </label>
       </div>
       <label>
-        <div className="muted" style={{ fontSize: 12 }}>Title</div>
+        <div className="muted" style={{ fontSize: '.75rem' }}>Title</div>
         <input
           className="input"
           disabled={!canManage}
@@ -112,7 +112,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
         />
       </label>
       <label>
-        <div className="muted" style={{ fontSize: 12 }}>Counterparty</div>
+        <div className="muted" style={{ fontSize: '.75rem' }}>Counterparty</div>
         <input
           className="input"
           disabled={!canManage}
@@ -122,7 +122,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
         />
       </label>
       <label>
-        <div className="muted" style={{ fontSize: 12 }}>Tags</div>
+        <div className="muted" style={{ fontSize: '.75rem' }}>Tags</div>
         <input
           className="input"
           disabled={!canManage}
@@ -132,7 +132,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
         />
       </label>
       <label>
-        <div className="muted" style={{ fontSize: 12 }}>Notes</div>
+        <div className="muted" style={{ fontSize: '.75rem' }}>Notes</div>
         <textarea
           className="input"
           rows={2}

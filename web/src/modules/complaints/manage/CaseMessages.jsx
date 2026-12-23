@@ -23,7 +23,7 @@ export default function CaseMessages({ selected, msgText, setMsgText, msgInterna
   const { sendingMsg, handleSendMessage } = actions;
   return (
     <details open={(selected.messages || []).length > 0} style={{ borderTop: '1px solid var(--cd-gray-200)', paddingTop: 10 }}>
-      <summary style={{ cursor: 'pointer', fontWeight: 700, fontSize: 13, marginBottom: 8 }}>
+      <summary style={{ cursor: 'pointer', fontWeight: 700, fontSize: '.8125rem', marginBottom: 8 }}>
         Messages &amp; Resident Updates ({(selected.messages || []).length})
       </summary>
       <div style={{ display: 'grid', gap: 8 }}>
@@ -35,12 +35,12 @@ export default function CaseMessages({ selected, msgText, setMsgText, msgInterna
             border: '1px solid var(--cd-slate-200)',
             borderRadius: 6,
             padding: '6px 10px',
-            fontSize: 13,
+            fontSize: '.8125rem',
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 2 }}>
             <strong>{m.sender_username} {m.is_internal ? '(Internal Note)' : ''}</strong>
-            <span className="muted" style={{ fontSize: 11 }}>{formatDate(m.created_at)}</span>
+            <span className="muted" style={{ fontSize: '.6875rem' }}>{formatDate(m.created_at)}</span>
           </div>
           <div style={{ whiteSpace: 'pre-wrap' }}>{m.body}</div>
         </div>
@@ -60,7 +60,7 @@ export default function CaseMessages({ selected, msgText, setMsgText, msgInterna
           />
         </label>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '.8125rem' }}>
             <input
               type="checkbox"
               style={{ width: 'auto' }}
