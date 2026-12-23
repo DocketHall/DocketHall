@@ -224,5 +224,10 @@ MODULE = CivicModule(
     ],
     storage_folders={"permits": "Permits & Contractors", "surveys": "Permits & Contractors"},
     content_tables={"permit_types": "permit_types"},
+    daily_jobs={
+        "compliance_digest": permits.run_daily_compliance_digest,
+        "recurring_renewals": lambda: permits.run_recurring_renewals(days_ahead=60, send_emails=True),
+    },
+    daily_job_labels={"compliance_digest": "compliance_digest", "recurring_renewals": "recurring_renewals"},
     assistant_tools=permits_tools.TOOLS,
 )

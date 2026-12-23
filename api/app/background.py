@@ -13,7 +13,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Work the server does by itself: scheduled publishing, agenda packets, daily jobs, sending saved messages and metrics.
+"""Work the server does by itself: daily jobs, the modules' own jobs, sending saved messages and metrics.
 
 The web process does it, unless a worker (``python -m app.worker``) is running. The worker records a
 heartbeat for each kind of work it does, and the web process leaves that kind alone while the heartbeat
@@ -26,11 +26,10 @@ import asyncio
 from collections.abc import Callable
 from contextlib import suppress
 import logging
-from typing import Literal
 
 from fastapi.concurrency import run_in_threadpool
 
-from . import agendas, backup, blog, job_runs, metrics, notices, outbox, payments, permits, registry, sla, tenancy
+from . import backup, job_runs, metrics, outbox, payments, registry, sla, tenancy
 from .auth.config import is_demo_mode
 from .db import advisory_lock
 from .env import settings as env_settings
@@ -38,8 +37,8 @@ from .locks import AdvisoryLock
 
 logger = logging.getLogger(__name__)
 
-PUBLISH_CHECK_SECONDS = 60
-PACKET_CHECK_SECONDS = 10
+MINUTE_JOB_SECONDS = 60
+QUEUE_JOB_SECONDS = 10
 DAILY_JOB_CHECK_SECONDS = 600
 HEARTBEAT_SECONDS = 15
 # Several missed heartbeats, so a busy worker is not taken for a stopped one.
@@ -63,23 +62,36 @@ def worker_is_running(heartbeat: str) -> bool:
     return job_runs.seen_within(heartbeat, WORKER_GONE_AFTER_SECONDS)
 
 
-def _module_jobs(kind: Literal["daily", "minute"]) -> list[tuple[str, Callable[[], None]]]:
-    """The jobs of the modules this city has on. The ones named above check that for themselves."""
-    if is_demo_mode():
-        return []
+def _enabled_modules() -> list[registry.CivicModule]:
     try:
-        modules = registry.get_enabled_modules()
+        return registry.get_enabled_modules()
     except Exception:
         # The other jobs must still run.
         logger.exception("Could not read which modules are on, so their jobs were skipped")
         return []
+
+
+def _daily_module_jobs() -> list[tuple[str, Callable[[], object]]]:
+    """The daily jobs of the modules, by the label each run is recorded under.
+
+    A module that is off has its runs recorded too, with nothing done. So switching it on does not start its jobs
+    at once, and a failure from before is not counted for ever.
+    """
+    try:
+        on, shown = set(registry.get_enabled_module_ids()), registry.modules_shown()
+    except Exception:
+        logger.exception("Could not read which modules are on, so their daily jobs were skipped")
+        return []
     return [
-        (f"{m.id}.{name}", job)
-        for m in modules for name, job in (m.daily_jobs if kind == "daily" else m.minute_jobs).items()
+        (m.daily_job_labels.get(name, f"{m.id}.{name}"), job if m.id in on else lambda: None)
+        for m in shown for name, job in m.daily_jobs.items()
     ]
 
 
-def run_scheduled_publishing_for_all_tenants(should_stop: Callable[[], bool] = lambda: False) -> None:
+def run_minute_jobs_for_all_tenants(should_stop: Callable[[], bool] = lambda: False) -> None:
+    if is_demo_mode():
+        return
+
     with advisory_lock(AdvisoryLock.SCHEDULED_PUBLISH) as acquired:
         if not acquired:
             return
@@ -87,28 +99,27 @@ def run_scheduled_publishing_for_all_tenants(should_stop: Callable[[], bool] = l
             if should_stop():
                 return
             with tenancy.tenant_context(slug, schema):
-                publishing: list[tuple[str, Callable[[], object]]] = [
-                    ("scheduled_notices", notices.run_scheduled_publishing),
-                    ("scheduled_agendas", agendas.run_scheduled_publishing),
-                    ("scheduled_blog_posts", blog.run_scheduled_publishing),
-                    *_module_jobs("minute"),
-                ]
-                for label, fn in publishing:
-                    try:
-                        fn()
-                    except Exception:
-                        logger.exception("Scheduled publish %s failed for tenant %s", label, slug)
+                for module in _enabled_modules():
+                    for name, job in module.minute_jobs.items():
+                        try:
+                            job()
+                        except Exception:
+                            logger.exception("Job %s.%s failed for tenant %s", module.id, name, slug)
 
 
-def make_waiting_packets_for_all_tenants(should_stop: Callable[[], bool] = lambda: False) -> None:
+def run_queue_jobs_for_all_tenants(should_stop: Callable[[], bool] = lambda: False) -> None:
     for slug, schema in tenancy.all_cities():
         if should_stop():
             return
-        try:
-            with tenancy.tenant_context(slug, schema):
-                agendas.make_waiting_packets(should_stop)
-        except Exception:
-            logger.exception("Making the waiting agenda packets failed for tenant %s", slug)
+        with tenancy.tenant_context(slug, schema):
+            for module in _enabled_modules():
+                for name, job in module.queue_jobs.items():
+                    if should_stop():
+                        return
+                    try:
+                        job(should_stop)
+                    except Exception:
+                        logger.exception("Job %s.%s failed for tenant %s", module.id, name, slug)
 
 
 def run_daily_jobs_for_all_tenants(should_stop: Callable[[], bool] = lambda: False) -> None:
@@ -121,13 +132,13 @@ def run_daily_jobs_for_all_tenants(should_stop: Callable[[], bool] = lambda: Fal
         for slug, schema in tenancy.all_cities():
             with tenancy.tenant_context(slug, schema):
                 daily: list[tuple[str, Callable[[], object]]] = [
-                    ("compliance_digest", permits.run_daily_compliance_digest),
                     ("sla_escalation_digest", sla.run_sla_escalation_digest),
+                    # Before the modules' jobs, so that a bill one of them adds today is not charged a late fee today.
                     ("late_fees_and_delinquency", payments.run_daily_late_fees_and_delinquency),
-                    ("recurring_renewals", lambda: permits.run_recurring_renewals(days_ahead=60, send_emails=True)),
+                    *_daily_module_jobs(),
+                    # Last, so that the backup has today's work in it and is made before old records are deleted.
                     ("scheduled_offsite_backup", backup.run_scheduled_offsite_backup),
                     ("retention_policies", backup.run_retention_policies),
-                    *_module_jobs("daily"),
                 ]
                 for label, fn in daily:
                     # Checked before the run is claimed, so a job not started now is run later.
@@ -153,13 +164,13 @@ class BackgroundWork:
     def _left_to_a_worker(self, heartbeat: str) -> bool:
         return not self.is_worker and worker_is_running(heartbeat)
 
-    def publish(self) -> None:
+    def every_minute(self) -> None:
         if not self._left_to_a_worker(JOBS_HEARTBEAT):
-            run_scheduled_publishing_for_all_tenants(self._stopping.is_set)
+            run_minute_jobs_for_all_tenants(self._stopping.is_set)
 
-    def make_packets(self) -> None:
+    def work_on_queues(self) -> None:
         if not self._left_to_a_worker(JOBS_HEARTBEAT):
-            make_waiting_packets_for_all_tenants(self._stopping.is_set)
+            run_queue_jobs_for_all_tenants(self._stopping.is_set)
 
     def daily(self) -> None:
         if not self._left_to_a_worker(JOBS_HEARTBEAT):
@@ -194,8 +205,8 @@ class BackgroundWork:
         if self.jobs:
             # Each job runs at most once a day; checking often means a restart cannot skip one.
             loops.append((DAILY_JOB_CHECK_SECONDS, self.daily, "Daily digest loop failed"))
-            loops.append((PUBLISH_CHECK_SECONDS, self.publish, "Scheduled publish loop failed"))
-            loops.append((PACKET_CHECK_SECONDS, self.make_packets, "Making agenda packets failed"))
+            loops.append((MINUTE_JOB_SECONDS, self.every_minute, "Minute job loop failed"))
+            loops.append((QUEUE_JOB_SECONDS, self.work_on_queues, "Queue job loop failed"))
         if self.log_metrics:
             loops.append((metrics.LOG_SECONDS, self.record_metrics, "Recording metrics failed"))
         self._tasks = [asyncio.create_task(self._every(*loop)) for loop in loops]

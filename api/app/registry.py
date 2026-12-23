@@ -151,8 +151,16 @@ class CivicModule:
     # How the names of its emails and webhook events start. Those still waiting are not sent once the module is off.
     own_events: tuple[str, ...] = ()
     # Run once a day, or every minute, in each city that has the module on. Skipped in a demo. Name to function.
-    daily_jobs: dict[str, Callable[[], None]] = field(default_factory=dict)
-    minute_jobs: dict[str, Callable[[], None]] = field(default_factory=dict)
+    # Daily jobs run after late fees are added, and before the backup and the deletion of old records.
+    daily_jobs: dict[str, Callable[[], object]] = field(default_factory=dict)
+    minute_jobs: dict[str, Callable[[], object]] = field(default_factory=dict)
+    # The label a daily job's runs are recorded under (job_runs.py), if it is not ``<module>.<name>``. Changing a
+    # label can make the job run twice in one day.
+    daily_job_labels: dict[str, str] = field(default_factory=dict)
+    # Work that waits in a queue, looked for every ten seconds in each city that has the module on, also in a demo.
+    # Each is given ``should_stop``, to ask before it starts on the next piece. Two processes may run one at the same
+    # time, so it must claim each piece.
+    queue_jobs: dict[str, Callable[[Callable[[], bool]], object]] = field(default_factory=dict)
     stored_files: list[StoredFiles] = field(default_factory=list)
     # Files whose keys are in text and not in a column: each key, with what the storage screen calls the file.
     embedded_files: Callable[[Conn], list[tuple[str, str]]] | None = None

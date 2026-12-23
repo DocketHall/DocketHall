@@ -172,13 +172,14 @@ def test_daily_job_runs_once_a_day_across_restarts(db):
 
 def test_daily_jobs_are_not_repeated_by_the_next_check(api_client, db, monkeypatch):
     from app import background
+    from app.modules.permits_module import MODULE as permits
 
     calls = []
     monkeypatch.setenv("DEMO_MODE", "")
-    monkeypatch.setattr(background.permits, "run_daily_compliance_digest", lambda: calls.append("digest"))
+    monkeypatch.setitem(permits.daily_jobs, "compliance_digest", lambda: calls.append("digest"))
     monkeypatch.setattr(background.sla, "run_sla_escalation_digest", lambda: calls.append("sla"))
     monkeypatch.setattr(background.payments, "run_daily_late_fees_and_delinquency", lambda: calls.append("fees"))
-    monkeypatch.setattr(background.permits, "run_recurring_renewals", lambda **k: calls.append("renewals"))
+    monkeypatch.setitem(permits.daily_jobs, "recurring_renewals", lambda: calls.append("renewals"))
     monkeypatch.setattr(background.backup, "run_scheduled_offsite_backup", lambda: calls.append("offsite"))
     monkeypatch.setattr(background.backup, "run_retention_policies", lambda: calls.append("retention"))
     db("DELETE FROM core_job_runs")

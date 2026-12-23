@@ -222,5 +222,9 @@ MODULE = CivicModule(
     },
     content_tables={"blog_posts": "blog_posts"},
     add_samples=add_sample,
+    minute_jobs={
+        "scheduled_notices": notices.run_scheduled_publishing,
+        "scheduled_blog_posts": blog.run_scheduled_publishing,
+    },
     assistant_tools=communications_tools.TOOLS,
 )
