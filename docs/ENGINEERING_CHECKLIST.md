@@ -182,9 +182,9 @@ Do this before the large refactors, so that finished work stays finished.
   - [x] `PermitDetailWorkspace` (1,624 lines, 28 state values)
   - [x] `PdfAccessibilityPage` (1,350 lines, 44 state values)
   - [x] `CoreShell` (1,201 lines, 18 effects), changed often
-  - [ ] `ComplaintsManagePage` (1,130)
-  - [ ] `IntegrationsPage` (1,104 lines, 41 state values): one card per provider
-  - [ ] `BlogPublicTab` (1,000), `PermitApplyPage` (966), `PropertyProfilePage` (963), `PublicHomePage` in `home.jsx` (957), `CodeLibraryViewer` (956)
+  - [x] `ComplaintsManagePage` (1,130)
+  - [x] `IntegrationsPage` (1,104 lines, 41 state values): one card per provider
+  - [x] `BlogPublicTab` (1,000), `PermitApplyPage` (966), `PropertyProfilePage` (963), `PublicHomePage` in `home.jsx` (957), `CodeLibraryViewer` (956)
   - [ ] The remaining components over 500 lines, whenever a change touches them
 - [ ] Use one data-loading hook for loading, error, retry and cancel. Many pages write this by hand; `records/shared/` has a good start.
 - [ ] Use one form approach for "send only what changed" and unsaved-change warnings. `useRecordForm`, `useRecordEdits` and `editDiff` do nearly the same job.

@@ -1,0 +1,123 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React from 'react';
+import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
+import { formatDateOnly } from '../../../core/api.js';
+import { StructuredCodeBody } from '../codeHelpers.jsx';
+import { withChapter } from './format.js';
+
+function SectionToolbar({ sec, copied, copySectionLink, hasCompanion }) {
+  return (
+    <div className="actions code-lib-no-print" style={{ flexWrap: 'wrap', minWidth: 0 }}>
+      <button type="button" className="btn sm" onClick={() => copySectionLink(sec.section_number)}>
+        {copied ? 'Copied!' : 'Share'}
+      </button>
+      <a className="btn sm" href={`/api/codification/sections/${sec.id}/pdf`} target="_blank" rel="noreferrer">
+        PDF
+      <span className="sr-only"> (opens in new tab)</span></a>
+      {hasCompanion && (
+        <a className="btn sm" href={`/api/pdf/public/companions/codification/${sec.id}`} target="_blank" rel="noreferrer">
+          Accessible HTML
+        <span className="sr-only"> for Section {sec.section_number} (opens in new tab)</span></a>
+      )}
+      <RequestAccessibleVersionButton
+        documentTitle={`City Code Section ${sec.section_number}`}
+        documentUrl={`/code?sec=${encodeURIComponent(sec.section_number)}`}
+        sourceType="codification"
+        sourceId={sec.id}
+      />
+    </div>
+  );
+}
+
+function SectionDates({ sec }) {
+  if (!sec.ordinance_ref && !sec.effective_date) return null;
+  return (
+    <div className="muted" style={{ fontSize: '.84rem', margin: '.3rem 0 .6rem' }}>
+      {sec.ordinance_ref && <>Ordinance: <strong>{sec.ordinance_ref}</strong></>}
+      {sec.ordinance_ref && sec.effective_date && ' · '}
+      {sec.effective_date && <>Effective: <strong>{formatDateOnly(sec.effective_date)}</strong></>}
+    </div>
+  );
+}
+
+function PdfOnlyNote({ sec, hasCompanion }) {
+  return (
+    <p className="muted">
+      Full ordinance text is available in the{' '}
+      <a href={`/api/codification/sections/${sec.id}/pdf`} target="_blank" rel="noreferrer">
+        Official Section PDF
+      <span className="sr-only"> (opens in new tab)</span></a>
+      {hasCompanion && (
+        <>{' '}or the{' '}<a href={`/api/pdf/public/companions/codification/${sec.id}`} target="_blank" rel="noreferrer">Accessible HTML Companion<span className="sr-only"> for Section {sec.section_number} (opens in new tab)</span></a></>
+      )}.
+    </p>
+  );
+}
+
+export function renderContinuousSection(sec, chapter, allSectionsMap, q, copiedKey, copySectionLink, openSection, companionIds, depth = 0) {
+  const token = `${sec.section_number}:`;
+  const children = sec.children || [];
+  const hasChildren = children.length > 0;
+  const hasCompanion = companionIds?.has(sec.id);
+  return (
+    <article key={sec.id} className={`code-lib-section-article${depth > 0 ? ' code-lib-section-nested' : ''}`}>
+      {sec.article && depth === 0 && <div className="code-lib-section-kicker">{sec.article}</div>}
+      <div className="between" style={{ alignItems: 'flex-start', gap: 8, flexWrap: 'wrap' }}>
+        <h2 style={{ margin: 0, fontSize: depth === 0 ? '1.18rem' : '1.04rem' }}>
+          <button
+            type="button"
+            className="link-btn"
+            style={{ color: 'inherit', fontSize: 'inherit' }}
+            onClick={() => openSection(withChapter(sec, chapter))}
+          >
+            {sec.node_type === 'article' || sec.node_type === 'division'
+              ? `${sec.section_number} — ${sec.title}`
+              : `Sec. ${sec.section_number}. — ${sec.title}`}
+          </button>
+        </h2>
+        <SectionToolbar sec={sec} copied={copiedKey === token} copySectionLink={copySectionLink} hasCompanion={hasCompanion} />
+      </div>
+      <SectionDates sec={sec} />
+      {sec.summary && (
+        <div className="code-lib-summary"><strong>In Plain English:</strong> {sec.summary}</div>
+      )}
+      {sec.body ? (
+        <StructuredCodeBody
+          text={sec.body}
+          sectionMap={allSectionsMap}
+          currentSectionId={sec.id}
+          tableContext={`Sec. ${sec.section_number} ${sec.title}`}
+          onSelectSection={openSection}
+          query={q}
+          onCopyAnchor={(aid) => copySectionLink(sec.section_number, aid)}
+        />
+      ) : !hasChildren ? (
+        <PdfOnlyNote sec={sec} hasCompanion={hasCompanion} />
+      ) : null}
+
+      {hasChildren && (
+        <div className="code-lib-nested-children">
+          {children.map((chNode) =>
+            renderContinuousSection(chNode, chapter, allSectionsMap, q, copiedKey, copySectionLink, openSection, companionIds, depth + 1),
+          )}
+        </div>
+      )}
+    </article>
+  );
+}

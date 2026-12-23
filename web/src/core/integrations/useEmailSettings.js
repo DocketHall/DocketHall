@@ -1,0 +1,123 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { useCallback, useState } from 'react';
+import { api } from '../api.js';
+import { confirmAction } from '../ConfirmDialog.jsx';
+
+export function useEmailSettings(showToast) {
+  const [emailCfg, setEmailCfg] = useState(null);
+  const [smtpHost, setSmtpHost] = useState('smtp.gmail.com');
+  const [smtpPort, setSmtpPort] = useState('587');
+  const [smtpUsername, setSmtpUsername] = useState('');
+  const [senderEmail, setSenderEmail] = useState('');
+  const [appPassword, setAppPassword] = useState('');
+  const [testRecipient, setTestRecipient] = useState('');
+  const [emailEnabled, setEmailEnabled] = useState(true);
+  const [emailBusy, setEmailBusy] = useState(false);
+  const [emailMsg, setEmailMsg] = useState({ text: '', isError: false });
+  const [emailSaveError, setEmailSaveError] = useState(null);
+
+  const applyEmail = useCallback((em) => {
+    setEmailCfg(em);
+    setSmtpHost(em.smtp_host || 'smtp.gmail.com');
+    setSmtpPort(String(em.smtp_port || 587));
+    setSmtpUsername(em.smtp_username || '');
+    setSenderEmail(em.sender_email || '');
+    setEmailEnabled(em.has_password ? Boolean(em.enabled) : true);
+  }, []);
+
+  const smtpNeedsPassword = Boolean(emailCfg?.has_password) && (
+    (smtpHost.trim() || 'smtp.gmail.com').toLowerCase() !== (emailCfg.smtp_host || 'smtp.gmail.com').toLowerCase()
+    || (Number(smtpPort) || 587) !== Number(emailCfg.smtp_port || 587)
+    || smtpUsername.trim() !== (emailCfg.smtp_username || '')
+  );
+
+  async function saveEmail(e) {
+    e.preventDefault();
+    setEmailSaveError(null);
+    setEmailMsg({ text: '', isError: false });
+    setEmailBusy(true);
+    try {
+      const payload = {
+        smtp_host: smtpHost.trim() || 'smtp.gmail.com',
+        smtp_port: Number(smtpPort) || 587,
+        smtp_username: smtpUsername.trim(),
+        sender_email: senderEmail.trim(),
+        enabled: emailEnabled,
+      };
+      if (appPassword.trim()) payload.app_password = appPassword.trim();
+      const updated = await api('/api/integrations/email', {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      });
+      setEmailCfg(updated);
+      setAppPassword('');
+      setEmailMsg({ text: 'Outgoing SMTP settings saved.', isError: false });
+      showToast('Email settings saved', 'ok');
+    } catch (err) {
+      setEmailSaveError(err);
+    } finally {
+      setEmailBusy(false);
+  }
+  }
+
+  async function sendTestEmail() {
+    setEmailMsg({ text: 'Sending test email…', isError: false });
+    setEmailBusy(true);
+    try {
+      const res = await api('/api/integrations/email/test', {
+        method: 'POST',
+        body: JSON.stringify({ to_email: testRecipient.trim() }),
+      });
+      if (res.config) setEmailCfg(res.config);
+      setEmailMsg({ text: res.message, isError: false });
+      showToast(res.message, 'ok');
+    } catch (err) {
+      setEmailMsg({ text: err.message, isError: true });
+    } finally {
+      setEmailBusy(false);
+  }
+  }
+
+  async function removeEmailConfig() {
+    if (!(await confirmAction('Remove stored SMTP password and disable email notifications?'))) return;
+    setEmailBusy(true);
+    try {
+      const updated = await api('/api/integrations/email', { method: 'DELETE' });
+      setEmailCfg(updated);
+      setSmtpHost('smtp.gmail.com');
+      setSmtpPort('587');
+      setSmtpUsername('');
+      setSenderEmail('');
+      setAppPassword('');
+      setTestRecipient('');
+      setEmailMsg({ text: 'Email configuration removed.', isError: false });
+      showToast('Email configuration removed', 'ok');
+    } catch (err) {
+      setEmailMsg({ text: err.message, isError: true });
+    } finally {
+      setEmailBusy(false);
+  }
+  }
+
+  return {
+    emailCfg, smtpHost, setSmtpHost, smtpPort, setSmtpPort, smtpUsername, setSmtpUsername, senderEmail, setSenderEmail,
+    appPassword, setAppPassword, testRecipient, setTestRecipient, emailEnabled, setEmailEnabled, emailBusy, emailMsg,
+    emailSaveError, smtpNeedsPassword, applyEmail, saveEmail, sendTestEmail, removeEmailConfig,
+  };
+}

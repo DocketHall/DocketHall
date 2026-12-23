@@ -1,0 +1,50 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { useCallback, useState } from 'react';
+import { emptyNov, emptyReinspection } from './caseForms.js';
+
+/** Unsent drafts for the open case, and the persistent form errors. */
+export function useCaseDrafts(me) {
+  const [showNov, setShowNov] = useState(false);
+  const [novForm, setNovForm] = useState(() => emptyNov(me));
+  const [docConfidential, setDocConfidential] = useState(false);
+  const [docCategory, setDocCategory] = useState('investigation_report');
+  const [msgText, setMsgText] = useState('');
+  const [msgInternal, setMsgInternal] = useState(false);
+  const [reinspForm, setReinspForm] = useState(() => emptyReinspection(me));
+  // Persistent form errors (the toast alone is not tied to a field).
+  const [errors, setErrors] = useState({});
+  const setError = useCallback((key, value) => setErrors((prev) => ({ ...prev, [key]: value })), []);
+
+  // Drafts belong to one case: a reply or notice must never follow staff to another one.
+  function resetCaseDrafts() {
+    setShowNov(false);
+    setNovForm(emptyNov(me));
+    setReinspForm(emptyReinspection(me));
+    setMsgText('');
+    setMsgInternal(false);
+    setDocConfidential(false);
+    setDocCategory('investigation_report');
+    setErrors({});
+  }
+
+  return {
+    showNov, setShowNov, novForm, setNovForm, docConfidential, setDocConfidential, docCategory, setDocCategory,
+    msgText, setMsgText, msgInternal, setMsgInternal, reinspForm, setReinspForm, errors, setError, resetCaseDrafts,
+  };
+}

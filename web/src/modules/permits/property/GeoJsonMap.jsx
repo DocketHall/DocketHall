@@ -1,0 +1,100 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React from 'react';
+import { parcelStatus } from './mapGeometry.js';
+
+export default function GeoJsonMap({ geojsonFeatures, mapParcels, proj, openParcel }) {
+  return (
+    <>
+    <p id="parcel-map-summary" className="sr-only">
+      GeoJSON parcel map displaying {geojsonFeatures.length} parcel feature{geojsonFeatures.length === 1 ? '' : 's'}.
+    </p>
+    <svg role="group" aria-label="GeoJSON parcel map" aria-describedby="parcel-map-summary" viewBox="0 0 600 300" style={{ width: '100%', maxHeight: 320, background: '#f8fafc', border: '1px solid #64748b', borderRadius: 8 }}>
+      <title>GeoJSON parcel map ({geojsonFeatures.length} parcel{geojsonFeatures.length === 1 ? '' : 's'})</title>
+      {geojsonFeatures.map((f, idx) => {
+        const rings = f.geometry?.type === 'Polygon' ? f.geometry.coordinates : (f.geometry?.type === 'MultiPolygon' ? f.geometry.coordinates.flat() : []);
+        const props = f.properties || {};
+        const fPid = props.parcel_id || props.PARCEL_ID || props.PIN || '';
+        const fAddr = props.address || props.ADDRESS || props.SITE_ADDR || '';
+        const selectFeature = () => {
+          if (fPid || fAddr) {
+            openParcel(String(fPid), String(fAddr));
+          }
+        };
+        return rings.map((ring, rIdx) => {
+          const pts = ring.map((c) => proj(Number(c[0]), Number(c[1])).join(',')).join(' ');
+          return (
+            <polygon
+              key={`${idx}-${rIdx}`}
+              role="button"
+              tabIndex={0}
+              aria-label={`Select parcel ${fPid || fAddr || `#${idx + 1}`}`}
+              points={pts}
+              fill="#dbeafe"
+              stroke="#1d4ed8"
+              strokeWidth="1.2"
+              style={{ cursor: 'pointer' }}
+              onClick={selectFeature}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  selectFeature();
+                }
+              }}
+            >
+              <title>{fPid || fAddr || `Parcel #${idx + 1}`}</title>
+            </polygon>
+          );
+        });
+      })}
+      {mapParcels.map((mp, idx) => {
+        const [cx, cy] = (mp.longitude != null && mp.latitude != null)
+          ? proj(Number(mp.longitude), Number(mp.latitude))
+          : [55 + (idx % 8) * 68, 48 + Math.floor(idx / 8) * 58];
+        const fill = mp.open_code_cases > 0 ? '#dc2626' : (mp.active_permits > 0 ? '#1d4ed8' : '#15803d');
+        const selectParcel = () => openParcel(mp.parcel_id || '', mp.address || '');
+        return (
+          <g
+            key={mp.id}
+            role="button"
+            tabIndex={0}
+            aria-label={`Open parcel ${mp.parcel_id || ''} ${mp.address || ''} (${parcelStatus(mp).label})`}
+            style={{ cursor: 'pointer' }}
+            onClick={selectParcel}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                selectParcel();
+              }
+            }}
+          >
+            <circle aria-hidden="true" cx={cx} cy={cy} r="9" fill={fill} stroke="#fff" strokeWidth="2" />
+            <text aria-hidden="true" x={cx} y={cy + 4} textAnchor="middle" fontSize="11" fontWeight="700" fill="#fff">
+              {parcelStatus(mp).glyph}
+            </text>
+            <text aria-hidden="true" x={cx} y={cy + 20} textAnchor="middle" fontSize="9" fill="#334155">
+              {mp.parcel_id}
+            </text>
+            <title>{`${mp.parcel_id} — ${mp.address} (Permits: ${mp.active_permits}, Code: ${mp.open_code_cases})`}</title>
+          </g>
+        );
+      })}
+    </svg>
+    </>
+  );
+}
