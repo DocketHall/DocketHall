@@ -30,6 +30,7 @@ import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { holdFocus } from '../../core/holdFocus.js';
 import { warnPdf } from '../../core/warnPdf.js';
+import { fetchAllPages } from '../../core/fetchAllPages.js';
 
 const MONTHS = [
   '', 'January', 'February', 'March', 'April', 'May', 'June',
@@ -215,7 +216,7 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
   const loadAll = useCallback(async () => {
     const [bl, ags, prefs] = await Promise.all([
       api('/api/agendas/backlog'),
-      api('/api/agendas'),
+      fetchAllPages('/api/agendas', { firstPageBare: true }),
       api('/api/agendas/preferences'),
     ]);
     const list = Array.isArray(bl) ? bl : [];

@@ -51,7 +51,7 @@ const unpaid = order({
   id: 502, buyer_name: 'Sam Lowe', buyer_email: 'sam@home.example', status: 'awaiting_payment', payment_status: 'unpaid', payment_method: '', payment_ref: '', pay_by: '2026-06-01',
   bookings: [booking({ id: 1002, spot_id: 102, spot_label: 'A2', status: 'held', answers: {} })],
 });
-const ORDERS = '/api/calendar/spots/orders?period_id=8&limit=2000';
+const ORDERS = '/api/calendar/spots/orders?period_id=8';
 
 const calls = (method, path) => apiCalls(mockApi, method, path);
 const writes = () => mockApi.mock.calls.filter(([, opts]) => opts?.method && opts.method !== 'GET');
@@ -107,7 +107,7 @@ describe('seeing who has a spot', () => {
   });
 
   it('switches maps and seasons, dropping spots picked for another season', async () => {
-    await openPanel([order()], { '/api/calendar/spots/orders?period_id=7&limit=2000': [] });
+    await openPanel([order()], { '/api/calendar/spots/orders?period_id=7': [] });
     press('Spot A3, Dock A, open');
     type('Map', '2');
     press('Spot B1, Racks, open');
@@ -121,7 +121,7 @@ describe('seeing who has a spot', () => {
   it('ignores a slow answer for the season shown before', async () => {
     let answerFirst;
     await openPanel(() => new Promise((resolve) => { answerFirst = resolve; }), {
-      '/api/calendar/spots/orders?period_id=7&limit=2000': [order({ buyer_name: 'Lee Fox', bookings: [booking({ spot_id: 301, spot_label: 'S1', map_name: 'Market', answers: {} })] })],
+      '/api/calendar/spots/orders?period_id=7': [order({ buyer_name: 'Lee Fox', bookings: [booking({ spot_id: 301, spot_label: 'S1', map_name: 'Market', answers: {} })] })],
     });
     type('Season or show', '7');
     expect(await screen.findByRole('button', { name: 'Spot S1, Stalls, Lee Fox' })).toBeInTheDocument();

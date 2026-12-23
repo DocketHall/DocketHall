@@ -43,6 +43,7 @@ import { useViewFocus } from '../../core/useViewFocus.js';
 import { holdFocus } from '../../core/holdFocus.js';
 import { agendaReturn } from './agendaReturn.js';
 import { warnPdf } from '../../core/warnPdf.js';
+import { fetchAllPages } from '../../core/fetchAllPages.js';
 
 function AgendaCommentsPanel({ agendaId }) {
   const [comments, setComments] = useState([]);
@@ -232,7 +233,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
     const [ag, prefs, allAgs, backlog, forAgendaBacklog] = await Promise.all([
       api(`/api/agendas/${agendaId}`),
       api('/api/agendas/preferences'),
-      api('/api/agendas'),
+      fetchAllPages('/api/agendas', { firstPageBare: true }),
       backlogOn ? api('/api/agendas/backlog') : Promise.resolve([]),
       backlogOn ? api(`/api/agendas/backlog/for-agenda/${agendaId}`) : Promise.resolve([]),
     ]);

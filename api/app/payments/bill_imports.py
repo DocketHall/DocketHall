@@ -35,6 +35,7 @@ from ..registry import is_feature_enabled
 from ..utility_balances import lock_utility_accounts, sync_utility_account_balance
 from .bills import _TERMINAL_BILL_STATUSES, lookup_hint, pay_link, require_bill_type_permission, require_billing_staff, validate_bill_amount
 from .schema import normalize_date
+from .models import BillImportOut
 
 
 router = APIRouter()
@@ -66,7 +67,7 @@ MAX_BILLS_CSV_ROWS = 5000
 MAX_BILLS_CSV_EMAILS = 200
 
 
-@router.post("/bills/import-csv")
+@router.post("/bills/import-csv", response_model=BillImportOut, response_model_exclude_unset=True)
 async def import_bills_csv(  # noqa: C901, PLR0915
     request: Request,
     file: UploadFile = File(...),

@@ -19,7 +19,7 @@ Notice of Violation (<=60-day deadline), Council referral, and final resolution.
 """
 import secrets
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from psycopg import sql
 from typing import Annotated
 from pydantic import BaseModel, Field, field_validator
@@ -58,6 +58,7 @@ from .schema import _DEFAULT_ORDINANCE_PRESETS, load_complaint_settings, check_f
 from psycopg.types.json import Jsonb
 from psycopg.errors import ForeignKeyViolation
 from .. import mail, webhooks
+from ..paging import PAGE_SIZE, Limit, Offset, cut_page
 
 router = APIRouter()
 
@@ -129,6 +130,7 @@ def file_complaint(
 
 @router.get("/public-log", dependencies=[Depends(require_public_card_enabled("complaints"))])
 def public_complaint_log(
+    response: Response,
     q: str = Query("", max_length=120),
     status: str = Query("", max_length=32),
     ordinance: str = Query("", max_length=120),
@@ -158,7 +160,7 @@ def public_complaint_log(
         params.append(f"%{ordinance.strip()}%")
 
     where_sql = sql.SQL(" AND ").join(clauses)
-    params.extend([limit, offset])
+    params.extend([limit + 1, offset])
     with pool.connection() as conn:
         rows = conn.execute(
             sql.SQL("SELECT {} FROM complaints WHERE {} ORDER BY id DESC LIMIT %s OFFSET %s").format(
@@ -166,6 +168,7 @@ def public_complaint_log(
             ),
             params,
         ).fetchall()
+        rows = cut_page(response, rows, limit, offset)
         ids = [r[0] for r in rows]
         docs_by_cid: dict[int, list[dict]] = {}
         act_by_cid: dict[int, list[dict]] = {}
@@ -262,6 +265,7 @@ def my_complaints(user: dict = Depends(require_permission("complaints.submit", "
 
 @router.get("")
 def list_complaints_staff(
+    response: Response,
     q: str = Query("", max_length=120),
     status: str = Query("", max_length=32),
     limit: int = Query(500, ge=1, le=500),
@@ -301,8 +305,9 @@ def list_complaints_staff(
             sql.SQL("SELECT {} FROM complaints WHERE {} ORDER BY id DESC LIMIT %s OFFSET %s").format(
                 sql.SQL(_SELECT_COLS), where_sql
             ),
-            (*params, limit, offset),
+            (*params, limit + 1, offset),
         ).fetchall()
+        rows = cut_page(response, rows, limit, offset)
         ids = [r[0] for r in rows]
         cnames = {r[0]: (r[6] or "") for r in rows}
         sec_ids = [r[32] for r in rows if len(r) > 32 and r[32]]
@@ -568,17 +573,21 @@ def lookup_public_311_request(work_order_number: str = Query("", max_length=64))
 
 @router.get("/work-orders")
 def list_work_orders(
+    response: Response,
     status: str = "",
     _: dict = Depends(require_permission("complaints.manage")),
+    limit: Limit = PAGE_SIZE,
+    offset: Offset = 0,
 ):
     st = status.strip().lower()
     with pool.connection() as conn:
         rows = conn.execute(
-            sql.SQL("SELECT {} FROM public_works_orders WHERE (%s = '' OR status = %s) ORDER BY id DESC").format(
+            sql.SQL("SELECT {} FROM public_works_orders WHERE (%s = '' OR status = %s) ORDER BY id DESC LIMIT %s OFFSET %s").format(
                 sql.SQL(_WO_COLS)
             ),
-            (st, st),
+            (st, st, limit + 1, offset),
         ).fetchall()
+        rows = cut_page(response, rows, limit, offset)
     return [_row_to_wo(r) for r in rows]
 
 

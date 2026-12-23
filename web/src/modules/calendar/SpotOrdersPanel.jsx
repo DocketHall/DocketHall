@@ -21,6 +21,7 @@ import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import SpotDiagram, { formatCents } from '../../core/SpotDiagram.jsx';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
+import { fetchAllPages } from '../../core/fetchAllPages.js';
 
 const BASE = '/api/calendar/spots';
 const EMPTY_SALE = { name: '', email: '', phone: '', address: '', payment_method: 'check', payment_ref: '', application_received: false };
@@ -46,7 +47,7 @@ export default function SpotOrdersPanel({ maps, periods }) {
   const load = useCallback(() => {
     if (!periodId) return Promise.resolve();
     const mine = ++seq.current;
-    return api(`${BASE}/orders?period_id=${periodId}&limit=2000`)
+    return fetchAllPages(`${BASE}/orders?period_id=${periodId}`, { firstPageBare: true })
       .then((d) => { if (mine === seq.current) { setLoaded(d); setLoadError(''); } })
       .catch((err) => { if (mine === seq.current) { setLoadError(err.message); } });
   }, [periodId]);

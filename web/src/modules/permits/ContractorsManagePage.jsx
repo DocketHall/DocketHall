@@ -30,6 +30,7 @@ import { useKeepFocus } from '../records/shared/useKeepFocus.js';
 import FormError from '../../core/FormError.jsx';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { usePageTitle } from '../../core/pageTitle.js';
+import { fetchAllPages } from '../../core/fetchAllPages.js';
 
 const CONTRACTOR_TABS = ['directory', 'add'];
 
@@ -90,7 +91,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
     if (q.trim()) params.set('q', q.trim());
     if (statusFilter) params.set('status', statusFilter);
     const qs = params.toString() ? `?${params.toString()}` : '';
-    const rows = await api(`/api/permits/contractors${qs}`);
+    const rows = await fetchAllPages(`/api/permits/contractors${qs}`, { firstPageBare: true });
     if (seq !== loadSeqRef.current) return;
     setItems(Array.isArray(rows) ? rows : []);
     setLoaded(true);

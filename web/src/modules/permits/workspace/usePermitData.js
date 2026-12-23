@@ -18,6 +18,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../../core/api.js';
+import { fetchAllPages } from '../../../core/fetchAllPages.js';
 
 const AI_OFF = { enabled: false, configured: false, checks: { completeness: true, code_check: true }, reviews: [], up_to_date: { completeness: false, code_check: false } };
 
@@ -120,7 +121,7 @@ function useContractorData(permit, isManager, contractorsOn, watch) {
 
   useEffect(() => {
     if (!isManager || !contractorsOn) return;
-    watch('registered contractors', api('/api/permits/contractors/registered')
+    watch('registered contractors', fetchAllPages('/api/permits/contractors/registered', { firstPageBare: true })
       .then((rows) => setRegisteredContractors(Array.isArray(rows) ? rows : [])));
   }, [isManager, contractorsOn, watch]);
 

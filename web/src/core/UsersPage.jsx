@@ -29,6 +29,7 @@ import FormError from './FormError.jsx';
 import RequiredMark from './RequiredMark.jsx';
 import { useViewFocus } from './useViewFocus.js';
 import { usePageTitle } from './pageTitle.js';
+import { fetchAllPages } from './fetchAllPages.js';
 
 const USERS_TABS = ['directory', 'add', 'security'];
 
@@ -130,7 +131,7 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
 
   const loadUsers = useCallback(async () => {
     try {
-      const list = await api('/api/users');
+      const list = await fetchAllPages('/api/users', { firstPageBare: true });
       setUsers(Array.isArray(list) ? list : []);
       setLoadError('');
       setLoaded(true);

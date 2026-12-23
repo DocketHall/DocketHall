@@ -36,6 +36,7 @@ import { usePageTitle } from '../../core/pageTitle.js';
 import { focusElement } from '../../core/useViewFocus.js';
 import { holdFocus } from '../../core/holdFocus.js';
 import { agendaReturn } from './agendaReturn.js';
+import { fetchAllPages } from '../../core/fetchAllPages.js';
 
 const AGENDA_LIST_TABS = ['agendas', 'queue', 'create'];
 
@@ -373,7 +374,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
 
   const loadAll = useCallback(async () => {
     const [ags, prefs, tpls, backlog] = await Promise.all([
-      api('/api/agendas'),
+      fetchAllPages('/api/agendas', { firstPageBare: true }),
       api('/api/agendas/preferences'),
       api('/api/agendas/templates'),
       backlogOn ? api('/api/agendas/backlog') : Promise.resolve([]),

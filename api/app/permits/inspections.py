@@ -15,7 +15,7 @@
 
 """Permit inspections and the inspection queue."""
 import json
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from psycopg import sql
 
 from ..env import settings as env_settings
@@ -39,6 +39,7 @@ from .models import (
     default_checklist_for,
 )
 from .schema import INSPECTION_RESULTS
+from ..paging import PAGE_SIZE, Limit, Offset, cut_page
 
 router = APIRouter()
 
@@ -51,9 +52,12 @@ def _require_inspections_enabled() -> None:
 
 @router.get("/inspections/queue")
 def list_inspection_queue(
+    response: Response,
     result: str = "scheduled",
     inspector: str = "",
     _: dict = Depends(require_permission("permits.manage")),
+    limit: Limit = PAGE_SIZE,
+    offset: Offset = 0,
 ):
     if not (is_feature_enabled("permits", "inspections") or is_feature_enabled("permits", "field_inspector")):
         raise HTTPException(status_code=403, detail="Permit inspections are disabled in Modules -> City Permitting.")
@@ -68,9 +72,10 @@ def list_inspection_queue(
             "JOIN permits p ON p.id = i.permit_id "
             "WHERE (%s = '' OR i.result = %s) "
             "AND (%s = '%%' OR i.inspector ILIKE %s) "
-            "ORDER BY CASE WHEN i.scheduled_date = '' THEN 1 ELSE 0 END, i.scheduled_date ASC, i.id ASC",
-            (res_filter, res_filter, insp_filter, insp_filter),
+            "ORDER BY CASE WHEN i.scheduled_date = '' THEN 1 ELSE 0 END, i.scheduled_date ASC, i.id ASC LIMIT %s OFFSET %s",
+            (res_filter, res_filter, insp_filter, insp_filter, limit + 1, offset),
         ).fetchall()
+        rows = cut_page(response, rows, limit, offset)
     return [
         {
             "id": r[0],

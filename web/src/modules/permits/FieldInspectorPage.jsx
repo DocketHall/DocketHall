@@ -30,6 +30,7 @@ import { usePageTitle } from '../../core/pageTitle.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { useKeepFocus } from '../records/shared/useKeepFocus.js';
 import BusyButton from '../../core/BusyButton.jsx';
+import { fetchAllPages } from '../../core/fetchAllPages.js';
 
 const FIELD_TABS = ['today', 'mine', 'scheduled', 'map', 'completed'];
 
@@ -370,7 +371,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
     setLoading(true);
     try {
       const [items, parcelRows] = await Promise.all([
-        api('/api/permits/inspections/queue?result='),
+        fetchAllPages('/api/permits/inspections/queue?result=', { firstPageBare: true }),
         api('/api/permits/parcels/map').catch(() => null),
       ]);
       const list = Array.isArray(items) ? items : [];

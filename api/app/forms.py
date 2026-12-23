@@ -47,6 +47,7 @@ from .locks import AdvisoryLock
 from . import mail, subscriptions
 from .rate_limit import check_form_forward_email_rate_limit, check_public_confirm_email_rate_limit
 from .pdf.ua import esc, kv_table_html, render_pdf_ua
+from .paging import cut_page
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS city_forms (
@@ -785,6 +786,7 @@ def delete_form(form_id: int, user: dict = Depends(require_permission("forms.man
 
 @router.get("/{form_id}/submissions")
 def list_form_submissions(
+    response: Response,
     form_id: int,
     limit: int = Query(300, ge=1, le=500),
     offset: int = Query(0, ge=0),
@@ -794,8 +796,9 @@ def list_form_submissions(
         rows = conn.execute(
             "SELECT id, form_id, submitter_name, submitter_email, responses, status, staff_notes, created_at "
             "FROM city_form_submissions WHERE form_id = %s ORDER BY id DESC LIMIT %s OFFSET %s",
-            (form_id, limit, offset),
+            (form_id, limit + 1, offset),
         ).fetchall()
+        rows = cut_page(response, rows, limit, offset)
     return [
         {
             "id": r[0],

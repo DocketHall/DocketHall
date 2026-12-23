@@ -16,6 +16,7 @@
  */
 
 import { api, PERMIT_PREFILL_STORAGE_KEY } from '../../../core/api.js';
+import { fetchAllPages } from '../../../core/fetchAllPages.js';
 
 const text = (value) => value || '';
 const idText = (value) => (value ? String(value) : '');
@@ -49,7 +50,7 @@ export function loadLinkCandidates({ setLinkCandidates, showToast }) {
 }
 
 export function loadRegisteredContractors({ setRegisteredContractors, showToast }) {
-  api('/api/permits/contractors/registered')
+  fetchAllPages('/api/permits/contractors/registered', { firstPageBare: true })
     .then((rows) => setRegisteredContractors(Array.isArray(rows) ? rows : []))
     .catch((e) => showToast(`Registered contractors could not be loaded. Enter the contractor by hand: ${e.message}`, 'error'));
 }

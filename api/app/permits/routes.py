@@ -107,6 +107,7 @@ logger = logging.getLogger(__name__)
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 from .. import webhooks
 from .documents import file_permit_surveys
+from ..paging import PAGE_SIZE, Limit, Offset, cut_page
 
 router = APIRouter()
 
@@ -862,11 +863,13 @@ def export_permits_csv(
 
 
 @router.get("")
-def list_all_permits(_: dict = Depends(require_permission("permits.manage"))):
+def list_all_permits(response: Response, _: dict = Depends(require_permission("permits.manage")), limit: Limit = PAGE_SIZE, offset: Offset = 0):
     with pool.connection() as conn:
         rows = conn.execute(
-            sql.SQL("SELECT {} FROM permits WHERE status <> 'draft' ORDER BY created_at DESC, id DESC").format(sql.SQL(_PERMIT_COLS))
+            sql.SQL("SELECT {} FROM permits WHERE status <> 'draft' ORDER BY created_at DESC, id DESC LIMIT %s OFFSET %s").format(sql.SQL(_PERMIT_COLS)),
+            (limit + 1, offset),
         ).fetchall()
+        rows = cut_page(response, rows, limit, offset)
         return hydrate_permits(conn, rows)
 
 

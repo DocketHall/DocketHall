@@ -21,6 +21,7 @@ import { LANGUAGES, getRichTextIssues } from './richTextA11y.js';
 import ModalDialog from './ModalDialog.jsx';
 import RichTextContent from './RichTextContent.jsx';
 import { safeHttpUrl } from './safeUrl.js';
+import { fetchAllPages } from './fetchAllPages.js';
 
 const TEXT_COLOR_PRESETS = [
   { label: 'Crimson', value: '#b91c1c' },
@@ -282,7 +283,7 @@ export default function RichTextEditor({
     setGalleryUnavailable(false);
     try {
       const [photoList, albumList] = await Promise.all([
-        api('/api/gallery/photos'),
+        fetchAllPages('/api/gallery/photos', { firstPageBare: true }),
         api('/api/gallery/albums').catch(() => []),
       ]);
       setGalleryPhotos(Array.isArray(photoList) ? photoList : []);

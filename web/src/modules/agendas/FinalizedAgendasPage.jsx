@@ -16,10 +16,11 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { api, formatTime12h, formatDateOnly, formatDate } from '../../core/api.js';
+import { formatTime12h, formatDateOnly, formatDate } from '../../core/api.js';
 import DataTable from '../../core/DataTable.jsx';
 import { safeHttpUrl } from '../../core/safeUrl.js';
 import LoadError from '../../core/LoadError.jsx';
+import { fetchAllPages } from '../../core/fetchAllPages.js';
 
 export default function FinalizedAgendasPage({ onNavigate }) {
   const [agendas, setAgendas] = useState([]);
@@ -29,7 +30,7 @@ export default function FinalizedAgendasPage({ onNavigate }) {
   const [loadErr, setLoadErr] = useState('');
 
   const loadData = useCallback(async () => {
-    const ags = await api('/api/agendas/council');
+    const ags = await fetchAllPages('/api/agendas/council', { firstPageBare: true });
     setAgendas(Array.isArray(ags) ? ags : []);
     setLoaded(true);
     setLoadErr('');

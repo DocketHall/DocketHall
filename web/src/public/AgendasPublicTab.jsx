@@ -17,7 +17,7 @@
 
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { api, formatApiError, formatDate, formatDateOnly, formatTime12h } from '../core/api.js';
+import { api, formatDate, formatDateOnly, formatTime12h } from '../core/api.js';
 import DataTable from '../core/DataTable.jsx';
 import LoadingSkeleton from '../core/LoadingSkeleton.jsx';
 import EmptyState from '../core/EmptyState.jsx';
@@ -34,7 +34,9 @@ import { countFound, useResultAnnouncement } from './useResultAnnouncement.js';
 import Pagination, { usePagination } from '../core/Pagination.jsx';
 import LiveVotingBoardModal from './LiveVotingBoardModal.jsx';
 import SpeakerSignupSection from './SpeakerSignupSection.jsx';
-import { publicData, publicRequest } from '../core/publicRequest.js';
+import { publicData } from '../core/publicRequest.js';
+import { publicJson } from './publicJson.js';
+import { fetchAllPages } from '../core/fetchAllPages.js';
 
 function parseTimestampSeconds(raw) {
   const s = String(raw || '').trim();
@@ -192,10 +194,11 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
     setLoading(true);
     setLoadErr('');
     try {
-      const r = await publicRequest('/api/agendas/public');
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(formatApiError(d, 'Agendas could not be loaded.'));
-      setAgendas(d.items || []);
+      setAgendas(await fetchAllPages('/api/agendas/public', {
+        rowsOf: (answer) => answer.items || [],
+        load: (url) => publicJson(url, {}, 'Agendas could not be loaded.'),
+        firstPageBare: true,
+      }));
     } catch (e) {
       setLoadErr(e.message || 'Agendas could not be loaded.');
     } finally {

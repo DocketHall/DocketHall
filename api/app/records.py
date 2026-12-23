@@ -57,6 +57,7 @@ from .pdf.companions import enforce_document_upload_policy, public_file_states, 
 from .sla import get_sla_target_days
 from . import mail, tenancy
 from .pdf import check as pdf_check, companions as pdf_companions
+from .paging import cut_page
 
 MAX_REPO_FILE_BYTES = env_settings.max_repo_file_bytes
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -275,6 +276,7 @@ def _delete_originals(conn, file_ids: list[int]) -> list[str]:
 
 @router.get("/public", dependencies=[Depends(require_public_card_enabled("records"))])
 def list_public_records(
+    response: Response,
     q: str = Query("", max_length=120),
     category: str = Query("", max_length=64),
     year: str = Query("", max_length=16),
@@ -309,7 +311,7 @@ def list_public_records(
     )
     params.append(today.isoformat())
     where_sql = sql.SQL(" AND ").join(clauses)
-    params.extend([safe_limit, safe_offset])
+    params.extend([safe_limit + 1, safe_offset])
     with pool.connection() as conn:
         rows = conn.execute(
             sql.SQL(
@@ -317,6 +319,7 @@ def list_public_records(
             ).format(sql.SQL(_COLS), where_sql),
             params,
         ).fetchall()
+        rows = cut_page(response, rows, safe_limit, safe_offset)
         items = _hydrate_records(conn, rows, include_internal=False)
 
         states = public_file_states(conn, "record", [f["id"] for x in items for f in x.get("files") or []])
@@ -597,6 +600,7 @@ def _foia_file_response(object_key: str, filename: str) -> Response:
 
 @router.get("/requests")
 def list_foia_requests(
+    response: Response,
     status: str = Query("", max_length=64),
     q: str = Query("", max_length=120),
     limit: int = Query(default=200, ge=1, le=500),
@@ -613,8 +617,9 @@ def list_foia_requests(
                 "AND (%s = '%%' OR request_number ILIKE %s OR subject ILIKE %s OR requester_name ILIKE %s) "
                 "ORDER BY id DESC LIMIT %s OFFSET %s"
             ).format(sql.SQL(_FOIA_COLS)),
-            (st, st, ql, ql, ql, ql, limit, offset),
+            (st, st, ql, ql, ql, ql, limit + 1, offset),
         ).fetchall()
+        rows = cut_page(response, rows, limit, offset)
     return [_row_to_foia(r) for r in rows]
 
 
@@ -688,6 +693,7 @@ def delete_foia_request(req_id: int, user: dict = Depends(require_permission("re
 # ------------------------------------------------------------------ staff endpoints
 @router.get("")
 def list_records(
+    response: Response,
     q: str = Query("", max_length=120),
     category: str = Query("", max_length=120),
     status: str = Query("", max_length=64),
@@ -736,8 +742,9 @@ def list_records(
             sql.SQL("SELECT {} FROM repository_documents WHERE {} ORDER BY updated_at DESC, id DESC LIMIT %s OFFSET %s").format(
                 sql.SQL(_COLS), where_sql
             ),
-            (*params, limit, offset),
+            (*params, limit + 1, offset),
         ).fetchall()
+        rows = cut_page(response, rows, limit, offset)
         items = _hydrate_records(conn, rows, include_internal=has_permission(user, "records.manage"))
     return {"items": items, "expiring_count": expiring_count}
 

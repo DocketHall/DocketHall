@@ -18,7 +18,7 @@ import re
 import secrets
 from typing import Annotated, Literal, get_args
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
@@ -40,6 +40,7 @@ from .positions import positions_for
 from .registry import all_permissions_catalog, get_all_registered_modules
 from .mail import get_app_base_url
 from . import mail, rate_limit, tenancy
+from .paging import PAGE_SIZE, Limit, Offset, cut_page
 
 
 def _validate_permissions(perms: list[str]) -> list[str]:
@@ -131,14 +132,16 @@ class UpdateUserIn(BaseModel):
 
 
 @router.get("")
-def list_users(_: dict = Depends(require_admin)):
+def list_users(response: Response, _: dict = Depends(require_admin), limit: Limit = PAGE_SIZE, offset: Offset = 0):
     with pool.connection() as conn:
         rows = conn.execute(
             "SELECT id, username, role, is_active, created_at, last_login_at, permissions, email, title, "
             "COALESCE(email_verified, FALSE), COALESCE(first_name, ''), COALESCE(last_name, ''), "
             "COALESCE(totp_enabled, FALSE) "
-            "FROM users ORDER BY id"
+            "FROM users ORDER BY id LIMIT %s OFFSET %s",
+            (limit + 1, offset),
         ).fetchall()
+        rows = cut_page(response, rows, limit, offset)
     return [_row_to_user(r) for r in rows]
 
 

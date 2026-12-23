@@ -31,6 +31,7 @@ import BusyButton from '../../core/BusyButton.jsx';
 import { useKeepFocus } from '../records/shared/useKeepFocus.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import FormError from '../../core/FormError.jsx';
+import { fetchAllPages } from '../../core/fetchAllPages.js';
 
 /** Statuses where the city has something to do; keep in step with _QUEUE_FILTER_SQL in routes.py. */
 const NEEDS_ACTION = ['submitted', 'under_review', 'approved'];
@@ -59,7 +60,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
 
   const loadAll = useCallback(async () => {
     try {
-      const list = await api('/api/permits');
+      const list = await fetchAllPages('/api/permits', { firstPageBare: true });
       setPermits(Array.isArray(list) ? list : []);
       setLoadError('');
     } catch (err) {
@@ -89,7 +90,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
 
   useEffect(() => {
     if (showInspQueue) {
-      api('/api/permits/inspections/queue?result=scheduled')
+      fetchAllPages('/api/permits/inspections/queue?result=scheduled', { firstPageBare: true })
         .then((rows) => setInspQueue(Array.isArray(rows) ? rows : []))
         .catch((e) => showToast(e.message, 'error'));
     }

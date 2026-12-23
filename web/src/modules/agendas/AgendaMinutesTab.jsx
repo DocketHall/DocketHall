@@ -29,6 +29,7 @@ import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { warnPdf } from '../../core/warnPdf.js';
 import { useToast } from '../../core/toast.jsx';
+import { fetchAllPages } from '../../core/fetchAllPages.js';
 
 function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved }) {
   const { values, changed, setValues, markSaved } = useRecordEdits(item.id, itemMinutes(item));
@@ -231,7 +232,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
     setMsg({ text: '', isError: false });
     try {
       const [ags, prefs] = await Promise.all([
-        api('/api/agendas'),
+        fetchAllPages('/api/agendas', { firstPageBare: true }),
         api('/api/agendas/preferences').catch(() => ({})),
       ]);
       const others = (Array.isArray(ags) ? ags : []).filter((a) => a.id !== agenda.id);

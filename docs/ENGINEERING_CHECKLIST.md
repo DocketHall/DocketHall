@@ -160,10 +160,10 @@ Do this before the large refactors, so that finished work stays finished.
 
 ### API
 
-- [ ] Add response models. No endpoint has one, so the generated API description cannot say what comes back. Start with public and payment endpoints.
+- [ ] Add response models. No endpoint has one, so the generated API description cannot say what comes back. Start with public and payment endpoints. Done for the payment endpoints that answer JSON (`app/payments/models.py`, on the base in `app/answers.py`). Public and other endpoints still have none.
 - [x] Check in CI that every address the web app calls exists in the API. Frontend tests replace the API with a stand-in, so a mismatch passes today.
-- [ ] Page the lists that grow for ever. These return every row: permits (`permits/routes.py:843`, which also loads details for each one), agendas, contractors, utility accounts and users. Review the other lists that have no limit.
-- [ ] Use one paging style, and say in the response when a list was cut short.
+- [ ] Page the lists that grow for ever. These return every row: permits (`permits/routes.py:843`, which also loads details for each one), agendas, contractors, utility accounts and users. Review the other lists that have no limit. Permits, agendas, contractors, utility accounts, users, work orders and the inspection queue are now paged. Still unlimited and to be reviewed: the agenda backlog, an applicant's own permits, the reinspection queue and the PDF remediation and public archive lists.
+- [ ] Use one paging style, and say in the response when a list was cut short. The style is `app/paging.py`: `limit` and `offset`, with `X-Has-More` and `X-Next-Offset` headers. Still cut without saying so: lists with a fixed limit and no `offset`, such as the directory, city pages, the outbox and My Account.
 
 ### Errors, settings and background work
 

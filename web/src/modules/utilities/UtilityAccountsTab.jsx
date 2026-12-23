@@ -18,6 +18,7 @@ import { useToast } from '../../core/toast.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { useLoad } from '../../core/useLoad.js';
+import { fetchAllPages } from '../../core/fetchAllPages.js';
 
 const EMPTY_ACCT = {
   account_number: '',
@@ -54,7 +55,7 @@ export default function UtilityAccountsTab() {
   const [transferring, setTransferring] = useState(false);
 
   const fetchAccounts = useCallback(async () => {
-    const list = await api('/api/utilities/accounts');
+    const list = await fetchAllPages('/api/utilities/accounts', { firstPageBare: true });
     setAccounts(Array.isArray(list) ? list : []);
   }, []);
   const { loading, loadError, reload: load } = useLoad(fetchAccounts, 'Could not load utility accounts');
