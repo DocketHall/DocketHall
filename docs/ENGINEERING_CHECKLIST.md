@@ -149,13 +149,18 @@ A module that is off still has its tables, so that every city's database has the
 Site settings and the starting schema get much harder to change once there is live data, so do those two first. Splitting the app into separate services, or adding an ORM, would add work without fixing any of these.
 
 - [ ] Move the site settings out of `agenda_preferences` into a table of their own. Time, backups and settings all read a table that the agendas feature creates.
-- [ ] Finish the move to migrations. The startup SQL is frozen and runs once for each city, but seed data and data repairs still run at every start, and a new city is built from the old SQL followed by every migration. Turn the repairs into migrations, and before the first city replace the old SQL with one starting schema.
+- [ ] Finish the move to migrations. The startup SQL is frozen and runs once for each city, but data repairs still run at every start, and a new city is built from the old SQL (over 200 `ALTER` and similar statements) followed by every migration. In this order:
+  - [ ] Turn each one-time repair (old agenda statuses, old staff roles, missing due dates) into a migration. Keep true startup work, such as clearing expired sessions, apart from it.
+  - [ ] Move default data (settings rows, templates, the first administrator) into a step that sets up a new city, once.
+  - [ ] Last, just before the first city: replace the old SQL and the migrations with one starting schema for each module, and test that it matches a database built the old way. Bring demo sites to the latest version first.
 - [ ] Keep rules out of route files. Other code imports working functions from the routes of the City Code, complaints, the calendar and the blog. Split them as agendas, billing, programs and Pick-a-Spot were.
 - [ ] Break up `ai_assistant/routes.py` (about 1,000 lines): settings, the conversation, confirmations and permit reviews. `_run_ai_command` has three complexity exemptions. Create the permit reviews table with the other tables, not while answering a request.
 - [ ] Share the assistant's reads with the screens. Tools that change data already call the screens' functions, but many `list_*` and `search_*` tools have SQL of their own, such as `list_permits` and `list_facility_reservations`, and can drift from the screens on what is hidden or private. Each should use a query its feature owns. Start with permits, complaints and records requests.
 - [ ] Keep the assistant's answers its own: short results, few rows, and text from residents marked as untrusted. The tool handlers are this thin layer over the shared queries. Do not give the assistant a separate API.
 - [ ] Let modules describe their own bills. Payments maps bill types to modules, and the assistant holds the permission for each type. A module could supply both, as Utilities does for account balances.
-- [ ] Trim `web/src/core/` (about 19,000 lines, and 8,000 of tests). Go through it file by file, and give feature code and whole admin screens folders of their own.
+- [ ] Sort `web/src/core/` (about 19,000 lines, and 8,000 of tests). `core/` keeps what several modules use or the app needs to start, whole admin screens go to `web/src/admin/`, and feature code goes to its module. A lint rule keeps `core/` from importing `admin/`.
+- [ ] Give `CivicModule` fewer, grouped fields. It had 48 on 2026-12-23: nine used by one module and four by none. Group what belongs together, merge pairs, and drop what nothing uses. A new field needs two users, or must be the only way to keep shared code from naming a module.
+- [ ] Rehearse on a real server before a pilot city: install, upgrade, recover from a failed upgrade, and restore onto a new machine, with each step timed. Then upgrade and restore every release candidate automatically, and run `scripts/load-test` on a schedule with limits.
 - [ ] Shrink the lists of known exceptions: `tests/rules/import_cycles.txt`, `tests/rules/private_imports.txt` and the complexity exemptions.
 - [ ] Clean up old branches and worktrees (more than 60 on 2026-12-23), after checking each for work that is not merged.
 
