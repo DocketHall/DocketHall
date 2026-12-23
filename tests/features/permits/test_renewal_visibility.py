@@ -45,7 +45,7 @@ def test_contractors_leave_the_list_when_licensing_is_off(billed_contractor):
     assert ok(clerk("permits.manage").get(URL))["items"] == []
 
 
-def test_property_history_leaves_out_inspection_programs_when_they_are_off():
+def test_property_history_leaves_out_inspection_programs_when_they_are_off(api_client):
     sql("INSERT INTO recurring_compliance_programs (program_type, property_address, owner_name) VALUES ('Rental', '12 Oak St', 'Olive Owner')")
     client = clerk("permits.manage")
 
