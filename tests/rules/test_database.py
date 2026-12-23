@@ -38,7 +38,7 @@ EXPECTED_MODULES = {
     "calendar", "reservations", "communications", "utilities", "citations", "ai_assistant", "gallery",
 }
 
-EPHEMERAL_TABLES = {
+EPHEMERAL_TABLES = {"core_help_feedback",
     "sessions",
     "password_reset_tokens",
     "email_verification_tokens",
@@ -50,6 +50,8 @@ EPHEMERAL_TABLES = {
     "rate_limit_hits",
     "ai_quota_usage",
     "login_lockout_state",
+    # Waiting mail and webhooks: restoring them would send old messages again.
+    "core_outbox",
 }
 
 _CREATE_TABLE_RE = re.compile(

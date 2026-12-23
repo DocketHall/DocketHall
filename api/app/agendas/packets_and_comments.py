@@ -911,15 +911,16 @@ def submit_public_comment(
                 comment_text,
             ),
         ).fetchone()
+        if _should_send_comment_notification(agenda_id):
+            send_notification_email(
+                "agendas_public_comment",
+                f"[DocketHall] New Public Comment on Agenda #{agenda_id}",
+                f"Author: {author_name}\nAccount: {user['username']}\nItem: {item_title or 'General Comment'}\nComment: {comment_text}",
+                link_path=f"/app#agendas/{agenda_id}",
+                request=request,
+                conn=conn,
+            )
     record_audit(user["username"], "agenda.public_comment_submitted", "agendas", agenda_id, f"Submitted public comment #{row[0]}")
-    if _should_send_comment_notification(agenda_id):
-        send_notification_email(
-            "agendas_public_comment",
-            f"[DocketHall] New Public Comment on Agenda #{agenda_id}",
-            f"Author: {author_name}\nAccount: {user['username']}\nItem: {item_title or 'General Comment'}\nComment: {comment_text}",
-            link_path=f"/app#agendas/{agenda_id}",
-            request=request,
-        )
     return {
         "id": row[0],
         "agenda_item_id": body.agenda_item_id,

@@ -1,0 +1,57 @@
+---
+slug: build-an-agenda
+title: Build an agenda and packet
+category: Agendas & Meetings
+audience: staff
+type: howto
+sort_order: 320
+routes: [agendas]
+---
+
+Make a new meeting agenda, add its items and attach the files that go in the packet.
+
+## Who can do this
+
+Staff with permission to manage agendas. Agendas must be turned on.
+
+## Before you start
+
+- Boards and sections are set up. See [Set up agenda preferences and templates](agenda-preferences-and-templates.md).
+- Have the meeting date and the supporting files.
+
+## Steps
+
+1. Open [**Manage Agendas**](/app/agendas) and select **+ New Agenda**.
+2. Fill in **Meeting Name**, **Governing Body** and **Meeting Date**. Set **Meeting Time** if needed.
+3. To reuse a past layout, pick one in **Start From Template**.
+4. Select **Create Agenda**.
+5. On **Build & Items**, fill in **Section** and **Item Title**. Add a summary, presenter, recommended motion and fiscal impact if you have them.
+6. Select **Add Item**.
+7. On the item, choose a file under **Attachment file** and select **Upload Document**. PDF, Word, Excel, PowerPoint, image and text files can be attached. You can also drag files onto the item.
+8. For an image, write an **Image description**. The agenda cannot be published without it.
+9. To type a short report instead, open **Or add inline text / notes as a PDF document**. To start from your wording, open **Draft Resolution / Ordinance from Template (PDF)**.
+10. Drag items, or use the arrow buttons, to put them in order.
+11. Select **Packet & Publish**, then **Full Packet PDF**, and read it through.
+
+To start from a past meeting, select **Clone** next to it in the list. The copy has the items but not their attached files.
+
+## What happens next
+
+- The agenda stays private until you [publish it](publish-agenda.md).
+- The packet is put together from your items and files each time you open it.
+
+## How to undo it
+
+- **Remove Item** deletes an item and its files. **To Backlog** takes it off this agenda and keeps it.
+- **Delete** next to an agenda in the list removes it. Items found nowhere else move to the backlog.
+
+## If something goes wrong
+
+- A PDF is refused or warned about for accessibility: use **Check PDF**, fix the source file and upload it again.
+- "This agenda is finalized and cannot be changed": see [Amend or withdraw a published agenda](amend-or-withdraw-an-agenda.md).
+
+## Related
+
+- [Bring in items or an existing agenda](import-an-agenda.md)
+- [Work the submission backlog](work-the-submission-backlog.md)
+- [Publish a meeting agenda](publish-agenda.md)

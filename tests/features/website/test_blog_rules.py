@@ -29,9 +29,9 @@ from app.blog_utils import (
     is_post_publicly_visible,
     normalize_tags,
     post_included_in_rss,
-    slugify,
     validate_comment_input,
 )
+from app.slugs import slugify
 
 
 class BlogRulesTests(unittest.TestCase):

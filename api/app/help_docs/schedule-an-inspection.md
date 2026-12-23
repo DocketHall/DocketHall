@@ -1,0 +1,48 @@
+---
+slug: schedule-an-inspection
+title: Schedule or see an inspection
+category: For residents
+audience: all
+type: howto
+sort_order: 107
+routes: [my-permits]
+---
+
+Ask for a site visit and see the results of past visits.
+
+## Who can do this
+
+The person who applied, signed in. The city must offer inspections online.
+
+## Before you start
+
+Your permit must be **Approved** or **Issued** before you can ask for an inspection.
+
+## Steps
+
+1. Open [**My Permits**](/app/my-permits) and select **Open** on the permit.
+2. Select **Inspections**.
+3. Enter the **Inspection Type (required)**, such as Final Inspection.
+4. Choose a date under **Requested / Scheduled Date**.
+5. Choose a **Preferred Window**.
+6. Add access instructions under **Notes**.
+7. Select **Request Inspection**.
+
+The list on the same tab shows each visit, its date, inspector and result. Select **Checklist** to see what was checked.
+
+## What happens next
+
+The inspection is added to your permit. The date and time window are a request. City staff may change them.
+
+## How to undo it
+
+You cannot cancel or move an inspection yourself. Send a message from **Status & Messages**, or contact City Hall.
+
+## If something goes wrong
+
+- "Self-service inspection scheduling opens once your permit is Approved or Issued.": wait for approval.
+- There is no **Inspections** tab: your city does not offer this online. Contact City Hall.
+
+## Related
+
+- [Check on your permit](track-a-permit.md)

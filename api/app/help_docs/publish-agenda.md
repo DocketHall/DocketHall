@@ -1,0 +1,52 @@
+---
+slug: publish-agenda
+title: Publish a meeting agenda
+category: Agendas & Meetings
+audience: staff
+type: howto
+sort_order: 31
+routes: [agendas]
+---
+
+Publishing makes an agenda and its packet public and tells subscribers about it. You do this once the items are complete, before your posting deadline.
+
+## Who can do this
+
+Staff with permission to manage agendas.
+
+## Before you start
+
+- The agenda exists and has its items. See [Staff: agendas, packets and minutes](staff-agendas.md).
+- You know your posting deadline. The notice period is set under [**Agenda Preferences**](/app/preferences-agenda).
+
+## Steps
+
+1. Open [**Manage Agendas**](/app/agendas) and select the meeting.
+2. Select the **Packet & Publish** stage.
+3. Select **Full Packet PDF** and read it through. Check the order of items and that every attachment is there. After publishing, this is what the public sees.
+4. Select **Check Accessibility** and fix what it reports.
+5. At the top of the page, open the category list (next to "Category saves when changed") and choose **Finalized Agendas**.
+6. Read the message. It warns you if the posting notice period has already passed.
+7. Select **Finalize**.
+
+## What happens next
+
+- The agenda, summary and packet appear on the public website.
+- People who subscribed to agenda alerts get an email, and so do the staff addresses set up for this notice. Email must be configured first.
+- The page shows when the agenda was posted.
+- You can no longer add or remove items. A change to the wording of an item marks the agenda **Amended**.
+
+## How to undo it
+
+Only an administrator can do this. Choose another category, such as **In-Progress Agendas**, and confirm the warning. The agenda leaves the public list. Emails that were already sent cannot be recalled, people may have saved the packet, and publishing again emails everyone again.
+
+## If something goes wrong
+
+- The category list has no **Finalized Agendas**: your city uses different category names. They are listed under [**Agenda Preferences**](/app/preferences-agenda).
+- The notice period warning appears: check your city's posting rules before you go on.
+- No emails arrive: an administrator can open [**Email & Integrations**](/app/integrations) and look at **Unsent Messages**.
+
+## Related
+
+- [Staff: agendas, packets and minutes](staff-agendas.md)
+- [Council members: packets and proposing agenda items](council-guide.md)

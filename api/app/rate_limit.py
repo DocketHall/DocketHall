@@ -135,6 +135,7 @@ _RULES: list[tuple[str, str, int, int]] = [
     ("GET", "/api/directory/public", 60, 60),
     ("GET", "/api/directory/locations/public", 60, 60),
     ("GET", "/api/docs/public", 60, 60),
+    ("POST", "/api/docs/feedback", 30, 300),
     ("POST", "/api/utilities/accounts/apply", 15, 300),
     ("PUT", "/api/my-account/profile", 10, 300),
     ("POST", "/api/notifications/resolve", 30, 60),

@@ -109,8 +109,10 @@ def _strip_secret_config_keys(obj):
 # Core table definitions in foreign-key dependency order.
 # (table_name, columns, jsonb_columns, has_serial_id)
 # Added after archives already existed, so a restore accepts an archive without them.
-_OPTIONAL_CORE_TABLES = {"core_job_runs"}
+_OPTIONAL_CORE_TABLES = {"core_job_runs", "core_help_guides"}
 
+# core_outbox is deliberately left out: its rows are waiting messages (bodies may hold one-time links)
+# that would be sent again after a restore.
 _CORE_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
         "users",
@@ -221,8 +223,8 @@ _CORE_TABLES: list[tuple[str, list[str], set[str], bool]] = [
         True,
     ),
     (
-        "core_help_docs",
-        ["id", "slug", "title", "category", "audience", "sort_order", "body", "is_published", "updated_by", "created_at", "updated_at"],
+        "core_help_guides",
+        ["id", "slug", "title", "category", "audience", "sort_order", "body", "is_published", "base_hash", "updated_by", "created_at", "updated_at"],
         set(),
         True,
     ),

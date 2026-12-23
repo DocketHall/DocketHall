@@ -1,0 +1,50 @@
+---
+slug: request-a-city-service
+title: Report a problem (311 service request)
+category: For residents
+audience: all
+type: howto
+sort_order: 120
+routes: []
+---
+
+Ask the city to fix something, such as a pothole or a streetlight.
+
+## Who can do this
+
+Anyone. No account is needed. The city must offer service requests. For an emergency, call 911.
+
+## Before you start
+
+Know where the problem is.
+
+## Steps
+
+1. Go to [Report an Issue](/complaints).
+2. Select **Request a City Service (311)**.
+3. Choose a **Category**.
+4. Enter the **Location / Nearest Address**, or select **Pin My GPS Location**.
+5. Describe the problem under **Maintenance Issue Description**.
+6. Add your name and email if you want updates.
+7. Select **Submit 311 Request**.
+8. Write down the work order number.
+
+## What happens next
+
+City staff are told, if the city has set up that notice. If you gave an email, you get a message when work starts and when it is done.
+
+To check later, enter the number under **Track 311 Work Order #** and select **Check 311 Status**. These requests do not appear under **My Reports**.
+
+## How to undo it
+
+You cannot cancel a request online. Contact City Hall.
+
+## If something goes wrong
+
+- There is no **Request a City Service (311)** button: your city does not offer it online.
+- "Unable to access your GPS location.": type the address instead.
+
+## Related
+
+- [File a code complaint](file-a-code-complaint.md)
+- [Check on a report](check-on-a-report.md)

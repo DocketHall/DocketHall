@@ -28,6 +28,7 @@ import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from unittest.mock import MagicMock, patch
 
+from tests.support.outbox import deliver
 from tests.support.paths import REPO
 
 REPO_ROOT = REPO
@@ -120,6 +121,7 @@ def test_outbound_webhooks_crud_signing_and_dispatch(admin_client, applicant_cli
             json={"category": "Pothole / Street", "location": "1st & Main", "description": "Fill pothole"},
         )
         assert wo.status_code == 201, wo.text
+        deliver()
 
         deadline = time.time() + 3.0
         while len(received) < 2 and time.time() < deadline:

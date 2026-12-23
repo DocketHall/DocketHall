@@ -1,23 +1,35 @@
 #!/usr/bin/env bash
+# Fast checks only. CI runs the full suites, and AGENTS.md says how to run them before finishing.
 set -euo pipefail
 
 ROOT="$(git rev-parse --show-toplevel)"
 cd "$ROOT"
 
-echo "==> [pre-commit] Running fast static & schema checks..."
-python3 scripts/security_guard.py
-python3 -m unittest tests/test_static_checks.py tests/test_backup_schema.py tests/test_route_auth_allowlist.py tests/test_tenant_storage.py tests/test_security_audit_round5.py tests/test_security_audit_round6.py
-if command -v ruff >/dev/null 2>&1; then
-  ruff check api/app tests/ scripts/
+# Prefer the project's virtual environment when there is one.
+if [ -x "$ROOT/.venv/bin/python" ]; then
+  PATH="$ROOT/.venv/bin:$PATH"
 fi
 
-echo "==> [pre-commit] Running frontend lint, typecheck, tests & production build..."
-(cd web && npm run lint && npm run typecheck && npm test && npm run build)
+echo "==> [pre-commit] Security guard"
+python3 scripts/security_guard.py
 
-if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
-  echo "==> [pre-commit] Running backend & API Docker test suite..."
-  ./scripts/test-docker.sh
+if command -v ruff >/dev/null 2>&1; then
+  echo "==> [pre-commit] Ruff"
+  ruff check api/app tests/ scripts/
 else
-  echo "==> [pre-commit] Docker daemon not running; running static & unit checks..."
-  python3 -m unittest tests/test_static_checks.py tests/test_backup_schema.py tests/test_route_auth_allowlist.py tests/test_tenant_storage.py tests/test_security_audit_round5.py tests/test_security_audit_round6.py -v
+  echo "==> [pre-commit] Ruff is not installed; CI will run it."
+fi
+
+if python3 -c 'import pytest, fastapi, psycopg' >/dev/null 2>&1; then
+  echo "==> [pre-commit] Backend tests that need no database"
+  python3 -m pytest -m "not db" -q -p no:randomly
+else
+  echo "==> [pre-commit] Backend test packages are not installed (api/requirements-dev.txt); CI will run the tests."
+fi
+
+if [ -d web/node_modules ]; then
+  echo "==> [pre-commit] Frontend lint and types"
+  (cd web && npm run lint && npm run typecheck)
+else
+  echo "==> [pre-commit] web/node_modules is missing; CI will lint the frontend."
 fi

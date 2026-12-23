@@ -16,8 +16,10 @@
 """Extended AI Assistant tool declarations and handlers covering all DocketHall modules."""
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import date
 from psycopg import sql
+
+from ..civic_time import city_today
 
 def _check_agenda_mutable(conn, agenda_id: int, user: dict) -> str | None:
     from fastapi import HTTPException
@@ -289,7 +291,7 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
         if is_public and not is_finalized:
             return {"ok": False, "error": "Cannot publish an unfinalized draft agenda item publicly; finalize the agenda first or set is_public=false."}, None
         import secrets
-        year = datetime.now(timezone.utc).year
+        year = city_today(conn).year
         tmp_doc_num = f"REC-{year}-TMP-{secrets.token_hex(4).upper()}"
         row = conn.execute(
             "INSERT INTO repository_documents (doc_number, category, title, notes, is_public, created_by) VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",

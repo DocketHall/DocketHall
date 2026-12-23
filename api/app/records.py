@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Contracts, Resolutions & Document Repository module."""
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, timedelta
 import hashlib
 import io
 import logging
@@ -34,7 +34,7 @@ from .audit import record_audit
 from .blog_utils import validate_optional_email
 from .pdf_check import check_office_compliance, check_pdf_compliance
 from .auth import has_permission, require_not_demo_mode, require_permission
-from .civic_time import city_today
+from .civic_time import CITY_TIMEZONE_SQL, city_today
 from .db import pool
 from .registry import require_public_card_enabled
 from .storage import (
@@ -284,7 +284,7 @@ def list_public_records(
     if year.strip():
         yr_like = f"{year.strip()}%"
         clauses.append(
-            sql.SQL("(effective_date LIKE %s OR (effective_date = '' AND to_char(created_at, 'YYYY-MM-DD') LIKE %s))")
+            sql.SQL("(effective_date LIKE %s OR (effective_date = '' AND to_char(created_at AT TIME ZONE " + CITY_TIMEZONE_SQL + ", 'YYYY-MM-DD') LIKE %s))")
         )
         params.extend([yr_like, yr_like])
     if q.strip():
@@ -441,16 +441,14 @@ def submit_public_foia_request(body: FoiaRequestIn):
                 ),
                 (final_num, row[0]),
             ).fetchone()
-    try:
-        from .integrations import send_notification_email
-        send_notification_email(
-            "records_foia",
-            f"[DocketHall] New FOIA Request {full[1]}: {subj}",
-            f"Requester: {name} ({body.requester_email.strip() or 'no email'})\nDue: {due}\n\n{body.description.strip()}",
-            link_path="/app#records-repo/foia",
-        )
-    except Exception:
-        logger.warning("Records notification or storage cleanup failed", exc_info=True)
+            from .integrations import send_notification_email
+            send_notification_email(
+                "records_foia",
+                f"[DocketHall] New FOIA Request {full[1]}: {subj}",
+                f"Requester: {name} ({body.requester_email.strip() or 'no email'})\nDue: {due}\n\n{body.description.strip()}",
+                link_path="/app#records-repo/foia",
+                conn=conn,
+            )
     return {
         "request_number": full[1],
         "subject": full[5],
@@ -487,7 +485,7 @@ def lookup_public_foia_request(request_number: str = Query("", max_length=64)):
     }
 
 
-def _email_foia_requester(row) -> None:
+def _email_foia_requester(row, *, conn=None) -> None:
     """Tell the requester their request was answered (packet ready, fulfilled or denied)."""
     if not row[3] or "@" not in row[3]:
         return
@@ -497,6 +495,7 @@ def _email_foia_requester(row) -> None:
         f"[DocketHall] Public Records Request {row[1]} — {row[8].replace('_', ' ').title()}",
         f"Hello {row[2]},\n\nYour public records request ({row[1]}: {row[5]}) is now marked '{row[8]}'.\n\n{row[12] or ''}",
         link_path="/#records",
+        conn=conn,
     )
 
 
@@ -540,11 +539,11 @@ async def upload_foia_fulfillment_file(
                     ).format(sql.SQL(_FOIA_COLS)),
                     (obj_key, orig_name, req_id),
                 ).fetchone()
+                if row[8] != locked[1]:
+                    _email_foia_requester(row, conn=conn)
         if old_key and old_key != obj_key:
             _remove_storage_objects([old_key])
         record_audit(user["username"], "records.foia_upload", "public_records_requests", row[0], f"{row[1]}: {orig_name}")
-        if row[8] != locked[1]:
-            _email_foia_requester(row)
         return _row_to_foia(row)
 
     return await run_in_threadpool(_store_foia)
@@ -663,9 +662,9 @@ def update_foia_request(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Records request not found")
+        if norm_status is not None and norm_status != prev_status and norm_status in ("ready", "fulfilled", "denied"):
+            _email_foia_requester(row, conn=conn)
     record_audit(user["username"], "records.foia_update", "public_records_requests", req_id, f"Updated {row[1]} -> {row[8]}")
-    if norm_status is not None and norm_status != prev_status and norm_status in ("ready", "fulfilled", "denied"):
-        _email_foia_requester(row)
     return _row_to_foia(row)
 
 
@@ -759,7 +758,7 @@ def create_record(
     eff_date = _validate_optional_iso_date(body.effective_date, "effective_date")
     exp_date = _validate_optional_iso_date(body.expiration_date, "expiration_date")
 
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         row = conn.execute(
             "INSERT INTO repository_documents "
             "(doc_number, category, title, counterparty, effective_date, expiration_date, "
@@ -783,19 +782,20 @@ def create_record(
         ).fetchone()
         doc_id = row[0]
         if not body.doc_number.strip():
-            year = datetime.now(timezone.utc).year
+            year = city_today(conn).year
             auto_num = f"REC-{year}-{doc_id:04d}"
             conn.execute("UPDATE repository_documents SET doc_number = %s WHERE id = %s", (auto_num, doc_id))
         rec = _get_record_or_404(conn, doc_id)
         record_audit(user["username"], "records.created", "repository_documents", doc_id, f"Created record {rec['doc_number']}: {rec['title']}", conn=conn)
-    if rec["is_public"]:
-        notify_topic_subscribers(
-            "records",
-            f"[DocketHall] New Public Record Published: {rec['title']}",
-            f"{rec['category']}: {rec['title']} ({rec['doc_number']}) has been published to Public Records.",
-            link_path="/#records",
-            request=request,
-        )
+        if rec["is_public"]:
+            notify_topic_subscribers(
+                "records",
+                f"[DocketHall] New Public Record Published: {rec['title']}",
+                f"{rec['category']}: {rec['title']} ({rec['doc_number']}) has been published to Public Records.",
+                link_path="/#records",
+                request=request,
+                conn=conn,
+            )
     return rec
 
 
@@ -849,12 +849,9 @@ def update_record(
             raise HTTPException(status_code=404, detail="Repository record not found")
         rec = _get_record_or_404(conn, doc_id)
         record_audit(user["username"], "records.updated", "repository_documents", doc_id, f"Updated record {rec['doc_number']}: {rec['title']}", conn=conn)
-    if not was_public and rec.get("is_public"):
-        try:
+        if not was_public and rec.get("is_public"):
             from .subscriptions import notify_topic_subscribers
-            notify_topic_subscribers("records", f"New Public Record: {rec['title']}", f"{rec['category']} — {rec['title']}", link_path="/#records")
-        except Exception:
-            logger.warning("Records notification or storage cleanup failed", exc_info=True)
+            notify_topic_subscribers("records", f"New Public Record: {rec['title']}", f"{rec['category']} — {rec['title']}", link_path="/#records", conn=conn)
     return rec
 
 

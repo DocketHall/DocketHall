@@ -25,7 +25,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import HTMLResponse, Response
 
 from .csv_utils import safe_csv_writer
-from .civic_time import CITY_TODAY_SQL, city_today
+from .civic_time import CITY_TIMEZONE_SQL, CITY_TODAY_SQL, city_today
 from .db import pool
 from .feature_gate import off_notice_categories
 from .registry import get_enabled_module_ids, is_feature_enabled, is_public_card_enabled, require_public_card_enabled
@@ -330,11 +330,11 @@ def public_transparency_snapshot():
             try:
                 with conn.transaction():
                     p_sub = conn.execute(
-                        f"SELECT COUNT(*) FROM permits WHERE EXTRACT(YEAR FROM created_at) = EXTRACT(YEAR FROM {CITY_TODAY_SQL})"
+                        f"SELECT COUNT(*) FROM permits WHERE EXTRACT(YEAR FROM created_at AT TIME ZONE {CITY_TIMEZONE_SQL}) = EXTRACT(YEAR FROM {CITY_TODAY_SQL})"
                     ).fetchone()[0]
                     p_iss = conn.execute(
                         "SELECT COUNT(*) FROM permits WHERE status IN ('issued','closed') "
-                        f"AND EXTRACT(YEAR FROM COALESCE(issued_at, created_at)) = EXTRACT(YEAR FROM {CITY_TODAY_SQL})"
+                        f"AND EXTRACT(YEAR FROM COALESCE(issued_at, created_at) AT TIME ZONE {CITY_TIMEZONE_SQL}) = EXTRACT(YEAR FROM {CITY_TODAY_SQL})"
                     ).fetchone()[0]
                     metrics.append({"label": "Permits Issued (YTD)", "value": int(p_iss), "tab": "permits"})
                     metrics.append({"label": "Permit Applications (YTD)", "value": int(p_sub), "tab": "permits"})
@@ -356,7 +356,7 @@ def public_transparency_snapshot():
                 with conn.transaction():
                     ce = conn.execute(
                         "SELECT COUNT(*) FROM complaints WHERE status IN ('resolved','dismissed') "
-                        f"AND EXTRACT(YEAR FROM COALESCE(resolved_at, updated_at)) = EXTRACT(YEAR FROM {CITY_TODAY_SQL})"
+                        f"AND EXTRACT(YEAR FROM COALESCE(resolved_at, updated_at) AT TIME ZONE {CITY_TIMEZONE_SQL}) = EXTRACT(YEAR FROM {CITY_TODAY_SQL})"
                     ).fetchone()[0]
                     metrics.append({"label": "Code Cases Resolved (YTD)", "value": int(ce), "tab": "complaints"})
             except Exception:
@@ -533,7 +533,7 @@ def _build_performance_metrics() -> dict:
                         "       COUNT(*) FILTER (WHERE status IN ('fulfilled', 'closed', 'ready')), "
                         "       COUNT(*) FILTER (WHERE status IN ('fulfilled', 'closed', 'ready') "
                         "             AND (due_date = '' OR (due_date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' "
-                        "                  AND COALESCE(fulfilled_at, updated_at)::date <= (CASE WHEN due_date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN due_date::date END)))), "
+                        "                  AND (COALESCE(fulfilled_at, updated_at) AT TIME ZONE " + CITY_TIMEZONE_SQL + ")::date <= (CASE WHEN due_date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN due_date::date END)))), "
                         "       ROUND(AVG(EXTRACT(EPOCH FROM (COALESCE(fulfilled_at, updated_at) - created_at)) / 86400.0) "
                         "             FILTER (WHERE status IN ('fulfilled', 'closed', 'ready'))::numeric, 1) "
                         "FROM public_records_requests "

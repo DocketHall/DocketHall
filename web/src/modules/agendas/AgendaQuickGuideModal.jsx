@@ -48,7 +48,7 @@ export default function AgendaQuickGuideModal({ open, onClose, onNavigate }) {
               )}.
             </li>
             <li><strong>Build Faster with Templates:</strong> Build one standard meeting structure and click <strong>Save as Template</strong> (or <strong>Clone</strong> a past meeting) so future agendas take seconds.</li>
-            <li><strong>Add Items &amp; Attachments:</strong> Add agenda items, attach PDFs/Office docs/images, or pull scheduled annual items from <strong>Todos &amp; Backlog</strong>.</li>
+            <li><strong>Add Items &amp; Attachments:</strong> Add agenda items, attach PDFs/Office docs/images, or pull scheduled annual items from <strong>Submission Backlog</strong>.</li>
             <li><strong>Finalize &amp; Publish:</strong> Change the agenda category to <strong>Finalized Agendas</strong> to publish the Summary PDF, Full Packet PDF, and trigger Public Email Alerts. Editing items afterward automatically marks the agenda <strong>Amended</strong>.</li>
             <li><strong>Record Minutes &amp; Media:</strong> Enter attendance, motions, and votes in the <strong>Minutes</strong> tab (drafts carry a red <code>DRAFT</code> watermark until marked <strong>Approved</strong>) and attach a Video/Audio recording link.</li>
           </ul>
@@ -57,7 +57,7 @@ export default function AgendaQuickGuideModal({ open, onClose, onNavigate }) {
         <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6, padding: '.75rem' }}>
           <strong style={{ color: '#1e3a8a' }}>2. Councilmember Workflow</strong>
           <ul style={{ margin: '.4rem 0 0', paddingLeft: '1.2rem', display: 'grid', gap: '.25rem' }}>
-            <li><strong>Review Packets:</strong> View finalized <strong>Summary</strong>, <strong>Full Packet</strong>, <strong>Minutes</strong>, and meeting recordings under <strong>Propose Agenda Item</strong>.</li>
+            <li><strong>Review Packets:</strong> View finalized <strong>Summary</strong>, <strong>Full Packet</strong>, <strong>Minutes</strong>, and meeting recordings under <strong>Finalized Agendas</strong>.</li>
             <li><strong>Propose New Items:</strong> Submit a proposed agenda item (with optional supporting files) for an upcoming meeting; staff can accept it directly onto the target agenda.</li>
           </ul>
         </div>
@@ -71,6 +71,9 @@ export default function AgendaQuickGuideModal({ open, onClose, onNavigate }) {
       </div>
 
       <div className="modal-footer">
+        <a className="btn" href="/app/help/staff-agendas" target="_blank" rel="noreferrer">
+          Read the full guide<span className="sr-only"> (opens in new tab)</span>
+        </a>
         <button type="button" className="btn primary" onClick={onClose}>Got it</button>
       </div>
       </div>

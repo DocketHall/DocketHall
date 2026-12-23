@@ -1,0 +1,52 @@
+---
+slug: create-forms-and-polls
+title: Create forms and opinion polls
+category: Website
+audience: staff
+type: howto
+sort_order: 740
+routes: [forms-manage]
+---
+
+Build an online form or a poll, then read and export the responses.
+
+## Who can do this
+
+Staff with the **Manage Custom Forms, Polls & Submissions** permission. The website and communications module must be turned on under [**Manage Modules**](/app/modules).
+
+## Before you start
+
+- List the questions you need. Ask only for what you will use.
+- Responses can hold personal details. Follow your city's records rules.
+
+## Steps
+
+1. Open [**Forms & Opinion Polls**](/app/forms-manage) and select **+ Create Form / Poll**.
+2. Enter **Title**, choose **Type** (**Custom Form / Application** or **Community Opinion Poll**) and write **Description / Instructions**. Set **Closes After Date** if it should end.
+3. For each question, choose a type, enter **Question / Field Label**, check **Required** if needed and select **+ Add Question**. Choice questions also need options.
+4. To email each response to someone, fill in **Forward Submissions To**.
+5. For a form, **Allow anonymous submissions** makes name and email optional. For a poll, the box lets people vote without signing in, and more than once. **Show live poll results to residents** shows the totals.
+6. Leave **Published on Public Portal** checked and select **Create Form**.
+
+To read answers, select **Responses** on the form's row. Set each status to **New**, **Reviewed** or **Archived** and add staff notes. **Export CSV** downloads all of them, and **PDF** opens one.
+
+## What happens next
+
+- The form appears on the [public forms page](/forms).
+- A person who gives an email address gets a confirmation, if email is set up.
+- Staff chosen under the **Email Notifications** tab are told about submissions, not necessarily once for each one.
+- A response status or note saves as soon as you change it.
+
+## How to undo it
+
+Edit the form and clear **Published on Public Portal** to stop taking responses. **Delete** removes the form and all its submissions. Export first.
+
+## If something goes wrong
+
+- "Please enter a Question / Field Label for your options before saving.": name the question.
+- A forwarding address is refused: separate addresses with commas.
+- The form is not on the site: check that it is **Public** and that the closing date has not passed.
+
+## Related
+
+- [Edit city pages and quick links](manage-city-pages-and-quick-links.md)

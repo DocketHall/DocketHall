@@ -263,8 +263,9 @@ class ContractorsTests(unittest.TestCase):
                 return self._row
 
         class _FakeConn:
-            def execute(self, *_args, **_kwargs):
-                return _FakeCursor(sample_row)
+            def execute(self, query, *_args, **_kwargs):
+                # No saved time zone; every other query finds the contractor.
+                return _FakeCursor(None if "agenda_preferences" in str(query) else sample_row)
 
         res = _check_contractor_compliance(_FakeConn(), contractor_id=7, include_private=False)
         self.assertTrue(res["matched"])

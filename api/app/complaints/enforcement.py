@@ -129,13 +129,14 @@ def issue_notice_of_violation(
                 conn=conn,
             )
             res = _load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"), row=row)
-    send_notification_email(
-        "complaints_escalated",
-        f"[DocketHall] Notice of Violation Issued: {res['complaint_number']}",
-        f"A Notice of Violation was issued for complaint {res['complaint_number']} by {official}. Compliance deadline: {deadline_str}.",
-        link_path=f"/app#complaints-manage/{complaint_id}",
-        request=request,
-    )
+            send_notification_email(
+                "complaints_escalated",
+                f"[DocketHall] Notice of Violation Issued: {res['complaint_number']}",
+                f"A Notice of Violation was issued for complaint {res['complaint_number']} by {official}. Compliance deadline: {deadline_str}.",
+                link_path=f"/app#complaints-manage/{complaint_id}",
+                request=request,
+                conn=conn,
+            )
     return res
 
 
@@ -520,25 +521,27 @@ def post_complaint_message(
                     include_internal=False,
                     include_complainant_private=can_priv,
                 )
+            if is_mgr and not internal and recipient_email and "@" in recipient_email and user["id"] != row[5]:
+                from ..integrations import send_direct_email
 
-    if is_mgr and not internal and recipient_email and "@" in recipient_email and user["id"] != row[5]:
-        from ..integrations import send_direct_email
+                send_direct_email(
+                    [recipient_email],
+                    f"[DocketHall] Update on Complaint {row[1]}",
+                    f"City staff posted an update regarding complaint {row[1]}:\n\n{text}",
+                    link_path="/app#my-complaints" if row[5] else "/#complaints",
+                    request=request,
+                    conn=conn,
+                )
+            elif not is_mgr:
+                send_notification_email(
+                    "complaints_submitted",
+                    f"[DocketHall] Resident Reply on Complaint {row[1]}",
+                    f"The complainant posted a reply on complaint {row[1]}:\n\n{text}",
+                    link_path=f"/app#complaints-manage/{complaint_id}",
+                    request=request,
+                    conn=conn,
+                )
 
-        send_direct_email(
-            [recipient_email],
-            f"[DocketHall] Update on Complaint {row[1]}",
-            f"City staff posted an update regarding complaint {row[1]}:\n\n{text}",
-            link_path="/app#my-complaints" if row[5] else "/#complaints",
-            request=request,
-        )
-    elif not is_mgr:
-        send_notification_email(
-            "complaints_submitted",
-            f"[DocketHall] Resident Reply on Complaint {row[1]}",
-            f"The complainant posted a reply on complaint {row[1]}:\n\n{text}",
-            link_path=f"/app#complaints-manage/{complaint_id}",
-            request=request,
-        )
 
     return case
 

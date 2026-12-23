@@ -26,7 +26,8 @@ import StatusBadge from '../core/StatusBadge.jsx';
 import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
 import ProgramsPublicSection from './ProgramsPublicSection.jsx';
 import SpotsPublicSection from './SpotsPublicSection.jsx';
-import { hasFee, publicJson, startCheckout } from './publicJson.js';
+import { hasPayableFee } from '../core/money.js';
+import { publicJson, startCheckout } from './publicJson.js';
 import { useCheckoutReturn } from './useCheckoutReturn.js';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -158,7 +159,7 @@ export default function CalendarPublicTab({ me = null, features = {}, mode = 'al
         text: res.needs_email_confirmation
           ? `Request ${res.reservation_number} is not finished yet. We sent an email to ${reqEmail.trim()}. Open the link in it within 24 hours to send your request to staff. The date is not held for you until then.`
           : `Request ${res.reservation_number} submitted for ${res.facility_name} on ${formatDateOnly(res.event_date)}. Staff will confirm shortly.${
-          paymentsEnabled && hasFee(res.fee_amount) ? ' Once it is approved, look it up below by its number to pay online.' : ''
+          paymentsEnabled && hasPayableFee(res.fee_amount) ? ' Once it is approved, look it up below by its number to pay online.' : ''
         }`,
         isError: false,
       });
@@ -522,7 +523,7 @@ export default function CalendarPublicTab({ me = null, features = {}, mode = 'al
                 <span className="badge">{resLookupRes.payment_status} ({resLookupRes.fee_amount || '$0'})</span>
                 {resLookupRes.staff_notes && <div className="muted" style={{ marginTop: '.25rem' }}>Staff note: {resLookupRes.staff_notes}</div>}
                 {paymentsEnabled && resLookupRes.id && resLookupRes.status === 'approved'
-                  && resLookupRes.payment_status === 'unpaid' && hasFee(resLookupRes.fee_amount) && (
+                  && resLookupRes.payment_status === 'unpaid' && hasPayableFee(resLookupRes.fee_amount) && (
                   <div style={{ marginTop: '.5rem' }}>
                     <BusyButton
                       className="btn sm primary"

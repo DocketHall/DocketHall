@@ -26,17 +26,6 @@ POST_COMMENT_OVERRIDES = ("inherit", "disabled", "moderated", "open")
 RSS_POLICIES = ("always_ask", "include", "exclude")
 COMMENT_STATUSES = ("pending", "approved", "rejected")
 
-_NON_ALNUM_RE = re.compile(r"[^a-z0-9]+")
-
-
-def slugify(raw: str, fallback: str = "post", max_len: int = 72) -> str:
-    """Return a URL-safe lowercase slug trimmed to max_len characters."""
-    cleaned = _NON_ALNUM_RE.sub("-", (raw or "").strip().lower()).strip("-")
-    if max_len > 0:
-        cleaned = cleaned[:max_len].strip("-")
-    return cleaned or fallback
-
-
 def normalize_tags(raw: list[str] | str | None) -> list[str]:
     """Normalize tags from comma-separated text or list into deduplicated labels."""
     if raw is None:

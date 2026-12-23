@@ -29,9 +29,9 @@ from ..blog_utils import (
     compute_post_status,
     effective_comment_policy,
     post_included_in_rss,
-    slugify,
 )
 from ..public_names import public_author_name
+from ..slugs import slugify
 
 _MAX_IMAGE_BYTES = 10 * 1024 * 1024
 _SAFE_FILE_RE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -134,7 +134,7 @@ def _unique_slug(conn, table: str, raw: str, fallback: str, exclude_id: int | No
         if not hit:
             return candidate
         suffix = f"-{n}"
-        candidate = f"{base[: max(1, 64 - len(suffix))]}{suffix}"
+        candidate = f"{base[: max(1, 64 - len(suffix))].rstrip('-')}{suffix}"
         n += 1
 
 

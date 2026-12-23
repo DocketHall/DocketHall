@@ -84,6 +84,7 @@ PUBLIC_ROUTES: set[tuple[str, str]] = {
     ("GET", "/api/branding/logo"),
     ("GET", "/api/modules/public"),
     ("GET", "/api/docs/public"),
+    ("POST", "/api/docs/feedback"),
     # Public portal search, transparency & OpenGraph share cards
     ("GET", "/api/public/search"),
     ("GET", "/api/public/share-card"),

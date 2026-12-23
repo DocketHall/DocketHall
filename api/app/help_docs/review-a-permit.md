@@ -1,0 +1,58 @@
+---
+slug: review-a-permit
+title: Review and issue a permit
+category: Permits & Licensing
+audience: staff
+type: howto
+sort_order: 420
+routes: [permits-review]
+---
+
+Take an application from submitted to issued, and later close it. You can also ask for changes or deny it.
+
+## Who can do this
+
+Staff with the **Review Permits & Manage Permit Catalog** permission.
+
+## Before you start
+
+The application has been submitted. To enter one for someone at the counter, select **+ Add Permit** in the queue.
+
+## Steps
+
+1. Open [**Permit Review Queue**](/app/permits-review) and select **Manage** on the permit.
+2. Check **Overview & Review**, **Documents** and **Planning & Zoning**. To fix a typing mistake, select **Edit Details**, then **Save Details**.
+3. To assign it, select **Request Review**, pick one or more staff members, add a message if you like and select **Send & Notify**. You can also add steps under **Workflow & Messages** with **Add Step**.
+4. When a review step is done, select **Approve This Step** in the **Next step** box, or set the step's status in the workflow table.
+5. If something is wrong, select **Ask Applicant for Changes** (or **Revisions Required** on a step), say what must change and select **Send Request**. The permit becomes **Needs Info**.
+6. When the review is finished, select **Approve Application** or **Approve and Request Payment**.
+7. When money is due, record it first. See [Record permit payments, fees and escrow](permit-payments-and-fees.md).
+8. Select **Issue Permit**.
+9. To deny instead, set **Status** to **Denied** on **Overview & Review**, explain why in **Review Notes (visible to applicant)** and select **Save Review**.
+10. To close a finished permit, select **Mark Permit Closed**, shown when every inspection has passed. Otherwise set **Status** to **Closed** and select **Save Review**.
+
+## What happens next
+
+- The applicant is emailed when the status changes. A request for changes or a denial includes your notes. An approval includes how to pay, when a fee is due.
+- A colleague you send it to is emailed a link. A **Submitted** permit moves to **Under Review**.
+- Approving a step starts the next one and emails its assignee.
+- Issuing sets the expiration date, if the category has an automatic one, and asks for an as-built drawing if the category requires it.
+- Under **More permit actions** you can open the receipt and, once issued or closed, the **Certificate of Occupancy PDF**. **Permit PDF** is beside it.
+- For an as-built drawing, the approver selects **Approve As-Built** or **Request Revisions**.
+
+## How to undo it
+
+Set **Status** back and select **Save Review**. Email already sent cannot be recalled. **Delete Permit** removes the permit with its documents, fees and history for good; to keep the record, use **Denied** or **Closed**.
+
+## If something goes wrong
+
+- **Issuance Readiness Check** lists what is in the way: a prerequisite permit, contractor compliance, an unpaid fee, escrow or unfinished steps. Fix it, or check **Override readiness & compliance checks and issue anyway** if you have authority to.
+- "Balance due of $… remains unpaid": record the payment, or check **Override unpaid balance and close permit anyway**.
+- "Waiting on approved As-Built drawing.": it must be approved before closing.
+- A colleague cannot open the permit: the **Missing Permit Permission** warning means an administrator must give them access.
+
+## Related
+
+- [Record permit payments, fees and escrow](permit-payments-and-fees.md)
+- [Inspect in the field, including offline](inspect-in-the-field.md)
+- [Apply for a permit](apply-for-a-permit.md)

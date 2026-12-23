@@ -38,7 +38,7 @@ def notices(monkeypatch):
 
     sent = []
     monkeypatch.setattr(routes, "notify_topic_subscribers", lambda topic, *a, **k: sent.append(topic))
-    monkeypatch.setattr(webhooks, "dispatch_webhook_event", lambda event, data: sent.append(event))
+    monkeypatch.setattr(webhooks, "dispatch_webhook_event", lambda event, data, **_: sent.append(event))
     return sent
 
 OUTCOME = {

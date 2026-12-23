@@ -18,15 +18,17 @@
 from __future__ import annotations
 
 import unittest
-from datetime import date, timedelta
+from datetime import timedelta
 from unittest.mock import MagicMock
+
+from app.civic_time import city_today
 
 
 def test_asset_inventory_pm_generation_and_completion_sync(admin_client, applicant_client, anon_client):
     assert anon_client.get("/api/complaints/assets").status_code == 401
     assert applicant_client.get("/api/complaints/assets").status_code == 403
 
-    old_date = (date.today() - timedelta(days=60)).isoformat()
+    old_date = (city_today() - timedelta(days=60)).isoformat()
     created = admin_client.post(
         "/api/complaints/assets",
         json={
@@ -65,7 +67,7 @@ def test_asset_inventory_pm_generation_and_completion_sync(admin_client, applica
 
     after = admin_client.get("/api/complaints/assets").json()["items"]
     updated_asset = next(a for a in after if a["id"] == asset["id"])
-    assert updated_asset["last_maintained_at"] == date.today().isoformat()
+    assert updated_asset["last_maintained_at"] == city_today().isoformat()
     assert updated_asset["is_pm_due"] is False
 
 

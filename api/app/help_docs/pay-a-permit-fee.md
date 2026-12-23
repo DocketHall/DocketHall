@@ -1,0 +1,46 @@
+---
+slug: pay-a-permit-fee
+title: Pay a permit fee
+category: For residents
+audience: all
+type: howto
+sort_order: 110
+routes: [my-permits]
+---
+
+Pay what you owe on a permit. The city may wait for payment before it issues the permit.
+
+## Who can do this
+
+The person who applied, signed in.
+
+## Before you start
+
+A fee must have been set on your permit.
+
+## Steps
+
+1. Open [**My Permits**](/app/my-permits) and select **Open** on the permit.
+2. Look at **Balance Due** near the top.
+3. Select it. If your city takes cards online, it says **Pay Now** and takes you to a payment page. If the city uses another payment site, it says **Pay Online** and opens in a new tab.
+4. Finish the payment.
+
+You can also select **Pay Online** beside the permit on [**My Account**](/app/my-account).
+
+## What happens next
+
+After an online card payment you return to the site and see a confirmation. A payment made on another site, or in person, shows after city staff record it.
+
+## How to undo it
+
+You cannot reverse a payment here. Contact City Hall about refunds.
+
+## If something goes wrong
+
+- There is only **View Fees**, or "Pay at City Hall": your city does not take this payment online.
+- "We could not confirm your payment yet. If you were charged, please do not pay again; contact the city.": follow that advice.
+
+## Related
+
+- [Find a receipt](find-a-receipt.md)
+- [Check on your permit](track-a-permit.md)

@@ -1,0 +1,46 @@
+---
+slug: manage-work-orders
+title: Manage work orders
+category: 311 & Code Enforcement
+audience: staff
+type: howto
+sort_order: 530
+routes: [complaints-manage/work_orders]
+---
+
+Assign and finish repair and upkeep jobs, from resident 311 requests, code cases and city assets.
+
+## Who can do this
+
+Staff with the **Investigate Complaints, Work Orders, Assets & Issue Notices** permission. **311 Public Works Orders** must be turned on.
+
+## Before you start
+
+The work orders list has no button for a new order. Orders come from a resident's 311 request, **Create Work Order** on a complaint, or [**Assets & Preventive Maintenance**](/app/complaints-manage/assets).
+
+## Steps
+
+1. Open [**Work Orders**](/app/complaints-manage/work_orders).
+2. Select **Edit** on the order. Set **Assigned Crew**, **Priority**, **Estimated Cost (optional)** and **Completion / Staff Notes**, then select **Save Details**. Write notes the resident may read.
+3. Change the order's status menu as work moves: **Open**, **Assigned**, **In Progress**, **Completed** or **Cancelled**. It saves at once.
+4. To make an order from a case, open [**Complaint Queue & Investigations**](/app/complaints-manage), select the complaint and select **Create Work Order**.
+
+## What happens next
+
+- A resident who left an email is told when the order becomes **In Progress** or **Completed**. The email includes the completion notes, and anyone with the order number can look them up.
+- Completing an order made from an asset records today as its last maintenance and moves the next date ahead.
+- An order made from a complaint starts with the crew set to Public Works and copies the reported conduct into its description. Check it before the crew sees it.
+
+## How to undo it
+
+Change the status back. Email already sent stays sent, and an asset's maintenance date is not reverted: fix it on the asset. **Delete** removes the order for good.
+
+## If something goes wrong
+
+- The resident got no email: the request has no email address.
+- An order does not update its asset: typing an **Asset ID** by hand may not link it. Make the order from the asset instead.
+
+## Related
+
+- [Track assets and preventive maintenance](assets-and-preventive-maintenance.md)
+- [Investigate a complaint](investigate-a-complaint.md)

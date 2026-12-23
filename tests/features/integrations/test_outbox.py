@@ -1,0 +1,231 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Email and webhook messages are saved with the change that caused them and sent afterwards."""
+
+from concurrent.futures import ThreadPoolExecutor
+import threading
+import time
+
+import pytest
+
+from tests.support.integrations import audits, staff
+from tests.support.outbox import deliver, mail_settings, make_due
+from tests.support.payments import ok, sql
+
+URL = "/api/integrations/outbox"
+
+
+@pytest.fixture()
+def mail(api_client, monkeypatch):
+    """Working mail settings and a mail server that can be made to fail. Returns what arrived."""
+    from app import integrations
+
+    class Server(list):
+        down = False
+
+    server = Server()
+
+    def receive(host, port, sender, password, to, subject, body, **kwargs):
+        if server.down:
+            raise OSError("cannot connect to app-password")
+        server.append((to, subject, body))
+
+    mail_settings()
+    monkeypatch.setattr(integrations, "_send_smtp_mail", receive)
+    return server
+
+
+def queue(subject="Hello", body="Open https://city.example.com/?reset=secret-token", **kwargs) -> int:
+    from app.integrations import send_direct_email
+
+    return send_direct_email(["pat@example.com"], subject, body, **kwargs)
+
+
+def rows() -> int:
+    return sql("SELECT count(*) FROM core_outbox")[0]
+
+
+def test_a_waiting_message_survives_a_restart(mail):
+    from app.main import _bootstrap_tenant_schema
+
+    queue()
+    _bootstrap_tenant_schema("default", "public")  # what a starting process does to the saved city
+    assert rows() == 1 and mail == []
+    assert deliver() == 1
+    assert [subject for _, subject, _ in mail] == ["Hello"]
+    assert rows() == 0
+
+
+def test_the_body_is_not_readable_in_the_database(mail):
+    queue()
+    assert "secret-token" not in sql("SELECT payload || subject || recipient || last_error FROM core_outbox")[0]
+
+
+def test_a_message_is_retried_later_after_a_failure(mail):
+    mail.down = True
+    queue()
+    assert deliver() == 1
+    assert deliver() == 0  # not again straight away
+    error, waits = sql("SELECT last_error, next_attempt_at > now() FROM core_outbox")
+    assert waits and error == "Could not send the email (OSError)"
+    mail.down = False
+    make_due()
+    assert deliver() == 1
+    assert len(mail) == 1 and rows() == 0
+
+
+def test_a_message_that_keeps_failing_is_shown_to_staff_and_can_be_sent_again(admin_client, mail):
+    from app import outbox
+
+    mail.down = True
+    queue()
+    for _ in range(outbox.MAX_ATTEMPTS):
+        make_due()
+        assert deliver() == 1
+    make_due()
+    assert deliver() == 0
+    listed = ok(admin_client.get(URL))
+    assert (listed["waiting"], listed["failed"]) == (0, 1)
+    message, = listed["messages"]
+    assert (message["status"], message["attempts"], message["can_retry"]) == ("failed", outbox.MAX_ATTEMPTS, True)
+    assert message["recipient"] == "pat@example.com" and "secret-token" not in str(listed)
+
+    mail.down = False
+    ok(admin_client.post(f"{URL}/{message['id']}/retry"))
+    assert deliver() == 1
+    assert len(mail) == 1 and ok(admin_client.get(URL))["messages"] == []
+    assert audits("integrations.message") == [("admin", "integrations.message_retry", "core_outbox", str(message["id"]))]
+    assert admin_client.post(f"{URL}/{message['id']}/retry").status_code == 404
+
+
+def test_only_administrators_see_failed_messages(mail):
+    clerk = staff(role="non_admin_staff")
+    assert clerk.get(URL).status_code == 403
+    assert clerk.post(f"{URL}/1/retry").status_code == 403
+
+
+def test_the_body_of_an_expired_message_is_cleared(admin_client, mail):
+    queue()
+    sql("UPDATE core_outbox SET expires_at = now()")
+    assert deliver() == 0 and mail == []
+    assert sql("SELECT payload, status FROM core_outbox") == ("", "failed")
+    message, = ok(admin_client.get(URL))["messages"]
+    assert message["can_retry"] is False
+
+
+def test_two_dispatchers_send_each_message_once(mail, monkeypatch):
+    from app import integrations
+
+    queue("one")
+    queue("two")
+    first_is_sending, release = threading.Event(), threading.Event()
+    sent = []
+
+    def slow(*args, **_):
+        sent.append(args[5])
+        if len(sent) == 1:
+            first_is_sending.set()
+            assert release.wait(10)
+
+    monkeypatch.setattr(integrations, "_send_smtp_mail", slow)
+    with ThreadPoolExecutor(max_workers=2) as dispatchers:
+        first = dispatchers.submit(deliver)
+        try:
+            assert first_is_sending.wait(10)
+            second = dispatchers.submit(deliver).result(10)  # runs while the first still holds its message
+        finally:
+            release.set()
+        assert first.result(10) + second == 2
+    assert sorted(sent) == ["one", "two"]
+
+
+def test_a_message_is_dropped_with_its_transaction(mail):
+    from app.db import pool
+
+    with pytest.raises(RuntimeError), pool.connection() as conn, conn.transaction():
+        assert queue(conn=conn) == 1
+        raise RuntimeError("the change failed")
+    assert rows() == 0
+
+
+def test_a_change_is_not_kept_when_its_message_cannot_be_saved(admin_client, mail, monkeypatch):
+    from app import outbox
+
+    def broken(*_, **__):
+        raise RuntimeError("cannot save the message")
+
+    ok(admin_client.put("/api/integrations/notifications/notices",
+                        json={"rules": {"notices_published": {"extra_emails": "clerk@example.com"}}}))
+    monkeypatch.setattr(outbox, "enqueue", broken)
+    with pytest.raises(RuntimeError):
+        admin_client.post("/api/notices", json={"title": "Road closed", "category": "news", "is_published": True})
+    assert sql("SELECT count(*) FROM city_notices WHERE title = 'Road closed'")[0] == 0
+
+
+def test_no_message_is_lost_when_many_are_waiting(mail):
+    for n in range(100):
+        assert queue(f"message {n}") == 1
+    assert rows() == 100
+    assert deliver() == 100
+    assert len(mail) == 100
+
+
+def test_a_demo_site_saves_and_sends_nothing(mail, monkeypatch):
+    queue()
+    monkeypatch.setenv("DEMO_MODE", "true")
+    queue()
+    assert deliver() == 0
+    assert rows() == 0 and mail == []
+
+
+def test_nothing_is_sent_for_a_module_that_was_switched_off(mail):
+    from app import webhooks
+
+    sql("INSERT INTO outbound_webhooks (name, target_url, events) VALUES ('Hook', 'https://hooks.example.com/a', '[\"*\"]'::jsonb)")
+    webhooks.dispatch_webhook_event("agenda.finalized", {"agenda_id": 1})
+    assert rows() == 1
+    sql("UPDATE core_modules SET enabled = FALSE WHERE module_id = 'agendas'")
+    deliver()
+    assert rows() == 0 and sql("SELECT count(*) FROM outbound_webhook_deliveries")[0] == 0
+
+
+def test_a_webhook_is_retried_until_it_is_accepted(api_client, monkeypatch):
+    from app import webhooks
+
+    answers = [False, True]
+    monkeypatch.setattr(webhooks, "_send_single_delivery",
+                        lambda *_: {"success": answers.pop(0), "error_message": "HTTP 500", "status_code": 500})
+    sql("INSERT INTO outbound_webhooks (name, target_url, events) VALUES ('Hook', 'https://hooks.example.com/a', '[\"*\"]'::jsonb)")
+    webhooks.dispatch_webhook_event("permit.created", {"id": 1})
+    deliver()
+    assert sql("SELECT last_error, attempts FROM core_outbox") == ("HTTP 500", 1)
+    make_due()
+    deliver()
+    assert rows() == 0 and answers == []
+
+
+def test_the_background_dispatcher_sends_what_is_saved(mail):
+    from app import outbox
+
+    queue()
+    outbox.start_dispatcher()
+    try:
+        deadline = time.monotonic() + 20
+        while not mail and time.monotonic() < deadline:
+            time.sleep(0.05)
+    finally:
+        outbox.stop_dispatcher()
+    assert len(mail) == 1

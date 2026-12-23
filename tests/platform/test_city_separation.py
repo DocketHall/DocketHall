@@ -16,8 +16,6 @@
 
 """Cities that share a server: how they are added, and that work for one never lands in another."""
 
-import threading
-
 import psycopg
 import pytest
 
@@ -96,22 +94,18 @@ def test_a_connection_is_handed_back_without_the_citys_schema(city):
     assert sql("SELECT count(*) FROM blog_categories WHERE slug = 'lost'")[0] == 0
 
 
-@pytest.mark.parametrize("queue", ["integrations._submit_background_email", "subscriptions._submit_subscription_job"])
-def test_mail_sent_in_the_background_belongs_to_the_city_that_asked(city, queue):
-    from app import integrations, subscriptions, tenancy
+def test_mail_sent_in_the_background_belongs_to_the_city_that_asked(city, monkeypatch):
+    from app import integrations, outbox, tenancy
 
-    seen, done = [], threading.Event()
-
-    def job():
-        seen.append((tenancy.get_current_tenant_slug(), tenancy.get_current_tenant_schema()))
-        done.set()
-
-    if queue.startswith("integrations"):
-        integrations._submit_background_email(job, "test")
-    else:
-        subscriptions._submit_subscription_job(job)
-    assert done.wait(10)
-    assert seen == [city]
+    seen = []
+    monkeypatch.setattr(integrations, "_send_smtp_mail",
+                        lambda *args, **_: seen.append((tenancy.get_current_tenant_slug(), args[5])))
+    monkeypatch.setattr("app.subscriptions._get_smtp_config", lambda conn: ("h", 587, "a@b.c", "p", ""))
+    integrations.send_direct_email(["pat@example.com"], "From the new city", "Body")
+    with tenancy.tenant_context("default", "public"):
+        assert outbox.dispatch_due() == 0
+    assert outbox.dispatch_due() == 1
+    assert seen == [(city[0], "From the new city")]
 
 
 @pytest.mark.parametrize(("sent", "used"), [("https", "https"), ("http", "http"), ("javascript", "http"), ("https, http", "https")])

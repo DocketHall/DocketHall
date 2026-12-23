@@ -1,0 +1,56 @@
+---
+slug: import-the-city-code
+title: Import the city code and fix problems
+category: Records, Code & Calendar
+audience: staff
+type: howto
+sort_order: 372
+routes: [codification-admin]
+---
+
+Load many sections at once from PDF files, a folder, a .zip file or your old website.
+
+## Who can do this
+
+Staff with permission to manage the city code.
+
+## Before you start
+
+- Have the PDFs, or the web address that links to them.
+- Try one chapter first, so you can see how your files are read.
+
+## Steps
+
+1. Open [**City Code Editor**](/app/codification-admin) and select **Bulk Import & Codify Studio**.
+2. Choose a **Target Chapter**, or leave it on automatic detection.
+3. Leave **Publish immediately** unchecked so you can review first. Check **OCR fallback** for scanned pages.
+4. For files, stay on **Upload PDFs / Folder / .zip**. Use **Select PDF / .zip Files** or **Select Folder**, then **Analyze & Preview Tree**.
+5. For a website, select **Crawl Website / Bulk URLs**, enter the address and select **Scan Webpage for PDFs**. Choose the links, then select **Analyze Selected**.
+6. In the preview, correct section numbers and titles. Use **Flatten into 1 Doc** or **Remove** where the split is wrong.
+7. Select **Commit Preview Into City Code**.
+8. Read the result and any problem list under it.
+9. Open each imported section and compare it with its PDF.
+
+**Bulk Import & Codify Now** and **Import & Codify Selected** skip the preview. Use them only when you have tested your files.
+
+## What happens next
+
+- New sections are saved as drafts, unless you chose to publish immediately.
+- Check **Overwrite existing** only when you mean to replace sections you already have. Sections that are already public are left unchanged when you import drafts, and the result lists them.
+
+## How to undo it
+
+There is no undo for an import. Select the imported sections on **Code Tree & Editor** and use **Delete**. Sections that were overwritten keep their earlier text in the revision history.
+
+## If something goes wrong
+
+- A list headed "could not be processed": fix or re-save those files and import only them.
+- A list headed "Please check": open the named sections and compare them with the PDF.
+- Garbled or empty text: import again with **OCR fallback**, or use **Import Text from PDF (OCR fallback)** inside the section.
+- Too many files or too large: import in smaller groups.
+- PDFs fail the accessibility policy: the text is imported without them. Fix the files and attach them to their sections.
+
+## Related
+
+- [Add to the city code](add-to-the-city-code.md)
+- [Amend and publish the city code](amend-and-publish-the-city-code.md)

@@ -906,7 +906,7 @@ def create_section(body: SectionIn, request: Request, user: dict = Depends(requi
     clean_pdf_url = _validate_optional_source_pdf_url(body.source_pdf_url)
     ntype = _norm_node_type(body.node_type)
     from psycopg.errors import ForeignKeyViolation, UniqueViolation
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         _validate_parent_ref(conn, body.chapter_id, None, body.parent_id)
         try:
             row = conn.execute(
@@ -929,15 +929,16 @@ def create_section(body: SectionIn, request: Request, user: dict = Depends(requi
             (row[0], body.ordinance_ref.strip(), body.effective_date.strip(), body.body.strip(), user["username"]),
         )
         now_visible = _section_publicly_visible(conn, row[0])
+        if now_visible:
+            notify_topic_subscribers(
+                "codification",
+                f"[DocketHall] City Code Added: § {sec_num} — {title}",
+                f"Municipal Code Section {sec_num} ({title}) has been published.",
+                link_path="/#codification",
+                request=request,
+                conn=conn,
+            )
     record_audit(user["username"], "codification.section_created", "code_sections", row[0], f"Created section {sec_num}: {title}")
-    if now_visible:
-        notify_topic_subscribers(
-            "codification",
-            f"[DocketHall] City Code Added: § {sec_num} — {title}",
-            f"Municipal Code Section {sec_num} ({title}) has been published.",
-            link_path="/#codification",
-            request=request,
-        )
     return {"id": row[0], "section_number": sec_num, "title": title, "parent_id": body.parent_id, "node_type": ntype,
             "is_published": body.is_published, "updated_at": row[1].isoformat(),
             "warnings": _image_alt_warnings(body.body)}
@@ -1053,7 +1054,7 @@ def apply_section_update(conn, section_id: int, changes: dict, user: dict) -> di
     return out
 
 
-def announce_section_update(section: dict, request: Request | None = None) -> None:
+def announce_section_update(section: dict, request: Request | None = None, *, conn=None) -> None:
     """Tell City Code subscribers about an edit residents can see. Call after the edit has committed."""
     if not section.get("announce"):
         return
@@ -1066,6 +1067,7 @@ def announce_section_update(section: dict, request: Request | None = None) -> No
         f"{'has been published' if added else 'was updated'}.",
         link_path="/#codification",
         request=request,
+        conn=conn,
     )
 
 
@@ -1077,6 +1079,7 @@ def update_section(section_id: int, body: SectionPatch, request: Request, user: 
     try:
         with pool.connection() as conn, conn.transaction():
             section = apply_section_update(conn, section_id, changes, user)
+            announce_section_update(section, request, conn=conn)
     except UniqueViolation:
         raise HTTPException(status_code=409, detail="Section number already exists in this chapter")
     if section["changed_fields"]:
@@ -1084,7 +1087,6 @@ def update_section(section_id: int, body: SectionPatch, request: Request, user: 
             user["username"], "codification.section_updated", "code_sections", section_id,
             f"Updated section {section['section_number']}: {section['title']}",
         )
-    announce_section_update(section, request)
     result = {k: v for k, v in section.items() if k != "announce"}
     result["warnings"] = _image_alt_warnings(result.get("body"))
     return result
