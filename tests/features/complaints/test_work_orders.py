@@ -20,6 +20,8 @@ import re
 
 import pytest
 
+from app.civic_time import city_today
+
 from tests.support.complaints import audits, during
 from tests.support.payments import ok, sql
 
@@ -41,7 +43,7 @@ def test_a_status_counts_however_it_is_typed(admin_client, monkeypatch):
     assert (done["status"], done["priority"]) == ("completed", "high")
     assert done["completed_at"]
     assert told == ["work_order.completed", ["pat@example.com"]]
-    assert sql("SELECT last_maintained_at = CURRENT_DATE FROM municipal_assets WHERE id = %s", asset) == (True,)
+    assert sql("SELECT last_maintained_at FROM municipal_assets WHERE id = %s", asset) == (city_today(),)
 
 
 @pytest.mark.parametrize("change", [{"status": "vanished"}, {"priority": "someday"}, {"asset_record_id": 999999}])
