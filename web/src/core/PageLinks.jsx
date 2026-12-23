@@ -16,7 +16,7 @@ export default function PageLinks({ path, name }) {
       await navigator.clipboard.writeText(url);
       showToast('Link copied', 'ok');
     } catch {
-      showToast(`Copy this link: ${url}`, true);
+      showToast(`Copy this link: ${url}`, 'error');
     }
   }
 
