@@ -44,10 +44,11 @@ from .module_parts import (
     PublicPage,
     ReadableCopy,
     RetentionRule,
+    SavedCopies,
     StoredFiles,
 )
 from .notification_items import Bell
-from .payable import BilledAccounts, PayableKind
+from .payable import BilledAccounts, FeeLines, PayableKind
 from .rows import Conn
 from .site_settings.queries import hidden_home_cards, hide_card_with
 
@@ -112,6 +113,13 @@ class CivicModule:
     payables: list[PayableKind] = field(default_factory=list)
     # The accounts that one type of bill belongs to, when it keeps their balances.
     billed_accounts: BilledAccounts | None = None
+    # Fees it charges without a bill, for the reconciliation report.
+    fee_lines: FeeLines | None = None
+    # A page elsewhere where people pay, or "". Used while the city has not set one for all payments.
+    payment_page: Callable[[Conn], str] | None = None
+    # Given the ID of a user who has just verified their email address, in the same transaction. If it fails, the
+    # address stays unverified. Called whether or not the module is on.
+    email_verified: Callable[[Conn, int], None] | None = None
     # The permit types that residents can only get by buying something from this module.
     sold_permit_types: Callable[[Conn], set[int]] | None = None
     # The permits it has sold, which are bought again and not renewed.
@@ -162,6 +170,7 @@ class CivicModule:
     # time, so it must claim each piece.
     queue_jobs: dict[str, Callable[[Callable[[], bool]], object]] = field(default_factory=dict)
     stored_files: list[StoredFiles] = field(default_factory=list)
+    saved_copies: list[SavedCopies] = field(default_factory=list)
     # Files whose keys are in text and not in a column: each key, with what the storage screen calls the file.
     embedded_files: Callable[[Conn], list[tuple[str, str]]] | None = None
     # The folders of those files, which a backup copies whole.

@@ -16,6 +16,7 @@
 """City Permitting module definition."""
 from .. import permits
 from ..permits.online_payments import PERMIT_PAYMENTS
+from ..permits.reconciliation import PERMIT_FEE_LINES
 from ..module_parts import StoredFiles
 from ..registry import CivicModule
 from . import permits_parts as parts, permits_tools
@@ -167,6 +168,9 @@ MODULE = CivicModule(
     routers=[permits.router],
     bootstrap=permits.bootstrap,
     payables=[PERMIT_PAYMENTS],
+    fee_lines=PERMIT_FEE_LINES,
+    payment_page=parts.payment_page,
+    email_verified=parts.email_verified,
     permissions=[
         {"key": "permits.manage", "label": "Review Permits & Manage Permit Catalog"},
         {"key": "permits.submit", "label": "Apply for Permits & Track My Permits"},

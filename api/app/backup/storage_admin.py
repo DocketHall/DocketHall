@@ -160,19 +160,23 @@ def _validate_tenant_key(key: str) -> str:
     return clean
 
 
-_AGENDA_PDF_CACHE_RE = re.compile(r"^agendas/(\d+)/pdf_cache/[a-z0-9_]+\.pdf$")
+def _saved_copies(conn: Conn) -> list[tuple[re.Pattern[str], set[int], str]]:
+    """For each kind of file made from a table's rows: the pattern of its keys, the ids of the rows, and its label."""
+    found = []
+    for copies in (c for module in get_all_registered_modules() for c in module.saved_copies):
+        try:
+            with conn.transaction():
+                ids = {int(row[0]) for row in conn.execute(f"SELECT id FROM {copies.table}").fetchall()}
+            found.append((re.compile(copies.key), ids, copies.label))
+        except UndefinedTable:
+            logger.debug("Skipping %s lookup in storage scan", copies.table, exc_info=True)
+    return found
 
 
 def _scan_storage(grace_hours: int) -> tuple[dict, list[dict]]:
     with pool.connection() as conn:
         refs, backup_prefix = _collect_referenced_keys(conn)
-        existing_agenda_ids: set[int] = set()
-        try:
-            with conn.transaction():
-                for row in conn.execute("SELECT id FROM agendas").fetchall():
-                    existing_agenda_ids.add(int(row[0]))
-        except UndefinedTable:
-            logger.debug("Skipping agendas table lookup in storage scan", exc_info=True)
+        saved_copies = _saved_copies(conn)
     cutoff = datetime.now(UTC) - timedelta(hours=max(0, grace_hours))
     items: list[dict] = []
     summary = {
@@ -203,9 +207,10 @@ def _scan_storage(grace_hours: int) -> tuple[dict, list[dict]]:
             and "Offsite backup snapshot" not in ref_labels
         ):
             ref_labels.append("Offsite backup snapshot")
-        cache_m = _AGENDA_PDF_CACHE_RE.match(rel_key)
-        if cache_m and int(cache_m.group(1)) in existing_agenda_ids and "Finalized agenda PDF cache" not in ref_labels:
-            ref_labels.append("Finalized agenda PDF cache")
+        for pattern, ids, label in saved_copies:
+            match = pattern.match(rel_key)
+            if match and int(match.group(1)) in ids and label not in ref_labels:
+                ref_labels.append(label)
 
         if ref_labels:
             status = "referenced"

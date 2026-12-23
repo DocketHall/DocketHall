@@ -20,6 +20,7 @@ from ..civic_time import CITY_TIMEZONE_SQL, CITY_TODAY_SQL, city_today
 from ..module_parts import AccountPage, PerformanceReport
 from ..money import parse_fee_cents
 from ..notification_items import Bell, table_exists
+from ..permits.loading import link_counter_applications
 from ..permits.notifications import (
     as_built_items,
     permit_feedback_items,
@@ -63,6 +64,19 @@ def public_figures(conn: Conn) -> list[dict]:
         {"label": "Permits Issued (YTD)", "value": int(p_iss), "tab": "permits"},
         {"label": "Permit Applications (YTD)", "value": int(p_sub), "tab": "permits"},
     ]
+
+
+def payment_page(conn: Conn) -> str:
+    """Where permit fees are paid online, from the permit settings."""
+    if not table_exists(conn.cursor(), "permit_portal_settings"):
+        return ""
+    row = conn.execute("SELECT payment_url FROM permit_portal_settings WHERE id = 1").fetchone()
+    return str(row[0] or "").strip() if row else ""
+
+
+def email_verified(conn: Conn, user_id: int) -> None:
+    """Give them the permits staff entered for them at the counter."""
+    link_counter_applications(conn, user_id=user_id)
 
 
 def _turnaround(conn: Conn) -> tuple[list[dict], float | None]:
