@@ -67,6 +67,8 @@ The AI assistant (`ai_assistant/`, one `*_tools.py` file for each subject) can c
 
 The startup SQL of each core feature and module is a frozen baseline. A city runs it until it has recorded the baseline in `schema_migrations`, and never again; `tests/rules/test_schema_baseline.py` fails if it changes. Every later change to a table, including a new one, is a migration in `migrations.py`. Add a new table or column to the module's `*_BACKUP_TABLES` too (`tests/rules/test_database.py` checks this), and if a column is renamed or converted, convert it when an older backup archive is restored.
 
+The database itself refuses unknown statuses and types, negative amounts and references to missing rows (`constraints.py`, migration 0010). A new status or type needs a migration that widens its rule before any code writes it.
+
 Startup still runs each feature's seed data and data repairs on every start.
 
 Money on bills and late-fee settings is stored as whole cents (`amount_due_cents`); requests and responses use text such as `$1,234.50`, read and written by `money.py`. Fee texts on permits, reservations, programs and facilities are stored as typed, and utility rates and balances are `NUMERIC`.

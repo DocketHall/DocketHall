@@ -19,6 +19,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 import logging
+from .constraints import add_constraints
 from .locks import AdvisoryLock
 from .money import read_cents, read_summed_cents
 from . import db
@@ -196,6 +197,7 @@ CREATE INDEX IF NOT EXISTS spot_bookings_spot_idx ON spot_bookings (spot_id);
 """,
     ),
     Migration(version="0009", name="bill_money_in_cents", up=_bill_money_to_cents),
+    Migration(version="0010", name="data_rules", up=add_constraints),
 )
 
 

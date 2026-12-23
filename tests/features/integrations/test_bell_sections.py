@@ -22,7 +22,7 @@ STAFF = [
     ("calendar", "Program Reg", "action", "G-1 · Camp", "Kid (confirmed)", "#calendar-manage/programs"),
     ("calendar", "Reservation", "action", "R-1 · Hall (2030-01-02)", "Requested by Kim for Party", "#calendar-manage/reservations"),
     ("complaints", "New Complaint", "action", "C-1 · 9 Elm", "Filed by a resident: Weeds", "#complaints-manage/1"),
-    ("agendas", "Speaker Sign-Up", "action", "Sam · Council", "Stance: support — Parks", "#agendas/1/live"),
+    ("agendas", "Speaker Sign-Up", "action", "Sam · Council", "Stance: in_favor — Parks", "#agendas/1/live"),
     ("agendas", "Public Comment", "action", "Council", "From Ann: No", "#agendas/1"),
     ("permits", "Routed to You", "action", "P-4 · 4 A St", "Zoning (Planning) — awaiting your review.", "#permits-review/4"),
     ("permits", "Feedback", "action", "P-1 · 1 A St", "From @inspector (admin): Looks good.", "#permits-review/1"),
@@ -48,9 +48,9 @@ def seed(resident):
         "status, payment_status, fee_amount, as_built_status) VALUES (%s, %s, 'r', %s, %s, %s, %s, %s, %s)"
     )
     who, name = resident["id"], "Rae"
-    pay = one(permit, "P-1", who, name, "1 A St", "approved", "unpaid", "$50", "none")
-    one(permit, "P-2", who, name, "2 A St", "needs_info", "unpaid", "", "none")
-    one(permit, "P-3", who, name, "3 A St", "issued", "paid", "", "none")
+    pay = one(permit, "P-1", who, name, "1 A St", "approved", "unpaid", "$50", "not_required")
+    one(permit, "P-2", who, name, "2 A St", "needs_info", "unpaid", "", "not_required")
+    one(permit, "P-3", who, name, "3 A St", "issued", "paid", "", "not_required")
     sent = one(permit, "P-4", who, "", "4 A St", "submitted", "unpaid", "", "under_review")
     sql("INSERT INTO permit_messages (permit_id, sender_username, sender_role, is_internal, body) "
         "VALUES (%s, 'inspector', 'admin', FALSE, 'Looks   good.')", pay)
@@ -59,7 +59,7 @@ def seed(resident):
     sql("INSERT INTO council_submissions (submitted_username, title, status) VALUES ('pat', 'Sidewalk', 'pending')")
     agenda = one("INSERT INTO agendas (title) VALUES ('Council')")
     sql("INSERT INTO agenda_public_comments (agenda_id, author_name, body) VALUES (%s, 'Ann', 'No')", agenda)
-    sql("INSERT INTO agenda_speakers (agenda_id, speaker_name, stance, topic_note) VALUES (%s, 'Sam', 'support', 'Parks')", agenda)
+    sql("INSERT INTO agenda_speakers (agenda_id, speaker_name, stance, topic_note) VALUES (%s, 'Sam', 'in_favor', 'Parks')", agenda)
     sql("INSERT INTO complaints (complaint_number, status, subject_property_address, conduct_description) "
         "VALUES ('C-1', 'submitted', '9 Elm', 'Weeds')")
     sql("INSERT INTO public_works_orders (work_order_number, category, location, description, priority, status) "

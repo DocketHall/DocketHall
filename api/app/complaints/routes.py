@@ -106,6 +106,10 @@ def update_complaint(  # noqa: C901, PLR0912, PLR0915
             sets.append(sql.SQL("{} = %s").format(sql.Identifier(field)))
             params.append(val.strip())
 
+    if body.code_section_id is not None and body.code_section_id > 0:
+        with pool.connection() as conn:
+            if not conn.execute("SELECT 1 FROM code_sections WHERE id = %s", (body.code_section_id,)).fetchone():
+                raise HTTPException(status_code=400, detail="Code section not found")
     if body.code_section_id is not None:
         sets.append(sql.SQL("code_section_id = %s"))
         params.append(body.code_section_id if body.code_section_id > 0 else None)

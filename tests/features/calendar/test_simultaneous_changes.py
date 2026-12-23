@@ -66,11 +66,11 @@ def test_a_facility_or_program_someone_just_paid_for_is_not_deleted(admin_client
     if kind == "facility":
         parent = sql("INSERT INTO reservable_facilities (name) VALUES ('Hall') RETURNING id")[0]
         pay = ("INSERT INTO facility_reservations (facility_id, reservation_number, facility_name, event_date, requester_name, payment_status) "
-               "VALUES (%s, 'RES-1', 'Hall', CURRENT_DATE, 'Pat', 'Paid')")
+               "VALUES (%s, 'RES-1', 'Hall', CURRENT_DATE, 'Pat', 'paid')")
         url, children = f"{URL}/facilities/{parent}", "facility_reservations"
     else:
         parent = sql("INSERT INTO recreation_programs (title, start_date) VALUES ('Camp', '2099-06-01') RETURNING id")[0]
-        pay = "INSERT INTO program_registrations (program_id, registration_number, participant_name, payment_status) VALUES (%s, 'REG-1', 'Sam', 'Paid')"
+        pay = "INSERT INTO program_registrations (program_id, registration_number, participant_name, payment_status) VALUES (%s, 'REG-1', 'Sam', 'paid')"
         url, children = f"{URL}/programs/{parent}", "program_registrations"
     assert during(pay, (parent,), lambda: admin_client.delete(url))[0].status_code == 409
     assert sql(f"SELECT count(*) FROM {children}") == (1,)

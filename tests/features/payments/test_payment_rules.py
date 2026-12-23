@@ -119,7 +119,7 @@ def _staff(admin, client, *, title="", permissions=("permits.manage",)):
     me = _me(client)
     username = me.get("user", me)["username"]
     _sql(
-        "UPDATE users SET role = 'staff', title = %s, permissions = %s::jsonb WHERE username = %s",
+        "UPDATE users SET role = 'non_admin_staff', title = %s, permissions = %s::jsonb WHERE username = %s",
         title, json.dumps(list(permissions)), username,
     )
 
@@ -276,7 +276,7 @@ def test_staff_only_fields_are_hidden_from_the_applicant(admin_client, applicant
 def test_as_built_decision_needs_the_configured_role(admin_client, applicant_client, anon_client):
     catalog = _catalog(admin_client, requires_as_built=True, as_built_approver_role="city_engineer")
     permit = _permit(admin_client, catalog)
-    _sql("UPDATE permits SET as_built_status = 'submitted' WHERE id = %s", permit["id"])
+    _sql("UPDATE permits SET as_built_status = 'under_review' WHERE id = %s", permit["id"])
     url = f"/api/permits/{permit['id']}/as-built/review"
     _staff(admin_client, applicant_client, title="Permit Technician")
     refused = applicant_client.post(url, json={"action": "approve"})
