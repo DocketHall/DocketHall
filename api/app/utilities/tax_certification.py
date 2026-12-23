@@ -144,7 +144,7 @@ def export_tax_certification_csv(
 ):
     with pool.connection() as conn:
         yr = year or city_today(conn).year
-        _, items, _ = _load_tax_roll_for_export(conn, yr, roll)
+        _settings, items, _certified = _load_tax_roll_for_export(conn, yr, roll)
     buf = io.StringIO()
     w = safe_csv_writer(buf)
     w.writerow(["Tax Year", "Parcel ID", "Service Address", "Account Number", "Customer / Owner", "Account Status", "Unpaid Utility Balance", "Admin Fee", "Total Certified to Taxes"])

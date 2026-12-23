@@ -438,7 +438,8 @@ async def print_mail_webhook(request: Request):  # noqa: C901, PLR0915
         if not isinstance(payload, dict):
             raise HTTPException(status_code=400, detail="Invalid webhook payload")
 
-        body_obj = payload.get("body") if isinstance(payload.get("body"), dict) else payload
+        nested = payload.get("body")
+        body_obj = nested if isinstance(nested, dict) else payload
         job_id = str(body_obj.get("id") or payload.get("job_id") or "").strip()
         ev_type = str(
             (payload.get("event_type") or {}).get("id")

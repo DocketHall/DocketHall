@@ -700,7 +700,8 @@ def get_permit_pdf(  # noqa: C901, PLR0912, PLR0915
                     row_names = fdef.get("rows") or list(val.keys())
                     t_rows = []
                     for rname in row_names:
-                        rv = val.get(rname) if isinstance(val.get(rname), dict) else {}
+                        entry = val.get(rname)
+                        rv = entry if isinstance(entry, dict) else {}
                         t_rows.append([
                             str(rname),
                             str(rv.get("existing") or "—"),

@@ -600,7 +600,7 @@ def bootstrap() -> None:  # noqa: C901
             future_ok = (today + timedelta(days=245)).isoformat()
             overdue_d = (today - timedelta(days=15)).isoformat()
             past_yr = (today - timedelta(days=380)).isoformat()
-            for row in (
+            for program in (
                 (
                     "Rental Housing", "312 Cedar Lane (4-Plex)", "12-030-21-01", 4,
                     "Cedar Properties LLC", "Morgan Lee", "(555) 234-6610", "morgan@cedarprops.example",
@@ -627,7 +627,7 @@ def bootstrap() -> None:  # noqa: C901
                     " last_inspected_date, next_inspection_date, last_result, inspector, "
                     " certificate_number, status, notes) "
                     "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-                    row,
+                    program,
                 )
 
         # Counter payments used to be stored as unpaid, although the money had been received.

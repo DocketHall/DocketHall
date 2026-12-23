@@ -189,7 +189,7 @@ def delete_category(category_id: int, user: dict = Depends(require_permission("b
     return {"deleted": True, "id": category_id}
 
 
-async def _upload_validated_image(file: UploadFile, prefix: str) -> tuple[str, str, str]:
+async def _upload_validated_image(file: UploadFile, prefix: str) -> tuple[str, str, str, bytes]:
     raw = await file.read(_MAX_IMAGE_BYTES + 1)
     if not raw or len(raw) > _MAX_IMAGE_BYTES:
         raise HTTPException(status_code=400, detail="Image must be non-empty and under 10 MB")
