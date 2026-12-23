@@ -48,7 +48,7 @@ from .models import (
 )
 from ..storage import remove_storage_objects
 from datetime import UTC, datetime
-from .packets import prewarm_finalized_agenda_pdfs_async
+from . import packet_queue
 from .. import webhooks
 from ..paging import PAGE_SIZE, Limit, Offset, cut_page
 from .answers import PublicAgendaListOut
@@ -334,17 +334,12 @@ def finalize_agenda(
         (next_status, agenda_id),
     )
     log_agenda_event(conn, agenda_id, f"moved to {next_status}", user["username"])
+    packet_queue.add(conn, agenda_id)
     loaded = _loaded_agenda(conn, agenda_id)
     record_audit(
         user["username"], "agenda.finalized", "agendas", agenda_id, f"Finalized agenda '{loaded['title']}'", conn=conn
     )
     return loaded, True
-
-
-def prewarm_agenda_pdfs(agenda_id: int) -> None:
-    """Render the packet and minutes ahead of the first reader. Call after commit."""
-
-    prewarm_finalized_agenda_pdfs_async(agenda_id)
 
 
 def notify_agenda_finalized(agenda: dict, user: dict, request: Request | None = None, *, conn: Conn | None = None) -> None:
@@ -517,8 +512,6 @@ def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dic
         loaded = _loaded_agenda(conn, agenda_id)
         if set_finalized:
             notify_agenda_finalized(loaded, user, request, conn=conn)
-    if set_finalized:
-        prewarm_agenda_pdfs(agenda_id)
     if clear_finalized:
         record_audit(user["username"], "agenda.unfinalized", "agendas", agenda_id, f"Un-finalized agenda '{loaded['title']}'")
     if body.minutes_status is not None and body.minutes_status != prev_minutes_status:
@@ -555,8 +548,6 @@ def run_scheduled_publishing(request: Request | None = None) -> int:
                 )
         for agenda in published:
             notify_agenda_finalized(agenda, system, request, conn=conn)
-    for agenda in published:
-        prewarm_agenda_pdfs(agenda["id"])
     return len(due)
 
 

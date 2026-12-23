@@ -13,7 +13,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Work the server does by itself: scheduled publishing, daily jobs, sending saved messages and metrics.
+"""Work the server does by itself: scheduled publishing, agenda packets, daily jobs, sending saved messages and metrics.
 
 The web process does it, unless a worker (``python -m app.worker``) is running. The worker records a
 heartbeat for each kind of work it does, and the web process leaves that kind alone while the heartbeat
@@ -39,6 +39,7 @@ from .locks import AdvisoryLock
 logger = logging.getLogger(__name__)
 
 PUBLISH_CHECK_SECONDS = 60
+PACKET_CHECK_SECONDS = 10
 DAILY_JOB_CHECK_SECONDS = 600
 HEARTBEAT_SECONDS = 15
 # Several missed heartbeats, so a busy worker is not taken for a stopped one.
@@ -99,6 +100,17 @@ def run_scheduled_publishing_for_all_tenants(should_stop: Callable[[], bool] = l
                         logger.exception("Scheduled publish %s failed for tenant %s", label, slug)
 
 
+def make_waiting_packets_for_all_tenants(should_stop: Callable[[], bool] = lambda: False) -> None:
+    for slug, schema in tenancy.all_cities():
+        if should_stop():
+            return
+        try:
+            with tenancy.tenant_context(slug, schema):
+                agendas.make_waiting_packets(should_stop)
+        except Exception:
+            logger.exception("Making the waiting agenda packets failed for tenant %s", slug)
+
+
 def run_daily_jobs_for_all_tenants(should_stop: Callable[[], bool] = lambda: False) -> None:
     if is_demo_mode():
         return
@@ -145,6 +157,10 @@ class BackgroundWork:
         if not self._left_to_a_worker(JOBS_HEARTBEAT):
             run_scheduled_publishing_for_all_tenants(self._stopping.is_set)
 
+    def make_packets(self) -> None:
+        if not self._left_to_a_worker(JOBS_HEARTBEAT):
+            make_waiting_packets_for_all_tenants(self._stopping.is_set)
+
     def daily(self) -> None:
         if not self._left_to_a_worker(JOBS_HEARTBEAT):
             run_daily_jobs_for_all_tenants(self._stopping.is_set)
@@ -179,6 +195,7 @@ class BackgroundWork:
             # Each job runs at most once a day; checking often means a restart cannot skip one.
             loops.append((DAILY_JOB_CHECK_SECONDS, self.daily, "Daily digest loop failed"))
             loops.append((PUBLISH_CHECK_SECONDS, self.publish, "Scheduled publish loop failed"))
+            loops.append((PACKET_CHECK_SECONDS, self.make_packets, "Making agenda packets failed"))
         if self.log_metrics:
             loops.append((metrics.LOG_SECONDS, self.record_metrics, "Recording metrics failed"))
         self._tasks = [asyncio.create_task(self._every(*loop)) for loop in loops]

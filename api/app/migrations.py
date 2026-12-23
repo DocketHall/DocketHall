@@ -224,6 +224,19 @@ CREATE INDEX IF NOT EXISTS spot_bookings_spot_idx ON spot_bookings (spot_id);
     ),
     Migration(version="0009", name="bill_money_in_cents", up=_bill_money_to_cents, check=_unreadable_money),
     Migration(version="0010", name="data_rules", up=add_constraints, check=offenders),
+    Migration(
+        version="0011",
+        name="agenda_packet_queue",
+        up="""
+CREATE TABLE IF NOT EXISTS agenda_packet_queue (
+    agenda_id        BIGINT PRIMARY KEY REFERENCES agendas(id) ON DELETE CASCADE,
+    queued_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+    next_attempt_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    attempts         INTEGER NOT NULL DEFAULT 0,
+    last_error       TEXT NOT NULL DEFAULT ''
+);
+""",
+    ),
 )
 
 

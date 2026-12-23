@@ -553,7 +553,7 @@ def test_finalized_agenda_pdf_caching_and_invalidation(admin_client, anon_client
     assert fin.status_code == 200, fin.text
 
     # Pre-generate & cache summary, full packet, and minutes PDFs
-    packets.prewarm_finalized_agenda_pdfs(aid)
+    packets.make_agenda_pdfs(aid)
 
     # Subsequent public requests must be served from storage cache without re-rendering
     def _fail_if_rendered(*_a, **_kw):

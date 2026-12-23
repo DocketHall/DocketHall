@@ -22,16 +22,15 @@ import logging
 import os
 import uuid
 from collections.abc import Callable, Iterator
-from concurrent.futures import ThreadPoolExecutor
 from typing import Literal
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import Response, StreamingResponse
 from psycopg import sql
 
-from ..env import settings as env_settings
 from ..agenda_pdf import build_agenda_packet_pdf, build_minutes_pdf
 from ..agenda_pdf.packet_and_minutes import PDF_RENDERER_VERSION, resolve_minutes_base_url
 from ..audit import record_audit
+from ..confirm_pages import email_link_page
 from ..auth.sessions import current_user
 from ..auth.roles import has_permission
 from ..auth.config import require_not_demo_mode
@@ -41,7 +40,7 @@ from ..storage import document_bucket, document_storage, safe_inline_media_type,
 from ..pdf.check import _PDF_CHECK_SEMAPHORE, _TENANT_CHECK_LIMITER, check_pdf_compliance
 from ..registry import is_module_enabled, is_public_card_enabled, require_public_card_enabled
 from ..render_limits import RenderGate, render_gate
-from ..tenancy import get_current_tenant_schema, get_current_tenant_slug, tenant_context, tenant_object_key
+from ..tenancy import get_current_tenant_slug, tenant_object_key
 from .helpers import (
     final_category_names,
     is_council_finalized,
@@ -53,7 +52,7 @@ from .helpers import (
 )
 from .schema import _SAFE_NAME_RE, extract_pdf_text
 from .. import storage
-from . import item_documents
+from . import item_documents, packet_queue
 from ..rows import Conn
 
 logger = logging.getLogger(__name__)
@@ -175,7 +174,7 @@ def _add_accessible_urls(agenda: dict) -> None:
 
 
 def _cached_or_rendered_pdf(
-    agenda: dict, prefs: dict, kind: str, render: Callable[[], bytes], public: bool
+    agenda: dict, prefs: dict, kind: str, render: Callable[[], bytes], public: bool, must_store: bool = False
 ) -> bytes:
     """Return the stored PDF of a finalized agenda, or make it once for everyone asking for it."""
     key = _agenda_pdf_cache_key(agenda, prefs, kind)
@@ -200,7 +199,12 @@ def _cached_or_rendered_pdf(
                 ):
                     pass
             except Exception:
-                logger.debug("Failed to cache agenda PDF %s", key, exc_info=True)
+                if must_store:
+                    raise
+                logger.warning("Could not store agenda PDF %s", key, exc_info=True)
+            else:
+                if kind == "packet" and not must_store:
+                    packet_queue.made_after_all(agenda["id"])
         return pdf_bytes
 
     gate = packet_gate if kind == "packet" else render_gate
@@ -222,7 +226,7 @@ def _stored_packet(agenda: dict, prefs: dict, summary: bool) -> Iterator[bytes] 
         return None  # Not made yet.
 
 
-def _get_or_render_packet_bytes(agenda: dict, prefs: dict, summary: bool, *, public: bool = False) -> bytes:
+def _get_or_render_packet_bytes(agenda: dict, prefs: dict, summary: bool, *, public: bool = False, must_store: bool = False) -> bytes:
     uploaded_key = (agenda.get("uploaded_packet_key") or "").strip()
     if not summary and uploaded_key:
         return _fetch_storage_bytes(uploaded_key)
@@ -240,10 +244,10 @@ def _get_or_render_packet_bytes(agenda: dict, prefs: dict, summary: bool, *, pub
             summary_only=summary,
         )
 
-    return _cached_or_rendered_pdf(agenda, prefs, "summary" if summary else "packet", render, public)
+    return _cached_or_rendered_pdf(agenda, prefs, "summary" if summary else "packet", render, public, must_store)
 
 
-def get_or_render_minutes_bytes(agenda: dict, prefs: dict, *, public: bool = False) -> bytes:
+def get_or_render_minutes_bytes(agenda: dict, prefs: dict, *, public: bool = False, must_store: bool = False) -> bytes:
     uploaded_key = (agenda.get("uploaded_minutes_key") or "").strip()
     if uploaded_key:
         return _fetch_storage_bytes(uploaded_key)
@@ -257,39 +261,39 @@ def get_or_render_minutes_bytes(agenda: dict, prefs: dict, *, public: bool = Fal
             watermark_draft=(agenda.get("minutes_status", "draft") != "approved"),
         )
 
-    return _cached_or_rendered_pdf(agenda, prefs, "minutes", render, public)
+    return _cached_or_rendered_pdf(agenda, prefs, "minutes", render, public, must_store)
 
 
-def prewarm_finalized_agenda_pdfs(agenda_id: int) -> None:
-    """Pre-render and cache summary, full packet, and minutes PDFs for a finalized agenda."""
+def make_agenda_pdfs(agenda_id: int) -> None:
+    """Make and store the summary, packet and minutes of a published agenda. Raises if any could not be stored."""
     with pool.connection() as conn:
         agenda = load_agenda(conn, agenda_id)
         if not agenda or not _is_finalized_agenda(agenda):
             return
         prefs = load_preferences(conn)
-    _get_or_render_packet_bytes(agenda, prefs, summary=True)
-    _get_or_render_packet_bytes(agenda, prefs, summary=False)
-    get_or_render_minutes_bytes(agenda, prefs)
+    _get_or_render_packet_bytes(agenda, prefs, summary=True, must_store=True)
+    _get_or_render_packet_bytes(agenda, prefs, summary=False, must_store=True)
+    get_or_render_minutes_bytes(agenda, prefs, must_store=True)
 
 
-def prewarm_finalized_agenda_pdfs_async(agenda_id: int) -> None:
-    """Fire-and-forget background pre-generation of finalized agenda & packet PDFs."""
-    if env_settings.civicdesk_test_pg.strip() == "1":
-        return
-    tenant_slug = get_current_tenant_slug()
-    tenant_schema = get_current_tenant_schema()
-
-    def _run() -> None:
-        try:
-            with tenant_context(tenant_slug, tenant_schema):
-                prewarm_finalized_agenda_pdfs(agenda_id)
-        except Exception:
-            logger.debug("Background PDF prewarm failed for agenda %s", agenda_id, exc_info=True)
-
-    _PREWARM_EXECUTOR.submit(_run)
+def make_waiting_packets(should_stop: Callable[[], bool] = lambda: False) -> int:
+    """Make the PDFs of this city's published agendas that are still waiting for them."""
+    return packet_queue.make_waiting(make_agenda_pdfs, should_stop) if is_module_enabled("agendas") else 0
 
 
-_PREWARM_EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix="pdf-prewarm")
+def _or_please_wait(request: Request, packet: Callable[[], Response]) -> Response:
+    """The packet, or a page to read when a person opens one that is still being made."""
+    try:
+        return packet()
+    except HTTPException as exc:
+        if exc.status_code != 503 or "text/html" not in request.headers.get("accept", ""):
+            raise
+        page = email_link_page(
+            "This packet is being prepared", "It has many pages, so it can take a few minutes. Please open it again shortly.",
+            status_code=503,
+        )
+        page.headers.update(exc.headers or {})
+        return page
 
 
 def _build_packet_response(
@@ -549,6 +553,7 @@ def clear_uploaded_minutes_pdf(
 
 @router.get("/public/{agenda_id}/packet.pdf", dependencies=[Depends(require_public_card_enabled("agendas"))])
 def generate_public_agenda_pdf(
+    request: Request,
     agenda_id: int,
     download: bool = False,
     summary: bool = False,
@@ -560,7 +565,9 @@ def generate_public_agenda_pdf(
         if not is_council_finalized(conn, agenda_id):
             raise HTTPException(status_code=403, detail="Access restricted to finalized agendas")
         prefs = load_preferences(conn)
-    return _build_packet_response(agenda, prefs, agenda_id, summary, download, public_cache=True)
+    return _or_please_wait(
+        request, lambda: _build_packet_response(agenda, prefs, agenda_id, summary, download, public_cache=True)
+    )
 
 
 @router.get("/public/{agenda_id}/minutes.pdf", dependencies=[Depends(require_public_card_enabled("agendas"))])
@@ -628,6 +635,7 @@ def get_packet_attachment_file(agenda_id: int, doc_id: int, request: Request):
 
 @router.get("/{agenda_id}/packet.pdf")
 def generate_agenda_pdf(
+    request: Request,
     agenda_id: int,
     download: bool = False,
     summary: bool = False,
@@ -642,7 +650,7 @@ def generate_agenda_pdf(
                 status_code=403, detail="Access restricted to finalized agendas"
             )
         prefs = load_preferences(conn)
-    return _build_packet_response(agenda, prefs, agenda_id, summary, download)
+    return _or_please_wait(request, lambda: _build_packet_response(agenda, prefs, agenda_id, summary, download))
 
 
 @router.get("/{agenda_id}/minutes.pdf")

@@ -32,6 +32,7 @@ Staff with permission to manage agendas.
 ## What happens next
 
 - The agenda, summary and packet appear on the public website.
+- A long packet can take a few minutes to prepare. Until then, people who open it are asked to come back shortly.
 - People who subscribed to agenda alerts get an email, and so do the staff addresses set up for this notice. Email must be configured first.
 - The page shows when the agenda was posted.
 - You can no longer add or remove items. A change to the wording of an item marks the agenda **Amended**.
@@ -44,6 +45,7 @@ Only an administrator can do this. Choose another category, such as **In-Progres
 
 - The category list has no **Finalized Agendas**: your city uses different category names. They are listed under [**Agenda Preferences**](/app/preferences-agenda).
 - The notice period warning appears: check your city's posting rules before you go on.
+- The notification bell says "Packet Not Made": the packet could not be made after several tries. Attach long reports and photos as PDF files, then open **Full Packet PDF** again.
 - No emails arrive: an administrator can open [**Email & Integrations**](/app/integrations) and look at **Unsent Messages**.
 
 ## Related
