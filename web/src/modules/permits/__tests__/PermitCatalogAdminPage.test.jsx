@@ -524,3 +524,11 @@ describe('email notifications', () => {
     expect(screen.getAllByRole('group').map((g) => within(g).getAllByRole('checkbox').length)).toEqual([2, 2, 2, 2]);
   });
 });
+
+describe('staff suggestions', () => {
+  it('says to type the username when the staff list cannot be loaded', async () => {
+    serveCatalog({}, { '/api/permits/staff-users': new Error('Server error') });
+    await openEditor();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Staff names could not be suggested: Server error Type the username instead.');
+  });
+});

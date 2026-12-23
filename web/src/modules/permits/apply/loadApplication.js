@@ -42,16 +42,16 @@ export function loadCatalog({ initialTypeId, initialUseId, setCatalog, set, show
     .catch(e => showToast(e.message, 'error'));
 }
 
-export function loadLinkCandidates({ setLinkCandidates }) {
+export function loadLinkCandidates({ setLinkCandidates, showToast }) {
   api('/api/permits/link-candidates')
     .then((rows) => setLinkCandidates(Array.isArray(rows) ? rows : []))
-    .catch(() => {});
+    .catch((e) => showToast(`Your permits could not be loaded, so none can be linked: ${e.message}`, 'error'));
 }
 
-export function loadRegisteredContractors({ setRegisteredContractors }) {
+export function loadRegisteredContractors({ setRegisteredContractors, showToast }) {
   api('/api/permits/contractors/registered')
     .then((rows) => setRegisteredContractors(Array.isArray(rows) ? rows : []))
-    .catch(() => {});
+    .catch((e) => showToast(`Registered contractors could not be loaded. Enter the contractor by hand: ${e.message}`, 'error'));
 }
 
 function fillFromContractor(c, set) {
@@ -74,7 +74,7 @@ export function loadOwnContractor(set) {
       if (!c) return;
       fillFromContractor(c, set);
     })
-    .catch(() => {});
+    .catch(() => {}); // only fills in blanks, which can be typed instead
 }
 
 export function loadOwnContact({ setApplicantName, setApplicantEmail, setApplicantPhone }) {
@@ -86,7 +86,7 @@ export function loadOwnContact({ setApplicantName, setApplicantEmail, setApplica
       if (latest.applicant_email) setApplicantEmail(prev => prev || latest.applicant_email.trim());
       if (latest.applicant_phone) setApplicantPhone(prev => prev || latest.applicant_phone.trim());
     })
-    .catch(() => {});
+    .catch(() => {}); // only fills in blanks, which can be typed instead
 }
 
 function restoreContractor(d, set) {
@@ -175,5 +175,5 @@ export function loadHandoff({ set, showToast }) {
       sessionStorage.removeItem(PERMIT_PREFILL_STORAGE_KEY);
       applyPrefill(JSON.parse(raw), set);
     }
-  } catch {}
+  } catch {} // private browsing or a damaged handoff: the form starts blank
 }

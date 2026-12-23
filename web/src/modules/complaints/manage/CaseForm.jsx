@@ -20,12 +20,12 @@ import FormError from '../../../core/FormError.jsx';
 import CaseFields from './CaseFields.jsx';
 
 export default function CaseForm({
-  selected, editForm, setEditForm, codeSections, error, novOn, workOrdersOn, showNov, setShowNov, actions,
+  selected, editForm, setEditForm, codeSections, codeSectionsFailed, error, novOn, workOrdersOn, showNov, setShowNov, actions,
 }) {
   const { saving, creatingWo, handleSaveCase, handleCreateWorkOrder, handleDeleteCase } = actions;
   return (
     <form onSubmit={handleSaveCase} style={{ display: 'grid', gap: 10 }}>
-      <CaseFields editForm={editForm} setEditForm={setEditForm} codeSections={codeSections} />
+      <CaseFields editForm={editForm} setEditForm={setEditForm} codeSections={codeSections} codeSectionsFailed={codeSectionsFailed} />
       {selected.linked_code_section && (
         <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6, padding: 8, fontSize: 12 }}>
           <strong>Cited Code § {selected.linked_code_section.section_number} ({selected.linked_code_section.title}):</strong>{' '}

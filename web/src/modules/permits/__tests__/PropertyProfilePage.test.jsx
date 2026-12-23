@@ -364,3 +364,26 @@ describe('property records', () => {
     });
   });
 });
+
+describe('mapped parcels', () => {
+  beforeEach(() => {
+    mockApi.mockReset();
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  it('says when they cannot be loaded, and loads them again on Try Again', async () => {
+    let refused = true;
+    serveApi(mockApi, {
+      'GET /api/permits/parcels': [],
+      'GET /api/permits/parcels/map': () => { if (refused) throw new Error('Server error'); return []; },
+    });
+    render(<PropertyProfilePage onNavigate={vi.fn()} />);
+    await act(async () => {});
+    fireEvent.click(screen.getByRole('button', { name: /Interactive Parcel/ }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Mapped parcels could not be loaded');
+    refused = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
+});

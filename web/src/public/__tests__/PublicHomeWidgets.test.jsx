@@ -16,10 +16,10 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reply } from '../../test/fetch.js';
-import { GlobalSearchBar, NotifyMeCard } from '../PublicHomeWidgets.jsx';
+import { GlobalSearchBar, LatestBlogPreviewCard, NotifyMeCard, TransparencySnapshotBar } from '../PublicHomeWidgets.jsx';
 
 describe('NotifyMeCard and search failures', () => {
   let routes;
@@ -66,5 +66,33 @@ describe('GlobalSearchBar', () => {
 
     fireEvent.click(searchBtn);
     expect(screen.getByRole('status')).toHaveTextContent(/at least 2 characters/i);
+  });
+});
+
+describe('home page parts that cannot be loaded', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const show = (status) => {
+    vi.stubGlobal('fetch', vi.fn(async () => reply({ detail: 'No' }, status)));
+    render(
+      <>
+        <TransparencySnapshotBar onSelectTab={() => {}} />
+        <NotifyMeCard />
+        <LatestBlogPreviewCard enabled onOpenPost={() => {}} onViewAll={() => {}} />
+      </>,
+    );
+  };
+
+  it('says which parts are missing after a server fault', async () => {
+    show(500);
+    expect(await screen.findByText(/City statistics could not be loaded/)).toBeInTheDocument();
+    expect(await screen.findByText(/Email alert sign-up could not be loaded/)).toBeInTheDocument();
+    expect(await screen.findByText(/Recent blog posts could not be loaded/)).toBeInTheDocument();
+  });
+
+  it('stays quiet about parts the city has turned off', async () => {
+    show(404);
+    await act(async () => {});
+    expect(screen.queryByText(/could not be loaded/)).toBeNull();
   });
 });

@@ -18,6 +18,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { scrollBehavior } from '../../../core/a11y.js';
 import { findChapter, findSection, pushCodeUrl, readTarget } from './codeUrl.js';
+import { onLocationChange } from '../../../core/router.js';
 
 function scrollToAnchor(anchorId) {
   if (!anchorId) return;
@@ -95,8 +96,7 @@ export function useCodeNavigation({
       showFromUrl(fullChapters);
       setFocusRequest((n) => n + 1);
     };
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
+    return onLocationChange(onPop);
   }, [fullChapters, showFromUrl, standalone, setFocusRequest]);
 
   const updateUrl = useCallback((mode, chPrefix, secNum, anchorId = '') => {

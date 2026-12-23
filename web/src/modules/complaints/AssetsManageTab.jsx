@@ -24,7 +24,7 @@ import StatusBadge from '../../core/StatusBadge.jsx';
 import { api } from '../../core/api.js';
 import CreatePanel from '../../core/CreatePanel.jsx';
 import { useToast } from '../../core/toast.jsx';
-import { editedFields } from '../records/shared/editDiff.js';
+import { editedFields } from '../../core/recordForm.js';
 import LoadError from '../../core/LoadError.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';

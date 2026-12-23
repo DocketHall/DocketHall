@@ -16,7 +16,7 @@
  */
 
 
-import { useRecordForm } from '../useRecordForm.js';
+import { useRecordForm } from '../../../core/recordForm.js';
 
 function applicantValues(permit) {
   return {

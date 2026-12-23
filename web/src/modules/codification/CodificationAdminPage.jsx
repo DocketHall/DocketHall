@@ -37,6 +37,7 @@ import { useKeepFocus } from '../records/shared/useKeepFocus.js';
 import FormError from '../../core/FormError.jsx';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { usePageTitle } from '../../core/pageTitle.js';
+import { onLocationChange } from '../../core/router.js';
 
 const CODIFICATION_TABS = ['tree', 'import'];
 const CODE_URL = '/app/codification-admin';
@@ -162,9 +163,7 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
 
   // Follow the address bar: Back and Forward, and links to a section from elsewhere
   useEffect(() => {
-    const onPop = () => setEditingId(sectionIdFromUrl());
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
+    return onLocationChange(() => setEditingId(sectionIdFromUrl()));
   }, []);
   useEffect(() => {
     setEditingId(initialSectionId || sectionIdFromUrl());

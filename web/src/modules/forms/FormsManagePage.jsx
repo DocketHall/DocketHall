@@ -34,6 +34,7 @@ import FormError from '../../core/FormError.jsx';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { announce } from '../../core/announce.js';
+import { onLocationChange } from '../../core/router.js';
 
 const FORM_TABS = ['list', 'create', 'notifications'];
 
@@ -205,9 +206,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
-    const onPop = () => syncFromUrl();
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
+    return onLocationChange(() => syncFromUrl());
   }, [syncFromUrl]);
 
   const buildDraftField = (existing = null, index = 0) => {

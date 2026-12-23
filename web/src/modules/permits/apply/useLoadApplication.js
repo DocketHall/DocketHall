@@ -26,8 +26,8 @@ export function useLoadApplication({ initialTypeId, initialUseId, me, forSomeone
 
   useEffect(() => {
     loadCatalog({ initialTypeId, initialUseId, setCatalog, set, showToast });
-    loadLinkCandidates(set);
-    if (contractorsOn) loadRegisteredContractors(set);
+    loadLinkCandidates({ ...set, showToast });
+    if (contractorsOn) loadRegisteredContractors({ ...set, showToast });
     if (contractorsOn && !forSomeoneElse) loadOwnContractor(set);
     if (!forSomeoneElse) loadOwnContact(set);
     loadHandoff({ set, showToast });

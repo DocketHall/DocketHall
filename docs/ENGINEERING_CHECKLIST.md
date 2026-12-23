@@ -186,9 +186,9 @@ Do this before the large refactors, so that finished work stays finished.
   - [x] `IntegrationsPage` (1,104 lines, 41 state values): one card per provider
   - [x] `BlogPublicTab` (1,000), `PermitApplyPage` (966), `PropertyProfilePage` (963), `PublicHomePage` in `home.jsx` (957), `CodeLibraryViewer` (956)
   - [ ] The remaining components over 500 lines, whenever a change touches them
-- [ ] Use one data-loading hook for loading, error, retry and cancel. Many pages write this by hand; `records/shared/` has a good start. Started: `core/useLoad.js` covers loading, error and retry, for loads that keep what is on screen. Pages that also drop late answers, clear their data on failure or page through a list still write their own.
-- [ ] Use one form approach for "send only what changed" and unsaved-change warnings. `useRecordForm`, `useRecordEdits` and `editDiff` do nearly the same job.
-- [ ] Use one router. `home.jsx`, `CoreShell.jsx`, `useUrlTab.js` and several pages each listen for address changes. Every tab and record should have an address that survives refresh and Back.
+- [x] Use one data-loading hook for loading, error, retry and cancel. `core/useLoad.js` covers loading, error and retry for loads that keep what is on screen, with `quiet` for screens that show a placeholder only the first time. Loads that drop late answers, page through a list, report partial failures or are also refreshed silently still write their own, because the hook would change what they do. `records/shared/` keeps its public-page hooks.
+- [x] Use one form approach for "send only what changed" and unsaved-change warnings. `core/recordForm.js` replaces `useRecordForm.js`, `useRecordEdits.js` and `editDiff.js`; every save compares through `changedFields`, and `core/unsavedChanges.js` alone warns before leaving.
+- [ ] Use one router. `home.jsx`, `CoreShell.jsx`, `useUrlTab.js` and several pages each listen for address changes. Every tab and record should have an address that survives refresh and Back. Done: only `core/router.js` listens for address changes or writes the address bar. Still open: check that every tab and record has an address.
 - [x] Keep `core/` independent of features. `CoreShell`, `MyAccountPage` and `fieldWork.js` import from `modules/`; the registry should be the only link. Done: the links are the `core/registry*.js` files, and ESLint refuses others.
 - [x] Move `holdFocus`, `warnPdf` and `LoadError` from `modules/agendas/` to `core/`. Other features already import the first two.
 - [x] Split `core/api.js`. It holds requests, session cleanup, role labels, and date and money formatting. It now only re-exports `http.js`, `session.js`, `roles.js`, `format.js`, `money.js` and `downloads.js`.
@@ -196,7 +196,7 @@ Do this before the large refactors, so that finished work stays finished.
 - [ ] Replace inline styles with shared classes and components, page by page. Start with `PermitDetailWorkspace` (141) and `PermitCatalogAdminPage` (128).
 - [ ] Replace the 860 color codes written in JSX with theme variables, so contrast and city colors are controlled in one place.
 - [x] Split `web/app.css` (1,754 lines) into base, layout and component files.
-- [ ] Review the roughly 85 places that ignore an error. Keep the harmless ones with a comment; elsewhere tell the user what failed. Reviewed in part 2026-12-22. Still to decide, because a message changes what people see: the catalog, staff, payment and link lookups in `permits/workspace/usePermitData.js` and `permits/apply/loadApplication.js`, the staff list in `PermitCatalogAdminPage`, the parcel lists in `useParcelDirectory`, the code sections in `useCodeSections`, and the public home widgets.
+- [x] Review the roughly 85 places that ignore an error. Keep the harmless ones with a comment; elsewhere tell the user what failed. The lookups left to decide (permit workspace and application, workflow staff list, parcel lists, code sections, public home widgets) now say what could not be loaded. A part of the public site the city has turned off stays silently absent.
 - [x] Remove the eight `exhaustive-deps` exceptions, or explain each one. Only some have a reason now. Four were removed; the other four say why.
 
 ## Phase 6: Tests

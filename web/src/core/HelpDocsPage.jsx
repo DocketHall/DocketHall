@@ -25,7 +25,8 @@ import RequiredMark from './RequiredMark.jsx';
 import FormError from './FormError.jsx';
 import { focusElement, useViewFocus } from './useViewFocus.js';
 import HelpMarkdown, { guideSections, guideUrl } from './HelpMarkdown.jsx';
-import { APP_NAVIGATED_EVENT, pushAppUrl } from './useUrlTab.js';
+import { pushAppUrl } from './useUrlTab.js';
+import { onLocationChange } from './router.js';
 import { guidesForScreen, searchGuides, snippet } from './helpSearch.js';
 import HelpFeedback from './HelpFeedback.jsx';
 import HelpFeedbackSummary from './HelpFeedbackSummary.jsx';
@@ -111,12 +112,7 @@ export default function HelpDocsPage({ me }) {
 
   useEffect(() => {
     const onRoute = () => { setSelectedSlug(slugInUrl()); setEditing(false); };
-    window.addEventListener('popstate', onRoute);
-    window.addEventListener(APP_NAVIGATED_EVENT, onRoute);
-    return () => {
-      window.removeEventListener('popstate', onRoute);
-      window.removeEventListener(APP_NAVIGATED_EVENT, onRoute);
-    };
+    return onLocationChange(onRoute, { app: true });
   }, []);
 
   const openGuide = (slug, anchor) => {

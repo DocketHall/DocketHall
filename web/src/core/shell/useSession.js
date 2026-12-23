@@ -17,6 +17,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.js';
+import { replaceUrl } from '../router.js';
 
 // Confirm a Stripe payment once, whichever section the resident returns to.
 function usePaymentConfirmation(showToast) {
@@ -35,7 +36,7 @@ function usePaymentConfirmation(showToast) {
         rest.delete('payment');
         rest.delete('session_id');
         const qs = rest.toString();
-        history.replaceState(null, '', `${location.pathname}${qs ? `?${qs}` : ''}`);
+        replaceUrl(`${location.pathname}${qs ? `?${qs}` : ''}`);
       })
       .catch(() => showToast('We could not confirm your payment yet. If you were charged, please do not pay again; contact the city.', 'error'));
   }, [showToast]);
