@@ -106,7 +106,7 @@ def test_a_fourth_request_in_an_hour_sends_nothing_and_keeps_the_last_link(link,
 
 
 def test_requests_in_one_city_do_not_use_up_anothers(link, sent_emails):
-    from app.auth import routes as auth_routes
+    from app.sign_in import routes as auth_routes
     from app.tenancy import tenant_context
 
     user, _ = link()
@@ -124,7 +124,7 @@ def test_requests_in_one_city_do_not_use_up_anothers(link, sent_emails):
 
 @pytest.mark.parametrize("headers", [{"host": "evil.example"}, {"host": "evil.example", "origin": "http://evil.example"}])
 def test_no_link_is_sent_for_a_site_address_the_visitor_made_up(api_client, sent_emails, monkeypatch, headers):
-    from app.auth import routes as auth_routes
+    from app.sign_in import routes as auth_routes
     from fastapi import Response
 
     monkeypatch.delenv("APP_BASE_URL", raising=False)

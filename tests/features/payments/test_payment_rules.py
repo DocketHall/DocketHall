@@ -24,7 +24,7 @@ import time
 import uuid
 
 import pytest
-from app.payments import schema as payments_schema
+from app import stripe_api
 from app.city_calendar import programs as calendar_programs
 from app.db import pool
 from app.payments import bills as bills_mod
@@ -42,7 +42,7 @@ def _ok(res, status=200):
 @pytest.fixture()
 def pay(anon_client, monkeypatch):
     """Deliver a signed Stripe webhook for a captured payment."""
-    monkeypatch.setattr(payments_schema, "get_active_stripe_secrets", lambda: ("sk_test_1", WEBHOOK_SECRET, "usd"))
+    monkeypatch.setattr(stripe_api, "get_active_stripe_secrets", lambda: ("sk_test_1", WEBHOOK_SECRET, "usd"))
 
     def send(item_type: str, item_id: int, cents: int) -> str:
         session_id = f"cs_test_{uuid.uuid4().hex}"

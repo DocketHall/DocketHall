@@ -35,7 +35,8 @@ def test_signing_out_ends_every_copy_of_a_support_session(api_client, support_ac
 
 
 def test_signing_out_works_in_a_city_with_its_own_schema(api_client, support_account):
-    from app.auth import platform_support as auth_platform_support, routes as auth_routes, config as auth_config
+    from app.auth import platform_support as auth_platform_support, config as auth_config
+    from app.sign_in import routes as auth_routes
     from app.tenancy import tenant_context
     from fastapi import Response
 

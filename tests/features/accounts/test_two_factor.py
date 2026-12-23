@@ -26,9 +26,9 @@ from unittest.mock import MagicMock, patch
 from app.auth import (
     config as auth_config,
     passwords as auth_passwords,
-    routes as auth_routes,
     two_factor as auth_two_factor,
 )
+from app.sign_in import routes as auth_routes
 from fastapi import HTTPException
 from tests.support.rows import row
 

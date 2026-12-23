@@ -79,7 +79,8 @@ JOBS = {**CHECKS, **REPAIRS}
 
 def places(name):
     """The (take, give back) pairs of the places for one city and for the whole server."""
-    from app.pdf import check as pdf_check, remediate as pdf_remediate
+    from app.pdf import check as pdf_check
+    from app.pdf_accessibility import remediate as pdf_remediate
 
     city, server = (
         (pdf_check._TENANT_CHECK_LIMITER, pdf_check._PDF_CHECK_SEMAPHORE) if name in CHECKS
@@ -105,7 +106,7 @@ def test_a_job_is_refused_while_every_place_is_taken(admin_client, name, whose):
 def test_a_job_gives_its_places_back(admin_client, monkeypatch, name, fails):
     from app.agendas import packets
     from app import records
-    from app.pdf import remediate as pdf_remediate
+    from app.pdf_accessibility import remediate as pdf_remediate
 
     method, url, sent = JOBS[name](admin_client)
     before = [places_left(*p) for p in places(name).values()]
@@ -127,7 +128,7 @@ def test_a_job_gives_its_places_back(admin_client, monkeypatch, name, fails):
 
 @pytest.mark.parametrize("name", REPAIRS)
 def test_repairs_do_not_hold_up_other_requests(admin_client, monkeypatch, name):
-    from app.pdf import remediate as pdf_remediate
+    from app.pdf_accessibility import remediate as pdf_remediate
 
     ran_beside_the_server = []
 

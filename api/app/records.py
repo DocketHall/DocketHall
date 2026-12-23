@@ -57,10 +57,11 @@ logger = logging.getLogger(__name__)
 from .subscriptions import notify_topic_subscribers
 from .notification_items import snippet
 from .locks import AdvisoryLock
-from .pdf.companions import enforce_document_upload_policy, public_file_states, web_only_url
+from .pdf_accessibility.companions import enforce_document_upload_policy, public_file_states, web_only_url
 from .sla import get_sla_target_days
 from . import mail, tenancy
-from .pdf import check as pdf_check, companions as pdf_companions
+from .pdf import check as pdf_check
+from .pdf_accessibility import companions as pdf_companions
 from .paging import cut_page
 from . import migrations
 from .records_models import RecordOut, RecordsRequestReceiptOut, RecordsRequestStatusOut

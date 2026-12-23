@@ -51,9 +51,9 @@ from .storage import (
 )
 from .tenancy import get_current_tenant_slug, tenant_object_key
 from .locks import AdvisoryLock
-from .pdf.companions import enforce_document_upload_policy, mark_companion_stale_if_changed, web_only_url
+from .pdf_accessibility.companions import enforce_document_upload_policy, mark_companion_stale_if_changed, web_only_url
 from . import storage
-from .pdf import companions as pdf_companions
+from .pdf_accessibility import companions as pdf_companions
 from .paging import cut_page
 from . import migrations
 from .notices_answers import NoticeResponseReceiptOut, PublicNoticeOut

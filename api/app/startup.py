@@ -40,7 +40,7 @@ from .db import advisory_lock, open_pool
 from .env import settings as env_settings
 from .locks import AdvisoryLock
 from .modules import register_builtin_modules
-from .pdf import companions as pdf_companions
+from .pdf_accessibility import companions as pdf_companions
 
 logger = logging.getLogger(__name__)
 register_builtin_modules()

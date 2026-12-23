@@ -19,7 +19,7 @@
 import uuid
 
 import pytest
-from app.payments import schema as payments_schema
+from app import stripe_api
 from app.payments import stripe_routes
 
 from tests.support.payments import event, held, make_account, make_bill, make_reservation, ok, sql
@@ -27,12 +27,12 @@ from tests.support.payments import event, held, make_account, make_bill, make_re
 
 @pytest.fixture(autouse=True)
 def card_payments(monkeypatch):
-    monkeypatch.setattr(payments_schema, "get_active_stripe_secrets", lambda: ("sk_test_1", "whsec_test", "usd"))
+    monkeypatch.setattr(stripe_api, "get_active_stripe_secrets", lambda: ("sk_test_1", "whsec_test", "usd"))
 
 
 def _confirm(client, monkeypatch, item_type, item_id, cents, tenant="default"):
     paid = event(item_type, item_id, cents, tenant=tenant)["data"]["object"]
-    monkeypatch.setattr(payments_schema, "stripe_request", lambda *a, **k: paid)
+    monkeypatch.setattr(stripe_api, "stripe_request", lambda *a, **k: paid)
     return client.post("/api/payments/verify-session", json={"session_id": f"cs_test_{uuid.uuid4().hex}"})
 
 
@@ -56,7 +56,7 @@ def test_a_payment_of_nothing_is_not_a_payment(admin_client, anon_client, monkey
 
 @pytest.mark.parametrize("kind", ["reservation", "program_registration", "spot_order", "permit", "bill"])
 def test_paying_for_something_that_does_not_exist_is_refused(anon_client, monkeypatch, kind):
-    monkeypatch.setattr(payments_schema, "stripe_request", lambda *a, **k: pytest.fail("nobody may be sent to pay"))
+    monkeypatch.setattr(stripe_api, "stripe_request", lambda *a, **k: pytest.fail("nobody may be sent to pay"))
     res = anon_client.post("/api/payments/checkout", json={"item_type": kind, "item_id": 999999, "reference_number": "NONE-1"})
     assert res.status_code in (401, 404), res.text
 
@@ -65,7 +65,7 @@ def test_a_held_payment_can_be_handled_once(admin_client, anon_client, monkeypat
     waived = make_bill(admin_client)
     ok(admin_client.patch(f"/api/payments/bills/{waived['id']}", json={"payment_status": "waived"}))
     paid = event("bill", waived["id"], 10000)["data"]["object"]
-    monkeypatch.setattr(payments_schema, "stripe_request", lambda *a, **k: paid)
+    monkeypatch.setattr(stripe_api, "stripe_request", lambda *a, **k: paid)
     ok(anon_client.post("/api/payments/verify-session", json={"session_id": paid["id"]}))
     payment, = held(admin_client, paid["id"])
     target = make_bill(admin_client, amount_due="$300.00")

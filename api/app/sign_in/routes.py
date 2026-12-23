@@ -28,7 +28,7 @@ from ..blog_utils import validate_optional_email
 from ..crypto import encrypt_secret
 from ..db import pool
 from ..env import constant_time_equal, is_managed_hosting
-from .config import (
+from ..auth.config import (
     COOKIE_SECURE,
     SESSION_COOKIE,
     SESSION_MAX_LIFETIME,
@@ -37,8 +37,8 @@ from .config import (
     is_demo_mode,
     require_not_demo_mode,
 )
-from .passwords import _DUMMY_HASH, hash_password, validate_password_strength, verify_password
-from .platform_support import (
+from ..auth.passwords import _DUMMY_HASH, hash_password, validate_password_strength, verify_password
+from ..auth.platform_support import (
     check_platform_password,
     issue_platform_token,
     platform_support_creds,
@@ -49,7 +49,7 @@ from .platform_support import (
     is_reserved_platform_username,
 )
 from .models import LoginOut, OkOut, PasswordResetConfirmOut, PasswordResetRequestOut, SignedInOut
-from .sessions import (
+from ..auth.sessions import (
     REAUTH_TTL_SECONDS,
     is_known_device,
     remember_device,
@@ -59,7 +59,7 @@ from .sessions import (
     require_admin,
     require_authenticated,
 )
-from .two_factor import qr_svg, build_otpauth_uri, verify_totp_step
+from ..auth.two_factor import qr_svg, build_otpauth_uri, verify_totp_step
 from ..permits.loading import link_counter_applications
 from .. import mail
 from .. import rate_limit

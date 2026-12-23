@@ -27,7 +27,7 @@ from unittest.mock import MagicMock, patch
 
 import pymupdf
 import pytest
-from app.pdf import remediate as pdf_remediate
+from app.pdf_accessibility import remediate as pdf_remediate
 from app.codification_parser import clean_pdf_pages, extract_pdf_document, ocr_and_clean, parse_code_pdf
 from app.tenancy import tenant_context
 from PIL import Image, ImageDraw, ImageFont

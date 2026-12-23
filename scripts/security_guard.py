@@ -84,7 +84,7 @@ URLOPEN_ALLOWLIST = {
 VENDOR_HOST_ALLOWLIST = {
     "ai_assistant/providers.py",
     "integrations.py",
-    "payments/schema.py",
+    "stripe_api.py",
     "sso.py",
     "updates.py",
 }

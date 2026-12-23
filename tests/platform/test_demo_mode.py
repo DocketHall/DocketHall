@@ -108,7 +108,7 @@ class DemoModeTests(unittest.TestCase):
         if str(API_ROOT) not in sys.path:
             pass
         from app import webhooks
-        from app.pdf import remediate as pdf_remediate
+        from app.pdf_accessibility import remediate as pdf_remediate
 
         for fn in (
             webhooks.create_webhook,
@@ -124,7 +124,8 @@ class DemoModeTests(unittest.TestCase):
     def test_demo_mode_blocks_blog_uploads_and_pdf_ocr_and_pdf_check_offloads(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app.pdf import check as pdf_check, remediate as pdf_remediate
+        from app.pdf import check as pdf_check
+        from app.pdf_accessibility import remediate as pdf_remediate
         from app.blog import routes as blog_routes
         from fastapi import HTTPException
 

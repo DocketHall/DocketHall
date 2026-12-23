@@ -16,7 +16,7 @@
 
 import pytest
 
-from app.payments import schema as payments_schema
+from app import stripe_api
 from tests.support.payments import clerk, days_ago, deliver, event, make_bill, make_permit, ok, sql, turn_off, upload
 
 BILLS = "/api/payments/bills"
@@ -117,7 +117,7 @@ def test_permit_fees_are_totalled_only_for_permit_staff(admin_client, applicant_
 
 def test_held_payments_are_seen_and_settled_only_by_the_department(admin_client, anon_client, monkeypatch):
 
-    monkeypatch.setattr(payments_schema, "get_active_stripe_secrets", lambda: ("sk_test_1", "whsec_test", "usd"))
+    monkeypatch.setattr(stripe_api, "get_active_stripe_secrets", lambda: ("sk_test_1", "whsec_test", "usd"))
     bill = make_bill(admin_client, bill_type="utility")
     sql("UPDATE municipal_bills SET payment_status = 'waived' WHERE id = %s", bill["id"])
     ok(deliver(anon_client, event("bill", bill["id"], 10000)))

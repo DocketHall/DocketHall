@@ -28,7 +28,7 @@ from .civic_time import city_today
 from .crypto import decrypt_secret
 from .db import pool
 from .money import format_cents, parse_fee_cents
-from .payments.schema import get_external_payment_url
+from .stripe_api import get_external_payment_url
 from .registry import is_feature_enabled, get_enabled_module_ids
 from .mail import get_app_base_url
 from . import mail, rate_limit, tenancy

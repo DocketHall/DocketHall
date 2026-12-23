@@ -63,8 +63,8 @@ from .url_discovery import (
     fetch_public_pdf_bytes,
     unpack_pdf_zip,
 )
-from ..pdf import companions as pdf_companions
-from ..pdf.companions import mark_companion_stale_if_changed
+from ..pdf_accessibility import companions as pdf_companions
+from ..pdf_accessibility.companions import mark_companion_stale_if_changed
 from . import routes
 from ..rows import Conn, returned_row
 

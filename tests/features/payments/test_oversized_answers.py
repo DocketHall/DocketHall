@@ -67,9 +67,9 @@ def test_a_stream_that_ends_but_is_too_long(api_client, monkeypatch, size, lines
 
 
 def test_stripe(admin_client, monkeypatch, answer):
-    from app.payments import schema
+    from app import stripe_api
 
-    monkeypatch.setattr(schema.urllib.request, "urlopen", answer.urlopen)
+    monkeypatch.setattr(stripe_api.urllib.request, "urlopen", answer.urlopen)
     assert admin_client.put("/api/payments/admin/stripe", json={"secret_key": "sk_test_1"}).status_code in (400, 502)
     assert answer.limited
 

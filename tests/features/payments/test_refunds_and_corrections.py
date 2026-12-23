@@ -25,7 +25,7 @@ import uuid
 from datetime import date, timedelta
 
 import pytest
-from app.payments import schema as payments_schema
+from app import stripe_api
 from app.db import pool
 
 
@@ -65,7 +65,7 @@ def _get_bill(client, bill_id: int) -> dict:
 
 @pytest.fixture()
 def stripe_on(monkeypatch):
-    monkeypatch.setattr(payments_schema, "get_active_stripe_secrets", lambda: ("sk_test_1", WEBHOOK_SECRET, "usd"))
+    monkeypatch.setattr(stripe_api, "get_active_stripe_secrets", lambda: ("sk_test_1", WEBHOOK_SECRET, "usd"))
 
 def _send_webhook(client, item_type: str, item_id: int, cents: int, session_id: str = "", currency: str = "usd"):
     session_id = session_id or f"cs_test_{uuid.uuid4().hex}"

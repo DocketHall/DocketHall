@@ -20,7 +20,7 @@ from __future__ import annotations
 import uuid
 
 import pytest
-from app.payments import schema as payments_schema
+from app import stripe_api
 from app.db import pool
 
 from tests.support.agendas import finalize, make_agenda, patch_agenda
@@ -198,11 +198,11 @@ def test_forged_origins_addresses_files_and_payments_are_refused(admin_client, a
     assert rate_limit.get_client_ip(fake_req) == "203.0.113.9"
 
     # 5. Stripe verify-session rejects path-traversal session_id & cross-tenant metadata
-    monkeypatch.setattr(payments_schema, "get_active_stripe_secrets", lambda: ("sk_test_123", "whsec_123", "usd"))
+    monkeypatch.setattr(stripe_api, "get_active_stripe_secrets", lambda: ("sk_test_123", "whsec_123", "usd"))
     bad_sid = anon_client.post("/api/payments/verify-session", json={"session_id": "cs_test_1/../../other"})
     assert bad_sid.status_code == 400
     monkeypatch.setattr(
-        payments_schema,
+        stripe_api,
         "stripe_request",
         lambda *_a, **_kw: {"payment_status": "paid", "metadata": {"tenant_slug": "othercity", "item_type": "permit", "item_id": "1"}},
     )

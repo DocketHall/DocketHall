@@ -25,7 +25,7 @@ import uuid
 
 import pytest
 
-from app.payments import schema as payments_schema
+from app import stripe_api
 
 
 def _setup(admin_client, **period_overrides):
@@ -80,8 +80,8 @@ def stripe_calls(monkeypatch):
             return {"id": "re_test_1"}
         return {"id": "cs_test_abc", "url": "https://checkout.stripe.com/c/pay/cs_test_abc"}
 
-    monkeypatch.setattr(payments_schema, "get_active_stripe_secrets", lambda: ("sk_test_1", WEBHOOK_SECRET, "usd"))
-    monkeypatch.setattr(payments_schema, "stripe_request", fake)
+    monkeypatch.setattr(stripe_api, "get_active_stripe_secrets", lambda: ("sk_test_1", WEBHOOK_SECRET, "usd"))
+    monkeypatch.setattr(stripe_api, "stripe_request", fake)
     monkeypatch.setattr(stripe_routes, "get_app_base_url", lambda *a, **k: "https://city.example")
     return calls
 

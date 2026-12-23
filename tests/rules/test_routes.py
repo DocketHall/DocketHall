@@ -215,7 +215,7 @@ _MOUNT_PREFIX_BY_PKG = {
 }
 
 _FILE_PREFIX_OVERRIDE = {
-    "pdf/remediate.py": "/api/pdf",
+    "pdf_accessibility/remediate.py": "/api/pdf",
 }
 
 def _expr_has_auth(node: ast.AST) -> bool:

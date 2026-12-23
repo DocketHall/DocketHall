@@ -45,8 +45,8 @@ from ..registry import StoredPdfKind, find_stored_pdf_kind, is_module_enabled
 from ..storage import document_bucket, document_storage, staged_object
 from ..tenancy import get_current_tenant_slug, strip_tenant_prefix, tenant_object_key
 from .. import storage
-from . import check as pdf_check
-from .check import (
+from ..pdf import check as pdf_check
+from ..pdf.check import (
     NEEDS_REVIEW,
     _TENANT_CHECK_LIMITER,
     analyze_structure,
@@ -55,7 +55,7 @@ from .check import (
     is_placeholder_alt,
     table_needs_headers,
 )
-from .limits import _PDF_OCR_SEMAPHORE, _TENANT_OCR_LIMITER
+from ..pdf.limits import _PDF_OCR_SEMAPHORE, _TENANT_OCR_LIMITER
 from .status import mark_companion_stale_if_changed, setup_warnings
 from ..rows import Conn
 

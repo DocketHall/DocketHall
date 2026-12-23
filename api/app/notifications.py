@@ -34,7 +34,7 @@ from .forms import form_submission_items
 from .notices import notice_response_items
 from .notification_items import table_exists
 from .payments.notifications import contested_citation_items, unapplied_payment_items
-from .pdf.companions import remediation_request_items, stale_companion_items
+from .pdf_accessibility.companions import remediation_request_items, stale_companion_items
 from .permits.notifications import (
     as_built_items,
     permit_feedback_items,
