@@ -18,11 +18,11 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { serveApi } from '../../test/api.js';
+import { serveApi } from '../../../test/api.js';
 import AuditLogPage from '../AuditLogPage.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
 
 const serve = (routes) => serveApi(mockApi, routes);
 

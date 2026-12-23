@@ -16,12 +16,12 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { api, formatDate } from './api.js';
-import LoadingSkeleton from './LoadingSkeleton.jsx';
-import { formatStatusLabel } from './StatusBadge.jsx';
-import { useToast } from './toast.jsx';
-import Pagination, { usePagination } from './Pagination.jsx';
-import BusyButton from './BusyButton.jsx';
+import { api, formatDate } from '../../core/api.js';
+import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
+import { formatStatusLabel } from '../../core/StatusBadge.jsx';
+import { useToast } from '../../core/toast.jsx';
+import Pagination, { usePagination } from '../../core/Pagination.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
 
 // Categories whose stored name would not mean much to staff.
 const CATEGORY_LABELS = {
