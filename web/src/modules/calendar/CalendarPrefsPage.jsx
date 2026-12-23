@@ -25,7 +25,7 @@ import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import { announce } from '../../core/announce.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError, { errorFields } from '../../core/FormError.jsx';
-import { holdFocus } from '../agendas/holdFocus.js';
+import { holdFocus } from '../../core/holdFocus.js';
 import PageLinks from '../../core/PageLinks.jsx';
 import { facilitySlug, reservePath } from '../../core/reservePaths.js';
 

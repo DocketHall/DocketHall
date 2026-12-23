@@ -17,6 +17,7 @@
 
 import React from 'react';
 import { api, hasPermission } from '../api.js';
+import { BlogManagePage } from '../registryPages.js';
 
 const UsersPage = React.lazy(() => import('../UsersPage.jsx'));
 const ModulesPage = React.lazy(() => import('../ModulesPage.jsx'));
@@ -30,7 +31,6 @@ const BillingManagePage = React.lazy(() => import('../BillingManagePage.jsx'));
 const SlaEscalationPage = React.lazy(() => import('../SlaEscalationPage.jsx'));
 const PdfAccessibilityPage = React.lazy(() => import('../PdfAccessibilityPage.jsx'));
 const ActionItemsPage = React.lazy(() => import('../ActionItemsPage.jsx'));
-const BlogManagePage = React.lazy(() => import('../../modules/blog/BlogManagePage.jsx'));
 
 const page = (component, props, activeSection) => ({ component, props, activeSection });
 

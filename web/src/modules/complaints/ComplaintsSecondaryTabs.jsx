@@ -27,7 +27,7 @@ import LoadError from '../../core/LoadError.jsx';
 import { useOrdinancePresets } from './useOrdinancePresets.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
-import { holdFocus } from '../agendas/holdFocus.js';
+import { holdFocus } from '../../core/holdFocus.js';
 
 export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, showToast }) {
   return (

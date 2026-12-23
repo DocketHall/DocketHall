@@ -45,7 +45,7 @@ Each city has its own PostgreSQL schema. The default city uses `public`; others 
 
 A module is a feature a city can turn off. `api/app/modules/<name>_module.py` defines each one as a `CivicModule` (`registry.py`): its routers, table setup, permissions, feature switches, menu entries and backup tables. `modules/__init__.py` registers them.
 
-In the web app, `web/src/core/registry.js` loads `web/src/modules/<name>/index.jsx` for each enabled module. That file lists the module's routes and the permission each needs.
+In the web app, `web/src/core/registry.js` loads `web/src/modules/<name>/index.jsx` for each enabled module. That file lists the module's routes and the permission each needs. `core/` imports a feature only through the `registry*.js` files; ESLint enforces it.
 
 Code every city needs, such as sign-in, users, payments and backups, is not a module. It is included directly in `main.py`.
 

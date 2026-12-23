@@ -27,7 +27,7 @@ import { itemMinutes, rollCallRows, trimmed, voteChange } from './rollCall.js';
 import { useRecordEdits } from './useRecordEdits.js';
 import { announce } from '../../core/announce.js';
 import BusyButton from '../../core/BusyButton.jsx';
-import { holdFocus } from './holdFocus.js';
+import { holdFocus } from '../../core/holdFocus.js';
 
 function formatClock(sec) {
   const s = Math.max(0, Math.floor(sec));
@@ -76,8 +76,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
       setBoardErr({ message: err.message || 'The public voting board could not be updated.', patch });
       return false;
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [agenda.id]);
+  }, [agenda.id, onAgendaUpdated]);
 
   const activeItemId = item?.id ?? null;
   const announcedItemRef = useRef(activeItemId);

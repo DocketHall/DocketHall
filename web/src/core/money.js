@@ -41,3 +41,9 @@ export function feeCents(text) {
 export function hasPayableFee(text) {
   return feeCents(text) > 0;
 }
+
+/** "$1,234.50" from a dollar amount. */
+export function formatMoney(amount) {
+  const n = Number(amount) || 0;
+  return `${n < 0 ? '-' : ''}$${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}

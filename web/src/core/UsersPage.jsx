@@ -166,7 +166,7 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
   };
 
   useEffect(() => {
-    const onAiAction = () => loadUsers().catch(() => {});
+    const onAiAction = () => loadUsers().catch(() => {}); // a background refresh: what is on screen stays
     window.addEventListener('dockethall:ai-action', onAiAction);
     return () => window.removeEventListener('dockethall:ai-action', onAiAction);
   }, [loadUsers]);

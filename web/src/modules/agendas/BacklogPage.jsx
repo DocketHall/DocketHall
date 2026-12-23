@@ -28,8 +28,8 @@ import LoadError from '../../core/LoadError.jsx';
 import { announce } from '../../core/announce.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
-import { holdFocus } from './holdFocus.js';
-import { warnPdf } from './warnPdf.js';
+import { holdFocus } from '../../core/holdFocus.js';
+import { warnPdf } from '../../core/warnPdf.js';
 
 const MONTHS = [
   '', 'January', 'February', 'March', 'April', 'May', 'June',
@@ -227,8 +227,7 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
     setSections(Array.isArray(prefs.sections) ? prefs.sections : []);
     setLoaded(true);
     setLoadErr('');
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [onBacklogCount]);
 
   const loadFirst = useCallback(() => loadAll().catch((e) => setLoadErr(e.message || 'The backlog could not be loaded.')), [loadAll]);
 
@@ -237,7 +236,7 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
   }, [loadFirst]);
 
   useEffect(() => {
-    const onAiAction = () => loadAll().catch(() => {});
+    const onAiAction = () => loadAll().catch(() => {}); // a background refresh: what is on screen stays
     window.addEventListener('dockethall:ai-action', onAiAction);
     return () => window.removeEventListener('dockethall:ai-action', onAiAction);
   }, [loadAll]);

@@ -17,7 +17,7 @@
 
 import { INSPECTOR_DRAFTS_KEY_PREFIX, signOut } from './api.js';
 import { confirmAction } from './ConfirmDialog.jsx';
-import { fieldPhotoStore } from '../modules/permits/fieldPhotoStore.js';
+import { fieldPhotoStore } from './fieldPhotoStore.js';
 
 /** Inspection work left on a device by someone who has not come back for it is deleted after this long. */
 export const FIELD_WORK_MAX_AGE_DAYS = 30;

@@ -1,0 +1,62 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { ApiError, apiFetch, formatApiError } from './http.js';
+import { clearClientSessionCaches } from './session.js';
+
+async function _downloadZipResponse(res, fallbackFilename, errorPrefix) {
+  if (res.status === 401) {
+    clearClientSessionCaches();
+    location.replace('/');
+    return false;
+  }
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new ApiError(formatApiError(err, `${errorPrefix} (${res.status})`), res.status);
+  }
+  const cd = res.headers.get('Content-Disposition') || '';
+  const m = cd.match(/filename="?([^"]+)"?/i);
+  const filename = m ? m[1] : fallbackFilename;
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  return true;
+}
+
+export async function downloadBackupArchive(onAfter, showToast) {
+  const res = await apiFetch('/api/backup/export', { skipAuthRedirect: true });
+  const downloaded = await _downloadZipResponse(res, 'dockethall_backup.zip', 'Backup export failed');
+  if (!downloaded) return;
+  if (onAfter) await onAfter();
+  if (showToast) showToast('Backup archive downloaded', 'ok');
+}
+
+export async function downloadOffsiteSnapshot(objectKey, showToast) {
+  const res = await apiFetch(`/api/backup/snapshots/download?key=${encodeURIComponent(objectKey)}`, {
+    skipAuthRedirect: true,
+  });
+  const fallback = String(objectKey || '').split('/').pop() || 'dockethall_backup.zip';
+  const downloaded = await _downloadZipResponse(res, fallback, 'Snapshot download failed');
+  if (!downloaded) return;
+  if (showToast) showToast('Snapshot downloaded', 'ok');
+}

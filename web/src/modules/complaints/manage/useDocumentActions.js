@@ -18,8 +18,8 @@
 import { useState } from 'react';
 import { api } from '../../../core/api.js';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
-import { holdFocus } from '../../agendas/holdFocus.js';
-import { warnPdf } from '../../agendas/warnPdf.js';
+import { holdFocus } from '../../../core/holdFocus.js';
+import { warnPdf } from '../../../core/warnPdf.js';
 
 /** Upload, publish and delete attachments on the open case. */
 export function useDocumentActions({ selection, drafts, loadAll, showToast }) {

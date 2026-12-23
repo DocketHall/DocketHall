@@ -30,7 +30,7 @@ import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
-import { holdFocus } from '../agendas/holdFocus.js';
+import { holdFocus } from '../../core/holdFocus.js';
 import PageLinks from '../../core/PageLinks.jsx';
 import { programSlug, reservePath } from '../../core/reservePaths.js';
 

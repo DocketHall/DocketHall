@@ -73,6 +73,14 @@ export default [
     },
   },
   {
+    // core/ does not depend on features; the module registry is the only link to them.
+    files: ['src/core/**/*.{js,jsx}'],
+    ignores: ['src/core/registry.js', 'src/core/registrySlots.js', 'src/core/registryPages.js', 'src/**/__tests__/**'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [{ group: ['**/modules/**'], message: 'Link to features through core/registry.js.' }] }],
+    },
+  },
+  {
     // Size and complexity limits for production code. Existing offenders are counted
     // in eslint-suppressions.json; only remove from that file, never add.
     files: ['src/**/*.{js,jsx}'],

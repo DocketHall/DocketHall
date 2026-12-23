@@ -15,11 +15,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import DataTable from './DataTable.jsx';
 import { api, formatDate } from './api.js';
 import { useToast } from './toast.jsx';
 import BusyButton from './BusyButton.jsx';
+import { useLoad } from './useLoad.js';
 
 const KINDS = { email: 'Email', sms: 'Text message', webhook: 'Webhook' };
 
@@ -28,26 +29,13 @@ export default function UnsentMessagesCard() {
   const showToast = useToast();
   const heading = useRef(null);
   const [data, setData] = useState(/** @type {{ messages?: any[], waiting?: number, [key: string]: any }} */ ({}));
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
   const [retrying, setRetrying] = useState(null);
   const messages = data.messages || [];
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      setData((await api('/api/integrations/outbox')) || {});
-      setLoadError('');
-    } catch (err) {
-      setLoadError(err.message || 'Failed to load unsent messages');
-    } finally {
-      setLoading(false);
-    }
+  const fetchMessages = useCallback(async () => {
+    setData((await api('/api/integrations/outbox')) || {});
   }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+  const { loading, loadError, reload: load } = useLoad(fetchMessages, 'Failed to load unsent messages');
 
   async function retry(message) {
     setRetrying(message.id);

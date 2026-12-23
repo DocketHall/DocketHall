@@ -42,7 +42,7 @@ export default function FinalizedAgendasPage({ onNavigate }) {
   }, [loadFirst]);
 
   useEffect(() => {
-    const onAiAction = () => loadData().catch(() => {});
+    const onAiAction = () => loadData().catch(() => {}); // a background refresh: what is on screen stays
     window.addEventListener('dockethall:ai-action', onAiAction);
     return () => window.removeEventListener('dockethall:ai-action', onAiAction);
   }, [loadData]);

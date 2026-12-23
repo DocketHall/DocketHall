@@ -23,7 +23,7 @@ import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { inspectorScope } from '../../core/fieldWork.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
-import { fieldPhotoStore } from './fieldPhotoStore.js';
+import { fieldPhotoStore } from '../../core/fieldPhotoStore.js';
 import { announce } from '../../core/announce.js';
 import FormError from '../../core/FormError.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
@@ -394,7 +394,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
   useEffect(() => { loadQueue(); }, [loadQueue]);
 
   useEffect(() => {
-    const onAiAction = () => loadQueue().catch(() => {});
+    const onAiAction = () => loadQueue().catch(() => {}); // a background refresh: what is on screen stays
     window.addEventListener('dockethall:ai-action', onAiAction);
     return () => window.removeEventListener('dockethall:ai-action', onAiAction);
   }, [loadQueue]);
@@ -470,7 +470,9 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
 
   useEffect(() => {
     if (online && pendingIds.size > 0) syncAll();
-  }, [online]); // eslint-disable-line react-hooks/exhaustive-deps
+    // Send what is waiting when the connection returns, not after every save or new syncAll.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [online]);
 
   const today = todayIso();
   const filteredQueue = useMemo(() => {
