@@ -25,20 +25,7 @@ export default function CloseoutNotice({ permit, busy, setBusy, onUpdated, showT
   const escrowBalance = Number(permit.fee_summary?.escrow_held_cents || 0) / 100;
   return (
     <div
-      style={{
-        background: '#f0fdf4',
-        border: '1px solid #86efac',
-        color: '#166534',
-        borderRadius: 8,
-        padding: '.65rem .85rem',
-        marginBottom: '.75rem',
-        fontSize: '.88rem',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: '.5rem',
-      }}
+      className="notice success between"
     >
       <div>
         <strong>All Inspections Passed — Ready for Closeout:</strong>{' '}

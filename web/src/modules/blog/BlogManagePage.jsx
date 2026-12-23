@@ -35,6 +35,7 @@ import { useKeepFocus } from '../records/shared/useKeepFocus.js';
 import FormError from '../../core/FormError.jsx';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { usePageTitle } from '../../core/pageTitle.js';
+import RowActions from '../../core/RowActions.jsx';
 
 const BLOG_TABS = ['posts', 'categories', 'comments', 'settings'];
 
@@ -925,7 +926,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                           </span>
                         </td>
                         <td>
-                          <div className="actions">
+                          <RowActions label={`More actions for post ${p.title}`}>
                             <button type="button" className="btn sm" aria-label={`Edit post ${p.title}`} onClick={() => startEditPost(p)}>Edit</button>
                             <button
                               type="button"
@@ -953,7 +954,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                             >
                               Delete
                             </button>
-                          </div>
+                          </RowActions>
                         </td>
                       </tr>
                     );

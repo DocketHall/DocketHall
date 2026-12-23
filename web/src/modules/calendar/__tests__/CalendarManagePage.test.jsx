@@ -21,6 +21,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../../core/toast.jsx';
 import CalendarManagePage from '../CalendarManagePage.jsx';
 import { FeaturesContext } from '../../../core/features.js';
+import { findRowAction } from '../../../test/rowMenu.js';
 
 const mockApi = vi.fn();
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
@@ -63,7 +64,7 @@ describe('events and lists', () => {
 
   it('asks before an event is removed', async () => {
     show('events');
-    fireEvent.click(await screen.findByRole('button', { name: 'Delete event Event 1' }));
+    fireEvent.click(await findRowAction('Delete event Event 1'));
     const dialog = await screen.findByRole('dialog');
     expect(calls('DELETE')).toHaveLength(0);
     fireEvent.click(within(dialog).getByRole('button', { name: /remove|delete/i }));

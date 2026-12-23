@@ -114,14 +114,17 @@ export default function MyComplaintsPage({ onNavigate }) {
                     }}
                     style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}
                   >
-                    <input
-                      aria-label={`Reply to city staff on ${c.complaint_number}`}
-                      data-field="body"
-                      style={{ flex: 1, minWidth: 0 }}
-                      placeholder="Reply to city staff..."
-                      value={replyById[c.id] || ''}
-                      onChange={(e) => { const { value } = e.target; setReplyById((prev) => ({ ...prev, [c.id]: value })); }}
-                    />
+                    <label className="labelled-field">
+                      <span>Reply to city staff</span>
+                      <input
+                        aria-label={`Reply to city staff on ${c.complaint_number}`}
+                        data-field="body"
+                        style={{ flex: 1, minWidth: 0 }}
+                        placeholder="Reply to city staff..."
+                        value={replyById[c.id] || ''}
+                        onChange={(e) => { const { value } = e.target; setReplyById((prev) => ({ ...prev, [c.id]: value })); }}
+                      />
+                    </label>
                     <BusyButton
                       type="submit"
                       className="btn sm primary"

@@ -22,7 +22,7 @@ Staff with the **Manage City Calendar, Events & Reservations** permission. The r
 
 1. Open [**Reservations & Rentals**](/app/calendar-manage/reservations). Use the status list to show **Pending** requests.
 2. Read the facility, date, time, requester and notes.
-3. Select **Approve** or **Decline**.
+3. Select **Approve**, or open the ⋯ menu and select **Decline**.
 4. When money arrives, set the payment list to **Paid**, or **Waived** if the city does not charge.
 5. To change the fee or add a note, open the menu at the end of the row and select **Edit Notes & Fee**.
 6. To cancel a booking, choose **Cancel Reservation** from the same menu.
@@ -36,7 +36,7 @@ Staff with the **Manage City Calendar, Events & Reservations** permission. The r
 
 ## How to undo it
 
-Choose **Approve** again to restore a declined or cancelled request, if the time is still free. Emails cannot be recalled. **Delete** removes a reservation for good.
+Choose **Approve** again to restore a declined or cancelled request, if the time is still free. Emails cannot be recalled. **Delete**, in the same menu, removes a reservation for good.
 
 ## If something goes wrong
 

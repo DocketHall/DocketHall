@@ -23,6 +23,7 @@ import { ApiError } from '../../../core/api.js';
 import { ToastProvider } from '../../../core/toast.jsx';
 import AgendasListPage from '../AgendasListPage.jsx';
 import { FeaturesContext } from '../../../core/features.js';
+import { findRowAction, rowAction } from '../../../test/rowMenu.js';
 
 const mockApi = vi.fn();
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
@@ -198,11 +199,11 @@ describe('agenda actions', () => {
     serveApi(mockApi, routes);
   });
 
-  const button = (name) => screen.getByRole('button', { name });
+  const button = (name) => rowAction(name);
   const fill = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
   const open = async (initialTab, ready) => {
     render(<ToastProvider><AgendasListPage onNavigate={onNavigate} initialTab={initialTab} /></ToastProvider>);
-    await screen.findByRole('button', { name: ready });
+    await findRowAction(ready);
   };
   const answer = async (name) => {
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name }));

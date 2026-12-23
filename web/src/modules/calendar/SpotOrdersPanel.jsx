@@ -21,6 +21,7 @@ import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import SpotDiagram, { formatCents } from '../../core/SpotDiagram.jsx';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
+import RowActions from '../../core/RowActions.jsx';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 
 const BASE = '/api/calendar/spots';
@@ -261,10 +262,10 @@ export default function SpotOrdersPanel({ maps, periods }) {
                     </td>
                     <td>
                       {b.status === 'confirmed' && (
-                        <>
-                          <button type="button" className="btn sm danger" disabled={busy} aria-label={`Cancel and refund spot ${b.spot_label}`} onClick={() => cancel(o, b, true)}>Cancel &amp; refund</button>{' '}
+                        <RowActions label={`More actions for spot ${b.spot_label}`}>
+                          <button type="button" className="btn sm danger" disabled={busy} aria-label={`Cancel and refund spot ${b.spot_label}`} onClick={() => cancel(o, b, true)}>Cancel &amp; refund</button>
                           <button type="button" className="btn sm" disabled={busy} aria-label={`Cancel spot ${b.spot_label} without refund`} onClick={() => cancel(o, b, false)}>Cancel only</button>
-                        </>
+                        </RowActions>
                       )}
                     </td>
                   </tr>

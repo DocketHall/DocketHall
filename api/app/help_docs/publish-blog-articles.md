@@ -38,7 +38,7 @@ Staff with the **Manage Blog Categories, Posts & Comments** permission. The webs
 
 ## How to undo it
 
-In the list, select **Unpublish** to hide the article. Sent emails cannot be recalled. **Delete** removes the article for good.
+In the list, open the article's ⋯ menu and select **Unpublish** to hide it. Sent emails cannot be recalled. **Delete**, in the same menu, removes it for good.
 
 Deleting a category also deletes all of its posts and comments.
 

@@ -30,6 +30,7 @@ import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { holdFocus } from '../../core/holdFocus.js';
 import { warnPdf } from '../../core/warnPdf.js';
+import { useUrlTab } from '../../core/useUrlTab.js';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 
 const MONTHS = [
@@ -182,6 +183,8 @@ export function CreateTodoModal({ context, bodies = [], onClose, onCreated }) {
   );
 }
 
+const BACKLOG_TABS = ['list', 'add'];
+
 export default function BacklogPage({ onNavigate, onBacklogCount, embedded = false, onAgendasChanged }) {
   const [items, setItems] = useState([]);
   const [agendas, setAgendas] = useState([]);
@@ -205,7 +208,9 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
   const [loaded, setLoaded] = useState(false);
   const [loadErr, setLoadErr] = useState('');
 
-  const [tab, setTab] = useState('list');
+  // The same list is reached from the Agendas tabs and from its own menu entry.
+  const base = window.location.pathname.startsWith('/app/backlog') ? 'backlog' : 'agendas/queue';
+  const [tab, setTab] = useUrlTab(base, BACKLOG_TABS, 'list', '', { guard: false });
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('open');
   const [bodyFilter, setBodyFilter] = useState('');

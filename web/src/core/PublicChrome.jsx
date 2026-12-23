@@ -94,7 +94,7 @@ export function PoweredByDocketHall() {
         textDecoration: 'none',
         padding: '.25rem .6rem',
         borderRadius: '999px',
-        border: '1px solid #e2e8f0',
+        border: '1px solid var(--cd-border-interactive)',
         background: '#f8fafc',
         whiteSpace: 'nowrap',
       }}
@@ -428,7 +428,7 @@ export function HeaderSearchOverlay({ open, onClose, onSelectResult }) {
                 key={`${item.module_id}-${item.id || idx}`}
                 type="button"
                 className="account-menu-item"
-                style={{ justifyContent: 'space-between', border: '1px solid #e2e8f0' }}
+                style={{ justifyContent: 'space-between', border: '1px solid var(--cd-border-interactive)' }}
                 onClick={() => {
                   onClose?.();
                   if (onSelectResult) onSelectResult(item);

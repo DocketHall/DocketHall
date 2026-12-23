@@ -116,7 +116,7 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
                   rel={isExternal ? 'noreferrer' : undefined}
                   style={{
                     display: 'block',
-                    border: '1px solid #cbd5e1',
+                    border: '1px solid var(--cd-border-interactive)',
                     borderRadius: 8,
                     padding: '.75rem',
                     background: '#f8fafc',

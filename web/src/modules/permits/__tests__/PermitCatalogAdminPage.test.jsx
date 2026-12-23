@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
 import { ToastProvider } from '../../../core/toast.jsx';
 import PermitCatalogAdminPage from '../PermitCatalogAdminPage.jsx';
+import { rowAction } from '../../../test/rowMenu.js';
 
 const mockApi = vi.fn();
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
@@ -55,7 +56,7 @@ const portal = {
 };
 
 const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
-const click = (name) => fireEvent.click(screen.getByRole('button', { name }));
+const click = (name) => fireEvent.click(rowAction(name));
 const check = (name) => fireEvent.click(screen.getByRole('checkbox', { name }));
 const message = (text) => waitFor(() => expect(document.getElementById('toast-container')).toHaveTextContent(text));
 const answer = async (name) => fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name }));

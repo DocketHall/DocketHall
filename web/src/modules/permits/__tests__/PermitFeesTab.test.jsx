@@ -21,6 +21,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
 import { ToastProvider } from '../../../core/toast.jsx';
 import PermitFeesTab from '../tabs/PermitFeesTab.jsx';
+import { rowAction } from '../../../test/rowMenu.js';
 
 const mockApi = vi.fn();
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
@@ -49,7 +50,7 @@ const show = async (routes = {}, initial = permit, isManager = true) => {
 };
 const message = (text) => waitFor(() => expect(document.getElementById('toast-container')).toHaveTextContent(text));
 const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
-const click = (name) => fireEvent.click(screen.getByRole('button', { name }));
+const click = (name) => fireEvent.click(rowAction(name));
 const answer = async (name) => fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name }));
 const cancelled = async () => { await answer('Cancel'); await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull()); };
 
@@ -84,8 +85,13 @@ describe('the fee ledger', () => {
 
   it('offers changes only for fees that are still unpaid', async () => {
     await show();
+    // The unpaid fee leads with Adjust; a paid fee can only be removed.
     expect(screen.getAllByRole('button', { name: /^(Adjust|Waive|Remove)/ }).map((b) => b.getAttribute('aria-label'))).toEqual([
-      'Adjust fee Plan review', 'Waive fee Plan review', 'Remove ledger entry Plan review', 'Remove ledger entry Base fee',
+      'Adjust fee Plan review', 'Remove ledger entry Base fee',
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for ledger entry Plan review' }));
+    expect(screen.getAllByRole('menuitem').map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Waive fee Plan review', 'Remove ledger entry Plan review',
     ]);
   });
 });

@@ -29,6 +29,7 @@ import { holdFocus } from '../../core/holdFocus.js';
 import PageLinks from '../../core/PageLinks.jsx';
 import { facilitySlug, reservePath } from '../../core/reservePaths.js';
 import { useLoad } from '../../core/useLoad.js';
+import RowActions from '../../core/RowActions.jsx';
 
 const CALENDAR_NOTIFICATION_EVENTS = [
   {
@@ -235,8 +236,7 @@ export default function CalendarPrefsPage() {
                   </span>
                 </td>
                 <td>
-                  <div className="actions">
-                      <PageLinks path={reservePath(facilitySlug(fac))} name={fac.name} />
+                  <RowActions label={`More actions for facility ${fac.name}`} focusGroup="facility-remove">
                     <button
                       type="button"
                       className="btn sm"
@@ -252,6 +252,7 @@ export default function CalendarPrefsPage() {
                     >
                       {fac.is_active ? 'Hide' : 'Enable'}
                     </button>
+                      <PageLinks path={reservePath(facilitySlug(fac))} name={fac.name} />
                     <button
                       type="button"
                       className="btn sm danger"
@@ -268,7 +269,7 @@ export default function CalendarPrefsPage() {
                     >
                       Delete
                     </button>
-                  </div>
+                  </RowActions>
                 </td>
               </tr>
             ))}

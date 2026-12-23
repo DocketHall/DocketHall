@@ -16,7 +16,7 @@
  */
 
 
-import React, { useState } from 'react';
+import React from 'react';
 import { useFeature } from '../../core/features.js';
 import { useToast } from '../../core/toast.jsx';
 import { payableAmount } from '../../core/paymentUrl.js';
@@ -41,10 +41,15 @@ import { usePermitActions } from './workspace/usePermitActions.js';
 import { usePermitData } from './workspace/usePermitData.js';
 import { usePermitForms } from './workspace/usePermitForms.js';
 import { useWorkspaceDrafts } from './workspace/useWorkspaceDrafts.js';
+import { useUrlTab } from '../../core/useUrlTab.js';
+
+const PERMIT_TABS = ['overview', 'planning', 'fees', 'workflow', 'inspections', 'documents'];
 
 export default function PermitDetailWorkspace({ permit, me = null, isManager = false, inspectionsEnabled = true, onUpdated, onDeleted, onBack }) {
   const drafts = useWorkspaceDrafts();
-  const [tab, setTab] = useState('overview');
+  // Each tab has its own address under the permit's. Typed text is kept in `drafts`.
+  const [picked, setTab] = useUrlTab(`${isManager ? 'permits-review' : 'my-permits'}/${permit.id}`, PERMIT_TABS, 'overview', '', { guard: false });
+  const tab = picked === 'inspections' && !inspectionsEnabled ? 'overview' : picked;
   const headingRef = useViewFocus(permit.id, { focusOnMount: true });
   const keepRef = useKeepFocus();
   usePageTitle(`${permit.permit_number}: ${tab.charAt(0).toUpperCase()}${tab.slice(1)}`);
@@ -125,7 +130,7 @@ export default function PermitDetailWorkspace({ permit, me = null, isManager = f
       <PermitTabList permit={permit} tab={tab} setTab={setTab} isManager={isManager} inspectionsEnabled={inspectionsEnabled} />
 
       <div className="permit-apply-layout">
-      <div style={{ minWidth: 0 }}>
+      <div className="permit-main">
       <PermitTabPanel
         tab={tab}
         permit={permit}

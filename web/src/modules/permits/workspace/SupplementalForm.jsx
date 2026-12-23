@@ -24,9 +24,9 @@ import CustomFieldsRenderer from '../CustomFieldsRenderer.jsx';
 export default function SupplementalForm({ permit, isManager, customForm, customFieldDefs, busy, setBusy, onUpdated, showToast }) {
   const { form: customData, setForm: setCustomData } = customForm;
   return (
-    <div style={{ marginTop: '1.25rem', borderTop: '1px solid #e2e8f0', paddingTop: '1rem' }}>
-      <div className="between" style={{ marginBottom: '.65rem' }}>
-        <h2 style={{ margin: 0, fontSize: '1rem' }}>Supplemental Application Form</h2>
+    <div className="divided-section">
+      <div className="between card-heading">
+        <h2>Supplemental Application Form</h2>
         {isManager && (
           <BusyButton
             type="button"

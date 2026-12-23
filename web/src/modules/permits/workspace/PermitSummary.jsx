@@ -19,13 +19,11 @@
 import React from 'react';
 import StatusBadge from '../../../core/StatusBadge.jsx';
 
-const TERM = { fontSize: '.76rem', textTransform: 'uppercase', letterSpacing: '.04em' };
-
 function Fact({ term, strong = false, children }) {
   return (
     <div>
-      <dt className="muted" style={TERM}>{term}</dt>
-      <dd style={strong ? { margin: '.15rem 0 0', fontWeight: 600 } : { margin: '.15rem 0 0' }}>{children}</dd>
+      <dt className="muted">{term}</dt>
+      <dd className={strong ? 'strong' : undefined}>{children}</dd>
     </div>
   );
 }
@@ -34,16 +32,16 @@ export default function PermitSummary({ permit, inspectionsEnabled }) {
   const inspections = permit.inspections || [];
   const balance = Number(permit.fee_summary?.balance_due_cents || 0);
   return (
-    <aside className="card permit-summary-card" aria-label="Permit Summary" style={{ background: '#f8fafc', marginBottom: 0 }}>
-      <h2 style={{ margin: '0 0 .75rem', fontSize: '1.02rem' }}>Permit Summary</h2>
-      <dl style={{ margin: 0, display: 'grid', gap: '.6rem', fontSize: '.9rem' }}>
+    <aside className="card permit-summary-card" aria-label="Permit Summary">
+      <h2>Permit Summary</h2>
+      <dl className="permit-facts">
         <Fact term="Status"><StatusBadge status={permit.status} /></Fact>
         <Fact term="Applicant" strong>{permit.applicant_name || '—'}</Fact>
         <Fact term="Permit #" strong>{permit.permit_number || `#${permit.id}`}</Fact>
         {permit.parcel_id && <Fact term="Parcel">{permit.parcel_id}</Fact>}
         <div>
-          <dt className="muted" style={TERM}>Fee Balance</dt>
-          <dd style={{ margin: '.15rem 0 0', fontWeight: 700, color: balance > 0 ? '#b91c1c' : '#065f46' }}>
+          <dt className="muted">Fee Balance</dt>
+          <dd className={balance > 0 ? 'balance-owed' : 'balance-clear'}>
             ${(balance / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </dd>
         </div>

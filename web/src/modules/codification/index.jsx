@@ -28,7 +28,7 @@ const codificationModule = {
         if (hash === 'codification-admin') return {};
         const sec = hash.match(/^codification-admin\/sections\/(\d+)$/);
         if (sec) return { initialTab: 'tree', initialSectionId: Number(sec[1]) };
-        const m = hash.match(/^codification-admin\/([^/?#]+)$/);
+        const m = hash.match(/^codification-admin\/([^/?#]+)(?:\/(?:urls|sync))?$/);
         return m ? { initialTab: m[1] } : null;
       },
       permission: 'codification.manage',

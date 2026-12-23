@@ -31,6 +31,8 @@ import FormError from '../../core/FormError.jsx';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { useLoad } from '../../core/useLoad.js';
+import { useUrlItemId } from '../../core/useUrlTab.js';
+import RowActions from '../../core/RowActions.jsx';
 
 const EMPTY_ALBUM = {
   title: '',
@@ -92,12 +94,12 @@ function photoStatus(p) {
   return 'Published';
 }
 
-export default function GalleryManagePage() {
+export default function GalleryManagePage({ initialAlbumId = null }) {
   const keepRef = useKeepFocus();
   const showToast = useToast();
   const { askConfirm, confirmDialog } = useConfirmDialog();
   const [albums, setAlbums] = useState([]);
-  const [selectedAlbumId, setSelectedAlbumId] = useState(null);
+  const [selectedAlbumId, setSelectedAlbumId] = useUrlItemId('gallery-manage', initialAlbumId);
   const photosHeadingRef = useViewFocus(selectedAlbumId, { ready: Boolean(selectedAlbumId) });
   const [uploadError, setUploadError] = useState(null);
   useEffect(() => { setUploadError(null); }, [selectedAlbumId]);
@@ -132,7 +134,7 @@ export default function GalleryManagePage() {
     if (selectedAlbumId && !arr.some((a) => a.id === selectedAlbumId)) {
       setSelectedAlbumId(null);
     }
-  }, [selectedAlbumId]);
+  }, [selectedAlbumId, setSelectedAlbumId]);
   const { loading, loadError: albumsError, reload: loadAlbums } = useLoad(fetchAlbums, 'Request failed');
 
   const photosSeqRef = useRef(0);
@@ -447,7 +449,8 @@ export default function GalleryManagePage() {
                 <div style={{ fontSize: '.78rem' }} className="muted">
                   {alb.is_public ? 'Public' : 'Hidden'} · {alb.allow_likes ? 'Thumbs-up enabled' : 'Likes off'}
                 </div>
-                <div className="actions" style={{ marginTop: 'auto' }}>
+                <div className="card-actions">
+                  <RowActions label={`More actions for album ${alb.title}`}>
                   <button aria-pressed={selectedAlbumId === alb.id}
                     type="button"
                     className={`category-chip${selectedAlbumId === alb.id ? ' active' : ''}`} aria-pressed={selectedAlbumId === alb.id}
@@ -477,6 +480,7 @@ export default function GalleryManagePage() {
                   <button type="button" className="btn sm danger" aria-label={`Delete album ${alb.title}`} onClick={() => deleteAlbum(alb)}>
                     Delete
                   </button>
+                  </RowActions>
                 </div>
               </div>
             ))}

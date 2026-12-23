@@ -22,7 +22,7 @@ Comment rules are set per category under **Comments Option**, and can be changed
 
 1. Open [**Blog & Articles**](/app/blog-manage) and select the **Comment Moderation** tab. A number on the tab shows how many wait.
 2. Read each comment under **Pending**.
-3. Select **Approve** to show it, or **Reject** to keep it hidden. Select **Delete** to remove it for good.
+3. Select **Approve** to show it, or open the ⋯ menu and select **Reject** to keep it hidden or **Delete** to remove it for good.
 
 To be told about new comments, open **Blog Settings & Feed** and set up **Resident Comment Awaiting Moderation** under **Blog Email Notifications**.
 

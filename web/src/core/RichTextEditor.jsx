@@ -488,7 +488,7 @@ export default function RichTextEditor({
         <ModalDialog className="modal-backdrop" ariaLabel="Insert Link" onClose={() => setLinkModalOpen(false)}>
           <div className="modal-card" style={{ maxWidth: 460, width: '94vw' }}>
             <div className="between" style={{ marginBottom: '.65rem' }}>
-              <h3 style={{ margin: 0 }}>Insert Link</h3>
+              <h2 style={{ margin: 0, fontSize: '1.17rem' }}>Insert Link</h2>
               <button type="button" className="btn sm" onClick={() => setLinkModalOpen(false)}>Close</button>
             </div>
             <form onSubmit={handleInsertLinkSubmit}>
@@ -526,7 +526,7 @@ export default function RichTextEditor({
         <ModalDialog className="modal-backdrop" ariaLabel="Insert Image by URL" onClose={() => setImageUrlModalOpen(false)}>
           <div className="modal-card" style={{ maxWidth: 460, width: '94vw' }}>
             <div className="between" style={{ marginBottom: '.65rem' }}>
-              <h3 style={{ margin: 0 }}>Insert Image by URL</h3>
+              <h2 style={{ margin: 0, fontSize: '1.17rem' }}>Insert Image by URL</h2>
               <button type="button" className="btn sm" onClick={() => setImageUrlModalOpen(false)}>Close</button>
             </div>
             <form onSubmit={handleInsertImageUrlSubmit}>
@@ -565,7 +565,7 @@ export default function RichTextEditor({
         <ModalDialog className="modal-backdrop" ariaLabel="Insert Photo from Gallery" onClose={() => setPickerOpen(false)}>
           <div className="modal-card" style={{ maxWidth: 680, width: '94vw', maxHeight: '85vh', overflowY: 'auto' }}>
             <div className="between" style={{ marginBottom: '.65rem' }}>
-              <h3 style={{ margin: 0 }}>Insert Picture</h3>
+              <h2 style={{ margin: 0, fontSize: '1.17rem' }}>Insert Picture</h2>
               <button type="button" className="btn sm" onClick={() => setPickerOpen(false)}>Close</button>
             </div>
 

@@ -41,7 +41,7 @@ To start your legal and accessibility pages, select **Seed Legal & Accessibility
 
 ## How to undo it
 
-Edit the page or link and clear the published or visible box. **Delete** removes it for good.
+Edit the page or link and clear the published or visible box. **Delete**, in the row's ⋯ menu, removes it for good.
 
 ## If something goes wrong
 

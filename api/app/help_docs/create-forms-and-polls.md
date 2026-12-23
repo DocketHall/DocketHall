@@ -39,7 +39,7 @@ To read answers, select **Responses** on the form's row. Set each status to **Ne
 
 ## How to undo it
 
-Edit the form and clear **Published on Public Portal** to stop taking responses. **Delete** removes the form and all its submissions. Export first.
+Edit the form and clear **Published on Public Portal** to stop taking responses. **Delete**, in the row's ⋯ menu with **Edit**, removes the form and all its submissions. Export first.
 
 ## If something goes wrong
 

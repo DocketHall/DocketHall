@@ -20,7 +20,7 @@ import { parcelStatus } from './mapGeometry.js';
 
 export default function MapParcelList({ mapParcels, selectedMp, onSelect }) {
   return (
-    <div style={{ border: '1px solid #e2e8f0', borderRadius: 8, maxHeight: 380, overflowY: 'auto', padding: '.4rem', display: 'grid', gap: '.35rem', background: '#f8fafc' }}>
+    <div style={{ border: '1px solid var(--cd-border-interactive)', borderRadius: 8, maxHeight: 380, overflowY: 'auto', padding: '.4rem', display: 'grid', gap: '.35rem', background: '#f8fafc' }}>
       <div style={{ fontSize: '.78rem', fontWeight: 700, color: '#475569', padding: '.15rem .35rem' }}>
         Registered Parcels ({mapParcels.length})
       </div>
@@ -41,7 +41,7 @@ export default function MapParcelList({ mapParcels, selectedMp, onSelect }) {
               textAlign: 'left',
               padding: '.45rem .55rem',
               borderRadius: 6,
-              border: isSel ? '1px solid #2563eb' : '1px solid #e2e8f0',
+              border: isSel ? '1px solid #2563eb' : '1px solid var(--cd-border-interactive)',
               background: isSel ? '#eff6ff' : '#fff',
               cursor: 'pointer',
               display: 'grid',

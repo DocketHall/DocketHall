@@ -23,6 +23,7 @@ import { useToast } from './toast.jsx';
 import BusyButton from './BusyButton.jsx';
 import FormError from './FormError.jsx';
 import { useLoad } from './useLoad.js';
+import RowActions from './RowActions.jsx';
 
 export default function WebhooksTab() {
   const showToast = useToast();
@@ -251,7 +252,7 @@ export default function WebhooksTab() {
                       </button>
                     </td>
                     <td style={{ whiteSpace: 'nowrap' }}>
-                      <div style={{ display: 'flex', gap: '.35rem' }}>
+                      <RowActions label={`More actions for webhook ${h.name || h.target_url}`}>
                         <BusyButton
                           type="button"
                           className="btn sm"
@@ -262,7 +263,7 @@ export default function WebhooksTab() {
                           {testingId === h.id ? 'Testing…' : 'Send Test'}
                         </BusyButton>
                         <button type="button" className="btn sm danger" aria-label={`Delete webhook ${h.name || h.url}`} onClick={() => deleteHook(h)}>Delete</button>
-                      </div>
+                      </RowActions>
                     </td>
                   </tr>
                 ))}

@@ -33,7 +33,7 @@ Staff with permission to manage agendas. Agendas must be turned on.
 10. Drag items, or use the arrow buttons, to put them in order.
 11. Select **Packet & Publish**, then **Full Packet PDF**, and read it through.
 
-To start from a past meeting, select **Clone** next to it in the list. The copy has the items but not their attached files.
+To start from a past meeting, open the ⋯ menu next to it in the list and select **Clone**. The copy has the items but not their attached files.
 
 ## What happens next
 
@@ -43,7 +43,7 @@ To start from a past meeting, select **Clone** next to it in the list. The copy 
 ## How to undo it
 
 - **Remove Item** deletes an item and its files. **To Backlog** takes it off this agenda and keeps it.
-- **Delete** next to an agenda in the list removes it. Items found nowhere else move to the backlog.
+- **Delete**, in the ⋯ menu next to an agenda in the list, removes it. Items found nowhere else move to the backlog.
 
 ## If something goes wrong
 

@@ -29,7 +29,7 @@ Staff with the **Manage City News, Public Notices, Bids & Jobs** permission. The
 6. Choose **Pin to top** if it should stay first.
 7. Leave **Published on Public Portal** checked, or clear it to save a draft. Select **Publish Post**.
 
-To see who answered a bid or job, select **Responses** on its row. **Export CSV** downloads the list.
+To see who answered a bid or job, open the ⋯ menu on its row and select **Responses**. **Export CSV** downloads the list.
 
 ## What happens next
 
@@ -39,7 +39,7 @@ To see who answered a bid or job, select **Responses** on its row. **Export CSV*
 
 ## How to undo it
 
-Select **Unpublish** to hide a post. **Delete** removes it for good. Sent notices cannot be recalled.
+In the post's ⋯ menu, **Unpublish** hides it and **Delete** removes it for good. Sent notices cannot be recalled.
 
 ## If something goes wrong
 

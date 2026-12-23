@@ -25,16 +25,15 @@ export default function WorkspaceHeader({
   permit, inspections, isManager, outstandingTags, headingRef, sendReviewOpen, setSendReviewOpen, onBack, onDeleted, showToast,
 }) {
   return (
-    <div className="between" style={{ marginBottom: '.75rem' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '.65rem', flexWrap: 'wrap' }}>
+    <div className="between permit-heading">
+      <div className="permit-title">
         <button type="button" className="btn sm" onClick={onBack}><span aria-hidden="true">←</span> Back to Permits</button>
-        <h1 ref={headingRef} tabIndex={-1} style={{ margin: 0, fontSize: '1.5em' }}>{permit.permit_number} — {permit.permit_type_name}: {permit.permit_use_name}{permit.property_address ? ` at ${permit.property_address}` : ''}</h1>
+        <h1 ref={headingRef} tabIndex={-1}>{permit.permit_number} — {permit.permit_type_name}: {permit.permit_use_name}{permit.property_address ? ` at ${permit.property_address}` : ''}</h1>
         <StatusBadge status={permit.status} />
         {outstandingTags.map((t) => (
           <span
             key={t.id}
-            className="badge"
-            style={{ background: '#dbeafe', color: '#1e40af', fontWeight: 600 }}
+            className="badge review-tag"
             title={t.stepName}
           >
             {t.label}

@@ -27,6 +27,7 @@ import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import RichTextEditor from '../../core/RichTextEditor.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
+import RowActions from '../../core/RowActions.jsx';
 
 export function BlogCategoriesTab({
   categories, editCatId, catForm, setCatForm,
@@ -217,7 +218,8 @@ export function BlogCategoriesTab({
                       </span>
                     </td>
                     <td>
-                      <div className="actions">
+                      <RowActions label={`More actions for category ${c.name}`}>
+                        <button type="button" className="btn sm" aria-label={`Edit category ${c.name}`} onClick={() => startEditCategory(c)}>Edit</button>
                         <a
                           href={`/api/blog/rss.xml?category=${encodeURIComponent(c.slug)}`}
                           target="_blank"
@@ -227,7 +229,6 @@ export function BlogCategoriesTab({
                         >
                           RSS
                         <span className="sr-only"> (opens in new tab)</span></a>
-                        <button type="button" className="btn sm" aria-label={`Edit category ${c.name}`} onClick={() => startEditCategory(c)}>Edit</button>
                         <button
                           type="button"
                           className="btn sm danger"
@@ -240,7 +241,7 @@ export function BlogCategoriesTab({
                         >
                           Delete
                         </button>
-                      </div>
+                      </RowActions>
                     </td>
                   </tr>
                 ))}
@@ -319,7 +320,7 @@ export function BlogCommentsTab({ commentsError = '', commentData, commentFilter
                         <span className={`badge ${st.cls || ''}`} style={st.style}>{st.label}</span>
                       </td>
                       <td>
-                        <div className="actions">
+                        <RowActions label={`More actions for comment by ${cm.author_name || cm.id}`}>
                           {cm.status !== 'approved' && (
                             <button
                               type="button"
@@ -364,7 +365,7 @@ export function BlogCommentsTab({ commentsError = '', commentData, commentFilter
                           >
                             Delete
                           </button>
-                        </div>
+                        </RowActions>
                       </td>
                     </tr>
                   );

@@ -344,12 +344,15 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
               <span className="sr-only" role="status" aria-live="assertive">
                 {remainingSec === 0 ? 'Speaker time expired' : ''}
               </span>
-              <input aria-label="Speaker name (optional)"
-                placeholder="Speaker name (optional)"
-                value={speakerName}
-                onChange={(e) => setSpeakerName(e.target.value)}
-                style={{ flex: 1, minWidth: 160 }}
-              />
+              <label className="labelled-field">
+                <span>Speaker name (optional)</span>
+                <input aria-label="Speaker name (optional)"
+                  placeholder="Speaker name (optional)"
+                  value={speakerName}
+                  onChange={(e) => setSpeakerName(e.target.value)}
+                  style={{ flex: 1, minWidth: 160 }}
+                />
+              </label>
               <div className="actions">
                 <button
                   type="button"

@@ -27,6 +27,7 @@ import LoadError from '../../core/LoadError.jsx';
 import { LoadMore } from './shared/ListStatus.jsx';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 import BusyButton from '../../core/BusyButton.jsx';
+import RowActions from '../../core/RowActions.jsx';
 
 export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showToast }) {
   const { items: foiaItems, setItems: setFoiaItems } = list;
@@ -144,7 +145,7 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
                         <option value="denied">Denied / Exempt</option>
                       </select>
                       {canManage && (
-                        <div className="actions" style={{ marginTop: 4 }}>
+                        <RowActions label={`More actions for FOIA request ${fr.request_number}`}>
                           <button
                             type="button"
                             className="btn sm"
@@ -173,7 +174,7 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
                           >
                             Delete
                           </button>
-                        </div>
+                        </RowActions>
                       )}
                     </td>
                   </tr>

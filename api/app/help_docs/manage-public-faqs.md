@@ -33,7 +33,7 @@ Visible questions appear on the public website. Nobody is emailed.
 
 ## How to undo it
 
-Edit the question and clear **Visible on Public Portal**, or select **Delete** to remove it for good.
+Edit the question and clear **Visible on Public Portal**, or select **Delete** in the row's ⋯ menu to remove it for good.
 
 ## If something goes wrong
 

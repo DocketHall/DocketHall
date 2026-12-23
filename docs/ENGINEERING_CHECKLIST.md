@@ -188,12 +188,12 @@ Do this before the large refactors, so that finished work stays finished.
   - [ ] The remaining components over 500 lines, whenever a change touches them
 - [x] Use one data-loading hook for loading, error, retry and cancel. `core/useLoad.js` covers loading, error and retry for loads that keep what is on screen, with `quiet` for screens that show a placeholder only the first time. Loads that drop late answers, page through a list, report partial failures or are also refreshed silently still write their own, because the hook would change what they do. `records/shared/` keeps its public-page hooks.
 - [x] Use one form approach for "send only what changed" and unsaved-change warnings. `core/recordForm.js` replaces `useRecordForm.js`, `useRecordEdits.js` and `editDiff.js`; every save compares through `changedFields`, and `core/unsavedChanges.js` alone warns before leaving.
-- [ ] Use one router. `home.jsx`, `CoreShell.jsx`, `useUrlTab.js` and several pages each listen for address changes. Every tab and record should have an address that survives refresh and Back. Done: only `core/router.js` listens for address changes or writes the address bar. Still open: check that every tab and record has an address.
+- [ ] Use one router. `home.jsx`, `CoreShell.jsx`, `useUrlTab.js` and several pages each listen for address changes. Every tab and record should have an address that survives refresh and Back. Done: only `core/router.js` listens for address changes or writes the address bar. Record views (permit tabs, field inspections, gallery albums, spot views, import tabs, public complaint and directory sections) now have addresses. Still open: forms that edit a row in place, such as events, programs, contacts, pages and contractors, have none.
 - [x] Keep `core/` independent of features. `CoreShell`, `MyAccountPage` and `fieldWork.js` import from `modules/`; the registry should be the only link. Done: the links are the `core/registry*.js` files, and ESLint refuses others.
 - [x] Move `holdFocus`, `warnPdf` and `LoadError` from `modules/agendas/` to `core/`. Other features already import the first two.
 - [x] Split `core/api.js`. It holds requests, session cleanup, role labels, and date and money formatting. It now only re-exports `http.js`, `session.js`, `roles.js`, `format.js`, `money.js` and `downloads.js`.
 - [x] Move `core/` pages that belong to one feature, such as billing, into that feature. **[Check]** Checked 2026-12-22: none moved. Billing serves license fees, utilities and citations, and SLA rules cover records requests, complaints and permits.
-- [ ] Replace inline styles with shared classes and components, page by page. Start with `PermitDetailWorkspace` (141) and `PermitCatalogAdminPage` (128).
+- [ ] Replace inline styles with shared classes and components, page by page. Start with `PermitDetailWorkspace` (141) and `PermitCatalogAdminPage` (128). Both are done, apart from colors computed at run time; other pages remain.
 - [ ] Replace the 860 color codes written in JSX with theme variables, so contrast and city colors are controlled in one place.
 - [x] Split `web/app.css` (1,754 lines) into base, layout and component files.
 - [x] Review the roughly 85 places that ignore an error. Keep the harmless ones with a comment; elsewhere tell the user what failed. The lookups left to decide (permit workspace and application, workflow staff list, parcel lists, code sections, public home widgets) now say what could not be loaded. A part of the public site the city has turned off stays silently absent.
@@ -222,7 +222,7 @@ Do this before the large refactors, so that finished work stays finished.
 - [x] Clear out finished and archived reviews: `UI_REVIEW.md`, `docs/BUG_CHECKLIST.md`, `docs/CODE_REVIEW_CHECKLIST.md`, `docs/CIVIC_STOREFRONT_UI_AND_WCAG_CHECKLIST.md`, `docs/SECURITY_CHECKLIST.md` and `docs/SECURITY_ROUND57_CHECKLIST.md`. Done 2026-12-22: all six are deleted. The security list's two open items are fixed in the code, and what was still open elsewhere is under "Carried over from earlier reviews".
 - [ ] Decide what to do with the untracked 2026-12-21 and 2026-12-22 review files in the working folder. They may hold open bugs that are not repeated here.
 - [x] Say in `docs/ARCHITECTURE.md` that `civicdesk` is the old name and still used in settings. Do not rename those settings without a compatibility plan, because installed cities use them.
-- [ ] Remove the one-time `civicdesk_permit_prefill` browser cleanup once old sessions have expired. **[Check]**
+- [x] Remove the one-time `civicdesk_permit_prefill` browser cleanup once old sessions have expired. **[Check]**
 - [x] Split `scripts/security_guard.py` (783 lines) into one function per rule, and drop rules Ruff already covers. Done: only rule 7 (dangerous calls) was fully covered. The guard now fails when a file or function it checks is missing.
 - [x] Set review dates for temporary exceptions, such as the ignored Pillow advisory in `ci.yml`.
 
@@ -232,12 +232,12 @@ Do this before the large refactors, so that finished work stays finished.
 
 From `UI_REVIEW.md` and the archived storefront checklist, deleted on 2026-12-22. Checked then by reading and searching the code, not on screen.
 
-- [ ] Show one button per list row and put the other actions in a menu. Only some lists do. **[Check]**
-- [ ] Open the create form from a button in Notices and Forms, which still use a "+ Create" tab.
-- [ ] On phones, stop Permit Preferences and the public calendar scrolling sideways inside their cards. **[Check]**
+- [ ] Show one button per list row and put the other actions in a menu. Only some lists do. **[Check]** Table rows now do (`core/RowActions.jsx`); card lists, such as agenda items and the code tree, still show several buttons.
+- [x] Open the create form from a button in Notices and Forms, which still use a "+ Create" tab.
+- [x] On phones, stop Permit Preferences and the public calendar scrolling sideways inside their cards. **[Check]** Fixed in the code; not checked on a phone.
 - [ ] Offer a public language choice or remove the partial translations: `lang` is fixed to `en` in `home.jsx` beside `PUBLIC_I18N`.
 - [x] Give the remaining "Loading…" messages a status role, so screen readers hear them (for example `ContractorsManagePage`, `CodeLibraryViewer`, `AgendaDetailPage`). Button labels that change to "Loading…" were left as they are. Not checked with a screen reader.
-- [ ] Recheck by hand: heading levels, fields labelled only by placeholder, border contrast, and the live voting board at 320px. **[Check]**
+- [ ] Recheck by hand: heading levels, fields labelled only by placeholder, border contrast, and the live voting board at 320px. **[Check]** Heading levels, placeholder-only labels and control borders were checked and fixed by reading the code. Still open: the live voting board, and a check on screen.
 - [ ] Decide on the unbuilt storefront ideas: fees, turnaround and requirements on every service card; a "help me choose" permit finder; facility comparison; sticky action bars on long pages; one top bar for the public site and workspace. **[Check]**
 - [ ] Review what the UI review never covered: Stripe checkout, email, live meetings, offline inspection, custom color themes, hero image layout, Safari and Firefox, real devices and screen readers.
 

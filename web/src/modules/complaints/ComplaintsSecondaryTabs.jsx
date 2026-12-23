@@ -28,6 +28,7 @@ import { useOrdinancePresets } from './useOrdinancePresets.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { holdFocus } from '../../core/holdFocus.js';
+import RowActions from '../../core/RowActions.jsx';
 
 export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, showToast }) {
   return (
@@ -80,7 +81,7 @@ export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, showToast
                         <option value="completed">Completed</option>
                         <option value="cancelled">Cancelled</option>
                       </select>
-                      <div className="actions" style={{ marginTop: 4 }}>
+                      <RowActions label={`More actions for work order ${wo.work_order_number}`} focusGroup="work-order">
                         <button
                           type="button"
                           className="btn sm"
@@ -113,7 +114,7 @@ export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, showToast
                         >
                           Delete
                         </button>
-                      </div>
+                      </RowActions>
                     </td>
                   </tr>
                 ))}

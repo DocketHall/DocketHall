@@ -34,7 +34,7 @@ Visible seats appear on the [public directory](/directory). Nobody is emailed, a
 
 ## How to undo it
 
-Edit the seat and clear **Visible on Public Portal**, or select **Delete** to remove it for good.
+Edit the seat and clear **Visible on Public Portal**, or select **Delete** in the row's ⋯ menu to remove it for good.
 
 ## If something goes wrong
 

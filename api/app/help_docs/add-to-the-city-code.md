@@ -39,7 +39,7 @@ An adopted ordinance can also be added from its agenda item: open **Adopt Ordina
 
 ## How to undo it
 
-Select **Delete** next to a section or chapter. This also deletes what is under it and cannot be undone.
+Select **Delete** next to a section or chapter (for a section, it is in the row's ⋯ menu). This also deletes what is under it and cannot be undone.
 
 ## If something goes wrong
 

@@ -20,6 +20,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../../core/toast.jsx';
 import BlogManagePage from '../BlogManagePage.jsx';
+import { findRowAction } from '../../../test/rowMenu.js';
 
 const mockApi = vi.fn();
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
@@ -116,7 +117,7 @@ describe('BlogManagePage', () => {
 
   it('asks before deleting a comment', async () => {
     show({ initialTab: 'comments' });
-    fireEvent.click(await screen.findByRole('button', { name: 'Delete comment by Pat' }));
+    fireEvent.click(await findRowAction('Delete comment by Pat'));
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(writes()).toHaveLength(0);

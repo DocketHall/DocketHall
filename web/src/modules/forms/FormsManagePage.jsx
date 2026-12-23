@@ -35,6 +35,7 @@ import { useViewFocus } from '../../core/useViewFocus.js';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { announce } from '../../core/announce.js';
 import { onLocationChange } from '../../core/router.js';
+import RowActions from '../../core/RowActions.jsx';
 
 const FORM_TABS = ['list', 'create', 'notifications'];
 
@@ -90,11 +91,11 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
   const [forms, setForms] = useState([]);
   const [formsError, setFormsError] = useState('');
   const [editingId, setEditingId] = useState(null);
-  const editHeadingRef = useViewFocus(editingId);
   const [saveError, setSaveError] = useState(null);
   useEffect(() => { setSaveError(null); }, [editingId]);
   const [editingForm, setEditingForm] = useState(null);
   const [tab, setTab] = useUrlTab('forms-manage', FORM_TABS, 'list', initialTab);
+  const editHeadingRef = useViewFocus(tab === 'create' ? editingId || 'new' : null);
   const [formDraft, setFormDraft] = useState({ ...EMPTY_FORM });
 
   // New/Edit field builder inputs
@@ -309,33 +310,37 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
     }
   };
 
+  /** A blank builder, leaving any form that was being edited. */
+  const openNewForm = () => {
+    if (editingId) {
+      setEditingId(null);
+      setEditingForm(null);
+      setFormDraft({ ...EMPTY_FORM });
+      resetFieldBuilder();
+    }
+    setSelectedForm(null);
+    setTab('create');
+  };
+
   usePageTitle(selectedForm ? `Responses: ${selectedForm.title}` : editingForm && tab === 'create' ? `Editing: ${editingForm.title}` : { list: 'Forms', create: 'Form Builder', notifications: 'Notifications' }[tab]);
 
   return (
     <section ref={keepRef} id="section-forms-manage">
       <div className="between" style={{ marginBottom: '1rem' }}>
         <h1 style={{ margin: 0 }}>Forms &amp; Opinion Polls</h1>
-        <a href="/forms" target="_blank" rel="noreferrer" className="btn sm">View Public Forms &amp; Polls<span className="sr-only"> (opens in new tab)</span></a>
+        <div className="actions">
+          {tab !== 'create' && (
+            <button type="button" className="btn primary" onClick={openNewForm}>
+              + Create Form / Poll
+            </button>
+          )}
+          <a href="/forms" target="_blank" rel="noreferrer" className="btn sm">View Public Forms &amp; Polls<span className="sr-only"> (opens in new tab)</span></a>
+        </div>
       </div>
 
       <div className="tabs" role="tablist" aria-label="Forms management sections" onKeyDown={handleTabListKeyDown}>
-        <button role="tab" aria-selected={tab === 'list'} tabIndex={tab === 'list' ? 0 : -1} type="button" className={`btn sm${tab === 'list' ? ' active' : ''}`} onClick={() => { setSelectedForm(null); setTab('list'); }}>
+        <button role="tab" aria-selected={tab !== 'notifications'} tabIndex={tab !== 'notifications' ? 0 : -1} type="button" className={`btn sm${tab !== 'notifications' ? ' active' : ''}`} onClick={() => { setSelectedForm(null); setTab('list'); }}>
           Forms &amp; Polls ({forms.length})
-        </button>
-        <button role="tab" aria-selected={tab === 'create'} tabIndex={tab === 'create' ? 0 : -1}
-          type="button"
-          className={`btn sm${tab === 'create' ? ' active' : ''}`}
-          onClick={() => {
-            if (editingId) {
-              setEditingId(null);
-              setEditingForm(null);
-              setFormDraft({ ...EMPTY_FORM });
-              resetFieldBuilder();
-            }
-            setTab('create');
-          }}
-        >
-          {editingId ? 'Edit Form / Poll' : '+ Create Form / Poll'}
         </button>
         <button role="tab" aria-selected={tab === 'notifications'} tabIndex={tab === 'notifications' ? 0 : -1} type="button" className={`btn sm${tab === 'notifications' ? ' active' : ''}`} onClick={() => setTab('notifications')}>
           Email Notifications
@@ -430,7 +435,10 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
             )}
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '.45rem', marginTop: '.45rem' }}>
-              <input aria-label="Section name" placeholder="Section (e.g. Application Details)" value={fSection} onChange={(e) => setFSection(e.target.value)} />
+              <label className="labelled-field">
+                <span>Section</span>
+                <input aria-label="Section name" placeholder="Section (e.g. Application Details)" value={fSection} onChange={(e) => setFSection(e.target.value)} />
+              </label>
               <select aria-label="Field format" value={fType} onChange={(e) => setFType(e.target.value)}>
                 <option value="text">Short Text</option>
                 <option value="textarea">Long Text</option>
@@ -440,28 +448,33 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
                 <option value="number">Number</option>
                 <option value="date">Date</option>
               </select>
-              <input aria-label="Question / Field Label"
-                placeholder="Question / Field Label"
-                value={fLabel}
-                onChange={(e) => setFLabel(e.target.value)}
-                style={{ gridColumn: '1 / -1' }}
-              />
+              <label className="labelled-field">
+                <span>Question / Field Label</span>
+                <input aria-label="Question / Field Label"
+                  placeholder="Question / Field Label"
+                  value={fLabel}
+                  onChange={(e) => setFLabel(e.target.value)}
+                  style={{ gridColumn: '1 / -1' }}
+                />
+              </label>
               {(fType === 'select' || fType === 'radio') && (
                 <div style={{ gridColumn: '1 / -1', display: 'grid', gap: '.4rem' }}>
                   <div className="muted" style={{ fontSize: '.82rem', fontWeight: 600 }}>Answer Options</div>
                   {fOptionList.map((opt, optIdx) => (
                     <div key={optIdx} style={{ display: 'flex', gap: '.4rem', alignItems: 'center' }}>
-                      <input
-                        type="text"
-                        aria-label={`Option ${optIdx + 1}`}
-                        placeholder={`Option ${optIdx + 1}`}
-                        value={opt}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setFOptionList((prev) => prev.map((item, i) => (i === optIdx ? val : item)));
-                        }}
-                        style={{ flex: 1 }}
-                      />
+                      <label className="labelled-field">
+                        <span>Option</span>
+                        <input
+                          type="text"
+                          aria-label={`Option ${optIdx + 1}`}
+                          placeholder={`Option ${optIdx + 1}`}
+                          value={opt}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setFOptionList((prev) => prev.map((item, i) => (i === optIdx ? val : item)));
+                          }}
+                        />
+                      </label>
                       {fOptionList.length > 1 && (
                         <button
                           type="button"
@@ -504,11 +517,9 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
             <BusyButton type="submit" className="btn primary" busy={busy}>
               {busy ? 'Saving…' : (editingId ? 'Save Form' : 'Create Form')}
             </BusyButton>
-            {editingId && (
-              <button type="button" className="btn" onClick={closeEditor}>
-                Cancel
-              </button>
-            )}
+            <button type="button" className="btn" onClick={closeEditor}>
+              Cancel
+            </button>
           </div>
         </form>
       </div>
@@ -540,7 +551,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
                 <td>{frm.submission_count || 0}</td>
                 <td><span className={`badge ${frm.is_public ? 'active' : 'disabled'}`}>{frm.is_public ? 'Public' : 'Hidden'}</span></td>
                 <td>
-                  <div className="actions">
+                  <RowActions label={`More actions for form ${frm.title}`}>
                     <button type="button" className="btn sm primary" aria-label={`Responses for ${frm.title}`} onClick={() => loadSubmissions(frm)}>Responses</button>
                     <button
                       type="button"
@@ -570,7 +581,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
                     >
                       Delete
                     </button>
-                  </div>
+                  </RowActions>
                 </td>
               </tr>
             ))}
@@ -651,16 +662,19 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
                         PDF
                       <span className="sr-only"> (opens in new tab)</span></a>
                       <div style={{ marginTop: '.35rem' }}>
-                        <input aria-label={`Staff notes for response #${s.id}`}
-                          style={{ fontSize: '.78rem', padding: '3px 6px', width: 170 }}
-                          placeholder="Staff notes…"
-                          defaultValue={s.staff_notes || ''}
-                          onBlur={async (e) => {
-                            const val = e.target.value;
-                            if (val === (s.staff_notes || '')) return;
-                            await updateSubmission(s.id, { staff_notes: val });
-                          }}
-                        />
+                        <label className="labelled-field">
+                          <span>Staff notes</span>
+                          <input aria-label={`Staff notes for response #${s.id}`}
+                            style={{ fontSize: '.78rem', padding: '3px 6px', width: 170 }}
+                            placeholder="Staff notes…"
+                            defaultValue={s.staff_notes || ''}
+                            onBlur={async (e) => {
+                              const val = e.target.value;
+                              if (val === (s.staff_notes || '')) return;
+                              await updateSubmission(s.id, { staff_notes: val });
+                            }}
+                          />
+                        </label>
                       </div>
                     </td>
                   </tr>

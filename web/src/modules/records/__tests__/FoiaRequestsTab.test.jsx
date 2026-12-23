@@ -21,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import FoiaRequestsTab from '../FoiaRequestsTab.jsx';
 import { api } from '../../../core/api.js';
 import { downloadCsv } from '../../../core/csv.js';
+import { rowAction } from '../../../test/rowMenu.js';
 
 vi.mock('../../../core/api.js', async (importOriginal) => ({ ...(await importOriginal()), api: vi.fn() }));
 vi.mock('../../../core/csv.js', async (importOriginal) => ({ ...(await importOriginal()), downloadCsv: vi.fn() }));
@@ -78,12 +79,11 @@ describe('FoiaRequestsTab', () => {
     vi.mocked(api).mockResolvedValue({});
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     render(<Tab />);
-    const remove = screen.getByRole('button', { name: 'Delete FOIA request PRR-3' });
-    fireEvent.click(remove);
+    fireEvent.click(rowAction('Delete FOIA request PRR-3'));
     await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
     expect(api).not.toHaveBeenCalled();
     confirm.mockReturnValue(true);
-    fireEvent.click(remove);
+    fireEvent.click(rowAction('Delete FOIA request PRR-3'));
     expect(await screen.findByText('No FOIA / public data requests submitted yet.')).toBeInTheDocument();
     expect(api).toHaveBeenCalledWith('/api/records/requests/3', { method: 'DELETE' });
   });

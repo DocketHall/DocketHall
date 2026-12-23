@@ -24,6 +24,7 @@ import ImportProblems from './ImportProblems.jsx';
 import { emptySyncResult, syncLinkedPdfs } from './linkedPdfSync.js';
 import { PreviewTreeNode } from './SectionEditor.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
+import { useUrlTab } from '../../core/useUrlTab.js';
 
 // A batch is one request, and the web server refuses bodies over 100 MB
 const MAX_BATCH_FILES = 3;
@@ -161,9 +162,10 @@ function buildUploadBatches(files) {
 }
 
 
+const STUDIO_TABS = ['upload', 'urls', 'sync'];
 export default function CodificationImportStudio({ me, chapters, onRefresh }) {
   const showToast = useToast();
-  const [studioTab, setStudioTab] = useState('upload'); // 'upload' | 'urls' | 'sync'
+  const [studioTab, setStudioTab] = useUrlTab('codification-admin/import', STUDIO_TABS, 'upload', '', { guard: false });
   const [importFiles, setImportFiles] = useState([]);
   const [isDragging, setIsDragging] = useState(false);
   const [importTargetChapId, setImportTargetChapId] = useState('');

@@ -711,7 +711,10 @@ function ItemCard({
             }}
           >
             <div className="field" style={{ flex: 1, minWidth: '180px' }}>
-              <input aria-label={`Document title (optional) for ${item.title}`} placeholder="Document title (optional — defaults to filename)" value={docTitle} onChange={(e) => setDocTitle(e.target.value)} />
+              <label className="labelled-field">
+                <span>Document title (optional)</span>
+                <input aria-label={`Document title (optional) for ${item.title}`} placeholder="Document title (optional — defaults to filename)" value={docTitle} onChange={(e) => setDocTitle(e.target.value)} />
+              </label>
             </div>
             <div className="field">
               <label htmlFor={`item-file-${item.id}`} style={{ fontSize: '.82rem' }}>Attachment file (required)</label>

@@ -31,6 +31,7 @@ import { useKeepFocus } from '../records/shared/useKeepFocus.js';
 import FormError from '../../core/FormError.jsx';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { usePageTitle } from '../../core/pageTitle.js';
+import RowActions from '../../core/RowActions.jsx';
 
 const COMPLIANCE_TABS = ['directory', 'add'];
 
@@ -436,7 +437,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
                     )}
                   </td>
                   <td>
-                    <div className="actions">
+                    <RowActions label={`More actions for compliance program for ${p.property_address}`}>
                       <button
                         type="button"
                         className="btn sm primary"
@@ -470,7 +471,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
                       >
                         Delete
                       </button>
-                    </div>
+                    </RowActions>
                   </td>
                 </tr>
               ))}

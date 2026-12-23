@@ -25,7 +25,7 @@ Have the dates, capacity and fee.
 3. Set **Start Date**, and **End Date** and **Registration Deadline** if wanted.
 4. Set **Capacity**, or check **No limit**. Set **Fee Amount** and **Status**.
 5. Write **Description**, leave **Visible on public calendar & recreation portal** checked, and select **Create Program**.
-6. Select **View page** or **Copy link** to check or share the sign-up page.
+6. In the program's ⋯ menu, select **View page** or **Copy link** to check or share the sign-up page.
 7. Select **Roster** on the program to see who registered. Change **Status** (**Confirmed**, **Waitlisted**, **Cancelled**) or **Payment** (**Unpaid**, **Paid**, **Waived**) as needed.
 
 ## What happens next
@@ -39,7 +39,7 @@ Have the dates, capacity and fee.
 
 ## How to undo it
 
-Set the program's **Status** to **Closed** to stop registrations or **Cancelled** if it will not run. Tell the participants yourself. **Delete** removes the program and its registrations, and is refused if anyone has paid.
+Set the program's **Status** to **Closed** to stop registrations or **Cancelled** if it will not run. Tell the participants yourself. **Delete**, in the ⋯ menu, removes the program and its registrations, and is refused if anyone has paid.
 
 ## If something goes wrong
 

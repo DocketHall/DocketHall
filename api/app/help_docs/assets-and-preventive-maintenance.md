@@ -35,7 +35,7 @@ Have each asset's name, location and how often it needs service.
 
 ## How to undo it
 
-Edit the asset, or set its status to **Retired** to stop maintenance. Delete unwanted generated orders one at a time on the work orders page. Deleting an asset cannot be undone.
+Edit the asset, or set its status to **Retired** to stop maintenance. Delete unwanted generated orders one at a time on the work orders page. **Delete** is in the row's ⋯ menu, and deleting an asset cannot be undone.
 
 ## If something goes wrong
 

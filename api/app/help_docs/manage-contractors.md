@@ -36,7 +36,7 @@ Have the license number, business name, expiration dates and certificate of insu
 
 ## How to undo it
 
-Edit the record again, or set **Status** to **Suspended**. **Delete** and **Remove** on a file cannot be undone. Sent reminders cannot be recalled.
+Edit the record again, or set **Status** to **Suspended**. **Delete** (in the row's ⋯ menu) and **Remove** on a file cannot be undone. Sent reminders cannot be recalled.
 
 ## If something goes wrong
 

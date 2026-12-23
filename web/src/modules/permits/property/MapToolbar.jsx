@@ -37,14 +37,17 @@ export default function MapToolbar({ mapView, setMapView, mapRegion, setMapRegio
       <div className="actions" style={{ flexWrap: 'wrap' }}>
         {mapView === 'map' && (
           <>
-            <input
-              type="text"
-              aria-label="City, State, ZIP for map geocoding"
-              placeholder="City, ST ZIP (e.g. Oakridge, MN 55110)"
-              value={mapRegion}
-              onChange={(e) => setMapRegion(e.target.value)}
-              style={{ width: '240px', padding: '.28rem .5rem', fontSize: '.82rem' }}
-            />
+            <label className="labelled-field">
+              <span>City, State, ZIP</span>
+              <input
+                type="text"
+                aria-label="City, State, ZIP for map geocoding"
+                placeholder="City, ST ZIP (e.g. Oakridge, MN 55110)"
+                value={mapRegion}
+                onChange={(e) => setMapRegion(e.target.value)}
+                style={{ width: '240px', padding: '.28rem .5rem', fontSize: '.82rem' }}
+              />
+            </label>
             <a className="btn sm" href={googleOpenUrl} target="_blank" rel="noreferrer">
               Open in Google Maps &rarr;
             <span className="sr-only"> (opens in new tab)</span></a>

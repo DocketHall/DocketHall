@@ -113,7 +113,13 @@ function CommunityTabs({ activeTab, activeItemSlug, selectTab, me, publicFeature
           onSlugChange={(slug) => selectTab('gallery', slug)}
         />
       )}
-      {activeTab === 'directory' && <DirectoryPublicTab features={publicFeatures.communications || {}} />}
+      {activeTab === 'directory' && (
+        <DirectoryPublicTab
+          features={publicFeatures.communications || {}}
+          initialItemId={activeItemSlug}
+          onItemChange={(id) => selectTab('directory', id)}
+        />
+      )}
       {activeTab === 'forms' && (
         <FormsPublicTab
           me={me}

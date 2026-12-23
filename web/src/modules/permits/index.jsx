@@ -47,7 +47,7 @@ const permitsModule = {
     {
       match: (hash) => {
         if (hash === 'my-permits') return {};
-        const m = hash.match(/^my-permits\/(\d+)$/);
+        const m = hash.match(/^my-permits\/(\d+)(?:\/[a-z]+)?$/);
         return m ? { initialId: Number(m[1]) } : null;
       },
       permission: ['permits.submit', 'permits.manage'],
@@ -56,7 +56,7 @@ const permitsModule = {
     {
       match: (hash) => {
         if (hash === 'permits-review') return {};
-        const m = hash.match(/^permits-review\/(\d+)$/);
+        const m = hash.match(/^permits-review\/(\d+)(?:\/[a-z]+)?$/);
         return m ? { initialId: Number(m[1]) } : null;
       },
       permission: 'permits.manage',
@@ -70,8 +70,8 @@ const permitsModule = {
     {
       match: (hash) => {
         if (hash === 'field-inspector') return {};
-        const m = hash.match(/^field-inspector\/([^/?#]+)$/);
-        return m ? { initialTab: m[1] } : null;
+        const m = hash.match(/^field-inspector\/([a-z]+)(?:\/(\d+))?$/);
+        return m ? { initialTab: m[1], initialInspectionId: m[2] ? Number(m[2]) : null } : null;
       },
       permission: 'permits.manage',
       component: FieldInspectorPage,

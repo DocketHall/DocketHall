@@ -40,6 +40,7 @@ const agendasModule = {
     {
       match: (hash) => {
         if (hash === 'agendas') return {};
+        if (hash === 'agendas/queue/add') return { initialTab: 'queue' };
         const m = hash.match(/^agendas\/(agendas|queue|create)$/);
         return m ? { initialTab: m[1] } : null;
       },
@@ -47,7 +48,7 @@ const agendasModule = {
       component: AgendasListPage,
     },
     {
-      match: (hash) => (hash === 'backlog' ? { initialTab: 'queue' } : null),
+      match: (hash) => (hash === 'backlog' || hash === 'backlog/add' ? { initialTab: 'queue' } : null),
       permission: 'agendas.manage',
       component: AgendasListPage,
     },

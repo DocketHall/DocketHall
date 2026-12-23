@@ -21,6 +21,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
 import { ToastProvider } from '../../../core/toast.jsx';
 import ContractorsManagePage from '../ContractorsManagePage.jsx';
+import { rowAction } from '../../../test/rowMenu.js';
 
 const mockApi = vi.fn();
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
@@ -72,7 +73,7 @@ const show = (props) => render(<ToastProvider><ContractorsManagePage {...props} 
 const message = (text) => waitFor(() => expect(document.getElementById('toast-container')).toHaveTextContent(text));
 const rowOf = async (name) => (await screen.findByText(name, { selector: 'strong' })).closest('tr');
 const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
-const click = (name) => fireEvent.click(screen.getByRole('button', { name }));
+const click = (name) => fireEvent.click(rowAction(name));
 const answer = async (name) => fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name }));
 
 beforeEach(() => {

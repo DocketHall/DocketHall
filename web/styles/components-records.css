@@ -1,0 +1,56 @@
+/* Shared pieces of record screens: headings, forms, panels, rows and notices. */
+
+.page-heading { margin-bottom: 1rem; }
+.page-heading h1, .section-heading h2, .card-heading h2 { margin: 0; }
+.section-heading { margin-bottom: .85rem; flex-wrap: wrap; gap: .5rem; }
+.card-heading { margin-bottom: .5rem; flex-wrap: wrap; gap: .5rem; }
+.card-heading h2 { font-size: 1rem; }
+.card-intro { margin: 0 0 .85rem; font-size: .88rem; }
+.divided-section { margin-top: 1.25rem; border-top: 1px solid #e2e8f0; padding-top: 1rem; }
+.disclosure-summary { cursor: pointer; font-weight: 700; font-size: 1rem; margin-bottom: .5rem; }
+
+/* Forms. Fields share a row and each takes its own line once it cannot keep its width. */
+.form-row { margin-bottom: .75rem; }
+.entry-form { margin-bottom: 1rem; align-items: flex-end; }
+.inline-entry { align-items: flex-end; gap: .5rem; }
+.form-block { margin-bottom: .65rem; }
+.field-grow { flex: 1 1 min(160px, 100%); }
+.field-wide { flex: 2 1 min(220px, 100%); }
+.field-short { flex: 0 1 130px; }
+.field-label { font-weight: 600; font-size: .86rem; }
+.check-list { display: flex; flex-wrap: wrap; gap: .45rem .85rem; }
+.check-label { display: inline-flex; align-items: center; gap: .4rem; cursor: pointer; font-size: .86rem; }
+.check-label input, .check-list input { width: auto; flex-shrink: 0; }
+select.inline-select { width: auto; }
+
+/* Panels set apart inside a card, and the rows of a list. */
+.subpanel { padding: .75rem; margin-bottom: .85rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; }
+.item-stack { display: flex; flex-direction: column; gap: .4rem; margin-bottom: .75rem; }
+.item-row {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem;
+  padding: .45rem .65rem; font-size: .86rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px;
+}
+.item-actions { display: flex; gap: .25rem; flex-shrink: 0; }
+.row-title { display: block; margin-bottom: .4rem; font-size: .88rem; }
+.fine-print { font-size: .8rem; }
+.record-facts { font-size: .9rem; line-height: 1.6; }
+.preserve-lines { white-space: pre-wrap; }
+.aside-link { margin-left: .5rem; font-size: .82rem; }
+.amount-cell { text-align: right; font-weight: 600; }
+.tag { margin-right: .4rem; }
+.badge.review-tag { background: #dbeafe; color: #1e40af; font-weight: 600; }
+
+/* Notices that stay on the page. */
+.notice {
+  margin-bottom: .75rem; padding: .65rem .85rem; font-size: .88rem; border: 1px solid; border-radius: 8px;
+}
+.notice.between { flex-wrap: wrap; gap: .5rem; }
+.notice.warning { background: #fffbeb; border-color: #f59e0b; color: #92400e; }
+.notice.warning a { color: #92400e; text-decoration: underline; }
+.notice.success { background: #f0fdf4; border-color: #86efac; color: #166534; }
+.notice.danger { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+.notice.info { background: #eff6ff; border-color: #bfdbfe; color: #1e293b; }
+
+/* A field whose placeholder only gives an example keeps its name on screen above it. */
+.labelled-field { display: flex; flex-direction: column; gap: .2rem; flex: 1 1 min(160px, 100%); min-width: 0; font-size: .78rem; color: #52606d; }
+.labelled-field:has(.span-all) { grid-column: 1 / -1; }

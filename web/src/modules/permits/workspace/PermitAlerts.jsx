@@ -23,7 +23,7 @@ export default function PermitAlerts({ permit, tab, setTab }) {
   return (
     <>
       {(permit.missing_documents || []).length > 0 && ['draft', 'submitted', 'under_review', 'needs_info', 'approved'].includes(permit.status) && (
-        <div className="between" style={{ background: '#fffbeb', border: '1px solid #f59e0b', color: '#92400e', borderRadius: 8, padding: '.65rem .85rem', marginBottom: '.75rem', fontSize: '.88rem', flexWrap: 'wrap', gap: '.5rem' }}>
+        <div className="between notice warning">
           <span><strong>Missing documents:</strong> {permit.missing_documents.join(', ')}</span>
           {tab !== 'documents' && <button type="button" className="btn sm" onClick={() => setTab('documents')}>Go to Documents</button>}
         </div>
@@ -32,15 +32,7 @@ export default function PermitAlerts({ permit, tab, setTab }) {
       {(permit.unmet_prerequisites || []).length > 0 && (
         <div
           role="alert"
-          style={{
-            background: '#fffbeb',
-            border: '1px solid #f59e0b',
-            color: '#92400e',
-            borderRadius: 8,
-            padding: '.65rem .85rem',
-            marginBottom: '.75rem',
-            fontSize: '.88rem',
-          }}
+          className="notice warning"
         >
           <strong>Prerequisite Permit Pending:</strong>{' '}
           {permit.unmet_prerequisites.map((p) => `${p.permit_number} (${p.permit_type_name} — ${p.status})`).join(', ')}.

@@ -37,9 +37,10 @@ import { publicData } from '../core/publicRequest.js';
 
 const NOTICES_PAGE_SIZE = 100;
 
-export function DirectoryPublicTab({ features = {} }) {
+export function DirectoryPublicTab({ features = {}, initialItemId = '', onItemChange }) {
   const [q, setQ] = useState('');
-  const [subTab, setSubTab] = useState('all');
+  const [subTab, setSubTab] = useState(initialItemId || 'all');
+  useEffect(() => { setSubTab(initialItemId || 'all'); }, [initialItemId]);
   const [resourceCat, setResourceCat] = useState('');
 
   const params = new URLSearchParams();
@@ -105,7 +106,10 @@ export function DirectoryPublicTab({ features = {} }) {
               type="button"
               aria-pressed={subTab === t.id}
               className={`category-chip${subTab === t.id ? ' active' : ''}`}
-              onClick={() => setSubTab(t.id)}
+              onClick={() => {
+                setSubTab(t.id);
+                onItemChange?.(t.id === 'all' ? '' : t.id);
+              }}
             >
               {t.label}
             </button>

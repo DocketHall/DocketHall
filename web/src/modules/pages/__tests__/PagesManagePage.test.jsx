@@ -20,6 +20,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../../core/toast.jsx';
 import PagesManagePage from '../PagesManagePage.jsx';
+import { findRowAction } from '../../../test/rowMenu.js';
 
 const mockApi = vi.fn();
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
@@ -54,7 +55,7 @@ describe('PagesManagePage', () => {
 
   it('asks before a quick link is removed', async () => {
     show('links');
-    fireEvent.click(await screen.findByRole('button', { name: 'Delete quick link Pay a bill' }));
+    fireEvent.click(await findRowAction('Delete quick link Pay a bill'));
     const dialog = await screen.findByRole('dialog');
     expect(calls('DELETE')).toHaveLength(0);
     fireEvent.click(within(dialog).getByRole('button', { name: /remove|delete/i }));

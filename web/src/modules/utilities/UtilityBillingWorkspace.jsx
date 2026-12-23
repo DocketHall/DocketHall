@@ -25,6 +25,7 @@ import UtilityDelinquencyTab from './UtilityDelinquencyTab.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import RequiredMark from '../../core/RequiredMark.jsx';
+import RowActions from '../../core/RowActions.jsx';
 
 const UTILITY_TABS = ['accounts', 'batch', 'delinquency', 'rates', 'ledger'];
 
@@ -337,28 +338,32 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
               </div>
               {(settings.fixed_charges || []).map((fc, idx) => (
                 <div key={idx} style={{ display: 'flex', gap: '.5rem', marginBottom: '.4rem' }}>
-                  <input aria-label="Charge Description (e.g. STATE SURCHARGE)"
-                    style={{ flex: 2 }}
-                    placeholder="Charge Description (e.g. STATE SURCHARGE)"
-                    value={fc.label}
-                    onChange={(e) => {
-                      const next = [...settings.fixed_charges];
-                      next[idx] = { ...next[idx], label: e.target.value };
-                      setSettings({ ...settings, fixed_charges: next });
-                    }}
-                  />
-                  <input aria-label="Amount"
-                    style={{ flex: 1 }}
-                    type="number"
-                    step="0.01"
-                    placeholder="Amount"
-                    value={fc.amount}
-                    onChange={(e) => {
-                      const next = [...settings.fixed_charges];
-                      next[idx] = { ...next[idx], amount: e.target.value };
-                      setSettings({ ...settings, fixed_charges: next });
-                    }}
-                  />
+                  <label className="labelled-field" style={{ flex: '2 1 min(220px, 100%)' }}>
+                    <span>Charge Description</span>
+                    <input aria-label="Charge Description (e.g. STATE SURCHARGE)"
+                      placeholder="Charge Description (e.g. STATE SURCHARGE)"
+                      value={fc.label}
+                      onChange={(e) => {
+                        const next = [...settings.fixed_charges];
+                        next[idx] = { ...next[idx], label: e.target.value };
+                        setSettings({ ...settings, fixed_charges: next });
+                      }}
+                    />
+                  </label>
+                  <label className="labelled-field">
+                    <span>Amount</span>
+                    <input aria-label="Amount"
+                      type="number"
+                      step="0.01"
+                      placeholder="Amount"
+                      value={fc.amount}
+                      onChange={(e) => {
+                        const next = [...settings.fixed_charges];
+                        next[idx] = { ...next[idx], amount: e.target.value };
+                        setSettings({ ...settings, fixed_charges: next });
+                      }}
+                    />
+                  </label>
                   <button
                     type="button"
                     className="btn sm"
@@ -551,10 +556,8 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                         <td>{formatDateOnly(b.billing_date, '—')}</td>
                         <td>{b.bill_count}</td>
                         <td>{b.paid_count} / {b.bill_count}</td>
-                        <td style={{ display: 'flex', gap: '.35rem', flexWrap: 'wrap' }}>
-                          <a className="btn sm" aria-label={`Download All Statements PDF for batch ${b.batch_id} (opens in new tab)`} href={safeHttpUrl(b.pdf_url) || '#'} target="_blank" rel="noreferrer">
-                            Download All Statements PDF
-                          <span className="sr-only"> (opens in new tab)</span></a>
+                        <td>
+                          <RowActions label={`More actions for batch ${b.batch_id}`}>
                           <BusyButton
                             type="button"
                             className="btn sm primary"
@@ -564,7 +567,11 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                           >
                             {mailingBatchId === b.batch_id ? 'Mailing…' : 'Send via Mail Service'}
                           </BusyButton>
-                        </td>
+                          <a className="btn sm" aria-label={`Download All Statements PDF for batch ${b.batch_id} (opens in new tab)`} href={safeHttpUrl(b.pdf_url) || '#'} target="_blank" rel="noreferrer">
+                            Download All Statements PDF
+                          <span className="sr-only"> (opens in new tab)</span></a>
+                        </RowActions>
+                      </td>
                       </tr>
                     ))}
                   </tbody>
@@ -618,16 +625,8 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                             </span>
                           ) : '—'}
                         </td>
-                        <td style={{ display: 'flex', gap: '.35rem', flexWrap: 'wrap' }}>
-                          <a
-                            className="btn sm"
-                            aria-label={`PDF receipt for bill ${b.reference_number} (opens in new tab)`}
-                            href={`/api/payments/bills/${b.id}/receipt.pdf`}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            PDF
-                          <span className="sr-only"> (opens in new tab)</span></a>
+                        <td>
+                          <RowActions label={`More actions for bill ${b.reference_number}`}>
                           {OPEN_BILL_STATUSES.includes(b.payment_status) && (
                             <>
                               <button
@@ -653,7 +652,17 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                               )}
                             </>
                           )}
-                        </td>
+                          <a
+                            className="btn sm"
+                            aria-label={`PDF receipt for bill ${b.reference_number} (opens in new tab)`}
+                            href={`/api/payments/bills/${b.id}/receipt.pdf`}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            PDF
+                          <span className="sr-only"> (opens in new tab)</span></a>
+                        </RowActions>
+                      </td>
                       </tr>
                     ))}
                   </tbody>

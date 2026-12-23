@@ -52,12 +52,12 @@ export default function PermitDocumentsTab({ permit, isManager, me = null, onUpd
       {docs.length > 0 ? (
         <ul className="doc-list">
           {docs.map((d) => (
-            <li key={d.id} style={{ opacity: d.is_superseded ? 0.6 : 1 }}>
+            <li key={d.id} className={d.is_superseded ? 'superseded' : undefined}>
               <span>
                 <span className="badge text">{d.doc_category}</span>{' '}
                 <span className="badge neutral">v{d.revision_round || 1}</span>{' '}
                 {d.is_superseded && <span className="badge disabled">Superseded</span>}{' '}
-                <span style={{ textDecoration: d.is_superseded ? 'line-through' : 'none' }}>{d.title}</span>{' '}
+                <span className="document-title">{d.title}</span>{' '}
                 <span className="muted">({formatSize(d.size_bytes)}, by {d.uploaded_by})</span>
               </span>
               <div className="actions">
@@ -92,8 +92,8 @@ export default function PermitDocumentsTab({ permit, isManager, me = null, onUpd
       ) : (
         <EmptyState>No documents uploaded yet.</EmptyState>
       )}
-      <div className="row" style={{ alignItems: 'center', marginTop: '.5rem' }}>
-        <select aria-label="Document category" value={docCat} onChange={(e) => setDocCat(e.target.value)} style={{ width: 'auto' }}>
+      <div className="row upload-row">
+        <select aria-label="Document category" value={docCat} onChange={(e) => setDocCat(e.target.value)} className="inline-select">
           <option value="Certificate of Insurance">Certificate of Insurance</option>
           <option value="Design Plans">Design Plans</option>
           <option value="Land Survey / Photos">Land Survey / Photos</option>
@@ -101,7 +101,7 @@ export default function PermitDocumentsTab({ permit, isManager, me = null, onUpd
           <option value="Inspection Report">Inspection Report</option>
           <option value="Other">Other</option>
         </select>
-        <select value={docRound} onChange={(e) => setDocRound(Number(e.target.value) || 1)} style={{ width: 'auto' }} aria-label="Revision Round">
+        <select value={docRound} onChange={(e) => setDocRound(Number(e.target.value) || 1)} className="inline-select" aria-label="Revision Round">
           <option value={1}>Round 1 (v1)</option>
           <option value={2}>Round 2 (v2)</option>
           <option value={3}>Round 3 (v3)</option>
@@ -141,7 +141,7 @@ export default function PermitDocumentsTab({ permit, isManager, me = null, onUpd
       </div>
       {uploadError && <div className="error-msg" role="alert">{uploadError}</div>}
       {permit.status === 'needs_info' && (
-        <div className="muted" style={{ fontSize: '.82rem', marginTop: '.4rem' }}>
+        <div className="muted tab-note">
           Revisions requested — uploads default to Round {docRound} (v{docRound}).{!isManager && ' When you are done, choose Send Back to City at the top of this page.'}
         </div>
       )}

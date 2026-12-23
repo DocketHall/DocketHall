@@ -578,14 +578,17 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
                         Everyone can see this name beside your comment. Your email address is never shown. City staff can see which account posted it.
                       </div>
                     </div>
-                    <textarea
-                      rows={3}
-                      aria-label="Public comment for the record"
-                      placeholder="Write your public comment for the record…"
-                      value={commentBody}
-                      onChange={(e) => setCommentBody(e.target.value)}
-                      required
-                    />
+                    <label className="labelled-field">
+                      <span>Public comment for the record</span>
+                      <textarea
+                        rows={3}
+                        aria-label="Public comment for the record"
+                        placeholder="Write your public comment for the record…"
+                        value={commentBody}
+                        onChange={(e) => setCommentBody(e.target.value)}
+                        required
+                      />
+                    </label>
                     <FormError error={commentErr} />
                     {commentMsg && <div style={{ color: '#15803d', fontSize: '.86rem' }}>{commentMsg}</div>}
                     <div>

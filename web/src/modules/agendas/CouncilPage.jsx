@@ -31,6 +31,7 @@ import { usePageTitle } from '../../core/pageTitle.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { holdFocus } from '../../core/holdFocus.js';
 import { warnPdf } from '../../core/warnPdf.js';
+import RowActions from '../../core/RowActions.jsx';
 
 async function uploadFiles(subId, files) {
   const failed = [];
@@ -393,9 +394,7 @@ export default function CouncilPage({ onNavigate }) {
                         ))}
                       </ul>
                     )}
-                    <div className="actions">
-                      {s.status !== 'declined' && (
-                        <>
+                    {s.status !== 'declined' && (
                           <input
                             id={`sub-file-inp-${s.id}`}
                             type="file"
@@ -411,16 +410,8 @@ export default function CouncilPage({ onNavigate }) {
                               }
                             }}
                           />
-                          <button
-                            type="button"
-                            className="btn sm"
-                            aria-label={`Add Attachment (or drop on row): ${s.title || `submission ${s.id}`}`}
-                            onClick={() => document.getElementById(`sub-file-inp-${s.id}`)?.click()}
-                          >
-                            + Add Attachment (or drop on row)
-                          </button>
-                        </>
-                      )}
+                    )}
+                    <RowActions label={`More actions for submission ${s.title || s.id}`} focusGroup="my-submission">
                       {s.status === 'pending' && (
                         <>
                           <button
@@ -469,7 +460,17 @@ export default function CouncilPage({ onNavigate }) {
                           </button>
                         </>
                       )}
-                    </div>
+                      {s.status !== 'declined' && (
+                          <button
+                            type="button"
+                            className="btn sm"
+                            aria-label={`Add Attachment (or drop on row): ${s.title || `submission ${s.id}`}`}
+                            onClick={() => document.getElementById(`sub-file-inp-${s.id}`)?.click()}
+                          >
+                            + Add Attachment (or drop on row)
+                          </button>
+                      )}
+                    </RowActions>
                   </td>
                 </tr>
               );

@@ -501,13 +501,15 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
                 <div style={{ padding: '.75rem', background: '#f8fafc', borderRadius: 6, border: '1px solid #e2e8f0' }}>
                   <strong style={{ display: 'block', marginBottom: '.4rem', fontSize: '.9rem' }}>Or Use an Image Already on This Site</strong>
                   <div className="row" style={{ alignItems: 'center' }}>
-                    <input
-                      aria-label="Image URL"
-                      placeholder="/api/gallery/..."
-                      style={{ flex: 1 }}
-                      value={imgUrlInput}
-                      onChange={(e) => setImgUrlInput(e.target.value)}
-                    />
+                    <label className="labelled-field">
+                      <span>Image URL</span>
+                      <input
+                        aria-label="Image URL"
+                        placeholder="/api/gallery/..."
+                        value={imgUrlInput}
+                        onChange={(e) => setImgUrlInput(e.target.value)}
+                      />
+                    </label>
                     <button
                       type="button"
                       className="btn sm"

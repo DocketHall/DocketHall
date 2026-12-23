@@ -20,6 +20,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
 import CalendarPrefsPage from '../CalendarPrefsPage.jsx';
+import { rowAction } from '../../../test/rowMenu.js';
 
 const mockApi = vi.fn();
 const mockConfirm = vi.fn();
@@ -37,7 +38,7 @@ const calls = (method, path) => apiCalls(mockApi, method, path);
 const sentBody = (method, path) => sentBodies(mockApi, method, path).at(-1);
 const writes = () => mockApi.mock.calls.filter(([, opts]) => opts?.method && opts.method !== 'GET');
 const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0); }); });
-const press = (name) => fireEvent.click(screen.getByRole('button', { name }));
+const press = (name) => fireEvent.click(rowAction(name));
 const row = (name) => within(screen.getByRole('table', { name: 'Reservable facilities' })).getByText(name).closest('tr');
 
 /** Open the page with these facilities. The answers may be changed later. */
