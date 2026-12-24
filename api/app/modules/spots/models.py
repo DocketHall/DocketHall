@@ -88,6 +88,8 @@ class PeriodIn(BaseModel):
     name: str = Field(..., min_length=1, max_length=200)
     # City-local wall clock times, "YYYY-MM-DDTHH:MM".
     sales_open_at: str = Field(..., max_length=32)
+    # Blank leaves sales open until the period ends.
+    sales_close_at: str = Field(default="", max_length=32)
     starts_at: str = Field(..., max_length=32)
     ends_at: str = Field(..., max_length=32)
     price_cents: int = Field(..., ge=50, le=10_000_000)

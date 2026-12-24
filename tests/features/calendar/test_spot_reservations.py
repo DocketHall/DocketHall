@@ -239,6 +239,58 @@ def test_sales_that_have_not_opened_refuse_holds(admin_client, anon_client, stri
     assert _hold(anon_client, period_id, [spots["1"]]).status_code == 409
 
 
+def test_after_sales_close_only_staff_can_reserve(admin_client, anon_client, stripe_calls):
+    _, period_id, spots = _setup(admin_client, sales_close_at="2020-04-01T17:00")
+    assert _hold(anon_client, period_id, [spots["1"]]).status_code == 409
+    listed = anon_client.get("/api/calendar/spots/public").json()["periods"]
+    [period] = [p for p in listed if p["id"] == period_id]
+    assert (period["on_sale"], period["sales_closed"]) == (False, True)
+    assert _counter_sale(admin_client, period_id, spots["1"]).status_code == 201
+
+
+def test_staff_can_reserve_before_sales_open(admin_client):
+    _, period_id, spots = _setup(admin_client, sales_open_at="2030-03-01T08:00")
+    assert _counter_sale(admin_client, period_id, spots["1"]).status_code == 201
+
+
+def test_sales_must_close_after_they_open(admin_client):
+    map_id, period_id, _ = _setup(admin_client)
+    body = {
+        "name": "Backwards", "sales_open_at": "2030-03-01T08:00", "sales_close_at": "2030-03-01T08:00",
+        "starts_at": "2031-04-01T00:00", "ends_at": "2031-10-31T23:59", "price_cents": 4000, "map_ids": [map_id],
+    }
+    refused = admin_client.post("/api/calendar/spots/periods", json=body)
+    assert (refused.status_code, refused.json()["detail"]) == (400, "Sales must close after they open")
+
+
+def test_a_hold_made_in_time_can_be_paid_after_sales_close(admin_client, anon_client, stripe_calls):
+    _, period_id, spots = _setup(admin_client)
+    order = _hold(anon_client, period_id, [spots["1"]]).json()
+    sql("UPDATE spot_periods SET sales_close_at = now() - interval '1 minute' WHERE id = %s", period_id)
+    assert _hold(anon_client, period_id, [spots["2"]]).status_code == 409
+    assert _details(anon_client, order).status_code == 200
+    checkout = {"item_type": "spot_order", "item_id": order["id"], "reference_number": order["order_number"]}
+    assert anon_client.post("/api/payments/checkout", json=checkout).status_code == 200
+    assert _pay(anon_client, order).status_code == 200
+    [saved] = _staff_orders(admin_client, period_id)
+    assert (saved["status"], saved["payment_status"]) == ("confirmed", "paid")
+
+
+def test_copying_a_season_moves_when_its_sales_close(admin_client):
+    for closes, moved in (("2031-06-30T17:00", "2032-06-30T17:00"), ("", "")):
+        _, period_id, _ = _setup(admin_client, sales_close_at=closes)
+        copied = admin_client.post(f"/api/calendar/spots/periods/{period_id}/copy")
+        assert (copied.status_code, copied.json()["sales_close_at"]) == (201, moved)
+
+
+def _counter_sale(client, period_id, spot_id):
+    return client.post("/api/calendar/spots/orders", json={
+        "period_id": period_id, "spot_ids": [spot_id], "name": "Walk In", "address": "2 Side St",
+        "payment_method": "check", "payment_ref": "1042", "application_received": True,
+        "answers": {str(spot_id): {"color": "blue"}},
+    })
+
+
 def test_my_account_lists_the_spots_reserved_with_a_confirmed_address(admin_client, anon_client):
     _, period_id, spots = _setup(admin_client)
     email = f"{uuid.uuid4().hex[:8]}@example.com"

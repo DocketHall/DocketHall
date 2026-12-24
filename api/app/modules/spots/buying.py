@@ -44,7 +44,7 @@ from .layout import load_map
 from .links import period_link_name
 from .models import HoldIn
 from .orders import UNPAID_STATES, expire_holds
-from .periods import get_period, period_dict
+from .periods import get_period, is_on_sale, period_dict
 
 MAX_ACTIVE_HOLDS_PER_EMAIL = 3
 # A household or a small group. Staff may record more at the counter.
@@ -239,7 +239,7 @@ def hold_spots(body: HoldIn, request: Request) -> dict:
     with pool.connection() as conn, conn.transaction():
         period = get_period(conn, body.period_id)
         now = datetime.now(UTC)
-        if not period["is_active"] or not (period["sales_open_at"] <= now < period["ends_at"]):
+        if not is_on_sale(period, now):
             raise HTTPException(status_code=409, detail="These spots are not on sale right now")
         if not card_payments and not period["pay_later_days"]:
             raise HTTPException(status_code=400, detail="Online reservations are not available. Please contact city hall.")

@@ -17,6 +17,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import SpotDiagram, { formatCents } from './SpotDiagram.jsx';
+import { periodToShow } from './periodToShow.js';
 import { ApiError, formatApiError } from '../../core/api.js';
 import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
 import { publicJson, startCheckout } from '../../public/publicJson.js';
@@ -91,7 +92,7 @@ export default function SpotsPublicSection({ me = null, stripeEnabled = false, p
       .then((d) => {
         const list = (d?.periods || []).filter((p) => !linkName || p.link_name === linkName);
         setPeriods(list);
-        const first = list.find((p) => p.on_sale) || list[0];
+        const first = periodToShow(list);
         if (first) {
           setPeriodId(String(first.id));
           setMapId(String(first.maps[0].id));
@@ -364,7 +365,13 @@ export default function SpotsPublicSection({ me = null, stripeEnabled = false, p
           <p className="muted">
             {span(period)} · {formatCents(period.price_cents)} per spot
           </p>
-          {!period.on_sale && <p role="status"><strong>Sales open {wallTime(period.sales_open_at)}.</strong></p>}
+          {!period.on_sale && (
+            <p role="status">
+              <strong>{period.sales_closed
+                ? `Sales closed ${wallTime(period.sales_close_at || period.ends_at)}.`
+                : `Sales open ${wallTime(period.sales_open_at)}.`}</strong>
+            </p>
+          )}
           {period.on_sale && !stripeEnabled && !period.pay_later_days && <p role="status">Online payment is not available. Please contact city hall to reserve.</p>}
           {!layout ? <p className="muted" role="status">Loading diagram…</p> : (
             <>

@@ -17,7 +17,7 @@ and concert seats. What differs between cities is data, not code.
 | `spot_maps` | A diagram (a beach, a park, a venue) | Name, description, linked permit type (optional), active flag, pictures above and below, how groups are drawn |
 | `spot_groups` | A rack, area or section | Label, diagram row and column, price override |
 | `spots` | One bookable thing | Label, row and column in its group, blocked flag |
-| `spot_periods` | What is on sale | Sales open, use starts, use ends, price, hold minutes, application fields, waiver text, attachment required |
+| `spot_periods` | What is on sale | Sales open and close, use starts, use ends, price, hold minutes, application fields, waiver text, attachment required |
 | `spot_orders` | One checkout | Contact details, total, payment status, hold expiry |
 | `spot_bookings` | One spot for one period | Order, answers to the application fields, sticker or ticket number, status, permit (optional) |
 
@@ -65,8 +65,10 @@ kept for a buyer who confirmed their email. Buyers can order again, so there is 
 limit on what they own.
 
 Sales open at a set date and time in the city's time zone (default 8:00 a.m.).
-Spots go first come, first served. They stay on sale until the use period ends,
-at full price.
+Spots go first come, first served. They stay on sale until sales close, or until
+the use period ends if no closing time is set, at full price. Whoever holds spots when
+sales close can still finish, by card or by opening the emailed link. Staff can record
+sales at any time.
 
 ## Staff
 

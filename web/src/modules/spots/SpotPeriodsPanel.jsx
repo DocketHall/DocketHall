@@ -27,7 +27,7 @@ import RowActions from '../../core/RowActions.jsx';
 
 const BASE = '/api/calendar/spots';
 const EMPTY = {
-  name: '', sales_open_at: '', starts_at: '', ends_at: '', price: '', hold_minutes: 10, fields: [], waiver_text: '',
+  name: '', sales_open_at: '', sales_close_at: '', starts_at: '', ends_at: '', price: '', hold_minutes: 10, fields: [], waiver_text: '',
   address_required: false, attachment_required: false, attachment_label: '', is_active: true, map_ids: [],
   pay_later_days: 0, pay_later_instructions: '', link_name: '',
 };
@@ -58,7 +58,8 @@ export function periodPayload(form) {
     };
   });
   return {
-    name: form.name, sales_open_at: form.sales_open_at, starts_at: form.starts_at, ends_at: form.ends_at,
+    name: form.name, sales_open_at: form.sales_open_at, sales_close_at: form.sales_close_at || '',
+    starts_at: form.starts_at, ends_at: form.ends_at,
     price_cents: Math.round(Number(form.price) * 100), hold_minutes: Number(form.hold_minutes), fields,
     waiver_text: form.waiver_text, address_required: form.address_required,
     attachment_required: form.attachment_required, attachment_label: form.attachment_label,
@@ -120,15 +121,16 @@ export default function SpotPeriodsPanel({ maps, periods, onChange }) {
         {!periods.length ? <p className="muted">Nothing is on sale yet.</p> : (
           <div role="region" aria-label="Seasons and sales" tabIndex={0} style={{ overflowX: 'auto' }}>
             <DataTable aria-label="Seasons and sales">
-              <thead><tr><th scope="col">Name</th><th scope="col">Sales open</th><th scope="col">Runs</th><th scope="col">Price</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+              <thead><tr><th scope="col">Name</th><th scope="col">Sales open</th><th scope="col">Sales close</th><th scope="col">Runs</th><th scope="col">Price</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
               <tbody>
                 {periods.map((p) => (
                   <tr key={p.id}>
                     <td><strong>{p.name}</strong></td>
                     <td>{p.sales_open_at.replace('T', ' ')}</td>
+                    <td>{p.sales_close_at ? p.sales_close_at.replace('T', ' ') : 'When it ends'}</td>
                     <td>{p.starts_at.slice(0, 10)} to {p.ends_at.slice(0, 10)}</td>
                     <td>{formatCents(p.price_cents)}</td>
-                    <td>{!p.is_active ? 'Off' : p.on_sale ? 'On sale' : 'Scheduled or ended'}</td>
+                    <td>{!p.is_active ? 'Off' : p.on_sale ? 'On sale' : p.sales_closed ? 'Sales closed' : 'Not open yet'}</td>
                     <td>
                       <RowActions label={`More actions for ${p.name}`}>
                       <PageLinks path={reservePath(p.link_name)} name={p.name} />
@@ -152,6 +154,7 @@ export default function SpotPeriodsPanel({ maps, periods, onChange }) {
             {input('name', 'Name', { maxLength: 200 })}
             {input('link_name', 'Link name (blank = made from the name)', { required: false, maxLength: 80, pattern: '[a-z0-9]+(-[a-z0-9]+)*', title: 'Lowercase letters, numbers and single hyphens', 'aria-describedby': 'spot-period-link-help' })}
             {input('sales_open_at', 'Sales open', { type: 'datetime-local' })}
+            {input('sales_close_at', 'Sales close (blank = when it ends)', { type: 'datetime-local', required: false })}
             {input('starts_at', 'Starts', { type: 'datetime-local' })}
             {input('ends_at', 'Ends', { type: 'datetime-local' })}
             {input('price', 'Price per spot ($)', { type: 'number', min: '0.50', step: '0.01' })}

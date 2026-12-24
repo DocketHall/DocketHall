@@ -70,6 +70,14 @@ describe('SpotsPublicSection', () => {
     expect(await screen.findByText(/Sales open/)).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Spot 1, North, open' })).toBeDisabled());
   });
+
+  it('says when sales closed and sells nothing', async () => {
+    mockFetch({ on_sale: false, sales_closed: true, sales_close_at: '2031-06-30T17:00' });
+    render(<SpotsPublicSection stripeEnabled />);
+    expect(await screen.findByText(/Sales closed June 30, 2031/)).toBeInTheDocument();
+    expect(screen.queryByText(/Sales open/)).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Spot 1, North, open' })).toBeDisabled());
+  });
 });
 
 describe('paying later', () => {

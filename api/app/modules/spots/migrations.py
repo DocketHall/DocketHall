@@ -28,4 +28,13 @@ MIGRATIONS = (
         CREATE INDEX spot_orders_token_idx ON spot_orders (confirm_token_hash) WHERE confirm_token_hash <> '';
         """,
     ),
+    Migration(
+        "0002",
+        "sales_close_time",
+        # When residents can no longer start a reservation. NULL means they can until the period ends.
+        """
+        ALTER TABLE spot_periods ADD COLUMN sales_close_at TIMESTAMPTZ;
+        ALTER TABLE spot_periods ADD CONSTRAINT spot_periods_sales_close_at_after_open CHECK (sales_close_at > sales_open_at);
+        """,
+    ),
 )
