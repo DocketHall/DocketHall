@@ -15,6 +15,7 @@
 
 """The tables of Utility Billing."""
 
+from ...migrations import Migration
 from ...rows import Conn
 
 TABLES = """
@@ -108,6 +109,17 @@ CREATE TABLE utility_tax_certifications (
 CREATE UNIQUE INDEX utility_tax_certifications_year_acct_idx ON utility_tax_certifications (tax_year, account_id);
 CREATE INDEX utility_tax_certifications_account_idx ON utility_tax_certifications (account_id);
 """
+
+MIGRATIONS = (
+    Migration(
+        "0001",
+        "who_applied",
+        """
+        ALTER TABLE utility_accounts ADD COLUMN applicant_user_id BIGINT REFERENCES users(id) ON DELETE SET NULL;
+        CREATE INDEX utility_accounts_applicant_user_idx ON utility_accounts (applicant_user_id) WHERE applicant_user_id IS NOT NULL;
+        """,
+    ),
+)
 
 
 def add_defaults(conn: Conn) -> None:

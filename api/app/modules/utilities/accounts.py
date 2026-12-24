@@ -31,7 +31,7 @@ from ...db import pool
 from ...registry import is_public_card_enabled
 from .common import _ACCOUNT_COLS, _BAD_EMAIL, require_utilities_staff, row_to_account
 from ...paging import PAGE_SIZE, Limit, Offset, cut_page
-from ...rows import returned_row
+from ...rows import Conn, returned_row
 
 
 router = APIRouter()
@@ -295,10 +295,28 @@ def transfer_utility_account(
     return {"closed_account_id": account_id, "new_account": row_to_account(new_r)}
 
 
-_MAX_PENDING_UTILITY_APPS_PER_EMAIL = 10
+# Counted for the account that applies, never by the name, email or address typed in, which may be somebody else's.
+_MAX_PENDING_APPLICATIONS = 10
 
 
-_MAX_PENDING_UTILITY_APPS_PER_ADDRESS = 3
+_MAX_PENDING_APPLICATIONS_PER_ADDRESS = 3
+
+
+def _refuse_too_many_applications(conn: Conn, user_id: int, address: str) -> None:
+    conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"util_app_user:{user_id}",))
+    waiting = returned_row(conn.execute(
+        "SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE LOWER(service_address) = LOWER(%s)) AS at_address "
+        "FROM utility_accounts WHERE status = 'pending' AND applicant_user_id = %s",
+        (address, user_id),
+    ))
+    if waiting["at_address"] >= _MAX_PENDING_APPLICATIONS_PER_ADDRESS:
+        raise HTTPException(
+            status_code=429, detail="You already have several applications waiting for this service address. Contact the city to change one.",
+        )
+    if waiting["total"] >= _MAX_PENDING_APPLICATIONS:
+        raise HTTPException(
+            status_code=429, detail=f"You already have {_MAX_PENDING_APPLICATIONS} applications waiting. Wait for the city to review them.",
+        )
 
 
 @lifecycle_router.post("/accounts/apply", status_code=201)
@@ -316,37 +334,14 @@ def apply_for_utility_account(
     acct_num = f"APP-{uuid.uuid4().hex[:8].upper()}"
     with pool.connection() as conn, conn.transaction():
         if not is_mgr:
-            if clean_addr:
-                conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"util_app_addr:{clean_addr.lower()}",))
-                addr_cnt = returned_row(conn.execute(
-                    "SELECT COUNT(*) FROM utility_accounts "
-                    "WHERE status = 'pending' AND LOWER(service_address) = LOWER(%s)",
-                    (clean_addr,),
-                ))[0]
-                if int(addr_cnt or 0) >= _MAX_PENDING_UTILITY_APPS_PER_ADDRESS:
-                    raise HTTPException(
-                        status_code=429,
-                        detail="Too many pending utility account applications for this service address",
-                    )
-            if clean_email:
-                conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"util_app_email:{clean_email.lower()}",))
-                email_cnt = returned_row(conn.execute(
-                    "SELECT COUNT(*) FROM utility_accounts "
-                    "WHERE status = 'pending' AND LOWER(customer_email) = LOWER(%s)",
-                    (clean_email,),
-                ))[0]
-                if int(email_cnt or 0) >= _MAX_PENDING_UTILITY_APPS_PER_EMAIL:
-                    raise HTTPException(
-                        status_code=429,
-                        detail="Too many pending utility account applications for this email address",
-                    )
+            _refuse_too_many_applications(conn, user["id"], clean_addr)
         r = conn.execute(
             sql.SQL(
                 "INSERT INTO utility_accounts "
                 "(account_number, customer_name, customer_email, mailing_address_line1, mailing_address_line2, "
                 "mailing_city, mailing_state, mailing_zip, paperless_only, "
-                "service_address, meter_id, parcel_id, status, notes) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending', %s) RETURNING {}"
+                "service_address, meter_id, parcel_id, status, notes, applicant_user_id) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending', %s, %s) RETURNING {}"
             ).format(sql.SQL(_ACCOUNT_COLS)),
             (
                 acct_num,
@@ -362,6 +357,7 @@ def apply_for_utility_account(
                 body.meter_id.strip(),
                 body.parcel_id.strip(),
                 body.notes.strip(),
+                user["id"],
             ),
         ).fetchone()
     record_audit(user["username"], "utilities.apply_account", "utility_account", acct_num, f"Utility account application for {clean_addr}")

@@ -46,7 +46,7 @@ BACKUP_TABLES: list[BackupTable] = [
             "billing_cycle", "meter_id", "last_read_date", "last_read_value",
             "previous_balance", "gl_account_code", "notes",
             "status", "parcel_id", "opened_at", "closed_at", "transferred_from_account_id",
-            "tax_certified_year", "tax_certified_at", "created_at", "updated_at",
+            "tax_certified_year", "tax_certified_at", "created_at", "updated_at", "applicant_user_id",
         ],
         set(),
         True,
@@ -70,6 +70,7 @@ MODULE = CivicModule(
     position=100,
     routers=[routes.router],
     tables=schema.TABLES,
+    migrations=schema.MIGRATIONS,
     add_defaults=schema.add_defaults,
     backup_tables=BACKUP_TABLES,
     permissions=[
