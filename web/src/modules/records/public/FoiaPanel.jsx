@@ -23,6 +23,7 @@ import FormError from '../../../core/FormError.jsx';
 import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
 import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
 import { responseFileTitle } from '../responseFile.js';
+import { NO_REPLY } from './useFoiaRequest.js';
 
 function FoiaRequestForm({ foia }) {
   const { foiaForm, setFoiaForm, foiaErr, foiaSubmitting, foiaResult, submitFoia } = foia;
@@ -43,20 +44,21 @@ function FoiaRequestForm({ foia }) {
       </fieldset>
       <fieldset className="form-section">
         <legend>How to reach you</legend>
-        <Field label="Your Name" required>
+        <p className="field-hint">All of this is optional.</p>
+        <Field label="Your Name (optional)">
           <input id="foia-req-name" name="requester_name" autoComplete="name" maxLength={200} value={foiaForm.requester_name} onChange={set('requester_name')} />
         </Field>
         <div className="field-row">
-          <Field label="Email">
+          <Field label="Email (optional)">
             <input id="foia-req-email" name="requester_email" type="email" autoComplete="email" maxLength={254} value={foiaForm.requester_email} onChange={set('requester_email')} />
           </Field>
-          <Field label="Phone">
+          <Field label="Phone (optional)">
             <input id="foia-req-phone" name="requester_phone" type="tel" autoComplete="tel" maxLength={40} value={foiaForm.requester_phone} onChange={set('requester_phone')} />
           </Field>
         </div>
         <p className="field-hint" id="foia-reply-note">
           {noReply
-            ? 'With no email or phone number, the city cannot tell you when the records are ready. You can still check with the request number you are given.'
+            ? NO_REPLY
             : 'Used only to answer this request.'}
         </p>
       </fieldset>
@@ -70,7 +72,11 @@ function FoiaRequestForm({ foia }) {
           <p>
             Submitted <span className="reference">{foiaResult.request_number}</span> — Target Response Date: <strong>{formatDateOnly(foiaResult.due_date)}</strong>
           </p>
-          <p>Keep the number: it is how you check on this request. It is already filled in below.</p>
+          <p>
+            {foiaResult.noReply
+              ? 'Write the number down now. You gave no contact details, so it is the only way to see the answer and download your records. It is already filled in below.'
+              : 'Keep the number: it is how you check on this request. It is already filled in below.'}
+          </p>
         </div>
       )}
       <div className="form-actions">
@@ -100,6 +106,8 @@ function FoiaStatusLookup({ foia, me }) {
           <p>
             <span className="reference">{foiaLookupRes.request_number}</span>: {formatStatusLabel(foiaLookupRes.status)} (Due {formatDateOnly(foiaLookupRes.due_date, '—')})
           </p>
+          {foiaLookupRes.fee_estimate && <p>Estimated fee: {foiaLookupRes.fee_estimate}</p>}
+          {foiaLookupRes.response_notes && <p className="preserve-lines">The city’s answer: {foiaLookupRes.response_notes}</p>}
           {ready && (
             <p>
               <a href={`/api/records/requests/public-download/${encodeURIComponent(foiaLookupRes.request_number)}`} target="_blank" rel="noreferrer">

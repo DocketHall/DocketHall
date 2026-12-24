@@ -17,52 +17,63 @@
 
 import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
+import Field from '../../../core/Field.jsx';
 import FormError from '../../../core/FormError.jsx';
+import FacilityAvailability from './FacilityAvailability.jsx';
 
-function WhenFields({ calendar, request }) {
+function WhenFields({ calendar, request, single }) {
   const { data, facId, setFacId, evDate, setEvDate } = calendar;
   const { selectedFac, hasHourly, effectiveMode, setRentalMode, startTime, setStartTime, endTime, setEndTime, dateBooked } = request;
 
   return (
-    <>
-      <div className="row">
-        <div className="field" style={{ flex: 2, minWidth: 'min(100%, 220px)' }}>
-          <label htmlFor="res-facility">Facility *</label>
-          <select aria-required="true" id="res-facility" value={facId} onChange={(e) => setFacId(e.target.value)}>
-            {data.facilities.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.name} ({f.daily_fee}/day{f.hourly_fee ? `, ${f.hourly_fee}/hr` : ''})
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="field" style={{ flex: 1, minWidth: 'min(100%, 160px)' }}>
-          <label htmlFor="res-date">Event Date *</label>
-          <input id="res-date" type="date" required aria-invalid={dateBooked || undefined} aria-describedby={dateBooked ? 'res-date-booked-err' : undefined} value={evDate} onChange={(e) => setEvDate(e.target.value)} />
-        </div>
+    <fieldset className="form-section">
+      <legend>What and when</legend>
+      <Field label="Facility" required>
+        <select name="facility_id" value={facId} onChange={(e) => setFacId(e.target.value)}>
+          {data.facilities.map((f) => (
+            <option key={f.id} value={f.id}>
+              {f.name} ({f.daily_fee}/day{f.hourly_fee ? `, ${f.hourly_fee}/hr` : ''})
+            </option>
+          ))}
+        </select>
+      </Field>
+      <FacilityTerms facility={selectedFac} single={single} />
+      {single && <FacilityAvailability calendar={calendar} facility={selectedFac} />}
+      <div className="field-row">
+        <Field label="Event Date" required>
+          <input name="event_date" type="date" aria-invalid={dateBooked || undefined} aria-describedby={dateBooked ? 'res-date-booked-err' : undefined} value={evDate} onChange={(e) => setEvDate(e.target.value)} />
+        </Field>
         {hasHourly && (
-          <div className="field" style={{ flex: 1, minWidth: 'min(100%, 220px)' }}>
-            <label htmlFor="res-mode">Rental Type</label>
-            <select id="res-mode" value={effectiveMode} onChange={(e) => setRentalMode(e.target.value)}>
+          <Field label="Rental Type">
+            <select name="rental_mode" value={effectiveMode} onChange={(e) => setRentalMode(e.target.value)}>
               <option value="full_day">Full Day / 24hrs ({selectedFac.daily_fee})</option>
               <option value="hourly">Hourly ({selectedFac.hourly_fee}/hr)</option>
             </select>
-          </div>
+          </Field>
         )}
       </div>
       {effectiveMode === 'hourly' && (
-        <div className="row">
-          <div className="field" style={{ minWidth: 'min(100%, 150px)' }}>
-            <label htmlFor="res-start">Start Time *</label>
-            <input id="res-start" type="time" required value={startTime} onChange={(e) => setStartTime(e.target.value)} />
-          </div>
-          <div className="field" style={{ minWidth: 'min(100%, 150px)' }}>
-            <label htmlFor="res-end">End Time *</label>
-            <input id="res-end" type="time" required value={endTime} onChange={(e) => setEndTime(e.target.value)} />
-          </div>
+        <div className="field-row">
+          <Field label="Start Time" required>
+            <input name="start_time" type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} />
+          </Field>
+          <Field label="End Time" required>
+            <input name="end_time" type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} />
+          </Field>
         </div>
       )}
-    </>
+      {dateBooked && (
+        <div id="res-date-booked-err" className="error-msg" role="alert">
+          {selectedFac?.name || 'This facility'} is already reserved on {evDate}. Please choose another date.
+        </div>
+      )}
+      <Field label="Event Type / Title (optional)" hint="For example: family reunion, birthday party.">
+        <input name="event_title" maxLength={200} value={request.evTitle} onChange={(e) => request.setEvTitle(e.target.value)} />
+      </Field>
+      <Field label="Notes (optional)">
+        <textarea name="notes" rows={3} maxLength={2000} value={request.reqNotes} onChange={(e) => request.setReqNotes(e.target.value)} />
+      </Field>
+    </fieldset>
   );
 }
 
@@ -70,7 +81,7 @@ function FacilityTerms({ facility: selectedFac, single }) {
   return (
     <>
       {selectedFac && (selectedFac.description || selectedFac.rules || selectedFac.capacity || selectedFac.hourly_fee || selectedFac.deposit_amount) && (
-        <div style={{ background: 'var(--cd-slate-50)', border: '1px solid var(--cd-slate-200)', borderRadius: 6, padding: '.6rem .75rem', fontSize: '.86rem' }}>
+        <div className="facility-terms">
           <div>
             <strong>{selectedFac.name}</strong> — {selectedFac.daily_fee}/24hrs
             {selectedFac.hourly_fee ? ` or ${selectedFac.hourly_fee}/hr` : ''}
@@ -78,7 +89,7 @@ function FacilityTerms({ facility: selectedFac, single }) {
             {selectedFac.capacity ? ` · Capacity: ${selectedFac.capacity}` : ''}
           </div>
           {!single && selectedFac.description && <div className="muted">{selectedFac.description}</div>}
-          {selectedFac.rules && <div className="muted" style={{ marginTop: 2 }}>Rules: {selectedFac.rules}</div>}
+          {selectedFac.rules && <div className="muted">Rules: {selectedFac.rules}</div>}
         </div>
       )}
     </>
@@ -86,72 +97,41 @@ function FacilityTerms({ facility: selectedFac, single }) {
 }
 
 function ContactFields({ request }) {
-  const { reqName, setReqName, reqEmail, setReqEmail, reqPhone, setReqPhone, evTitle, setEvTitle, reqNotes, setReqNotes } = request;
+  const { reqName, setReqName, reqEmail, setReqEmail, reqPhone, setReqPhone } = request;
 
   return (
-    <>
-      <div className="row">
-        <div className="field" style={{ flex: 1, minWidth: 'min(100%, 180px)' }}>
-          <label htmlFor="res-name">Your Name *</label>
-          <input id="res-name" autoComplete="name" required value={reqName} onChange={(e) => setReqName(e.target.value)} />
-        </div>
-        <div className="field" style={{ flex: 1, minWidth: 'min(100%, 180px)' }}>
-          <label htmlFor="res-email">Email</label>
-          <input id="res-email" type="email" autoComplete="email" value={reqEmail} onChange={(e) => setReqEmail(e.target.value)} />
-        </div>
-        <div className="field" style={{ flex: 1, minWidth: 'min(100%, 160px)' }}>
-          <label htmlFor="res-phone">Phone</label>
-          <input id="res-phone" type="tel" autoComplete="tel" value={reqPhone} onChange={(e) => setReqPhone(e.target.value)} />
-        </div>
+    <fieldset className="form-section">
+      <legend>How to reach you</legend>
+      <p className="field-hint">Give an email address or a phone number, so staff can answer you.</p>
+      <Field label="Your Name" required>
+        <input name="requester_name" autoComplete="name" maxLength={160} value={reqName} onChange={(e) => setReqName(e.target.value)} />
+      </Field>
+      <div className="field-row">
+        <Field label="Email">
+          <input name="requester_email" type="email" autoComplete="email" maxLength={254} value={reqEmail} onChange={(e) => setReqEmail(e.target.value)} />
+        </Field>
+        <Field label="Phone">
+          <input name="requester_phone" type="tel" autoComplete="tel" maxLength={60} value={reqPhone} onChange={(e) => setReqPhone(e.target.value)} />
+        </Field>
       </div>
-      <div className="row">
-        <div className="field" style={{ flex: 1, minWidth: 'min(100%, 200px)' }}>
-          <label htmlFor="res-title">Event Type / Title (optional)</label>
-          <input id="res-title" placeholder="e.g. Family Reunion, Birthday Party" value={evTitle} onChange={(e) => setEvTitle(e.target.value)} />
-        </div>
-        <div className="field" style={{ flex: 1, minWidth: 'min(100%, 220px)' }}>
-          <label htmlFor="res-notes">Notes (optional)</label>
-          <input id="res-notes" value={reqNotes} onChange={(e) => setReqNotes(e.target.value)} />
-        </div>
-      </div>
-    </>
+    </fieldset>
   );
 }
 
 export default function ReservationForm({ calendar, request, single, busy }) {
-  const { evDate } = calendar;
-  const { selectedFac, dateBooked, msg, handleReserve } = request;
+  const { dateBooked, msg, handleReserve } = request;
 
   return (
-    <form onSubmit={handleReserve} style={{ display: 'grid', gap: '.75rem' }}>
-      <WhenFields calendar={calendar} request={request} />
-      <FacilityTerms facility={selectedFac} single={single} />
-      {dateBooked && (
-        <div id="res-date-booked-err" className="error-msg" role="alert">
-          {selectedFac?.name || 'This facility'} is already reserved on {evDate}. Please choose another date.
-        </div>
-      )}
+    <form className="form-stack" onSubmit={handleReserve}>
+      <WhenFields calendar={calendar} request={request} single={single} />
       <ContactFields request={request} />
-      <div className="actions">
+      <FormError error={msg.isError ? msg.error : null} />
+      <div className="form-actions">
         <BusyButton type="submit" className="btn primary" busy={busy} unavailable={dateBooked}>
           {busy ? 'Submitting…' : 'Submit Reservation Request'}
         </BusyButton>
       </div>
-      <FormError
-        error={msg.isError ? msg.error : null}
-        fields={{
-          requester_name: 'res-name',
-          requester_email: 'res-email',
-          requester_phone: 'res-phone',
-          event_date: 'res-date',
-          start_time: 'res-start',
-          end_time: 'res-end',
-          facility_id: 'res-facility',
-          event_title: 'res-title',
-          notes: 'res-notes',
-        }}
-      />
-      {msg.text && !msg.isError && <div className="ok-msg" role="status">{msg.text}</div>}
+      {msg.text && !msg.isError && <div className="form-success" role="status">{msg.text}</div>}
     </form>
   );
 }

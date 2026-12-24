@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reply, stubFetch } from '../../../test/fetch.js';
 import CalendarPublicTab from '../CalendarPublicTab.jsx';
@@ -81,8 +81,12 @@ describe('reservations and programs', () => {
     render(<CalendarPublicTab />);
     const submit = await screen.findByRole('button', { name: 'Submit Reservation Request' });
     fireEvent.submit(submit.closest('form'));
-    const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('This is required');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter an email address or a phone number');
+    expect(requests('/api/calendar/reservations/public')).toEqual([]);
+    fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '555-010-0100' } });
+    fireEvent.submit(submit.closest('form'));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('This is required'));
+    const alert = screen.getByRole('alert');
     expect(alert).not.toHaveTextContent('[object Object]');
   });
 
@@ -93,6 +97,31 @@ describe('reservations and programs', () => {
     fireEvent.change(email, { target: { value: 'resident@example.com' } });
     fireEvent.submit(email.closest('form'));
     expect(await screen.findByText(/We sent an email to resident@example.com/)).toHaveTextContent('The date is not held for you until then.');
+  });
+
+  it('shows which days of one facility are open, and takes the date from the day pressed', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2030, 4, 10, 12) });
+    try {
+      const slot = (facility_id, event_date, over = {}) => ({ facility_id, event_date, rental_mode: 'full_day', start_time: '', end_time: '', ...over });
+      routes['/api/calendar/facilities/public'] = reply({
+        facilities: [{ ...facility, hourly_fee: '$10.00' }],
+        booked_slots: [slot(1, '2030-05-20'), slot(2, '2030-05-21'), slot(1, '2030-05-22', { rental_mode: 'hourly', start_time: '09:00', end_time: '11:00' }), slot(1, '2030-06-01')],
+      });
+      render(<CalendarPublicTab mode="facility" facilityId={1} />);
+      expect(await screen.findByText('Booked')).toHaveTextContent('Booked');
+      expect(screen.getByText('Booked').parentElement).toHaveTextContent('20Booked');
+      expect(screen.queryByRole('button', { name: /^20/ })).toBeNull();
+      expect(screen.queryByRole('button', { name: /^9/ })).toBeNull();
+      expect(screen.getByRole('button', { name: /^22\s*Taken 9:00/ })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /^21\s*Open$/ }));
+      expect(screen.getByLabelText(/^Event Date/)).toHaveValue('2030-05-21');
+      expect(screen.getByRole('button', { name: /^21/ })).toHaveAttribute('aria-pressed', 'true');
+      fireEvent.click(screen.getByRole('button', { name: 'Next month' }));
+      expect(screen.getByText('Booked').parentElement).toHaveTextContent('1Booked');
+      expect(requests('/api/calendar/facilities/public')).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('says when the calendar cannot be loaded', async () => {

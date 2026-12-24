@@ -18,6 +18,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { forgetKnownContact } from '../../../core/contactPrefill.js';
 import ProgramsPublicSection from '../ProgramsPublicSection.jsx';
 import { reply, serveFetch } from '../../../test/fetch.js';
 
@@ -35,12 +36,12 @@ const DONE = {
 
 async function register() {
   fireEvent.click(await screen.findByRole('button', { name: 'Register for Youth Soccer' }));
-  fireEvent.change(screen.getByRole('textbox', { name: 'Participant Name *' }), { target: { value: 'Sam' } });
-  fireEvent.change(screen.getByRole('textbox', { name: 'Contact Email *' }), { target: { value: 'pat@example.com' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Participant Name' }), { target: { value: 'Sam' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Contact Email' }), { target: { value: 'pat@example.com' } });
   fireEvent.click(screen.getByRole('button', { name: 'Complete Registration' }));
 }
 
-beforeEach(() => sessionStorage.clear());
+beforeEach(() => { sessionStorage.clear(); forgetKnownContact(); });
 afterEach(() => vi.unstubAllGlobals());
 
 describe('ProgramsPublicSection', () => {
@@ -99,10 +100,26 @@ describe('ProgramsPublicSection', () => {
       render(<ProgramsPublicSection />);
       fireEvent.click(await screen.findByRole('button', { name: 'Confirm My Spot' }));
       expect(await screen.findByRole('status')).toHaveTextContent(text);
-      expect(screen.getByRole('textbox', { name: 'Registration number (required)' })).toHaveValue('REG-2030-0001');
+      expect(screen.getByRole('textbox', { name: 'Registration number' })).toHaveValue('REG-2030-0001');
     } finally {
       window.history.replaceState(null, '', before);
     }
+  });
+
+  it('takes a phone number instead of an email address, and asks for one of them', async () => {
+    const calls = serveFetch({ [LIST]: () => reply([SOCCER]), [REGISTER]: () => reply(DONE, 201) });
+    render(<ProgramsPublicSection />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Register for Youth Soccer' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Participant Name' }), { target: { value: 'Sam' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Complete Registration' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter an email address or a phone number');
+    expect(screen.getByLabelText('Contact Email')).toBeInvalid();
+    expect(screen.getByLabelText('Contact Phone')).toBeInvalid();
+    expect(calls.filter((c) => c.key === REGISTER)).toHaveLength(0);
+    fireEvent.change(screen.getByLabelText('Contact Phone'), { target: { value: '555-010-0100' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Complete Registration' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('REG-2030-0001');
+    expect(JSON.parse(calls.find((c) => c.key === REGISTER).body)).toMatchObject({ contact_email: '', contact_phone: '555-010-0100' });
   });
 
   it('keeps the form filled in when registration is refused', async () => {
@@ -110,7 +127,7 @@ describe('ProgramsPublicSection', () => {
     render(<ProgramsPublicSection />);
     await register();
     expect(await screen.findByRole('alert')).toHaveTextContent('Registration has closed');
-    expect(screen.getByRole('textbox', { name: 'Participant Name *' })).toHaveValue('Sam');
+    expect(screen.getByRole('textbox', { name: 'Participant Name' })).toHaveValue('Sam');
   });
 
   it('looks up a registration by its number', async () => {
@@ -120,7 +137,7 @@ describe('ProgramsPublicSection', () => {
         () => reply({ ...DONE, status: 'waitlisted' }),
     });
     render(<ProgramsPublicSection />);
-    fireEvent.change(await screen.findByRole('textbox', { name: 'Registration number (required)' }), {
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Registration number' }), {
       target: { value: ' REG-2030-0001 ' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Check Status' }));

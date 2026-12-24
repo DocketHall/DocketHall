@@ -89,7 +89,7 @@ def _new_request_items(cur: Cursor) -> list[dict]:
             "badge": "FOIA Request",
             "severity": "urgent",
             "title": f"{req_num} · {snippet(subj, 60)}",
-            "detail": f"Submitted by {req_name} — awaiting review.",
+            "detail": f"Submitted by {req_name or 'someone who gave no name'} — awaiting review.",
             "route": "#records-repo/foia",
             "created_at": created_at.isoformat() if created_at else "",
         })

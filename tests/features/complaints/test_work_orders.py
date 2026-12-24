@@ -103,7 +103,7 @@ def test_orders_are_found_by_what_they_say(admin_client):
         assert find_orders(conn, "", 15, text="elm") == []
 
 
-@pytest.mark.parametrize("status", ["in_progress", "completed"])
+@pytest.mark.parametrize("status", ["in_progress", "completed", "cancelled"])
 def test_the_email_to_a_reporter_repeats_nothing_they_typed(admin_client, anon_client, monkeypatch, status):
     """Anyone can enter someone else's address, so the city must not pass on their words."""
     told = []

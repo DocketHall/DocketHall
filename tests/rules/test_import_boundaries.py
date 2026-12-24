@@ -34,7 +34,7 @@ FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 # docs/ARCHITECTURE.md says what belongs in each.
 LAYERS = {
     "core": """
-        answers audit bounded_types civic_time confirm_pages crypto csv_utils dates db document_privacy document_privacy_worker
+        answers audit bounded_types civic_time confirm_pages contact_answers crypto csv_utils dates db document_privacy document_privacy_worker
         email_addresses env
         external_search facility_answers field_errors http_client images locks metrics migrations money observability paging performance_groups phone_numbers render_limits
         rows slugs storage tenancy tenant_state tool_call untrusted_text writes

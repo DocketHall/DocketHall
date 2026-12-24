@@ -1,7 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import CustomFieldsRenderer, { computeImperviousChange } from '../CustomFieldsRenderer.jsx';
+import CustomFieldsRenderer, { answersFromContact, computeImperviousChange, contactFromAnswers } from '../CustomFieldsRenderer.jsx';
 
 describe('CustomFieldsRenderer', () => {
   it('computes impervious surface change cleanly', () => {
@@ -66,5 +66,46 @@ describe('impervious surface table', () => {
     rerender(table({ existing: '', proposed: '', change: 'n/a' }));
     fireEvent.change(screen.getByLabelText('Garage existing (sq ft)'), { target: { value: '5' } });
     expect(onChange).toHaveBeenLastCalledWith({ t: { Garage: { existing: '5', proposed: '', change: 'n/a' } } });
+  });
+});
+
+describe('questions about the sender', () => {
+  const fields = [
+    { key: 'who', label: 'Your name', type: 'name', required: true },
+    { key: 'mail', label: 'Email', type: 'email' },
+    { key: 'cell', label: 'Cell phone', type: 'phone' },
+    { key: 'work', label: 'Work phone', type: 'phone' },
+    { key: 'home', label: 'Address', type: 'address' },
+    { key: 'why', label: 'Why', type: 'text' },
+  ];
+
+  it('tells the browser what each one asks for', () => {
+    render(<CustomFieldsRenderer fields={fields} value={{}} onChange={() => {}} />);
+    const attrs = (label) => {
+      const el = screen.getByLabelText(new RegExp(`^${label}`));
+      return [el.type, el.getAttribute('autocomplete'), el.maxLength];
+    };
+    expect(attrs('Your name')).toEqual(['text', 'name', 160]);
+    expect(attrs('Email')).toEqual(['email', 'email', 254]);
+    expect(attrs('Cell phone')).toEqual(['tel', 'tel', 60]);
+    expect(attrs('Address')).toEqual(['text', 'street-address', 300]);
+    expect(attrs('Why').slice(0, 2)).toEqual(['text', null]);
+  });
+
+  it('fills in only the first question of each kind', () => {
+    const known = { name: 'Pat Doe', email: '', phone: '555-0100', address: '1 Oak St', organization: 'Acme' };
+    expect(answersFromContact(fields, known)).toEqual({ who: 'Pat Doe', cell: '555-0100', home: '1 Oak St' });
+    expect(contactFromAnswers(fields, { who: 'Pat', cell: '1', work: '2', why: 'x' }))
+      .toEqual({ name: 'Pat', email: undefined, phone: '1', address: undefined });
+  });
+});
+
+describe('a date held to another', () => {
+  it('says so and sets the earliest day', () => {
+    const fields = [{ key: 'from', label: 'Leaving', type: 'date' }, { key: 'to', label: 'Back', type: 'date', not_before: 'from' }];
+    render(<CustomFieldsRenderer fields={fields} value={{ from: '2030-06-10' }} onChange={() => {}} />);
+    expect(screen.getByLabelText('Back')).toHaveAttribute('min', '2030-06-10');
+    expect(screen.getByLabelText('Back')).toHaveAccessibleDescription('Not before “Leaving”.');
+    expect(screen.getByLabelText('Leaving')).not.toHaveAttribute('min');
   });
 });

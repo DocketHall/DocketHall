@@ -38,7 +38,7 @@ Photos and files: the place and camera saved in a photo, and the author's name s
 
 Staff are told, if the city has set up that notice. Staff review attachments before anyone else can see them, and may then add them to the public log. You do not get a confirmation email.
 
-If you file anonymously, the city cannot contact you, and the complaint does not show under **My Reports**.
+If you file anonymously, or give no email or phone, the city cannot reply to you. An anonymous complaint does not show under **My Reports**.
 
 ## How to undo it
 

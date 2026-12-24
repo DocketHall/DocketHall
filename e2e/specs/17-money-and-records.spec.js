@@ -105,8 +105,8 @@ test.describe('Money and records', () => {
     const resident = await context.newPage();
     const errors = attachErrorListeners(resident, { allowedConsolePatterns: [/status of 401 \(Unauthorized\)/] });
     await resident.goto(`/reserve/program-${program.id}`);
-    await resident.getByLabel('Participant Name *').fill(`Kid ${id}`);
-    await resident.getByLabel('Contact Email *').fill(`parent-${id}@example.com`);
+    await resident.getByLabel(/^Participant Name/).fill(`Kid ${id}`);
+    await resident.getByLabel('Contact Email').fill(`parent-${id}@example.com`);
     await resident.getByRole('button', { name: 'Complete Registration' }).click();
     await expect(resident.getByRole('status').filter({ hasText: `Kid ${id}` })).toContainText(/REG-\d{4}-/);
     errors.assertClean('the program page');

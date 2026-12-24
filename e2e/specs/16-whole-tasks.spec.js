@@ -190,6 +190,7 @@ test.describe('Whole tasks by clicking', () => {
     await resident.getByLabel(/^Your Name/).fill('Pat');
     await resident.getByLabel(/^Records Subject/).fill(subject);
     await button(resident, 'Submit Request').click();
+    await button(resident, 'Send Request').click();
     const number = (await resident.getByText(/Submitted PRR-/).textContent()).match(/PRR-[\w-]+/)[0];
 
     await staff.goto('/app/records-repo/foia');

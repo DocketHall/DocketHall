@@ -41,6 +41,7 @@ export function useFormsData({ initialTab }) {
   const [fType, setFType] = useState('text');
   const [fOptionList, setFOptionList] = useState(['', '']);
   const [fReq, setFReq] = useState(false);
+  const [fNotBefore, setFNotBefore] = useState('');
 
   const resetFieldBuilder = useCallback(() => {
     setEditingFieldIdx(null);
@@ -49,6 +50,7 @@ export function useFormsData({ initialTab }) {
     setFType('text');
     setFOptionList(['', '']);
     setFReq(false);
+    setFNotBefore('');
   }, []);
 
   // Submissions viewer
@@ -80,5 +82,5 @@ export function useFormsData({ initialTab }) {
     resetFieldBuilder();
   }, [resetFieldBuilder]);
 
-  return { editHeadingRef, resetFieldBuilder, responsesHeadingRef, subPg, showToast, loadForms, populateEditDraft, forms, setForms, formsError, setFormsError, editingId, setEditingId, saveError, setSaveError, editingForm, setEditingForm, tab, setTab, formDraft, setFormDraft, editingFieldIdx, setEditingFieldIdx, fSection, setFSection, fLabel, setFLabel, fType, setFType, fOptionList, setFOptionList, fReq, setFReq, selectedForm, setSelectedForm, submissions, setSubmissions, subsLoading, setSubsLoading, subsError, setSubsError, busy, setBusy };
+  return { editHeadingRef, resetFieldBuilder, responsesHeadingRef, subPg, showToast, loadForms, populateEditDraft, forms, setForms, formsError, setFormsError, editingId, setEditingId, saveError, setSaveError, editingForm, setEditingForm, tab, setTab, formDraft, setFormDraft, editingFieldIdx, setEditingFieldIdx, fSection, setFSection, fLabel, setFLabel, fType, setFType, fOptionList, setFOptionList, fReq, setFReq, fNotBefore, setFNotBefore, selectedForm, setSelectedForm, submissions, setSubmissions, subsLoading, setSubsLoading, subsError, setSubsError, busy, setBusy };
 }

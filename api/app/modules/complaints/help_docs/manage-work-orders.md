@@ -22,12 +22,12 @@ The work orders list has no button for a new order. Orders come from a resident'
 
 1. Open [**Work Orders**](/app/complaints-manage/work_orders).
 2. Select **Edit** on the order. Set **Assigned Crew**, **Priority**, **Estimated Cost (optional)** and **Completion / Staff Notes**, then select **Save Details**. Write notes the resident may read.
-3. Change the order's status menu as work moves: **Open**, **Assigned**, **In Progress**, **Completed** or **Cancelled**. It saves at once.
+3. Change the order's status menu as work moves: **Open**, **Assigned**, **In Progress**, **Completed** or **Cancelled**. It saves at once. If you cancel an order with no notes, you are asked to confirm, because the resident would see no reason.
 4. To make an order from a case, open [**Complaint Queue & Investigations**](/app/complaints-manage), select the complaint and select **Create Work Order**.
 
 ## What happens next
 
-- A resident who left an email is told when the order becomes **In Progress** or **Completed**. The email gives the order number, its status and the completion notes. It leaves out what the resident typed, because the address is not checked. Anyone with the order number can look up the notes.
+- A resident who left an email is told when the order becomes **In Progress**, **Completed** or **Cancelled**. The email gives the order number, its status and the completion notes. It leaves out what the resident typed, because the address is not checked. Anyone with the order number can look up the notes.
 - Completing an order made from an asset records today as its last maintenance and moves the next date ahead.
 - An order made from a complaint starts with the crew set to Public Works and copies the reported conduct into its description. Check it before the crew sees it.
 

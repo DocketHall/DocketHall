@@ -88,7 +88,8 @@ export default function WorkOrderDialog({
           </div>
           <div className="field">
             <label htmlFor="wo-edit-notes">Completion / Staff Notes</label>
-            <textarea id="wo-edit-notes" rows={3} value={editingWo.completion_notes} onChange={(e) => { const { value } = e.target; setEditingWo((f) => ({ ...f, completion_notes: value })); }} />
+            <textarea id="wo-edit-notes" aria-describedby="wo-edit-notes-hint" rows={3} value={editingWo.completion_notes} onChange={(e) => { const { value } = e.target; setEditingWo((f) => ({ ...f, completion_notes: value })); }} />
+            <p id="wo-edit-notes-hint" className="field-hint">Whoever reported this sees these notes when they check the request number.</p>
           </div>
           <FormError error={error} fields={{ assigned_crew: 'wo-edit-crew', priority: 'wo-edit-prio', asset_id: 'wo-edit-asset', estimated_cost: 'wo-edit-cost', completion_notes: 'wo-edit-notes' }} />
           <div className="actions" style={{ justifyContent: 'flex-end' }}>

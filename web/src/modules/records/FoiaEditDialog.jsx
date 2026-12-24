@@ -15,9 +15,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { useState } from 'react';
 import ModalHeader from '../../core/ModalHeader.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
 import { api } from '../../core/api.js';
 import { editedFields } from '../../core/recordForm.js';
 import { guardNavigation, useUnsavedChanges } from '../../core/unsavedChanges.js';
@@ -27,6 +29,7 @@ export default function FoiaEditDialog({ editingFoia, setEditingFoia, savingFoia
   const saved = foiaItems.find((x) => x.id === requestId) || {};
   useUnsavedChanges(Object.keys(typed).some((k) => typed[k] !== (saved[k] || '')));
   const close = () => { if (!savingFoia) guardNavigation(() => setEditingFoia(null)); };
+  const [error, setError] = useState(null);
   return (
     <ModalDialog
       ariaLabelledBy="edit-foia-title"
@@ -39,6 +42,7 @@ export default function FoiaEditDialog({ editingFoia, setEditingFoia, savingFoia
           onSubmit={async (e) => {
             e.preventDefault();
             setSavingFoia(true);
+            setError(null);
             try {
               const { id, request_number: _number, ...form } = editingFoia;
               const row = foiaItems.find((x) => x.id === id) || {};
@@ -51,7 +55,7 @@ export default function FoiaEditDialog({ editingFoia, setEditingFoia, savingFoia
               setEditingFoia(null);
               showToast('FOIA details saved', 'ok');
             } catch (err) {
-              showToast(err.message || 'Failed to save FOIA details', 'error');
+              setError(err);
             } finally {
               setSavingFoia(false);
             }
@@ -74,8 +78,10 @@ export default function FoiaEditDialog({ editingFoia, setEditingFoia, savingFoia
           </div>
           <div className="field">
             <label htmlFor="foia-edit-notes">Response Notes</label>
-            <textarea id="foia-edit-notes" rows={3} value={editingFoia.response_notes} onChange={(e) => { const { value } = e.target; setEditingFoia((f) => ({ ...f, response_notes: value })); }} />
+            <textarea id="foia-edit-notes" aria-describedby="foia-edit-notes-hint" rows={3} value={editingFoia.response_notes} onChange={(e) => { const { value } = e.target; setEditingFoia((f) => ({ ...f, response_notes: value })); }} />
+            <p id="foia-edit-notes-hint" className="field-hint">The requester sees this when they check the request, and in the email about a status change. Save it before you change the status.</p>
           </div>
+          <FormError error={error} fields={{ assigned_to: 'foia-edit-assigned', due_date: 'foia-edit-due', fee_estimate: 'foia-edit-fee', response_notes: 'foia-edit-notes' }} />
           <div className="actions" style={{ justifyContent: 'flex-end' }}>
             <BusyButton type="button" className="btn" busy={savingFoia} onClick={close}>Cancel</BusyButton>
             <BusyButton type="submit" className="btn primary" busy={savingFoia}>{savingFoia ? 'Saving…' : 'Save Details'}</BusyButton>

@@ -35,6 +35,7 @@ from .email_addresses import validate_optional_email
 from .confirm_pages import email_link_page
 from .rate_limit import check_public_confirm_email_rate_limit
 from .db import pool
+from .field_errors import field_error
 from .mail import get_app_base_url, send_direct_email
 from . import outbox
 from .mail_server import get_smtp_config
@@ -218,7 +219,7 @@ def subscribe(body: SubscribeIn, request: Request):  # noqa: C901
     allowed = {topic_id for topic_id, (module_id, _) in _topics().items() if module_id in enabled}
     chosen = [t for t in dict.fromkeys(body.topics) if t in allowed]
     if not chosen:
-        raise HTTPException(status_code=400, detail="Please select at least one notification topic")
+        raise field_error("Please select at least one notification topic", "topics")
 
     phone = re.sub(r"[^0-9+]", "", (body.phone or "").strip())[:24]
     # Never activate outbound SMS directly from unauthenticated public signups without verification.

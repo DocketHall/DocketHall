@@ -87,11 +87,12 @@ function ComplainantFields({ filing }) {
     isAnonymous, setIsAnonymous, isRealProperty, setIsRealProperty, complainantName, setComplainantName,
     complainantEmail, setComplainantEmail, complainantPhone, setComplainantPhone, complainantAddress, setComplainantAddress,
   } = filing;
+  const noReply = isAnonymous || (!complainantEmail.trim() && !complainantPhone.trim());
 
   return (
     <fieldset className="form-section boxed">
       <legend>About you</legend>
-      <p className="field-hint">Confidential: your details are never shown in the public log. An email or phone number lets staff ask you a question.</p>
+      <p className="field-hint">Confidential: your details are never shown in the public log.</p>
       <label className="check">
         <input type="checkbox" checked={isAnonymous} onChange={(e) => setIsAnonymous(e.target.checked)} />
         <span>File anonymously (accepted at staff discretion)</span>
@@ -120,18 +121,20 @@ function ComplainantFields({ filing }) {
           </div>
         </>
       )}
+      {noReply && <p className="field-hint">You can send this with no contact details, but then we cannot reply to you or ask you a question.</p>}
     </fieldset>
   );
 }
 
-export default function ComplaintForm({ me, onRequireAuth, filing, presets }) {
+/** `heading` is left out on a page that already has this title. */
+export default function ComplaintForm({ me, onRequireAuth, filing, presets, heading = 'File a Code Complaint' }) {
   const {
     setFiles, filesConfidential, setFilesConfidential, fileInputKey, submitting, formMsg, handleFileComplaint,
   } = filing;
 
   return (
     <form className="card form-stack" onSubmit={handleFileComplaint}>
-      <h2>File a Code Complaint</h2>
+      {heading && <h2>{heading}</h2>}
       <p className="form-intro">
         Only the description is required. Filing is free.
         {!me && (

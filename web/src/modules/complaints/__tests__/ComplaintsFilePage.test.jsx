@@ -60,6 +60,20 @@ describe('filing a complaint', () => {
     const uploads = sent('POST /api/complaints/9/documents').map((c) => c.body);
     expect(uploads.map((b) => b.get('file').name)).toEqual(['ok.jpg', 'big.jpg', 'big.jpg']);
     expect(uploads.every((b) => b.get('is_confidential') === 'true' && b.get('upload_token') === 'tok')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'File Another Complaint' }));
     expect(await screen.findByLabelText(/Property \/ Location/i)).toHaveValue('');
+    expect(screen.queryByText('Complaint Filed:')).toBeNull();
+  });
+
+  it('says what no contact details mean, and still takes the complaint', async () => {
+    routes['POST /api/complaints'] = () => reply({ id: 9, complaint_number: 'COM-2026-0009', is_anonymous: true });
+    render(<ComplaintsFilePage me={{ username: 'pat', email: 'pat@example.com' }} onNavigate={() => {}} />);
+    expect(screen.queryByText(/we cannot reply to you/)).toBeNull();
+    fireEvent.click(screen.getByLabelText(/File anonymously/));
+    expect(screen.getByText(/we cannot reply to you/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Conduct/i), { target: { value: 'Tall grass' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Submit Complaint/ }));
+    expect(await screen.findByText('COM-2026-0009')).toBeInTheDocument();
+    expect(JSON.parse(sent('POST /api/complaints')[0].body)).toMatchObject({ is_anonymous: true, complainant_email: '' });
   });
 });

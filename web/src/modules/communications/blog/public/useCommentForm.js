@@ -15,16 +15,22 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { announce } from '../../../../core/announce.js';
 import { loadKnownContact, saveKnownContact } from '../../../../core/contactPrefill.js';
 import { jsonReq } from './jsonReq.js';
 
 /** The message is held by the caller, because loading another article clears it. */
-export function useCommentForm({ detail, loadPostDetail, cMsg, setCMsg }) {
-  const initialContact = loadKnownContact();
+export function useCommentForm({ me, detail, loadPostDetail, cMsg, setCMsg }) {
+  const initialContact = loadKnownContact(me);
   const [cName, setCName] = useState(initialContact.name);
   const [cEmail, setCEmail] = useState(initialContact.email);
+  // The account loads after the page.
+  useEffect(() => {
+    const known = loadKnownContact(me);
+    setCName((typed) => typed || known.name);
+    setCEmail((typed) => typed || known.email);
+  }, [me]);
   const [cBody, setCBody] = useState('');
   const [cWebsite, setCWebsite] = useState('');
   const [cBusy, setCBusy] = useState(false);

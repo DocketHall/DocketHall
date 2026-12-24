@@ -67,6 +67,36 @@ describe('editing a saved form', () => {
     expect(body.fields.map((f) => [f.key, f.label])).toEqual([['b', 'Renamed b'], ['c', 'Question c']]);
   });
 
+  it('holds one date question to another, even with the same label', async () => {
+    show();
+    fireEvent.click(await findRowAction('Edit form Permit intake'));
+    const add = (label) => {
+      fireEvent.change(screen.getByLabelText('Field format'), { target: { value: 'date' } });
+      fireEvent.change(screen.getByLabelText('Question / Field Label'), { target: { value: label } });
+    };
+    add('Date');
+    expect(screen.queryByLabelText('Not before')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '+ Add Question' }));
+    add('Date');
+    fireEvent.change(screen.getByLabelText('Not before'), { target: { value: 'date' } });
+    fireEvent.click(screen.getByRole('button', { name: '+ Add Question' }));
+    expect(screen.getByText('(Date, not before Date)')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save Form' }));
+    await waitFor(() => expect(patches()).toHaveLength(1));
+    expect(patches()[0][1].fields.slice(1).map((f) => [f.key, f.not_before])).toEqual([['date', undefined], ['date_3', 'date']]);
+  });
+
+  it('offers questions about the sender and says what they are for', async () => {
+    show();
+    fireEvent.click(await findRowAction('Edit form Permit intake'));
+    fireEvent.change(screen.getByLabelText('Field format'), { target: { value: 'phone' } });
+    expect(screen.getByText(/For somebody else, such as an emergency contact, use Short Text/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Question / Field Label'), { target: { value: 'Your phone' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Form' }));
+    await waitFor(() => expect(patches()).toHaveLength(1));
+    expect(patches()[0][1].fields[1]).toMatchObject({ label: 'Your phone', type: 'phone' });
+  });
+
   it('clears only the closing date and leaves the form address after saving', async () => {
     history.replaceState(null, '', '/app/forms-manage/1');
     show({ initialTab: 'create', initialFormId: 1 });

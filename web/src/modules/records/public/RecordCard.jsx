@@ -19,9 +19,6 @@ import React from 'react';
 import { formatSize, formatDateOnly } from '../../../core/api.js';
 import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
 
-/** @type {import('react').CSSProperties} */
-const FILE_LINK_STYLE = { display: 'inline-block', padding: '2px 0', fontSize: '.88rem', overflowWrap: 'anywhere', wordBreak: 'break-word' };
-
 export default function RecordCard({ me = null, r, updatingIds }) {
   return (
     <article
@@ -60,14 +57,14 @@ export default function RecordCard({ me = null, r, updatingIds }) {
           {r.files.map((f) => (
             <div key={f.id} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '.5rem' }}>
               {f.web_page_url && (
-                <a href={f.web_page_url} target="_blank" rel="noreferrer" style={FILE_LINK_STYLE}>
+                <a href={f.web_page_url} target="_blank" rel="noreferrer" className="tap-link">
                   {f.filename} (web page)
                   <span className="sr-only"> (opens in new tab)</span>
                 </a>
               )}
               {/* A web-only file's PDF is retired: the web page is the public document. */}
               {!(f.web_only && f.web_page_url) && (
-                <a href={`/api/records/public/files/${f.id}/download`} target="_blank" rel="noreferrer" style={FILE_LINK_STYLE}>
+                <a href={`/api/records/public/files/${f.id}/download`} target="_blank" rel="noreferrer" className="tap-link">
                   {f.web_page_url ? 'Original file' : f.filename} ({formatSize(f.size_bytes)})
                   {f.web_page_url && <span className="sr-only"> of {f.filename}</span>}
                   <span className="sr-only"> (opens in new tab)</span>

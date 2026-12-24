@@ -31,15 +31,15 @@ export default function NoticeResponseForm({ n, response }) {
       <div className="row" style={{ gap: '.5rem' }}>
         <label style={{ flex: 1, minWidth: 'min(100%, 180px)' }}>
           <span>Full Name *</span>
-          <input name="applicant_name" required autoComplete="name" value={respForm.applicant_name} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, applicant_name: value })); }} />
+          <input name="applicant_name" maxLength={200} required autoComplete="name" value={respForm.applicant_name} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, applicant_name: value })); }} />
         </label>
         <label style={{ flex: 1, minWidth: 'min(100%, 180px)' }}>
           <span>Email</span>
-          <input name="applicant_email" type="email" autoComplete="email" value={respForm.applicant_email} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, applicant_email: value })); }} />
+          <input name="applicant_email" type="email" maxLength={254} autoComplete="email" value={respForm.applicant_email} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, applicant_email: value })); }} />
         </label>
         <label style={{ flex: 1, minWidth: 'min(100%, 180px)' }}>
           <span>Phone</span>
-          <input name="applicant_phone" type="tel" autoComplete="tel" value={respForm.applicant_phone} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, applicant_phone: value })); }} />
+          <input name="applicant_phone" type="tel" maxLength={40} autoComplete="tel" value={respForm.applicant_phone} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, applicant_phone: value })); }} />
         </label>
       </div>
       {n.category === 'bid' && (

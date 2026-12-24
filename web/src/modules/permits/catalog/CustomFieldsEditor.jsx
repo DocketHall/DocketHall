@@ -19,6 +19,15 @@ import { useState } from 'react';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { VARIANCE_TEMPLATE_FIELDS } from './constants.js';
 
+const CONTACT_OPTIONS = (
+  <optgroup label="About the person applying">
+    <option value="name">Applicant&apos;s Name</option>
+    <option value="email">Applicant&apos;s Email</option>
+    <option value="phone">Applicant&apos;s Phone</option>
+    <option value="address">Applicant&apos;s Address</option>
+  </optgroup>
+);
+
 export default function CustomFieldsEditor({ permitType, onSave }) {
   const fields = Array.isArray(permitType.custom_fields) ? permitType.custom_fields : [];
   const [section, setSection] = useState('');
@@ -85,6 +94,7 @@ export default function CustomFieldsEditor({ permitType, onSave }) {
                     <option value="impervious_table">Impervious Surface Table</option>
                     <option value="number">Number</option>
                     <option value="date">Date</option>
+                    {CONTACT_OPTIONS}
                   </select>
                   <label className="labelled-field">
                     <span>Question / Field Label</span>
@@ -175,6 +185,7 @@ export default function CustomFieldsEditor({ permitType, onSave }) {
           <option value="impervious_table">Impervious Surface Table</option>
           <option value="number">Number</option>
           <option value="date">Date</option>
+          {CONTACT_OPTIONS}
         </select>
         <label className="labelled-field">
           <span>Question / Field Label</span>
