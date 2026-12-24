@@ -173,6 +173,19 @@ def _saved_copies(conn: Conn) -> list[tuple[re.Pattern[str], set[int], str]]:
     return found
 
 
+def _used_by(key: str, refs: dict[str, list[str]], backup_prefix: str, saved_copies: list[tuple[re.Pattern[str], set[int], str]]) -> list[str]:
+    """What uses the file, or nothing if it can be deleted."""
+    labels = list(refs.get(key, []))
+    rel_key = _strip_tenant_prefix(key)
+    if rel_key.startswith((backup_prefix, "backups/")) and "Offsite backup snapshot" not in labels:
+        labels.append("Offsite backup snapshot")
+    for pattern, ids, label in saved_copies:
+        match = pattern.match(rel_key)
+        if match and int(match.group(1)) in ids and label not in labels:
+            labels.append(label)
+    return labels
+
+
 def _scan_storage(grace_hours: int) -> tuple[dict, list[dict]]:
     with pool.connection() as conn:
         refs, backup_prefix = _collect_referenced_keys(conn)
@@ -200,18 +213,7 @@ def _scan_storage(grace_hours: int) -> tuple[dict, list[dict]]:
         if isinstance(lm, datetime) and lm.tzinfo is None:
             lm = lm.replace(tzinfo=UTC)
 
-        ref_labels = list(refs.get(key, []))
-        rel_key = _strip_tenant_prefix(key)
-        if (
-            (rel_key.startswith(backup_prefix) or rel_key.startswith("backups/"))
-            and "Offsite backup snapshot" not in ref_labels
-        ):
-            ref_labels.append("Offsite backup snapshot")
-        for pattern, ids, label in saved_copies:
-            match = pattern.match(rel_key)
-            if match and int(match.group(1)) in ids and label not in ref_labels:
-                ref_labels.append(label)
-
+        ref_labels = _used_by(key, refs, backup_prefix, saved_copies)
         if ref_labels:
             status = "referenced"
             summary["referenced_count"] += 1
@@ -278,10 +280,7 @@ def delete_storage_object(
     clean_key = _validate_tenant_key(key)
     def _check_refs(conn_obj: Conn) -> list[str]:
         refs, backup_prefix = _collect_referenced_keys(conn_obj)
-        labels = list(refs.get(clean_key, []))
-        rel_clean = _strip_tenant_prefix(clean_key)
-        if rel_clean.startswith(backup_prefix) or rel_clean.startswith("backups/"):
-            labels.append("Offsite backup snapshot")
+        labels = _used_by(clean_key, refs, backup_prefix, _saved_copies(conn_obj))
         if labels and not force:
             raise HTTPException(
                 status_code=409,

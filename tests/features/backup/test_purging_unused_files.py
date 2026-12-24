@@ -67,3 +67,9 @@ def test_saved_agenda_pdfs_are_in_use_while_their_agenda_exists(admin_client):
     assert {i["key"]: (i["status"], i["references"]) for i in items if i["key"].startswith("agendas/")} == {
         kept: ("referenced", ["Finalized agenda PDF cache"]), gone: ("orphaned", []), other: ("orphaned", []),
     }
+    url = "/api/backup/storage/object"
+    refused = admin_client.delete(url, params={"key": kept})
+    assert (refused.status_code, refused.json()["detail"]) == (409, "File is still referenced by: Finalized agenda PDF cache")
+    assert ok(admin_client.delete(url, params={"key": gone}))["was_referenced"] is False
+    assert {kept, other} <= stored() and gone not in stored()
+    assert ok(admin_client.delete(url, params={"key": kept, "force": True}))["was_referenced"] is True
