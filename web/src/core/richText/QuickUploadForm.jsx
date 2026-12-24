@@ -23,10 +23,10 @@ export default function QuickUploadForm({ fieldId, picker }) {
     quickErr, handleQuickUpload,
   } = picker;
   return (
-    <form onSubmit={handleQuickUpload} className="u-p-75 surface">
-      <strong className="u-block u-mb-50 u-fs-90">Or Upload a New Photo to Gallery</strong>
+    <form onSubmit={handleQuickUpload} className="surface cor-inset">
+      <strong className="cor-upload-title">Or Upload a New Photo to Gallery</strong>
       <div className="row">
-        <div className="field u-grow">
+        <div className="field cor-grow">
           <label htmlFor={`${fieldId}-gal-alb`}>Album</label>
           <select id={`${fieldId}-gal-alb`} value={quickAlbumId} onChange={(e) => setQuickAlbumId(e.target.value)}>
             {galleryAlbums.map((a) => (
@@ -34,7 +34,7 @@ export default function QuickUploadForm({ fieldId, picker }) {
             ))}
           </select>
         </div>
-        <div className="field u-grow">
+        <div className="field cor-grow">
           <label htmlFor={`${fieldId}-gal-file`}>Image File</label>
           <input
             id={`${fieldId}-gal-file`}
@@ -53,7 +53,7 @@ export default function QuickUploadForm({ fieldId, picker }) {
           onChange={(e) => setQuickAlt(e.target.value)}
         />
       </div>
-      {quickErr && <div role="alert" className="u-text-red-800 u-fs-80 u-mb-50">{quickErr}</div>}
+      {quickErr && <div role="alert" className="cor-upload-error">{quickErr}</div>}
       <button type="submit" className="btn sm primary" disabled={quickBusy}>
         {quickBusy ? 'Uploading…' : 'Upload & Insert'}
       </button>

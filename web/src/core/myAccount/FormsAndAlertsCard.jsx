@@ -21,7 +21,7 @@ export default function FormsAndAlertsCard({ user, parts, data }) {
   const subscriptions = data.subscriptions || [];
   return (
     <div className="card">
-      <h2 className="u-mt-0">Form Submissions &amp; Alert Subscriptions</h2>
+      <h2 className="cor-flush-top">Form Submissions &amp; Alert Subscriptions</h2>
       {parts.map(({ moduleId, forms }) => forms && <forms.Card key={moduleId} user={user} items={data[forms.list] || []} />)}
 
     <div>

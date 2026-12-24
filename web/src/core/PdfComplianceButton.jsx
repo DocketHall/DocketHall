@@ -82,19 +82,19 @@ export default function PdfComplianceButton({
           onClose={() => setResult(null)}
         >
           <div className="modal-card md">
-            <div className="u-display-flex u-justify-space-between u-items-center u-gap-75 u-mb-75">
-              <h2 id={titleId} className="u-m-0">PDF Accessibility Check</h2>
+            <div className="between cor-form-line">
+              <h2 id={titleId} className="cor-flush">PDF Accessibility Check</h2>
               <span className={`badge ${result.summary === 'Non-Compliant' ? 'disabled' : 'draft'}`}>
                 {result.summary}
               </span>
             </div>
-            <div className="muted u-fs-85 u-mb-75">
+            <div className="muted cor-note cor-form-line">
               <strong>{result.filename || title}</strong> &middot; {result.page_count} page(s)
             </div>
-            <p className="u-fs-85 u-m-0-0-p5rem">
+            <p className="cor-note cor-intro">
               Automatic checks cannot prove a document is accessible. A person still has to review it.
             </p>
-            <div role="region" aria-label="Check results" tabIndex={0} className="u-display-grid u-gap-50 u-maxh-55vh u-overflow-y-auto">
+            <div role="region" aria-label="Check results" tabIndex={0} className="cor-check-results">
               {(result.checks || []).map((c) => {
                 const borderLeft = c.status === 'fail' ? '4px solid var(--cd-red-600)' : (c.status === 'warn' ? '4px solid var(--cd-amber-600)' : '4px solid var(--cd-green-600)');
                 const bg = c.status === 'fail' ? 'var(--cd-red-50)' : (c.status === 'warn' ? 'var(--cd-amber-50)' : 'var(--cd-slate-50)');
@@ -109,19 +109,19 @@ export default function PdfComplianceButton({
                       background: bg,
                     }}
                   >
-                    <div className="u-display-flex u-justify-space-between u-items-center u-gap-50 u-mb-25">
-                      <strong className="u-fs-90">{c.label}</strong>
+                    <div className="between cor-label-line">
+                      <strong className="cor-item-title">{c.label}</strong>
                       {statusBadge(c.status)}
                     </div>
-                    <div className="u-fs-85 u-text-slate-600 u-leading-1p4">{c.detail}</div>
+                    <div className="cor-check-detail">{c.detail}</div>
                   </div>
                 );
               })}
             </div>
-            <div className="u-mt-75">
+            <div className="cor-block-top">
               <PdfExportChecklist />
             </div>
-            <div className="modal-footer u-justify-space-between">
+            <div className="modal-footer cor-footer-split">
               <RequestAccessibleVersionButton documentTitle={result.filename || title} documentUrl={documentUrlFor(url)} me={me} />
               <button type="button" className="btn primary" onClick={() => setResult(null)}>
                 Close

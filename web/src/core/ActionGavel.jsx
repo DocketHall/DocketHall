@@ -220,11 +220,11 @@ export default function ActionGavel({ me, onNavigate }) {
           role="dialog"
           aria-label="Pending action items"
         >
-          <div className="between u-p-p5rem-p75rem u-border-bottom-1px-solid-slate-200 u-gap-50">
-            <strong className="u-fs-90 u-text-slate-900">
+          <div className="between cor-popover-head">
+            <strong className="cor-popover-title">
               Action Items ({count})
             </strong>
-            <div className="actions u-gap-25">
+            <div className="actions cor-tight-actions">
               <button
                 type="button"
                 className="btn sm"
@@ -257,7 +257,7 @@ export default function ActionGavel({ me, onNavigate }) {
 
           {categories.length > 1 && (
             <div
-              className="actions u-p-p5rem-p75rem u-border-bottom-1px-solid-slate-200 u-gap-25 u-wrap-wrap"
+              className="actions cor-popover-head cor-tight-actions"
             >
               <button type="button" className={`category-chip${filter === 'all' ? ' active' : ''}`} aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>
                 All ({items.length})
@@ -277,16 +277,16 @@ export default function ActionGavel({ me, onNavigate }) {
 
           <div className="gavel-list">
             {visibleItems.length === 0 ? (
-              <div className="muted u-p-1rem-p75rem u-text-align-center u-fs-90">
+              <div className="muted cor-popover-empty">
                 All caught up! No pending action items.
               </div>
             ) : (
               visibleItems.map((it) => (
                 <div
                   key={it.key}
-                  className="gavel-item u-position-relative"
+                  className="gavel-item cor-gavel-item"
                 >
-                  <div className="between u-gap-50 u-mb-25">
+                  <div className="between cor-label-line">
                     <span
                       className="badge"
                       style={
@@ -298,22 +298,22 @@ export default function ActionGavel({ me, onNavigate }) {
                       {it.badge}
                     </span>
                     {it.created_at && (
-                      <span className="muted u-fs-75">
+                      <span className="muted cor-fine">
                         {formatRelativeTime(it.created_at)}
                       </span>
                     )}
                   </div>
-                  <div className="u-fw-600 u-fs-85 u-text-slate-900">
+                  <div className="cor-gavel-title">
                     <button
                       type="button"
-                      className="link-btn stretched-card-trigger u-text-inherit u-fw-inherit u-fs-inherit u-text-decoration-none"
+                      className="link-btn stretched-card-trigger cor-gavel-link"
                       onClick={() => handleOpenRoute(it.route)}
                     >
                       {readableDates(it.title)}
                     </button>
                   </div>
-                  <div className="muted u-fs-80 u-m-p25rem-0-p5rem">{readableDates(it.detail)}</div>
-                  <div className="actions u-gap-25 u-position-relative u-z-index-1">
+                  <div className="muted cor-gavel-detail">{readableDates(it.detail)}</div>
+                  <div className="actions cor-tight-actions cor-gavel-actions">
                     <button
                       type="button"
                       className="btn sm primary"

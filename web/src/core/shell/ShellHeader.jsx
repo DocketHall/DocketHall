@@ -30,7 +30,7 @@ export default function ShellHeader({
     <header className="global-header workspace-header" ref={headerRef}>
       <a
         href="/"
-        className="brand u-display-flex u-items-center u-gap-50 u-text-decoration-none u-text-inherit"
+        className="brand cor-brand-link"
         title="Go to main page"
       >
         {branding.hasLogo && (
@@ -38,7 +38,7 @@ export default function ShellHeader({
             id="brand-logo"
             alt="City Logo"
             src={`/api/branding/logo?t=${branding.logoVer}`}
-            className="u-h-44px u-w-auto u-radius-6px u-object-fit-contain"
+            className="cor-brand-logo"
             onError={(e) => { e.currentTarget.hidden = true; }}
           />
         )}

@@ -29,7 +29,7 @@ function ViewItem({ item, onNavigate, setTab }) {
 export default function UnpaidItemRow({ item, data, user, displayName, payingKey, handlePayOnline, onNavigate, setTab }) {
   return (
 <div
-  className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-50 u-bg-white u-p-p5rem-p75rem u-border-1px-solid-amber-200"
+  className="cluster-between cor-unpaid-row"
 >
   <div>
     <strong>{item.label}</strong> &middot; <span className="muted">{item.detail}</span>

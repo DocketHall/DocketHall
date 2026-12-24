@@ -166,7 +166,7 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
       <div className="modal-card md">
         <ModalHeader id="setup-wizard-title" onClose={onClose}>Setup Wizard</ModalHeader>
 
-        <div className="actions u-wrap-wrap u-mb-100">
+        <div className="actions cor-section-gap">
           {STEPS.map((s, idx) => (
             <button
               key={s.key}
@@ -189,7 +189,7 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
 
         {step === 1 && (
           <div className="stack">
-            <p className="muted u-m-0">
+            <p className="muted cor-flush">
               Enable only the modules your municipality uses (Agendas, Permits, Code Enforcement, Records, Calendar, Utilities, Forms, Codification).
             </p>
             <div className="actions">
@@ -203,7 +203,7 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
 
         {step === 2 && (
           <div className="stack">
-            <p className="muted u-m-0">
+            <p className="muted cor-flush">
               SMTP Email Status:{' '}
               <span className={`badge ${emailStatus === 'configured' ? 'active' : 'draft'}`}>
                 {EMAIL_STATUS_LABELS[emailStatus]}
@@ -220,7 +220,7 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
 
         {step === 3 && (
           <div className="stack">
-            <p className="muted u-m-0">
+            <p className="muted cor-flush">
               Publish standard Accessibility Statement (WCAG 2.1 AA), Privacy Policy, and Portal Terms of Use pages in one click.
             </p>
             <div className="actions">
@@ -234,10 +234,10 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
 
         {step === 4 && (
           <div className="stack">
-            <p className="muted u-m-0">
+            <p className="muted cor-flush">
               Invite staff &amp; council members, or import existing parcels, contractors, and historical permits via CSV.
             </p>
-            <div className="actions u-wrap-wrap">
+            <div className="actions">
               <button type="button" className="btn" onClick={() => { onClose?.(); onNavigate?.('#users'); }}>
                 Manage Users
               </button>

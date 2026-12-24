@@ -28,23 +28,23 @@ export default function LoadingSkeleton({ variant = 'cards', label = 'Loading…
       {variant === 'table' ? (
         <div className="stack-md" aria-hidden="true">
           {Array.from({ length: count }).map((_, i) => (
-            <div key={i} className="skeleton u-h-38px u-w-full" />
+            <div key={i} className="skeleton cor-skeleton-field" />
           ))}
         </div>
       ) : variant === 'detail' ? (
         <div className="stack" aria-hidden="true">
-          <div className="skeleton u-h-28px u-w-55pct" />
-          <div className="skeleton u-h-18px u-w-85pct" />
-          <div className="skeleton u-h-18px u-w-72pct" />
-          <div className="skeleton u-h-120px u-w-full" />
+          <div className="skeleton cor-skeleton-title" />
+          <div className="skeleton cor-skeleton-line" />
+          <div className="skeleton cor-skeleton-line cor-skeleton-short" />
+          <div className="skeleton cor-skeleton-block" />
         </div>
       ) : (
         <div
           aria-hidden="true"
-          className="u-display-grid u-cols-repeat-auto-fill-minmax-min-100pct-240px-1fr u-gap-75"
+          className="cor-skeleton-grid"
         >
           {Array.from({ length: count }).map((_, i) => (
-            <div key={i} className="skeleton u-h-132px u-w-full u-radius-12px" />
+            <div key={i} className="skeleton cor-skeleton-tile" />
           ))}
         </div>
       )}

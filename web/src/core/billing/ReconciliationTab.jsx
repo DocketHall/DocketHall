@@ -29,28 +29,28 @@ export default function ReconciliationTab({ ledger, rec }) {
   } = rec;
   return (
       <div className="card stack">
-        <div className="between u-wrap-wrap u-gap-75">
+        <div className="between">
           <div>
-            <h2 className="u-m-0">GL Account Summary &amp; Accounting Export</h2>
+            <h2 className="cor-flush">GL Account Summary &amp; Accounting Export</h2>
             <p className="muted subtitle">
               Reconcile billed vs. collected revenue by General Ledger code and export batch CSVs ({recTotalRows} matching records).
             </p>
           </div>
-          <div className="actions u-wrap-wrap">
+          <div className="actions">
             {hasTypeChoice && (
-              <select aria-label="Reconcile bill type" value={recType} onChange={e => setRecType(e.target.value)} className="u-w-auto">
+              <select aria-label="Reconcile bill type" value={recType} onChange={e => setRecType(e.target.value)}>
                 <option value={allTypes}>All Types</option>
                 {ledger.types.map((k) => <option key={k} value={k}>{BILL_TYPE_LABELS[k]}</option>)}
                 <option value="permit">Permit Fee</option>
                 <option value="">All city billing</option>
               </select>
             )}
-            <select aria-label="Reconcile payment status" value={recStatus} onChange={e => setRecStatus(e.target.value)} className="u-w-auto">
+            <select aria-label="Reconcile payment status" value={recStatus} onChange={e => setRecStatus(e.target.value)}>
               <option value="">All Statuses</option>
               {Object.entries(BILL_STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
-            <input type="date" aria-label="From date" value={recFrom} onChange={e => setRecFrom(e.target.value)} className="u-w-auto" />
-            <input type="date" aria-label="To date" value={recTo} onChange={e => setRecTo(e.target.value)} className="u-w-auto" />
+            <input type="date" aria-label="From date" value={recFrom} onChange={e => setRecFrom(e.target.value)} />
+            <input type="date" aria-label="To date" value={recTo} onChange={e => setRecTo(e.target.value)} />
             <a
               className="btn sm primary"
               href={`/api/payments/reconciliation.csv?${recParams}`}
@@ -70,7 +70,7 @@ function ReconciliationSummary({ rec }) {
   return (
     <>
       {recLoading ? (
-        <p className="muted u-m-0">Calculating GL totals…</p>
+        <p className="muted cor-flush">Calculating GL totals…</p>
       ) : recError ? (
         <div className="error-msg" role="alert">
           {recError} <button type="button" className="btn sm" onClick={loadReconciliation}>Try again</button>
@@ -78,7 +78,7 @@ function ReconciliationSummary({ rec }) {
       ) : !recSummary.length ? (
         <EmptyState>No billing records match the selected filters.</EmptyState>
       ) : (
-        <div role="region" tabIndex={0} aria-label="GL account reconciliation summary" className="u-scroll-x">
+        <div role="region" tabIndex={0} aria-label="GL account reconciliation summary" className="scroll-x">
         <DataTable aria-label="GL account reconciliation summary">
           <thead>
             <tr>

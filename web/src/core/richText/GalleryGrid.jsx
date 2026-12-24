@@ -19,7 +19,7 @@ import React from 'react';
 
 export default function GalleryGrid({ photos, query, onPick }) {
   return (
-  <div className="u-display-grid u-cols-repeat-auto-fill-minmax-150px-1fr u-gap-50 u-mb-100">
+  <div className="cor-gallery">
     {photos
       .filter((p) => {
         const q = query.trim().toLowerCase();
@@ -34,16 +34,16 @@ export default function GalleryGrid({ photos, query, onPick }) {
         <button
           key={p.id}
           type="button"
-          className="item-card u-text-align-left u-p-50 u-cursor-pointer"
+          className="item-card cor-gallery-item"
           onClick={() => onPick(p)}
         >
           <img
             src={p.image_url}
             alt={p.alt_text}
-            className="u-w-full u-h-90px u-object-fit-cover u-radius-6px"
+            className="cor-gallery-img"
           />
-          <div className="u-fw-600 u-fs-80 u-mt-25">{p.title}</div>
-          <div className="muted u-fs-75">{p.album_title}</div>
+          <div className="cor-gallery-title">{p.title}</div>
+          <div className="muted cor-fine">{p.album_title}</div>
         </button>
       ))}
   </div>

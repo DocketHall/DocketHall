@@ -17,7 +17,7 @@ function renderTextWithLinks(text, keyPrefix, allowStaffLinks = false) {
         <a
           key={`${keyPrefix}-p-${k++}`}
           href="/app/permits-review"
-          className="u-text-blue-800 u-text-decoration-underline u-fw-600"
+          className="cor-md-ref"
           title="Open Permit Review Queue"
         >
           {raw}
@@ -28,7 +28,7 @@ function renderTextWithLinks(text, keyPrefix, allowStaffLinks = false) {
         <a
           key={`${keyPrefix}-cmp-${k++}`}
           href="/app/complaints-manage"
-          className="u-text-blue-800 u-text-decoration-underline u-fw-600"
+          className="cor-md-ref"
           title="Open Complaints Management"
         >
           {raw}
@@ -45,7 +45,7 @@ function renderTextWithLinks(text, keyPrefix, allowStaffLinks = false) {
           href={`/code?sec=${encodeURIComponent(sec)}`}
           target="_blank"
           rel="noreferrer"
-          className="u-text-blue-800 u-text-decoration-underline u-fw-600"
+          className="cor-md-ref"
           title={`Open City Code § ${sec}`}
         >
           {raw}
@@ -163,77 +163,77 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
   const components = useMemo(
     () => ({
       p: ({ children }) => (
-        <p className="u-m-0-0-p25rem">
+        <p className="cor-md-p">
           {linkifyChildren(children, allowStaffLinks, 'p')}
         </p>
       ),
       h1: ({ children }) => (
-        <h3 className="u-fw-700 u-fs-1em u-m-p5rem-0-p25rem u-text-slate-900">
+        <h3 className="cor-md-heading">
           {linkifyChildren(children, allowStaffLinks, 'h1')}
         </h3>
       ),
       h2: ({ children }) => (
-        <h4 className="u-fw-700 u-fs-1em u-m-p5rem-0-p25rem u-text-slate-900">
+        <h4 className="cor-md-heading">
           {linkifyChildren(children, allowStaffLinks, 'h2')}
         </h4>
       ),
       h3: ({ children }) => (
-        <h5 className="u-fw-700 u-fs-p9em u-m-p25rem-0-p25rem u-text-slate-900">
+        <h5 className="cor-md-subheading">
           {linkifyChildren(children, allowStaffLinks, 'h3')}
         </h5>
       ),
       h4: ({ children }) => (
-        <h6 className="u-fw-700 u-fs-p9em u-m-p25rem-0-p25rem u-text-slate-900">
+        <h6 className="cor-md-subheading">
           {linkifyChildren(children, allowStaffLinks, 'h4')}
         </h6>
       ),
       ul: ({ children }) => (
-        <ul className="u-m-p25rem-0 u-pl-125">{children}</ul>
+        <ul className="cor-md-list">{children}</ul>
       ),
       ol: ({ start, children }) => (
-        <ol start={start} className="u-m-p25rem-0 u-pl-125">
+        <ol start={start} className="cor-md-list">
           {children}
         </ol>
       ),
       li: ({ children }) => (
-        <li className="u-mb-25">
+        <li className="cor-list-item">
           {linkifyChildren(children, allowStaffLinks, 'li')}
         </li>
       ),
       img: ({ src, alt }) => {
         const safeSrc = sameSiteImageSrc(src);
         if (!safeSrc) return <span>{alt || ''}</span>;
-        return <img src={safeSrc} alt={alt || ''} className="u-maxw-100pct u-radius-6px" />;
+        return <img src={safeSrc} alt={alt || ''} className="cor-md-img" />;
       },
       blockquote: ({ children }) => (
         <blockquote
-          className="u-m-p25rem-0 u-pl-75 u-border-left-3px-solid-slate-300 u-text-slate-600"
+          className="cor-md-quote"
         >
           {children}
         </blockquote>
       ),
       hr: () => (
-        <hr className="u-border-0 u-border-top-1px-solid-slate-300 u-m-p5rem-0" />
+        <hr className="cor-md-rule" />
       ),
       pre: ({ children }) => (
         <pre
           tabIndex={0}
-          className="u-bg-slate-100 u-p-p5rem-p75rem u-radius-6px u-scroll-x u-fs-p8em u-m-p25rem-0"
+          className="scroll-x cor-md-pre"
         >
           {children}
         </pre>
       ),
       code: ({ className, children }) => (
         <code
-          className={`${className} u-bg-slate-100 u-p-0-p25rem u-radius-6px u-fs-p8em`}
+          className={`${className} cor-md-code`}
         >
           {children}
         </code>
       ),
       table: ({ children }) => (
-        <div role="region" aria-label="Message data table" tabIndex={0} className="u-scroll-x u-m-p25rem-0-p5rem">
+        <div role="region" aria-label="Message data table" tabIndex={0} className="scroll-x cor-md-table-wrap">
           <table aria-label="Message data"
-            className="u-w-full u-fs-p8em panel"
+            className="cor-md-table panel"
           >
             {children}
           </table>
@@ -247,14 +247,14 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
       ),
       th: ({ children }) => (
         <th scope="col"
-          className="u-text-align-left u-p-p25rem-p5rem u-border-1px-solid-slate-300 u-bg-slate-100 u-fw-700 u-text-slate-900 u-vertical-align-bottom"
+          className="cor-md-th"
         >
           {linkifyChildren(children, allowStaffLinks, 'th')}
         </th>
       ),
       td: ({ children }) => (
         <td
-          className="u-p-p25rem-p5rem u-border-1px-solid-slate-300 u-vertical-align-top u-text-slate-900"
+          className="cor-md-td"
         >
           {linkifyChildren(children, allowStaffLinks, 'td')}
         </td>
@@ -269,7 +269,7 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
             href={safeHref}
             target={newTab ? '_blank' : undefined}
             rel={newTab ? 'noreferrer' : undefined}
-            className="u-text-blue-800 u-text-decoration-underline"
+            className="cor-md-link"
           >
             {children}{host && ` (${host})`}
             {newTab && <span className="sr-only"> (opens in new tab)</span>}
@@ -281,7 +281,7 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
   );
 
   return (
-    <div className="u-leading-1p45">
+    <div className="cor-md">
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
         {normalized}
       </ReactMarkdown>

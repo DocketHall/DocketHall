@@ -22,7 +22,7 @@ const LISTED = new Intl.ListFormat('en', { type: 'conjunction' });
 /** Buttons to the pages where people follow what they have applied for or reported. */
 export default function ServicesCard({ parts, data, onNavigate }) {
   return (
-    <div className="card u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-75">
+    <div className="card cluster-between">
       <div>
         <h2 className="card-title">Applications &amp; Requests</h2>
         <p className="muted subtitle">

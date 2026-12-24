@@ -174,18 +174,18 @@ export default function ActionItemsPage({ me, onNavigate }) {
       <div className="card">
       {items.length > 0 && (
         <div
-          className="u-display-flex u-dir-column u-gap-75 u-p-75 surface u-radius-6px u-mb-100"
+          className="stack surface cor-inset cor-section-gap"
         >
-          <div className="between u-gap-75 u-wrap-wrap">
+          <div className="between cor-filter-line">
             <input
               type="search"
               aria-label="Filter action items"
               placeholder="Search action items…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="u-flex-1-1-240px u-maxw-380px"
+              className="cor-search-input"
             />
-            <div className="actions u-gap-25">
+            <div className="actions cor-tight-actions">
               {[
                 { id: 'all', label: 'All Severities' },
                 { id: 'urgent', label: `Urgent (${urgentCount})` },
@@ -204,7 +204,7 @@ export default function ActionItemsPage({ me, onNavigate }) {
           </div>
 
           {categories.length > 1 && (
-            <div className="actions u-gap-25 u-wrap-wrap">
+            <div className="actions cor-tight-actions">
               <button
                 type="button"
                 className={`category-chip${categoryFilter === 'all' ? ' active' : ''}`} aria-pressed={categoryFilter === 'all'}
@@ -262,7 +262,7 @@ export default function ActionItemsPage({ me, onNavigate }) {
                 background: 'var(--cd-white)',
               }}
             >
-              <div className="between u-gap-50 u-wrap-wrap u-mb-25">
+              <div className="between cor-label-line">
                 <div className="actions wraps">
                   <span
                     className="badge"
@@ -281,20 +281,20 @@ export default function ActionItemsPage({ me, onNavigate }) {
                   )}
                 </div>
                 {it.created_at && (
-                  <span className="muted u-fs-80" title={it.created_at}>
+                  <span className="muted cor-meta" title={it.created_at}>
                     {formatRelativeTime(it.created_at)}
                   </span>
                 )}
               </div>
 
-              <div className="u-fw-600 u-fs-100 u-text-slate-900">{readableDates(it.title)}</div>
+              <div className="cor-task-title">{readableDates(it.title)}</div>
               {it.detail && (
-                <div className="muted u-fs-90 u-m-p25rem-0-p75rem">
+                <div className="muted cor-task-detail">
                   {readableDates(it.detail)}
                 </div>
               )}
 
-              <div className="actions u-gap-50 u-mt-50">
+              <div className="actions cor-task-actions">
                 <button
                   type="button"
                   className="btn sm primary"

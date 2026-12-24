@@ -25,7 +25,7 @@ export default function AccountBillsCard({ user, bills }) {
   return (
     <div className="card">
       <div className="cluster-between">
-        <h2 className="u-mt-0">My Utility Bills, Citations &amp; Fees ({bills.length})</h2>
+        <h2 className="cor-flush-top">My Utility Bills, Citations &amp; Fees ({bills.length})</h2>
         <a className="btn sm" href="/pay">Look Up by Account / Citation # →</a>
       </div>
       {bills.length === 0 ? (
@@ -35,7 +35,7 @@ export default function AccountBillsCard({ user, bills }) {
             : 'Add an email address above to link utility bills and citations, or look up by account/citation # on the public portal.'}
         </p>
       ) : (
-        <div role="region" aria-label="My Utility Bills, Citations & Fees" tabIndex={0} className="u-scroll-x">
+        <div role="region" aria-label="My Utility Bills, Citations & Fees" tabIndex={0} className="scroll-x">
           <DataTable aria-label="My Utility Bills, Citations & Fees">
             <thead>
               <tr>

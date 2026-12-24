@@ -65,7 +65,7 @@ function AdminGroup({ grp, idx, menuFilter, uiMode, activeSection, openSubmenus,
     >
       <button
         type="button"
-        className="nav-parent u-fw-700 u-fs-75 u-text-transform-uppercase u-tracking-p05em u-text-slate-600"
+        className="nav-parent cor-group-label"
         aria-expanded={grpOpen}
         aria-controls={grpOpen ? `submenu-${grp.id}` : undefined}
         onClick={() => setOpenSubmenus(prev => ({ ...prev, [grp.id]: !grpOpen }))}
@@ -78,7 +78,7 @@ function AdminGroup({ grp, idx, menuFilter, uiMode, activeSection, openSubmenus,
           {visibleItems.map(it => (
             <NavLink key={it.section} section={it.section} active={activeSection === it.section} navigate={navigate}>
               <ServiceIcon id={it.icon || it.section} size={13} />
-              <span className="u-white-space-normal u-overflow-wrap-anywhere">{it.label}</span>
+              <span className="cor-nav-label">{it.label}</span>
             </NavLink>
           ))}
         </div>

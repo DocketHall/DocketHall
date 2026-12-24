@@ -214,13 +214,13 @@ export default function HelpDocsPage({ me }) {
 
   return (
     <section id="section-help">
-      <div className="between u-mb-100">
+      <div className="between cor-section-gap">
         <div>
-          <h1 className="u-m-0 u-display-flex u-items-center u-gap-50">
+          <h1 className="icon-row cor-flush">
             <DocketHallLogo size={28} />
             <span>Help &amp; Docs</span>
           </h1>
-          <p className="muted u-m-p25rem-0-0">
+          <p className="muted subtitle">
             Instructions for using DocketHall across roles and modules.
           </p>
         </div>
@@ -232,8 +232,8 @@ export default function HelpDocsPage({ me }) {
       </div>
 
       <div className="help-split-layout">
-        <div className="card help-index u-mb-0">
-          <div className="field u-mb-75">
+        <div className="card help-index cor-card-flush">
+          <div className="field cor-form-line">
             <input
               aria-label="Search help guides"
               placeholder="Search guides…"
@@ -241,7 +241,7 @@ export default function HelpDocsPage({ me }) {
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <div className="field u-mb-75">
+          <div className="field cor-form-line">
             <select aria-label="Filter help topics by audience" value={audienceFilter} onChange={(e) => setAudienceFilter(e.target.value)}>
               <option value="">All Audiences</option>
               {Object.entries(AUDIENCE_LABELS).map(([k, v]) => (
@@ -251,7 +251,7 @@ export default function HelpDocsPage({ me }) {
           </div>
 
           {screen && docs.length > 0 && (
-            <p className="muted u-mt-0">
+            <p className="muted cor-flush-top">
               {forScreen.length ? 'Showing help for the screen you came from. ' : 'No guide covers that screen yet. '}
               <button type="button" className="link-btn" onClick={() => setScreen('')}>Show all guides</button>
             </p>
@@ -263,10 +263,10 @@ export default function HelpDocsPage({ me }) {
               <button type="button" className="btn sm" onClick={retryLoad}>Try Again</button>
             </div>
           ) : !grouped.length ? (
-            <p className="muted u-m-0">No matching guides.</p>
+            <p className="muted cor-flush">No matching guides.</p>
           ) : grouped.map(([cat, list]) => (
-            <div key={cat} className="u-mb-75">
-              <div className="u-fs-75 u-fw-700 u-text-transform-uppercase u-tracking-p05em u-text-slate-600 u-mb-25">
+            <div key={cat} className="cor-form-line">
+              <div className="cor-group-label cor-category-label">
                 {cat}
               </div>
               <div className="stack-sm">
@@ -291,7 +291,7 @@ export default function HelpDocsPage({ me }) {
                       }}
                     >
                       {d.title}
-                      {!d.is_published && <span className="badge draft u-ml-50">Draft</span>}
+                      {!d.is_published && <span className="badge draft cor-draft-badge">Draft</span>}
                       {search.trim() && <span className="help-snippet">{snippet(d, search)}</span>}
                     </button>
                   );
@@ -302,12 +302,12 @@ export default function HelpDocsPage({ me }) {
           {canManage && <HelpFeedbackSummary />}
         </div>
 
-        <div className="card u-mb-0">
+        <div className="card cor-card-flush">
           {editing ? (
             <form onSubmit={handleSave}>
               <FormError error={saveError} fields={{ title: 'doc-title', category: 'doc-category', audience: 'doc-audience', slug: 'doc-slug', sort_order: 'doc-order', body: 'doc-body' }} />
-              <h2 ref={editorRef} className="u-mt-0">{editingGuide ? 'Edit Guide' : 'New Guide'}</h2>
-              <div className="row u-mb-75">
+              <h2 ref={editorRef} className="cor-flush-top">{editingGuide ? 'Edit Guide' : 'New Guide'}</h2>
+              <div className="row cor-form-line">
                 <div className="field field-main">
                   <label htmlFor="doc-title">Title<RequiredMark /></label>
                   <input
@@ -326,7 +326,7 @@ export default function HelpDocsPage({ me }) {
                   />
                 </div>
               </div>
-              <div className="row u-mb-75">
+              <div className="row cor-form-line">
                 <div className="field field-sm">
                   <label htmlFor="doc-audience">Audience</label>
                   <select
@@ -349,7 +349,7 @@ export default function HelpDocsPage({ me }) {
                     onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, slug: value })); }}
                   />
                 </div>
-                <div className="field u-w-110px">
+                <div className="field cor-order-field">
                   <label htmlFor="doc-order">Order</label>
                   <input
                     id="doc-order"
@@ -359,7 +359,7 @@ export default function HelpDocsPage({ me }) {
                   />
                 </div>
               </div>
-              <div className="field u-mb-75">
+              <div className="field cor-form-line">
                 <label htmlFor="doc-body">Content (Markdown: ## headings, lists, tables, **bold**, [links](https://...), [another guide](guide-slug.md))</label>
                 <textarea
                   id="doc-body"
@@ -368,10 +368,10 @@ export default function HelpDocsPage({ me }) {
                   onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, body: value })); }}
                 />
               </div>
-              <label className="u-display-flex u-items-center u-gap-50 u-mb-100 u-cursor-pointer">
+              <label className="icon-row cor-toggle-line">
                 <input
                   type="checkbox"
-                  className="u-w-auto"
+                 
                   checked={form.is_published}
                   onChange={(e) => { const { checked } = e.target; setForm(f => ({ ...f, is_published: checked })); }}
                 />
@@ -384,11 +384,11 @@ export default function HelpDocsPage({ me }) {
             </form>
           ) : selectedDoc ? (
             <article>
-              <div className="between u-mb-75 u-border-bottom-1px-solid-border u-pb-75">
+              <div className="between cor-article-head">
                 <div>
-                  <h2 ref={headingRef} className="u-m-0-0-p25rem u-fs-125">{selectedDoc.title}</h2>
+                  <h2 ref={headingRef} className="cor-article-title">{selectedDoc.title}</h2>
                   <div className="actions">
-                    <span className="badge u-bg-tint u-text-slate-900">
+                    <span className="badge cor-category-badge">
                       {selectedDoc.category}
                     </span>
                     <span className="badge tone-neutral">
@@ -439,7 +439,7 @@ export default function HelpDocsPage({ me }) {
               <HelpFeedback key={selectedDoc.slug} slug={selectedDoc.slug} />
             </article>
           ) : (
-            <p className="muted u-m-0">Select a guide on the left to read.</p>
+            <p className="muted cor-flush">Select a guide on the left to read.</p>
           )}
         </div>
       </div>
