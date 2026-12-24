@@ -16,9 +16,8 @@
 """City information pages and quick links."""
 from .models import PageIn, PagePatch, QuickLinkIn, QuickLinkPatch
 from .routes import router
-from .schema import bootstrap
 from .statement import accessibility_statement_warnings
 
 __all__ = [
-    "PageIn", "PagePatch", "QuickLinkIn", "QuickLinkPatch", "accessibility_statement_warnings", "bootstrap", "router",
+    "PageIn", "PagePatch", "QuickLinkIn", "QuickLinkPatch", "accessibility_statement_warnings", "router",
 ]

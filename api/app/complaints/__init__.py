@@ -25,7 +25,7 @@ from .assets import router as assets_router
 from .enforcement import router as enforcement_router
 from .public import router as public_router
 from .routes import router as staff_router
-from .schema import SCHEMA, VALID_STATUSES, bootstrap
+from .schema import VALID_STATUSES
 
 router = APIRouter()
 router.include_router(public_router, prefix="/api/complaints", tags=["complaints"])
@@ -33,4 +33,4 @@ router.include_router(staff_router, prefix="/api/complaints", tags=["complaints"
 router.include_router(enforcement_router, prefix="/api/complaints", tags=["complaints"])
 router.include_router(assets_router, prefix="/api/complaints", tags=["complaints"])
 
-__all__ = ["SCHEMA", "VALID_STATUSES", "bootstrap", "router"]
+__all__ = ["VALID_STATUSES", "router"]

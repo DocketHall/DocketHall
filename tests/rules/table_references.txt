@@ -1,3 +1,0 @@
-complaints -> code_sections  # the section a case cites; left out when either table is not made
-spot_bookings -> permits  # the permit sold with a spot; left out when either table is not made
-spot_maps -> permit_types  # the type of permit a map sells; left out when either table is not made

@@ -18,7 +18,6 @@
 from .bulk_import import router as bulk_router
 from .bulk_workers import router as bulk_workers_router
 from .routes import router
-from .schema import bootstrap
 from .url_discovery import (
     is_safe_public_http_url,
     unpack_pdf_zip,
@@ -33,7 +32,6 @@ router.include_router(bulk_workers_router)
 __all__ = [
     "is_safe_public_http_url",
     "unpack_pdf_zip",
-    "bootstrap",
     "extract_pdf_links_from_html",
     "router",
 ]

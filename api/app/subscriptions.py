@@ -42,7 +42,6 @@ from .public_limits import enforce_visitor_limit
 from .module_parts import AlertTopic
 from .registry import get_all_registered_modules, get_enabled_module_ids, is_module_enabled, modules_shown
 from .paging import cut_page
-from . import migrations
 from .subscriptions_models import SubscribeOut, TopicsOut
 from .rows import Conn, returned_row
 
@@ -70,31 +69,6 @@ def _require_bulletin_writer(request: Request) -> dict:
     """Someone who may write to the people signed up to at least one topic."""
     return require_permission("settings.manage", *(topic.permission for _, topic in _topics().values()))(request)
 
-
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS public_subscriptions (
-    id          BIGSERIAL PRIMARY KEY,
-    email       TEXT NOT NULL,
-    topic       TEXT NOT NULL,
-    token       TEXT NOT NULL UNIQUE,
-    is_active   BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
-    phone       TEXT NOT NULL DEFAULT '',
-    sms_enabled BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (email, topic)
-);
-ALTER TABLE public_subscriptions ADD COLUMN IF NOT EXISTS phone TEXT NOT NULL DEFAULT '';
-ALTER TABLE public_subscriptions ADD COLUMN IF NOT EXISTS sms_enabled BOOLEAN NOT NULL DEFAULT FALSE;
-CREATE INDEX IF NOT EXISTS public_subs_topic_idx ON public_subscriptions(topic, is_active);
-CREATE TABLE IF NOT EXISTS subscription_confirm_tokens (
-    token_hash      TEXT NOT NULL,
-    subscription_id BIGINT NOT NULL REFERENCES public_subscriptions(id) ON DELETE CASCADE,
-    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-    expires_at      TIMESTAMPTZ NOT NULL,
-    PRIMARY KEY (token_hash, subscription_id)
-);
-CREATE INDEX IF NOT EXISTS subscription_confirm_tokens_sub_idx ON subscription_confirm_tokens(subscription_id);
-"""
 
 TABLES = """
 CREATE TABLE public_subscriptions (
@@ -139,11 +113,6 @@ def _one_click_headers(base: str, token: str) -> dict[str, str]:
         "List-Unsubscribe": f"<{_unsubscribe_url(base, token)}>",
         "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
     }
-
-
-def bootstrap() -> None:
-    with pool.connection() as conn:
-        migrations.run_baseline(conn, SCHEMA)
 
 
 def _queue_subscriber_email(

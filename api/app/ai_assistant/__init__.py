@@ -26,7 +26,6 @@ from .providers import (
 )
 from .executor import execute_tool
 from .confirmations import describe_proposed_action
-from .queries import ensure_ai_assistant_schema
 from .routes import router as command_router
 from .settings_routes import router as settings_router
 
@@ -40,7 +39,6 @@ __all__ = [
     "allowed_tools_for_user",
     "check_tool_access",
     "describe_proposed_action",
-    "ensure_ai_assistant_schema",
     "execute_tool",
     "router",
 ]

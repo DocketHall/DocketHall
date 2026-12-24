@@ -48,7 +48,6 @@ from .status import (
     setup_warnings,
     source_types_for,
 )
-from ..locks import AdvisoryLock
 from .remediate import is_key_in_current_tenant, resolve_single_target, source_gaps, stored_pdf_kind
 from ..storage import document_bucket
 from .. import mail, registry
@@ -64,7 +63,6 @@ from .models import (
     RemediationRequestReceiptOut,
 )
 from ..registry import find_stored_pdf_kind, is_public_card_enabled
-from .. import migrations
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/pdf", tags=["pdf"])
@@ -88,128 +86,6 @@ _REQUIRED_CHECKLIST_KEYS = (
     "headings_tables_order_checked",
     "alt_text_checked",
 )
-
-COMPANIONS_SCHEMA = """
-CREATE TABLE IF NOT EXISTS accessible_html_companions (
-    id                  BIGSERIAL PRIMARY KEY,
-    source_type         TEXT NOT NULL CHECK (source_type IN ('agenda_document', 'agenda_packet', 'agenda_minutes', 'notice', 'codification', 'record')),
-    source_id           BIGINT NOT NULL,
-    source_object_key   TEXT NOT NULL DEFAULT '',
-    source_sha256       TEXT NOT NULL DEFAULT '',
-    source_page_count   INTEGER NOT NULL DEFAULT 0,
-    title               TEXT NOT NULL DEFAULT '',
-    language            TEXT NOT NULL DEFAULT 'en-US',
-    html_content        TEXT NOT NULL,
-    plain_text          TEXT NOT NULL DEFAULT '',
-    generation_method   TEXT NOT NULL DEFAULT 'ocr_deterministic'
-                        CHECK (generation_method IN ('ocr_deterministic', 'ai_draft', 'manual')),
-    used_ocr            BOOLEAN NOT NULL DEFAULT FALSE,
-    ai_model            TEXT NOT NULL DEFAULT '',
-    review_notes        JSONB NOT NULL DEFAULT '[]'::jsonb,
-    status              TEXT NOT NULL DEFAULT 'draft'
-                        CHECK (status IN ('draft', 'approved', 'stale', 'archived')),
-    reviewed_by         TEXT NOT NULL DEFAULT '',
-    reviewed_at         TIMESTAMPTZ,
-    published_at        TIMESTAMPTZ,
-    created_by          TEXT NOT NULL DEFAULT '',
-    created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
-    UNIQUE (source_type, source_id)
-);
-CREATE INDEX IF NOT EXISTS idx_a11y_companions_status
-    ON accessible_html_companions (status, source_type);
-CREATE INDEX IF NOT EXISTS idx_a11y_companions_source_sha
-    ON accessible_html_companions (source_sha256)
-    WHERE source_sha256 <> '';
-
-CREATE TABLE IF NOT EXISTS pdf_triage_status (
-    source_type         TEXT NOT NULL CHECK (source_type IN ('agenda_document', 'agenda_packet', 'agenda_minutes', 'notice', 'codification', 'record')),
-    source_id           BIGINT NOT NULL,
-    triage_status       TEXT NOT NULL DEFAULT 'active' CHECK (triage_status IN ('active', 'archive_candidate', 'archived_exempt')),
-    exempt_reason       TEXT NOT NULL DEFAULT '',
-    source_sha256       TEXT NOT NULL DEFAULT '',
-    updated_by          TEXT NOT NULL DEFAULT '',
-    updated_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
-    PRIMARY KEY (source_type, source_id)
-);
-CREATE INDEX IF NOT EXISTS idx_pdf_triage_status
-    ON pdf_triage_status (triage_status, source_type);
-
-CREATE TABLE IF NOT EXISTS pdf_remediation_requests (
-    id                  BIGSERIAL PRIMARY KEY,
-    source_type         TEXT NOT NULL DEFAULT '',
-    source_id           BIGINT,
-    document_title      TEXT NOT NULL,
-    document_url        TEXT NOT NULL DEFAULT '',
-    requester_name      TEXT NOT NULL DEFAULT '',
-    requester_email     TEXT NOT NULL DEFAULT '',
-    notes               TEXT NOT NULL DEFAULT '',
-    status              TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'in_progress', 'fulfilled', 'declined')),
-    sla_target_days     INTEGER NOT NULL DEFAULT 5,
-    due_at              TIMESTAMPTZ,
-    resolution_note     TEXT NOT NULL DEFAULT '',
-    resolved_by         TEXT NOT NULL DEFAULT '',
-    resolved_at         TIMESTAMPTZ,
-    created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS idx_pdf_remediation_requests_status
-    ON pdf_remediation_requests (status, due_at);
-
-CREATE TABLE IF NOT EXISTS pdf_accessibility_settings (
-    id                  INTEGER PRIMARY KEY CHECK (id = 1),
-    publish_policy      TEXT NOT NULL DEFAULT 'strict' CHECK (publish_policy IN ('advisory', 'strict')),
-    remediation_sla_days INTEGER NOT NULL DEFAULT 5,
-    updated_by          TEXT NOT NULL DEFAULT '',
-    updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-ALTER TABLE accessible_html_companions ADD COLUMN IF NOT EXISTS publication TEXT NOT NULL DEFAULT 'alongside';
-ALTER TABLE accessible_html_companions ADD COLUMN IF NOT EXISTS keep_pdf_reason TEXT NOT NULL DEFAULT '';
-ALTER TABLE accessible_html_companions ADD COLUMN IF NOT EXISTS gaps JSONB NOT NULL DEFAULT '[]'::jsonb;
-ALTER TABLE pdf_triage_status ADD COLUMN IF NOT EXISTS exemption_type TEXT NOT NULL DEFAULT '';
-ALTER TABLE pdf_triage_status ADD COLUMN IF NOT EXISTS document_date DATE;
-ALTER TABLE pdf_triage_status ADD COLUMN IF NOT EXISTS conditions JSONB NOT NULL DEFAULT '{}'::jsonb;
-ALTER TABLE pdf_remediation_requests ADD COLUMN IF NOT EXISTS requester_phone TEXT NOT NULL DEFAULT '';
-ALTER TABLE pdf_accessibility_settings ADD COLUMN IF NOT EXISTS compliance_date DATE NOT NULL DEFAULT '2027-04-26';
-ALTER TABLE pdf_accessibility_settings ADD COLUMN IF NOT EXISTS contact_name TEXT NOT NULL DEFAULT '';
-ALTER TABLE pdf_accessibility_settings ADD COLUMN IF NOT EXISTS contact_title TEXT NOT NULL DEFAULT '';
-ALTER TABLE pdf_accessibility_settings ADD COLUMN IF NOT EXISTS contact_phone TEXT NOT NULL DEFAULT '';
-ALTER TABLE pdf_accessibility_settings ADD COLUMN IF NOT EXISTS contact_email TEXT NOT NULL DEFAULT '';
-ALTER TABLE pdf_accessibility_settings ADD COLUMN IF NOT EXISTS remediation_target TEXT NOT NULL DEFAULT '';
-
-CREATE TABLE IF NOT EXISTS pdf_original_versions (
-    id                  BIGSERIAL PRIMARY KEY,
-    source_type         TEXT NOT NULL,
-    source_id           BIGINT NOT NULL,
-    object_key          TEXT NOT NULL,
-    sha256              TEXT NOT NULL DEFAULT '',
-    size_bytes          BIGINT NOT NULL DEFAULT 0,
-    created_by          TEXT NOT NULL DEFAULT '',
-    created_at          TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS idx_pdf_original_versions_source
-    ON pdf_original_versions (source_type, source_id);
-
-CREATE TABLE IF NOT EXISTS pdf_human_reviews (
-    source_type         TEXT NOT NULL,
-    source_id           BIGINT NOT NULL,
-    source_sha256       TEXT NOT NULL,
-    reviewed_by         TEXT NOT NULL,
-    note                TEXT NOT NULL DEFAULT '',
-    reviewed_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
-    PRIMARY KEY (source_type, source_id)
-);
-"""
-
-
-def bootstrap() -> None:
-    with pool.connection() as conn:
-        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.PDF_COMPANIONS_SCHEMA,))
-        migrations.run_baseline(conn, COMPANIONS_SCHEMA)
-        conn.execute(
-            "INSERT INTO pdf_accessibility_settings (id, publish_policy, remediation_sla_days) "
-            "VALUES (1, 'strict', 5) ON CONFLICT (id) DO NOTHING"
-        )
 
 
 def _stored_source_key(conn: Conn, source_type: str, source_id: int, lock: bool = False) -> str:

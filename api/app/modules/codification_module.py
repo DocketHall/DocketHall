@@ -60,8 +60,8 @@ MODULE = CivicModule(
     name="City Code & Rules",
     description="Manage municipal code chapters, sections, amendments, and public City Code portal.",
     routers=[codification.router],
-    bootstrap=codification.bootstrap,
     tables=schema.TABLES,
+    add_defaults=schema.add_defaults,
     stored_pdfs=STORED_PDFS,
     permissions=[
         {"key": "codification.manage", "label": "Manage City Code Chapters, Sections & Amendments"},

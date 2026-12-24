@@ -18,7 +18,6 @@
 from fastapi import APIRouter
 
 from . import accounts, billing_routes, imports, mailing, rates, tax_certification
-from .common import bootstrap
 
 router = APIRouter(prefix="/api/utilities", tags=["utilities"])
 # The order here is the order the routes are registered in.
@@ -36,4 +35,4 @@ for _part in (
 ):
     router.include_router(_part)
 
-__all__ = ["bootstrap", "router"]
+__all__ = ["router"]

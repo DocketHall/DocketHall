@@ -32,7 +32,7 @@ from .public_hearing import router as public_hearing_router
 from .renewals import permit_router as renew_router, router as renewals_router, run_recurring_renewals
 from .reports import router as reports_router
 from .routes import router as core_router
-from .schema import INSPECTION_RESULTS, PAYMENT_STATUSES, PERMIT_STATUSES, WORKFLOW_STATUSES, bootstrap
+from .schema import INSPECTION_RESULTS, PAYMENT_STATUSES, PERMIT_STATUSES, WORKFLOW_STATUSES
 from .spreadsheet_imports import router as imports_router
 from .workflow_routes import router as workflow_router
 
@@ -65,7 +65,6 @@ __all__ = [
     "PERMIT_STATUSES",
     "WORKFLOW_STATUSES",
     "sync_permit_fee_totals",
-    "bootstrap",
     "build_external_payment_url",
     "router",
     "run_daily_compliance_digest",

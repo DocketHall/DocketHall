@@ -12,18 +12,18 @@
 #
 # You should have received a copy of the GNU Affero General Public License
 
-"""A database built before the schema was frozen is brought up to date, and so is a new one."""
-
+"""How a city gets its tables: all of them when it is set up, and later only what is new."""
 import pytest
 
-from app import migrations, registry, tenancy
+from app import migrations, new_city, registry, startup, tenancy, upgrade_check
 from app.db import pool
-from app.site_settings import schema as site_settings_schema
-from app.startup import bootstrap_tenant_schema
-from tests.support.backup import download_archive, rebuild, restore, rows, without_table
+from app.migrations import Migration
+from tests.support.backup import download_archive, restore
+from tests.support.catalog import read_catalog
 from tests.support.payments import ok, sql
 
 SLUG, SCHEMA = "upgrade", "tenant_upgrade"
+ALL = [module.id for module in registry.get_all_registered_modules()]
 
 
 def _query(statement, *params):
@@ -32,243 +32,175 @@ def _query(statement, *params):
         return [tuple(row) for row in found.fetchall()] if found.description else []
 
 
-def _applied():
-    return [version for (version,) in _query("SELECT version FROM schema_migrations ORDER BY version")]
+def _start():
+    startup.bootstrap_tenant_schema(SLUG, SCHEMA)
+
+
+def _recorded():
+    return {version for (version,) in _query("SELECT version FROM schema_migrations")}
 
 
 @pytest.fixture()
-def older_city(api_client):
-    """A city as the release before the baseline left it: the startup tables and no later migration."""
-    with pool.connection() as conn:
-        conn.execute(f"CREATE SCHEMA {SCHEMA}")
-    with pytest.MonkeyPatch.context() as older:
-        older.setattr(migrations, "MIGRATIONS", tuple(m for m in migrations.MIGRATIONS if m.version < migrations.BASELINE_VERSION))
-        bootstrap_tenant_schema(SLUG, SCHEMA)
+def city(api_client):
+    """A second city, as this version sets it up."""
+    sql(f"CREATE SCHEMA {SCHEMA}")
+    _start()
 
 
-@pytest.fixture()
-def city_with_shared_settings(api_client):
-    """A city from before migration 0014, which keeps the site settings in agenda_preferences."""
-    with pool.connection() as conn:
-        conn.execute(f"CREATE SCHEMA {SCHEMA}")
-    with pytest.MonkeyPatch.context() as older:
-        older.setattr(migrations, "MIGRATIONS", tuple(m for m in migrations.MIGRATIONS if m.version < "0014"))
-        bootstrap_tenant_schema(SLUG, SCHEMA)
-    _query("DROP TABLE site_settings")
+def _release(monkeypatch, *shared, **of_modules):
+    """The app as it is after a release with these migrations."""
+    monkeypatch.setattr(migrations, "MIGRATIONS", (*migrations.MIGRATIONS, *shared))
+    for module_id, added in of_modules.items():
+        module = registry._REGISTERED[module_id]
+        monkeypatch.setattr(module, "migrations", (*module.migrations, added))
 
 
-def test_a_new_install_has_every_migration(api_client):
-    with pool.connection() as conn:
-        applied = {row[0] for row in conn.execute("SELECT version FROM schema_migrations").fetchall()}
-    assert applied == {m.version for m in (*migrations.MIGRATIONS, *registry.module_migrations())}
+def _next_version(module_id=None):
+    listed = registry._REGISTERED[module_id].migrations if module_id else migrations.MIGRATIONS
+    return f"{len(listed) + 1:04}"
 
 
-def test_an_older_database_is_upgraded_and_the_startup_sql_then_stops(older_city):
-    assert migrations.BASELINE_VERSION not in _applied()
-    # Something an older install never got: the startup SQL still adds it on the way to the baseline.
-    _query("ALTER TABLE complaints DROP COLUMN upload_token_hash")
-    bootstrap_tenant_schema(SLUG, SCHEMA)
-    assert _applied() == [m.version for m in (*migrations.MIGRATIONS, *registry.module_migrations())]
-    assert _query("SELECT count(upload_token_hash) FROM complaints") == [(0,)]
+def test_a_new_city_records_its_tables_and_every_migration(city):
+    modules = registry.get_all_registered_modules()
+    assert _recorded() == {
+        "0000", *(f"{m.id}:0000" for m in modules),
+        *(m.version for m in (*migrations.MIGRATIONS, *registry.module_migrations())),
+    }
 
-    # From here on only migrations change tables.
-    _query("ALTER TABLE complaints DROP COLUMN upload_token_hash")
-    bootstrap_tenant_schema(SLUG, SCHEMA)
-    assert not _query(
-        "SELECT 1 FROM information_schema.columns WHERE table_schema = %s AND column_name = 'upload_token_hash'", SCHEMA
+
+def test_a_later_migration_changes_an_existing_city_once(city, monkeypatch):
+    _query("INSERT INTO city_notices (title) VALUES ('Kept')")
+    shared, of_module = _next_version(), _next_version("communications")
+    _release(
+        monkeypatch, Migration(shared, "nickname", "ALTER TABLE users ADD COLUMN nickname TEXT NOT NULL DEFAULT 'none'"),
+        communications=Migration(of_module, "color", "ALTER TABLE city_notices ADD COLUMN color TEXT NOT NULL DEFAULT 'red'"),
     )
+    _start()
+    assert {shared, f"communications:{of_module}"} <= _recorded()
+    assert _query("SELECT nickname FROM users") == [("none",)]
+    assert _query("SELECT title, color FROM city_notices") == [("Kept", "red")]
+    _start()  # adding a column twice would fail
 
 
-def _bill(reference, due, paid=""):
-    _query(
-        "INSERT INTO municipal_bills (reference_number, amount_due, amount_paid) VALUES (%s, %s, %s)", reference, due, paid
+def test_a_new_city_gets_later_migrations_too(api_client, monkeypatch):
+    _release(monkeypatch, Migration(_next_version(), "nickname", "ALTER TABLE users ADD COLUMN nickname TEXT"))
+    sql(f"CREATE SCHEMA {SCHEMA}")
+    _start()
+    assert _query("SELECT nickname FROM users") == [(None,)]
+
+
+def test_a_migration_that_fails_changes_nothing(city, monkeypatch):
+    before = _recorded()
+    first = _next_version()
+    _release(
+        monkeypatch, Migration(first, "nickname", "ALTER TABLE users ADD COLUMN nickname TEXT"),
+        Migration(f"{int(first) + 1:04}", "wrong", "ALTER TABLE no_such_table ADD COLUMN x TEXT"),
     )
+    with pytest.raises(Exception, match="no_such_table"):
+        _start()
+    assert _recorded() == before
+    assert not _query("SELECT 1 FROM information_schema.columns WHERE table_schema = %s AND column_name = 'nickname'", SCHEMA)
 
 
-def test_bill_amounts_become_whole_cents(older_city):
-    for reference, due, paid in (
-        ("A", "$100.00", "$0.00"),
-        ("B", "$1,234.50", ""),
-        ("C", "85.50", "$.5"),
-        ("D", "$50.00 + $100.00 deposit", ""),
-        ("E", "", ""),
-    ):
-        _bill(reference, due, paid)
-    _query("UPDATE billing_automation_settings SET flat_fee = '$12.34'")
-    bootstrap_tenant_schema(SLUG, SCHEMA)
-    assert _query("SELECT amount_due_cents, amount_paid_cents FROM municipal_bills ORDER BY reference_number") == [
-        (10000, 0), (123450, None), (8550, 50), (15000, None), (None, None),
-    ]
-    assert _query("SELECT flat_fee_cents FROM billing_automation_settings") == [(1234,)]
-    bootstrap_tenant_schema(SLUG, SCHEMA)  # a second start changes nothing
-    assert _query("SELECT sum(amount_due_cents) FROM municipal_bills") == [(157000,)]
+def test_what_a_city_deletes_does_not_come_back(city):
+    first_rows = {
+        table: _query(f"SELECT count(*) FROM {table}")[0][0]
+        for table in ("users", "agenda_templates", "document_templates", "agenda_preferences", "permit_portal_settings",
+                      "site_settings", "billing_automation_settings", "utility_billing_settings", "pdf_accessibility_settings")
+    }
+    assert first_rows == {**dict.fromkeys(first_rows, 1), "document_templates": 6}
+    _query("UPDATE document_templates SET body_template = 'Ours' WHERE name = 'Standard Resolution'")
+    _query("DELETE FROM document_templates WHERE name <> 'Standard Resolution'")
+    _query("DELETE FROM agenda_templates")
+    _query("UPDATE users SET username = 'clerk'")
+    _start()
+    assert _query("SELECT name, body_template FROM document_templates") == [("Standard Resolution", "Ours")]
+    assert _query("SELECT count(*) FROM agenda_templates") == [(0,)]
+    assert _query("SELECT username FROM users") == [("clerk",)]
 
 
-@pytest.mark.parametrize("amount", ["$10.005", "ten dollars", "Free", "-5", "$1,00", "$50 for 4 hours"])
-def test_an_amount_that_cannot_be_read_exactly_stops_the_upgrade(older_city, amount):
-    _bill("GOOD", "$1.00")
-    _bill("BAD", amount)
-    with pytest.raises(RuntimeError, match="BAD|cannot be read exactly"):
-        bootstrap_tenant_schema(SLUG, SCHEMA)
-    assert _query("SELECT amount_due FROM municipal_bills ORDER BY id") == [("$1.00",), (amount,)]
-    assert migrations.BASELINE_VERSION not in _applied()
-
-    _query("UPDATE municipal_bills SET amount_due = '$10.00' WHERE reference_number = 'BAD'")
-    bootstrap_tenant_schema(SLUG, SCHEMA)
-    assert _query("SELECT sum(amount_due_cents) FROM municipal_bills") == [(1100,)]
-
-
-def _fine(number, amount):
-    _query("INSERT INTO complaints (complaint_number, citation_amount) VALUES (%s, %s)", number, amount)
+def test_a_module_added_later_gets_its_tables_and_first_rows(api_client):
+    modules = registry.get_all_registered_modules()
+    sql(f"CREATE SCHEMA {SCHEMA}")
+    with tenancy.tenant_context(SLUG, SCHEMA), pool.connection() as conn, conn.transaction():
+        new_city.bring_up_to_date(conn, [m for m in modules if m.id != "agendas"])
+    assert "agendas:0000" not in _recorded()
+    assert _query("SELECT to_regclass('agendas')") == [(None,)]
+    _start()
+    assert "agendas:0000" in _recorded()
+    assert _query("SELECT count(*) FROM agenda_preferences") == [(1,)]
+    assert _query("SELECT count(*) FROM users") == [(1,)]
 
 
-def test_citation_fines_become_whole_cents(older_city):
-    for number, amount in (("A", "$1,250.00"), ("B", "75.5"), ("C", ""), ("D", "0")):
-        _fine(number, amount)
-    bootstrap_tenant_schema(SLUG, SCHEMA)
-    assert _query("SELECT citation_amount_cents FROM complaints ORDER BY complaint_number") == [(125000,), (7550,), (None,), (0,)]
+def test_a_module_that_is_taken_out_keeps_its_tables(city, monkeypatch):
+    before = _recorded()
+    _query("INSERT INTO photo_albums (slug, title) VALUES ('a', 'A')")
+    with monkeypatch.context() as without:
+        without.setattr(registry, "_REGISTERED", {k: m for k, m in registry._REGISTERED.items() if k != "gallery"})
+        _start()
+    _start()
+    assert _recorded() == before
+    assert _query("SELECT title FROM photo_albums") == [("A",)]
 
 
-def test_a_fine_that_cannot_be_read_exactly_stops_the_upgrade(older_city):
-    _fine("BAD", "50.005")
-    with pytest.raises(RuntimeError, match="complaints id .*50.005"):
-        bootstrap_tenant_schema(SLUG, SCHEMA)
-    assert _query("SELECT citation_amount FROM complaints") == [("50.005",)]
+def _made_by_an_earlier_version():
+    """A city as it was before its tables were recorded."""
+    sql(f"CREATE SCHEMA {SCHEMA}")
+    _query("CREATE TABLE users (id BIGSERIAL PRIMARY KEY, username TEXT NOT NULL)")
+    _query("INSERT INTO users (username) VALUES ('clerk')")
+    _query("CREATE TABLE schema_migrations (version TEXT PRIMARY KEY, name TEXT NOT NULL, applied_at TIMESTAMPTZ DEFAULT now())")
+    _query("INSERT INTO schema_migrations (version, name) VALUES ('0014', 'site_settings_leave_agenda_preferences')")
+    sql("INSERT INTO platform_tenants (slug, schema_name, display_name, status) VALUES (%s, %s, 'Older', 'active')", SLUG, SCHEMA)
 
 
-def test_an_archive_with_text_fines_restores_as_cents(admin_client):
-    sql("INSERT INTO complaints (complaint_number, citation_amount_cents) VALUES ('C-1', 5000)")
-    current = download_archive(admin_client)
-    older = rows(current, "complaints")
-    for row in older:
-        del row["citation_amount_cents"]
-        row["citation_amount"] = "$75.50"
-    res = restore(admin_client, rebuild(current, tables={"complaints": older}))
-    assert res.status_code == 200, res.text
-    assert sql("SELECT citation_amount_cents FROM complaints") == (7550,)
+def test_a_database_from_an_earlier_version_is_refused_and_left_alone(api_client, monkeypatch, capsys):
+    monkeypatch.setenv("MULTI_TENANT", "true")
+    _made_by_an_earlier_version()
+    for name in ("open_pool", "bootstrap_tenant_schema"):
+        monkeypatch.setattr(startup, name, lambda *_: pytest.fail("The database was about to be changed"))
+    monkeypatch.setattr(startup.body_guard, "configure_upload_spool", lambda: None)
+
+    def stored():
+        with pool.connection() as conn:
+            return read_catalog(conn, SCHEMA), _query("SELECT id, username FROM users"), _recorded()
+
+    before = stored()
+    with pytest.raises(RuntimeError, match="City upgrade: This database was made by an earlier version"):
+        startup.prepare()
+    assert stored() == before
+    # The check before a deployment says so too.
+    assert upgrade_check.main() == upgrade_check.PROBLEMS_FOUND
+    assert "made by an earlier version" in capsys.readouterr().err
 
 
-def test_an_archive_with_text_amounts_restores_as_cents(admin_client):
-    """Archives made before the change hold the amounts as text."""
-    made = ok(admin_client.post("/api/payments/bills", json={"payer_name": "Pat", "amount_due": "$1,234.50"}), 201)
-    current = download_archive(admin_client)
-
-    def as_before(table):
-        found = rows(current, table)
-        for row in found:
-            for name, old, new in migrations.TEXT_MONEY_COLUMNS:
-                if name == table:
-                    cents = row.pop(new)
-                    row[old] = "" if cents is None else f"${cents / 100:.2f}"
-        return found
-
-    sql("DELETE FROM municipal_bills")
-    res = restore(admin_client, rebuild(current, tables={t: as_before(t) for t in ("municipal_bills", "billing_automation_settings")}))
-    assert res.status_code == 200, res.text
-    assert sql("SELECT amount_due_cents, amount_paid_cents FROM municipal_bills WHERE id = %s", made["id"]) == (123450, None)
+def test_a_first_city_from_an_earlier_version_is_refused(api_client):
+    upgrade_check.refuse_earlier_version()
+    sql("DELETE FROM schema_migrations WHERE version = '0000'")
+    with pytest.raises(RuntimeError, match="City default: This database was made by an earlier version"):
+        upgrade_check.refuse_earlier_version()
 
 
-AGENDA_SETTINGS = {
-    "id", "include_item_cover_sheets", "include_page_numbers", "meeting_location", "meeting_time", "other_notes",
-    "footer_disclosures", "bodies", "sections", "categories", "posting_notice_hours", "updated_at",
-}
+def test_an_empty_database_is_not_refused(api_client, monkeypatch):
+    sql(f"CREATE SCHEMA {SCHEMA}")
+    with tenancy.tenant_context(SLUG, SCHEMA), pool.connection() as conn:
+        assert not migrations.is_from_earlier_version(conn)
 
 
-def _columns(table):
-    return {name for (name,) in _query(
-        "SELECT column_name FROM information_schema.columns WHERE table_schema = %s AND table_name = %s", SCHEMA, table
-    )}
-
-
-def test_a_new_city_has_its_own_site_settings(api_client):
-    sql("UPDATE site_settings SET city_title = 'First city'")
-    with pool.connection() as conn:
-        conn.execute(f"CREATE SCHEMA {SCHEMA}")
-    bootstrap_tenant_schema(SLUG, SCHEMA)
-    assert _query("SELECT id, city_title, home_hidden_cards FROM site_settings") == [(1, "", [])]
-    assert _columns("agenda_preferences") == AGENDA_SETTINGS
-
-
-def test_site_settings_move_to_their_own_table_once(city_with_shared_settings):
-    _query(
-        "UPDATE agenda_preferences SET city_title = 'Oakridge', city_name = 'City of Oakridge', "
-        "city_timezone = 'America/Denver', city_logo_key = 'logo.png', backup_reminder_days = 9, last_backup_at = '2026-01-02', "
-        "alert_enabled = TRUE, home_blog_count = 7, home_hidden_cards = '[\"permits\"]', meeting_location = 'Town Hall'"
-    )
-    bootstrap_tenant_schema(SLUG, SCHEMA)
-    moved = (
-        "SELECT city_title, city_name, city_timezone, city_logo_key, backup_reminder_days, last_backup_at IS NOT NULL, "
-        "alert_enabled, home_blog_count, home_hidden_cards FROM site_settings"
-    )
-    kept = ("City of Oakridge", "America/Denver", "logo.png", 9, True, True, 7, ["permits"])
-    assert _query(moved) == [("Oakridge", *kept)]
-    assert _query("SELECT meeting_location FROM agenda_preferences") == [("Town Hall",)]
-    assert _columns("agenda_preferences") == AGENDA_SETTINGS
-
-    _query("UPDATE site_settings SET city_title = 'Renamed'")
-    bootstrap_tenant_schema(SLUG, SCHEMA)
-    assert _query(moved) == [("Renamed", *kept)]
-    assert _columns("agenda_preferences") == AGENDA_SETTINGS
-
-
-def test_an_upgrade_that_stopped_half_way_does_not_copy_the_site_settings_again(city_with_shared_settings):
-    _query("UPDATE agenda_preferences SET city_title = 'Oakridge'")
-    with tenancy.tenant_context(SLUG, SCHEMA):
-        site_settings_schema.bootstrap()
-    _query("UPDATE site_settings SET city_title = 'Renamed'")
-    bootstrap_tenant_schema(SLUG, SCHEMA)
-    assert _query("SELECT city_title FROM site_settings") == [("Renamed",)]
-
-
-def test_site_settings_move_from_a_city_older_than_the_baseline(older_city):
-    _query("DROP TABLE site_settings")
-    _query("ALTER TABLE agenda_preferences DROP COLUMN home_hidden_cards")
-    _query("UPDATE agenda_preferences SET city_title = 'Oakridge'")
-    bootstrap_tenant_schema(SLUG, SCHEMA)
-    assert _query("SELECT city_title, home_hidden_cards FROM site_settings") == [("Oakridge", [])]
-    assert _columns("agenda_preferences") == AGENDA_SETTINGS
-
-
-SAVED_SETTINGS = "SELECT city_title, city_name, city_timezone, alert_enabled, home_hidden_cards FROM site_settings"
-
-
-@pytest.fixture()
-def saved_settings(admin_client):
-    sql(
-        "UPDATE site_settings SET city_title = 'Oakridge', city_name = 'City of Oakridge', "
-        "city_timezone = 'America/Denver', alert_enabled = TRUE, home_hidden_cards = '[\"permits\"]'"
-    )
-    sql("UPDATE agenda_preferences SET meeting_location = 'Town Hall'")
+@pytest.mark.parametrize("repeats", [True, False])
+def test_a_migration_of_data_runs_again_on_an_older_backup(admin_client, monkeypatch, repeats):
     archive = download_archive(admin_client)
-    sql("UPDATE site_settings SET city_title = 'Later', city_name = '', city_timezone = '', alert_enabled = FALSE, home_hidden_cards = '[]'")
-    sql("UPDATE agenda_preferences SET meeting_location = ''")
-    return archive
+    _release(monkeypatch, Migration(
+        _next_version(), "rename", "UPDATE site_settings SET city_title = 'Changed by the migration'", repeat_on_restore=repeats,
+    ))
+    ok(restore(admin_client, archive))
+    assert sql("SELECT city_title FROM site_settings") == ("Changed by the migration" if repeats else "",)
 
 
-def _assert_settings_are_back():
-    assert tuple(sql(SAVED_SETTINGS)) == ("Oakridge", "City of Oakridge", "America/Denver", True, ["permits"])
-    assert sql("SELECT meeting_location FROM agenda_preferences") == ("Town Hall",)
-
-
-def test_an_archive_restores_the_site_settings(admin_client, saved_settings):
-    res = restore(admin_client, saved_settings)
-    assert res.status_code == 200, res.text
-    _assert_settings_are_back()
-
-
-def test_an_archive_from_before_the_move_restores_the_site_settings(admin_client, saved_settings):
-    together = [{**rows(saved_settings, "site_settings")[0], **rows(saved_settings, "agenda_preferences")[0]}]
-    older = without_table(rebuild(saved_settings, tables={"agenda_preferences": together}), "site_settings")
-    res = restore(admin_client, older)
-    assert res.status_code == 200, res.text
-    _assert_settings_are_back()
-
-
-def test_the_city_name_on_the_agenda_settings_screen_is_a_site_setting(admin_client):
-    ok(admin_client.put("/api/agendas/preferences", json={"city_name": " City of Oakridge ", "meeting_location": "Town Hall"}))
-    shown = ok(admin_client.get("/api/agendas/preferences"))
-    assert (shown["city_name"], shown["meeting_location"]) == ("City of Oakridge", "Town Hall")
-    ok(admin_client.put("/api/agendas/preferences", json={"meeting_location": "Library"}))
-    assert sql("SELECT city_name FROM site_settings") == ("City of Oakridge",)
-    assert sql("SELECT meeting_location FROM agenda_preferences") == ("Library",)
-    assert "city_name" not in ok(admin_client.get("/api/branding"))
+def test_a_module_the_backup_does_not_know_starts_as_in_a_new_city(admin_client, monkeypatch):
+    with monkeypatch.context() as without:
+        without.setattr(registry, "_REGISTERED", {k: m for k, m in registry._REGISTERED.items() if k != "utilities"})
+        sql("DELETE FROM schema_migrations WHERE version LIKE 'utilities:%%'")
+        archive = download_archive(admin_client)
+    sql("UPDATE utility_billing_settings SET utility_name = 'Water works'")
+    ok(restore(admin_client, archive))
+    assert sql("SELECT id, utility_name = 'Water works' FROM utility_billing_settings") == (1, False)

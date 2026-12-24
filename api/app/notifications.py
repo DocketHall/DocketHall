@@ -31,20 +31,9 @@ from .notification_items import Bell, table_exists
 from .payments.notifications import unapplied_payment_items
 from .pdf_accessibility.companions import remediation_request_items, stale_companion_items
 from .registry import get_all_registered_modules, get_enabled_modules
-from .locks import AdvisoryLock
-from . import migrations
 from .rows import Cursor
 
 router = APIRouter(prefix="/api/notifications", tags=["notifications"])
-
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS user_notification_resolutions (
-    user_id     BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    item_key    TEXT NOT NULL,
-    resolved_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    PRIMARY KEY (user_id, item_key)
-);
-"""
 
 TABLES = """
 CREATE TABLE user_notification_resolutions (
@@ -54,12 +43,6 @@ CREATE TABLE user_notification_resolutions (
     PRIMARY KEY (user_id, item_key)
 );
 """
-
-
-def bootstrap() -> None:
-    with pool.connection() as conn, conn.transaction():
-        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.NOTIFICATIONS_SCHEMA,))
-        migrations.run_baseline(conn, SCHEMA)
 
 
 class ResolveOneIn(BaseModel):

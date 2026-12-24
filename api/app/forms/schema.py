@@ -17,44 +17,9 @@
 import json
 from typing import Any
 
-from .. import form_queries as queries, migrations
-from ..auth.config import is_demo_mode
-from ..db import pool
-from ..locks import AdvisoryLock
+from .. import form_queries as queries
+from ..rows import Conn
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS city_forms (
-    id                BIGSERIAL PRIMARY KEY,
-    slug              TEXT NOT NULL UNIQUE,
-    title             TEXT NOT NULL,
-    form_kind         TEXT NOT NULL DEFAULT 'form',
-    description       TEXT NOT NULL DEFAULT '',
-    fields            JSONB NOT NULL DEFAULT '[]'::jsonb,
-    allow_anonymous   BOOLEAN NOT NULL DEFAULT TRUE,
-    show_poll_results BOOLEAN NOT NULL DEFAULT TRUE,
-    closes_at         DATE,
-    forward_emails    TEXT NOT NULL DEFAULT '',
-    is_public         BOOLEAN NOT NULL DEFAULT TRUE,
-    sort_order        INTEGER NOT NULL DEFAULT 0,
-    created_by        TEXT NOT NULL DEFAULT '',
-    created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at        TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-ALTER TABLE city_forms ADD COLUMN IF NOT EXISTS forward_emails TEXT NOT NULL DEFAULT '';
-CREATE TABLE IF NOT EXISTS city_form_submissions (
-    id              BIGSERIAL PRIMARY KEY,
-    form_id         BIGINT NOT NULL REFERENCES city_forms(id) ON DELETE CASCADE,
-    submitter_name  TEXT NOT NULL DEFAULT '',
-    submitter_email TEXT NOT NULL DEFAULT '',
-    responses       JSONB NOT NULL DEFAULT '{}'::jsonb,
-    status          TEXT NOT NULL DEFAULT 'new',
-    staff_notes     TEXT NOT NULL DEFAULT '',
-    created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-ALTER TABLE city_form_submissions ADD COLUMN IF NOT EXISTS voter_user_key TEXT NOT NULL DEFAULT '';
-ALTER TABLE city_form_submissions ADD COLUMN IF NOT EXISTS voter_email_key TEXT NOT NULL DEFAULT '';
-CREATE INDEX IF NOT EXISTS city_form_subs_form_idx ON city_form_submissions(form_id, id DESC);
-"""
 
 TABLES = """
 CREATE TABLE city_forms (
@@ -234,11 +199,7 @@ _SEED_FORMS: list[dict[str, Any]] = [
 ]
 
 
-def bootstrap() -> None:
-    with pool.connection() as conn:
-        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.FORMS_SCHEMA,))
-        migrations.run_baseline(conn, SCHEMA)
-        existing = queries.count_forms(conn)
-        if is_demo_mode() and existing == 0:
-            for item in _SEED_FORMS:
-                queries.insert_example(conn, {**item, "fields": json.dumps(item["fields"]), "created_by": "system"})
+def add_demo_data(conn: Conn) -> None:
+    if queries.count_forms(conn) == 0:
+        for item in _SEED_FORMS:
+            queries.insert_example(conn, {**item, "fields": json.dumps(item["fields"]), "created_by": "system"})

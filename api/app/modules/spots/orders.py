@@ -23,125 +23,16 @@ from __future__ import annotations
 from psycopg.errors import ExclusionViolation
 
 from ...civic_time import city_timezone
-from ... import mail, migrations, registry
+from ... import mail, registry
 from ...offers import PermitSales, SoldPermit
-from ...db import pool
-from ...locks import AdvisoryLock
 from ...rows import Conn
 from .links import spot_order_page
-
-SPOT_SCHEMA = """
-CREATE EXTENSION IF NOT EXISTS btree_gist WITH SCHEMA public;
-CREATE TABLE IF NOT EXISTS spot_maps (
-    id             BIGSERIAL PRIMARY KEY,
-    name           TEXT NOT NULL UNIQUE,
-    description    TEXT NOT NULL DEFAULT '',
-    permit_type_id BIGINT,
-    is_active      BOOLEAN NOT NULL DEFAULT TRUE,
-    sort_order     INTEGER NOT NULL DEFAULT 0,
-    created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE TABLE IF NOT EXISTS spot_groups (
-    id          BIGSERIAL PRIMARY KEY,
-    map_id      BIGINT NOT NULL REFERENCES spot_maps(id) ON DELETE CASCADE,
-    label       TEXT NOT NULL DEFAULT '',
-    pos_row     INTEGER NOT NULL DEFAULT 1,
-    pos_col     INTEGER NOT NULL DEFAULT 1,
-    price_cents INTEGER
-);
-CREATE TABLE IF NOT EXISTS spots (
-    id         BIGSERIAL PRIMARY KEY,
-    map_id     BIGINT NOT NULL REFERENCES spot_maps(id) ON DELETE CASCADE,
-    group_id   BIGINT NOT NULL REFERENCES spot_groups(id) ON DELETE CASCADE,
-    label      TEXT NOT NULL,
-    row_num    INTEGER NOT NULL DEFAULT 1,
-    col_num    INTEGER NOT NULL DEFAULT 1,
-    is_blocked BOOLEAN NOT NULL DEFAULT FALSE,
-    UNIQUE (map_id, label)
-);
-CREATE TABLE IF NOT EXISTS spot_periods (
-    id                  BIGSERIAL PRIMARY KEY,
-    name                TEXT NOT NULL,
-    sales_open_at       TIMESTAMPTZ NOT NULL,
-    starts_at           TIMESTAMPTZ NOT NULL,
-    ends_at             TIMESTAMPTZ NOT NULL,
-    price_cents         INTEGER NOT NULL DEFAULT 0,
-    hold_minutes        INTEGER NOT NULL DEFAULT 10,
-    fields              JSONB NOT NULL DEFAULT '[]'::jsonb,
-    waiver_text         TEXT NOT NULL DEFAULT '',
-    address_required    BOOLEAN NOT NULL DEFAULT FALSE,
-    attachment_required BOOLEAN NOT NULL DEFAULT FALSE,
-    attachment_label    TEXT NOT NULL DEFAULT '',
-    is_active           BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at          TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE TABLE IF NOT EXISTS spot_period_maps (
-    id        BIGSERIAL PRIMARY KEY,
-    period_id BIGINT NOT NULL REFERENCES spot_periods(id) ON DELETE CASCADE,
-    map_id    BIGINT NOT NULL REFERENCES spot_maps(id) ON DELETE CASCADE,
-    UNIQUE (period_id, map_id)
-);
-CREATE TABLE IF NOT EXISTS spot_orders (
-    id                   BIGSERIAL PRIMARY KEY,
-    order_number         TEXT NOT NULL UNIQUE,
-    period_id            BIGINT NOT NULL REFERENCES spot_periods(id) ON DELETE RESTRICT,
-    buyer_name           TEXT NOT NULL,
-    buyer_email          TEXT NOT NULL DEFAULT '',
-    buyer_phone          TEXT NOT NULL DEFAULT '',
-    buyer_address        TEXT NOT NULL DEFAULT '',
-    total_cents          INTEGER NOT NULL DEFAULT 0,
-    status               TEXT NOT NULL DEFAULT 'held',
-    payment_status       TEXT NOT NULL DEFAULT 'unpaid',
-    payment_method       TEXT NOT NULL DEFAULT '',
-    payment_ref          TEXT NOT NULL DEFAULT '',
-    hold_expires_at      TIMESTAMPTZ,
-    attachment_key       TEXT NOT NULL DEFAULT '',
-    attachment_name      TEXT NOT NULL DEFAULT '',
-    waiver_text          TEXT NOT NULL DEFAULT '',
-    waiver_accepted_at   TIMESTAMPTZ,
-    details_completed_at TIMESTAMPTZ,
-    created_by           TEXT NOT NULL DEFAULT '',
-    created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
-    paid_at              TIMESTAMPTZ
-);
-CREATE TABLE IF NOT EXISTS spot_bookings (
-    id             BIGSERIAL PRIMARY KEY,
-    order_id       BIGINT NOT NULL REFERENCES spot_orders(id) ON DELETE CASCADE,
-    spot_id        BIGINT NOT NULL REFERENCES spots(id) ON DELETE RESTRICT,
-    starts_at      TIMESTAMPTZ NOT NULL,
-    ends_at        TIMESTAMPTZ NOT NULL,
-    answers        JSONB NOT NULL DEFAULT '{}'::jsonb,
-    price_cents    INTEGER NOT NULL DEFAULT 0,
-    refunded_cents INTEGER NOT NULL DEFAULT 0,
-    status         TEXT NOT NULL DEFAULT 'held',
-    tag_number     TEXT NOT NULL DEFAULT '',
-    permit_id      BIGINT,
-    created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
-    CONSTRAINT spot_bookings_no_overlap EXCLUDE USING gist (spot_id WITH =, tstzrange(starts_at, ends_at) WITH &&) WHERE (status IN ('held', 'confirmed'))
-);
-ALTER TABLE spot_maps ADD COLUMN IF NOT EXISTS scene_above TEXT NOT NULL DEFAULT '';
-ALTER TABLE spot_maps ADD COLUMN IF NOT EXISTS scene_below TEXT NOT NULL DEFAULT '';
-ALTER TABLE spot_maps ADD COLUMN IF NOT EXISTS group_style TEXT NOT NULL DEFAULT '';
-ALTER TABLE spot_periods ADD COLUMN IF NOT EXISTS pay_later_days INTEGER NOT NULL DEFAULT 0;
-ALTER TABLE spot_periods ADD COLUMN IF NOT EXISTS pay_later_instructions TEXT NOT NULL DEFAULT '';
--- The public address, /reserve/<link_name>. Blank means it is made from the name.
-ALTER TABLE spot_periods ADD COLUMN IF NOT EXISTS link_name TEXT NOT NULL DEFAULT '';
-CREATE INDEX IF NOT EXISTS spot_bookings_order_idx ON spot_bookings(order_id);
-CREATE INDEX IF NOT EXISTS spot_orders_hold_idx ON spot_orders(status, hold_expires_at);
-"""
-
 
 # An order in one of these states has not been paid for but still keeps its spots until its hold runs out.
 UNPAID_STATES = ("held", "awaiting_payment")
 
 # Kept on the permit's own records. See SoldPermit.
 PERMIT_SOURCE = "Spot reservation"
-
-
-def bootstrap() -> None:
-    with pool.connection() as conn:
-        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.CALENDAR_SCHEMA,))
-        migrations.run_baseline(conn, SPOT_SCHEMA)
 
 
 def spot_sold_permit_types(conn: Conn) -> set[int]:

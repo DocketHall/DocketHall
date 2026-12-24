@@ -18,7 +18,6 @@
 
 import pytest
 
-from app.migrations import BASELINE_VERSION
 from tests.support.complaints import attach, file_complaint
 from tests.support.payments import ok, sql
 
@@ -47,14 +46,3 @@ def test_a_complaint_stops_taking_files_from_outside(anon_client, change):
 
 def test_someone_with_an_account_gets_no_token(applicant_client):
     assert "upload_token" not in file_complaint(applicant_client)
-
-
-def test_an_older_database_gains_the_token_column_at_startup(anon_client):
-    from app.complaints.schema import bootstrap
-
-    sql("ALTER TABLE complaints DROP COLUMN upload_token_hash")
-    sql("DELETE FROM schema_migrations WHERE version = %s", BASELINE_VERSION)
-    bootstrap()
-    sql("ALTER TABLE complaints DROP COLUMN citation_amount")  # a later migration removed what this SQL adds again
-    complaint = file_complaint(anon_client)
-    ok(attach(anon_client, complaint, upload_token=complaint["upload_token"]))

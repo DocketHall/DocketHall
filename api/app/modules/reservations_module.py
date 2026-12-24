@@ -72,7 +72,6 @@ MODULE = CivicModule(
     name="Reservations & Rentals",
     description="Residents reserve what the city rents: halls, pavilions and recreation programs.",
     routers=[rental_routes.router],
-    bootstrap=rental_schema.bootstrap,
     tables=rental_schema.TABLES,
     permissions=[],
     features=[

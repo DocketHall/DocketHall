@@ -50,7 +50,6 @@ MODULE = CivicModule(
     name="Photo Gallery",
     description="Organize municipal photos into albums with alt text, captions, display schedules, likes, and slideshow viewing, and insert photos into blog posts and pages.",
     routers=[routes.router],
-    bootstrap=routes.bootstrap,
     tables=schema.TABLES,
     permissions=[
         {"key": "gallery.manage", "label": "Manage Photo Albums & Gallery Pictures"},

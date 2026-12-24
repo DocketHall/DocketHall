@@ -17,107 +17,7 @@
 from datetime import date
 import re
 
-from ..db import pool
-from ..locks import AdvisoryLock
-from .. import migrations
-
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS municipal_bills (
-    id               BIGSERIAL PRIMARY KEY,
-    reference_number TEXT NOT NULL UNIQUE,
-    bill_type        TEXT NOT NULL DEFAULT 'utility',
-    account_number   TEXT NOT NULL DEFAULT '',
-    payer_name       TEXT NOT NULL DEFAULT '',
-    payer_email      TEXT NOT NULL DEFAULT '',
-    service_address  TEXT NOT NULL DEFAULT '',
-    description      TEXT NOT NULL DEFAULT '',
-    amount_due       TEXT NOT NULL DEFAULT '',
-    due_date         TEXT NOT NULL DEFAULT '',
-    payment_status   TEXT NOT NULL DEFAULT 'unpaid',
-    paid_at          TIMESTAMPTZ,
-    payment_method   TEXT NOT NULL DEFAULT '',
-    payment_ref      TEXT NOT NULL DEFAULT '',
-    notes            TEXT NOT NULL DEFAULT '',
-    created_by       TEXT NOT NULL DEFAULT '',
-    created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
-    line_items       JSONB NOT NULL DEFAULT '[]'::jsonb,
-    amount_paid      TEXT NOT NULL DEFAULT '',
-    late_fee_applied BOOLEAN NOT NULL DEFAULT FALSE,
-    dispute_status   TEXT NOT NULL DEFAULT '',
-    dispute_notes    TEXT NOT NULL DEFAULT '',
-    gl_account_code  TEXT NOT NULL DEFAULT '',
-    statement_meta   JSONB NOT NULL DEFAULT '{}'::jsonb,
-    mail_provider    TEXT NOT NULL DEFAULT '',
-    mail_job_id      TEXT NOT NULL DEFAULT '',
-    mail_status      TEXT NOT NULL DEFAULT '',
-    mailed_at        TIMESTAMPTZ
-);
-ALTER TABLE municipal_bills ADD COLUMN IF NOT EXISTS line_items JSONB NOT NULL DEFAULT '[]'::jsonb;
-ALTER TABLE municipal_bills ADD COLUMN IF NOT EXISTS amount_paid TEXT NOT NULL DEFAULT '';
-ALTER TABLE municipal_bills ADD COLUMN IF NOT EXISTS late_fee_applied BOOLEAN NOT NULL DEFAULT FALSE;
-ALTER TABLE municipal_bills ADD COLUMN IF NOT EXISTS dispute_status TEXT NOT NULL DEFAULT '';
-ALTER TABLE municipal_bills ADD COLUMN IF NOT EXISTS dispute_notes TEXT NOT NULL DEFAULT '';
-ALTER TABLE municipal_bills ADD COLUMN IF NOT EXISTS gl_account_code TEXT NOT NULL DEFAULT '';
-ALTER TABLE municipal_bills ADD COLUMN IF NOT EXISTS statement_meta JSONB NOT NULL DEFAULT '{}'::jsonb;
-ALTER TABLE municipal_bills ADD COLUMN IF NOT EXISTS mail_provider TEXT NOT NULL DEFAULT '';
-ALTER TABLE municipal_bills ADD COLUMN IF NOT EXISTS mail_job_id TEXT NOT NULL DEFAULT '';
-ALTER TABLE municipal_bills ADD COLUMN IF NOT EXISTS mail_status TEXT NOT NULL DEFAULT '';
-ALTER TABLE municipal_bills ADD COLUMN IF NOT EXISTS mailed_at TIMESTAMPTZ;
-CREATE INDEX IF NOT EXISTS municipal_bills_ref_idx ON municipal_bills(reference_number);
-CREATE INDEX IF NOT EXISTS municipal_bills_acct_idx ON municipal_bills(account_number);
-CREATE INDEX IF NOT EXISTS municipal_bills_email_idx ON municipal_bills(LOWER(payer_email));
-
-CREATE TABLE IF NOT EXISTS bill_transactions (
-    id              BIGSERIAL PRIMARY KEY,
-    bill_id         BIGINT NOT NULL REFERENCES municipal_bills(id) ON DELETE CASCADE,
-    kind            TEXT NOT NULL DEFAULT 'payment',
-    amount_cents    INTEGER NOT NULL DEFAULT 0,
-    payment_method  TEXT NOT NULL DEFAULT '',
-    payment_ref     TEXT NOT NULL DEFAULT '',
-    reason          TEXT NOT NULL DEFAULT '',
-    recorded_by     TEXT NOT NULL DEFAULT '',
-    created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS bill_transactions_bill_idx ON bill_transactions(bill_id, id);
-
-CREATE TABLE IF NOT EXISTS billing_automation_settings (
-    id                      INTEGER PRIMARY KEY DEFAULT 1,
-    auto_late_fees_enabled  BOOLEAN NOT NULL DEFAULT FALSE,
-    grace_days              INTEGER NOT NULL DEFAULT 5,
-    flat_fee                TEXT NOT NULL DEFAULT '$15.00',
-    percent_fee             DOUBLE PRECISION NOT NULL DEFAULT 0.0,
-    delinquency_notice_days INTEGER NOT NULL DEFAULT 15,
-    send_emails             BOOLEAN NOT NULL DEFAULT TRUE,
-    updated_at              TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-INSERT INTO billing_automation_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
-
-CREATE TABLE IF NOT EXISTS stripe_processed_sessions (
-    session_id   TEXT PRIMARY KEY,
-    item_type    TEXT NOT NULL DEFAULT '',
-    item_id      BIGINT NOT NULL DEFAULT 0,
-    processed_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-CREATE TABLE IF NOT EXISTS unapplied_payments (
-    id               BIGSERIAL PRIMARY KEY,
-    session_id       TEXT NOT NULL UNIQUE,
-    item_type        TEXT NOT NULL DEFAULT '',
-    item_id          BIGINT NOT NULL DEFAULT 0,
-    bill_type        TEXT NOT NULL DEFAULT '',
-    reference_number TEXT NOT NULL DEFAULT '',
-    amount_cents     INTEGER NOT NULL DEFAULT 0,
-    currency         TEXT NOT NULL DEFAULT '',
-    reason           TEXT NOT NULL DEFAULT '',
-    status           TEXT NOT NULL DEFAULT 'open',
-    resolution       TEXT NOT NULL DEFAULT '',
-    resolution_note  TEXT NOT NULL DEFAULT '',
-    resolved_by      TEXT NOT NULL DEFAULT '',
-    resolved_at      TIMESTAMPTZ,
-    created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-"""
+from ..rows import Conn
 
 TABLES = """
 CREATE TABLE municipal_bills (
@@ -223,6 +123,11 @@ CREATE TABLE unapplied_payments (
 );
 """
 
+
+def add_defaults(conn: Conn) -> None:
+    conn.execute("INSERT INTO billing_automation_settings (id) VALUES (1)")
+
+
 _US_DATE_RE = re.compile(r"^(\d{1,2})[/-](\d{1,2})[/-](\d{4}|\d{2})$")
 
 
@@ -242,9 +147,3 @@ def normalize_date(raw: str | None) -> str:
     if parsed.year < 1900:
         raise ValueError("year is out of range")
     return parsed.isoformat()
-
-
-def bootstrap() -> None:
-    with pool.connection() as conn:
-        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.PAYMENTS_SCHEMA,))
-        migrations.run_baseline(conn, SCHEMA)

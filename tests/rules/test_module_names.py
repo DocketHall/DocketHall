@@ -30,11 +30,9 @@ WEB = REPO / "web" / "src"
 # Finding the modules is this package's job, and features are what the modules are made of.
 NOT_SHARED = {"modules", *LAYERS["features"].split()} - {"sla"}
 
-# The same word with another meaning: tables whose allowed values migrations set, tables named in the audit log,
+# The same word with another meaning: tables named in the audit log,
 # the default storage bucket, and a job title.
 NOT_THE_MODULE = {
-    ("constraints.py", "agendas"), ("constraints.py", "complaints"), ("constraints.py", "permits"),
-    ("migrations.py", "complaints"),
     ("ai_assistant/executor.py", "agendas"), ("ai_assistant/executor.py", "complaints"),
     ("ai_assistant/executor.py", "permits"), ("ai_assistant/executor.py", "records"),
     ("storage.py", "records"), ("positions.py", "communications"),

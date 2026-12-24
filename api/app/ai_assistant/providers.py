@@ -33,7 +33,6 @@ from ..crypto import decrypt_secret
 from ..env import read_env_or_file, settings as env_settings
 from .. import http_client, tenancy
 from ..integration_queries import saved_providers
-from ..rows import Conn
 
 logger = logging.getLogger(__name__)
 
@@ -155,21 +154,6 @@ def load_external_search_urls() -> list[str]:
 def estimate_call_cost_usd(model: str, prompt_tokens: int, output_tokens: int) -> float:
     in_rate, out_rate = _MODEL_RATES_PER_M.get(model, (0.30, 2.50))
     return (max(0, prompt_tokens) * in_rate + max(0, output_tokens) * out_rate) / 1_000_000.0
-
-
-def ensure_ai_daily_usage_table(conn: Conn) -> None:
-    conn.execute(
-        """
-        CREATE TABLE IF NOT EXISTS ai_daily_usage (
-            usage_date DATE PRIMARY KEY,
-            prompt_tokens BIGINT NOT NULL DEFAULT 0,
-            output_tokens BIGINT NOT NULL DEFAULT 0,
-            request_count INTEGER NOT NULL DEFAULT 0,
-            estimated_cost_usd DOUBLE PRECISION NOT NULL DEFAULT 0,
-            updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-        );
-        """
-    )
 
 
 def get_today_usage() -> tuple[float, int]:
@@ -659,7 +643,6 @@ __all__ = [
     "_stream_meta",
     "default_daily_limit_usd",
     "enforce_daily_budget",
-    "ensure_ai_daily_usage_table",
     "estimate_call_cost_usd",
     "gemini_payload_to_openai",
     "get_today_usage",

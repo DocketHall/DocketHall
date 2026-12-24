@@ -24,27 +24,7 @@ from ..integration_queries import delete_provider, forget_provider_key, lock_pro
 from ..locks import AdvisoryLock
 from ..rows import Conn
 from ..writes import NOW
-from .providers import DEFAULT_MUSE_MODEL, ensure_ai_daily_usage_table
-
-
-def _ensure_ai_consumed_tokens_table(conn: Conn) -> None:
-    conn.execute(
-        """
-        CREATE TABLE IF NOT EXISTS ai_consumed_confirm_tokens (
-            jti TEXT PRIMARY KEY,
-            expires_at TIMESTAMPTZ NOT NULL
-        );
-        CREATE INDEX IF NOT EXISTS ai_consumed_confirm_tokens_exp_idx
-            ON ai_consumed_confirm_tokens (expires_at);
-        """
-    )
-
-
-def ensure_ai_assistant_schema() -> None:
-    """Ensure AI assistant database tables exist."""
-    with pool.connection() as conn:
-        ensure_ai_daily_usage_table(conn)
-        _ensure_ai_consumed_tokens_table(conn)
+from .providers import DEFAULT_MUSE_MODEL
 
 
 def use_confirmations(confirmed: list[tuple[int, str]]) -> None:

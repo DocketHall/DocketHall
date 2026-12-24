@@ -52,9 +52,7 @@ def format_dollars(value: float | Decimal) -> str:
     return f"${Decimal(value).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP):,.2f}"
 
 
-_STORED = r"\$?\s*((?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]{1,2}0*)?|\.[0-9]{1,2}0*)"
-_STORED_RE = re.compile(_STORED)
-_STORED_SUM_RE = re.compile(rf"{_STORED}(?:\s*deposit)?", re.IGNORECASE)
+_STORED_RE = re.compile(r"\$?\s*((?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]{1,2}0*)?|\.[0-9]{1,2}0*)")
 _MAX_STORED_CENTS = 10**15
 
 
@@ -71,19 +69,6 @@ def read_cents(text: str | None) -> int | None:
     if cents >= _MAX_STORED_CENTS:
         raise ValueError(f"not an exact amount: {clean!r}")
     return cents
-
-
-def read_summed_cents(text: str) -> int:
-    """The exact cents of amounts added together, such as "$50.00 + $100.00 deposit"."""
-    total = 0
-    for part in text.split("+"):
-        match = _STORED_SUM_RE.fullmatch(part.strip())
-        if not match:
-            raise ValueError(f"not an exact amount: {text!r}")
-        total += _cents(match.group(1).replace(",", ""))
-    if total >= _MAX_STORED_CENTS:
-        raise ValueError(f"not an exact amount: {text!r}")
-    return total
 
 
 def format_cents(cents: int | None) -> str:

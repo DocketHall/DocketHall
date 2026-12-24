@@ -14,14 +14,11 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Municipal Codification module: recursive City Code tree, revisions, OCR/PDF/URL/ZIP bulk import, & reader."""
-"""Codification database schema, constants, and seed bootstrap."""
+"""The tables, constants and sample of the city code."""
 import re
 
 from ..env import settings as env_settings
-from ..db import pool
-from ..locks import AdvisoryLock
-from .. import migrations
-from ..rows import returned_row
+from ..rows import Conn, returned_row
 
 MAX_CODE_PDF_BYTES = env_settings.max_code_pdf_bytes
 MAX_ZIP_FILES = env_settings.max_codification_zip_files
@@ -29,53 +26,6 @@ MAX_ZIP_UNCOMPRESSED_BYTES = env_settings.max_codification_zip_bytes
 MAX_HTML_BYTES = 5 * 1024 * 1024
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 _ALLOWED_NODE_TYPES = {"article", "division", "series", "section"}
-
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS code_chapters (
-    id           BIGSERIAL PRIMARY KEY,
-    code_prefix  TEXT NOT NULL UNIQUE,
-    title        TEXT NOT NULL,
-    description  TEXT NOT NULL DEFAULT '',
-    sort_order   INTEGER NOT NULL DEFAULT 0,
-    is_published BOOLEAN NOT NULL DEFAULT TRUE
-);
-CREATE TABLE IF NOT EXISTS code_sections (
-    id              BIGSERIAL PRIMARY KEY,
-    chapter_id      BIGINT NOT NULL REFERENCES code_chapters(id) ON DELETE CASCADE,
-    parent_id       BIGINT REFERENCES code_sections(id) ON DELETE CASCADE,
-    node_type       TEXT NOT NULL DEFAULT 'section',
-    section_number  TEXT NOT NULL,
-    article         TEXT NOT NULL DEFAULT '',
-    title           TEXT NOT NULL,
-    summary         TEXT NOT NULL DEFAULT '',
-    body            TEXT NOT NULL DEFAULT '',
-    ordinance_ref   TEXT NOT NULL DEFAULT '',
-    effective_date  TEXT NOT NULL DEFAULT '',
-    source_pdf_url  TEXT NOT NULL DEFAULT '',
-    object_key      TEXT NOT NULL DEFAULT '',
-    sort_order      INTEGER NOT NULL DEFAULT 0,
-    is_published    BOOLEAN NOT NULL DEFAULT TRUE,
-    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-    UNIQUE (chapter_id, section_number)
-);
-ALTER TABLE code_sections ADD COLUMN IF NOT EXISTS article TEXT NOT NULL DEFAULT '';
-ALTER TABLE code_sections ADD COLUMN IF NOT EXISTS parent_id BIGINT REFERENCES code_sections(id) ON DELETE CASCADE;
-ALTER TABLE code_sections ADD COLUMN IF NOT EXISTS node_type TEXT NOT NULL DEFAULT 'section';
-CREATE INDEX IF NOT EXISTS code_sections_chap_idx ON code_sections(chapter_id, sort_order, id);
-CREATE INDEX IF NOT EXISTS code_sections_parent_idx ON code_sections(parent_id, sort_order, id);
-CREATE TABLE IF NOT EXISTS code_revisions (
-    id               BIGSERIAL PRIMARY KEY,
-    section_id       BIGINT NOT NULL REFERENCES code_sections(id) ON DELETE CASCADE,
-    ordinance_number TEXT NOT NULL DEFAULT '',
-    effective_date   TEXT NOT NULL DEFAULT '',
-    change_summary   TEXT NOT NULL DEFAULT '',
-    previous_body    TEXT NOT NULL DEFAULT '',
-    new_body         TEXT NOT NULL DEFAULT '',
-    edited_by        TEXT NOT NULL DEFAULT '',
-    created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS code_revisions_sec_idx ON code_revisions(section_id, id DESC);
-"""
 
 TABLES = """
 CREATE TABLE code_chapters (
@@ -223,28 +173,24 @@ _SEED_CODE: list[tuple[str, str, list[tuple[str, str, str]]]] = [
 ]
 
 
-def bootstrap() -> None:
-    with pool.connection() as conn:
-        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.CODIFICATION_SCHEMA,))
-        migrations.run_baseline(conn, SCHEMA)
-        if not env_settings.seed_sample_code:
-            return
-        if returned_row(conn.execute("SELECT COUNT(*) FROM code_chapters"))[0] > 0:
-            return
-        for c_idx, (prefix, c_title, sections) in enumerate(_SEED_CODE):
+def add_defaults(conn: Conn) -> None:
+    """The sample code, on a server that asks for it."""
+    if not env_settings.seed_sample_code:
+        return
+    for c_idx, (prefix, c_title, sections) in enumerate(_SEED_CODE):
+        conn.execute(
+            "INSERT INTO code_chapters (code_prefix, title, sort_order) "
+            "VALUES (%s, %s, %s) ON CONFLICT (code_prefix) DO NOTHING",
+            (prefix, c_title, c_idx + 1),
+        )
+        chap_id = returned_row(conn.execute(
+            "SELECT id FROM code_chapters WHERE code_prefix = %s", (prefix,)
+        ))[0]
+        for s_idx, (sec_num, s_title, pdf_url) in enumerate(sections):
             conn.execute(
-                "INSERT INTO code_chapters (code_prefix, title, sort_order) "
-                "VALUES (%s, %s, %s) ON CONFLICT (code_prefix) DO NOTHING",
-                (prefix, c_title, c_idx + 1),
+                "INSERT INTO code_sections "
+                "(chapter_id, section_number, title, source_pdf_url, sort_order) "
+                "VALUES (%s, %s, %s, %s, %s) "
+                "ON CONFLICT (chapter_id, section_number) DO NOTHING",
+                (chap_id, sec_num, s_title, pdf_url, s_idx + 1),
             )
-            chap_id = returned_row(conn.execute(
-                "SELECT id FROM code_chapters WHERE code_prefix = %s", (prefix,)
-            ))[0]
-            for s_idx, (sec_num, s_title, pdf_url) in enumerate(sections):
-                conn.execute(
-                    "INSERT INTO code_sections "
-                    "(chapter_id, section_number, title, source_pdf_url, sort_order) "
-                    "VALUES (%s, %s, %s, %s, %s) "
-                    "ON CONFLICT (chapter_id, section_number) DO NOTHING",
-                    (chap_id, sec_num, s_title, pdf_url, s_idx + 1),
-                )

@@ -108,9 +108,9 @@ MODULE = CivicModule(
     name="311 & Code Enforcement",
     description="Zero-fee complaint intake, 311 work orders, municipal asset inventory & PM, investigations, and Notices of Violation.",
     routers=[complaints.router],
-    bootstrap=complaints.bootstrap,
     tables=schema.TABLES,
     table_links=(TableLink("complaints", "code_section_id", "code_sections"),),
+    add_demo_data=schema.add_demo_data,
     permissions=[
         {"key": "complaints.manage", "label": "Investigate Complaints, Work Orders, Assets & Issue Notices"},
         {"key": "complaints.view_private", "label": "View Confidential Complainant Identity & Private Data"},

@@ -18,21 +18,11 @@
 import logging
 
 from .db import pool, raw_connection
-from .locks import AdvisoryLock
-from . import migrations
 
 logger = logging.getLogger(__name__)
 
 # Slightly under a day, so a job checked every few minutes does not drift later each day.
 DAILY_INTERVAL_MINUTES = 23 * 60 + 45
-
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS core_job_runs (
-    job_key      TEXT PRIMARY KEY,
-    last_run_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
-    last_error   TEXT NOT NULL DEFAULT ''
-);
-"""
 
 TABLES = """
 CREATE TABLE core_job_runs (
@@ -41,12 +31,6 @@ CREATE TABLE core_job_runs (
     last_error  TEXT NOT NULL DEFAULT ''
 );
 """
-
-
-def bootstrap() -> None:
-    with pool.connection() as conn, conn.transaction():
-        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.AUDIT_SCHEMA,))
-        migrations.run_baseline(conn, SCHEMA)
 
 
 def claim_daily_run(job_key: str) -> bool:

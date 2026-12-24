@@ -63,7 +63,6 @@ MODULE = CivicModule(
     name="Licensing & Compliance",
     description="Contractor licenses, COI/bond tracking, rental & fire compliance inspections, and automated recurring renewals.",
     routers=[],
-    bootstrap=lambda: None,
     permissions=[
         {"key": "licensing.manage", "label": "Manage Contractors, Compliance Programs & Renewals"},
     ],

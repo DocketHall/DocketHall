@@ -31,10 +31,8 @@ PART_OF = {
     "records": "modules/records",
     "webhook_delivery": "webhooks",
 }
-# Made by a migration, because the assistant had it first.
-OWNED_ELSEWHERE = {"permit_ai_reviews": "permits"}
-# These change every feature's tables, because that is their job.
-EXEMPT = {"migrations", "constraints"}
+# This changes every feature's tables, because that is its job.
+EXEMPT = {"migrations"}
 
 # Core code cannot import the site settings. Backups look for stored files in every table.
 READS_SITE_SETTINGS = {"site_settings", "civic_time", "backup"}
@@ -74,7 +72,7 @@ def _owners():
         for table in CREATE.findall(text):
             if _feature(path) not in EXEMPT:
                 owners.setdefault(table, set()).add(_feature(path))
-    return {**owners, **{table: {owner} for table, owner in OWNED_ELSEWHERE.items()}}
+    return owners
 
 
 def _writes_to_others():

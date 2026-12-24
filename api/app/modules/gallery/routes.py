@@ -45,7 +45,6 @@ from ...slugs import slugify
 from ...storage import document_bucket, document_storage, get_object_or_404, read_object_limited, staged_object
 from ...tenancy import tenant_object_key
 from ...paging import cut_page
-from ... import migrations
 from ...rows import Conn, returned_row
 from .answers import PhotoLikesOut, PublicAlbumOut, PublicAlbumPageOut
 
@@ -55,50 +54,6 @@ router = APIRouter(prefix="/api/gallery", tags=["gallery"])
 
 _MAX_IMAGE_BYTES = 10 * 1024 * 1024
 _SAFE_FILE_RE = re.compile(r"[^A-Za-z0-9._-]+")
-
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS photo_albums (
-    id              BIGSERIAL PRIMARY KEY,
-    slug            TEXT NOT NULL UNIQUE,
-    title           TEXT NOT NULL,
-    description     TEXT NOT NULL DEFAULT '',
-    cover_photo_id  BIGINT,
-    sort_order      INTEGER NOT NULL DEFAULT 0,
-    is_public       BOOLEAN NOT NULL DEFAULT TRUE,
-    allow_likes     BOOLEAN NOT NULL DEFAULT TRUE,
-    created_by      TEXT NOT NULL DEFAULT '',
-    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS photo_albums_public_idx ON photo_albums(is_public, sort_order, id);
-
-CREATE TABLE IF NOT EXISTS photo_items (
-    id              BIGSERIAL PRIMARY KEY,
-    album_id        BIGINT NOT NULL REFERENCES photo_albums(id) ON DELETE CASCADE,
-    title           TEXT NOT NULL,
-    alt_text        TEXT NOT NULL,
-    caption         TEXT NOT NULL DEFAULT '',
-    credit          TEXT NOT NULL DEFAULT '',
-    object_key      TEXT NOT NULL,
-    filename        TEXT NOT NULL DEFAULT '',
-    content_type    TEXT NOT NULL DEFAULT 'image/jpeg',
-    size_bytes      INTEGER NOT NULL DEFAULT 0,
-    is_published    BOOLEAN NOT NULL DEFAULT TRUE,
-    publish_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-    expires_at      DATE,
-    sort_order      INTEGER NOT NULL DEFAULT 0,
-    likes_count     INTEGER NOT NULL DEFAULT 0,
-    uploaded_by     TEXT NOT NULL DEFAULT '',
-    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS photo_items_album_idx ON photo_items(album_id, sort_order, id);
-"""
-
-
-def bootstrap() -> None:
-    with pool.connection() as conn:
-        migrations.run_baseline(conn, SCHEMA)
 
 
 def _slugify(text: str) -> str:

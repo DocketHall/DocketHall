@@ -273,8 +273,31 @@ class _TenantAwarePool:
 pool = _TenantAwarePool()
 
 
+def wait_for_database(timeout_s: int = 60) -> None:
+    """Wait for Postgres to come up (Swarm has no depends_on)."""
+    deadline = time.monotonic() + timeout_s
+    while True:
+        try:
+            psycopg.connect(conninfo()).close()
+            return
+        except psycopg.OperationalError:
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(2)
+
+
+@contextmanager
+def read_only_connection() -> Iterator[Conn]:
+    """A connection that refuses writes. It is not from the pool, which prepares the database login as it opens."""
+    connection: Conn = Conn.connect(conninfo(), row_factory=named_rows)
+    with connection as conn:
+        conn.read_only = True
+        conn.execute("SET LOCAL statement_timeout = 0")  # a large city's tables may take a while to read
+        yield conn
+
+
 def open_pool(timeout_s: int = 60) -> None:
-    """Open the pool, waiting for Postgres to come up (Swarm has no depends_on)."""
+    """Open the pool, waiting for Postgres to come up."""
     deadline = time.monotonic() + timeout_s
     while True:
         try:

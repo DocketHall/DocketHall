@@ -36,60 +36,6 @@ from .program_models import ProgramIn, ProgramPatch, PublicProgramRegisterIn, Re
 
 router = APIRouter()
 
-PROGRAM_SCHEMA = """
-CREATE TABLE IF NOT EXISTS recreation_programs (
-    id                      SERIAL PRIMARY KEY,
-    title                   TEXT NOT NULL,
-    category                TEXT NOT NULL DEFAULT 'Recreation',
-    description             TEXT NOT NULL DEFAULT '',
-    instructor              TEXT NOT NULL DEFAULT '',
-    location                TEXT NOT NULL DEFAULT '',
-    age_group               TEXT NOT NULL DEFAULT '',
-    schedule_summary        TEXT NOT NULL DEFAULT '',
-    start_date              DATE NOT NULL,
-    end_date                DATE,
-    registration_deadline   DATE,
-    capacity                INTEGER NOT NULL DEFAULT 20,
-    fee_amount              TEXT NOT NULL DEFAULT '$0.00',
-    is_public               BOOLEAN NOT NULL DEFAULT TRUE,
-    status                  TEXT NOT NULL DEFAULT 'open',
-    created_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at              TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-CREATE TABLE IF NOT EXISTS program_registrations (
-    id                      SERIAL PRIMARY KEY,
-    registration_number     TEXT UNIQUE NOT NULL DEFAULT '',
-    program_id              INTEGER NOT NULL REFERENCES recreation_programs(id) ON DELETE CASCADE,
-    participant_name        TEXT NOT NULL,
-    participant_age         TEXT NOT NULL DEFAULT '',
-    guardian_name           TEXT NOT NULL DEFAULT '',
-    contact_email           TEXT NOT NULL DEFAULT '',
-    contact_phone           TEXT NOT NULL DEFAULT '',
-    emergency_contact       TEXT NOT NULL DEFAULT '',
-    notes                   TEXT NOT NULL DEFAULT '',
-    status                  TEXT NOT NULL DEFAULT 'confirmed',
-    fee_amount              TEXT NOT NULL DEFAULT '$0.00',
-    payment_status          TEXT NOT NULL DEFAULT 'unpaid',
-    staff_notes             TEXT NOT NULL DEFAULT '',
-    created_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
-    hold_expires_at         TIMESTAMPTZ,
-    confirmed_at            TIMESTAMPTZ,
-    confirm_token_hash      TEXT NOT NULL DEFAULT ''
-);
--- A spot is held until hold_expires_at unless it is paid or confirmed. NULL never expires.
-ALTER TABLE program_registrations ADD COLUMN IF NOT EXISTS hold_expires_at TIMESTAMPTZ;
-ALTER TABLE program_registrations ADD COLUMN IF NOT EXISTS confirmed_at TIMESTAMPTZ;
-ALTER TABLE program_registrations ADD COLUMN IF NOT EXISTS confirm_token_hash TEXT NOT NULL DEFAULT '';
-
-CREATE INDEX IF NOT EXISTS idx_program_registrations_program
-    ON program_registrations(program_id, status, created_at);
-CREATE INDEX IF NOT EXISTS idx_program_registrations_hold
-    ON program_registrations(hold_expires_at) WHERE hold_expires_at IS NOT NULL;
-"""
-
-
 # ------------------------------------------------------------------ public
 
 

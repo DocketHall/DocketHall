@@ -49,8 +49,7 @@ from ..tenancy import get_current_tenant_slug, strip_tenant_prefix, tenant_objec
 from .. import external_search, storage
 from ..webhooks import validate_target_url
 from .s3_endpoint import resolve_s3_endpoint_target
-from ..migrations import TEXT_MONEY_COLUMNS, stored_cents
-from ..constraints import clear_missing_references
+from ..migrations import MIGRATIONS, TABLES_VERSION, version_of
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -95,8 +94,8 @@ def _remove_stale_spool_files(path: str) -> None:
         except OSError:
             continue
 
-BACKUP_FORMAT = "dockethall-backup-v1"
-_ACCEPTED_BACKUP_FORMATS = {BACKUP_FORMAT, "civicdesk-backup-v1"}
+BACKUP_FORMAT = "dockethall-backup-v2"
+_EARLIER_BACKUP_FORMATS = {"dockethall-backup-v1", "civicdesk-backup-v1"}
 _SECRET_CONFIG_KEY_RE = re.compile(r"(secret|password|passwd|token|api_key|apikey|private_key|access_key)", re.IGNORECASE)
 
 
@@ -116,8 +115,8 @@ def _strip_secret_config_keys(obj):
 
 # Core table definitions in foreign-key dependency order.
 # (table_name, columns, jsonb_columns, has_serial_id)
-# Added after archives already existed, so a restore accepts an archive without them.
-_OPTIONAL_CORE_TABLES = {"core_job_runs", "core_help_guides", "site_settings"}
+# Tables added by a migration, so a restore accepts an archive without them.
+_OPTIONAL_CORE_TABLES: set[str] = set()
 
 # agenda_packet_queue is left out: a packet that is missing is made when somebody opens it.
 # core_outbox is deliberately left out: its rows are waiting messages (bodies may hold one-time links)
@@ -796,26 +795,18 @@ _USER_ID_COLUMNS = frozenset({"created_by", "uploaded_by", "submitted_by", "revi
 def _map_archived_user_ids(manifest: dict, current_users: list[Row]) -> dict[int, int]:
     """Map user ids in an archive without users to the same people's ids on this site.
 
-    Ids are reassigned when a site is rebuilt, so accounts are matched by username. Older
-    archives carry no usernames; an id from one is trusted only if the account that has it
-    now already existed when the archive was made.
+    Ids are reassigned when a site is rebuilt, so accounts are matched by username.
     """
     names = manifest.get("user_names")
-    if isinstance(names, dict):
-        by_name = {str(u["username"]).strip().lower(): u["id"] for u in current_users}
-        mapped: dict[int, int] = {}
-        for old_id, name in names.items():
-            new_id = by_name.get(str(name).strip().lower())
-            if new_id is not None and str(old_id).isdigit():
-                mapped[int(old_id)] = new_id
-        return mapped
-    try:
-        exported_at = datetime.fromisoformat(str(manifest.get("exported_at") or ""))
-    except ValueError:
-        return {}
-    if exported_at.tzinfo is None:
-        exported_at = exported_at.replace(tzinfo=UTC)
-    return {u["id"]: u["id"] for u in current_users if u["created_at"] and u["created_at"] <= exported_at}
+    if not isinstance(names, dict):
+        raise HTTPException(status_code=400, detail="Archive manifest is missing user_names")
+    by_name = {str(u["username"]).strip().lower(): u["id"] for u in current_users}
+    mapped: dict[int, int] = {}
+    for old_id, name in names.items():
+        new_id = by_name.get(str(name).strip().lower())
+        if new_id is not None and str(old_id).isdigit():
+            mapped[int(old_id)] = new_id
+    return mapped
 
 
 def _read_manifest(zf: zipfile.ZipFile) -> tuple[dict, set[str], int]:
@@ -829,7 +820,12 @@ def _read_manifest(zf: zipfile.ZipFile) -> tuple[dict, set[str], int]:
     manifest_bytes = _read_zip_member_bounded(zf, "manifest.json", MAX_IMPORT_MANIFEST_BYTES)
     actual_decompressed = len(manifest_bytes)
     manifest = json.loads(manifest_bytes.decode("utf-8"))
-    if not isinstance(manifest, dict) or manifest.get("format") not in _ACCEPTED_BACKUP_FORMATS:
+    if isinstance(manifest, dict) and manifest.get("format") in _EARLIER_BACKUP_FORMATS:
+        raise HTTPException(
+            status_code=400,
+            detail="This archive was made by an earlier version of DocketHall that this version cannot restore. Nothing was changed.",
+        )
+    if not isinstance(manifest, dict) or manifest.get("format") != BACKUP_FORMAT:
         raise HTTPException(status_code=400, detail="Unsupported backup archive format")
     return manifest, names, actual_decompressed
 
@@ -868,33 +864,6 @@ def _verify_stored_files(
     return file_keys_to_restore, actual_decompressed
 
 
-def _convert_text_money(tname: str, rows: list[dict]) -> None:
-    """Archives made before amounts were stored as cents hold them as text."""
-    for table, old, new in TEXT_MONEY_COLUMNS:
-        if table != tname:
-            continue
-        for row in rows:
-            if old not in row or new in row:
-                continue
-            where = f"{table}.{old} of row {row.get('id')} in the archive"
-            try:
-                row[new] = stored_cents(row[old], where)
-            except ValueError:
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Nothing was restored: {where} is {str(row[old])[:80]!r}, which cannot be read as an exact amount",
-                ) from None
-
-
-def _separate_site_settings(table_rows: dict[str, list[dict]]) -> None:
-    """Archives made before the site settings had their own table hold them with the agenda settings."""
-    if "site_settings" not in table_rows:
-        columns = next(cols for table, cols, _, _ in _CORE_TABLES if table == "site_settings")
-        table_rows["site_settings"] = [
-            {c: row[c] for c in columns if c in row} for row in table_rows.get("agenda_preferences", [])
-        ]
-
-
 def _read_archived_tables(
     zf: zipfile.ZipFile, manifest: dict, names: set[str], export_tables: list, has_users: bool, actual_decompressed: int
 ) -> dict[str, list[dict]]:
@@ -923,10 +892,19 @@ def _read_archived_tables(
         parsed_rows = json.loads(tbl_bytes.decode("utf-8"))
         if not isinstance(parsed_rows, list) or any(not isinstance(r, dict) for r in parsed_rows):
             raise HTTPException(status_code=400, detail=f"Invalid table payload structure in {path}")
-        _convert_text_money(tname, parsed_rows)
         table_rows[tname] = parsed_rows
-    _separate_site_settings(table_rows)
     return table_rows
+
+
+def _clear_broken_links(table_rows: dict[str, list[dict]]) -> None:
+    """Empty references to rows of a module that was not in the app when the archive was made, but is now."""
+    modules = get_all_registered_modules()
+    tables = {table for module in modules for table, _, _, _ in module.backup_tables}
+    for link in (link for module in modules for link in module.table_links if link.parent in tables):
+        present = {row.get("id") for row in table_rows.get(link.parent, [])}
+        for row in table_rows.get(link.table, []):
+            if row.get(link.column) not in present:
+                row[link.column] = None
 
 
 def _require_active_admin(users: list[dict]) -> None:
@@ -975,18 +953,11 @@ def _must_stay_off(tname: str, row: dict) -> bool:
 
 
 def _restored_value(tname: str, c: str, v, jsonb_cols):
-    """Fill what older archives leave empty, and wrap JSON columns."""
-    if c == "email" and v is None:
-        v = ""
+    """Make a new token for a subscriber, as archives leave it out, and wrap JSON columns."""
     if tname == "public_subscriptions" and c == "token" and not v:
         v = secrets.token_urlsafe(24)
-    if c == "node_type" and not v:
-        v = "section"
-    if c in jsonb_cols:
-        if v is None and c == "permissions":
-            v = []
-        if v is not None:
-            v = Jsonb(v)
+    if c in jsonb_cols and v is not None:
+        v = Jsonb(v)
     return v
 
 
@@ -1067,10 +1038,14 @@ def _restore_database(
             if not rows:
                 continue
             _restore_table(conn, tname, cols, jsonb_cols, has_serial, rows, has_users, user_id_map)
-        made_with = {row.get("version") for row in table_rows.get("schema_migrations", [])}
-        for migration in module_migrations():
+        made_with = {row.get("version") for row in table_rows["schema_migrations"]}
+        for migration in (*MIGRATIONS, *module_migrations()):
             if migration.repeat_on_restore and migration.version not in made_with:
                 migration.apply(conn)
+        for module in get_all_registered_modules():
+            # Its tables are empty now, as in a new city.
+            if module.add_defaults and version_of(module.id, TABLES_VERSION) not in made_with:
+                module.add_defaults(conn)
 
 
 def _restore_stored_files(zf: zipfile.ZipFile, file_keys_to_restore: list[tuple[str, str, int]]) -> int:
@@ -1102,7 +1077,7 @@ def _restore_archive_sync(tmp_path: str, user: dict) -> dict:
             _require_active_admin(table_rows.get("users", []))
         # Commit Postgres restore before uploading files so table locks and pool connections
         # are not held across object-storage network I/O.
-        clear_missing_references(table_rows, has_users)
+        _clear_broken_links(table_rows)
         try:
             _restore_database(manifest, table_rows, export_tables, has_users)
         except IntegrityError as exc:

@@ -144,15 +144,15 @@ def _isolated_database(request):
 
 
 @pytest.fixture()
-def sample_city(api_client, monkeypatch):
+def sample_city(api_client):
     """Adds the permit types, uses and locations that a demo site starts with."""
-    from app import directory
+    from app.db import pool
+    from app.directory import schema as directory
     from app.permits import schema as permits
 
-    with monkeypatch.context() as demo:
-        demo.setenv("DEMO_MODE", "true")
-        permits.bootstrap()
-        directory.bootstrap()
+    with pool.connection() as conn:
+        permits.add_demo_data(conn)
+        directory.add_demo_data(conn)
 
 
 @pytest.fixture()

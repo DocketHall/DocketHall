@@ -14,35 +14,9 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """City page tables, and example pages for a demo."""
-from .. import migrations, page_queries as queries
-from ..auth.config import is_demo_mode
-from ..db import pool
-from ..locks import AdvisoryLock
+from .. import page_queries as queries
+from ..rows import Conn
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS city_pages (
-    id         BIGSERIAL PRIMARY KEY,
-    slug       TEXT NOT NULL UNIQUE,
-    title      TEXT NOT NULL,
-    summary    TEXT NOT NULL DEFAULT '',
-    body       TEXT NOT NULL DEFAULT '',
-    category   TEXT NOT NULL DEFAULT 'City Services',
-    sort_order INTEGER NOT NULL DEFAULT 0,
-    is_public  BOOLEAN NOT NULL DEFAULT TRUE,
-    updated_by TEXT NOT NULL DEFAULT '',
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE TABLE IF NOT EXISTS city_quick_links (
-    id          BIGSERIAL PRIMARY KEY,
-    label       TEXT NOT NULL,
-    description TEXT NOT NULL DEFAULT '',
-    url         TEXT NOT NULL,
-    sort_order  INTEGER NOT NULL DEFAULT 0,
-    is_public   BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-"""
 
 TABLES = """
 CREATE TABLE city_pages (
@@ -127,13 +101,10 @@ _SEED_LINKS: list[dict] = [
 ]
 
 
-def bootstrap() -> None:
-    with pool.connection() as conn:
-        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.PAGES_SCHEMA,))
-        migrations.run_baseline(conn, SCHEMA)
-        if is_demo_mode() and queries.count_pages(conn) == 0:
-            for page in _SEED_PAGES:
-                queries.insert_page_if_new(conn, {**page, "updated_by": "system"})
-        if is_demo_mode() and queries.count_links(conn) == 0:
-            for link in _SEED_LINKS:
-                queries.insert_link(conn, link)
+def add_demo_data(conn: Conn) -> None:
+    if queries.count_pages(conn) == 0:
+        for page in _SEED_PAGES:
+            queries.insert_page_if_new(conn, {**page, "updated_by": "system"})
+    if queries.count_links(conn) == 0:
+        for link in _SEED_LINKS:
+            queries.insert_link(conn, link)

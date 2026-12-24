@@ -18,27 +18,11 @@ import logging
 import re
 
 from .db import pool
-from .locks import AdvisoryLock
-from . import migrations
 from .rows import Conn
 
 logger = logging.getLogger(__name__)
 
 _TARGET_TYPE_RE = re.compile(r"^[a-z0-9_.-]{1,64}$")
-
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS core_audit_log (
-    id              BIGSERIAL PRIMARY KEY,
-    actor_username  TEXT NOT NULL DEFAULT '',
-    action          TEXT NOT NULL,
-    target_type     TEXT NOT NULL DEFAULT '',
-    target_id       TEXT NOT NULL DEFAULT '',
-    summary         TEXT NOT NULL DEFAULT '',
-    created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS core_audit_created_idx ON core_audit_log(created_at DESC, id DESC);
-CREATE INDEX IF NOT EXISTS core_audit_target_idx ON core_audit_log(target_type, id DESC);
-"""
 
 TABLES = """
 CREATE TABLE core_audit_log (
@@ -54,12 +38,6 @@ CREATE INDEX core_audit_created_idx ON core_audit_log (created_at DESC, id DESC)
 CREATE INDEX core_audit_target_idx ON core_audit_log (target_type, id DESC);
 CREATE INDEX idx_core_audit_log_created_at ON core_audit_log (created_at DESC);
 """
-
-
-def bootstrap() -> None:
-    with pool.connection() as conn, conn.transaction():
-        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.AUDIT_SCHEMA,))
-        migrations.run_baseline(conn, SCHEMA)
 
 
 def record_audit(

@@ -14,17 +14,13 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """City Permitting module: public catalog, applications, documents, review, and Permit PDFs."""
-"""Permits database schema, constants, and seed bootstrap."""
+"""The tables, first rows, samples and constants of permits."""
 from datetime import timedelta
 from typing import Any
 
 from ..env import settings as env_settings
 from ..civic_time import city_today
-from ..db import pool
-from ..locks import AdvisoryLock
-from ..auth import config as auth_config
-from .. import migrations
-from ..rows import returned_row
+from ..rows import Conn, returned_row
 
 PERMIT_STATUSES = ("draft", "submitted", "under_review", "needs_info", "approved", "issued", "denied", "closed")
 PAYMENT_STATUSES = ("unpaid", "paid", "waived")
@@ -37,351 +33,6 @@ DEFAULT_WORKFLOW_TEMPLATE = [
 DEFAULT_LICENSE_WORKFLOW_TEMPLATE = [
     {"step_name": "Staff Review & Approval", "department": "Permits", "assigned_to": ""},
 ]
-
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS permit_portal_settings (
-    id                      INTEGER PRIMARY KEY CHECK (id = 1),
-    general_instructions    TEXT NOT NULL DEFAULT '',
-    required_documents_note TEXT NOT NULL DEFAULT '',
-    fee_schedule_url        TEXT NOT NULL DEFAULT '',
-    fee_schedule_label      TEXT NOT NULL DEFAULT '',
-    payment_instructions    TEXT NOT NULL DEFAULT '',
-    payment_url             TEXT NOT NULL DEFAULT '',
-    updated_at              TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-ALTER TABLE permit_portal_settings ADD COLUMN IF NOT EXISTS ledger_config JSONB NOT NULL DEFAULT '{}'::jsonb;
-ALTER TABLE permit_portal_settings ADD COLUMN IF NOT EXISTS valuation_brackets JSONB NOT NULL DEFAULT '[]'::jsonb;
-CREATE TABLE IF NOT EXISTS permit_types (
-    id              BIGSERIAL PRIMARY KEY,
-    name            TEXT NOT NULL UNIQUE,
-    description     TEXT NOT NULL DEFAULT '',
-    sort_order      INTEGER NOT NULL DEFAULT 0,
-    is_active       BOOLEAN NOT NULL DEFAULT TRUE,
-    kind            TEXT NOT NULL DEFAULT 'construction',
-    expiration_rule TEXT NOT NULL DEFAULT 'none',
-    required_fields   JSONB NOT NULL DEFAULT '["property_address"]'::jsonb,
-    custom_fields     JSONB NOT NULL DEFAULT '[]'::jsonb,
-    workflow_template JSONB NOT NULL DEFAULT '[]'::jsonb,
-    pricing_mode      TEXT NOT NULL DEFAULT 'quote_required',
-    base_fee_cents    INTEGER,
-    state_surcharge_cents INTEGER NOT NULL DEFAULT 0,
-    auto_issue_on_payment BOOLEAN NOT NULL DEFAULT FALSE,
-    requires_as_built BOOLEAN NOT NULL DEFAULT FALSE,
-    as_built_requirements_text TEXT NOT NULL DEFAULT '',
-    as_built_approver_role TEXT NOT NULL DEFAULT 'city_engineer'
-);
-ALTER TABLE permit_types ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'construction';
-ALTER TABLE permit_types ADD COLUMN IF NOT EXISTS expiration_rule TEXT NOT NULL DEFAULT 'none';
-ALTER TABLE permit_types ADD COLUMN IF NOT EXISTS required_fields JSONB NOT NULL DEFAULT '["property_address"]'::jsonb;
-ALTER TABLE permit_types ADD COLUMN IF NOT EXISTS custom_fields JSONB NOT NULL DEFAULT '[]'::jsonb;
-ALTER TABLE permit_types ADD COLUMN IF NOT EXISTS workflow_template JSONB NOT NULL DEFAULT '[]'::jsonb;
-ALTER TABLE permit_types ADD COLUMN IF NOT EXISTS pricing_mode TEXT NOT NULL DEFAULT 'quote_required';
-ALTER TABLE permit_types ADD COLUMN IF NOT EXISTS base_fee_cents INTEGER;
-ALTER TABLE permit_types ADD COLUMN IF NOT EXISTS state_surcharge_cents INTEGER NOT NULL DEFAULT 0;
-ALTER TABLE permit_types ADD COLUMN IF NOT EXISTS auto_issue_on_payment BOOLEAN NOT NULL DEFAULT FALSE;
-ALTER TABLE permit_types ADD COLUMN IF NOT EXISTS requires_as_built BOOLEAN NOT NULL DEFAULT FALSE;
-ALTER TABLE permit_types ADD COLUMN IF NOT EXISTS as_built_requirements_text TEXT NOT NULL DEFAULT '';
-ALTER TABLE permit_types ADD COLUMN IF NOT EXISTS as_built_approver_role TEXT NOT NULL DEFAULT 'city_engineer';
-CREATE TABLE IF NOT EXISTS permit_uses (
-    id              BIGSERIAL PRIMARY KEY,
-    permit_type_id  BIGINT NOT NULL REFERENCES permit_types(id) ON DELETE CASCADE,
-    name            TEXT NOT NULL,
-    description     TEXT NOT NULL DEFAULT '',
-    fee_amount      TEXT NOT NULL DEFAULT '',
-    requires_plans  BOOLEAN NOT NULL DEFAULT FALSE,
-    requires_coi    BOOLEAN NOT NULL DEFAULT FALSE,
-    requires_survey BOOLEAN NOT NULL DEFAULT FALSE,
-    sort_order      INTEGER NOT NULL DEFAULT 0,
-    is_active       BOOLEAN NOT NULL DEFAULT TRUE,
-    gl_account_code TEXT NOT NULL DEFAULT '',
-    upfront_fee_cents INTEGER,
-    escrow_cents    INTEGER NOT NULL DEFAULT 0,
-    UNIQUE (permit_type_id, name)
-);
-ALTER TABLE permit_uses ADD COLUMN IF NOT EXISTS upfront_fee_cents INTEGER;
-ALTER TABLE permit_uses ADD COLUMN IF NOT EXISTS escrow_cents INTEGER NOT NULL DEFAULT 0;
-ALTER TABLE permit_uses ADD COLUMN IF NOT EXISTS gl_account_code TEXT NOT NULL DEFAULT '';
-CREATE INDEX IF NOT EXISTS permit_uses_type_idx ON permit_uses(permit_type_id, sort_order, id);
-CREATE TABLE IF NOT EXISTS permits (
-    id                  BIGSERIAL PRIMARY KEY,
-    permit_number       TEXT NOT NULL UNIQUE,
-    applicant_user_id   BIGINT REFERENCES users(id) ON DELETE SET NULL,
-    applicant_username  TEXT NOT NULL DEFAULT '',
-    permit_type_id      BIGINT REFERENCES permit_types(id) ON DELETE SET NULL,
-    permit_use_id       BIGINT REFERENCES permit_uses(id) ON DELETE SET NULL,
-    permit_type_name    TEXT NOT NULL DEFAULT '',
-    permit_use_name     TEXT NOT NULL DEFAULT '',
-    applicant_name      TEXT NOT NULL DEFAULT '',
-    applicant_email     TEXT NOT NULL DEFAULT '',
-    applicant_phone     TEXT NOT NULL DEFAULT '',
-    property_address    TEXT NOT NULL DEFAULT '',
-    building_name       TEXT NOT NULL DEFAULT '',
-    suite_name          TEXT NOT NULL DEFAULT '',
-    parcel_id           TEXT NOT NULL DEFAULT '',
-    owner_name          TEXT NOT NULL DEFAULT '',
-    contractor_id       BIGINT,
-    contractor_name     TEXT NOT NULL DEFAULT '',
-    contractor_license  TEXT NOT NULL DEFAULT '',
-    project_description TEXT NOT NULL DEFAULT '',
-    estimated_value     TEXT NOT NULL DEFAULT '',
-    accepted_terms      BOOLEAN NOT NULL DEFAULT FALSE,
-    status              TEXT NOT NULL DEFAULT 'submitted',
-    fee_amount          TEXT NOT NULL DEFAULT '',
-    payment_status      TEXT NOT NULL DEFAULT 'unpaid',
-    review_notes        TEXT NOT NULL DEFAULT '',
-    reviewed_by         TEXT NOT NULL DEFAULT '',
-    created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
-    issued_at           TIMESTAMPTZ,
-    expires_at          DATE,
-    permit_kind         TEXT NOT NULL DEFAULT 'construction',
-    renewed_from_id     BIGINT REFERENCES permits(id) ON DELETE SET NULL,
-    project_name        TEXT NOT NULL DEFAULT '',
-    custom_data         JSONB NOT NULL DEFAULT '{}'::jsonb,
-    planning_data       JSONB NOT NULL DEFAULT '{}'::jsonb,
-    as_built_status     TEXT NOT NULL DEFAULT 'not_required',
-    as_built_approved_by TEXT NOT NULL DEFAULT '',
-    as_built_approved_at TIMESTAMPTZ,
-    parcel_verified_by  TEXT NOT NULL DEFAULT '',
-    applicant_email_set_by TEXT NOT NULL DEFAULT ''
-);
-ALTER TABLE permits ADD COLUMN IF NOT EXISTS escrow_required_cents INTEGER NOT NULL DEFAULT 0;
-ALTER TABLE permits ADD COLUMN IF NOT EXISTS expires_at DATE;
-ALTER TABLE permits ADD COLUMN IF NOT EXISTS assessment_final_date DATE;
-ALTER TABLE permits ADD COLUMN IF NOT EXISTS permit_kind TEXT NOT NULL DEFAULT 'construction';
-ALTER TABLE permits ADD COLUMN IF NOT EXISTS renewed_from_id BIGINT REFERENCES permits(id) ON DELETE SET NULL;
-ALTER TABLE permits ADD COLUMN IF NOT EXISTS project_name TEXT NOT NULL DEFAULT '';
-ALTER TABLE permits ADD COLUMN IF NOT EXISTS custom_data JSONB NOT NULL DEFAULT '{}'::jsonb;
-ALTER TABLE permits ADD COLUMN IF NOT EXISTS planning_data JSONB NOT NULL DEFAULT '{}'::jsonb;
-ALTER TABLE permits ADD COLUMN IF NOT EXISTS contractor_id BIGINT;
-ALTER TABLE permits ADD COLUMN IF NOT EXISTS as_built_status TEXT NOT NULL DEFAULT 'not_required';
-ALTER TABLE permits ADD COLUMN IF NOT EXISTS as_built_approved_by TEXT NOT NULL DEFAULT '';
-ALTER TABLE permits ADD COLUMN IF NOT EXISTS as_built_approved_at TIMESTAMPTZ;
-ALTER TABLE permits ADD COLUMN IF NOT EXISTS applicant_email_set_by TEXT NOT NULL DEFAULT '';
-CREATE INDEX IF NOT EXISTS permits_user_idx ON permits(applicant_user_id, created_at DESC);
-CREATE INDEX IF NOT EXISTS permits_status_idx ON permits(status, created_at DESC);
-CREATE INDEX IF NOT EXISTS permits_contractor_idx ON permits(contractor_id);
-CREATE TABLE IF NOT EXISTS permit_documents (
-    id            BIGSERIAL PRIMARY KEY,
-    permit_id     BIGINT NOT NULL REFERENCES permits(id) ON DELETE CASCADE,
-    doc_category  TEXT NOT NULL DEFAULT 'Other',
-    title         TEXT NOT NULL DEFAULT '',
-    filename      TEXT NOT NULL,
-    content_type  TEXT NOT NULL DEFAULT 'application/octet-stream',
-    size_bytes    BIGINT NOT NULL DEFAULT 0,
-    sha256        TEXT NOT NULL DEFAULT '',
-    object_key    TEXT NOT NULL,
-    uploaded_by     TEXT NOT NULL DEFAULT '',
-    inspection_id   BIGINT,
-    revision_round  INTEGER NOT NULL DEFAULT 1,
-    is_superseded   BOOLEAN NOT NULL DEFAULT FALSE,
-    created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-ALTER TABLE permit_documents ADD COLUMN IF NOT EXISTS inspection_id BIGINT;
-ALTER TABLE permit_documents ADD COLUMN IF NOT EXISTS revision_round INTEGER NOT NULL DEFAULT 1;
-ALTER TABLE permit_documents ADD COLUMN IF NOT EXISTS is_superseded BOOLEAN NOT NULL DEFAULT FALSE;
-CREATE INDEX IF NOT EXISTS permit_documents_permit_idx ON permit_documents(permit_id, id);
-CREATE TABLE IF NOT EXISTS permit_watchers (
-    permit_id  BIGINT NOT NULL REFERENCES permits(id) ON DELETE CASCADE,
-    user_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    added_by   TEXT NOT NULL DEFAULT '',
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    PRIMARY KEY (permit_id, user_id)
-);
-CREATE INDEX IF NOT EXISTS permit_watchers_permit_idx ON permit_watchers(permit_id);
-CREATE TABLE IF NOT EXISTS permit_activity_log (
-    id              BIGSERIAL PRIMARY KEY,
-    permit_id       BIGINT NOT NULL REFERENCES permits(id) ON DELETE CASCADE,
-    action          TEXT NOT NULL,
-    actor_username  TEXT NOT NULL DEFAULT '',
-    note            TEXT NOT NULL DEFAULT '',
-    created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS permit_activity_permit_idx ON permit_activity_log(permit_id, id);
-CREATE TABLE IF NOT EXISTS permit_links (
-    id               BIGSERIAL PRIMARY KEY,
-    source_permit_id BIGINT NOT NULL REFERENCES permits(id) ON DELETE CASCADE,
-    target_permit_id BIGINT NOT NULL REFERENCES permits(id) ON DELETE CASCADE,
-    link_type        TEXT NOT NULL DEFAULT 'related',
-    notes            TEXT NOT NULL DEFAULT '',
-    created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
-    UNIQUE (source_permit_id, target_permit_id, link_type)
-);
-CREATE INDEX IF NOT EXISTS permit_links_source_idx ON permit_links(source_permit_id);
-CREATE INDEX IF NOT EXISTS permit_links_target_idx ON permit_links(target_permit_id);
-ALTER TABLE permits ADD COLUMN IF NOT EXISTS building_name TEXT NOT NULL DEFAULT '';
-ALTER TABLE permits ADD COLUMN IF NOT EXISTS suite_name TEXT NOT NULL DEFAULT '';
-ALTER TABLE permits ADD COLUMN IF NOT EXISTS owner_name TEXT NOT NULL DEFAULT '';
-ALTER TABLE permits ADD COLUMN IF NOT EXISTS assigned_to TEXT NOT NULL DEFAULT '';
-ALTER TABLE permits ADD COLUMN IF NOT EXISTS closed_at TIMESTAMPTZ;
-CREATE TABLE IF NOT EXISTS permit_parcels (
-    id            BIGSERIAL PRIMARY KEY,
-    parcel_id     TEXT NOT NULL UNIQUE,
-    address       TEXT NOT NULL DEFAULT '',
-    building_name TEXT NOT NULL DEFAULT '',
-    suite_name    TEXT NOT NULL DEFAULT '',
-    owner_name    TEXT NOT NULL DEFAULT '',
-    lot           TEXT NOT NULL DEFAULT '',
-    block           TEXT NOT NULL DEFAULT '',
-    section         TEXT NOT NULL DEFAULT '',
-    notes           TEXT NOT NULL DEFAULT '',
-    latitude        DOUBLE PRECISION,
-    longitude       DOUBLE PRECISION,
-    zoning_district TEXT NOT NULL DEFAULT '',
-    created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-ALTER TABLE permit_parcels ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION;
-ALTER TABLE permit_parcels ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION;
-ALTER TABLE permit_parcels ADD COLUMN IF NOT EXISTS zoning_district TEXT NOT NULL DEFAULT '';
-CREATE TABLE IF NOT EXISTS property_surveys (
-    id            BIGSERIAL PRIMARY KEY,
-    property_id   BIGINT NOT NULL REFERENCES permit_parcels(id) ON DELETE CASCADE,
-    permit_id     BIGINT REFERENCES permits(id) ON DELETE SET NULL,
-    survey_type   TEXT NOT NULL DEFAULT 'other',
-    survey_date   DATE,
-    surveyor_name TEXT NOT NULL DEFAULT '',
-    filename      TEXT NOT NULL DEFAULT '',
-    content_type  TEXT NOT NULL DEFAULT 'application/octet-stream',
-    size_bytes    BIGINT NOT NULL DEFAULT 0,
-    object_key    TEXT NOT NULL DEFAULT '',
-    notes         TEXT NOT NULL DEFAULT '',
-    uploaded_by   TEXT NOT NULL DEFAULT '',
-    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS property_surveys_prop_idx ON property_surveys(property_id, id DESC);
-CREATE TABLE IF NOT EXISTS permit_workflow_steps (
-    id           BIGSERIAL PRIMARY KEY,
-    permit_id    BIGINT NOT NULL REFERENCES permits(id) ON DELETE CASCADE,
-    step_name    TEXT NOT NULL,
-    department   TEXT NOT NULL DEFAULT '',
-    assigned_to  TEXT NOT NULL DEFAULT '',
-    status       TEXT NOT NULL DEFAULT 'pending',
-    notes        TEXT NOT NULL DEFAULT '',
-    completed_at TIMESTAMPTZ,
-    created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS permit_workflow_permit_idx ON permit_workflow_steps(permit_id, id);
-CREATE TABLE IF NOT EXISTS permit_inspections (
-    id               BIGSERIAL PRIMARY KEY,
-    permit_id        BIGINT NOT NULL REFERENCES permits(id) ON DELETE CASCADE,
-    inspection_type  TEXT NOT NULL,
-    scheduled_date   TEXT NOT NULL DEFAULT '',
-    requested_window TEXT NOT NULL DEFAULT '',
-    inspector        TEXT NOT NULL DEFAULT '',
-    result           TEXT NOT NULL DEFAULT 'scheduled',
-    notes            TEXT NOT NULL DEFAULT '',
-    checklist        JSONB NOT NULL DEFAULT '[]'::jsonb,
-    signature_data   TEXT NOT NULL DEFAULT '',
-    signed_by        TEXT NOT NULL DEFAULT '',
-    completed_at     TIMESTAMPTZ,
-    created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-ALTER TABLE permit_inspections ADD COLUMN IF NOT EXISTS requested_window TEXT NOT NULL DEFAULT '';
-ALTER TABLE permit_inspections ADD COLUMN IF NOT EXISTS checklist JSONB NOT NULL DEFAULT '[]'::jsonb;
-ALTER TABLE permit_inspections ADD COLUMN IF NOT EXISTS signature_data TEXT NOT NULL DEFAULT '';
-ALTER TABLE permit_inspections ADD COLUMN IF NOT EXISTS signed_by TEXT NOT NULL DEFAULT '';
-CREATE INDEX IF NOT EXISTS permit_inspections_permit_idx ON permit_inspections(permit_id, id);
-CREATE TABLE IF NOT EXISTS permit_messages (
-    id              BIGSERIAL PRIMARY KEY,
-    permit_id       BIGINT NOT NULL REFERENCES permits(id) ON DELETE CASCADE,
-    sender_username TEXT NOT NULL DEFAULT '',
-    sender_role     TEXT NOT NULL DEFAULT '',
-    is_internal     BOOLEAN NOT NULL DEFAULT FALSE,
-    body            TEXT NOT NULL,
-    created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS permit_messages_permit_idx ON permit_messages(permit_id, id);
-CREATE TABLE IF NOT EXISTS contractor_licenses (
-    id                   BIGSERIAL PRIMARY KEY,
-    license_number       TEXT NOT NULL UNIQUE,
-    business_name        TEXT NOT NULL,
-    license_type         TEXT NOT NULL DEFAULT 'General Contractor',
-    contact_name         TEXT NOT NULL DEFAULT '',
-    email                TEXT NOT NULL DEFAULT '',
-    phone                TEXT NOT NULL DEFAULT '',
-    address              TEXT NOT NULL DEFAULT '',
-    license_expires_at   DATE,
-    insurance_carrier    TEXT NOT NULL DEFAULT '',
-    insurance_policy_no  TEXT NOT NULL DEFAULT '',
-    insurance_expires_at DATE,
-    bond_amount          TEXT NOT NULL DEFAULT '',
-    bond_expires_at      DATE,
-    status               TEXT NOT NULL DEFAULT 'active',
-    notes                TEXT NOT NULL DEFAULT '',
-    coi_filename         TEXT NOT NULL DEFAULT '',
-    coi_content_type     TEXT NOT NULL DEFAULT '',
-    coi_size_bytes       BIGINT NOT NULL DEFAULT 0,
-    coi_object_key       TEXT NOT NULL DEFAULT '',
-    user_id              BIGINT REFERENCES users(id) ON DELETE SET NULL,
-    created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at           TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-ALTER TABLE contractor_licenses ADD COLUMN IF NOT EXISTS coi_filename TEXT NOT NULL DEFAULT '';
-ALTER TABLE contractor_licenses ADD COLUMN IF NOT EXISTS coi_content_type TEXT NOT NULL DEFAULT '';
-ALTER TABLE contractor_licenses ADD COLUMN IF NOT EXISTS coi_size_bytes BIGINT NOT NULL DEFAULT 0;
-ALTER TABLE contractor_licenses ADD COLUMN IF NOT EXISTS coi_object_key TEXT NOT NULL DEFAULT '';
-ALTER TABLE contractor_licenses ADD COLUMN IF NOT EXISTS user_id BIGINT REFERENCES users(id) ON DELETE SET NULL;
-CREATE INDEX IF NOT EXISTS contractor_licenses_user_idx ON contractor_licenses(user_id);
-CREATE INDEX IF NOT EXISTS contractor_licenses_status_idx ON contractor_licenses(status, business_name);
-CREATE TABLE IF NOT EXISTS contractor_documents (
-    id             BIGSERIAL PRIMARY KEY,
-    contractor_id  BIGINT NOT NULL REFERENCES contractor_licenses(id) ON DELETE CASCADE,
-    doc_category   TEXT NOT NULL DEFAULT 'Certificate of Insurance',
-    title          TEXT NOT NULL DEFAULT '',
-    filename       TEXT NOT NULL,
-    content_type   TEXT NOT NULL DEFAULT '',
-    size_bytes     BIGINT NOT NULL DEFAULT 0,
-    object_key     TEXT NOT NULL,
-    uploaded_by    TEXT NOT NULL DEFAULT '',
-    revision_round INTEGER NOT NULL DEFAULT 1,
-    is_superseded  BOOLEAN NOT NULL DEFAULT FALSE,
-    created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS contractor_documents_cid_idx ON contractor_documents(contractor_id, id);
-CREATE TABLE IF NOT EXISTS permit_fee_entries (
-    id               BIGSERIAL PRIMARY KEY,
-    permit_id        BIGINT NOT NULL REFERENCES permits(id) ON DELETE CASCADE,
-    entry_type       TEXT NOT NULL DEFAULT 'fee',
-    description      TEXT NOT NULL,
-    amount_cents     INTEGER NOT NULL DEFAULT 0,
-    payment_method   TEXT NOT NULL DEFAULT '',
-    reference_number TEXT NOT NULL DEFAULT '',
-    recorded_by      TEXT NOT NULL DEFAULT '',
-    notes            TEXT NOT NULL DEFAULT '',
-    category         TEXT NOT NULL DEFAULT 'other',
-    status           TEXT NOT NULL DEFAULT 'unpaid',
-    invoice_ref      TEXT NOT NULL DEFAULT '',
-    paid_at          TIMESTAMPTZ,
-    created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-ALTER TABLE permit_fee_entries ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT 'other';
-ALTER TABLE permit_fee_entries ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'unpaid';
-ALTER TABLE permit_fee_entries ADD COLUMN IF NOT EXISTS invoice_ref TEXT NOT NULL DEFAULT '';
-ALTER TABLE permit_fee_entries ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ;
-CREATE INDEX IF NOT EXISTS permit_fee_entries_permit_idx ON permit_fee_entries(permit_id, id);
-CREATE TABLE IF NOT EXISTS recurring_compliance_programs (
-    id                   BIGSERIAL PRIMARY KEY,
-    program_type         TEXT NOT NULL DEFAULT 'Rental Housing',
-    property_address     TEXT NOT NULL,
-    parcel_id            TEXT NOT NULL DEFAULT '',
-    unit_count           INTEGER NOT NULL DEFAULT 1,
-    owner_name           TEXT NOT NULL DEFAULT '',
-    local_agent_name     TEXT NOT NULL DEFAULT '',
-    local_agent_phone    TEXT NOT NULL DEFAULT '',
-    local_agent_email    TEXT NOT NULL DEFAULT '',
-    cycle_months         INTEGER NOT NULL DEFAULT 12,
-    last_inspected_date  DATE,
-    next_inspection_date DATE,
-    last_result          TEXT NOT NULL DEFAULT 'pending',
-    inspector            TEXT NOT NULL DEFAULT '',
-    certificate_number   TEXT NOT NULL DEFAULT '',
-    status               TEXT NOT NULL DEFAULT 'active',
-    notes                TEXT NOT NULL DEFAULT '',
-    created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at           TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS recurring_comp_next_idx ON recurring_compliance_programs(status, next_inspection_date);
-"""
 
 TABLES = """
 CREATE TABLE permit_portal_settings (
@@ -853,139 +504,130 @@ _SEED_CATALOG: list[tuple[str, str, list[tuple[str, bool, bool, bool]]]] = [
 ]
 
 
-def bootstrap() -> None:  # noqa: C901
-    with pool.connection() as conn:
-        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.PERMITS_SCHEMA,))
-        migrations.run_baseline(conn, SCHEMA)
-        existing_settings = conn.execute(
-            "SELECT id FROM permit_portal_settings WHERE id = 1"
-        ).fetchone()
-        if not existing_settings:
-            conn.execute(
-                "INSERT INTO permit_portal_settings "
-                "(id, general_instructions, required_documents_note, fee_schedule_url, "
-                " fee_schedule_label, payment_instructions, payment_url) "
-                "VALUES (1, %s, %s, %s, %s, %s, %s)",
-                (
-                    _DEFAULT_PORTAL_SETTINGS["general_instructions"],
-                    _DEFAULT_PORTAL_SETTINGS["required_documents_note"],
-                    _DEFAULT_PORTAL_SETTINGS["fee_schedule_url"],
-                    _DEFAULT_PORTAL_SETTINGS["fee_schedule_label"],
-                    _DEFAULT_PORTAL_SETTINGS["payment_instructions"],
-                    _DEFAULT_PORTAL_SETTINGS["payment_url"],
-                ),
-            )
-        # Sample records are for demo sites only. A real city starts empty, and a restart never puts
-        # back what it removed.
+def add_defaults(conn: Conn) -> None:
+    conn.execute(
+        "INSERT INTO permit_portal_settings "
+        "(id, general_instructions, required_documents_note, fee_schedule_url, "
+        " fee_schedule_label, payment_instructions, payment_url) "
+        "VALUES (1, %s, %s, %s, %s, %s, %s)",
+        (
+            _DEFAULT_PORTAL_SETTINGS["general_instructions"],
+            _DEFAULT_PORTAL_SETTINGS["required_documents_note"],
+            _DEFAULT_PORTAL_SETTINGS["fee_schedule_url"],
+            _DEFAULT_PORTAL_SETTINGS["fee_schedule_label"],
+            _DEFAULT_PORTAL_SETTINGS["payment_instructions"],
+            _DEFAULT_PORTAL_SETTINGS["payment_url"],
+        ),
+    )
 
-        seed_samples = auth_config.is_demo_mode()
-        if seed_samples:
-            for t_idx, (t_name, t_desc, uses) in enumerate(_SEED_CATALOG):
-                conn.execute(
-                    "INSERT INTO permit_types (name, description, sort_order) "
-                    "VALUES (%s, %s, %s) ON CONFLICT (name) DO NOTHING",
-                    (t_name, t_desc, t_idx + 1),
-                )
-                t_id = returned_row(conn.execute(
-                    "SELECT id FROM permit_types WHERE name = %s", (t_name,)
-                ))["id"]
-                for u_idx, (u_name, req_plans, _req_coi, req_survey) in enumerate(uses):
-                    conn.execute(
-                        "INSERT INTO permit_uses "
-                        "(permit_type_id, name, requires_plans, requires_coi, requires_survey, sort_order) "
-                        "VALUES (%s, %s, %s, FALSE, %s, %s) "
-                        "ON CONFLICT (permit_type_id, name) DO NOTHING",
-                        (t_id, u_name, req_plans, req_survey, u_idx + 1),
-                    )
 
-            # Seed an example annual non-zoning permit type if not already present
-            conn.execute(
-                "INSERT INTO permit_types (name, description, sort_order, kind, expiration_rule, required_fields) "
-                "VALUES ('Small Craft Permits', 'Annual boat rack and small craft permits.', %s, 'annual_license', 'calendar_year', '[\"applicant_email\", \"applicant_phone\"]'::jsonb) "
-                "ON CONFLICT (name) DO NOTHING",
-                (len(_SEED_CATALOG) + 1,),
-            )
-            sc_id = returned_row(conn.execute(
-                "SELECT id FROM permit_types WHERE name = 'Small Craft Permits'"
-            ))["id"]
+def add_demo_data(conn: Conn) -> None:
+    for t_idx, (t_name, t_desc, uses) in enumerate(_SEED_CATALOG):
+        conn.execute(
+            "INSERT INTO permit_types (name, description, sort_order) "
+            "VALUES (%s, %s, %s) ON CONFLICT (name) DO NOTHING",
+            (t_name, t_desc, t_idx + 1),
+        )
+        t_id = returned_row(conn.execute(
+            "SELECT id FROM permit_types WHERE name = %s", (t_name,)
+        ))["id"]
+        for u_idx, (u_name, req_plans, _req_coi, req_survey) in enumerate(uses):
             conn.execute(
                 "INSERT INTO permit_uses "
-                "(permit_type_id, name, fee_amount, requires_plans, requires_coi, requires_survey, sort_order) "
-                "VALUES (%s, 'Beach Rack (Annual)', '$50.00', FALSE, FALSE, FALSE, 1) "
+                "(permit_type_id, name, requires_plans, requires_coi, requires_survey, sort_order) "
+                "VALUES (%s, %s, %s, FALSE, %s, %s) "
                 "ON CONFLICT (permit_type_id, name) DO NOTHING",
-                (sc_id,),
+                (t_id, u_name, req_plans, req_survey, u_idx + 1),
             )
-        if seed_samples and returned_row(conn.execute("SELECT COUNT(*) FROM contractor_licenses"))[0] == 0:
-            today = city_today(conn)
-            next_year = (today + timedelta(days=365)).isoformat()
-            six_mos = (today + timedelta(days=180)).isoformat()
-            past_exp = (today - timedelta(days=30)).isoformat()
-            for row in (
-                (
-                    "MN-GC-40821", "Northshore Builders LLC", "General Contractor",
-                    "Alex Jensen", "permits@northshorebuilders.example", "(555) 234-5501",
-                    "1200 County Road 12", next_year,
-                    "Northland Mutual", "GL-884920", next_year, "$50,000", next_year, "active",
-                    "Preferred residential & shoreline general contractor.",
-                ),
-                (
-                    "MN-EL-21904", "Oakridge Electric Co.", "Electrical",
-                    "Samira Patel", "dispatch@oakridgeelectric.example", "(555) 234-5502",
-                    "445 Commerce Blvd", six_mos,
-                    "Civic Shield Insurance", "EL-441022", six_mos, "$25,000", six_mos, "active",
-                    "Master electrical license on file.",
-                ),
-                (
-                    "MN-PL-10482", "Lakeside Plumbing & Heating", "Plumbing",
-                    "Greg Miller", "office@lakesideplumbing.example", "(555) 234-5503",
-                    "78 Riverview Dr", past_exp,
-                    "Harbor Casualty", "PL-100931", past_exp, "$25,000", next_year, "expired",
-                    "License & liability COI expired — requires renewal before permit issuance.",
-                ),
-            ):
-                conn.execute(
-                    "INSERT INTO contractor_licenses "
-                    "(license_number, business_name, license_type, contact_name, email, phone, address, "
-                    " license_expires_at, insurance_carrier, insurance_policy_no, insurance_expires_at, "
-                    " bond_amount, bond_expires_at, status, notes) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
-                    "ON CONFLICT (license_number) DO NOTHING",
-                    row,
-                )
 
-        if seed_samples and returned_row(conn.execute("SELECT COUNT(*) FROM recurring_compliance_programs"))[0] == 0:
-            today = city_today(conn)
-            due_soon = (today + timedelta(days=20)).isoformat()
-            past_ok = (today - timedelta(days=120)).isoformat()
-            future_ok = (today + timedelta(days=245)).isoformat()
-            overdue_d = (today - timedelta(days=15)).isoformat()
-            past_yr = (today - timedelta(days=380)).isoformat()
-            for program in (
-                (
-                    "Rental Housing", "312 Cedar Lane (4-Plex)", "12-030-21-01", 4,
-                    "Cedar Properties LLC", "Morgan Lee", "(555) 234-6610", "morgan@cedarprops.example",
-                    12, past_yr, due_soon, "passed", "Building Official", "RNT-2025-0014", "active",
-                    "Annual 4-unit rental housing safety & egress inspection.",
-                ),
-                (
-                    "Short-Term Rental (STR)", "108 Lakeshore Drive", "12-030-14-08", 1,
-                    "Jordan Taylor", "Jordan Taylor", "(555) 234-6622", "jordan@lakeshorestr.example",
-                    12, past_ok, future_ok, "passed", "Fire Marshal", "STR-2026-0007", "active",
-                    "Verified smoke/CO alarms, posted parking rules, and emergency contact.",
-                ),
-                (
-                    "Commercial Fire Safety", "500 Main Street", "12-030-05-02", 2,
-                    "Main Street Mercantile", "Pat Alvarez", "(555) 234-6699", "pat@mainstreet.example",
-                    12, past_yr, overdue_d, "conditional", "Fire Marshal", "", "active",
-                    "Annual sprinkler, extinguisher, and exit signage inspection overdue.",
-                ),
-            ):
-                conn.execute(
-                    "INSERT INTO recurring_compliance_programs "
-                    "(program_type, property_address, parcel_id, unit_count, owner_name, "
-                    " local_agent_name, local_agent_phone, local_agent_email, cycle_months, "
-                    " last_inspected_date, next_inspection_date, last_result, inspector, "
-                    " certificate_number, status, notes) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-                    program,
-                )
+    # Seed an example annual non-zoning permit type if not already present
+    conn.execute(
+        "INSERT INTO permit_types (name, description, sort_order, kind, expiration_rule, required_fields) "
+        "VALUES ('Small Craft Permits', 'Annual boat rack and small craft permits.', %s, 'annual_license', 'calendar_year', '[\"applicant_email\", \"applicant_phone\"]'::jsonb) "
+        "ON CONFLICT (name) DO NOTHING",
+        (len(_SEED_CATALOG) + 1,),
+    )
+    sc_id = returned_row(conn.execute(
+        "SELECT id FROM permit_types WHERE name = 'Small Craft Permits'"
+    ))["id"]
+    conn.execute(
+        "INSERT INTO permit_uses "
+        "(permit_type_id, name, fee_amount, requires_plans, requires_coi, requires_survey, sort_order) "
+        "VALUES (%s, 'Beach Rack (Annual)', '$50.00', FALSE, FALSE, FALSE, 1) "
+        "ON CONFLICT (permit_type_id, name) DO NOTHING",
+        (sc_id,),
+    )
+    if returned_row(conn.execute("SELECT COUNT(*) FROM contractor_licenses"))[0] == 0:
+        today = city_today(conn)
+        next_year = (today + timedelta(days=365)).isoformat()
+        six_mos = (today + timedelta(days=180)).isoformat()
+        past_exp = (today - timedelta(days=30)).isoformat()
+        for row in (
+            (
+                "MN-GC-40821", "Northshore Builders LLC", "General Contractor",
+                "Alex Jensen", "permits@northshorebuilders.example", "(555) 234-5501",
+                "1200 County Road 12", next_year,
+                "Northland Mutual", "GL-884920", next_year, "$50,000", next_year, "active",
+                "Preferred residential & shoreline general contractor.",
+            ),
+            (
+                "MN-EL-21904", "Oakridge Electric Co.", "Electrical",
+                "Samira Patel", "dispatch@oakridgeelectric.example", "(555) 234-5502",
+                "445 Commerce Blvd", six_mos,
+                "Civic Shield Insurance", "EL-441022", six_mos, "$25,000", six_mos, "active",
+                "Master electrical license on file.",
+            ),
+            (
+                "MN-PL-10482", "Lakeside Plumbing & Heating", "Plumbing",
+                "Greg Miller", "office@lakesideplumbing.example", "(555) 234-5503",
+                "78 Riverview Dr", past_exp,
+                "Harbor Casualty", "PL-100931", past_exp, "$25,000", next_year, "expired",
+                "License & liability COI expired — requires renewal before permit issuance.",
+            ),
+        ):
+            conn.execute(
+                "INSERT INTO contractor_licenses "
+                "(license_number, business_name, license_type, contact_name, email, phone, address, "
+                " license_expires_at, insurance_carrier, insurance_policy_no, insurance_expires_at, "
+                " bond_amount, bond_expires_at, status, notes) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
+                "ON CONFLICT (license_number) DO NOTHING",
+                row,
+            )
+
+    if returned_row(conn.execute("SELECT COUNT(*) FROM recurring_compliance_programs"))[0] == 0:
+        today = city_today(conn)
+        due_soon = (today + timedelta(days=20)).isoformat()
+        past_ok = (today - timedelta(days=120)).isoformat()
+        future_ok = (today + timedelta(days=245)).isoformat()
+        overdue_d = (today - timedelta(days=15)).isoformat()
+        past_yr = (today - timedelta(days=380)).isoformat()
+        for program in (
+            (
+                "Rental Housing", "312 Cedar Lane (4-Plex)", "12-030-21-01", 4,
+                "Cedar Properties LLC", "Morgan Lee", "(555) 234-6610", "morgan@cedarprops.example",
+                12, past_yr, due_soon, "passed", "Building Official", "RNT-2025-0014", "active",
+                "Annual 4-unit rental housing safety & egress inspection.",
+            ),
+            (
+                "Short-Term Rental (STR)", "108 Lakeshore Drive", "12-030-14-08", 1,
+                "Jordan Taylor", "Jordan Taylor", "(555) 234-6622", "jordan@lakeshorestr.example",
+                12, past_ok, future_ok, "passed", "Fire Marshal", "STR-2026-0007", "active",
+                "Verified smoke/CO alarms, posted parking rules, and emergency contact.",
+            ),
+            (
+                "Commercial Fire Safety", "500 Main Street", "12-030-05-02", 2,
+                "Main Street Mercantile", "Pat Alvarez", "(555) 234-6699", "pat@mainstreet.example",
+                12, past_yr, overdue_d, "conditional", "Fire Marshal", "", "active",
+                "Annual sprinkler, extinguisher, and exit signage inspection overdue.",
+            ),
+        ):
+            conn.execute(
+                "INSERT INTO recurring_compliance_programs "
+                "(program_type, property_address, parcel_id, unit_count, owner_name, "
+                " local_agent_name, local_agent_phone, local_agent_email, cycle_months, "
+                " last_inspected_date, next_inspection_date, last_result, inspector, "
+                " certificate_number, status, notes) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                program,
+            )
