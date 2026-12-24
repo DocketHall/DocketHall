@@ -49,6 +49,7 @@ GET /api/subscriptions/confirm
 POST /api/subscriptions/confirm
 GET /api/subscriptions/unsubscribe
 POST /api/subscriptions/unsubscribe
+GET /api/permits/public/verify
 """
 
 # JSON with no response model, and why.

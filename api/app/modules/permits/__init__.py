@@ -22,6 +22,7 @@ from . import ai_review_routes, all_routes, pages, schema, tools
 from .address_records import ADDRESS_RECORDS
 from .compliance import run_daily_compliance_digest
 from .licensing_records import LICENSING_RECORDS
+from .migrations import MIGRATIONS
 from .online_payments import PERMIT_PAYMENTS
 from .reconciliation import PERMIT_FEE_LINES
 from .renewals import run_recurring_renewals
@@ -75,6 +76,7 @@ BACKUP_TABLES: list[BackupTable] = [
             "parcel_verified_by", "applicant_email_set_by",
             "assessment_final_date", "escrow_required_cents",
             "created_at", "updated_at", "issued_at", "closed_at",
+            "certificate_override_reason", "certificate_override_by", "certificate_override_at", "verify_code",
         ],
         {"custom_data", "planning_data"},
         True,
@@ -198,7 +200,7 @@ BACKUP_TABLES: list[BackupTable] = [
             "owner_name", "local_agent_name", "local_agent_phone", "local_agent_email",
             "cycle_months", "last_inspected_date", "next_inspection_date",
             "last_result", "inspector", "certificate_number", "status", "notes",
-            "created_at", "updated_at",
+            "created_at", "updated_at", "verify_code",
         ],
         set(),
         True,
@@ -215,6 +217,7 @@ MODULE = CivicModule(
     },
     routers=[all_routes.router, ai_review_routes.router],
     tables=schema.TABLES,
+    migrations=MIGRATIONS,
     add_defaults=schema.add_defaults,
     add_demo_data=schema.add_demo_data,
     backup_tables=BACKUP_TABLES,

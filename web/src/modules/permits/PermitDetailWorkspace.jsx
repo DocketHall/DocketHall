@@ -85,6 +85,7 @@ export default function PermitDetailWorkspace({ permit, me = null, isManager = f
         sendReviewOpen={sendReviewOpen}
         setSendReviewOpen={setSendReviewOpen}
         onBack={onBack}
+        onUpdated={onUpdated}
         onDeleted={onDeleted}
         showToast={showToast}
       />

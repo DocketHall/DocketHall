@@ -53,6 +53,9 @@ from .contractors import _CONTRACTOR_COLS, row_to_contractor
 from .loading import compute_statutory_clock
 from .fees import compute_permit_ledger_cents
 from .queries import _COMP_COLS
+from .certificates import verify_url
+from .printed import day_text
+from ...pdf.letterhead import letterhead_html
 from ...pdf.ua import esc, kv_table_html, qr_img_html, render_pdf_ua
 from ... import rate_limit, tenancy
 
@@ -267,7 +270,7 @@ def record_compliance_inspection(
 
 
 def qr_verification_html(label: str, verify_url: str) -> str:
-    """Attestation box with a QR code. Flex, not a table, so it is not announced as a data table."""
+    """Box with a QR code that opens the public page about this record. Flex, not a table, so it is not announced as a data table."""
 
     qr_img = qr_img_html(verify_url, f"QR code: verify {label} at {verify_url}")
     return (
@@ -284,7 +287,7 @@ def qr_verification_html(label: str, verify_url: str) -> str:
     )
 
 
-def _render_certificate_pdf(p: dict, base_url: str) -> bytes:
+def _render_certificate_pdf(p: dict, letterhead: str, check_url: str) -> bytes:
     """Build the tagged PDF certificate for one compliance program row."""
 
     cert_num = p["certificate_number"] or f"PROG-{p['id']}"
@@ -294,18 +297,17 @@ def _render_certificate_pdf(p: dict, base_url: str) -> bytes:
         ("Parcel ID / Units", f"{p['parcel_id'] or '—'} / {p['unit_count']} unit(s)"),
         ("Property Owner", p["owner_name"] or "—"),
         ("Local Agent", f"{p['local_agent_name'] or '—'} ({p['local_agent_phone'] or '—'})"),
-        ("Last Inspection", f"{p['last_inspected_date'] or '—'} ({p['last_result'].title()})"),
+        ("Last Inspection", f"{day_text(p['last_inspected_date']) or '—'} ({p['last_result'].title()})"),
         ("Inspector", p["inspector"] or "—"),
-        ("Next Inspection Due", p["next_inspection_date"] or "—"),
+        ("Next Inspection Due", day_text(p["next_inspection_date"]) or "—"),
         ("Status", p["status"].replace("_", " ").title()),
     ]
-    verify_url = f"{base_url}/app/compliance-programs" if base_url else "/app/compliance-programs"
     verify_label = f"Compliance Certificate {cert_num} — {p['property_address']}"
     body = (
-        f"<h1>Certificate of Compliance — {esc(p['program_type'].upper())}</h1>"
+        f"{letterhead}<h1>Certificate of Compliance — {esc(p['program_type'].upper())}</h1>"
         f'<p class="meta">Certificate Number: <strong>{esc(cert_num)}</strong></p>'
         f"{kv_table_html(tbl_rows, caption='Compliance Program Details')}"
-        f"{qr_verification_html(verify_label, verify_url)}"
+        f"{qr_verification_html(verify_label, check_url) if check_url else ''}"
     )
     return render_pdf_ua(f"Compliance Certificate {cert_num}", body)
 
@@ -323,7 +325,9 @@ def get_compliance_certificate_pdf(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Compliance program not found")
-    pdf_bytes = _render_certificate_pdf(_row_to_comp_program(row, city_today()), tenancy.resolve_tenant_base_url())
+        letterhead = letterhead_html(conn)
+        check_url = verify_url(conn, "recurring_compliance_programs", prog_id, tenancy.resolve_tenant_base_url())
+    pdf_bytes = _render_certificate_pdf(_row_to_comp_program(row, city_today()), letterhead, check_url)
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",

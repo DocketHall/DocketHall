@@ -83,6 +83,9 @@ describe('planning case details', () => {
     type('Planning Commission Date', '2026-04-02');
     type('Public Hearing Date', '2026-04-09');
     type('City Council Action Date', '2026-04-21');
+    type('Hearing Time', '18:30');
+    type('Hearing Place', 'Town Hall');
+    type('Send Written Comments To', 'PO Box 1');
     type('Conditions of Approval / Findings', 'Plant two hedges');
     fireEvent.click(screen.getByRole('checkbox', { name: /60-Day Statutory Extension Notice Sent/ }));
     type('Extension Notice Date', '2026-04-15');
@@ -92,6 +95,7 @@ describe('planning case details', () => {
       planning_data: {
         complete_date: '2026-03-05', extended_60_days: true, extension_notice_date: '2026-04-15', zoning_district: 'R-2', neighbor_notice_sent_date: '2026-03-11',
         planning_commission_date: '2026-04-02', public_hearing_date: '2026-04-09', council_hearing_date: '2026-04-21', conditions_of_approval: 'Plant two hedges',
+        hearing_time: '18:30', hearing_place: 'Town Hall', hearing_comments_to: 'PO Box 1',
         abutting_owners: planning.abutting_owners, agenda_backlog_id: 9,
       },
     }]);

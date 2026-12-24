@@ -27,6 +27,17 @@ from ...field_errors import field_error
 from ...money import read_cents
 from ...phone_numbers import validate_phone_field
 
+class CertificateOverrideIn(BaseModel):
+    reason: str = Field(max_length=2000)
+
+    @field_validator("reason")
+    @classmethod
+    def _needs_a_reason(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Enter a reason")
+        return value.strip()
+
+
 class ValuationBracketIn(BaseModel):
     max_valuation: float | None = Field(default=None, gt=0.0, le=1_000_000_000.0, allow_inf_nan=False)
     base_fee: float = Field(default=0.0, ge=0.0, le=1_000_000.0, allow_inf_nan=False)

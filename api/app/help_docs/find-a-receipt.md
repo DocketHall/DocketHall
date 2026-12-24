@@ -24,7 +24,7 @@ For a permit:
 
 1. Open [**My Permits**](/app/my-permits) and select **Open** on the permit.
 2. Select **Fees & Escrow**.
-3. Select **Download Receipt PDF**.
+3. Select **Download Receipt or Fee Statement PDF**. It is a fee statement until the city has received a payment.
 
 For a utility bill or citation:
 

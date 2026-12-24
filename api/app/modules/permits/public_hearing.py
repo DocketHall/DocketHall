@@ -17,6 +17,8 @@
 import json
 import logging
 import re
+from datetime import time
+
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 
@@ -29,11 +31,49 @@ from ...offers import AgendaBacklog, BacklogItem
 from ...registry import find_offer
 from ...rows import Conn
 from .loading import get_permit_or_404
-from ...pdf.ua import data_table_html, esc, render_pdf_ua
+from .printed import clock_text, day_text
+from ...pdf.letterhead import letterhead_html
+from ...pdf.ua import data_table_html, esc, esc_lines, render_pdf_ua
+from ...site_settings.queries import load_site_settings
 
 logger = logging.getLogger(__name__)
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 router = APIRouter()
+
+
+# Each letter is mailed on its own, so each counts its pages from 1.
+_LETTER_PAGES = (
+    '@page { @bottom-right { content: "Page " counter(page); font-size: 8pt; color: #334155; } } '
+    "@page letter:nth(1 of letter) { counter-reset: page 1; } "
+    ".new-numbering { page: letter; }"
+)
+
+
+def _hearing_letter(permit: dict, owner: dict, letterhead: str, comments_to: str, *, first: bool) -> str:
+    pd = permit["planning_data"]
+    parcel = f" (Parcel: {esc(owner['parcel_id'])})" if owner.get("parcel_id") else ""
+    when = f"{day_text(pd['public_hearing_date'])} at {clock_text(time.fromisoformat(pd['hearing_time']))}"
+    return (
+        f'<section class="{"" if first else "page-break "}new-numbering">'
+        f"{letterhead}"
+        "<h1>Notice of Public Hearing — Zoning &amp; Land Use</h1>"
+        f'<p class="meta">Date: {day_text(city_today())}</p>'
+        f"<p><strong>To:</strong> {esc(owner.get('name') or 'Property Owner')}<br/>"
+        f"{esc(owner.get('address') or '')}{parcel}</p>"
+        f"<p>Dear {esc(owner.get('name') or 'Neighbor')},</p>"
+        f"<p>Please take notice that an application (<strong>{esc(permit['permit_number'])}</strong> — "
+        f"{esc(permit['permit_type_name'])}: {esc(permit['permit_use_name'])}) has been filed for the property located at "
+        f"<strong>{esc(permit['property_address'] or '—')}</strong> "
+        f"(Zoning District: {esc(pd.get('zoning_district') or '—')}).</p>"
+        f"<p><strong>Hearing:</strong> {esc(when)}<br/>"
+        f"<strong>Place:</strong> {esc_lines(pd['hearing_place'])}<br/>"
+        f"<strong>Applicant:</strong> {esc(permit['applicant_name'] or '—')}</p>"
+        "<p>All interested residents and abutting property owners are invited to attend and be heard, "
+        "or to send written comments before the hearing.</p>"
+        f"<p><strong>Send written comments to:</strong><br/>{esc_lines(comments_to)}</p>"
+        "<p>Sincerely,<br/><strong>Planning &amp; Zoning Administration</strong></p>"
+        "</section>"
+    )
 
 
 @router.get("/{permit_id}/neighbor-notices-pdf")
@@ -45,44 +85,41 @@ def get_neighbor_notices_pdf(
 
     with pool.connection() as conn:
         permit = get_permit_or_404(conn, permit_id)
+        letterhead = letterhead_html(conn)
+        office_address = load_site_settings(conn)["office_address"]
     pd = permit.get("planning_data") or {}
     owners = pd.get("abutting_owners") or []
     if not owners:
         raise HTTPException(status_code=400, detail="Add at least one abutting neighbor in Planning & Zoning before generating notice letters.")
 
-    hearing_dt = pd.get("public_hearing_date") or pd.get("planning_commission_date") or pd.get("council_hearing_date") or "TBD"
-    notice_date = city_today().isoformat()
-    sections = []
-    for idx, ow in enumerate(owners):
-        pb = ' class="page-break"' if idx > 0 else ""
-        parcel_txt = f" (Parcel: {esc(ow['parcel_id'])})" if ow.get("parcel_id") else ""
-        sections.append(
-            f"<section{pb}>"
-            "<h1>Notice of Public Hearing — Zoning &amp; Land Use</h1>"
-            f'<p class="meta">Date: {notice_date}</p>'
-            f"<p><strong>To:</strong> {esc(ow.get('name') or 'Property Owner')}<br/>"
-            f"{esc(ow.get('address') or '')}{parcel_txt}</p>"
-            f"<p>Dear {esc(ow.get('name') or 'Neighbor')},</p>"
-            f"<p>Please take notice that an application (<strong>{esc(permit['permit_number'])}</strong> — "
-            f"{esc(permit['permit_type_name'])}: {esc(permit['permit_use_name'])}) has been filed for the property located at "
-            f"<strong>{esc(permit['property_address'] or '—')}</strong> "
-            f"(Zoning District: {esc(pd.get('zoning_district') or '—')}).</p>"
-            f"<p><strong>Public Hearing Date:</strong> {esc(hearing_dt)}<br/>"
-            f"<strong>Applicant:</strong> {esc(permit['applicant_name'] or '—')}</p>"
-            "<p>All interested residents and abutting property owners are invited to attend and be heard, "
-            "or submit written comments to City Hall prior to the hearing date.</p>"
-            "<p>Sincerely,<br/><strong>Planning &amp; Zoning Administration</strong></p>"
-            "</section>"
+    missing = [
+        label for key, label in (
+            ("public_hearing_date", "Public Hearing Date"), ("hearing_time", "Hearing Time"), ("hearing_place", "Hearing Place"),
+        ) if not pd.get(key)
+    ]
+    if missing:
+        raise HTTPException(
+            status_code=400, detail=f"Enter and save the {', '.join(missing)} in Planning & Zoning before printing notice letters.",
         )
+    comments_to = pd.get("hearing_comments_to") or office_address
+    if not comments_to:
+        raise HTTPException(
+            status_code=400,
+            detail="Enter and save where to send written comments in Planning & Zoning, or have an administrator enter the city's Office Address.",
+        )
+    letters = [_hearing_letter(permit, owner, letterhead, comments_to, first=idx == 0) for idx, owner in enumerate(owners)]
 
     r_rows = [[ow.get("name") or "—", ow.get("address") or "—", ow.get("parcel_id") or "—"] for ow in owners]
     roster = (
-        '<section class="page-break">'
+        '<section class="page-break new-numbering">'
         "<h2>Abutting Property Owners Mailing Roster</h2>"
         + data_table_html(["Owner Name", "Mailing / Property Address", "Parcel ID"], r_rows)
         + "</section>"
     )
-    pdf_bytes = render_pdf_ua(f"Public Hearing Notices — {permit['permit_number'] or permit_id}", "".join(sections) + roster)
+    pdf_bytes = render_pdf_ua(
+        f"Public Hearing Notices — {permit['permit_number'] or permit_id}", "".join(letters) + roster,
+        extra_css=_LETTER_PAGES, show_page_numbers=False,
+    )
     safe_pnum = _SAFE_FILENAME_RE.sub("_", str(permit["permit_number"] or "")).strip("._") or f"permit-{permit_id}"
     return Response(
         content=pdf_bytes,

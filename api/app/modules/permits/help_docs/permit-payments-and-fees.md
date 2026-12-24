@@ -30,7 +30,7 @@ Have the amount and the check or receipt number. The permit must not be closed, 
    - **Escrow Refund / Release**: a deposit you gave back.
    - **Payment Refund / Correction**: money you returned, or a payment entered by mistake.
 4. To change an unpaid fee, select **Adjust**, edit it and select **Save**. To forgive it, select **Waive**.
-5. To give the payer proof, select **Download Receipt PDF**.
+5. To give the payer proof, select **Download Receipt or Fee Statement PDF**. It is titled as a fee statement until money is received, and says when a permit is partly paid.
 
 ## What happens next
 

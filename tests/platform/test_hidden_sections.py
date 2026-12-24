@@ -61,6 +61,7 @@ ALWAYS_OPEN = """
     GET /api/pdf/public/companions
     GET /api/pdf/public/companions/{source_type}/{source_id}
     POST /api/pdf/public/remediation-requests
+    GET /api/permits/public/verify
     GET /api/public/search
     GET /api/public/share-card
     POST /api/register

@@ -118,6 +118,7 @@ ALLOWED = """
     PUT /api/permits/reports/doli/config
     PATCH /api/permits/{permit_id}
     POST /api/permits/{permit_id}/as-built/review
+    POST /api/permits/{permit_id}/certificate-of-occupancy
     PATCH /api/permits/{permit_id}/draft
     POST /api/permits/{permit_id}/fees
     POST /api/permits/{permit_id}/fees/calculate

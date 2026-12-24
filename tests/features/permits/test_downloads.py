@@ -16,6 +16,7 @@
 
 """Downloads must not be guessed at by the browser or kept by shared caches."""
 
+import json
 import re
 
 import pytest
@@ -44,8 +45,9 @@ def test_permit_reports_download_privately(admin_client, name):
 @pytest.mark.parametrize("name", ["pdf", "receipt", "certificate-of-occupancy", "neighbor-notices-pdf"])
 def test_permit_papers_download_privately_with_a_plain_name(admin_client, applicant_client, name):
     permit = permit_with_status(admin_client, applicant_client, "closed")
-    sql("UPDATE permits SET permit_number = %s, planning_data = '{\"abutting_owners\": [{\"name\": \"Alex\"}]}' WHERE id = %s",
-        f'P "x"/{uid()}', permit["id"])
+    sql("UPDATE permits SET permit_number = %s, planning_data = %s::jsonb WHERE id = %s", f'P "x"/{uid()}', json.dumps({
+        "abutting_owners": [{"name": "Alex"}], "public_hearing_date": "2027-01-12", "hearing_time": "18:30", "hearing_place": "Town Hall",
+        "hearing_comments_to": "PO Box 1"}), permit["id"])
     ok(admin_client.post(f"/api/permits/{permit['id']}/inspections", json={"inspection_type": "Final", "result": "passed"}), 201)
     res = admin_client.get(f"/api/permits/{permit['id']}/{name}")
     assert_private(res)
@@ -77,7 +79,7 @@ def test_papers_point_to_the_citys_own_site(admin_client, applicant_client, monk
     permit = make_permit(admin_client, applicant_client)
     for path in (f"compliance-programs/{program['id']}/certificate", f"{permit['id']}/pdf"):
         text = pdf_text(admin_client.get(f"/api/permits/{path}").content)
-        assert "https://oakridge.example.com/app/" in text and "platform.example.com" not in text
+        assert "https://oakridge.example.com/api/permits/public/verify?code=" in text and "platform.example.com" not in text
 
 
 def test_the_public_permit_catalog_can_be_cached(anon_client):

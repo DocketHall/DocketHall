@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
-from ...civic_time import city_date_text, city_timezone, city_today
+from ...civic_time import city_timezone, city_today
 from ...db import pool
 from .models import FEE_CATEGORIES, FEE_ENTRY_TYPES, FEE_ITEM_STATUSES, FeeEntryIn, FeeEntryPatch
 from .fees import QUOTED_FEE_DESCRIPTION, compute_valuation_fee, ensure_quoted_fee_entry, sync_permit_fee_totals
@@ -33,7 +33,9 @@ from .notices import (
     send_permit_payment_request,
 )
 from .loading import check_permit_access, get_permit_or_404, load_settings
+from .printed import day_text, local_day_text, money_was_received, payment_text
 from .status_changes import maybe_auto_issue_permit
+from ...pdf.letterhead import letterhead_html
 from ...pdf.ua import data_table_html, esc, kv_table_html, render_pdf_ua
 from ...rows import Conn
 
@@ -316,22 +318,25 @@ def get_permit_receipt_pdf(
 ):
     with pool.connection() as conn:
         permit = get_permit_or_404(conn, permit_id)
+        letterhead = letterhead_html(conn)
     check_permit_access(permit, user)
 
     meta_rows = [
         ("Applicant", permit["applicant_name"] or "—"),
         ("Property Address", permit["property_address"] or "—"),
         ("Permit Type / Use", f"{permit['permit_type_name']} — {permit['permit_use_name']}"),
-        ("Overall Payment Status", str(permit["payment_status"] or "unpaid").title()),
+        ("Overall Payment Status", payment_text(permit)),
     ]
     entries = permit.get("fee_entries") or []
-    summary = permit.get("fee_summary") or {}
+    summary = permit["fee_summary"]
+    # Not a receipt until the city has received something.
+    title = "Payment Receipt" if money_was_received(summary) else "Fee Statement"
     ledger_html = ""
     if entries:
         tz = city_timezone()
         t_rows = [
             [
-                city_date_text(e.get("created_at"), tz) or "—",
+                local_day_text(e.get("created_at"), tz) or "—",
                 e["entry_type"].replace("_", " ").title(),
                 e["description"],
                 " / ".join(x for x in (e.get("payment_method"), e.get("reference_number")) if x) or "—",
@@ -348,25 +353,26 @@ def get_permit_receipt_pdf(
         ("Waivers / Credits", f"${summary.get('waivers_cents', 0) / 100:,.2f}"),
         ("Payments Received", f"${summary.get('payments_cents', 0) / 100:,.2f}"),
         ("Balance Due", f"${summary.get('balance_due_cents', 0) / 100:,.2f}"),
+        ("Escrow Still Due", f"${summary.get('escrow_due_cents', 0) / 100:,.2f}"),
         ("Escrow Deposited", f"${summary.get('escrow_deposited_cents', 0) / 100:,.2f}"),
         ("Escrow Refunded / Released", f"${summary.get('escrow_refunded_cents', 0) / 100:,.2f}"),
         ("Current Escrow Held", f"${summary.get('escrow_held_cents', 0) / 100:,.2f}"),
     ]
     body = (
-        "<h1>Fee &amp; Escrow Payment Receipt</h1>"
-        f'<p class="meta">Permit Number: <strong>{esc(permit['permit_number'] or "")}</strong> · Receipt Generated: {city_today().isoformat()}</p>'
+        f"{letterhead}<h1>{title}</h1>"
+        f'<p class="meta">Permit Number: <strong>{esc(permit['permit_number'] or "")}</strong> · Printed: {day_text(city_today())}</p>'
         f"{kv_table_html(meta_rows, caption='Permit Details')}"
         f"{ledger_html}"
         "<h2>Summary</h2>"
         f"{kv_table_html(sum_rows)}"
     )
-    pdf_bytes = render_pdf_ua(f"Fee Receipt — {permit['permit_number'] or permit_id}", body)
+    pdf_bytes = render_pdf_ua(f"{title} — {permit['permit_number'] or permit_id}", body)
     safe_pnum = _SAFE_FILENAME_RE.sub("_", str(permit["permit_number"] or "")).strip("._") or f"permit-{permit_id}"
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f'inline; filename="{safe_pnum}-receipt.pdf"',
+            "Content-Disposition": f'inline; filename="{safe_pnum}-{title.lower().replace(' ', '-')}.pdf"',
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": "private, no-store",
         },

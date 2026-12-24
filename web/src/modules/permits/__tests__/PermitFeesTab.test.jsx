@@ -66,7 +66,7 @@ describe('the fee ledger', () => {
       expect(screen.getByText(label, { selector: 'div' }).parentElement).toHaveTextContent(`${label}${amount}`);
     }
     expect(screen.getByText('$300.00')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Download Receipt PDF/ })).toHaveAttribute('href', '/api/permits/42/receipt');
+    expect(screen.getByRole('link', { name: /Download Receipt or Fee Statement PDF/ })).toHaveAttribute('href', '/api/permits/42/receipt');
   });
 
   it('can only be read by applicants', async () => {

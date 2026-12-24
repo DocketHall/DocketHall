@@ -31,6 +31,13 @@ The application has been submitted. To enter one for someone at the counter, sel
 9. To deny instead, set **Status** to **Denied** on **Overview & Review**, explain why in **Review Notes (visible to applicant)** and select **Save Review**.
 10. To close a finished permit, select **Mark Permit Closed**, shown when every inspection has passed. Otherwise set **Status** to **Closed** and select **Save Review**.
 
+### Print hearing letters for neighbors
+
+1. Open **Planning & Zoning** and enter the **Public Hearing Date**, **Hearing Time** and **Hearing Place**.
+2. Under **Send Written Comments To**, enter an address or email. Leave it blank to use the city's office address.
+3. Add each neighbor under **Abutting Property Owners** with **+ Add Neighbor**.
+4. Select **Save Planning & Zoning**, then **Download Neighbor Notice Letters PDF**. Letters are not printed until the date, time and place are saved.
+
 ## What happens next
 
 - The applicant is emailed when the status changes. A request for changes or a denial includes your notes. An approval includes how to pay, when a fee is due.
@@ -38,6 +45,8 @@ The application has been submitted. To enter one for someone at the counter, sel
 - Approving a step starts the next one and emails its assignee.
 - Issuing sets the expiration date, if the category has an automatic one, and asks for an as-built drawing if the category requires it.
 - Under **More permit actions** you can open the receipt and, once issued or closed, the **Certificate of Occupancy PDF**. **Permit PDF** is beside it.
+- If an inspection failed or is missing, you must give a reason before the certificate is issued. The certificate then lists the results and does not say that the work passed. Your name and reason go in the audit log. The applicant can download the same certificate.
+- The QR code on a printed permit opens a public page with its number, address and status now.
 - For an as-built drawing, the approver selects **Approve As-Built** or **Request Revisions**.
 
 ## How to undo it

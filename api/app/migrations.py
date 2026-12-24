@@ -246,6 +246,15 @@ MIGRATIONS: tuple[Migration, ...] = (
         CREATE UNIQUE INDEX address_verifications_one_approved_uniq ON address_verifications (address_id) WHERE status = 'approved';
         """,
     ),
+    Migration(
+        "0008",
+        "office_address_and_phone",
+        # Printed under the city's name on letters, certificates and receipts (pdf/letterhead.py).
+        """
+        ALTER TABLE site_settings ADD COLUMN office_address TEXT NOT NULL DEFAULT '';
+        ALTER TABLE site_settings ADD COLUMN office_phone TEXT NOT NULL DEFAULT '';
+        """,
+    ),
 )
 
 

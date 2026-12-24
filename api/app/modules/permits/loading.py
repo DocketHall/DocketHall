@@ -466,6 +466,7 @@ def _permit_fields(r: Row, include_internal: bool, type_info: dict, today: date)
         "requires_as_built": bool(type_info.get("requires_as_built", False)),
         "as_built_requirements_text": type_info.get("as_built_requirements_text", ""),
         "as_built_approver_role": type_info.get("as_built_approver_role", "city_engineer"),
+        "certificate_override_at": r["certificate_override_at"].isoformat() if r["certificate_override_at"] else None,
         "statutory_clock": compute_statutory_clock(r["planning_data"], r["status"], today),
     }
 
@@ -565,14 +566,17 @@ def clean_planning_data(raw: dict[str, Any] | None) -> dict[str, Any]:  # noqa: 
         "complete_date", "extension_notice_date", "zoning_district",
         "planning_commission_date", "public_hearing_date",
         "neighbor_notice_sent_date", "council_hearing_date", "conditions_of_approval",
+        "hearing_time", "hearing_place", "hearing_comments_to",
     ):
-        max_len = 10000 if k == "conditions_of_approval" else 200
+        max_len = {"conditions_of_approval": 10000, "hearing_place": 500, "hearing_comments_to": 500}.get(k, 200)
         v = str(raw.get(k) or "").strip()[:max_len]
         if k.endswith("_date") and v:
             try:
                 date.fromisoformat(v)
             except ValueError:
                 raise HTTPException(status_code=400, detail=f"{k.replace('_', ' ').title()} must be YYYY-MM-DD") from None
+        if k == "hearing_time" and v and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v):
+            raise HTTPException(status_code=400, detail="Hearing Time must be a time such as 18:30")
         out[k] = v
     out["extended_60_days"] = bool(raw.get("extended_60_days"))
     if raw.get("agenda_backlog_id"):
@@ -603,7 +607,7 @@ _PERMIT_COLS = (
     "assigned_to, created_at, updated_at, issued_at, closed_at, expires_at, "
     "permit_kind, renewed_from_id, project_name, custom_data, planning_data, contractor_id, "
     "as_built_status, as_built_approved_by, as_built_approved_at, parcel_verified_by, "
-    "assessment_final_date, escrow_required_cents"
+    "assessment_final_date, escrow_required_cents, certificate_override_at"
 )
 
 

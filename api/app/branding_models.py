@@ -35,6 +35,8 @@ class BrandingOut(PublicAnswer):
     alert_message: str
     alert_link_url: str
     alert_link_label: str
+    office_address: str
+    office_phone: str
     footer_text: str
     footer_important_numbers: str
     city_website_url: str
