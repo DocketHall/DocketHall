@@ -323,7 +323,7 @@ def get_photo_image(photo_id: int, request: Request):
 )
 def like_public_photo(photo_id: int, request: Request):
     uid = db_user_id(current_user(request))
-    who = f"user:{uid}" if uid else f"ip:{get_client_ip(request)}"
+    who = f"user:{uid}" if uid else get_client_ip(request)
     # A repeat like from the same person gets the current count back and is not added to it.
     counted = within_limit(f"gallery_like:{photo_id}", who, 1, 3600)
     with pool.connection() as conn:

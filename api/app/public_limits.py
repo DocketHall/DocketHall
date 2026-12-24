@@ -21,12 +21,15 @@ from . import tenancy
 
 
 def within_limit(rule: str, who: str, limit: int, window_sec: int) -> bool:
-    """Count one use of ``rule`` by ``who`` in the current city and say whether it is within the limit."""
+    """Count one use of ``rule`` by ``who`` in the current city and say whether it is within the limit.
+
+    Give an internet address as it is, with nothing added, so that one IPv6 network counts as one visitor.
+    """
     if not is_rate_limiting_enabled():
         return True
 
     tenant = (tenancy.get_current_tenant_slug() or "default").lower().strip()
-    allowed, _, _ = rate_limiter.check(rule, f"{tenant}:{who}", limit, window_sec)
+    allowed, _, _ = rate_limiter.check(f"{tenant}:{rule}", who, limit, window_sec)
     return allowed
 
 
