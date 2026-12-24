@@ -20,13 +20,14 @@ from types import SimpleNamespace
 
 import pytest
 
-from tests.support.payments import ok, uid
-from tests.support.website import at_the_same_moment
+from tests.support.payments import ok, sql, uid
+from tests.support.website import at_the_same_moment, limit_visitors
 
 
 class Comments:
     table, module, cap = "blog_posts", "app.modules.communications.blog.public", "_MAX_COMMENTS_PER_POST"
     told = "_BLOG_COMMENT_NOTIFY_LAST"
+    hourly, rows, set_aside = "_MAX_COMMENTS_PER_VISITOR_AN_HOUR", "blog_comments", "rejected"
 
     @staticmethod
     def make(admin):
@@ -42,6 +43,7 @@ class Comments:
 class Answers:
     table, module, cap = "city_forms", "app.modules.communications.forms.answering", "_MAX_SUBMISSIONS_PER_FORM"
     told = "_FORM_NOTIFY_LAST"
+    hourly, rows, set_aside = "_MAX_ANSWERS_PER_VISITOR_AN_HOUR", "city_form_submissions", "archived"
 
     @staticmethod
     def make(admin):
@@ -61,6 +63,22 @@ def kind(request, monkeypatch):
 def test_a_full_post_or_form_takes_no_more(kind, admin_client, anon_client):
     item, other = kind.make(admin_client), kind.make(admin_client)
     assert [kind.send(anon_client, item).status_code for _ in range(3)] == [201, 201, 429]
+    assert kind.send(anon_client, other).status_code == 201
+
+
+def test_staff_make_room_by_setting_entries_aside(kind, admin_client, anon_client):
+    item = kind.make(admin_client)
+    assert [kind.send(anon_client, item).status_code for _ in range(3)] == [201, 201, 429]
+    sql(f"UPDATE {kind.rows} SET status = %s", kind.set_aside)
+    assert kind.send(anon_client, item).status_code == 201
+
+
+def test_one_visitor_cannot_fill_a_post_or_form(kind, admin_client, anon_client, monkeypatch):
+    limit_visitors(monkeypatch)
+    monkeypatch.setattr(f"{kind.module}.{kind.cap}", 100)
+    monkeypatch.setattr(f"{kind.module}.{kind.hourly}", 3)
+    item, other = kind.make(admin_client), kind.make(admin_client)
+    assert [kind.send(anon_client, item).status_code for _ in range(4)] == [201, 201, 201, 429]
     assert kind.send(anon_client, other).status_code == 201
 
 

@@ -30,6 +30,7 @@ To be told about new comments, open **Blog Settings & Feed** and set up **Reside
 
 - Approved comments appear under the article at once.
 - The commenter is not emailed.
+- Commenters cannot use the name of a listed official or staff member, or an official title such as Mayor. Staff can comment under their own names while signed in.
 - On unmoderated posts, comments appear before you see them. Check the **Approved** list now and then.
 
 ## How to undo it
@@ -40,6 +41,8 @@ Choose **Approved** or **Rejected** and change your choice. A deleted comment ca
 
 - "Comments could not be loaded": select **Try Again**.
 - A resident cannot comment: the post or category is set to **No comments**.
+- "Comment limit reached for this post": a post holds 500 comments that are pending or approved. Reject or delete some to make room.
+- "Too many requests": one internet connection can send 30 comments to a post in an hour.
 
 ## Related
 
