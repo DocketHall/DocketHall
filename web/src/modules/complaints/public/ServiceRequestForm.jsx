@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import AddressPicker from '../../../core/AddressPicker.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import Field from '../../../core/Field.jsx';
 import FormError from '../../../core/FormError.jsx';
@@ -57,7 +58,7 @@ function ServiceRequestTracker({ service }) {
   );
 }
 
-export default function ServiceRequestForm({ service }) {
+export default function ServiceRequestForm({ service, me = null }) {
   const { woForm, setWoForm, woDone, woErr, woSubmitting, submitRequest, pinLocation } = service;
   const set = (key) => (e) => { const { value } = e.target; setWoForm((f) => ({ ...f, [key]: value })); };
 
@@ -78,9 +79,15 @@ export default function ServiceRequestForm({ service }) {
           <Field label="Maintenance Issue Description" required hint="What is wrong, and anything that helps a crew find it.">
             <textarea id="pub-311-desc" name="description" rows={4} maxLength={5000} value={woForm.description} onChange={set('description')} />
           </Field>
-          <Field label="Location / Nearest Address" hint="A street address or the nearest corner. If there is none, add a map location below. Without either, a crew may not be able to find it.">
-            <input id="pub-311-location" name="location" maxLength={300} value={woForm.location} onChange={set('location')} />
-          </Field>
+          <AddressPicker
+            me={me}
+            prefill={false}
+            label="Location / Nearest Address"
+            hint="A street address or the nearest corner. If there is none, add a map location below. Without either, a crew may not be able to find it."
+            name="location"
+            value={woForm.location}
+            onChange={(location) => setWoForm((f) => ({ ...f, location }))}
+          />
           <details className="form-more" open={Boolean(woForm.latitude || woForm.longitude) || undefined}>
             <summary>Add a map location</summary>
             <div className="form-more-body">
@@ -117,7 +124,7 @@ export default function ServiceRequestForm({ service }) {
         </fieldset>
         <FormError
           error={woErr}
-          fields={{ description: 'pub-311-desc', reporter_email: 'pub-311-email', reporter_name: 'pub-311-name', location: 'pub-311-location', latitude: 'pub-311-lat', longitude: 'pub-311-lng' }}
+          fields={{ description: 'pub-311-desc', reporter_email: 'pub-311-email', reporter_name: 'pub-311-name', latitude: 'pub-311-lat', longitude: 'pub-311-lng' }}
         />
         {woDone && (
           <div className="form-success">

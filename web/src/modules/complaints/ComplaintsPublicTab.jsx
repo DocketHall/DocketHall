@@ -70,7 +70,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = /** 
       <ComplaintViews features={features} subView={subView} showView={showView} />
 
       {features.work_orders !== false && subView === '311' ? (
-        <ServiceRequestForm service={service} />
+        <ServiceRequestForm service={service} me={me} />
       ) : subView === 'file' && pending ? (
         <AttachmentRetry
           complaint={pending.complaint}

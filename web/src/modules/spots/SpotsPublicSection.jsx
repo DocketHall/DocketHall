@@ -370,7 +370,7 @@ export default function SpotsPublicSection({ me = null, stripeEnabled = false, p
 
       {step === 'form' && (
         <ApplicationForm
-          order={order} draft={draft} setDraft={setDraft} busy={busy} error={error} headingRef={heading} clock={clock}
+          me={me} order={order} draft={draft} setDraft={setDraft} busy={busy} error={error} headingRef={heading} clock={clock}
           onSubmit={sendDetails} onRelease={release}
         />
       )}

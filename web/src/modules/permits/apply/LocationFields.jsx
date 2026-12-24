@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import AddressPicker from '../../../core/AddressPicker.jsx';
 import Field from '../../../core/Field.jsx';
 import ParcelAutocompleteInput from '../ParcelAutocompleteInput.jsx';
 
@@ -44,7 +45,7 @@ function ParcelLookup({ form }) {
   );
 }
 
-export default function LocationFields({ form, isReq, labels, isAnnualLicense, showParcel, surveyNotice }) {
+export default function LocationFields({ form, isReq, labels, isAnnualLicense, showParcel, surveyNotice, me = null }) {
   const {
     propertyAddress, buildingName, suiteName, parcelId,
     setPropertyAddress, setBuildingName, setSuiteName, setParcelId,
@@ -54,16 +55,18 @@ export default function LocationFields({ form, isReq, labels, isAnnualLicense, s
     <>
       {!isAnnualLicense && <ParcelLookup form={form} />}
 
-      <Field label={needsAddress ? labels.property_address : `${labels.property_address} (optional)`} required={needsAddress}>
-        <input
-          id="perm-prop-addr"
-          name="property_address"
-          maxLength={500}
-          placeholder={isAnnualLicense ? 'e.g. Park Rack #4 or 101 Main St' : 'e.g. 101 Main St'}
-          value={propertyAddress}
-          onChange={(e) => setPropertyAddress(e.target.value)}
-        />
-      </Field>
+      <AddressPicker
+        me={me}
+        prefill={!isAnnualLicense}
+        className=""
+        maxLength={500}
+        label={needsAddress ? labels.property_address : `${labels.property_address} (optional)`}
+        hint={isAnnualLicense ? 'For example: Park Rack #4 or 101 Main St' : 'For example: 101 Main St'}
+        required={needsAddress}
+        name="property_address"
+        value={propertyAddress}
+        onChange={setPropertyAddress}
+      />
       <div className="field-row">
         <Field label={labels.building_name} required={isReq('building_name')}>
           <input id="perm-bldg" name="building_name" maxLength={500} value={buildingName} onChange={(e) => setBuildingName(e.target.value)} />

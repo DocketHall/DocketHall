@@ -43,6 +43,22 @@ describe('filing', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/valid email address/);
   });
 
+  it('311 form offers saved addresses, chooses none, and sends the one picked', async () => {
+    const me = { email: 'pat@example.org', addresses: [
+      { id: 1, label: 'Home', line1: '12 Elm St', line2: '', city: 'Fairview', state: 'OH', zip_code: '43000', is_mailing: true },
+    ] };
+    routes['POST /api/complaints/work-orders/public'] = () => reply({ work_order_number: 'WO-1', category: 'Other' }, 201);
+    render(<ComplaintsPublicTab me={me} onRequireAuth={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Request a City Service (311)' }));
+    const picker = screen.getByLabelText('Which address is this about?');
+    expect(picker).toHaveValue('');
+    fireEvent.change(picker, { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText(/Maintenance Issue/), { target: { value: 'Streetlight out' } });
+    fireEvent.submit(picker.closest('form'));
+    await waitFor(() => expect(sent('POST /api/complaints/work-orders/public')).toHaveLength(1));
+    expect(JSON.parse(sent('POST /api/complaints/work-orders/public')[0].body).location).toMatch(/^12 Elm St/);
+  });
+
   it('a failed attachment is reported and retried on the same complaint', async () => {
     let ok = false;
     routes['POST /api/complaints/public'] = () => reply({ id: 5, complaint_number: 'COM-2026-0005', upload_token: 't' });

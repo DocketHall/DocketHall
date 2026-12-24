@@ -16,6 +16,7 @@
  */
 
 import React, { useState } from 'react';
+import AddressPicker from '../../core/AddressPicker.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
@@ -26,7 +27,7 @@ import { formatCents } from './SpotDiagram.jsx';
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
 
 /** What the city asks before it takes payment for the held spots. `draft` lives in the page, so it outlasts a hold. */
-export default function ApplicationForm({ order, draft, setDraft, busy, error, headingRef, clock, onSubmit, onRelease }) {
+export default function ApplicationForm({ me = null, order, draft, setDraft, busy, error, headingRef, clock, onSubmit, onRelease }) {
   const { period, bookings } = order;
   const [tooBig, setTooBig] = useState(null);
   const set = (patch) => setDraft((d) => ({ ...d, ...patch }));
@@ -57,9 +58,17 @@ export default function ApplicationForm({ order, draft, setDraft, busy, error, h
         </fieldset>
       ))}
       {period.address_required && (
-        <Field label="Address" required>
-          <input name="address" maxLength={300} autoComplete="street-address" value={draft.address} onChange={(e) => set({ address: e.target.value })} />
-        </Field>
+        <AddressPicker
+          me={me}
+          use="mailing"
+          question="Your address"
+          label="Address"
+          required
+          maxLength={256}
+          name="address"
+          value={draft.address}
+          onChange={(address) => set({ address })}
+        />
       )}
       {period.attachment_required && (
         <Field label={period.attachment_label || 'Required document'}

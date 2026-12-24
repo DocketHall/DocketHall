@@ -131,7 +131,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
             </ApplicationSection>
 
             <ApplicationSection section="property" title="Property">
-              <LocationFields {...fields} showParcel={showProperty} surveyNotice={surveyNotice} />
+              <LocationFields {...fields} me={forSomeoneElse ? null : me} showParcel={showProperty} surveyNotice={surveyNotice} />
             </ApplicationSection>
 
             {showProperty && (
