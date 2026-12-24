@@ -14,8 +14,8 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """City page tables, and example pages for a demo."""
-from .. import page_queries as queries
-from ..rows import Conn
+from . import queries
+from ....rows import Conn
 
 
 TABLES = """

@@ -20,12 +20,12 @@ from psycopg.errors import UniqueViolation
 from .links import shown_link
 from .models import PageIn, PagePatch
 from .statement import fill_statement_tokens
-from .. import page_queries as queries
-from ..civic_time import city_today
-from ..db import pool
-from ..paging import cut_pages
-from ..rows import Conn, Row
-from ..slugs import slugify
+from . import queries
+from ....civic_time import city_today
+from ....db import pool
+from ....paging import cut_pages
+from ....rows import Conn, Row
+from ....slugs import slugify
 
 
 def shown_page(r: Row, public_only: bool = False) -> dict:

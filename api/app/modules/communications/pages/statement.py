@@ -17,11 +17,11 @@
 from fastapi import HTTPException
 from psycopg.errors import UndefinedTable
 
-from .. import page_queries as queries
-from ..audit import record_audit
-from ..db import pool
-from ..pdf_accessibility.companions import get_accessibility_contact
-from ..rows import Conn
+from . import queries
+from ....audit import record_audit
+from ....db import pool
+from ....pdf_accessibility.companions import get_accessibility_contact
+from ....rows import Conn
 
 STATEMENT_SLUG = "accessibility-statement"
 

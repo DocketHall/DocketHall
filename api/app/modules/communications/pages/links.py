@@ -17,9 +17,9 @@
 from fastapi import HTTPException
 
 from .models import QuickLinkIn, QuickLinkPatch
-from .. import page_queries as queries
-from ..db import pool
-from ..rows import Row
+from . import queries
+from ....db import pool
+from ....rows import Row
 
 
 def shown_link(r: Row) -> dict:

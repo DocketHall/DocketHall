@@ -25,8 +25,8 @@ from contextlib import contextmanager
 from datetime import datetime, UTC
 from unittest.mock import patch
 
-from app.pages import content, routes
-from app.pages.models import PagePatch, QuickLinkPatch
+from app.modules.communications.pages import content, routes
+from app.modules.communications.pages.models import PagePatch, QuickLinkPatch
 from fastapi import HTTPException
 from tests.support.rows import row
 

@@ -48,10 +48,6 @@ from tests.rules.test_table_owners import APP, CREATE, EXEMPT, _feature, _owners
 MADE_OF = {
     "agendas": "agendas agenda_pdf",
     "codification": "codification codification_parser",
-    "communications": """
-       
-        page_queries pages pages_models
-    """,
     "complaints": "complaints",
     # Its folder also has code here, which the assistant and agendas use.
     "records": "records record_queries",

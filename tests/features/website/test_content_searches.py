@@ -21,7 +21,7 @@ import pytest
 
 from app.modules.communications.directory import queries as directory_queries
 from app.modules.communications.forms import queries as form_queries
-from app import page_queries
+from app.modules.communications.pages import queries as page_queries
 from app.modules.communications.blog import queries as blog_queries
 from app.db import pool
 from app.modules.communications.notices import queries as notice_queries
