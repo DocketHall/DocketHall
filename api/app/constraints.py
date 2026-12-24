@@ -24,7 +24,7 @@ from dataclasses import dataclass
 
 from psycopg.errors import UndefinedColumn, UndefinedTable
 
-from .rows import Conn, Row
+from .rows import Conn, Row, returned_row
 
 # How many offending rows a stopped upgrade names.
 _LISTED = 50
@@ -223,8 +223,15 @@ def _read(conn: Conn, query: str) -> list[Row]:
         return []
 
 
+def table_there(conn: Conn, table: str) -> bool:
+    return returned_row(conn.execute("SELECT to_regclass(%s)", (table,)))[0] is not None
+
+
 def add_constraints(conn: Conn) -> None:
-    """Add every rule, or none: rows that break one are listed and left as they are."""
+    """Add every rule, or none: rows that break one are listed and left as they are.
+
+    A rule about a table that is not there is left out: a server without a module's folder does not make its tables.
+    """
     found = offenders(conn)
     if found:
         listed = "\n  ".join(found[:_LISTED])
@@ -232,9 +239,17 @@ def add_constraints(conn: Conn) -> None:
             f"Upgrade stopped: stored rows break the database's rules, and nothing was changed."
             f"\n  {listed}\nCorrect each row (clear a reference that names no row), then start again."
         )
+    there = {
+        table for table in {c.table for c in CHECKS} | {name for r in REFERENCES for name in (r.table, r.parent)}
+        if table_there(conn, table)
+    }
     for check in CHECKS:
+        if check.table not in there:
+            continue
         conn.execute(f"ALTER TABLE {check.table} ADD CONSTRAINT {check.name} CHECK ({check.rule})")
     for ref in REFERENCES:
+        if ref.table not in there or ref.parent not in there:
+            continue
         later = " DEFERRABLE INITIALLY IMMEDIATE" if ref.deferrable else ""
         conn.execute(
             f"ALTER TABLE {ref.table} ADD CONSTRAINT {ref.name} FOREIGN KEY ({ref.column}) "
