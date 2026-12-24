@@ -20,7 +20,7 @@ export const QUESTIONS = {
 /** Numbers, dates and codes change from run to run, and do not change the answer. */
 const MONTHS = /\b(Jan|Feb|Mar|Apr|May|June?|July?|Aug|Sept?|Oct|Nov|Dec)([a-z]*)\b(?= #)/g;
 const DAYS = /\b(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day\b/g;
-const steady = (text) => text.replace(/\b[A-Z]{2,5}-\d[\w-]*/g, '#').replace(/\d+/g, '#').replace(MONTHS, '#').replace(DAYS, '#').replace(/\s+/g, ' ').trim();
+const steady = (text) => text.replace(/\b[A-Z]{2,5}-\d[\w-]*/g, '#').replace(/\d+/g, '#').replace(/# [AP]M\b/g, '#').replace(MONTHS, '#').replace(DAYS, '#').replace(/\s+/g, ' ').trim();
 export const fingerprint = (item) => crypto.createHash('sha256').update(`${item.criterion}\n${steady(item.evidence)}`).digest('hex').slice(0, 16);
 
 const FILE = path.join(import.meta.dirname, 'answers.json');

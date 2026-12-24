@@ -19,6 +19,8 @@ RESULTS = ("Passed", "Partly tested", "Did not pass", "Does not apply", "Not tes
 
 # The ways to test, by the names criteria.json uses, and the kind of evidence file each one saves
 WAYS = {"page": "in a browser", "judge": "by reading it (AI judge)", "screen reader": "with VoiceOver"}
+# The model that gave the answers in e2e/a11y/answers.json. Change it here when another one judges.
+JUDGE = "Claude Opus 5.6"
 FILES = {"page": "state-", "judge": "judge-", "screen reader": "voiceover-"}
 
 
@@ -126,7 +128,8 @@ def build_report(results: list[dict[str, Any]], sha: str, now_iso: str, voiceove
         f"**Commit:** `{sha}`  ",
         f"**Tested:** `{now_iso}`  ",
         *count_lines(results),
-        voiceover_line(voiceover),
+        f"{voiceover_line(voiceover)}  ",
+        f"**AI judge:** {JUDGE} read the words and pictures that no script can judge. No person has checked its answers.",
         "",
         "These are DocketHall's own automated tests, on test data. They are not an independent audit, and they do not cover what a city uploads.",
         "",

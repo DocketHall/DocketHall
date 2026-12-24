@@ -152,7 +152,7 @@ export default function AgendaMinutesTab({ me = null, agenda, onAgendaUpdated, o
           <React.Fragment key={item.id}>
             {showSec && (
               <div className="agd-section-label agd-minutes-section">
-                {sec}
+                <h2 className="plain-heading">{sec}</h2>
               </div>
             )}
             <ItemMinutesCard agendaId={agenda.id} item={item} rosterMembers={rosterMembers} onSaved={onAgendaUpdated} />

@@ -92,7 +92,7 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
   return (
     <div className="divided">
       <div className="between agd-group">
-        <strong className="small-text">Speaker Queue ({speakers.filter((s) => s.status === 'waiting' || s.status === 'speaking').length} active)</strong>
+        <div className="small-text"><h3 className="plain-heading">Speaker Queue ({speakers.filter((s) => s.status === 'waiting' || s.status === 'speaking').length} active)</h3></div>
         <button type="button" className="btn sm" onClick={loadSpeakers}>Refresh</button>
       </div>
 

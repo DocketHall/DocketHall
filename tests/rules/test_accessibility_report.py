@@ -141,6 +141,7 @@ def test_wcag_2_1_and_2_2_are_counted_separately():
     criteria = [*CRITERIA, {"id": "2.5.8", "title": "Target Size (Minimum)", "level": "AA", "needs": ["page"], "newIn": "2.2"}]
     text = report.build_report(report.criterion_results({**page(), **CAUGHT}, criteria), "abc", "today")
     assert "**WCAG 2.2:** 2 criteria. Passed: 1," in text
+    assert f"**AI judge:** {report.JUDGE} read" in text
     assert "**WCAG 2.1:** 1 criteria. Passed: 1," in text
     assert "| 2.5.8 Target Size (Minimum) (new in 2.2) |" in text
 

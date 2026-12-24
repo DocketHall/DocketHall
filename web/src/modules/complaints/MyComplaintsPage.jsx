@@ -81,7 +81,7 @@ export default function MyComplaintsPage({ onNavigate }) {
                   </div>
                 )}
                 <div className="cmp-section list-grid">
-                  <strong className="small-text">Messages ({(c.messages || []).length})</strong>
+                  <div className="small-text"><h3 className="plain-heading">Messages ({(c.messages || []).length})</h3></div>
                   {(c.messages || []).map((m) => (
                     <div key={m.id} className="cmp-note small-text">
                       <div className="cmp-message-head">

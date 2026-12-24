@@ -103,7 +103,7 @@ export default function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved
 
         <div className="agd-group box-pad surface">
           <div className="between wraps-row">
-            <strong className="small-text">Roll-Call Votes</strong>
+            <div className="small-text"><h4 className="plain-heading">Roll-Call Votes</h4></div>
             <div className="inline-group">
               <label className="labelled-field">
                 <span>Add councilmember</span>

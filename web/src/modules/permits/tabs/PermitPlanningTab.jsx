@@ -189,7 +189,7 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }) {
 
           <div className="subpanel">
             <div className="between card-heading">
-              <strong>Abutting Property Owners ({(planForm.abutting_owners || []).length})</strong>
+              <h3 className="plain-heading">Abutting Property Owners ({(planForm.abutting_owners || []).length})</h3>
               {(permit.planning_data?.abutting_owners || []).length > 0 && (
                 <a className="btn sm" href={`/api/permits/${permit.id}/neighbor-notices-pdf`} target="_blank" rel="noreferrer">
                   Download Neighbor Notice Letters PDF
