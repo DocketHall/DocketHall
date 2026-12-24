@@ -23,6 +23,10 @@ from pydantic import BaseModel, Field, field_validator
 from ...email_addresses import validate_email_field
 
 
+# A request waits as "unconfirmed" until its emailed link is opened. Staff choose among the others.
+RESERVATION_STATUSES = ("unconfirmed", "pending", "approved", "declined", "cancelled")
+
+
 class FacilityIn(BaseModel):
     name: str = Field(..., max_length=200)
     description: str = Field("", max_length=5000)

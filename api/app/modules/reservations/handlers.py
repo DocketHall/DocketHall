@@ -34,7 +34,7 @@ from ...tool_helpers import (
 )
 from ...untrusted_text import wrap_untrusted
 from . import queries
-from .models import FacilityIn, PublicReservationIn, ReservationPatch
+from .models import RESERVATION_STATUSES, FacilityIn, PublicReservationIn, ReservationPatch
 from .reservation_rules import compute_reservation_fee, find_reservation_conflict, parse_hhmm_minutes
 from .reservations import edit_reservation
 
@@ -53,10 +53,20 @@ def _facilities_in_order(conn: Conn) -> list[Row]:
     return sorted(queries.active_facilities(conn), key=lambda r: (r["sort_order"], r["id"]))
 
 
+def _asked_status(args: dict) -> str:
+    """The status as it is stored. People, and so the model, also say "denied"."""
+    status = text_arg(args, "status").lower()
+    return "declined" if status == "denied" else status
+
+
 def list_facility_reservations_tool(call: ToolCall) -> ToolResult:
     conn, args = call.conn, call.args
     q = str(args.get("query") or "").strip()
-    st_f = str(args.get("status") or "").strip().lower()
+    st_f = _asked_status(args)
+    if st_f == "all":
+        st_f = ""
+    if st_f and st_f not in RESERVATION_STATUSES:
+        return {"ok": False, "error": f"Unknown status '{st_f}'. Use one of: {', '.join(RESERVATION_STATUSES)}"}, None
     rows = queries.search_reservations(conn, q, st_f, limit=20)
     return (
         {
@@ -208,11 +218,10 @@ def create_facility_reservation_tool(call: ToolCall) -> ToolResult:
 
 
 def decide_facility_reservation_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
-    status = text_arg(args, "status").lower()
     row = edit_reservation(
         int(args["reservation_id"]),
         ReservationPatch.model_validate({
-            "status": "declined" if status == "denied" else status,
+            "status": _asked_status(args),
             "staff_notes": text_arg(args, "staff_notes") or None,
         }),
         user,
