@@ -150,7 +150,7 @@ export default function DetailsForm(props) {
   const { form: details, setForm: setDetails } = detailsForm;
   return (
     <form
-      className="detail-edit-form"
+      className="stack"
       onSubmit={(e) => {
         e.preventDefault();
         saveDetails(props);

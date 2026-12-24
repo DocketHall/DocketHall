@@ -25,22 +25,22 @@ export default function ApplicationSummary({ selectedType, selectedUse, queuedDo
       <h2>Application Summary</h2>
       <dl className="list-grid small-text flush-top flush-bottom">
         <div>
-          <dt className="muted prm-term">Permit Category</dt>
-          <dd className="gap-above-sm flush-bottom strong">{selectedType?.name || 'Select a permit type'}</dd>
+          <dt className="kicker">Permit Category</dt>
+          <dd className="flush gap-above-sm strong">{selectedType?.name || 'Select a permit type'}</dd>
         </div>
         <div>
-          <dt className="muted prm-term">Application / Use</dt>
-          <dd className="gap-above-sm flush-bottom strong">{selectedUse?.name || 'Select a use'}</dd>
+          <dt className="kicker">Application / Use</dt>
+          <dd className="flush gap-above-sm strong">{selectedUse?.name || 'Select a use'}</dd>
         </div>
         <div>
-          <dt className="muted prm-term">Fee Schedule</dt>
-          <dd className="gap-above-sm flush-bottom strong text-accent">
+          <dt className="kicker">Fee Schedule</dt>
+          <dd className="flush gap-above-sm strong text-accent">
             {applicationFeeText(selectedType, selectedUse)}
           </dd>
         </div>
         <div>
-          <dt className="muted prm-term">Attachments</dt>
-          <dd className="gap-above-sm flush-bottom">
+          <dt className="kicker">Attachments</dt>
+          <dd className="flush gap-above-sm">
             {documentChecklist(selectedUse).length > 0 ? (
               <ul className="list-grid sublist">
                 {documentChecklist(selectedUse).map((d) => <li key={d.name}>{d.name}{!d.required && ' (optional)'}</li>)}

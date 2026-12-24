@@ -32,7 +32,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
 
   return (
     <section ref={keepRef} id="section-contractors">
-      <div className="between prm-page-head">
+      <div className="between gap-below">
         <div>
           <h1 className="flush">Contractors &amp; Licenses</h1>
           <p className="muted subtitle">

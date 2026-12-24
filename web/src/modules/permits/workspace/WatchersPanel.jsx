@@ -50,7 +50,7 @@ export default function WatchersPanel({ permit, staffUsers, watchers, watchersBu
   const [saveError, setSaveError] = useState(null);
   const withEmail = staffUsers.filter((u) => u.email);
   return (
-    <details open={watcherIds.length > 0} className="watchers">
+    <details open={watcherIds.length > 0} className="divided">
       <summary className="disclosure-summary">
         Watchers (Per-Permit Email Notifications{watcherIds.length > 0 ? ` · ${watcherIds.length}` : ''})
       </summary>

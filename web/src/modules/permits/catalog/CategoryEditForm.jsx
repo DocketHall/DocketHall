@@ -21,7 +21,7 @@ import { PERMIT_FIELD_OPTIONS } from './constants.js';
 export default function CategoryEditForm({ vm }) {
   const { saveCat, categoryError, catName, setCatName, catKind, setCatKind, catExp, setCatExp, catDesc, setCatDesc, catPricingMode, setCatPricingMode, catBaseFee, setCatBaseFee, catSurcharge, setCatSurcharge, catAutoIssue, setCatAutoIssue, catRequiresAsBuilt, setCatRequiresAsBuilt, catAsBuiltRole, setCatAsBuiltRole, catAsBuiltReqText, setCatAsBuiltReqText, permitType, catReqFields, setCatReqFields, setEditingCat } = vm;
   return (
-    <form onSubmit={saveCat}>
+    <form onSubmit={saveCat} className="stack">
       <FormError error={categoryError} />
       <div className="row">
         <div className="field field-wide">
@@ -57,11 +57,11 @@ export default function CategoryEditForm({ vm }) {
             <option value="base_plus_review">Base + Review (base upfront, extras later)</option>
           </select>
         </div>
-        <div className="field field-fee">
+        <div className="field field-short">
           <label htmlFor="permitcatalogadminpage-base-fee">Base Fee ($)</label>
           <input id="permitcatalogadminpage-base-fee" type="number" step="0.01" min="0" placeholder="150.00" name="base_fee_cents" value={catBaseFee} onChange={(e) => setCatBaseFee(e.target.value)} />
         </div>
-        <div className="field field-fee">
+        <div className="field field-short">
           <label htmlFor="permitcatalogadminpage-state-surcharge">State Surcharge ($)</label>
           <input id="permitcatalogadminpage-state-surcharge" type="number" step="0.01" min="0" placeholder="1.00" name="state_surcharge_cents" value={catSurcharge} onChange={(e) => setCatSurcharge(e.target.value)} />
         </div>
@@ -70,7 +70,7 @@ export default function CategoryEditForm({ vm }) {
           <span>Auto-issue on payment</span>
         </label>
       </div>
-      <div className="option-box">
+      <div className="panel box-pad-sm stack-md">
         <div className="row">
           <label className="check-label">
             <input type="checkbox" checked={catRequiresAsBuilt} onChange={(e) => setCatRequiresAsBuilt(e.target.checked)} />
@@ -101,7 +101,7 @@ export default function CategoryEditForm({ vm }) {
       </div>
       <div className="field">
         <span id={`required-fields-${permitType.id}`} className="field-label">Required Standard Fields</span>
-        <div role="group" aria-labelledby={`required-fields-${permitType.id}`} className="required-field-grid">
+        <div role="group" aria-labelledby={`required-fields-${permitType.id}`} className="card-grid panel box-pad-sm">
           {PERMIT_FIELD_OPTIONS.map(([fk, fl]) => {
             const checked = catReqFields.includes(fk);
             return (

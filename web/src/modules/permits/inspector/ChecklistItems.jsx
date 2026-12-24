@@ -28,7 +28,7 @@ export default function ChecklistItems({ checklist, setChecklistStatus }) {
               key={idx}
               className="surface cluster-between box-pad"
             >
-              <span className="prm-check-text">{item.item || item.label}</span>
+              <span className="grow">{item.item || item.label}</span>
               <div className="inline-group">
                 {[
                   ['pass', 'Pass', 'var(--cd-green-700)'],

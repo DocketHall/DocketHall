@@ -110,7 +110,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
 
   return (
     <section ref={keepRef} id="section-my-permits">
-      <div className="between prm-page-head">
+      <div className="between gap-below">
         <h1 className="flush">My Permits</h1>
         <button type="button" className="btn primary" onClick={() => onNavigate('#permits-apply')}>
           + Apply for Permit
