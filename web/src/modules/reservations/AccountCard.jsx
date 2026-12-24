@@ -24,8 +24,8 @@ import { statusBadge } from '../../core/myAccount/statusBadge.jsx';
 export default function AccountCard({ user, items: reservations }) {
   return (
     <div className="card">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.5rem' }}>
-        <h2 style={{ marginTop: 0 }}>My Facility Reservations ({reservations.length})</h2>
+      <div className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-50">
+        <h2 className="u-mt-0">My Facility Reservations ({reservations.length})</h2>
         <a className="btn sm" href="/reserve">Browse Reservations &amp; Rentals →</a>
       </div>
       {reservations.length === 0 ? (
@@ -35,7 +35,7 @@ export default function AccountCard({ user, items: reservations }) {
             : 'Add an email address above to see facility reservations matched to your email.'}
         </p>
       ) : (
-        <div role="region" aria-label="My Facility Reservations" tabIndex={0} style={{ overflowX: 'auto' }}>
+        <div role="region" aria-label="My Facility Reservations" tabIndex={0} className="u-scroll-x">
           <DataTable aria-label="My Facility Reservations">
             <thead>
               <tr>

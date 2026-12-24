@@ -53,15 +53,15 @@ function CardGroup({ heading, cards, onSelect }) {
   if (!cards.length) return null;
   return (
     <section aria-label={heading}>
-      <h2 style={{ fontSize: '1.15rem', margin: '0 0 .6rem' }}>{heading}</h2>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 290px), 1fr))', gap: '1rem' }}>
+      <h2 className="u-fs-115 u-m-0-0-p6rem">{heading}</h2>
+      <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-100pct-290px-1fr u-gap-100">
         {cards.map((c) => (
-          <div key={c.slug} className="card" style={{ marginBottom: 0 }}>
-            <h3 style={{ margin: '0 0 .35rem', fontSize: '1.05rem' }}>
+          <div key={c.slug} className="card u-mb-0">
+            <h3 className="u-m-0-0-p35rem u-fs-105">
               <a href={reservePath(c.slug)} onClick={(e) => { e.preventDefault(); onSelect(c.slug); }}>{c.name}</a>
             </h3>
-            {c.description && <p className="muted" style={{ margin: '0 0 .35rem' }}>{c.description}</p>}
-            <p style={{ margin: 0, fontWeight: 600 }}>{c.price}</p>
+            {c.description && <p className="muted u-m-0-0-p35rem">{c.description}</p>}
+            <p className="u-m-0 u-fw-600">{c.price}</p>
           </div>
         ))}
       </div>
@@ -72,9 +72,9 @@ function CardGroup({ heading, cards, onSelect }) {
 function ItemHeader({ name, description, price }) {
   return (
     <div>
-      <h1 style={{ margin: '0 0 .35rem', fontSize: '1.75rem' }}>{name}</h1>
-      {description && <p style={{ margin: '0 0 .35rem', whiteSpace: 'pre-wrap' }}>{description}</p>}
-      {price && <p style={{ margin: 0, fontWeight: 600 }}>{price}</p>}
+      <h1 className="u-m-0-0-p35rem u-fs-175">{name}</h1>
+      {description && <p className="u-m-0-0-p35rem u-white-space-pre-wrap">{description}</p>}
+      {price && <p className="u-m-0 u-fw-600">{price}</p>}
     </div>
   );
 }
@@ -102,7 +102,7 @@ export default function ReservePublicTab({ me = null, features = /** @type {Reco
   useEffect(() => { onTitle?.(title); }, [title, onTitle]);
 
   const banner = payMsg.text && (
-    <div className={payMsg.isError ? 'error-msg' : 'ok-msg'} role={payMsg.isError ? 'alert' : 'status'} style={{ margin: 0 }}>
+    <div className={`${payMsg.isError ? 'error-msg' : 'ok-msg'} u-m-0`} role={payMsg.isError ? 'alert' : 'status'}>
       {payMsg.text}
     </div>
   );
@@ -129,7 +129,7 @@ export default function ReservePublicTab({ me = null, features = /** @type {Reco
         <CardGroup heading="Programs" cards={programCards} onSelect={onSelect} />
         {!loading && !failed && !facilityCards.length && !programCards.length && !rentals.some((r) => r.list?.length) && (
           <div className="card">
-            <p className="muted" style={{ margin: 0 }}>There is nothing to reserve online right now.</p>
+            <p className="muted u-m-0">There is nothing to reserve online right now.</p>
           </div>
         )}
       </div>
@@ -138,14 +138,14 @@ export default function ReservePublicTab({ me = null, features = /** @type {Reco
 
   return (
     <div style={column}>
-      <p style={{ margin: 0 }}>{indexLink('All reservations & rentals')}</p>
+      <p className="u-m-0">{indexLink('All reservations & rentals')}</p>
       {banner}
       {source.loading && !item && <LoadingSkeleton variant="table" label="Loading…" />}
       {!item && <LoadFailed what={PAGE_TITLE} source={source} />}
       {missing && (
         <div className="card">
-          <h1 style={{ marginTop: 0 }}>Not available</h1>
-          <p style={{ marginBottom: 0 }}>
+          <h1 className="u-mt-0">Not available</h1>
+          <p className="u-mb-0">
             There is nothing to reserve at this address, or it is no longer offered. {indexLink('See what the city rents')}.
           </p>
         </div>
