@@ -43,6 +43,7 @@ You cannot change or cancel a facility request online. Contact City Hall.
 
 - A date "is already reserved": pick another date or time.
 - "You already have the maximum number of pending reservation requests": wait for staff to answer them.
+- "Many requests for this facility from your internet connection are already waiting": sign in with a confirmed email address, try later, or contact City Hall.
 - "Reservations cannot be requested more than 365 days in advance": choose an earlier date.
 
 ## Related

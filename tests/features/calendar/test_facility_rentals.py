@@ -121,12 +121,44 @@ def test_hours_may_touch_but_not_overlap(admin_client, anon_client, hall):
 
 def test_only_so_many_requests_may_wait(admin_client, anon_client, hall):
     for n in range(3):
-        ok(ask(anon_client, hall, event_date=day(n + 1)), 201)
+        ok(ask(admin_client, hall, event_date=day(n + 1)), 201)
     assert refusal(ask(anon_client, hall)) == (429, "You already have the maximum number of pending reservation requests")
     sql("INSERT INTO facility_reservations (facility_id, reservation_number, event_date, requester_name, status) "
         "SELECT %s, 'RES-' || n, CURRENT_DATE + n, 'Kim', 'pending' FROM generate_series(100, 124) n", hall)
     assert refusal(ask(anon_client, hall, requester_phone="555-0199")) == (
         429, "Too many pending reservation requests for this facility; please try again later")
+
+
+def test_unproven_requests_do_not_use_up_somebody_elses_phone_number(admin_client, anon_client, hall):
+    for n in range(4):
+        ok(ask(anon_client, hall, event_date=day(n + 1)), 201)
+    assert ok(ask(admin_client, hall), 201)["status"] == "pending"
+
+
+def test_plus_addresses_are_one_requester(admin_client, hall):
+    for n, email in enumerate(("pat@example.com", "pat+1@example.com", "PAT+two@example.com")):
+        ok(ask(admin_client, hall, event_date=day(n + 1), requester_email=email), 201)
+    assert ask(admin_client, hall, requester_email="pat+3@example.com").status_code == 429
+    made = ok(ask(admin_client, hall, requester_email="sam+3@example.com"), 201)
+    assert made["requester_email"] == "sam+3@example.com"
+
+
+def test_one_internet_address_has_only_so_many_requests_waiting(admin_client, anon_client, hall, mail, monkeypatch):
+    from app import rate_limit
+
+    monkeypatch.setenv("APP_BASE_URL", "https://city.example")
+    monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
+    made = []
+    for n in range(10):
+        rate_limit.rate_limiter.reset()
+        made.append(ok(ask(anon_client, hall, event_date=day(n + 1), requester_email=f"pat{n}@example.com"), 201))
+    rate_limit.rate_limiter.reset()
+    status, detail = refusal(ask(anon_client, hall, requester_email="late@example.com"))
+    assert (status, "your internet connection" in detail) == (429, True)
+    ok(ask(admin_client, hall), 201)
+    ok(change(admin_client, made[0], status="declined"))
+    ok(ask(anon_client, hall, event_date=day(40), requester_email="late@example.com"), 201)
+    rate_limit.rate_limiter.reset()
 
 
 # ------------------------------------------------------------------ mail

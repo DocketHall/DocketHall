@@ -113,7 +113,7 @@ def _read_changes(body: ReservationPatch, username: str) -> dict:
     }
     if body.status:
         # A decision by staff ends the emailed link.
-        changes["confirm_token_hash"] = ""
+        changes["confirm_token_hash"] = changes["client_key"] = ""
     if body.status == "approved":
         changes["contact_verified"] = True
     return {**changes, "reviewed_by": username, "updated_at": NOW}

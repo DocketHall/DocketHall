@@ -149,12 +149,27 @@ def count_pending_for_facility(conn: Conn, facility_id: int) -> int:
 
 
 def count_pending_from(conn: Conn, email: str, phone: str) -> int:
-    """By email address, or by phone number when there is none."""
-    who = "contact_verified AND LOWER(requester_email) = LOWER(%s)" if email else "requester_phone = %s"
+    """By mailbox, or by phone number when no email is given. pat+1@example.com and pat@example.com are one mailbox.
+
+    Only requests whose sender we know count, so nobody can use up the limit of somebody else's address or number.
+    """
+    who = (
+        "regexp_replace(LOWER(requester_email), '[+][^@]*@', '@') = regexp_replace(LOWER(%s), '[+][^@]*@', '@')"
+        if email else "requester_phone = %s"
+    )
     return returned_row(conn.execute(
-        sql.SQL("SELECT COUNT(*) FROM facility_reservations WHERE status = 'pending' AND {}").format(sql.SQL(who)),
+        sql.SQL("SELECT COUNT(*) FROM facility_reservations WHERE status = 'pending' AND contact_verified AND {}").format(sql.SQL(who)),
         (email or phone,),
     ))[0]
+
+
+def count_pending_from_client(conn: Conn, facility_id: int, client_key: str) -> int:
+    """Requests that wait for staff or for their emailed link."""
+    return returned_row(conn.execute(
+        "SELECT COUNT(*) AS n FROM facility_reservations WHERE facility_id = %s AND client_key = %s "
+        "AND (status = 'pending' OR (status = 'unconfirmed' AND confirm_expires_at > now()))",
+        (facility_id, client_key),
+    ))["n"]
 
 
 # ------------------------------------------------------------------ changing reservations
