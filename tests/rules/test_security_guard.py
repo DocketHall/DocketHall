@@ -26,7 +26,9 @@ import unittest
 from unittest.mock import patch
 from pathlib import Path
 
+import pytest
 import security_guard
+import sql_text
 
 from tests.support.paths import REPO
 
@@ -322,3 +324,103 @@ class SecurityGuardTests(unittest.TestCase):
         joined = "\n".join(findings)
         for rel in ("api/app/main.py", "api/app/payments/late_fees.py", "web/nginx_server_common.conf", "web/src"):
             self.assertIn(f"{rel}: ", joined)
+
+
+def sql_findings(**files):
+    """What is reported for an app with these files, given as routes="..."."""
+    sources = [sql_text.Parsed(f"{name}.py", ast.parse(code)) for name, code in files.items()]
+    return [f"{p.function}: {p.text}" for p in sorted(sql_text.SqlTexts(sources).problems())]
+
+
+# A helper module that every example below can use.
+QUERIES = """
+from psycopg import sql
+COLUMNS = "id, name"
+def change(conn, table, changes, returning="id"):
+    sets = [sql.SQL("{} = {}").format(sql.Identifier(c), sql.Placeholder()) for c in changes]
+    conn.execute(sql.SQL("UPDATE {} SET {} RETURNING {}").format(sql.Identifier(table), sql.SQL(", ").join(sets), sql.SQL(returning)))
+def matching(name, mine):
+    clauses, params = ["TRUE"], []
+    if name:
+        clauses.append("name = %s")
+        params.append(name)
+    return " AND ".join(clauses), params
+def alike(column, text):
+    return f"{column} ILIKE %s", [f"%{text}%"]
+"""
+
+
+@pytest.mark.parametrize("body", [
+    'conn.execute("SELECT 1 " + ("WHERE a" if name else ""))',
+    'conn.execute(f"SELECT {queries.COLUMNS} FROM t WHERE name = %s", (name,))',
+    'conn.execute(f"SELECT {COLUMNS} FROM t")',
+    'conn.execute("SELECT * FROM t ORDER BY " + ORDERS.get(name, "id"))',
+    'conn.execute("SELECT * FROM t ORDER BY " + ORDERS[name])',
+    'where, params = queries.matching(name, True)\n    conn.execute(f"SELECT * FROM t WHERE {where}", params)',
+    'where, params = queries.alike("t.name", name)\n    conn.execute(f"SELECT * FROM t WHERE {where}", params)',
+    'conn.execute(f"SELECT * FROM t WHERE a IN ({\', \'.join([\'%s\'] * len(name))})", name)',
+    'conn.execute(f"SELECT * FROM t LIMIT {int(name)}")',
+    'conn.execute(sql.SQL("SELECT {} FROM t").format(sql.Identifier(name)))',
+    'conn.execute(sql.SQL("SELECT {}").format(sql.SQL(", ").join(map(sql.Identifier, name))))',
+    'queries.change(conn, "t", {"name": name})',
+    'queries.change(conn, "t", {"name": name, **name}, "id, " + COLUMNS)',
+    'for column, value in (("a", name), ("b", name)):\n        conn.execute(f"UPDATE t SET {column} = %s", (value,))',
+    'text = "SELECT 1"\n    text += " WHERE a"\n    conn.execute(text)',
+])
+def test_sql_made_of_fixed_text_is_accepted(body):
+    routes = f"""
+from psycopg import sql
+from . import queries
+from .queries import COLUMNS
+ORDERS = {{"name": "name", "new": "id DESC"}}
+def handler(conn, name):
+    {body}
+"""
+    assert sql_findings(queries=QUERIES, routes=routes) == []
+
+
+@pytest.mark.parametrize("body,reported", [
+    ('conn.execute(f"SELECT * FROM t WHERE name = \'{body.name}\'")', "body.name"),
+    ('conn.execute("SELECT * FROM t WHERE name = \'%s\'" % body.name)', "body.name"),
+    ('conn.execute("SELECT * FROM {}".format(body.name))', "body.name"),
+    ('conn.execute("SELECT * FROM t ORDER BY " + body.order)', "body.order"),
+    ('conn.executemany(f"INSERT INTO {body.name} VALUES (%s)", [])', "body.name"),
+    ('conn.execute(sql.SQL(body.name).format())', "body.name"),
+    ('conn.execute(sql.SQL("{}").format(sql.SQL(f"a {body.name}")))', "body.name"),
+    ('text = "SELECT 1"\n    text += body.name\n    conn.execute(text)', "body.name"),
+    ('parts = ["a"]\n    parts.append(body.name)\n    conn.execute(" AND ".join(parts))', "body.name"),
+    ('for column in body.columns:\n        conn.execute(f"UPDATE t SET {column} = 1")', "body.columns"),
+    ('queries.change(conn, "t", {}, body.name)', "body.name"),
+    ('queries.change(conn, "t", {}, returning=body.name)', "body.name"),
+    ('queries.change(*body.all)', "body.all"),
+    ('where, params = queries.alike(body.name, "x")\n    conn.execute(f"SELECT * FROM t WHERE {where}", params)', "body.name"),
+    ('_, params = queries.matching(body.name, True)\n    conn.execute(params[0])', "body.name"),
+    ('row = conn.execute("SELECT q FROM t").fetchone()\n    conn.execute(row["q"])', "conn.execute('SELECT q FROM t').fetchone()"),
+    ('run(queries.change, body)', "queries.change"),
+])
+def test_sql_made_of_other_text_is_reported(body, reported):
+    routes = f"""
+from psycopg import sql
+from . import queries
+def handler(conn, body, run):
+    {body}
+"""
+    assert sql_findings(queries=QUERIES, routes=routes) == [f"handler: {reported}"]
+
+
+def test_what_a_visitor_sends_to_a_route_cannot_become_sql():
+    routes = """
+@router.get("/things")
+def things(order: str):
+    return find(order)
+def find(order):
+    return conn.execute(f"SELECT * FROM t ORDER BY {order}")
+"""
+    assert sql_findings(routes=routes) == ["things: order"]
+
+
+def test_every_exception_for_sql_text_is_still_needed():
+    app = API_APP
+    sources = [sql_text.Parsed(p.relative_to(app).as_posix(), ast.parse(p.read_text(encoding="utf-8"))) for p in app.rglob("*.py")]
+    used = {(p.rel, p.function) for p in sql_text.SqlTexts(sources).problems()}
+    assert set(sql_text.SQL_TEXT_ALLOWLIST) <= used, "Take these out of SQL_TEXT_ALLOWLIST in scripts/sql_text.py"

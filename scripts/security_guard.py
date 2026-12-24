@@ -47,6 +47,7 @@ Detects recurring vulnerability classes audited across security hardening rounds
  26. Admin/infra mutating endpoints must emit `record_audit(...)`.
  27. Row-locking (`FOR UPDATE` / `SKIP LOCKED`) invariants on critical payment & user mutations.
  28. Unbounded `threading.Thread(...)` spawning in `api/app/` (must use bounded `ThreadPoolExecutor`).
+ 29. SQL whose text is not fixed in the source code (`sql_text.py`).
 """
 
 from __future__ import annotations
@@ -57,6 +58,8 @@ import sys
 from collections.abc import Iterator
 from pathlib import Path
 from typing import NamedTuple
+
+from sql_text import SQL_TEXT_ALLOWLIST, Parsed, check_sql_text
 
 ROOT = Path(__file__).resolve().parent.parent
 API_APP = ROOT / "api" / "app"
@@ -762,10 +765,17 @@ FILE_RULES = (
 )
 
 
-def check_file(path: Path) -> list[str]:
+def read_source(path: Path) -> Source:
     text = path.read_text(encoding="utf-8")
-    source = Source(_rel(path), text, ast.parse(text, filename=str(path)))
+    return Source(_rel(path), text, ast.parse(text, filename=str(path)))
+
+
+def check_source(source: Source) -> list[str]:
     return [finding for rule in FILE_RULES for finding in rule(source)]
+
+
+def check_file(path: Path) -> list[str]:
+    return check_source(read_source(path))
 
 
 _RAW_HTTP_TEST_RE = re.compile(r"/\^https\?:\\/\\//i\.test\(")
@@ -1012,7 +1022,7 @@ def _checked_files() -> set[str]:
         | _AUDIT_REQUIRED_FILES
         | set(BACKUP_INFRA_ROUTES)
         | set(BACKUP_NO_DEMO_ROUTES)
-        | {rel for rel, _ in _PUT_OBJECT_ALLOWLIST | _AUDIT_ALLOWLIST}
+        | {rel for rel, _ in _PUT_OBJECT_ALLOWLIST | _AUDIT_ALLOWLIST | set(SQL_TEXT_ALLOWLIST)}
         | {rel for rel, *_ in _JOB_CHECKS}
         | {rel for rel, _ in _ROW_LOCK_CHECKS}
         | {"main.py", "rate_limit.py", "ai_assistant/providers.py", "ai_assistant/conversation.py",
@@ -1043,8 +1053,10 @@ def main() -> int:
     if not all_findings:
         for rule in REPO_RULES:
             all_findings.extend(rule())
-    for path in sorted(API_APP.rglob("*.py")):
-        all_findings.extend(check_file(path))
+    sources = [read_source(path) for path in sorted(API_APP.rglob("*.py"))]
+    for source in sources:
+        all_findings.extend(check_source(source))
+    all_findings.extend(check_sql_text([Parsed(source.rel, source.tree) for source in sources]))
     for ext in ("*.js", "*.jsx"):
         for path in sorted(WEB_SRC.rglob(ext)):
             all_findings.extend(check_frontend_file(path))
