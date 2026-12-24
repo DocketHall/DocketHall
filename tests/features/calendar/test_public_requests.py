@@ -29,7 +29,7 @@ URL = "/api/calendar"
 
 @pytest.fixture()
 def mail(monkeypatch):
-    from app.city_calendar import program_mail, reservation_mail
+    from app.modules.reservations import program_mail, reservation_mail
 
     sent = []
 
@@ -91,7 +91,7 @@ def test_one_address_gets_three_registration_mails_an_hour(anon_client, program,
 
 
 def test_one_address_gets_three_reservation_mails_an_hour(anon_client, admin_client, mail, monkeypatch):
-    from app.city_calendar import reservation_requests
+    from app.modules.reservations import reservation_requests
 
     limit_rates(monkeypatch)
     monkeypatch.setattr(reservation_requests, "get_smtp_config", lambda conn: ("smtp.example.com",))

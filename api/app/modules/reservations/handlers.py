@@ -13,7 +13,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""What the assistant's tools for this module do. ``reservations_tools.py`` says who may use each."""
+"""What the assistant's tools for this module do. ``tools.py`` says who may use each."""
 from __future__ import annotations
 
 import secrets
@@ -22,27 +22,21 @@ from typing import cast
 
 from fastapi import HTTPException
 
-from ..email_addresses import validate_optional_email
-from ..city_calendar import rentals
-from ..city_calendar.routes import (
-    FacilityIn,
-    PublicReservationIn,
-    ReservationPatch,
-    compute_reservation_fee,
-    edit_reservation,
-    find_reservation_conflict,
-    parse_hhmm_minutes,
-)
-from ..civic_time import city_today
-from ..db import pool
-from ..money import require_fee, require_plain_amount
-from ..rows import Conn, Row
-from ..tool_call import ToolCall, ToolResult
-from ..tool_helpers import (
+from ...email_addresses import validate_optional_email
+from ...civic_time import city_today
+from ...db import pool
+from ...money import require_fee, require_plain_amount
+from ...rows import Conn, Row
+from ...tool_call import ToolCall, ToolResult
+from ...tool_helpers import (
     require_screen_limits,
     text_arg,
 )
-from ..untrusted_text import wrap_untrusted
+from ...untrusted_text import wrap_untrusted
+from . import queries
+from .models import FacilityIn, PublicReservationIn, ReservationPatch
+from .reservation_rules import compute_reservation_fee, find_reservation_conflict, parse_hhmm_minutes
+from .reservations import edit_reservation
 
 
 def find_active_facility(conn: Conn, name: str) -> Row | None:
@@ -56,14 +50,14 @@ def find_active_facility(conn: Conn, name: str) -> Row | None:
 
 def _facilities_in_order(conn: Conn) -> list[Row]:
     """The active facilities in the order staff gave them, oldest first where two have the same place."""
-    return sorted(rentals.active_facilities(conn), key=lambda r: (r["sort_order"], r["id"]))
+    return sorted(queries.active_facilities(conn), key=lambda r: (r["sort_order"], r["id"]))
 
 
 def list_facility_reservations_tool(call: ToolCall) -> ToolResult:
     conn, args = call.conn, call.args
     q = str(args.get("query") or "").strip()
     st_f = str(args.get("status") or "").strip().lower()
-    rows = rentals.search_reservations(conn, q, st_f, limit=20)
+    rows = queries.search_reservations(conn, q, st_f, limit=20)
     return (
         {
             "ok": True,
@@ -134,7 +128,7 @@ def create_facility_tool(call: ToolCall) -> ToolResult:
         }, None
     values = {"name": fac_name, "description": desc, "daily_fee": dfee, "hourly_fee": hfee, "capacity": cap}
     require_screen_limits(FacilityIn, **values)
-    row = rentals.insert_facility(conn, {**values, "is_active": True})
+    row = queries.insert_facility(conn, {**values, "is_active": True})
     return (
         {"ok": True, "facility_id": row["id"], "name": fac_name},
         {"tool": name, "summary": f"Created reservable facility '{fac_name}'", "route": "/app/preferences-calendar"},
@@ -180,7 +174,7 @@ def create_facility_reservation_tool(call: ToolCall) -> ToolResult:
             return {"ok": False, "error": "End time must be after start time."}, None
         st_time = f"{st_min // 60:02d}:{st_min % 60:02d}"
         en_time = f"{en_min // 60:02d}:{en_min % 60:02d}"
-    rentals.lock_facility(conn, fac["id"])
+    queries.lock_facility(conn, fac["id"])
     conflict = find_reservation_conflict(
         conn, fac["id"], ev_date, rental_mode, st_time, en_time, include_pending=True
     )
@@ -194,7 +188,7 @@ def create_facility_reservation_tool(call: ToolCall) -> ToolResult:
         "requester_phone": req_phone, "notes": notes,
     }
     require_screen_limits(PublicReservationIn, facility_id=fac["id"], event_date=ev_date.isoformat(), **entered)
-    rid = rentals.insert_reservation(conn, {
+    rid = queries.insert_reservation(conn, {
         "reservation_number": f"RES-{year}-{secrets.token_hex(6).upper()}",
         "facility_id": fac["id"],
         "facility_name": fac["name"],
@@ -206,7 +200,7 @@ def create_facility_reservation_tool(call: ToolCall) -> ToolResult:
         "end_time": en_time,
         "status": "pending",
     })["id"]
-    rnum = rentals.number_reservation(conn, rid, year)["reservation_number"]
+    rnum = queries.number_reservation(conn, rid, year)["reservation_number"]
     return (
         {"ok": True, "reservation_id": rid, "reservation_number": rnum, "facility_name": fac["name"], "event_date": ev_date.isoformat(), "status": "pending"},
         {"tool": name, "summary": f"Created reservation request {rnum} for {fac['name']} on {ev_date.isoformat()}", "route": "/app/calendar-manage"},

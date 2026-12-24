@@ -19,7 +19,7 @@
 import re
 
 import pytest
-from app.city_calendar import program_mail
+from app.modules.reservations import program_mail
 from tests.support.payments import ok, sql
 from tests.support.permits import sign_up
 

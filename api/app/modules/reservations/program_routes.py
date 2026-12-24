@@ -25,13 +25,13 @@ import re
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import StreamingResponse
 
-from ..audit import record_audit
-from ..auth.config import require_not_demo_mode
-from ..auth.sessions import require_permission
-from ..paging import cut_page
-from ..registry import require_public_card_enabled
+from ...audit import record_audit
+from ...auth.config import require_not_demo_mode
+from ...auth.sessions import require_permission
+from ...paging import cut_page
+from ...registry import require_public_card_enabled
 from . import program_catalog, program_registration, program_roster
-from .rental_answers import ProgramRegistrationOut, PublicProgramOut, RegistrationLookupOut
+from .answers import ProgramRegistrationOut, PublicProgramOut, RegistrationLookupOut
 from .program_models import ProgramIn, ProgramPatch, PublicProgramRegisterIn, RegistrationPatch
 
 router = APIRouter()

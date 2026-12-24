@@ -18,12 +18,12 @@ from __future__ import annotations
 
 from datetime import date
 
-from ..civic_time import city_today
-from ..db import pool
-from ..offers import Bookings, PublicBookings
-from ..registry import is_feature_enabled
-from ..rows import Conn, Row
-from . import rentals
+from ...civic_time import city_today
+from ...db import pool
+from ...offers import Bookings, PublicBookings
+from ...registry import is_feature_enabled
+from ...rows import Conn, Row
+from . import queries
 from .facilities import facility_dict
 
 
@@ -56,9 +56,9 @@ def public_bookings(conn: Conn, start: date, end: date) -> Bookings:
     """The facilities, and what is booked from ``start`` until the day before ``end``. Empty while reservations are off."""
     if not is_feature_enabled("reservations", "reservations"):
         return Bookings()
-    booked = rentals.approved_reservations(conn, start, end)
+    booked = queries.approved_reservations(conn, start, end)
     return Bookings(
-        facilities=[facility_dict(r) for r in rentals.active_facilities(conn)],
+        facilities=[facility_dict(r) for r in queries.active_facilities(conn)],
         booked_slots=[{**_slot(r), "facility_name": r["facility_name"]} for r in booked],
         items=[_calendar_item(r) for r in booked],
     )
@@ -67,8 +67,8 @@ def public_bookings(conn: Conn, start: date, end: date) -> Bookings:
 def upcoming_bookings() -> dict:
     """What the reservation pages need. Works with the calendar module turned off."""
     with pool.connection() as conn:
-        facilities = rentals.active_facilities(conn)
-        booked = rentals.approved_reservations(conn, city_today(conn))
+        facilities = queries.active_facilities(conn)
+        booked = queries.approved_reservations(conn, city_today(conn))
     return {"facilities": [facility_dict(r) for r in facilities], "booked_slots": [_slot(r) for r in booked]}
 
 

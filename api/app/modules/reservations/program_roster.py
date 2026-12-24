@@ -20,9 +20,9 @@ import io
 
 from fastapi import HTTPException
 
-from ..csv_utils import safe_csv_writer
-from ..db import pool
-from ..rows import Conn, Cursor, Row
+from ...csv_utils import safe_csv_writer
+from ...db import pool
+from ...rows import Conn, Cursor, Row
 from . import program_queries as queries
 from .program_mail import Promotion, email_promotions
 from .program_models import RegistrationPatch

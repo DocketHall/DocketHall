@@ -20,8 +20,8 @@ from datetime import date, datetime
 
 from psycopg import sql
 
-from ..rows import Conn, Cursor, Row, require_row, returned_row
-from ..writes import NOW, insert_row, update_row
+from ...rows import Conn, Cursor, Row, require_row, returned_row
+from ...writes import NOW, insert_row, update_row
 
 _PROGRAM_WITH_COUNTS = (
     "SELECT p.id, p.title, p.category, p.description, p.instructor, p.location, "

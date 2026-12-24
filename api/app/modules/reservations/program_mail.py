@@ -21,11 +21,11 @@ from urllib.parse import urlencode
 
 from fastapi import Request
 
-from ..mail import send_direct_email, send_notification_email
-from ..money import parse_fee_cents
-from ..rate_limit import check_public_confirm_email_rate_limit
-from ..rows import Conn, Row
-from .rental_links import program_path
+from ...mail import send_direct_email, send_notification_email
+from ...money import parse_fee_cents
+from ...rate_limit import check_public_confirm_email_rate_limit
+from ...rows import Conn, Row
+from .links import program_path
 
 
 @dataclass(frozen=True)

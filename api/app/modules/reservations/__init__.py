@@ -14,13 +14,12 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Reservations & Rentals module definition: facilities and programs."""
-from ..city_calendar import rental_routes, rental_schema
-from ..city_calendar.bookings import PUBLIC_BOOKINGS
-from ..city_calendar.online_payments import CALENDAR_PAYMENTS
-from ..registry import CivicModule
-from . import reservations_parts as parts, reservations_tools
+from ...registry import CivicModule
+from . import pages, routes, schema, tools
+from .bookings import PUBLIC_BOOKINGS
+from .online_payments import CALENDAR_PAYMENTS
 
-RESERVATIONS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
+BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
         "reservable_facilities",
         ["id", "name", "description", "daily_fee", "hourly_fee", "deposit_amount", "capacity", "rules", "is_active", "sort_order", "created_at"],
@@ -72,8 +71,8 @@ MODULE = CivicModule(
     public_paths={"reservations": "/reserve"},
     name="Reservations & Rentals",
     description="Residents reserve what the city rents: halls, pavilions and recreation programs.",
-    routers=[rental_routes.router],
-    tables=rental_schema.TABLES,
+    routers=[routes.router],
+    tables=schema.TABLES,
     permissions=[],
     features=[
         {"key": "reservations", "label": "Municipal Facility Reservations", "description": "Allow residents to book pavilions/halls online with optional fee collection.", "default": True, "routes": [r"^/api/calendar/(reservations|facilities)(/|$)"]},
@@ -90,17 +89,17 @@ MODULE = CivicModule(
             ],
         },
     ],
-    backup_tables=RESERVATIONS_BACKUP_TABLES,
+    backup_tables=BACKUP_TABLES,
     payables=CALENDAR_PAYMENTS,
     offers=(PUBLIC_BOOKINGS,),
-    account_lists={"reservations": parts.account_reservations},
-    account_counts=parts.account_counts,
+    account_lists={"reservations": pages.account_reservations},
+    account_counts=pages.account_counts,
     webhook_events={"program.registered": "Parks & Rec Program Registration"},
-    action_items=parts.action_items,
+    action_items=pages.action_items,
     action_item_keys=("reservation-", "program-reg-"),
     own_events=("calendar_reservation_", "program."),
     presets={
         "standard": {"reservations": False, "programs": False},
     },
-    assistant_tools=reservations_tools.TOOLS,
+    assistant_tools=tools.TOOLS,
 )

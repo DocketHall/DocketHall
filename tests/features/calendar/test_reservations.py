@@ -23,7 +23,7 @@ from contextlib import contextmanager, nullcontext
 from datetime import date, timedelta
 from unittest.mock import MagicMock, patch
 
-from app.city_calendar import facilities, programs as calendar_programs, rental_routes, reservation_rules
+from app.modules.reservations import facilities, program_routes, reservation_rules, routes
 from fastapi import HTTPException
 from tests.support.rows import row
 
@@ -103,12 +103,12 @@ class ReservationsTests(unittest.TestCase):
         fake_conn.execute.side_effect = UniqueViolation("duplicate key value")
 
         with (
-            patch.object(rental_routes, "require_not_demo_mode"),
+            patch.object(routes, "require_not_demo_mode"),
             patch.object(facilities.pool, "connection", return_value=nullcontext(fake_conn)),
         ):
-            body = rental_routes.FacilityIn(name="Community Hall")
+            body = routes.FacilityIn(name="Community Hall")
             with self.assertRaises(HTTPException) as ctx:
-                rental_routes.create_facility(body, user={"username": "admin"})
+                routes.create_facility(body, user={"username": "admin"})
             self.assertEqual(ctx.exception.status_code, 409)
 
     def test_public_reservation_conflict_omits_reservation_number(self):
@@ -130,15 +130,15 @@ class ReservationsTests(unittest.TestCase):
 
     def test_whitespace_only_facility_name_and_program_title_rejected(self):
         with (
-            patch.object(rental_routes, "require_not_demo_mode"),
+            patch.object(routes, "require_not_demo_mode"),
             self.assertRaises(HTTPException) as ctx_fac,
         ):
-            rental_routes.update_facility(1, rental_routes.FacilityPatch(name="   "), {"username": "staff"})
+            routes.update_facility(1, routes.FacilityPatch(name="   "), {"username": "staff"})
         self.assertEqual(ctx_fac.exception.status_code, 400)
 
         with (
-            patch.object(calendar_programs, "require_not_demo_mode"),
+            patch.object(program_routes, "require_not_demo_mode"),
             self.assertRaises(HTTPException) as ctx_prog,
         ):
-            calendar_programs.update_program(1, calendar_programs.ProgramPatch(title="   "), {"username": "staff"})
+            program_routes.update_program(1, program_routes.ProgramPatch(title="   "), {"username": "staff"})
         self.assertEqual(ctx_prog.exception.status_code, 400)

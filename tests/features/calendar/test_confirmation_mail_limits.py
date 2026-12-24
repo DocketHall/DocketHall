@@ -27,7 +27,7 @@ from tests.support.payments import ok, sql, uid
 def mail(monkeypatch):
     """Working mail and rate limits. Returns the address of each message."""
     from app import rate_limit
-    from app.city_calendar import program_mail, reservation_mail, reservation_requests
+    from app.modules.reservations import program_mail, reservation_mail, reservation_requests
 
     sent = []
 

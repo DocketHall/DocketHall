@@ -13,7 +13,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""The tables of facilities and their reservations. Those of the recreation programs are in ``programs``."""
+"""The tables of facilities and their reservations, and of the recreation programs and their registrations."""
 
 TABLES = """
 CREATE TABLE reservable_facilities (

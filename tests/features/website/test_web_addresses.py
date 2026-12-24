@@ -23,7 +23,7 @@ from pathlib import Path
 import pytest
 
 from app.modules.spots.links import default_link_name, period_link_name
-from app.city_calendar.rental_links import facility_path, program_path
+from app.modules.reservations.links import facility_path, program_path
 from app.reserve_links import is_link_name
 from app.slugs import slugify
 from tests.support.payments import ok, sql

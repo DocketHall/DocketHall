@@ -53,7 +53,6 @@ MADE_OF = {
         notices_answers page_queries pages pages_models
     """,
     "complaints": "complaints",
-    "reservations": "city_calendar",
     # Licensing has no tables of its own.
     "permits": "permits licensing",
     # Its folder also has code here, which the assistant and agendas use.
