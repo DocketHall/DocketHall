@@ -17,6 +17,7 @@
 
 import React from 'react';
 import { formatDateOnly, formatLocalDate } from '../../../../core/api.js';
+import { fileNote } from '../../../../core/fileNote.js';
 import RequestAccessibleVersionButton from '../../../../core/RequestAccessibleVersionButton.jsx';
 import { safeHttpUrl } from '../../../../core/safeUrl.js';
 import NoticeResponseForm from './NoticeResponseForm.jsx';
@@ -62,7 +63,8 @@ function NoticeLinks({ n, hasCompanion, isUpdating }) {
           className="btn sm"
           style={{ marginLeft: '.4rem' }}
         >
-          View Attachment / PDF
+          View Attachment {fileNote(n.attachment_filename || n.attachment_url, n.attachment_size_bytes)}
+          <span aria-hidden="true"> ↗</span>
         <span className="sr-only"> for {n.title} (opens in new tab)</span></a>
       )}
       {hasCompanion && (
@@ -83,7 +85,7 @@ function NoticeLinks({ n, hasCompanion, isUpdating }) {
   );
 }
 
-export default function NoticeCard({ n, isOpen, onToggle, companionIds, updatingIds, response }) {
+export default function NoticeCard({ n, isOpen, onToggle, companionIds, updatingIds, response, me }) {
   const { respondId, toggleResponse } = response;
 
   return (
@@ -128,6 +130,7 @@ export default function NoticeCard({ n, isOpen, onToggle, companionIds, updating
                 documentUrl={`/notices/${n.id}`}
                 sourceType="notice"
                 sourceId={n.id}
+                me={me}
               />
             </span>
           )}
