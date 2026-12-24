@@ -73,7 +73,7 @@ class PlanningDataTests(unittest.TestCase):
         from app.agendas.models import AgendaPreferencesIn, ItemPatch, ReorderItemsIn
         from app.ai_assistant.models import AiPendingActionIn
         from app.modules.communications.blog.helpers import PostIn
-        from app.forms import FormSubmitIn
+        from app.modules.communications.forms import FormSubmitIn
         from app.integrations import ModuleNotificationsIn
         from app.modules.permits.models import InspectionIn, PermitCreateIn, PermitTypeIn
         from app.modules.permits.workflow_routes import PermitWatchersIn

@@ -249,7 +249,7 @@ def test_signed_in_voter_counts_once(admin_client, applicant_client, anon_client
 
 
 def test_one_vote_per_verified_email(admin_client, applicant_client):
-    from app.forms.polls import voter_key
+    from app.modules.communications.forms.polls import voter_key
 
     url = _poll(admin_client)
     form_id = int(url.split("/")[-2])

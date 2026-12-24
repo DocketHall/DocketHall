@@ -19,8 +19,8 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from ..field_errors import field_error
-from ..rows import Row
+from ....field_errors import field_error
+from ....rows import Row
 
 MAX_ANSWERS = 100
 _MAX_ANSWERS_BYTES = 64 * 1024

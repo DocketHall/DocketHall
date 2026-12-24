@@ -20,12 +20,12 @@ from typing import Any
 
 from fastapi import HTTPException, Response
 
-from .. import form_queries as queries
-from ..csv_utils import safe_csv_writer
-from ..db import pool
-from ..paging import cut_page
-from ..pdf.ua import esc, kv_table_html, render_pdf_ua
-from ..rows import Cursor, Row
+from . import queries
+from ....csv_utils import safe_csv_writer
+from ....db import pool
+from ....paging import cut_page
+from ....pdf.ua import esc, kv_table_html, render_pdf_ua
+from ....rows import Cursor, Row
 from .models import SubmissionPatch
 from .questions import answer_text, questions_on
 

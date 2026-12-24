@@ -17,8 +17,8 @@
 import json
 from typing import Any
 
-from .. import form_queries as queries
-from ..rows import Conn
+from . import queries
+from ....rows import Conn
 
 
 TABLES = """

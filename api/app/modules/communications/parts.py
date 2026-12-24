@@ -18,7 +18,7 @@
 from .blog.notifications import blog_comment_items
 from ...civic_time import CITY_TODAY_SQL
 from .notices.categories import off_notice_categories
-from ...forms import form_submission_items
+from .forms import form_submission_items
 from ...module_parts import AccountPage, LinkPreview
 from .notices import notice_response_items
 from ...notification_items import Bell, table_exists

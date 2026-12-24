@@ -19,10 +19,11 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from .. import form_queries as queries, subscriptions
-from ..auth.config import is_demo_mode
-from ..auth.sessions import db_user_id
-from ..rows import Conn
+from . import queries
+from .... import subscriptions
+from ....auth.config import is_demo_mode
+from ....auth.sessions import db_user_id
+from ....rows import Conn
 
 
 def poll_results(conn: Conn, form_id: int, fields: list[dict[str, Any]]) -> dict:
