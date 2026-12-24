@@ -144,19 +144,6 @@ def bootstrap() -> None:
         migrations.run_baseline(conn, SPOT_SCHEMA)
 
 
-def give_to_city_that_uses_it(conn: Conn) -> None:
-    """This was a switch of the reservations module. A city that has set up a map or a season keeps it, on or off."""
-    if not conn.execute("SELECT 1 FROM spot_maps UNION ALL SELECT 1 FROM spot_periods LIMIT 1").fetchone():
-        return
-    # Before that, reservations were part of the calendar.
-    before = conn.execute(
-        "SELECT enabled, features FROM core_modules WHERE module_id IN ('reservations', 'calendar') "
-        "ORDER BY module_id DESC LIMIT 1"
-    ).fetchone()
-    was_on = not before or (before["enabled"] and before["features"].get("spot_reservations", True))
-    registry.give_module(conn, "spots", enabled=bool(was_on))
-
-
 def spot_sold_permit_types(conn: Conn) -> set[int]:
     """Permit types that are only issued by buying a spot on a map."""
     if not registry.is_module_enabled("spots"):

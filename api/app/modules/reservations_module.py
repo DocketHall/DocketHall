@@ -101,6 +101,5 @@ MODULE = CivicModule(
     presets={
         "standard": {"reservations": False, "programs": False},
     },
-    split_from="calendar",
     assistant_tools=reservations_tools.TOOLS,
 )

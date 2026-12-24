@@ -54,7 +54,7 @@ from .notification_items import Bell
 from .offers import Offer
 from .payable import BilledAccounts, BillKind, FeeLines, PayableKind
 from .rows import Conn
-from .site_settings.queries import hidden_home_cards, hide_card_with
+from .site_settings.queries import hidden_home_cards
 
 logger = logging.getLogger(__name__)
 
@@ -117,8 +117,6 @@ class CivicModule:
     city_only: bool = False
     # The starting sets of modules that include it (``MODULE_PRESETS``), with its switches in each.
     presets: dict[str, dict[str, bool]] = field(default_factory=dict)
-    # The module this was once part of. At the first start after the split, a city keeps the settings it had there.
-    split_from: str = ""
     routers: list[APIRouter] = field(default_factory=list)
     bootstrap: Callable[[], None] = lambda: None
     # The CREATE TABLE statements for its own tables. They may refer to each other and to shared tables such as
@@ -285,8 +283,6 @@ def bootstrap() -> None:
             # A city has a city-only module once it has a row for it.
             if mod.city_only and not is_demo_mode():
                 continue
-            if mod.split_from and not new_city:
-                _keep_settings_of(conn, mod.split_from, mid)
             # A new city starts with the optional programs off. A demo site shows everything.
             features = {}
             if new_city and not is_demo_mode():
@@ -296,19 +292,6 @@ def bootstrap() -> None:
                 "VALUES (%s, %s, %s) ON CONFLICT (module_id) DO NOTHING",
                 (mid, mid in defaults, Jsonb(features)),
             )
-
-
-def _keep_settings_of(conn: Conn, old: str, new: str) -> None:
-    """Part of one module became a module. The first start after the split keeps the city as it was."""
-    moved = conn.execute(
-        "INSERT INTO core_modules (module_id, enabled, features) "
-        "SELECT %s, enabled, features FROM core_modules WHERE module_id = %s "
-        "ON CONFLICT (module_id) DO NOTHING RETURNING module_id",
-        (new, old),
-    ).fetchone()
-    if moved:
-        # Hiding the old module's card also hid this part of it.
-        hide_card_with(conn, new, old)
 
 
 def get_enabled_module_ids() -> list[str]:

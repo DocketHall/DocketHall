@@ -149,15 +149,6 @@ def hidden_home_cards(conn: Conn) -> list:
     return (row[0] or []) if row else []
 
 
-def hide_card_with(conn: Conn, card: str, other: str) -> None:
-    """Where the ``other`` card is hidden on the home page, hide ``card`` too."""
-    conn.execute(
-        "UPDATE site_settings SET home_hidden_cards = home_hidden_cards || to_jsonb(ARRAY[%(card)s::text]) "
-        "WHERE home_hidden_cards ? %(other)s AND NOT home_hidden_cards ? %(card)s",
-        {"card": card, "other": other},
-    )
-
-
 def load_backup_reminder(conn: Conn) -> Row | None:
     return conn.execute(
         "SELECT backup_reminder_days, last_backup_at FROM site_settings WHERE id = 1"
