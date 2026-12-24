@@ -32,6 +32,8 @@ GET /api/branding/logo
 GET /api/calendar/public/ics
 GET /api/calendar/reservations/public/confirm
 POST /api/calendar/reservations/public/confirm
+GET /api/calendar/spots/public/confirm
+POST /api/calendar/spots/public/confirm
 GET /api/codification/images/{section_id}/{filename}
 GET /api/codification/public/full.pdf
 GET /api/codification/sections/{section_id}/pdf
