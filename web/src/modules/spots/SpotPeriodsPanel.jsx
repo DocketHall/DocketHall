@@ -119,7 +119,7 @@ export default function SpotPeriodsPanel({ maps, periods, onChange }) {
       <div className="card">
         <h2>Seasons &amp; Sales</h2>
         {!periods.length ? <p className="muted">Nothing is on sale yet.</p> : (
-          <div role="region" aria-label="Seasons and sales" tabIndex={0} style={{ overflowX: 'auto' }}>
+          <div role="region" aria-label="Seasons and sales" tabIndex={0} className="u-scroll-x">
             <DataTable aria-label="Seasons and sales">
               <thead><tr><th scope="col">Name</th><th scope="col">Sales open</th><th scope="col">Sales close</th><th scope="col">Runs</th><th scope="col">Price</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
               <tbody>
@@ -216,7 +216,7 @@ export default function SpotPeriodsPanel({ maps, periods, onChange }) {
             {form.attachment_required && input('attachment_label', 'Document to upload', { maxLength: 200 })}
             {check('is_active', 'Turned on')}
           </div>
-          <div className="row" style={{ marginTop: '.75rem' }}>
+          <div className="row u-mt-75">
             <button type="submit" className="btn primary" disabled={busy || !form.map_ids.length}>Save</button>
             {editing && <button type="button" className="btn" onClick={() => { setEditing(null); setForm(EMPTY); }}>Cancel editing</button>}
           </div>
