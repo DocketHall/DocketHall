@@ -21,7 +21,7 @@ export default function BillRow({ b, stripeEnabled, setPaymentBill, setPayAmount
       <td>{formatDateOnly(b.due_date, '—')}</td>
       <td>
         <strong>{b.amount_due}</strong>
-        {b.amount_paid && <div className="muted" style={{ fontSize: '.78rem' }}>Paid: {b.amount_paid}</div>}
+        {b.amount_paid && <div className="muted u-fs-78">Paid: {b.amount_paid}</div>}
       </td>
       <td>{BILL_STATUS_LABELS[b.payment_status] || b.payment_status}</td>
       <td>

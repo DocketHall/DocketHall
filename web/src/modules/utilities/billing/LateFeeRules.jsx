@@ -9,12 +9,12 @@
 
 export default function LateFeeRules({ settings, setSettings }) {
   return (
-    <div className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem' }}>
-      <h2 style={{ margin: 0 }}>Late Fee &amp; Property Tax Certification Rules (City-Specific)</h2>
-      <p className="muted" style={{ margin: 0, fontSize: '.9rem' }}>
+    <div className="card u-p-100 u-display-grid u-gap-75">
+      <h2 className="u-m-0">Late Fee &amp; Property Tax Certification Rules (City-Specific)</h2>
+      <p className="muted u-m-0 u-fs-90">
         Configure how delinquent utility balances accrue late penalties and qualify for annual county property tax certification.
       </p>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '.75rem' }}>
+      <div className="u-display-grid u-cols-repeat-auto-fit-minmax-180px-1fr u-gap-75">
         <label>
           Late Fee Calculation Mode
           <select
