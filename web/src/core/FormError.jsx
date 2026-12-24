@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useId, useRef } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef } from 'react';
 import { fieldNameFromLoc, formatApiError, plainValidationMessage } from './http.js';
 
 /** Field names the server blamed, from a FastAPI `detail[].loc` list. */
@@ -60,13 +60,15 @@ export default function FormError({ error, fields }) {
   const id = useId();
   const message = typeof error === 'string' ? error : error?.message || '';
   const fieldsRef = useRef(fields);
-  useEffect(() => { fieldsRef.current = fields; });
+  const focusRef = useRef(/** @type {HTMLElement | null} */ (null));
+  useLayoutEffect(() => { fieldsRef.current = fields; });
   // A caller that wrote its own sentence keeps it, and the field list only marks the controls.
   // The lines replace the text only when the text is the server's list, joined.
   const ownWords = !Array.isArray(error?.detail) || message !== formatApiError({ detail: error.detail });
   const lines = ownWords ? [] : errorFields(error).map((item, index) => ({ ...item, index })).filter((item) => item.message);
 
-  useEffect(() => {
+  // Before the message is on screen, so that nobody meets it while the fields still look right.
+  useLayoutEffect(() => {
     const box = ref.current;
     if (!error || !box) return undefined;
     const form = box.closest('form') || box.parentElement;
@@ -92,7 +94,7 @@ export default function FormError({ error, fields }) {
       el.setAttribute('aria-describedby', `${before} ${describedBy}`.trim());
       marked.push([el, before]);
     });
-    (marked[0]?.[0] || box).focus();
+    focusRef.current = marked[0]?.[0] || box;
     return () => {
       for (const prefix of prefixes) prefix.textContent = '';
       for (const [el, before] of marked) {
@@ -101,6 +103,9 @@ export default function FormError({ error, fields }) {
         else el.removeAttribute('aria-describedby');
       }
     };
+  }, [error, id]);
+  useEffect(() => {
+    if (error && ref.current) focusRef.current?.focus();
   }, [error, id]);
 
   if (!message) return null;
