@@ -96,6 +96,30 @@ CREATE TABLE IF NOT EXISTS subscription_confirm_tokens (
 CREATE INDEX IF NOT EXISTS subscription_confirm_tokens_sub_idx ON subscription_confirm_tokens(subscription_id);
 """
 
+TABLES = """
+CREATE TABLE public_subscriptions (
+    id          BIGSERIAL PRIMARY KEY,
+    email       TEXT NOT NULL,
+    topic       TEXT NOT NULL,
+    token       TEXT NOT NULL UNIQUE,
+    is_active   BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    phone       TEXT NOT NULL DEFAULT '',
+    sms_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    UNIQUE (email, topic)
+);
+CREATE INDEX public_subs_topic_idx ON public_subscriptions (topic, is_active);
+
+CREATE TABLE subscription_confirm_tokens (
+    token_hash      TEXT NOT NULL,
+    subscription_id BIGINT NOT NULL REFERENCES public_subscriptions(id) ON DELETE CASCADE,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at      TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (token_hash, subscription_id)
+);
+CREATE INDEX subscription_confirm_tokens_sub_idx ON subscription_confirm_tokens (subscription_id);
+"""
+
 _CONFIRM_LINK_HOURS = 48
 
 

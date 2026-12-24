@@ -46,6 +46,15 @@ CREATE TABLE IF NOT EXISTS user_notification_resolutions (
 );
 """
 
+TABLES = """
+CREATE TABLE user_notification_resolutions (
+    user_id     BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    item_key    TEXT NOT NULL,
+    resolved_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, item_key)
+);
+"""
+
 
 def bootstrap() -> None:
     with pool.connection() as conn, conn.transaction():

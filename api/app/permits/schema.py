@@ -383,6 +383,382 @@ CREATE TABLE IF NOT EXISTS recurring_compliance_programs (
 CREATE INDEX IF NOT EXISTS recurring_comp_next_idx ON recurring_compliance_programs(status, next_inspection_date);
 """
 
+TABLES = """
+CREATE TABLE permit_portal_settings (
+    id                      INTEGER PRIMARY KEY CHECK (id = 1),
+    general_instructions    TEXT NOT NULL DEFAULT '',
+    required_documents_note TEXT NOT NULL DEFAULT '',
+    fee_schedule_url        TEXT NOT NULL DEFAULT '',
+    fee_schedule_label      TEXT NOT NULL DEFAULT '',
+    payment_instructions    TEXT NOT NULL DEFAULT '',
+    payment_url             TEXT NOT NULL DEFAULT '',
+    ledger_config           JSONB NOT NULL DEFAULT '{}'::jsonb,
+    valuation_brackets      JSONB NOT NULL DEFAULT '[]'::jsonb,
+    updated_at              TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE permit_types (
+    id                         BIGSERIAL PRIMARY KEY,
+    name                       TEXT NOT NULL UNIQUE,
+    description                TEXT NOT NULL DEFAULT '',
+    sort_order                 INTEGER NOT NULL DEFAULT 0,
+    is_active                  BOOLEAN NOT NULL DEFAULT TRUE,
+    kind                       TEXT NOT NULL DEFAULT 'construction'
+        CONSTRAINT permit_types_kind_allowed CHECK (kind IN ('construction', 'annual_license')),
+    expiration_rule            TEXT NOT NULL DEFAULT 'none'
+        CONSTRAINT permit_types_expiration_rule_allowed CHECK (expiration_rule IN (
+            'none', 'calendar_year', 'one_year'
+        )),
+    required_fields            JSONB NOT NULL DEFAULT '["property_address"]'::jsonb,
+    custom_fields              JSONB NOT NULL DEFAULT '[]'::jsonb,
+    workflow_template          JSONB NOT NULL DEFAULT '[]'::jsonb,
+    pricing_mode               TEXT NOT NULL DEFAULT 'quote_required'
+        CONSTRAINT permit_types_pricing_mode_allowed CHECK (pricing_mode IN (
+            'fixed_instant', 'base_plus_review', 'quote_required'
+        )),
+    base_fee_cents             INTEGER,
+    state_surcharge_cents      INTEGER NOT NULL DEFAULT 0,
+    auto_issue_on_payment      BOOLEAN NOT NULL DEFAULT FALSE,
+    requires_as_built          BOOLEAN NOT NULL DEFAULT FALSE,
+    as_built_requirements_text TEXT NOT NULL DEFAULT '',
+    as_built_approver_role     TEXT NOT NULL DEFAULT 'city_engineer'
+        CONSTRAINT permit_types_as_built_approver_role_allowed CHECK (as_built_approver_role IN (
+            'building_inspector', 'city_engineer', 'zoning_admin', 'clerk'
+        ))
+);
+
+CREATE TABLE permit_uses (
+    id                BIGSERIAL PRIMARY KEY,
+    permit_type_id    BIGINT NOT NULL REFERENCES permit_types(id) ON DELETE CASCADE,
+    name              TEXT NOT NULL,
+    description       TEXT NOT NULL DEFAULT '',
+    fee_amount        TEXT NOT NULL DEFAULT '',
+    requires_plans    BOOLEAN NOT NULL DEFAULT FALSE,
+    requires_coi      BOOLEAN NOT NULL DEFAULT FALSE,
+    requires_survey   BOOLEAN NOT NULL DEFAULT FALSE,
+    sort_order        INTEGER NOT NULL DEFAULT 0,
+    is_active         BOOLEAN NOT NULL DEFAULT TRUE,
+    gl_account_code   TEXT NOT NULL DEFAULT '',
+    upfront_fee_cents INTEGER
+        CONSTRAINT permit_uses_upfront_fee_cents_not_negative CHECK (upfront_fee_cents >= 0),
+    escrow_cents      INTEGER NOT NULL DEFAULT 0
+        CONSTRAINT permit_uses_escrow_cents_not_negative CHECK (escrow_cents >= 0),
+    UNIQUE (permit_type_id, name)
+);
+CREATE INDEX permit_uses_type_idx ON permit_uses (permit_type_id, sort_order, id);
+
+CREATE TABLE permit_parcels (
+    id              BIGSERIAL PRIMARY KEY,
+    parcel_id       TEXT NOT NULL UNIQUE,
+    address         TEXT NOT NULL DEFAULT '',
+    building_name   TEXT NOT NULL DEFAULT '',
+    suite_name      TEXT NOT NULL DEFAULT '',
+    owner_name      TEXT NOT NULL DEFAULT '',
+    lot             TEXT NOT NULL DEFAULT '',
+    block           TEXT NOT NULL DEFAULT '',
+    section         TEXT NOT NULL DEFAULT '',
+    notes           TEXT NOT NULL DEFAULT '',
+    latitude        DOUBLE PRECISION,
+    longitude       DOUBLE PRECISION,
+    zoning_district TEXT NOT NULL DEFAULT '',
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE contractor_licenses (
+    id                   BIGSERIAL PRIMARY KEY,
+    license_number       TEXT NOT NULL UNIQUE,
+    business_name        TEXT NOT NULL,
+    license_type         TEXT NOT NULL DEFAULT 'General Contractor',
+    contact_name         TEXT NOT NULL DEFAULT '',
+    email                TEXT NOT NULL DEFAULT '',
+    phone                TEXT NOT NULL DEFAULT '',
+    address              TEXT NOT NULL DEFAULT '',
+    license_expires_at   DATE,
+    insurance_carrier    TEXT NOT NULL DEFAULT '',
+    insurance_policy_no  TEXT NOT NULL DEFAULT '',
+    insurance_expires_at DATE,
+    bond_amount          TEXT NOT NULL DEFAULT '',
+    bond_expires_at      DATE,
+    status               TEXT NOT NULL DEFAULT 'active'
+        CONSTRAINT contractor_licenses_status_allowed CHECK (status IN (
+            'active', 'pending', 'suspended', 'expired', 'revoked'
+        )),
+    notes                TEXT NOT NULL DEFAULT '',
+    coi_filename         TEXT NOT NULL DEFAULT '',
+    coi_content_type     TEXT NOT NULL DEFAULT '',
+    coi_size_bytes       BIGINT NOT NULL DEFAULT 0,
+    coi_object_key       TEXT NOT NULL DEFAULT '',
+    user_id              BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at           TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX contractor_licenses_user_idx ON contractor_licenses (user_id);
+CREATE INDEX contractor_licenses_status_idx ON contractor_licenses (status, business_name);
+
+CREATE TABLE permits (
+    id                     BIGSERIAL PRIMARY KEY,
+    permit_number          TEXT NOT NULL UNIQUE,
+    applicant_user_id      BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    applicant_username     TEXT NOT NULL DEFAULT '',
+    permit_type_id         BIGINT REFERENCES permit_types(id) ON DELETE SET NULL,
+    permit_use_id          BIGINT REFERENCES permit_uses(id) ON DELETE SET NULL,
+    permit_type_name       TEXT NOT NULL DEFAULT '',
+    permit_use_name        TEXT NOT NULL DEFAULT '',
+    applicant_name         TEXT NOT NULL DEFAULT '',
+    applicant_email        TEXT NOT NULL DEFAULT '',
+    applicant_phone        TEXT NOT NULL DEFAULT '',
+    property_address       TEXT NOT NULL DEFAULT '',
+    building_name          TEXT NOT NULL DEFAULT '',
+    suite_name             TEXT NOT NULL DEFAULT '',
+    parcel_id              TEXT NOT NULL DEFAULT '',
+    owner_name             TEXT NOT NULL DEFAULT '',
+    contractor_id          BIGINT REFERENCES contractor_licenses(id) ON DELETE SET NULL DEFERRABLE INITIALLY IMMEDIATE,
+    contractor_name        TEXT NOT NULL DEFAULT '',
+    contractor_license     TEXT NOT NULL DEFAULT '',
+    project_description    TEXT NOT NULL DEFAULT '',
+    estimated_value        TEXT NOT NULL DEFAULT '',
+    accepted_terms         BOOLEAN NOT NULL DEFAULT FALSE,
+    status                 TEXT NOT NULL DEFAULT 'submitted'
+        CONSTRAINT permits_status_allowed CHECK (status IN (
+            'draft', 'submitted', 'under_review', 'needs_info', 'approved', 'issued', 'denied', 'closed', 'revoked',
+            'withdrawn', 'expired', 'cancelled'
+        )),
+    fee_amount             TEXT NOT NULL DEFAULT '',
+    payment_status         TEXT NOT NULL DEFAULT 'unpaid'
+        CONSTRAINT permits_payment_status_allowed CHECK (payment_status IN ('unpaid', 'paid', 'waived', 'refunded')),
+    review_notes           TEXT NOT NULL DEFAULT '',
+    reviewed_by            TEXT NOT NULL DEFAULT '',
+    created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
+    issued_at              TIMESTAMPTZ,
+    expires_at             DATE,
+    permit_kind            TEXT NOT NULL DEFAULT 'construction'
+        CONSTRAINT permits_permit_kind_allowed CHECK (permit_kind IN ('construction', 'annual_license')),
+    renewed_from_id        BIGINT REFERENCES permits(id) ON DELETE SET NULL,
+    project_name           TEXT NOT NULL DEFAULT '',
+    custom_data            JSONB NOT NULL DEFAULT '{}'::jsonb,
+    planning_data          JSONB NOT NULL DEFAULT '{}'::jsonb,
+    as_built_status        TEXT NOT NULL DEFAULT 'not_required'
+        CONSTRAINT permits_as_built_status_allowed CHECK (as_built_status IN (
+            'not_required', 'pending_submission', 'under_review', 'approved', 'revision_requested'
+        )),
+    as_built_approved_by   TEXT NOT NULL DEFAULT '',
+    as_built_approved_at   TIMESTAMPTZ,
+    parcel_verified_by     TEXT NOT NULL DEFAULT '',
+    applicant_email_set_by TEXT NOT NULL DEFAULT '',
+    escrow_required_cents  INTEGER NOT NULL DEFAULT 0,
+    assessment_final_date  DATE,
+    assigned_to            TEXT NOT NULL DEFAULT '',
+    closed_at              TIMESTAMPTZ
+);
+CREATE INDEX permits_user_idx ON permits (applicant_user_id, created_at DESC);
+CREATE INDEX permits_status_idx ON permits (status, created_at DESC);
+CREATE INDEX permits_contractor_idx ON permits (contractor_id);
+CREATE INDEX permits_renewed_from_idx ON permits (renewed_from_id) WHERE renewed_from_id IS NOT NULL;
+-- Numbers are looked up ignoring case.
+CREATE INDEX permits_number_upper_idx ON permits (UPPER(permit_number));
+
+CREATE TABLE permit_watchers (
+    permit_id  BIGINT NOT NULL REFERENCES permits(id) ON DELETE CASCADE,
+    user_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    added_by   TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (permit_id, user_id)
+);
+CREATE INDEX permit_watchers_permit_idx ON permit_watchers (permit_id);
+
+CREATE TABLE permit_activity_log (
+    id             BIGSERIAL PRIMARY KEY,
+    permit_id      BIGINT NOT NULL REFERENCES permits(id) ON DELETE CASCADE,
+    action         TEXT NOT NULL,
+    actor_username TEXT NOT NULL DEFAULT '',
+    note           TEXT NOT NULL DEFAULT '',
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX permit_activity_permit_idx ON permit_activity_log (permit_id, id);
+
+CREATE TABLE permit_links (
+    id               BIGSERIAL PRIMARY KEY,
+    source_permit_id BIGINT NOT NULL REFERENCES permits(id) ON DELETE CASCADE,
+    target_permit_id BIGINT NOT NULL REFERENCES permits(id) ON DELETE CASCADE,
+    link_type        TEXT NOT NULL DEFAULT 'related'
+        CONSTRAINT permit_links_link_type_allowed CHECK (link_type IN ('related', 'enables')),
+    notes            TEXT NOT NULL DEFAULT '',
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (source_permit_id, target_permit_id, link_type)
+);
+CREATE INDEX permit_links_source_idx ON permit_links (source_permit_id);
+CREATE INDEX permit_links_target_idx ON permit_links (target_permit_id);
+
+CREATE TABLE property_surveys (
+    id            BIGSERIAL PRIMARY KEY,
+    property_id   BIGINT NOT NULL REFERENCES permit_parcels(id) ON DELETE CASCADE,
+    permit_id     BIGINT REFERENCES permits(id) ON DELETE SET NULL,
+    survey_type   TEXT NOT NULL DEFAULT 'other'
+        CONSTRAINT property_surveys_survey_type_allowed CHECK (survey_type IN (
+            'boundary', 'topographic', 'as_built', 'wetland_shoreland', 'other'
+        )),
+    survey_date   DATE,
+    surveyor_name TEXT NOT NULL DEFAULT '',
+    filename      TEXT NOT NULL DEFAULT '',
+    content_type  TEXT NOT NULL DEFAULT 'application/octet-stream',
+    size_bytes    BIGINT NOT NULL DEFAULT 0,
+    object_key    TEXT NOT NULL DEFAULT '',
+    notes         TEXT NOT NULL DEFAULT '',
+    uploaded_by   TEXT NOT NULL DEFAULT '',
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX property_surveys_prop_idx ON property_surveys (property_id, id DESC);
+CREATE INDEX property_surveys_permit_idx ON property_surveys (permit_id) WHERE permit_id IS NOT NULL;
+
+CREATE TABLE permit_workflow_steps (
+    id           BIGSERIAL PRIMARY KEY,
+    permit_id    BIGINT NOT NULL REFERENCES permits(id) ON DELETE CASCADE,
+    step_name    TEXT NOT NULL,
+    department   TEXT NOT NULL DEFAULT '',
+    assigned_to  TEXT NOT NULL DEFAULT '',
+    status       TEXT NOT NULL DEFAULT 'pending'
+        CONSTRAINT permit_workflow_steps_status_allowed CHECK (status IN (
+            'pending', 'in_progress', 'approved', 'revisions_required', 'na'
+        )),
+    notes        TEXT NOT NULL DEFAULT '',
+    completed_at TIMESTAMPTZ,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX permit_workflow_permit_idx ON permit_workflow_steps (permit_id, id);
+
+CREATE TABLE permit_inspections (
+    id               BIGSERIAL PRIMARY KEY,
+    permit_id        BIGINT NOT NULL REFERENCES permits(id) ON DELETE CASCADE,
+    inspection_type  TEXT NOT NULL,
+    scheduled_date   TEXT NOT NULL DEFAULT '',
+    requested_window TEXT NOT NULL DEFAULT '',
+    inspector        TEXT NOT NULL DEFAULT '',
+    result           TEXT NOT NULL DEFAULT 'scheduled'
+        CONSTRAINT permit_inspections_result_allowed CHECK (result IN (
+            'scheduled', 'passed', 'failed', 'partial', 'cancelled'
+        )),
+    notes            TEXT NOT NULL DEFAULT '',
+    checklist        JSONB NOT NULL DEFAULT '[]'::jsonb,
+    signature_data   TEXT NOT NULL DEFAULT '',
+    signed_by        TEXT NOT NULL DEFAULT '',
+    completed_at     TIMESTAMPTZ,
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX permit_inspections_permit_idx ON permit_inspections (permit_id, id);
+
+CREATE TABLE permit_documents (
+    id             BIGSERIAL PRIMARY KEY,
+    permit_id      BIGINT NOT NULL REFERENCES permits(id) ON DELETE CASCADE,
+    doc_category   TEXT NOT NULL DEFAULT 'Other',
+    title          TEXT NOT NULL DEFAULT '',
+    filename       TEXT NOT NULL,
+    content_type   TEXT NOT NULL DEFAULT 'application/octet-stream',
+    size_bytes     BIGINT NOT NULL DEFAULT 0,
+    sha256         TEXT NOT NULL DEFAULT '',
+    object_key     TEXT NOT NULL,
+    uploaded_by    TEXT NOT NULL DEFAULT '',
+    inspection_id  BIGINT REFERENCES permit_inspections(id) ON DELETE SET NULL,
+    revision_round INTEGER NOT NULL DEFAULT 1,
+    is_superseded  BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX permit_documents_permit_idx ON permit_documents (permit_id, id);
+
+CREATE TABLE permit_messages (
+    id              BIGSERIAL PRIMARY KEY,
+    permit_id       BIGINT NOT NULL REFERENCES permits(id) ON DELETE CASCADE,
+    sender_username TEXT NOT NULL DEFAULT '',
+    sender_role     TEXT NOT NULL DEFAULT '',
+    is_internal     BOOLEAN NOT NULL DEFAULT FALSE,
+    body            TEXT NOT NULL,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX permit_messages_permit_idx ON permit_messages (permit_id, id);
+
+CREATE TABLE contractor_documents (
+    id             BIGSERIAL PRIMARY KEY,
+    contractor_id  BIGINT NOT NULL REFERENCES contractor_licenses(id) ON DELETE CASCADE,
+    doc_category   TEXT NOT NULL DEFAULT 'Certificate of Insurance',
+    title          TEXT NOT NULL DEFAULT '',
+    filename       TEXT NOT NULL,
+    content_type   TEXT NOT NULL DEFAULT '',
+    size_bytes     BIGINT NOT NULL DEFAULT 0,
+    object_key     TEXT NOT NULL,
+    uploaded_by    TEXT NOT NULL DEFAULT '',
+    revision_round INTEGER NOT NULL DEFAULT 1,
+    is_superseded  BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX contractor_documents_cid_idx ON contractor_documents (contractor_id, id);
+
+CREATE TABLE permit_fee_entries (
+    id               BIGSERIAL PRIMARY KEY,
+    permit_id        BIGINT NOT NULL REFERENCES permits(id) ON DELETE CASCADE,
+    entry_type       TEXT NOT NULL DEFAULT 'fee',
+    description      TEXT NOT NULL,
+    amount_cents     INTEGER NOT NULL DEFAULT 0,
+    payment_method   TEXT NOT NULL DEFAULT '',
+    reference_number TEXT NOT NULL DEFAULT '',
+    recorded_by      TEXT NOT NULL DEFAULT '',
+    notes            TEXT NOT NULL DEFAULT '',
+    category         TEXT NOT NULL DEFAULT 'other'
+        CONSTRAINT permit_fee_entries_category_allowed CHECK (category IN (
+            'base_permit', 'state_surcharge', 'admin', 'planner', 'engineer', 'consultant', 'other'
+        )),
+    status           TEXT NOT NULL DEFAULT 'unpaid'
+        CONSTRAINT permit_fee_entries_status_allowed CHECK (status IN ('unpaid', 'paid', 'waived')),
+    invoice_ref      TEXT NOT NULL DEFAULT '',
+    paid_at          TIMESTAMPTZ,
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT permit_fee_entries_entry_type_allowed CHECK (entry_type IN (
+        'fee', 'payment', 'refund', 'waiver', 'escrow_deposit', 'escrow_refund', 'adjustment'
+    )),
+    CONSTRAINT permit_fee_entries_amount_cents_not_negative CHECK (entry_type = 'adjustment' OR amount_cents >= 0)
+);
+CREATE INDEX permit_fee_entries_permit_idx ON permit_fee_entries (permit_id, id);
+
+CREATE TABLE recurring_compliance_programs (
+    id                   BIGSERIAL PRIMARY KEY,
+    program_type         TEXT NOT NULL DEFAULT 'Rental Housing',
+    property_address     TEXT NOT NULL,
+    parcel_id            TEXT NOT NULL DEFAULT '',
+    unit_count           INTEGER NOT NULL DEFAULT 1,
+    owner_name           TEXT NOT NULL DEFAULT '',
+    local_agent_name     TEXT NOT NULL DEFAULT '',
+    local_agent_phone    TEXT NOT NULL DEFAULT '',
+    local_agent_email    TEXT NOT NULL DEFAULT '',
+    cycle_months         INTEGER NOT NULL DEFAULT 12,
+    last_inspected_date  DATE,
+    next_inspection_date DATE,
+    last_result          TEXT NOT NULL DEFAULT 'pending'
+        CONSTRAINT recurring_compliance_programs_last_result_allowed CHECK (last_result IN (
+            'pending', 'passed', 'failed', 'conditional'
+        )),
+    inspector            TEXT NOT NULL DEFAULT '',
+    certificate_number   TEXT NOT NULL DEFAULT '',
+    status               TEXT NOT NULL DEFAULT 'active'
+        CONSTRAINT recurring_compliance_programs_status_allowed CHECK (status IN (
+            'active', 'non_compliant', 'suspended', 'inactive'
+        )),
+    notes                TEXT NOT NULL DEFAULT '',
+    created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at           TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX recurring_comp_next_idx ON recurring_compliance_programs (status, next_inspection_date);
+
+CREATE TABLE permit_ai_reviews (
+    id         BIGSERIAL PRIMARY KEY,
+    permit_id  BIGINT NOT NULL REFERENCES permits(id) ON DELETE CASCADE,
+    check_type TEXT NOT NULL,
+    model      TEXT NOT NULL DEFAULT '',
+    report     TEXT NOT NULL,
+    created_by TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX permit_ai_reviews_permit_idx ON permit_ai_reviews (permit_id, id DESC);
+"""
+
 DEFAULT_VALUATION_BRACKETS: list[dict[str, Any]] = [
     {"max_valuation": 2000.0, "base_fee": 75.0, "excess_over": 0.0, "rate_per_unit": 0.0, "unit_size": 1000.0, "round_up_fraction": False},
     {"max_valuation": 25000.0, "base_fee": 75.0, "excess_over": 2000.0, "rate_per_unit": 12.0, "unit_size": 1000.0, "round_up_fraction": False},

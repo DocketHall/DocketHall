@@ -70,6 +70,33 @@ CREATE INDEX IF NOT EXISTS idx_webhook_deliveries_hook
     ON outbound_webhook_deliveries(webhook_id, delivered_at DESC);
 """
 
+TABLES = """
+CREATE TABLE outbound_webhooks (
+    id         SERIAL PRIMARY KEY,
+    name       TEXT NOT NULL,
+    target_url TEXT NOT NULL,
+    secret     TEXT NOT NULL DEFAULT '',
+    events     JSONB NOT NULL DEFAULT '[]'::jsonb,
+    enabled    BOOLEAN NOT NULL DEFAULT TRUE,
+    created_by TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE outbound_webhook_deliveries (
+    id            SERIAL PRIMARY KEY,
+    webhook_id    INTEGER NOT NULL REFERENCES outbound_webhooks(id) ON DELETE CASCADE,
+    event_type    TEXT NOT NULL,
+    payload       JSONB NOT NULL DEFAULT '{}'::jsonb,
+    status_code   INTEGER,
+    response_body TEXT NOT NULL DEFAULT '',
+    success       BOOLEAN NOT NULL DEFAULT FALSE,
+    error_message TEXT NOT NULL DEFAULT '',
+    delivered_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_webhook_deliveries_hook ON outbound_webhook_deliveries (webhook_id, delivered_at DESC);
+"""
+
 
 def _webhook_events() -> list[dict[str, str]]:
     of_modules = {key: label for m in modules_shown() for key, label in m.webhook_events.items()}

@@ -19,9 +19,9 @@ A module made for one city. ``docs/SPOT_RESERVATIONS_DESIGN.md`` describes it, a
 ``web/src/modules/spots``.
 """
 from ...migrations import Migration
-from ...module_parts import StoredFiles
+from ...module_parts import StoredFiles, TableLink
 from ...registry import CivicModule
-from . import orders, routes
+from . import orders, routes, schema
 from .online_payments import SPOT_PAYMENTS
 
 BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
@@ -81,6 +81,10 @@ MODULE = CivicModule(
     city_only=True,
     routers=[routes.router],
     bootstrap=orders.bootstrap,
+    tables=schema.TABLES,
+    table_links=(
+        TableLink("spot_maps", "permit_type_id", "permit_types"), TableLink("spot_bookings", "permit_id", "permits"),
+    ),
     migrations=MIGRATIONS,
     backup_tables=BACKUP_TABLES,
     payables=SPOT_PAYMENTS,

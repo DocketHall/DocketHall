@@ -40,6 +40,21 @@ CREATE INDEX IF NOT EXISTS core_audit_created_idx ON core_audit_log(created_at D
 CREATE INDEX IF NOT EXISTS core_audit_target_idx ON core_audit_log(target_type, id DESC);
 """
 
+TABLES = """
+CREATE TABLE core_audit_log (
+    id             BIGSERIAL PRIMARY KEY,
+    actor_username TEXT NOT NULL DEFAULT '',
+    action         TEXT NOT NULL,
+    target_type    TEXT NOT NULL DEFAULT '',
+    target_id      TEXT NOT NULL DEFAULT '',
+    summary        TEXT NOT NULL DEFAULT '',
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX core_audit_created_idx ON core_audit_log (created_at DESC, id DESC);
+CREATE INDEX core_audit_target_idx ON core_audit_log (target_type, id DESC);
+CREATE INDEX idx_core_audit_log_created_at ON core_audit_log (created_at DESC);
+"""
+
 
 def bootstrap() -> None:
     with pool.connection() as conn, conn.transaction():

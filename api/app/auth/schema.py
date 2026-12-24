@@ -92,6 +92,72 @@ CREATE TABLE IF NOT EXISTS oidc_states (
 );
 """
 
+TABLES = """
+CREATE TABLE users (
+    id                  BIGSERIAL PRIMARY KEY,
+    username            TEXT NOT NULL UNIQUE,
+    email               TEXT NOT NULL DEFAULT '',
+    first_name          TEXT NOT NULL DEFAULT '',
+    last_name           TEXT NOT NULL DEFAULT '',
+    title               TEXT NOT NULL DEFAULT '',
+    password_hash       TEXT NOT NULL,
+    role                TEXT NOT NULL DEFAULT 'read_only'
+        CONSTRAINT users_role_allowed CHECK (role IN (
+            'admin', 'admin_staff', 'non_admin_staff', 'council_member', 'applicant', 'read_only', 'staff_member'
+        )),
+    permissions         JSONB NOT NULL DEFAULT '[]'::jsonb,
+    is_active           BOOLEAN NOT NULL DEFAULT TRUE,
+    is_default_password BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_login_at       TIMESTAMPTZ,
+    sso_subject         TEXT NOT NULL DEFAULT '',
+    email_verified      BOOLEAN NOT NULL DEFAULT FALSE,
+    totp_secret         TEXT NOT NULL DEFAULT '',
+    totp_enabled        BOOLEAN NOT NULL DEFAULT FALSE,
+    totp_last_step      BIGINT NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX users_lower_email_uniq ON users (LOWER(email)) WHERE email <> '';
+CREATE UNIQUE INDEX users_lower_username_uniq ON users (LOWER(username));
+
+CREATE TABLE sessions (
+    -- SHA-256 of the cookie value; the token itself is never stored.
+    token_hash         TEXT PRIMARY KEY,
+    user_id            BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at         TIMESTAMPTZ NOT NULL,
+    reauthenticated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX sessions_user_id_idx ON sessions (user_id);
+
+CREATE TABLE password_reset_tokens (
+    token_hash TEXT PRIMARY KEY,
+    user_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    email      TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at TIMESTAMPTZ NOT NULL,
+    used_at    TIMESTAMPTZ
+);
+CREATE INDEX password_reset_tokens_uid_idx ON password_reset_tokens (user_id);
+
+CREATE TABLE email_verification_tokens (
+    token_hash TEXT PRIMARY KEY,
+    user_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    email      TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at TIMESTAMPTZ NOT NULL,
+    used_at    TIMESTAMPTZ
+);
+CREATE INDEX email_verification_tokens_uid_idx ON email_verification_tokens (user_id);
+
+CREATE TABLE oidc_states (
+    state      TEXT PRIMARY KEY,
+    nonce      TEXT NOT NULL,
+    verifier   TEXT NOT NULL,
+    next_url   TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+"""
+
 
 def bootstrap() -> None:
     """Create auth tables and seed the default admin user if it doesn't exist."""

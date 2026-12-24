@@ -77,6 +77,53 @@ CREATE TABLE IF NOT EXISTS code_revisions (
 CREATE INDEX IF NOT EXISTS code_revisions_sec_idx ON code_revisions(section_id, id DESC);
 """
 
+TABLES = """
+CREATE TABLE code_chapters (
+    id           BIGSERIAL PRIMARY KEY,
+    code_prefix  TEXT NOT NULL UNIQUE,
+    title        TEXT NOT NULL,
+    description  TEXT NOT NULL DEFAULT '',
+    sort_order   INTEGER NOT NULL DEFAULT 0,
+    is_published BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+CREATE TABLE code_sections (
+    id             BIGSERIAL PRIMARY KEY,
+    chapter_id     BIGINT NOT NULL REFERENCES code_chapters(id) ON DELETE CASCADE,
+    parent_id      BIGINT REFERENCES code_sections(id) ON DELETE CASCADE,
+    node_type      TEXT NOT NULL DEFAULT 'section'
+        CONSTRAINT code_sections_node_type_allowed CHECK (node_type IN ('article', 'division', 'series', 'section')),
+    section_number TEXT NOT NULL,
+    article        TEXT NOT NULL DEFAULT '',
+    title          TEXT NOT NULL,
+    summary        TEXT NOT NULL DEFAULT '',
+    body           TEXT NOT NULL DEFAULT '',
+    ordinance_ref  TEXT NOT NULL DEFAULT '',
+    effective_date TEXT NOT NULL DEFAULT '',
+    source_pdf_url TEXT NOT NULL DEFAULT '',
+    object_key     TEXT NOT NULL DEFAULT '',
+    sort_order     INTEGER NOT NULL DEFAULT 0,
+    is_published   BOOLEAN NOT NULL DEFAULT TRUE,
+    updated_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (chapter_id, section_number)
+);
+CREATE INDEX code_sections_chap_idx ON code_sections (chapter_id, sort_order, id);
+CREATE INDEX code_sections_parent_idx ON code_sections (parent_id, sort_order, id);
+
+CREATE TABLE code_revisions (
+    id               BIGSERIAL PRIMARY KEY,
+    section_id       BIGINT NOT NULL REFERENCES code_sections(id) ON DELETE CASCADE,
+    ordinance_number TEXT NOT NULL DEFAULT '',
+    effective_date   TEXT NOT NULL DEFAULT '',
+    change_summary   TEXT NOT NULL DEFAULT '',
+    previous_body    TEXT NOT NULL DEFAULT '',
+    new_body         TEXT NOT NULL DEFAULT '',
+    edited_by        TEXT NOT NULL DEFAULT '',
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX code_revisions_sec_idx ON code_revisions (section_id, id DESC);
+"""
+
 _SEED_CODE: list[tuple[str, str, list[tuple[str, str, str]]]] = [
     ("1XX", "Application of Code", [
         ("101", "Adoption of Code", ""),

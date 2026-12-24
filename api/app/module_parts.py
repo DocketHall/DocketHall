@@ -40,6 +40,23 @@ class PublicPage:
 
 
 @dataclass(frozen=True)
+class TableLink:
+    """A column of a module's table that holds the ``id`` of a row in another module's table.
+
+    PostgreSQL enforces it, and empties the column when that row is deleted. It is added once both tables are there,
+    so either module works when the other is not in the app.
+    """
+
+    table: str
+    column: str
+    parent: str
+
+    @property
+    def name(self) -> str:
+        return f"{self.table}_{self.column}_fkey"
+
+
+@dataclass(frozen=True)
 class StoredFiles:
     """A table column that holds the key of a stored file, so that backups and the storage screens find it."""
 

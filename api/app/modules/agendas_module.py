@@ -15,6 +15,7 @@
 
 """Agendas & Council Submissions module definition."""
 from .. import agendas
+from ..agendas import schema
 from ..agendas.queries import AGENDA_BACKLOG, PUBLIC_MEETINGS
 from ..agendas.stored_pdfs import STORED_PDFS
 from ..module_parts import AlertTopic, SavedCopies, StoredFiles
@@ -148,6 +149,7 @@ MODULE = CivicModule(
     description="Create, organize, and publish meeting agendas, packets, minutes, and submissions.",
     routers=[agendas.router],
     bootstrap=agendas.bootstrap,
+    tables=schema.TABLES,
     stored_pdfs=STORED_PDFS,
     permissions=[
         {"key": "agendas.manage", "label": "Manage Agendas, Backlog & Agenda Preferences"},

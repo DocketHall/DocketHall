@@ -84,6 +84,73 @@ CREATE TABLE IF NOT EXISTS blog_comments (
 CREATE INDEX IF NOT EXISTS blog_comments_post_status_idx ON blog_comments(post_id, status, id DESC);
 """
 
+TABLES = """
+CREATE TABLE blog_categories (
+    id                  BIGSERIAL PRIMARY KEY,
+    slug                TEXT NOT NULL UNIQUE,
+    name                TEXT NOT NULL,
+    description         TEXT NOT NULL DEFAULT '',
+    header_text         TEXT NOT NULL DEFAULT '',
+    image_key           TEXT NOT NULL DEFAULT '',
+    image_filename      TEXT NOT NULL DEFAULT '',
+    comment_policy      TEXT NOT NULL DEFAULT 'moderated'
+        CONSTRAINT blog_categories_comment_policy_allowed CHECK (comment_policy IN ('disabled', 'moderated', 'open')),
+    allow_subscriptions BOOLEAN NOT NULL DEFAULT TRUE,
+    rss_policy          TEXT NOT NULL DEFAULT 'always_ask'
+        CONSTRAINT blog_categories_rss_policy_allowed CHECK (rss_policy IN ('always_ask', 'include', 'exclude')),
+    show_on_home        BOOLEAN NOT NULL DEFAULT TRUE,
+    sort_order          INTEGER NOT NULL DEFAULT 0,
+    is_public           BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE blog_posts (
+    id                      BIGSERIAL PRIMARY KEY,
+    category_id             BIGINT NOT NULL REFERENCES blog_categories(id) ON DELETE CASCADE,
+    slug                    TEXT NOT NULL UNIQUE,
+    title                   TEXT NOT NULL,
+    lead_in                 TEXT NOT NULL DEFAULT '',
+    body                    TEXT NOT NULL DEFAULT '',
+    tags                    JSONB NOT NULL DEFAULT '[]'::jsonb,
+    author_name             TEXT NOT NULL DEFAULT '',
+    image_key               TEXT NOT NULL DEFAULT '',
+    image_filename          TEXT NOT NULL DEFAULT '',
+    is_featured             BOOLEAN NOT NULL DEFAULT FALSE,
+    is_published            BOOLEAN NOT NULL DEFAULT FALSE,
+    publish_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at              DATE,
+    include_in_rss          BOOLEAN NOT NULL DEFAULT TRUE,
+    comment_policy_override TEXT NOT NULL DEFAULT 'inherit'
+        CONSTRAINT blog_posts_comment_policy_override_allowed CHECK (comment_policy_override IN (
+            'inherit', 'disabled', 'moderated', 'open'
+        )),
+    created_by              TEXT NOT NULL DEFAULT '',
+    -- Announcement owed when a scheduled post goes live: '' (none), 'staff', or 'subscribers' (staff too).
+    pending_announcement    TEXT NOT NULL DEFAULT '',
+    -- Cover image text alternative. An empty image_alt with image_decorative FALSE means "not yet described".
+    image_alt               TEXT NOT NULL DEFAULT '',
+    image_decorative        BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at              TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX blog_posts_pub_idx ON blog_posts (category_id, is_published, publish_at DESC);
+
+CREATE TABLE blog_comments (
+    id           BIGSERIAL PRIMARY KEY,
+    post_id      BIGINT NOT NULL REFERENCES blog_posts(id) ON DELETE CASCADE,
+    author_name  TEXT NOT NULL,
+    author_email TEXT NOT NULL DEFAULT '',
+    body         TEXT NOT NULL,
+    status       TEXT NOT NULL DEFAULT 'pending'
+        CONSTRAINT blog_comments_status_allowed CHECK (status IN ('pending', 'approved', 'rejected')),
+    moderated_by TEXT NOT NULL DEFAULT '',
+    moderated_at TIMESTAMPTZ,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX blog_comments_post_status_idx ON blog_comments (post_id, status, id DESC);
+"""
+
 _SEED_CATEGORIES = [
     {
         "slug": "city-updates",

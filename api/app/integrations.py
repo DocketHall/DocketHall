@@ -62,6 +62,20 @@ CREATE TABLE IF NOT EXISTS core_integrations (
 ALTER TABLE core_integrations ADD COLUMN IF NOT EXISTS config JSONB NOT NULL DEFAULT '{}'::jsonb;
 """
 
+TABLES = """
+CREATE TABLE core_integrations (
+    provider     TEXT PRIMARY KEY,
+    enabled      BOOLEAN NOT NULL DEFAULT FALSE,
+    api_key      TEXT NOT NULL DEFAULT '',
+    project_id   TEXT NOT NULL DEFAULT '',
+    config       JSONB NOT NULL DEFAULT '{}'::jsonb,
+    validated_at TIMESTAMPTZ,
+    last_status  TEXT NOT NULL DEFAULT '',
+    updated_by   TEXT NOT NULL DEFAULT '',
+    updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+"""
+
 
 def bootstrap() -> None:
     with pool.connection() as conn, conn.transaction():
