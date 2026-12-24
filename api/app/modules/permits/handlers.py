@@ -24,7 +24,6 @@ import math
 from fastapi import HTTPException
 
 from ... import db, registry, storage
-from ...auth import roles as auth_roles
 from ...db import pool
 from ...offers import MeetingItem, MeetingItems
 from ...registry import is_feature_enabled
@@ -52,11 +51,13 @@ from .models import (
     ParcelIn,
     PermitCreateIn,
     PermitMessageIn,
+    PermitPatchIn,
 )
 from .parcels import save_parcel
+from .public_hearing import agenda_text, permit_for_agenda, record_agenda_push
+from .routes import edit_permit
 from .schema import INSPECTION_RESULTS
 from .sold_permits import refuse_if_sold_by_module
-from .status_changes import apply_permit_status_change, notify_permit_status_change
 
 logger = logging.getLogger(__name__)
 
@@ -196,16 +197,16 @@ def push_permit_to_agenda_tool(call: ToolCall) -> ToolResult:
     meetings = registry.find_offer(MeetingItems)
     if not meetings:
         return {"ok": False, "error": "The 'agendas' module is currently disabled."}, None
-    if not auth_roles.has_permission(user, "agendas.manage"):
-        return {"ok": False, "error": "Insufficient permissions: agendas.manage required"}, None
     pnum, ag_id = str(args["permit_number"]).strip(), int(args["agenda_id"])
     sec = str(args.get("section_name") or "New Business").strip() or "New Business"
-    p = conn.execute("SELECT id, permit_type_name, property_address, applicant_name FROM permits WHERE permit_number = %s", (pnum,)).fetchone()
-    if not p:
+    found = queries.permit_by_number(conn, pnum)
+    if not found:
         return {"ok": False, "error": f"Permit {pnum} not found"}, None
-    title = f"{pnum}: {p['permit_type_name']} — {p['property_address']}"
-    desc = f"Applicant: {p['applicant_name'] or 'N/A'}\nProperty: {p['property_address'] or 'N/A'}"
-    item_id = meetings.add(conn, ag_id, MeetingItem(title=title, description=desc, section=sec), user)
+    permit = permit_for_agenda(conn, found["id"], user)
+    pnum = permit["permit_number"]
+    title, description = agenda_text(permit)
+    item_id = meetings.add(conn, ag_id, MeetingItem(title=title, description=description, section=sec), user)
+    record_agenda_push(conn, permit, user, "Pushed to Agenda", f"Item #{item_id} on agenda #{ag_id}")
     return (
         {"ok": True, "item_id": item_id, "agenda_id": ag_id, "permit_number": pnum},
         {"tool": name, "summary": f"Pushed {pnum} onto agenda #{ag_id}", "route": f"/app/agendas/{ag_id}"},
@@ -228,24 +229,33 @@ def find_permit(pnum: str) -> Row | None:
         return queries.permit_by_number(conn, pnum)
 
 
+def _refuse_draft(permit: Row) -> None:
+    if permit["status"] == "draft":
+        raise HTTPException(status_code=409, detail=f"{permit['permit_number']} is a draft that the applicant has not submitted yet")
+
+
+def check_submitted(args: dict, _planned: list[dict]) -> dict:
+    """Refuse a change to a draft before anybody is asked to confirm it."""
+    if permit := find_permit(text_arg(args, "permit_number")):
+        _refuse_draft(permit)
+    return args
+
+
 def update_permit_status_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
     pnum = str(args.get("permit_number") or "").strip()
     permit = find_permit(pnum)
     if not permit:
         return {"ok": False, "error": f"Permit '{pnum}' not found"}, None
+    _refuse_draft(permit)
     # Overrides stay a staff decision on the permit page, so none are offered here.
-    with pool.connection() as conn, conn.transaction():
-        change = apply_permit_status_change(
-            conn,
-            permit["id"],
-            str(args.get("status") or "").strip().lower(),
-            user,
-            review_notes=str(args.get("notes") or "").strip() or None,
-        )
-        notify_permit_status_change(change, conn=conn)
+    changed = edit_permit(
+        permit["id"],
+        PermitPatchIn(status=str(args.get("status") or "").strip().lower(), review_notes=str(args.get("notes") or "").strip() or None),
+        user,
+    )
     return (
-        {"ok": True, "permit_id": change["id"], "permit_number": change["permit_number"], "status": change["status"]},
-        {"summary": f"Updated {change['permit_number']} status to {change['status']}", "route": "/app/permits-review"},
+        {"ok": True, "permit_id": changed["id"], "permit_number": changed["permit_number"], "status": changed["status"]},
+        {"summary": f"Updated {changed['permit_number']} status to {changed['status']}", "route": "/app/permits-review"},
     )
 
 

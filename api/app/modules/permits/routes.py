@@ -221,6 +221,12 @@ def update_permit(
     request: Request,
     user: dict = Depends(require_permission("permits.manage")),
 ):
+    # audit-exempt: edit_permit calls record_audit()
+    return edit_permit(permit_id, body, user, request=request)
+
+
+def edit_permit(permit_id: int, body: PermitPatchIn, user: dict, *, request: Request | None = None) -> dict:
+    """Save what staff changed, and tell the applicant and the staff who follow permits."""
     if body.status is not None and body.status not in PERMIT_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid permit status")
     if body.payment_status is not None and body.payment_status not in PAYMENT_STATUSES:
