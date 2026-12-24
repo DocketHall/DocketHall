@@ -24,6 +24,8 @@ function UtilitiesManageWrapper({ initialTab = '' }) {
 
 const utilitiesModule = {
   id: 'utilities',
+  // The page opens on this tab when the address names none.
+  menuEntries: { 'utilities-manage': 'utilities-manage/batch' },
   advancedSections: ['utilities-manage/delinquency', 'utilities-manage/rates'],
   prefNavItems: [],
   routes: [

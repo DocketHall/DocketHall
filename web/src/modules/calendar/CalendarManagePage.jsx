@@ -31,6 +31,8 @@ import { useCalendarData } from './useCalendarData.js';
 import { useEventEditor, useEventFormState } from './useEventEditor.js';
 import { useReservationActions } from './useReservationActions.js';
 
+const HEADINGS = { reservations: 'Reservations & Rentals', events: 'City Events', programs: 'Programs & Activities' };
+
 export default function CalendarManagePage({ initialTab = '' }) {
   const showToast = useToast();
   const rentalsOn = useFeature('reservations', 'reservations');
@@ -47,7 +49,8 @@ export default function CalendarManagePage({ initialTab = '' }) {
   const [savingRes, setSavingRes] = useState(false);
   const [resErr, setResErr] = useState(null);
   const eventForm = useEventFormState();
-  usePageTitle({ reservations: 'Facility Reservations', events: 'City Events and Closures', programs: 'Programs and Activities' }[tab]);
+  const heading = HEADINGS[tab] || 'Calendar & Events';
+  usePageTitle(heading);
 
   const { reservations, events, loading, loadError, loadAll } = useCalendarData({ statusFilter, rentalsOn, eventsOn });
 
@@ -70,7 +73,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
 
   return (
     <section id="section-calendar-manage">
-      <h1>{rentalsOn ? 'Reservations & Events' : 'Calendar & Events'}</h1>
+      <h1>{heading}</h1>
 
       <CalendarTabList
         tab={tab}
