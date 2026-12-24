@@ -38,8 +38,8 @@ def _record():
 
 def _answer_to_a_request():
     sql("INSERT INTO public_records_requests (request_number, requester_name, subject, status, fulfillment_object_key, "
-        "fulfillment_filename) VALUES ('PRR-1', 'Pat', 'Leases', 'ready', 'big', 'leases.pdf')")
-    return "/api/records/requests/public-download/PRR-1", PDF, "application/octet-stream", 'attachment; filename="leases.pdf"'
+        "fulfillment_filename) VALUES ('PRR-2026-0001-ABCDEF123456', 'Pat', 'Leases', 'ready', 'big', 'leases.pdf')")
+    return "/api/records/requests/public-download/PRR-2026-0001-ABCDEF123456", PDF, "application/octet-stream", 'attachment; filename="leases.pdf"'
 
 
 def _notice():
