@@ -26,6 +26,7 @@ import logging
 
 from psycopg.errors import UndefinedColumn, UndefinedTable
 
+from .crypto import encrypt_secret
 from .rows import Conn, returned_row
 
 logger = logging.getLogger(__name__)
@@ -64,6 +65,34 @@ class Migration:
             self.up(conn)
         else:
             conn.execute(self.up)
+
+
+def _encrypt_stored_secrets(conn: Conn) -> None:
+    """Some earlier versions saved passwords and keys as they were typed."""
+    for row in conn.execute(
+        "SELECT provider, api_key FROM core_integrations WHERE btrim(api_key) <> '' AND api_key NOT LIKE 'enc:v1:%' FOR UPDATE"
+    ).fetchall():
+        conn.execute(
+            "UPDATE core_integrations SET api_key = %s WHERE provider = %s",
+            (encrypt_secret(row["api_key"].strip()), row["provider"]),
+        )
+    for row in conn.execute(
+        "SELECT i.provider, s.name, i.config->>s.name AS value FROM core_integrations i "
+        "CROSS JOIN (VALUES ('webhook_secret'), ('archive_password')) AS s(name) "
+        "WHERE btrim(i.config->>s.name) <> '' AND i.config->>s.name NOT LIKE 'enc:v1:%' FOR UPDATE OF i"
+    ).fetchall():
+        conn.execute(
+            "UPDATE core_integrations SET config = jsonb_set(config, ARRAY[%s::text], to_jsonb(%s::text)) WHERE provider = %s",
+            (row["name"], encrypt_secret(row["value"]), row["provider"]),
+        )
+    for row in conn.execute(
+        "SELECT id, secret FROM outbound_webhooks WHERE btrim(secret) <> '' AND secret NOT LIKE 'enc:v1:%' FOR UPDATE"
+    ).fetchall():
+        conn.execute("UPDATE outbound_webhooks SET secret = %s WHERE id = %s", (encrypt_secret(row["secret"]), row["id"]))
+    for row in conn.execute(
+        "SELECT id, totp_secret FROM users WHERE btrim(totp_secret) <> '' AND totp_secret NOT LIKE 'enc:v1:%' FOR UPDATE"
+    ).fetchall():
+        conn.execute("UPDATE users SET totp_secret = %s WHERE id = %s", (encrypt_secret(row["totp_secret"]), row["id"]))
 
 
 # Changes to the shared tables, numbered from "0001". Never change one that has been released: add another.
@@ -107,6 +136,7 @@ MIGRATIONS: tuple[Migration, ...] = (
         );
         """,
     ),
+    Migration("0003", "encrypt_stored_secrets", _encrypt_stored_secrets, repeat_on_restore=True),
 )
 
 

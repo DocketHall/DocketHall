@@ -16,6 +16,7 @@
 import pytest
 
 from app import migrations, new_city, registry, startup, tenancy, upgrade_check
+from app.crypto import decrypt_secret, encrypt_secret
 from app.db import pool
 from app.migrations import Migration
 from tests.support.backup import download_archive, rebuild, restore, rows
@@ -80,6 +81,32 @@ def test_a_later_migration_changes_an_existing_city_once(city, monkeypatch):
     assert _query("SELECT nickname FROM users") == [("none",)]
     assert _query("SELECT title, color FROM city_notices") == [("Kept", "red")]
     _start()  # adding a column twice would fail
+
+
+def test_secrets_saved_as_they_were_typed_are_encrypted_once(city):
+    done = encrypt_secret("already")
+    _query("DELETE FROM core_integrations")
+    _query(
+        "INSERT INTO core_integrations (provider, api_key, config) VALUES "
+        "('gmail_smtp', ' typed ', '{\"smtp_port\": 587}'), ('stripe', %s, '{\"webhook_secret\": \"hook\", \"currency\": \"usd\"}'), "
+        "('offsite_backup_policy', '', '{\"archive_password\": \"zip\", \"s3_access_key\": \"a name\"}')", done,
+    )
+    _query("INSERT INTO outbound_webhooks (name, target_url, secret) VALUES ('One', 'https://example.org', 'signed'), ('Two', 'https://example.org', '')")
+    _query("INSERT INTO users (username, password_hash, role, totp_secret) VALUES ('typed-code', 'x', 'applicant', 'JBSWY3DPEHPK3PXP')")
+    _query("DELETE FROM schema_migrations WHERE version = '0003'")
+    _start()
+    saved = {provider: (key, config) for provider, key, config in _query("SELECT provider, api_key, config FROM core_integrations")}
+    assert saved["stripe"][0] == done and saved["offsite_backup_policy"][0] == ""
+    assert saved["gmail_smtp"][1] == {"smtp_port": 587}
+    assert saved["stripe"][1]["currency"] == "usd" and saved["offsite_backup_policy"][1]["s3_access_key"] == "a name"
+    hooks = dict(_query("SELECT name, secret FROM outbound_webhooks"))
+    assert hooks["Two"] == ""
+    ((code,),) = _query("SELECT totp_secret FROM users WHERE username = 'typed-code'")
+    encrypted = {
+        saved["gmail_smtp"][0]: "typed", saved["stripe"][1]["webhook_secret"]: "hook",
+        saved["offsite_backup_policy"][1]["archive_password"]: "zip", hooks["One"]: "signed", code: "JBSWY3DPEHPK3PXP",
+    }
+    assert all(value.startswith("enc:v1:") and decrypt_secret(value) == typed for value, typed in encrypted.items())
 
 
 def test_a_new_city_gets_later_migrations_too(api_client, monkeypatch):
