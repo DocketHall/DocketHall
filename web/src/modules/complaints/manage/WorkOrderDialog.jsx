@@ -59,14 +59,14 @@ export default function WorkOrderDialog({
         <ModalHeader id="edit-wo-title" onClose={closeUnlessSaving}>Edit Work Order — {editingWo.work_order_number}</ModalHeader>
         <form
           onSubmit={handleSave}
-          style={{ display: 'grid', gap: '.7rem' }}
+          className="u-display-grid u-gap-70"
         >
           <div className="row">
-            <div className="field" style={{ flex: 1, minWidth: 160 }}>
+            <div className="field u-grow u-minw-160px">
               <label htmlFor="wo-edit-crew">Assigned Crew</label>
               <input id="wo-edit-crew" value={editingWo.assigned_crew} onChange={(e) => { const { value } = e.target; setEditingWo((f) => ({ ...f, assigned_crew: value })); }} />
             </div>
-            <div className="field" style={{ minWidth: 140 }}>
+            <div className="field u-minw-140px">
               <label htmlFor="wo-edit-prio">Priority</label>
               <select id="wo-edit-prio" value={editingWo.priority} onChange={(e) => { const { value } = e.target; setEditingWo((f) => ({ ...f, priority: value })); }}>
                 <option value="low">Low</option>
@@ -77,11 +77,11 @@ export default function WorkOrderDialog({
             </div>
           </div>
           <div className="row">
-            <div className="field" style={{ flex: 1, minWidth: 160 }}>
+            <div className="field u-grow u-minw-160px">
               <label htmlFor="wo-edit-asset">Asset ID (optional)</label>
               <input id="wo-edit-asset" value={editingWo.asset_id} onChange={(e) => { const { value } = e.target; setEditingWo((f) => ({ ...f, asset_id: value })); }} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: 160 }}>
+            <div className="field u-grow u-minw-160px">
               <label htmlFor="wo-edit-cost">Estimated Cost (optional)</label>
               <input id="wo-edit-cost" value={editingWo.estimated_cost} onChange={(e) => { const { value } = e.target; setEditingWo((f) => ({ ...f, estimated_cost: value })); }} />
             </div>
@@ -91,7 +91,7 @@ export default function WorkOrderDialog({
             <textarea id="wo-edit-notes" rows={3} value={editingWo.completion_notes} onChange={(e) => { const { value } = e.target; setEditingWo((f) => ({ ...f, completion_notes: value })); }} />
           </div>
           <FormError error={error} fields={{ assigned_crew: 'wo-edit-crew', priority: 'wo-edit-prio', asset_id: 'wo-edit-asset', estimated_cost: 'wo-edit-cost', completion_notes: 'wo-edit-notes' }} />
-          <div className="actions" style={{ justifyContent: 'flex-end' }}>
+          <div className="actions u-justify-flex-end">
             <BusyButton type="button" className="btn" busy={savingWo} onClick={close}>Cancel</BusyButton>
             <BusyButton type="submit" className="btn primary" busy={savingWo}>{savingWo ? 'Saving…' : 'Save Details'}</BusyButton>
           </div>

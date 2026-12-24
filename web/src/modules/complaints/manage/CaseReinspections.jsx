@@ -21,11 +21,11 @@ import ReinspectionForm from './ReinspectionForm.jsx';
 export default function CaseReinspections({ selected, reinspForm, setReinspForm, error, actions }) {
   const { savingReinsp, handleLogReinspection, handleRemoveReinspection } = actions;
   return (
-    <details open={(selected.reinspections || []).length > 0} style={{ borderTop: '1px solid var(--cd-gray-200)', paddingTop: 10 }}>
-      <summary style={{ cursor: 'pointer', fontWeight: 700, fontSize: '.8125rem', marginBottom: 8 }}>
+    <details open={(selected.reinspections || []).length > 0} className="u-border-top-1px-solid-gray-200 u-pt-10px">
+      <summary className="u-cursor-pointer u-fw-700 u-fs-p8125rem u-mb-8px">
         Field Inspections &amp; Reinspections ({(selected.reinspections || []).length})
       </summary>
-      <div style={{ display: 'grid', gap: 8 }}>
+      <div className="u-display-grid u-gap-8px">
       <ReinspectionForm
         selected={selected}
         reinspForm={reinspForm}
@@ -35,9 +35,9 @@ export default function CaseReinspections({ selected, reinspForm, setReinspForm,
         error={error}
       />
       {(selected.reinspections || []).length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <div className="u-display-flex u-dir-column u-gap-4px">
           {selected.reinspections.map((ri) => (
-            <div key={ri.id} style={{ fontSize: '.75rem', padding: '4px 8px', background: 'var(--cd-slate-50)', border: '1px solid var(--cd-slate-200)', borderRadius: 4, display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+            <div key={ri.id} className="u-fs-75 u-p-4px-8px u-bg-slate-50 u-border-1px-solid-slate-200 u-radius-4px u-display-flex u-justify-space-between u-gap-8px">
               <span>
                 <strong>{ri.outcome === 'extended' ? 'New deadline ' : ''}{formatDateOnly(ri.inspect_date, 'TBD')}</strong> · <span className="badge draft">{ri.outcome.replace('_', ' ')}</span> ({ri.inspector})
                 {ri.notes ? ` — ${ri.notes}` : ''}
