@@ -561,7 +561,10 @@ def send_contractor_renewal_reminders(
     request: Request,
     user: dict = Depends(require_permission("permits.manage")),
 ):
-    """Send renewal reminder emails to contractors whose license, COI, or bond expires within 30 days or is expired."""
+    """Send renewal reminder emails to contractors whose license, COI, or bond expires within 30 days or is expired.
+
+    A registration that waits for review gets none: nobody at the city has looked at it yet.
+    """
     require_not_demo_mode("Sending contractor renewal reminders")
 
     if rate_limit.is_rate_limiting_enabled():
@@ -574,7 +577,7 @@ def send_contractor_renewal_reminders(
             )
     with pool.connection() as conn:
         rows = conn.execute(
-            sql.SQL("SELECT {} FROM contractor_licenses").format(sql.SQL(_CONTRACTOR_COLS))
+            sql.SQL("SELECT {} FROM contractor_licenses WHERE status <> 'pending'").format(sql.SQL(_CONTRACTOR_COLS))
         ).fetchall()
     today = city_today()
     ctrs = [row_to_contractor(r, today) for r in rows]

@@ -214,10 +214,16 @@ export default function ContractorProfileCard({ userEmail = '' }) {
             <input
               id="self-ctr-email"
               type="email"
-              autoComplete="email"
+              readOnly
+              aria-describedby="self-ctr-email-hint"
               value={form.email}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
             />
+            <small id="self-ctr-email-hint" className="muted">
+              Renewal reminders go here. Only the verified email address of your account can be used.
+            </small>
+            {userEmail && form.email.toLowerCase() !== userEmail.toLowerCase() && (
+              <button type="button" className="btn sm" onClick={() => setForm({ ...form, email: userEmail })}>Use {userEmail}</button>
+            )}
           </div>
           <div className="field" style={{ flex: 1, minWidth: '150px' }}>
             <label htmlFor="self-ctr-phone">Phone</label>

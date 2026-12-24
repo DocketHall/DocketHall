@@ -30,6 +30,8 @@ Have the new dates, numbers and certificate. First [register](register-as-a-cont
 
 Changes to license, business name, insurance or bond, and new certificates, set your registration to pending until staff verify them. Changes to contact details only do not.
 
+**Business Email** can only be changed to the verified email address of your account.
+
 ## How to undo it
 
 Enter the old values and save again. It will need review again.
@@ -37,6 +39,7 @@ Enter the old values and save again. It will need review again.
 ## If something goes wrong
 
 - Your registration is revoked or suspended: it cannot be changed online. Contact City Hall.
+- "Use the verified email address of your account": verify your address, or change it in your account settings, and try again.
 - A file is refused: use a PDF, PNG or JPG.
 
 ## Related

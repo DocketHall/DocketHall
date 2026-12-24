@@ -165,6 +165,23 @@ def _find_user_contractor_row(conn: Conn, user: dict, *, for_update: bool = Fals
     return None
 
 
+def _own_contact_email(user: dict, asked: str | None, current: str) -> str:
+    """The address for the city's notices to a contractor who edits their own registration.
+
+    Only the verified address of the account may be put there. An address staff entered stays until then.
+    """
+    verified = (user.get("email") or "").strip() if user.get("email_verified") else ""
+    asked = (asked or "").strip()
+    if not asked or asked.lower() == current.lower():
+        return current or verified
+    if asked.lower() != verified.lower():
+        raise HTTPException(
+            status_code=400,
+            detail="Use the verified email address of your account. To use another one, change and verify it in your account settings first.",
+        )
+    return verified
+
+
 @router.get("/contractors/mine")
 def get_my_contractor_profile(user: dict = Depends(require_permission("permits.submit", "permits.manage"))):
     """Return the signed-in user's linked contractor registration, if any."""
@@ -217,7 +234,7 @@ def self_register_contractor(
                 ).format(sql.SQL(_CONTRACTOR_COLS)),
                 (
                     lic, biz, body.license_type.strip() or "General Contractor",
-                    body.contact_name.strip(), (body.email or user.get("email") or "").strip(),
+                    body.contact_name.strip(), _own_contact_email(user, None, ""),
                     body.phone.strip(), body.address.strip(),
                     lic_exp, body.insurance_carrier.strip(), body.insurance_policy_no.strip(), ins_exp,
                     body.bond_amount.strip(), bond_exp, user["id"],
@@ -272,6 +289,7 @@ def update_my_contractor_profile(
             body.bond_expires_at is not None and bond_exp != cur["bond_expires_at"],
         ])
         next_status = "pending" if compliance_changed else cur["status"]
+        contact_email = _own_contact_email(user, body.email, (cur["email"] or "").strip())
         try:
             row = conn.execute(
                 sql.SQL(
@@ -280,7 +298,7 @@ def update_my_contractor_profile(
                     "business_name = COALESCE(%s, business_name), "
                     "license_type = COALESCE(%s, license_type), "
                     "contact_name = COALESCE(%s, contact_name), "
-                    "email = COALESCE(%s, email), "
+                    "email = %s, "
                     "phone = COALESCE(%s, phone), "
                     "address = COALESCE(%s, address), "
                     "license_expires_at = %s, "
@@ -299,7 +317,7 @@ def update_my_contractor_profile(
                     body.business_name.strip() if body.business_name is not None else None,
                     body.license_type.strip() if body.license_type is not None else None,
                     body.contact_name.strip() if body.contact_name is not None else None,
-                    body.email.strip() if body.email is not None else None,
+                    contact_email,
                     body.phone.strip() if body.phone is not None else None,
                     body.address.strip() if body.address is not None else None,
                     lic_exp,

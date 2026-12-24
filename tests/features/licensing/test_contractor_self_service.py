@@ -112,3 +112,44 @@ def test_removing_the_coi_retires_every_certificate(admin_client):
     left = sql("SELECT jsonb_object_agg(doc_category, is_superseded), count(*) FROM contractor_documents WHERE contractor_id = %s", contractor)
     assert left == ({"COI": True, "Certificate of Insurance": True, "License": False}, 3)
     assert not stored_files(f"contractors/{contractor}/")
+
+
+def set_email(client, verified):
+    name, email = ok(client.get("/api/me"))["username"], f"{uid().lower()}@example.com"
+    sql("UPDATE users SET email = %s, email_verified = %s WHERE username = %s", email, verified, name)
+    return email
+
+
+@pytest.mark.parametrize("verified", [True, False])
+def test_a_registration_gets_the_verified_address_of_the_account(applicant_client, verified):
+    email = set_email(applicant_client, verified)
+    body = {"license_number": f"LIC-{uid()}", "business_name": "Oakridge Builders", "email": "someone@else.example"}
+    mine = ok(applicant_client.post(MINE, json=body), 201)["contractor"]
+    assert mine["email"] == (email if verified else "")
+
+
+def test_contractors_can_only_change_to_their_verified_address(admin_client, applicant_client, contractor):
+    email = set_email(applicant_client, True)
+    ok(admin_client.patch(f"/api/permits/contractors/{contractor['id']}", json={"email": "office@oakridge.example"}))
+
+    def after(**body):
+        return ok(applicant_client.patch(MINE, json=body))["contractor"]["email"]
+
+    assert after(phone="555-0100") == "office@oakridge.example"
+    assert applicant_client.patch(MINE, json={"email": "someone@else.example"}).status_code == 400
+    assert after(email=email) == email
+
+
+def test_reminders_wait_until_staff_have_reviewed_the_registration(admin_client, applicant_client, contractor, monkeypatch):
+    email = set_email(applicant_client, True)
+    mail = catch_mail(monkeypatch)
+
+    def reminded():
+        mail.clear()
+        ok(admin_client.post("/api/permits/contractors/send-reminders"))
+        return [to for to, _, _ in mail].count([email])
+
+    ok(applicant_client.patch(MINE, json={"email": email, "insurance_expires_at": "2020-01-01"}))
+    assert reminded() == 0
+    ok(admin_client.patch(f"/api/permits/contractors/{contractor['id']}", json={"status": "active"}))
+    assert reminded() == 1
