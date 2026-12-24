@@ -22,8 +22,7 @@ from ..rows import Conn, Row
 from ..untrusted_text import wrap_untrusted
 from ..tool_call import ToolCall, ToolHandler, ToolResult
 from .. import audit, registry, user_queries
-from ..agendas.models import AgendaPreferencesIn
-from ..agendas.queries import save_agenda_settings
+from ..offers import MeetingDefaults
 from ..site_settings.models import GeneralPreferencesIn
 from ..site_settings.queries import save_preference_columns
 from ..auth import config as auth_config
@@ -66,12 +65,17 @@ def _update_branding(call: ToolCall) -> ToolResult:
     }
     if updates:
         general = {k: v for k, v in updates.items() if k in GeneralPreferencesIn.model_fields}
-        agenda = {k: v for k, v in updates.items() if k not in general}
+        meeting = {k: v for k, v in updates.items() if k not in general}
+        meetings = registry.find_offer(MeetingDefaults, even_if_off=True) if meeting else None
+        if meeting and not meetings:
+            return {"ok": False, "error": "There are no agendas here to set a meeting time or place for"}, None
         require_screen_limits(GeneralPreferencesIn, **general)
-        require_screen_limits(AgendaPreferencesIn, **agenda)
+        if meetings:
+            meetings.check(meeting)
         if general:
             save_preference_columns(conn, general)
-        save_agenda_settings(conn, agenda)
+        if meetings:
+            meetings.save(conn, meeting)
     return (
         {"ok": True, "updated": list(args.keys())},
         {"tool": name, "summary": "Updated city branding/preferences", "route": "/app/preferences-general"},

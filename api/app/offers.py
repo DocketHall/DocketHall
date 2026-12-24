@@ -192,6 +192,17 @@ class MeetingItems(Offer):
     add: AddToMeeting
 
 
+@dataclass(frozen=True)
+class MeetingDefaults(Offer):
+    """The usual time and place of meetings, which new agendas start with."""
+
+    # Checks `meeting_time` and `meeting_location` as the settings screen does, and raises an HTTPException when one
+    # is too long. Those left out are not checked.
+    check: Callable[[dict[str, str]], None]
+    # Saves those given.
+    save: Callable[[Conn, dict[str, str]], None]
+
+
 class BillFine(Protocol):
     def __call__(
         self, conn: Conn, *, complaint_number: str, property_address: str, ordinance_section: str, fine_cents: int,
