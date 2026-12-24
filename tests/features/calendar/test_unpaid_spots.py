@@ -292,3 +292,29 @@ def test_an_order_is_released_even_when_storage_does_not_answer(anon_client, rac
     monkeypatch.setattr(storage.TenantStorage, "remove_object", lambda *_: broken())
     ok(anon_client.delete(f"{ORDERS}/{order['order_number']}"))
     assert seen == [("cancelled",)], "saved and unlocked before storage is asked"
+
+
+# ------------------------------------------------------------------ on the buyer's My Account page
+
+
+def test_my_account_says_what_each_unpaid_reservation_waits_for(api_app, anon_client, rack, mail):
+    period, spots = rack
+    buyer = sign_up(api_app)
+
+    def listed():
+        lists = ok(buyer.get("/api/my-account/summary"))["module_lists"]
+        return [item for found in lists if found["id"] == "spots" for item in found["items"]]
+
+    order = ready(anon_client, period, [spots[0]], buyer.user["email"])
+    assert listed() == [], "a checkout in progress is not a reservation yet"
+    ok(pay_later(anon_client, order))
+    [item] = listed()
+    assert item["status"] == "held" and "open the link we emailed you by" in item["detail"]
+    assert anon_client.post(link_in(mail()[-1])).status_code == 200
+    [item] = listed()
+    assert item["status"] == "awaiting_payment" and "Pay $40.00 by " in item["detail"]
+    assert item["href"].startswith("/reserve/")
+    sql("UPDATE spot_periods SET is_active = FALSE WHERE id = %s", period)
+    assert [i["href"] for i in listed()] == [""], "the page is gone, so nothing links to it"
+    run_out(order, "1 minute")
+    assert listed() == []

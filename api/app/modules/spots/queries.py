@@ -312,6 +312,22 @@ def search_orders(conn: Conn, period_id: int, term: str, limit: int, offset: int
     ).fetchall()
 
 
+def orders_of_buyer(conn: Conn, email: str, limit: int) -> list[Row]:
+    """Orders made with this address that are paid for, awaiting payment, or waiting for the emailed link to be opened."""
+    return conn.execute(
+        "SELECT o.order_number, o.status, o.total_cents, o.hold_expires_at, p.name, p.link_name, p.starts_at, p.ends_at, "
+        "       p.is_active AND p.ends_at > now() AS has_page, "
+        "       string_agg(m.name || ' #' || s.label, ', ' ORDER BY m.sort_order, m.name, s.id) AS spots "
+        "FROM spot_orders o JOIN spot_periods p ON p.id = o.period_id "
+        "JOIN spot_bookings b ON b.order_id = o.id AND b.status <> 'cancelled' "
+        "JOIN spots s ON s.id = b.spot_id JOIN spot_maps m ON m.id = s.map_id "
+        "WHERE lower(o.buyer_email) = lower(%s) AND (o.status = 'confirmed' OR (o.hold_expires_at >= now() "
+        "AND (o.status = 'awaiting_payment' OR (o.status = 'held' AND o.confirm_token_hash <> '')))) "
+        "GROUP BY o.id, p.id ORDER BY p.starts_at DESC, o.id DESC LIMIT %s",
+        (email, limit),
+    ).fetchall()
+
+
 def bookings_of_order(conn: Conn, order_id: int) -> list[Row]:
     return conn.execute(
         "SELECT b.id, s.id AS spot_id, s.label, m.id AS map_id, m.name, b.price_cents, b.status, b.answers, b.tag_number, "

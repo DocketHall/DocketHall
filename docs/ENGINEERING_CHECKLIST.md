@@ -160,7 +160,7 @@ Site settings and the starting schema get much harder to change once there is li
 - [x] Sort `web/src/core/` (about 19,000 lines, and 8,000 of tests). `core/` keeps what several modules use or the app needs to start, whole admin screens go to `web/src/admin/`, and feature code goes to its module. A lint rule keeps `core/` from importing `admin/`.
 - [x] Give `CivicModule` fewer, grouped fields. It had 61; it has 30, six of them groups: `public`, `account`, `alerts`, `billing`, `files` and `jobs`. Pairs that had to agree are one value, such as a list on My Account with its totals. Menus, switches and permissions have types, and the server does not start when modules contradict themselves or each other (`module_checks.py`). A new field needs two users, or must be the only way to keep shared code from naming a module.
 - [ ] Finish that work:
-  - [ ] Move branches that began before it to the new fields. `feat/spot-account-list` sets `account_items`, which is now `account.items` and is given an `AccountPage`.
+  - [x] Move branches that began before it to the new fields. A resident's spot reservations are on My Account through `account.items`.
   - [ ] Decide whether to keep `public.page`. Only the made-up module in the tests uses it. Look again when a second module is made for one city.
   - [ ] Check at startup that a module's assistant tools have other names than the shared ones, which `module_checks.py` cannot see.
 - [ ] Rehearse on a real server before a pilot city: install, upgrade, recover from a failed upgrade, and restore onto a new machine, with each step timed. Then upgrade and restore every release candidate automatically, and run `scripts/load-test` on a schedule with limits.

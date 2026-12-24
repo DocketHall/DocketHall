@@ -26,6 +26,7 @@ import uuid
 import pytest
 
 from app import stripe_api
+from tests.support.assistant import sql
 
 
 def _setup(admin_client, **period_overrides):
@@ -236,6 +237,31 @@ def test_release_and_hold_limit(admin_client, anon_client, stripe_calls):
 def test_sales_that_have_not_opened_refuse_holds(admin_client, anon_client, stripe_calls):
     _, period_id, spots = _setup(admin_client, sales_open_at="2030-03-01T08:00")
     assert _hold(anon_client, period_id, [spots["1"]]).status_code == 409
+
+
+def test_my_account_lists_the_spots_reserved_with_a_confirmed_address(admin_client, anon_client):
+    _, period_id, spots = _setup(admin_client)
+    email = f"{uuid.uuid4().hex[:8]}@example.com"
+    sold = admin_client.post("/api/calendar/spots/orders", json={
+        "period_id": period_id, "spot_ids": [spots["1"]], "name": "Walk In", "email": email, "address": "2 Side St",
+        "payment_method": "check", "payment_ref": "1042", "application_received": True,
+        "answers": {str(spots["1"]): {"color": "blue"}},
+    })
+    assert sold.status_code == 201, sold.text
+
+    def listed():
+        lists = admin_client.get("/api/my-account/summary").json()["module_lists"]
+        return [item for found in lists if found["id"] == "spots" for item in found["items"]]
+
+    [before] = sql("SELECT email, email_verified FROM users WHERE username = 'admin'")
+    try:
+        sql("UPDATE users SET email = %s, email_verified = FALSE WHERE username = 'admin'", email)
+        assert listed() == []
+        sql("UPDATE users SET email_verified = TRUE WHERE username = 'admin'")
+        [item] = listed()
+        assert item["status"] == "confirmed" and sold.json()["order_number"] in item["detail"]
+    finally:
+        sql("UPDATE users SET email = %s, email_verified = %s WHERE username = 'admin'", before[0], before[1])
 
 
 def test_online_holds_are_refused_when_payments_are_off(admin_client, anon_client):
