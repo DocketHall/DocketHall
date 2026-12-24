@@ -29,15 +29,15 @@ export default function BlogPostList({ data, startEditPost }) {
   return (
     <div className="card">
       <div className="between" style={{ marginBottom: '.85rem', flexWrap: 'wrap', gap: '.5rem' }}>
-        <h2 style={{ margin: 0 }}>All Blog Posts ({posts.length})</h2>
+        <h2 className="u-m-0">All Blog Posts ({posts.length})</h2>
         <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
-          <select aria-label="Filter posts by category" value={catFilter} onChange={(e) => setCatFilter(e.target.value)} style={{ width: 'auto' }}>
+          <select aria-label="Filter posts by category" value={catFilter} onChange={(e) => setCatFilter(e.target.value)} className="u-w-auto">
             <option value="">All Categories</option>
             {categories.map((c) => (
               <option key={c.id} value={c.id}>{c.name}</option>
             ))}
           </select>
-          <select aria-label="Status Filter" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={{ width: 'auto' }}>
+          <select aria-label="Status Filter" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="u-w-auto">
             <option value="">All Statuses</option>
             <option value="published">Published</option>
             <option value="draft">Draft</option>
@@ -62,7 +62,7 @@ export default function BlogPostList({ data, startEditPost }) {
         <EmptyState>No matching blog posts yet.</EmptyState>
       ) : (
         <>
-        <div role="region" tabIndex={0} aria-label="All Blog Posts" style={{ overflowX: 'auto' }}>
+        <div role="region" tabIndex={0} aria-label="All Blog Posts" className="u-scroll-x">
         <DataTable aria-label="All Blog Posts">
           <thead>
             <tr>

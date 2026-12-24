@@ -43,8 +43,8 @@ export default function DirectoryManagePage({ initialTab = '' }) {
 
   return (
     <section ref={keepRef} id="section-directory-manage">
-      <div className="between" style={{ marginBottom: '1rem' }}>
-        <h1 style={{ margin: 0 }}>{tab === 'boards' ? 'Boards & Commissions' : tab === 'faqs' ? 'Public FAQs' : 'Directory & Locations'}</h1>
+      <div className="between u-mb-100">
+        <h1 className="u-m-0">{tab === 'boards' ? 'Boards & Commissions' : tab === 'faqs' ? 'Public FAQs' : 'Directory & Locations'}</h1>
         <a href="/directory" target="_blank" rel="noreferrer" className="btn sm">View Public Directory<span className="sr-only"> (opens in new tab)</span></a>
       </div>
 

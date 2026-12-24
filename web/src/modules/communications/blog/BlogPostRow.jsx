@@ -52,12 +52,12 @@ export default function BlogPostRow({ p, startEditPost, loadPosts, loadCategorie
         </div>
       </td>
       <td><span className="badge neutral">{p.category_name}</span></td>
-      <td className="muted" style={{ fontSize: '.82rem' }}>
+      <td className="muted u-fs-82">
         <div>Start: {formatDate(p.publish_at)}</div>
         {p.expires_at && <div>Stop: {formatDate(p.expires_at)}</div>}
         <div>RSS: {p.in_rss ? 'Yes' : 'No'}</div>
       </td>
-      <td className="muted" style={{ fontSize: '.82rem' }}>
+      <td className="muted u-fs-82">
         <div>{POLICY_LABELS[p.effective_comment_policy] || p.effective_comment_policy}</div>
         <div>
           {p.approved_comment_count} approved

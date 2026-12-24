@@ -25,13 +25,13 @@ const NOT_FORWARDED = {
 export default function ResponseRow({ s, selectedForm, updateSubmission }) {
   return (
     <tr key={s.id}>
-      <td className="muted" style={{ fontSize: '.82rem' }}>{formatDate(s.created_at)}</td>
+      <td className="muted u-fs-82">{formatDate(s.created_at)}</td>
       <td style={{ fontSize: '.85rem' }}>
         <strong>{s.submitter_name || 'Anonymous'}</strong>
         {s.submitter_email && <div className="muted">{s.submitter_email}</div>}
         {NOT_FORWARDED[s.forward_status] && <div><span className="badge">{NOT_FORWARDED[s.forward_status]}</span></div>}
       </td>
-      <td style={{ fontSize: '.84rem' }}>
+      <td className="u-fs-84">
         {Object.entries(s.responses || {}).map(([k, v]) => (
           <div key={k}>
             <strong>{(selectedForm.fields || []).find((f) => f.key === k)?.label || k.replace(/_/g, ' ')}:</strong>{' '}

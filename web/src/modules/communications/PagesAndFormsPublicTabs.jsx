@@ -136,7 +136,7 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
 
       <div className="card">
         <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
-          <p className="muted" style={{ margin: 0 }}>
+          <p className="muted u-m-0">
             Browse city guides, resident information, and community resources.
           </p>
           <input
@@ -368,11 +368,11 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
 
       {activeForm && (
         <div className="card">
-          <div className="between" style={{ marginBottom: '.65rem' }}>
-            <h2 ref={formHeadingRef} id="pub-active-form-title" tabIndex={-1} style={{ margin: 0 }}>{activeForm.title}</h2>
+          <div className="between u-mb-65">
+            <h2 ref={formHeadingRef} id="pub-active-form-title" tabIndex={-1} className="u-m-0">{activeForm.title}</h2>
             <button type="button" className="btn sm" onClick={() => { setActiveFormId(null); onItemChange?.(''); }}>Close</button>
           </div>
-          {activeForm.description && <p className="muted" style={{ marginTop: 0 }}>{activeForm.description}</p>}
+          {activeForm.description && <p className="muted u-mt-0">{activeForm.description}</p>}
 
           {submitted ? (
             <div>
@@ -387,7 +387,7 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
           ) : (
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '.85rem' }}>
             {activeForm.form_kind === 'poll' && (
-              <p style={{ margin: 0 }}>
+              <p className="u-m-0">
                 {activeForm.allow_anonymous
                   ? 'This is an informal poll. Anyone can vote without signing in, so the results are not an official count.'
                   : `Each person can vote once.${me ? '' : ' Sign in to your account to vote.'}`}
@@ -395,11 +395,11 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
             )}
             {activeForm.form_kind !== 'poll' && (
               <div className="row">
-                <div className="field" style={{ flex: 1, minWidth: 180 }}>
+                <div className="field u-grow-180">
                   <label htmlFor="pub-frm-name">Your Name{activeForm.allow_anonymous ? ' (optional)' : ' *'}</label>
                   <input id="pub-frm-name" autoComplete="name" required={!activeForm.allow_anonymous} value={subName} onChange={(e) => setSubName(e.target.value)} />
                 </div>
-                <div className="field" style={{ flex: 1, minWidth: 180 }}>
+                <div className="field u-grow-180">
                   <label htmlFor="pub-frm-email">Email{activeForm.allow_anonymous ? ' (optional)' : ' *'}</label>
                   <input id="pub-frm-email" type="email" autoComplete="email" required={!activeForm.allow_anonymous} value={subEmail} onChange={(e) => setSubEmail(e.target.value)} />
                 </div>

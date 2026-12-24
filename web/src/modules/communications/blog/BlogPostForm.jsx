@@ -43,7 +43,7 @@ export default function BlogPostForm({ post, categories, loadPosts, saving, show
     <div className="card">
       <h2 ref={postHeadingRef} tabIndex={-1}>{editPostId ? 'Edit Blog Post' : 'Create Blog Post'}</h2>
       {categories.length === 0 ? (
-        <p className="muted" style={{ margin: 0 }}>
+        <p className="muted u-m-0">
           Create a blog category first under the <strong>Categories &amp; Custom Headers</strong> tab before adding posts.
         </p>
       ) : (

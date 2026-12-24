@@ -60,11 +60,11 @@ export default function BlogPostImageField({
         <fieldset style={{ border: 'none', padding: 0, margin: '.5rem 0 0' }}>
           <legend style={{ fontSize: '.85rem', fontWeight: 600 }}>Cover image for screen reader users (required)</legend>
           <label className="checkbox-row">
-            <input type="radio" name="blog-img-mode" required style={{ width: 'auto' }} checked={postForm.image_mode === 'describe'} onChange={() => setPostForm((f) => ({ ...f, image_mode: 'describe' }))} />
+            <input type="radio" name="blog-img-mode" required className="u-w-auto" checked={postForm.image_mode === 'describe'} onChange={() => setPostForm((f) => ({ ...f, image_mode: 'describe' }))} />
             <span>Describe this image</span>
           </label>
           <label className="checkbox-row">
-            <input type="radio" name="blog-img-mode" required style={{ width: 'auto' }} checked={postForm.image_mode === 'decorative'} onChange={() => setPostForm((f) => ({ ...f, image_mode: 'decorative' }))} />
+            <input type="radio" name="blog-img-mode" required className="u-w-auto" checked={postForm.image_mode === 'decorative'} onChange={() => setPostForm((f) => ({ ...f, image_mode: 'decorative' }))} />
             <span>Decorative (adds no information)</span>
           </label>
           {postForm.image_mode === 'describe' && (

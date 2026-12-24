@@ -44,7 +44,7 @@ export default function DirectoryPublicTab({ features = /** @type {Record<string
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       <div className="card">
         <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
-          <p className="muted" style={{ margin: 0 }}>
+          <p className="muted u-m-0">
             Find City Council &amp; staff contacts{features.resources !== false ? ', local businesses, community resources,' : ''} and FAQs.
           </p>
           <input
