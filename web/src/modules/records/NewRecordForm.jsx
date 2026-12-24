@@ -21,12 +21,12 @@ import NewRecordFields from './NewRecordFields.jsx';
 
 export default function NewRecordForm({ newForm, setNewForm, onSubmit, createError, savingNew, onCancel }) {
   return (
-    <form className="card" onSubmit={onSubmit} style={{ display: 'grid', gap: 12 }}>
+    <form className="card u-display-grid u-gap-12px" onSubmit={onSubmit}>
       <FormError error={createError} />
-      <h2 style={{ margin: 0 }}>New Repository Record</h2>
+      <h2 className="u-m-0">New Repository Record</h2>
       <NewRecordFields newForm={newForm} setNewForm={setNewForm} />
       <label>
-        <div className="muted" style={{ fontSize: '.75rem' }}>Notes</div>
+        <div className="muted u-fs-75">Notes</div>
         <textarea
           className="input"
           rows={2}
@@ -35,27 +35,27 @@ export default function NewRecordForm({ newForm, setNewForm, onSubmit, createErr
           onChange={(e) => setNewForm({ ...newForm, notes: e.target.value })}
         />
       </label>
-      <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+      <label className="u-display-flex u-items-center u-gap-8px u-cursor-pointer">
         <input
           type="checkbox"
-          style={{ width: 'auto', flexShrink: 0 }}
+          className="u-w-auto u-shrink-0"
           name="is_public"
           checked={newForm.is_public}
           onChange={(e) => setNewForm({ ...newForm, is_public: e.target.checked })}
         />
         <span>Publish to public repository endpoint</span>
       </label>
-      <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+      <label className="u-display-flex u-items-center u-gap-8px u-cursor-pointer">
         <input
           type="checkbox"
-          style={{ width: 'auto', flexShrink: 0 }}
+          className="u-w-auto u-shrink-0"
           name="auto_unpublish_on_expire"
           checked={newForm.auto_unpublish_on_expire}
           onChange={(e) => setNewForm({ ...newForm, auto_unpublish_on_expire: e.target.checked })}
         />
         <span>Auto-unpublish from Public Portal after Expiration Date</span>
       </label>
-      <div style={{ display: 'flex', gap: 8 }}>
+      <div className="u-display-flex u-gap-8px">
         <BusyButton type="submit" className="btn primary" busy={savingNew}>
           {savingNew ? 'Saving...' : 'Save Record'}
         </BusyButton>

@@ -51,8 +51,8 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
 
   return (
         <div className="card">
-          <div className="between" style={{ marginBottom: '.65rem' }}>
-            <h2 style={{ margin: 0 }}>Public Records / FOIA Requests ({foiaItems.length}{list.hasMore ? '+' : ''})</h2>
+          <div className="between u-mb-65">
+            <h2 className="u-m-0">Public Records / FOIA Requests ({foiaItems.length}{list.hasMore ? '+' : ''})</h2>
             {foiaItems.length > 0 && (
               <BusyButton
                 type="button"
@@ -72,33 +72,33 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
             <p className="muted mb-0">No FOIA / public data requests submitted yet.</p>
           ) : (
             <>
-            <div role="region" tabIndex={0} aria-label="Public Records / FOIA Requests" style={{ overflowX: 'auto' }}>
+            <div role="region" tabIndex={0} aria-label="Public Records / FOIA Requests" className="u-scroll-x">
             <DataTable aria-label="Public Records / FOIA Requests" className="border-collapse">
               <thead>
-                <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--cd-gray-200)' }}>
-                  <th scope="col" style={{ padding: 6 }}>Request #</th>
-                  <th scope="col" style={{ padding: 6 }}>Requester</th>
-                  <th scope="col" style={{ padding: 6 }}>Subject</th>
-                  <th scope="col" style={{ padding: 6 }}>Due Date</th>
-                  <th scope="col" style={{ padding: 6 }}>Fulfillment File</th>
-                  <th scope="col" style={{ padding: 6 }}>Status</th>
+                <tr className="u-text-align-left u-border-bottom-1px-solid-gray-200">
+                  <th scope="col" className="u-p-6px">Request #</th>
+                  <th scope="col" className="u-p-6px">Requester</th>
+                  <th scope="col" className="u-p-6px">Subject</th>
+                  <th scope="col" className="u-p-6px">Due Date</th>
+                  <th scope="col" className="u-p-6px">Fulfillment File</th>
+                  <th scope="col" className="u-p-6px">Status</th>
                 </tr>
               </thead>
               <tbody>
                 {pg.pageItems.map((fr) => (
-                  <tr key={fr.id} style={{ borderBottom: '1px solid var(--cd-gray-100)' }}>
-                    <td style={{ padding: 6 }}><strong>{fr.request_number}</strong></td>
-                    <td style={{ padding: 6 }}>{fr.requester_name}<div className="muted" style={{ fontSize: '.6875rem' }}>{fr.requester_email || fr.requester_phone}</div></td>
-                    <td style={{ padding: 6 }}>{fr.subject}{fr.description && <div className="muted" style={{ fontSize: '.6875rem' }}>{fr.description}</div>}</td>
-                    <td style={{ padding: 6 }}>{formatDateOnly(fr.due_date, '—')}</td>
-                    <td style={{ padding: 6 }}>
+                  <tr key={fr.id} className="u-border-bottom-1px-solid-gray-100">
+                    <td className="u-p-6px"><strong>{fr.request_number}</strong></td>
+                    <td className="u-fs-p6875rem">{fr.requester_name}<div className="muted u-fs-p6875rem">{fr.requester_email || fr.requester_phone}</div></td>
+                    <td className="u-fs-p6875rem">{fr.subject}{fr.description && <div className="muted u-fs-p6875rem">{fr.description}</div>}</td>
+                    <td className="u-p-6px">{formatDateOnly(fr.due_date, '—')}</td>
+                    <td className="u-p-6px">
                       {fr.fulfillment_filename && (
-                        <div style={{ fontSize: '.6875rem', marginBottom: 3 }}>
+                        <div className="u-fs-p6875rem u-mb-3px">
                           <a href={`/api/records/requests/${fr.id}/fulfillment-file`} target="_blank" rel="noreferrer">{fr.fulfillment_filename}<span className="sr-only"> (opens in new tab)</span></a>
                         </div>
                       )}
                       {canManage && (
-                        <label className="btn sm" style={{ cursor: 'pointer' }}>
+                        <label className="btn sm u-cursor-pointer">
                           {fr.fulfillment_filename ? 'Replace' : 'Upload Packet'}
                           <input
                             type="file"
@@ -121,11 +121,10 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
                         </label>
                       )}
                     </td>
-                    <td style={{ padding: 6 }}>
+                    <td className="u-p-6px">
                       <select
-                        className="input"
+                        className="input u-w-auto"
                         aria-label={`Status for FOIA request ${fr.request_number || fr.id}`}
-                        style={{ width: 'auto' }}
                         value={fr.status}
                         disabled={!canManage}
                         aria-describedby={canManage ? 'foia-autosave-hint' : undefined}

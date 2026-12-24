@@ -51,14 +51,14 @@ export default function FoiaEditDialog({ editingFoia, setEditingFoia, savingFoia
               setSavingFoia(false);
             }
           }}
-          style={{ display: 'grid', gap: '.75rem' }}
+          className="u-display-grid u-gap-75"
         >
           <div className="row">
-            <div className="field" style={{ flex: 1, minWidth: 160 }}>
+            <div className="field u-grow u-minw-160px">
               <label htmlFor="foia-edit-assigned">Assigned To</label>
               <input id="foia-edit-assigned" value={editingFoia.assigned_to} onChange={(e) => { const { value } = e.target; setEditingFoia((f) => ({ ...f, assigned_to: value })); }} />
             </div>
-            <div className="field" style={{ minWidth: 150 }}>
+            <div className="field u-minw-150px">
               <label htmlFor="foia-edit-due">Due Date</label>
               <input id="foia-edit-due" type="date" value={editingFoia.due_date} onChange={(e) => { const { value } = e.target; setEditingFoia((f) => ({ ...f, due_date: value })); }} />
             </div>
@@ -71,7 +71,7 @@ export default function FoiaEditDialog({ editingFoia, setEditingFoia, savingFoia
             <label htmlFor="foia-edit-notes">Response Notes</label>
             <textarea id="foia-edit-notes" rows={3} value={editingFoia.response_notes} onChange={(e) => { const { value } = e.target; setEditingFoia((f) => ({ ...f, response_notes: value })); }} />
           </div>
-          <div className="actions" style={{ justifyContent: 'flex-end' }}>
+          <div className="actions u-justify-flex-end">
             <BusyButton type="button" className="btn" busy={savingFoia} onClick={() => setEditingFoia(null)}>Cancel</BusyButton>
             <BusyButton type="submit" className="btn primary" busy={savingFoia}>{savingFoia ? 'Saving…' : 'Save Details'}</BusyButton>
           </div>
