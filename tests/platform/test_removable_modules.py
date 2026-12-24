@@ -53,7 +53,7 @@ def _cases():
 
 
 def test_the_modules_are_found():
-    assert {"calendar", "codification", "communications", "complaints", "gallery", "licensing", "permits", "reservations", "spots", "utilities"} <= set(FOLDERS)
+    assert {"agendas", "calendar", "codification", "communications", "complaints", "gallery", "licensing", "permits", "records", "reservations", "spots", "utilities"} <= set(FOLDERS)
 
 
 @pytest.mark.parametrize("removed", _cases())
