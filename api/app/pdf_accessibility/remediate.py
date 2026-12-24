@@ -16,6 +16,8 @@
 """PDF WCAG 2.1 AA / ADA remediation, accessible HTML conversion, and site-wide audit."""
 
 import base64
+from collections.abc import Iterator
+from contextlib import contextmanager
 import hashlib
 import html
 import io
@@ -30,6 +32,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Upload
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from psycopg.errors import UndefinedTable
+from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
 from ..audit import record_audit
@@ -52,8 +55,16 @@ from ..pdf.check_worker import format_page_list
 from ..pdf.ocr import extract_pdf_document
 from ..pdf.limits import _PDF_OCR_SEMAPHORE, _TENANT_OCR_LIMITER
 from ..pdf.separate_process import PdfJobError, UnreadablePdfError, run_job
-from .status import mark_companion_stale_if_changed, require_source_permission, setup_warnings, source_types_for
-from ..rows import Conn
+from .safe_html import sanitize_accessible_html
+from .status import (
+    compliance_date,
+    mark_companion_stale_if_changed,
+    require_source_permission,
+    setup_warnings,
+    source_types_for,
+    what_a_change_withdraws,
+)
+from ..rows import Conn, Row
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -128,12 +139,14 @@ def remediate_pdf_bytes(
 ) -> tuple[bytes, dict[str, Any], dict[str, Any], list[str]]:
     """Remediate PDF accessibility metadata, optional OCR text layer, and page bookmarks.
 
-    An empty ``language`` keeps the language the document already declares.
+    An empty ``language`` keeps the language the document already declares. The bytes come back as they were when
+    there was nothing to change.
     """
     about = _described(pdf_bytes, "remediated")
     before = pdf_check.check_pdf_compliance(pdf_bytes, filename=title or "document.pdf")
     working_bytes = pdf_bytes
     actions: list[str] = []
+    text_added = False
 
     text_check = next((c for c in before.get("checks", []) if c.get("id") == "text"), None)
     if run_ocr and text_check and text_check.get("status") in ("fail", "warn"):
@@ -145,6 +158,7 @@ def remediate_pdf_bytes(
             )
             actions.extend(ocr_warnings)
             if ocr_pages:
+                text_added = True
                 actions.append(
                     f"Added searchable OCR text layer to page(s) {format_page_list(ocr_pages)}. "
                     "This makes them searchable, not accessible."
@@ -155,9 +169,13 @@ def remediate_pdf_bytes(
             logger.warning("OCR text-layer remediation failed", exc_info=True)
             actions.append("OCR could not be completed, so scanned pages still have no searchable text")
 
-    done, remediated_bytes = _run_repair_job(
-        "update_details", working_bytes, title=title or "", language=language or "", add_bookmarks=add_bookmarks
-    )
+    # Asked without a title first, which tells the one the file has: setting the same one again is not a change
+    details = {"language": language or "", "add_bookmarks": add_bookmarks}
+    done, remediated_bytes = _run_repair_job("update_details", working_bytes, title="", **details)
+    if title.strip() not in ("", done["title"]):
+        done, remediated_bytes = _run_repair_job("update_details", working_bytes, title=title, **details)
+    if not text_added and not done["actions"]:
+        return pdf_bytes, before, before, actions
     actions.extend(done["actions"])
     after = pdf_check.check_pdf_compliance(remediated_bytes, filename=done["title"])
     if not after.get("is_tagged"):
@@ -168,14 +186,16 @@ def remediate_pdf_bytes(
     return remediated_bytes, before, after, actions
 
 
-def pdf_to_accessible_html(pdf_bytes: bytes, title: str = "") -> dict[str, Any]:
+def pdf_to_accessible_html(pdf_bytes: bytes, title: str = "", original: bytes | None = None) -> dict[str, Any]:
     """Convert a PDF into a draft web version: from its tags when it has them, page text otherwise.
 
-    The caller must hold the OCR slot.
+    ``original`` is the file before it was repaired. It is read instead, because a repaired scan carries hidden OCR
+    text and no longer looks like a scan. The caller must hold the OCR slot.
     """
     doc_lang = _described(pdf_bytes, "converted")["language"].strip()[:24]
+    source = original or pdf_bytes
     try:
-        extracted = extract_pdf_document(pdf_bytes, enable_ocr=True, ocr_slot_held=True, language=doc_lang)
+        extracted = extract_pdf_document(source, enable_ocr=True, ocr_slot_held=True, language=doc_lang)
     except PdfJobError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
     except UnreadablePdfError as exc:
@@ -203,9 +223,9 @@ def pdf_to_accessible_html(pdf_bytes: bytes, title: str = "") -> dict[str, Any]:
     tagged_body = ""
     gaps: list[dict[str, str]] = []
     try:
-        gaps = source_gaps(pdf_bytes)
+        gaps = source_gaps(source)
         if not extracted.get("used_ocr"):
-            tagged_body = _run_repair_job("tagged_body_html", pdf_bytes)[0]
+            tagged_body = _run_repair_job("tagged_body_html", source)[0]
     except Exception:
         logger.warning("Could not rebuild the document from its tags", exc_info=True)
         warnings.append("The document's structure could not be read, so only page text was converted.")
@@ -285,6 +305,32 @@ def read_bounded_storage_pdf(bucket: str, object_key: str) -> bytes:
     if len(raw) > _MAX_PDF_BYTES:
         raise HTTPException(status_code=413, detail="Stored PDF exceeds 50 MB limit")
     return raw
+
+
+def repaired_from(conn: Conn, source_type: str, source_id: int, sha256: str) -> list[Row]:
+    """The kept files that this one was made from by repairs, newest first. The last is the file as it was received."""
+    found: list[Row] = []
+    for row in conn.execute(
+        "SELECT object_key, sha256, repaired_sha256 FROM pdf_original_versions "
+        "WHERE source_type = %s AND source_id = %s AND repaired_sha256 <> '' ORDER BY id DESC",
+        (source_type, source_id),
+    ).fetchall():
+        if row["repaired_sha256"] == (found[-1]["sha256"] if found else sha256):
+            found.append(row)
+    return found
+
+
+def original_bytes(source_type: str, source_id: int, sha256: str) -> bytes | None:
+    """The file as it was received, when the one with this hash is a repair of it."""
+    with pool.connection() as conn:
+        earlier = repaired_from(conn, source_type, source_id, sha256)
+    if not earlier or not is_key_in_current_tenant(earlier[-1]["object_key"]):
+        return None
+    try:
+        return read_bounded_storage_pdf(document_bucket(), earlier[-1]["object_key"].lstrip("/"))
+    except HTTPException:
+        logger.warning("The original of %s #%s could not be read", source_type, source_id, exc_info=True)
+        return None
 
 
 def is_key_in_current_tenant(object_key: str) -> bool:
@@ -369,7 +415,7 @@ async def convert_uploaded_pdf_to_html(
 ):
     """Convert an uploaded PDF (with OCR fallback) into clean semantic HTML."""
     # audit-exempt: stateless uploaded-PDF HTML conversion
-    require_not_demo_mode("Converting PDFs to accessible HTML")
+    require_not_demo_mode("Converting PDFs to web pages")
     data = await file.read(_MAX_PDF_BYTES + 1)
     if len(data) > _MAX_PDF_BYTES:
         raise HTTPException(status_code=413, detail="PDF exceeds 50 MB limit")
@@ -403,11 +449,12 @@ class _AuditContext(NamedTuple):
     total_available: int
     triage_map: dict[tuple[str, int], tuple[str, str]]
     companion_map: dict[tuple[str, int], tuple[str, str, str | None]]
-    review_map: dict[tuple[str, int], tuple[str, str, str]]
+    review_map: dict[tuple[str, int], Row]
     original_keys: set[tuple[str, int]]
     finalized_keys: set[tuple[str, int]]
     open_requests: int
     warnings: list
+    compliance_date: str
 
 
 def _target_matches_triage(
@@ -460,9 +507,9 @@ def _load_audit_context(
     ).fetchone()
     open_requests = int(req_row[0]) if req_row else 0
     review_map = {
-        (str(r["source_type"]), int(r["source_id"])): (str(r["source_sha256"]), str(r["reviewed_by"]), r["reviewed_at"].isoformat())
+        (str(r["source_type"]), int(r["source_id"])): r
         for r in conn.execute(
-            "SELECT source_type, source_id, source_sha256, reviewed_by, reviewed_at FROM pdf_human_reviews"
+            "SELECT source_type, source_id, source_sha256, reviewed_by, reviewed_at, note FROM pdf_human_reviews"
         ).fetchall()
     }
 
@@ -489,6 +536,7 @@ def _load_audit_context(
         finalized_keys=_finalized_target_keys(conn, targets),
         open_requests=open_requests,
         warnings=warnings,
+        compliance_date=compliance_date(conn).isoformat(),
     )
 
 
@@ -553,8 +601,8 @@ def _audit_item(target: dict[str, Any], rep: dict[str, Any], digest: str, ctx: _
         "priority_score": priority_score,
         "is_pdf": not target["filename"].lower().endswith(_OFFICE_EXTENSIONS + _OLD_OFFICE_EXTENSIONS),
         "human_review": (
-            {"reviewed_by": review[1], "reviewed_at": review[2]}
-            if (review := ctx.review_map.get(key)) and review[0] == digest else None
+            {"reviewed_by": review["reviewed_by"], "reviewed_at": review["reviewed_at"].isoformat(), "note": review["note"]}
+            if (review := ctx.review_map.get(key)) and review["source_sha256"] == digest else None
         ),
         "has_original": key in ctx.original_keys,
     }
@@ -632,7 +680,7 @@ def _audit_report(
     companions_approved = sum(1 for it in items if it["companion_status"] == "approved")
     companions_stale = sum(1 for it in items if it["companion_status"] == "stale")
     archived_exempt = sum(1 for it in items if it["triage_status"] == "archived_exempt")
-    avg_score = int(round(sum(it["score"] for it in items) / total)) if total else 100
+    avg_score = int(round(sum(it["score"] for it in items) / total)) if total else None
 
     items = _filter_audit_items(items, status, triage)
     items.sort(key=lambda it: (-int(it.get("priority_score") or 0), it["score"], it["title"]))
@@ -659,7 +707,37 @@ def _audit_report(
         },
         "items": items,
         "warnings": ctx.warnings,
+        "compliance_date": ctx.compliance_date,
     }
+
+
+@contextmanager
+def _check_slot() -> Iterator[None]:
+    """One turn with the checker, or a 503 when it is busy."""
+    tenant_slug = get_current_tenant_slug() or "default"
+    if not _TENANT_CHECK_LIMITER.acquire(tenant_slug):
+        raise HTTPException(status_code=503, detail="PDF compliance checker is busy for this organization. Please retry shortly.")
+    try:
+        if not pdf_check._PDF_CHECK_SEMAPHORE.acquire(blocking=False):
+            raise HTTPException(status_code=503, detail="PDF compliance checker is busy. Please retry shortly.")
+        try:
+            yield
+        finally:
+            pdf_check._PDF_CHECK_SEMAPHORE.release()
+    finally:
+        _TENANT_CHECK_LIMITER.release(tenant_slug)
+
+
+def check_stored_document(source_type: str, source_id: int) -> tuple[dict[str, Any], str]:
+    """The automatic checks of the file stored now, and its hash ("" when it could not be read)."""
+    with pool.connection() as conn:
+        targets = _collect_audit_targets(conn, limit=None, source_types=[source_type])
+    target = next((t for t in targets if t["source_id"] == source_id), None)
+    if target is None:
+        raise HTTPException(status_code=404, detail="There is no stored file for this document")
+    with _check_slot():
+        report, _, digest = _check_audit_target(document_bucket(), target)
+    return report, digest
 
 
 @router.get("/audit")
@@ -671,25 +749,20 @@ def audit_stored_pdfs(
     offset: int = Query(0, ge=0),
     user: dict = Depends(require_permission("settings.manage")),
 ):
-    """Scan the stored PDFs this person may open and return WCAG 2.1 AA / PDF/UA compliance scores."""
+    """Run the automatic checks on the stored files this person may open.
 
-    tenant_slug = get_current_tenant_slug() or "default"
-    if not _TENANT_CHECK_LIMITER.acquire(tenant_slug):
-        raise HTTPException(status_code=503, detail="PDF compliance checker is busy for this organization. Please retry shortly.")
-    try:
-        if not pdf_check._PDF_CHECK_SEMAPHORE.acquire(blocking=False):
-            raise HTTPException(status_code=503, detail="PDF compliance checker is busy. Please retry shortly.")
-        try:
-            with pool.connection() as conn:
-                ctx = _load_audit_context(
-                    conn, module=module, status=status, triage=triage, limit=limit, offset=offset,
-                    source_types=source_types_for(user),
-                )
-            items, scanned_count, truncated = _scan_audit_targets(ctx, status, limit)
-        finally:
-            pdf_check._PDF_CHECK_SEMAPHORE.release()
-    finally:
-        _TENANT_CHECK_LIMITER.release(tenant_slug)
+    Not listed: the packets, summaries, minutes and code book PDFs that DocketHall makes itself, which are tagged when
+    they are made and replaced whenever their content changes, and notice files linked from another website, which the
+    server does not fetch.
+    """
+
+    with _check_slot():
+        with pool.connection() as conn:
+            ctx = _load_audit_context(
+                conn, module=module, status=status, triage=triage, limit=limit, offset=offset,
+                source_types=source_types_for(user),
+            )
+        items, scanned_count, truncated = _scan_audit_targets(ctx, status, limit)
 
     return _audit_report(
         items, ctx, status=status, triage=triage, offset=offset, scanned_count=scanned_count, truncated=truncated
@@ -713,6 +786,22 @@ class AuditRemediateIn(BaseModel):
     title: str = Field("", max_length=240)
     language: str = Field("", max_length=24)
     run_ocr: bool = True
+    # Go ahead although it takes down an approved web version or ends an exemption
+    confirm_withdrawal: bool = False
+
+
+def _require_withdrawal_confirmed(conn: Conn, body: AuditRemediateIn) -> tuple[bool, bool]:
+    """Refuse to undo an approval or exemption that the person was not asked about. Answers what will be undone."""
+    approved, exempt = what_a_change_withdraws(conn, body.source_type, body.source_id)
+    if (approved or exempt) and not body.confirm_withdrawal:
+        lost = [
+            text for applies, text in (
+                (approved, "The approved web version goes offline, and the PDF is public, until somebody approves the web version again."),
+                (exempt, "The exemption is removed, because it covers only the unchanged file."),
+            ) if applies
+        ]
+        raise HTTPException(status_code=409, detail=f"Fixing this PDF changes the file. {' '.join(lost)}")
+    return approved, exempt
 
 
 @router.post("/audit/remediate")
@@ -753,6 +842,24 @@ def remediate_stored_pdf(  # noqa: PLR0915
     finally:
         _TENANT_OCR_LIMITER.release(tenant_slug)
 
+    result = {
+        "source_type": body.source_type,
+        "source_id": body.source_id,
+        "is_tagged": bool(after.get("is_tagged")),
+        "remediation_scope": "metadata_ocr_only",
+        "remaining_problems": _remaining(after),
+        "before": before,
+        "after": after,
+        "actions_taken": actions,
+    }
+    if remediated_bytes == raw:
+        return {
+            **result, "object_key": target["object_key"], "changed": False, "original_kept": False,
+            "web_version_withdrawn": False, "exemption_revoked": False,
+        }
+    with pool.connection() as conn:
+        _require_withdrawal_confirmed(conn, body)
+
     new_digest = hashlib.sha256(remediated_bytes).hexdigest()
     stripped_orig = strip_tenant_prefix(target["object_key"])
     parent_dir = stripped_orig.rsplit("/", 1)[0] if "/" in stripped_orig else "remediated"
@@ -774,12 +881,13 @@ def remediate_stored_pdf(  # noqa: PLR0915
             if old_key != target["object_key"]:
                 raise HTTPException(status_code=409, detail="This PDF was replaced while it was being fixed. Run the fix again on the new file.")
             kind.require_unlocked(conn, body.source_id)
+            web_version_withdrawn, exemption_revoked = _require_withdrawal_confirmed(conn, body)
             kind.stored_in.replace(conn, body.source_id, new_key, len(remediated_bytes), new_digest)
             # The file as it was received is kept: it may be the record copy
             conn.execute(
-                "INSERT INTO pdf_original_versions (source_type, source_id, object_key, sha256, size_bytes, created_by) "
-                "VALUES (%s, %s, %s, %s, %s, %s)",
-                (body.source_type, body.source_id, old_key, hashlib.sha256(raw).hexdigest(), len(raw), user["username"]),
+                "INSERT INTO pdf_original_versions (source_type, source_id, object_key, sha256, size_bytes, created_by, repaired_sha256) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                (body.source_type, body.source_id, old_key, hashlib.sha256(raw).hexdigest(), len(raw), user["username"], new_digest),
             )
 
             mark_companion_stale_if_changed(conn, body.source_type, body.source_id, new_digest)
@@ -789,21 +897,15 @@ def remediate_stored_pdf(  # noqa: PLR0915
                 "pdf.remediate",
                 body.source_type,
                 str(body.source_id),
-                f"Remediated {body.source_type} #{body.source_id} ({before['score']}% -> {after['score']}%, {scope_note})",
+                f"Remediated {body.source_type} #{body.source_id} ({before['score']}% -> {after['score']}%, {scope_note})"
+                + ("; web version withdrawn" if web_version_withdrawn else "")
+                + ("; exemption removed" if exemption_revoked else ""),
                 conn=conn,
             )
 
     return {
-        "source_type": body.source_type,
-        "source_id": body.source_id,
-        "object_key": new_key,
-        "is_tagged": bool(after.get("is_tagged")),
-        "remediation_scope": "metadata_ocr_only",
-        "remaining_problems": _remaining(after),
-        "original_kept": True,
-        "before": before,
-        "after": after,
-        "actions_taken": actions,
+        **result, "object_key": new_key, "changed": True, "original_kept": True,
+        "web_version_withdrawn": web_version_withdrawn, "exemption_revoked": exemption_revoked,
     }
 
 
@@ -847,6 +949,13 @@ def original_pdf_file(
             "SELECT object_key FROM pdf_original_versions WHERE source_type = %s AND source_id = %s ORDER BY id LIMIT 1",
             (source_type, source_id),
         ).fetchone()
+        target = resolve_single_target(conn, source_type, source_id)
+    if row:
+        current = hashlib.sha256(read_bounded_storage_pdf(document_bucket(), target["object_key"])).hexdigest()
+        with pool.connection() as conn:
+            earlier = repaired_from(conn, source_type, source_id, current)
+        # A repair made before the chain was recorded has only the order to go by
+        row = earlier[-1] if earlier else row
     if not row or not is_key_in_current_tenant(row["object_key"]):
         raise HTTPException(status_code=404, detail="No earlier version is stored for this document")
     return _staff_pdf_response(row["object_key"].lstrip("/"), f"original_{os.path.basename(row['object_key'])}")
@@ -858,7 +967,7 @@ def stored_pdf_accessible_html(
     source_id: int,
     user: dict = Depends(require_permission("settings.manage")),
 ):
-    """Return an accessible semantic HTML companion view for a stored PDF."""
+    """Convert a stored PDF into a draft web version. Nothing is published."""
     require_source_permission(user, source_type)
     with pool.connection() as conn:
         target = resolve_single_target(conn, source_type, source_id)
@@ -870,8 +979,23 @@ def stored_pdf_accessible_html(
             raise HTTPException(status_code=429, detail="Too many concurrent PDF conversion jobs. Please retry shortly.")
         try:
             raw = read_bounded_storage_pdf(document_bucket(), target["object_key"])
-            return pdf_to_accessible_html(raw, title=target["default_title"])
+            original = original_bytes(source_type, source_id, hashlib.sha256(raw).hexdigest())
+            result = pdf_to_accessible_html(raw, title=target["default_title"], original=original)
         finally:
             _PDF_OCR_SEMAPHORE.release()
     finally:
         _TENANT_OCR_LIMITER.release(tenant_slug)
+    _remember_conversion(source_type, source_id, result)
+    return result
+
+
+def _remember_conversion(source_type: str, source_id: int, result: dict[str, Any]) -> None:
+    """Keep what the conversion produced, so that approving it unread can be refused (companions.py)."""
+    made = hashlib.sha256(sanitize_accessible_html(result["html"]).encode("utf-8")).hexdigest()
+    with pool.connection() as conn:
+        conn.execute(
+            "INSERT INTO pdf_conversions (source_type, source_id, html_sha256, source_sha256, used_ocr, warnings) "
+            "VALUES (%s, %s, %s, %s, %s, %s) ON CONFLICT (source_type, source_id, html_sha256) DO UPDATE SET "
+            "source_sha256 = EXCLUDED.source_sha256, used_ocr = EXCLUDED.used_ocr, warnings = EXCLUDED.warnings, created_at = now()",
+            (source_type, source_id, made, result["source_sha256"], result["used_ocr"], Jsonb(result["warnings"])),
+        )

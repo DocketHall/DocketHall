@@ -146,6 +146,25 @@ MIGRATIONS: tuple[Migration, ...] = (
         """,
     ),
     Migration("0003", "encrypt_stored_secrets", _encrypt_stored_secrets, repeat_on_restore=True),
+    Migration(
+        "0004",
+        "pdf_conversions_and_repairs",
+        # What the automatic conversion of a PDF produced, so that it cannot be published unread, and which file each
+        # repair made, so that a kept original is known to be the same document.
+        """
+        CREATE TABLE pdf_conversions (
+            source_type   TEXT NOT NULL,
+            source_id     BIGINT NOT NULL,
+            html_sha256   TEXT NOT NULL,
+            source_sha256 TEXT NOT NULL,
+            used_ocr      BOOLEAN NOT NULL DEFAULT FALSE,
+            warnings      JSONB NOT NULL DEFAULT '[]'::jsonb,
+            created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+            PRIMARY KEY (source_type, source_id, html_sha256)
+        );
+        ALTER TABLE pdf_original_versions ADD COLUMN repaired_sha256 TEXT NOT NULL DEFAULT '';
+        """,
+    ),
 )
 
 

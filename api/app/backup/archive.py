@@ -229,9 +229,15 @@ _CORE_TABLES: list[BackupTable] = [
     ),
     (
         "pdf_original_versions",
-        ["id", "source_type", "source_id", "object_key", "sha256", "size_bytes", "created_by", "created_at"],
+        ["id", "source_type", "source_id", "object_key", "sha256", "size_bytes", "created_by", "created_at", "repaired_sha256"],
         set(),
         True,
+    ),
+    (
+        "pdf_conversions",
+        ["source_type", "source_id", "html_sha256", "source_sha256", "used_ocr", "warnings", "created_at"],
+        {"warnings"},
+        False,
     ),
     (
         "pdf_human_reviews",

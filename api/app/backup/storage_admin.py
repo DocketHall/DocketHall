@@ -47,7 +47,7 @@ _KEY_REF_SPECS: list[tuple[str, str]] = [
     ),
     (
         "SELECT source_object_key AS key, source_type || ':' || source_id::text AS label FROM accessible_html_companions WHERE source_object_key <> ''",
-        "Accessible HTML companion: {label}",
+        "Web version: {label}",
     ),
     (
         "SELECT object_key AS key, source_type || ':' || source_id::text AS label FROM pdf_original_versions WHERE object_key <> ''",

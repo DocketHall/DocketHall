@@ -120,7 +120,7 @@ def fill_statement_tokens(conn: Conn, pages: list[dict]) -> None:
     if not (contact.get("contact_phone") or contact.get("contact_email")):
         lines.append("A direct phone number and email have not been published yet. Please contact City Hall.")
     else:
-        lines.append(f"- We aim to answer within **{contact.get('response_business_days', 5)} business days** (Monday to Friday).")
+        lines.append(f"- We aim to answer within **{contact.get('response_business_days', 5)} business days** (Monday to Friday, except federal holidays).")
     target = contact.get("remediation_target")
     timeline = f"**Target:** {target}" if target else "We have not yet set a date for fixing older documents."
     for page in wanted:

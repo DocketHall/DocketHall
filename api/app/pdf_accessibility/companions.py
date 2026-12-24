@@ -13,10 +13,9 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Persistence and human-review workflow for Accessible HTML Companions alongside PDFs."""
+"""Web versions of stored PDFs, the staff review before they are published, exemptions, and requests from residents."""
 from __future__ import annotations
 
-from collections import Counter
 from functools import lru_cache
 from datetime import UTC, date, datetime, time, timedelta
 import hashlib
@@ -25,6 +24,7 @@ from html.parser import HTMLParser
 import logging
 import re
 from typing import Annotated, Any
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse
@@ -37,21 +37,32 @@ from ..rows import Conn, Cursor, Row, returned_row
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_permission
-from ..civic_time import city_timezone, city_today
+from ..civic_time import city_timezone, city_today, is_business_day
 from ..db import pool
 from ..email_addresses import validate_optional_email
 from ..field_errors import field_error
 from ..phone_numbers import PHONE_ERROR, validate_optional_phone
 from ..notification_items import snippet
 from .status import (
+    DEFAULT_COMPLIANCE_DATE,
     _CONTACT_KEYS,
+    compliance_date,
     get_accessibility_contact,
     mark_companion_stale_if_changed,  # noqa: F401
     require_source_permission,
     setup_warnings,
     source_types_for,
 )
-from .remediate import is_key_in_current_tenant, resolve_single_target, source_gaps, stored_pdf_kind
+from .remediate import (
+    check_stored_document,
+    is_key_in_current_tenant,
+    original_bytes,
+    repaired_from,
+    resolve_single_target,
+    source_gaps,
+    stored_pdf_kind,
+)
+from .safe_html import TAG_STRIP_RE, html_to_plain_text, sanitize_accessible_html
 from ..storage import document_bucket
 from .. import mail, registry
 from ..pdf import check as pdf_check
@@ -82,7 +93,6 @@ _EXEMPTION_CONDITIONS: dict[str, tuple[str, ...]] = {
     "archived_web": ("kept_for_reference", "unchanged_since_archiving"),
     "preexisting_document": ("posted_before_compliance_date", "not_in_current_use"),
 }
-_DEFAULT_COMPLIANCE_DATE = date(2027, 4, 26)
 _MAX_CONFIRMATIONS_PER_ADDRESS_PER_DAY = 3
 _REQUIRED_CHECKLIST_KEYS = (
     "numbers_dates_checked",
@@ -111,110 +121,8 @@ def _current_source(source_type: str, source_id: int) -> tuple[str, str]:
     return key, _hash_stored_pdf(key)
 
 
-_SOURCE_CHANGED = "The PDF was replaced after this version was made. Create a new accessible version from the current file."
-
-
-_ALLOWED_A11Y_TAGS = frozenset({
-    "article", "section", "header", "footer", "main", "nav", "aside",
-    "h1", "h2", "h3", "h4", "h5", "h6",
-    "p", "br", "hr", "ul", "ol", "li", "dl", "dt", "dd",
-    "table", "caption", "thead", "tbody", "tfoot", "tr", "th", "td",
-    "strong", "b", "em", "i", "u", "small", "blockquote", "pre", "code",
-    "figure", "figcaption", "a", "span", "div", "img",
-})
-_VOID_A11Y_TAGS = frozenset({"br", "hr", "img"})
-# Pictures are kept inside the saved page itself, so nothing is ever fetched from elsewhere
-_DATA_IMAGE_RE = re.compile(r"^data:image/(?:png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$")
-_DROP_CONTENT_TAGS = frozenset({"script", "style", "iframe", "object", "embed", "svg", "math"})
-_ALLOWED_A11Y_ATTRS = frozenset({"scope", "colspan", "rowspan", "aria-label", "lang", "class", "href"})
-_TAG_STRIP_RE = re.compile(r"<[^<>]+>")
-
-
-class _SemanticHtmlSanitizer(HTMLParser):
-    def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
-        self._out: list[str] = []
-        self._skip_depth = 0
-        self._open_stack: list[str] = []
-        self._open_counts: Counter[str] = Counter()  # so a stray end tag does not search the whole stack
-
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:  # noqa: C901
-        t = (tag or "").lower()
-        if t in _DROP_CONTENT_TAGS:
-            self._skip_depth += 1
-            return
-        if self._skip_depth or t not in _ALLOWED_A11Y_TAGS:
-            return
-        clean_attrs: list[str] = []
-        if t == "img":
-            given = {(k or "").lower(): (v or "").strip() for k, v in attrs}
-            if not given.get("alt") or not _DATA_IMAGE_RE.match(given.get("src", "")):
-                return
-            self._out.append(f'<img src="{given["src"]}" alt="{html.escape(given["alt"], quote=True)}" />')
-            return
-        for k, v in attrs:
-            ak = (k or "").lower()
-            if ak not in _ALLOWED_A11Y_ATTRS or v is None:
-                continue
-            val = v.strip()
-            if ak == "href":
-                low = val.lower()
-                if not (low.startswith("http://") or low.startswith("https://") or low.startswith("mailto:") or low.startswith("#")):
-                    continue
-            elif ak == "scope" and val.lower() not in ("col", "row", "colgroup", "rowgroup"):  # noqa: SIM114
-                continue
-            elif ak in ("colspan", "rowspan") and not val.isdigit():
-                continue
-            clean_attrs.append(f' {ak}="{html.escape(val, quote=True)}"')
-        if t in _VOID_A11Y_TAGS:
-            self._out.append(f"<{t}{''.join(clean_attrs)} />")
-        else:
-            self._out.append(f"<{t}{''.join(clean_attrs)}>")
-            self._open_stack.append(t)
-            self._open_counts[t] += 1
-
-    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        self.handle_starttag(tag, attrs)
-        if (tag or "").lower() in _DROP_CONTENT_TAGS and self._skip_depth > 0:
-            self._skip_depth -= 1
-
-    def handle_endtag(self, tag: str) -> None:
-        t = (tag or "").lower()
-        if t in _DROP_CONTENT_TAGS:
-            if self._skip_depth > 0:
-                self._skip_depth -= 1
-            return
-        if self._skip_depth or t not in _ALLOWED_A11Y_TAGS or t in _VOID_A11Y_TAGS:
-            return
-        if self._open_counts[t]:
-            while self._open_stack:
-                top = self._open_stack.pop()
-                self._open_counts[top] -= 1
-                self._out.append(f"</{top}>")
-                if top == t:
-                    break
-
-    def handle_data(self, data: str) -> None:
-        if not self._skip_depth and data:
-            self._out.append(html.escape(data))
-
-    def get_html(self) -> str:
-        while self._open_stack:
-            self._out.append(f"</{self._open_stack.pop()}>")
-        return "".join(self._out).strip()
-
-
-def sanitize_accessible_html(raw_html: str) -> str:
-    """Strip unsafe tags, attributes, and URLs from semantic companion HTML."""
-    s = _SemanticHtmlSanitizer()
-    s.feed(raw_html or "")
-    s.close()
-    return s.get_html()
-
-
-def html_to_plain_text(safe_html: str) -> str:
-    txt = _TAG_STRIP_RE.sub(" ", safe_html or "")
-    return " ".join(html.unescape(txt).split())
+_SOURCE_CHANGED = "The PDF was replaced after this web version was made. Convert the current file and review the result."
+_NO_WEB_VERSION = "There is no web version of this document"
 
 
 def _get_pdf_settings_row(conn: Conn) -> dict[str, Any]:
@@ -225,14 +133,14 @@ def _get_pdf_settings_row(conn: Conn) -> dict[str, Any]:
     if not row:
         return {
             "publish_policy": "strict", "remediation_sla_days": 5, "updated_by": "", "updated_at": None,
-            "compliance_date": _DEFAULT_COMPLIANCE_DATE.isoformat(),
+            "compliance_date": DEFAULT_COMPLIANCE_DATE.isoformat(),
         }
     return {
         "publish_policy": row["publish_policy"] if row["publish_policy"] in _VALID_POLICIES else "strict",
         "remediation_sla_days": int(row["remediation_sla_days"] or 5),
         "updated_by": row["updated_by"] or "",
         "updated_at": row["updated_at"].isoformat() if row["updated_at"] else None,
-        "compliance_date": (row["compliance_date"] if len(row) > 4 and row["compliance_date"] else _DEFAULT_COMPLIANCE_DATE).isoformat(),
+        "compliance_date": (row["compliance_date"] if len(row) > 4 and row["compliance_date"] else DEFAULT_COMPLIANCE_DATE).isoformat(),
     }
 
 
@@ -341,7 +249,7 @@ def enforce_document_upload_policy(
     """Apply the publishing policy to a Word, Excel or PowerPoint upload. Other file types pass."""
 
     ext = filename[filename.rfind("."):].lower() if "." in filename else ""
-    if ext in (".doc", ".ppt"):
+    if ext in (".doc", ".xls", ".ppt"):
         raise HTTPException(
             status_code=422,
             detail=f"Old {ext} files cannot be checked for accessibility. Save it as {ext}x, or publish the content as a web page.",
@@ -422,11 +330,11 @@ def public_file_states(conn: Conn, source_type: str, source_ids: list[int]) -> d
 
 
 def add_business_days(start: datetime, days: int) -> datetime:
-    """The end of the ``days``-th weekday after ``start``."""
+    """The end of the ``days``-th business day after ``start``: not a weekend and not a federal holiday."""
     day = start.date()
     while days > 0:
         day += timedelta(days=1)
-        if day.weekday() < 5:
+        if is_business_day(day):
             days -= 1
     return datetime.combine(day, time(23, 59), tzinfo=start.tzinfo)
 
@@ -480,6 +388,47 @@ _COMPANION_COLS = (
 )
 
 
+def _companion_view(conn: Conn, row: Row) -> dict[str, Any]:
+    """A web version for staff, with what the automatic conversion warned about."""
+    st, sid = row["source_type"], row["source_id"]
+    latest = conn.execute(
+        "SELECT warnings FROM pdf_conversions WHERE source_type = %s AND source_id = %s AND source_sha256 = ANY(%s) "
+        "ORDER BY created_at DESC LIMIT 1",
+        (st, sid, _same_document(conn, st, sid, row["source_sha256"])),
+    ).fetchone()
+    return {
+        **_row_to_companion(row),
+        "conversion_warnings": list(latest["warnings"]) if latest else [],
+        "is_unedited_conversion": _is_unedited_conversion(conn, st, sid, row["html_content"]),
+        # Set by get_companion for a version that is out of date only because its PDF was repaired
+        "repaired_source_sha256": "",
+    }
+
+
+def _same_document(conn: Conn, source_type: str, source_id: int, sha256: str) -> list[str]:
+    """The hashes of this file and of those it was repaired from."""
+    return [sha256, *(r["sha256"] for r in repaired_from(conn, source_type, source_id, sha256))]
+
+
+def _is_unedited_conversion(conn: Conn, source_type: str, source_id: int, html_content: str) -> bool:
+    """Whether this is, byte for byte, what the automatic conversion produced."""
+    return conn.execute(
+        "SELECT 1 FROM pdf_conversions WHERE source_type = %s AND source_id = %s AND html_sha256 = %s",
+        (source_type, source_id, hashlib.sha256(html_content.encode("utf-8")).hexdigest()),
+    ).fetchone() is not None
+
+
+def _require_edited(conn: Conn, companion: Row, source_type: str, source_id: int) -> None:
+    if _is_unedited_conversion(conn, source_type, source_id, companion["html_content"]):
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "This web version is exactly what the automatic conversion produced. "
+                "Compare it with the PDF, correct it and save it before you approve it."
+            ),
+        )
+
+
 class CompanionUpsertIn(BaseModel):
     title: str = Field("", max_length=240)
     language: str = Field("en-US", max_length=24)
@@ -508,9 +457,23 @@ def get_companion(
             f"SELECT {_COMPANION_COLS} FROM accessible_html_companions WHERE source_type = %s AND source_id = %s",
             (st, source_id),
         ).fetchone()
-    if not row:
-        raise HTTPException(status_code=404, detail="Accessible HTML companion not found")
-    return _row_to_companion(row)
+        if not row:
+            raise HTTPException(status_code=404, detail=_NO_WEB_VERSION)
+        view = _companion_view(conn, row)
+    if row["status"] == "stale":
+        view["repaired_source_sha256"] = _repaired_source(st, source_id, row["source_sha256"])
+    return view
+
+
+def _repaired_source(source_type: str, source_id: int, made_from: str) -> str:
+    """The hash of the stored PDF when it is a repair of the file with this hash, so the text is still the same; or ""."""
+    try:
+        _, current = _current_source(source_type, source_id)
+    except HTTPException:
+        return ""  # no file is stored any more
+    with pool.connection() as conn:
+        same = _same_document(conn, source_type, source_id, current)
+    return current if made_from and made_from in same else ""
 
 
 @router.put("/companions/{source_type}/{source_id}")
@@ -520,25 +483,29 @@ def upsert_companion_draft(
     body: CompanionUpsertIn,
     user: dict = Depends(require_document_staff),
 ):
-    require_not_demo_mode("Saving accessible HTML companions")
+    require_not_demo_mode("Saving web versions")
     st = _validate_source_type(source_type)
     require_source_permission(user, st)
     method = body.generation_method if body.generation_method in _VALID_METHODS else "manual"
     safe_html = sanitize_accessible_html(body.html_content)
     if not safe_html:
-        raise HTTPException(status_code=400, detail="Accessible HTML content is empty after sanitization")
+        raise HTTPException(status_code=400, detail="The web version is empty once unsafe HTML is removed")
     if len(safe_html.encode("utf-8")) > _MAX_HTML_BYTES:
-        raise HTTPException(status_code=413, detail="Accessible HTML exceeds 1 MB limit")
+        raise HTTPException(status_code=413, detail="The web version is larger than 1 MB")
     plain = html_to_plain_text(safe_html)
     notes = [str(n).strip()[:500] for n in body.review_notes if str(n).strip()][:50]
     source_key, source_hash = _current_source(st, source_id)
     if body.source_sha256.strip() not in ("", source_hash):
         raise HTTPException(status_code=409, detail=_SOURCE_CHANGED)
-    gaps = _stored_gaps(source_key)
+    gaps = _stored_gaps(st, source_id, source_key, source_hash)
 
     with pool.connection() as conn:
         if _stored_source_key(conn, st, source_id, lock=True) != source_key:
             raise HTTPException(status_code=409, detail=_SOURCE_CHANGED)
+        converted_with_ocr = conn.execute(
+            "SELECT 1 FROM pdf_conversions WHERE source_type = %s AND source_id = %s AND source_sha256 = ANY(%s) AND used_ocr",
+            (st, source_id, _same_document(conn, st, source_id, source_hash)),
+        ).fetchone()
         row = returned_row(conn.execute(
             "INSERT INTO accessible_html_companions "
             "(source_type, source_id, source_object_key, source_sha256, source_page_count, "
@@ -564,16 +531,19 @@ def upsert_companion_draft(
             (
                 st, source_id, source_key, source_hash,
                 int(body.source_page_count), body.title.strip(), (body.language or "en-US").strip(),
-                safe_html, plain, method, bool(body.used_ocr), body.ai_model.strip(),
+                safe_html, plain, method, bool(body.used_ocr or converted_with_ocr), body.ai_model.strip(),
                 Jsonb(notes), user["username"], Jsonb(gaps),
             ),
         ))
-    record_audit(user["username"], "pdf.companion_save", st, str(source_id), f"Saved draft accessible HTML companion for {st} #{source_id}")
-    return _row_to_companion(row)
+        view = _companion_view(conn, row)
+    record_audit(user["username"], "pdf.companion_save", st, str(source_id), f"Saved a draft web version of {st} #{source_id}")
+    return view
 
 
-def _stored_gaps(object_key: str) -> list[dict[str, str]]:
-    return source_gaps(pdf_remediate.read_bounded_storage_pdf(document_bucket(), object_key))
+def _stored_gaps(source_type: str, source_id: int, object_key: str, sha256: str) -> list[dict[str, str]]:
+    """What did not convert. Read from the file as received: a repaired scan no longer looks like one."""
+    original = original_bytes(source_type, source_id, sha256)
+    return source_gaps(original or pdf_remediate.read_bounded_storage_pdf(document_bucket(), object_key))
 
 
 class _TableHeaderCheck(HTMLParser):
@@ -621,7 +591,7 @@ def approve_companion(  # noqa: C901, PLR0912
     body: CompanionApproveIn,
     user: dict = Depends(require_document_staff),
 ):
-    require_not_demo_mode("Approving accessible HTML companions")
+    require_not_demo_mode("Approving web versions")
     st = _validate_source_type(source_type)
     require_source_permission(user, st)
     checklist_notes: list[str] = []
@@ -668,7 +638,7 @@ def approve_companion(  # noqa: C901, PLR0912
             (st, source_id),
         ).fetchone()
         if not existing:
-            raise HTTPException(status_code=404, detail="Accessible HTML companion not found")
+            raise HTTPException(status_code=404, detail=_NO_WEB_VERSION)
         if not unchanged or existing["source_sha256"] != source_hash:
             conn.execute(
                 "UPDATE accessible_html_companions SET status = 'stale', updated_at = now() "
@@ -682,6 +652,7 @@ def approve_companion(  # noqa: C901, PLR0912
                 status_code=409,
                 detail="Someone saved a newer version while you were reviewing. Open it again and review the new text.",
             )
+        _require_edited(conn, existing, st, source_id)
         open_gaps = [g for g in (existing["gaps"] or []) if g.get("id") not in set(body.resolved_gaps)]
         if open_gaps:
             raise HTTPException(
@@ -710,8 +681,34 @@ def approve_companion(  # noqa: C901, PLR0912
             f"RETURNING {_COMPANION_COLS}",
             (Jsonb(merged_notes), user["username"], publication, keep_reason, st, source_id),
         ))
-    record_audit(user["username"], "pdf.companion_approve", st, str(source_id), f"Approved accessible HTML companion for {st} #{source_id}")
-    return _row_to_companion(row)
+        view = _companion_view(conn, row)
+    record_audit(user["username"], "pdf.companion_approve", st, str(source_id), f"Approved the web version of {st} #{source_id}")
+    return view
+
+
+@router.post("/companions/{source_type}/{source_id}/unpublish")
+def unpublish_companion(source_type: str, source_id: int, user: dict = Depends(require_document_staff)):
+    """Take a web version offline and keep it as a draft. A PDF it had replaced is public again."""
+    require_not_demo_mode("Unpublishing web versions")
+    st = _validate_source_type(source_type)
+    require_source_permission(user, st)
+    with pool.connection() as conn:
+        row = conn.execute(
+            "UPDATE accessible_html_companions "
+            "SET status = CASE WHEN status = 'approved' THEN 'draft' ELSE status END, published_at = NULL, updated_at = now() "
+            "WHERE source_type = %s AND source_id = %s AND (status = 'approved' OR published_at IS NOT NULL) "
+            f"RETURNING {_COMPANION_COLS}",
+            (st, source_id),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=409, detail="This document has no published web version")
+        view = _companion_view(conn, row)
+    record_audit(user["username"], "pdf.companion_unpublish", st, str(source_id), f"Unpublished the web version of {st} #{source_id}")
+    return view
+
+
+def _long_date(day: date) -> str:
+    return f"{day:%B} {day.day}, {day.year}"
 
 
 class TriageUpdateIn(BaseModel):
@@ -738,32 +735,39 @@ def upsert_pdf_triage(
         raise HTTPException(status_code=400, detail="Unsupported triage status")
     reason = (body.exempt_reason or "").strip()
     if triage_status == "archived_exempt" and len(reason) < 8:
-        raise HTTPException(
-            status_code=400,
-            detail="A brief reason (at least 8 characters) is required to mark a PDF as archived_exempt.",
-        )
+        raise field_error("Give a reason of at least 8 characters.", "exempt_reason")
     exemption_type, document_date, confirmed, source_hash = "", None, {}, ""
     if triage_status != "archived_exempt":
         reason = ""
     else:
         exemption_type = body.exemption_type.strip().lower()
         if exemption_type not in _EXEMPTION_CONDITIONS:
-            raise HTTPException(status_code=400, detail="Choose which exemption applies: archived_web or preexisting_document.")
+            raise field_error("Choose which exemption applies.", "exemption_type")
         try:
             document_date = date.fromisoformat(body.document_date.strip())
         except ValueError as exc:
-            raise HTTPException(status_code=400, detail="Enter the date the document was created (YYYY-MM-DD).") from exc
+            raise field_error("Enter the date the document was created.", "document_date") from exc
         with pool.connection() as conn:
-            limit_date = _get_pdf_settings_row(conn)["compliance_date"]
+            limit = compliance_date(conn)
             today = city_today(conn)
-        if document_date >= date.fromisoformat(limit_date) or document_date > today:
+            added_at = stored_pdf_kind(st).stored_in.added_at(conn, source_id)
+            added_on = added_at.astimezone(city_timezone(conn)).date() if added_at else None
+        if document_date >= limit or document_date > today:
+            raise field_error(
+                f"Only a document created before the compliance date ({_long_date(limit)}) can be exempt. The date cannot be in the future.",
+                "document_date",
+            )
+        if added_on and added_on >= limit:
             raise HTTPException(
                 status_code=400,
-                detail=f"Only documents created before the compliance date ({limit_date}) can be exempt, and not future dates.",
+                detail=(
+                    f"This file was added here on {_long_date(added_on)}. Only a file posted before the compliance date "
+                    f"({_long_date(limit)}) can be exempt."
+                ),
             )
         missing = [k for k in _EXEMPTION_CONDITIONS[exemption_type] if not body.conditions.get(k)]
         if missing:
-            raise HTTPException(status_code=400, detail="Every condition must be true and confirmed: " + ", ".join(missing))
+            raise field_error("Confirm every condition. If one is not true, the document is not exempt.", *missing)
         confirmed = {k: True for k in _EXEMPTION_CONDITIONS[exemption_type]}
         _, source_hash = _current_source(st, source_id)
     with pool.connection() as conn:
@@ -820,17 +824,45 @@ def record_human_review(
     require_not_demo_mode("Recording a document review")
     st = _validate_source_type(source_type)
     require_source_permission(user, st)
-    _, digest = _current_source(st, source_id)
+    note = body.note.strip()
+    if not note:
+        raise field_error("Say what you checked and how.", "note")
+    report, digest = check_stored_document(st, source_id)
+    failed = [c["label"] for c in report["checks"] if c["status"] == "fail"]
+    if failed or not digest:
+        raise HTTPException(
+            status_code=409,
+            detail=f"This file still fails automatic checks, so it cannot be marked reviewed. Fix these first: {', '.join(failed)}.",
+        )
     with pool.connection() as conn:
         conn.execute(
             "INSERT INTO pdf_human_reviews (source_type, source_id, source_sha256, reviewed_by, note) "
             "VALUES (%s, %s, %s, %s, %s) ON CONFLICT (source_type, source_id) DO UPDATE SET "
             "source_sha256 = EXCLUDED.source_sha256, reviewed_by = EXCLUDED.reviewed_by, "
             "note = EXCLUDED.note, reviewed_at = now()",
-            (st, source_id, digest, user["username"], body.note.strip()),
+            (st, source_id, digest, user["username"], note),
         )
-    record_audit(user["username"], "pdf.human_review", st, str(source_id), f"Reviewed {st} #{source_id} for accessibility")
+    record_audit(user["username"], "pdf.human_review", st, str(source_id), f"Reviewed {st} #{source_id} for accessibility: {note[:200]}")
     return {"source_type": st, "source_id": source_id, "reviewed_by": user["username"]}
+
+
+@router.delete("/reviews/{source_type}/{source_id}")
+def remove_human_review(source_type: str, source_id: int, user: dict = Depends(require_document_staff)):
+    """Undo a recorded review."""
+    require_not_demo_mode("Removing a document review")
+    st = _validate_source_type(source_type)
+    require_source_permission(user, st)
+    with pool.connection() as conn:
+        row = conn.execute(
+            "DELETE FROM pdf_human_reviews WHERE source_type = %s AND source_id = %s RETURNING reviewed_by, note", (st, source_id)
+        ).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="No review is recorded for this document")
+    record_audit(
+        user["username"], "pdf.human_review_removed", st, str(source_id),
+        f"Removed the review of {st} #{source_id} by {row['reviewed_by']} ({row['note'][:120]})",
+    )
+    return {"deleted": True, "source_type": st, "source_id": source_id}
 
 
 class RemediationRequestCreateIn(BaseModel):
@@ -878,11 +910,23 @@ _REQ_COLS = (
 )
 
 
+def _is_reachable(contact: dict[str, Any]) -> bool:
+    """Whether the city gave a phone number or email address for accessibility questions."""
+    return bool(contact["contact_phone"] or contact["contact_email"])
+
+
 def _contact_line(contact: dict[str, Any]) -> str:
     parts = [p for p in (contact["contact_name"], contact["contact_title"]) if p]
     who = ", ".join(parts) or "City Hall"
     reach = [p for p in (contact["contact_phone"], contact["contact_email"]) if p]
     return f"{who}: {' or '.join(reach)}" if reach else who
+
+
+def _request_link(title: str, document_url: str, source_type: str, source_id: int) -> str:
+    """Where a resident asks for an accessible version of this document, for a page made here. Not escaped."""
+    return "/pages/accessibility-statement?" + urlencode({
+        "document": title, "document_url": document_url, "source_type": source_type, "source_id": source_id,
+    })
 
 
 def _send_request_email(email: str, subject: str, body: str, *, conn: Conn | None = None) -> bool:
@@ -907,6 +951,8 @@ def create_public_remediation_request(body: RemediationRequestCreateIn):
         phone = validate_optional_phone(body.requester_phone)
     except ValueError as exc:
         raise field_error(PHONE_ERROR, "requester_phone") from exc
+    if not email and not phone:
+        raise field_error("Give an email address or a phone number so that we can reply.", "requester_email", "requester_phone")
     with pool.connection() as conn, conn.transaction():
         settings = _get_pdf_settings_row(conn)
         contact = get_accessibility_contact(conn)
@@ -946,23 +992,19 @@ def create_public_remediation_request(body: RemediationRequestCreateIn):
                 email,
                 f"We received your accessibility request #{row['id']}",
                 f"We received your request for an accessible version of a document. Request number: {row['id']}.\n\n"
-                f"We aim to answer by {due_text} ({sla_days} business days, Monday to Friday).\n\n"
-                f"Questions: {_contact_line(contact)}",
+                f"We aim to answer by {due_text} ({sla_days} business days, not counting federal holidays)."
+                + (f"\n\nQuestions: {_contact_line(contact)}" if _is_reachable(contact) else ""),
                 conn=conn,
             )
 
-    message = f"Accessibility request #{row['id']} received."
-    if email or phone:
-        message += f" We aim to answer by {due_text} ({sla_days} business day(s), Monday to Friday)."
-    else:
-        message += (
-            " We cannot reply because you gave no email address or phone number. "
-            f"To get an answer, contact {_contact_line(contact)}."
-        )
+    message = (
+        f"Accessibility request #{row['id']} received. "
+        f"We aim to answer by {due_text} ({sla_days} business day(s), not counting federal holidays)."
+    )
     return {
         **_row_to_req(row),
         "message": message,
-        "reply_possible": bool(email or phone),
+        "reply_possible": True,
         "confirmation_emailed": emailed,
         "due_date": due.date().isoformat(),
     }
@@ -1036,7 +1078,8 @@ def update_remediation_request(
             lines = [f"Your accessibility request #{request_id} for \"{result['document_title']}\" {outcome}."]
             if result["resolution_note"]:
                 lines.append(result["resolution_note"])
-            lines.append(f"Questions: {_contact_line(contact)}")
+            if _is_reachable(contact):
+                lines.append(f"Questions: {_contact_line(contact)}")
             result["result_emailed"] = _send_request_email(
                 result["requester_email"], f"Your accessibility request #{request_id}", "\n\n".join(lines),
                 conn=conn,
@@ -1126,7 +1169,7 @@ def delete_companion(
     source_id: int,
     user: dict = Depends(require_permission("settings.manage")),
 ):
-    require_not_demo_mode("Deleting accessible HTML companions")
+    require_not_demo_mode("Deleting web versions")
     st = _validate_source_type(source_type)
     require_source_permission(user, st)
     with pool.connection() as conn:
@@ -1135,8 +1178,8 @@ def delete_companion(
             (st, source_id),
         ).fetchone()
     if not row:
-        raise HTTPException(status_code=404, detail="Accessible HTML companion not found")
-    record_audit(user["username"], "pdf.companion_delete", st, str(source_id), f"Deleted accessible HTML companion for {st} #{source_id}")
+        raise HTTPException(status_code=404, detail=_NO_WEB_VERSION)
+    record_audit(user["username"], "pdf.companion_delete", st, str(source_id), f"Deleted the web version of {st} #{source_id}")
     return {"deleted": True, "source_type": st, "source_id": source_id}
 
 
@@ -1161,7 +1204,7 @@ _P_TAG_RE = re.compile(r"<(/?)p(?=[\s>])[^<>]*>", re.I)
 
 
 def _norm_text(raw: str) -> str:
-    return " ".join(html.unescape(_TAG_STRIP_RE.sub(" ", raw or "")).split()).lower()
+    return " ".join(html.unescape(TAG_STRIP_RE.sub(" ", raw or "")).split()).lower()
 
 
 def _is_continuation_line(prev_plain: str, cur_plain: str, open_parens: int) -> bool:
@@ -1195,7 +1238,7 @@ def _format_br_paragraph(inner_html: str) -> str:  # noqa: C901, PLR0912, PLR091
     open_parens = 0
     for parts in line_parts:
         ln = "".join(parts)
-        plain = html.unescape(_TAG_STRIP_RE.sub("", ln)).strip()
+        plain = html.unescape(TAG_STRIP_RE.sub("", ln)).strip()
         if (
             merged_parts
             and prev_plain not in _BULLET_MARKERS
@@ -1243,7 +1286,7 @@ def _format_br_paragraph(inner_html: str) -> str:  # noqa: C901, PLR0912, PLR091
 
     i = 0
     while i < len(merged):
-        plain = html.unescape(_TAG_STRIP_RE.sub("", merged[i])).strip()
+        plain = html.unescape(TAG_STRIP_RE.sub("", merged[i])).strip()
         if plain in _BULLET_MARKERS and i + 1 < len(merged):
             flush_para()
             close_li()
@@ -1325,7 +1368,7 @@ def _clean_companion_body_html(raw_body: str, page_title: str) -> str:
 
 def _render_companion_html_page(payload: dict[str, Any]) -> str:
     lang = html.escape(str(payload.get("language") or "en-US"), quote=True)
-    raw_title = str(payload.get("title") or "Accessible HTML Companion")
+    raw_title = str(payload.get("title") or "Web version")
     title = html.escape(raw_title)
     safe_body = _clean_companion_body_html(str(payload.get("html_content") or ""), raw_title)
     pages = int(payload.get("source_page_count") or 0)
@@ -1333,12 +1376,12 @@ def _render_companion_html_page(payload: dict[str, Any]) -> str:
     if pages:
         meta_parts.append(f"{pages} page(s)")
     if payload.get("used_ocr"):
-        meta_parts.append("OCR text extracted")
+        meta_parts.append("Text recognized from a scan")
     if payload.get("reviewed_at"):
         meta_parts.append(f"Reviewed {html.escape(str(payload.get('reviewed_date') or payload['reviewed_at'])[:10])}")
-    meta_line = " &middot; ".join(meta_parts) or "Accessible HTML companion"
+    meta_line = " &middot; ".join(meta_parts) or "Accessible copy of a document"
     web_only = payload.get("publication") == "web_only"
-    kind = "Web page" if web_only else "Accessible HTML Companion"
+    kind = "Web page" if web_only else "Web version"
     archived_banner = ""
     if payload.get("is_archived_exempt"):
         label = html.escape(str(payload.get("archived_label") or "Archived reference document"))
@@ -1435,16 +1478,20 @@ def public_document_archive(
         entries = "".join(
             f'<li><a href="{html.escape(i["url"], quote=True)}">{html.escape(i["title"])}</a> '
             f'({html.escape(i["document_date"])}). {html.escape(i["label"])} '
-            f'<a href="/pages/accessibility-statement">Request an accessible version of {html.escape(i["title"])}</a></li>'
+            f'<a href="{html.escape(_request_link(i["title"], i["url"], i["source_type"], i["source_id"]), quote=True)}">'
+            f'Request an accessible version of {html.escape(i["title"])}</a></li>'
             for i in items
         )
         listing = f"<ul>{entries}</ul>" if entries else "<p>There are no archived documents.</p>"
         if response.headers["X-Has-More"] == "true":
             listing += f'<p><a href="?format=html&amp;offset={offset + limit}&amp;limit={limit}">More archived documents</a></p>'
+        how_to_ask = "use the request link beside it"
+        if _is_reachable(contact):
+            how_to_ask += f", or contact {html.escape(_contact_line(contact))}"
         page = _plain_public_page(
             "Document archive",
             "<p>These older documents are kept only for reference and have not been made accessible. "
-            f"To get one in a form you can use, contact {html.escape(_contact_line(contact))}.</p>{listing}"
+            f"To get one in a form you can use, {how_to_ask}.</p>{listing}"
             '<p><a href="/">Back to the city portal</a></p>',
         )
         page.headers.update({k: v for k, v in response.headers.items() if k.startswith("x-")})
@@ -1457,7 +1504,7 @@ def list_public_companions(
     response: Response,
     source_type: str = Query("", max_length=200),
 ):
-    """Return approved, publicly visible Accessible HTML Companions so public pages can link to them without N+1 calls."""
+    """The approved web versions residents may open, those being updated, and archived files, for the links on public pages."""
     requested_types: list[str] = []
     if source_type.strip():
         for raw in source_type.split(","):
@@ -1501,10 +1548,20 @@ def list_public_companions(
                     visible_items.append({**item, "web_only": publication == "web_only" and _can_be_web_only(st)})
                 else:
                     updating.append({**item, "message": "Accessible version being updated"})
+        archived = [
+            {"source_type": r["source_type"], "source_id": int(r["source_id"])}
+            for r in conn.execute(
+                "SELECT source_type, source_id FROM pdf_triage_status "
+                "WHERE triage_status = 'archived_exempt' AND exemption_type <> '' AND (%(all)s OR source_type = ANY(%(types)s)) "
+                "ORDER BY source_type, source_id",
+                {"all": not requested_types, "types": requested_types},
+            ).fetchall()
+            if _is_parent_publicly_visible(conn, r["source_type"], int(r["source_id"]))
+        ]
 
     response.headers["Cache-Control"] = "public, max-age=30"
     response.headers["Vary"] = "Host"
-    return {"items": visible_items, "updating": updating}
+    return {"items": visible_items, "updating": updating, "archived": archived}
 
 
 @router.get("/public/companions/{source_type}/{source_id}", response_model=PublicCompanionOut, response_model_exclude_unset=True)
@@ -1514,11 +1571,11 @@ def get_public_companion(
     request: Request,
     output_format: str = Query("", alias="format", max_length=16),
 ):
-    """Return an approved accessible HTML companion (HTML for browsers, JSON for API clients)."""
+    """An approved web version (HTML for browsers, JSON for API clients)."""
     st = _validate_source_type(source_type)
     with pool.connection() as conn:
         if not _is_parent_publicly_visible(conn, st, source_id):
-            raise HTTPException(status_code=404, detail="Approved accessible HTML companion not found")
+            raise HTTPException(status_code=404, detail=_NO_WEB_VERSION)
         row = conn.execute(
             "SELECT title, language, html_content, source_page_count, used_ocr, reviewed_at, published_at, "
             "status, publication "
@@ -1533,17 +1590,21 @@ def get_public_companion(
         ).fetchone()
         contact = get_accessibility_contact(conn)
         tz = city_timezone(conn)
+        document_url = stored_pdf_kind(st).public_url(conn, source_id)
     if not row:
-        raise HTTPException(status_code=404, detail="Approved accessible HTML companion not found")
+        raise HTTPException(status_code=404, detail=_NO_WEB_VERSION)
     accept = (request.headers.get("accept") or "").lower()
     want_html = output_format.lower() == "html" or (output_format.lower() != "json" and "text/html" in accept)
     if row["status"] != "approved":
         if not want_html:
             raise HTTPException(status_code=404, detail="Accessible version being updated")
+        ask = html.escape(_request_link(row["title"], document_url, st, source_id), quote=True)
+        now = f'<a href="{ask}">request an accessible version</a>'
+        if _is_reachable(contact):
+            now += f", or contact {html.escape(_contact_line(contact))}"
         return _plain_public_page(
             "Accessible version being updated",
-            f"<p>The document changed, so its accessible version is being checked again.</p>"
-            f"<p>If you need it now, contact {html.escape(_contact_line(contact))}.</p>",
+            f"<p>The document changed, so its accessible version is being checked again.</p><p>If you need it now, {now}.</p>",
             language=row["language"],
         )
     is_archived_exempt = bool(triage_row and triage_row["triage_status"] == "archived_exempt")
@@ -1569,7 +1630,7 @@ def get_public_companion(
 
 
 def stale_companion_items(cur: Cursor, user: dict) -> list[dict]:
-    """Accessible HTML companions whose source PDF changed, for the notification bell of whoever may open them."""
+    """Web versions whose PDF changed, for the notification bell of whoever may open them."""
     items: list[dict] = []
     cur.execute(
         """
@@ -1587,10 +1648,10 @@ def stale_companion_items(cur: Cursor, user: dict) -> list[dict]:
         items.append({
             "key": f"pdf-stale-{st}-{sid}",
             "category": "accessibility",
-            "badge": "Stale companion",
+            "badge": "Web version out of date",
             "severity": "urgent",
             "title": snippet(title, 64) or f"{st} #{sid}",
-            "detail": "Source PDF was updated — re-review and re-approve its Accessible HTML companion.",
+            "detail": "The PDF changed, so its web version is offline. Review it again and approve it.",
             "route": "#pdf-accessibility",
             "created_at": updated_at.isoformat() if updated_at else "",
         })
@@ -1623,7 +1684,7 @@ def remediation_request_items(cur: Cursor) -> list[dict]:
             "badge": "Overdue a11y request" if is_overdue else "Accessibility request",
             "severity": "urgent" if is_overdue else "normal",
             "title": snippet(doc_title, 64) or f"Request #{req_id}",
-            "detail": f"Requested{who}{due_txt} · status: {req_status}",
+            "detail": f"Requested{who}{due_txt} · status: {req_status.replace('_', ' ')}",
             "route": "#pdf-accessibility?tab=requests",
             "created_at": created_at.isoformat() if created_at else "",
         })
@@ -1631,7 +1692,11 @@ def remediation_request_items(cur: Cursor) -> list[dict]:
 
 
 def forget_originals(conn: Conn, source_type: str, source_ids: list[int]) -> list[str]:
-    """Forget the kept earlier versions of deleted files and return their storage keys."""
+    """Forget the kept earlier versions of deleted or replaced files, and what converting them produced.
+
+    Answers with their storage keys, for ``remove_storage_objects`` once the change is saved.
+    """
+    conn.execute("DELETE FROM pdf_conversions WHERE source_type = %s AND source_id = ANY(%s)", (source_type, source_ids))
     rows = conn.execute(
         "DELETE FROM pdf_original_versions WHERE source_type = %s AND source_id = ANY(%s) RETURNING object_key",
         (source_type, source_ids),

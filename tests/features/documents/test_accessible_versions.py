@@ -201,10 +201,6 @@ def test_updating_metadata_keeps_the_original_and_reports_what_is_left(admin_cli
         audit = admin_client.get("/api/pdf/audit?module=City%20Notices").json()
         item = next(i for i in audit["items"] if i["source_id"] == notice)
         assert item["has_original"] and item["human_review"] is None
-        assert admin_client.post(f"/api/pdf/reviews/notice/{notice}", json={}).status_code == 200
-        audit = admin_client.get("/api/pdf/audit?module=City%20Notices").json()
-        item = next(i for i in audit["items"] if i["source_id"] == notice)
-        assert item["human_review"]["reviewed_by"]
     finally:
         admin_client.delete(f"/api/notices/{notice}")
 
@@ -302,7 +298,8 @@ def test_word_files_are_checked_and_old_formats_refused(admin_client):
         refused = admin_client.post(url, files={"file": ("rules.docx", docx(), word)})
         assert refused.status_code == 422 and "heading" in refused.json()["detail"]
         old = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"0" * 64
-        assert admin_client.post(url, files={"file": ("rules.doc", old, "application/msword")}).status_code == 422
+        for name, kind in (("rules.doc", "application/msword"), ("fees.xls", "application/vnd.ms-excel")):
+            assert admin_client.post(url, files={"file": (name, old, kind)}).status_code == 422
         assert admin_client.post(url, files={"file": ("ok.docx", docx(3), word)}).status_code == 201
     finally:
         admin_client.delete(f"/api/records/{record}")
@@ -317,6 +314,8 @@ def test_exemption_needs_an_old_date_and_every_condition(admin_client):
             data={"override_reason": "Test upload of an untagged file"},
         )
         fid = res.json()["files"][0]["id"]
+        with pool.connection() as conn:
+            conn.execute("UPDATE repository_files SET created_at = '2021-03-01' WHERE id = %s", (fid,))
         url = f"/api/pdf/triage/record/{fid}"
         body = {
             "triage_status": "archived_exempt",
@@ -346,7 +345,8 @@ def test_exemption_needs_an_old_date_and_every_condition(admin_client):
 def test_due_date_counts_business_days():
     friday = datetime(2026, 12, 18, 16, 0)
     assert pdf_companions.add_business_days(friday, 1).date().isoformat() == "2026-12-21"
-    assert pdf_companions.add_business_days(friday, 5).date().isoformat() == "2026-12-25"
+    # Christmas Day is not one
+    assert pdf_companions.add_business_days(friday, 5).date().isoformat() == "2026-12-28"
 
 
 def test_request_emails_confirmation_and_result(admin_client, anon_client, monkeypatch):
@@ -366,8 +366,7 @@ def test_request_emails_confirmation_and_result(admin_client, anon_client, monke
     assert phone["reply_possible"] and not phone["confirmation_emailed"] and "requester_phone" not in phone
     listed = admin_client.get("/api/pdf/remediation-requests").json()["items"]
     assert next(row for row in listed if row["id"] == phone["id"])["requester_phone"] == "555-0100"
-    nobody = anon_client.post(url, json={"document_title": "Budget"}).json()
-    assert not nobody["reply_possible"] and "cannot reply" in nobody["message"]
+    assert anon_client.post(url, json={"document_title": "Budget"}).status_code == 400
     assert anon_client.post(url, json={"document_title": "Budget", "requester_email": "nope"}).status_code == 400
 
 
@@ -516,6 +515,7 @@ class AccessibleVersionsTests(unittest.TestCase):
                     "url": "/api/pdf/public/companions/agenda_packet/10",
                 }],
                 "updating": [],
+                "archived": [{"source_type": "agenda_packet", "source_id": 10}],
             },
         )
         self.assertEqual(resp.headers.get("Cache-Control"), "public, max-age=30")

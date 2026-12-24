@@ -34,7 +34,8 @@ from ...auth.config import require_not_demo_mode
 from ...db import pool
 from ...pdf_accessibility import companions as pdf_companions
 from ...storage import (
-    StoredFile, StoredFileResponse, document_bucket, document_storage, open_stored_file, safe_inline_media_type, staged_object,
+    StoredFile, StoredFileResponse, document_bucket, document_storage, open_stored_file, remove_storage_objects,
+    safe_inline_media_type, staged_object,
 )
 from ...pdf.check import _PDF_CHECK_SEMAPHORE, _TENANT_CHECK_LIMITER, check_pdf_compliance
 from ...registry import is_module_enabled, is_public_card_enabled, require_public_card_enabled
@@ -473,8 +474,10 @@ def _upload_standalone_agenda_pdf(  # noqa: C901, PLR0912, PLR0915
                 (new_key, orig_name, extracted_text, agenda_id),
             )
             pdf_companions.mark_companion_stale_if_changed(conn, f"agenda_{kind}", agenda_id, hashlib.sha256(raw).hexdigest())
+            originals = pdf_companions.forget_originals(conn, f"agenda_{kind}", [agenda_id])
             log_agenda_event(conn, agenda_id, cfg["upload_event"], user["username"], note)
 
+    remove_storage_objects(originals)
     if old_key and old_key != new_key:
         try:
             document_storage().remove_object(document_bucket(), old_key)
@@ -513,9 +516,11 @@ def _clear_standalone_agenda_pdf(
             ).format(sql.Identifier(key_col), sql.Identifier(name_col), sql.Identifier(text_col)),
             (agenda_id,),
         )
+        originals = pdf_companions.forget_originals(conn, f"agenda_{kind}", [agenda_id])
         if old_key:
             log_agenda_event(conn, agenda_id, cfg["revert_event"], user["username"], cfg["revert_note"])
 
+    remove_storage_objects(originals)
     if old_key:
         try:
             document_storage().remove_object(document_bucket(), old_key)
