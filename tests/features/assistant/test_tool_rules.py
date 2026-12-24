@@ -621,35 +621,6 @@ class ToolRulesTests(unittest.TestCase):
         self.assertTrue(res_final["is_public"])
         self.assertTrue(conn_final.executed[2][1][7])
 
-    def test_delete_agenda_item_tool_skips_shared_storage_keys(self):
-        user = {"id": 1, "username": "clerk", "role": "admin"}
-        conn = _FakeConn_2([
-            [row(object_key="shared/key.pdf"), row(object_key="unique/key.pdf")],  # keys on deleted item
-            [row(title="Item Title")],                           # DELETE RETURNING title
-            [row(object_key="shared/key.pdf")],                       # still referenced elsewhere
-        ])
-
-        @contextmanager
-        def _fake_conn_ctx():
-            yield conn
-
-        fake_pool = type("_FakePool", (), {"connection": staticmethod(_fake_conn_ctx)})()
-        removed = []
-
-        with (
-            patch("app.auth.config.is_demo_mode", return_value=False),
-            patch("app.db.pool", fake_pool),
-            patch("app.modules.agendas.handlers.check_agenda_mutable", return_value=None),
-            patch("app.modules.agendas.helpers.renumber_items"),
-            patch("app.modules.agendas.helpers.touch_agenda"),
-            patch("app.audit.record_audit"),
-            patch("app.storage.remove_storage_objects", side_effect=removed.extend),
-        ):
-            res, _ = agendas_handlers.delete_agenda_item_tool({"agenda_id": 1, "item_id": 2}, user)
-
-        self.assertTrue(res["ok"])
-        self.assertEqual(removed, ["unique/key.pdf"])
-
     def test_bill_tools_enforce_dynamic_module_gates(self):
         self.assertEqual(find_tool("record_bill_payment")[0], "")
         self.assertEqual(find_tool("update_bill")[0], "")

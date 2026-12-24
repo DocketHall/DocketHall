@@ -64,6 +64,7 @@ from .models import (
     TextDocIn,
 )
 from .schema import CopySource, MAX_DOC_BYTES, _SAFE_NAME_RE
+from .services import unused_files
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -711,7 +712,7 @@ def delete_document(
         row = conn.execute(
             "DELETE FROM agenda_documents d USING agenda_items i "
             "WHERE d.id = %s AND d.agenda_item_id = i.id AND i.id = %s AND i.agenda_id = %s "
-            "RETURNING d.object_key, d.title, d.filename",
+            "RETURNING d.id, d.object_key, d.title, d.filename",
             (doc_id, item_id, agenda_id),
         ).fetchone()
         if not row:
@@ -727,11 +728,8 @@ def delete_document(
             conn=conn,
         )
         agenda = load_agenda(conn, agenda_id)
-        still_referenced = bool(
-            row["object_key"] and conn.execute("SELECT 1 FROM agenda_documents WHERE object_key = %s LIMIT 1", (row["object_key"],)).fetchone()
-        )
-    if not still_referenced:
-        remove_storage_objects([row["object_key"]])
+        unused = unused_files(conn, [row])
+    remove_storage_objects(unused)
     return agenda
 
 

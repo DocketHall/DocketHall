@@ -20,6 +20,7 @@ from dataclasses import dataclass
 
 from fastapi import HTTPException
 
+from ...pdf_accessibility import companions as pdf_companions
 from ...rows import Conn
 from . import queries
 from .publishing import named_finalized
@@ -52,6 +53,8 @@ def delete_agenda(conn: Conn, agenda_id: int, user: dict) -> DeletedAgenda:
     items = queries.agenda_items(conn, agenda_id)
     kept = [item["id"] for item in items if not queries.item_is_elsewhere(conn, agenda_id, item)]
     keys = [key for key in (agenda["uploaded_packet_key"], agenda["uploaded_minutes_key"]) if key]
+    for kind in ("agenda_packet", "agenda_minutes"):
+        keys += pdf_companions.forget_originals(conn, kind, [agenda_id])
     folder = ""
     if kept:
         date = agenda["meeting_date"]
