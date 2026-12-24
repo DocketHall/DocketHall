@@ -22,12 +22,12 @@ The agenda must be published. Check your city's rules for public comment.
 
 1. Go to [Agendas & Minutes](/agendas).
 2. Select **Items & Comments** beside the meeting.
-3. To speak, find **Public Speaker Sign-Up**. Enter your name, pick the agenda item and your stance, and select **Sign Up to Speak**.
+3. To speak, find **Public Speaker Sign-Up**. Enter your name and an email address or a phone number, pick the agenda item and your stance, and select **Sign Up to Speak**.
 4. To comment in writing, select **Sign In to Comment** if you are signed out. Write your comment, check the name to be shown, and select **Submit Public Comment**.
 
 ## What happens next
 
-You see your place in the speaker queue. The speaker list and comments are public, so others can read your name, your stance and any written comment. If you gave an organization with your sign-up, it is shown once you are called to speak. Only city staff see your email and topic.
+You see your place in the speaker queue. The speaker list and comments are public, so others can read your name, your stance and any written comment. If you gave an organization with your sign-up, it is shown once you are called to speak. Only city staff see your email, phone and topic.
 
 ## How to undo it
 
@@ -37,6 +37,7 @@ You cannot remove your sign-up or comment yourself. Contact the City Clerk.
 
 - "Too many people have signed up from this connection.": ask the clerk to add you.
 - "Too many comments have come from this connection.": send your comment to the clerk.
+- "Give an email address or a phone number": fill in one of them, so that the clerk can reach you.
 - "That name matches a city official or staff member.": add a middle name or initial.
 - "Public speaker sign-up limit reached for this agenda": contact the clerk.
 

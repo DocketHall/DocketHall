@@ -62,13 +62,13 @@ def test_public_speaker_signup_enforces_per_agenda_cap(admin_client, anon_client
     for name in ("Pat Doe", "Sam Roe"):
         r = anon_client.post(
             f"/api/agendas/public/{agenda_id}/speakers",
-            json={"speaker_name": name, "stance": "neutral"},
+            json={"speaker_name": name, "phone": "555-0100", "stance": "neutral"},
         )
         assert r.status_code == 201, r.text
 
     r_over = anon_client.post(
         f"/api/agendas/public/{agenda_id}/speakers",
-        json={"speaker_name": "Resident Overflow", "stance": "neutral"},
+        json={"speaker_name": "Resident Overflow", "phone": "555-0100", "stance": "neutral"},
     )
     assert r_over.status_code == 429
 

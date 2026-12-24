@@ -108,7 +108,7 @@ def test_cancelled_speakers_free_their_place_and_one_connection_is_limited(admin
     monkeypatch.setattr(board, "get_client_ip", lambda request: "198.51.100.7")
 
     def sign_up():
-        return anon_client.post(url, json={"speaker_name": "Pat Doe", "stance": "neutral"})
+        return anon_client.post(url, json={"speaker_name": "Pat Doe", "phone": "555-0100", "stance": "neutral"})
 
     ids = [sign_up().json()["id"] for _ in range(2)]
     assert sign_up().status_code == 429

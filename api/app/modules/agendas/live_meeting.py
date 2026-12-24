@@ -26,8 +26,10 @@ from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import current_user
 from ...email_addresses import validate_optional_email
+from ...field_errors import field_error
 from ...db import pool
 from ...mail import send_notification_email
+from ...phone_numbers import validate_phone_field
 from ...public_limits import client_key
 from ...public_names import comment_display_name, public_author_name
 from ...rate_limit import get_client_ip
@@ -54,6 +56,8 @@ class PublicSpeakerIn(BaseModel):
     @classmethod
     def _check_email(cls, v: str) -> str:
         return validate_optional_email(v)
+
+    _check_phone = field_validator("phone")(validate_phone_field)
 
 
 class StaffSpeakerIn(PublicSpeakerIn):
@@ -170,6 +174,8 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
     """Allow a resident to sign up for public comment on a published agenda."""
     if not body.speaker_name.strip():
         raise HTTPException(status_code=400, detail="Speaker name is required")
+    if not body.email.strip() and not body.phone.strip():
+        raise field_error("Give an email address or a phone number, so that the city can reach you.", "email", "phone")
     user = current_user(request) or {}
     with pool.connection() as conn, conn.transaction():
         if not is_council_finalized(conn, agenda_id):
