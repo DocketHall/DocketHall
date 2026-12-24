@@ -27,9 +27,9 @@ export default function PostsCard({ vm }) {
   const { items, list, catFilter, setCatFilter, categories, q, setQ, loadItems, pg, startEdit, openResponses } = vm;
   return (
     <div className="card">
-      <div className="between" style={{ marginBottom: '.85rem', flexWrap: 'wrap', gap: '.5rem' }}>
+      <div className="between u-mb-85 u-wrap-wrap u-gap-50">
         <h2 className="u-m-0">All Posts ({items.length}{list.hasMore ? '+' : ''})</h2>
-        <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
+        <div className="u-display-flex u-gap-50 u-wrap-wrap">
           <select aria-label="Filter notices by category" value={catFilter} onChange={(e) => setCatFilter(e.target.value)} className="u-w-auto">
             <option value="">All Categories</option>
             {categories.map((c) => (
@@ -40,7 +40,7 @@ export default function PostsCard({ vm }) {
             placeholder="Search posts…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            style={{ minWidth: 200 }}
+            className="u-minw-200px"
           />
         </div>
       </div>
@@ -60,7 +60,7 @@ export default function PostsCard({ vm }) {
               <th scope="col">Category</th>
               <th scope="col">Deadline / Expires</th>
               <th scope="col">Status</th>
-              <th scope="col" style={{ width: 200 }}>Actions</th>
+              <th scope="col" className="u-w-200px">Actions</th>
             </tr>
           </thead>
           <tbody>

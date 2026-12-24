@@ -43,13 +43,13 @@ export default function NoticesPublicTab({ me = null, features = /** @type {Reco
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+    <div className="u-display-flex u-dir-column u-gap-100">
       <div className="card">
-        <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
+        <div className="between u-mb-75 u-wrap-wrap u-gap-50">
           <p className="muted u-m-0">
             Read city news flashes, public hearing notices{features.bids !== false ? ', open RFPs/bids' : ''}{features.jobs !== false ? ', and job postings' : ''}.
           </p>
-          <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
+          <div className="u-display-flex u-gap-50 u-wrap-wrap">
             <select aria-label="Filter notices by category" value={cat} onChange={(e) => setCat(e.target.value)} className="u-w-auto">
               <option value="">All Categories</option>
               <option value="news">City News</option>
@@ -62,7 +62,7 @@ export default function NoticesPublicTab({ me = null, features = /** @type {Reco
               placeholder={features.bids !== false && features.jobs !== false ? 'Search notices, bids, jobs…' : 'Search notices…'}
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              style={{ width: 'min(100%, 240px)' }}
+              className="u-w-min-100pct-240px"
             />
           </div>
         </div>
@@ -73,7 +73,7 @@ export default function NoticesPublicTab({ me = null, features = /** @type {Reco
         ) : items.length === 0 ? !list.error && (
           <EmptyState>No active notices, news, bids, or job postings right now.</EmptyState>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '.75rem' }}>
+          <div className="u-display-flex u-dir-column u-gap-75">
             {items.map((n) => (
               <NoticeCard
                 key={n.id}

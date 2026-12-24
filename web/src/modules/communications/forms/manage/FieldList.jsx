@@ -19,9 +19,9 @@ export default function FieldList({ formDraft, startEditField, removeField }) {
   return (
     <>
     {(formDraft.fields || []).length > 0 && (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '.3rem', margin: '.5rem 0 .7rem' }}>
+      <div className="u-display-flex u-dir-column u-gap-30 u-m-p5rem-0-p7rem">
         {formDraft.fields.map((f, idx) => (
-          <div key={`${f.key}-${idx}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--cd-white)', border: '1px solid var(--cd-slate-200)', borderRadius: 4, padding: '4px 8px', fontSize: '.84rem' }}>
+          <div key={`${f.key}-${idx}`} className="u-display-flex u-justify-space-between u-items-center u-bg-white u-border-1px-solid-slate-200 u-radius-4px u-p-4px-8px u-fs-84">
             <div>
               {f.section && <span className="muted">[{f.section}] </span>}
               <strong id={`frm-question-${idx}`}>{f.label}</strong>{' '}
@@ -30,7 +30,7 @@ export default function FieldList({ formDraft, startEditField, removeField }) {
                 <div className="muted u-fs-78">Options: {f.options.join(' · ')}</div>
               )}
             </div>
-            <div className="actions" style={{ gap: '.35rem' }}>
+            <div className="actions u-gap-35">
               <button aria-label={`Edit field: ${f.label}`} type="button" className="btn sm" aria-describedby={`frm-question-${idx}`} onClick={() => startEditField(f, idx)}>
                 Edit
               </button>

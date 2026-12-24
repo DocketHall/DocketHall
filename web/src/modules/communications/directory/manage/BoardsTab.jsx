@@ -73,15 +73,15 @@ export default function BoardsTab({ vm }) {
               </div>
             </div>
             <div className="row u-mb-75">
-              <div className="field" style={{ flex: 1, minWidth: 170 }}>
+              <div className="field u-grow u-minw-170px">
                 <label htmlFor="directorymanagepage-email">Email</label>
                 <input id="directorymanagepage-email" type="email" autoComplete="email" value={boardForm.email} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, email: value })); }} />
               </div>
-              <div className="field" style={{ width: 145 }}>
+              <div className="field u-w-145px">
                 <label htmlFor="directorymanagepage-term-start">Term Start</label>
                 <input id="directorymanagepage-term-start" type="date" value={boardForm.term_start} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, term_start: value })); }} />
               </div>
-              <div className="field" style={{ width: 145 }}>
+              <div className="field u-w-145px">
                 <label htmlFor="directorymanagepage-term-end">Term End</label>
                 <input id="directorymanagepage-term-end" type="date" value={boardForm.term_end} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, term_end: value })); }} />
               </div>
@@ -89,17 +89,17 @@ export default function BoardsTab({ vm }) {
                 <label htmlFor="directorymanagepage-notes">Notes</label>
                 <input id="directorymanagepage-notes" value={boardForm.notes} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, notes: value })); }} />
               </div>
-              <div className="field" style={{ width: 90 }}>
+              <div className="field u-w-90px">
                 <label htmlFor="directorymanagepage-order">Order</label>
                 <input id="directorymanagepage-order" type="number" value={boardForm.sort_order} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, sort_order: value })); }} />
               </div>
             </div>
-            <div style={{ display: 'flex', gap: '1.25rem', marginBottom: '.85rem', flexWrap: 'wrap' }}>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+            <div className="u-display-flex u-gap-125 u-mb-85 u-wrap-wrap">
+              <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
                 <input type="checkbox" className="u-w-auto" checked={boardForm.is_vacant} onChange={(e) => { const { checked } = e.target; setBoardForm((f) => ({ ...f, is_vacant: checked })); }} />
                 <span>Vacant Seat (Seeking Applicants)</span>
               </label>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+              <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
                 <input type="checkbox" className="u-w-auto" checked={boardForm.is_public} onChange={(e) => { const { checked } = e.target; setBoardForm((f) => ({ ...f, is_public: checked })); }} />
                 <span>Visible on Public Portal</span>
               </label>
@@ -121,7 +121,7 @@ export default function BoardsTab({ vm }) {
               <tr key={b.id}>
                 <td><strong>{b.board_name}</strong><div className="muted u-fs-82">{b.seat_name || 'Member'}</div></td>
                 <td>{b.is_vacant ? <span className="badge draft">Vacant Seat</span> : (b.member_name || '—')}</td>
-                <td style={{ fontSize: '.83rem' }}>{formatDateOnly(b.term_start, '—')} &rarr; {formatDateOnly(b.term_end, '—')}</td>
+                <td className="u-fs-83">{formatDateOnly(b.term_start, '—')} &rarr; {formatDateOnly(b.term_end, '—')}</td>
                 <td>
                   <RowActions label={`More actions for ${b.board_name} seat ${b.seat_name || b.member_name || 'member'}`}>
                     <button type="button" className="btn sm" aria-label={`Edit ${b.board_name} seat ${b.seat_name || b.member_name || 'member'}`} onClick={() => openBoard(b)}>Edit</button>
