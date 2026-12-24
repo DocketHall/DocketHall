@@ -27,15 +27,7 @@ export default function RepositoryFilters({ filters }) {
     <>
       {expiringCount > 0 && (
         <div
-          className="card"
-          style={{
-            background: 'var(--cd-amber-50)',
-            border: '1px solid var(--cd-amber-300)',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: 12,
-          }}
+          className="card u-bg-amber-50 u-border-1px-solid-amber-300 u-display-flex u-justify-space-between u-items-center u-gap-12px"
         >
           <div>
             <strong>Renewal / Expiration Alert:</strong> {expiringCount} record
@@ -52,21 +44,18 @@ export default function RepositoryFilters({ filters }) {
       )}
 
       <div
-        className="card"
-        style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}
+        className="card u-display-flex u-wrap-wrap u-gap-10px u-items-center"
       >
         <input
-          className="input"
+          className="input u-flex-1-1-220px"
           aria-label="Search records"
-          style={{ flex: '1 1 220px' }}
           placeholder="Search title, doc #, counterparty, tags..."
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
         <select
-          className="input"
+          className="input u-w-auto"
           aria-label="Filter records by category"
-          style={{ width: 'auto' }}
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value)}
         >
@@ -76,9 +65,8 @@ export default function RepositoryFilters({ filters }) {
           ))}
         </select>
         <select
-          className="input"
+          className="input u-w-auto"
           aria-label="Filter records by status"
-          style={{ width: 'auto' }}
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
         >
@@ -87,10 +75,10 @@ export default function RepositoryFilters({ filters }) {
             <option key={s} value={s}>{s}</option>
           ))}
         </select>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '.875rem', cursor: 'pointer' }}>
+        <label className="u-display-flex u-items-center u-gap-6px u-fs-p875rem u-cursor-pointer">
           <input
             type="checkbox"
-            style={{ width: 'auto', flexShrink: 0 }}
+            className="u-w-auto u-shrink-0"
             checked={expiringOnly}
             onChange={(e) => setExpiringOnly(e.target.checked)}
           />

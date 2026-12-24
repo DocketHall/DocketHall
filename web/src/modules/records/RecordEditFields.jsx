@@ -21,9 +21,9 @@ import { CATEGORIES, STATUSES } from './recordFields.js';
 export default function RecordEditFields({ editForm, setEditForm, canManage }) {
   return (
     <>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8 }}>
+      <div className="u-display-grid u-cols-repeat-auto-fit-minmax-160px-1fr u-gap-8px">
         <label>
-          <div className="muted" style={{ fontSize: '.75rem' }}>Doc #</div>
+          <div className="muted u-fs-75">Doc #</div>
           <input
             className="input"
             disabled={!canManage}
@@ -33,7 +33,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
           />
         </label>
         <label>
-          <div className="muted" style={{ fontSize: '.75rem' }}>Category</div>
+          <div className="muted u-fs-75">Category</div>
           <select
             className="input"
             disabled={!canManage}
@@ -47,7 +47,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
           </select>
         </label>
         <label>
-          <div className="muted" style={{ fontSize: '.75rem' }}>Status</div>
+          <div className="muted u-fs-75">Status</div>
           <select
             className="input"
             disabled={!canManage}
@@ -61,7 +61,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
           </select>
         </label>
         <label>
-          <div className="muted" style={{ fontSize: '.75rem' }}>Renewal Notice (days)</div>
+          <div className="muted u-fs-75">Renewal Notice (days)</div>
           <input
             type="number"
             min="0"
@@ -75,7 +75,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
           />
         </label>
         <label>
-          <div className="muted" style={{ fontSize: '.75rem' }}>Effective Date</div>
+          <div className="muted u-fs-75">Effective Date</div>
           <input
             type="date"
             className="input"
@@ -88,7 +88,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
           />
         </label>
         <label>
-          <div className="muted" style={{ fontSize: '.75rem' }}>Expiration Date</div>
+          <div className="muted u-fs-75">Expiration Date</div>
           <input
             type="date"
             className="input"
@@ -102,7 +102,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
         </label>
       </div>
       <label>
-        <div className="muted" style={{ fontSize: '.75rem' }}>Title</div>
+        <div className="muted u-fs-75">Title</div>
         <input
           className="input"
           disabled={!canManage}
@@ -112,7 +112,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
         />
       </label>
       <label>
-        <div className="muted" style={{ fontSize: '.75rem' }}>Counterparty</div>
+        <div className="muted u-fs-75">Counterparty</div>
         <input
           className="input"
           disabled={!canManage}
@@ -122,7 +122,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
         />
       </label>
       <label>
-        <div className="muted" style={{ fontSize: '.75rem' }}>Tags</div>
+        <div className="muted u-fs-75">Tags</div>
         <input
           className="input"
           disabled={!canManage}
@@ -132,7 +132,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
         />
       </label>
       <label>
-        <div className="muted" style={{ fontSize: '.75rem' }}>Notes</div>
+        <div className="muted u-fs-75">Notes</div>
         <textarea
           className="input"
           rows={2}
@@ -142,10 +142,10 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
           onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })}
         />
       </label>
-      <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+      <label className="u-display-flex u-items-center u-gap-8px u-cursor-pointer">
         <input
           type="checkbox"
-          style={{ width: 'auto', flexShrink: 0 }}
+          className="u-w-auto u-shrink-0"
           disabled={!canManage}
           name="is_public"
           checked={editForm.is_public}
@@ -153,10 +153,10 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
         />
         <span>Publicly visible</span>
       </label>
-      <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+      <label className="u-display-flex u-items-center u-gap-8px u-cursor-pointer">
         <input
           type="checkbox"
-          style={{ width: 'auto', flexShrink: 0 }}
+          className="u-w-auto u-shrink-0"
           disabled={!canManage}
           name="auto_unpublish_on_expire"
           checked={editForm.auto_unpublish_on_expire}
