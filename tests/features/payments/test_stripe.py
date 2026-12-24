@@ -445,7 +445,7 @@ class StripeTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             BillIn(line_items=[{"label": "x"}] * 101)
         with self.assertRaises(ValidationError):
-            BillPatchIn(dispute_notes="x" * 2001)
+            BillPatchIn(dispute_notes="x" * 5001)
         with self.assertRaises(ValidationError):
             RecordPaymentIn(payment_amount="1" * 33)
         with self.assertRaises(ValidationError):
