@@ -17,7 +17,7 @@
 
 import React, { useCallback, useState } from 'react';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
-import { api } from '../../core/api.js';
+import { api, hasPermission } from '../../core/api.js';
 import SpotMapsPanel from './SpotMapsPanel.jsx';
 import SpotOrdersPanel from './SpotOrdersPanel.jsx';
 import SpotPeriodsPanel from './SpotPeriodsPanel.jsx';
@@ -29,7 +29,7 @@ const BASE = '/api/calendar/spots';
 const VIEWS = [['orders', 'Reservations'], ['maps', 'Maps & Layout'], ['periods', 'Seasons & Sales']];
 const VIEW_IDS = VIEWS.map(([id]) => id);
 
-export default function SpotsManagePage({ initialTab = '' }) {
+export default function SpotsManagePage({ me = null, initialTab = '' }) {
   const [view, setView] = useUrlTab('spots', VIEW_IDS, 'orders', initialTab);
   usePageTitle(VIEWS.find(([id]) => id === view)?.[1]);
   const [maps, setMaps] = useState([]);
@@ -56,7 +56,7 @@ export default function SpotsManagePage({ initialTab = '' }) {
       </div>
       {error && <div role="alert" className="error-msg">{error} <button type="button" className="btn sm" onClick={reload}>Try Again</button></div>}
       {loading ? <LoadingSkeleton variant="table" />
-        : view === 'maps' ? <SpotMapsPanel maps={maps} permitTypes={permitTypes} onChange={reload} />
+        : view === 'maps' ? <SpotMapsPanel maps={maps} permitTypes={permitTypes} canChoosePermit={hasPermission(me, 'permits.manage')} onChange={reload} />
           : view === 'periods' ? <SpotPeriodsPanel maps={maps} periods={periods} onChange={reload} />
             : <SpotOrdersPanel maps={maps} periods={periods} />}
     </section>

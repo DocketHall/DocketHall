@@ -62,6 +62,10 @@ def insert_map(conn: Conn, values: dict) -> int:
     return insert_row(conn, "spot_maps", values)["id"]
 
 
+def lock_map(conn: Conn, map_id: int) -> None:
+    conn.execute("SELECT 1 FROM spot_maps WHERE id = %s FOR UPDATE", (map_id,))
+
+
 def update_map(conn: Conn, map_id: int, changes: dict) -> None:
     update_row(conn, "spot_maps", changes, {"id": map_id})
 
