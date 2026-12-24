@@ -70,7 +70,7 @@ export default function HomeOverview({
 
       {!hiddenCards.has('transparency') && <TransparencySnapshotBar onSelectTab={selectTab} />}
 
-      <NotifyMeCard t={t} />
+      <NotifyMeCard t={t} me={me} />
     </div>
   );
 }

@@ -128,7 +128,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
           : { username: username.trim(), password, ...(needsCode ? { totp_code: totpCode.trim() } : {}) },
       });
       if (r.ok) {
-        clearClientSessionCaches();
+        clearClientSessionCaches({ signingInAs: registerMode ? email : username });
         location.replace(safeNext);
         return;
       }
