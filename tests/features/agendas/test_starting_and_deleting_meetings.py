@@ -151,7 +151,7 @@ def test_the_roster_has_council_accounts_and_earlier_voters_once(admin_client, a
     agenda = make_agenda(admin_client, "Budget")
     ok(admin_client.patch(f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}", json={"minutes_roll_call": [
         {"member": f" {account.upper()} ", "vote": "aye"}, {"member": "Pat Lee", "vote": "aye"}, {"member": "", "vote": "nay"}]}))
-    assert ok(admin_client.get("/api/agendas/council-members")) == {"members": [account, "Pat Lee"]}
+    assert ok(admin_client.get("/api/agendas/council-members")) == {"members": ["Pat", "Pat Lee"]}, "the account is named Pat"
 
 
 def test_the_passage_history_lists_ordinances_and_resolutions(admin_client):

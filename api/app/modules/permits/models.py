@@ -375,7 +375,7 @@ def clean_custom_data(data: Any) -> dict[str, Any]:
 def validate_custom_data(custom_fields: list[dict[str, Any]], custom_data: dict[str, Any], type_name: str) -> None:  # noqa: C901
     for f in custom_fields:
         try:
-            check_contact_answer(f.get("type") or "text", custom_data.get(f.get("key")))
+            check_contact_answer(f.get("type") or "text", custom_data.get(f["key"]))
         except ValueError as exc:
             raise field_error(str(exc), ("custom_data", f["key"])) from exc
         if not f.get("required"):
