@@ -33,15 +33,14 @@ function DocStatusBadges({ doc }) {
 export default function CaseDocuments({ selected, docCategory, setDocCategory, docConfidential, setDocConfidential, actions }) {
   const { uploading, handleUploadDoc, handleDocVisibility, handleDeleteDoc } = actions;
   return (
-    <details open={(selected.documents || []).length > 0} style={{ borderTop: '1px solid var(--cd-gray-200)', paddingTop: 10 }}>
-      <summary style={{ cursor: 'pointer', fontWeight: 700, fontSize: '.8125rem', marginBottom: 8 }}>
+    <details open={(selected.documents || []).length > 0} className="u-border-top-1px-solid-gray-200 u-pt-10px">
+      <summary className="u-cursor-pointer u-fw-700 u-fs-p8125rem u-mb-8px">
         Attachments ({(selected.documents || []).length})
       </summary>
-      <div style={{ display: 'grid', gap: 8 }}>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+      <div className="u-display-grid u-gap-8px">
+      <div className="u-display-flex u-gap-8px u-wrap-wrap u-items-center">
         <select aria-label="Document category"
-          className="input"
-          style={{ width: 'auto' }}
+          className="input u-w-auto"
           value={docCategory}
           onChange={(e) => setDocCategory(e.target.value)}
         >
@@ -51,10 +50,10 @@ export default function CaseDocuments({ selected, docCategory, setDocCategory, d
           <option value="correspondence">Correspondence</option>
           <option value="other">Other</option>
         </select>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '.8125rem', cursor: 'pointer' }}>
+        <label className="u-display-flex u-items-center u-gap-6px u-fs-p8125rem u-cursor-pointer">
           <input
             type="checkbox"
-            style={{ width: 'auto', flexShrink: 0 }}
+            className="u-w-auto u-shrink-0"
             checked={docConfidential}
             onChange={(e) => setDocConfidential(e.target.checked)}
           />
@@ -72,13 +71,13 @@ export default function CaseDocuments({ selected, docCategory, setDocCategory, d
         />
       </div>
       {selected.restricted_document_count > 0 && (
-        <p className="muted" style={{ margin: 0, fontSize: '.8125rem' }}>
+        <p className="muted u-m-0 u-fs-p8125rem">
           {selected.restricted_document_count} confidential attachment(s) are hidden. Opening them requires
           permission to view confidential complainant data.
         </p>
       )}
       {(selected.documents || []).map((d) => (
-        <div key={d.id} style={{ fontSize: '.8125rem' }}>
+        <div key={d.id} className="u-fs-p8125rem">
           <a href={`/api/complaints/documents/${d.id}/download`} target="_blank" rel="noreferrer">
             {d.filename}
           <span className="sr-only"> (opens in new tab)</span></a>{' '}
@@ -86,7 +85,7 @@ export default function CaseDocuments({ selected, docCategory, setDocCategory, d
             ({d.doc_category}, {formatSize(d.size_bytes)})
           </span>
           <DocStatusBadges doc={d} />
-          <span className="actions" style={{ display: 'inline-flex', marginLeft: 6 }}>
+          <span className="actions u-display-inline-flex u-ml-6px">
             {(d.is_confidential || d.pending_review) && (
               <button type="button" className="btn sm" aria-label={`Make public: ${d.filename}`} onClick={() => handleDocVisibility(d, false)}>
                 Make Public

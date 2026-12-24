@@ -20,9 +20,9 @@ import { ASSISTING_AGENCIES, COMPLAINT_STATUSES, ENFORCEMENT_STAGES } from '../c
 /** The short fields of a case. */
 export default function CaseFields({ editForm, setEditForm, codeSections, codeSectionsFailed }) {
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))', gap: 8 }}>
+    <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-180px-100pct-1fr u-gap-8px">
       <label>
-        <div className="muted" style={{ fontSize: '.75rem' }}>Status</div>
+        <div className="muted u-fs-75">Status</div>
         <select
           className="input"
           data-field="status"
@@ -35,7 +35,7 @@ export default function CaseFields({ editForm, setEditForm, codeSections, codeSe
         </select>
       </label>
       <label>
-        <div className="muted" style={{ fontSize: '.75rem' }}>Assisting Agency</div>
+        <div className="muted u-fs-75">Assisting Agency</div>
         <select
           className="input"
           data-field="assisting_agency"
@@ -46,7 +46,7 @@ export default function CaseFields({ editForm, setEditForm, codeSections, codeSe
         </select>
       </label>
       <label>
-        <div className="muted" style={{ fontSize: '.75rem' }}>Assigned Staff</div>
+        <div className="muted u-fs-75">Assigned Staff</div>
         <input
           className="input"
           data-field="assigned_to"
@@ -55,7 +55,7 @@ export default function CaseFields({ editForm, setEditForm, codeSections, codeSe
         />
       </label>
       <label>
-        <div className="muted" style={{ fontSize: '.75rem' }}>Council / Board Meeting Date</div>
+        <div className="muted u-fs-75">Council / Board Meeting Date</div>
         <input
           type="date"
           className="input"
@@ -65,7 +65,7 @@ export default function CaseFields({ editForm, setEditForm, codeSections, codeSe
         />
       </label>
       <label>
-        <div className="muted" style={{ fontSize: '.75rem' }}>Enforcement Stage</div>
+        <div className="muted u-fs-75">Enforcement Stage</div>
         <select
           className="input"
           data-field="enforcement_stage"
@@ -78,7 +78,7 @@ export default function CaseFields({ editForm, setEditForm, codeSections, codeSe
         </select>
       </label>
       <label>
-        <div className="muted" style={{ fontSize: '.75rem' }}>Next Reinspection Date</div>
+        <div className="muted u-fs-75">Next Reinspection Date</div>
         <input
           type="date"
           className="input"
@@ -88,7 +88,7 @@ export default function CaseFields({ editForm, setEditForm, codeSections, codeSe
         />
       </label>
       <label>
-        <div className="muted" style={{ fontSize: '.75rem' }}>Citation / Fine Amount</div>
+        <div className="muted u-fs-75">Citation / Fine Amount</div>
         <input
           className="input"
           placeholder="e.g. $150.00"
@@ -98,13 +98,13 @@ export default function CaseFields({ editForm, setEditForm, codeSections, codeSe
         />
       </label>
       {codeSectionsFailed && (
-        <div role="status" className="muted" style={{ gridColumn: '1 / -1' }}>
+        <div role="status" className="muted u-grid-column-1-n1">
           City code sections could not be loaded, so none can be linked. Reload the page to try again.
         </div>
       )}
       {codeSections.length > 0 && (
-        <label style={{ gridColumn: '1 / -1' }}>
-          <div className="muted" style={{ fontSize: '.75rem' }}>Link City Code Section (§)</div>
+        <label className="u-grid-column-1-n1">
+          <div className="muted u-fs-75">Link City Code Section (§)</div>
           <select
             className="input"
             data-field="code_section_id"

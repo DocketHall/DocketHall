@@ -36,11 +36,11 @@ export default function MyComplaintsPage({ onNavigate }) {
   const [replyErr, setReplyErr] = useState({});
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+    <div className="u-display-flex u-dir-column u-gap-16px">
+      <div className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-10px">
         <div>
-          <h1 style={{ margin: 0 }}>My Reports</h1>
-          <p className="muted" style={{ margin: '4px 0 0' }}>
+          <h1 className="u-m-0">My Reports</h1>
+          <p className="muted u-m-4px-0-0">
             Code complaints you filed with your name. Anonymous complaints can be followed in the public Complaint Log Book.
           </p>
         </div>
@@ -56,39 +56,39 @@ export default function MyComplaintsPage({ onNavigate }) {
         ) : items.length === 0 ? !mine.error && (
           <EmptyState>You have not filed any code complaints yet.</EmptyState>
         ) : (
-          <div style={{ display: 'grid', gap: 12 }}>
+          <div className="u-display-grid u-gap-12px">
             {items.map((c) => (
               <div
                 key={c.id}
-                style={{ border: '1px solid var(--cd-gray-200)', borderRadius: 8, padding: 12, display: 'grid', gap: 6 }}
+                className="u-border-1px-solid-gray-200 u-radius-8px u-p-12px u-display-grid u-gap-6px"
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <div className="u-display-flex u-justify-space-between u-items-center u-gap-8px">
                   <strong>{c.complaint_number} — {c.subject_property_address || c.ordinance_section || 'Complaint'}</strong>
                   <ComplaintStatusBadge status={c.status} />
                 </div>
-                <div className="muted" style={{ fontSize: '.8125rem' }}>
+                <div className="muted u-fs-p8125rem">
                   Filed {formatDate(c.created_at)} · Ordinance: {c.ordinance_section || 'Unspecified'}
                 </div>
                 <div>{c.conduct_description}</div>
                 {c.investigation_report && (
-                  <div style={{ background: 'var(--cd-slate-50)', padding: 8, borderRadius: 6, fontSize: '.8125rem' }}>
+                  <div className="u-bg-slate-50 u-p-8px u-radius-6px u-fs-p8125rem">
                     <strong>Investigation Report:</strong> {c.investigation_report}
                   </div>
                 )}
                 {c.final_resolution && (
-                  <div style={{ background: 'var(--cd-green-50)', padding: 8, borderRadius: 6, fontSize: '.8125rem' }}>
+                  <div className="u-bg-green-50 u-p-8px u-radius-6px u-fs-p8125rem">
                     <strong>Final Resolution:</strong> {c.final_resolution}
                   </div>
                 )}
-                <div style={{ borderTop: '1px solid var(--cd-slate-100)', paddingTop: 8, display: 'grid', gap: 6 }}>
-                  <strong style={{ fontSize: '.75rem' }}>Messages ({(c.messages || []).length})</strong>
+                <div className="u-border-top-1px-solid-slate-100 u-pt-8px u-display-grid u-gap-6px">
+                  <strong className="u-fs-75">Messages ({(c.messages || []).length})</strong>
                   {(c.messages || []).map((m) => (
-                    <div key={m.id} style={{ background: 'var(--cd-slate-50)', padding: '6px 8px', borderRadius: 6, fontSize: '.8125rem' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 2 }}>
+                    <div key={m.id} className="u-bg-slate-50 u-p-6px-8px u-radius-6px u-fs-p8125rem">
+                      <div className="u-display-flex u-justify-space-between u-mb-2px">
                         <strong>{m.sender_username || 'City Staff'}</strong>
-                        <span className="muted" style={{ fontSize: '.6875rem' }}>{formatDate(m.created_at)}</span>
+                        <span className="muted u-fs-p6875rem">{formatDate(m.created_at)}</span>
                       </div>
-                      <div style={{ whiteSpace: 'pre-wrap' }}>{m.body}</div>
+                      <div className="u-white-space-pre-wrap">{m.body}</div>
                     </div>
                   ))}
                   <form
@@ -112,14 +112,14 @@ export default function MyComplaintsPage({ onNavigate }) {
                         setSendingId(null);
                       }
                     }}
-                    style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}
+                    className="u-display-flex u-gap-6px u-wrap-wrap"
                   >
                     <label className="labelled-field">
                       <span>Reply to city staff</span>
                       <input
                         aria-label={`Reply to city staff on ${c.complaint_number}`}
                         data-field="body"
-                        style={{ flex: 1, minWidth: 0 }}
+                        className="u-grow u-minw-0"
                         placeholder="Reply to city staff..."
                         value={replyById[c.id] || ''}
                         onChange={(e) => { const { value } = e.target; setReplyById((prev) => ({ ...prev, [c.id]: value })); }}
