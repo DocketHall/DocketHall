@@ -9,6 +9,7 @@ Frontend tests live beside the code in `web/src/`; see [their README](../web/src
 | `rules/` | Checks that read source or deployment files, for rules that no request could show |
 | `journeys/` | A few long workflows that cross features |
 | `support/` | Shared helpers |
+| `releases/<version>/` | The sample database and backup saved with each release, to test upgrading from it; see [the release process](../docs/RELEASE_PROCESS.md#making-a-release) |
 
 ## Running them
 
@@ -21,6 +22,8 @@ pytest -m "not db"                                        # quick run, no databa
 
 The script runs four processes at once, each with its own database (`pytest -n`).
 Anything that lives on the database server rather than in a database, such as a login, is shared by all of them.
+
+The script's image has no `pg_dump`, so the test that saves this version for later upgrades is skipped there. CI runs it.
 
 Tests run in random order. The seed is printed first; repeat an order with `-p randomly --randomly-seed=N`.
 
