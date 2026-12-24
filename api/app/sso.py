@@ -459,7 +459,6 @@ class _O365Identity(NamedTuple):
     email: str
     verified_email_claim: str  # the token's own "email" claim; blank when only preferred_username was sent
     claim_verified: bool
-    oid: str
     sso_key: str
     is_multi_tenant_cfg: bool
     allowed_domains: list[str]
@@ -484,7 +483,6 @@ def _o365_identity(cfg: dict, claims: dict) -> _O365Identity:
             claims.get("xms_edov") in (True, 1, "1", "true", "True")
             or claims.get("email_verified") is True
         ),
-        oid=oid,
         sso_key=_subject_key(token_tid, oid),
         is_multi_tenant_cfg=cfg["tenant_id"].strip().lower() in ("common", "organizations", "consumers"),
         allowed_domains=[d.strip().lower() for d in cfg["allowed_domains"].split(",") if d.strip()],
@@ -500,21 +498,11 @@ def _o365_identity(cfg: dict, claims: dict) -> _O365Identity:
 
 
 def _find_o365_user(conn: Conn, who: _O365Identity) -> Row | None:
-    """The account already tied to this Microsoft sign-in, moving an old-style link to the new form."""
-    row = conn.execute(
+    """The account already tied to this Microsoft sign-in."""
+    return conn.execute(
         "SELECT id, username, is_active FROM users WHERE sso_subject = %s AND sso_subject <> ''",
         (who.sso_key,),
     ).fetchone()
-    if not row and not who.is_multi_tenant_cfg:
-        legacy = conn.execute(
-            "SELECT id, username, is_active FROM users "
-            "WHERE sso_subject = %s AND sso_subject <> '' AND is_active = TRUE FOR UPDATE",
-            (who.oid,),
-        ).fetchone()
-        if legacy:
-            conn.execute("UPDATE users SET sso_subject = %s WHERE id = %s AND is_active = TRUE", (who.sso_key, legacy["id"]))
-            row = legacy
-    return row
 
 
 def _link_o365_user_by_email(conn: Conn, who: _O365Identity) -> Row | None:

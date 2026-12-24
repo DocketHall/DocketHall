@@ -184,6 +184,7 @@ def test_a_verified_email_opens_the_account_and_keeps_it_linked(linking, anon_cl
     ({"email_verified": True}, {"xms_edov": False}),
     ({"email_verified": True, "is_active": False}, {}),
     ({"email_verified": True, "sso_subject": f"{TENANT}:someone-else"}, {}),
+    ({"email_verified": True, "sso_subject": "oid-1"}, {}),  # an ID says nothing without its tenant
 ])
 def test_an_email_alone_does_not_open_an_account(linking, anon_client, account, claims):
     user = make_user("admin_staff", **account)
