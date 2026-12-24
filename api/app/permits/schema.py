@@ -216,7 +216,6 @@ CREATE TABLE permit_watchers (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (permit_id, user_id)
 );
-CREATE INDEX permit_watchers_permit_idx ON permit_watchers (permit_id);
 
 CREATE TABLE permit_activity_log (
     id             BIGSERIAL PRIMARY KEY,
@@ -238,7 +237,6 @@ CREATE TABLE permit_links (
     created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (source_permit_id, target_permit_id, link_type)
 );
-CREATE INDEX permit_links_source_idx ON permit_links (source_permit_id);
 CREATE INDEX permit_links_target_idx ON permit_links (target_permit_id);
 
 CREATE TABLE property_surveys (

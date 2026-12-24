@@ -36,7 +36,6 @@ CREATE TABLE core_audit_log (
 );
 CREATE INDEX core_audit_created_idx ON core_audit_log (created_at DESC, id DESC);
 CREATE INDEX core_audit_target_idx ON core_audit_log (target_type, id DESC);
-CREATE INDEX idx_core_audit_log_created_at ON core_audit_log (created_at DESC);
 """
 
 

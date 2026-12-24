@@ -60,7 +60,6 @@ CREATE TABLE municipal_bills (
     mail_status       TEXT NOT NULL DEFAULT '',
     mailed_at         TIMESTAMPTZ
 );
-CREATE INDEX municipal_bills_ref_idx ON municipal_bills (reference_number);
 CREATE INDEX municipal_bills_acct_idx ON municipal_bills (account_number);
 CREATE INDEX municipal_bills_email_idx ON municipal_bills (LOWER(payer_email));
 -- Numbers are looked up ignoring case.

@@ -86,7 +86,6 @@ CREATE TABLE utility_accounts (
     updated_at                  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX utility_accounts_account_number_upper_idx ON utility_accounts (UPPER(account_number));
-CREATE INDEX utility_accounts_acct_idx ON utility_accounts (account_number);
 CREATE INDEX utility_accounts_meter_idx ON utility_accounts (meter_id);
 CREATE INDEX utility_accounts_status_idx ON utility_accounts (status);
 
