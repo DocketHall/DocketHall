@@ -26,22 +26,22 @@ function AgendaFilters({ list, headingRef: listHeadingRef }) {
   const { bodyFilter, setBodyFilter, bodyOptions, yearFilter, setYearFilter, yearOptions, q, setQ } = list;
 
   return (
-    <div className="between agd-block">
-      <p ref={listHeadingRef} tabIndex={-1} className="muted agd-flush">
+    <div className="between gap-below">
+      <p ref={listHeadingRef} tabIndex={-1} className="muted flush">
         Finalized meeting agendas, packets, and approved minutes.
       </p>
-      <div className="cluster-center agd-toolbar">
-        <select aria-label="Filter by Board" value={bodyFilter} onChange={(e) => setBodyFilter(e.target.value)} className="agd-fit">
+      <div className="cluster-center shrinkable">
+        <select aria-label="Filter by Board" value={bodyFilter} onChange={(e) => setBodyFilter(e.target.value)} className="fit-width">
           <option value="">All Boards</option>
           {bodyOptions.map((b) => <option key={b} value={b}>{b}</option>)}
         </select>
-        <select aria-label="Filter by Year" value={yearFilter} onChange={(e) => setYearFilter(e.target.value)} className="agd-fit">
+        <select aria-label="Filter by Year" value={yearFilter} onChange={(e) => setYearFilter(e.target.value)} className="fit-width">
           <option value="">All Years</option>
           {yearOptions.map((y) => <option key={y} value={y}>{y}</option>)}
         </select>
         <input
           aria-label="Search meetings"
-          className="agd-picker"
+          className="excerpt"
           placeholder="Search meetings…"
           value={q}
           onChange={(e) => setQ(e.target.value)}
@@ -61,7 +61,7 @@ export default function AgendaList({ list, pg, view, headingRef }) {
         <LoadingSkeleton variant="table" label="Loading agendas…" />
       ) : loadErr ? (
         <div role="alert">
-          <p className="text-error agd-lead">{loadErr}</p>
+          <p className="text-error flush-top gap-below-sm">{loadErr}</p>
           <button type="button" className="btn sm" onClick={loadAgendas}>Try Again</button>
         </div>
       ) : !filtered.length ? (

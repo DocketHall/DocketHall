@@ -28,12 +28,12 @@ function CommentList({ comments }) {
         Online Public Comments ({(comments || []).length})
       </h3>
       {!(comments || []).length ? (
-        <p className="muted agd-lead">No public comments submitted yet.</p>
+        <p className="muted flush-top gap-below-sm">No public comments submitted yet.</p>
       ) : (
-        <div className="stack-md agd-group">
+        <div className="stack-md gap-below">
           {(comments || []).map((c) => (
             <div key={c.id} className="box-pad surface">
-              <div className="between small-text agd-line">
+              <div className="between small-text">
                 <strong>{c.author_name || 'Resident'}</strong>
                 <span className="muted">
                   {c.item_title ? `Re: ${c.item_title} · ` : ''}
@@ -60,7 +60,7 @@ function CommentForm({ items, draft, onSubmit }) {
           id="public-comment-item"
           value={commentItemId}
           onChange={(e) => setCommentItemId(e.target.value)}
-          className="agd-fit"
+          className="fit-width"
         >
           <option value="">General Meeting Comment</option>
           {items.map((it) => (

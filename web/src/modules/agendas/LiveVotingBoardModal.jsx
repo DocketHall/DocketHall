@@ -120,11 +120,11 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
       onClose={onClose}
     >
       <div
-        className="modal-card lg agd-board"
+        className="modal-card lg"
       >
       {/* Inside the dialog: regions outside an aria-modal dialog can be ignored. */}
       <div className="sr-only" role="status" data-testid="board-announcement">{announcement}</div>
-      <div className="between agd-block">
+      <div className="between gap-below">
         <div>
           <div className="icon-row">
             <span
@@ -136,15 +136,15 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
                 background: board?.live_board_active ? 'var(--cd-green-500)' : 'var(--cd-slate-400)',
               }}
             />
-            <span className="agd-board-kicker">
+            <span className="kicker">
               {board?.live_board_active ? 'Live Electronic Voting Board' : 'Meeting Board Preview'}
             </span>
           </div>
-          <h2 id="live-voting-board-title" className="agd-board-title">
+          <h2 id="live-voting-board-title" className="feature-title">
             {board?.agenda_title || 'Council Meeting'}
           </h2>
           {(board?.meeting_date || board?.meeting_time) && (
-            <div className="agd-board-dim">
+            <div className="muted small-text">
               {[board.meeting_date, board.meeting_time].filter(Boolean).join(' · ')}
             </div>
           )}
@@ -164,49 +164,49 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
       </div>
 
       {error && (
-        <div role="alert" className="agd-board-alert">
+        <div role="alert" className="box-pad box-error text-error gap-below">
           {error}
         </div>
       )}
 
       {board && !board.live_board_active && !active?.minutes_vote && (
-        <p className="agd-board-text agd-group">
+        <p className="small-text gap-below">
           Votes appear here while the clerk is broadcasting the meeting.
         </p>
       )}
 
       {active && (
-        <div className="agd-board-panel">
-          <div className="agd-board-kicker">
+        <div className="box-pad surface gap-below">
+          <div className="kicker">
             Item {active.position}{active.section ? ` · ${active.section}` : ''}
           </div>
-          <h3 className="agd-board-title">
+          <h3 className="panel-title">
             {active.title}
           </h3>
           {active.recommended_motion && (
-            <div className="agd-board-text agd-subline">
+            <div className="small-text">
               <strong>Motion:</strong> {active.recommended_motion}
             </div>
           )}
 
           {/* Large Tally Counters */}
-          <div className="agd-tally-grid">
-            <div className="agd-tally agd-tally-aye">
+          <div className="cluster gap-above">
+            <div className="grow box-pad box-success text-success">
               <div className="small-strong">AYE</div>
-              <div className="agd-tally-count">{tally.aye}</div>
+              <div className="stat-value-lg">{tally.aye}</div>
             </div>
-            <div className="agd-tally agd-tally-nay">
+            <div className="grow box-pad box-error text-error">
               <div className="small-strong">NAY</div>
-              <div className="agd-tally-count">{tally.nay}</div>
+              <div className="stat-value-lg">{tally.nay}</div>
             </div>
-            <div className="agd-tally agd-tally-abstain">
+            <div className="grow box-pad box-warn text-warn">
               <div className="small-strong">ABSTAIN</div>
-              <div className="agd-tally-count">{tally.abstain}</div>
+              <div className="stat-value-lg">{tally.abstain}</div>
             </div>
           </div>
 
           {(active.minutes_action || active.minutes_vote || active.minutes_motion_by) && (
-            <div className="cluster-tight agd-board-text agd-follow">
+            <div className="cluster-tight small-text gap-above-sm">
               {active.minutes_action && <span><strong>Action:</strong> {active.minutes_action}</span>}
               {active.minutes_vote && <span><strong>Vote:</strong> {active.minutes_vote}</span>}
               {active.minutes_motion_by && <span><strong>Motion:</strong> {active.minutes_motion_by}</span>}
@@ -215,7 +215,7 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
           )}
 
           {rollCall.length > 0 && (
-            <div className="agd-roll-grid">
+            <div className="card-grid gap-above">
               {rollCall.map((rc, idx) => {
                 const st = voteStyle(rc.vote);
                 return (
@@ -245,24 +245,24 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
       )}
 
       {/* Public Speaker Floor */}
-      <div className="agd-board-panel">
-        <div className="agd-board-kicker agd-group">
+      <div className="box-pad surface gap-below">
+        <div className="kicker gap-below">
           Public Comment Speaker Queue
         </div>
         {board?.active_speaker ? (
-          <div className="agd-board-speaker">
+          <div className="box-pad-sm box-info gap-below-sm">
             <strong>Speaking Now:</strong> {board.active_speaker.speaker_name}
             {board.active_speaker.organization ? ` (${board.active_speaker.organization})` : ''}
             {board.active_speaker.item_title ? ` — ${board.active_speaker.item_title}` : ''}
           </div>
         ) : (
-          <div className="agd-board-dim agd-group">No speaker currently at the podium.</div>
+          <div className="muted small-text gap-below">No speaker currently at the podium.</div>
         )}
         {(board?.waiting_speakers || []).length > 0 && (
-          <div className="cluster agd-board-dim">
+          <div className="cluster-center muted small-text">
             <span>Up next:</span>
             {board.waiting_speakers.slice(0, 6).map((s, i) => (
-              <span key={s.id} className="agd-board-pill">
+              <span key={s.id} className="badge neutral">
                 {i + 1}. {s.speaker_name}
               </span>
             ))}

@@ -28,9 +28,9 @@ export default function ItemActions({ agenda, item, otherAgendas, onAgendaUpdate
   const backlogOn = useFeature('agendas', 'backlog');
   const showToast = useToast();
   return (
-    <div className="actions">
+    <div className="actions shrinkable">
       <select
-        className="btn sm agd-fit"
+        className="btn sm fit-width"
         aria-label={`Revision status: ${item.title}`}
         title="Saves when changed"
         value={item.revision_status || ''}
