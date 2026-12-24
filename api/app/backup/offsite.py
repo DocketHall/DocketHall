@@ -452,6 +452,13 @@ def run_retention_policies(actor_username: str = "system", force: bool = False) 
         cfg.pop("has_s3_secret", None)
         cfg["last_retention_run_at"] = datetime.now(UTC).isoformat()
         _save_policy_state(conn, cfg, secret, actor_username)
+        # The daily run says so only when it deleted something.
+        if force or any(pruned.values()):
+            record_audit(
+                actor_username, "backup.run_retention", "backup_policy", "",
+                f"Pruned complaints={pruned['complaints_pruned']}, foia={pruned['foia_pruned']}, audit={pruned['audit_pruned']}",
+                conn=conn,
+            )
     if keys_to_remove:
         remove_storage_objects(keys_to_remove)
     return {"ran": True, **pruned}
@@ -488,12 +495,5 @@ def trigger_retention_policies(
     _reauth: dict = Depends(require_recent_reauth),
 ):
     require_not_demo_mode("Running retention pruning")
-    res = run_retention_policies(actor_username=user["username"], force=True)
-    record_audit(
-        user["username"],
-        "backup.run_retention",
-        "backup_policy",
-        "",
-        f"Pruned complaints={res['complaints_pruned']}, foia={res['foia_pruned']}, audit={res['audit_pruned']}",
-    )
-    return res
+    # audit-exempt: run_retention_policies records what was deleted
+    return run_retention_policies(actor_username=user["username"], force=True)

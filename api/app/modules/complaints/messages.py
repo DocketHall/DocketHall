@@ -108,6 +108,8 @@ def post_message(complaint_id: int, body: ComplaintMessageIn, user: dict, reques
         if not is_mgr:
             _check_resident(conn, row, user)
         queries.add_message(conn, complaint_id, user, text, is_internal=internal)
+        # A closed case that people still write on is not old, so retention must not delete it.
+        queries.touch_case(conn, complaint_id)
         queries.add_activity(
             conn, complaint_id, "internal_note" if internal else "message", user["username"],
             "Internal note added" if internal else MESSAGE_ACTIVITY_NOTE, is_internal=internal,
