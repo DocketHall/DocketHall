@@ -17,7 +17,7 @@
 
 If adding something here needs a change to a shared file under api/app, the module is not pluggable.
 """
-from app.module_parts import AlertTopic, AssistantTool, DeadlineRule, PublicPage
+from app.module_parts import AlertTopic, AssistantTool, DeadlineRule, Jobs, PublicPage
 from app.migrations import Migration
 from app.registry import CivicModule
 
@@ -61,9 +61,11 @@ MODULE = CivicModule(
     webhook_events={"garden_plot.requested": "Garden Plot Requested"},
     own_events=("garden_plots_", "garden_plot."),
     deadlines=[DeadlineRule("plot_weeding", "Plots to Weed", 7, 2, "garden_plots.manage", "#garden-plots", parts.plots_to_weed)],
-    daily_jobs={"count_plots": parts.count_plots},
-    minute_jobs={"open_gardens": parts.count_plots},
-    queue_jobs={"water_plots": lambda _should_stop: parts.count_plots()},
+    jobs=Jobs(
+        daily={"count_plots": parts.count_plots},
+        minute={"open_gardens": parts.count_plots},
+        queue={"water_plots": lambda _should_stop: parts.count_plots()},
+    ),
     assistant_tools=[
         AssistantTool("list_garden_plots", "List the garden plots.", ("garden_plots.manage",), parts.list_tool, changes_data=False),
         AssistantTool("clear_garden_plot", "Clear a garden plot.", ("garden_plots.manage",), parts.clear_tool, title=lambda a: f"Clear plot {a.get('name', '')}"),

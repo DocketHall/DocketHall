@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Agendas & Council Submissions module definition."""
-from ...module_parts import AlertTopic, BackupTable, SavedCopies, StoredFiles
+from ...module_parts import AlertTopic, BackupTable, Jobs, SavedCopies, StoredFiles
 from ...registry import CivicModule
 from .queries import AGENDA_BACKLOG, MEETING_DEFAULTS, MEETING_ITEMS, PUBLIC_MEETINGS
 from .stored_pdfs import STORED_PDFS
@@ -207,8 +207,10 @@ MODULE = CivicModule(
     storage_folders={"agendas": "Agendas & Minutes", "backlog": "Agendas & Minutes", "submissions": "Agendas & Minutes"},
     saved_copies=[SavedCopies(r"^agendas/(\d+)/pdf_cache/[a-z0-9_]+\.pdf$", "agendas", "Finalized agenda PDF cache")],
     stored_pdfs=STORED_PDFS,
-    minute_jobs={"scheduled_agendas": run_scheduled_publishing},
-    queue_jobs={"waiting_packets": make_waiting_packets},
+    jobs=Jobs(
+        minute={"scheduled_agendas": run_scheduled_publishing},
+        queue={"waiting_packets": make_waiting_packets},
+    ),
     content_tables={"agendas": "agendas"},
     add_samples=add_sample,
     assistant_tools=tools.TOOLS,

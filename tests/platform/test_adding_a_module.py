@@ -284,7 +284,7 @@ def test_its_readable_copy_and_text_files_are_in_the_backup(garden_plots, admin_
 
 
 def test_its_jobs_run_while_it_is_on(garden_plots, admin_client):
-    [counted] = {id(job): job.__globals__["counted"] for job in garden_plots.daily_jobs.values()}.values()
+    [counted] = {id(job): job.__globals__["counted"] for job in garden_plots.jobs.daily.values()}.values()
     background.run_daily_jobs_for_all_tenants()
     background.run_daily_jobs_for_all_tenants()
     assert len(counted) == 1

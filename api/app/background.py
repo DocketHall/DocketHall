@@ -83,8 +83,8 @@ def _daily_module_jobs() -> list[tuple[str, Callable[[], object]]]:
         logger.exception("Could not read which modules are on, so their daily jobs were skipped")
         return []
     return [
-        (m.daily_job_labels.get(name, f"{m.id}.{name}"), job if m.id in on else lambda: None)
-        for m in shown for name, job in m.daily_jobs.items()
+        (f"{m.id}.{name}", job if m.id in on else lambda: None)
+        for m in shown for name, job in m.jobs.daily.items()
     ]
 
 
@@ -102,7 +102,7 @@ def _in_each_city(work: Callable[[str, Callable[[], bool]], None], should_stop: 
 
 def _run_minute_jobs(slug: str, _should_stop: Callable[[], bool]) -> None:
     for module in _enabled_modules():
-        for name, job in module.minute_jobs.items():
+        for name, job in module.jobs.minute.items():
             try:
                 job()
             except Exception:
@@ -120,7 +120,7 @@ def run_minute_jobs_for_all_tenants(should_stop: Callable[[], bool] = lambda: Fa
 
 def _run_queue_jobs(slug: str, should_stop: Callable[[], bool]) -> None:
     for module in _enabled_modules():
-        for name, job in module.queue_jobs.items():
+        for name, job in module.jobs.queue.items():
             if should_stop():
                 return
             try:
