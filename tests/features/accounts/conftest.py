@@ -31,14 +31,11 @@ def sent_emails(monkeypatch):
 
 @pytest.fixture()
 def lockouts(monkeypatch):
-    """Lockouts switched on, without the separate limit on requests per address."""
+    """Lockouts without the separate limit on requests per address: they hold when that is switched off."""
     from app import rate_limit
 
-    monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
-    monkeypatch.setattr(rate_limit, "match_rate_limit_rule", lambda method, path: None)
-    rate_limit.login_tracker.reset()
-    yield rate_limit
-    rate_limit.login_tracker.reset()
+    monkeypatch.setenv("RATE_LIMIT_ENABLED", "false")
+    return rate_limit
 
 
 @pytest.fixture()

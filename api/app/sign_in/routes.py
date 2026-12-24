@@ -101,21 +101,21 @@ def _refuse_for_now(seconds: int, what: str = "login") -> HTTPException:
     )
 
 
+# Failed sign-ins are counted also when RATE_LIMIT_ENABLED is off: that setting is for how often anybody may ask.
+
+
 def _refuse_if_locked(account: str, client_ip: str, what: str = "login", *, known_device: bool = False) -> None:
-    if rate_limit.is_rate_limiting_enabled():
-        locked_for = rate_limit.login_tracker.is_locked(account, client_ip, known_device=known_device)
-        if locked_for > 0:
-            raise _refuse_for_now(locked_for, what)
+    locked_for = rate_limit.login_tracker.is_locked(account, client_ip, known_device=known_device)
+    if locked_for > 0:
+        raise _refuse_for_now(locked_for, what)
 
 
 def _count_failure(account: str, client_ip: str) -> None:
-    if rate_limit.is_rate_limiting_enabled():
-        rate_limit.login_tracker.record_failure(account, client_ip)
+    rate_limit.login_tracker.record_failure(account, client_ip)
 
 
 def _forget_failures(account: str, client_ip: str) -> None:
-    if rate_limit.is_rate_limiting_enabled():
-        rate_limit.login_tracker.clear(account, client_ip)
+    rate_limit.login_tracker.clear(account, client_ip)
 
 
 class _WrongCode(HTTPException):
@@ -155,7 +155,7 @@ _SUPPORT_CODES, _SUPPORT_CODES_SECONDS = 20, 300
 
 
 def _check_support_code(code: str) -> None:
-    if (code or "").strip() and has_second_factor() and rate_limit.is_rate_limiting_enabled():
+    if (code or "").strip() and has_second_factor():
         allowed, _, retry_after = rate_limit.rate_limiter.check(
             "platform_support_code", "all", _SUPPORT_CODES, _SUPPORT_CODES_SECONDS
         )
@@ -174,7 +174,7 @@ def _sign_in_support(body: LoginIn, request: Request, response: Response, client
     # Failures from other addresses do not stop someone with the right password and code, or anybody who knows
     # the name could keep support out of every city. Meanwhile no answer says whether the password was right.
     held = 0
-    if two_factor and rate_limit.is_rate_limiting_enabled():
+    if two_factor:
         held = rate_limit.login_tracker.is_locked(support_user, client_ip, known_device=known)
     if held and not body.totp_code.strip():
         raise_platform_totp("TOTP verification code required")

@@ -77,12 +77,10 @@ def test_a_self_hosted_site_may_have_a_support_account_without_one(managed, monk
 @pytest.fixture()
 def shut_out(managed, second_factor, lockouts, monkeypatch):
     """Strangers at other addresses have failed often enough to lock the account everywhere."""
-    lockouts.rate_limiter.reset()
     for i in range(lockouts.login_tracker.account_max_failures):
         lockouts.login_tracker.record_failure(managed["username"], f"203.0.113.{i}")
     monkeypatch.setattr(lockouts, "get_client_ip", lambda request: "198.51.100.7")
-    yield managed
-    lockouts.rate_limiter.reset()
+    return managed
 
 
 def test_strangers_cannot_keep_support_out(shut_out):
@@ -107,10 +105,8 @@ def test_one_address_is_still_locked_after_a_few_failures(shut_out, lockouts):
 
 
 def test_codes_cannot_be_guessed_from_many_addresses(managed, second_factor, lockouts, monkeypatch):
-    lockouts.rate_limiter.reset()
     for i in range(20):
         monkeypatch.setattr(lockouts, "get_client_ip", lambda request, i=i: f"198.51.100.{i}")
         assert log_in(managed, totp_code="000000").status_code in (401, 429)
     monkeypatch.setattr(lockouts, "get_client_ip", lambda request: "192.0.2.1")
     assert log_in(managed, totp_code=code()).status_code == 429
-    lockouts.rate_limiter.reset()

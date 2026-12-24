@@ -209,7 +209,7 @@ class Settings:
     daily_digest_enabled = _tri_state("Run daily and scheduled jobs. Unset means yes", _ONLY_TRUE)
     outbox_dispatch_enabled = _tri_state("Send waiting messages. Unset means yes", _ONLY_TRUE)
     api_replicas = _number(1, "Number of API containers", blank_ok=True)
-    rate_limit_enabled = _tri_state("Limit repeated requests. Unset means yes. Wrong guesses at the public lookups of bills, complaints, work orders and records requests are always limited")
+    rate_limit_enabled = _tri_state("Limit repeated requests. Unset means yes. Failed sign-ins, and wrong guesses at the public lookups of bills, complaints, work orders and records requests, are always limited")
     shared_rate_limit = _tri_state("Keep limits in the database. Unset means yes with two or more replicas")
     log_format = _text("", "`json` for one JSON object per line")
     max_repo_file_bytes = _number(50 * 1024 * 1024, "Largest file in the document repository")
