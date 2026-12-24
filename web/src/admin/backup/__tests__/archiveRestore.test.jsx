@@ -19,6 +19,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import BackupRestorePage from '../BackupRestorePage.jsx';
+import { DEFAULT_POLICY } from '../policy.js';
 import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 
 vi.mock('../../../core/toast.jsx', () => ({ useToast: () => vi.fn() }));
@@ -42,12 +43,14 @@ it('sends the chosen archive as a request the server accepts from this site', as
   const file = new File(['x'], 'backup.zip');
   const input = screen.getByLabelText(/Restore from Archive/);
   fireEvent.change(input, { target: { files: [file] } });
+  fireEvent.change(screen.getByLabelText('Archive Password (if encrypted)'), { target: { value: 'kept somewhere safe' } });
   fireEvent.submit(input.closest('form'));
   fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Replace everything' }));
   expect(await screen.findByText('Restored 3 database rows and 4 files.')).toBeInTheDocument();
   const [, sent] = globalThis.fetch.mock.calls.find(([url]) => url === '/api/backup/import');
   expect(sent.method).toBe('POST');
   expect(sent.body.get('file').name).toBe('backup.zip');
+  expect(sent.body.get('archive_password')).toBe('kept somewhere safe');
   expect(new Headers(sent.headers).get('X-Requested-With')).toBeTruthy();
 });
 
@@ -58,4 +61,22 @@ it.each([
   show('onboarding');
   await waitFor(() => expect(screen.getByText('Email configured')).toBeInTheDocument());
   expect(screen.queryAllByRole('link', { name: 'Configure Email configured' })).toHaveLength(links);
+});
+
+it('says that offsite backups are readable until they are encrypted, and sends the password once', async () => {
+  answers['/api/backup/policy'] = { policy: DEFAULT_POLICY, snapshots: [] };
+  show('offsite');
+  expect(await screen.findByText(/anyone who can read the bucket can read the backups/)).toBeInTheDocument();
+  const puts = () => globalThis.fetch.mock.calls.filter(([, init]) => init?.method === 'PUT').map(([, init]) => JSON.parse(init.body));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save Offsite Policy' })).toBeEnabled());
+
+  fireEvent.click(screen.getByLabelText('Encrypt Offsite Backups'));
+  expect(screen.queryByText(/anyone who can read the bucket/)).toBeNull();
+  const password = screen.getByLabelText(/^Archive Password/);
+  expect(password).toBeRequired();
+  fireEvent.change(password, { target: { value: 'kept somewhere safe' } });
+  fireEvent.submit(password.closest('form'));
+  await waitFor(() => expect(puts()).toEqual([{ encrypt_archives: true, archive_password: 'kept somewhere safe' }]));
+  await waitFor(() => expect(password).toHaveValue(''));
+  expect(password).not.toBeRequired();
 });

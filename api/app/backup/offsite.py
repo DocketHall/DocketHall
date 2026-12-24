@@ -42,6 +42,7 @@ from .archive import (
     record_backup_warning,
     restore_problems,
 )
+from . import encrypted
 from ..rows import Conn
 
 logger = logging.getLogger(__name__)
@@ -61,6 +62,12 @@ def load_backup_policy(conn: Conn) -> tuple[dict, str]:
             cfg.update(row["config"])
     cfg["has_s3_secret"] = bool(secret)
     return cfg, secret
+
+
+def _shown(cfg: dict) -> dict:
+    """The policy as the screen gets it: the archive password never leaves the server."""
+    shown = {k: v for k, v in cfg.items() if k != "archive_password"}
+    return {**shown, "has_archive_password": bool(cfg.get("archive_password"))}
 
 
 def _validate_s3_endpoint(raw_endpoint: str, *, require_https: bool = False) -> str:
@@ -136,6 +143,8 @@ class BackupPolicyIn(BaseModel):
     s3_access_key: str = Field("", max_length=256)
     s3_secret_key: str | None = Field(None, max_length=512)
     s3_secure: bool = True
+    encrypt_archives: bool = False
+    archive_password: str | None = Field(None, max_length=256)
     retain_backups_count: int = Field(default=30, ge=1, le=3650)
     retention_enabled: bool = False
     retention_complaints_years: int = Field(default=0, ge=0, le=100)
@@ -164,7 +173,7 @@ def get_backup_policy(_: dict = Depends(require_infra_admin)):
                 })
     except Exception:
         logger.warning("Failed listing offsite backup snapshots", exc_info=True)
-    return {"policy": cfg, "snapshots": snapshots}
+    return {"policy": _shown(cfg), "snapshots": snapshots}
 
 
 @router.get("/snapshots/download")
@@ -184,7 +193,7 @@ def download_offsite_snapshot(
     stripped_key = strip_tenant_prefix(clean_key)
     if (
         (not clean_key.startswith(full_prefix) and not stripped_key.startswith(full_prefix))
-        or not clean_key.lower().endswith(".zip")
+        or not clean_key.lower().endswith((".zip", f".zip{encrypted.SUFFIX}"))
     ):
         raise HTTPException(status_code=400, detail="Invalid snapshot key")
     try:
@@ -203,7 +212,7 @@ def download_offsite_snapshot(
 
     return StreamingResponse(
         _iter_chunks(),
-        media_type="application/zip",
+        media_type="application/zip" if clean_key.lower().endswith(".zip") else "application/octet-stream",
         headers={
             "Content-Disposition": f'attachment; filename="{filename}"',
             "X-Content-Type-Options": "nosniff",
@@ -224,7 +233,7 @@ def update_backup_policy(
     with pool.connection() as conn:
         saved, _ = load_backup_policy(conn)
     body = BackupPolicyIn(**{
-        **{k: v for k, v in saved.items() if k in BackupPolicyIn.model_fields and v is not None},
+        **{k: v for k, v in _shown(saved).items() if k in BackupPolicyIn.model_fields and v is not None},
         **body.model_dump(include=sent),
     })
     freq = body.schedule_frequency if body.schedule_frequency in ("daily", "weekly") else "daily"
@@ -243,8 +252,16 @@ def update_backup_policy(
         clean_prefix = _validate_s3_prefix(body.s3_prefix)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    new_password = (body.archive_password or "").strip()
+    if new_password and len(new_password) < _SHORTEST_ARCHIVE_PASSWORD:
+        raise HTTPException(
+            status_code=400, detail=f"Archive password must be at least {_SHORTEST_ARCHIVE_PASSWORD} characters"
+        )
     with pool.connection() as conn:
         cur_cfg, cur_secret = load_backup_policy(conn)
+        archive_password = encrypt_secret(new_password) or cur_cfg.get("archive_password") or ""
+        if body.encrypt_archives and not archive_password:
+            raise HTTPException(status_code=400, detail="Enter an archive password to encrypt offsite backups")
         next_secret = body.s3_secret_key.strip() if body.s3_secret_key is not None and body.s3_secret_key.strip() else cur_secret
         next_cfg = {
             **cur_cfg,
@@ -256,6 +273,8 @@ def update_backup_policy(
             "s3_prefix": clean_prefix,
             "s3_access_key": body.s3_access_key.strip(),
             "s3_secure": bool(body.s3_secure),
+            "encrypt_archives": body.encrypt_archives,
+            "archive_password": archive_password if body.encrypt_archives else "",
             "retain_backups_count": body.retain_backups_count,
             "retention_enabled": bool(body.retention_enabled),
             "retention_complaints_years": body.retention_complaints_years,
@@ -270,8 +289,8 @@ def update_backup_policy(
             "updated_by": user["username"],
         })
         saved_cfg, _ = load_backup_policy(conn)
-    record_audit(user["username"], "backup.update_policy", "backup_policy", "offsite_backup_policy", f"Scheduled={saved_cfg['enabled']}, retention={saved_cfg['retention_enabled']}")
-    return {"policy": saved_cfg}
+    record_audit(user["username"], "backup.update_policy", "backup_policy", "offsite_backup_policy", f"Scheduled={saved_cfg['enabled']}, encrypted={saved_cfg['encrypt_archives']}, retention={saved_cfg['retention_enabled']}")
+    return {"policy": _shown(saved_cfg)}
 
 
 def _save_policy_state(conn: Conn, cfg: dict, secret: str, actor_username: str) -> None:
@@ -289,7 +308,8 @@ def _save_policy_state(conn: Conn, cfg: dict, secret: str, actor_username: str) 
     )
 
 
-_SCHEDULED_BACKUP_RE = re.compile(r"dockethall_backup_\d{8}_\d{6}\.zip")
+_SCHEDULED_BACKUP_RE = re.compile(r"dockethall_backup_\d{8}_\d{6}\.zip(\.enc)?")
+_SHORTEST_ARCHIVE_PASSWORD = 12
 
 
 def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = False) -> dict:  # noqa: C901, PLR0912, PLR0915
@@ -308,7 +328,6 @@ def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = F
         except Exception:
             logger.warning("Demo seed step failed", exc_info=True)
 
-    # Exclude user password hashes from unencrypted offsite zip snapshots
     if (cfg.get("target_type") or "s3_compatible") == "s3_compatible" and (
         not (cfg.get("s3_bucket") or "").strip() or not (cfg.get("s3_access_key") or "").strip() or not (secret or "").strip()
     ):
@@ -316,11 +335,26 @@ def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = F
         _record_offsite_error(actor_username=actor_username, error_msg=err_msg)
         raise HTTPException(status_code=400, detail=err_msg)
 
+    archive_password = ""
+    if cfg.get("encrypt_archives"):
+        archive_password = decrypt_secret(cfg.get("archive_password"))
+        if not archive_password:
+            # A restore leaves passwords out. Uploading a readable archive instead would go unnoticed.
+            err_msg = "Offsite backups are set to be encrypted, but no archive password is saved. Enter it again."
+            _record_offsite_error(actor_username=actor_username, error_msg=err_msg)
+            raise HTTPException(status_code=400, detail=err_msg)
+
     tmp_path = ""
     stamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
     try:
+        # Without the accounts' password hashes, as this copy leaves the server.
         tmp_path = build_backup_zip(include_users=False, exported_by=actor_username)
         problems = restore_problems(tmp_path)
+        name = f"dockethall_backup_{stamp}.zip"
+        if archive_password:
+            readable, tmp_path = tmp_path, encrypted.encrypt_file(tmp_path, archive_password)
+            os.unlink(readable)
+            name += encrypted.SUFFIX
         client, bucket, full_prefix = _get_offsite_s3_client(cfg, secret)
         if not client.bucket_exists(bucket):
             try:
@@ -330,10 +364,10 @@ def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = F
                 # even when the bucket already exists; let put_object verify write access.
                 if "AccessDenied" not in str(exc) and "Forbidden" not in str(exc):
                     raise
-        obj_key = f"{full_prefix}dockethall_backup_{stamp}.zip"
+        obj_key = f"{full_prefix}{name}"
         size_bytes = os.path.getsize(tmp_path)
         with open(tmp_path, "rb") as fh:
-            client.put_object(bucket, obj_key, fh, length=size_bytes, content_type="application/zip")
+            client.put_object(bucket, obj_key, fh, length=size_bytes, content_type="application/octet-stream" if archive_password else "application/zip")
 
         keep = max(1, int(cfg.get("retain_backups_count") or 30))
         # Only backups made here: anything else someone keeps in this folder is not ours to delete.

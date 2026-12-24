@@ -39,7 +39,7 @@ export function useBackupPolicy({ isManagedLocked, setFormError }) {
     if (isManagedLocked) return;
     try {
       const d = await api('/api/backup/policy');
-      const loaded = { ...(d?.policy || {}), s3_secret_key: '' };
+      const loaded = { ...(d?.policy || {}), s3_secret_key: '', archive_password: '' };
       setPolicy((prev) => ({ ...prev, ...loaded }));
       setSavedPolicy(loaded);
       setSnapshots(d?.snapshots || []);
@@ -68,9 +68,11 @@ export function useBackupPolicy({ isManagedLocked, setFormError }) {
     try {
       await api('/api/backup/policy', { method: 'PUT', body: JSON.stringify(payload) });
       showToast(fields === RETENTION_FIELDS ? 'Retention policy saved' : 'Offsite backup policy saved', 'ok');
-      setSavedPolicy((prev) => ({ ...prev, ...payload, s3_secret_key: '' }));
+      setSavedPolicy((prev) => ({ ...prev, ...payload, s3_secret_key: '', archive_password: '' }));
       setPolicy((prev) => ({
         ...prev,
+        archive_password: '',
+        has_archive_password: !!prev.encrypt_archives && (prev.has_archive_password || !!payload.archive_password),
         ...(payload.s3_secret_key ? { has_s3_secret: true, s3_secret_key: '' } : {}),
       }));
     } catch (err) {
