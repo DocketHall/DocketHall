@@ -13,48 +13,13 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Business & Contractor Licensing, Compliance Programs, and Recurring Renewals module."""
-from ..module_parts import StoredFiles
+"""Business & Contractor Licensing, Compliance Programs, and Recurring Renewals module.
+
+Permits keep the contractors and programs, because a permit names its contractor and is checked against their license.
+This module adds the screens, permissions and assistant tools, and uses the records through ``LicensingRecords``.
+"""
 from ..registry import CivicModule
 from . import licensing_tools
-
-LICENSING_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
-    (
-        "contractor_licenses",
-        [
-            "id", "license_number", "business_name", "license_type", "contact_name",
-            "email", "phone", "address", "license_expires_at",
-            "insurance_carrier", "insurance_policy_no", "insurance_expires_at",
-            "bond_amount", "bond_expires_at", "status", "notes",
-            "coi_filename", "coi_content_type", "coi_size_bytes", "coi_object_key",
-            "user_id", "created_at", "updated_at",
-        ],
-        set(),
-        True,
-    ),
-    (
-        "contractor_documents",
-        [
-            "id", "contractor_id", "doc_category", "title", "filename",
-            "content_type", "size_bytes", "object_key", "uploaded_by",
-            "revision_round", "is_superseded", "created_at",
-        ],
-        set(),
-        True,
-    ),
-    (
-        "recurring_compliance_programs",
-        [
-            "id", "program_type", "property_address", "parcel_id", "unit_count",
-            "owner_name", "local_agent_name", "local_agent_phone", "local_agent_email",
-            "cycle_months", "last_inspected_date", "next_inspection_date",
-            "last_result", "inspector", "certificate_number", "status", "notes",
-            "created_at", "updated_at",
-        ],
-        set(),
-        True,
-    ),
-]
 
 MODULE = CivicModule(
     id="licensing",
@@ -93,11 +58,5 @@ MODULE = CivicModule(
             ],
         },
     ],
-    backup_tables=LICENSING_BACKUP_TABLES,
-    stored_files=[
-        StoredFiles("contractor_licenses", "coi_object_key", "Contractor #{label} active COI"),
-        StoredFiles("contractor_documents", "object_key", "Contractor {label}", "'#' || contractor_id::text || ' ' || COALESCE(NULLIF(filename, ''), id::text)"),
-    ],
-    storage_folders={"contractors": "Permits & Contractors"},
     assistant_tools=licensing_tools.TOOLS,
 )

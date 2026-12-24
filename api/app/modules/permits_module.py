@@ -16,6 +16,7 @@
 """City Permitting module definition."""
 from .. import permits
 from ..permits import schema
+from ..permits.licensing_records import LICENSING_RECORDS
 from ..permits.online_payments import PERMIT_PAYMENTS
 from ..permits.reconciliation import PERMIT_FEE_LINES
 from ..permits.sold_permits import PERMIT_SALES
@@ -164,6 +165,41 @@ PERMITS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
         set(),
         True,
     ),
+    (
+        "contractor_licenses",
+        [
+            "id", "license_number", "business_name", "license_type", "contact_name",
+            "email", "phone", "address", "license_expires_at",
+            "insurance_carrier", "insurance_policy_no", "insurance_expires_at",
+            "bond_amount", "bond_expires_at", "status", "notes",
+            "coi_filename", "coi_content_type", "coi_size_bytes", "coi_object_key",
+            "user_id", "created_at", "updated_at",
+        ],
+        set(),
+        True,
+    ),
+    (
+        "contractor_documents",
+        [
+            "id", "contractor_id", "doc_category", "title", "filename",
+            "content_type", "size_bytes", "object_key", "uploaded_by",
+            "revision_round", "is_superseded", "created_at",
+        ],
+        set(),
+        True,
+    ),
+    (
+        "recurring_compliance_programs",
+        [
+            "id", "program_type", "property_address", "parcel_id", "unit_count",
+            "owner_name", "local_agent_name", "local_agent_phone", "local_agent_email",
+            "cycle_months", "last_inspected_date", "next_inspection_date",
+            "last_result", "inspector", "certificate_number", "status", "notes",
+            "created_at", "updated_at",
+        ],
+        set(),
+        True,
+    ),
 ]
 
 MODULE = CivicModule(
@@ -181,7 +217,7 @@ MODULE = CivicModule(
     fee_lines=PERMIT_FEE_LINES,
     payment_page=parts.payment_page,
     email_verified=parts.email_verified,
-    offers=(PERMIT_SALES,),
+    offers=(PERMIT_SALES, LICENSING_RECORDS),
     permissions=[
         {"key": "permits.manage", "label": "Review Permits & Manage Permit Catalog"},
         {"key": "permits.submit", "label": "Apply for Permits & Track My Permits"},
@@ -237,8 +273,10 @@ MODULE = CivicModule(
     stored_files=[
         StoredFiles("permit_documents", "object_key", "Permit {label}", "'#' || permit_id::text || ' ' || COALESCE(NULLIF(filename, ''), id::text)"),
         StoredFiles("property_surveys", "object_key", "Property survey: {label}", "COALESCE(NULLIF(filename, ''), id::text)"),
+        StoredFiles("contractor_licenses", "coi_object_key", "Contractor #{label} active COI"),
+        StoredFiles("contractor_documents", "object_key", "Contractor {label}", "'#' || contractor_id::text || ' ' || COALESCE(NULLIF(filename, ''), id::text)"),
     ],
-    storage_folders={"permits": "Permits & Contractors", "surveys": "Permits & Contractors"},
+    storage_folders={"permits": "Permits & Contractors", "surveys": "Permits & Contractors", "contractors": "Permits & Contractors"},
     content_tables={"permit_types": "permit_types"},
     daily_jobs={
         "compliance_digest": permits.run_daily_compliance_digest,
