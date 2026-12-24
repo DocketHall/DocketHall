@@ -95,7 +95,8 @@ export function useWorkspaceData() {
     setStartup('loading');
     return (async () => {
       const [user, modResp, brand] = await Promise.all([
-        api('/api/me'),
+        // The server refuses everything else until a first password is changed, so show who that is without the rest.
+        api('/api/me').then((user) => { if (user?.must_change_password) setMe(user); return user; }),
         api('/api/modules'),
         api('/api/branding').catch(() => ({ city_title: '', has_city_logo: false })),
       ]);

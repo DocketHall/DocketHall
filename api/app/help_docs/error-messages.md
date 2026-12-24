@@ -22,6 +22,7 @@ Find the message you saw and follow the advice. If it is not listed, note what y
 | Password is too common; choose a stronger password | Choose a less common password |
 | Password must not match username | Choose a different password |
 | New password must differ from current password | Choose a new one |
+| Choose your own password before you continue | Sign in to your workspace and replace the first password |
 | Current password is incorrect | Retype it, or reset it |
 | Invalid or expired password reset link | Request a new link |
 | Invalid or expired email verification link | Ask for the verification email again |

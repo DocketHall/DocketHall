@@ -283,7 +283,7 @@ function PublicHomePage() {
             style={{ background: 'var(--cd-red-50)', borderColor: 'var(--cd-red-400)', color: 'var(--cd-red-800)', marginBottom: '1rem' }}
           >
             <span>
-              <strong>Security Warning:</strong> You are signed in with the default administrator password (<code>admin</code>). Please change your password immediately.
+              <strong>Security Warning:</strong> This account still has its first password. Please choose your own.
             </span>
             <a className="btn sm danger" href="/app">Change Password in Workspace</a>
           </div>

@@ -19,6 +19,7 @@ import React, { useState } from 'react';
 import ModalDialog from '../ModalDialog.jsx';
 import RequiredMark from '../RequiredMark.jsx';
 import { api } from '../api.js';
+import { signOutWithFieldWork } from '../fieldWork.js';
 import { PRIVILEGED_ROLES } from './constants.js';
 
 /** The change-password dialog's fields. Opening it clears them. */
@@ -54,8 +55,9 @@ function PasswordFields({ me, curPw, setCurPw, newPw, setNewPw, confirmPw, setCo
   );
 }
 
+/** With `onFirstChange` it cannot be closed: the server refuses everything until a first password is replaced. */
 export default function PasswordDialog(props) {
-  const { setMe, setPwOpen, curPw, setCurPw, newPw, setNewPw, confirmPw, setConfirmPw, pwMsg, setPwMsg } = props;
+  const { me, onFirstChange, setMe, setPwOpen, curPw, setCurPw, newPw, setNewPw, confirmPw, setConfirmPw, pwMsg, setPwMsg } = props;
 
   const submit = async (e) => {
     e.preventDefault();
@@ -70,25 +72,36 @@ export default function PasswordDialog(props) {
         body: JSON.stringify({ current_password: curPw, new_password: newPw }),
       });
       setCurPw(''); setNewPw(''); setConfirmPw('');
-      setMe(prev => (prev ? { ...prev, is_default_password: newPw === 'admin' } : prev));
+      setMe(prev => (prev ? { ...prev, is_default_password: newPw === 'admin', must_change_password: false } : prev));
       setPwMsg({ text: 'Password updated.', isError: false });
+      onFirstChange?.();
     } catch (err) {
       setPwMsg({ text: err.message, isError: true });
     }
   };
 
+  const close = onFirstChange ? undefined : () => setPwOpen(false);
+  const signOut = async () => {
+    const outcome = await signOutWithFieldWork(me);
+    if (outcome === 'signed-out') location.replace('/');
+    else if (outcome === 'failed') setPwMsg({ text: 'Sign-out failed. You are still signed in. Please try again.', isError: true });
+  };
+
   return (
-    <ModalDialog className="modal-backdrop" ariaLabelledBy="pw-dialog-title" onClose={() => setPwOpen(false)}>
+    <ModalDialog className="modal-backdrop" ariaLabelledBy="pw-dialog-title" onClose={close}>
       <div className="modal-card sm">
       <div className="modal-header">
-        <h2 id="pw-dialog-title">Change Password</h2>
-        <button type="button" className="btn sm" aria-label="Close dialog" onClick={() => setPwOpen(false)}><span aria-hidden="true">✕</span></button>
+        <h2 id="pw-dialog-title">{onFirstChange ? 'Choose Your Own Password' : 'Change Password'}</h2>
+        {close && <button type="button" className="btn sm" aria-label="Close dialog" onClick={close}><span aria-hidden="true">✕</span></button>}
       </div>
+      {onFirstChange && <p>The password you signed in with was only for the first time. Choose your own to continue.</p>}
       <form onSubmit={submit}>
         <PasswordFields {...props} />
         {pwMsg.text && <div id="pw-dialog-msg" className={pwMsg.isError ? 'error-msg' : 'ok-msg'} role={pwMsg.isError ? 'alert' : 'status'}>{pwMsg.text}</div>}
         <div className="modal-footer">
-          <button type="button" className="btn" onClick={() => setPwOpen(false)}>Cancel</button>
+          {close
+            ? <button type="button" className="btn" onClick={close}>Cancel</button>
+            : <button type="button" className="btn" onClick={signOut}>Sign Out</button>}
           <button type="submit" className="btn primary">Update Password</button>
         </div>
       </form>

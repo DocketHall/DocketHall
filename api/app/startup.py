@@ -23,7 +23,7 @@ import time
 from . import body_guard, integrations, new_city, rate_limit, registry, sla, tenancy, upgrade_check
 from .auth import platform_support
 from .auth.config import is_demo_mode
-from .auth.schema import delete_expired_sessions
+from .auth.schema import delete_expired_sessions, issue_first_password
 from .db import advisory_lock, open_pool, pool, wait_for_database
 from .env import settings as env_settings
 from .locks import AdvisoryLock
@@ -57,6 +57,7 @@ def _at_every_start(conn: Conn, modules: list[registry.CivicModule]) -> None:
 
 tenancy.register_schema_bootstrapper(bootstrap_tenant_schema)
 tenancy.register_city_namer(set_first_city_title)
+tenancy.register_first_password_issuer(issue_first_password)
 
 
 @contextmanager
