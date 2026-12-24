@@ -18,7 +18,8 @@ import re
 import unicodedata
 
 from .auth.passwords import _PRIVILEGED_ROLES
-from .rows import Conn, returned_row
+from .registry import get_all_registered_modules
+from .rows import Conn
 
 ANONYMOUS_NAME = "Resident"
 STAFF_BYLINE = "City Staff"
@@ -97,9 +98,9 @@ def _belongs_to_official(conn: Conn, name: str, user_id: int | None) -> bool:
         names.append(username)
         if first.strip() and last.strip():
             names.append(f"{first} {last}")
-    for table, column in (("city_directory_entries", "name"), ("city_board_members", "member_name")):
-        if returned_row(conn.execute("SELECT to_regclass(%s)", (table,)))[0]:
-            names.extend(r[0] for r in conn.execute(f"SELECT {column} FROM {table}").fetchall())
+    for module in get_all_registered_modules():
+        if module.official_names:
+            names.extend(module.official_names(conn))
     return any(_name_key(n) == key for n in names)
 
 

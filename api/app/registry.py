@@ -148,6 +148,8 @@ class CivicModule:
     # Given the ID of a user who has just verified their email address, in the same transaction. If it fails, the
     # address stays unverified. Called whether or not the module is on.
     email_verified: Callable[[Conn, int], None] | None = None
+    # The names of city officials, which nobody else may comment under. Asked whether or not the module is on.
+    official_names: Callable[[Conn], list[str]] | None = None
     # The permit types that residents can only get by buying something from this module.
     sold_permit_types: Callable[[Conn], set[int]] | None = None
     # The permits it has sold, which are bought again and not renewed.

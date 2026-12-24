@@ -72,10 +72,12 @@ def test_comment_name_cannot_claim_office_or_be_an_email(admin_client, applicant
     agenda = make_agenda(admin_client, "Item")
     finalize(admin_client, agenda["id"])
     staff_name = f"Robin Q{uuid.uuid4().hex[:6].translate(str.maketrans('0123456789', 'ghijklmnop'))}"
+    member_name = f"{staff_name}son"
     _sql(
         "INSERT INTO city_directory_entries (name, department) VALUES (%s, 'Parks')", staff_name
     )
-    for name in ("Mayor Smith", "City Council", "Admin", "pat@example.com", staff_name, staff_name.upper(), "P\u0430t Smith"):
+    _sql("INSERT INTO city_board_members (board_name, member_name, is_public) VALUES ('Planning', %s, FALSE)", member_name)
+    for name in ("Mayor Smith", "City Council", "Admin", "pat@example.com", staff_name, staff_name.upper(), member_name, "P\u0430t Smith"):
         res = _comment(applicant_client, agenda["id"], author_name=name)
         assert res.status_code == 400, f"{name}: {res.text}"
 
