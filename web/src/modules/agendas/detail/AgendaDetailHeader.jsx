@@ -20,6 +20,7 @@ import { api, categoryBadgeClass, formatDate } from '../../../core/api.js';
 import { InlineEditable } from '../../../core/InlineEditable.jsx';
 import { confirmCategoryChange } from '../agendaStatus.js';
 import AgendaMoreActions from './AgendaMoreActions.jsx';
+import SelectThenApply from '../../../core/SelectThenApply.jsx';
 
 /** Title, category, the PDF link for this stage and the More Actions menu. */
 export default function AgendaDetailHeader({
@@ -48,15 +49,13 @@ export default function AgendaDetailHeader({
         )}
       </div>
       <div className="actions">
-        <span id="agenda-category-hint" className="muted small-text">Category saves when changed</span>
-        <select
+        <SelectThenApply
+          label="Agenda Category"
+          action="Save"
+          showLabel
           className="btn agd-fit"
-          aria-describedby="agenda-category-hint"
-          aria-label="Agenda Category"
-          title="Saves when changed"
           value={agenda.status || ''}
-          onChange={async (e) => {
-            const nextStatus = e.target.value;
+          onApply={async (nextStatus) => {
             if (!(await confirmCategoryChange({
               agenda, nextStatus, categories: configuredCategories, noticeHours: postingNoticeHours, defaultMeetingTime,
             }))) return;
@@ -67,7 +66,7 @@ export default function AgendaDetailHeader({
         >
           <option value="">(No Category)</option>
           {catNames.map(cn => <option key={cn} value={cn}>{cn}</option>)}
-        </select>
+        </SelectThenApply>
         {activeTab === 'minutes' ? (
           <a className="btn primary" href={`/api/agendas/${agenda.id}/minutes.pdf`} target="_blank" rel="noreferrer">View Minutes PDF<span className="sr-only"> (opens in new tab)</span></a>
         ) : (

@@ -393,14 +393,14 @@ export const USE_CHECKS = [
   {
     id: 'press-everything', criteria: ['2.4.3', '3.3.4', '4.1.2', '4.1.3', '1.3.2', '1.3.5', '1.4.1', '1.4.3', '2.5.3', '3.1.2', '3.3.2'],
     run: (page, held) => {
-      const inDialogs = [];
+      const inside = [];
       return pressEverything(page, held, {
-        onDialog: async (title) => {
+        look: async (title) => {
           for (const read of [names, textContrast, reading, inputPurpose]) {
-            for (const problem of await read(page)) inDialogs.push({ ...problem, what: `in "${title}": ${problem.what}` });
+            for (const problem of await read(page)) inside.push({ ...problem, what: `in "${title}": ${problem.what}` });
           }
         },
-      }).then((problems) => [...problems, ...inDialogs]);
+      }).then((problems) => [...problems, ...inside]);
     },
   },
 ];

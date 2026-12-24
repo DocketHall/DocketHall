@@ -50,10 +50,9 @@ export default function CaseMessages({ selected, msgText, setMsgText, msgInterna
         className="stack-md"
       >
         <label className="labelled-field">
-          <span>Write an update</span>
-          <textarea aria-label="Write an update for the complainant or an internal staff note"
+          <span>Write an update for the complainant or an internal staff note</span>
+          <textarea
             rows={2}
-            placeholder="Write an update for the complainant or an internal staff note..."
             data-field="body"
             value={msgText}
             onChange={(e) => setMsgText(e.target.value)}

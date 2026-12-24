@@ -63,6 +63,8 @@ export class Speech {
         last = Date.now();
       }
     }
-    return this.phrases.slice(from).map((phrase) => phrase.text);
+    const said = this.phrases.slice(from).map((phrase) => phrase.text);
+    console.log(JSON.stringify(said));
+    return said;
   }
 }

@@ -185,7 +185,7 @@ async function otherWays(page, as) {
 async function samePlaces(page, { as = 'public' } = {}) {
   const pages = [];
   const more = await otherWays(page, as);
-  for (const state of STATES.filter((s) => s.as === as && !s.open)) {
+  for (const state of STATES.filter((s) => s.as === as && !s.open && !s.extra)) {
     await page.goto(state.url, { waitUntil: 'networkidle' });
     pages.push(await page.evaluate((id) => {
       const visible = (el) => el.checkVisibility({ visibilityProperty: true });

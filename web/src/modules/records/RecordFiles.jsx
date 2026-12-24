@@ -45,12 +45,13 @@ export default function RecordFiles({ me, selected, canManage, dragOver, setDrag
             background: dragOver ? 'var(--cd-blue-50)' : 'var(--cd-slate-50)',
           }}
         >
+          <label className="small-text gap-below-sm" htmlFor="record-files">Upload record files</label>
           <div className="small-text gap-below-sm">
             {uploading ? 'Uploading...' : 'Drag & drop files here or choose a file'}
           </div>
           <input
             type="file"
-            aria-label="Upload record files"
+            id="record-files"
             multiple
             aria-disabled={uploading || undefined}
             onChange={(e) => {

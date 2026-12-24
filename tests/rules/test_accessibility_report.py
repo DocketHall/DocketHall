@@ -21,7 +21,7 @@ import pytest
 
 import generate_a11y_evidence as report
 
-CRITERIA = [{"id": "2.4.7", "title": "Focus Visible", "level": "AA"}]
+CRITERIA = [{"id": "2.4.7", "title": "Focus Visible", "level": "AA", "needs": ["page"]}]
 CAUGHT = {"fault-2.4.7-ring": {"criterion": "2.4.7", "fault": "no ring", "caught": True}}
 
 
@@ -53,10 +53,96 @@ def test_a_problem_on_one_page_is_reported_with_its_page():
     assert "/: no visible focus on Save" in report.build_report([row], "abc", "today")
 
 
-def test_a_check_that_covers_part_of_a_criterion_says_what_is_left():
-    [row] = report.criterion_results({**page(), **CAUGHT}, [{**CRITERIA[0], "stillToTest": "charts"}])
+def test_a_criterion_that_needs_a_screen_reader_too_is_partly_tested_until_it_was_heard():
+    both = [{**CRITERIA[0], "needs": ["page", "screen reader"]}]
+    seen = {**page(), **CAUGHT}
+    [row] = report.criterion_results(seen, both)
     assert row["result"] == "Partly tested"
-    assert "Still to test: charts" in report.build_report([row], "abc", "today")
+    assert "Still to test with VoiceOver" in report.build_report([row], "abc", "today")
+    heard = {
+        "voiceover-sign-in": {"state": "sign in", "criteria": ["2.4.7"], "problems": []},
+        "fault-heard": {"criterion": "2.4.7", "way": "screen reader", "fault": "silent", "caught": True},
+    }
+    assert result({**seen, **heard}, both) == "Passed"
+
+
+HEARD_RUN = {
+    "tested": "2026-12-24T22:00:00Z", "macOS": "26.2", "browser": "WebKit 26.4", "commit": "0123abcd plus uncommitted changes",
+    "appBuilt": "Thu, 24 Dec 2026 21:47:29 GMT",
+    "evidence": {
+        "voiceover-sign-in": {"state": "sign in", "criteria": ["2.4.7"], "problems": [], "waiting": []},
+        "fault-voiceover-silent": {"criterion": "2.4.7", "way": "screen reader", "fault": "silent", "caught": True},
+    },
+}
+
+
+def written_report(tmp_path, monkeypatch, voiceover):
+    """Run the script on one clean page and these VoiceOver results; return the report."""
+    (tmp_path / "in").mkdir()
+    for name, value in {**page(), **CAUGHT}.items():
+        (tmp_path / "in" / f"{name}.json").write_text(json.dumps(value), encoding="utf-8")
+    (tmp_path / "criteria.json").write_text(json.dumps([{**CRITERIA[0], "needs": ["page", "screen reader"]}]), encoding="utf-8")
+    if voiceover is not None:
+        (tmp_path / "heard.json").write_text(voiceover, encoding="utf-8")
+    monkeypatch.setattr(report, "CRITERIA", tmp_path / "criteria.json")
+    monkeypatch.setattr("sys.argv", [
+        "report", "--input", str(tmp_path / "in"), "--voiceover", str(tmp_path / "heard.json"), "--out", str(tmp_path / "out"),
+    ])
+    report.main()
+    return (tmp_path / "out" / "WCAG_RESULTS.md").read_text(encoding="utf-8")
+
+
+def test_saved_voiceover_results_count_and_the_report_says_where_they_came_from(tmp_path, monkeypatch):
+    text = written_report(tmp_path, monkeypatch, json.dumps(HEARD_RUN))
+    assert "| 2.4.7 Focus Visible | AA | Passed | in a browser, with VoiceOver |" in text
+    assert "used on 2026-12-24, on macOS 26.2 with WebKit 26.4, at commit `0123abcd plus uncommitted changes`" in text
+    assert "Windows screen readers, such as NVDA and JAWS, were not tested." in text
+
+
+def test_without_saved_voiceover_results_the_report_says_it_was_not_used(tmp_path, monkeypatch):
+    text = written_report(tmp_path, monkeypatch, None)
+    assert "| 2.4.7 Focus Visible | AA | Partly tested |" in text
+    assert "**VoiceOver:** not used." in text
+
+
+@pytest.mark.parametrize("damaged", ["{", "[]", json.dumps({"evidence": {}})])
+def test_damaged_voiceover_results_stop_the_report(tmp_path, monkeypatch, damaged):
+    with pytest.raises(ValueError, match="VoiceOver results"):
+        written_report(tmp_path, monkeypatch, damaged)
+
+
+@pytest.mark.parametrize(("change", "expected"), [
+    ({"voiceover-sign-in": {"waiting": ["2.4.7"]}}, "Partly tested"),  # a test that never ran
+    ({"fault-voiceover-silent": {"caught": False}}, "Partly tested"),
+    ({"voiceover-sign-in": {"problems": [{"criterion": "2.4.7", "what": "said nothing"}]}}, "Did not pass"),
+])
+def test_a_voiceover_run_that_went_wrong_is_not_a_pass(change, expected):
+    heard = {name: {**value, **change.get(name, {})} for name, value in HEARD_RUN["evidence"].items()}
+    both = [{**CRITERIA[0], "needs": ["page", "screen reader"]}]
+    assert result({**page(), **CAUGHT, **heard}, both) == expected
+
+
+def test_something_nobody_has_judged_yet_is_not_a_pass():
+    reading = [{**CRITERIA[0], "needs": ["judge"]}]
+    exam = {"fault-exam": {"criterion": "2.4.7", "way": "judge", "fault": "vague link", "caught": True}}
+    read = {"judge-home": {"state": "/", "criteria": ["2.4.7"], "problems": [], "waiting": ["2.4.7"]}}
+    assert result({**exam, **read}, reading) == "Not tested"
+    read["judge-home"]["waiting"] = []
+    assert result({**exam, **read}, reading) == "Passed"
+
+
+def test_a_criterion_that_does_not_apply_says_why():
+    [row] = report.criterion_results({}, [{"id": "1.2.4", "title": "Captions (Live)", "level": "AA", "doesNotApply": "Nothing is live."}])
+    assert row["result"] == "Does not apply"
+    assert "Nothing is live." in report.build_report([row], "abc", "today")
+
+
+def test_wcag_2_1_and_2_2_are_counted_separately():
+    criteria = [*CRITERIA, {"id": "2.5.8", "title": "Target Size (Minimum)", "level": "AA", "needs": ["page"], "newIn": "2.2"}]
+    text = report.build_report(report.criterion_results({**page(), **CAUGHT}, criteria), "abc", "today")
+    assert "**WCAG 2.2:** 2 criteria. Passed: 1," in text
+    assert "**WCAG 2.1:** 1 criteria. Passed: 1," in text
+    assert "| 2.5.8 Target Size (Minimum) (new in 2.2) |" in text
 
 
 def test_results_that_cannot_be_read_stop_the_report():
@@ -67,4 +153,5 @@ def test_results_that_cannot_be_read_stop_the_report():
 def test_every_level_a_and_aa_criterion_of_wcag_2_2_has_a_line():
     criteria = json.loads(report.CRITERIA.read_text(encoding="utf-8"))
     assert len({c["id"] for c in criteria}) == 55
+    assert sum(c.get("newIn") == "2.2" for c in criteria) == 6
     assert [sum(c["level"] == level for c in criteria) for level in ("A", "AA")] == [31, 24]

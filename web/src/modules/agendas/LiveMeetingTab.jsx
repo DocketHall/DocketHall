@@ -234,8 +234,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
             <BusyButton type="button" className="btn sm" unavailable={idx <= 0} onClick={() => setIdx((i) => Math.max(0, i - 1))}>
               &larr; Prev Item
             </BusyButton>
-            <select
-              aria-label="Jump to agenda item"
+            <label className="cluster-center">Jump to agenda item <select
               value={idx}
               onChange={(e) => setIdx(Number(e.target.value))}
               className="agd-fit agd-picker"
@@ -245,7 +244,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
                   {it.position}. {it.title}
                 </option>
               ))}
-            </select>
+            </select></label>
             <BusyButton type="button" className="btn sm" unavailable={idx >= items.length - 1} onClick={() => setIdx((i) => Math.min(items.length - 1, i + 1))}>
               Next Item &rarr;
             </BusyButton>

@@ -18,6 +18,7 @@
 import { getLinkTextWarnings } from '../../../../core/a11y.js';
 import BusyButton from '../../../../core/BusyButton.jsx';
 import FormError from '../../../../core/FormError.jsx';
+import { guardNavigation } from '../../../../core/unsavedChanges.js';
 import NoticeAttachmentFields from './NoticeAttachmentFields.jsx';
 
 export default function NoticeForm({ vm }) {
@@ -115,7 +116,7 @@ export default function NoticeForm({ vm }) {
           <button
             type="button"
             className="btn"
-            onClick={() => { stopEditing(); setTab('list'); }}
+            onClick={() => guardNavigation(() => { stopEditing(); setTab('list'); })}
           >
             Cancel
           </button>

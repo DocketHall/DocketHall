@@ -215,11 +215,11 @@ export async function changingFields(page) {
 }
 
 /**
- * Press every kind of button on the page, one at a time. `onDialog` runs on each dialog that opens.
+ * Press every kind of button on the page, one at a time. `look` runs on each dialog, tab and part that opens.
  * Finds things that are deleted without asking, focus that gets lost, states that are not told,
  * and messages that a screen reader would not hear.
  */
-export async function pressEverything(page, held, { limit = 30, onDialog } = {}) {
+export async function pressEverything(page, held, { limit = 100, look } = {}) {
   const problems = [];
   const add = (criterion, what) => { if (!problems.some((p) => p.what === what)) problems.push({ criterion, what }); };
   const address = page.url();
@@ -274,12 +274,14 @@ export async function pressEverything(page, held, { limit = 30, onDialog } = {})
     const requests = held.slice(sent);
     if (requests.some((r) => r.startsWith('DELETE') || DESTROYS.test(r)) && !dialogs && page.wcagAsked.length === asked) add('3.3.4', `does it at once, without asking: ${what} (${requests[0]})`);
 
+    if (!dialogs && (before.selected === 'false' || before.expanded === 'false')) await look?.(what);
+
     if (dialogs && page.url() === address) {
       const inside = await page.evaluate(() => Boolean(document.activeElement?.closest('[role=dialog], [role=alertdialog]')));
       if (!inside) add('2.4.3', `the focus does not go to the dialog from ${what}`);
       const title = await page.evaluate(() => { const d = [...document.querySelectorAll('[role=dialog], [role=alertdialog]')].at(-1); return d.getAttribute('aria-label') || document.getElementById(d.getAttribute('aria-labelledby'))?.innerText || ''; });
       if (!title) add('4.1.2', `the dialog from ${what} has no name`);
-      await onDialog?.(title || what);
+      await look?.(title || what);
       await page.keyboard.press('Escape');
       await settle(page, 200);
       const back = await page.evaluate((n) => ({ open: document.querySelectorAll('[role=dialog], [role=alertdialog]').length, on: document.activeElement === window.wcag.presses[n], lost: document.activeElement === document.body, there: window.wcag.presses[n]?.isConnected }), i);
@@ -289,7 +291,7 @@ export async function pressEverything(page, held, { limit = 30, onDialog } = {})
         const { visible, name, messages, saidWords } = window.wcag;
         const el = window.wcag.presses[n];
         const silent = [...document.querySelectorAll('.toast, [class*=error], [class*=success], [class*=alert]')]
-          .filter((m) => visible(m) && !messages.has(m) && m.innerText?.trim() && !m.closest('.sr-only'))
+          .filter((m) => visible(m) && !messages.has(m) && m.innerText?.trim() && !m.closest('.sr-only') && !m.matches('form, summary, button, a'))
           .filter((m) => !saidWords.some((words) => words.includes(m.innerText.trim().split('\n')[0].slice(0, 30))) && !m.contains(document.activeElement));
         return {
           there: Boolean(el?.isConnected && visible(el)), lost: document.activeElement === document.body,

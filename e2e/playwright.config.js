@@ -41,10 +41,12 @@ export default defineConfig({
         viewport: { width: 390, height: 844 },
       },
     },
+    { name: 'wcag-samples', testMatch: /00-wcag-samples\.setup\.js/, use: { ...devices['Desktop Chrome'] } },
     {
       // Only reads pages, so its tests may run side by side: npx playwright test --project wcag --workers 4
       name: 'wcag',
       testMatch: WCAG,
+      dependencies: ['wcag-samples'],
       fullyParallel: true,
       use: { ...devices['Desktop Chrome'], trace: 'off', video: 'off', screenshot: 'off' },  // problems are listed in words
     },

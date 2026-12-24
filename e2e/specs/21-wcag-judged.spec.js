@@ -1,11 +1,10 @@
 import { test, expect } from '@playwright/test';
 import { emptyForms, holdBack } from '../a11y/actions.js';
-import { prepare } from '../a11y/checks.js';
 import { saveEvidence } from '../a11y/evidence.js';
 import { EXAM } from '../a11y/exam.js';
 import { answers, fingerprint, gather, judge, QUESTIONS } from '../a11y/judge.js';
+import { openState } from '../a11y/open.js';
 import { STATES } from '../a11y/states.js';
-import { loginAsAdmin } from '../fixtures/auth.js';
 
 const criteria = Object.keys(QUESTIONS);
 
@@ -13,13 +12,21 @@ const criteria = Object.keys(QUESTIONS);
 test.describe('WCAG criteria that are judged', () => {
   for (const state of STATES) {
     test(state.id, async ({ page }) => {
-      await prepare(page.context());
-      if (state.as === 'staff') await loginAsAdmin(page);
-      await page.goto(state.url, { waitUntil: 'networkidle' });
-      await state.open?.(page);
+      test.setTimeout(90_000);
+      await openState(page, state);
       const items = await gather(page);
       if (!state.open) {
-        const { messages } = await emptyForms(page, await holdBack(page));
+        const held = await holdBack(page);
+        const { messages } = await emptyForms(page, held);
+        const tabs = page.locator('main [role=tab][aria-selected=false]');
+        const names = await tabs.allInnerTexts();
+        for (const name of names) {
+          const tab = page.locator('main').getByRole('tab', { name: name.trim(), exact: true }).first();
+          if (!await tab.isVisible()) continue;
+          await tab.click();
+          await page.waitForLoadState('networkidle');
+          items.push(...await gather(page));
+        }
         items.push(...messages.filter((m) => m.words).map((m) => ({ criterion: '3.3.3', evidence: `For the field "${m.field}", the message: ${m.words}` })));
       }
       const { problems, waiting, ids } = judge(items);

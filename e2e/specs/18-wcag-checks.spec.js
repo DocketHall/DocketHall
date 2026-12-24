@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
-import { CHECKS, prepare, runChecks, USE_CHECKS, useChecks } from '../a11y/checks.js';
+import { CHECKS, runChecks, USE_CHECKS, useChecks } from '../a11y/checks.js';
 import { saveEvidence } from '../a11y/evidence.js';
+import { openState } from '../a11y/open.js';
 import { STATES } from '../a11y/states.js';
 import { loginAsAdmin } from '../fixtures/auth.js';
 
@@ -9,13 +10,8 @@ const criteriaOf = (checks) => [...new Set(checks.flatMap((check) => check.crite
 test.describe('WCAG checks on every page', () => {
   for (const state of STATES) {
     const check = (name, kind, checks, find) => test(name, async ({ page }) => {
-      test.setTimeout(120_000);
-      await prepare(page.context());
-      if (state.as === 'staff') await loginAsAdmin(page);
-      await page.goto(state.url, { waitUntil: 'networkidle' });
-      // A page that is turned off or gone would pass every check.
-      await expect(page.getByRole('heading', { name: 'Page not found' })).toHaveCount(0);
-      await state.open?.(page);
+      test.setTimeout(240_000);
+      await openState(page, state);
       const problems = await find(page);
       saveEvidence('state', `${state.id}${kind}`, { state: name, criteria: criteriaOf(checks), problems });
       expect(problems).toEqual([]);

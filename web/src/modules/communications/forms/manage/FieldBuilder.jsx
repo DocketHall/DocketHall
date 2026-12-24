@@ -28,10 +28,13 @@ export default function FieldBuilder({ vm }) {
         <span>Section</span>
         <input aria-label="Section name" placeholder="Section (e.g. Application Details)" value={fSection} onChange={(e) => setFSection(e.target.value)} />
       </label>
-      <select aria-label="Field format" value={fType} onChange={(e) => setFType(e.target.value)}>
-        {options(FIELD_TYPES)}
-        <optgroup label="About the person sending the form">{options(CONTACT_TYPES)}</optgroup>
-      </select>
+      <label className="labelled-field">
+        <span>Field format</span>
+        <select value={fType} onChange={(e) => setFType(e.target.value)}>
+          {options(FIELD_TYPES)}
+          <optgroup label="About the person sending the form">{options(CONTACT_TYPES)}</optgroup>
+        </select>
+      </label>
       <label className="labelled-field">
         <span>Question / Field Label</span>
         <input aria-label="Question / Field Label"

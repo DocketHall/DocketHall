@@ -21,21 +21,26 @@ import React, { useRef, useState } from 'react';
  * A menu that acts only when its button is pressed. Arrow keys change a closed menu one choice
  * at a time in some browsers, so acting on the change itself would act on the first one (WCAG 3.2.2).
  *
- * @param {{ label: string, action: string, value?: string, onApply: (picked: string, select: HTMLSelectElement | null) => any,
+ * @param {{ label: string, action: string, value?: string, showLabel?: boolean, onApply: (picked: string, select: HTMLSelectElement | null) => any,
  *   children: import('react').ReactNode } & Omit<import('react').ComponentPropsWithoutRef<'select'>, 'onChange'>} props
- *   `label` names the menu for screen readers and `action` is the button's words.
+ *   `label` names the menu for screen readers and `action` is the button's words. `showLabel` also puts the label
+ *   beside the menu, for a place where nothing else says what it is.
  */
-export default function SelectThenApply({ label, action, value = '', onApply, children, ...rest }) {
+export default function SelectThenApply({ label, action, value = '', showLabel = false, onApply, children, ...rest }) {
   const [picked, setPicked] = useState(value);
   const [from, setFrom] = useState(value);
   if (from !== value) { setFrom(value); setPicked(value); }  // it was changed somewhere else
   const selectRef = useRef(/** @type {HTMLSelectElement | null} */ (null));
 
+  const menu = (
+    <select {...rest} ref={selectRef} aria-label={showLabel ? undefined : label} value={picked} onChange={(e) => setPicked(e.target.value)}>
+      {children}
+    </select>
+  );
+
   return (
     <>
-      <select {...rest} ref={selectRef} aria-label={label} value={picked} onChange={(e) => setPicked(e.target.value)}>
-        {children}
-      </select>
+      {showLabel ? <label className="cluster-center">{label} {menu}</label> : menu}
       {picked !== value && (
         <button
           type="button"
