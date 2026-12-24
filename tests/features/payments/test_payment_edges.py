@@ -20,7 +20,7 @@ import uuid
 
 import pytest
 from app import stripe_api
-from app.payments import stripe_routes
+from app.payments import reversals
 
 from tests.support.payments import event, held, make_account, make_bill, make_reservation, ok, sql
 
@@ -38,11 +38,11 @@ def _confirm(client, monkeypatch, item_type, item_id, cents, tenant="default"):
 
 def test_a_payment_that_names_no_city_counts_only_for_the_first_city(admin_client, anon_client, monkeypatch):
     bill = make_bill(admin_client)
-    monkeypatch.setattr(stripe_routes, "get_current_tenant_slug", lambda: "oakridge")
+    monkeypatch.setattr(reversals, "get_current_tenant_slug", lambda: "oakridge")
     assert _confirm(anon_client, monkeypatch, "bill", bill["id"], 10000, tenant="").status_code == 403
     assert _confirm(anon_client, monkeypatch, "bill", bill["id"], 10000, tenant="elmwood").status_code == 403
     assert sql("SELECT payment_status FROM municipal_bills WHERE id = %s", bill["id"]) == ("unpaid",)
-    monkeypatch.setattr(stripe_routes, "get_current_tenant_slug", lambda: "default")
+    monkeypatch.setattr(reversals, "get_current_tenant_slug", lambda: "default")
     ok(_confirm(anon_client, monkeypatch, "bill", bill["id"], 10000, tenant=""))
     assert sql("SELECT payment_status FROM municipal_bills WHERE id = %s", bill["id"]) == ("paid",)
 

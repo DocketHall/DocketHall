@@ -68,13 +68,13 @@ export default function PaymentReversalsCard() {
   if (!reversals.length) return null;
 
   return (
-    <div className="card" style={{ borderLeft: '4px solid var(--cd-amber-600)' }}>
-      <h2 style={{ marginTop: 0 }}>Disputed and Refunded Payments ({reversals.length})</h2>
-      <p className="muted" style={{ marginTop: 0 }}>
+    <div className="card needs-attention">
+      <h2 className="mt-0">Disputed and Refunded Payments ({reversals.length})</h2>
+      <p className="muted mt-0">
         Stripe reported these after the payment was credited. Nothing was changed here: answer a dispute in Stripe, and if the money
         went back, record the refund and decide whether the permit or reservation still stands.
       </p>
-      <div role="region" aria-label="Disputed and refunded payments" tabIndex={0} style={{ overflowX: 'auto' }}>
+      <div role="region" aria-label="Disputed and refunded payments" tabIndex={0} className="table-scroll">
         <DataTable aria-label="Disputed and refunded payments">
           <thead>
             <tr>
@@ -95,7 +95,7 @@ export default function PaymentReversalsCard() {
                 <td>{paidItemLabel(r)}</td>
                 <td><strong>{r.amount}</strong>{r.currency && r.currency !== 'usd' ? ` ${r.currency.toUpperCase()}` : ''}</td>
                 <td>{r.reason}</td>
-                <td style={{ wordBreak: 'break-all' }}><code>{r.stripe_id}</code></td>
+                <td className="break-anywhere"><code>{r.stripe_id}</code></td>
                 <td>
                   <button
                     type="button"
@@ -112,8 +112,8 @@ export default function PaymentReversalsCard() {
         </DataTable>
       </div>
       {handling && (
-        <form onSubmit={submit} style={{ display: 'grid', gap: '.65rem', marginTop: '.85rem', maxWidth: 520 }}>
-          <h3 style={{ margin: 0 }}>{paidItemLabel(handling)}: {handling.amount}</h3>
+        <form onSubmit={submit} className="needs-attention-form">
+          <h3>{paidItemLabel(handling)}: {handling.amount}</h3>
           <FormError error={error} fields={{ note: 'reversal-note' }} />
           <div className="field">
             <label htmlFor="reversal-note">What was done?<RequiredMark /></label>

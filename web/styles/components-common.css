@@ -286,3 +286,8 @@ dialog .dialog-actions { display: flex; justify-content: flex-end; gap: .5rem; m
 .menu-item.danger { color: #b91c1c; }
 .menu-item:disabled, .menu-item[aria-disabled="true"] { cursor: default; opacity: .6; }
 .card-actions { margin-top: auto; }
+/* Payments that staff have to look into. */
+.card.needs-attention { border-left: 4px solid var(--cd-amber-600); }
+.needs-attention-form { display: grid; gap: .65rem; margin-top: .85rem; max-width: 520px; }
+.needs-attention-form h3 { margin: 0; }
+td.break-anywhere { word-break: break-all; }

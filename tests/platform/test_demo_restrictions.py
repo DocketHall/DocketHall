@@ -98,6 +98,7 @@ ALLOWED = """
     POST /api/payments/bills/{bill_id}/refund
     POST /api/payments/bills/{bill_id}/reopen
     POST /api/payments/public/bills/contest
+    POST /api/payments/reversals/{reversal_id}/resolve
     POST /api/payments/unapplied/{payment_id}/resolve
     POST /api/payments/webhook
     POST /api/pdf/check
