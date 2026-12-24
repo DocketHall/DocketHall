@@ -25,7 +25,10 @@ from psycopg.errors import ExclusionViolation
 from ...civic_time import city_timezone
 from ... import mail, registry
 from ...offers import PermitSales, SoldPermit
+from ...db import pool
 from ...rows import Conn
+from ...storage import remove_storage_objects
+from . import queries
 from .links import spot_order_page
 
 # An order in one of these states has not been paid for but still keeps its spots until its hold runs out.
@@ -54,12 +57,27 @@ def expire_holds(conn: Conn) -> None:
     """Free the spots of unpaid orders whose hold has run out."""
     conn.execute(
         "WITH gone AS ("
-        "  UPDATE spot_orders SET status = 'expired' "
+        "  UPDATE spot_orders SET status = 'expired', client_key = '', confirm_token_hash = '' "
         "  WHERE status IN ('held', 'awaiting_payment') AND hold_expires_at < now() RETURNING id"
         ") "
         "UPDATE spot_bookings SET status = 'expired' "
         "WHERE status = 'held' AND order_id IN (SELECT id FROM gone)"
     )
+
+
+def delete_abandoned_attachments() -> None:
+    """Delete the files of released orders, and of expired ones once a late payment can no longer arrive.
+
+    The orders forget their files first, in a transaction that checks that nobody has paid, so no lock is held while
+    storage answers. A file that storage fails to delete shows up as an orphan in storage admin.
+    """
+    batch = 200
+    while True:
+        with pool.connection() as conn:
+            keys = queries.forget_attachments(conn, limit=batch)
+        remove_storage_objects(keys)
+        if len(keys) < batch:
+            return
 
 
 def _issue_permit(conn: Conn, booking_id: int, actor: str) -> None:
@@ -129,7 +147,7 @@ def confirm_order(conn: Conn, order_id: int, *, method: str, reference: str, act
         return False
     conn.execute(
         "UPDATE spot_orders SET status = 'confirmed', payment_status = 'paid', payment_method = %s, "
-        "payment_ref = %s, paid_at = now(), hold_expires_at = NULL WHERE id = %s",
+        "payment_ref = %s, paid_at = now(), hold_expires_at = NULL, client_key = '', confirm_token_hash = '' WHERE id = %s",
         (method, reference, order_id),
     )
     for booking_id in sorted(booking_ids):

@@ -18,23 +18,27 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta, UTC
+import hashlib
 import io
-import logging
 import os
 import secrets
+from urllib.parse import urlencode
 import uuid
 
 from fastapi import HTTPException, Request
 from psycopg.errors import DeadlockDetected, ExclusionViolation
 
 from ... import stripe_api
+from ...auth.sessions import current_user
 from ...civic_time import city_timezone, city_today
 from ...db import pool
 from ...env import settings as env_settings
-from ...mail import send_direct_email, send_notification_email
+from ...mail import get_app_base_url, send_direct_email, send_notification_email
+from ...mail_server import get_smtp_config
+from ...public_limits import visitor_key
 from ...rate_limit import check_public_confirm_email_rate_limit
 from ...rows import Conn, Row
-from ...storage import get_storage_client, staged_object
+from ...storage import get_storage_client, remove_storage_objects, staged_object
 from . import queries
 from .layout import load_map
 from .links import period_link_name
@@ -42,9 +46,17 @@ from .models import HoldIn
 from .orders import UNPAID_STATES, expire_holds
 from .periods import get_period, period_dict
 
-logger = logging.getLogger(__name__)
-
 MAX_ACTIVE_HOLDS_PER_EMAIL = 3
+# A household or a small group. Staff may record more at the counter.
+MAX_SPOTS_ONLINE = 10
+# Unpaid spots held from one internet address. Many buyers may share one when sales open, and each spot stops counting
+# once it is paid for, released, or kept for a buyer who confirmed their email.
+MAX_SPOTS_PER_CLIENT = 60
+# Of those, spots kept for days for buyers whose email nobody could confirm, because the city sends no mail.
+MAX_UNCONFIRMED_PROMISES_PER_CLIENT = 20
+# Time to open the emailed link that keeps spots for a later payment.
+CONFIRM_LINK_MINUTES = 30
+CONFIRM_ADDRESS = "/api/calendar/spots/public/confirm"
 
 
 def attachment_bucket() -> str:
@@ -79,7 +91,9 @@ def clean_answers(fields: list[dict], answers: dict, *, spot_label: str) -> dict
     return out
 
 
-def create_held_order(conn: Conn, body: HoldIn, period: Row, *, hold_until: datetime, created_by: str) -> tuple[int, str]:
+def create_held_order(
+    conn: Conn, body: HoldIn, period: Row, *, hold_until: datetime, created_by: str, client_key: str = ""
+) -> tuple[int, str]:
     """Add an order and hold its spots. Returns its id and number. Raises 409 when any spot is already taken."""
     spot_ids = sorted(set(body.spot_ids))
     spots = queries.spots_for_sale(conn, period["id"], period["price_cents"], spot_ids)
@@ -93,6 +107,7 @@ def create_held_order(conn: Conn, body: HoldIn, period: Row, *, hold_until: date
         "order_number": number, "period_id": period["id"], "buyer_name": body.name.strip(),
         "buyer_email": body.email.strip().lower(), "buyer_phone": body.phone.strip(),
         "total_cents": sum(s["price_cents"] for s in spots), "hold_expires_at": hold_until, "created_by": created_by,
+        "client_key": client_key,
     })
     for spot in spots:
         try:
@@ -193,6 +208,7 @@ def _order_dict(conn: Conn, number: str) -> dict:
         "details_complete": row["details_completed_at"] is not None,
         "buyer_name": row["buyer_name"],
         "pay_by": row["hold_expires_at"].astimezone(tz).date().isoformat() if row["status"] == "awaiting_payment" and row["hold_expires_at"] else "",
+        "needs_email_confirmation": row["status"] == "held" and bool(row["confirm_token_hash"]),
         "period": period,
         "bookings": [
             {k: b[k] for k in ("id", "spot_id", "spot_label", "map_name", "price_cents", "status", "tag_number")}
@@ -201,11 +217,25 @@ def _order_dict(conn: Conn, number: str) -> dict:
     }
 
 
-def hold_spots(body: HoldIn) -> dict:
+def _refuse_too_many_for_client(conn: Conn, client_key: str, more: int) -> None:
+    if client_key and queries.count_client_spots(conn, client_key) + more > MAX_SPOTS_PER_CLIENT:
+        raise HTTPException(
+            status_code=429,
+            detail="Many unpaid spots are being held from your internet connection. Pay for or release some, or try again in a few minutes.",
+        )
+
+
+def hold_spots(body: HoldIn, request: Request) -> dict:
     card_payments = bool(stripe_api.get_active_stripe_secrets())
     email = body.email.strip().lower()
     if not email:
         raise HTTPException(status_code=400, detail="An email address is required")
+    wanted = len(set(body.spot_ids))
+    if wanted > MAX_SPOTS_ONLINE:
+        raise HTTPException(
+            status_code=400, detail=f"Choose at most {MAX_SPOTS_ONLINE} spots at a time. For a larger group, contact city hall."
+        )
+    client_key = visitor_key(request)
     with pool.connection() as conn, conn.transaction():
         period = get_period(conn, body.period_id)
         now = datetime.now(UTC)
@@ -213,11 +243,15 @@ def hold_spots(body: HoldIn) -> dict:
             raise HTTPException(status_code=409, detail="These spots are not on sale right now")
         if not card_payments and not period["pay_later_days"]:
             raise HTTPException(status_code=400, detail="Online reservations are not available. Please contact city hall.")
+        if client_key:
+            queries.lock_client(conn, client_key)
         expire_holds(conn)
+        _refuse_too_many_for_client(conn, client_key, wanted)
         if queries.count_unpaid_orders(conn, email) >= MAX_ACTIVE_HOLDS_PER_EMAIL:
             raise HTTPException(status_code=429, detail="Finish or release your other reservations first")
         _, number = create_held_order(
-            conn, body, period, hold_until=now + timedelta(minutes=period["hold_minutes"]), created_by=""
+            conn, body, period, hold_until=now + timedelta(minutes=period["hold_minutes"]), created_by="",
+            client_key=client_key,
         )
         return _order_dict(conn, number)
 
@@ -233,7 +267,9 @@ def release(number: str) -> None:
         row = _find(conn, number, lock=True)
         if row["status"] not in UNPAID_STATES:
             raise HTTPException(status_code=409, detail="Only an unpaid reservation can be released")
-        queries.cancel_order(conn, row["id"])
+        queries.cancel_orders(conn, [row["id"]])
+        files = queries.forget_attachments(conn, order_ids=[row["id"]])
+    remove_storage_objects(files)
 
 
 def save_application(number: str, application: Application, attachment: Attachment | None) -> dict:
@@ -248,11 +284,7 @@ def save_application(number: str, application: Application, attachment: Attachme
         get_storage_client(), attachment_bucket(), key, io.BytesIO(raw), length=len(raw), content_type=attachment.content_type
     ):
         result, replaced = _save_application(number, application, key, attachment.filename)
-    if replaced:
-        try:
-            get_storage_client().remove_object(attachment_bucket(), replaced)
-        except Exception:  # left behind, it shows up as an orphan in storage admin
-            logger.warning("Could not remove replaced attachment %s", replaced, exc_info=True)
+    remove_storage_objects([replaced])
     return result
 
 
@@ -279,26 +311,115 @@ def _save_application(number: str, application: Application, key: str, filename:
         return _order_dict(conn, number), old_key if key else ""
 
 
+def _hash_token(token: str) -> str:
+    return hashlib.sha256(token.strip().encode("utf-8")).hexdigest()
+
+
+def confirm_link(token: str) -> str:
+    return f"{CONFIRM_ADDRESS}?{urlencode({'token': token})}"
+
+
+def _is_own_address(user: dict | None, email: str) -> bool:
+    """Whether the person signed in has proven that this address is theirs."""
+    own = ((user or {}).get("email") or "").strip().lower()
+    return bool(user and user.get("email_verified") and own and own == email)
+
+
+def _period_to_pay_later(conn: Conn, order: Row) -> Row:
+    if order["details_completed_at"] is None:
+        raise HTTPException(status_code=400, detail="Complete the application details first")
+    period = get_period(conn, order["period_id"])
+    if not period["pay_later_days"]:
+        raise HTTPException(status_code=400, detail="Paying later is not offered for these spots")
+    return period
+
+
+def _ask_to_confirm(conn: Conn, order: Row, period: Row, link_base: str, request: Request) -> bool:
+    """Email the link that keeps the spots. False when the city sends no mail."""
+    email = order["buyer_email"]
+    if not link_base or not get_smtp_config(conn):
+        return False
+    if not check_public_confirm_email_rate_limit(email):
+        raise HTTPException(
+            status_code=429,
+            detail=f"We already sent several emails to {email}. Open the link in the latest one, pay now, or contact city hall.",
+        )
+    token = secrets.token_urlsafe(32)
+    queries.wait_for_link(conn, order["id"], _hash_token(token), CONFIRM_LINK_MINUTES)
+    return bool(send_direct_email(
+        [email],
+        f"[DocketHall] Confirm your reservation: {order['order_number']}",
+        f"Someone used this address to reserve spots for {period['name']} and pay later.\n\n"
+        f"To keep the spots, open this link and press Keep My Spots: {link_base}{confirm_link(token)}\n\n"
+        f"The link works for up to {CONFIRM_LINK_MINUTES} minutes. After that the spots go back on sale. "
+        "If you did not ask for this, ignore this email.",
+        request=request,
+        conn=conn,
+        expires_in=timedelta(minutes=CONFIRM_LINK_MINUTES),
+    ))
+
+
 def promise_to_pay(number: str, request: Request) -> dict:
-    """Keep the spots while the buyer brings or drops off payment. No permit until it arrives."""
+    """Keep the spots while the buyer brings or drops off payment. No permit until it arrives.
+
+    Only a buyer who can be reached keeps them for days. Unless they are signed in with that address, they first open an
+    emailed link. Where the city sends no mail nobody can be asked, so each client keeps only a few this way.
+    """
+    user = current_user(request)
+    link_base = get_app_base_url(request, require_configured=True)
     with pool.connection() as conn, conn.transaction():
+        client_key = _find(conn, number)["client_key"]
+        if client_key:
+            queries.lock_client(conn, client_key)
         order = _find_held(conn, number)
-        if order["details_completed_at"] is None:
-            raise HTTPException(status_code=400, detail="Complete the application details first")
-        period = get_period(conn, order["period_id"])
-        if not period["pay_later_days"]:
-            raise HTTPException(status_code=400, detail="Paying later is not offered for these spots")
-        tz = city_timezone(conn)
-        # The whole of the last day counts, but never past the end of the period.
-        due = datetime.combine(city_today(conn) + timedelta(days=period["pay_later_days"]), time(23, 59), tzinfo=tz)
-        due = min(due, period["ends_at"])
-        queries.await_payment(conn, order["id"], due)
-        result = _order_dict(conn, number)
-        _send_payment_reminder(conn, result, order["buyer_email"], period, due.astimezone(tz).strftime("%B %d, %Y"), request)
+        period = _period_to_pay_later(conn, order)
+        if _is_own_address(user, order["buyer_email"]):
+            return _keep_until_paid(conn, order, period, request, confirmed=True)
+        if _ask_to_confirm(conn, order, period, link_base, request):
+            return _order_dict(conn, number)
+        spots = len(bookings_for_order(conn, order["id"]))
+        if client_key and queries.count_client_spots(conn, client_key, promised_only=True) + spots > MAX_UNCONFIRMED_PROMISES_PER_CLIENT:
+            raise HTTPException(
+                status_code=429,
+                detail="Many spots are already kept for later payment from your internet connection. Pay now, sign in with a confirmed email address, or contact city hall.",
+            )
+        return _keep_until_paid(conn, order, period, request, confirmed=False)
+
+
+def find_unconfirmed(token: str) -> dict | None:
+    """The order an emailed link was sent for, while the link still works."""
+    with pool.connection() as conn:
+        row = queries.order_by_token(conn, _hash_token(token))
+        return _order_dict(conn, row["order_number"]) if row else None
+
+
+def confirm(token: str, request: Request) -> dict | None:
+    """Keep the spots of the order an emailed link was sent for. None when the link no longer works."""
+    token_hash = _hash_token(token)
+    with pool.connection() as conn, conn.transaction():
+        found = queries.order_by_token(conn, token_hash)
+        order = _find(conn, found["order_number"], lock=True) if found else None
+        # Paid, released or sent a newer link meanwhile.
+        if not order or order["status"] != "held" or order["confirm_token_hash"] != token_hash:
+            return None
+        return _keep_until_paid(conn, order, _period_to_pay_later(conn, order), request, confirmed=True)
+
+
+def _keep_until_paid(conn: Conn, order: Row, period: Row, request: Request, *, confirmed: bool) -> dict:
+    tz = city_timezone(conn)
+    # The whole of the last day counts, but never past the end of the period.
+    due = datetime.combine(city_today(conn) + timedelta(days=period["pay_later_days"]), time(23, 59), tzinfo=tz)
+    due = min(due, period["ends_at"])
+    queries.await_payment(conn, order["id"], due, client_key="" if confirmed else order["client_key"])
+    result = _order_dict(conn, order["order_number"])
+    due_day = due.astimezone(tz).strftime("%B %d, %Y")
+    _send_payment_reminder(conn, result, order["buyer_email"], period, due_day, request, confirmed=confirmed)
     return result
 
 
-def _send_payment_reminder(conn: Conn, order: dict, email: str, period: Row, due_day: str, request: Request) -> None:
+def _send_payment_reminder(
+    conn: Conn, order: dict, email: str, period: Row, due_day: str, request: Request, *, confirmed: bool
+) -> None:
     """Tell staff to expect a payment, and the buyer when it is due."""
     spots = ", ".join(f"{b['map_name']} #{b['spot_label']}" for b in order["bookings"])
     owed = f"${order['total_cents'] / 100:.2f}"
@@ -310,7 +431,7 @@ def _send_payment_reminder(conn: Conn, order: dict, email: str, period: Row, due
         request=request,
         conn=conn,
     )
-    if check_public_confirm_email_rate_limit(email):
+    if confirmed or check_public_confirm_email_rate_limit(email):
         send_direct_email(
             [email],
             f"[DocketHall] Pay by {due_day} to keep your spot: {order['order_number']}",

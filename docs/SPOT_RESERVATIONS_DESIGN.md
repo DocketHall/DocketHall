@@ -32,7 +32,7 @@ and concert seats. What differs between cities is data, not code.
 
 1. Choose a map and period. Each spot shows as open or taken. No names are
    shown.
-2. Select one or more spots. There is no built-in limit.
+2. Select up to 10 spots.
 3. Checkout holds the spots for the period's hold time (default 10 minutes).
 4. Fill in the application fields for each spot, accept the waiver, attach any
    required document and pay.
@@ -45,15 +45,24 @@ its own instructions on where to do that. It works without Stripe. The buyer
 finishes the application online and the spots are kept until the end of the last
 day. Staff record the payment, which confirms the bookings and issues any
 permits. If nothing arrives, the spots go back on sale; staff can also release
-them sooner.
+them sooner, one at a time or all of a period at once.
 
 Starting checkout extends the hold to 33 minutes, because a Stripe session
 cannot expire sooner than 30. That way nobody pays for a spot that went back on
 sale. A hold cannot be extended more than two hours after it was made. A payment
 that arrives for a spot that is gone is listed for staff as an unapplied payment.
 
-An order holds at most 50 spots, and one email address can have three unpaid
-holds at once. Buyers can order again, so there is no limit on what they own.
+Only a buyer who can be reached keeps spots for days. A buyer signed in with that
+confirmed address keeps them at once. Anyone else is emailed a link and has up to
+30 minutes to open it. A city without a mail server cannot ask, so there the spots
+are kept without a link, at most 20 for each internet address.
+
+An online order holds at most 10 spots, and one mailbox can have three unpaid
+orders at once. Staff may record up to 50 spots in an order. One internet address
+can hold 60 unpaid spots at once. That is high on purpose: many buyers may share an
+address when sales open. A spot stops counting once it is paid for, released, or
+kept for a buyer who confirmed their email. Buyers can order again, so there is no
+limit on what they own.
 
 Sales open at a set date and time in the city's time zone (default 8:00 a.m.).
 Spots go first come, first served. They stay on sale until the use period ends,
@@ -105,7 +114,9 @@ venues with many hundreds of seats.
 - Payments gain a `spot_order` item type.
 - The diagram is also offered as a list, and every spot is a labelled button, so
   it works by keyboard and screen reader and does not rely on colour.
-- Attachments are private files, readable only by staff with the permission.
+- Attachments are private files, readable only by staff with the permission. They
+  are deleted when an order is released, and by a daily job three days after an
+  unpaid order ran out, when a card payment can no longer arrive for it.
 
 ## City data
 
@@ -122,8 +133,6 @@ Each year's period is created by copying the previous one and moving the dates.
 - Proration.
 - Importing layouts from a spreadsheet.
 - Showing spot permits under the buyer's "My Permits" (buyers need no account).
-- Deleting the attachments of abandoned checkouts. Staff can see them with the
-  other stored files.
 
 ## Before going live
 

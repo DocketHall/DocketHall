@@ -31,8 +31,12 @@ _PERIOD_COLS = (
 _ORDER_COLS = (
     "id, order_number, period_id, buyer_name, buyer_email, buyer_phone, buyer_address, total_cents, status, "
     "payment_status, payment_method, payment_ref, attachment_key, attachment_name, created_at, hold_expires_at, "
-    "details_completed_at"
+    "details_completed_at, client_key, confirm_token_hash"
 )
+# Orders not paid for that still keep their spots.
+_UNPAID = "status IN ('held', 'awaiting_payment')"
+# A card payment may be reported this long after the hold ran out, and is accepted while the spot is free.
+LATE_PAYMENT_DAYS = 3
 
 
 # ------------------------------------------------------------------ maps, groups and spots
@@ -58,12 +62,12 @@ def count_maps(conn: Conn, ids: list[int]) -> int:
     return returned_row(conn.execute("SELECT COUNT(*) AS n FROM spot_maps WHERE id = ANY(%s)", (ids,)))["n"]
 
 
-def insert_map(conn: Conn, values: dict) -> int:
-    return insert_row(conn, "spot_maps", values)["id"]
-
-
 def lock_map(conn: Conn, map_id: int) -> None:
     conn.execute("SELECT 1 FROM spot_maps WHERE id = %s FOR UPDATE", (map_id,))
+
+
+def insert_map(conn: Conn, values: dict) -> int:
+    return insert_row(conn, "spot_maps", values)["id"]
 
 
 def update_map(conn: Conn, map_id: int, changes: dict) -> None:
@@ -204,12 +208,14 @@ def period_has_orders(conn: Conn, period_id: int) -> bool:
     return conn.execute("SELECT 1 FROM spot_orders WHERE period_id = %s LIMIT 1", (period_id,)).fetchone() is not None
 
 
-def delete_abandoned_orders(conn: Conn, period_id: int) -> None:
-    conn.execute(
+def delete_abandoned_orders(conn: Conn, period_id: int) -> list[str]:
+    """Returns the keys of the files sent with them."""
+    rows = conn.execute(
         "DELETE FROM spot_orders WHERE period_id = %s AND payment_status = 'unpaid' "
-        "AND status IN ('expired', 'cancelled')",
+        "AND status IN ('expired', 'cancelled') RETURNING attachment_key",
         (period_id,),
-    )
+    ).fetchall()
+    return [r["attachment_key"] for r in rows if r["attachment_key"]]
 
 
 def delete_period(conn: Conn, period_id: int) -> None:
@@ -242,9 +248,25 @@ def taken_spots(conn: Conn, map_id: int, starts_at: datetime, ends_at: datetime)
 
 
 def count_unpaid_orders(conn: Conn, email: str) -> int:
+    """Those of one mailbox: pat+1@example.com and pat@example.com are the same."""
     return returned_row(conn.execute(
-        "SELECT COUNT(*) AS n FROM spot_orders WHERE status IN ('held', 'awaiting_payment') AND buyer_email = %s",
+        "SELECT COUNT(*) AS n FROM spot_orders WHERE " + _UNPAID + " "
+        "AND regexp_replace(LOWER(buyer_email), '[+][^@]*@', '@') = regexp_replace(LOWER(%s), '[+][^@]*@', '@')",
         (email,),
+    ))["n"]
+
+
+def lock_client(conn: Conn, client_key: str) -> None:
+    """Make other orders from the same place wait, so that they are counted one at a time. Take it before any row lock."""
+    conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"spot_orders:{client_key}",))
+
+
+def count_client_spots(conn: Conn, client_key: str, *, promised_only: bool = False) -> int:
+    """Unpaid spots that count toward a client's limit: all of them, or those kept for a later payment."""
+    return returned_row(conn.execute(
+        "SELECT COUNT(*) AS n FROM spot_orders o JOIN spot_bookings b ON b.order_id = o.id AND b.status = 'held' "
+        "WHERE o.client_key = %s AND (o.status = 'awaiting_payment' OR (o.status = 'held' AND NOT %s))",
+        (client_key, promised_only),
     ))["n"]
 
 
@@ -259,6 +281,15 @@ def insert_booking(conn: Conn, values: dict) -> None:
 def order_by_number(conn: Conn, number: str, *, lock: bool = False) -> Row | None:
     return conn.execute(
         f"SELECT {_ORDER_COLS} FROM spot_orders WHERE order_number = %s" + (" FOR UPDATE" if lock else ""), (number,)
+    ).fetchone()
+
+
+def order_by_token(conn: Conn, token_hash: str) -> Row | None:
+    """The held order an emailed link was sent for, while the link still works."""
+    return conn.execute(
+        f"SELECT {_ORDER_COLS} FROM spot_orders "
+        "WHERE confirm_token_hash = %s AND confirm_token_hash <> '' AND status = 'held' AND hold_expires_at >= now()",
+        (token_hash,),
     ).fetchone()
 
 
@@ -305,14 +336,52 @@ def save_answers(conn: Conn, booking_id: int, answers: dict) -> None:
     conn.execute("UPDATE spot_bookings SET answers = %s WHERE id = %s", (Jsonb(answers), booking_id))
 
 
-def await_payment(conn: Conn, order_id: int, due: datetime) -> None:
-    conn.execute("UPDATE spot_orders SET status = 'awaiting_payment', hold_expires_at = %s WHERE id = %s", (due, order_id))
+def wait_for_link(conn: Conn, order_id: int, token_hash: str, minutes: int) -> None:
+    """Remember the emailed link and leave time to open it, but like a checkout never past two hours from the start."""
+    conn.execute(
+        "UPDATE spot_orders SET confirm_token_hash = %s, hold_expires_at = GREATEST(hold_expires_at, "
+        "LEAST(now() + make_interval(mins => %s), created_at + interval '2 hours')) WHERE id = %s",
+        (token_hash, minutes, order_id),
+    )
 
 
-def cancel_order(conn: Conn, order_id: int) -> None:
-    """Cancel an order and every booking in it."""
-    conn.execute("UPDATE spot_orders SET status = 'cancelled' WHERE id = %s", (order_id,))
-    conn.execute("UPDATE spot_bookings SET status = 'cancelled' WHERE order_id = %s", (order_id,))
+def await_payment(conn: Conn, order_id: int, due: datetime, *, client_key: str) -> None:
+    update_row(conn, "spot_orders", {
+        "status": "awaiting_payment", "hold_expires_at": due, "client_key": client_key, "confirm_token_hash": "",
+    }, {"id": order_id})
+
+
+def lock_orders_awaiting_payment(conn: Conn, period_id: int) -> list[Row]:
+    return conn.execute(
+        "SELECT id, order_number FROM spot_orders WHERE period_id = %s AND status = 'awaiting_payment' ORDER BY id FOR UPDATE",
+        (period_id,),
+    ).fetchall()
+
+
+def cancel_orders(conn: Conn, order_ids: list[int]) -> None:
+    """Cancel orders and every booking in them."""
+    conn.execute(
+        "UPDATE spot_orders SET status = 'cancelled', client_key = '', confirm_token_hash = '' WHERE id = ANY(%s)", (order_ids,)
+    )
+    conn.execute("UPDATE spot_bookings SET status = 'cancelled' WHERE order_id = ANY(%s)", (order_ids,))
+
+
+def forget_attachments(conn: Conn, *, order_ids: list[int] | None = None, limit: int | None = None) -> list[str]:
+    """Clear the files of orders that will never be paid, among these or among all, and return their keys to delete.
+
+    An order that somebody is paying for is locked, so it is passed over.
+    """
+    rows = conn.execute(
+        "WITH gone AS ("
+        "  SELECT id, attachment_key FROM spot_orders WHERE attachment_key <> '' AND payment_status = 'unpaid' "
+        "  AND (status = 'cancelled' OR (status = 'expired' AND hold_expires_at < now() - make_interval(days => %s))) "
+        "  AND (%s::bigint[] IS NULL OR id = ANY(%s::bigint[])) ORDER BY id LIMIT %s FOR UPDATE SKIP LOCKED"
+        ") "
+        "UPDATE spot_orders o SET attachment_key = '', attachment_name = '' FROM gone WHERE o.id = gone.id "
+        "RETURNING gone.attachment_key",
+        (LATE_PAYMENT_DAYS, order_ids, order_ids, limit),
+    ).fetchall()
+    return [r["attachment_key"] for r in rows]
 
 
 def set_order_state(conn: Conn, order_id: int, *, status: str, payment_status: str) -> None:

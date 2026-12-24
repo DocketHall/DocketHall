@@ -25,6 +25,7 @@ from ...civic_time import city_timezone
 from ...db import pool
 from ...reserve_links import is_link_name
 from ...rows import Conn, Row
+from ...storage import remove_storage_objects
 from . import queries
 from .links import new_link_name, period_link_name
 from .models import PeriodIn
@@ -173,8 +174,9 @@ def delete_period(period_id: int) -> str:
     with pool.connection() as conn, conn.transaction():
         name = get_period(conn, period_id)["name"]
         expire_holds(conn)
-        queries.delete_abandoned_orders(conn, period_id)
+        files = queries.delete_abandoned_orders(conn, period_id)
         if queries.period_has_orders(conn, period_id):
             raise HTTPException(status_code=409, detail="This period has reservations. Turn it off instead.")
         queries.delete_period(conn, period_id)
+    remove_storage_objects(files)
     return name

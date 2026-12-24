@@ -80,6 +80,9 @@ export default function SpotsPublicSection({ me = null, stripeEnabled = false, p
   const [payLater, setPayLater] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  // Asked to pay later, and must first open the emailed link.
+  const waitingForLink = Boolean(order?.needs_email_confirmation);
+  const [changing, setChanging] = useState(false);
 
   const period = periods.find((p) => String(p.id) === String(periodId)) || null;
 
@@ -117,6 +120,32 @@ export default function SpotsPublicSection({ me = null, stripeEnabled = false, p
   }, [periodId, mapId]);
 
   useEffect(() => { setLayout(null); loadLayout(); }, [loadLayout]);
+
+  const checkConfirmed = useCallback(async (number) => {
+    try {
+      const o = await publicJson(`${BASE}/orders/${encodeURIComponent(number)}`);
+      setError('');
+      if (o.status === 'held' || o.status === 'awaiting_payment') setOrder(o);
+      else {
+        store('');
+        setOrder(null);
+        if (o.status === 'confirmed') setNotice(`Your reservation ${o.order_number} is confirmed.`);
+        else setError('The link was not opened in time, so your spots went back on sale. Please choose them again.');
+        loadLayout();
+      }
+    } catch (err) {
+      setError(err.message);
+    }
+  }, [loadLayout]);
+
+  // The link opens in another tab or app: look again when the buyer comes back to this page.
+  const waitingNumber = waitingForLink ? order.order_number : '';
+  useEffect(() => {
+    if (!waitingNumber) return undefined;
+    const look = () => checkConfirmed(waitingNumber);
+    window.addEventListener('focus', look);
+    return () => window.removeEventListener('focus', look);
+  }, [waitingNumber, checkConfirmed]);
 
   if (!periods.length && !order && !notice) return null;
   const awaitingPayment = confirming && paymentChecks === 0;
@@ -199,6 +228,7 @@ export default function SpotsPublicSection({ me = null, stripeEnabled = false, p
         setOrder(await publicJson(`${BASE}/orders/${encodeURIComponent(order.order_number)}/pay-later`, {
           method: 'POST', headers: { 'X-Requested-With': 'fetch' },
         }));
+        setChanging(false);
         setBusy(false);
       } else {
         await startCheckout('spot_order', order.id, order.order_number);
@@ -231,6 +261,20 @@ export default function SpotsPublicSection({ me = null, stripeEnabled = false, p
           <div className="row">
             <button type="button" className="btn primary" onClick={reserveAnother}>Reserve another spot</button>
             <button type="button" className="btn" disabled={busy} onClick={release}>Cancel this reservation</button>
+          </div>
+        </div>
+      ) : waitingForLink && !changing ? (
+        <div role="status">
+          <p>
+            <strong>Check your email to keep your spots.</strong> We sent a link to the address you gave. Open it and
+            select Keep My Spots before {new Date(order.hold_expires_at).toLocaleTimeString(undefined, { timeStyle: 'short' })}, or the spots go back on sale.
+          </p>
+          <ul>{order.bookings.map((b) => <li key={b.id}>{b.map_name}, spot {b.spot_label}</li>)}</ul>
+          <p>Reference number: <strong>{order.order_number}</strong></p>
+          <div className="row">
+            <button type="button" className="btn primary" onClick={() => checkConfirmed(order.order_number)}>I opened the link</button>
+            <button type="button" className="btn" onClick={() => setChanging(true)}>Go back to payment</button>
+            <button type="button" className="btn" disabled={busy} onClick={release}>Release these spots</button>
           </div>
         </div>
       ) : order ? (
@@ -280,7 +324,9 @@ export default function SpotsPublicSection({ me = null, stripeEnabled = false, p
             </>
           )}
           {form.pay_later_days > 0 && (
-            <p className="muted">Paying later: bring or drop off payment within {form.pay_later_days} days to keep your spot.</p>
+            <p className="muted">
+              Paying later: bring or drop off payment within {form.pay_later_days} days to keep your spot. We may email you a link to open first.
+            </p>
           )}
           <div className="row" style={{ marginTop: '.75rem' }}>
             {stripeEnabled && (

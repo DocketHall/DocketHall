@@ -22,11 +22,12 @@ Have your email, any details the city asks for, and any required document (PDF o
 
 1. Go to [Reservations & Rentals](/reserve) and select the rental under "Spot rentals".
 2. Choose **What to reserve** and **Location**.
-3. Select open spots on the diagram. You can select **Show as a list** instead.
+3. Select open spots on the diagram, up to 10 at a time. You can select **Show as a list** instead.
 4. Enter your name and email.
 5. Select the **Hold for** button. It shows how long your spots are held.
 6. Before the time runs out, fill in the details and accept the agreement.
 7. Pay now by card, or choose to pay by check or in person, if the city allows it.
+8. If you pay later and we email you a link, open it within 30 minutes and select **Keep My Spots**.
 
 ## What happens next
 
@@ -38,6 +39,9 @@ Before you pay, select **Release these spots** or **Cancel this reservation**, i
 
 ## If something goes wrong
 
+- No email with a link: check your spam folder, or select **Go back to payment** and choose again.
+- "Many unpaid spots are being held from your internet connection": others near you are buying too. Try again in a few minutes.
+- "Choose at most 10 spots at a time": reserve them in parts, or contact City Hall.
 - "Sales open" with a date: come back then.
 - A spot you picked is taken: choose another.
 - "Online payment is not available. Please contact city hall to reserve.": call or visit City Hall.

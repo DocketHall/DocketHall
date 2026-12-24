@@ -22,7 +22,7 @@ Staff with the **Manage City Calendar, Events & Reservations** permission. The *
 
 1. Open [**Pick-a-Spot**](/app/spots) and select **Reservations**. Choose **Season or show** and **Map**.
 2. To record a paper application, select the open spots. Fill in **Applicant name** and contact details, choose **Paid by** and enter the check or receipt number. Check **The signed application and the payment are both in hand**, then select the **Record** button.
-3. For online buyers who chose to pay later, find them under **Awaiting payment**. Choose **Paid by**, enter the number and select **Record payment**. Select **Release** to put unpaid spots back on sale.
+3. For online buyers who chose to pay later, find them under **Awaiting payment**. Choose **Paid by**, enter the number and select **Record payment**. Select **Release** to put unpaid spots back on sale, or **Release all unpaid** to do so for everyone awaiting payment in that season or show.
 4. In the reservations table, type a **Sticker / ticket #** if you issue one. It saves when you leave the box.
 5. To cancel a spot, select **Cancel & refund**, or open the ⋯ menu beside it and select **Cancel only**. For a check or cash refund, first fill in **Refund check number**.
 
@@ -30,6 +30,9 @@ Staff with the **Manage City Calendar, Events & Reservations** permission. The *
 
 - A recorded sale takes the spot at once and issues the permit, if the map has one.
 - A buyer who paid later is emailed when you record their payment, if they gave an address.
+- Buyers are not emailed when you release their spots, and any file they sent is deleted. Files sent with orders that ran out are deleted a few days later.
+- Someone who is still checking out is not listed under **Awaiting payment**. Their hold ends by itself, usually within an hour.
+- An online buyer who pays later first opens an emailed link, unless they are signed in with a confirmed address. If the city sends no email, their spots are kept without that check.
 - A card payment is refunded to the card. For check or cash, give the money back yourself.
 
 ## How to undo it

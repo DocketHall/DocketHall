@@ -92,6 +92,50 @@ describe('paying later', () => {
   });
 });
 
+describe('confirming an email address before paying later', () => {
+  const later = { ...period, pay_later_days: 7, pay_later_instructions: '' };
+  const held = {
+    id: 9, status: 'held', order_number: 'SPT-3', total_cents: 4000, pay_by: '', hold_expires_at: '2030-01-01T00:00:00Z', details_complete: true,
+    needs_email_confirmation: true, period: later, bookings: [{ id: 1, map_name: 'Harbor', spot_label: '1', price_cents: 4000 }],
+  };
+
+  /** Open the page with this order. Returns a function that changes it on the server. */
+  function openWith(first) {
+    let order = first;
+    sessionStorage.setItem('dockethall_spot_order', 'SPT-3');
+    vi.stubGlobal('fetch', vi.fn((url) => Promise.resolve({
+      ok: true, status: 200,
+      json: () => Promise.resolve(url.includes('/orders/') ? order : url.endsWith('/public') ? { periods: [later] } : layout),
+    })));
+    render(<SpotsPublicSection stripeEnabled />);
+    return (next) => { order = { ...order, ...next }; };
+  }
+
+  it('asks for the link to be opened, then shows when to pay', async () => {
+    const change = openWith(held);
+    expect(await screen.findByText('Check your email to keep your spots.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Pay/ })).not.toBeInTheDocument();
+    change({ status: 'awaiting_payment', needs_email_confirmation: false, pay_by: '2031-03-08' });
+    fireEvent.focus(window);
+    expect(await screen.findByText(/Pay \$40\.00 by March 8, 2031/)).toBeInTheDocument();
+  });
+
+  it('lets the buyer go back and pay by card', async () => {
+    openWith(held);
+    fireEvent.click(await screen.findByRole('button', { name: 'Go back to payment' }));
+    expect(screen.getByRole('button', { name: 'Pay $40.00 now' })).toBeEnabled();
+  });
+
+  it('says so when the link was not opened in time', async () => {
+    const change = openWith(held);
+    const check = await screen.findByRole('button', { name: 'I opened the link' });
+    change({ status: 'expired', needs_email_confirmation: false });
+    fireEvent.click(check);
+    expect(await screen.findByRole('alert')).toHaveTextContent('your spots went back on sale');
+    expect(await screen.findByRole('button', { name: 'Spot 1, North, open' })).toBeInTheDocument();
+  });
+});
+
 describe('returning from checkout', () => {
   it('hides the payment form until the payment has been looked up', async () => {
     sessionStorage.setItem('dockethall_spot_order', 'SPT-1');
