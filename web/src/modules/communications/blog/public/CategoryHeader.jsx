@@ -24,8 +24,8 @@ export function hasCategoryHeader(c, canEdit) {
 
 export default function CategoryHeader({ activeCategoryObj, canEdit, onEdit }) {
   return (
-    <div className="card u-mb-0 u-border-left-4px-solid-primary">
-      <div className="between u-mb-50">
+    <div className="card com-category-head">
+      <div className="between com-meta-line">
         <h2 className="card-title">{activeCategoryObj.name}</h2>
         {canEdit && (
           <button
@@ -41,11 +41,11 @@ export default function CategoryHeader({ activeCategoryObj, canEdit, onEdit }) {
         <img
           src={`${activeCategoryObj.image_url}?v=${activeCategoryObj.updated_at || ''}`}
           alt=""
-          className="u-w-full u-maxh-240px u-object-fit-cover u-radius-6px u-mb-75"
+          className="com-banner"
         />
       )}
       {activeCategoryObj.description && (
-        <p className="muted u-m-0-0-p5rem u-fs-90">{activeCategoryObj.description}</p>
+        <p className="muted com-summary">{activeCategoryObj.description}</p>
       )}
       {activeCategoryObj.header_text && <RichTextContent text={activeCategoryObj.header_text} />}
     </div>

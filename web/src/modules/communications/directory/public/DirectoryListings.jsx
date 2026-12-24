@@ -42,7 +42,7 @@ export default function DirectoryListings({ data, features, subTab, resourceCat,
   const shows = (section) => subTab === 'all' || subTab === section;
 
   return (
-    <div className="u-display-flex u-dir-column u-gap-125">
+    <div className="stack-lg">
       {shows('contacts') && <ContactSections elected={elected} staff={staff} />}
       {features.resources !== false && shows('resources') && (
         <ResourceSection resources={data.resources} categories={resourceCategories} resourceCat={resourceCat} setResourceCat={setResourceCat} />

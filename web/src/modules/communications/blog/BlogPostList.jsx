@@ -29,15 +29,15 @@ export default function BlogPostList({ data, startEditPost }) {
   return (
     <div className="card">
       <div className="between wraps-head">
-        <h2 className="u-m-0">All Blog Posts ({posts.length})</h2>
+        <h2 className="com-heading">All Blog Posts ({posts.length})</h2>
         <div className="cluster">
-          <select aria-label="Filter posts by category" value={catFilter} onChange={(e) => setCatFilter(e.target.value)} className="u-w-auto">
+          <select aria-label="Filter posts by category" value={catFilter} onChange={(e) => setCatFilter(e.target.value)} className="keep-size">
             <option value="">All Categories</option>
             {categories.map((c) => (
               <option key={c.id} value={c.id}>{c.name}</option>
             ))}
           </select>
-          <select aria-label="Status Filter" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="u-w-auto">
+          <select aria-label="Status Filter" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="keep-size">
             <option value="">All Statuses</option>
             <option value="published">Published</option>
             <option value="draft">Draft</option>
@@ -48,7 +48,7 @@ export default function BlogPostList({ data, startEditPost }) {
             placeholder="Search posts or tags…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            className="u-minw-200px"
+            className="com-search"
           />
         </div>
       </div>
@@ -62,7 +62,7 @@ export default function BlogPostList({ data, startEditPost }) {
         <EmptyState>No matching blog posts yet.</EmptyState>
       ) : (
         <>
-        <div role="region" tabIndex={0} aria-label="All Blog Posts" className="u-scroll-x">
+        <div role="region" tabIndex={0} aria-label="All Blog Posts" className="scroll-x">
         <DataTable aria-label="All Blog Posts">
           <thead>
             <tr>
@@ -71,7 +71,7 @@ export default function BlogPostList({ data, startEditPost }) {
               <th scope="col">Display Window</th>
               <th scope="col">Comments</th>
               <th scope="col">Status</th>
-              <th scope="col" className="u-w-210px">Actions</th>
+              <th scope="col" className="com-col-actions-wide">Actions</th>
             </tr>
           </thead>
           <tbody>

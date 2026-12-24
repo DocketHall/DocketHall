@@ -105,8 +105,8 @@ export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }) 
     <div className="stack-lg">
       {data.quick_links.length > 0 && (
         <div className="card">
-          <h2 className="u-m-0-0-p75rem">Quick Links</h2>
-          <div className="u-display-grid u-cols-repeat-auto-fill-minmax-min-100pct-230px-1fr u-gap-75">
+          <h2 className="com-para">Quick Links</h2>
+          <div className="com-grid">
             {data.quick_links.map((l) => {
               const safeUrl = safeHttpUrl(l.url) || '#';
               const isExternal = isExternalHttpUrl(safeUrl);
@@ -116,10 +116,10 @@ export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }) 
                   href={safeUrl}
                   target={isExternal ? '_blank' : undefined}
                   rel={isExternal ? 'noreferrer' : undefined}
-                  className="u-block u-border-1px-solid-border-interactive u-radius-6px u-p-75 u-bg-slate-50 u-text-decoration-none u-text-inherit"
+                  className="com-link-tile"
                 >
-                  <strong className="u-text-primary">{l.label} <span aria-hidden="true">&rarr;</span></strong>
-                  {l.description && <div className="muted u-fs-85 u-mt-25">{l.description}</div>}
+                  <strong className="com-link-label">{l.label} <span aria-hidden="true">&rarr;</span></strong>
+                  {l.description && <div className="muted com-detail com-subline">{l.description}</div>}
                   {isExternal && <span className="sr-only"> (opens in new tab)</span>}
                 </a>
               );
@@ -130,7 +130,7 @@ export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }) 
 
       <div className="card">
         <div className="between wraps-head">
-          <p className="muted u-m-0">
+          <p className="muted com-intro">
             Browse city guides, resident information, and community resources.
           </p>
           <input
@@ -138,7 +138,7 @@ export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }) 
             placeholder="Search city info…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            className="u-minw-210px"
+            className="com-search"
           />
         </div>
 
@@ -152,7 +152,7 @@ export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }) 
         )}
 
         {initialItemId === 'accessibility-statement' && (
-          <p className="u-m-0-0-p75rem">
+          <p className="com-para">
             <RequestAccessibleVersionButton
               documentTitle="a city document"
               documentUrl="/pages/accessibility-statement"
@@ -182,12 +182,12 @@ export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }) 
                   key={p.id}
                   id={`pub-page-card-${p.id}`}
                   tabIndex={isOpen ? -1 : undefined}
-                  className="panel u-radius-6px u-p-p75rem-1rem u-scroll-margin-top-100"
+                  className="panel com-tile-wide com-page-entry"
                 >
                   <div className="between wraps">
                     <div>
-                      <span className="badge neutral u-mr-50">{p.category}</span>
-                      <h2 className="u-display-inline u-m-0 u-fs-100">{p.title}</h2>
+                      <span className="badge neutral com-before">{p.category}</span>
+                      <h2 className="com-item-title">{p.title}</h2>
                     </div>
                     <button
                       type="button"
@@ -205,7 +205,7 @@ export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }) 
                   </div>
                   {p.summary && <p className="muted subtitle">{p.summary}</p>}
                   {isOpen && p.body && (
-                    <div className="u-mt-75 u-pt-75 u-border-top-1px-solid-slate-200">
+                    <div className="com-divider">
                       <RichTextContent text={p.body} />
                     </div>
                   )}
@@ -315,7 +315,7 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
   return (
     <div className="stack-lg">
       <div className="card">
-        <p className="muted u-m-0-0-p75rem">
+        <p className="muted com-para">
           Submit city applications, data requests, and vote in community polls.
         </p>
         {loading ? (
@@ -328,7 +328,7 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
         ) : forms.length === 0 ? (
           <EmptyState role="status">No active forms or polls right now.</EmptyState>
         ) : (
-          <div className="u-display-grid u-cols-repeat-auto-fill-minmax-min-100pct-260px-1fr u-gap-75">
+          <div className="com-grid">
             {forms.map((frm) => (
               <div
                 key={frm.id}
@@ -344,11 +344,11 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
                 }}
               >
                 <div>
-                  <span className="badge neutral u-mb-25 u-display-inline-block">
+                  <span className="badge neutral com-badge-line">
                     {frm.form_kind === 'poll' ? 'Opinion Poll' : 'Online Form'}
                   </span>
-                  <h2 className="u-m-0-0-p25rem u-fs-100">{frm.title}</h2>
-                  {frm.description && <p className="muted u-m-0 u-fs-85">{frm.description}</p>}
+                  <h2 className="com-card-title com-title-gap">{frm.title}</h2>
+                  {frm.description && <p className="muted com-intro com-detail">{frm.description}</p>}
                 </div>
                 <div>
                   <button
@@ -376,11 +376,11 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
 
       {activeForm && (
         <div className="card">
-          <div className="between u-mb-75">
-            <h2 ref={formHeadingRef} id="pub-active-form-title" tabIndex={-1} className="u-m-0">{activeForm.title}</h2>
+          <div className="between com-form-line">
+            <h2 ref={formHeadingRef} id="pub-active-form-title" tabIndex={-1} className="com-heading">{activeForm.title}</h2>
             <button type="button" className="btn sm" onClick={() => { setActiveFormId(null); onItemChange?.(''); }}>Close</button>
           </div>
-          {activeForm.description && <p className="muted u-mt-0">{activeForm.description}</p>}
+          {activeForm.description && <p className="muted com-top-flush">{activeForm.description}</p>}
 
           {submitted ? (
             <div>
@@ -395,7 +395,7 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
           ) : (
           <form className="form-stack" onSubmit={handleSubmit}>
             {activeForm.form_kind === 'poll' && (
-              <p className="u-m-0">
+              <p className="com-intro">
                 {activeForm.allow_anonymous
                   ? 'This is an informal poll. Anyone can vote without signing in, so the results are not an official count.'
                   : `Each person can vote once.${me ? '' : ' Sign in to your account to vote.'}`}
@@ -425,25 +425,25 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
           )}
 
           {activeForm.form_kind === 'poll' && activeForm.show_poll_results && activeForm.poll_results && (
-            <div className="u-mt-100 u-pt-75 u-border-top-1px-solid-slate-200">
+            <div className="com-divider">
               <h3 className="panel-title">
                 Current Poll Results ({activeForm.poll_results.total_votes} {activeForm.poll_results.total_votes === 1 ? 'vote' : 'votes'})
               </h3>
               {Object.entries(activeForm.poll_results.tallies || {}).map(([key, counts]) => (
-                <div key={key} className="u-display-flex u-dir-column u-gap-50 u-mb-75">
-                  <h4 className="u-m-0 u-fs-90">
+                <div key={key} className="stack-md com-form-line">
+                  <h4 className="com-poll-question">
                     {activeForm.poll_results.labels?.[key] || (activeForm.fields || []).find((f) => f.key === key)?.label || key}
                   </h4>
                   {Object.entries(counts).map(([opt, cnt]) => {
                     const tot = activeForm.poll_results.total_votes || 0;
                     const pct = tot > 0 ? Math.round((cnt / tot) * 100) : 0;
                     return (
-                      <div key={opt} className="u-fs-85">
-                        <div className="between u-mb-2px">
+                      <div key={opt} className="com-detail">
+                        <div className="between com-poll-label">
                           <span>{opt}</span>
                           <span className="muted">{cnt} ({pct}%)</span>
                         </div>
-                        <div className="u-h-8px u-bg-slate-200 u-radius-6px u-overflow-hidden">
+                        <div className="com-poll-track">
                           <div style={{ width: `${pct}%`, height: '100%', background: 'var(--cd-primary)' }} />
                         </div>
                       </div>

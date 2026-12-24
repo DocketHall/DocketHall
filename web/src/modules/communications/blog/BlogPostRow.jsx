@@ -30,21 +30,21 @@ export default function BlogPostRow({ p, startEditPost, loadPosts, loadCategorie
             <img
               src={`${p.image_url}?v=${p.updated_at || ''}`}
               alt=""
-              className="u-w-46px u-h-36px u-object-fit-cover u-radius-6px u-shrink-0"
+              className="com-thumb"
             />
           )}
           <div>
             <strong>{p.title}</strong>
             {p.is_featured && (
-              <span className="badge neutral u-ml-25">
+              <span className="badge neutral com-after">
                 Featured
               </span>
             )}
-            {p.lead_in && <div className="muted u-fs-80">{p.lead_in}</div>}
+            {p.lead_in && <div className="muted com-meta">{p.lead_in}</div>}
             {Array.isArray(p.tags) && p.tags.length > 0 && (
-              <div className="u-display-flex u-gap-25 u-wrap-wrap u-mt-25">
+              <div className="com-tags com-subline">
                 {p.tags.map((t) => (
-                  <span key={t} className="badge neutral u-fs-75">{t}</span>
+                  <span key={t} className="badge neutral com-tag">{t}</span>
                 ))}
               </div>
             )}
@@ -52,12 +52,12 @@ export default function BlogPostRow({ p, startEditPost, loadPosts, loadCategorie
         </div>
       </td>
       <td><span className="badge neutral">{p.category_name}</span></td>
-      <td className="muted u-fs-80">
+      <td className="muted com-meta">
         <div>Start: {formatDate(p.publish_at)}</div>
         {p.expires_at && <div>Stop: {formatDate(p.expires_at)}</div>}
         <div>RSS: {p.in_rss ? 'Yes' : 'No'}</div>
       </td>
-      <td className="muted u-fs-80">
+      <td className="muted com-meta">
         <div>{POLICY_LABELS[p.effective_comment_policy] || p.effective_comment_policy}</div>
         <div>
           {p.approved_comment_count} approved

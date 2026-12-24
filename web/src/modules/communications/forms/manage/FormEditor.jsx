@@ -27,7 +27,7 @@ export default function FormEditor({ vm }) {
       <h2 ref={editHeadingRef} tabIndex={-1}>{editingId ? 'Edit Form / Poll' : 'Create New Form or Opinion Poll'}</h2>
       <form onSubmit={saveForm}>
         <FormError error={saveError} fields={{ title: 'frm-title', form_kind: 'frm-kind', closes_at: 'frm-closes', description: 'frm-desc', forward_emails: 'frm-forward' }} />
-        <div className="row u-mb-75">
+        <div className="row com-form-line">
           <div className="field field-main">
             <label htmlFor="frm-title">Title (required)</label>
             <input id="frm-title" required value={formDraft.title} onChange={(e) => { const { value } = e.target; setFormDraft((d) => ({ ...d, title: value })); }} />
@@ -39,18 +39,18 @@ export default function FormEditor({ vm }) {
               <option value="poll">Community Opinion Poll</option>
             </select>
           </div>
-          <div className="field u-minw-150px">
+          <div className="field field-sm">
             <label htmlFor="frm-closes">Closes After Date</label>
             <input id="frm-closes" type="date" value={formDraft.closes_at || ''} onChange={(e) => { const { value } = e.target; setFormDraft((d) => ({ ...d, closes_at: value })); }} />
           </div>
         </div>
 
-        <div className="field u-mb-75">
+        <div className="field com-form-line">
           <label htmlFor="frm-desc">Description / Instructions</label>
           <input id="frm-desc" value={formDraft.description} onChange={(e) => { const { value } = e.target; setFormDraft((d) => ({ ...d, description: value })); }} />
         </div>
 
-        <div className="field u-mb-75">
+        <div className="field com-form-line">
           <label htmlFor="frm-forward">Forward Submissions To (optional, comma-separated email addresses)</label>
           <input
             id="frm-forward"
@@ -77,8 +77,8 @@ export default function FormEditor({ vm }) {
           )}
         </div>
 
-        <div className="u-p-75 surface u-radius-6px u-mb-75">
-          <strong className="u-fs-90">Form Questions ({(formDraft.fields || []).length})</strong>
+        <div className="surface com-tile com-form-line">
+          <strong className="com-body">Form Questions ({(formDraft.fields || []).length})</strong>
           <FieldList formDraft={formDraft} startEditField={startEditField} removeField={removeField} />
 
           <FieldBuilder vm={vm} />

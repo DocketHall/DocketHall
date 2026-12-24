@@ -36,11 +36,11 @@ export default function CommentForm({
   return (
     <form
       onSubmit={handleCommentSubmit}
-      className="surface u-radius-6px u-p-1rem-1rem"
+      className="surface com-tile-wide"
     >
-      <h3 className="u-m-0-0-p75rem u-fs-100">Leave a Comment</h3>
-      <div className="row u-mb-75">
-        <div className="field u-grow-180">
+      <h3 className="com-card-title com-title-gap">Leave a Comment</h3>
+      <div className="row com-form-line">
+        <div className="field field-md">
           <label htmlFor="blog-cm-name">Your Name *</label>
           <input
             id="blog-cm-name"
@@ -51,7 +51,7 @@ export default function CommentForm({
             onChange={(e) => setCName(e.target.value)}
           />
         </div>
-        <div className="field u-grow-180">
+        <div className="field field-md">
           <label htmlFor="blog-cm-email">Email (optional, never shown publicly)</label>
           <input
             id="blog-cm-email"
@@ -68,11 +68,11 @@ export default function CommentForm({
         tabIndex={-1}
         autoComplete="off"
         aria-hidden="true"
-        className="u-position-absolute u-left-n9999px u-w-1px u-h-1px"
+        className="com-honeypot"
         value={cWebsite}
         onChange={(e) => setCWebsite(e.target.value)}
       />
-      <div className="field u-mb-75">
+      <div className="field com-form-line">
         <label htmlFor="blog-cm-body">Comment *</label>
         <textarea
           id="blog-cm-body"

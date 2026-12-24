@@ -24,7 +24,7 @@ export default function BlogPostImageField({
   editingPostObj, setEditingPostObj, loadPosts, showToast,
 }) {
   return (
-    <div className="field u-grow u-minw-230px">
+    <div className="field field-lg">
       <label htmlFor="blog-post-img">Featured Cover Image (PNG, JPEG, GIF, WEBP)</label>
       <input
         key={postImageInputKey}
@@ -34,11 +34,11 @@ export default function BlogPostImageField({
         onChange={(e) => setPostImageFile(e.target.files?.[0] || null)}
       />
       {editingPostObj?.has_image && (
-        <div className="u-display-flex u-items-center u-gap-50 u-mt-25">
+        <div className="cluster-center com-subline">
           <img
             src={`${editingPostObj.image_url}?v=${editingPostObj.updated_at || ''}`}
             alt={editingPostObj.image_alt || ''}
-            className="u-h-48px u-w-72px u-object-fit-cover u-border-1px-solid-slate-300"
+            className="com-preview"
           />
           <button
             type="button"
@@ -57,18 +57,18 @@ export default function BlogPostImageField({
         </div>
       )}
       {(postImageFile || editingPostObj?.has_image) && (
-        <fieldset className="u-border-none u-p-0 u-m-p5rem-0-0">
-          <legend className="u-fs-85 u-fw-600">Cover image for screen reader users (required)</legend>
+        <fieldset className="com-fieldset">
+          <legend className="com-legend">Cover image for screen reader users (required)</legend>
           <label className="checkbox-row">
-            <input type="radio" name="blog-img-mode" required className="u-w-auto" checked={postForm.image_mode === 'describe'} onChange={() => setPostForm((f) => ({ ...f, image_mode: 'describe' }))} />
+            <input type="radio" name="blog-img-mode" required className="keep-size" checked={postForm.image_mode === 'describe'} onChange={() => setPostForm((f) => ({ ...f, image_mode: 'describe' }))} />
             <span>Describe this image</span>
           </label>
           <label className="checkbox-row">
-            <input type="radio" name="blog-img-mode" required className="u-w-auto" checked={postForm.image_mode === 'decorative'} onChange={() => setPostForm((f) => ({ ...f, image_mode: 'decorative' }))} />
+            <input type="radio" name="blog-img-mode" required className="keep-size" checked={postForm.image_mode === 'decorative'} onChange={() => setPostForm((f) => ({ ...f, image_mode: 'decorative' }))} />
             <span>Decorative (adds no information)</span>
           </label>
           {postForm.image_mode === 'describe' && (
-            <div className="field u-mt-25">
+            <div className="field com-subline">
               <label htmlFor="blog-post-img-alt">Image description (required)</label>
               <input
                 id="blog-post-img-alt"

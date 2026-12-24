@@ -44,7 +44,7 @@ export default function DirectoryPublicTab({ features = /** @type {Record<string
     <div className="stack-lg">
       <div className="card">
         <div className="between wraps-head">
-          <p className="muted u-m-0">
+          <p className="muted com-intro">
             Find City Council &amp; staff contacts{features.resources !== false ? ', local businesses, community resources,' : ''} and FAQs.
           </p>
           <input
@@ -52,11 +52,11 @@ export default function DirectoryPublicTab({ features = /** @type {Record<string
             placeholder={features.resources !== false ? 'Search contacts, businesses, resources, or FAQs…' : 'Search contacts or FAQs…'}
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            className="u-w-min-100pct-370px"
+            className="com-search-wide"
           />
         </div>
 
-        <div className="u-display-flex u-gap-50 u-wrap-wrap u-mb-100">
+        <div className="cluster com-form-line">
           {[
             { id: 'all', label: 'All' },
             { id: 'contacts', label: `Staff & Council (${data.contacts.length})` },

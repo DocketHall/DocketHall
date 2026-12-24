@@ -22,7 +22,7 @@ import { statusBadge } from '../../core/myAccount/statusBadge.jsx';
 
 export default function SubmittedForms({ user, items: formSubmissions }) {
   return (
-        <div className="u-mb-100">
+        <div className="com-section">
           <h3>Submitted Forms ({formSubmissions.length})</h3>
           {formSubmissions.length === 0 ? (
             <p className="muted">
@@ -31,7 +31,7 @@ export default function SubmittedForms({ user, items: formSubmissions }) {
                 : 'Add an email address above to see form submissions matched to your email.'}
             </p>
           ) : (
-            <div role="region" aria-label="Submitted Forms" tabIndex={0} className="u-scroll-x">
+            <div role="region" aria-label="Submitted Forms" tabIndex={0} className="scroll-x">
               <DataTable aria-label="Submitted Forms">
                 <thead>
                   <tr>

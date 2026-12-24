@@ -41,7 +41,7 @@ export default function PostList({
   if (feedError && posts.length === 0) {
     return (
       <div className="card">
-        <div role="alert" className="error-msg u-m-0">
+        <div role="alert" className="error-msg com-intro">
           Blog posts could not be loaded: {feedError}{' '}
           <button type="button" className="btn sm" onClick={loadFeed}>Try Again</button>
         </div>
@@ -59,7 +59,7 @@ export default function PostList({
         ))}
       </div>
       {(postsPg.totalPages > 1 || feedError || hasMore) && (
-        <div className="card u-mb-0">
+        <div className="card com-feed-card">
           <Pagination
             page={postsPg.page}
             totalPages={postsPg.totalPages}
@@ -71,11 +71,11 @@ export default function PostList({
           />
           {feedError && <div role="alert" className="error-msg">{feedError}</div>}
           {hasMore && (
-            <div className="actions u-mt-75">
+            <div className="actions com-more">
               <BusyButton className="btn sm" busy={moreBusy} onClick={loadMorePosts}>
                 {moreBusy ? 'Loading…' : 'Load Older Posts'}
               </BusyButton>
-              <span className="muted u-fs-85">Showing the first {posts.length} posts.</span>
+              <span className="muted com-detail">Showing the first {posts.length} posts.</span>
             </div>
           )}
         </div>

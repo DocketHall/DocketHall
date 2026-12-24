@@ -21,8 +21,8 @@ import RichTextEditor from '../../../core/RichTextEditor.jsx';
 export default function BlogPostFields({ categories, postForm, setPostForm, parsedTagsPreview }) {
   return (
     <>
-      <div className="row u-mb-75">
-        <div className="field u-flex-2 u-minw-230px">
+      <div className="row com-form-line">
+        <div className="field field-main">
           <label htmlFor="blog-post-title">Post Title (required)</label>
           <input
             id="blog-post-title"
@@ -32,7 +32,7 @@ export default function BlogPostFields({ categories, postForm, setPostForm, pars
             onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, title: value })); }}
           />
         </div>
-        <div className="field u-grow-180">
+        <div className="field field-md">
           <label htmlFor="blog-post-cat">Blog Category *</label>
           <select aria-required="true"
             id="blog-post-cat"
@@ -44,7 +44,7 @@ export default function BlogPostFields({ categories, postForm, setPostForm, pars
             ))}
           </select>
         </div>
-        <div className="field u-grow-160">
+        <div className="field field-sm">
           <label htmlFor="blog-post-author">Author / Department Byline</label>
           <input
             id="blog-post-author"
@@ -57,7 +57,7 @@ export default function BlogPostFields({ categories, postForm, setPostForm, pars
         </div>
       </div>
 
-      <div className="field u-mb-75">
+      <div className="field com-form-line">
         <label htmlFor="blog-post-lead">Lead-In Summary (displayed on Blog overview &amp; RSS preview)</label>
         <textarea
           id="blog-post-lead"
@@ -68,7 +68,7 @@ export default function BlogPostFields({ categories, postForm, setPostForm, pars
         />
       </div>
 
-      <div className="u-mb-75">
+      <div className="com-form-line">
         <RichTextEditor
           id="blog-post-body"
           label="Full Post Content (Rich Custom Formatting)"
@@ -80,7 +80,7 @@ export default function BlogPostFields({ categories, postForm, setPostForm, pars
         />
       </div>
 
-      <div className="row u-mb-75">
+      <div className="row com-form-line">
         <div className="field field-main">
           <label htmlFor="blog-post-tags">Tags (comma-separated keywords)</label>
           <input
@@ -90,14 +90,14 @@ export default function BlogPostFields({ categories, postForm, setPostForm, pars
             onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, tags_text: value })); }}
           />
           {parsedTagsPreview.length > 0 && (
-            <div className="u-display-flex u-gap-25 u-wrap-wrap u-mt-25">
+            <div className="com-tags com-subline">
               {parsedTagsPreview.map((t, idx) => (
                 <span key={`${t}-${idx}`} className="badge neutral">{t}</span>
               ))}
             </div>
           )}
         </div>
-        <div className="field u-minw-190px">
+        <div className="field field-sm">
           <label htmlFor="blog-post-start">Start Display Date / Time</label>
           <input
             id="blog-post-start"
@@ -106,7 +106,7 @@ export default function BlogPostFields({ categories, postForm, setPostForm, pars
             onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, publish_at: value })); }}
           />
         </div>
-        <div className="field u-minw-160px">
+        <div className="field field-sm">
           <label htmlFor="blog-post-stop">Stop Display Date (optional)</label>
           <input
             id="blog-post-stop"
