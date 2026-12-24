@@ -8,11 +8,13 @@ sort_order: 230
 routes: [pdf-accessibility]
 ---
 
-Find PDFs that people using screen readers cannot read, and fix or replace them.
+Find files that people using screen readers cannot read, and fix or replace them.
 
 ## Who can do this
 
-Staff with permission to manage city settings. The audit lists only the documents you can already manage: agendas, notices, city code or records.
+Staff with permission to manage city settings can use every tab. The list shows only the documents you can already manage: agendas, notices, city code or records.
+
+Staff who manage agendas, but not city settings, see two tabs: **Accessibility Requests** and **Check a File**.
 
 ## Before you start
 
@@ -21,28 +23,55 @@ Staff with permission to manage city settings. The audit lists only the document
 
 ## Steps
 
+### Find and fix files
+
 1. Open [**PDF Accessibility**](/app/pdf-accessibility).
-2. On the **Site-Wide PDF Audit & Remediation** tab, select **Rescan PDFs**.
+2. On the **Stored Files** tab, select **Rescan PDFs**.
 3. Read the findings. Select **Check More PDFs** to go further.
-4. For a file you can fix, select **Fix metadata and OCR**, or **Accessible HTML** to make a web-page version. Read the preview before you publish it.
-5. Select **Mark reviewed** when you have checked a file yourself. Automatic checks do not find every problem.
-6. To check a new file before you post it, use the **Check & Remediate Uploaded PDF** tab.
-7. Answer residents' requests on the **Accessibility Requests** tab: **Start**, then **Mark Fulfilled** or **Decline**.
-8. On the **Policy & SLA** tab, set whether files that fail the checks can be published, and how many business days you allow for a request.
+4. Select **Fix metadata and OCR** to set the title and add text to scanned pages. This does not add headings or table structure. A message shows what changed and what is still wrong.
+5. When you have checked a file yourself, select **Mark reviewed** and write what you checked. You cannot do this while a check fails.
+
+### Publish a web version
+
+1. Select **Web version** beside the file. The PDF is converted, and nothing is published yet.
+2. Compare the text with the PDF and correct it. Automatic conversion makes mistakes, so an unchanged conversion cannot be approved.
+3. Select **Save as Draft**.
+4. Under **What you checked**, select each check you made, and confirm each item that did not convert.
+5. Under **What residents get**, choose one:
+   - **Publish as a web page and retire the PDF**: residents can no longer open the PDF. Staff keep it.
+   - **Keep both public**: write why the PDF cannot be fixed or retired.
+6. Select **Approve & Publish**.
+
+### Sort files
+
+1. Under **Triage**, choose **Active**, **Archive candidate** or **Exempt (archived)**, and then select **Save**.
+2. To change several files, select their checkboxes, then **Set to Archive candidate** or **Set to Active**.
+
+An exemption needs the document's date, every condition and a reason. The document must be older than the compliance date, and the file must have been added here before that date.
+
+### Other tasks
+
+1. To check a new file before you post it, use the **Check a File** tab.
+2. Answer residents on the **Accessibility Requests** tab: **Start**, then **Mark Fulfilled** or **Decline**. The last two send an email with your resolution note, if the person gave an email address. The page tells you whether an email was sent.
+3. On the **Policy & SLA** tab, set whether files that fail the checks can be published, and how many business days you allow for a request. Weekends and federal holidays do not count.
 
 ## What happens next
 
-The audit shows each file's status. Under the strict publishing rule, a file must pass the automatic checks before it can be published.
+Under the strict publishing rule, a file must pass the automatic checks before it can be published. Exempt files show an **Archived** label to residents.
 
 ## How to undo it
 
-You can change a file's triage choice at any time. An exemption is removed if the PDF is replaced. Select **Original file** to get the file as it was.
+- To take a web version offline, open it and select **Unpublish**. It stays as a draft. If it replaced a PDF, the PDF is public again.
+- To remove a review, select **Undo review**.
+- To end an exemption, choose another triage state and select **Save**. The recorded reason is removed.
+- To get a file as it was before it was fixed, select **Original file**.
 
 ## If something goes wrong
 
-- A finalized file cannot be changed: it is locked. Publish an accessible version beside it.
+- A finalized file cannot be changed: it is locked. Publish a web version instead.
+- Changing or replacing a file takes its web version offline and removes its exemption. Review the web version, save it again and approve it.
 - A Word or other non-PDF file needs work: fix it in the program that made it.
-- Marking a file exempt asks for the reason and a note: only do this if the file really meets the conditions.
+- A file is not listed: packets, minutes and code book PDFs that DocketHall makes itself are not listed. They are made with headings and tables each time the content changes. A notice file on another website is not listed either, because DocketHall does not store it. Check it on that website.
 
 ## Related
 
