@@ -19,10 +19,11 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 import logging
+import re
 
 from psycopg.errors import UndefinedColumn, UndefinedTable
 
-from .constraints import add_constraints, offenders
+from .constraints import add_constraints, offenders, table_there
 from .locks import AdvisoryLock
 from .money import read_cents, read_summed_cents
 from . import db
@@ -173,6 +174,21 @@ class Migration:
             conn.execute(self.up)
 
 
+def _indexes(statements: str) -> Callable[[Conn], None]:
+    """Make each index whose table is there. A server without a module's folder does not make that module's tables."""
+    tables = re.findall(r"^CREATE INDEX IF NOT EXISTS \w+ ON (\w+) .*;$", statements, re.MULTILINE)
+    lines = statements.strip().splitlines()
+    if len(tables) != len(lines):
+        raise ValueError("Write each index on a line of its own")
+
+    def up(conn: Conn) -> None:
+        for table, statement in zip(tables, lines, strict=True):
+            if table_there(conn, table):
+                conn.execute(statement)
+
+    return up
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(
         version="0001",
@@ -216,10 +232,10 @@ CREATE INDEX IF NOT EXISTS core_outbox_due_idx ON core_outbox (next_attempt_at, 
         name="renewal_and_spot_order_indexes",
         # Looked up by the renewal check (permits/renewals.py) and the
         # order list and period edits (city_calendar/spot_routes.py).
-        up="""
+        up=_indexes("""
 CREATE INDEX IF NOT EXISTS permits_renewed_from_idx ON permits (renewed_from_id) WHERE renewed_from_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS spot_orders_period_idx ON spot_orders (period_id);
-""",
+"""),
     ),
     Migration(
         version="0006",
@@ -233,7 +249,7 @@ CREATE INDEX IF NOT EXISTS spot_orders_period_idx ON spot_orders (period_id);
         name="lookup_indexes",
         # Numbers are looked up ignoring case, which the plain unique indexes cannot serve. The rest
         # are searched by account email or by the record they belong to.
-        up="""
+        up=_indexes("""
 CREATE INDEX IF NOT EXISTS municipal_bills_ref_upper_idx ON municipal_bills (UPPER(reference_number));
 CREATE INDEX IF NOT EXISTS municipal_bills_acct_upper_idx ON municipal_bills (UPPER(account_number));
 CREATE INDEX IF NOT EXISTS complaints_number_upper_idx ON complaints (UPPER(complaint_number));
@@ -247,7 +263,7 @@ CREATE INDEX IF NOT EXISTS public_records_requests_email_idx ON public_records_r
 CREATE INDEX IF NOT EXISTS agenda_items_source_item_idx ON agenda_items (source_item_id) WHERE source_item_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS property_surveys_permit_idx ON property_surveys (permit_id) WHERE permit_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS spot_bookings_spot_idx ON spot_bookings (spot_id);
-""",
+"""),
     ),
     Migration(version="0009", name="bill_money_in_cents", up=_bill_money_to_cents, check=_unreadable_bills),
     Migration(version="0010", name="data_rules", up=add_constraints, check=offenders),

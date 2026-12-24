@@ -115,6 +115,9 @@ class _FakeResult:
     def fetchall(self):
         return list(self._rows)
 
+    def fetchone(self):
+        return self._rows[0] if self._rows else None
+
 class _FakeConn:
     def __init__(self):
         self.applied = {}
@@ -126,6 +129,8 @@ class _FakeConn:
             return _FakeResult([(v,) for v in sorted(self.applied)])
         if sql_str.strip().startswith("INSERT INTO schema_migrations"):
             self.applied[params[0]] = params[1]
+        if sql_str.startswith("SELECT to_regclass"):
+            return _FakeResult([params])  # every table is there
         return _FakeResult()
 
     def transaction(self):
