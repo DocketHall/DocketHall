@@ -181,7 +181,8 @@ def edit_complaint(
         prev = queries.lock_before_change(conn, complaint_id)
         if not prev:
             raise HTTPException(status_code=404, detail="Complaint not found")
-        row = queries.update_case(conn, complaint_id, changes)
+        # The stage and the fine both set when the citation was issued, and SQL takes a column only once.
+        row = queries.update_case(conn, complaint_id, list(dict(changes).items()))
         # Re-saving the same fine must not reset a bill that has since gained a late fee.
         if fine is not None and fine != prev["citation_amount_cents"]:
             _bill_fine(conn, row, fine, user["username"])
