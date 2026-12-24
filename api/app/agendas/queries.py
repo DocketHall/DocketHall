@@ -20,12 +20,12 @@ from datetime import date
 
 from psycopg.types.json import Jsonb
 
-from ..offers import AgendaBacklog, BacklogItem, MeetingItem, MeetingItems, PublicMeeting, PublicMeetings
+from ..offers import AgendaBacklog, BacklogItem, MeetingDefaults, MeetingItem, MeetingItems, PublicMeeting, PublicMeetings
 from ..tool_helpers import require_screen_limits
 from ..writes import NOW, insert_row, update_row, upsert_row
 from ..rows import Conn, Row, returned_row
 from .helpers import AGENDA_IS_FINALIZED, require_agenda_not_finalized, require_minutes_editable, touch_agenda
-from .models import ItemIn
+from .models import AgendaPreferencesIn, ItemIn
 
 _ANY_AGENDA = object()
 
@@ -421,3 +421,10 @@ def find_public_meeting(conn: Conn, meeting_id: int) -> PublicMeeting | None:
 
 
 PUBLIC_MEETINGS = PublicMeetings(between=public_meetings_between, find=find_public_meeting)
+
+
+def check_meeting_defaults(values: dict[str, str]) -> None:
+    require_screen_limits(AgendaPreferencesIn, **values)
+
+
+MEETING_DEFAULTS = MeetingDefaults(check=check_meeting_defaults, save=save_agenda_settings)
