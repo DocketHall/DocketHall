@@ -17,12 +17,12 @@
 from fastapi import Request
 
 from . import queries
-from ..audit import record_audit
-from ..auth.config import is_demo_mode
-from ..db import pool
-from ..mail import send_notification_email
-from ..registry import is_module_enabled
-from ..rows import Conn, Row
+from ....audit import record_audit
+from ....auth.config import is_demo_mode
+from ....db import pool
+from ....mail import send_notification_email
+from ....registry import is_module_enabled
+from ....rows import Conn, Row
 
 
 def announce(conn: Conn, notice: Row, article: str, request: Request | None) -> None:

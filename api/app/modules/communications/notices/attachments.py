@@ -25,17 +25,17 @@ from fastapi import HTTPException
 
 from . import queries
 from .listings import shown_notice
-from .. import storage
-from ..db import pool
-from ..images import strip_image_metadata
-from ..pdf.ua import is_placeholder_alt
-from ..pdf_accessibility import companions as pdf_companions
-from ..rows import require_row
-from ..storage import (
+from .... import storage
+from ....db import pool
+from ....images import strip_image_metadata
+from ....pdf.ua import is_placeholder_alt
+from ....pdf_accessibility import companions as pdf_companions
+from ....rows import require_row
+from ....storage import (
     document_bucket, document_storage, remove_storage_objects, safe_inline_media_type, staged_object,
     validate_document_upload,
 )
-from ..tenancy import tenant_object_key
+from ....tenancy import tenant_object_key
 
 MAX_BYTES = 25 * 1024 * 1024
 ALT_REQUIRED = "Add an image description for the attached picture before publishing this notice"

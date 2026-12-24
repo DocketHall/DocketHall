@@ -59,7 +59,7 @@ class EmailTests(unittest.TestCase):
     def test_public_submission_email_validators(self):
         from app.complaints.models import PublicWorkOrderIn
         from app.forms import FormSubmitIn
-        from app.notices import NoticeResponseIn
+        from app.modules.communications.notices import NoticeResponseIn
         from app.records import FoiaRequestIn
 
         with self.assertRaises(ValidationError):

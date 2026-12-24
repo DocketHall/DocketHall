@@ -45,9 +45,8 @@ LAYERS = {
     """,
     "features": """
         agenda_pdf agendas branding branding_models codification codification_parser complaints directory
-        directory_models
-        directory_queries docs docs_models form_queries forms forms_models notice_categories notices
-        notices_answers page_queries pages pages_models payments record_queries records sla
+        directory_models directory_queries docs docs_models form_queries forms forms_models page_queries pages
+        pages_models payments record_queries records sla
     """,
     "app": """
         ai_assistant audit_routes background backup city_modules main main_models middleware modules

@@ -18,7 +18,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-from ..email_addresses import validate_email_field
+from ....email_addresses import validate_email_field
 
 
 class NoticeIn(BaseModel):

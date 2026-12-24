@@ -131,7 +131,8 @@ def test_foia_created_at_and_whitespace_fulfilled(admin_client):
 
 def test_scheduled_notice_and_agenda_auto_publishing(admin_client):
     """Scheduled notices and agendas with past publish timestamps auto-publish when runner runs."""
-    from app import agendas, notices
+    from app import agendas
+    from app.modules.communications import notices
 
     past_iso = (datetime.now(UTC) - timedelta(minutes=5)).isoformat()
 
@@ -253,7 +254,7 @@ def test_deadline_day_follows_the_city_clock(admin_client, anon_client, monkeypa
     respond = f"/api/notices/public/{n['id']}/respond"
 
     def set_city_day(day):
-        monkeypatch.setattr("app.notices.queries.city_today", lambda conn=None: day)
+        monkeypatch.setattr("app.modules.communications.notices.queries.city_today", lambda conn=None: day)
 
     def listed():
         return n["id"] in [x["id"] for x in anon_client.get("/api/notices/public").json()]

@@ -21,12 +21,12 @@ from fastapi import HTTPException, Request, Response
 
 from . import queries
 from .models import NoticeResponseIn
-from ..db import pool
-from ..mail import send_notification_email
-from ..notice_categories import require_notice_category
-from ..paging import cut_page
-from ..rows import Cursor, Row
-from ..tenancy import get_current_tenant_slug
+from ....db import pool
+from ....mail import send_notification_email
+from .categories import require_notice_category
+from ....paging import cut_page
+from ....rows import Cursor, Row
+from ....tenancy import get_current_tenant_slug
 
 _MAX_RESPONSES_PER_NOTICE = 500
 _NOTIFY_COOLDOWN_SECONDS = 300.0

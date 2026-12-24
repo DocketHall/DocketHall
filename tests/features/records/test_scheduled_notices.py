@@ -28,7 +28,7 @@ EARLIER = "2020-01-01T00:00:00Z"
 
 @pytest.fixture()
 def publish(api_client):
-    from app import notices
+    from app.modules.communications import notices
 
     return notices.run_scheduled_publishing
 

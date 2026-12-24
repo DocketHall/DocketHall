@@ -17,9 +17,9 @@
 from fastapi import HTTPException, Response
 
 from . import queries
-from ..db import pool
-from ..paging import cut_page
-from ..rows import Conn, Row
+from ....db import pool
+from ....paging import cut_page
+from ....rows import Conn, Row
 
 NOTICE_CATEGORIES = ("news", "public_notice", "bid", "job")
 
