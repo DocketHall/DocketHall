@@ -18,8 +18,8 @@ from __future__ import annotations
 
 from fastapi import HTTPException
 
-from ..offers import AdoptedText, CodeAdoption
-from ..rows import Conn, returned_row
+from ...offers import AdoptedText, CodeAdoption
+from ...rows import Conn, returned_row
 
 
 def adopt_into_code(conn: Conn, text: AdoptedText, *, edited_by: str) -> tuple[int, str]:

@@ -24,7 +24,7 @@ import zipfile
 from contextlib import contextmanager
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from app.codification import bulk_import, bulk_workers, url_discovery
+from app.modules.codification import bulk_import, bulk_workers, url_discovery
 from fastapi import HTTPException
 from pydantic import ValidationError
 from tests.support.rows import row
@@ -59,7 +59,7 @@ class _FakeConn:
 
 def test_codification_url_discovery_uses_shared_opener(monkeypatch):
     from app import external_search
-    from app.codification import url_discovery
+    from app.modules.codification import url_discovery
 
     called = {}
 
@@ -104,12 +104,12 @@ def test_codification_url_discovery_uses_shared_opener(monkeypatch):
 class BulkImportTests(unittest.TestCase):
     def setUp(self):
         try:
-            from app import codification  # noqa: F401
+            from app.modules import codification  # noqa: F401
         except ImportError:
             self.skipTest("API dependencies (fastapi/psycopg) not installed")
 
     def test_extract_pdf_links_from_html(self):
-        from app.codification import extract_pdf_links_from_html
+        from app.modules.codification.url_discovery import extract_pdf_links_from_html
 
         html = """
         <html>
@@ -133,7 +133,7 @@ class BulkImportTests(unittest.TestCase):
         self.assertEqual(items[1]["section_number"], "102")
 
     def test_unpack_pdf_zip_filters_safely(self):
-        from app.codification import unpack_pdf_zip
+        from app.modules.codification.url_discovery import unpack_pdf_zip
 
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w") as zf:
@@ -150,7 +150,7 @@ class BulkImportTests(unittest.TestCase):
         self.assertTrue(any("not a valid PDF" in w for w in warnings))
 
     def test_is_safe_public_http_url_blocks_internal_targets(self):
-        from app.codification import is_safe_public_http_url
+        from app.modules.codification.url_discovery import is_safe_public_http_url
 
         self.assertFalse(is_safe_public_http_url("http://127.0.0.1/code.pdf"))
         self.assertFalse(is_safe_public_http_url("http://localhost:8080/api/health"))

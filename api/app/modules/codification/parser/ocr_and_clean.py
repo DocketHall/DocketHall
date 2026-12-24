@@ -21,7 +21,7 @@ from datetime import datetime
 import os
 import re
 
-from ..pdf.ocr import PAGE_NUMBER_PATTERNS, collapse_long_whitespace, normalize_raw_text
+from ....pdf.ocr import PAGE_NUMBER_PATTERNS, collapse_long_whitespace, normalize_raw_text
 
 _PAGE_HDR_PATTERNS = [
     *PAGE_NUMBER_PATTERNS,

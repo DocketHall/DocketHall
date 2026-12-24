@@ -26,12 +26,12 @@ from urllib.parse import urlsplit
 from fastapi import HTTPException, Request
 from psycopg.errors import ForeignKeyViolation, UniqueViolation
 
-from ..audit import record_audit
-from ..auth.config import require_not_demo_mode
-from ..db import pool
-from ..rows import Conn, Row
-from ..storage import remove_storage_objects
-from ..subscriptions import notify_topic_subscribers
+from ...audit import record_audit
+from ...auth.config import require_not_demo_mode
+from ...db import pool
+from ...rows import Conn, Row
+from ...storage import remove_storage_objects
+from ...subscriptions import notify_topic_subscribers
 from . import queries
 from .models import ChapterIn, ChapterPatch, SectionIn, SectionPatch
 from .pictures import collect_section_image_keys, image_alt_warnings

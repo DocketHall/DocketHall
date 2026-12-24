@@ -47,7 +47,7 @@ def import_files(client, *files):
 @pytest.fixture()
 def fetched(monkeypatch):
     """Every PDF address that was asked for. None can be reached."""
-    from app.codification import bulk_import, bulk_workers
+    from app.modules.codification import bulk_import, bulk_workers
 
     asked = []
 
@@ -75,7 +75,7 @@ def test_at_most_fifty_addresses(admin_client, fetched):
 
 @pytest.mark.parametrize("files", [[zipped("a.pdf", "b.pdf", "c.pdf")], [zipped("a.pdf", "b.pdf"), ("c.pdf", pdf())]])
 def test_files_inside_a_zip_count_too(admin_client, monkeypatch, files):
-    from app.codification import bulk_import
+    from app.modules.codification import bulk_import
 
     monkeypatch.setattr(bulk_import, "MAX_IMPORT_FILES", 2)
     out = ok(import_files(admin_client, *files))
@@ -85,7 +85,7 @@ def test_files_inside_a_zip_count_too(admin_client, monkeypatch, files):
 
 @pytest.mark.parametrize("files", [[zipped("a.pdf", "b.pdf", size=600)], [zipped("a.pdf", size=600), ("b.pdf", pdf(500))]])
 def test_the_unpacked_size_of_all_files_is_limited(admin_client, monkeypatch, files):
-    from app.codification import bulk_import
+    from app.modules.codification import bulk_import
 
     monkeypatch.setattr(bulk_import, "MAX_ZIP_UNCOMPRESSED_BYTES", 1000)
     out = ok(import_files(admin_client, *files))
@@ -153,7 +153,7 @@ def test_a_demo_site_refuses_bulk_changes(admin_client, monkeypatch, fetched, ac
 
 def test_a_demo_site_never_downloads_linked_pdfs(admin_client, monkeypatch, fetched):
     """The worker checks again itself, whatever called it."""
-    from app.codification import bulk_workers
+    from app.modules.codification import bulk_workers
 
     make_section(admin_client, source_pdf_url="https://example.com/a.pdf")
     monkeypatch.setenv("DEMO_MODE", "true")
@@ -163,7 +163,7 @@ def test_a_demo_site_never_downloads_linked_pdfs(admin_client, monkeypatch, fetc
 
 
 def test_a_stored_pdf_over_the_limit_is_not_read(admin_client, monkeypatch):
-    from app.codification import bulk_import, bulk_workers
+    from app.modules.codification import bulk_import, bulk_workers
 
     section = make_section(admin_client)
     attach_pdf(section)

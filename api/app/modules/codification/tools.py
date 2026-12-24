@@ -14,11 +14,11 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-"""What the assistant can do with this module. The work is in ``codification_handlers.py``."""
+"""What the assistant can do with this module. The work is in ``handlers.py``."""
 
-from ..module_parts import AssistantTool, PublicSection, RecordToChange
-from ..tool_helpers import rest_action
-from . import codification_handlers as handlers
+from ...module_parts import AssistantTool, PublicSection, RecordToChange
+from ...tool_helpers import rest_action
+from . import handlers
 
 SECTION = PublicSection("codification", staff=("codification.manage",))
 

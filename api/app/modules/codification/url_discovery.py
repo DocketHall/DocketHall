@@ -27,8 +27,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
-from ..auth.sessions import require_permission
-from ..codification_parser import (
+from ...auth.sessions import require_permission
+from .parser import (
     infer_section_info_from_filename,
 )
 from .schema import (
@@ -37,8 +37,8 @@ from .schema import (
     MAX_ZIP_FILES,
     MAX_ZIP_UNCOMPRESSED_BYTES,
 )
-from ..auth import config as auth_config
-from .. import external_search, http_client
+from ...auth import config as auth_config
+from ... import external_search, http_client
 import logging
 import urllib.request
 

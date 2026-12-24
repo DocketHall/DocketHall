@@ -207,7 +207,7 @@ class TaggingTests(unittest.TestCase):
         self.assertNotIn("appended PDF", text)
 
     def test_outline_paragraphs_are_nested_lists(self):
-        from app.codification.body_html import code_body_html
+        from app.modules.codification.body_html import code_body_html
 
         html = "".join(code_body_html("Intro.\na. One.\n(1) Two.\nb. Three.\n\n1. Four."))
         self.assertEqual(html.count("<li>"), 4)
@@ -215,7 +215,7 @@ class TaggingTests(unittest.TestCase):
         self.assertEqual(html.count("<li>"), html.count("</li>"))
 
     def test_placeholder_alt_text(self):
-        from app.codification.pictures import image_alt_warnings, neutralise_placeholder_alts
+        from app.modules.codification.pictures import image_alt_warnings, neutralise_placeholder_alts
         from app.pdf.ua import is_placeholder_alt
 
         for bad in ("", "alternative text", "Image", "IMG_0042", "town-square.jpg"):
@@ -322,7 +322,7 @@ class Tagging2Tests(unittest.TestCase):
         self.assertTrue(rep["compliant"], rep)
 
     def test_codification_body_renders_markdown_table_as_tagged_pdf_ua(self) -> None:
-        from app.codification.body_html import code_body_html
+        from app.modules.codification.body_html import code_body_html
 
         md_body = (
             "2. STRUCTURAL HEIGHT LIMITATION:\n\n"

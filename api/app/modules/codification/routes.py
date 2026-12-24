@@ -26,14 +26,14 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Upl
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse, Response
 
-from ..audit import record_audit
-from ..auth.config import require_not_demo_mode
-from ..auth.roles import has_permission
-from ..auth.sessions import current_user, require_permission
-from ..db import pool
-from ..registry import is_public_card_enabled, require_public_card_enabled
-from ..storage import safe_inline_media_type
-from . import code_pdfs, pictures, queries, services
+from ...audit import record_audit
+from ...auth.config import require_not_demo_mode
+from ...auth.roles import has_permission
+from ...auth.sessions import current_user, require_permission
+from ...db import pool
+from ...registry import is_public_card_enabled, require_public_card_enabled
+from ...storage import safe_inline_media_type
+from . import bulk_import, bulk_workers, code_pdfs, pictures, queries, services, url_discovery
 from .models import ChapterIn, ChapterPatch, CodeOut, SectionIn, SectionPatch
 from .published import ancestors_published
 from .schema import _SAFE_FILENAME_RE
@@ -184,3 +184,8 @@ def serve_section_image(section_id: int, filename: str, request: Request):
         media_type=pictures.MEDIA_TYPES[ext],
         headers={"Cache-Control": "public, max-age=86400" if is_public else "private, no-store", "X-Content-Type-Options": "nosniff"},
     )
+
+
+router.include_router(url_discovery.router)
+router.include_router(bulk_import.router)
+router.include_router(bulk_workers.router)

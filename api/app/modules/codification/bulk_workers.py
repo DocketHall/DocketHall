@@ -23,18 +23,18 @@ from fastapi.concurrency import run_in_threadpool
 from psycopg import sql
 from pydantic import BaseModel, Field
 
-from ..storage import document_bucket, document_storage, remove_storage_objects
-from ..audit import record_audit
-from ..auth.config import require_not_demo_mode
-from ..auth.sessions import require_permission
-from ..codification_parser import (
+from ...storage import document_bucket, document_storage, remove_storage_objects
+from ...audit import record_audit
+from ...auth.config import require_not_demo_mode
+from ...auth.sessions import require_permission
+from .parser import (
     clean_pdf_pages,
     extract_ordinance_metadata,
     format_page_list,
     parse_code_pdf,
     split_section_body_into_children,
 )
-from ..db import pool
+from ...db import pool
 from .schema import MAX_CODE_PDF_BYTES
 
 router = APIRouter()
@@ -44,7 +44,7 @@ logger = logging.getLogger(__name__)
 from .url_discovery import fetch_public_pdf_bytes
 from .bulk_import import upsert_section_tree
 from .pictures import collect_section_image_keys
-from ..rows import Row
+from ...rows import Row
 
 def _reextract_single_section(
     row_tuple: Row,

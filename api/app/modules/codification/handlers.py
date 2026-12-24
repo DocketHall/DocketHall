@@ -17,13 +17,13 @@
 """What the assistant's tools for this module do. ``codification_tools.py`` says who may use each."""
 from __future__ import annotations
 
-from ..auth.roles import has_permission
-from ..codification import queries
-from ..codification.routes import ChapterIn, SectionIn, SectionPatch, add_chapter, add_section, edit_section
-from ..db import pool
-from ..rows import returned_row
-from ..tool_call import ToolCall, ToolResult
-from ..tool_helpers import (
+from ...auth.roles import has_permission
+from . import queries
+from .routes import ChapterIn, SectionIn, SectionPatch, add_chapter, add_section, edit_section
+from ...db import pool
+from ...rows import returned_row
+from ...tool_call import ToolCall, ToolResult
+from ...tool_helpers import (
     extract_search_terms,
     text_arg,
 )

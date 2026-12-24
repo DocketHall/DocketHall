@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
-from ..answers import PublicAnswer
+from ...answers import PublicAnswer
 
 
 class CodeSectionOut(PublicAnswer):

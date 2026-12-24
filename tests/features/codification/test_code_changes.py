@@ -97,7 +97,7 @@ def test_pictures_of_a_hidden_chapter_are_hidden(admin_client, anon_client):
 
 
 def test_sections_nested_in_a_circle_do_not_repeat_endlessly(admin_client):
-    from app.codification.tree import descendants_in_reading_order
+    from app.modules.codification.tree import descendants_in_reading_order
     from app.db import pool
 
     chapter = make_chapter(admin_client)

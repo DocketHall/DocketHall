@@ -17,8 +17,8 @@
 """The tables, constants and sample of the city code."""
 import re
 
-from ..env import settings as env_settings
-from ..rows import Conn, returned_row
+from ...env import settings as env_settings
+from ...rows import Conn, returned_row
 
 MAX_CODE_PDF_BYTES = env_settings.max_code_pdf_bytes
 MAX_ZIP_FILES = env_settings.max_codification_zip_files
