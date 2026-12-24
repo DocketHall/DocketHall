@@ -18,12 +18,12 @@ export default function UtilityBills({ vm }) {
     <div className="card stack">
       <h2 className="card-title">Utility Bills ({bills.length}{bills.length === BILLS_LIMIT ? '+' : ''})</h2>
       {bills.length === BILLS_LIMIT && (
-        <p className="svc-flush">Showing the newest {BILLS_LIMIT} bills. Older ones are in the Statements &amp; Ledger view.</p>
+        <p className="flush">Showing the newest {BILLS_LIMIT} bills. Older ones are in the Statements &amp; Ledger view.</p>
       )}
       {!listsLoaded ? (
         !listsError && <LoadingSkeleton variant="table" label="Loading bills…" />
       ) : bills.length === 0 ? (
-        <p className="muted svc-flush">No utility bills generated yet.{csvImportOn ? ' Upload a CSV above to get started.' : ''}</p>
+        <p className="muted flush">No utility bills generated yet.{csvImportOn ? ' Upload a CSV above to get started.' : ''}</p>
       ) : (
         <div role="region" aria-label="Utility Bills" tabIndex={0} className="scroll-x">
           <DataTable aria-label="Utility Bills" className="data-table">

@@ -145,7 +145,7 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }) {
   return (
     <>
     <form
-      className="agd-follow agd-box surface"
+      className="agd-follow box-pad surface"
       onFocus={ensureTemplates}
       onSubmit={async (e) => {
         e.preventDefault();
@@ -261,7 +261,7 @@ export function AdoptToCodeForm({ agenda, item, onCodified }) {
 
   return (
     <form
-      className="agd-follow agd-box box-success"
+      className="agd-follow box-pad box-success"
       onFocus={ensureChapters}
       onSubmit={async (e) => {
         e.preventDefault();
@@ -322,7 +322,7 @@ export function AdoptToCodeForm({ agenda, item, onCodified }) {
       <div className="field agd-group">
         <label htmlFor={`agendaitemforms-adopted-code-text-${item.id}`}>Adopted Code Text</label>
         <textarea aria-describedby={`agendaitemforms-adopted-hint-${item.id}`} id={`agendaitemforms-adopted-code-text-${item.id}`} rows={4} value={body} onChange={(e) => setBody(e.target.value)} />
-        <span id={`agendaitemforms-adopted-hint-${item.id}`} className="muted agd-meta">Required for a new section. Leave blank to keep the text of an existing section.</span>
+        <span id={`agendaitemforms-adopted-hint-${item.id}`} className="muted small-text">Required for a new section. Leave blank to keep the text of an existing section.</span>
       </div>
       <BusyButton type="submit" className="btn sm primary" busy={busy}>Adopt &amp; Tag City Code</BusyButton>
       {statusMsg && <div role="status" className="ok-msg agd-follow">{statusMsg}</div>}
@@ -347,7 +347,7 @@ export function ArchiveToRecordsForm({ agenda, item, onArchived }) {
 
   return (
     <form
-      className="agd-follow agd-box box-info"
+      className="agd-follow box-pad box-info"
       onSubmit={async (e) => {
         e.preventDefault();
         setErr('');

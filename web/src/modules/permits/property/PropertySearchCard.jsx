@@ -69,7 +69,7 @@ export default function PropertySearchCard({
       </form>
 
       {parcelsError && (
-        <div className="error-msg prm-gap-above" role="alert">
+        <div className="error-msg gap-above-sm" role="alert">
           {parcelsError} <button type="button" className="btn sm" onClick={loadParcels}>Try Again</button>
         </div>
       )}

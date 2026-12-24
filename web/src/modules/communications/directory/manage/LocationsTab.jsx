@@ -59,7 +59,7 @@ export default function LocationsTab({ vm }) {
             }}
           >
             <FormError error={locationError} fields={{ name: 'loc-name', category: 'loc-cat', sort_order: 'loc-sort', address: 'loc-addr', hours: 'loc-hours', phone: 'loc-phone', email: 'loc-email', website_url: 'loc-url', latitude: 'loc-lat', longitude: 'loc-lng', amenities: 'loc-amenities', description: 'loc-desc' }} />
-            <div className="row com-form-line">
+            <div className="row gap-below">
               <div className="field field-main">
                 <label htmlFor="loc-name">Location Name (required)</label>
                 <input id="loc-name" required placeholder="e.g. Lakeside Park & Trailhead" value={locForm.name} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, name: value })); }} />
@@ -70,12 +70,12 @@ export default function LocationsTab({ vm }) {
                   {withCurrent(LOCATION_CATEGORIES, locForm.category).map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>
-              <div className="field com-field-narrow">
+              <div className="field input-xs">
                 <label htmlFor="loc-sort">Order</label>
                 <input id="loc-sort" type="number" value={locForm.sort_order} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, sort_order: value })); }} />
               </div>
             </div>
-            <div className="row com-form-line">
+            <div className="row gap-below">
               <div className="field field-main">
                 <label htmlFor="loc-addr">Address</label>
                 <input id="loc-addr" placeholder="e.g. 450 Lakeshore Drive" value={locForm.address} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, address: value })); }} />
@@ -89,7 +89,7 @@ export default function LocationsTab({ vm }) {
                 <input id="loc-phone" value={locForm.phone} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, phone: value })); }} />
               </div>
             </div>
-            <div className="row com-form-line">
+            <div className="row gap-below">
               <div className="field field-md">
                 <label htmlFor="loc-email">Email</label>
                 <input id="loc-email" type="email" autoComplete="email" value={locForm.email} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, email: value })); }} />
@@ -98,20 +98,20 @@ export default function LocationsTab({ vm }) {
                 <label htmlFor="loc-url">Website URL (https://...)</label>
                 <input id="loc-url" placeholder="https://example.com" value={locForm.website_url} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, website_url: value })); }} />
               </div>
-              <div className="field com-field-short">
+              <div className="field input-sm">
                 <label htmlFor="loc-lat">Latitude</label>
                 <input id="loc-lat" type="number" step="any" min={-90} max={90} value={locForm.latitude ?? ''} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, latitude: value })); }} />
               </div>
-              <div className="field com-field-short">
+              <div className="field input-sm">
                 <label htmlFor="loc-lng">Longitude</label>
                 <input id="loc-lng" type="number" step="any" min={-180} max={180} value={locForm.longitude ?? ''} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, longitude: value })); }} />
               </div>
             </div>
-            <div className="field com-form-line">
+            <div className="field gap-below">
               <label htmlFor="loc-amenities">Amenities (comma-separated)</label>
               <input id="loc-amenities" placeholder="e.g. Playground, Boat Launch, Restrooms, Paved ADA Trail" value={locForm.amenities} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, amenities: value })); }} />
             </div>
-            <div className="field com-form-line">
+            <div className="field gap-below">
               <label htmlFor="loc-desc">Description</label>
               <textarea id="loc-desc" rows={2} value={locForm.description} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, description: value })); }} />
             </div>
@@ -147,7 +147,7 @@ export default function LocationsTab({ vm }) {
           <div role="region" aria-label="Locations & Parks" tabIndex={0} className="scroll-x">
           <DataTable aria-label="Locations & Parks">
             <thead>
-              <tr><th scope="col">Location</th><th scope="col">Category</th><th scope="col">Address &amp; Hours</th><th scope="col">Visibility</th><th scope="col" className="com-col-actions">Actions</th></tr>
+              <tr><th scope="col">Location</th><th scope="col">Category</th><th scope="col">Address &amp; Hours</th><th scope="col">Visibility</th><th scope="col" className="input-sm">Actions</th></tr>
             </thead>
             <tbody>
               {locations.map((loc) => (
@@ -155,12 +155,12 @@ export default function LocationsTab({ vm }) {
                   <td>
                     <strong>{loc.name}</strong>
                     {loc.ada_accessible && <> <span className="badge active">ADA</span></>}
-                    {loc.amenities && <div className="muted com-meta">{loc.amenities}</div>}
+                    {loc.amenities && <div className="muted small-text">{loc.amenities}</div>}
                   </td>
                   <td><span className="badge neutral">{loc.category}</span></td>
                   <td>
                     <div>{loc.address || '—'}</div>
-                    {loc.hours && <div className="muted com-meta">{loc.hours}</div>}
+                    {loc.hours && <div className="muted small-text">{loc.hours}</div>}
                   </td>
                   <td><span className={`badge ${loc.is_public ? 'active' : 'disabled'}`}>{loc.is_public ? 'Public' : 'Hidden'}</span></td>
                   <td>

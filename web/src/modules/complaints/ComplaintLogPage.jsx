@@ -80,8 +80,8 @@ export default function ComplaintLogPage({ initialId = null }) {
   return (
     <div className="stack-lg">
       <div>
-        <h1 className="cmp-title">Complaint Log Book</h1>
-        <p className="muted cmp-lede">
+        <h1 className="flush">Complaint Log Book</h1>
+        <p className="muted gap-above-sm flush-bottom">
           Official log of written, anonymous, and investigated oral complaints and their final resolutions.
           Complainant names and confidential data are excluded per applicable public-records law.
         </p>
@@ -95,7 +95,7 @@ export default function ComplaintLogPage({ initialId = null }) {
           onChange={(e) => setQ(e.target.value)}
         />
         <select aria-label="Status Filter"
-          className="input cmp-fit"
+          className="input fit-width"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
         >
@@ -139,12 +139,12 @@ export default function ComplaintLogPage({ initialId = null }) {
                       background: selected?.id === c.id ? 'var(--cd-blue-50)' : 'transparent',
                     }}
                   >
-                    <td className="cmp-cell-key">
+                    <td className="strong nowrap">
                       <button type="button" className="link-btn" data-focus-key={`log-${c.id}`} onClick={(e) => { e.stopPropagation(); e.currentTarget.focus(); selectCase(c); }}>
                         {c.complaint_number}
                       </button>
                     </td>
-                    <td className="cmp-cell-nowrap">
+                    <td className="nowrap">
                       {formatDate(c.created_at)}
                     </td>
                     <td className="cmp-cell-capital">
@@ -157,7 +157,7 @@ export default function ComplaintLogPage({ initialId = null }) {
                     <td>
                       <ComplaintStatusBadge status={c.status} />
                     </td>
-                    <td className="cmp-cell-excerpt">
+                    <td className="excerpt">
                       {c.final_resolution ? (
                         <span>{c.final_resolution.slice(0, 80)}{c.final_resolution.length > 80 ? '…' : ''}</span>
                       ) : (
@@ -185,14 +185,14 @@ export default function ComplaintLogPage({ initialId = null }) {
         {selected && (
           <div className="card stack">
             <div className="between">
-              <h2 ref={detailHeadingRef} tabIndex={-1} className="cmp-title">{selected.complaint_number}</h2>
+              <h2 ref={detailHeadingRef} tabIndex={-1} className="flush">{selected.complaint_number}</h2>
               <button type="button" className="btn sm" onClick={() => selectCase(null)}>
                 Close
               </button>
             </div>
             <div><ComplaintStatusBadge status={selected.status} /></div>
 
-            <div className="cmp-list cmp-detail-body">
+            <div className="list-grid small-text">
               <div><strong>Property / Location:</strong> {selected.subject_property_address || '—'}</div>
               <div><strong>Person(s) Involved:</strong> {selected.subject_person_name || '—'}</div>
               <div><strong>Ordinance:</strong> {selected.ordinance_section || '—'}</div>
@@ -201,48 +201,48 @@ export default function ComplaintLogPage({ initialId = null }) {
             </div>
 
             <div>
-              <div className="muted cmp-caption">Conduct Complained About</div>
-              <div className="cmp-user-text">{selected.conduct_description}</div>
+              <div className="muted small-text">Conduct Complained About</div>
+              <div className="keep-lines">{selected.conduct_description}</div>
             </div>
 
             {selected.investigation_report && (
               <div className="cmp-section">
-                <div className="muted cmp-caption">
+                <div className="muted small-text">
                   Written Investigation Report
                 </div>
-                <div className="cmp-user-text">{selected.investigation_report}</div>
+                <div className="keep-lines">{selected.investigation_report}</div>
               </div>
             )}
 
             {novOn && selected.nov_issued_at && (
               <div
-                className="box-error cmp-callout cmp-small"
+                className="box-error box-pad small-text"
               >
                 <strong>Notice of Violation</strong>
                 <div>Issued: {formatDate(selected.nov_issued_at)} by {selected.nov_issuing_official}</div>
                 {selected.nov_violation_datetime && <div>Date of Violation: {[formatDateOnly(selected.nov_violation_datetime), formatTime12h(selected.nov_violation_datetime.split('T')[1])].filter(Boolean).join(' at ')}</div>}
                 <div>Compliance Deadline: {formatDateOnly(selected.nov_compliance_deadline)}</div>
                 {selected.nov_required_action && (
-                  <div className="cmp-gap-above">{selected.nov_required_action}</div>
+                  <div className="gap-above-sm">{selected.nov_required_action}</div>
                 )}
               </div>
             )}
 
             {selected.final_resolution && (
               <div
-                className="box-success cmp-callout cmp-small"
+                className="box-success box-pad small-text"
               >
                 <strong>Final Resolution</strong>
-                <div className="cmp-user-text cmp-gap-above">{selected.final_resolution}</div>
+                <div className="keep-lines gap-above-sm">{selected.final_resolution}</div>
               </div>
             )}
 
             {(selected.documents || []).length > 0 && (
               <div className="cmp-section">
-                <div className="muted cmp-caption cmp-caption-head">
+                <div className="muted small-text gap-below-sm">
                   Public Documents
                 </div>
-                <ul className="cmp-plain-list">
+                <ul className="plain-list">
                   {selected.documents.map((d) => (
                     <li key={d.id}>
                       <a
@@ -252,7 +252,7 @@ export default function ComplaintLogPage({ initialId = null }) {
                       >
                         {d.filename}
                       <span className="sr-only"> (opens in new tab)</span></a>{' '}
-                      <span className="muted cmp-caption">
+                      <span className="muted small-text">
                         ({d.doc_category}, {formatSize(d.size_bytes)})
                       </span>
                     </li>

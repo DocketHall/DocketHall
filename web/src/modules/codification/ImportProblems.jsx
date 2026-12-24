@@ -21,11 +21,11 @@ import React from 'react';
 export default function ImportProblems({ failed = [], warnings = [] }) {
   if (!failed.length && !warnings.length) return null;
   return (
-    <div role="alert" className="error-msg cod-spaced cod-block cod-scroll-list">
+    <div role="alert" className="error-msg gap-above cod-block cod-scroll-list">
       {failed.length > 0 && (
         <>
           <strong>{failed.length} could not be processed:</strong>
-          <ul className="cod-sublist">
+          <ul className="sublist">
             {failed.map((f, i) => (
               <li key={i}>{[f.section_number || f.filename || f.url, f.error].filter(Boolean).join(': ')}</li>
             ))}
@@ -35,7 +35,7 @@ export default function ImportProblems({ failed = [], warnings = [] }) {
       {warnings.length > 0 && (
         <>
           <strong>Please check:</strong>
-          <ul className="cod-sublist">
+          <ul className="sublist">
             {warnings.map((w, i) => <li key={i}>{w}</li>)}
           </ul>
         </>

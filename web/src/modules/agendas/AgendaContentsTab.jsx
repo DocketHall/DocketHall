@@ -30,7 +30,7 @@ export default function AgendaContentsTab({ agenda }) {
               {agenda.body}
             </div>
           )}
-          <div className="agd-contents-title">{agenda.title}</div>
+          <div className="card-title strong">{agenda.title}</div>
           {agenda.meeting_date && <div className="muted">Meeting Date: {formatDateOnly(agenda.meeting_date)}</div>}
         </div>
         <h2>Table of Contents</h2>

@@ -30,13 +30,13 @@ export default function ContractorRow({ c, vm }) {
       <td>
         <div><code>{c.license_number}</code> <strong>{c.business_name}</strong></div>
         {(c.contact_name || c.phone || c.email) && (
-          <div className="muted prm-meta">
+          <div className="muted small-text">
             {[c.contact_name, c.phone, c.email].filter(Boolean).join(' · ')}
           </div>
         )}
       </td>
       <td><span className="badge neutral">{c.license_type}</span></td>
-      <td className="prm-meta">
+      <td className="small-text">
         <div>License Exp: {formatDateOnly(c.license_expires_at, '—')}</div>
         <div>COI Exp: {formatDateOnly(c.insurance_expires_at, '—')} {c.insurance_carrier ? `(${c.insurance_carrier})` : ''}</div>
               <ContractorDocs c={c} inputPrefix="contractor-coi" vm={vm} />

@@ -16,7 +16,7 @@ export default function Welcome({ onAsk: sendPrompt }) {
       >
         Ask about published municipal code, upcoming public meetings, city notices, calendar events, forms, or staff directory info.
       </div>
-      <div className="svc-ai-kicker">
+      <div className="kicker">
         Try asking
       </div>
       <div className="stack-md">

@@ -34,13 +34,13 @@ export default function CaseDocuments({ selected, docCategory, setDocCategory, d
   const { uploading, handleUploadDoc, handleDocVisibility, handleDeleteDoc } = actions;
   return (
     <details open={(selected.documents || []).length > 0} className="cmp-section">
-      <summary className="cmp-summary">
+      <summary className="disclosure gap-below-sm">
         Attachments ({(selected.documents || []).length})
       </summary>
       <div className="stack-md">
       <div className="cluster-center">
         <select aria-label="Document category"
-          className="input cmp-fit"
+          className="input fit-width"
           value={docCategory}
           onChange={(e) => setDocCategory(e.target.value)}
         >
@@ -71,13 +71,13 @@ export default function CaseDocuments({ selected, docCategory, setDocCategory, d
         />
       </div>
       {selected.restricted_document_count > 0 && (
-        <p className="muted cmp-title cmp-caption">
+        <p className="muted flush small-text">
           {selected.restricted_document_count} confidential attachment(s) are hidden. Opening them requires
           permission to view confidential complainant data.
         </p>
       )}
       {(selected.documents || []).map((d) => (
-        <div key={d.id} className="cmp-small">
+        <div key={d.id} className="small-text">
           <a href={`/api/complaints/documents/${d.id}/download`} target="_blank" rel="noreferrer">
             {d.filename}
           <span className="sr-only"> (opens in new tab)</span></a>{' '}
@@ -85,7 +85,7 @@ export default function CaseDocuments({ selected, docCategory, setDocCategory, d
             ({d.doc_category}, {formatSize(d.size_bytes)})
           </span>
           <DocStatusBadges doc={d} />
-          <span className="actions cmp-inline-actions cmp-after">
+          <span className="actions cmp-inline-actions gap-left">
             {(d.is_confidential || d.pending_review) && (
               <button type="button" className="btn sm" aria-label={`Make public: ${d.filename}`} onClick={() => handleDocVisibility(d, false)}>
                 Make Public

@@ -146,7 +146,7 @@ export default function ModulesPage({ onModulesChanged }) {
       <h1>Manage Modules</h1>
       <FormError error={saveError} />
       {loadError && (
-        <div className="error-msg adm-block" role="alert">
+        <div className="error-msg gap-below" role="alert">
           {loadError} <button type="button" className="btn sm" onClick={reload}>Try again</button>
         </div>
       )}
@@ -154,7 +154,7 @@ export default function ModulesPage({ onModulesChanged }) {
       {presets.length > 0 && (
         <div className="card">
           <h2>Quick Complexity Presets</h2>
-          <p className="muted adm-intro">
+          <p className="muted gap-below flush-top">
             Start simple and grow over time. Applying a preset configures modules and sub-features in one click without deleting any existing data.
           </p>
           <div className="adm-grid">
@@ -164,9 +164,9 @@ export default function ModulesPage({ onModulesChanged }) {
                 className="adm-box adm-preset"
               >
                 <div>
-                  <div className="adm-strong">{p.label}</div>
-                  <div className="muted adm-small">{p.description}</div>
-                  <div className="muted adm-small adm-gap-above">
+                  <div className="strong">{p.label}</div>
+                  <div className="muted small-text">{p.description}</div>
+                  <div className="muted small-text gap-above">
                     {p.enabled_modules.length} modules active
                   </div>
                 </div>
@@ -186,7 +186,7 @@ export default function ModulesPage({ onModulesChanged }) {
 
       <div className="card">
         <h2>Modules &amp; Sub-Features</h2>
-        <p className="muted adm-intro">
+        <p className="muted gap-below flush-top">
           Enable or disable pluggable DocketHall modules, or expand a module to toggle finer-grained capabilities. Disabling a module or feature hides its navigation while preserving database records.
         </p>
         <div role="region" tabIndex={0} aria-label="Modules & Sub-Features" className="scroll-x">
@@ -213,7 +213,7 @@ export default function ModulesPage({ onModulesChanged }) {
                         <ServiceIcon id={m.id} size={18} badge />
                         <div>
                           <strong>{m.name}</strong>
-                          <div className="muted adm-small">{m.id}</div>
+                          <div className="muted small-text">{m.id}</div>
                         </div>
                       </div>
                     </td>
@@ -230,7 +230,7 @@ export default function ModulesPage({ onModulesChanged }) {
                           {isOpen ? 'Hide' : 'Configure'} ({onCount}/{feats.length})
                         </button>
                       ) : (
-                        <span className="muted adm-small">Standard</span>
+                        <span className="muted small-text">Standard</span>
                       )}
                     </td>
                     <td data-label="Status">
@@ -253,7 +253,7 @@ export default function ModulesPage({ onModulesChanged }) {
                   {isOpen && feats.length > 0 && (
                     <tr>
                       <td colSpan={5} className="adm-subrow">
-                        <div className="adm-strong adm-small adm-block">
+                        <div className="strong small-text gap-below">
                           {m.name} Capabilities {!m.enabled && <span className="muted">(module currently disabled)</span>}
                         </div>
                         <div className="adm-grid">
@@ -270,9 +270,9 @@ export default function ModulesPage({ onModulesChanged }) {
                                 onChange={() => handleFeatureToggle(m, f)}
                               />
                               <div>
-                                <div className="adm-strong adm-small">{f.label}</div>
+                                <div className="strong small-text">{f.label}</div>
                                 {f.description && (
-                                  <div className="muted adm-small">{f.description}</div>
+                                  <div className="muted small-text">{f.description}</div>
                                 )}
                               </div>
                             </label>

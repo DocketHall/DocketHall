@@ -23,7 +23,7 @@ export default function AuditResults(props) {
   const { auditItems, loadingAudit, auditErr, auditSummary } = props;
   if (auditItems.length === 0) {
     if (loadingAudit || auditErr) return null;
-    return <p className="muted adm-flush">{auditSummary?.has_more ? 'No match in the PDFs checked so far.' : 'No stored PDFs match the current filter.'}</p>;
+    return <p className="muted flush">{auditSummary?.has_more ? 'No match in the PDFs checked so far.' : 'No stored PDFs match the current filter.'}</p>;
   }
   return (
     <div role="region" aria-label="PDF accessibility audit results" tabIndex={0} className="scroll-x">

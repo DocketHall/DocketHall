@@ -82,16 +82,16 @@ export default function PdfComplianceButton({
           onClose={() => setResult(null)}
         >
           <div className="modal-card md">
-            <div className="between cor-form-line">
+            <div className="between gap-below">
               <h2 id={titleId} className="cor-flush">PDF Accessibility Check</h2>
               <span className={`badge ${result.summary === 'Non-Compliant' ? 'disabled' : 'draft'}`}>
                 {result.summary}
               </span>
             </div>
-            <div className="muted cor-note cor-form-line">
+            <div className="muted small-text gap-below">
               <strong>{result.filename || title}</strong> &middot; {result.page_count} page(s)
             </div>
-            <p className="cor-note cor-intro">
+            <p className="small-text gap-below-sm flush-top">
               Automatic checks cannot prove a document is accessible. A person still has to review it.
             </p>
             <div role="region" aria-label="Check results" tabIndex={0} className="cor-check-results">
@@ -109,16 +109,16 @@ export default function PdfComplianceButton({
                       background: bg,
                     }}
                   >
-                    <div className="between cor-label-line">
-                      <strong className="cor-item-title">{c.label}</strong>
+                    <div className="between label-line">
+                      <strong className="small-text">{c.label}</strong>
                       {statusBadge(c.status)}
                     </div>
-                    <div className="cor-check-detail">{c.detail}</div>
+                    <div className="muted-small">{c.detail}</div>
                   </div>
                 );
               })}
             </div>
-            <div className="cor-block-top">
+            <div className="gap-above">
               <PdfExportChecklist />
             </div>
             <div className="modal-footer cor-footer-split">

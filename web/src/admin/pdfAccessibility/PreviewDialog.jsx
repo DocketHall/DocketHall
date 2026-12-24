@@ -29,36 +29,36 @@ function PreviewNotices({ htmlPreview, companion, previewTarget, riskTokens }) {
   return (
     <>
       {previewTarget && (
-        <p className="adm-intro adm-small">
+        <p className="gap-below flush-top small-text">
           {htmlPreview.saved
             ? (companion?.status === 'approved' ? 'This is the published web version.' : 'This is the saved web version. Residents see it once it is approved.')
             : `This is a new conversion and is not saved.${companion ? ' The saved version has not changed.' : ''}`}
         </p>
       )}
       {htmlPreview.saved && companion?.status === 'stale' && (
-        <div className="error-msg adm-block" role="alert">
+        <div className="error-msg gap-below" role="alert">
           {companion.repaired_source_sha256
             ? 'The PDF was fixed after this version was saved, but its content is the same. Select Edit, check the text, save it for the new file, then approve it.'
             : 'The PDF changed after this version was saved, so it cannot be approved. Convert the PDF again and review the result.'}
         </div>
       )}
       {htmlPreview.saved && companion?.status === 'draft' && companion.is_unedited_conversion && (
-        <div className="error-msg adm-block" role="note">
+        <div className="error-msg gap-below" role="note">
           Nobody has edited this automatic conversion, so it cannot be approved. Select Edit, correct it against the PDF, and save it.
         </div>
       )}
       {htmlPreview.warnings?.length > 0 && (
-        <div className="error-msg adm-block" role="alert">
+        <div className="error-msg gap-below" role="alert">
           {htmlPreview.warnings.map((w, i) => <div key={i}>{w}</div>)}
         </div>
       )}
 
-      <p role="note" className="adm-block adm-small">
+      <p role="note" className="gap-below small-text">
         <strong>Automated conversion:</strong> a tagged PDF keeps its headings, lists, tables and described images. An untagged or scanned PDF becomes plain text. Compare with the PDF and correct the result before publishing.
       </p>
 
       {riskTokens.length > 0 && (
-        <div className="box-warn adm-box adm-block adm-small">
+        <div className="box-warn adm-box gap-below small-text">
           <strong>Verify risky values (amounts/dates):</strong>{' '}
           {riskTokens.map((tok, i) => (
             <code key={i} className="adm-token">{tok}</code>
@@ -74,7 +74,7 @@ function PreviewNotices({ htmlPreview, companion, previewTarget, riskTokens }) {
 function Unconverted({ gaps }) {
   if (!gaps?.length) return null;
   return (
-    <div className="adm-block adm-small">
+    <div className="gap-below small-text">
       <strong>Not converted. Add what matters to the text:</strong>
       <ul className="note-list">{gaps.map((g) => <li key={g.id}>{g.message}</li>)}</ul>
     </div>
@@ -93,7 +93,7 @@ export default function PreviewDialog(props) {
     >
       <div className="modal-card lg" style={{ maxWidth: splitView ? 'min(1120px, calc(100vw - 1.5rem))' : 'min(780px, calc(100vw - 1.5rem))', maxHeight: 'calc(100vh - 2rem)', overflowY: 'auto' }}>
         {/* The title stays here so the dialog and the id that names it are in one file. */}
-        <PreviewHeader {...props} title={<h2 id="pdf-html-preview-title" className="adm-flush">{htmlPreview.title}</h2>} />
+        <PreviewHeader {...props} title={<h2 id="pdf-html-preview-title" className="flush">{htmlPreview.title}</h2>} />
 
         <PreviewNotices {...props} />
 

@@ -38,7 +38,7 @@ export default function FieldBuilder({ vm }) {
           placeholder="Question / Field Label"
           value={fLabel}
           onChange={(e) => setFLabel(e.target.value)}
-          className="com-span-all"
+          className="row-full"
         />
       </label>
       {CONTACT_TYPES.some(([value]) => value === fType) && (
@@ -56,8 +56,8 @@ export default function FieldBuilder({ vm }) {
         </label>
       )}
       {(fType === 'select' || fType === 'radio') && (
-        <div className="com-span-all com-options">
-          <div className="muted com-meta com-strong">Answer Options</div>
+        <div className="row-full list-grid">
+          <div className="muted small-text strong">Answer Options</div>
           {fOptionList.map((opt, optIdx) => (
             <div key={optIdx} className="icon-row">
               <label className="labelled-field">

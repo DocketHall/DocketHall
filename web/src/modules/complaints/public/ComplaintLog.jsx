@@ -48,11 +48,11 @@ function ComplaintLookup({ log, onItemChange }) {
         onSubmit={lookUp}
         className="cmp-track-form"
       >
-        <label htmlFor="pub-track-num" className="cmp-track-label">Track complaint by number</label>
+        <label htmlFor="pub-track-num" className="small-strong flush-top flush-bottom">Track complaint by number</label>
         <input id="pub-track-num" name="trackNum" aria-invalid={Boolean(trackErr) || undefined} aria-describedby={trackErr ? 'pub-track-err' : undefined} placeholder="e.g. CMP-2026-0001-1A2B3C4D" className="cmp-track-input" />
         <button type="submit" className="btn sm">Look Up</button>
       </form>
-      {trackErr && <div id="pub-track-err" className="error-msg cmp-gap-below" role="alert">{trackErr}</div>}
+      {trackErr && <div id="pub-track-err" className="error-msg gap-below" role="alert">{trackErr}</div>}
     </>
   );
 }
@@ -85,7 +85,7 @@ export default function ComplaintLog({ state, onItemChange }) {
       <ComplaintLookup log={state} onItemChange={onItemChange} />
       <LogFilters log={state} />
       <div className={`split-detail-layout${selected ? '' : ' single'}`}>
-        <div role="region" aria-label="Public complaint log" className="cmp-shrink">
+        <div role="region" aria-label="Public complaint log" className="shrinkable">
           {log.error && <LoadError message={log.error} onRetry={log.reload} />}
           {log.loading && !items.length ? (
             <LoadingSkeleton variant="table" label="Loading complaint log…" />

@@ -26,7 +26,7 @@ export default function PacketStage({ agenda, me = null }) {
         <div className="between">
           <div>
             <h2 className="agd-lead">Packet &amp; Publishing</h2>
-            <p className="muted agd-flush agd-body">
+            <p className="muted agd-flush small-text">
               Review the packet order, verify PDF accessibility, and switch the agenda category to <strong>Finalized</strong> when ready to publish.
             </p>
           </div>

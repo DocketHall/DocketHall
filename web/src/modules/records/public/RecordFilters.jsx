@@ -19,8 +19,8 @@ import React from 'react';
 
 export default function RecordFilters({ q, setQ, category, setCategory, year, setYear, yearOptions, features, showFoia, setShowFoia }) {
   return (
-    <div className="between svc-block">
-      <p className="muted svc-flush">Publicly published municipal contracts, resolutions, ordinances, and agreements.{' '}
+    <div className="between gap-below">
+      <p className="muted flush">Publicly published municipal contracts, resolutions, ordinances, and agreements.{' '}
         <a href="/api/pdf/public/archive?format=html">Document archive</a>
       </p>
       <div className="svc-filters">

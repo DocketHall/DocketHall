@@ -19,9 +19,9 @@ import React from 'react';
 
 export default function TransparencySummary({ summary: s, foia }) {
   return (
-    <div className="card cod-flush-bottom">
+    <div className="card flush-bottom">
       <div className="between cod-block-lg">
-        <p className="muted cod-flush">
+        <p className="muted flush">
           Anonymized municipal response times, permitting turnaround, and FOIA fulfillment compliance.
         </p>
         <div className="actions">
@@ -35,30 +35,30 @@ export default function TransparencySummary({ summary: s, foia }) {
       </div>
 
       <div className="cod-figure-grid">
-        <div className="cod-inset-sm surface">
-          <div className="muted cod-meta">311 / Code Avg Resolution</div>
-          <div className="cod-figure-value">
+        <div className="box-pad surface">
+          <div className="muted small-text">311 / Code Avg Resolution</div>
+          <div className="text-accent stat-value-lg">
             {s.complaints_avg_resolution_days != null ? `${s.complaints_avg_resolution_days} days` : '—'}
           </div>
         </div>
-        <div className="cod-inset-sm surface">
-          <div className="muted cod-meta">Permit Avg Turnaround</div>
-          <div className="cod-figure-value">
+        <div className="box-pad surface">
+          <div className="muted small-text">Permit Avg Turnaround</div>
+          <div className="text-accent stat-value-lg">
             {s.permits_avg_turnaround_days != null ? `${s.permits_avg_turnaround_days} days` : '—'}
           </div>
         </div>
-        <div className="cod-inset-sm surface">
-          <div className="muted cod-meta">FOIA On-Time Compliance</div>
-          <div className="cod-figure-value">
+        <div className="box-pad surface">
+          <div className="muted small-text">FOIA On-Time Compliance</div>
+          <div className="text-accent stat-value-lg">
             {foia.compliance_rate_pct != null ? `${foia.compliance_rate_pct}%` : '—'}
           </div>
-          <div className="muted cod-meta">
+          <div className="muted small-text">
             {foia.on_time_count || 0} of {foia.fulfilled_count || 0} fulfilled on time
           </div>
         </div>
-        <div className="cod-inset-sm surface">
-          <div className="muted cod-meta">FOIA Avg Fulfillment</div>
-          <div className="cod-figure-value">
+        <div className="box-pad surface">
+          <div className="muted small-text">FOIA Avg Fulfillment</div>
+          <div className="text-accent stat-value-lg">
             {foia.avg_fulfillment_days != null ? `${foia.avg_fulfillment_days} days` : '—'}
           </div>
         </div>

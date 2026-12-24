@@ -30,7 +30,7 @@ export default function RecordRow({ rec, selected, openDetail }) {
         background: isSel ? 'var(--cd-blue-50)' : 'transparent',
       }}
     >
-      <td className="svc-nowrap">
+      <td className="nowrap">
         {rec.doc_number || '—'}
       </td>
       <td>
@@ -39,14 +39,14 @@ export default function RecordRow({ rec, selected, openDetail }) {
         </button>
         <ExpiryBadge flag={rec.expiry_flag} />
         {rec.is_public && (
-          <span className="badge svc-inline-badge">
+          <span className="badge gap-left">
             Public
           </span>
         )}
       </td>
       {!selected && <td>{rec.category}</td>}
       {!selected && <td>{rec.counterparty || '—'}</td>}
-      <td className="svc-nowrap">
+      <td className="nowrap">
         {formatDateOnly(rec.expiration_date, '—')}
       </td>
       <td><StatusBadge status={rec.status} /></td>

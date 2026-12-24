@@ -63,8 +63,8 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
 
   return (
     <section ref={keepRef} id="section-forms-manage">
-      <div className="between com-page-head">
-        <h1 className="com-heading">Forms &amp; Opinion Polls</h1>
+      <div className="between gap-below">
+        <h1 className="flush">Forms &amp; Opinion Polls</h1>
         <div className="actions">
           {tab !== 'create' && (
             <button type="button" className="btn primary" onClick={openNewForm}>

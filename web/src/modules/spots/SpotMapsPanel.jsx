@@ -120,7 +120,7 @@ export default function SpotMapsPanel({ maps, permitTypes, canChoosePermit = fal
           <div className="form-actions"><BusyButton type="submit" className="btn primary" busy={busy}>Add map</BusyButton></div>
         </form>
         {current && (
-          <div className="row cmp-row-after">
+          <div className="row gap-above">
             <div className="field">
               <label htmlFor="spot-map-pick">Editing</label>
               <select id="spot-map-pick" value={current.id} onChange={(e) => setMapId(e.target.value)}>
@@ -134,7 +134,7 @@ export default function SpotMapsPanel({ maps, permitTypes, canChoosePermit = fal
                 {permitTypes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </select>
               {!canChoosePermit && (
-                <p id="spot-map-permit-note" className="muted cmp-lede">
+                <p id="spot-map-permit-note" className="muted gap-above-sm flush-bottom">
                   Each sale issues this permit without a review, so only staff who manage permits can change it. You can still sell spots.
                 </p>
               )}

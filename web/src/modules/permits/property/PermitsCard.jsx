@@ -24,7 +24,7 @@ import { formatDate } from '../../../core/api.js';
 export default function PermitsCard({ profile, onNavigate }) {
   return (
     <div className="card">
-      <h2 className="prm-flush-top">Permits ({profile.permits.length})</h2>
+      <h2 className="flush-top">Permits ({profile.permits.length})</h2>
       {!profile.permits.length ? (
         <EmptyState>No permits linked to this property.</EmptyState>
       ) : (

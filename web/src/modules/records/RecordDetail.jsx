@@ -23,8 +23,8 @@ export default function RecordDetail({ me, record, actions, canManage, closeDeta
   const { selected, recordHeadingRef, editForm, setEditForm, editError } = record;
   return (
     <div className="card stack-lg">
-      <div className="svc-tile-head">
-        <h2 ref={recordHeadingRef} tabIndex={-1} className="card-title svc-shrinkable">{selected.title}</h2>
+      <div className="head-row">
+        <h2 ref={recordHeadingRef} tabIndex={-1} className="card-title shrinkable wrap-anywhere">{selected.title}</h2>
         <button
           type="button"
           className="btn sm"

@@ -59,7 +59,7 @@ export default function RecordPaymentDialog({ payment }) {
             <input id="pay-modal-ref" value={payRef} onChange={(e) => setPayRef(e.target.value)} placeholder="e.g. CHK-1042" />
           </div>
           {paymentMode === 'refund' && <RefundFields payment={payment} />}
-          <div className="actions cor-dialog-actions">
+          <div className="actions actions-end gap-above-sm">
             <BusyButton type="button" className="btn" busy={recordingPayment} onClick={() => setPaymentBill(null)}>Cancel</BusyButton>
             <BusyButton type="submit" className="btn primary" busy={recordingPayment}>
               {recordingPayment ? 'Saving…' : (paymentMode === 'refund' ? 'Record Refund' : 'Record Payment')}

@@ -23,13 +23,13 @@ import { TRIAGE_LABELS, WEB_VERSION_LABELS } from './constants.js';
 
 function DocumentCell({ it }) {
   return (
-    <td data-label="Document" className="adm-col-title">
-      <div className="adm-strong">{it.title}</div>
-      <div className="muted adm-small adm-mono adm-break">
+    <td data-label="Document" className="narrow">
+      <div className="strong">{it.title}</div>
+      <div className="muted small-text adm-mono adm-break">
         {it.filename}
       </div>
       {it.companion_status && (
-        <div className="adm-gap-above">
+        <div className="gap-above">
           <span className={`badge ${it.companion_status === 'approved' ? 'active' : (it.companion_status === 'stale' ? 'disabled' : 'draft')}`}>
             Web version: {WEB_VERSION_LABELS[it.companion_status] || it.companion_status}
           </span>
@@ -58,14 +58,14 @@ function TriageCell({ it, rowKey, triageBusyKey, saveTriage }) {
     setChoice(stored);
   }
   return (
-    <td data-label="Triage" className="adm-nowrap adm-small">
+    <td data-label="Triage" className="nowrap small-text">
       <div className="adm-stack">
         {triageBadge(stored)}
         <select
           aria-label={`Triage status for ${it.title} `}
           value={choice}
           onChange={(e) => setChoice(e.target.value)}
-          className="adm-filter adm-compact"
+          className="fit-width adm-compact"
         >
           {Object.entries(TRIAGE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
@@ -80,7 +80,7 @@ function TriageCell({ it, rowKey, triageBusyKey, saveTriage }) {
           </BusyButton>
         )}
         {it.exempt_reason && (
-          <span className="muted adm-small adm-cell-note">
+          <span className="muted small-text adm-cell-note">
             {it.exempt_reason}
           </span>
         )}
@@ -93,20 +93,20 @@ function FindingsCells({ it }) {
   const issues = (it.checks || []).filter((c) => c.status !== 'pass');
   return (
     <>
-      <td data-label="Automatic checks" className="adm-nowrap">
+      <td data-label="Automatic checks" className="nowrap">
         {summaryBadge(it.summary)}
         {it.human_review && (
-          <div className="muted adm-small adm-cell-note">
+          <div className="muted small-text adm-cell-note">
             Reviewed by {it.human_review.reviewed_by}{it.human_review.note ? `: ${it.human_review.note}` : ''}
           </div>
         )}
       </td>
-      <td data-label="Findings" className="adm-small adm-col-findings">
+      <td data-label="Findings" className="small-text excerpt">
         {issues.length === 0 ? (
           <span className="muted">No problems found by automatic checks</span>
         ) : (
           issues.map((c) => (
-            <div key={c.id} className="adm-finding"><Finding check={c} /></div>
+            <div key={c.id} className="gap-below-sm"><Finding check={c} /></div>
           ))
         )}
       </td>
@@ -119,7 +119,7 @@ function PdfFixButtons({ it, rowKey, remediatingKey, openStoredHtml, remediateSt
   const fixName = `${fixLabel}: ${it.title}`;
   if (remediatingKey === rowKey) fixLabel = 'Updating…';
   if (it.is_pdf === false) {
-    return <span className="adm-small adm-wrap">Fix in the original program and upload again, or publish a web page.</span>;
+    return <span className="small-text adm-wrap">Fix in the original program and upload again, or publish a web page.</span>;
   }
   return (
     <>
@@ -149,7 +149,7 @@ function ActionsCell(props) {
   const { it, openReview, undoReview } = props;
   const failing = (it.checks || []).some((c) => c.status === 'fail');
   return (
-    <td data-label="Actions" className="adm-nowrap">
+    <td data-label="Actions" className="nowrap">
       <div className="cluster">
         <PdfFixButtons {...props} />
         {it.human_review ? (
@@ -181,7 +181,7 @@ export default function AuditRow(props) {
     <tr>
       <SelectCell {...props} rowKey={rowKey} />
       <DocumentCell {...props} />
-      <td data-label="Module" className="adm-nowrap adm-small">{props.it.module}</td>
+      <td data-label="Module" className="nowrap small-text">{props.it.module}</td>
       <TriageCell {...props} rowKey={rowKey} />
       <FindingsCells {...props} />
       <ActionsCell {...props} rowKey={rowKey} />

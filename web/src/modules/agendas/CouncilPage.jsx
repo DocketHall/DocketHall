@@ -307,7 +307,7 @@ export default function CouncilPage({ me = null, onNavigate }) {
                     <button
                       type="button"
                       aria-label={`Remove ${f.name}`}
-                      className="agd-chip-remove"
+                      className="remove-button"
                       data-focus-group="queued-file"
                       onClick={(e) => {
                         const restore = holdFocus(e.currentTarget);

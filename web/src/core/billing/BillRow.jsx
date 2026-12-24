@@ -32,17 +32,17 @@ export default function BillRow({ bill: b, onRecordPayment: handleRecordPayment,
     </td>
     <td>
       <div>{BILL_TYPE_LABELS[b.bill_type] || b.bill_type}</div>
-      {b.account_number && <div className="muted cor-meta">Acct: {b.account_number}</div>}
-      {b.gl_account_code && <div className="muted cor-meta">GL: <code>{b.gl_account_code}</code></div>}
+      {b.account_number && <div className="muted small-text">Acct: {b.account_number}</div>}
+      {b.gl_account_code && <div className="muted small-text">GL: <code>{b.gl_account_code}</code></div>}
     </td>
     <td>
       <div>{b.payer_name || '—'}</div>
-      <div className="muted cor-meta">{b.service_address || b.payer_email || ''}</div>
+      <div className="muted small-text">{b.service_address || b.payer_email || ''}</div>
     </td>
     <td>{b.description || '—'}</td>
     <td>
       <strong>{b.amount_due}</strong>
-      {b.amount_paid && <div className="muted cor-meta">Paid: {b.amount_paid}</div>}
+      {b.amount_paid && <div className="muted small-text">Paid: {b.amount_paid}</div>}
     </td>
     <td>{formatDateOnly(b.due_date, '—')}</td>
     <td>

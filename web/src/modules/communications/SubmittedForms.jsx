@@ -22,7 +22,7 @@ import { statusBadge } from '../../core/myAccount/statusBadge.jsx';
 
 export default function SubmittedForms({ user, items: formSubmissions }) {
   return (
-        <div className="com-section">
+        <div className="gap-below">
           <h3>Submitted Forms ({formSubmissions.length})</h3>
           {formSubmissions.length === 0 ? (
             <p className="muted">

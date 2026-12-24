@@ -29,13 +29,13 @@ export default function PhotoCard({ p, coverPhotoId, setEditingPhoto, actions })
         className="svc-photo"
       />
       <div className="between">
-        <strong className="svc-detail">{p.title}</strong>
+        <strong className="small-text">{p.title}</strong>
         {isCover && <span className="badge">Cover</span>}
       </div>
-      <div className="muted svc-meta">Alt: {p.alt_text}</div>
-      {p.caption && <div className="svc-meta">{p.caption}</div>}
-      {p.credit && <div className="muted svc-meta">Credit: {p.credit}</div>}
-      <div className="muted svc-meta">
+      <div className="muted small-text">Alt: {p.alt_text}</div>
+      {p.caption && <div className="small-text">{p.caption}</div>}
+      {p.credit && <div className="muted small-text">Credit: {p.credit}</div>}
+      <div className="muted small-text">
         👍 {p.likes_count || 0} · {photoStatus(p)}
         {p.expires_at ? ` · Stops ${formatDate(p.expires_at)}` : ''}
       </div>

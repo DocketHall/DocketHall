@@ -26,7 +26,7 @@ export default function PermitInstructions({ settings: s }) {
         <div className="card">
           {s.general_instructions && (
             <>
-              <h2 className="prm-flush-top">General Instructions</h2>
+              <h2 className="flush-top">General Instructions</h2>
               <pre className="prm-prose">{s.general_instructions}</pre>
             </>
           )}
@@ -39,7 +39,7 @@ export default function PermitInstructions({ settings: s }) {
           {(s.fee_schedule_url || s.payment_instructions || s.payment_url) && (
             <div>
               <h3>Permit Payment &amp; Fee Schedule</h3>
-              {s.payment_instructions && <p className="muted prm-flush-top">{s.payment_instructions}</p>}
+              {s.payment_instructions && <p className="muted flush-top">{s.payment_instructions}</p>}
               <div className="actions">
                 {isExternalHttpUrl(s.payment_url) && (
                   <a className="btn sm primary" href={safeHttpUrl(s.payment_url)} target="_blank" rel="noreferrer">Online Payment<span className="sr-only"> (opens in new tab)</span></a>

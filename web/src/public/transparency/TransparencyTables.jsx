@@ -23,7 +23,7 @@ export function ResponseTimeTable({ rows: compList }) {
   const maxCompDays = Math.max(1, ...compList.map((c) => Number(c.avg_resolution_days || 0)));
 
   return (
-    <div className="card cod-flush-bottom">
+    <div className="card flush-bottom">
       <h2 className="cod-first">311 &amp; Code Response Time by Category</h2>
       {!compList.length ? (
         <EmptyState>No resolved 311/code cases recorded yet.</EmptyState>
@@ -39,13 +39,13 @@ export function ResponseTimeTable({ rows: compList }) {
                 <td><strong>{c.category}</strong></td>
                 <td>{c.total_cases}</td>
                 <td>{c.resolved_cases}</td>
-                <td className="cod-bar-cell">
+                <td className="min-sm">
                   {c.avg_resolution_days != null ? (
                     <div className="icon-row">
                       <div className="cod-bar">
                         <div style={{ width: `${Math.min(100, (c.avg_resolution_days / maxCompDays) * 100)}%`, height: '100%', background: 'var(--cd-primary)' }} />
                       </div>
-                      <span className="cod-bar-value">{c.avg_resolution_days}d</span>
+                      <span className="small-strong">{c.avg_resolution_days}d</span>
                     </div>
                   ) : '—'}
                 </td>
@@ -63,7 +63,7 @@ export function PermitTurnaroundTable({ rows: permList }) {
   const maxPermDays = Math.max(1, ...permList.map((p) => Number(p.avg_turnaround_days || 0)));
 
   return (
-    <div className="card cod-flush-bottom">
+    <div className="card flush-bottom">
       <h2 className="cod-first">Permit Turnaround Times by Type</h2>
       {!permList.length ? (
         <EmptyState>No permit applications recorded yet.</EmptyState>
@@ -79,13 +79,13 @@ export function PermitTurnaroundTable({ rows: permList }) {
                 <td><strong>{p.permit_type}</strong></td>
                 <td>{p.total_applications}</td>
                 <td>{p.issued_count}</td>
-                <td className="cod-bar-cell">
+                <td className="min-sm">
                   {p.avg_turnaround_days != null ? (
                     <div className="icon-row">
                       <div className="cod-bar">
                         <div style={{ width: `${Math.min(100, (p.avg_turnaround_days / maxPermDays) * 100)}%`, height: '100%', background: 'var(--cd-primary)' }} />
                       </div>
-                      <span className="cod-bar-value">{p.avg_turnaround_days}d</span>
+                      <span className="small-strong">{p.avg_turnaround_days}d</span>
                     </div>
                   ) : '—'}
                 </td>
@@ -101,7 +101,7 @@ export function PermitTurnaroundTable({ rows: permList }) {
 
 export function FoiaComplianceTable({ rows: foiaList }) {
   return (
-    <div className="card cod-flush-bottom">
+    <div className="card flush-bottom">
       <h2 className="cod-first">FOIA Fulfillment Compliance by Department</h2>
       {!foiaList.length ? (
         <EmptyState>No FOIA requests recorded yet.</EmptyState>

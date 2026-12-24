@@ -22,7 +22,7 @@ export default function SearchStatus({ q, viewMode, searchMatchCount, searchFail
     <>
       {q.trim() && viewMode !== 'search' && (
         <div className="cod-status-bar surface">
-          <span className="muted cod-note">
+          <span className="muted small-text">
             Showing section while filtering for <strong>“{q.trim()}”</strong> ({searchMatchCount} matches)
           </span>
           <button type="button" className="btn sm" onClick={() => setViewMode('search')}>

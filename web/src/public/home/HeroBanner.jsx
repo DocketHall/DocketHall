@@ -41,7 +41,7 @@ export default function HeroBanner({ branding, canEditHomeText, onEditText, sele
         </div>
         <GlobalSearchBar heroMode onSelectTab={selectTab} />
         {canEditHomeText && (
-          <div className="cod-spaced">
+          <div className="gap-above">
             <button
               type="button"
               className="btn sm cod-hero-btn"

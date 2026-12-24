@@ -26,7 +26,7 @@ const BADGES = { fulfilled: 'active', open: 'disabled' };
 
 function ReplyTo({ r }) {
   return (
-    <div className="muted adm-small adm-para">
+    <div className="muted small-text gap-below-sm flush-top">
       {r.requester_name || 'Anonymous'}{r.requester_email ? ` (${r.requester_email})` : ''}
       {r.requester_phone ? ` · Phone: ${r.requester_phone}` : ''}
       {!r.requester_email && !r.requester_phone ? ' · No way to reply' : ''} · Answer within {r.sla_target_days} business days
@@ -68,13 +68,13 @@ function Request({ r, reqNoteById, setReqNoteById, updateRequestStatus }) {
       </div>
       <ReplyTo r={r} />
       {r.document_url?.startsWith('/') && safeHttpUrl(r.document_url) && (
-        <p className="adm-para adm-small">
+        <p className="gap-below-sm flush-top small-text">
           <a href={safeHttpUrl(r.document_url)} target="_blank" rel="noreferrer">
             Open the document<span className="sr-only"> {r.document_title} (opens in new tab)</span>
           </a>
         </p>
       )}
-      {r.notes && <p className="adm-para adm-small">{r.notes}</p>}
+      {r.notes && <p className="gap-below-sm flush-top small-text">{r.notes}</p>}
       <div className="cluster-center">
         <label className="labelled-field">
           <span>Resolution note</span>
@@ -84,7 +84,7 @@ function Request({ r, reqNoteById, setReqNoteById, updateRequestStatus }) {
             placeholder="Resolution note (optional)"
             value={reqNoteById[r.id] ?? r.resolution_note ?? ''}
             onChange={(e) => { const { value } = e.target; setReqNoteById((prev) => ({ ...prev, [r.id]: value })); }}
-            className="adm-grow adm-small"
+            className="adm-grow small-text"
           />
         </label>
         <RequestActions r={r} updateRequestStatus={updateRequestStatus} />
@@ -119,7 +119,7 @@ export default function RequestsTab(props) {
     <div className="card">
       <div className="between wraps-head">
         <div>
-          <h2 ref={requestsHeadingRef} tabIndex={-1} className="adm-flush">Requests for Accessible Versions</h2>
+          <h2 ref={requestsHeadingRef} tabIndex={-1} className="flush">Requests for Accessible Versions</h2>
           <p className="muted subtitle">
             Residents asked for these documents in a form they can use.
           </p>

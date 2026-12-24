@@ -25,19 +25,19 @@ export default function RecordCard({ me = null, r, updatingIds }) {
       className="svc-tile"
     >
       <div>
-        <div className="cluster-center svc-row-gap">
+        <div className="cluster-center gap-below-sm">
           <span className="badge info">{r.category}</span>
-          {r.doc_number && <span className="muted svc-meta svc-strong">{r.doc_number}</span>}
-          {r.effective_date && <span className="muted svc-meta">· {formatDateOnly(r.effective_date)}</span>}
+          {r.doc_number && <span className="muted small-text strong">{r.doc_number}</span>}
+          {r.effective_date && <span className="muted small-text">· {formatDateOnly(r.effective_date)}</span>}
         </div>
-        <h2 className="svc-tile-title">{r.title}</h2>
+        <h2 className="panel-title wrap-anywhere">{r.title}</h2>
         {r.counterparty && (
-          <p className="muted svc-meta svc-tight">
+          <p className="muted small-text gap-below-sm flush-top">
             <strong>Counterparty:</strong> {r.counterparty}
           </p>
         )}
         {r.notes && (
-          <p className="muted svc-meta svc-flush">
+          <p className="muted small-text flush">
             {r.notes}
           </p>
         )}
@@ -64,7 +64,7 @@ export default function RecordCard({ me = null, r, updatingIds }) {
                 <span className="badge neutral">Archived<span className="sr-only"> document: {f.filename}</span></span>
               )}
               {!f.web_page_url && updatingIds.has(f.id) && (
-                <span className="muted svc-meta">Accessible version being updated</span>
+                <span className="muted small-text">Accessible version being updated</span>
               )}
               <RequestAccessibleVersionButton
                 documentTitle={f.filename}

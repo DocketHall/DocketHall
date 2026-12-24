@@ -58,7 +58,7 @@ export default function BoardsTab({ vm }) {
             }}
           >
             <FormError error={boardError} fields={{ board_name: 'directorymanagepage-board-commission', seat_name: 'directorymanagepage-seat-role', member_name: 'directorymanagepage-member-name', email: 'directorymanagepage-email', term_start: 'directorymanagepage-term-start', term_end: 'directorymanagepage-term-end', notes: 'directorymanagepage-notes', sort_order: 'directorymanagepage-order' }} />
-            <div className="row com-form-line">
+            <div className="row gap-below">
               <div className="field field-md">
                 <label htmlFor="directorymanagepage-board-commission">Board / Commission (required)</label>
                 <input id="directorymanagepage-board-commission" required placeholder="e.g. Planning Commission" value={boardForm.board_name} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, board_name: value })); }} />
@@ -72,16 +72,16 @@ export default function BoardsTab({ vm }) {
                 <input id="directorymanagepage-member-name" placeholder="Leave blank if vacant" value={boardForm.member_name} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, member_name: value })); }} />
               </div>
             </div>
-            <div className="row com-form-line">
+            <div className="row gap-below">
               <div className="field field-md">
                 <label htmlFor="directorymanagepage-email">Email</label>
                 <input id="directorymanagepage-email" type="email" autoComplete="email" value={boardForm.email} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, email: value })); }} />
               </div>
-              <div className="field com-field-short">
+              <div className="field input-sm">
                 <label htmlFor="directorymanagepage-term-start">Term Start</label>
                 <input id="directorymanagepage-term-start" type="date" value={boardForm.term_start} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, term_start: value })); }} />
               </div>
-              <div className="field com-field-short">
+              <div className="field input-sm">
                 <label htmlFor="directorymanagepage-term-end">Term End</label>
                 <input id="directorymanagepage-term-end" type="date" value={boardForm.term_end} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, term_end: value })); }} />
               </div>
@@ -89,7 +89,7 @@ export default function BoardsTab({ vm }) {
                 <label htmlFor="directorymanagepage-notes">Notes</label>
                 <input id="directorymanagepage-notes" value={boardForm.notes} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, notes: value })); }} />
               </div>
-              <div className="field com-field-narrow">
+              <div className="field input-xs">
                 <label htmlFor="directorymanagepage-order">Order</label>
                 <input id="directorymanagepage-order" type="number" value={boardForm.sort_order} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, sort_order: value })); }} />
               </div>
@@ -119,9 +119,9 @@ export default function BoardsTab({ vm }) {
           <tbody>
             {boards.map((b) => (
               <tr key={b.id}>
-                <td><strong>{b.board_name}</strong><div className="muted com-meta">{b.seat_name || 'Member'}</div></td>
+                <td><strong>{b.board_name}</strong><div className="muted small-text">{b.seat_name || 'Member'}</div></td>
                 <td>{b.is_vacant ? <span className="badge draft">Vacant Seat</span> : (b.member_name || '—')}</td>
-                <td className="com-detail">{formatDateOnly(b.term_start, '—')} &rarr; {formatDateOnly(b.term_end, '—')}</td>
+                <td className="small-text">{formatDateOnly(b.term_start, '—')} &rarr; {formatDateOnly(b.term_end, '—')}</td>
                 <td>
                   <RowActions label={`More actions for ${b.board_name} seat ${b.seat_name || b.member_name || 'member'}`}>
                     <button type="button" className="btn sm" aria-label={`Edit ${b.board_name} seat ${b.seat_name || b.member_name || 'member'}`} onClick={() => openBoard(b)}>Edit</button>

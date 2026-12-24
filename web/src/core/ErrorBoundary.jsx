@@ -35,7 +35,7 @@ export default class ErrorBoundary extends React.Component {
     if (this.state.hasError) {
       return (
         <div role="alert" className="cor-crash">
-          <h1 className="cor-crash-title">Something went wrong</h1>
+          <h1 className="large-text">Something went wrong</h1>
           <p>{this.state.message}</p>
           <button
             type="button"

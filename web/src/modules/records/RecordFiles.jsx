@@ -22,7 +22,7 @@ import { formatDate, formatSize } from '../../core/api.js';
 /** Files attached to the open record: drop zone and list. */
 export default function RecordFiles({ me, selected, canManage, dragOver, setDragOver, uploading, uploadFiles, handleDeleteFile }) {
   return (
-    <div className="svc-divided">
+    <div className="divided">
       <h3 className="panel-title">Attached Files</h3>
       {canManage && (
         <div
@@ -45,7 +45,7 @@ export default function RecordFiles({ me, selected, canManage, dragOver, setDrag
             background: dragOver ? 'var(--cd-blue-50)' : 'var(--cd-slate-50)',
           }}
         >
-          <div className="svc-meta svc-row-gap">
+          <div className="small-text gap-below-sm">
             {uploading ? 'Uploading...' : 'Drag & drop files here or choose a file'}
           </div>
           <input
@@ -65,26 +65,26 @@ export default function RecordFiles({ me, selected, canManage, dragOver, setDrag
       {(selected.files || []).length === 0 ? (
         <EmptyState>No files attached.</EmptyState>
       ) : (
-        <ul className="svc-file-list">
+        <ul className="plain-list">
           {selected.files.map((f) => (
             <li
               key={f.id}
               className="svc-file-row"
             >
-              <div className="svc-shrinkable">
+              <div className="shrinkable wrap-anywhere">
                 <a
                   href={`/api/records/files/${f.id}/download`}
                   target="_blank"
                   rel="noreferrer"
-                  className="svc-strong"
+                  className="strong"
                 >
                   {f.filename}
                 <span className="sr-only"> (opens in new tab)</span></a>
-                <div className="muted svc-meta">
+                <div className="muted small-text">
                   {formatSize(f.size_bytes)} · {formatDate(f.created_at)}
                 </div>
               </div>
-              <div className="svc-file-actions">
+              <div className="row-fixed">
                 {(f.content_type === 'application/pdf' || /\.pdf$/i.test(f.filename || '')) && (
                   <PdfComplianceButton me={me} url={`/api/records/files/${f.id}/compliance`} title={f.filename} label="Check PDF" style={undefined} />
                 )}

@@ -31,9 +31,9 @@ export default function FieldPhotos({ busy, handlePhotoCapture, activePhotos, re
         onChange={(e) => { if (!busy) handlePhotoCapture(e); }}
       />
       {activePhotos.length > 0 && (
-        <div className="muted prm-meta prm-gap-above-tight">
+        <div className="muted small-text gap-above-sm">
           {activePhotos.length} photo(s) on this device waiting to upload:
-          <ul className="prm-bullets">
+          <ul className="list-grid sublist">
             {activePhotos.map((p) => (
               <li key={p.id}>
                 {p.name || 'Photo'}{' '}

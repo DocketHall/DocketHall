@@ -27,7 +27,7 @@ export default function SystemUpdatesCard() {
     <div className="card">
       <div className="between wraps-head">
         <div>
-          <h2 className="adm-flush">System Version &amp; Updates</h2>
+          <h2 className="flush">System Version &amp; Updates</h2>
           <p className="muted subtitle">
             Check GitHub for newer DocketHall releases without affecting your database or uploaded files.
           </p>
@@ -49,7 +49,7 @@ export default function SystemUpdatesCard() {
         </div>
       </div>
 
-      {err && <div className="error-msg adm-block" role="alert">{err}</div>}
+      {err && <div className="error-msg gap-below" role="alert">{err}</div>}
 
 
       {info && <UpdateDetails info={info} />}

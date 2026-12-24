@@ -21,7 +21,7 @@ import FormError from '../../core/FormError.jsx';
 export default function PhotoUploadForm({ editor, uploadError, busy, uploadPhoto }) {
   const { setPhotoFile, photoInputKey, photoForm, setPhotoForm } = editor;
   return (
-    <form onSubmit={uploadPhoto} className="surface svc-inset">
+    <form onSubmit={uploadPhoto} className="surface gap-below boxed-pad">
       <FormError error={uploadError} fields={{ title: 'gal-photo-title', alt_text: 'gal-photo-alt', caption: 'gal-photo-caption', credit: 'gal-photo-credit', publish_at: 'gal-photo-start', expires_at: 'gal-photo-stop', file: 'gal-photo-file' }} />
       <h3 className="panel-title">Upload Picture</h3>
       <div className="row">

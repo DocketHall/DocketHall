@@ -53,15 +53,15 @@ function CardGroup({ heading, cards, onSelect }) {
   if (!cards.length) return null;
   return (
     <section aria-label={heading}>
-      <h2 className="svc-section-title">{heading}</h2>
+      <h2 className="panel-title">{heading}</h2>
       <div className="svc-tiles">
         {cards.map((c) => (
           <div key={c.slug} className="card">
-            <h3 className="svc-tile-title">
+            <h3 className="panel-title wrap-anywhere">
               <a href={reservePath(c.slug)} onClick={(e) => { e.preventDefault(); onSelect(c.slug); }}>{c.name}</a>
             </h3>
-            {c.description && <p className="muted svc-tight">{c.description}</p>}
-            <p className="svc-price">{c.price}</p>
+            {c.description && <p className="muted gap-below-sm flush-top">{c.description}</p>}
+            <p className="strong flush-top flush-bottom">{c.price}</p>
           </div>
         ))}
       </div>
@@ -73,8 +73,8 @@ function ItemHeader({ name, description, price }) {
   return (
     <div>
       <h1 className="svc-hero-title">{name}</h1>
-      {description && <p className="svc-tight svc-prose">{description}</p>}
-      {price && <p className="svc-price">{price}</p>}
+      {description && <p className="gap-below-sm flush-top wrap-anywhere keep-lines">{description}</p>}
+      {price && <p className="strong flush-top flush-bottom">{price}</p>}
     </div>
   );
 }
@@ -102,7 +102,7 @@ export default function ReservePublicTab({ me = null, features = /** @type {Reco
   useEffect(() => { onTitle?.(title); }, [title, onTitle]);
 
   const banner = payMsg.text && (
-    <div className={`${payMsg.isError ? 'error-msg' : 'ok-msg'} svc-flush`} role={payMsg.isError ? 'alert' : 'status'}>
+    <div className={`${payMsg.isError ? 'error-msg' : 'ok-msg'} flush`} role={payMsg.isError ? 'alert' : 'status'}>
       {payMsg.text}
     </div>
   );
@@ -129,7 +129,7 @@ export default function ReservePublicTab({ me = null, features = /** @type {Reco
         <CardGroup heading="Programs" cards={programCards} onSelect={onSelect} />
         {!loading && !failed && !facilityCards.length && !programCards.length && !rentals.some((r) => r.list?.length) && (
           <div className="card">
-            <p className="muted svc-flush">There is nothing to reserve online right now.</p>
+            <p className="muted flush">There is nothing to reserve online right now.</p>
           </div>
         )}
       </div>
@@ -138,14 +138,14 @@ export default function ReservePublicTab({ me = null, features = /** @type {Reco
 
   return (
     <div style={column}>
-      <p className="svc-flush">{indexLink('All reservations & rentals')}</p>
+      <p className="flush">{indexLink('All reservations & rentals')}</p>
       {banner}
       {source.loading && !item && <LoadingSkeleton variant="table" label="Loading…" />}
       {!item && <LoadFailed what={PAGE_TITLE} source={source} />}
       {missing && (
         <div className="card">
           <h1>Not available</h1>
-          <p className="svc-flush">
+          <p className="flush">
             There is nothing to reserve at this address, or it is no longer offered. {indexLink('See what the city rents')}.
           </p>
         </div>

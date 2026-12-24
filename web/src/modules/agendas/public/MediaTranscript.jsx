@@ -34,7 +34,7 @@ export default function MediaTranscript({ media }) {
 
   return (
     <details className="agd-follow">
-      <summary className="agd-strong">Read transcript</summary>
+      <summary className="strong">Read transcript</summary>
       {error
         ? <p role="alert" className="muted">{error}</p>
         : <div className="agd-transcript" tabIndex={0} role="region" aria-label={`Transcript of ${media.title}`}>{text || <span role="status">Loading transcript…</span>}</div>}

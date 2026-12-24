@@ -25,7 +25,7 @@ export default function ChatLog({ listRef, chatEndRef, messages, busy, thinking,
     className="svc-ai-log svc-ai-log-staff"
   >
     {messages.length === 0 ? (
-      <div className="muted svc-meta">
+      <div className="muted small-text">
         Ask me to perform admin tasks, such as:
         <ul className="note-list">
           <li>&ldquo;Create an agenda entitled Special Meeting for December 1 at 6pm&rdquo;</li>

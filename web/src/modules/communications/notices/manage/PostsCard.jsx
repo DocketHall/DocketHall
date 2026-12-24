@@ -27,7 +27,7 @@ export default function PostsCard({ vm }) {
   return (
     <div className="card">
       <div className="between wraps-head">
-        <h2 className="com-heading">All Posts ({items.length}{list.hasMore ? '+' : ''})</h2>
+        <h2 className="flush">All Posts ({items.length}{list.hasMore ? '+' : ''})</h2>
         <div className="cluster">
           <select aria-label="Filter notices by category" value={catFilter} onChange={(e) => setCatFilter(e.target.value)} className="keep-size">
             <option value="">All Categories</option>
@@ -59,7 +59,7 @@ export default function PostsCard({ vm }) {
               <th scope="col">Category</th>
               <th scope="col">Deadline / Expires</th>
               <th scope="col">Status</th>
-              <th scope="col" className="com-col-actions-wide">Actions</th>
+              <th scope="col" className="col-actions">Actions</th>
             </tr>
           </thead>
           <tbody>

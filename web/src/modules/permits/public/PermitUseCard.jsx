@@ -32,22 +32,22 @@ export default function PermitUseCard({ u, type: t, onApply: handleApply }) {
     >
       <div>
         {t?.name && (
-          <span className="badge neutral prm-category">
+          <span className="badge neutral gap-below-sm">
             {t.name}
           </span>
         )}
-        <h3 className="prm-use-name">{u.name}</h3>
+        <h3 className="panel-title">{u.name}</h3>
         {u.description && (
-          <p className="muted prm-intro">
+          <p className="muted small-text gap-below flush-top">
             {u.description}
           </p>
         )}
-        <p className="prm-bring">
+        <p className="small-text flush-top flush-bottom">
           <strong>Bring:</strong> {reqDocs.length ? reqDocs.join(', ') : 'Application form only'}
         </p>
       </div>
       <div className="cluster-between prm-card-foot">
-        <span className="prm-fee">
+        <span className="item-title">
           {u.fee_amount || 'Fee assessed on review'}
         </span>
         <button

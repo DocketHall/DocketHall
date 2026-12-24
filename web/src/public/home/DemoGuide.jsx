@@ -25,10 +25,10 @@ export default function DemoGuide({ me, openAuth }) {
       className="cod-demo-guide"
     >
       <div className="cod-demo-copy">
-        <div className="cod-demo-title">
+        <div className="block-title">
           Explore the Full Staff &amp; Resident Experience
         </div>
-        <div className="cod-demo-text">
+        <div className="muted-small">
           Want to see behind the scenes? Click <strong>Sign In</strong> in the top-right corner to try DocketHall with one click as a <strong>City Clerk</strong>, <strong>Field Inspector</strong>, <strong>Resident</strong>, or <strong>Administrator</strong>—no credentials required.
         </div>
       </div>

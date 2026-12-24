@@ -22,7 +22,7 @@ export default function CaseReinspections({ selected, reinspForm, setReinspForm,
   const { savingReinsp, handleLogReinspection, handleRemoveReinspection } = actions;
   return (
     <details open={(selected.reinspections || []).length > 0} className="cmp-section">
-      <summary className="cmp-summary">
+      <summary className="disclosure gap-below-sm">
         Field Inspections &amp; Reinspections ({(selected.reinspections || []).length})
       </summary>
       <div className="stack-md">

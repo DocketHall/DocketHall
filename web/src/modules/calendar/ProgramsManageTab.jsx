@@ -354,21 +354,21 @@ export default function ProgramsManageTab({ onCountChange }) {
                   <tr key={p.id}>
                     <td>
                       <strong>{p.title}</strong>
-                      <div className="muted svc-meta">
+                      <div className="muted small-text">
                         {p.category}{p.age_group ? ` · ${p.age_group}` : ''}{p.location ? ` · ${p.location}` : ''}
                       </div>
                     </td>
-                    <td className="svc-meta">
+                    <td className="small-text">
                       <div>{formatDateOnly(p.start_date)}{p.end_date ? ` → ${formatDateOnly(p.end_date)}` : ''}</div>
-                      {p.schedule_summary && <div className="muted svc-meta">{p.schedule_summary}</div>}
+                      {p.schedule_summary && <div className="muted small-text">{p.schedule_summary}</div>}
                     </td>
-                    <td className="svc-meta svc-nowrap">
+                    <td className="small-text nowrap">
                       <strong>{p.enrolled_count}</strong> / {p.capacity > 0 ? p.capacity : '∞'}
-                      {p.waitlist_count > 0 && <div className="muted svc-meta">Waitlist: {p.waitlist_count}</div>}
+                      {p.waitlist_count > 0 && <div className="muted small-text">Waitlist: {p.waitlist_count}</div>}
                     </td>
-                    <td className="svc-meta svc-nowrap">{p.fee_amount}</td>
+                    <td className="small-text nowrap">{p.fee_amount}</td>
                     <td><StatusBadge status={p.status} /></td>
-                    <td className="svc-nowrap">
+                    <td className="nowrap">
                       <RowActions label={`More actions for program ${p.title || p.name}`} focusGroup="program-delete">
                         <button type="button" className="btn sm primary" aria-label={`Roster (${p.enrolled_count + p.waitlist_count}): ${p.title}`} data-focus-key={`roster-${p.id}`} onClick={() => openRoster(p)}>
                           Roster ({p.enrolled_count + p.waitlist_count})
@@ -400,7 +400,7 @@ export default function ProgramsManageTab({ onCountChange }) {
           <div className="between wraps-head">
             <div>
               <h2 ref={rosterHeadingRef} tabIndex={-1} className="card-title">Roster: {rosterProg.title}</h2>
-              <div className="muted svc-meta">
+              <div className="muted small-text">
                 Payment changes save at once. Status changes ask first. Cancelling a confirmed participant automatically promotes the next waitlisted registrant.
               </div>
             </div>
@@ -442,14 +442,14 @@ export default function ProgramsManageTab({ onCountChange }) {
                 <tbody>
                   {rosterPg.pageItems.map((r) => (
                     <tr key={r.id}>
-                      <td className="svc-code svc-meta svc-nowrap">{r.registration_number}</td>
+                      <td className="code-text small-text nowrap">{r.registration_number}</td>
                       <td>
                         <strong>{r.participant_name}</strong>{r.participant_age ? ` (${r.participant_age})` : ''}
-                        {r.guardian_name && <div className="muted svc-meta">Guardian: {r.guardian_name}</div>}
-                        {r.emergency_contact && <div className="muted svc-meta">Emergency: {r.emergency_contact}</div>}
-                        {r.notes && <div className="svc-meta svc-prose"><strong>Notes / Allergies:</strong> {r.notes}</div>}
+                        {r.guardian_name && <div className="muted small-text">Guardian: {r.guardian_name}</div>}
+                        {r.emergency_contact && <div className="muted small-text">Emergency: {r.emergency_contact}</div>}
+                        {r.notes && <div className="small-text wrap-anywhere keep-lines"><strong>Notes / Allergies:</strong> {r.notes}</div>}
                       </td>
-                      <td className="svc-meta">
+                      <td className="small-text">
                         {r.contact_email && <div>{r.contact_email}</div>}
                         {r.contact_phone && <div className="muted">{r.contact_phone}</div>}
                       </td>

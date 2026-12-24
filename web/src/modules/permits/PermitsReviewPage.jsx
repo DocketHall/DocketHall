@@ -177,7 +177,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
   return (
     <section ref={keepRef} id="section-permits-review">
       <div className="between prm-page-head">
-        <h1 className="prm-flush">Permit Review Queue</h1>
+        <h1 className="flush">Permit Review Queue</h1>
         <div className="actions">
           {inspectionsEnabled && (
             <button type="button" className="btn sm" aria-expanded={showInspQueue} onClick={() => setShowInspQueue(v => !v)}>
@@ -221,11 +221,11 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
                     <tr key={iq.id}>
                       <td>
                         <strong>{formatDateOnly(iq.scheduled_date, 'TBD')}</strong>
-                        {iq.requested_window && <div className="muted prm-meta">{iq.requested_window}</div>}
+                        {iq.requested_window && <div className="muted small-text">{iq.requested_window}</div>}
                       </td>
                       <td>
                         <strong>{iq.permit_number}</strong>
-                        <div className="muted prm-meta">{iq.property_address || '—'}</div>
+                        <div className="muted small-text">{iq.property_address || '—'}</div>
                       </td>
                       <td>{iq.inspection_type}</td>
                       <td>{iq.inspector || 'Unassigned'}</td>
@@ -385,7 +385,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
           <a className="btn" href={exportUrl} download="permits_export.csv">Export CSV</a>
         </div>
         {loaded && (
-          <div className="muted prm-meta prm-gap-above">
+          <div className="muted small-text gap-above-sm">
             Showing <strong>{filtered.length}</strong> permit(s) · Assessed Fees: <strong>{feeTotals.total}</strong> (Paid: {feeTotals.paid} · Unpaid: {feeTotals.unpaid})
           </div>
         )}
@@ -435,20 +435,20 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
                         <> <span className="badge neutral">Annual License</span></>
                       )}
                     </div>
-                    <div className="muted prm-meta">{p.permit_use_name}</div>
+                    <div className="muted small-text">{p.permit_use_name}</div>
                   </td>
                   <td>{p.applicant_name}</td>
                   <td>
                     <div>{p.property_address}</div>
-                    {p.parcel_id && <div className="muted prm-meta">Parcel: {p.parcel_id}</div>}
+                    {p.parcel_id && <div className="muted small-text">Parcel: {p.parcel_id}</div>}
                   </td>
                   <td>
                     <StatusBadge status={p.status} />
                     {(p.missing_documents || []).length > 0 && ['submitted', 'under_review', 'needs_info'].includes(p.status) && (
-                      <div className="prm-gap-above-tight"><span className="badge draft">Missing: {p.missing_documents.join(', ')}</span></div>
+                      <div className="gap-above-sm"><span className="badge draft">Missing: {p.missing_documents.join(', ')}</span></div>
                     )}
                     {outstandingReviewTags(p).map((t) => (
-                      <div key={t.id} className="prm-gap-above-tight">
+                      <div key={t.id} className="gap-above-sm">
                         <span className="badge tone-info" title={t.stepName}>
                           {t.label}
                         </span>
@@ -457,7 +457,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
                     {(() => {
                       const exp = permitExpiryInfo(p.expires_at);
                       return exp && exp.cls !== 'muted'
-                        ? <div className="prm-gap-above-tight"><span className={exp.cls}>{exp.label}</span></div>
+                        ? <div className="gap-above-sm"><span className={exp.cls}>{exp.label}</span></div>
                         : null;
                     })()}
                   </td>

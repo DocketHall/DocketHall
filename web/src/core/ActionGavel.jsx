@@ -284,9 +284,9 @@ export default function ActionGavel({ me, onNavigate }) {
               visibleItems.map((it) => (
                 <div
                   key={it.key}
-                  className="gavel-item cor-gavel-item"
+                  className="gavel-item anchor"
                 >
-                  <div className="between cor-label-line">
+                  <div className="between label-line">
                     <span
                       className="badge"
                       style={
@@ -298,12 +298,12 @@ export default function ActionGavel({ me, onNavigate }) {
                       {it.badge}
                     </span>
                     {it.created_at && (
-                      <span className="muted cor-fine">
+                      <span className="muted small-text">
                         {formatRelativeTime(it.created_at)}
                       </span>
                     )}
                   </div>
-                  <div className="cor-gavel-title">
+                  <div className="item-title">
                     <button
                       type="button"
                       className="link-btn stretched-card-trigger cor-gavel-link"
@@ -312,7 +312,7 @@ export default function ActionGavel({ me, onNavigate }) {
                       {readableDates(it.title)}
                     </button>
                   </div>
-                  <div className="muted cor-gavel-detail">{readableDates(it.detail)}</div>
+                  <div className="muted subtitle gap-below-sm">{readableDates(it.detail)}</div>
                   <div className="actions cor-tight-actions cor-gavel-actions">
                     <button
                       type="button"

@@ -119,8 +119,8 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
   }
 
   return (
-    <div className="card cor-section-top">
-      <div className="between cor-head-line">
+    <div className="card gap-above">
+      <div className="between gap-below-sm">
         <div>
           <h2 className="cor-flush">{title}</h2>
           <p className="muted subtitle">
@@ -156,11 +156,11 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
                 key={ev.key}
                 role="group"
                 aria-labelledby={`notif-ev-${moduleId}-${ev.key}`}
-                className="surface stack cor-inset"
+                className="surface stack box-pad"
               >
                 <div className="between wraps">
                   <div>
-                    <strong id={`notif-ev-${moduleId}-${ev.key}`} className="cor-item-title">{ev.label}</strong>
+                    <strong id={`notif-ev-${moduleId}-${ev.key}`} className="small-text">{ev.label}</strong>
                     {ev.description && (
                       <div className="muted help-text">
                         {ev.description}
@@ -173,7 +173,7 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
                 </div>
 
                 <div className="cor-choices">
-                  <label className="icon-row cor-choice-strong">
+                  <label className="icon-row small-strong">
                     <input
                       type="checkbox"
                      
@@ -182,7 +182,7 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
                     />
                     <span>In-app Gavel notification</span>
                   </label>
-                  <label className="icon-row cor-choice-strong">
+                  <label className="icon-row small-strong">
                     <input
                       type="checkbox"
                      
@@ -194,11 +194,11 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
                 </div>
 
                 <div>
-                  <div className="cor-subhead">
+                  <div className="card-subject">
                     Notify DocketHall Users
                   </div>
                   {users.length === 0 ? (
-                    <div className="muted cor-meta">
+                    <div className="muted small-text">
                       No active staff users found in User Management.
                     </div>
                   ) : (
@@ -206,7 +206,7 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
                       {users.map((u) => (
                         <label
                           key={u.id}
-                          className="icon-row cor-choice"
+                          className="icon-row small-text"
                         >
                           <input
                             type="checkbox"
@@ -224,7 +224,7 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
                 </div>
 
                 <div className="field">
-                  <label htmlFor={`extra-${moduleId}-${ev.key}`} className="cor-meta">
+                  <label htmlFor={`extra-${moduleId}-${ev.key}`} className="small-text">
                     Additional Email Addresses (comma-separated, optional)
                   </label>
                   <input

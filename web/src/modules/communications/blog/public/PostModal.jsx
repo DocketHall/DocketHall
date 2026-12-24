@@ -38,7 +38,7 @@ export default function PostModal({
       <div className="modal-card lg">
         <ModalHeader id="blog-post-modal-title" onClose={() => setPostModal(null)}>{postModal.id ? 'Live Edit: Blog Post' : 'Live Edit: New Blog Post'}</ModalHeader>
         <form onSubmit={savePostModal}>
-          <div className="row com-form-line">
+          <div className="row gap-below">
             <div className="field field-main">
               <label htmlFor="live-post-title">Post Title *</label>
               <input
@@ -61,7 +61,7 @@ export default function PostModal({
               </select>
             </div>
           </div>
-          <div className="row com-form-line">
+          <div className="row gap-below">
             <div className="field field-md">
               <label htmlFor="live-post-author">Author / Byline</label>
               <input
@@ -79,7 +79,7 @@ export default function PostModal({
               />
             </div>
           </div>
-          <div className="field com-form-line">
+          <div className="field gap-below">
             <label htmlFor="live-post-lead">Lead-In Summary</label>
             <textarea
               id="live-post-lead"
@@ -88,7 +88,7 @@ export default function PostModal({
               onChange={(e) => { const { value } = e.target; setPostModal((m) => ({ ...m, lead_in: value })); }}
             />
           </div>
-          <div className="com-form-line">
+          <div className="gap-below">
             <RichTextEditor
               id="live-post-body"
               label="Full Post Content"
@@ -97,7 +97,7 @@ export default function PostModal({
               onChange={(next) => setPostModal((m) => ({ ...m, body: next }))}
             />
           </div>
-          <div className="cluster com-form-line">
+          <div className="cluster gap-below">
             <label className="check-option">
               <input
                 type="checkbox"
@@ -136,7 +136,7 @@ export default function PostModal({
               <span>Notify Subscribers</span>
             </label>
           </div>
-          {modalErr && <div className="error-msg com-form-line" role="alert">{modalErr}</div>}
+          {modalErr && <div className="error-msg gap-below" role="alert">{modalErr}</div>}
           <div className="actions">
             <BusyButton type="submit" className="btn primary" busy={modalBusy}>
               {modalBusy ? 'Saving…' : 'Save Post'}

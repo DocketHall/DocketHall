@@ -141,7 +141,7 @@ export default function SectionHeader({
         <span className="agd-section-label">
           {group.section}
         </span>
-        <span className="muted agd-meta">
+        <span className="muted small-text">
           ({group.items.length} {group.items.length === 1 ? 'item' : 'items'})
         </span>
       </div>

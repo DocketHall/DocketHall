@@ -35,7 +35,7 @@ export function CatalogLoading() {
 export function CatalogEmpty({ catalogState }) {
   return (
     <div className="card">
-      <p className="muted cod-flush" role={catalogState === 'error' ? 'alert' : undefined}>
+      <p className="muted flush" role={catalogState === 'error' ? 'alert' : undefined}>
         {catalogState === 'error'
           ? 'City services could not be loaded. Please refresh the page to try again.'
           : 'No public modules are currently enabled. Please sign in to access administration.'}

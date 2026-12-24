@@ -59,7 +59,7 @@ export default function AgendaMoreActions({
   return (
     <div
       ref={moreMenuRef}
-      className="agd-menu-anchor"
+      className="anchor"
       onBlur={(e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget) && !inDialog(e.relatedTarget)) setMoreOpen(false); }}
     >
       <button

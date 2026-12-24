@@ -192,15 +192,15 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
           {/* Large Tally Counters */}
           <div className="agd-tally-grid">
             <div className="agd-tally agd-tally-aye">
-              <div className="agd-tally-label">AYE</div>
+              <div className="small-strong">AYE</div>
               <div className="agd-tally-count">{tally.aye}</div>
             </div>
             <div className="agd-tally agd-tally-nay">
-              <div className="agd-tally-label">NAY</div>
+              <div className="small-strong">NAY</div>
               <div className="agd-tally-count">{tally.nay}</div>
             </div>
             <div className="agd-tally agd-tally-abstain">
-              <div className="agd-tally-label">ABSTAIN</div>
+              <div className="small-strong">ABSTAIN</div>
               <div className="agd-tally-count">{tally.abstain}</div>
             </div>
           </div>

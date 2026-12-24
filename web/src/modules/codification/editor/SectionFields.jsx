@@ -27,19 +27,19 @@ export default function SectionFields({ form }) {
   return (
     <>
       <div className="row cod-block">
-        <div className="field cod-field-xs">
+        <div className="field min-xs">
           <label htmlFor="sectioneditor-section">Section # (required)</label>
           <input id="sectioneditor-section" required name="section_number" value={secNum} onChange={(e) => setSecNum(e.target.value)} />
         </div>
-        <div className="field cod-field-wide cod-field-md">
+        <div className="field cod-field-wide min-lg">
           <label htmlFor="sectioneditor-section-title">Section Title (required)</label>
           <input id="sectioneditor-section-title" required name="title" value={title} onChange={(e) => setTitle(e.target.value)} />
         </div>
-        <div className="field cod-field-grow cod-field-md">
+        <div className="field cod-field-grow min-lg">
           <label htmlFor="sectioneditor-article-division-optional">Article / Division (optional)</label>
           <input id="sectioneditor-article-division-optional" placeholder="e.g. Article I — In General" name="article" value={article} onChange={(e) => setArticle(e.target.value)} />
         </div>
-        <div className="field cod-field-sm">
+        <div className="field min-sm">
           <label htmlFor="sectioneditor-ordinance-ref">Ordinance Ref</label>
           <input id="sectioneditor-ordinance-ref" placeholder="e.g. Ord. 2024-03" name="ordinance_ref" value={ordinance} onChange={(e) => setOrdinance(e.target.value)} />
         </div>

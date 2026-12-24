@@ -21,7 +21,7 @@ function List({ title, lines }) {
   return (
     <>
       <strong>{title}</strong>
-      <ul className="adm-list">{lines.map((line) => <li key={line}>{line}</li>)}</ul>
+      <ul className="indented-list">{lines.map((line) => <li key={line}>{line}</li>)}</ul>
     </>
   );
 }
@@ -32,8 +32,8 @@ export default function RepairResult({ repairResult, setRepairResult }) {
   return (
     <div role="status">
       {repairResult && (
-        <div className="adm-box adm-block adm-small">
-          <h3 className="adm-subheading">
+        <div className="adm-box gap-below small-text">
+          <h3 className="subheading flush-top">
             {repairResult.changed ? 'Fixed what could be fixed' : 'Nothing was changed'}: {repairResult.title}
           </h3>
           {repairResult.changed

@@ -48,7 +48,7 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
   const sectionTitle = (heading || '').trim() || 'Latest from the Blog';
 
   return (
-    <div className="card cod-flush-bottom">
+    <div className="card flush-bottom">
       <div className="between card-band">
         <h2 className="cod-news-heading">
           <ServiceIcon id="blog" size={18} badge />
@@ -74,17 +74,17 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
                   className="blog-cover-img"
                 />
               )}
-              <div className="cod-news-meta">
+              <div className="cluster-center gap-below-sm">
                 <span className="badge neutral">{p.category_name}</span>
                 {p.is_featured && (
                   <span className="badge neutral">Featured</span>
                 )}
-                <span className="muted cod-meta">
+                <span className="muted small-text">
                   {formatDate(p.publish_at)}
                   {p.author_name ? ` · By ${p.author_name}` : ''}
                 </span>
               </div>
-              <h3 className="cod-feature-title">
+              <h3 className="feature-title">
                 <a
                   href={`/blog/${encodeURIComponent(p.slug)}`}
                   onClick={(e) => {
@@ -97,18 +97,18 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
                 </a>
               </h3>
               {p.lead_in && (
-                <p className="muted cod-feature-lead">{p.lead_in}</p>
+                <p className="muted lead-text">{p.lead_in}</p>
               )}
               <RichTextContent text={p.body} />
               <div
                 className="between cod-news-foot"
               >
-                <div className="cod-tag-list">
+                <div className="cluster-center">
                   {Array.isArray(p.tags) && p.tags.map((t) => (
-                    <span key={t} className="badge neutral cod-tag">#{t}</span>
+                    <span key={t} className="badge neutral small-text">#{t}</span>
                   ))}
                   {p.effective_comment_policy !== 'disabled' && (
-                    <span className="muted cod-meta">
+                    <span className="muted small-text">
                       {p.approved_comment_count} comment{p.approved_comment_count === 1 ? '' : 's'}
                     </span>
                   )}
@@ -141,11 +141,11 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
                     className="cod-news-image"
                   />
                 )}
-                <div className="cod-news-tags">
+                <div className="cluster gap-below-sm">
                   <span className="badge neutral">{p.category_name}</span>
-                  <span className="muted cod-meta">{formatDate(p.publish_at)}</span>
+                  <span className="muted small-text">{formatDate(p.publish_at)}</span>
                 </div>
-                <h3 className="cod-news-title">
+                <h3 className="block-title">
                   <button
                     type="button"
                     className="link-btn stretched-card-trigger cod-cover-link"
@@ -155,10 +155,10 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
                   </button>
                 </h3>
                 {p.lead_in && (
-                  <div className="muted cod-news-lead">{p.lead_in}</div>
+                  <div className="muted small-text">{p.lead_in}</div>
                 )}
               </div>
-              <div className="cod-tile-cta" aria-hidden="true">Read Article →</div>
+              <div className="text-accent small-strong" aria-hidden="true">Read Article →</div>
             </article>
           ))}
         </div>

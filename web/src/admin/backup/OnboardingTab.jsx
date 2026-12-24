@@ -25,9 +25,9 @@ export default function OnboardingTab({ checklist }) {
   <div className="stack-lg">
       <ReadinessCard readiness={readiness} readinessErr={readinessErr} />
 
-<div className="card adm-flush">
+<div className="card flush">
   <h2>One-Click Demo / Sample City Data</h2>
-  <p className="muted adm-intro">
+  <p className="muted gap-below flush-top">
     Evaluating DocketHall? Populate sample council agendas, a city code chapter, a welcome blog post, and a sample utility bill without overwriting any existing records.
   </p>
   <BusyButton

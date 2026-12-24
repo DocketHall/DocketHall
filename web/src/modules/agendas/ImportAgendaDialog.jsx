@@ -142,7 +142,7 @@ export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onI
         {err && <p role="alert" className="error-msg">{err}</p>}
         {source && !(source.items || []).length && <p className="muted">This agenda has no items.</p>}
         {sections.map(({ secName, secItems }) => (
-          <div key={secName || '__none__'} className="surface agd-box">
+          <div key={secName || '__none__'} className="surface box-pad">
             {secName && (
               <div className="between agd-group">
                 <strong>Section: {secName} ({secItems.length})</strong>

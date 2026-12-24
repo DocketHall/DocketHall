@@ -25,7 +25,7 @@ export default function MapParcelList({ mapParcels, selectedMp, onSelect }) {
         Registered Parcels ({mapParcels.length})
       </div>
       {!mapParcels.length ? (
-        <div className="muted prm-meta">
+        <div className="muted small-text">
           No registered parcels yet. Add a parcel below or search any address above.
         </div>
       ) : mapParcels.map((mp) => {
@@ -53,13 +53,13 @@ export default function MapParcelList({ mapParcels, selectedMp, onSelect }) {
               <span className="sr-only">{parcelStatus(mp).label}: </span>
               <span>{mp.address || mp.parcel_id}</span>
             </div>
-            <div className="muted prm-meta">
+            <div className="muted small-text">
               {mp.parcel_id}
               {mp.zoning_district ? ` · ${mp.zoning_district}` : ''}
               {mp.owner_name ? ` · ${mp.owner_name}` : ''}
             </div>
             {(mp.active_permits > 0 || mp.open_code_cases > 0) && (
-              <div className="muted prm-meta">
+              <div className="muted small-text">
                 {mp.active_permits > 0 ? `${mp.active_permits} active permit(s)` : ''}
                 {mp.active_permits > 0 && mp.open_code_cases > 0 ? ' · ' : ''}
                 {mp.open_code_cases > 0 ? `${mp.open_code_cases} open code case(s)` : ''}

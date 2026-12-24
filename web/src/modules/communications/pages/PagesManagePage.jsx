@@ -162,8 +162,8 @@ export default function PagesManagePage({ initialTab = '' }) {
 
   return (
     <section ref={keepRef} id="section-pages-manage">
-      <div className="between com-page-head">
-        <h1 className="com-heading">City Pages &amp; Quick Links</h1>
+      <div className="between gap-below">
+        <h1 className="flush">City Pages &amp; Quick Links</h1>
         <div className="actions">
           <BusyButton
             type="button"
@@ -216,7 +216,7 @@ export default function PagesManagePage({ initialTab = '' }) {
               <h2 ref={pageHeadingRef} tabIndex={-1}>{editPageId ? 'Edit Info Page' : 'Create City Info Page'}</h2>
               <form onSubmit={savePage}>
                 <FormError error={pageError} fields={{ title: 'pg-title', category: 'pg-cat', sort_order: 'pg-sort', summary: 'pg-sum', body: 'pg-body' }} />
-                <div className="row com-form-line">
+                <div className="row gap-below">
                   <div className="field field-main">
                     <label htmlFor="pg-title">Page Title (required)</label>
                     <input id="pg-title" required placeholder="e.g. Trash & Recycling, Water Billing" value={pageForm.title} onChange={(e) => { const { value } = e.target; setPageForm((f) => ({ ...f, title: value })); }} />
@@ -225,16 +225,16 @@ export default function PagesManagePage({ initialTab = '' }) {
                     <label htmlFor="pg-cat">Category</label>
                     <input id="pg-cat" placeholder="e.g. City Services, Utilities" value={pageForm.category} onChange={(e) => { const { value } = e.target; setPageForm((f) => ({ ...f, category: value })); }} />
                   </div>
-                  <div className="field com-field-narrow">
+                  <div className="field input-xs">
                     <label htmlFor="pg-sort">Order</label>
                     <input id="pg-sort" type="number" value={pageForm.sort_order} onChange={(e) => { const { value } = e.target; setPageForm((f) => ({ ...f, sort_order: value })); }} />
                   </div>
                 </div>
-                <div className="field com-form-line">
+                <div className="field gap-below">
                   <label htmlFor="pg-sum">Short Summary</label>
                   <input id="pg-sum" value={pageForm.summary} onChange={(e) => { const { value } = e.target; setPageForm((f) => ({ ...f, summary: value })); }} />
                 </div>
-                <div className="com-form-line">
+                <div className="gap-below">
                   <RichTextEditor
                     id="pg-body"
                     label="Page Content (Rich Custom Formatting)"
@@ -244,7 +244,7 @@ export default function PagesManagePage({ initialTab = '' }) {
                     helpText="Supports headings, bold/italic, bullet/numbered lists, callout quotes, links, and dividers."
                   />
                 </div>
-                <label className="check-option com-form-line">
+                <label className="check-option gap-below">
                   <input type="checkbox" className="keep-size" checked={pageForm.is_public} onChange={(e) => { const { checked } = e.target; setPageForm((f) => ({ ...f, is_public: checked })); }} />
                   <span>Published on Public Portal</span>
                 </label>
@@ -267,14 +267,14 @@ export default function PagesManagePage({ initialTab = '' }) {
             <div role="region" tabIndex={0} aria-label="Published & Draft Pages" className="scroll-x">
             <DataTable aria-label="Published & Draft Pages">
               <thead>
-                <tr><th scope="col">Title</th><th scope="col">Category</th><th scope="col">Visibility</th><th scope="col" className="com-col-actions">Actions</th></tr>
+                <tr><th scope="col">Title</th><th scope="col">Category</th><th scope="col">Visibility</th><th scope="col" className="input-sm">Actions</th></tr>
               </thead>
               <tbody>
                 {pages.map((p) => (
                   <tr key={p.id}>
                     <td>
                       <strong>{p.title}</strong>
-                      {p.summary && <div className="muted com-meta">{p.summary}</div>}
+                      {p.summary && <div className="muted small-text">{p.summary}</div>}
                     </td>
                     <td><span className="badge neutral">{p.category}</span></td>
                     <td><span className={`badge ${p.is_public ? 'active' : 'disabled'}`}>{p.is_public ? 'Public' : 'Hidden'}</span></td>
@@ -311,28 +311,28 @@ export default function PagesManagePage({ initialTab = '' }) {
               <h2 ref={linkHeadingRef} tabIndex={-1}>{editLinkId ? 'Edit Quick Link' : 'Add Quick Link'}</h2>
               <form onSubmit={saveLink}>
                 <FormError error={linkError} fields={{ label: 'ql-lbl', url: 'ql-url', sort_order: 'ql-sort', description: 'ql-desc' }} />
-                <div className="row com-form-line">
+                <div className="row gap-below">
                   <div className="field field-md">
                     <label htmlFor="ql-lbl">Button Label (required)</label>
                     <input id="ql-lbl" required placeholder="e.g. Pay Water Bill, Report Streetlight Outage" value={linkForm.label} onChange={(e) => { const { value } = e.target; setLinkForm((f) => ({ ...f, label: value })); }} />
                     {getLinkTextWarnings(linkForm.label, { isStandaloneLabel: true }).map((w) => (
-                      <div key={w} className="muted com-warning" role="status">{w}</div>
+                      <div key={w} className="muted text-warn subtitle" role="status">{w}</div>
                     ))}
                   </div>
                   <div className="field field-main">
                     <label htmlFor="ql-url">Target URL or Portal Path (required)</label>
                     <input id="ql-url" required placeholder="e.g. /permits or https://..." value={linkForm.url} onChange={(e) => { const { value } = e.target; setLinkForm((f) => ({ ...f, url: value })); }} />
                   </div>
-                  <div className="field com-field-narrow">
+                  <div className="field input-xs">
                     <label htmlFor="ql-sort">Order</label>
                     <input id="ql-sort" type="number" value={linkForm.sort_order} onChange={(e) => { const { value } = e.target; setLinkForm((f) => ({ ...f, sort_order: value })); }} />
                   </div>
                 </div>
-                <div className="field com-form-line">
+                <div className="field gap-below">
                   <label htmlFor="ql-desc">Short Description (optional)</label>
                   <input id="ql-desc" value={linkForm.description} onChange={(e) => { const { value } = e.target; setLinkForm((f) => ({ ...f, description: value })); }} />
                 </div>
-                <label className="check-option com-form-line">
+                <label className="check-option gap-below">
                   <input type="checkbox" className="keep-size" checked={linkForm.is_public} onChange={(e) => { const { checked } = e.target; setLinkForm((f) => ({ ...f, is_public: checked })); }} />
                   <span>Visible on Public Portal</span>
                 </label>
@@ -355,16 +355,16 @@ export default function PagesManagePage({ initialTab = '' }) {
             <div role="region" tabIndex={0} aria-label="Quick Links" className="scroll-x">
             <DataTable aria-label="Quick Links">
               <thead>
-                <tr><th scope="col">Label</th><th scope="col">URL</th><th scope="col">Visibility</th><th scope="col" className="com-col-actions">Actions</th></tr>
+                <tr><th scope="col">Label</th><th scope="col">URL</th><th scope="col">Visibility</th><th scope="col" className="input-sm">Actions</th></tr>
               </thead>
               <tbody>
                 {links.map((l) => (
                   <tr key={l.id}>
                     <td>
                       <strong>{l.label}</strong>
-                      {l.description && <div className="muted com-meta">{l.description}</div>}
+                      {l.description && <div className="muted small-text">{l.description}</div>}
                     </td>
-                    <td className="muted com-detail">{l.url}</td>
+                    <td className="muted small-text">{l.url}</td>
                     <td><span className={`badge ${l.is_public ? 'active' : 'disabled'}`}>{l.is_public ? 'Public' : 'Hidden'}</span></td>
                     <td>
                       <RowActions label={`More actions for quick link ${l.label}`}>

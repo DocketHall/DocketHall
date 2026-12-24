@@ -21,7 +21,7 @@ import RichTextEditor from '../../../core/RichTextEditor.jsx';
 export default function BlogPostFields({ categories, postForm, setPostForm, parsedTagsPreview }) {
   return (
     <>
-      <div className="row com-form-line">
+      <div className="row gap-below">
         <div className="field field-main">
           <label htmlFor="blog-post-title">Post Title (required)</label>
           <input
@@ -57,7 +57,7 @@ export default function BlogPostFields({ categories, postForm, setPostForm, pars
         </div>
       </div>
 
-      <div className="field com-form-line">
+      <div className="field gap-below">
         <label htmlFor="blog-post-lead">Lead-In Summary (displayed on Blog overview &amp; RSS preview)</label>
         <textarea
           id="blog-post-lead"
@@ -68,7 +68,7 @@ export default function BlogPostFields({ categories, postForm, setPostForm, pars
         />
       </div>
 
-      <div className="com-form-line">
+      <div className="gap-below">
         <RichTextEditor
           id="blog-post-body"
           label="Full Post Content (Rich Custom Formatting)"
@@ -80,7 +80,7 @@ export default function BlogPostFields({ categories, postForm, setPostForm, pars
         />
       </div>
 
-      <div className="row com-form-line">
+      <div className="row gap-below">
         <div className="field field-main">
           <label htmlFor="blog-post-tags">Tags (comma-separated keywords)</label>
           <input
@@ -90,7 +90,7 @@ export default function BlogPostFields({ categories, postForm, setPostForm, pars
             onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, tags_text: value })); }}
           />
           {parsedTagsPreview.length > 0 && (
-            <div className="com-tags com-subline">
+            <div className="cluster gap-above-sm">
               {parsedTagsPreview.map((t, idx) => (
                 <span key={`${t}-${idx}`} className="badge neutral">{t}</span>
               ))}

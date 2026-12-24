@@ -21,10 +21,10 @@ export default function AlertBannerFields({ form, setField }) {
   return (
     <>
       <h2 className="adm-section-title adm-section-break">Urgent Public Alert Banner</h2>
-      <p className="muted adm-intro">
+      <p className="muted gap-below flush-top">
         Display an urgent notice across the top of the Public Portal (e.g. snow emergency, water shutoff, or City Hall closure).
       </p>
-      <label className="check-option adm-block">
+      <label className="check-option gap-below">
         <input
           type="checkbox"
           checked={form.alert_enabled}
@@ -32,7 +32,7 @@ export default function AlertBannerFields({ form, setField }) {
         />
         <span>Show urgent alert banner on Public Portal</span>
       </label>
-      <div className="row adm-block">
+      <div className="row gap-below">
         <div className="field field-sm">
           <label htmlFor="pref-alert-level">Severity</label>
           <select id="pref-alert-level" value={form.alert_level} onChange={(e) => setField('alert_level', e.target.value)}>
@@ -51,7 +51,7 @@ export default function AlertBannerFields({ form, setField }) {
           />
         </div>
       </div>
-      <div className="field adm-block">
+      <div className="field gap-below">
         <label htmlFor="pref-alert-message">Alert Message</label>
         <textarea
           id="pref-alert-message"
@@ -61,7 +61,7 @@ export default function AlertBannerFields({ form, setField }) {
           onChange={(e) => setField('alert_message', e.target.value)}
         />
       </div>
-      <div className="row adm-block">
+      <div className="row gap-below">
         <div className="field field-main">
           <label htmlFor="pref-alert-link-url">Alert Link URL (optional)</label>
           <input

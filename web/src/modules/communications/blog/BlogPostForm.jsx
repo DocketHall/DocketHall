@@ -43,7 +43,7 @@ export default function BlogPostForm({ post, categories, loadPosts, saving, show
     <div className="card">
       <h2 ref={postHeadingRef} tabIndex={-1}>{editPostId ? 'Edit Blog Post' : 'Create Blog Post'}</h2>
       {categories.length === 0 ? (
-        <p className="muted com-intro">
+        <p className="muted flush">
           Create a blog category first under the <strong>Categories &amp; Custom Headers</strong> tab before adding posts.
         </p>
       ) : (
@@ -51,7 +51,7 @@ export default function BlogPostForm({ post, categories, loadPosts, saving, show
           <FormError error={postError} fields={{ title: 'blog-post-title', category_id: 'blog-post-cat', author_name: 'blog-post-author', lead_in: 'blog-post-lead', body: 'blog-post-body', tags_text: 'blog-post-tags', publish_at: 'blog-post-start', expires_at: 'blog-post-stop', comment_policy_override: 'blog-post-comments' }} />
           <BlogPostFields categories={categories} postForm={postForm} setPostForm={setPostForm} parsedTagsPreview={parsedTagsPreview} />
 
-          <div className="row com-form-line com-top-row">
+          <div className="row gap-below align-top">
             <BlogPostImageField
               postForm={postForm}
               setPostForm={setPostForm}

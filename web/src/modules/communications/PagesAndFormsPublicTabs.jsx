@@ -105,8 +105,8 @@ export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }) 
     <div className="stack-lg">
       {data.quick_links.length > 0 && (
         <div className="card">
-          <h2 className="com-para">Quick Links</h2>
-          <div className="com-grid">
+          <h2 className="gap-below flush-top">Quick Links</h2>
+          <div className="card-grid">
             {data.quick_links.map((l) => {
               const safeUrl = safeHttpUrl(l.url) || '#';
               const isExternal = isExternalHttpUrl(safeUrl);
@@ -118,8 +118,8 @@ export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }) 
                   rel={isExternal ? 'noreferrer' : undefined}
                   className="com-link-tile"
                 >
-                  <strong className="com-link-label">{l.label} <span aria-hidden="true">&rarr;</span></strong>
-                  {l.description && <div className="muted com-detail com-subline">{l.description}</div>}
+                  <strong className="text-accent">{l.label} <span aria-hidden="true">&rarr;</span></strong>
+                  {l.description && <div className="muted small-text gap-above-sm">{l.description}</div>}
                   {isExternal && <span className="sr-only"> (opens in new tab)</span>}
                 </a>
               );
@@ -130,7 +130,7 @@ export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }) 
 
       <div className="card">
         <div className="between wraps-head">
-          <p className="muted com-intro">
+          <p className="muted flush">
             Browse city guides, resident information, and community resources.
           </p>
           <input
@@ -152,7 +152,7 @@ export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }) 
         )}
 
         {initialItemId === 'accessibility-statement' && (
-          <p className="com-para">
+          <p className="gap-below flush-top">
             <RequestAccessibleVersionButton
               documentTitle="a city document"
               documentUrl="/pages/accessibility-statement"
@@ -182,11 +182,11 @@ export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }) 
                   key={p.id}
                   id={`pub-page-card-${p.id}`}
                   tabIndex={isOpen ? -1 : undefined}
-                  className="panel com-tile-wide com-page-entry"
+                  className="panel box-pad com-page-entry"
                 >
                   <div className="between wraps">
                     <div>
-                      <span className="badge neutral com-before">{p.category}</span>
+                      <span className="badge neutral gap-right">{p.category}</span>
                       <h2 className="com-item-title">{p.title}</h2>
                     </div>
                     <button
@@ -205,7 +205,7 @@ export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }) 
                   </div>
                   {p.summary && <p className="muted subtitle">{p.summary}</p>}
                   {isOpen && p.body && (
-                    <div className="com-divider">
+                    <div className="divided">
                       <RichTextContent text={p.body} />
                     </div>
                   )}
@@ -315,7 +315,7 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
   return (
     <div className="stack-lg">
       <div className="card">
-        <p className="muted com-para">
+        <p className="muted gap-below flush-top">
           Submit city applications, data requests, and vote in community polls.
         </p>
         {loading ? (
@@ -328,7 +328,7 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
         ) : forms.length === 0 ? (
           <EmptyState role="status">No active forms or polls right now.</EmptyState>
         ) : (
-          <div className="com-grid">
+          <div className="card-grid">
             {forms.map((frm) => (
               <div
                 key={frm.id}
@@ -347,8 +347,8 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
                   <span className="badge neutral com-badge-line">
                     {frm.form_kind === 'poll' ? 'Opinion Poll' : 'Online Form'}
                   </span>
-                  <h2 className="com-card-title com-title-gap">{frm.title}</h2>
-                  {frm.description && <p className="muted com-intro com-detail">{frm.description}</p>}
+                  <h2 className="card-title gap-below-sm">{frm.title}</h2>
+                  {frm.description && <p className="muted flush small-text">{frm.description}</p>}
                 </div>
                 <div>
                   <button
@@ -376,11 +376,11 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
 
       {activeForm && (
         <div className="card">
-          <div className="between com-form-line">
-            <h2 ref={formHeadingRef} id="pub-active-form-title" tabIndex={-1} className="com-heading">{activeForm.title}</h2>
+          <div className="between gap-below">
+            <h2 ref={formHeadingRef} id="pub-active-form-title" tabIndex={-1} className="flush">{activeForm.title}</h2>
             <button type="button" className="btn sm" onClick={() => { setActiveFormId(null); onItemChange?.(''); }}>Close</button>
           </div>
-          {activeForm.description && <p className="muted com-top-flush">{activeForm.description}</p>}
+          {activeForm.description && <p className="muted flush-top">{activeForm.description}</p>}
 
           {submitted ? (
             <div>
@@ -395,7 +395,7 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
           ) : (
           <form className="form-stack" onSubmit={handleSubmit}>
             {activeForm.form_kind === 'poll' && (
-              <p className="com-intro">
+              <p className="flush">
                 {activeForm.allow_anonymous
                   ? 'This is an informal poll. Anyone can vote without signing in, so the results are not an official count.'
                   : `Each person can vote once.${me ? '' : ' Sign in to your account to vote.'}`}
@@ -425,21 +425,21 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
           )}
 
           {activeForm.form_kind === 'poll' && activeForm.show_poll_results && activeForm.poll_results && (
-            <div className="com-divider">
+            <div className="divided">
               <h3 className="panel-title">
                 Current Poll Results ({activeForm.poll_results.total_votes} {activeForm.poll_results.total_votes === 1 ? 'vote' : 'votes'})
               </h3>
               {Object.entries(activeForm.poll_results.tallies || {}).map(([key, counts]) => (
-                <div key={key} className="stack-md com-form-line">
-                  <h4 className="com-poll-question">
+                <div key={key} className="stack-md gap-below">
+                  <h4 className="small-text flush-top flush-bottom">
                     {activeForm.poll_results.labels?.[key] || (activeForm.fields || []).find((f) => f.key === key)?.label || key}
                   </h4>
                   {Object.entries(counts).map(([opt, cnt]) => {
                     const tot = activeForm.poll_results.total_votes || 0;
                     const pct = tot > 0 ? Math.round((cnt / tot) * 100) : 0;
                     return (
-                      <div key={opt} className="com-detail">
-                        <div className="between com-poll-label">
+                      <div key={opt} className="small-text">
+                        <div className="between gap-below-sm">
                           <span>{opt}</span>
                           <span className="muted">{cnt} ({pct}%)</span>
                         </div>

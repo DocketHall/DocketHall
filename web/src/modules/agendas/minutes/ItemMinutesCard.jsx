@@ -72,7 +72,7 @@ export default function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved
       <div className="between wraps-head">
         <h3 id={`minutes-item-${item.id}`} className="agd-subheading agd-flush">{item.position}. {item.title}</h3>
         <div className="icon-row">
-          <label htmlFor={`agendaminutestab-ord-res-${item.id}`} className="muted agd-meta">Ord / Res #:</label>
+          <label htmlFor={`agendaminutestab-ord-res-${item.id}`} className="muted small-text">Ord / Res #:</label>
           <input id={`agendaminutestab-ord-res-${item.id}`}
             className="agd-code-input"
             placeholder="e.g. Ord. 2026-04"
@@ -101,10 +101,10 @@ export default function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved
           </div>
         </div>
 
-        <div className="agd-group agd-box surface">
+        <div className="agd-group box-pad surface">
           <div className="between wraps-row">
-            <strong className="agd-meta">Roll-Call Votes</strong>
-            <div className="agd-btn-group">
+            <strong className="small-text">Roll-Call Votes</strong>
+            <div className="inline-group">
               <label className="labelled-field">
                 <span>Add councilmember</span>
                 <input aria-label={`Add councilmember for item ${item.position}`}
@@ -119,13 +119,13 @@ export default function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved
             </div>
           </div>
           {!rollCall.length ? (
-            <div className="muted agd-meta">Add councilmembers above to record Aye / Nay / Abstain / Absent votes.</div>
+            <div className="muted small-text">Add councilmembers above to record Aye / Nay / Abstain / Absent votes.</div>
           ) : (
             <div className="stack-sm">
               {rollCall.map((rc) => (
                 <div key={rc.member} className="cluster-between">
-                  <span className="agd-body">{rc.member}</span>
-                  <div className="agd-btn-group">
+                  <span className="small-text">{rc.member}</span>
+                  <div className="inline-group">
                     {[
                       ['aye', 'Aye', 'var(--cd-green-700)'],
                       ['nay', 'Nay', 'var(--cd-red-700)'],

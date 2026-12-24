@@ -34,17 +34,17 @@ function ChildItem({ node: chNode, parent: activeSection, openSection }) {
       }
     >
       <div className="cod-entry-head">
-        <strong className="cod-accent">
+        <strong className="text-accent">
           {formatNodePrefix(chNode)} — {chNode.title}
         </strong>
         {(chNode.children || []).length > 0 && (
-          <span className="muted cod-meta">
+          <span className="muted small-text">
             {chNode.children.length} items
           </span>
         )}
       </div>
       {(chNode.summary || chNode.body) && (
-        <div className="muted cod-note cod-subline">
+        <div className="muted small-text gap-above-sm flush-bottom">
           {(chNode.summary || chNode.body).replace(/\s+/g, ' ').slice(0, 150)}
           {(chNode.summary || chNode.body).length > 150 ? '…' : ''}
         </div>

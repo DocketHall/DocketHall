@@ -72,7 +72,7 @@ export default function MeetingDetailsForm({
       <div className="field">
         <label htmlFor="detail-time-input">Meeting Time</label>
         <input id="detail-time-input" type="time" aria-describedby={unreadableTime ? 'detail-time-hint' : undefined} value={details.meeting_time} onChange={(e) => setDetails({ meeting_time: e.target.value })} />
-        {unreadableTime && <span id="detail-time-hint" className="muted agd-meta">Currently &ldquo;{unreadableTime}&rdquo;; kept unless you pick a time.</span>}
+        {unreadableTime && <span id="detail-time-hint" className="muted small-text">Currently &ldquo;{unreadableTime}&rdquo;; kept unless you pick a time.</span>}
       </div>
       <div className="field field-sm">
         <label htmlFor="detail-media-type">Media Type</label>
@@ -93,11 +93,11 @@ export default function MeetingDetailsForm({
           value={details.media_url}
           onChange={(e) => setDetails({ media_url: e.target.value, media_captions_confirmed: false })}
         />
-        <span id="detail-media-captions-hint" className="muted agd-meta">A published video needs captions you have reviewed; audio needs a transcript. Unchecked automatic captions are not enough.</span>
+        <span id="detail-media-captions-hint" className="muted small-text">A published video needs captions you have reviewed; audio needs a transcript. Unchecked automatic captions are not enough.</span>
       </div>
       {details.media_url.trim() !== '' && (
-        <fieldset className="agd-fieldset agd-full-row">
-          <legend className="agd-strong agd-body">Captions and transcript</legend>
+        <fieldset className="agd-fieldset full-basis">
+          <legend className="strong small-text">Captions and transcript</legend>
           <div className="field">
             <label htmlFor="detail-media-transcript">Transcript {details.media_type === 'audio' ? '(required to publish)' : '(optional)'}</label>
             <textarea
@@ -126,7 +126,7 @@ export default function MeetingDetailsForm({
                   changeCaptions({ method: 'POST', body: fd }, 'Caption file uploaded').finally(() => { input.value = ''; });
                 }}
               />
-              <span id="detail-captions-file-hint" className="muted agd-meta">
+              <span id="detail-captions-file-hint" className="muted small-text">
                 Save the media URL first. Captions from YouTube or Vimeo are reviewed on that site; upload a file for a direct video link.
               </span>
               {agenda.media_captions_name && (

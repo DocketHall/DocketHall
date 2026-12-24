@@ -34,7 +34,7 @@ export default function SectionsEditor({ prefs }) {
             <button
               type="button"
               aria-label={`Remove ${s}`}
-              className="agd-chip-remove"
+              className="remove-button"
               data-focus-group="pref-section"
                 onClick={(e) => { const restore = holdFocus(e.currentTarget); setSections(prev => prev.filter((_, i) => i !== idx)); restore(); }}
             >

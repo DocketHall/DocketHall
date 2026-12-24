@@ -21,7 +21,7 @@ import LiveStatus from '../../core/LiveStatus.jsx';
 export default function HeroField({ images }) {
   const { hasHero, heroVer, heroLoadErr, setHeroLoadErr, uploadHeroFile, handleRemoveHero } = images;
   return (
-  <div className="field adm-block">
+  <div className="field gap-below">
     <label htmlFor="pref-hero-file">Public Portal Hero Banner Image (full-bleed welcome banner)</label>
     <div className="cluster-tight">
       {hasHero && !heroLoadErr && (
@@ -33,7 +33,7 @@ export default function HeroField({ images }) {
           className="adm-image-preview adm-cover"
         />
       )}
-      <LiveStatus className="muted adm-small">
+      <LiveStatus className="muted small-text">
         {hasHero && heroLoadErr && 'Hero banner image unavailable — upload a replacement or remove.'}
       </LiveStatus>
       <input

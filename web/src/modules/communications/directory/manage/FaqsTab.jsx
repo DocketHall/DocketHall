@@ -34,7 +34,7 @@ export default function FaqsTab({ vm }) {
           <h2 ref={faqHeadingRef} tabIndex={-1}>{editFaqId ? 'Edit FAQ' : 'Add Frequently Asked Question'}</h2>
           <form onSubmit={saveFaq}>
             <FormError error={faqError} fields={{ question: 'faq-q', category: 'faq-cat', sort_order: 'faq-sort', answer: 'faq-a' }} />
-            <div className="row com-form-line">
+            <div className="row gap-below">
               <div className="field field-main">
                 <label htmlFor="faq-q">Question (required)</label>
                 <input id="faq-q" required placeholder="e.g. When is brush pickup or garbage day?" value={faqForm.question} onChange={(e) => { const { value } = e.target; setFaqForm((f) => ({ ...f, question: value })); }} />
@@ -43,16 +43,16 @@ export default function FaqsTab({ vm }) {
                 <label htmlFor="faq-cat">Category</label>
                 <input id="faq-cat" placeholder="e.g. General, Permits, Utilities" value={faqForm.category} onChange={(e) => { const { value } = e.target; setFaqForm((f) => ({ ...f, category: value })); }} />
               </div>
-              <div className="field com-field-narrow">
+              <div className="field input-xs">
                 <label htmlFor="faq-sort">Order</label>
                 <input id="faq-sort" type="number" value={faqForm.sort_order} onChange={(e) => { const { value } = e.target; setFaqForm((f) => ({ ...f, sort_order: value })); }} />
               </div>
             </div>
-            <div className="field com-form-line">
+            <div className="field gap-below">
               <label htmlFor="faq-a">Answer</label>
               <textarea id="faq-a" rows={3} placeholder="Clear answer for residents..." value={faqForm.answer} onChange={(e) => { const { value } = e.target; setFaqForm((f) => ({ ...f, answer: value })); }} />
             </div>
-            <label className="check-option com-form-line">
+            <label className="check-option gap-below">
               <input type="checkbox" className="keep-size" checked={faqForm.is_public} onChange={(e) => { const { checked } = e.target; setFaqForm((f) => ({ ...f, is_public: checked })); }} />
               <span>Visible on Public Portal</span>
             </label>
@@ -78,14 +78,14 @@ export default function FaqsTab({ vm }) {
           <div role="region" aria-label="FAQs" tabIndex={0} className="scroll-x">
           <DataTable aria-label="FAQs">
             <thead>
-              <tr><th scope="col">Question</th><th scope="col">Category</th><th scope="col">Visibility</th><th scope="col" className="com-col-actions">Actions</th></tr>
+              <tr><th scope="col">Question</th><th scope="col">Category</th><th scope="col">Visibility</th><th scope="col" className="input-sm">Actions</th></tr>
             </thead>
             <tbody>
               {faqs.map((fq) => (
                 <tr key={fq.id}>
                   <td>
                     <strong>{fq.question}</strong>
-                    {fq.answer && <div className="muted com-meta">{fq.answer}</div>}
+                    {fq.answer && <div className="muted small-text">{fq.answer}</div>}
                   </td>
                   <td><span className="badge neutral">{fq.category}</span></td>
                   <td><span className={`badge ${fq.is_public ? 'active' : 'disabled'}`}>{fq.is_public ? 'Public' : 'Hidden'}</span></td>

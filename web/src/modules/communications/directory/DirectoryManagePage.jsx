@@ -43,8 +43,8 @@ export default function DirectoryManagePage({ initialTab = '' }) {
 
   return (
     <section ref={keepRef} id="section-directory-manage">
-      <div className="between com-page-head">
-        <h1 className="com-heading">{tab === 'boards' ? 'Boards & Commissions' : tab === 'faqs' ? 'Public FAQs' : 'Directory & Locations'}</h1>
+      <div className="between gap-below">
+        <h1 className="flush">{tab === 'boards' ? 'Boards & Commissions' : tab === 'faqs' ? 'Public FAQs' : 'Directory & Locations'}</h1>
         <a href="/directory" target="_blank" rel="noreferrer" className="btn sm">View Public Directory<span className="sr-only"> (opens in new tab)</span></a>
       </div>
 

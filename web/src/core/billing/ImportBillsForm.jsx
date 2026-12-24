@@ -24,11 +24,11 @@ export default function ImportBillsForm({ ledger, csvRef, sendImportEmails, setS
   return (
     <form onSubmit={handleImportCsv} className="row">
       <FormError error={importError} fields={{ file: 'bill-csv-file' }} />
-      <div className="field cor-file-field">
+      <div className="field field-lg">
         <label htmlFor="bill-csv-file">{`Import ${ledger.noun === 'citation' ? 'citation' : 'bill'}s from a CSV file`}<RequiredMark /></label>
         <input id="bill-csv-file" ref={csvRef} type="file" accept=".csv" required />
       </div>
-      <label className="icon-label cor-row-check">
+      <label className="icon-label pad-below">
         <input type="checkbox" checked={sendImportEmails} onChange={e => setSendImportEmails(e.target.checked)} />
         Email notices
       </label>

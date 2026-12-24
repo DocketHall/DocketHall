@@ -25,13 +25,13 @@ const NOT_FORWARDED = {
 export default function ResponseRow({ s, selectedForm, updateSubmission }) {
   return (
     <tr key={s.id}>
-      <td className="muted com-meta">{formatDate(s.created_at)}</td>
-      <td className="com-detail">
+      <td className="muted small-text">{formatDate(s.created_at)}</td>
+      <td className="small-text">
         <strong>{s.submitter_name || 'Anonymous'}</strong>
         {s.submitter_email && <div className="muted">{s.submitter_email}</div>}
         {NOT_FORWARDED[s.forward_status] && <div><span className="badge">{NOT_FORWARDED[s.forward_status]}</span></div>}
       </td>
-      <td className="com-detail">
+      <td className="small-text">
         {Object.entries(s.responses || {}).map(([k, v]) => (
           <div key={k}>
             <strong>{(selectedForm.fields || []).find((f) => f.key === k)?.label || k.replace(/_/g, ' ')}:</strong>{' '}
@@ -51,18 +51,18 @@ export default function ResponseRow({ s, selectedForm, updateSubmission }) {
           <option value="archived">Archived</option>
         </select>
         <a
-          className="btn sm com-after"
+          className="btn sm gap-left"
           href={`/api/forms/submissions/${s.id}/pdf`}
           target="_blank"
           rel="noreferrer"
         >
           PDF
         <span className="sr-only"> (opens in new tab)</span></a>
-        <div className="com-subline">
+        <div className="gap-above-sm">
           <label className="labelled-field">
             <span>Staff notes</span>
             <input aria-label={`Staff notes for response #${s.id}`}
-              className="com-mini com-inline-input"
+              className="com-mini input-sm"
               placeholder="Staff notes…"
               defaultValue={s.staff_notes || ''}
               onBlur={async (e) => {

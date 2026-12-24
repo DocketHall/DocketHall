@@ -25,7 +25,7 @@ export default function NoticeAttachmentFields({ vm }) {
   // The server refuses to publish, or to add a picture to a live post, without a description.
   const needsDescription = hasPicture && form.is_published && (Boolean(attachFile) || !editingId || !baseForm.is_published);
   return (
-    <div className="row com-form-line">
+    <div className="row gap-below">
       <div className="field field-md">
         <label htmlFor="notice-contact">Contact / How to Apply or Submit</label>
         <input
@@ -52,13 +52,13 @@ export default function NoticeAttachmentFields({ vm }) {
           onChange={handleFileChosen}
         />
         {pdfWarn && (
-          <div className="muted com-warning" role="alert">
+          <div className="muted text-warn subtitle" role="alert">
             {pdfWarn}
           </div>
         )}
       </div>
       {(hasPicture || form.attachment_alt) && (
-        <div className="field com-field-full">
+        <div className="field full-basis">
           <label htmlFor="notice-alt">Image description{needsDescription ? ' (required)' : ''}</label>
           <input
             id="notice-alt"

@@ -214,7 +214,7 @@ export default function HelpDocsPage({ me }) {
 
   return (
     <section id="section-help">
-      <div className="between cor-section-gap">
+      <div className="between gap-below">
         <div>
           <h1 className="icon-row cor-flush">
             <DocketHallLogo size={28} />
@@ -232,8 +232,8 @@ export default function HelpDocsPage({ me }) {
       </div>
 
       <div className="help-split-layout">
-        <div className="card help-index cor-card-flush">
-          <div className="field cor-form-line">
+        <div className="card help-index flush-bottom">
+          <div className="field gap-below">
             <input
               aria-label="Search help guides"
               placeholder="Search guides…"
@@ -241,7 +241,7 @@ export default function HelpDocsPage({ me }) {
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <div className="field cor-form-line">
+          <div className="field gap-below">
             <select aria-label="Filter help topics by audience" value={audienceFilter} onChange={(e) => setAudienceFilter(e.target.value)}>
               <option value="">All Audiences</option>
               {Object.entries(AUDIENCE_LABELS).map(([k, v]) => (
@@ -265,8 +265,8 @@ export default function HelpDocsPage({ me }) {
           ) : !grouped.length ? (
             <p className="muted cor-flush">No matching guides.</p>
           ) : grouped.map(([cat, list]) => (
-            <div key={cat} className="cor-form-line">
-              <div className="cor-group-label cor-category-label">
+            <div key={cat} className="gap-below">
+              <div className="kicker gap-below-sm">
                 {cat}
               </div>
               <div className="stack-sm">
@@ -291,7 +291,7 @@ export default function HelpDocsPage({ me }) {
                       }}
                     >
                       {d.title}
-                      {!d.is_published && <span className="badge draft cor-draft-badge">Draft</span>}
+                      {!d.is_published && <span className="badge draft gap-left">Draft</span>}
                       {search.trim() && <span className="help-snippet">{snippet(d, search)}</span>}
                     </button>
                   );
@@ -302,12 +302,12 @@ export default function HelpDocsPage({ me }) {
           {canManage && <HelpFeedbackSummary />}
         </div>
 
-        <div className="card cor-card-flush">
+        <div className="card flush-bottom">
           {editing ? (
             <form onSubmit={handleSave}>
               <FormError error={saveError} fields={{ title: 'doc-title', category: 'doc-category', audience: 'doc-audience', slug: 'doc-slug', sort_order: 'doc-order', body: 'doc-body' }} />
               <h2 ref={editorRef} className="cor-flush-top">{editingGuide ? 'Edit Guide' : 'New Guide'}</h2>
-              <div className="row cor-form-line">
+              <div className="row gap-below">
                 <div className="field field-main">
                   <label htmlFor="doc-title">Title<RequiredMark /></label>
                   <input
@@ -326,7 +326,7 @@ export default function HelpDocsPage({ me }) {
                   />
                 </div>
               </div>
-              <div className="row cor-form-line">
+              <div className="row gap-below">
                 <div className="field field-sm">
                   <label htmlFor="doc-audience">Audience</label>
                   <select
@@ -349,7 +349,7 @@ export default function HelpDocsPage({ me }) {
                     onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, slug: value })); }}
                   />
                 </div>
-                <div className="field cor-order-field">
+                <div className="field input-xs">
                   <label htmlFor="doc-order">Order</label>
                   <input
                     id="doc-order"
@@ -359,7 +359,7 @@ export default function HelpDocsPage({ me }) {
                   />
                 </div>
               </div>
-              <div className="field cor-form-line">
+              <div className="field gap-below">
                 <label htmlFor="doc-body">Content (Markdown: ## headings, lists, tables, **bold**, [links](https://...), [another guide](guide-slug.md))</label>
                 <textarea
                   id="doc-body"
@@ -368,7 +368,7 @@ export default function HelpDocsPage({ me }) {
                   onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, body: value })); }}
                 />
               </div>
-              <label className="icon-row cor-toggle-line">
+              <label className="icon-row clickable gap-below">
                 <input
                   type="checkbox"
                  
@@ -386,7 +386,7 @@ export default function HelpDocsPage({ me }) {
             <article>
               <div className="between cor-article-head">
                 <div>
-                  <h2 ref={headingRef} className="cor-article-title">{selectedDoc.title}</h2>
+                  <h2 ref={headingRef} className="feature-title">{selectedDoc.title}</h2>
                   <div className="actions">
                     <span className="badge cor-category-badge">
                       {selectedDoc.category}

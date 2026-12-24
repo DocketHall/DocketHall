@@ -103,7 +103,7 @@ export default function SectionHeader({
   return (
     <div className="between cod-heading-row cod-rule">
       <div>
-        <div className="muted cod-note">
+        <div className="muted small-text">
           {activeSection.chapter_prefix} — {activeSection.chapter_title}
           {activeSection.article ? ` · ${activeSection.article}` : ''}
         </div>

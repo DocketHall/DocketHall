@@ -36,10 +36,10 @@ export default function CommentForm({
   return (
     <form
       onSubmit={handleCommentSubmit}
-      className="surface com-tile-wide"
+      className="surface box-pad"
     >
-      <h3 className="com-card-title com-title-gap">Leave a Comment</h3>
-      <div className="row com-form-line">
+      <h3 className="card-title gap-below-sm">Leave a Comment</h3>
+      <div className="row gap-below">
         <div className="field field-md">
           <label htmlFor="blog-cm-name">Your Name *</label>
           <input
@@ -72,7 +72,7 @@ export default function CommentForm({
         value={cWebsite}
         onChange={(e) => setCWebsite(e.target.value)}
       />
-      <div className="field com-form-line">
+      <div className="field gap-below">
         <label htmlFor="blog-cm-body">Comment *</label>
         <textarea
           id="blog-cm-body"

@@ -51,12 +51,12 @@ export default function LinkDialog({ fieldId, initialText, applyEdit, onClose })
   return (
     <ModalDialog className="modal-backdrop" ariaLabel="Insert Link" onClose={() => onClose()}>
       <div className="modal-card cor-dialog-narrow">
-        <div className="between cor-form-line">
+        <div className="between gap-below">
           <h2 className="card-title">Insert Link</h2>
           <button type="button" className="btn sm" onClick={() => onClose()}>Close</button>
         </div>
         <form onSubmit={handleInsertLinkSubmit}>
-          <div className="field cor-form-line">
+          <div className="field gap-below">
             <label htmlFor={`${fieldId}-link-url`}>Link URL (https://..., /#..., or mailto:...) *</label>
             <input aria-required="true"
               id={`${fieldId}-link-url`}
@@ -66,7 +66,7 @@ export default function LinkDialog({ fieldId, initialText, applyEdit, onClose })
               required
             />
           </div>
-          <div className="field cor-form-line">
+          <div className="field gap-below">
             <label htmlFor={`${fieldId}-link-text`}>Descriptive Link Text</label>
             <input
               id={`${fieldId}-link-text`}
@@ -76,8 +76,8 @@ export default function LinkDialog({ fieldId, initialText, applyEdit, onClose })
               onChange={(e) => setLinkText(e.target.value)}
             />
           </div>
-          {linkErr && <div role="alert" className="error-msg cor-head-line">{linkErr}</div>}
-          <div className="actions cor-dialog-actions">
+          {linkErr && <div role="alert" className="error-msg gap-below-sm">{linkErr}</div>}
+          <div className="actions actions-end gap-above-sm">
             <button type="button" className="btn" onClick={() => onClose()}>Cancel</button>
             <button type="submit" className="btn primary">Insert Link</button>
           </div>

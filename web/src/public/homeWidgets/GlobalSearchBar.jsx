@@ -59,7 +59,7 @@ export default function GlobalSearchBar({ onSelectTab, heroMode = false }) {
   };
 
   return (
-    <div className={`${heroMode ? '' : 'card'} cod-flush-bottom`}>
+    <div className={`${heroMode ? '' : 'card'} flush-bottom`}>
       <form onSubmit={runSearch} className={heroMode ? 'hero-search' : 'row'} style={heroMode ? undefined : { alignItems: 'center', gap: '.5rem' }}>
         <div className="cod-search-field">
           <svg
@@ -135,7 +135,7 @@ export default function GlobalSearchBar({ onSelectTab, heroMode = false }) {
           }}
         >
           {results.length === 0 ? (
-            <p className="muted cod-flush">No matching public items found for &ldquo;{searched}&rdquo;.</p>
+            <p className="muted flush">No matching public items found for &ldquo;{searched}&rdquo;.</p>
           ) : (
             <div className="cod-hit-list">
               {results.map((item, idx) => (
@@ -151,11 +151,11 @@ export default function GlobalSearchBar({ onSelectTab, heroMode = false }) {
                   }}
                   className="cod-pick cod-hit"
                 >
-                  <div className="cod-hit-main">
+                  <div className="media-row">
                     <ServiceIcon id={item.module_id} size={16} badge />
-                    <div className="cod-shrink">
-                      <div className="cod-hit-title">{item.title}</div>
-                      {item.subtitle && <div className="muted cod-meta cod-truncate">{item.subtitle}</div>}
+                    <div className="shrinkable">
+                      <div className="item-title">{item.title}</div>
+                      {item.subtitle && <div className="muted small-text cod-truncate">{item.subtitle}</div>}
                     </div>
                   </div>
                   <span className="badge neutral cod-keep">{item.module_label}</span>

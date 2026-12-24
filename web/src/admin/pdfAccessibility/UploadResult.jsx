@@ -25,7 +25,7 @@ const TINT = { fail: 'var(--cd-red-50)', warn: 'var(--cd-amber-50)' };
 export default function UploadResult({ uploadResult, downloadRemediated }) {
   const untagged = uploadResult.remediation_scope === 'metadata_ocr_only' && !uploadResult.is_tagged;
   return (
-    <div className="adm-divided">
+    <div className="divided">
       <div className="between wraps-head">
         <div className="cluster-center">
           <strong>Before:</strong> {summaryBadge(uploadResult.before?.summary)}
@@ -42,13 +42,13 @@ export default function UploadResult({ uploadResult, downloadRemediated }) {
       {untagged && (
         <div
           role="status"
-          className="adm-box adm-note adm-note-warn adm-block"
+          className="adm-box adm-note adm-note-warn gap-below"
         >
           <strong>Document is still untagged.</strong> Metadata and OCR updates alone do not add PDF structure tags (<code>/MarkInfo</code> / <code>/StructTreeRoot</code>). Screen readers will not get headings, lists, or table structure — use <strong>Convert to a Web Page</strong>, then correct the result.
         </div>
       )}
       {uploadResult.actions_taken?.length > 0 && (
-        <div className="adm-block adm-small">
+        <div className="gap-below small-text">
           <strong>Actions applied:</strong>
           <ul className="note-list">
             {uploadResult.actions_taken.map((a, i) => <li key={i}>{a}</li>)}

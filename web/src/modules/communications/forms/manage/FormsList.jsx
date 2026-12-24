@@ -36,14 +36,14 @@ export default function FormsList({ vm, openedRef, loadSubmissions }) {
       <div role="region" tabIndex={0} aria-label="Configured Forms & Polls" className="scroll-x">
       <DataTable aria-label="Configured Forms & Polls">
         <thead>
-          <tr><th scope="col">Title</th><th scope="col">Type</th><th scope="col">Submissions</th><th scope="col">Status</th><th scope="col" className="com-col-actions-wide">Actions</th></tr>
+          <tr><th scope="col">Title</th><th scope="col">Type</th><th scope="col">Submissions</th><th scope="col">Status</th><th scope="col" className="col-actions">Actions</th></tr>
         </thead>
         <tbody>
           {forms.map((frm) => (
             <tr key={frm.id}>
               <td>
                 <strong>{frm.title}</strong>
-                {frm.description && <div className="muted com-meta">{frm.description}</div>}
+                {frm.description && <div className="muted small-text">{frm.description}</div>}
               </td>
               <td><span className="badge neutral">{frm.form_kind === 'poll' ? 'Opinion Poll' : 'Form'}</span></td>
               <td>{frm.submission_count || 0}</td>

@@ -24,12 +24,12 @@ export default function NoticeResponseForm({ n, response }) {
 
   return (
     <form
-      className="surface com-tile com-reply-form"
+      className="surface box-pad list-grid gap-above"
       onSubmit={(e) => submitResponse(e, n)}
     >
       <strong>{n.category === 'job' ? 'Online Job Application' : 'Vendor / Plan-Holder Registration'}</strong>
       <p className="field-hint">Give an email address or a phone number, so the city can reach you.</p>
-      <div className="row com-tight-row">
+      <div className="row gap-sm">
         <label className="com-reply-field">
           <span>Full Name *</span>
           <input name="applicant_name" maxLength={200} required autoComplete="name" value={respForm.applicant_name} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, applicant_name: value })); }} />
@@ -55,7 +55,7 @@ export default function NoticeResponseForm({ n, response }) {
       </label>
       <div className="actions">
         <BusyButton type="submit" className="btn sm primary" busy={responding}>{responding ? 'Submitting…' : 'Submit'}</BusyButton>
-        {respMsg && <span className="muted com-detail">{respMsg}</span>}
+        {respMsg && <span className="muted small-text">{respMsg}</span>}
       </div>
       <FormError error={respErr} />
     </form>

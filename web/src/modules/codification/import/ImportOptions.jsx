@@ -39,7 +39,7 @@ export default function ImportOptions({ me, chapters, studioTab, options }) {
     {/* Shared Parsing & Publishing Options */}
     <div className="row row-end">
       {studioTab !== 'sync' && (
-        <div className="field cod-field-grow cod-field-md">
+        <div className="field cod-field-grow min-lg">
           <label htmlFor="codification-import-target">Target Chapter</label>
           <select id="codification-import-target" value={importTargetChapId} onChange={(e) => setImportTargetChapId(e.target.value)}>
             <option value="">Auto-detect chapters from PDFs / filenames</option>
@@ -49,23 +49,23 @@ export default function ImportOptions({ me, chapters, studioTab, options }) {
           </select>
         </div>
       )}
-      <div className="cluster-tight cod-note cod-option-row">
+      <div className="cluster-tight small-text pad-below">
         <label className="icon-label">
-          <input type="checkbox" className="cod-check" checked={importSplitChildren} onChange={(e) => setImportSplitChildren(e.target.checked)} />
+          <input type="checkbox" className="fit-width" checked={importSplitChildren} onChange={(e) => setImportSplitChildren(e.target.checked)} />
           <span>Auto-split sub-sections (101 → 101.010…)</span>
         </label>
         <label className="icon-label">
-          <input type="checkbox" className="cod-check" checked={importEnableOcr} onChange={(e) => setImportEnableOcr(e.target.checked)} />
+          <input type="checkbox" className="fit-width" checked={importEnableOcr} onChange={(e) => setImportEnableOcr(e.target.checked)} />
           <span>OCR fallback (scanned/corrupt fonts)</span>
         </label>
         {studioTab !== 'sync' && (
           <>
             <label className="icon-label">
-              <input type="checkbox" className="cod-check" checked={importOverwrite} onChange={(e) => setImportOverwrite(e.target.checked)} />
+              <input type="checkbox" className="fit-width" checked={importOverwrite} onChange={(e) => setImportOverwrite(e.target.checked)} />
               <span>Overwrite existing</span>
             </label>
             <label className="icon-label">
-              <input type="checkbox" className="cod-check" checked={importPublishImmediately} onChange={(e) => setImportPublishImmediately(e.target.checked)} />
+              <input type="checkbox" className="fit-width" checked={importPublishImmediately} onChange={(e) => setImportPublishImmediately(e.target.checked)} />
               <span>Publish immediately</span>
             </label>
           </>
@@ -73,7 +73,7 @@ export default function ImportOptions({ me, chapters, studioTab, options }) {
       </div>
     </div>
     {studioTab !== 'sync' && !importPublishImmediately && (
-      <p className="muted cod-note cod-para">
+      <p className="muted small-text gap-below flush-top">
         New sections are saved as drafts. Sections that are already public are left unchanged and listed in the result.
       </p>
     )}

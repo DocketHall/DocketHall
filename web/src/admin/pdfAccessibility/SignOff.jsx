@@ -31,7 +31,7 @@ const CHECKS = [
 
 function Checklist({ checklist, setChecklist }) {
   return (
-    <fieldset className="adm-stack adm-small adm-block">
+    <fieldset className="adm-stack small-text gap-below">
       <legend>What you checked (the first three are required)</legend>
       {CHECKS.map(([key, label]) => (
         <label key={key} className="icon-row">
@@ -45,7 +45,7 @@ function Checklist({ checklist, setChecklist }) {
 
 function Gaps({ gaps, resolvedGaps, setResolvedGaps }) {
   return (
-    <fieldset className="adm-block adm-small">
+    <fieldset className="gap-below small-text">
       <legend>Not converted: confirm you handled each item</legend>
       {gaps.map((g) => (
         <label key={g.id} className="adm-choice">
@@ -63,7 +63,7 @@ function Gaps({ gaps, resolvedGaps, setResolvedGaps }) {
 
 function Publication({ previewTarget, publication, setPublication, keepReason, setKeepReason }) {
   return (
-    <fieldset className="adm-block adm-small">
+    <fieldset className="gap-below small-text">
       <legend>What residents get</legend>
       {WEB_ONLY_TYPES.includes(previewTarget.source_type) && (
         <label className="adm-choice">
@@ -92,8 +92,8 @@ export default function SignOff(props) {
     || (companion.gaps || []).some((g) => !resolvedGaps.includes(g.id))
     || (publication === 'alongside' && keepReason.trim().length < 8);
   return (
-    <div className="surface adm-box adm-gap-above">
-      <strong className="adm-subheading">
+    <div className="surface adm-box gap-above">
+      <strong className="subheading flush-top">
         Check it yourself before publishing
       </strong>
       <Checklist checklist={checklist} setChecklist={setChecklist} />
@@ -109,7 +109,7 @@ export default function SignOff(props) {
             placeholder="Optional reviewer note"
             value={checklist.review_note}
             onChange={(e) => { const { value } = e.target; setChecklist((c) => ({ ...c, review_note: value })); }}
-            className="adm-grow adm-small"
+            className="adm-grow small-text"
           />
         </label>
         <BusyButton

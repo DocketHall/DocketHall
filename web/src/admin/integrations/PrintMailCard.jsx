@@ -31,7 +31,7 @@ export function PrintMailCard({ showToast }) {
     <div className="card">
       <div className="between wraps-head">
         <div>
-          <h2 className="adm-flush">Automated Print &amp; Mail (Utility Bills)</h2>
+          <h2 className="flush">Automated Print &amp; Mail (Utility Bills)</h2>
           <p className="muted subtitle">
             Automatically send generated water &amp; utility statement PDFs to a print-and-mail vendor (Lob, PostGrid, or custom webhook).
           </p>

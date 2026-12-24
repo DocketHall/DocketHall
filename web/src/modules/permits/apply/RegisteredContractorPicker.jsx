@@ -23,7 +23,7 @@ function SelectedContractor({ id, name, license, check }) {
   if (!id) return null;
   return (
     <div
-      className="surface prm-meta prm-box-pad prm-gap-above"
+      className="surface small-text box-pad-sm gap-above-sm"
     >
       <div>
         <strong>{name}</strong> &middot; License <code>{license}</code>

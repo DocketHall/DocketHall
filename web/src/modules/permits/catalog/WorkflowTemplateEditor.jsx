@@ -90,7 +90,7 @@ export default function WorkflowTemplateEditor({ permitType, onSave }) {
 
   return (
     <div ref={rootRef} className="workflow-builder">
-      <div className="between between builder-heading">
+      <div className="between builder-heading">
         <div>Review Workflow Template</div>
         <button
           type="button"

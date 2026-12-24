@@ -26,7 +26,7 @@ export default function NoticeForm({ vm }) {
     <div className="card">
       <h2 ref={editHeadingRef} tabIndex={-1}>{editingId ? 'Edit Post' : 'Create News, Notice, Bid, or Job Posting'}</h2>
       <form onSubmit={handleSubmit}>
-        <div className="row com-form-line">
+        <div className="row gap-below">
           <div className="field field-main">
             <label htmlFor="notice-title">Title (required)</label>
             <input
@@ -60,7 +60,7 @@ export default function NoticeForm({ vm }) {
           </div>
         </div>
 
-        <div className="field com-form-line">
+        <div className="field gap-below">
           <label htmlFor="notice-summary">Short Summary (shown on list cards)</label>
           <input
             id="notice-summary"
@@ -70,7 +70,7 @@ export default function NoticeForm({ vm }) {
           />
         </div>
 
-        <div className="field com-form-line">
+        <div className="field gap-below">
           <label htmlFor="notice-body">Full Details</label>
           <textarea
             id="notice-body"
@@ -80,7 +80,7 @@ export default function NoticeForm({ vm }) {
             onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, body: value })); }}
           />
           {getLinkTextWarnings(form.body).map((w) => (
-            <div key={w} className="muted com-warning" role="status">{w}</div>
+            <div key={w} className="muted text-warn subtitle" role="status">{w}</div>
           ))}
         </div>
 

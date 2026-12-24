@@ -25,7 +25,7 @@ function GoogleSummary({ cfg }) {
   if (!cfg?.has_api_key) return null;
   return (
     <div
-      className="surface adm-box adm-block adm-stack adm-small"
+      className="surface adm-box gap-below adm-stack small-text"
     >
       <div><strong>Stored API Key:</strong> <code>{cfg.api_key_masked}</code></div>
       {cfg.project_id && <div><strong>Project ID:</strong> {cfg.project_id}</div>}
@@ -39,9 +39,9 @@ export default function GoogleTab({ google }) {
   const { cfg, apiKey, setApiKey, projectId, setProjectId, enabled, setEnabled, busy, googleError, statusMsg, handleSave, handleTest, handleDisconnect } = google;
   return (
     <div className="card">
-      <div className="between adm-block">
+      <div className="between gap-below">
         <div>
-          <h2 className="adm-flush">Google Cloud Account (Optional)</h2>
+          <h2 className="flush">Google Cloud Account (Optional)</h2>
           <p className="muted subtitle">
             Optionally link a Google Cloud API key for future Google services. Keys are validated directly against the Google Cloud API before saving.
           </p>
@@ -55,7 +55,7 @@ export default function GoogleTab({ google }) {
 
       <GoogleSummary cfg={cfg} />
 
-      <form data-no-unsaved onSubmit={handleSave} className="adm-form">
+      <form data-no-unsaved onSubmit={handleSave} className="single-column column-narrow">
         <FormError error={googleError} fields={{ api_key: 'gc-api-key', project_id: 'gc-project-id' }} />
         <div className="field">
           <label htmlFor="gc-api-key">

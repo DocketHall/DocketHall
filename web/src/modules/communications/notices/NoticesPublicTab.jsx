@@ -46,7 +46,7 @@ export default function NoticesPublicTab({ me = null, features = /** @type {Reco
     <div className="stack-lg">
       <div className="card">
         <div className="between wraps-head">
-          <p className="muted com-intro">
+          <p className="muted flush">
             Read city news flashes, public hearing notices{features.bids !== false ? ', open RFPs/bids' : ''}{features.jobs !== false ? ', and job postings' : ''}.
           </p>
           <div className="cluster">

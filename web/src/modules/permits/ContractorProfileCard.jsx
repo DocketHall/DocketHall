@@ -130,7 +130,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
   if (loading) {
     return (
       <div className="card">
-        <h2 className="prm-flush-top">My Contractor Registration</h2>
+        <h2 className="flush-top">My Contractor Registration</h2>
         <LoadingSkeleton variant="table" label="Loading contractor profile…" />
       </div>
     );
@@ -140,7 +140,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
     <div className="card">
       <div className="between wraps-head">
         <div>
-          <h2 className="prm-flush">My Contractor Registration</h2>
+          <h2 className="flush">My Contractor Registration</h2>
           <p className="muted subtitle">
             {contractor
               ? 'Keep your city contractor registration, license expiration, and Certificate of Insurance up to date.'
@@ -168,7 +168,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
 
       <form onSubmit={handleSave}>
         <FormError error={saveError} fields={{ business_name: 'self-ctr-biz', license_number: 'self-ctr-lic', license_type: 'self-ctr-type', contact_name: 'self-ctr-contact', email: 'self-ctr-email', phone: 'self-ctr-phone', address: 'self-ctr-addr', license_expires_at: 'self-ctr-lic-exp', insurance_carrier: 'self-ctr-ins-carrier', insurance_policy_no: 'self-ctr-ins-pol', insurance_expires_at: 'self-ctr-ins-exp', bond_amount: 'self-ctr-bond', bond_expires_at: 'self-ctr-bond-exp' }} />
-        <div className="row prm-form-row">
+        <div className="row gap-below">
           <div className="field field-md">
             <label htmlFor="self-ctr-biz">Business Name (required)</label>
             <input
@@ -201,7 +201,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
           </div>
         </div>
 
-        <div className="row prm-form-row">
+        <div className="row gap-below">
           <div className="field field-md">
             <label htmlFor="self-ctr-contact">Contact Name</label>
             <input
@@ -240,7 +240,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
           </div>
         </div>
 
-        <div className="field prm-form-row">
+        <div className="field gap-below">
           <label htmlFor="self-ctr-addr">Business Address</label>
           <input
             id="self-ctr-addr"
@@ -250,7 +250,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
           />
         </div>
 
-        <div className="row prm-form-row">
+        <div className="row gap-below">
           <div className="field field-sm">
             <label htmlFor="self-ctr-lic-exp">License Expires</label>
             <input
@@ -287,7 +287,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
           </div>
         </div>
 
-        <div className="row prm-form-row">
+        <div className="row gap-below">
           <div className="field field-sm">
             <label htmlFor="self-ctr-bond">Bond Amount</label>
             <input
@@ -329,7 +329,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
       <FormError error={coiError} />
 
       {contractor?.coi_on_file && (
-        <p className="muted prm-footnote">
+        <p className="muted small-text gap-above flush-bottom">
           Current COI on file: <strong>{contractor.coi_filename}</strong>
         </p>
       )}

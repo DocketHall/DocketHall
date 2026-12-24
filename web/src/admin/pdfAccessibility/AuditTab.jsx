@@ -28,9 +28,9 @@ export default function AuditTab(props) {
   const { loadAudit, loadingAudit, auditErr, auditSummary, auditItems } = props;
   return (
     <div className="card">
-      <div className="between adm-block">
+      <div className="between gap-below">
         <div>
-          <h2 className="adm-flush">Stored PDF Accessibility Audit</h2>
+          <h2 className="flush">Stored PDF Accessibility Audit</h2>
           <p className="muted subtitle">
             The files most likely to affect residents come first.
           </p>
@@ -49,10 +49,10 @@ export default function AuditTab(props) {
 
       <AuditFilters {...props} />
 
-      {auditErr && <div role="alert" className="adm-error-text adm-block">{auditErr}</div>}
+      {auditErr && <div role="alert" className="text-error gap-below">{auditErr}</div>}
 
       {!loadingAudit && auditSummary?.total_available > 0 && (
-        <div className="between adm-block adm-small" role="status">
+        <div className="between gap-below small-text" role="status">
           <span>
             Checked {auditSummary.scanned} of {auditSummary.total_available} stored PDFs. {auditItems.length} match the filters.
           </span>

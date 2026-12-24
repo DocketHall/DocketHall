@@ -36,15 +36,15 @@ export default function BlogPostRow({ p, startEditPost, loadPosts, loadCategorie
           <div>
             <strong>{p.title}</strong>
             {p.is_featured && (
-              <span className="badge neutral com-after">
+              <span className="badge neutral gap-left">
                 Featured
               </span>
             )}
-            {p.lead_in && <div className="muted com-meta">{p.lead_in}</div>}
+            {p.lead_in && <div className="muted small-text">{p.lead_in}</div>}
             {Array.isArray(p.tags) && p.tags.length > 0 && (
-              <div className="com-tags com-subline">
+              <div className="cluster gap-above-sm">
                 {p.tags.map((t) => (
-                  <span key={t} className="badge neutral com-tag">{t}</span>
+                  <span key={t} className="badge neutral small-text">{t}</span>
                 ))}
               </div>
             )}
@@ -52,12 +52,12 @@ export default function BlogPostRow({ p, startEditPost, loadPosts, loadCategorie
         </div>
       </td>
       <td><span className="badge neutral">{p.category_name}</span></td>
-      <td className="muted com-meta">
+      <td className="muted small-text">
         <div>Start: {formatDate(p.publish_at)}</div>
         {p.expires_at && <div>Stop: {formatDate(p.expires_at)}</div>}
         <div>RSS: {p.in_rss ? 'Yes' : 'No'}</div>
       </td>
-      <td className="muted com-meta">
+      <td className="muted small-text">
         <div>{POLICY_LABELS[p.effective_comment_policy] || p.effective_comment_policy}</div>
         <div>
           {p.approved_comment_count} approved

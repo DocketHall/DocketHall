@@ -75,8 +75,8 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
 
   return (
     <section id="section-notices-manage">
-      <div className="between com-page-head">
-        <h1 className="com-heading">News, Notices, Bids &amp; Jobs</h1>
+      <div className="between gap-below">
+        <h1 className="flush">News, Notices, Bids &amp; Jobs</h1>
         <div className="actions">
           {tab !== 'create' && (
             <button type="button" className="btn primary" onClick={() => { if (editingId) stopEditing(); setTab('create'); }}>

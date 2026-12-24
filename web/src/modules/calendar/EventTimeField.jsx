@@ -22,11 +22,11 @@ export default function EventTimeField({ id, label, value, onChange }) {
   const pickerValue = toTimeInputValue(value);
   const legacy = value && !pickerValue;
   return (
-    <div className="field svc-field-short">
+    <div className="field min-xs">
       <label htmlFor={id}>{label}</label>
       <input id={id} type="time" aria-describedby={legacy ? `${id}-saved` : undefined} value={pickerValue} onChange={(e) => onChange(e.target.value)} />
       {legacy && (
-        <div id={`${id}-saved`} className="muted svc-meta">
+        <div id={`${id}-saved`} className="muted small-text">
           Saved as “{value}”.{' '}
           <button type="button" className="btn sm" aria-label={`Clear ${label.toLowerCase()}`} onClick={() => { document.getElementById(id)?.focus(); onChange(''); }}>Clear</button>
         </div>

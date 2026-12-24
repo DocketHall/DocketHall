@@ -36,10 +36,10 @@ export default function QueueCard({ ins, hasDraft, openInspection }) {
       }}
     >
       <div>
-        <div className="prm-item-title">
+        <div className="card-subject">
           {ins.inspection_type} — {ins.property_address || ins.permit_number}
         </div>
-        <div className="muted prm-meta prm-gap-above-tight">
+        <div className="muted small-text gap-above-sm">
           Permit {ins.permit_number} · {formatDateOnly(ins.scheduled_date, 'Unscheduled')}
           {ins.requested_window ? ` (${ins.requested_window})` : ''}
           {ins.inspector ? ` · Inspector: ${ins.inspector}` : ''}

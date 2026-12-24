@@ -23,7 +23,7 @@ import PostComments from './PostComments.jsx';
 export default function PostArticle({ detail, headingRef, onTag, commentForm }) {
   return (
     <article>
-      <div className="cluster-center com-meta-line">
+      <div className="cluster-center gap-below-sm">
         <span className="badge neutral">{detail.post.category_name}</span>
         {detail.post.is_featured && (
           <span className="badge neutral">Featured</span>
@@ -31,7 +31,7 @@ export default function PostArticle({ detail, headingRef, onTag, commentForm }) 
         {detail.post.computed_status !== 'published' && (
           <span className="badge disabled">{detail.post.computed_status}</span>
         )}
-        <span className="muted com-detail">
+        <span className="muted small-text">
           {formatDate(detail.post.publish_at)}
           {detail.post.author_name ? ` · By ${detail.post.author_name}` : ''}
         </span>
@@ -56,8 +56,8 @@ export default function PostArticle({ detail, headingRef, onTag, commentForm }) 
       <RichTextContent text={detail.post.body} />
 
       {Array.isArray(detail.post.tags) && detail.post.tags.length > 0 && (
-        <div className="com-tags com-divider">
-          <span className="muted com-meta">Tags:</span>
+        <div className="cluster divided">
+          <span className="muted small-text">Tags:</span>
           {detail.post.tags.map((t) => (
             <button
               key={t}

@@ -33,8 +33,8 @@ import RowActions from '../../core/RowActions.jsx';
 export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, showToast }) {
   return (
         <div className="card">
-          <h2 className="cmp-heading-top">Public Works &amp; 311 Work Orders ({woList.length})</h2>
-          <p className="muted cmp-heading-top cmp-caption">Changing a work order&rsquo;s status saves at once.</p>
+          <h2 className="flush-top">Public Works &amp; 311 Work Orders ({woList.length})</h2>
+          <p className="muted flush-top small-text">Changing a work order&rsquo;s status saves at once.</p>
           {list.error && <LoadError message={list.error} onRetry={list.reload} />}
           {list.loading && !woList.length ? (
             <LoadingSkeleton variant="table" label="Loading work orders…" />
@@ -55,13 +55,13 @@ export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, showToast
               <tbody>
                 {woList.map((wo) => (
                   <tr key={wo.id}>
-                    <td className="cmp-cell-small"><strong>{wo.work_order_number}</strong><div className="muted cmp-caption">{wo.priority}</div></td>
-                    <td className="cmp-cell-small">{wo.category}{wo.asset_id && <div className="muted cmp-caption">Asset: {wo.asset_id}</div>}</td>
-                    <td className="cmp-cell-small"><strong>{wo.location || '—'}</strong><div className="muted cmp-caption">{wo.description}</div></td>
+                    <td className="small-text"><strong>{wo.work_order_number}</strong><div className="muted small-text">{wo.priority}</div></td>
+                    <td className="small-text">{wo.category}{wo.asset_id && <div className="muted small-text">Asset: {wo.asset_id}</div>}</td>
+                    <td className="small-text"><strong>{wo.location || '—'}</strong><div className="muted small-text">{wo.description}</div></td>
                     <td>{wo.assigned_crew || 'Unassigned'}</td>
                     <td>
                       <select
-                        className="input cmp-fit"
+                        className="input fit-width"
                         aria-label={`Status for work order ${wo.work_order_number}`}
                         title="Saves when changed"
                         value={wo.status}
@@ -136,7 +136,7 @@ export function ReinspectionQueueTab({ list, onOpen }) {
   const reinspQueue = list.items;
   return (
         <div className="card">
-          <h2 className="cmp-heading-top">Reinspection &amp; NOV Compliance Queue</h2>
+          <h2 className="flush-top">Reinspection &amp; NOV Compliance Queue</h2>
           {list.error && <LoadError message={list.error} onRetry={list.reload} />}
           {list.loading && !reinspQueue.length ? (
             <LoadingSkeleton variant="table" label="Loading the reinspection queue…" />
@@ -160,7 +160,7 @@ export function ReinspectionQueueTab({ list, onOpen }) {
                   <tr key={rq.id} style={{ borderBottom: '1px solid var(--cd-gray-100)', background: rq.is_overdue ? 'var(--cd-red-50)' : 'transparent' }}>
                     <td>
                       <strong>{rq.complaint_number}</strong>
-                      {rq.is_overdue && <span className="badge disabled cmp-after">Overdue</span>}
+                      {rq.is_overdue && <span className="badge disabled gap-left">Overdue</span>}
                     </td>
                     <td>{rq.subject_property_address || '—'}</td>
                     <td><span className="badge neutral">{formatStatusLabel(rq.enforcement_stage)}</span></td>
@@ -190,10 +190,10 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, er
   const presets = useOrdinancePresets();
   return (
         <form className="card stack" onSubmit={handleLogOral}>
-          <h2 className="cmp-title">Log Oral, Anonymous, or Written Complaint</h2>
+          <h2 className="flush">Log Oral, Anonymous, or Written Complaint</h2>
           <div className="cmp-field-grid">
             <label>
-              <div className="muted cmp-caption">Intake Channel</div>
+              <div className="muted small-text">Intake Channel</div>
               <select
                 className="input"
                 data-field="intake_channel"
@@ -206,7 +206,7 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, er
               </select>
             </label>
             <label>
-              <div className="muted cmp-caption">Complainant Name (Confidential)</div>
+              <div className="muted small-text">Complainant Name (Confidential)</div>
               <input
                 className="input"
                 data-field="complainant_name"
@@ -215,7 +215,7 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, er
               />
             </label>
             <label>
-              <div className="muted cmp-caption">Complainant Phone (Confidential)</div>
+              <div className="muted small-text">Complainant Phone (Confidential)</div>
               <input
                 className="input"
                 data-field="complainant_phone"
@@ -224,7 +224,7 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, er
               />
             </label>
             <label>
-              <div className="muted cmp-caption">Property / Location</div>
+              <div className="muted small-text">Property / Location</div>
               <input
                 className="input"
                 data-field="subject_property_address"
@@ -233,7 +233,7 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, er
               />
             </label>
             <label>
-              <div className="muted cmp-caption">Ordinance Section</div>
+              <div className="muted small-text">Ordinance Section</div>
               <input
                 className="input"
                 list="staff-ordinance-presets"
@@ -247,7 +247,7 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, er
             </label>
           </div>
           <label>
-            <div className="muted cmp-caption">Conduct Description (required)</div>
+            <div className="muted small-text">Conduct Description (required)</div>
             <textarea
               className="input"
               rows={3}

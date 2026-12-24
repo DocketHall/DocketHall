@@ -64,7 +64,7 @@ export default function TwoFactorCard({ enabled, loaded, onChanged }) {
   };
 
   return (
-    <div className="card adm-narrow-card">
+    <div className="card column-narrow">
       <h2>Two-Factor Sign-In for Your Account</h2>
       <p className="muted">
         Adds a 6-digit code from an authenticator app to your password. Status:{' '}

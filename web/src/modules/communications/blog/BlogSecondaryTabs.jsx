@@ -42,7 +42,7 @@ export function BlogCategoriesTab({
               <h2 ref={headingRef} tabIndex={-1}>{editCatId ? 'Edit Blog Category' : 'Add Blog Category'}</h2>
               <form onSubmit={handleSaveCategory}>
                 <FormError error={formError} fields={{ name: 'blog-cat-name', comment_policy: 'blog-cat-comments', rss_policy: 'blog-cat-rss', sort_order: 'blog-cat-order', description: 'blog-cat-desc', header_text: 'blog-cat-header' }} />
-                <div className="row com-form-line">
+                <div className="row gap-below">
                   <div className="field field-main">
                     <label htmlFor="blog-cat-name">Blog Category Name (required)</label>
                     <input
@@ -77,7 +77,7 @@ export function BlogCategoriesTab({
                       ))}
                     </select>
                   </div>
-                  <div className="field com-field-narrow">
+                  <div className="field input-xs">
                     <label htmlFor="blog-cat-order">Order</label>
                     <input
                       id="blog-cat-order"
@@ -88,7 +88,7 @@ export function BlogCategoriesTab({
                   </div>
                 </div>
 
-                <div className="field com-form-line">
+                <div className="field gap-below">
                   <label htmlFor="blog-cat-desc">Short Description</label>
                   <input
                     id="blog-cat-desc"
@@ -98,7 +98,7 @@ export function BlogCategoriesTab({
                   />
                 </div>
 
-                <div className="com-form-line">
+                <div className="gap-below">
                   <RichTextEditor
                     id="blog-cat-header"
                     label="Custom Page / Category Header Text"
@@ -110,7 +110,7 @@ export function BlogCategoriesTab({
                   />
                 </div>
 
-                <div className="field com-form-line">
+                <div className="field gap-below">
                   <label htmlFor="blog-cat-img">Category Banner Image (PNG, JPEG, GIF, WEBP)</label>
                   <input
                     key={catImageInputKey}
@@ -121,7 +121,7 @@ export function BlogCategoriesTab({
                     onChange={(e) => setCatImageFile(e.target.files?.[0] || null)}
                   />
                   {editingCatObj?.has_image && (
-                    <div className="cluster-center com-subline">
+                    <div className="cluster-center gap-above-sm">
                       <img
                         src={`${editingCatObj.image_url}?v=${editingCatObj.updated_at || ''}`}
                         alt={editingCatObj.name}
@@ -199,7 +199,7 @@ export function BlogCategoriesTab({
                   <th scope="col">RSS Policy</th>
                   <th scope="col">Posts</th>
                   <th scope="col">Visibility</th>
-                  <th scope="col" className="com-col-actions-wide">Actions</th>
+                  <th scope="col" className="col-actions">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -207,7 +207,7 @@ export function BlogCategoriesTab({
                   <tr key={c.id}>
                     <td>
                       <strong>{c.name}</strong>
-                      {c.description && <div className="muted com-meta">{c.description}</div>}
+                      {c.description && <div className="muted small-text">{c.description}</div>}
                     </td>
                     <td><span className="badge neutral">{POLICY_LABELS[c.comment_policy] || c.comment_policy}</span></td>
                     <td><span className="badge neutral">{POLICY_LABELS[c.rss_policy] || c.rss_policy}</span></td>
@@ -260,7 +260,7 @@ export function BlogCommentsTab({ commentsError = '', commentData, commentFilter
   return (
         <div className="card">
           <div className="between wraps-head">
-            <h2 className="com-heading">Resident Comment Moderation</h2>
+            <h2 className="flush">Resident Comment Moderation</h2>
             <div className="actions" role="group" aria-label="Filter comments by status">
               {[
                 { key: 'pending', label: `Pending (${commentData.counts.pending || 0})` },
@@ -298,7 +298,7 @@ export function BlogCommentsTab({ commentsError = '', commentData, commentFilter
                   <th scope="col">Post</th>
                   <th scope="col">Comment</th>
                   <th scope="col">Status</th>
-                  <th scope="col" className="com-col-actions-wide">Actions</th>
+                  <th scope="col" className="col-actions">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -308,12 +308,12 @@ export function BlogCommentsTab({ commentsError = '', commentData, commentFilter
                     <tr key={cm.id}>
                       <td>
                         <strong>{cm.author_name}</strong>
-                        {cm.author_email && <div className="muted com-meta">{cm.author_email}</div>}
-                        <div className="muted com-meta">{formatDate(cm.created_at)}</div>
+                        {cm.author_email && <div className="muted small-text">{cm.author_email}</div>}
+                        <div className="muted small-text">{formatDate(cm.created_at)}</div>
                       </td>
                       <td>
-                        <div className="com-strong">{cm.post_title}</div>
-                        <div className="muted com-meta">{cm.category_name}</div>
+                        <div className="strong">{cm.post_title}</div>
+                        <div className="muted small-text">{cm.category_name}</div>
                       </td>
                       <td className="com-comment-cell">{cm.body}</td>
                       <td>
@@ -391,8 +391,8 @@ export function BlogSettingsTab({
   return (
         <>
           <div className="card">
-            <h2 className="com-top-flush">Main Page Blog Feed Display</h2>
-            <p className="muted com-top-flush com-body">
+            <h2 className="flush-top">Main Page Blog Feed Display</h2>
+            <p className="muted flush-top small-text">
               Control whether recent blog entries appear on the public main page, how many entries to show, and how they are presented.
               Only categories with <strong>Show Posts on Portal Homepage Feed</strong> enabled appear on the main page.
             </p>
@@ -408,8 +408,8 @@ export function BlogSettingsTab({
                 <span>Show recent blog entries on the main page</span>
               </label>
               {homeBlogEnabled && (
-                <div className="row com-form-line">
-                  <div className="field com-field-short">
+                <div className="row gap-below">
+                  <div className="field input-sm">
                     <label htmlFor="blog-adm-home-count">Entries to Show (1–20)</label>
                     <input
                       id="blog-adm-home-count"

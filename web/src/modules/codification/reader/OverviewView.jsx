@@ -23,7 +23,7 @@ function ChapterCard({ chapter: ch, openChapter, openSection }) {
   return (
     <div className="code-lib-chapter-card">
       <div className="cod-entry-head">
-        <button type="button" className="link-btn cod-chapter-link" onClick={() => openChapter(ch)}>
+        <button type="button" className="link-btn card-title" onClick={() => openChapter(ch)}>
           <span
             className="badge active cod-code-badge"
             aria-hidden={redundantCodeHidden(ch)}
@@ -32,11 +32,11 @@ function ChapterCard({ chapter: ch, openChapter, openSection }) {
           </span>
           {ch.title}
         </button>
-        <span className="muted cod-meta cod-nowrap">
+        <span className="muted small-text nowrap">
           {(ch.sections || []).length} series
         </span>
       </div>
-      {ch.description && <p className="muted cod-note cod-summary">{ch.description}</p>}
+      {ch.description && <p className="muted small-text gap-around">{ch.description}</p>}
       <div className="code-lib-chap-quick-secs">
         {(ch.sections || []).slice(0, 6).map((sec) => (
           <button
@@ -52,7 +52,7 @@ function ChapterCard({ chapter: ch, openChapter, openSection }) {
         {(ch.sections || []).length > 6 && (
           <button
             type="button"
-            className="link-btn cod-more-link"
+            className="link-btn small-text"
             aria-label={`View all ${(ch.sections || []).length} sections in ${ch.title}`}
             onClick={() => openChapter(ch)}
           >
@@ -78,10 +78,10 @@ export default function OverviewView({
   return (
     <div>
       <div className="code-lib-cover">
-        <ReaderHeading ref={headingRef} tabIndex={-1} className="cod-overview-title">
+        <ReaderHeading ref={headingRef} tabIndex={-1} className="gap-below-sm flush-top">
           {cityTitle ? `Code of Ordinances — ${cityTitle}` : 'Municipal Code of Ordinances'}
         </ReaderHeading>
-        <p className="muted cod-flush">
+        <p className="muted flush">
           Expand any chapter or section series with the pull-down arrows in the Table of Contents to browse individual provisions, cross-references, print copies, or the compiled City Code PDF.
         </p>
       </div>

@@ -24,8 +24,8 @@ export default function QueueView({ vm }) {
   const { tab, setTab, search, setSearch, parcels, queue, openInspection, loading, filteredQueue, pendingIds } = vm;
   return (
     <div className="card">
-      <div className="cluster-between prm-form-row">
-        <div className="tabs prm-tabs-flush" role="tablist" aria-label="Field inspection views" onKeyDown={handleTabListKeyDown}>
+      <div className="cluster-between gap-below">
+        <div className="tabs flush" role="tablist" aria-label="Field inspection views" onKeyDown={handleTabListKeyDown}>
           {[
             ['today', "Today's Queue"],
             ['mine', 'Assigned to Me'],
@@ -54,7 +54,7 @@ export default function QueueView({ vm }) {
           ) : loading && !queue.length ? (
         <LoadingSkeleton variant="table" label="Loading inspections…" />
       ) : !filteredQueue.length ? (
-        <p className="muted prm-flush">No inspections match this queue view.</p>
+        <p className="muted flush">No inspections match this queue view.</p>
       ) : (
             <div className="stack-md">
               {filteredQueue.map((ins) => (

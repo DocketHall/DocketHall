@@ -27,7 +27,7 @@ export default function ContractorForm({ vm }) {
       <h2 ref={editHeadingRef} tabIndex={-1}>{editId ? 'Edit Contractor / Business License' : 'Register Contractor or Business License'}</h2>
       <form onSubmit={handleSave}>
         <FormError error={saveError} fields={{ license_number: 'ctr-lic', business_name: 'ctr-biz', license_type: 'ctr-type', status: 'ctr-status', contact_name: 'ctr-contact', email: 'ctr-email', phone: 'ctr-phone', address: 'ctr-addr', license_expires_at: 'ctr-lic-exp', insurance_carrier: 'ctr-ins-co', insurance_policy_no: 'ctr-ins-pol', insurance_expires_at: 'ctr-ins-exp', bond_amount: 'ctr-bond-amt', bond_expires_at: 'ctr-bond-exp', notes: 'ctr-notes' }} />
-        <div className="row prm-form-row">
+        <div className="row gap-below">
           <div className="field field-sm">
             <label htmlFor="ctr-lic">License Number (required)</label>
             <input id="ctr-lic" required placeholder="e.g. MN-GC-40821" value={form.license_number} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, license_number: value })); }} />
@@ -53,7 +53,7 @@ export default function ContractorForm({ vm }) {
           </div>
         </div>
 
-        <div className="row prm-form-row">
+        <div className="row gap-below">
           <div className="field field-sm">
             <label htmlFor="ctr-contact">Primary Contact</label>
             <input id="ctr-contact" value={form.contact_name} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, contact_name: value })); }} />
@@ -72,7 +72,7 @@ export default function ContractorForm({ vm }) {
           </div>
         </div>
 
-        <div className="row prm-form-row">
+        <div className="row gap-below">
           <div className="field field-sm">
             <label htmlFor="ctr-lic-exp">License Expiration</label>
             <input id="ctr-lic-exp" type="date" value={form.license_expires_at} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, license_expires_at: value })); }} />
@@ -91,7 +91,7 @@ export default function ContractorForm({ vm }) {
           </div>
         </div>
 
-        <div className="row prm-form-row">
+        <div className="row gap-below">
           <div className="field field-sm">
             <label htmlFor="ctr-bond-amt">Bond Amount</label>
             <input id="ctr-bond-amt" placeholder="e.g. $50,000" value={form.bond_amount} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, bond_amount: value })); }} />
@@ -118,10 +118,10 @@ export default function ContractorForm({ vm }) {
         </div>
       </form>
         {editingContractor && (
-          <div className="prm-divided">
-            <h3 className="prm-subheading">Attached Documents &amp; Certificates</h3>
+          <div className="divided">
+            <h3 className="small-text gap-below-sm flush-top">Attached Documents &amp; Certificates</h3>
             {!(editingContractor.documents || []).length && (
-              <p className="muted prm-intro">No documents uploaded yet.</p>
+              <p className="muted small-text gap-below flush-top">No documents uploaded yet.</p>
             )}
             <ContractorDocs c={editingContractor} inputPrefix="edit-contractor-doc" vm={vm} />
           </div>

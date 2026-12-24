@@ -23,7 +23,7 @@ import StatusBadge, { formatStatusLabel } from '../../../core/StatusBadge.jsx';
 export default function CodeCasesCard({ profile, onNavigate }) {
   return (
     <div className="card">
-      <h2 className="prm-flush-top">Code Enforcement Cases ({profile.code_enforcement.length})</h2>
+      <h2 className="flush-top">Code Enforcement Cases ({profile.code_enforcement.length})</h2>
       {!profile.code_enforcement.length ? (
         <EmptyState>No code enforcement cases on record for this address.</EmptyState>
       ) : (

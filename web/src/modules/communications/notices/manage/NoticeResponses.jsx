@@ -24,7 +24,7 @@ export default function NoticeResponses({ respPanel, setRespPanel, responsesHead
   return (
     <div className="card">
       <div className="between wraps-head">
-        <h2 ref={responsesHeadingRef} tabIndex={-1} className="com-heading">
+        <h2 ref={responsesHeadingRef} tabIndex={-1} className="flush">
           {respPanel.notice.category === 'job' ? 'Job Applications' : 'Registered Bid Plan-Holders'} — {respPanel.notice.title} ({respPanel.items.length})
         </h2>
         <div className="actions">

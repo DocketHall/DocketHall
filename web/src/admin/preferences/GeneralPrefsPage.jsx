@@ -49,7 +49,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
       {tab !== 'updates' && (
         <div className="card">
           {loadError && (
-            <div className="error-msg adm-block" role="alert">
+            <div className="error-msg gap-below" role="alert">
               The current settings could not be loaded, so nothing can be saved yet. {loadError}{' '}
               <button type="button" className="btn sm" onClick={loadBranding}>Try again</button>
             </div>

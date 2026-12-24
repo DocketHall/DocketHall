@@ -22,9 +22,9 @@ import { api } from '../../../core/api.js';
 export default function ContractorDocUpload({ c, inputPrefix, docCategory, setDocCategory, load, showToast }) {
   const [uploadError, setUploadError] = useState(null);
   return (
-    <div className="prm-upload-row">
+    <div className="cluster-center">
       <FormError error={uploadError} />
-      <label htmlFor={`${inputPrefix}-category-${c.id}`} className="prm-meta">
+      <label htmlFor={`${inputPrefix}-category-${c.id}`} className="small-text">
         Document category<span className="sr-only"> for {c.business_name}</span>
       </label>
       <select

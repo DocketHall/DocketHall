@@ -52,9 +52,9 @@ export default function ProjectFinder({ catalog, form }) {
   };
 
   return (
-    <div className="prm-finder">
-      <h2 className="prm-section-title">What Are You Trying to Do?</h2>
-      <p className="muted prm-intro">
+    <div className="ruled gap-below">
+      <h2 className="panel-title">What Are You Trying to Do?</h2>
+      <p className="muted small-text gap-below flush-top">
         Pick a project category or describe what you are building — we will show the permits that fit.
       </p>
       <div className="prm-choice-grid">
@@ -77,13 +77,13 @@ export default function ProjectFinder({ catalog, form }) {
               cursor: 'pointer',
             }}
           >
-            <div className="prm-item-title">{b.title}</div>
-            <div className="muted prm-meta">{b.examples}</div>
+            <div className="card-subject">{b.title}</div>
+            <div className="muted small-text">{b.examples}</div>
           </button>
         ))}
       </div>
       <label htmlFor="perm-goal">Not sure? Describe your project to find the right permit</label>
-      <div className="row prm-inline-row">
+      <div className="row inline-row">
         <input
           id="perm-goal"
           placeholder="e.g., Put up a 6-foot cedar fence along my back lot line"
@@ -100,7 +100,7 @@ export default function ProjectFinder({ catalog, form }) {
         </button>
       </div>
       {bucketUses.length > 0 && (
-        <div role="group" aria-label="Matching permits" className="actions prm-gap-above">
+        <div role="group" aria-label="Matching permits" className="actions gap-above-sm">
           {bucketUses.map((u) => (
             <button
               key={u.id}

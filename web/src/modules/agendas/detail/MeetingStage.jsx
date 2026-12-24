@@ -22,7 +22,7 @@ import LiveMeetingTab from '../LiveMeetingTab.jsx';
 export default function MeetingStage({ me = null, agenda, setAgenda, loadAll, onNavigate, activeTab, setTab }) {
   return (
     <>
-      <div className="card agd-stage-card agd-block">
+      <div className="card boxed-pad agd-block">
         <div className="between">
           <div className="actions" role="group" aria-label="Meeting and minutes mode">
             <button
@@ -42,7 +42,7 @@ export default function MeetingStage({ me = null, agenda, setAgenda, loadAll, on
               Full Minutes &amp; PDF
             </button>
           </div>
-          <span className="muted agd-meta">
+          <span className="muted small-text">
             Motions, seconds, and roll-call votes captured in Live Console save directly to the meeting minutes.
           </span>
         </div>

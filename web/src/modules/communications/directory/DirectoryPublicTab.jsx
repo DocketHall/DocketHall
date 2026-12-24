@@ -44,7 +44,7 @@ export default function DirectoryPublicTab({ features = /** @type {Record<string
     <div className="stack-lg">
       <div className="card">
         <div className="between wraps-head">
-          <p className="muted com-intro">
+          <p className="muted flush">
             Find City Council &amp; staff contacts{features.resources !== false ? ', local businesses, community resources,' : ''} and FAQs.
           </p>
           <input
@@ -56,7 +56,7 @@ export default function DirectoryPublicTab({ features = /** @type {Record<string
           />
         </div>
 
-        <div className="cluster com-form-line">
+        <div className="cluster gap-below">
           {[
             { id: 'all', label: 'All' },
             { id: 'contacts', label: `Staff & Council (${data.contacts.length})` },

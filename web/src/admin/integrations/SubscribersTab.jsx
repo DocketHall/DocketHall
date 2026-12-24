@@ -26,9 +26,9 @@ export default function SubscribersTab({ subscribers, loadError, showToast }) {
   const { subData, subPg, subTotal, loadingSubs, loadMoreSubscribers, removeSubscriber } = subscribers;
   return (
     <div className="card">
-      <div className="between adm-block">
+      <div className="between gap-below">
         <div>
-          <h2 className="adm-flush">Public Alert Subscribers</h2>
+          <h2 className="flush">Public Alert Subscribers</h2>
           <p className="muted subtitle">
             Residents subscribed on the Public Portal for automatic email alerts when agendas, City Code sections, or public records are published.
           </p>

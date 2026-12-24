@@ -94,15 +94,15 @@ export default function AgendaCommentsPanel({ agendaId }) {
       ) : (
         <div className="stack-md">
           {comments.map((c) => (
-            <div key={c.id} className="agd-box agd-outlined">
+            <div key={c.id} className="box-pad agd-outlined">
               <div className="between agd-line">
                 <div>
                   <strong>{c.author_name || c.author_email || 'Resident'}</strong>
                   {c.author_username && c.author_username !== c.author_name && (
-                    <span className="muted agd-inline-meta agd-meta">Account: {c.author_username}</span>
+                    <span className="muted gap-left small-text">Account: {c.author_username}</span>
                   )}
-                  {c.item_title && <span className="muted agd-inline-meta agd-meta">Re: {c.item_title}</span>}
-                  <span className={`badge ${c.status === 'hidden' ? 'draft' : 'final'} agd-inline-meta`}>
+                  {c.item_title && <span className="muted gap-left small-text">Re: {c.item_title}</span>}
+                  <span className={`badge ${c.status === 'hidden' ? 'draft' : 'final'} gap-left`}>
                     {c.status}
                   </span>
                 </div>
@@ -115,7 +115,7 @@ export default function AgendaCommentsPanel({ agendaId }) {
                   <button type="button" className="btn sm" aria-label={`Delete comment by ${c.author_name || c.id}`} data-focus-group="comment-delete" onClick={() => removeComment(c)}>Delete</button>
                 </div>
               </div>
-              <div className="agd-prose agd-body">{c.body}</div>
+              <div className="keep-lines small-text">{c.body}</div>
             </div>
           ))}
         </div>

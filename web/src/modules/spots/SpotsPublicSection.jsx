@@ -344,7 +344,7 @@ export default function SpotsPublicSection({ me = null, stripeEnabled = false, p
           <h3 ref={heading}>Reserved. Pay {formatCents(order.total_cents)} by {wallDay(order.pay_by)}</h3>
           <p>If you do not pay by then, the spot goes back on sale.</p>
           <SpotNames bookings={order.bookings} />
-          {sale.pay_later_instructions && <p className="cmp-user-text">{sale.pay_later_instructions}</p>}
+          {sale.pay_later_instructions && <p className="keep-lines">{sale.pay_later_instructions}</p>}
           <p>Reference number: <strong>{order.order_number}</strong>. Keep it: it is how city hall finds your reservation.</p>
           <FormError error={error} />
           <div className="form-actions">

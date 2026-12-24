@@ -43,13 +43,13 @@ export default function Toolbar({
         >
           {sidebarOpen ? 'Hide Contents' : 'Contents'}
         </button>
-        <div className="cod-toolbar-id">
+        <div className="media-row">
           <ServiceIcon id="codification" size={18} badge />
-          <div className="cod-shrink">
+          <div className="shrinkable">
             <div className="cod-toolbar-title">
               {cityTitle ? `${cityTitle} Code of Ordinances` : 'Municipal Code of Ordinances'}
             </div>
-            <div className="muted cod-meta">
+            <div className="muted small-text">
               {chapterCount} Chapters · {totalNodeCount} Sections
             </div>
           </div>

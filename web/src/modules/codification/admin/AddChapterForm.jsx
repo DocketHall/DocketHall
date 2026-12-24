@@ -57,7 +57,7 @@ export default function AddChapterForm({ form }) {
       onSubmit={handleSubmit}
     >
       <FormError error={addChapterError} />
-      <div className="field cod-field-xs">
+      <div className="field min-xs">
         <label htmlFor="codificationadminpage-chapter-prefix">Chapter Prefix (required)</label>
         <input id="codificationadminpage-chapter-prefix" required placeholder="e.g. 10XX" name="code_prefix" value={newPrefix} onChange={(e) => setNewPrefix(e.target.value)} />
       </div>

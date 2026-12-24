@@ -39,12 +39,12 @@ function DayDetails({ calendar }) {
   return (
     <>
       {evDate && evDate.startsWith(month) && (
-        <section aria-labelledby="cal-day-heading" className="svc-gap-above">
+        <section aria-labelledby="cal-day-heading" className="gap-above-sm">
           <h2 id="cal-day-heading" className="panel-title">
             {new Date(`${evDate}T00:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
           </h2>
           {(itemsByDay[evDate] || []).length === 0 ? (
-            <p className="muted svc-flush">Nothing is scheduled on this day.</p>
+            <p className="muted flush">Nothing is scheduled on this day.</p>
           ) : (
             <ul className="note-list">
               {itemsByDay[evDate].map((it) => (
@@ -66,7 +66,7 @@ function MonthEvents({ items }) {
   return (
     <>
       {(items || []).filter((it) => it.kind === 'meeting' || it.kind === 'event').length > 0 && (
-        <div className="svc-divided">
+        <div className="divided">
           <h2 className="panel-title">
             Meetings &amp; City Events This Month
           </h2>
@@ -105,8 +105,8 @@ export default function CalendarCard({ calendar, features }) {
 
   return (
     <div className="card">
-      <div className="between svc-head">
-        <p className="muted svc-flush">
+      <div className="between gap-below">
+        <p className="muted flush">
           Public meetings, community events, and facility availability.
         </p>
         <div className="actions">
@@ -119,7 +119,7 @@ export default function CalendarCard({ calendar, features }) {
       {loading ? (
         <LoadingSkeleton variant="table" label="Loading calendar…" />
       ) : loadError ? (
-        <div role="alert" className="error-msg svc-flush">
+        <div role="alert" className="error-msg flush">
           The calendar could not be loaded: {loadError}{' '}
           <button type="button" className="btn sm" onClick={loadMonth}>Try Again</button>
         </div>

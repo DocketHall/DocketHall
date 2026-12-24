@@ -49,7 +49,7 @@ export default function SpotsManagePage({ me = null, initialTab = '' }) {
   return (
     <section id="section-spots" ref={keepRef}>
       <h1>Pick-a-Spot</h1>
-      <div className="row cmp-view-switch" role="group" aria-label="Spot reservation views">
+      <div className="row gap-below" role="group" aria-label="Spot reservation views">
         {VIEWS.map(([id, label]) => (
           <button key={id} type="button" className={`category-chip${view === id ? ' active' : ''}`} aria-pressed={view === id} onClick={() => setView(id)}>
             {label}

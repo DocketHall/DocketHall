@@ -27,7 +27,7 @@ export default function SurveysCard({ profile, survey }) {
   return (
     <div className="card">
       <div className="between wraps-row">
-        <h2 className="prm-flush">Surveys on File ({(profile.surveys || []).length})</h2>
+        <h2 className="flush">Surveys on File ({(profile.surveys || []).length})</h2>
         {profile.parcel?.id && (
           <button
             type="button"

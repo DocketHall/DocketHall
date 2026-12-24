@@ -23,10 +23,10 @@ export default function HomepageTab({ form, setField }) {
   return (
     <>
       <h2 className="adm-section-title">Public Portal Welcome &amp; Custom Page Text</h2>
-      <p className="muted adm-intro">
+      <p className="muted gap-below flush-top">
         Customize the welcome heading and rich intro text displayed on the Public Portal overview page. Manage main-page blog feed display under <strong>Blog &amp; Articles → Settings</strong>.
       </p>
-      <div className="field adm-block">
+      <div className="field gap-below">
         <label htmlFor="pref-home-heading">Portal Welcome Heading (blank uses default)</label>
         <input
           id="pref-home-heading"
@@ -35,7 +35,7 @@ export default function HomepageTab({ form, setField }) {
           onChange={(e) => setField('home_heading', e.target.value)}
         />
       </div>
-      <div className="adm-block">
+      <div className="gap-below">
         <RichTextEditor
           id="pref-home-intro"
           label="Custom Portal Page Text (blank uses default intro)"

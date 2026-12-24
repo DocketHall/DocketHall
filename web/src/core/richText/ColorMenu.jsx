@@ -87,7 +87,7 @@ export default function ColorMenu({ fieldId, toolProps, open: colorMenuOpen, set
             ))}
           </div>
           <div className="rte-color-custom">
-            <label htmlFor={`${fieldId}-custom-color`} className="cor-color-label">Custom:</label>
+            <label htmlFor={`${fieldId}-custom-color`} className="muted-small strong">Custom:</label>
             <input
               id={`${fieldId}-custom-color`}
               type="color"

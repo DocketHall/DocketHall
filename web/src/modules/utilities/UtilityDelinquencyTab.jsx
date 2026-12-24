@@ -97,7 +97,7 @@ export default function UtilityDelinquencyTab({ settings }) {
 
   return (
     <div className="stack-lg">
-      <h1 className="svc-page-title">{lateFeesOn ? 'Late Fees & Tax Roll' : 'Tax Roll'}</h1>
+      <h1 className="flush">{lateFeesOn ? 'Late Fees & Tax Roll' : 'Tax Roll'}</h1>
       {lateFeesOn && (
         <div className="card">
           <div className="between">
@@ -116,7 +116,7 @@ export default function UtilityDelinquencyTab({ settings }) {
       )}
 
       <div className="card">
-        <div className="between svc-head">
+        <div className="between gap-below">
           <div>
             <h2 className="card-title">Year-End Delinquent Utility Roll (Certify to Property Taxes)</h2>
             <p className="muted subtitle">
@@ -126,9 +126,9 @@ export default function UtilityDelinquencyTab({ settings }) {
             </p>
           </div>
           <div className="actions">
-            <label className="icon-label svc-meta">
+            <label className="icon-label small-text">
               <span>Tax Year</span>
-              <input type="number" className="svc-num" value={year} onChange={(e) => setYear(e.target.value)} />
+              <input type="number" className="input-xs" value={year} onChange={(e) => setYear(e.target.value)} />
             </label>
             <a className="btn sm" href={`/api/utilities/tax-certification.csv?year=${encodeURIComponent(year)}&roll=pending`} download>
               Export CSV
@@ -143,7 +143,7 @@ export default function UtilityDelinquencyTab({ settings }) {
         </div>
 
         {!loading && roll.certified_count > 0 && (
-          <p className="svc-flush svc-head">
+          <p className="flush gap-below">
             {roll.certified_count} account(s) totaling {formatMoney(Number(roll.certified_total || 0))} already certified for {year}:{' '}
             <a href={`/api/utilities/tax-certification.csv?year=${encodeURIComponent(year)}&roll=certified`} download>Certified roll CSV</a>
             {' · '}

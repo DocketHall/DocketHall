@@ -66,7 +66,7 @@ export default function WorkOrderDialog({
               <label htmlFor="wo-edit-crew">Assigned Crew</label>
               <input id="wo-edit-crew" value={editingWo.assigned_crew} onChange={(e) => { const { value } = e.target; setEditingWo((f) => ({ ...f, assigned_crew: value })); }} />
             </div>
-            <div className="field cmp-crew-field">
+            <div className="field min-sm">
               <label htmlFor="wo-edit-prio">Priority</label>
               <select id="wo-edit-prio" value={editingWo.priority} onChange={(e) => { const { value } = e.target; setEditingWo((f) => ({ ...f, priority: value })); }}>
                 <option value="low">Low</option>
@@ -92,7 +92,7 @@ export default function WorkOrderDialog({
             <p id="wo-edit-notes-hint" className="field-hint">Whoever reported this sees these notes when they check the request number.</p>
           </div>
           <FormError error={error} fields={{ assigned_crew: 'wo-edit-crew', priority: 'wo-edit-prio', asset_id: 'wo-edit-asset', estimated_cost: 'wo-edit-cost', completion_notes: 'wo-edit-notes' }} />
-          <div className="actions cmp-actions-end">
+          <div className="actions actions-end">
             <BusyButton type="button" className="btn" busy={savingWo} onClick={close}>Cancel</BusyButton>
             <BusyButton type="submit" className="btn primary" busy={savingWo}>{savingWo ? 'Saving…' : 'Save Details'}</BusyButton>
           </div>

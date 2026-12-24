@@ -21,13 +21,13 @@ export default function LinkedPermitsRow({ c, permitsByCid }) {
   return (
     <tr>
       <td colSpan={5} className="prm-subrow">
-        <strong className="prm-label">
+        <strong className="subheading">
           Linked Permits for {c.business_name}
         </strong>
         {!permitsByCid[c.id] ? (
-          <span className="muted prm-meta" role="status">Loading permits…</span>
+          <span className="muted small-text" role="status">Loading permits…</span>
         ) : permitsByCid[c.id].length === 0 ? (
-          <span className="muted prm-meta">No permits linked to this contractor registration yet.</span>
+          <span className="muted small-text">No permits linked to this contractor registration yet.</span>
         ) : (
           <div className="cluster">
             {permitsByCid[c.id].map(p => (

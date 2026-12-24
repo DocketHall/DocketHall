@@ -45,11 +45,11 @@ export default function ItemAttachments({ agenda, item, upload, onAgendaUpdated 
           </label>
         </div>
         <div className="field">
-          <label htmlFor={`item-file-${item.id}`} className="agd-meta">Attachment file (required)</label>
+          <label htmlFor={`item-file-${item.id}`} className="small-text">Attachment file (required)</label>
           <input id={`item-file-${item.id}`} ref={fileInputRef} type="file" aria-label={`Attachment file (required) for ${item.title}`} required onChange={(e) => setPickedImage(IMAGE_DOC_RE.test(e.target.files?.[0]?.name || ''))} />
         </div>
         {pickedImage && (
-          <div className="field agd-full-row">
+          <div className="field full-basis">
             <label htmlFor={`item-alt-${item.id}`}>Image description</label>
             <input id={`item-alt-${item.id}`} value={docAlt} maxLength={2000} placeholder="What the picture shows; needed before publishing" onChange={(e) => setDocAlt(e.target.value)} />
           </div>
@@ -65,7 +65,7 @@ export default function ItemAttachments({ agenda, item, upload, onAgendaUpdated 
       </div>
 
       <details className="agd-follow">
-        <summary className="agd-meta">
+        <summary className="small-text">
           Or add inline text / notes as a PDF document
           <span className="sr-only">: {item.title}</span>
         </summary>
@@ -73,7 +73,7 @@ export default function ItemAttachments({ agenda, item, upload, onAgendaUpdated 
       </details>
 
       <details className="agd-follow">
-        <summary className="agd-meta agd-strong">
+        <summary className="small-text strong">
           Draft Resolution / Ordinance from Template (PDF)
           <span className="sr-only">: {item.title}</span>
         </summary>
@@ -81,7 +81,7 @@ export default function ItemAttachments({ agenda, item, upload, onAgendaUpdated 
       </details>
 
       <details className="agd-follow">
-        <summary className="agd-meta agd-strong agd-ok-text">
+        <summary className="small-text strong text-success">
           Adopt Ordinance &amp; Tag in City Code
           <span className="sr-only">: {item.title}</span>
         </summary>
@@ -89,7 +89,7 @@ export default function ItemAttachments({ agenda, item, upload, onAgendaUpdated 
       </details>
 
       <details className="agd-follow">
-        <summary className="agd-meta agd-strong agd-link">
+        <summary className="small-text strong text-link">
           Archive to Public Records &amp; Contracts
           <span className="sr-only">: {item.title}</span>
         </summary>

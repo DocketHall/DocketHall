@@ -43,7 +43,7 @@ function MenuTools(props) {
       )}
       {collapsibleGroupIds.length >= 2 && !menuFilter.trim() && (
         <div className="between cor-menu-tools">
-          <span className="cor-group-label">
+          <span className="kicker">
             Modules
           </span>
           <button

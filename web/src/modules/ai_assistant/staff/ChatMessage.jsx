@@ -36,7 +36,7 @@ export default function ChatMessage({ message: m, index: i, busy, handleConfirm,
     >
       <span className="sr-only">{m.role === 'user' ? 'You said: ' : 'Assistant said: '}</span>
       {m.role === 'user' || m.isError ? (
-        <div className="svc-prose">{m.text}</div>
+        <div className="wrap-anywhere keep-lines">{m.text}</div>
       ) : m.streaming && !m.text ? (
         <div className="muted svc-pending">{m.statusText || 'Thinking…'}</div>
       ) : (
@@ -46,7 +46,7 @@ export default function ChatMessage({ message: m, index: i, busy, handleConfirm,
         <PendingActions message={m} index={i} busy={busy} handleConfirm={handleConfirm} handleCancel={handleCancel} onNavigate={onNavigate} />
       )}
       {Array.isArray(m.actions) && m.actions.length > 0 && (
-        <div className="cluster svc-gap-above">
+        <div className="cluster gap-above-sm">
           {m.actions.map((act, j) => (
             act.route ? (
               <button

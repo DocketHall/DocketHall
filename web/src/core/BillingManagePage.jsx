@@ -64,8 +64,8 @@ export default function BillingManagePage({ fixedBillType = 'utility', pageTitle
   }, [loadBills, loadReconciliation, tab]);
 
   return (
-    <section id={`section-${sectionKey}`} className="cor-page-section">
-      <div className="cor-form-line">
+    <section id={`section-${sectionKey}`} className="shrinkable">
+      <div className="gap-below">
         <h1 className="cor-flush">{pageTitle}</h1>
         <p className="muted subtitle">
           {pageSubtitle}

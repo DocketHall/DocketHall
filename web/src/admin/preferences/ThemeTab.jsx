@@ -24,11 +24,11 @@ export default function ThemeTab({ form, setForm }) {
   return (
     <>
       <h2 className="adm-section-title">Color Theme</h2>
-      <p className="muted adm-intro">
+      <p className="muted gap-below flush-top">
         Customize site-wide colors for both the Public Portal and the Staff Workspace.
       </p>
-      <div className="actions adm-block">
-        <span className="muted adm-small">Presets:</span>
+      <div className="actions gap-below">
+        <span className="muted small-text">Presets:</span>
         {THEME_PRESETS.map((preset) => (
           <button
             key={preset.id}
@@ -45,7 +45,7 @@ export default function ThemeTab({ form, setForm }) {
         ))}
       </div>
       <div
-        className="adm-grid adm-block"
+        className="adm-grid gap-below"
       >
         {COLOR_FIELDS.map(({ key, label }) => (
           <ColorField key={key} colorKey={key} label={label} form={form} setForm={setForm} />
@@ -65,10 +65,10 @@ function ContrastWarnings({ warnings }) {
     role="alert"
   >
     <strong>WCAG 2.1 AA Contrast Warning:</strong>
-    <ul className="adm-list adm-small">
+    <ul className="indented-list small-text">
       {warnings.map((w) => <li key={w}>{w}</li>)}
     </ul>
-    <span className="adm-small">Accent colors that are too light are darkened automatically on the site so buttons and links stay readable.</span>
+    <span className="small-text">Accent colors that are too light are darkened automatically on the site so buttons and links stay readable.</span>
   </div>
   );
 }

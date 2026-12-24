@@ -32,7 +32,7 @@ export default function EmailVerificationBanners({ verification, me, setAuthModa
               ? <>Confirm {me.email ? <strong>{me.email}</strong> : 'your email address'} for the account <strong>{me.username}</strong>? Only confirm if this is your account.</>
               : 'To confirm your email address, sign in to the account you created. If you did not create one, you can ignore the email.'}
           </span>
-          <span className="cod-verify-text">
+          <span className="inline-group">
             {me ? (
               <button type="button" className="btn sm primary" disabled={verifyBusy} onClick={confirmEmail}>
                 {verifyBusy ? 'Confirming…' : 'Confirm email address'}

@@ -37,7 +37,7 @@ export default function ChapterCard({ chapter: c, view, selection, showToast, se
         <div className="cluster-center">
           <input
             type="checkbox"
-            className="cod-check"
+            className="fit-width"
             aria-label={`Select all sections in ${c.code_prefix}`}
             checked={chapAllSelected}
             onChange={() => toggleSelectChapter(c)}
@@ -64,11 +64,11 @@ export default function ChapterCard({ chapter: c, view, selection, showToast, se
           role="region"
           aria-label={`Sections in ${c.code_prefix} ${c.title}`}
           tabIndex={0}
-          className="cod-spaced scroll-x"
+          className="gap-above scroll-x"
         >
           <DataTable aria-label={`Sections in ${c.code_prefix} ${c.title}`}>
             <thead>
-              <tr><th scope="col" className="cod-select-col"><span className="sr-only">Select</span></th><th scope="col">Section</th><th scope="col">Title</th><th scope="col">Status</th><th scope="col">PDF / Text</th><th scope="col">Actions</th></tr>
+              <tr><th scope="col" className="input-xs"><span className="sr-only">Select</span></th><th scope="col">Section</th><th scope="col">Title</th><th scope="col">Status</th><th scope="col">PDF / Text</th><th scope="col">Actions</th></tr>
             </thead>
             <tbody>
               {renderAdminSectionRows(view, c.sections || [], 0)}

@@ -27,14 +27,14 @@ export default function CaseForm({
     <form onSubmit={handleSaveCase} className="stack">
       <CaseFields editForm={editForm} setEditForm={setEditForm} codeSections={codeSections} codeSectionsFailed={codeSectionsFailed} />
       {selected.linked_code_section && (
-        <div className="surface cmp-note cmp-caption">
+        <div className="surface cmp-note small-text">
           <strong>Cited Code § {selected.linked_code_section.section_number} ({selected.linked_code_section.title}):</strong>{' '}
           <span className="muted">{selected.linked_code_section.summary || 'See Municipal Code.'}</span>
         </div>
       )}
 
       <label>
-        <div className="muted cmp-caption">
+        <div className="muted small-text">
           Written Investigation Report (PUBLIC — omit confidential complainant data!)
         </div>
         <textarea
@@ -47,7 +47,7 @@ export default function CaseForm({
       </label>
 
       <label>
-        <div className="muted cmp-caption">
+        <div className="muted small-text">
           Internal Staff Notes (PRIVATE — staff only)
         </div>
         <textarea
@@ -60,7 +60,7 @@ export default function CaseForm({
       </label>
 
       <label>
-        <div className="muted cmp-caption">
+        <div className="muted small-text">
           Final Resolution (PUBLIC Log Book)
         </div>
         <textarea

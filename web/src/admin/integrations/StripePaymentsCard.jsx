@@ -31,7 +31,7 @@ export function StripePaymentsCard({ showToast }) {
     <div className="card">
       <div className="between wraps-row">
         <div>
-          <h2 className="adm-flush">Online Payments (Stripe Checkout)</h2>
+          <h2 className="flush">Online Payments (Stripe Checkout)</h2>
           <p className="muted subtitle">
             Allow applicants and residents to pay permit fees and hall rental fees online via Stripe.
           </p>
@@ -46,7 +46,7 @@ export function StripePaymentsCard({ showToast }) {
       <SettingsLoadError message={loadError} onRetry={load} />
 
       {cfg?.last_status && (
-        <div className="muted adm-small adm-block">
+        <div className="muted small-text gap-below">
           Status: {cfg.last_status}{cfg.secret_key_masked ? ` · Key: ${cfg.secret_key_masked}` : ''}
         </div>
       )}
@@ -64,7 +64,7 @@ export function StripePaymentsCard({ showToast }) {
             value={extUrl}
             onChange={(e) => setExtUrl(e.target.value)}
           />
-          <span className="muted adm-small">
+          <span className="muted small-text">
             Used for permits, utility bills, citations, and reservations when Stripe Checkout is not enabled. CPTeller URLs are automatically pre-filled.
           </span>
         </div>

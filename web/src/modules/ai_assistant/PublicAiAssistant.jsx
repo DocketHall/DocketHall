@@ -78,7 +78,7 @@ function AskForm({ inputRef, input, setInput, loading, sendPrompt }) {
         placeholder="Ask about city rules, upcoming meetings, permits, or events..."
         maxLength={2000}
         readOnly={loading}
-        className="svc-ai-input"
+        className="grow small-text flush-top flush-bottom"
       />
       <BusyButton
         type="submit"
@@ -137,7 +137,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
     return embedded ? (
       <div className="card">
         <h2>Ask City Hall</h2>
-        <p className="muted svc-flush">
+        <p className="muted flush">
           Ask City Hall is not currently enabled on this portal.
         </p>
       </div>

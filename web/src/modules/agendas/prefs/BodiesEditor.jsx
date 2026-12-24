@@ -35,7 +35,7 @@ export default function BodiesEditor({ prefs }) {
               <button
                 type="button"
                 aria-label={`Remove ${b}`}
-                className="agd-chip-remove"
+                className="remove-button"
                 data-focus-group="pref-body"
                 onClick={(e) => { const restore = holdFocus(e.currentTarget); setBodies(prev => prev.filter((_, i) => i !== idx)); restore(); }}
               >

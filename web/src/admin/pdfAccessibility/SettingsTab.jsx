@@ -45,7 +45,7 @@ function PolicyFields({ policy, setPolicy, slaDays, setSlaDays }) {
           max={30}
           value={slaDays}
           onChange={(e) => setSlaDays(Number(e.target.value || 5))}
-          className="adm-number"
+          className="input-xs"
         />
       </div>
     </>
@@ -92,7 +92,7 @@ export default function SettingsTab(props) {
         </div>
       )}
       {!settingsErr && policy === null && <LoadingSkeleton variant="table" label="Loading policy settings…" />}
-      {policy !== null && <form onSubmit={saveSettings} className="adm-form">
+      {policy !== null && <form onSubmit={saveSettings} className="single-column column-narrow">
         <FormError error={saveError} fields={{ publish_policy: 'pdf-publish-policy', remediation_sla_days: 'pdf-sla-days', compliance_date: 'pdf-compliance-date' }} />
         <PolicyFields {...props} />
         <ContactFields {...props} />

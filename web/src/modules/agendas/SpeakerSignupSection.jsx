@@ -112,10 +112,10 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null }
   }
 
   return (
-    <div className="agd-divided">
+    <div className="divided">
       <h3 className="panel-title">Public Speaker Sign-Up ({speakers.length})</h3>
       {loadErr && (
-        <p role="alert" className="agd-error-text agd-meta agd-lead">
+        <p role="alert" className="text-error small-text agd-lead">
           The speaker list could not be loaded.{' '}
           <button type="button" className="btn sm" onClick={loadSpeakers}>Try Again</button>
         </p>
@@ -194,7 +194,7 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null }
           Only city staff see your email, phone and topic.
         </p>
         <FormError error={err} />
-        {msg && <div role="status" className="agd-ok-text agd-meta">{msg}</div>}
+        {msg && <div role="status" className="text-success small-text">{msg}</div>}
         <div className="form-actions">
           <BusyButton type="submit" className="btn primary" busy={submitting}>
             {submitting ? 'Submitting…' : 'Sign Up to Speak'}
