@@ -60,8 +60,10 @@ def test_the_text_is_searched_with_an_index(agenda, published_only):
     from app.db import pool
     from app.modules.agendas.text_search import text_matches
 
-    with pool.connection() as conn:
-        conn.execute("SET LOCAL enable_seqscan = off")  # Otherwise a table this small is simply read.
+    with pool.connection() as conn, conn.transaction(force_rollback=True):
+        # Among few agendas, reading them all is as quick as using the index.
+        conn.execute("INSERT INTO agendas (title, uploaded_packet_text) SELECT 'Meeting ' || n, repeat('budget ', 200) FROM generate_series(1, 3000) n")
+        conn.execute("ANALYZE agendas")
         plan = conn.execute(
             f"EXPLAIN SELECT 1 FROM agendas a WHERE {text_matches(published_only=published_only)}",
             {"query": "culvert", "starts": "culvert:*"},

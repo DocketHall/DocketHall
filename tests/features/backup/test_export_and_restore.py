@@ -400,6 +400,7 @@ def test_backup_covers_all_persistent_tables_and_columns(admin_client):
             SELECT table_name, column_name
             FROM information_schema.columns
             WHERE table_schema = current_schema()
+              AND is_generated = 'NEVER'  -- the database works the others out from the row
             ORDER BY table_name, ordinal_position
             """
         ).fetchall()
