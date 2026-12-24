@@ -36,9 +36,9 @@ export default function ChatMessage({ message: m, index: i, busy, handleConfirm,
     >
       <span className="sr-only">{m.role === 'user' ? 'You said: ' : 'Assistant said: '}</span>
       {m.role === 'user' || m.isError ? (
-        <div style={{ whiteSpace: 'pre-wrap' }}>{m.text}</div>
+        <div className="u-white-space-pre-wrap">{m.text}</div>
       ) : m.streaming && !m.text ? (
-        <div className="muted" style={{ fontStyle: 'italic' }}>{m.statusText || 'Thinking…'}</div>
+        <div className="muted u-font-style-italic">{m.statusText || 'Thinking…'}</div>
       ) : (
         <MarkdownMessage text={m.text} allowStaffLinks />
       )}
@@ -46,14 +46,13 @@ export default function ChatMessage({ message: m, index: i, busy, handleConfirm,
         <PendingActions message={m} index={i} busy={busy} handleConfirm={handleConfirm} handleCancel={handleCancel} onNavigate={onNavigate} />
       )}
       {Array.isArray(m.actions) && m.actions.length > 0 && (
-        <div style={{ display: 'flex', gap: '.35rem', flexWrap: 'wrap', marginTop: '.4rem' }}>
+        <div className="u-display-flex u-gap-35 u-wrap-wrap u-mt-40">
           {m.actions.map((act, j) => (
             act.route ? (
               <button
                 key={j}
                 type="button"
-                className="btn sm"
-                style={{ fontSize: '.75rem' }}
+                className="btn sm u-fs-75"
                 onClick={() => onNavigate?.(act.route)}
               >
                 Open &rarr;

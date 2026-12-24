@@ -22,18 +22,18 @@ export function ProposedAction({ action }) {
   const details = Array.isArray(action.details) ? action.details : [];
   return (
     <>
-      <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+      <div className="u-white-space-pre-wrap u-overflow-wrap-anywhere">
         {(details.length > 0 && action.title) || action.summary}
       </div>
-      {action.visibility && <div style={{ fontWeight: 700 }}>{action.visibility}</div>}
+      {action.visibility && <div className="u-fw-700">{action.visibility}</div>}
       {details.length > 0 && (
         <details open>
-          <summary style={{ cursor: 'pointer' }}>Details</summary>
-          <dl style={{ margin: '.25rem 0 0' }}>
+          <summary className="u-cursor-pointer">Details</summary>
+          <dl className="u-m-p25rem-0-0">
             {details.map((d) => (
               <React.Fragment key={d.label}>
-                <dt style={{ fontWeight: 600 }}>{d.label}</dt>
-                <dd style={{ margin: '0 0 .25rem', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{d.value}</dd>
+                <dt className="u-fw-600">{d.label}</dt>
+                <dd className="u-m-0-0-p25rem u-white-space-pre-wrap u-overflow-wrap-anywhere">{d.value}</dd>
               </React.Fragment>
             ))}
           </dl>

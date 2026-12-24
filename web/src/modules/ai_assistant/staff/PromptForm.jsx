@@ -22,13 +22,7 @@ export default function PromptForm({ configured, inputRef, prompt, setPrompt, bu
   return (
   <form
     onSubmit={onSubmit}
-    style={{
-      display: 'flex',
-      gap: '.45rem',
-      padding: '.6rem .75rem',
-      borderTop: '1px solid var(--cd-slate-200)',
-      background: 'var(--cd-white)',
-    }}
+    className="u-display-flex u-gap-45 u-p-p6rem-p75rem u-border-top-1px-solid-slate-200 u-bg-white"
   >
     <input
       ref={inputRef}
@@ -40,7 +34,7 @@ export default function PromptForm({ configured, inputRef, prompt, setPrompt, bu
       disabled={!configured}
       readOnly={busy}
       onChange={(e) => setPrompt(e.target.value)}
-      style={{ flex: 1, minWidth: 0 }}
+      className="u-grow u-minw-0"
     />
     <BusyButton type="submit" className="btn sm primary" busy={!configured || busy || !prompt.trim()}>
       Send
