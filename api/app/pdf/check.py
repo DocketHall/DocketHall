@@ -39,6 +39,7 @@ from .check_worker import (  # noqa: F401
 )
 from .limits import _PDF_CHECK_SEMAPHORE, _TENANT_CHECK_LIMITER
 from ..tenancy import get_current_tenant_slug
+from ..untrusted_text import storable
 
 logger = logging.getLogger(__name__)
 
@@ -96,7 +97,7 @@ def _check_in_worker(kind: str, data: bytes, filename: str, note: str = "", expe
     if "report" not in result:
         logger.warning("Unable to parse uploaded PDF: %s", result.get("unreadable"))
         raise HTTPException(status_code=400, detail="Unable to parse PDF document")
-    return result["report"]
+    return storable(result["report"])
 
 
 def check_pdf_compliance(

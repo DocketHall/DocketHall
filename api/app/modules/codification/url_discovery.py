@@ -40,6 +40,7 @@ from .schema import (
 )
 from ...auth import config as auth_config
 from ... import external_search, http_client
+from ...untrusted_text import storable_text
 import logging
 import urllib.request
 
@@ -163,7 +164,7 @@ def fetch_public_pdf_bytes(url: str) -> bytes:
 
 def _fetch_public_html(url: str) -> tuple[str, str]:
     final_url, raw = _open_public_url(url, MAX_HTML_BYTES, timeout=15)
-    return (final_url, raw.decode("utf-8", errors="replace"))
+    return (final_url, storable_text(raw.decode("utf-8", errors="replace")))
 
 
 def unpack_pdf_zip(raw: bytes, zip_name: str, warnings: list[str]) -> list[tuple[str, bytes]]:  # noqa: C901

@@ -31,6 +31,7 @@ import time
 from .. import tenancy
 from ..env import settings as env_settings
 from ..tenancy import get_current_tenant_schema, tenant_context
+from ..untrusted_text import storable_text
 from .check_worker import format_page_list
 from .limits import _PDF_OCR_SEMAPHORE, _TENANT_OCR_LIMITER
 from .separate_process import WORKER, PdfJobError, UnreadablePdfError, run_job
@@ -476,7 +477,7 @@ def _apply_ocr_results(out: _Extraction, flagged: list[tuple[int, str]], results
     no_text: list[int] = []
     not_drawn = {*ocr.over_budget, *ocr.degenerate, *ocr.undrawn}
     for (p_idx, reason), ocr_txt in zip(flagged, results, strict=False):
-        clean_ocr = ocr_txt.strip()
+        clean_ocr = storable_text(ocr_txt).strip()
         if clean_ocr:
             out.pages_text[p_idx] = clean_ocr
             out.used_ocr = True
