@@ -164,10 +164,10 @@ Site settings and the starting schema get much harder to change once there is li
   - [ ] Decide whether to keep `public.page`. Only the made-up module in the tests uses it. Look again when a second module is made for one city.
   - [x] Check at startup that a module's assistant tools have other names than the shared ones, which `module_checks.py` cannot see. `startup.py` asks `ai_assistant/catalog.py`.
 - [ ] Rehearse on a real server before a pilot city: install, upgrade, recover from a failed upgrade, and restore onto a new machine, with each step timed. Then upgrade and restore every release candidate automatically, and run `scripts/load-test` on a schedule with limits.
-- [ ] Keep the [two-year upgrade promise](RELEASE_PROCESS.md#how-old-a-version-can-be-upgraded), starting with the first release a real city runs:
-  - [ ] In CI, upgrade a saved database from the oldest supported release, and restore a backup from it, on every pull request. Save both, with sample data in every module, when each release is made.
-  - [ ] Refuse a database or backup that is too old, and name the release to install first.
-  - [ ] Let the server's updater install that release first. Today it always goes to the newest signed one, so a city older than the limit could not move on by itself.
+- [x] Keep the [two-year upgrade promise](RELEASE_PROCESS.md#how-old-a-version-can-be-upgraded), starting with the first release a real city runs:
+  - [x] In CI, upgrade a saved database from every supported release, and restore a backup from it, on every pull request. Both are saved, with sample data in every module, when a release is made. Until the first one, CI saves the present version and upgrades that.
+  - [x] Refuse a database or backup that is too old, and name the release to install first.
+  - [x] Let the server's updater install that release first.
 - [ ] Give the few tables shared by all cities on a server (`platform_tenants`, rate limits, revoked platform tokens) numbered migrations too. They are made with `CREATE TABLE IF NOT EXISTS`, so a later change would not reach an existing server.
 - [ ] Shrink the lists of known exceptions: `tests/rules/import_cycles.txt`, `tests/rules/private_imports.txt` and the complexity exemptions.
 - [ ] Clean up old branches and worktrees (more than 60 on 2026-12-23), after checking each for work that is not merged.

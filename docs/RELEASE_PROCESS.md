@@ -36,9 +36,10 @@ DocketHall uses **release branches (`release/<major>.<minor>`)** alongside a mov
    git tag -s v1.0.1 -m "DocketHall 1.0.1"
    git push origin v1.0.1
    ```
+   List the release first, as in [Making a release](#making-a-release).
 
 ### 3. Cutting the Next Minor Release (e.g., `1.1.0`)
-1. When `main` is ready to freeze for `1.1`:
+1. When `main` is ready to freeze for `1.1`, list the release as in [Making a release](#making-a-release), then:
    ```bash
    git checkout main && git pull
    git branch release/1.1
@@ -53,12 +54,33 @@ DocketHall uses **release branches (`release/<major>.<minor>`)** alongside a mov
 
 A city can upgrade directly to a new release from any release of the **two years** before it. The same limit applies to restoring a backup. The two years count from the first release that a real city runs; nothing older is supported.
 
-- **Older than that:** upgrade first to a release that still accepts the old version, then to the new one. Restore an old backup the same way: into a release that accepts it, then upgrade. Keep every signed `v*` tag and its images, because a city may need one for this.
+- **Older than that:** upgrade first to a release that still accepts the old version, then to the new one. The server's updater does this by itself: it installs the newest signed release that accepts the installed one, waits until every stack runs it, and goes on from there. The refusal names the release for those who upgrade by hand. Restore an old backup the same way: into a release that accepts it, then upgrade. Keep every signed `v*` tag and its images, because a city may need one for this.
 - **Refused, not damaged:** a release that is too new for a database or a backup says so and changes nothing.
-- **Removing old migrations:** only in a major release, at most once a year, and only migrations that every release of the last two years already has. Fold them into the starting schema, and name the oldest version that can upgrade directly in the release notes.
+- **Removing old migrations:** only in a major release, at most once a year, and only migrations that every release of the last two years already has. See [Folding old migrations](#folding-old-migrations).
 - **Backups are not an archive.** Records a city must keep for longer than two years should also be exported in a format that does not need DocketHall.
 
-The parts that enforce this are still to be built: see "Before the first city, and after" in the [engineering checklist](ENGINEERING_CHECKLIST.md).
+`scripts/supported-releases.json` lists the releases with their dates and migrations, and `oldest_direct`, the oldest that can upgrade directly (`null`: no limit). It is empty until the first release that a real city runs. CI checks on every run that no released migration was changed or lost (`tests/rules/test_supported_releases.py`), and that the database and backup saved with each listed release can still be upgraded and restored (`tests/platform/test_release_upgrades.py`).
+
+### Making a release
+
+The release workflow publishes nothing for a `v*` tag that is not listed. Before tagging:
+
+1. Download the `saved-release` artifact from the CI run of the commit to be released: `gh run download <run-id> -n saved-release -D /tmp/saved-release`. It holds a small city with made-up records.
+2. Run `python3 scripts/supported_releases.py add v1.1.0 --saved /tmp/saved-release`. Add `--date` if it will not be released today.
+3. Commit `scripts/supported-releases.json` and `tests/releases/v1.1.0/` through a pull request. If a migration is merged in the meantime, start again from step 1.
+4. Tag the merged commit.
+
+Bring the entry and files of a patch release made on a `release/*` branch to `main` as well. Never remove an entry younger than two years.
+
+### Folding old migrations
+
+Folding moves the changes of old migrations into the starting tables, in one pull request:
+
+1. Choose migrations that every release of the last two years has, from `0001` on without gaps, in the shared list or a module's.
+2. Write what they did into `TABLES`, and into `add_defaults` if they changed first rows. Change the hash in `tests/rules/schema_baseline.txt`; no other change may touch it.
+3. Delete them, and add `Folded(("0001", "0002"), "v2.9.0")` to `FOLDED` in `migrations.py`, or to `folded` of the module, with the last release that still has them as migrations. Later migrations keep their numbers.
+4. Set `oldest_direct` to the oldest release that has them all. It must be the first of its branch, such as `v2.1.0`, because a server on a later release does not contain a patch such as `v2.1.3`. Delete the folders in `tests/releases/` of older releases, but keep their entries.
+5. Name that version in the release notes.
 
 ---
 
