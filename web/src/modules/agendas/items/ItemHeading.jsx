@@ -33,7 +33,7 @@ export default function ItemHeading({
   ].filter(Boolean);
 
   return (
-    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '.35rem' }}>
+    <div className="u-display-flex u-items-flex-start u-gap-35">
       <span
         className="drag-handle"
         aria-hidden="true"
@@ -46,8 +46,7 @@ export default function ItemHeading({
       </span>
       <BusyButton
         type="button"
-        className="btn sm"
-        style={{ minWidth: 24, minHeight: 24, padding: '.2rem .45rem', lineHeight: 1.1 }}
+        className="btn sm u-minw-24px u-minh-24px u-p-p2rem-p45rem u-leading-1p1"
         title="Move item up"
         aria-label={`Move item "${item.title}" up`}
         data-focus-key={`item-up-${item.id}`}
@@ -66,8 +65,7 @@ export default function ItemHeading({
       </BusyButton>
       <BusyButton
         type="button"
-        className="btn sm"
-        style={{ minWidth: 24, minHeight: 24, padding: '.2rem .45rem', lineHeight: 1.1 }}
+        className="btn sm u-minw-24px u-minh-24px u-p-p2rem-p45rem u-leading-1p1"
         title="Move item down"
         aria-label={`Move item "${item.title}" down`}
         data-focus-key={`item-down-${item.id}`}
@@ -86,8 +84,7 @@ export default function ItemHeading({
       </BusyButton>
       <button
         type="button"
-        className="btn sm"
-        style={{ minWidth: 24, minHeight: 24, padding: '.2rem .45rem', lineHeight: 1.1 }}
+        className="btn sm u-minw-24px u-minh-24px u-p-p2rem-p45rem u-leading-1p1"
         title={collapsed ? 'Expand item' : 'Collapse item'}
         aria-label={collapsed ? `Expand item "${item.title}"` : `Collapse item "${item.title}"`}
         aria-expanded={!collapsed}
@@ -110,12 +107,12 @@ export default function ItemHeading({
               />{' '}
             </>
           )}
-          <span style={{ fontWeight: 700 }}>{item.position}. </span>
+          <span className="u-fw-700">{item.position}. </span>
           <InlineEditable
             value={item.title}
             required
             title={`Click to edit item title ${item.position}`}
-            style={{ fontWeight: 700 }}
+            className="u-fw-700"
             onSave={async (next) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
               method: 'PATCH', body: JSON.stringify({ title: next }),
             }))}
@@ -124,7 +121,7 @@ export default function ItemHeading({
             <>{' '}<span className="badge draft">{item.revision_status}</span></>
           )}
           {collapsed && (
-            <span className="muted" style={{ fontSize: '.82rem', marginLeft: '.45rem' }}>
+            <span className="muted u-fs-82 u-ml-45">
               ({docs.length} {docs.length === 1 ? 'doc' : 'docs'})
             </span>
           )}
@@ -137,19 +134,18 @@ export default function ItemHeading({
               multiline
               value={item.description || ''}
               placeholder="Add summary or notes…"
-              className="muted"
-              style={{ marginTop: '.25rem' }}
+              className="muted u-mt-25"
               title={`Click to edit summary or notes for ${item.title}`}
               onSave={async (next) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
                 method: 'PATCH', body: JSON.stringify({ description: next }),
               }))}
             />
             {itemMeta.length > 0 && (
-              <div className="muted" style={{ fontSize: '.82rem', marginTop: '.25rem' }}>
+              <div className="muted u-fs-82 u-mt-25">
                 {itemMeta.join(' · ')}
               </div>
             )}
-            <div className="muted" style={{ fontSize: '.8rem', marginTop: '.25rem', display: 'flex', alignItems: 'center', gap: '.35rem' }}>
+            <div className="muted u-fs-80 u-mt-25 u-display-flex u-items-center u-gap-35">
               <span>Video timestamp:</span>
               <InlineEditable
                 value={item.video_timestamp || ''}
@@ -167,8 +163,7 @@ export default function ItemHeading({
                 listId="agenda-sections-datalist"
                 placeholder="+ Add section"
                 title={`Add section for ${item.title}`}
-                className="muted"
-                style={{ fontSize: '.8rem', marginTop: '.25rem' }}
+                className="muted u-fs-80 u-mt-25"
                 onSave={async (next) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
                   method: 'PATCH', body: JSON.stringify({ section: next }),
                 }))}

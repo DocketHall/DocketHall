@@ -92,16 +92,16 @@ export default function SpeakerSignupSection({ agendaId, items = [] }) {
   }
 
   return (
-    <div style={{ marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid var(--cd-slate-200)' }}>
-      <h3 style={{ margin: '0 0 .5rem', fontSize: '1rem' }}>Public Speaker Sign-Up ({speakers.length})</h3>
+    <div className="u-mt-100 u-pt-85 u-border-top-1px-solid-slate-200">
+      <h3 className="u-m-0-0-p5rem u-fs-100">Public Speaker Sign-Up ({speakers.length})</h3>
       {loadErr && (
-        <p role="alert" style={{ color: 'var(--cd-red-700)', fontSize: '.85rem', margin: '0 0 .5rem' }}>
+        <p role="alert" className="u-text-red-700 u-fs-85 u-m-0-0-p5rem">
           The speaker list could not be loaded.{' '}
           <button type="button" className="btn sm" onClick={loadSpeakers}>Try Again</button>
         </p>
       )}
       {speakers.length > 0 && (
-        <div style={{ display: 'grid', gap: '.35rem', marginBottom: '.75rem' }}>
+        <div className="u-display-grid u-gap-35 u-mb-75">
           {speakers.map((s) => (
             <div
               key={s.id}
@@ -131,8 +131,8 @@ export default function SpeakerSignupSection({ agendaId, items = [] }) {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} style={{ display: 'grid', gap: '.5rem' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '.5rem', alignItems: 'end' }}>
+      <form onSubmit={handleSubmit} className="u-display-grid u-gap-50">
+        <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-100pct-240px-1fr u-gap-50 u-items-end">
           <label>
             <span>Your Name *</span>
             <input
@@ -166,7 +166,7 @@ export default function SpeakerSignupSection({ agendaId, items = [] }) {
             />
           </label>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '.5rem', alignItems: 'end' }}>
+        <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-100pct-240px-1fr u-gap-50 u-items-end">
           <label>
             <span>Agenda item</span>
             <select className="input" name="agenda_item_id" value={itemId} onChange={(e) => setItemId(e.target.value)}>
@@ -194,12 +194,12 @@ export default function SpeakerSignupSection({ agendaId, items = [] }) {
             />
           </label>
         </div>
-        <p className="muted" style={{ margin: 0, fontSize: '.82rem' }}>
+        <p className="muted u-m-0 u-fs-82">
           Your name, agenda item and stance are shown on this page. Your organization is shown once you are called to speak.
           Only city staff see your email and topic.
         </p>
         <FormError error={err} />
-        {msg && <div role="status" style={{ color: 'var(--cd-green-700)', fontSize: '.85rem' }}>{msg}</div>}
+        {msg && <div role="status" className="u-text-green-700 u-fs-85">{msg}</div>}
         <div>
           <BusyButton type="submit" className="btn sm primary" busy={submitting}>
             {submitting ? 'Submitting…' : 'Sign Up to Speak'}

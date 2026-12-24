@@ -27,19 +27,19 @@ export default function NewAgendaCard({ form, bodies, templates, onNavigate }) {
   } = form;
   return (
     <div className="card">
-      <div className="between" style={{ marginBottom: '.65rem' }}>
-        <h2 style={{ margin: 0 }}>New Agenda</h2>
-        <button type="button" className="link-btn" style={{ fontSize: '.86rem' }} onClick={() => onNavigate('#preferences-agenda')}>
+      <div className="between u-mb-65">
+        <h2 className="u-m-0">New Agenda</h2>
+        <button type="button" className="link-btn u-fs-86" onClick={() => onNavigate('#preferences-agenda')}>
           Manage Boards &amp; Templates <span aria-hidden="true">&rarr;</span>
         </button>
       </div>
       <form onSubmit={handleCreate}>
         <div className="row">
-          <div className="field" style={{ flex: 2, minWidth: '200px' }}>
+          <div className="field u-flex-2 u-minw-200px">
             <label htmlFor="agenda-title">Meeting Name (required)</label>
             <input id="agenda-title" required placeholder="e.g. Regular Meeting" value={title} onChange={(e) => setTitle(e.target.value)} />
           </div>
-          <div className="field" style={{ flex: 1, minWidth: '170px' }}>
+          <div className="field u-grow u-minw-170px">
             <label htmlFor="agenda-body">Governing Body (required)</label>
             <select id="agenda-body" required value={body} onChange={(e) => setBody(e.target.value)}>
               {bodies.map(b => <option key={b} value={b}>{b}</option>)}
@@ -53,7 +53,7 @@ export default function NewAgendaCard({ form, bodies, templates, onNavigate }) {
             <label htmlFor="agenda-time">Meeting Time</label>
             <input id="agenda-time" type="time" value={meetingTime} onChange={(e) => setMeetingTime(e.target.value)} />
           </div>
-          <div className="field" style={{ flex: 1, minWidth: '170px' }}>
+          <div className="field u-grow u-minw-170px">
             <label htmlFor="agenda-template">Start From Template</label>
             <select
               id="agenda-template"

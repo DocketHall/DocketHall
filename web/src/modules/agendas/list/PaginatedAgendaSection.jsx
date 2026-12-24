@@ -38,13 +38,13 @@ export default function PaginatedAgendaSection({ sec, categories, onNavigate, on
     }
   };
   return (
-    <div style={{ marginBottom: '1.25rem' }}>
-      <h2 style={{ marginBottom: '.5rem' }}>{sec.name} ({sec.rows.length})</h2>
+    <div className="u-mb-125">
+      <h2 className="u-mb-50">{sec.name} ({sec.rows.length})</h2>
       {!sec.rows.length ? (
-        <p className="muted" style={{ marginTop: 0 }}>No agendas in this category.</p>
+        <p className="muted u-mt-0">No agendas in this category.</p>
       ) : (
         <>
-          <div role="region" tabIndex={0} aria-label={sec.name} style={{ overflowX: 'auto' }}>
+          <div role="region" tabIndex={0} aria-label={sec.name} className="u-scroll-x">
           <DataTable aria-label={sec.name}>
             <thead>
               <tr><th scope="col">Title</th><th scope="col">Body</th><th scope="col">Date</th><th scope="col">Time</th><th scope="col">Items</th><th scope="col">Updated</th><th scope="col">Actions</th></tr>
@@ -69,8 +69,7 @@ export default function PaginatedAgendaSection({ sec, categories, onNavigate, on
                       <div className="actions">
                         <button type="button" className="btn sm primary" aria-label={`Open agenda ${a.title}`} data-focus-key={`agenda-open-${a.id}`} onClick={() => onNavigate(`#agendas/${a.id}`)}>Open</button>
                         <select
-                          className="btn sm"
-                          style={{ width: 'auto' }}
+                          className="btn sm u-w-auto"
                           aria-label={`Category for ${a.title}`}
                           title="Saves when changed"
                           data-focus-key={`agenda-category-${a.id}`}

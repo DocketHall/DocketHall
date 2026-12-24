@@ -42,18 +42,18 @@ export default function DocumentTemplatesCard() {
   const { loading, loadError: loadErr, reload: load } = useLoad(fetchTemplates, 'The templates could not be loaded.');
 
   return (
-    <div className="card" style={{ marginTop: '1rem' }}>
+    <div className="card u-mt-100">
       <h2>Document Templates (Resolutions &amp; Ordinances)</h2>
-      <p className="muted" style={{ marginTop: 0 }}>
+      <p className="muted u-mt-0">
         Customize boilerplate templates for Resolutions, Ordinances, Proclamations, and Staff Memos.
         Supported placeholders: <code>{'{{city_name}}'}</code>, <code>{'{{doc_number}}'}</code>, <code>{'{{title}}'}</code>, <code>{'{{meeting_date}}'}</code>, <code>{'{{effective_date}}'}</code>.
       </p>
       {loading && !docTemplates.length ? (
         <div role="status" aria-live="polite" className="muted">Loading…</div>
       ) : (
-        <div className="stack" style={{ gap: '.75rem', marginBottom: '1rem' }}>
+        <div className="stack u-gap-75 u-mb-100">
           {docTemplates.map((t) => (
-            <div key={t.id} style={{ border: '1px solid var(--cd-slate-300)', borderRadius: 6, padding: '.75rem', background: 'var(--cd-slate-50)' }}>
+            <div key={t.id} className="u-border-1px-solid-slate-300 u-radius-6px u-p-75 u-bg-slate-50">
               {editing?.id === t.id ? (
                 <form
                   onSubmit={async (e) => {
@@ -79,13 +79,13 @@ export default function DocumentTemplatesCard() {
                     }
                   }}
                 >
-                  <h3 ref={editHeadingRef} tabIndex={-1} style={{ marginTop: 0, fontSize: '1rem' }}>Edit {t.name}</h3>
-                  <div className="row" style={{ gap: '.5rem', marginBottom: '.5rem' }}>
-                    <div className="field" style={{ flex: 2 }}>
+                  <h3 ref={editHeadingRef} tabIndex={-1} className="u-mt-0 u-fs-100">Edit {t.name}</h3>
+                  <div className="row u-gap-50 u-mb-50">
+                    <div className="field u-flex-2">
                       <label htmlFor="agendaprefspage-name">Name (required)</label>
                       <input id="agendaprefspage-name" required value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
                     </div>
-                    <div className="field" style={{ flex: 1 }}>
+                    <div className="field u-grow">
                       <label htmlFor="agendaprefspage-kind">Kind</label>
                       <select id="agendaprefspage-kind" value={editing.doc_kind} onChange={(e) => setEditing({ ...editing, doc_kind: e.target.value })}>
                         <option value="resolution">resolution</option>
@@ -95,7 +95,7 @@ export default function DocumentTemplatesCard() {
                       </select>
                     </div>
                   </div>
-                  <div className="field" style={{ marginBottom: '.5rem' }}>
+                  <div className="field u-mb-50">
                     <label htmlFor="agendaprefspage-template-body">Template Body (required)</label>
                     <textarea id="agendaprefspage-template-body" rows={6} required value={editing.body_template} onChange={(e) => setEditing({ ...editing, body_template: e.target.value })} />
                   </div>
@@ -106,10 +106,10 @@ export default function DocumentTemplatesCard() {
                   <FormError error={err} fields={{ name: 'agendaprefspage-name', doc_kind: 'agendaprefspage-kind', body_template: 'agendaprefspage-template-body' }} />
                 </form>
               ) : (
-                <div className="between" style={{ alignItems: 'flex-start', gap: '1rem' }}>
+                <div className="between u-items-flex-start u-gap-100">
                   <div>
                     <strong>{t.name}</strong> <span className="badge">{t.doc_kind}</span>
-                    {t.description && <div className="muted" style={{ fontSize: '.85rem', marginTop: '.2rem' }}>{t.description}</div>}
+                    {t.description && <div className="muted u-fs-85 u-mt-20">{t.description}</div>}
                   </div>
                   <div className="actions">
                     <button type="button" className="btn sm" aria-label={`Edit ${t.name}`} data-focus-key={`doctpl-edit-${t.id}`} onClick={() => setEditing({ ...t })}>Edit</button>
@@ -140,9 +140,9 @@ export default function DocumentTemplatesCard() {
       )}
 
       <details>
-        <summary style={{ cursor: 'pointer', fontWeight: 600 }}>+ Create New Document Template</summary>
+        <summary className="u-cursor-pointer u-fw-600">+ Create New Document Template</summary>
         <form
-          style={{ marginTop: '.6rem' }}
+          className="u-mt-60"
           onSubmit={async (e) => {
             e.preventDefault();
             setCreateErr(null);
@@ -161,12 +161,12 @@ export default function DocumentTemplatesCard() {
             }
           }}
         >
-          <div className="row" style={{ gap: '.5rem', marginBottom: '.5rem' }}>
-            <div className="field" style={{ flex: 2 }}>
+          <div className="row u-gap-50 u-mb-50">
+            <div className="field u-flex-2">
               <label htmlFor="agendaprefspage-template-name">Template Name (required)</label>
               <input id="agendaprefspage-template-name" required placeholder="e.g. Budget Amendment Resolution" value={newName} onChange={(e) => setNewName(e.target.value)} />
             </div>
-            <div className="field" style={{ flex: 1 }}>
+            <div className="field u-grow">
               <label htmlFor="agendaprefspage-kind-2">Kind</label>
               <select id="agendaprefspage-kind-2" value={newKind} onChange={(e) => setNewKind(e.target.value)}>
                 <option value="resolution">resolution</option>
@@ -176,7 +176,7 @@ export default function DocumentTemplatesCard() {
               </select>
             </div>
           </div>
-          <div className="field" style={{ marginBottom: '.5rem' }}>
+          <div className="field u-mb-50">
             <label htmlFor="agendaprefspage-template-body-2">Template Body (required)</label>
             <textarea id="agendaprefspage-template-body-2" rows={5} required placeholder="WHEREAS, ..." value={newBody} onChange={(e) => setNewBody(e.target.value)} />
           </div>
@@ -185,8 +185,8 @@ export default function DocumentTemplatesCard() {
         </form>
       </details>
       {loadErr && <LoadError message={loadErr} onRetry={load} />}
-      {msg && <div role="status" className="ok-msg" style={{ marginTop: '.5rem' }}>{msg}</div>}
-      {err && !editing && <div role="alert" className="error-msg" style={{ marginTop: '.5rem' }}>{typeof err === 'string' ? err : err.message}</div>}
+      {msg && <div role="status" className="ok-msg u-mt-50">{msg}</div>}
+      {err && !editing && <div role="alert" className="error-msg u-mt-50">{typeof err === 'string' ? err : err.message}</div>}
     </div>
   );
 }

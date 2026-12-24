@@ -97,8 +97,8 @@ export default function AgendasListPage({ onNavigate, onBadge, initialTab = 'age
   const hasTemplate = templates.length > 0;
   return (
     <section id="section-agendas">
-      <div className="between" style={{ marginBottom: '.75rem' }}>
-        <h1 style={{ margin: 0 }}>{tab === 'queue' ? (backlogOn ? 'Submission Backlog' : queueLabel) : 'Manage Agendas'}</h1>
+      <div className="between u-mb-75">
+        <h1 className="u-m-0">{tab === 'queue' ? (backlogOn ? 'Submission Backlog' : queueLabel) : 'Manage Agendas'}</h1>
         <div className="actions">
           <button type="button" className="btn sm" onClick={() => onNavigate('#preferences-agenda')}>
             Boards &amp; Templates
@@ -131,13 +131,12 @@ export default function AgendasListPage({ onNavigate, onBadge, initialTab = 'age
         {queueOn && (
         <button role="tab" aria-selected={tab === 'queue'} tabIndex={tab === 'queue' ? 0 : -1}
           type="button"
-          className={`btn sm${tab === 'queue' ? ' active' : ''}`}
+          className={`btn sm${tab === 'queue' ? ' active' : ''} u-display-inline-flex u-items-center u-gap-40`}
           onClick={() => setTab('queue')}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem' }}
         >
             <span>{queueLabel}</span>
           {(submissions.length + dueBacklogCount) > 0 && (
-            <span className="badge" style={{ background: 'var(--cd-amber-100)', color: 'var(--cd-amber-800)' }}>
+            <span className="badge u-bg-amber-100 u-text-amber-800">
               {submissions.length + dueBacklogCount}
             </span>
           )}
@@ -175,7 +174,7 @@ export default function AgendasListPage({ onNavigate, onBadge, initialTab = 'age
 
       {loaded && tab === 'agendas' && (
       <div className="card">
-        <p className="muted" style={{ marginTop: 0, fontSize: '.84rem' }}>Changing an agenda&rsquo;s category saves at once.</p>
+        <p className="muted u-mt-0 u-fs-84">Changing an agenda&rsquo;s category saves at once.</p>
         <AgendaFilterBar filters={filters} agendas={agendas} categories={categories} />
 
         {filters.groupedSections.map(sec => (
