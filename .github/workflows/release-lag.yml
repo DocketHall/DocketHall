@@ -1,0 +1,65 @@
+name: Signed release check
+
+# Not a pull request check: it opens an issue when servers have waited too long for a signed release.
+on:
+  schedule:
+    - cron: "23 13 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release-lag
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      behind: ${{ steps.lag.outputs.behind }}
+      message: ${{ steps.lag.outputs.message }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0 # the tags, and the history between them and main
+          persist-credentials: false
+      - name: Compare main with the newest signed release
+        id: lag
+        run: |
+          result="$(scripts/release-lag.sh)"
+          printf '%s\n' "$result" | tee -a "$GITHUB_OUTPUT"
+
+  report:
+    needs: check
+    if: always() && needs.check.result != 'cancelled'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open, update or close the signed release issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          BEHIND: ${{ needs.check.outputs.behind }}
+          MESSAGE: ${{ needs.check.outputs.message }}
+          TITLE: Servers are waiting for a signed release
+        run: |
+          # Only an issue this workflow opened counts, whatever other people name theirs.
+          issue="$(gh issue list --state open --app github-actions --limit 100 --json number,title \
+            --jq '[.[] | select(.title == env.TITLE)][0].number // empty')"
+          if [ "$BEHIND" = "false" ]; then
+            if [ -n "$issue" ]; then gh issue close "$issue" --comment "${MESSAGE} ${RUN_URL}"; fi
+            exit 0
+          fi
+          body="${MESSAGE:-The check itself failed, so it is not known whether servers can upgrade.}
+
+          To publish a signed release, follow docs/RELEASE_PROCESS.md. This issue closes itself after that. Last check: ${RUN_URL}"
+          if [ -n "$issue" ]; then
+            gh issue edit "$issue" --body "$body"
+          else
+            gh issue create --title "$TITLE" --body "$body"
+          fi

@@ -40,10 +40,13 @@ jobs:
       - name: Verify the release tag signature
         if: startsWith(github.ref, 'refs/tags/')
         run: |
-          . scripts/release-tag.sh
+          # The key and the check come from main: the tagged commit must not decide who may sign it.
+          git fetch --no-tags --depth=1 origin "+refs/heads/main:refs/remotes/origin/main"
+          git show refs/remotes/origin/main:scripts/release-tag.sh > "${RUNNER_TEMP}/release-tag.sh"
+          . "${RUNNER_TEMP}/release-tag.sh"
+          use_release_keyring < <(git show refs/remotes/origin/main:scripts/release-signing-key.asc)
           # The checkout keeps only the tag's commit; fetch the signed tag object itself.
           git fetch --force --depth=1 origin "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
-          use_installed_release_key
           if ! release_tag_ok "$GITHUB_REF_NAME" \
             || [ "$(git rev-parse "refs/tags/${GITHUB_REF_NAME}^{commit}")" != "$GITHUB_SHA" ]; then
             echo "::error::${GITHUB_REF_NAME} is not a tag signed with release key ${RELEASE_KEY_FINGERPRINT}; nothing is published."
@@ -127,8 +130,9 @@ jobs:
           tags: |
             ghcr.io/${{ steps.meta.outputs.owner }}/civicdesk-api:${{ steps.meta.outputs.tag }}
             ghcr.io/${{ steps.meta.outputs.owner }}/civicdesk-api:sha-${{ github.sha }}
-          cache-from: type=gha,scope=api
-          cache-to: type=gha,mode=max,scope=api
+          # A release is built from scratch, never from layers another run left in the shared cache.
+          cache-from: ${{ !startsWith(github.ref, 'refs/tags/') && 'type=gha,scope=api' || '' }}
+          cache-to: ${{ !startsWith(github.ref, 'refs/tags/') && 'type=gha,mode=max,scope=api' || '' }}
 
       - name: Build web image (local for Trivy scan)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -141,8 +145,8 @@ jobs:
           tags: |
             ghcr.io/${{ steps.meta.outputs.owner }}/civicdesk-web:${{ steps.meta.outputs.tag }}
             ghcr.io/${{ steps.meta.outputs.owner }}/civicdesk-web:sha-${{ github.sha }}
-          cache-from: type=gha,scope=web
-          cache-to: type=gha,mode=max,scope=web
+          cache-from: ${{ !startsWith(github.ref, 'refs/tags/') && 'type=gha,scope=web' || '' }}
+          cache-to: ${{ !startsWith(github.ref, 'refs/tags/') && 'type=gha,mode=max,scope=web' || '' }}
 
       - name: Scan api image with Trivy
         run: |

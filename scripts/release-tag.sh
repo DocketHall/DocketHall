@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-# Sourced by upgrade.sh, upgrade-demo.sh, demo-reset.sh and the release workflow.
+# Sourced by upgrade.sh, upgrade-demo.sh, demo-reset.sh, release-lag.sh and the release workflow.
 # Run from the repo root.
 
 # >>> release verification: install-vps.sh carries an identical copy (it runs before any checkout can be trusted)

@@ -66,9 +66,9 @@ ensure_cosign() {
   COSIGN="$target"
 }
 
-# Check the signature on one exact image. The tag is used only to know which commit it must be built from.
+# Check the signature on one exact image. The tag is used only to know which version it must be.
 verify_image() {  # repository@sha256:... tag
-  local args=()
+  local args=() commit
   if [ -n "${CIVICDESK_COSIGN_KEY:-}" ]; then
     args=(--key "$CIVICDESK_COSIGN_KEY")
   else
@@ -77,9 +77,18 @@ verify_image() {  # repository@sha256:... tag
       --certificate-identity-regexp "${CIVICDESK_COSIGN_IDENTITY_REGEXP:-$RELEASE_IDENTITY_REGEXP}"
     )
     # A genuine image of another version must not pass for this one.
-    if [ -z "${CIVICDESK_COSIGN_OIDC_ISSUER:-}${CIVICDESK_COSIGN_IDENTITY_REGEXP:-}" ] \
-      && [[ "$2" =~ ^sha-([0-9a-f]{40})$ ]]; then
-      args+=(--certificate-github-workflow-sha "${BASH_REMATCH[1]}")
+    if [ -z "${CIVICDESK_COSIGN_OIDC_ISSUER:-}${CIVICDESK_COSIGN_IDENTITY_REGEXP:-}" ]; then
+      if [[ "$2" =~ ^sha-([0-9a-f]{40})$ ]]; then
+        args+=(--certificate-github-workflow-sha "${BASH_REMATCH[1]}")
+      elif [[ "$2" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+        args+=(--certificate-github-workflow-ref "refs/tags/$2")
+        # The checkout knows the tag's commit only if the tag has been fetched.
+        if commit="$(git rev-parse --verify --quiet "refs/tags/$2^{commit}")"; then
+          args+=(--certificate-github-workflow-sha "$commit")
+        else
+          echo "WARNING: Tag $2 is not in this checkout, so the image's commit is not checked. Run 'git fetch --tags' first to check it." >&2
+        fi
+      fi
     fi
   fi
   # The updater runs without HOME; cosign would then write its cache into the checkout.

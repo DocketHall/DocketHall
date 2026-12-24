@@ -3,9 +3,9 @@
 DocketHall uses **release branches (`release/<major>.<minor>`)** alongside a moving **`main`** branch.
 
 ## Branches & Tags
-- **`main`** *(protected)* — Active integration branch for the next release (`1.1+`). New features and bug fixes enter `main` via Pull Request only.
+- **`main`** *(protected by the [rulesets](#github-rulesets) below)* — Active integration branch for the next release (`1.1+`). New features and bug fixes enter `main` via Pull Request only.
 - **`feat/*`, `fix/*`, `docs/*`** — Short-lived working branches created from `main` and merged back via PR once CI passes.
-- **`release/<major>.<minor>`** *(protected, e.g., `release/1.0`)* — Long-lived maintenance branch for a shipped minor release. Receives **bug fixes and security patches only** (no new features).
+- **`release/<major>.<minor>`** *(protected by the same rulesets, e.g., `release/1.0`)* — Long-lived maintenance branch for a shipped minor release. Receives **bug fixes and security patches only** (no new features).
 - **`v<major>.<minor>.<patch>`** *(signed, annotated Git tags, e.g., `v1.0.0`, `v1.0.1`)* — Immutable release points on `release/*` branches. Sign them (`git tag -s`) with the release key (see [Release signing key](#release-signing-key)): the release workflow publishes nothing for an unsigned `v*` tag, and self-hosted servers do not install it.
 
 ---
@@ -80,6 +80,8 @@ git push origin v1.1.0
 
 A server only moves forward: it installs a tag only if the tag contains the version it is running. A tag made on a `release/*` branch is therefore skipped by servers already running a later commit of `main`, and after a server has installed `v1.1.1` from `release/1.1`, the next tag it can install must contain `v1.1.1` (merge the release branch back into `main` before tagging there).
 
+Once a day the *Signed release check* workflow compares `main` with the newest tag signed with this key. When there is no such tag, or `main` is more than 14 days or 500 commits ahead of it, the workflow opens an issue, and closes it after a signed release. The limits are in `scripts/release-lag.sh`.
+
 Any commit signed with this key counts as approved if it becomes the tip of `main`. Do not push such a commit to `main` unless servers should install it.
 
 ### Servers that still trust GitHub's key
@@ -99,7 +101,7 @@ sudo git show origin/main:scripts/release-signing-key.asc | sudo GNUPGHOME=/etc/
 
 ### Replacing the key
 
-Change the key file, `RELEASE_KEY_FINGERPRINT` in `scripts/release-tag.sh` and the copies in `scripts/install-vps.sh`, and publish that version **signed with the old key**. Sign later releases with the new key. Servers that skip the changeover version install it first and the later release on their next upgrade.
+Change the key file, `RELEASE_KEY_FINGERPRINT` in `scripts/release-tag.sh` and the copies in `scripts/install-vps.sh`, and publish that version **signed with the old key**. Push its tag before the change is merged into `main`, because the release workflow checks a tag against the key on `main`. Sign later releases with the new key. Servers that skip the changeover version install it first and the later release on their next upgrade.
 
 ---
 
@@ -117,15 +119,26 @@ Dependabot updates the ranges and locks together.
 
 ---
 
-## GitHub Branch Protection (Recommended Settings)
-In **GitHub → Settings → Rules → Rulesets**, create a ruleset targeting `main` and `release/*`:
-- **Require a pull request before merging** (enforce for admins/bypass list empty so direct pushes are blocked).
-- **Require status checks to pass** (`playwright-e2e` and backend/frontend CI).
-- Add a second ruleset for tags matching `v*` that restricts who can create, move and delete them.
-- **Restrict deletions** and **Block force pushes**.
+## GitHub rulesets
+
+GitHub enforces the rules on this page only while these rulesets exist and their **Enforcement status** is **Active**. A ruleset set to *Disabled* does nothing. Check them in **GitHub → Settings → Rules → Rulesets** before each release.
+
+| Ruleset | Target | Rules | Bypass list |
+| --- | --- | --- | --- |
+| Protect main and release branches | Branches: default branch, `release/*` | Restrict deletions; Block force pushes; Require a pull request before merging; Require status checks to pass: `backend-and-static-tests`, `frontend-tests-and-build`, `playwright-e2e`, with branches up to date | Empty |
+| Release tags: who may create | Tags: `v*` | Restrict creations | Only the people who hold the release key |
+| Release tags: never change | Tags: `v*` | Restrict updates; Restrict deletions; Block force pushes | Empty |
+
+The two tag rulesets are separate so that the people who may create a release tag still cannot move or delete one.
+
+The release workflow checks a tag against the key and the script on `main`, not those in the tagged commit. GitHub still runs the workflow file of the tagged commit itself, so the tag rulesets are what decides who can publish a release. Do not make *Signed release check* a required status check: it does not run on pull requests.
 
 ---
 
-## Hosting & `dockethall-provisioner` Tags
-- **Stable production cities:** Pin to a release tag (e.g., `dh provision <slug> --tag v1.0.0`).
-- **Demo / beta cities:** Track `latest` (built from `main`).
+## Hosting & `dockethall-provisioner` tags
+
+A name such as `latest` or `v1.1.0` in the container registry can be pointed at another image later. `sha-<commit>` names one version, and servers check that its signature was made for that commit.
+
+- **Production cities:** use the commit of a signed release: `dh provision <slug> --tag "sha-$(git rev-parse 'v1.1.0^{commit}')"`, after `git verify-tag` as [above](#release-signing-key).
+- **If you do deploy a `vX.Y.Z` image**, run `git fetch --tags` in the checkout first. `scripts/deploy.sh` then also checks that the image was built from the commit of that tag; without the tag it checks only that the image was signed for that tag name.
+- **`latest`** follows every merge into `main`. Use it only for a demo that holds no city's records.
