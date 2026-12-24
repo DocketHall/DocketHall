@@ -26,21 +26,21 @@ export default function LedgerTab({ ledger, ledgerState, pg, rowActions }) {
   const { q, setQ, typeFilter, setTypeFilter, statusFilter, setStatusFilter } = ledgerState;
   return (
     <div className="card">
-      <div className="row" style={{ marginBottom: '.85rem' }}>
+      <div className="row u-mb-85">
         <input
           aria-label="Search bills and citations"
           placeholder="Search reference #, account #, payer, address…"
           value={q}
           onChange={e => setQ(e.target.value)}
-          style={{ flex: 2, minWidth: 220 }}
+          className="u-flex-2 u-minw-220px"
         />
         {hasTypeChoice && (
-          <select aria-label="Filter by bill type" value={typeFilter} onChange={e => setTypeFilter(e.target.value)} style={{ width: 'auto' }}>
+          <select aria-label="Filter by bill type" value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className="u-w-auto">
             <option value={allTypes}>All Types</option>
             {ledger.types.map((k) => <option key={k} value={k}>{BILL_TYPE_LABELS[k]}</option>)}
           </select>
         )}
-        <select aria-label="Filter by payment status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)} style={{ width: 'auto' }}>
+        <select aria-label="Filter by payment status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="u-w-auto">
           <option value="">All Statuses</option>
           {Object.entries(BILL_STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>

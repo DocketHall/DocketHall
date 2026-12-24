@@ -80,10 +80,10 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
   const page = parts.find((part) => part.page?.id === tab)?.page;
   if (page) {
     return (
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '1rem' }}>
+      <div className="u-display-grid u-cols-minmax-0-1fr u-gap-100">
         <div>
-          <h1 style={{ margin: 0 }}>{page.title}</h1>
-          <p className="muted" style={{ margin: '.25rem 0 0' }}>{page.text}</p>
+          <h1 className="u-m-0">{page.title}</h1>
+          <p className="muted u-m-p25rem-0-0">{page.text}</p>
         </div>
         <page.Page userEmail={user.email || ''} />
       </div>
@@ -132,7 +132,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
 
       <AccountTabs tab={tab} setTab={setTab} parts={parts} data={data} />
 
-      <div {...tabPanelAttrs('account', tab)} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)' }}>
+      <div {...tabPanelAttrs('account', tab)} className="u-display-grid u-cols-minmax-0-1fr">
         <AccountSections tab={tab} user={user} data={data} parts={parts} onNavigate={onNavigate} />
       </div>
     </div>

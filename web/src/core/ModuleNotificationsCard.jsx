@@ -119,11 +119,11 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
   }
 
   return (
-    <div className="card" style={{ marginTop: '1rem' }}>
-      <div className="between" style={{ marginBottom: '.6rem' }}>
+    <div className="card u-mt-100">
+      <div className="between u-mb-60">
         <div>
-          <h2 style={{ margin: 0 }}>{title}</h2>
-          <p className="muted" style={{ margin: '4px 0 0', fontSize: '.88rem' }}>
+          <h2 className="u-m-0">{title}</h2>
+          <p className="muted u-m-4px-0-0 u-fs-88">
             Choose whether each event triggers an in-app Gavel notification, an Email, both, or neither,
             and select which DocketHall users (or leave unchecked for all staff with module permission in Gavel)
             and additional email addresses receive it. Outgoing email is set up under Site &amp; Access → Email &amp; Integrations.
@@ -138,7 +138,7 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
           {loadError} <button type="button" className="btn sm" onClick={load}>Try again</button>
         </div>
       ) : (
-        <form onSubmit={handleSave} style={{ display: 'grid', gap: '1rem' }}>
+        <form onSubmit={handleSave} className="u-display-grid u-gap-100">
           <FormError error={saveError} />
           {events.map((ev) => {
             const rule = rules[ev.key] || { user_ids: [], extra_emails: '', email_enabled: true, gavel_enabled: true };
@@ -156,20 +156,13 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
                 key={ev.key}
                 role="group"
                 aria-labelledby={`notif-ev-${moduleId}-${ev.key}`}
-                style={{
-                  border: '1px solid var(--cd-slate-200)',
-                  borderRadius: 6,
-                  padding: '.85rem',
-                  background: 'var(--cd-slate-50)',
-                  display: 'grid',
-                  gap: '.65rem',
-                }}
+                className="u-border-1px-solid-slate-200 u-radius-6px u-p-85 u-bg-slate-50 u-display-grid u-gap-65"
               >
-                <div className="between" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
+                <div className="between u-gap-50 u-wrap-wrap">
                   <div>
-                    <strong id={`notif-ev-${moduleId}-${ev.key}`} style={{ fontSize: '.95rem' }}>{ev.label}</strong>
+                    <strong id={`notif-ev-${moduleId}-${ev.key}`} className="u-fs-95">{ev.label}</strong>
                     {ev.description && (
-                      <div className="muted" style={{ fontSize: '.82rem', marginTop: 2 }}>
+                      <div className="muted u-fs-82 u-mt-2px">
                         {ev.description}
                       </div>
                     )}
@@ -179,20 +172,20 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
                   </span>
                 </div>
 
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.5rem 1.25rem' }}>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '.4rem', fontSize: '.86rem', fontWeight: 500 }}>
+                <div className="u-display-flex u-wrap-wrap u-gap-p5rem-1p25rem">
+                  <label className="u-display-flex u-items-center u-gap-40 u-fs-86 u-fw-500">
                     <input
                       type="checkbox"
-                      style={{ width: 'auto' }}
+                      className="u-w-auto"
                       checked={gavelOn}
                       onChange={() => toggleChannel(ev.key, 'gavel_enabled')}
                     />
                     <span>In-app Gavel notification</span>
                   </label>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '.4rem', fontSize: '.86rem', fontWeight: 500 }}>
+                  <label className="u-display-flex u-items-center u-gap-40 u-fs-86 u-fw-500">
                     <input
                       type="checkbox"
-                      style={{ width: 'auto' }}
+                      className="u-w-auto"
                       checked={emailOn}
                       onChange={() => toggleChannel(ev.key, 'email_enabled')}
                     />
@@ -201,23 +194,23 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
                 </div>
 
                 <div>
-                  <div style={{ fontSize: '.82rem', fontWeight: 600, marginBottom: '.35rem' }}>
+                  <div className="u-fs-82 u-fw-600 u-mb-35">
                     Notify DocketHall Users
                   </div>
                   {users.length === 0 ? (
-                    <div className="muted" style={{ fontSize: '.82rem' }}>
+                    <div className="muted u-fs-82">
                       No active staff users found in User Management.
                     </div>
                   ) : (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.6rem 1.1rem' }}>
+                    <div className="u-display-flex u-wrap-wrap u-gap-p6rem-1p1rem">
                       {users.map((u) => (
                         <label
                           key={u.id}
-                          style={{ display: 'flex', alignItems: 'center', gap: '.4rem', fontSize: '.88rem' }}
+                          className="u-display-flex u-items-center u-gap-40 u-fs-88"
                         >
                           <input
                             type="checkbox"
-                            style={{ width: 'auto' }}
+                            className="u-w-auto"
                             checked={rule.user_ids.includes(u.id)}
                             onChange={() => toggleUser(ev.key, u.id)}
                           />
@@ -230,8 +223,8 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
                   )}
                 </div>
 
-                <div className="field" style={{ marginBottom: 0 }}>
-                  <label htmlFor={`extra-${moduleId}-${ev.key}`} style={{ fontSize: '.82rem' }}>
+                <div className="field u-mb-0">
+                  <label htmlFor={`extra-${moduleId}-${ev.key}`} className="u-fs-82">
                     Additional Email Addresses (comma-separated, optional)
                   </label>
                   <input

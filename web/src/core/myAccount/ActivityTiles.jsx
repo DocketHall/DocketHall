@@ -29,18 +29,13 @@ export default function ActivityTiles({ parts, data, onNavigate, setTab }) {
   ];
   return (
     <div
-      style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(128px, 1fr))',
-        gap: '.75rem',
-        marginBottom: '1rem',
-      }}
+      className="u-display-grid u-cols-repeat-auto-fit-minmax-128px-1fr u-gap-75 u-mb-100"
     >
       {tiles.map(({ label, value, detail, to, tab }) => (
-        <button key={label} type="button" className="card" style={{ marginBottom: 0, cursor: 'pointer', textAlign: 'left', width: '100%' }} onClick={() => (to ? onNavigate(to) : setTab(tab))}>
-          <div className="muted" style={{ fontSize: '.8rem' }}>{label}</div>
-          <div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{value ?? 0}</div>
-          <div className="muted" style={{ fontSize: '.78rem' }}>{detail}</div>
+        <button key={label} type="button" className="card u-mb-0 u-cursor-pointer u-text-align-left u-w-full" onClick={() => (to ? onNavigate(to) : setTab(tab))}>
+          <div className="muted u-fs-80">{label}</div>
+          <div className="u-fs-160 u-fw-700">{value ?? 0}</div>
+          <div className="muted u-fs-78">{detail}</div>
         </button>
       ))}
     </div>

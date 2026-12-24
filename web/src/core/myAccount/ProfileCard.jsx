@@ -24,10 +24,10 @@ export default function ProfileCard({ account, actions }) {
   const { handleSaveProfile, profileError, savingProfile } = actions;
   return (
     <div className="card">
-      <h2 style={{ marginTop: 0 }}>Profile</h2>
-        <form onSubmit={handleSaveProfile} className="row" style={{ gap: '.5rem', alignItems: 'flex-end', flexWrap: 'wrap' }}>
+      <h2 className="u-mt-0">Profile</h2>
+        <form onSubmit={handleSaveProfile} className="row u-gap-50 u-items-flex-end u-wrap-wrap">
           <FormError error={profileError} fields={{ first_name: 'my-account-first-name', last_name: 'my-account-last-name', email: 'my-account-email' }} />
-          <div className="field" style={{ flex: 1, minWidth: 160, marginBottom: 0 }}>
+          <div className="field u-grow u-minw-160px u-mb-0">
             <label htmlFor="my-account-first-name">First Name</label>
             <input
               id="my-account-first-name"
@@ -39,7 +39,7 @@ export default function ProfileCard({ account, actions }) {
               placeholder="Jane"
             />
           </div>
-          <div className="field" style={{ flex: 1, minWidth: 160, marginBottom: 0 }}>
+          <div className="field u-grow u-minw-160px u-mb-0">
             <label htmlFor="my-account-last-name">Last Name</label>
             <input
               id="my-account-last-name"
@@ -51,7 +51,7 @@ export default function ProfileCard({ account, actions }) {
               placeholder="Doe"
             />
           </div>
-          <div className="field" style={{ flex: 1, minWidth: 240, marginBottom: 0 }}>
+          <div className="field u-grow u-minw-240px u-mb-0">
             <label htmlFor="my-account-email">Email address</label>
             <input
               id="my-account-email"

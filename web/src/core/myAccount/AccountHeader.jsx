@@ -25,7 +25,7 @@ export default function AccountHeader({ user, displayName, parts, loading, load,
     <div className="page-header">
       <div className="page-header-text">
         <h1>My Account</h1>
-        <div className="muted" style={{ fontSize: '.9rem', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '.4rem' }}>
+        <div className="muted u-fs-90 u-display-flex u-items-center u-wrap-wrap u-gap-40">
           <span>
             Signed in as <strong>{displayName || user.username}</strong>
             {displayName && displayName !== user.username ? ` (${user.username})` : ''} ({ROLE_LABELS[user.role] || user.role})
@@ -51,17 +51,17 @@ export default function AccountHeader({ user, displayName, parts, loading, load,
           )}
         </div>
         {!user.email && (
-          <div style={{ marginTop: '.4rem', fontSize: '.85rem', color: 'var(--cd-amber-800)', background: 'var(--cd-amber-100)', padding: '.35rem .6rem', borderRadius: '6px', display: 'inline-block' }}>
+          <div className="u-mt-40 u-fs-85 u-text-amber-800 u-bg-amber-100 u-p-p35rem-p6rem u-radius-6px u-display-inline-block">
             Add your email address to automatically link your {[...matches, 'form submissions'].join(', ')}, and alert subscriptions.
           </div>
         )}
         {Boolean(user.email) && !user.email_verified && (
-          <div style={{ marginTop: '.4rem', fontSize: '.85rem', color: 'var(--cd-amber-800)', background: 'var(--cd-amber-100)', padding: '.35rem .6rem', borderRadius: '6px', display: 'inline-block' }}>
+          <div className="u-mt-40 u-fs-85 u-text-amber-800 u-bg-amber-100 u-p-p35rem-p6rem u-radius-6px u-display-inline-block">
             Verify <strong>{user.email}</strong> to link {['bills', ...matches, 'form submissions'].join(', ')}, and Microsoft 365 SSO.
           </div>
         )}
       </div>
-      <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+      <div className="u-display-flex u-gap-50 u-wrap-wrap u-items-center">
         {Boolean(user.email) && !user.email_verified && (
           <BusyButton
             type="button"

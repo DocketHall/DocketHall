@@ -23,10 +23,10 @@ export default function QuickUploadForm({ fieldId, picker }) {
     quickErr, handleQuickUpload,
   } = picker;
   return (
-    <form onSubmit={handleQuickUpload} style={{ padding: '.75rem', background: '#f8fafc', borderRadius: 6, border: '1px solid #e2e8f0' }}>
-      <strong style={{ display: 'block', marginBottom: '.4rem', fontSize: '.9rem' }}>Or Upload a New Photo to Gallery</strong>
+    <form onSubmit={handleQuickUpload} className="u-p-75 u-bg-xf8fafc u-border-1px-solid-xe2e8f0">
+      <strong className="u-block u-mb-40 u-fs-90">Or Upload a New Photo to Gallery</strong>
       <div className="row">
-        <div className="field" style={{ flex: 1 }}>
+        <div className="field u-grow">
           <label htmlFor={`${fieldId}-gal-alb`}>Album</label>
           <select id={`${fieldId}-gal-alb`} value={quickAlbumId} onChange={(e) => setQuickAlbumId(e.target.value)}>
             {galleryAlbums.map((a) => (
@@ -34,7 +34,7 @@ export default function QuickUploadForm({ fieldId, picker }) {
             ))}
           </select>
         </div>
-        <div className="field" style={{ flex: 1 }}>
+        <div className="field u-grow">
           <label htmlFor={`${fieldId}-gal-file`}>Image File</label>
           <input
             id={`${fieldId}-gal-file`}
@@ -53,7 +53,7 @@ export default function QuickUploadForm({ fieldId, picker }) {
           onChange={(e) => setQuickAlt(e.target.value)}
         />
       </div>
-      {quickErr && <div role="alert" style={{ color: '#b91c1c', fontSize: '.82rem', marginBottom: '.4rem' }}>{quickErr}</div>}
+      {quickErr && <div role="alert" className="u-text-xb91c1c u-fs-82 u-mb-40">{quickErr}</div>}
       <button type="submit" className="btn sm primary" disabled={quickBusy}>
         {quickBusy ? 'Uploading…' : 'Upload & Insert'}
       </button>

@@ -68,28 +68,20 @@ export default function Pagination({
 
   return (
     <div
-      className="between"
-      style={{
-        marginTop: '.75rem',
-        paddingTop: '.6rem',
-        borderTop: '1px solid var(--cd-slate-200)',
-        flexWrap: 'wrap',
-        gap: '.5rem',
-        fontSize: '.85rem',
-      }}
+      className="between u-mt-75 u-pt-60 u-border-top-1px-solid-slate-200 u-wrap-wrap u-gap-50 u-fs-85"
     >
       <span className="muted">
         Showing {start}–{end} of {totalItems}
       </span>
-      <div className="actions" style={{ alignItems: 'center', gap: '.45rem', flexWrap: 'wrap' }}>
+      <div className="actions u-items-center u-gap-45 u-wrap-wrap">
         {onPageSizeChange && (
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', margin: 0, fontSize: '.82rem' }}>
+          <label className="u-display-inline-flex u-items-center u-gap-35 u-m-0 u-fs-82">
             <span className="muted">Rows:</span>
             <select
               aria-label="Rows per page"
               value={pageSize}
               onChange={(e) => onPageSizeChange(Number(e.target.value))}
-              style={{ width: 'auto', padding: '.22rem .4rem', fontSize: '.82rem' }}
+              className="u-w-auto u-p-p22rem-p4rem u-fs-82"
             >
               {pageSizeOptions.map((n) => (
                 <option key={n} value={n}>{n}</option>
@@ -106,7 +98,7 @@ export default function Pagination({
             >
               &laquo; Prev
             </BusyButton>
-            <span className="muted" style={{ minWidth: '5.5rem', textAlign: 'center' }}>
+            <span className="muted u-minw-550 u-text-align-center">
               Page {safePage} of {totalPages}
             </span>
             <BusyButton

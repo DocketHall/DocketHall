@@ -35,11 +35,11 @@ export default function RecordPaymentDialog({ payment }) {
     >
       <div className="modal-card sm">
         <ModalHeader id="record-payment-title" onClose={() => { if (!recordingPayment) setPaymentBill(null); }}>{paymentMode === 'refund' ? 'Record Refund' : 'Record Payment'} — {paymentBill.reference_number}</ModalHeader>
-        <p className="muted" style={{ marginTop: 0, fontSize: '.88rem' }}>
+        <p className="muted u-mt-0 u-fs-88">
           Amount Due: <strong>{paymentBill.amount_due}</strong>
           {paymentBill.amount_paid ? ` · Paid: ${paymentBill.amount_paid}` : ''}
         </p>
-        <form onSubmit={submitRecordPayment} style={{ display: 'grid', gap: '.75rem' }}>
+        <form onSubmit={submitRecordPayment} className="u-display-grid u-gap-75">
           <FormError error={paymentError} fields={{ payment_amount: 'pay-modal-amount', refund_amount: 'pay-modal-amount', payment_method: 'pay-modal-method', payment_ref: 'pay-modal-ref', reason: 'pay-modal-reason' }} />
           <div className="field">
             <label htmlFor="pay-modal-amount">{paymentMode === 'refund' ? 'Refund Amount *' : 'Payment Amount *'}</label>
@@ -59,7 +59,7 @@ export default function RecordPaymentDialog({ payment }) {
             <input id="pay-modal-ref" value={payRef} onChange={(e) => setPayRef(e.target.value)} placeholder="e.g. CHK-1042" />
           </div>
           {paymentMode === 'refund' && <RefundFields payment={payment} />}
-          <div className="actions" style={{ justifyContent: 'flex-end', marginTop: '.25rem' }}>
+          <div className="actions u-justify-flex-end u-mt-25">
             <BusyButton type="button" className="btn" busy={recordingPayment} onClick={() => setPaymentBill(null)}>Cancel</BusyButton>
             <BusyButton type="submit" className="btn primary" busy={recordingPayment}>
               {recordingPayment ? 'Saving…' : (paymentMode === 'refund' ? 'Record Refund' : 'Record Payment')}

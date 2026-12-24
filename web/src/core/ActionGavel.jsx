@@ -220,11 +220,11 @@ export default function ActionGavel({ me, onNavigate }) {
           role="dialog"
           aria-label="Pending action items"
         >
-          <div className="between" style={{ padding: '.6rem .75rem', borderBottom: '1px solid var(--cd-slate-200)', gap: '.5rem' }}>
-            <strong style={{ fontSize: '.92rem', color: 'var(--cd-slate-900)' }}>
+          <div className="between u-p-p6rem-p75rem u-border-bottom-1px-solid-slate-200 u-gap-50">
+            <strong className="u-fs-92 u-text-slate-900">
               Action Items ({count})
             </strong>
-            <div className="actions" style={{ gap: '.3rem' }}>
+            <div className="actions u-gap-30">
               <button
                 type="button"
                 className="btn sm"
@@ -257,8 +257,7 @@ export default function ActionGavel({ me, onNavigate }) {
 
           {categories.length > 1 && (
             <div
-              className="actions"
-              style={{ padding: '.45rem .75rem', borderBottom: '1px solid var(--cd-slate-100)', gap: '.3rem', flexWrap: 'wrap' }}
+              className="actions u-p-p45rem-p75rem u-border-bottom-1px-solid-slate-100 u-gap-30 u-wrap-wrap"
             >
               <button type="button" className={`category-chip${filter === 'all' ? ' active' : ''}`} aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>
                 All ({items.length})
@@ -278,17 +277,16 @@ export default function ActionGavel({ me, onNavigate }) {
 
           <div className="gavel-list">
             {visibleItems.length === 0 ? (
-              <div className="muted" style={{ padding: '1rem .85rem', textAlign: 'center', fontSize: '.88rem' }}>
+              <div className="muted u-p-1rem-p85rem u-text-align-center u-fs-88">
                 All caught up! No pending action items.
               </div>
             ) : (
               visibleItems.map((it) => (
                 <div
                   key={it.key}
-                  className="gavel-item"
-                  style={{ position: 'relative' }}
+                  className="gavel-item u-position-relative"
                 >
-                  <div className="between" style={{ gap: '.4rem', marginBottom: '.2rem' }}>
+                  <div className="between u-gap-40 u-mb-20">
                     <span
                       className="badge"
                       style={
@@ -300,23 +298,22 @@ export default function ActionGavel({ me, onNavigate }) {
                       {it.badge}
                     </span>
                     {it.created_at && (
-                      <span className="muted" style={{ fontSize: '.74rem' }}>
+                      <span className="muted u-fs-74">
                         {formatRelativeTime(it.created_at)}
                       </span>
                     )}
                   </div>
-                  <div style={{ fontWeight: 600, fontSize: '.86rem', color: 'var(--cd-slate-900)' }}>
+                  <div className="u-fw-600 u-fs-86 u-text-slate-900">
                     <button
                       type="button"
-                      className="link-btn stretched-card-trigger"
+                      className="link-btn stretched-card-trigger u-text-inherit u-fw-inherit u-fs-inherit u-text-decoration-none"
                       onClick={() => handleOpenRoute(it.route)}
-                      style={{ color: 'inherit', fontWeight: 'inherit', fontSize: 'inherit', textDecoration: 'none' }}
                     >
                       {readableDates(it.title)}
                     </button>
                   </div>
-                  <div className="muted" style={{ fontSize: '.8rem', margin: '.15rem 0 .45rem' }}>{readableDates(it.detail)}</div>
-                  <div className="actions" style={{ gap: '.35rem', position: 'relative', zIndex: 1 }}>
+                  <div className="muted u-fs-80 u-m-p15rem-0-p45rem">{readableDates(it.detail)}</div>
+                  <div className="actions u-gap-35 u-position-relative u-z-index-1">
                     <button
                       type="button"
                       className="btn sm primary"
