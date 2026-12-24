@@ -27,11 +27,11 @@ from .models import (
     BoardMemberIn, BoardMemberPatch, ContactIn, ContactPatch, FaqIn, FaqPatch, LocationIn, LocationPatch,
     ResourceIn, ResourcePatch,
 )
-from .. import directory_queries as queries
-from ..db import pool
-from ..paging import cut_pages
-from ..registry import is_feature_enabled
-from ..rows import Row
+from . import queries
+from ....db import pool
+from ....paging import cut_pages
+from ....registry import is_feature_enabled
+from ....rows import Row
 
 
 def clean_optional_url(raw: str) -> str:

@@ -19,9 +19,9 @@ The assistant uses it too. Callers check permission and input, and write their o
 """
 from __future__ import annotations
 
-from .offers import CityDepartments
-from .writes import NOW, insert_row, update_row
-from .rows import Conn, Row, returned_row
+from ....offers import CityDepartments
+from ....writes import NOW, insert_row, update_row
+from ....rows import Conn, Row, returned_row
 
 CONTACT_COLS = (
     "id, name, title_role, department, email, phone, office_hours, notes, is_elected, sort_order, is_public, created_at"

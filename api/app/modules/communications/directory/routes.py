@@ -25,12 +25,12 @@ from .models import (
     BoardMemberIn, BoardMemberPatch, ContactIn, ContactPatch, FaqIn, FaqPatch, LocationIn, LocationPatch,
     ResourceIn, ResourcePatch,
 )
-from ..audit import record_audit
-from ..auth.config import require_not_demo_mode
-from ..auth.sessions import require_permission
-from ..directory_models import PublicDirectoryOut
-from ..paging import Limit, Offset
-from ..registry import require_public_card_enabled
+from ....audit import record_audit
+from ....auth.config import require_not_demo_mode
+from ....auth.sessions import require_permission
+from .answers import PublicDirectoryOut
+from ....paging import Limit, Offset
+from ....registry import require_public_card_enabled
 
 router = APIRouter(prefix="/api/directory", tags=["directory"])
 
