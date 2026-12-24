@@ -385,22 +385,22 @@ def update_submission(conn: Conn, submission_id: int, changes: dict) -> None:
 # ------------------------------------------------------------------ for other modules
 
 _PUBLIC_MEETINGS = (
-    "SELECT id, title, body, meeting_date, meeting_time FROM agendas "
-    "WHERE (finalized_at IS NOT NULL OR STARTS_WITH(LOWER(status), 'finalized')) "
+    "SELECT a.id, a.title, a.body, a.meeting_date, a.meeting_time FROM agendas a "
+    f"WHERE {AGENDA_IS_FINALIZED} "
 )
 
 
 def public_meetings_between(conn: Conn, start: date, end: date) -> list[PublicMeeting]:
     """Meetings with a published agenda, from ``start`` until the day before ``end``."""
     rows = conn.execute(
-        _PUBLIC_MEETINGS + "AND meeting_date >= %s AND meeting_date < %s ORDER BY meeting_date ASC, id ASC", (start, end)
+        _PUBLIC_MEETINGS + "AND a.meeting_date >= %s AND a.meeting_date < %s ORDER BY a.meeting_date ASC, a.id ASC", (start, end)
     ).fetchall()
     return [PublicMeeting(*r) for r in rows]
 
 
 def find_public_meeting(conn: Conn, meeting_id: int) -> PublicMeeting | None:
     """One such meeting, if it has a date."""
-    row = conn.execute(_PUBLIC_MEETINGS + "AND id = %s AND meeting_date IS NOT NULL", (meeting_id,)).fetchone()
+    row = conn.execute(_PUBLIC_MEETINGS + "AND a.id = %s AND a.meeting_date IS NOT NULL", (meeting_id,)).fetchone()
     return PublicMeeting(*row) if row else None
 
 
