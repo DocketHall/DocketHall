@@ -43,6 +43,12 @@ async function register() {
 beforeEach(() => sessionStorage.clear());
 afterEach(() => vi.unstubAllGlobals());
 
+/** One of the page's status messages says this. */
+const expectStatus = (text) => waitFor(() => {
+  const said = screen.getAllByRole('status').map((region) => region.textContent.replace(/\s+/g, ' '));
+  expect(said).toContainEqual(typeof text === 'string' ? expect.stringContaining(text) : expect.stringMatching(text));
+});
+
 describe('ProgramsPublicSection', () => {
   it('shows nothing when the city offers no programs', async () => {
     const calls = serveFetch({ [LIST]: () => reply([]) });
@@ -55,7 +61,7 @@ describe('ProgramsPublicSection', () => {
     const calls = serveFetch({ [LIST]: () => reply([SOCCER]), [REGISTER]: () => reply(DONE, 201) });
     render(<ProgramsPublicSection />);
     await register();
-    expect(await screen.findByRole('status')).toHaveTextContent('REG-2030-0001: Sam is confirmed for Youth Soccer.');
+    await expectStatus('REG-2030-0001: Sam is confirmed for Youth Soccer.');
     expect(JSON.parse(calls.find((c) => c.key === REGISTER).body)).toMatchObject({
       participant_name: 'Sam', contact_email: 'pat@example.com',
     });
@@ -84,7 +90,7 @@ describe('ProgramsPublicSection', () => {
     serveFetch({ [LIST]: () => reply([SOCCER]), [REGISTER]: () => reply({ ...DONE, confirmation_emailed: true, ...over }, 201) });
     render(<ProgramsPublicSection />);
     await register();
-    expect(await screen.findByRole('status')).toHaveTextContent(text);
+    await expectStatus(text);
   });
 
   it.each([
@@ -98,7 +104,7 @@ describe('ProgramsPublicSection', () => {
       serveFetch({ [LIST]: () => reply([SOCCER]), [REGISTER]: () => reply({ id: 31, registration_number: 'REG-2030-0001', program_title: 'Youth Soccer', ...over }, 201) });
       render(<ProgramsPublicSection />);
       fireEvent.click(await screen.findByRole('button', { name: 'Confirm My Spot' }));
-      expect(await screen.findByRole('status')).toHaveTextContent(text);
+      await expectStatus(text);
       expect(screen.getByRole('textbox', { name: 'Registration number (required)' })).toHaveValue('REG-2030-0001');
     } finally {
       window.history.replaceState(null, '', before);
@@ -124,6 +130,6 @@ describe('ProgramsPublicSection', () => {
       target: { value: ' REG-2030-0001 ' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Check Status' }));
-    expect(await screen.findByRole('status')).toHaveTextContent('Waitlisted');
+    await expectStatus('Waitlisted');
   });
 });

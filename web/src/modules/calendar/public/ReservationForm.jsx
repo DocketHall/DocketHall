@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import LiveStatus from '../../../core/LiveStatus.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 
@@ -151,7 +152,7 @@ export default function ReservationForm({ calendar, request, single, busy }) {
           notes: 'res-notes',
         }}
       />
-      {msg.text && !msg.isError && <div className="ok-msg" role="status">{msg.text}</div>}
+      <LiveStatus className="ok-msg">{msg.isError ? '' : msg.text}</LiveStatus>
     </form>
   );
 }

@@ -17,6 +17,7 @@
 
 import React, { Suspense, lazy } from 'react';
 import ServiceIcon from '../../core/ServiceIcon.jsx';
+import LiveStatus from '../../core/LiveStatus.jsx';
 import ModulePage from './ModulePage.jsx';
 import { findTab } from './tabs.js';
 
@@ -56,8 +57,8 @@ export default function PublicTabContent(props) {
   const icon = visibleTabs.find((vt) => vt.id === activeTab)?.icon || activeTab;
   return (
     <Suspense fallback={
-      <div className="card" role="status">
-        <span className="sr-only">Loading…</span>
+      <div className="card">
+        <LiveStatus className="sr-only">Loading…</LiveStatus>
         <div className="skeleton" style={{ height: 28, width: '40%', marginBottom: '.75rem' }} />
         <div className="skeleton" style={{ height: 120 }} />
       </div>

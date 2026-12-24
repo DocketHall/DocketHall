@@ -16,6 +16,7 @@
  */
 
 import React, { useState } from 'react';
+import LiveStatus from '../../core/LiveStatus.jsx';
 
 export default function LogoField({ images }) {
   const { hasLogo, logoVer, logoLoadErr, setLogoLoadErr, uploadLogoFile, handleRemoveLogo } = images;
@@ -38,11 +39,9 @@ export default function LogoField({ images }) {
           style={{ maxHeight: '72px', maxWidth: '220px', border: '1px solid var(--cd-steel-line-strong)', borderRadius: '4px', padding: '4px', background: 'var(--cd-white)' }}
         />
       )}
-      {hasLogo && logoLoadErr && (
-        <span className="muted" role="status" style={{ fontSize: '.84rem' }}>
-          Logo image unavailable — upload a replacement or remove.
-        </span>
-      )}
+      <LiveStatus className="muted" style={{ fontSize: '.84rem' }}>
+        {hasLogo && logoLoadErr && 'Logo image unavailable — upload a replacement or remove.'}
+      </LiveStatus>
       <input
         id="pref-logo-file"
         type="file"

@@ -16,6 +16,7 @@
  */
 
 import React, { useState } from 'react';
+import LiveStatus from '../../core/LiveStatus.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import FormError from '../../core/FormError.jsx';
@@ -96,7 +97,7 @@ export function BulletinComposer({ topics, showToast }) {
             {sending ? 'Sending…' : 'Send Email Bulletin'}
           </BusyButton>
         </div>
-        {msg && <div className="ok-msg" role="status">{msg}</div>}
+        <LiveStatus className="ok-msg">{msg}</LiveStatus>
       </form>
     </details>
   );

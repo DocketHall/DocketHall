@@ -24,6 +24,7 @@ import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js
 import { hasPayableFee } from '../../core/money.js';
 import { publicJson, startCheckout } from '../../public/publicJson.js';
 import { replaceUrl } from '../../core/router.js';
+import LiveStatus from '../../core/LiveStatus.jsx';
 
 const EMPTY_REG = {
   participant_name: '',
@@ -405,8 +406,9 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
           <BusyButton type="submit" className="btn sm" busy={lookupBusy}>{lookupBusy ? 'Checking…' : 'Check Status'}</BusyButton>
         </form>
         {lookupErr && <div className="error-msg" role="alert" style={{ marginTop: '.4rem' }}>{lookupErr}</div>}
-        {lookupRes && (
-          <div role="status" aria-live="polite" style={{ marginTop: '.5rem', padding: '.6rem', border: '1px solid var(--cd-slate-300)', borderRadius: 6, background: 'var(--cd-slate-50)', fontSize: '.88rem' }}>
+        <LiveStatus style={{ marginTop: '.5rem', padding: '.6rem', border: '1px solid var(--cd-slate-300)', borderRadius: 6, background: 'var(--cd-slate-50)', fontSize: '.88rem' }}>
+          {lookupRes && (
+            <>
             <strong>{lookupRes.registration_number}</strong> — {lookupRes.program_title}{' '}
             <StatusBadge status={lookupRes.status} />{' '}
             <span className="badge">{lookupRes.payment_status} ({lookupRes.fee_amount || '$0'})</span>
@@ -418,8 +420,9 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
                 </button>
               </div>
             )}
-          </div>
-        )}
+            </>
+          )}
+        </LiveStatus>
       </div>
     </div>
   );

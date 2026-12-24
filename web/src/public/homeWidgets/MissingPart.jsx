@@ -16,8 +16,9 @@
  */
 
 import React from 'react';
+import LiveStatus from '../../core/LiveStatus.jsx';
 
 /** Says that a part of the home page is missing, rather than leaving it out without a word. */
 export default function MissingPart({ children }) {
-  return <p role="status" className="muted">{children} Reload the page to try again.</p>;
+  return <LiveStatus className="muted">{children} Reload the page to try again.</LiveStatus>;
 }

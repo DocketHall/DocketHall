@@ -286,7 +286,7 @@ describe('the logo and banner', () => {
   it.each(kinds)('offers a way out when the saved %s cannot be shown', async (kind, path, flag, label, alt, remove) => {
     await openPage({ [flag]: true });
     fireEvent.error(screen.getByAltText(alt));
-    expect(screen.getByRole('status')).toHaveTextContent(/image unavailable — upload a replacement or remove/);
+    expect(screen.getByText(/image unavailable — upload a replacement or remove/).closest('[role="status"]')).not.toBeNull();
     expect(screen.getByRole('button', { name: remove })).toBeInTheDocument();
   });
 
