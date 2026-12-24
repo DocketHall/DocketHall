@@ -26,11 +26,11 @@ export default function NewUserPermissions({ groupedPerms, newPerms, toggleNewPe
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: '.75rem' }}>
           {groupedPerms.map(grp => (
-            <div key={grp.id} style={{ border: '1px solid var(--cd-slate-200)', borderRadius: '6px', padding: '.6rem .75rem', background: 'var(--cd-slate-50)' }}>
-              <div style={{ fontSize: '.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em', color: 'var(--cd-slate-600)', marginBottom: '.4rem' }}>
+            <fieldset key={grp.id} style={{ margin: 0, minWidth: 0, border: '1px solid var(--cd-slate-200)', borderRadius: '6px', padding: '.6rem .75rem', background: 'var(--cd-slate-50)' }}>
+              <legend style={{ float: 'left', width: '100%', padding: 0, fontSize: '.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em', color: 'var(--cd-slate-600)', marginBottom: '.4rem' }}>
                 {grp.title}
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '.35rem' }}>
+              </legend>
+              <div style={{ clear: 'both', display: 'flex', flexDirection: 'column', gap: '.35rem' }}>
                 {grp.items.map(p => (
                   <label key={p.key} style={{ display: 'flex', alignItems: 'flex-start', gap: '.45rem', fontSize: '.84rem', cursor: 'pointer', lineHeight: 1.35 }}>
                     <input
@@ -43,7 +43,7 @@ export default function NewUserPermissions({ groupedPerms, newPerms, toggleNewPe
                   </label>
                 ))}
               </div>
-            </div>
+            </fieldset>
           ))}
         </div>
       </div>

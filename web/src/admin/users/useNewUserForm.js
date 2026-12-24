@@ -17,6 +17,7 @@
 
 import { useEffect, useState } from 'react';
 import { api } from '../../core/api.js';
+import { useUnsavedChanges } from '../../core/unsavedChanges.js';
 import { CUSTOM } from './constants.js';
 
 /**
@@ -39,6 +40,7 @@ export function useNewUserForm({ permissionsCatalog, loadUsers, onCreated }) {
   const [position, setPosition] = useState('');
   const [customOpen, setCustomOpen] = useState(false);
   const [err, setErr] = useState(null);
+  useUnsavedChanges(Boolean(firstName || lastName || email || title || position || newPerms.length), { within: '/app/users' });
 
   // Modules can be turned on or off while this page is open, which changes what a position grants.
   useEffect(() => {

@@ -510,14 +510,39 @@ describe('extra module grants', () => {
     let dialog = await openGrants();
     fireEvent.click(dialog.getByRole('button', { name: 'Clear Extra Grants (3)' }));
     expect(dialog.getByRole('button', { name: 'Clear Extra Grants (0)' })).toHaveAttribute('aria-disabled', 'true');
+    mockConfirm.mockResolvedValueOnce(false);
     fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(mockConfirm).toHaveBeenCalledTimes(1));
+    expect(dialog.getByRole('button', { name: 'Clear Extra Grants (0)' })).toBeInTheDocument();
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(writes()).toEqual([]);
     dialog = await openGrants();
     expect(dialog.getByLabelText('Review permits')).toBeChecked();
     fireEvent.click(dialog.getByRole('button', { name: 'Clear Extra Grants (3)' }));
     fireEvent.click(dialog.getByRole('button', { name: 'Save Grants' }));
     await waitFor(() => expect(sentBody('PATCH', '/api/users/2')).toEqual({ permissions: [] }));
+  });
+
+  it('closes without asking when nothing was changed', async () => {
+    await openUsers([adminRow, granted]);
+    const dialog = await openGrants();
+    fireEvent.click(dialog.getByLabelText('Review permits'));
+    fireEvent.click(dialog.getByLabelText('Review permits'));
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(mockConfirm).not.toHaveBeenCalled();
+  });
+
+  it('names each group and says why a permission is marked', async () => {
+    await openUsers([adminRow, granted]);
+    const dialog = await openGrants();
+    const permits = within(dialog.getByRole('group', { name: 'City Permitting' }));
+    const box = permits.getByRole('checkbox', { name: 'Review permits' });
+    expect(box).toHaveAccessibleDescription(/^Extra/);
+    fireEvent.click(box);
+    expect(box).toHaveAccessibleDescription(/^Removed/);
+    expect(permits.getByRole('checkbox', { name: 'Manage permits' })).not.toHaveAccessibleDescription();
   });
 
   it('keeps the choices open when saving is refused', async () => {
@@ -643,6 +668,25 @@ describe('positions', () => {
     expect(dialog.getByLabelText('View agendas')).not.toBeChecked();
     fireEvent.click(dialog.getByRole('button', { name: 'Save Grants' }));
     await waitFor(() => expect(sentBody('PATCH', '/api/users/2')).toEqual({ role: 'admin_staff', permissions: [] }));
+  });
+
+  it('asks before a job replaces permissions chosen by hand', async () => {
+    await open([adminRow, pat]);
+    fireEvent.click(screen.getByRole('button', { name: `Edit Grants for ${pat.username}` }));
+    const dialog = within(await screen.findByRole('dialog'));
+    const position = await dialog.findByLabelText('Position');
+    fireEvent.change(position, { target: { value: 'department_head' } });
+    expect(mockConfirm).not.toHaveBeenCalled();
+    fireEvent.click(dialog.getByLabelText('Manage permits'));
+    mockConfirm.mockResolvedValueOnce(false);
+    fireEvent.change(position, { target: { value: 'city_clerk' } });
+    await waitFor(() => expect(mockConfirm).toHaveBeenCalledTimes(1));
+    expect(mockConfirm.mock.calls[0][0].message).toContain('City Clerk or Deputy Clerk');
+    expect(position).toHaveValue('custom');
+    expect(dialog.getByLabelText('Manage permits')).toBeChecked();
+    expect(dialog.getByLabelText('Manage permits')).not.toBeDisabled();
+    fireEvent.change(position, { target: { value: 'city_clerk' } });
+    await waitFor(() => expect(position).toHaveValue('city_clerk'));
   });
 
   it('leaves the user type alone when the job uses the same one', async () => {
