@@ -20,13 +20,8 @@ import logging
 import re
 from dataclasses import dataclass
 
-from psycopg import sql
-
 from ..db import pool
-from ..storage import document_bucket, document_storage
-from .. import storage, tenancy
 from ..locks import AdvisoryLock
-from ..tenancy import get_current_tenant_schema, tenant_context
 from .. import migrations
 from ..rows import returned_row
 
@@ -600,57 +595,6 @@ def extract_pdf_text(data: bytes, max_chars: int = 500_000) -> str:
         return ""
 
 
-def _backfill_uploaded_pdf_text() -> None:
-    """Populate extracted text for any existing uploaded agenda packet/minutes PDFs."""
-    try:
-        with pool.connection() as conn:
-            rows = conn.execute(
-                "SELECT id, uploaded_packet_key, uploaded_packet_text, "
-                "       uploaded_minutes_key, uploaded_minutes_text "
-                "FROM agendas "
-                "WHERE (uploaded_packet_key != '' AND uploaded_packet_text = '') "
-                "   OR (uploaded_minutes_key != '' AND uploaded_minutes_text = '')"
-            ).fetchall()
-        if not rows:
-            return
-        client = document_storage()
-        bucket = document_bucket()
-        for r in rows:
-            ag_id = r["id"]
-            p_key, p_txt = r["uploaded_packet_key"], r["uploaded_packet_text"]
-            m_key, m_txt = r["uploaded_minutes_key"], r["uploaded_minutes_text"]
-            updates: dict[str, str] = {}
-            for key, cur_txt, col in (
-                (p_key, p_txt, "uploaded_packet_text"),
-                (m_key, m_txt, "uploaded_minutes_text"),
-            ):
-                if key and not cur_txt:
-                    try:
-                        obj = client.get_object(bucket, key)
-                        try:
-                            raw = storage.read_object_limited(obj, 100 * 1024 * 1024)
-                        finally:
-                            obj.close()
-                            obj.release_conn()
-                        extracted = (extract_pdf_text(raw) or "").replace("\x00", "")
-                        if extracted:
-                            updates[col] = extracted
-                    except Exception:
-                        logger.warning("Could not extract the text of a stored PDF", exc_info=True)
-                        continue
-            if updates:
-                sets = sql.SQL(", ").join(
-                    sql.SQL("{} = %s").format(sql.Identifier(col)) for col in updates
-                )
-                with pool.connection() as conn:
-                    conn.execute(
-                        sql.SQL("UPDATE agendas SET {} WHERE id = %s").format(sets),
-                        (*updates.values(), ag_id),
-                    )
-    except Exception:
-        logger.warning("Uploaded PDF text backfill failed", exc_info=True)
-
-
 def bootstrap() -> None:
     with pool.connection() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.AGENDAS_SCHEMA,))
@@ -658,17 +602,6 @@ def bootstrap() -> None:
         conn.execute(
             "INSERT INTO agenda_preferences (id, include_item_cover_sheets) "
             "VALUES (1, TRUE) ON CONFLICT (id) DO NOTHING"
-        )
-        needs_pdf_backfill = conn.execute(
-            "SELECT 1 FROM agendas "
-            "WHERE (uploaded_packet_key != '' AND uploaded_packet_text = '') "
-            "   OR (uploaded_minutes_key != '' AND uploaded_minutes_text = '') LIMIT 1"
-        ).fetchone() is not None
-        conn.execute(
-            "UPDATE agendas SET status = 'In-Progress Agendas' WHERE status = 'in_progress'"
-        )
-        conn.execute(
-            "UPDATE agendas SET status = 'Finalized Agendas' WHERE status = 'finalized'"
         )
         tpl_cnt = returned_row(conn.execute("SELECT COUNT(*) FROM agenda_templates"))[0]
         if tpl_cnt == 0:
@@ -804,17 +737,3 @@ def bootstrap() -> None:
                         "VALUES (%s, %s, %s, %s, %s)",
                         (name, kind, desc, body_tpl, is_sys),
                     )
-    if needs_pdf_backfill:
-        t_slug = tenancy.get_current_tenant_slug()
-        t_schema = get_current_tenant_schema()
-
-        def _backfill_in_tenant() -> None:
-            with tenant_context(t_slug, t_schema):
-                _backfill_uploaded_pdf_text()
-
-        _BACKFILL_EXECUTOR.submit(_backfill_in_tenant)
-
-
-from concurrent.futures import ThreadPoolExecutor  # noqa: E402
-
-_BACKFILL_EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix="agenda-backfill")
