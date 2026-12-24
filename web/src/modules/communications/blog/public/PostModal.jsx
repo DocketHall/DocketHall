@@ -38,7 +38,7 @@ export default function PostModal({
       <div className="modal-card lg">
         <ModalHeader id="blog-post-modal-title" onClose={() => setPostModal(null)}>{postModal.id ? 'Live Edit: Blog Post' : 'Live Edit: New Blog Post'}</ModalHeader>
         <form onSubmit={savePostModal}>
-          <div className="row u-mb-75">
+          <div className="row com-form-line">
             <div className="field field-main">
               <label htmlFor="live-post-title">Post Title *</label>
               <input
@@ -48,7 +48,7 @@ export default function PostModal({
                 onChange={(e) => { const { value } = e.target; setPostModal((m) => ({ ...m, title: value })); }}
               />
             </div>
-            <div className="field u-grow-160">
+            <div className="field field-sm">
               <label htmlFor="live-post-cat">Category *</label>
               <select aria-required="true"
                 id="live-post-cat"
@@ -61,8 +61,8 @@ export default function PostModal({
               </select>
             </div>
           </div>
-          <div className="row u-mb-75">
-            <div className="field u-grow-180">
+          <div className="row com-form-line">
+            <div className="field field-md">
               <label htmlFor="live-post-author">Author / Byline</label>
               <input
                 id="live-post-author"
@@ -70,7 +70,7 @@ export default function PostModal({
                 onChange={(e) => { const { value } = e.target; setPostModal((m) => ({ ...m, author_name: value })); }}
               />
             </div>
-            <div className="field u-grow-180">
+            <div className="field field-md">
               <label htmlFor="live-post-tags">Tags (comma-separated)</label>
               <input
                 id="live-post-tags"
@@ -79,7 +79,7 @@ export default function PostModal({
               />
             </div>
           </div>
-          <div className="field u-mb-75">
+          <div className="field com-form-line">
             <label htmlFor="live-post-lead">Lead-In Summary</label>
             <textarea
               id="live-post-lead"
@@ -88,7 +88,7 @@ export default function PostModal({
               onChange={(e) => { const { value } = e.target; setPostModal((m) => ({ ...m, lead_in: value })); }}
             />
           </div>
-          <div className="u-mb-75">
+          <div className="com-form-line">
             <RichTextEditor
               id="live-post-body"
               label="Full Post Content"
@@ -97,11 +97,11 @@ export default function PostModal({
               onChange={(next) => setPostModal((m) => ({ ...m, body: next }))}
             />
           </div>
-          <div className="u-display-flex u-gap-100 u-wrap-wrap u-mb-75">
+          <div className="cluster com-form-line">
             <label className="check-option">
               <input
                 type="checkbox"
-                className="u-w-auto"
+                className="keep-size"
                 checked={postModal.is_published}
                 onChange={(e) => { const { checked } = e.target; setPostModal((m) => ({ ...m, is_published: checked })); }}
               />
@@ -110,7 +110,7 @@ export default function PostModal({
             <label className="check-option">
               <input
                 type="checkbox"
-                className="u-w-auto"
+                className="keep-size"
                 checked={postModal.is_featured}
                 onChange={(e) => { const { checked } = e.target; setPostModal((m) => ({ ...m, is_featured: checked })); }}
               />
@@ -119,7 +119,7 @@ export default function PostModal({
             <label className="check-option">
               <input
                 type="checkbox"
-                className="u-w-auto"
+                className="keep-size"
                 checked={postModal.include_in_rss}
                 onChange={(e) => { const { checked } = e.target; setPostModal((m) => ({ ...m, include_in_rss: checked })); }}
               />
@@ -128,7 +128,7 @@ export default function PostModal({
             <label className="check-option">
               <input
                 type="checkbox"
-                className="u-w-auto"
+                className="keep-size"
                 disabled={!postModal.is_published}
                 checked={postModal.notify_subscribers && postModal.is_published}
                 onChange={(e) => { const { checked } = e.target; setPostModal((m) => ({ ...m, notify_subscribers: checked })); }}
@@ -136,7 +136,7 @@ export default function PostModal({
               <span>Notify Subscribers</span>
             </label>
           </div>
-          {modalErr && <div className="error-msg u-mb-75" role="alert">{modalErr}</div>}
+          {modalErr && <div className="error-msg com-form-line" role="alert">{modalErr}</div>}
           <div className="actions">
             <BusyButton type="submit" className="btn primary" busy={modalBusy}>
               {modalBusy ? 'Saving…' : 'Save Post'}

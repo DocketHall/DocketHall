@@ -27,37 +27,37 @@ const COMMENT_POLICY_LABELS = {
 
 export default function PostComments({ detail, commentForm }) {
   return (
-    <div className="u-mt-150 u-pt-100 u-border-top-1px-solid-slate-200">
-      <div className="between u-mb-75">
+    <div className="com-divider">
+      <div className="between com-form-line">
         <h2 className="card-title">
           Resident Comments ({detail.comments?.length || 0})
         </h2>
-        <span className="muted u-fs-80">
+        <span className="muted com-meta">
           {COMMENT_POLICY_LABELS[detail.post.effective_comment_policy] || 'Comments'}
         </span>
       </div>
 
       {detail.post.effective_comment_policy === 'disabled' ? (
-        <p className="muted u-m-0">Comments are disabled for this post.</p>
+        <p className="muted com-intro">Comments are disabled for this post.</p>
       ) : (
         <>
           {detail.comments?.length > 0 ? (
-            <div className="u-display-flex u-dir-column u-gap-75 u-mb-100">
+            <div className="stack com-form-line">
               {detail.comments.map((cm) => (
                 <div
                   key={cm.id}
-                  className="u-p-p75rem-1rem surface"
+                  className="com-tile-wide surface"
                 >
-                  <div className="u-display-flex u-justify-space-between u-gap-50 u-mb-25">
-                    <strong className="u-fs-90">{cm.author_name}</strong>
-                    <span className="muted u-fs-80">{formatDate(cm.created_at)}</span>
+                  <div className="between com-tight-row com-meta-line">
+                    <strong className="com-body">{cm.author_name}</strong>
+                    <span className="muted com-meta">{formatDate(cm.created_at)}</span>
                   </div>
-                  <div className="u-white-space-pre-wrap u-fs-90 u-leading-1p5">{cm.body}</div>
+                  <div className="com-comment-text">{cm.body}</div>
                 </div>
               ))}
             </div>
           ) : (
-            <p className="muted u-m-0-0-1rem">No approved comments yet. Be the first to share a comment below.</p>
+            <p className="muted com-empty">No approved comments yet. Be the first to share a comment below.</p>
           )}
 
           <CommentForm policy={detail.post.effective_comment_policy} {...commentForm} />

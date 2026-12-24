@@ -25,9 +25,9 @@ export default function FeedToolbar({ q, setQ, subscribe, filters }) {
     ? `/api/blog/rss.xml?category=${encodeURIComponent(filters.selectedCat)}`
     : '/api/blog/rss.xml';
   return (
-    <div className="card u-mb-0">
-      <div className="between u-gap-75 u-mb-75">
-        <p className="muted u-m-0">
+    <div className="card com-feed-card">
+      <div className="between com-form-line">
+        <p className="muted com-intro">
           Read city articles, community stories, RSS feeds, and share moderated comments.
         </p>
         <div className="actions">
@@ -36,7 +36,7 @@ export default function FeedToolbar({ q, setQ, subscribe, filters }) {
             placeholder="Search blog posts…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            className="u-minw-190px"
+            className="com-search"
           />
           <a href={rssUrl} target="_blank" rel="noreferrer" className="btn sm">
             RSS Feed

@@ -25,8 +25,8 @@ export default function NoticeAttachmentFields({ vm }) {
   // The server refuses to publish, or to add a picture to a live post, without a description.
   const needsDescription = hasPicture && form.is_published && (Boolean(attachFile) || !editingId || !baseForm.is_published);
   return (
-    <div className="row u-mb-75">
-      <div className="field u-grow-180">
+    <div className="row com-form-line">
+      <div className="field field-md">
         <label htmlFor="notice-contact">Contact / How to Apply or Submit</label>
         <input
           id="notice-contact"
@@ -52,13 +52,13 @@ export default function NoticeAttachmentFields({ vm }) {
           onChange={handleFileChosen}
         />
         {pdfWarn && (
-          <div className="muted u-text-amber-800 u-fs-80 u-mt-25" role="alert">
+          <div className="muted com-warning" role="alert">
             {pdfWarn}
           </div>
         )}
       </div>
       {(hasPicture || form.attachment_alt) && (
-        <div className="field u-flex-basis-100pct">
+        <div className="field com-field-full">
           <label htmlFor="notice-alt">Image description{needsDescription ? ' (required)' : ''}</label>
           <input
             id="notice-alt"
@@ -70,7 +70,7 @@ export default function NoticeAttachmentFields({ vm }) {
           />
         </div>
       )}
-      <div className="field u-minw-150px">
+      <div className="field field-sm">
         <label htmlFor="notice-deadline">Deadline Date (Bids/Jobs)</label>
         <input
           id="notice-deadline"
@@ -79,7 +79,7 @@ export default function NoticeAttachmentFields({ vm }) {
           onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, deadline_at: value })); }}
         />
       </div>
-      <div className="field u-minw-150px">
+      <div className="field field-sm">
         <label htmlFor="notice-expires">Auto-Hide After Date</label>
         <input
           id="notice-expires"

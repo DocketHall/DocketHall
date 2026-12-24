@@ -24,21 +24,21 @@ export default function NoticeResponseForm({ n, response }) {
 
   return (
     <form
-      className="u-mt-75 u-p-75 surface u-radius-6px u-display-grid u-gap-50"
+      className="surface com-tile com-reply-form"
       onSubmit={(e) => submitResponse(e, n)}
     >
       <strong>{n.category === 'job' ? 'Online Job Application' : 'Vendor / Plan-Holder Registration'}</strong>
       <p className="field-hint">Give an email address or a phone number, so the city can reach you.</p>
-      <div className="row u-gap-50">
-        <label className="u-grow u-minw-min-100pct-180px">
+      <div className="row com-tight-row">
+        <label className="com-reply-field">
           <span>Full Name *</span>
           <input name="applicant_name" maxLength={200} required autoComplete="name" value={respForm.applicant_name} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, applicant_name: value })); }} />
         </label>
-        <label className="u-grow u-minw-min-100pct-180px">
+        <label className="com-reply-field">
           <span>Email</span>
           <input name="applicant_email" type="email" maxLength={254} autoComplete="email" value={respForm.applicant_email} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, applicant_email: value })); }} />
         </label>
-        <label className="u-grow u-minw-min-100pct-180px">
+        <label className="com-reply-field">
           <span>Phone</span>
           <input name="applicant_phone" type="tel" maxLength={40} autoComplete="tel" value={respForm.applicant_phone} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, applicant_phone: value })); }} />
         </label>
@@ -55,7 +55,7 @@ export default function NoticeResponseForm({ n, response }) {
       </label>
       <div className="actions">
         <BusyButton type="submit" className="btn sm primary" busy={responding}>{responding ? 'Submitting…' : 'Submit'}</BusyButton>
-        {respMsg && <span className="muted u-fs-85">{respMsg}</span>}
+        {respMsg && <span className="muted com-detail">{respMsg}</span>}
       </div>
       <FormError error={respErr} />
     </form>

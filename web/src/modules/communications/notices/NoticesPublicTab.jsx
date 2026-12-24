@@ -46,11 +46,11 @@ export default function NoticesPublicTab({ me = null, features = /** @type {Reco
     <div className="stack-lg">
       <div className="card">
         <div className="between wraps-head">
-          <p className="muted u-m-0">
+          <p className="muted com-intro">
             Read city news flashes, public hearing notices{features.bids !== false ? ', open RFPs/bids' : ''}{features.jobs !== false ? ', and job postings' : ''}.
           </p>
           <div className="cluster">
-            <select aria-label="Filter notices by category" value={cat} onChange={(e) => setCat(e.target.value)} className="u-w-auto">
+            <select aria-label="Filter notices by category" value={cat} onChange={(e) => setCat(e.target.value)} className="keep-size">
               <option value="">All Categories</option>
               <option value="news">City News</option>
               <option value="public_notice">Public Notices</option>
@@ -62,7 +62,7 @@ export default function NoticesPublicTab({ me = null, features = /** @type {Reco
               placeholder={features.bids !== false && features.jobs !== false ? 'Search notices, bids, jobs…' : 'Search notices…'}
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              className="u-w-min-100pct-240px"
+              className="com-search"
             />
           </div>
         </div>

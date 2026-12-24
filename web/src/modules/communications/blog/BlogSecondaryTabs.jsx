@@ -42,8 +42,8 @@ export function BlogCategoriesTab({
               <h2 ref={headingRef} tabIndex={-1}>{editCatId ? 'Edit Blog Category' : 'Add Blog Category'}</h2>
               <form onSubmit={handleSaveCategory}>
                 <FormError error={formError} fields={{ name: 'blog-cat-name', comment_policy: 'blog-cat-comments', rss_policy: 'blog-cat-rss', sort_order: 'blog-cat-order', description: 'blog-cat-desc', header_text: 'blog-cat-header' }} />
-                <div className="row u-mb-75">
-                  <div className="field u-flex-2 u-minw-210px">
+                <div className="row com-form-line">
+                  <div className="field field-main">
                     <label htmlFor="blog-cat-name">Blog Category Name (required)</label>
                     <input
                       id="blog-cat-name"
@@ -53,7 +53,7 @@ export function BlogCategoriesTab({
                       onChange={(e) => { const { value } = e.target; setCatForm((f) => ({ ...f, name: value })); }}
                     />
                   </div>
-                  <div className="field u-grow-180">
+                  <div className="field field-md">
                     <label htmlFor="blog-cat-comments">Comments Option</label>
                     <select
                       id="blog-cat-comments"
@@ -65,7 +65,7 @@ export function BlogCategoriesTab({
                       ))}
                     </select>
                   </div>
-                  <div className="field u-grow-180">
+                  <div className="field field-md">
                     <label htmlFor="blog-cat-rss">RSS Feed Behavior</label>
                     <select
                       id="blog-cat-rss"
@@ -77,7 +77,7 @@ export function BlogCategoriesTab({
                       ))}
                     </select>
                   </div>
-                  <div className="field u-w-90px">
+                  <div className="field com-field-narrow">
                     <label htmlFor="blog-cat-order">Order</label>
                     <input
                       id="blog-cat-order"
@@ -88,7 +88,7 @@ export function BlogCategoriesTab({
                   </div>
                 </div>
 
-                <div className="field u-mb-75">
+                <div className="field com-form-line">
                   <label htmlFor="blog-cat-desc">Short Description</label>
                   <input
                     id="blog-cat-desc"
@@ -98,7 +98,7 @@ export function BlogCategoriesTab({
                   />
                 </div>
 
-                <div className="u-mb-75">
+                <div className="com-form-line">
                   <RichTextEditor
                     id="blog-cat-header"
                     label="Custom Page / Category Header Text"
@@ -110,22 +110,22 @@ export function BlogCategoriesTab({
                   />
                 </div>
 
-                <div className="field u-mb-75">
+                <div className="field com-form-line">
                   <label htmlFor="blog-cat-img">Category Banner Image (PNG, JPEG, GIF, WEBP)</label>
                   <input
                     key={catImageInputKey}
                     id="blog-cat-img"
                     type="file"
                     accept="image/png,image/jpeg,image/gif,image/webp,.png,.jpg,.jpeg,.gif,.webp"
-                    className="u-w-auto"
+                    className="keep-size"
                     onChange={(e) => setCatImageFile(e.target.files?.[0] || null)}
                   />
                   {editingCatObj?.has_image && (
-                    <div className="u-display-flex u-items-center u-gap-50 u-mt-25">
+                    <div className="cluster-center com-subline">
                       <img
                         src={`${editingCatObj.image_url}?v=${editingCatObj.updated_at || ''}`}
                         alt={editingCatObj.name}
-                        className="u-h-52px u-w-96px u-object-fit-cover u-border-1px-solid-slate-300"
+                        className="com-preview"
                       />
                       <button
                         type="button"
@@ -190,7 +190,7 @@ export function BlogCategoriesTab({
 
           <div className="card">
             <h2>Blog Categories ({categories.length})</h2>
-            <div role="region" tabIndex={0} aria-label="Blog Categories" className="u-scroll-x">
+            <div role="region" tabIndex={0} aria-label="Blog Categories" className="scroll-x">
             <DataTable aria-label="Blog Categories">
               <thead>
                 <tr>
@@ -199,7 +199,7 @@ export function BlogCategoriesTab({
                   <th scope="col">RSS Policy</th>
                   <th scope="col">Posts</th>
                   <th scope="col">Visibility</th>
-                  <th scope="col" className="u-w-210px">Actions</th>
+                  <th scope="col" className="com-col-actions-wide">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -207,7 +207,7 @@ export function BlogCategoriesTab({
                   <tr key={c.id}>
                     <td>
                       <strong>{c.name}</strong>
-                      {c.description && <div className="muted u-fs-80">{c.description}</div>}
+                      {c.description && <div className="muted com-meta">{c.description}</div>}
                     </td>
                     <td><span className="badge neutral">{POLICY_LABELS[c.comment_policy] || c.comment_policy}</span></td>
                     <td><span className="badge neutral">{POLICY_LABELS[c.rss_policy] || c.rss_policy}</span></td>
@@ -260,7 +260,7 @@ export function BlogCommentsTab({ commentsError = '', commentData, commentFilter
   return (
         <div className="card">
           <div className="between wraps-head">
-            <h2 className="u-m-0">Resident Comment Moderation</h2>
+            <h2 className="com-heading">Resident Comment Moderation</h2>
             <div className="actions" role="group" aria-label="Filter comments by status">
               {[
                 { key: 'pending', label: `Pending (${commentData.counts.pending || 0})` },
@@ -290,7 +290,7 @@ export function BlogCommentsTab({ commentsError = '', commentData, commentFilter
             <EmptyState>No comments in this queue.</EmptyState>
           ) : (
             <>
-            <div role="region" tabIndex={0} aria-label="Resident Comment Moderation" className="u-scroll-x">
+            <div role="region" tabIndex={0} aria-label="Resident Comment Moderation" className="scroll-x">
             <DataTable aria-label="Resident Comment Moderation">
               <thead>
                 <tr>
@@ -298,7 +298,7 @@ export function BlogCommentsTab({ commentsError = '', commentData, commentFilter
                   <th scope="col">Post</th>
                   <th scope="col">Comment</th>
                   <th scope="col">Status</th>
-                  <th scope="col" className="u-w-220px">Actions</th>
+                  <th scope="col" className="com-col-actions-wide">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -308,14 +308,14 @@ export function BlogCommentsTab({ commentsError = '', commentData, commentFilter
                     <tr key={cm.id}>
                       <td>
                         <strong>{cm.author_name}</strong>
-                        {cm.author_email && <div className="muted u-fs-80">{cm.author_email}</div>}
-                        <div className="muted u-fs-80">{formatDate(cm.created_at)}</div>
+                        {cm.author_email && <div className="muted com-meta">{cm.author_email}</div>}
+                        <div className="muted com-meta">{formatDate(cm.created_at)}</div>
                       </td>
                       <td>
-                        <div className="u-fw-500">{cm.post_title}</div>
-                        <div className="muted u-fs-80">{cm.category_name}</div>
+                        <div className="com-strong">{cm.post_title}</div>
+                        <div className="muted com-meta">{cm.category_name}</div>
                       </td>
-                      <td className="u-white-space-pre-wrap u-maxw-340px u-fs-90">{cm.body}</td>
+                      <td className="com-comment-cell">{cm.body}</td>
                       <td>
                         <span className={`badge ${st.cls || ''}`} style={st.style}>{st.label}</span>
                       </td>
@@ -391,8 +391,8 @@ export function BlogSettingsTab({
   return (
         <>
           <div className="card">
-            <h2 className="u-mt-0">Main Page Blog Feed Display</h2>
-            <p className="muted u-mt-0 u-fs-90">
+            <h2 className="com-top-flush">Main Page Blog Feed Display</h2>
+            <p className="muted com-top-flush com-body">
               Control whether recent blog entries appear on the public main page, how many entries to show, and how they are presented.
               Only categories with <strong>Show Posts on Portal Homepage Feed</strong> enabled appear on the main page.
             </p>
@@ -401,15 +401,15 @@ export function BlogSettingsTab({
               <label style={{ display: 'flex', alignItems: 'center', gap: '.5rem', marginBottom: homeBlogEnabled ? '.85rem' : '1rem', cursor: 'pointer', fontWeight: 600 }}>
                 <input
                   type="checkbox"
-                  className="u-w-auto"
+                  className="keep-size"
                   checked={homeBlogEnabled}
                   onChange={(e) => setHomeBlogEnabled(e.target.checked)}
                 />
                 <span>Show recent blog entries on the main page</span>
               </label>
               {homeBlogEnabled && (
-                <div className="row u-mb-100">
-                  <div className="field u-w-150px">
+                <div className="row com-form-line">
+                  <div className="field com-field-short">
                     <label htmlFor="blog-adm-home-count">Entries to Show (1–20)</label>
                     <input
                       id="blog-adm-home-count"
@@ -420,7 +420,7 @@ export function BlogSettingsTab({
                       onChange={(e) => setHomeBlogCount(e.target.value)}
                     />
                   </div>
-                  <div className="field u-grow-180">
+                  <div className="field field-md">
                     <label htmlFor="blog-adm-home-style">Display Style</label>
                     <select
                       id="blog-adm-home-style"
@@ -431,7 +431,7 @@ export function BlogSettingsTab({
                       <option value="full">Full Blog Entries</option>
                     </select>
                   </div>
-                  <div className="field u-grow-180">
+                  <div className="field field-md">
                     <label htmlFor="blog-adm-home-pos">Placement</label>
                     <select
                       id="blog-adm-home-pos"

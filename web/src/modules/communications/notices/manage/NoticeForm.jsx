@@ -26,7 +26,7 @@ export default function NoticeForm({ vm }) {
     <div className="card">
       <h2 ref={editHeadingRef} tabIndex={-1}>{editingId ? 'Edit Post' : 'Create News, Notice, Bid, or Job Posting'}</h2>
       <form onSubmit={handleSubmit}>
-        <div className="row u-mb-75">
+        <div className="row com-form-line">
           <div className="field field-main">
             <label htmlFor="notice-title">Title (required)</label>
             <input
@@ -37,7 +37,7 @@ export default function NoticeForm({ vm }) {
               onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, title: value })); }}
             />
           </div>
-          <div className="field u-grow-160">
+          <div className="field field-sm">
             <label htmlFor="notice-cat">Category</label>
             <select
               id="notice-cat"
@@ -49,7 +49,7 @@ export default function NoticeForm({ vm }) {
               ))}
             </select>
           </div>
-          <div className="field u-grow-160">
+          <div className="field field-sm">
             <label htmlFor="notice-dept">Department (optional)</label>
             <input
               id="notice-dept"
@@ -60,7 +60,7 @@ export default function NoticeForm({ vm }) {
           </div>
         </div>
 
-        <div className="field u-mb-75">
+        <div className="field com-form-line">
           <label htmlFor="notice-summary">Short Summary (shown on list cards)</label>
           <input
             id="notice-summary"
@@ -70,7 +70,7 @@ export default function NoticeForm({ vm }) {
           />
         </div>
 
-        <div className="field u-mb-75">
+        <div className="field com-form-line">
           <label htmlFor="notice-body">Full Details</label>
           <textarea
             id="notice-body"
@@ -80,7 +80,7 @@ export default function NoticeForm({ vm }) {
             onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, body: value })); }}
           />
           {getLinkTextWarnings(form.body).map((w) => (
-            <div key={w} className="muted u-text-amber-800 u-fs-80 u-mt-25" role="status">{w}</div>
+            <div key={w} className="muted com-warning" role="status">{w}</div>
           ))}
         </div>
 

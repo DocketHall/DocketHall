@@ -58,49 +58,49 @@ export default function BoardsTab({ vm }) {
             }}
           >
             <FormError error={boardError} fields={{ board_name: 'directorymanagepage-board-commission', seat_name: 'directorymanagepage-seat-role', member_name: 'directorymanagepage-member-name', email: 'directorymanagepage-email', term_start: 'directorymanagepage-term-start', term_end: 'directorymanagepage-term-end', notes: 'directorymanagepage-notes', sort_order: 'directorymanagepage-order' }} />
-            <div className="row u-mb-75">
-              <div className="field u-grow-180">
+            <div className="row com-form-line">
+              <div className="field field-md">
                 <label htmlFor="directorymanagepage-board-commission">Board / Commission (required)</label>
                 <input id="directorymanagepage-board-commission" required placeholder="e.g. Planning Commission" value={boardForm.board_name} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, board_name: value })); }} />
               </div>
-              <div className="field u-grow-160">
+              <div className="field field-sm">
                 <label htmlFor="directorymanagepage-seat-role">Seat / Role</label>
                 <input id="directorymanagepage-seat-role" placeholder="e.g. Chair — Seat 1" value={boardForm.seat_name} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, seat_name: value })); }} />
               </div>
-              <div className="field u-grow-180">
+              <div className="field field-md">
                 <label htmlFor="directorymanagepage-member-name">Member Name</label>
                 <input id="directorymanagepage-member-name" placeholder="Leave blank if vacant" value={boardForm.member_name} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, member_name: value })); }} />
               </div>
             </div>
-            <div className="row u-mb-75">
-              <div className="field u-grow u-minw-170px">
+            <div className="row com-form-line">
+              <div className="field field-md">
                 <label htmlFor="directorymanagepage-email">Email</label>
                 <input id="directorymanagepage-email" type="email" autoComplete="email" value={boardForm.email} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, email: value })); }} />
               </div>
-              <div className="field u-w-145px">
+              <div className="field com-field-short">
                 <label htmlFor="directorymanagepage-term-start">Term Start</label>
                 <input id="directorymanagepage-term-start" type="date" value={boardForm.term_start} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, term_start: value })); }} />
               </div>
-              <div className="field u-w-145px">
+              <div className="field com-field-short">
                 <label htmlFor="directorymanagepage-term-end">Term End</label>
                 <input id="directorymanagepage-term-end" type="date" value={boardForm.term_end} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, term_end: value })); }} />
               </div>
-              <div className="field u-grow-160">
+              <div className="field field-sm">
                 <label htmlFor="directorymanagepage-notes">Notes</label>
                 <input id="directorymanagepage-notes" value={boardForm.notes} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, notes: value })); }} />
               </div>
-              <div className="field u-w-90px">
+              <div className="field com-field-narrow">
                 <label htmlFor="directorymanagepage-order">Order</label>
                 <input id="directorymanagepage-order" type="number" value={boardForm.sort_order} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, sort_order: value })); }} />
               </div>
             </div>
             <div className="cluster-section">
               <label className="check-option">
-                <input type="checkbox" className="u-w-auto" checked={boardForm.is_vacant} onChange={(e) => { const { checked } = e.target; setBoardForm((f) => ({ ...f, is_vacant: checked })); }} />
+                <input type="checkbox" className="keep-size" checked={boardForm.is_vacant} onChange={(e) => { const { checked } = e.target; setBoardForm((f) => ({ ...f, is_vacant: checked })); }} />
                 <span>Vacant Seat (Seeking Applicants)</span>
               </label>
               <label className="check-option">
-                <input type="checkbox" className="u-w-auto" checked={boardForm.is_public} onChange={(e) => { const { checked } = e.target; setBoardForm((f) => ({ ...f, is_public: checked })); }} />
+                <input type="checkbox" className="keep-size" checked={boardForm.is_public} onChange={(e) => { const { checked } = e.target; setBoardForm((f) => ({ ...f, is_public: checked })); }} />
                 <span>Visible on Public Portal</span>
               </label>
             </div>
@@ -113,15 +113,15 @@ export default function BoardsTab({ vm }) {
       </CreatePanel>
       <div className="card">
         <h2>Boards &amp; Commissions Roster ({boards.length})</h2>
-        <div role="region" aria-label="Boards & Commissions Roster" tabIndex={0} className="u-scroll-x">
+        <div role="region" aria-label="Boards & Commissions Roster" tabIndex={0} className="scroll-x">
         <DataTable aria-label="Boards & Commissions Roster">
           <thead><tr><th scope="col">Board &amp; Seat</th><th scope="col">Member</th><th scope="col">Term</th><th scope="col">Actions</th></tr></thead>
           <tbody>
             {boards.map((b) => (
               <tr key={b.id}>
-                <td><strong>{b.board_name}</strong><div className="muted u-fs-80">{b.seat_name || 'Member'}</div></td>
+                <td><strong>{b.board_name}</strong><div className="muted com-meta">{b.seat_name || 'Member'}</div></td>
                 <td>{b.is_vacant ? <span className="badge draft">Vacant Seat</span> : (b.member_name || '—')}</td>
-                <td className="u-fs-85">{formatDateOnly(b.term_start, '—')} &rarr; {formatDateOnly(b.term_end, '—')}</td>
+                <td className="com-detail">{formatDateOnly(b.term_start, '—')} &rarr; {formatDateOnly(b.term_end, '—')}</td>
                 <td>
                   <RowActions label={`More actions for ${b.board_name} seat ${b.seat_name || b.member_name || 'member'}`}>
                     <button type="button" className="btn sm" aria-label={`Edit ${b.board_name} seat ${b.seat_name || b.member_name || 'member'}`} onClick={() => openBoard(b)}>Edit</button>

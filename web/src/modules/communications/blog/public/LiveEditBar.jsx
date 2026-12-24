@@ -28,7 +28,7 @@ export default function LiveEditBar({ liveEdit, setLiveEdit, onNewPost }) {
         marginBottom: 0,
       }}
     >
-      <div className="between u-gap-75">
+      <div className="between">
         <div className="cluster-tight">
           <button
             type="button"
@@ -38,7 +38,7 @@ export default function LiveEditBar({ liveEdit, setLiveEdit, onNewPost }) {
           >
             {liveEdit ? 'Live Edit: ON' : 'Live Edit: OFF'}
           </button>
-          <span className="muted u-fs-85">
+          <span className="muted com-detail">
             {liveEdit
               ? 'Live Edit active — create posts, edit custom category headers, and publish directly on this page.'
               : 'Turn on Live Edit to add posts or customize page text right from this view.'}

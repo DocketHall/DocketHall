@@ -21,8 +21,8 @@ import { handleTabListKeyDown } from '../../../core/a11y.js';
 export default function BlogManageHeader({ tab, setTab, postCount, categoryCount, pendingCount }) {
   return (
     <>
-      <div className="between u-mb-100">
-        <h1 className="u-m-0">Blog &amp; Articles</h1>
+      <div className="between com-page-head">
+        <h1 className="com-heading">Blog &amp; Articles</h1>
         <div className="actions">
           <a href="/api/blog/rss.xml" target="_blank" rel="noreferrer" className="btn sm">RSS Feed XML<span className="sr-only"> (opens in new tab)</span></a>
           <a href="/blog" target="_blank" rel="noreferrer" className="btn sm">View Public Blog<span className="sr-only"> (opens in new tab)</span></a>
@@ -46,7 +46,7 @@ export default function BlogManageHeader({ tab, setTab, postCount, categoryCount
         </button>
         <button role="tab" aria-selected={tab === 'comments'} tabIndex={tab === 'comments' ? 0 : -1}
           type="button"
-          className={`btn sm${tab === 'comments' ? ' active' : ''} u-display-inline-flex u-items-center u-gap-50`}
+          className={`btn sm${tab === 'comments' ? ' active' : ''}`}
           onClick={() => setTab('comments')}
         >
           <span>Comment Moderation</span>

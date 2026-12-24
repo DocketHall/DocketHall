@@ -24,7 +24,7 @@ export default function NoticeResponses({ respPanel, setRespPanel, responsesHead
   return (
     <div className="card">
       <div className="between wraps-head">
-        <h2 ref={responsesHeadingRef} tabIndex={-1} className="u-m-0">
+        <h2 ref={responsesHeadingRef} tabIndex={-1} className="com-heading">
           {respPanel.notice.category === 'job' ? 'Job Applications' : 'Registered Bid Plan-Holders'} — {respPanel.notice.title} ({respPanel.items.length})
         </h2>
         <div className="actions">
@@ -46,7 +46,7 @@ export default function NoticeResponses({ respPanel, setRespPanel, responsesHead
       {!respPanel.items.length ? (
         <EmptyState>No responses submitted yet.</EmptyState>
       ) : (
-        <div role="region" tabIndex={0} aria-label={respPanel.notice.category === 'job' ? 'Job Applications' : 'Registered Bid Plan-Holders'} className="u-scroll-x">
+        <div role="region" tabIndex={0} aria-label={respPanel.notice.category === 'job' ? 'Job Applications' : 'Registered Bid Plan-Holders'} className="scroll-x">
         <DataTable aria-label={respPanel.notice.category === 'job' ? 'Job Applications' : 'Registered Bid Plan-Holders'}>
           <thead>
             <tr><th scope="col">Name</th><th scope="col">Contact</th><th scope="col">Organization</th><th scope="col">Note</th><th scope="col">Submitted</th></tr>

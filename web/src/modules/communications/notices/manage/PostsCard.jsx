@@ -27,9 +27,9 @@ export default function PostsCard({ vm }) {
   return (
     <div className="card">
       <div className="between wraps-head">
-        <h2 className="u-m-0">All Posts ({items.length}{list.hasMore ? '+' : ''})</h2>
+        <h2 className="com-heading">All Posts ({items.length}{list.hasMore ? '+' : ''})</h2>
         <div className="cluster">
-          <select aria-label="Filter notices by category" value={catFilter} onChange={(e) => setCatFilter(e.target.value)} className="u-w-auto">
+          <select aria-label="Filter notices by category" value={catFilter} onChange={(e) => setCatFilter(e.target.value)} className="keep-size">
             <option value="">All Categories</option>
             {categories.map((c) => (
               <option key={c.value} value={c.value}>{c.label}</option>
@@ -39,7 +39,7 @@ export default function PostsCard({ vm }) {
             placeholder="Search posts…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            className="u-minw-200px"
+            className="com-search"
           />
         </div>
       </div>
@@ -51,7 +51,7 @@ export default function PostsCard({ vm }) {
         <EmptyState>No posts yet. Create your first news item, public notice, bid/RFP, or job posting above.</EmptyState>
       ) : (
         <>
-        <div role="region" tabIndex={0} aria-label="All Posts" className="u-scroll-x">
+        <div role="region" tabIndex={0} aria-label="All Posts" className="scroll-x">
         <DataTable aria-label="All Posts">
           <thead>
             <tr>
@@ -59,7 +59,7 @@ export default function PostsCard({ vm }) {
               <th scope="col">Category</th>
               <th scope="col">Deadline / Expires</th>
               <th scope="col">Status</th>
-              <th scope="col" className="u-w-200px">Actions</th>
+              <th scope="col" className="com-col-actions-wide">Actions</th>
             </tr>
           </thead>
           <tbody>

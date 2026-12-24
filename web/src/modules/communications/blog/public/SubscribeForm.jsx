@@ -22,9 +22,9 @@ export default function SubscribeForm({ handleSubscribe, subEmail, setSubEmail, 
   return (
     <form
       onSubmit={handleSubscribe}
-      className="surface u-radius-6px u-p-p75rem-1rem u-mb-75"
+      className="surface com-tile-wide com-form-line"
     >
-      <div className="row u-items-center u-gap-50">
+      <div className="row com-center-row">
         <label className="labelled-field">
           <span>Enter your email</span>
           <input aria-label="Enter your email for new blog post alerts"

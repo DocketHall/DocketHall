@@ -16,3 +16,100 @@
  */
 
 /* Styles for the communications screens. */
+
+/* Page and card headings. */
+.com-page-head { margin-bottom: 1rem; }
+h1.com-heading, h2.com-heading { margin: 0; }
+h2.com-card-title, h3.com-card-title, .com-card-title { margin: 0; font-size: 1rem; }
+h2.com-title-gap, h3.com-title-gap { margin-bottom: .5rem; }
+h2.com-item-title, h3.com-item-title { display: inline; margin: 0; font-size: 1rem; }
+h2.com-entry-title, .com-entry-title { margin: 0 0 .5rem; font-size: 1.1rem; }
+h2.com-article-title { margin: 0 0 .5rem; font-size: 1.5rem; }
+h3.com-group-label { margin: 0 0 .5rem; color: var(--ui-text-muted); font-size: .8rem; font-weight: 700; text-transform: uppercase; }
+h4.com-poll-question { margin: 0; font-size: .9rem; }
+.com-top-flush, h2.com-top-flush { margin-top: 0; }
+
+/* Text. */
+.com-meta { font-size: .8rem; }
+.com-detail { font-size: .85rem; }
+.com-body { font-size: .9rem; }
+.com-strong { font-weight: 600; }
+.com-intro { margin: 0; }
+.com-para { margin: 0 0 .75rem; }
+.com-empty { margin: 0 0 1rem; }
+.com-summary { margin: 0 0 .5rem; color: var(--ui-text-muted); font-size: .9rem; line-height: 1.5; }
+.com-lead { margin: 0 0 .75rem; color: var(--ui-text-muted); font-size: 1rem; line-height: 1.5; }
+.com-prose { margin: 0 0 .5rem; white-space: pre-wrap; font-family: inherit; }
+.com-notice-body { font-size: .9rem; line-height: 1.5; }
+.com-answer { margin: .5rem 0 .25rem; color: var(--ui-text-muted); font-size: .9rem; white-space: pre-wrap; }
+.com-comment-text { font-size: .9rem; line-height: 1.5; white-space: pre-wrap; }
+.com-comment-cell { max-width: 340px; font-size: .9rem; white-space: pre-wrap; }
+.com-warning { margin-top: .25rem; color: var(--ui-warn-text); font-size: .8rem; }
+.com-link-label { color: var(--cd-primary); }
+
+/* Spacing between blocks. */
+.com-section { margin-bottom: 1rem; }
+.com-form-line { margin-bottom: .75rem; }
+.com-meta-line { margin-bottom: .5rem; }
+.com-poll-label { margin-bottom: .25rem; }
+.com-subline { margin-top: .25rem; }
+.com-links { margin-top: .5rem; }
+.com-more { margin-top: .75rem; }
+.com-after { margin-left: .5rem; }
+.com-before { margin-right: .5rem; }
+.com-badge-line { display: inline-block; margin-bottom: .25rem; }
+.com-divider { margin-top: 1rem; padding-top: .75rem; border-top: 1px solid var(--ui-line); }
+.com-card-foot { gap: .5rem; padding-top: .5rem; border-top: 1px solid var(--ui-line); }
+.com-faq { padding: .5rem 0; border-top: 1px solid var(--ui-line); }
+.com-question { cursor: pointer; font-size: .9rem; font-weight: 600; }
+
+/* Rows. */
+.com-tight-row { gap: .5rem; }
+.com-center-row { align-items: center; gap: .5rem; }
+.com-top-row { align-items: flex-start; }
+.com-entry-head { align-items: flex-start; gap: .5rem; }
+.com-tags { display: flex; flex-wrap: wrap; gap: .25rem; }
+.com-tag-filter { align-items: center; padding-top: .25rem; }
+.com-tag { font-size: .75rem; }
+.com-tight-actions { gap: .25rem; }
+.com-end-actions { display: flex; justify-content: flex-end; gap: .5rem; text-align: right; }
+
+/* Cards, tiles and lists. */
+.com-feed-card { margin-bottom: 0; }
+.com-category-head { margin-bottom: 0; border-left: 4px solid var(--cd-primary); }
+.com-post-card { display: flex; flex-direction: column; justify-content: space-between; margin-bottom: 0; }
+.com-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: .75rem; }
+.com-plain-list { margin: 0; padding: 0; list-style: none; }
+.com-tile { padding: .75rem; border-radius: 6px; }
+.com-tile-wide { padding: .75rem 1rem; border-radius: 6px; }
+.com-page-entry { scroll-margin-top: 1rem; }
+.com-link-tile { display: block; padding: .75rem; background: var(--ui-bg-muted); border: 1px solid var(--ui-line-strong); border-radius: 6px; color: inherit; text-decoration: none; }
+.com-question-list { margin: .5rem 0 .75rem; }
+.com-question-row { display: flex; justify-content: space-between; align-items: center; padding: .25rem .5rem; border-radius: 6px; font-size: .85rem; }
+
+/* Forms and tables. */
+.com-field-full { flex-basis: 100%; }
+.com-field-short { width: 9rem; }
+.com-field-narrow { width: 6rem; }
+.com-fieldset { margin: .5rem 0 0; padding: 0; border: none; }
+.com-legend { font-size: .85rem; font-weight: 600; }
+.com-builder { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: .5rem; margin-top: .5rem; }
+.com-options { display: grid; gap: .5rem; }
+.com-span-all { grid-column: 1 / -1; }
+.com-reply-form { display: grid; gap: .5rem; margin-top: .75rem; }
+.com-reply-field { flex: 1; min-width: min(100%, 180px); }
+.com-search { width: min(100%, 240px); min-width: min(100%, 200px); }
+.com-search-wide { width: min(100%, 370px); }
+.com-mini, button.btn.sm.com-mini { padding: .25rem .5rem; font-size: .8rem; }
+.com-inline-input { width: 170px; }
+.com-col-actions { width: 150px; }
+.com-col-actions-wide { width: 220px; }
+.com-honeypot { position: absolute; left: -9999px; width: 1px; height: 1px; }
+
+/* Pictures and poll bars. */
+.com-thumb { flex-shrink: 0; width: 46px; height: 36px; object-fit: cover; border-radius: 6px; }
+.com-preview { width: 72px; height: 48px; object-fit: cover; border: 1px solid var(--ui-line); }
+.com-cover, .com-banner { width: 100%; margin-bottom: .75rem; object-fit: cover; border-radius: 6px; }
+.com-cover { height: 180px; }
+.com-banner { max-height: 240px; }
+.com-poll-track { height: 8px; overflow: hidden; background: var(--ui-line); border-radius: 6px; }

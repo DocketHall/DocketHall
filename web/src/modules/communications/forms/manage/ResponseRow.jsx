@@ -25,13 +25,13 @@ const NOT_FORWARDED = {
 export default function ResponseRow({ s, selectedForm, updateSubmission }) {
   return (
     <tr key={s.id}>
-      <td className="muted u-fs-80">{formatDate(s.created_at)}</td>
-      <td className="u-fs-85">
+      <td className="muted com-meta">{formatDate(s.created_at)}</td>
+      <td className="com-detail">
         <strong>{s.submitter_name || 'Anonymous'}</strong>
         {s.submitter_email && <div className="muted">{s.submitter_email}</div>}
         {NOT_FORWARDED[s.forward_status] && <div><span className="badge">{NOT_FORWARDED[s.forward_status]}</span></div>}
       </td>
-      <td className="u-fs-85">
+      <td className="com-detail">
         {Object.entries(s.responses || {}).map(([k, v]) => (
           <div key={k}>
             <strong>{(selectedForm.fields || []).find((f) => f.key === k)?.label || k.replace(/_/g, ' ')}:</strong>{' '}
@@ -43,7 +43,7 @@ export default function ResponseRow({ s, selectedForm, updateSubmission }) {
         <select aria-label={`Status of response #${s.id}`}
           aria-describedby="forms-autosave-hint"
           value={s.status}
-          className="u-w-auto u-fs-80 u-p-2px-p5rem"
+          className="keep-size com-mini"
           onChange={(e) => updateSubmission(s.id, { status: e.target.value })}
         >
           <option value="new">New</option>
@@ -51,18 +51,18 @@ export default function ResponseRow({ s, selectedForm, updateSubmission }) {
           <option value="archived">Archived</option>
         </select>
         <a
-          className="btn sm u-ml-50"
+          className="btn sm com-after"
           href={`/api/forms/submissions/${s.id}/pdf`}
           target="_blank"
           rel="noreferrer"
         >
           PDF
         <span className="sr-only"> (opens in new tab)</span></a>
-        <div className="u-mt-25">
+        <div className="com-subline">
           <label className="labelled-field">
             <span>Staff notes</span>
             <input aria-label={`Staff notes for response #${s.id}`}
-              className="u-fs-80 u-p-p25rem-p5rem u-w-170px"
+              className="com-mini com-inline-input"
               placeholder="Staff notes…"
               defaultValue={s.staff_notes || ''}
               onBlur={async (e) => {

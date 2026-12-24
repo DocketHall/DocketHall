@@ -20,17 +20,17 @@ import { formatDate } from '../../../../core/api.js';
 
 export default function PostCard({ p, canEdit, onEdit, onRead }) {
   return (
-    <div className="card u-mb-0 u-display-flex u-dir-column u-justify-space-between">
+    <div className="card com-post-card">
       <div>
         {p.has_image && (
           <img
             src={`${p.image_url}?v=${p.updated_at || ''}`}
             alt={p.image_alt || ''}
             aria-hidden={p.image_alt ? undefined : 'true'}
-            className="u-w-full u-h-180px u-object-fit-cover u-radius-6px u-mb-75"
+            className="com-cover"
           />
         )}
-        <div className="u-display-flex u-gap-50 u-wrap-wrap u-items-center u-mb-50">
+        <div className="cluster-center com-meta-line">
           <span className="badge neutral">{p.category_name}</span>
           {p.is_featured && (
             <span className="badge neutral">Featured</span>
@@ -38,23 +38,23 @@ export default function PostCard({ p, canEdit, onEdit, onRead }) {
           {p.computed_status !== 'published' && (
             <span className="badge disabled">{p.computed_status}</span>
           )}
-          <span className="muted u-fs-80">{formatDate(p.publish_at)}</span>
+          <span className="muted com-meta">{formatDate(p.publish_at)}</span>
         </div>
-        <h2 className="u-m-0-0-p5rem u-fs-110">{p.title}</h2>
+        <h2 className="com-entry-title">{p.title}</h2>
         {p.lead_in && (
-          <p className="muted u-m-0-0-p75rem u-fs-90 u-leading-1p5">{p.lead_in}</p>
+          <p className="muted com-summary">{p.lead_in}</p>
         )}
         {Array.isArray(p.tags) && p.tags.length > 0 && (
-          <div className="u-display-flex u-gap-25 u-wrap-wrap u-mb-75">
+          <div className="com-tags com-form-line">
             {p.tags.map((t) => (
-              <span key={t} className="badge neutral u-fs-75">#{t}</span>
+              <span key={t} className="badge neutral com-tag">#{t}</span>
             ))}
           </div>
         )}
       </div>
 
-      <div className="between u-pt-50 u-border-top-1px-solid-slate-200 u-gap-50">
-        <span className="muted u-fs-80">
+      <div className="between com-card-foot">
+        <span className="muted com-meta">
           {p.effective_comment_policy === 'disabled'
             ? 'Comments disabled'
             : `${p.approved_comment_count} comment${p.approved_comment_count === 1 ? '' : 's'}`}
