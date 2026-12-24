@@ -17,11 +17,9 @@
 from datetime import date
 import re
 
-
 from ..db import pool
 from ..locks import AdvisoryLock
 from .. import migrations
-
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS municipal_bills (

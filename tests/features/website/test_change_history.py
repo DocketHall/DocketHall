@@ -15,18 +15,13 @@
 
 """Every change staff make to the website is in the audit log: who, what kind of thing, and which one."""
 
-import hashlib
-
 from tests.support.payments import ok, sql, uid
 from tests.support.website import audits, picture
 
 IMAGE = {"file": ("p.png", picture(), "image/png")}
 
 
-def test_page_and_quick_link_changes_are_recorded(admin_client, monkeypatch):
-    from app import pages
-    from app.pages import statement as statement_text
-
+def test_page_and_quick_link_changes_are_recorded(admin_client):
     page = str(ok(admin_client.post("/api/pages", json={"title": "Parks", "body": "Text"}), 201)["id"])
     ok(admin_client.patch(f"/api/pages/{page}", json={"summary": "New"}))
     ok(admin_client.delete(f"/api/pages/{page}"))
@@ -35,10 +30,6 @@ def test_page_and_quick_link_changes_are_recorded(admin_client, monkeypatch):
     ok(admin_client.delete(f"/api/pages/quick-links/{link}"))
     ok(admin_client.post("/api/pages/seed-legal-templates"))
     statement = ok(admin_client.post("/api/pages/accessibility-statement/use-current-template"))["id"]
-    # A later version replaces text that an earlier one generated and nobody edited.
-    sql("UPDATE city_pages SET body = 'Old text' WHERE id = %s", statement)
-    monkeypatch.setattr(statement_text, "_OLD_STATEMENT_HASHES", {hashlib.sha256(b"Old text").hexdigest()})
-    pages.bootstrap()
     assert audits("pages.") == [
         ("admin", "pages.create", "city_pages", page),
         ("admin", "pages.update", "city_pages", page),
@@ -48,7 +39,6 @@ def test_page_and_quick_link_changes_are_recorded(admin_client, monkeypatch):
         ("admin", "pages.quick_link_delete", "quick_link", link),
         ("admin", "pages.seed_legal_templates", "city_pages", "legal_templates"),
         ("admin", "pages.statement_replaced", "city_pages", str(statement)),
-        ("system", "pages.statement_updated", "city_pages", str(statement)),
     ]
 
 

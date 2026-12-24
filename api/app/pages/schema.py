@@ -14,7 +14,6 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """City page tables, and example pages for a demo."""
-from .statement import upgrade_generated_statement
 from .. import migrations, page_queries as queries
 from ..auth.config import is_demo_mode
 from ..db import pool
@@ -135,7 +134,6 @@ def bootstrap() -> None:
         if is_demo_mode() and queries.count_pages(conn) == 0:
             for page in _SEED_PAGES:
                 queries.insert_page_if_new(conn, {**page, "updated_by": "system"})
-        upgrade_generated_statement(conn)
         if is_demo_mode() and queries.count_links(conn) == 0:
             for link in _SEED_LINKS:
                 queries.insert_link(conn, link)
