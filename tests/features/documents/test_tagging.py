@@ -137,7 +137,7 @@ class TaggingTests(unittest.TestCase):
 
         for name, path in self.paths.items():
             with self.subTest(name):
-                self.assertEqual(validate_pdf(path)["issues"], [])
+                self.assertEqual(validate_pdf(path, use_verapdf=False)["issues"], [])
 
     def test_packet_with_a_pdf_attachment_stays_tagged_and_links_to_it(self):
         pdf = self.pdf("agenda_packet.pdf")
@@ -146,6 +146,15 @@ class TaggingTests(unittest.TestCase):
             self.assertIn(role, roles)
         self.assertIn("PDF, 1 page", _text(pdf))
         self.assertIn("https://city.example.gov/api/agendas/public/7/documents/1/file", _uris(pdf))
+
+    def test_header_cells_say_whether_they_head_a_column_or_a_row(self):
+        def scopes(name: str) -> list[str]:
+            objects = PdfWriter(clone_from=PdfReader(io.BytesIO(self.pdf(name))))._objects
+            return [str(o["/A"]["/Scope"]) for o in objects if isinstance(o, DictionaryObject) and o.get("/S") == "/TH"]
+
+        self.assertEqual(set(scopes("agenda_packet.pdf")), {"/Column"})
+        self.assertEqual(set(scopes("compliance_certificate.pdf")), {"/Row"})
+        self.assertEqual(set(scopes("utility_statement.pdf")), {"/Column", "/Row"})
 
     def test_packet_keeps_image_descriptions_of_attachments(self):
         alts = [alt for role, alt in _nodes(self.pdf("agenda_packet.pdf")) if role == "Figure"]

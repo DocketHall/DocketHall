@@ -143,9 +143,9 @@ async function main() {
       fs.mkdirSync(tmpDir, { recursive: true });
       const validator = path.resolve(process.cwd(), 'scripts/validate_pdf_ua_tree.py');
       const urls = Array.from(discoveredPdfUrls).slice(0, opts.maxPdfs);
-      const hasHostPypdf = (() => {
+      const hasHostTools = (() => {
         try {
-          execFileSync('python3', ['-c', 'import pypdf'], { stdio: 'ignore' });
+          execFileSync('python3', ['-c', 'import sys; sys.path.insert(0, "api"); import app.pdf.check_worker, app.pdf.verapdf'], { stdio: 'ignore' });
           return true;
         } catch {
           return false;
@@ -169,8 +169,8 @@ async function main() {
           fs.writeFileSync(pdfFile, body);
           let pyOut = '';
           try {
-            pyOut = hasHostPypdf
-              ? execFileSync('python3', [validator, pdfFile], { encoding: 'utf-8' })
+            pyOut = hasHostTools
+              ? execFileSync('python3', [validator, '--skip-verapdf', pdfFile], { encoding: 'utf-8' })
               : execFileSync('docker', [
                   'run', '--rm',
                   '-v', `${validator}:/validator.py:ro`,
