@@ -21,11 +21,11 @@ import React from 'react';
 export default function ImportProblems({ failed = [], warnings = [] }) {
   if (!failed.length && !warnings.length) return null;
   return (
-    <div role="alert" className="error-msg" style={{ marginTop: '.65rem', marginBottom: '.65rem', maxHeight: 260, overflowY: 'auto' }}>
+    <div role="alert" className="error-msg u-mt-65 u-mb-65 u-maxh-260px u-overflow-y-auto">
       {failed.length > 0 && (
         <>
           <strong>{failed.length} could not be processed:</strong>
-          <ul style={{ margin: '.25rem 0 .5rem', paddingLeft: '1.2rem' }}>
+          <ul className="u-m-p25rem-0-p5rem u-pl-120">
             {failed.map((f, i) => (
               <li key={i}>{[f.section_number || f.filename || f.url, f.error].filter(Boolean).join(': ')}</li>
             ))}
@@ -35,7 +35,7 @@ export default function ImportProblems({ failed = [], warnings = [] }) {
       {warnings.length > 0 && (
         <>
           <strong>Please check:</strong>
-          <ul style={{ margin: '.25rem 0 0', paddingLeft: '1.2rem' }}>
+          <ul className="u-m-p25rem-0-0 u-pl-120">
             {warnings.map((w, i) => <li key={i}>{w}</li>)}
           </ul>
         </>
