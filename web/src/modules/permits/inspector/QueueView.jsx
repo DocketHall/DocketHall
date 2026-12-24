@@ -43,12 +43,10 @@ export default function QueueView({ vm }) {
             </button>
           ))}
         </div>
-        <input aria-label="Search permit or address"
-          style={{ width: 'min(260px, 100%)', maxWidth: '100%' }}
-          placeholder="Search permit or address…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+        <label className="labelled-field" style={{ flex: '0 1 260px' }}>
+          <span>Search permit or address</span>
+          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
+        </label>
       </div>
 
           {tab === 'map' ? (

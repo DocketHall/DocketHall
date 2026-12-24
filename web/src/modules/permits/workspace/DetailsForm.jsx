@@ -37,7 +37,7 @@ function ApplicantFields({ permit, details, setDetails }) {
         </div>
         <div className="field field-grow">
           <label htmlFor="permitdetailworkspace-phone">Phone</label>
-          <input id="permitdetailworkspace-phone" value={details.applicant_phone} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, applicant_phone: value })); }} />
+          <input id="permitdetailworkspace-phone" type="tel" maxLength={40} value={details.applicant_phone} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, applicant_phone: value })); }} />
         </div>
       </div>
       <div className="field">
@@ -114,7 +114,7 @@ function PropertyFields({ details, setDetails, registeredContractors }) {
       </div>
       <div className="field">
         <label htmlFor="permitdetailworkspace-estimated-value">Estimated Value</label>
-        <input id="permitdetailworkspace-estimated-value" value={details.estimated_value} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, estimated_value: value })); }} />
+        <input id="permitdetailworkspace-estimated-value" inputMode="decimal" placeholder="e.g. $15,000" value={details.estimated_value} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, estimated_value: value })); }} />
       </div>
     </>
   );

@@ -280,7 +280,7 @@ describe('the inspector fee report', () => {
     click('Configure');
     choose('City Fee Split (0–1)', '5');
     click('Save Configuration');
-    await message('Input should be less than or equal to 1');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Input should be less than or equal to 1');
     expect(screen.getByLabelText('City Fee Split (0–1)')).toHaveValue(5);
     choose('Report Year', '2025');
     expect(await screen.findByText('Totals (1 permits · 2025 Annual)')).toBeInTheDocument();
