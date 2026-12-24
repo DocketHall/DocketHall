@@ -28,9 +28,9 @@ export default function BlogPostList({ data, startEditPost }) {
   } = data;
   return (
     <div className="card">
-      <div className="between" style={{ marginBottom: '.85rem', flexWrap: 'wrap', gap: '.5rem' }}>
+      <div className="between u-mb-85 u-wrap-wrap u-gap-50">
         <h2 className="u-m-0">All Blog Posts ({posts.length})</h2>
-        <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
+        <div className="u-display-flex u-gap-50 u-wrap-wrap">
           <select aria-label="Filter posts by category" value={catFilter} onChange={(e) => setCatFilter(e.target.value)} className="u-w-auto">
             <option value="">All Categories</option>
             {categories.map((c) => (
@@ -48,7 +48,7 @@ export default function BlogPostList({ data, startEditPost }) {
             placeholder="Search posts or tags…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            style={{ minWidth: 200 }}
+            className="u-minw-200px"
           />
         </div>
       </div>
@@ -71,7 +71,7 @@ export default function BlogPostList({ data, startEditPost }) {
               <th scope="col">Display Window</th>
               <th scope="col">Comments</th>
               <th scope="col">Status</th>
-              <th scope="col" style={{ width: 210 }}>Actions</th>
+              <th scope="col" className="u-w-210px">Actions</th>
             </tr>
           </thead>
           <tbody>

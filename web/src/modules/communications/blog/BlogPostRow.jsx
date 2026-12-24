@@ -25,26 +25,26 @@ export default function BlogPostRow({ p, startEditPost, loadPosts, loadCategorie
   return (
     <tr>
       <td>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '.6rem' }}>
+        <div className="u-display-flex u-items-center u-gap-60">
           {p.has_image && (
             <img
               src={`${p.image_url}?v=${p.updated_at || ''}`}
               alt=""
-              style={{ width: 46, height: 36, objectFit: 'cover', borderRadius: 4, flexShrink: 0 }}
+              className="u-w-46px u-h-36px u-object-fit-cover u-radius-4px u-shrink-0"
             />
           )}
           <div>
             <strong>{p.title}</strong>
             {p.is_featured && (
-              <span className="badge neutral" style={{ marginLeft: '.35rem' }}>
+              <span className="badge neutral u-ml-35">
                 Featured
               </span>
             )}
-            {p.lead_in && <div className="muted" style={{ fontSize: '.81rem' }}>{p.lead_in}</div>}
+            {p.lead_in && <div className="muted u-fs-81">{p.lead_in}</div>}
             {Array.isArray(p.tags) && p.tags.length > 0 && (
-              <div style={{ display: 'flex', gap: '.25rem', flexWrap: 'wrap', marginTop: '.2rem' }}>
+              <div className="u-display-flex u-gap-25 u-wrap-wrap u-mt-20">
                 {p.tags.map((t) => (
-                  <span key={t} className="badge neutral" style={{ fontSize: '.72rem' }}>{t}</span>
+                  <span key={t} className="badge neutral u-fs-72">{t}</span>
                 ))}
               </div>
             )}

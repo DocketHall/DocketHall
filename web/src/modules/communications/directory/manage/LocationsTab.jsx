@@ -60,7 +60,7 @@ export default function LocationsTab({ vm }) {
           >
             <FormError error={locationError} fields={{ name: 'loc-name', category: 'loc-cat', sort_order: 'loc-sort', address: 'loc-addr', hours: 'loc-hours', phone: 'loc-phone', email: 'loc-email', website_url: 'loc-url', latitude: 'loc-lat', longitude: 'loc-lng', amenities: 'loc-amenities', description: 'loc-desc' }} />
             <div className="row u-mb-75">
-              <div className="field" style={{ flex: 2, minWidth: 200 }}>
+              <div className="field u-flex-2 u-minw-200px">
                 <label htmlFor="loc-name">Location Name (required)</label>
                 <input id="loc-name" required placeholder="e.g. Lakeside Park & Trailhead" value={locForm.name} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, name: value })); }} />
               </div>
@@ -70,13 +70,13 @@ export default function LocationsTab({ vm }) {
                   {withCurrent(LOCATION_CATEGORIES, locForm.category).map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>
-              <div className="field" style={{ width: 90 }}>
+              <div className="field u-w-90px">
                 <label htmlFor="loc-sort">Order</label>
                 <input id="loc-sort" type="number" value={locForm.sort_order} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, sort_order: value })); }} />
               </div>
             </div>
             <div className="row u-mb-75">
-              <div className="field" style={{ flex: 2, minWidth: 200 }}>
+              <div className="field u-flex-2 u-minw-200px">
                 <label htmlFor="loc-addr">Address</label>
                 <input id="loc-addr" placeholder="e.g. 450 Lakeshore Drive" value={locForm.address} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, address: value })); }} />
               </div>
@@ -84,7 +84,7 @@ export default function LocationsTab({ vm }) {
                 <label htmlFor="loc-hours">Hours</label>
                 <input id="loc-hours" placeholder="e.g. Daily 6am–10pm" value={locForm.hours} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, hours: value })); }} />
               </div>
-              <div className="field" style={{ flex: 1, minWidth: 150 }}>
+              <div className="field u-grow u-minw-150px">
                 <label htmlFor="loc-phone">Phone</label>
                 <input id="loc-phone" value={locForm.phone} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, phone: value })); }} />
               </div>
@@ -94,15 +94,15 @@ export default function LocationsTab({ vm }) {
                 <label htmlFor="loc-email">Email</label>
                 <input id="loc-email" type="email" autoComplete="email" value={locForm.email} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, email: value })); }} />
               </div>
-              <div className="field" style={{ flex: 1, minWidth: 200 }}>
+              <div className="field u-grow u-minw-200px">
                 <label htmlFor="loc-url">Website URL (https://...)</label>
                 <input id="loc-url" placeholder="https://example.com" value={locForm.website_url} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, website_url: value })); }} />
               </div>
-              <div className="field" style={{ width: 130 }}>
+              <div className="field u-w-130px">
                 <label htmlFor="loc-lat">Latitude</label>
                 <input id="loc-lat" type="number" step="any" min={-90} max={90} value={locForm.latitude ?? ''} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, latitude: value })); }} />
               </div>
-              <div className="field" style={{ width: 130 }}>
+              <div className="field u-w-130px">
                 <label htmlFor="loc-lng">Longitude</label>
                 <input id="loc-lng" type="number" step="any" min={-180} max={180} value={locForm.longitude ?? ''} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, longitude: value })); }} />
               </div>
@@ -115,12 +115,12 @@ export default function LocationsTab({ vm }) {
               <label htmlFor="loc-desc">Description</label>
               <textarea id="loc-desc" rows={2} value={locForm.description} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, description: value })); }} />
             </div>
-            <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', marginBottom: '.85rem' }}>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+            <div className="u-display-flex u-gap-125 u-wrap-wrap u-mb-85">
+              <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
                 <input type="checkbox" className="u-w-auto u-shrink-0" checked={locForm.ada_accessible} onChange={(e) => { const { checked } = e.target; setLocForm((f) => ({ ...f, ada_accessible: checked })); }} />
                 <span>ADA Accessible</span>
               </label>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+              <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
                 <input type="checkbox" className="u-w-auto u-shrink-0" checked={locForm.is_public} onChange={(e) => { const { checked } = e.target; setLocForm((f) => ({ ...f, is_public: checked })); }} />
                 <span>Visible on Public Portal</span>
               </label>
@@ -147,7 +147,7 @@ export default function LocationsTab({ vm }) {
           <div role="region" aria-label="Locations & Parks" tabIndex={0} className="u-scroll-x">
           <DataTable aria-label="Locations & Parks">
             <thead>
-              <tr><th scope="col">Location</th><th scope="col">Category</th><th scope="col">Address &amp; Hours</th><th scope="col">Visibility</th><th scope="col" style={{ width: 150 }}>Actions</th></tr>
+              <tr><th scope="col">Location</th><th scope="col">Category</th><th scope="col">Address &amp; Hours</th><th scope="col">Visibility</th><th scope="col" className="u-w-150px">Actions</th></tr>
             </thead>
             <tbody>
               {locations.map((loc) => (
