@@ -63,7 +63,7 @@ CREATE TABLE agendas (
     body                     TEXT NOT NULL DEFAULT '',
     meeting_date             DATE,
     meeting_time             TEXT NOT NULL DEFAULT '',
-    status                   TEXT NOT NULL DEFAULT 'in_progress',
+    status                   TEXT NOT NULL DEFAULT 'In-Progress Agendas',
     finalized_at             TIMESTAMPTZ,
     created_by               BIGINT REFERENCES users(id) ON DELETE SET NULL,
     minutes_attendance       TEXT NOT NULL DEFAULT '',
