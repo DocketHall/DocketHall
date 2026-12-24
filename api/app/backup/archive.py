@@ -46,10 +46,10 @@ from ..db import pool
 from ..module_parts import ReadableCopy
 from ..registry import get_all_registered_modules, get_module_backup_tables, module_migrations
 from ..tenancy import get_current_tenant_slug, strip_tenant_prefix, tenant_object_key
-from .. import external_search, storage
+from .. import external_search, migrations, storage
 from ..webhooks import validate_target_url
 from .s3_endpoint import resolve_s3_endpoint_target
-from ..migrations import MIGRATIONS, TABLES_VERSION, version_of
+from ..migrations import TABLES_VERSION, version_of
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -1045,7 +1045,7 @@ def _restore_database(
             cols = [c for c in cols if c in _ALWAYS_WRITTEN or any(c in row for row in rows)]
             _restore_table(conn, tname, cols, jsonb_cols, has_serial, rows, has_users, user_id_map)
         made_with = {row.get("version") for row in table_rows["schema_migrations"]}
-        for migration in (*MIGRATIONS, *module_migrations()):
+        for migration in (*migrations.MIGRATIONS, *module_migrations()):
             if migration.repeat_on_restore and migration.version not in made_with:
                 migration.apply(conn)
         for module in get_all_registered_modules():
