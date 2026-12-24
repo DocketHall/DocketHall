@@ -57,3 +57,14 @@ def test_imported_permit_numbers_must_be_plain(admin_client, number):
     done = ok(admin_client.post("/api/permits/import-csv", files={"file": ("old.csv", text, "text/csv")}))
     assert (done["imported"], done["skipped"]) == (1, 1) and "invalid permit_number" in done["errors"][0]
     assert sql("SELECT count(*) FROM permits WHERE permit_number = %s", good) == (1,)
+
+
+@pytest.mark.parametrize(("status", "steps"), [
+    ("submitted", ["in_progress"]), ("under_review", ["in_progress"]), ("needs_info", ["revisions_required"]), ("closed", []),
+])
+def test_an_imported_permit_under_review_has_its_review_steps(admin_client, status, steps):
+    number = f"HIST-{uid()}"
+    text = f"permit_number,applicant_name,status\n{number},Alex,{status}\n"
+    ok(admin_client.post("/api/permits/import-csv", files={"file": ("old.csv", text, "text/csv")}))
+    made = sql("SELECT array_agg(w.status) FROM permit_workflow_steps w JOIN permits p ON p.id = w.permit_id WHERE permit_number = %s", number)
+    assert (made[0] or []) == steps

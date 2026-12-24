@@ -36,10 +36,13 @@ def effective_workflow_template(raw_template: Any, kind: str) -> list[dict]:
     return list(DEFAULT_LICENSE_WORKFLOW_TEMPLATE if kind == "annual_license" else DEFAULT_WORKFLOW_TEMPLATE)
 
 
-def seed_permit_workflow_steps(conn: Conn, permit_id: int, raw_template: Any, kind: str) -> None:
+def seed_permit_workflow_steps(
+    conn: Conn, permit_id: int, raw_template: Any, kind: str, *, waits_for_applicant: bool = False
+) -> None:
     steps = effective_workflow_template(raw_template, kind)
+    first_status = "revisions_required" if waits_for_applicant else "in_progress"
     for idx, step in enumerate(steps):
-        status = "in_progress" if idx == 0 else "pending"
+        status = first_status if idx == 0 else "pending"
         conn.execute(
             "INSERT INTO permit_workflow_steps (permit_id, step_name, department, assigned_to, status) "
             "VALUES (%s, %s, %s, %s, %s)",

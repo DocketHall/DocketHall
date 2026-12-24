@@ -29,11 +29,13 @@ from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_permission
 from ..email_addresses import validate_optional_email
 from ..db import pool
+from ..rows import Conn, require_row
 from . import queries
 from .models import (
     CONTRACTOR_STATUSES,
 )
 from .schema import PERMIT_STATUSES
+from .workflow import seed_permit_workflow_steps
 
 _PERMIT_NUMBER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 router = APIRouter()
@@ -250,6 +252,13 @@ def download_permit_import_template(_: dict = Depends(require_permission("permit
     )
 
 
+def _add_review_steps(conn: Conn, number: str, status: str, kind: str) -> None:
+    """An imported permit that is still under review gets the usual steps."""
+    if status in ("submitted", "under_review", "needs_info"):
+        permit_id = require_row(queries.permit_by_number(conn, number))["id"]
+        seed_permit_workflow_steps(conn, permit_id, None, kind, waits_for_applicant=status == "needs_info")
+
+
 @router.post("/import-csv")
 def import_historical_permits_csv(
     file: UploadFile = File(...),
@@ -322,6 +331,7 @@ def import_historical_permits_csv(
                     pkind,
                 ),
             )
+            _add_review_steps(conn, pnum, st, pkind)
             imported += 1
     record_audit(user["username"], "permits.import_csv", "permits", "csv_import", f"Imported {imported} historical permit(s), skipped {skipped}")
     return {"imported": imported, "skipped": skipped, "errors": errors[:25]}
