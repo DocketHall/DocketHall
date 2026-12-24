@@ -32,6 +32,7 @@ const SESSION_STORAGE_KEYS = [
   'dockethall_permit_draft_id',
   PERMIT_PREFILL_STORAGE_KEY,
   TAB_USER_KEY,
+  'dockethall_pay_return', // public/payBills/payReturn.js
 ];
 
 const SHELL_CACHE_NAME = 'dockethall-shell-v1';

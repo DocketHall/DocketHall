@@ -18,6 +18,10 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ConfirmDialogHost } from '../../core/ConfirmDialog.jsx';
+import { forgetKnownContact } from '../../core/contactPrefill.js';
+import { clearClientSessionCaches } from '../../core/session.js';
+import { keepProofForReturn } from '../payBills/payReturn.js';
 import PayBillsPublicTab from '../PayBillsPublicTab.jsx';
 
 describe('looking up and paying', () => {
@@ -34,6 +38,7 @@ describe('looking up and paying', () => {
     vi.stubGlobal('fetch', fetchMock);
     responses = { '/api/payments/config': { body: { enabled: true } } };
     window.history.replaceState(null, '', '/pay');
+    sessionStorage.clear();
   });
 
   afterEach(() => vi.unstubAllGlobals());
@@ -67,6 +72,79 @@ describe('looking up and paying', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('String is too long');
   });
 
+  it('marks the field the server refused', async () => {
+    responses['/api/payments/bills/public-lookup'] = { ok: false, body: { detail: [{ loc: ['query', 'verify'], msg: 'String should have at most 64 characters' }] } };
+    render(<PayBillsPublicTab />);
+    fireEvent.change(screen.getByLabelText(/Account # or Reference/), { target: { value: 'A-1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Look Up Balance' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Second detail from your bill: Use 64 characters or fewer');
+    expect(screen.getByLabelText('Second detail from your bill')).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  const LOOKUP = '/api/payments/bills/public-lookup';
+  const lookups = () => fetchMock.mock.calls.map(([url]) => String(url)).filter((url) => url.startsWith(LOOKUP));
+
+  it('opens the bill named in the address for its signed-in owner', async () => {
+    responses[LOOKUP] = { body: [BILL] };
+    window.history.replaceState(null, '', '/pay?ref=UTIL-1');
+    render(<PayBillsPublicTab />);
+    expect(await screen.findByText('Still due: $60.00')).toBeInTheDocument();
+    expect(lookups()).toEqual([`${LOOKUP}?q=UTIL-1`]);
+  });
+
+  it('asks anyone else for the second detail instead of saying the bill was not found', async () => {
+    responses[LOOKUP] = { body: [] };
+    window.history.replaceState(null, '', '/pay?ref=UTIL-1');
+    render(<PayBillsPublicTab />);
+    expect(await screen.findByText('To see bill UTIL-1, enter a second detail from it.')).toBeInTheDocument();
+    expect(screen.queryByText(/No matching/)).toBeNull();
+  });
+
+  it('shows the paid bill on return, without its second detail in the address', async () => {
+    const leave = vi.fn();
+    vi.stubGlobal('location', new Proxy(window.location, {
+      get: (target, key) => (key === 'assign' ? leave : Reflect.get(target, key, target)),
+    }));
+    responses[LOOKUP] = { body: [BILL] };
+    responses['/api/payments/checkout'] = { body: { checkout_url: 'https://checkout.example/c/1' } };
+    const first = render(<><ConfirmDialogHost /><PayBillsPublicTab /></>);
+    fireEvent.change(screen.getByLabelText(/Account # or Reference/), { target: { value: 'UTIL-1' } });
+    fireEvent.change(screen.getByLabelText('Second detail from your bill'), { target: { value: 'Payer' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Look Up Balance' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Pay Online for bill UTIL-1' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue to payment' }));
+    await waitFor(() => expect(sessionStorage.length).toBe(1));
+    first.unmount();
+    fetchMock.mockClear();
+
+    responses['/api/payments/verify-session'] = { body: { paid: true } };
+    responses[LOOKUP] = { body: [{ ...BILL, payment_status: 'paid', amount_paid: '$100.00' }] };
+    window.history.replaceState(null, '', '/pay?payment=success&session_id=cs_1&ref=UTIL-1');
+    render(<PayBillsPublicTab />);
+    expect(await screen.findByRole('link', { name: /PDF receipt for bill UTIL-1/ })).toHaveAttribute('href', '/api/payments/public/bills/UTIL-1/receipt.pdf?verify=Payer');
+    // The payment is recorded first, so the bill comes back paid.
+    const asked = fetchMock.mock.calls.map(([url]) => String(url)).filter((url) => !url.endsWith('/config'));
+    expect(asked).toEqual(['/api/payments/verify-session', `${LOOKUP}?q=UTIL-1&verify=Payer`]);
+    expect(window.location.search).toBe('?ref=UTIL-1');
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it.each([
+    ['another bill', () => keepProofForReturn('UTIL-2', 'Payer')],
+    ['a tab whose user signed out', () => { keepProofForReturn('UTIL-1', 'Payer'); clearClientSessionCaches(); }],
+    ['more than half an hour ago', () => {
+      vi.spyOn(Date, 'now').mockReturnValueOnce(1000);
+      keepProofForReturn('UTIL-1', 'Payer');
+    }],
+  ])('does not use a second detail kept for %s', async (_, keep) => {
+    keep();
+    responses[LOOKUP] = { body: [] };
+    window.history.replaceState(null, '', '/pay?ref=UTIL-1');
+    render(<PayBillsPublicTab />);
+    await screen.findByText(/To see bill UTIL-1/);
+    expect(lookups()).toEqual([`${LOOKUP}?q=UTIL-1`]);
+  });
+
   it.each([
     [{ body: { paid: true } }, 'Payment received. Thank you!', ''],
     [{ body: { paid: false } }, /still processing/, ''],
@@ -81,12 +159,17 @@ describe('looking up and paying', () => {
 });
 
 describe('contesting a citation', () => {
+  const contests = () => globalThis.fetch.mock.calls
+    .filter(([url]) => url === '/api/payments/public/bills/contest').map(([, opts]) => JSON.parse(opts.body));
+
   beforeEach(() => {
     vi.restoreAllMocks();
+    forgetKnownContact();
+    window.history.replaceState(null, '', '/pay');
   });
 
   it('looks up citation, renders pre-filled CPTeller Pay Online link, and submits online contest', async () => {
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, opts) => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, opts) => {
       if (url === '/api/payments/config') {
         return {
           ok: true,
@@ -122,7 +205,7 @@ describe('contesting a citation', () => {
 
     render(<PayBillsPublicTab />);
 
-    const input = screen.getByPlaceholderText(/Enter Account #/i);
+    const input = screen.getByLabelText(/Account # or Reference/);
     fireEvent.change(input, { target: { value: 'CIT-2026-0055' } });
     fireEvent.click(screen.getByRole('button', { name: /Look Up/i }));
 
@@ -133,17 +216,56 @@ describe('contesting a citation', () => {
     expect(payLink.getAttribute('href')).toContain('Comments=CIT-2026-0055');
 
     fireEvent.click(screen.getByRole('button', { name: 'Contest citation CIT-2026-0055' }));
-    fireEvent.change(screen.getByPlaceholderText(/Describe the reason/i), {
-      target: { value: 'Permit was visible on dashboard.' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Submit Request' }));
+    expect(screen.getByRole('heading', { name: 'Contest Citation CIT-2026-0055' })).toHaveFocus();
+    fireEvent.change(screen.getByLabelText(/Reason for Contest/), { target: { value: 'Permit was visible on dashboard.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter an email address or a phone number');
+    expect(screen.getByLabelText('Phone')).toHaveAttribute('aria-invalid', 'true');
 
-    await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledWith(
-        '/api/payments/public/bills/contest',
-        expect.objectContaining({ method: 'POST' }),
-      );
+    fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '651-555-0100' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByRole('heading', { name: 'Check your answers' })).toHaveFocus();
+    expect(screen.getByText('$35.00')).toBeInTheDocument();
+    expect(contests()).toEqual([]);
+
+    // Changing one answer keeps the others.
+    fireEvent.click(screen.getByRole('button', { name: 'Change email' }));
+    const email = screen.getByLabelText('Email');
+    expect(email).toHaveFocus();
+    expect(screen.getByLabelText(/Reason for Contest/)).toHaveValue('Permit was visible on dashboard.');
+    expect(screen.getByLabelText('Phone')).toHaveValue('651-555-0100');
+    fireEvent.change(email, { target: { value: 'jordan@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Send Request' }));
+
+    const sent = await screen.findByText(/request sent for CIT-2026-0055/);
+    await waitFor(() => expect(sent).toHaveFocus());
+    expect(contests()).toEqual([{
+      reference_number: 'CIT-2026-0055', verify: '', reason: 'Permit was visible on dashboard.',
+      contact_email: 'jordan@example.com', contact_phone: '651-555-0100',
+    }]);
+  });
+
+  it('goes back to the field when the server refuses an answer', async () => {
+    const citation = { id: 2, bill_type: 'citation', reference_number: 'CIT-1', amount_due: '$35.00', payment_status: 'unpaid', dispute_status: '' };
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      if (String(url).startsWith('/api/payments/bills/public-lookup')) return Response.json([citation]);
+      if (url === '/api/payments/public/bills/contest') {
+        return Response.json({ detail: [{ loc: ['body', 'contact_phone'], msg: 'Value error, Enter a phone number, such as 651-555-0100' }] }, { status: 422 });
+      }
+      return Response.json({});
     });
+    window.history.replaceState(null, '', '/pay?ref=CIT-1');
+    render(<PayBillsPublicTab me={{ email: 'pat@example.com' }} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Contest citation CIT-1' }));
+    expect(screen.getByLabelText('Email')).toHaveValue('pat@example.com');
+    fireEvent.change(screen.getByLabelText(/Reason for Contest/), { target: { value: 'Not my car' } });
+    fireEvent.change(screen.getByLabelText('Phone'), { target: { value: 'call me' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Send Request' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter a phone number');
+    await waitFor(() => expect(screen.getByLabelText('Phone')).toHaveFocus());
+    expect(screen.getByLabelText(/Reason for Contest/)).toHaveValue('Not my car');
   });
 });
 

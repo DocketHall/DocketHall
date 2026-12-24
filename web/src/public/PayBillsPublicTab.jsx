@@ -16,41 +16,84 @@
  */
 
 
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { announce } from '../core/announce.js';
 import BusyButton from '../core/BusyButton.jsx';
+import Field from '../core/Field.jsx';
 import FormError from '../core/FormError.jsx';
 import { countFound } from './useResultAnnouncement.js';
-import ModalDialog from '../core/ModalDialog.jsx';
-import ModalHeader from '../core/ModalHeader.jsx';
 import DataTable from '../core/DataTable.jsx';
-import { formatApiError, formatDateOnly } from '../core/api.js';
-import { BILL_STATUS_LABELS, OPEN_BILL_STATUSES, amountToCents, centsToAmount, remainingCents } from '../core/billPayments.js';
+import { ApiError, formatApiError, formatDateOnly } from '../core/api.js';
+import { BILL_STATUS_LABELS, OPEN_BILL_STATUSES, amountToCents, centsToAmount, confirmPayment, remainingCents } from '../core/billPayments.js';
 import { safeHttpUrl } from '../core/safeUrl.js';
 import { buildItemPaymentUrl } from '../core/paymentUrl.js';
+import { validationError } from '../core/http.js';
 import { publicData, publicRequest } from '../core/publicRequest.js';
 import { replaceUrl } from '../core/router.js';
+import { useViewFocus } from '../core/useViewFocus.js';
+import ContestCitation from './payBills/ContestCitation.jsx';
+import { keepProofForReturn, takeProofForReturn } from './payBills/payReturn.js';
 
-export default function PayBillsPublicTab({ billType = '', publicFeatures = /** @type {Record<string, Record<string, boolean>>} */ ({}) }) {
+export default function PayBillsPublicTab({ billType = '', me = null, publicFeatures = /** @type {Record<string, Record<string, boolean>>} */ ({}) }) {
   const canContest = publicFeatures.citations?.online_contest !== false;
   const [query, setQuery] = useState(() => new URLSearchParams(window.location.search).get('ref') || '');
   const [proof, setProof] = useState('');
   const [searched, setSearched] = useState({ term: '', proof: '' });
   const [results, setResults] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [err, setErr] = useState(/** @type {string | { message: string, detail: object[] }} */ (''));
+  const [err, setErr] = useState(null);
+  // The bill named in the address, when it takes a second detail to open it.
+  const [lockedRef, setLockedRef] = useState('');
   const [paymentsEnabled, setPaymentsEnabled] = useState(false);
   const [externalPaymentUrl, setExternalPaymentUrl] = useState('');
   const [payingId, setPayingId] = useState(null);
   const [payMsg, setPayMsg] = useState('');
   const [payErr, setPayErr] = useState('');
   const [contestBill, setContestBill] = useState(null);
-  const [contestReason, setContestReason] = useState('');
-  const [contesting, setContesting] = useState(false);
-  const [contestErr, setContestErr] = useState('');
   const payMsgRef = useRef(null);
+  const lookups = useRef(0);
+  const opened = useRef(false);
+  useViewFocus(contestBill?.id);
+
+  /** The bills these details open, or null when a newer lookup has started. */
+  const fetchBills = async (term, detail) => {
+    const seq = ++lookups.current;
+    const params = new URLSearchParams({ q: term });
+    if (detail) params.set('verify', detail);
+    const r = await publicRequest(`/api/payments/bills/public-lookup?${params}`);
+    const data = await r.json().catch(() => (r.ok ? [] : {}));
+    if (seq !== lookups.current) return null;
+    if (!r.ok) throw new ApiError(formatApiError(data, 'Lookup failed'), r.status, data?.detail);
+    const list = Array.isArray(data) ? data : [];
+    return billType ? list.filter((b) => b.bill_type === billType) : list;
+  };
+
+  const showBills = (found, term, detail) => {
+    setSearched({ term, proof: detail });
+    setResults(found);
+    announce(found.length ? countFound(found.length, 'bill') : `No matching bills, citations, or fees found for "${term}".`);
+  };
+
+  /**
+   * Open the bill named in the address without asking again. The server shows it only to its signed-in owner, or
+   * with the detail this tab kept when it left for the payment page; anyone else is asked for the detail.
+   */
+  const openNamedBill = async (ref) => {
+    const detail = takeProofForReturn(ref);
+    if (ref.length < 3 || lookups.current) return;
+    const found = await fetchBills(ref, detail).catch(() => []);
+    if (!found) return;
+    if (!found.length) {
+      setLockedRef(ref);
+      return;
+    }
+    if (detail) setProof(detail);
+    showBills(found, ref, detail);
+  };
 
   useEffect(() => {
+    if (opened.current) return;
+    opened.current = true;
     publicData('/api/payments/config', {})
       .then((d) => {
         setPaymentsEnabled(Boolean(d?.enabled));
@@ -59,8 +102,10 @@ export default function PayBillsPublicTab({ billType = '', publicFeatures = /** 
       .catch(() => {});
     const params = new URLSearchParams(window.location.search);
     const sid = params.get('session_id');
+    const ref = (params.get('ref') || '').trim();
+    let paymentChecked = Promise.resolve();
     if (params.get('payment') === 'success' && sid) {
-      publicRequest('/api/payments/verify-session', { method: 'POST', json: { session_id: sid } })
+      paymentChecked = publicRequest('/api/payments/verify-session', { method: 'POST', json: { session_id: sid } })
         .then((r) => {
           if (!r.ok) throw new Error('Not confirmed');
           return r.json();
@@ -77,6 +122,10 @@ export default function PayBillsPublicTab({ billType = '', publicFeatures = /** 
         })
         .catch(() => setPayErr('We could not confirm your payment yet. If you were charged, please do not pay again; contact the city.'));
     }
+    // Afterwards, so that the bill shows what was just paid.
+    if (ref) paymentChecked.then(() => openNamedBill(ref));
+  // Only for the address the page was opened with.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const lookup = async (e) => {
@@ -85,26 +134,17 @@ export default function PayBillsPublicTab({ billType = '', publicFeatures = /** 
     const term = query.trim();
     if (term.length < 3) {
       const text = 'Please enter at least 3 characters (Account # or Citation/Reference #).';
-      setErr({ message: text, detail: [{ loc: ['query', 'q'], msg: text }] });
+      setErr(validationError([{ loc: ['query', 'q'], msg: text }]));
       return;
     }
-    setErr('');
+    setErr(null);
+    setLockedRef('');
     setLoading(true);
     try {
-      const params = new URLSearchParams({ q: term });
-      if (proof.trim()) params.set('verify', proof.trim());
-      const r = await publicRequest(`/api/payments/bills/public-lookup?${params}`);
-      if (!r.ok) {
-        const d = await r.json().catch(() => ({}));
-        throw new Error(formatApiError(d, 'Lookup failed'));
-      }
-      const list = await r.json();
-      setSearched({ term, proof: proof.trim() });
-      const found = billType ? (Array.isArray(list) ? list.filter((b) => b.bill_type === billType) : []) : list;
-      setResults(found);
-      announce(found.length ? countFound(found.length, 'bill') : `No matching bills, citations, or fees found for "${term}".`);
+      const found = await fetchBills(term, proof.trim());
+      if (found) showBills(found, term, proof.trim());
     } catch (ex) {
-      setErr(ex.message || 'Lookup failed');
+      setErr(ex);
       setResults(null);
     } finally {
       setLoading(false);
@@ -118,8 +158,10 @@ export default function PayBillsPublicTab({ billType = '', publicFeatures = /** 
   const proofQuery = (b) => (proofFor(b) ? `?verify=${encodeURIComponent(proofFor(b))}` : '');
 
   const startPay = async (bill) => {
+    const amount = `$${centsToAmount(remainingCents(bill))}`;
+    if (!(await confirmPayment(`${bill.bill_type === 'citation' ? 'citation' : 'bill'} ${bill.reference_number}`, amount))) return;
     setPayingId(bill.id);
-    setErr('');
+    setErr(null);
     try {
       const r = await publicRequest('/api/payments/checkout', {
         method: 'POST',
@@ -128,14 +170,35 @@ export default function PayBillsPublicTab({ billType = '', publicFeatures = /** 
       const d = await r.json().catch(() => ({}));
       const safeUrl = safeHttpUrl(d?.checkout_url);
       if (!r.ok || !safeUrl) {
-        throw new Error(formatApiError(d, 'Unable to start online checkout'));
+        throw new ApiError(formatApiError(d, 'Unable to start online checkout'), r.status, d?.detail);
       }
+      keepProofForReturn(bill.reference_number, proofFor(bill));
       window.location.assign(safeUrl);
     } catch (ex) {
-      setErr(ex.message || 'Checkout failed');
+      setErr(ex);
       setPayingId(null);
     }
   };
+
+  if (contestBill) {
+    return (
+      <div className="card">
+        <ContestCitation
+          bill={contestBill}
+          verify={proofFor(contestBill)}
+          me={me}
+          onClose={() => setContestBill(null)}
+          onContested={(updated) => {
+            setResults((prev) => (prev || []).map((x) => (x.id === contestBill.id ? updated : x)));
+            setPayMsg(`Hearing/contest request sent for ${contestBill.reference_number}. The city will reply to the contact details you gave.`);
+            setContestBill(null);
+            // The Contest button that opened the form no longer exists.
+            setTimeout(() => payMsgRef.current?.focus(), 0);
+          }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="card">
@@ -144,35 +207,27 @@ export default function PayBillsPublicTab({ billType = '', publicFeatures = /** 
       </p>
       {payMsg && <div ref={payMsgRef} tabIndex={-1} className="ok-msg" role="status" style={{ marginBottom: '.75rem' }}>{payMsg}</div>}
       {payErr && <div className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>{payErr}</div>}
-      <form onSubmit={lookup} className="row" style={{ gap: '.5rem', marginBottom: '1rem', alignItems: 'flex-end' }}>
-        <div className="field" style={{ flex: 1, minWidth: 'min(100%, 260px)' }}>
-          <label htmlFor="pay-lookup-q">Account # or Reference / Citation # *</label>
-          <input
-            id="pay-lookup-q"
-            placeholder="Enter Account # (e.g. ACCT-1042) or Reference # printed on your bill…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
+      <form onSubmit={lookup} className="form-stack" style={{ marginBottom: '1rem' }}>
+        <div className="field-row">
+          <Field label="Account # or Reference / Citation #" hint="Printed on your bill or citation." required>
+            <input name="q" maxLength={64} value={query} onChange={(e) => setQuery(e.target.value)} />
+          </Field>
+          <Field
+            label="Second detail from your bill"
+            hint="With an Account #: a Reference # or the amount of a recent bill. With a Reference #: your Account #, street number, last name (for a business, its full name), or the utility bill amount. Not needed for your own bills when you are signed in with a verified email."
+          >
+            <input name="verify" maxLength={64} value={proof} onChange={(e) => setProof(e.target.value)} />
+          </Field>
         </div>
-        <div className="field" style={{ flex: 1, minWidth: 'min(100%, 220px)' }}>
-          <label htmlFor="pay-lookup-verify">Second detail from your bill</label>
-          <input
-            id="pay-lookup-verify"
-            aria-describedby="pay-lookup-verify-help"
-            maxLength={64}
-            value={proof}
-            onChange={(e) => setProof(e.target.value)}
-          />
-          <span id="pay-lookup-verify-help" className="muted" style={{ fontSize: '.78rem' }}>
-            With an Account #: a Reference # or the amount of a recent bill. With a Reference #: your Account #, street number, last name (for a business, its full name), or the utility bill amount. Not needed for your own bills when you are signed in with a verified email.
-          </span>
+        <FormError error={err} />
+        <div className="form-actions">
+          <BusyButton type="submit" className="btn primary" busy={loading}>
+            {loading ? 'Searching…' : 'Look Up Balance'}
+          </BusyButton>
         </div>
-        <BusyButton type="submit" className="btn primary" busy={loading}>
-          {loading ? 'Searching…' : 'Look Up Balance'}
-        </BusyButton>
       </form>
-      <div>
-        <FormError error={err || null} fields={{ q: 'pay-lookup-q', verify: 'pay-lookup-verify' }} />
+      <div role="status">
+        {lockedRef && <p>To see bill {lockedRef}, enter a second detail from it.</p>}
       </div>
       {Array.isArray(results) && (
         results.length === 0 ? (
@@ -261,11 +316,7 @@ export default function PayBillsPublicTab({ billType = '', publicFeatures = /** 
                                 type="button"
                                 className="btn sm"
                                 aria-label={`Contest citation ${b.reference_number}`}
-                                onClick={() => {
-                                  setContestBill(b);
-                                  setContestReason('');
-                                  setContestErr('');
-                                }}
+                                onClick={() => setContestBill(b)}
                               >
                                 Contest
                               </button>
@@ -280,64 +331,6 @@ export default function PayBillsPublicTab({ billType = '', publicFeatures = /** 
             </DataTable>
           </div>
         )
-      )}
-
-      {contestBill && (
-        <ModalDialog
-          ariaLabelledBy="contest-bill-title"
-          onClose={() => { if (!contesting) setContestBill(null); }}
-          className="modal-backdrop"
-        >
-          <div className="modal-card sm">
-            <ModalHeader id="contest-bill-title" onClose={() => { if (!contesting) setContestBill(null); }}>Contest Citation — {contestBill.reference_number}</ModalHeader>
-            <p className="muted" style={{ marginTop: 0, fontSize: '.88rem' }}>
-              Explain why you are contesting this citation or requesting a formal hearing.
-            </p>
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (contesting || !contestReason.trim()) return;
-                setContesting(true);
-                setContestErr('');
-                try {
-                  const r = await publicRequest('/api/payments/public/bills/contest', {
-                    method: 'POST',
-                    json: { reference_number: contestBill.reference_number, verify: proofFor(contestBill), reason: contestReason.trim() },
-                  });
-                  const updated = await r.json().catch(() => ({}));
-                  if (!r.ok) throw new Error(formatApiError(updated, 'Failed to submit contest request.'));
-                  setResults((prev) => (prev || []).map((x) => (x.id === contestBill.id ? updated : x)));
-                  setPayMsg(`Hearing/contest request submitted for ${contestBill.reference_number}.`);
-                  setContestBill(null);
-                  // The Contest button that opened this dialog no longer exists.
-                  setTimeout(() => payMsgRef.current?.focus(), 0);
-                } catch (e2) {
-                  setContestErr(e2.message || 'Failed to submit contest request.');
-                } finally {
-                  setContesting(false);
-                }
-              }}
-              style={{ display: 'grid', gap: '.75rem' }}
-            >
-              {contestErr && <div className="error-msg" role="alert">{contestErr}</div>}
-              <div className="field">
-                <label htmlFor="contest-reason-input">Reason for Contest / Hearing Request *</label>
-                <textarea
-                  id="contest-reason-input"
-                  rows={4}
-                  required
-                  value={contestReason}
-                  onChange={(e) => setContestReason(e.target.value)}
-                  placeholder="Describe the reason for your dispute..."
-                />
-              </div>
-              <div className="actions" style={{ justifyContent: 'flex-end' }}>
-                <BusyButton className="btn" busy={contesting} onClick={() => setContestBill(null)}>Cancel</BusyButton>
-                <BusyButton type="submit" className="btn primary" busy={contesting}>{contesting ? 'Submitting…' : 'Submit Request'}</BusyButton>
-              </div>
-            </form>
-          </div>
-        </ModalDialog>
       )}
     </div>
   );

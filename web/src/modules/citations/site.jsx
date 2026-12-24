@@ -54,7 +54,7 @@ export default {
         description: 'Look up a parking or municipal code citation to pay online.',
       } : null),
       Page: PayBillsPublicTab,
-      props: ({ publicFeatures }) => ({ billType: 'citation', publicFeatures }),
+      props: ({ me, publicFeatures }) => ({ billType: 'citation', me, publicFeatures }),
     },
   ],
   footer: [
