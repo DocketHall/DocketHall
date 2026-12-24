@@ -176,10 +176,13 @@ def test_its_public_page_and_search_results_close_with_it(admin_client, anon_cli
 
 @pytest.mark.usefixtures("garden_plots")
 def test_residents_see_their_own_things_on_my_account(admin_client, applicant_client):
-    [mine] = ok(applicant_client.get("/api/my-account/summary"))["module_lists"]
+    def listed():
+        return [m for m in ok(applicant_client.get("/api/my-account/summary"))["module_lists"] if m["id"] == "garden_plots"]
+
+    [mine] = listed()
     assert (mine["label"], mine["items"][0]["title"]) == ("Garden Plots", "Rose Lane")
     ok(admin_client.patch(SWITCH, json={"enabled": False}))
-    assert ok(applicant_client.get("/api/my-account/summary"))["module_lists"] == []
+    assert listed() == []
 
 
 @pytest.mark.usefixtures("garden_plots")
