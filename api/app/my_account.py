@@ -176,10 +176,14 @@ def update_my_profile(body: ProfileUpdateIn, request: Request, user: dict = Depe
     }
 
 
-@router.post("/addresses", status_code=201)
+def _not_in_a_demo() -> None:
+    """Asked before the address is checked, so that a demo gives the real reason."""
+    require_not_demo_mode("Changing saved addresses")
+
+
+@router.post("/addresses", status_code=201, dependencies=[Depends(_not_in_a_demo)])
 def add_my_address(body: AddressIn, user: dict = Depends(require_authenticated)):
     """Each change answers with every address of the account, as making one the mailing address changes another."""
-    require_not_demo_mode("Saving an address")
     user_id = _own_account(user)
     with pool.connection() as conn, conn.transaction():
         saved_contact.lock_account(conn, user_id)
@@ -194,9 +198,8 @@ def add_my_address(body: AddressIn, user: dict = Depends(require_authenticated))
         return {"addresses": saved_contact.addresses_of(conn, user_id)}
 
 
-@router.put("/addresses/{address_id}")
+@router.put("/addresses/{address_id}", dependencies=[Depends(_not_in_a_demo)])
 def change_my_address(address_id: int, body: AddressIn, user: dict = Depends(require_authenticated)):
-    require_not_demo_mode("Saving an address")
     user_id = _own_account(user)
     with pool.connection() as conn, conn.transaction():
         saved_contact.lock_account(conn, user_id)
@@ -206,9 +209,8 @@ def change_my_address(address_id: int, body: AddressIn, user: dict = Depends(req
         return {"addresses": saved_contact.addresses_of(conn, user_id)}
 
 
-@router.delete("/addresses/{address_id}")
+@router.delete("/addresses/{address_id}", dependencies=[Depends(_not_in_a_demo)])
 def delete_my_address(address_id: int, user: dict = Depends(require_authenticated)):
-    require_not_demo_mode("Deleting an address")
     user_id = _own_account(user)
     with pool.connection() as conn, conn.transaction():
         saved_contact.lock_account(conn, user_id)
