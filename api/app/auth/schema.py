@@ -21,7 +21,7 @@ from ..db import pool, raw_connection
 from ..env import is_managed_hosting, read_env_or_file, settings as env_settings
 from ..locks import AdvisoryLock
 from .config import is_demo_mode
-from .passwords import hash_password, verify_password
+from .passwords import hash_password
 from .platform_support import PLATFORM_REVOCATION_SCHEMA
 from .. import migrations
 
@@ -164,10 +164,7 @@ def bootstrap() -> None:
     with pool.connection() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.AUTH_SCHEMA,))  # safe with >1 replica
         migrations.run_baseline(conn, SCHEMA)
-        existing_admin = conn.execute(
-            "SELECT role, password_hash FROM users WHERE username = 'admin'"
-        ).fetchone()
-        if not existing_admin:
+        if not conn.execute("SELECT 1 FROM users WHERE username = 'admin'").fetchone():
             initial_pw = read_env_or_file("ADMIN_INITIAL_PASSWORD")
             if not initial_pw:
                 if is_managed_hosting() and not is_demo_mode() and env_settings.civicdesk_test_pg.strip() != "1":
@@ -195,13 +192,6 @@ def bootstrap() -> None:
                 logging.getLogger(__name__).warning(
                     "Default 'admin' password seeded; set ADMIN_INITIAL_PASSWORD or change it immediately."
                 )
-        else:
-            is_def = verify_password("admin", existing_admin["password_hash"])
-            conn.execute(
-                "UPDATE users SET is_default_password = %s WHERE username = 'admin'",
-                (is_def,),
-            )
-        conn.execute("UPDATE users SET role = 'admin_staff' WHERE role = 'staff_member'")
         conn.execute("DELETE FROM sessions WHERE expires_at < now()")
     with raw_connection() as rconn:
         rconn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.AUTH_BOOTSTRAP,))
