@@ -175,7 +175,6 @@ def ensure_ai_daily_usage_table(conn: Conn) -> None:
 def get_today_usage() -> tuple[float, int]:
     """Return (estimated_cost_usd, request_count) for today (UTC)."""
     with pool.connection() as conn:
-        ensure_ai_daily_usage_table(conn)
         row = conn.execute(
             "SELECT estimated_cost_usd, request_count FROM ai_daily_usage WHERE usage_date = CURRENT_DATE"
         ).fetchone()
@@ -187,7 +186,6 @@ def get_today_usage() -> tuple[float, int]:
 def record_token_usage(model: str, p_tok: int, c_tok: int, min_cost_usd: float = 0.0) -> None:
     cost = max(min_cost_usd, estimate_call_cost_usd(model, p_tok, c_tok))
     with pool.connection() as conn:
-        ensure_ai_daily_usage_table(conn)
         conn.execute(
             "INSERT INTO ai_daily_usage (usage_date, prompt_tokens, output_tokens, request_count, estimated_cost_usd, updated_at) "
             "VALUES (CURRENT_DATE, %s, %s, 1, %s, now()) "

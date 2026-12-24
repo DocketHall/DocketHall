@@ -50,7 +50,6 @@ def ensure_ai_assistant_schema() -> None:
 def use_confirmations(confirmed: list[tuple[int, str]]) -> None:
     """Note that these confirmations (when each expires, and its id) were used, or refuse if one was used before."""
     with pool.connection() as conn, conn.transaction():
-        _ensure_ai_consumed_tokens_table(conn)
         conn.execute("DELETE FROM ai_consumed_confirm_tokens WHERE expires_at < now()")
         for exp, jti in confirmed:
             inserted = conn.execute(
