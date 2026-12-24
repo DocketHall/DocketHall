@@ -88,6 +88,9 @@ class AccessibilityTests(unittest.TestCase):
                 window_before = "\n".join(lines[max(0, line_no - 8) : line_no])
                 if window_before.rfind("<label") > window_before.rfind("</label>"):
                     continue
+                # core/Field.jsx gives its one child a <label> and an id.
+                if window_before.rfind("<Field label=") > window_before.rfind("</Field>"):
+                    continue
                 line = lines[line_no - 1]
                 col = m.start() - src.rfind("\n", 0, m.start()) - 1
                 if "<label" in line[:col] and "</label>" not in line[line[:col].rfind("<label") : col]:
