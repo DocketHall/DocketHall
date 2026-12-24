@@ -39,7 +39,7 @@ export default function ImportOptions({ me, chapters, studioTab, options }) {
     {/* Shared Parsing & Publishing Options */}
     <div className="row row-end">
       {studioTab !== 'sync' && (
-        <div className="field u-grow u-minw-210px">
+        <div className="field cod-field-grow cod-field-md">
           <label htmlFor="codification-import-target">Target Chapter</label>
           <select id="codification-import-target" value={importTargetChapId} onChange={(e) => setImportTargetChapId(e.target.value)}>
             <option value="">Auto-detect chapters from PDFs / filenames</option>
@@ -49,23 +49,23 @@ export default function ImportOptions({ me, chapters, studioTab, options }) {
           </select>
         </div>
       )}
-      <div className="u-display-flex u-gap-100 u-wrap-wrap u-items-center u-fs-85 u-pb-25">
+      <div className="cluster-tight cod-note cod-option-row">
         <label className="icon-label">
-          <input type="checkbox" className="u-w-auto" checked={importSplitChildren} onChange={(e) => setImportSplitChildren(e.target.checked)} />
+          <input type="checkbox" className="cod-check" checked={importSplitChildren} onChange={(e) => setImportSplitChildren(e.target.checked)} />
           <span>Auto-split sub-sections (101 → 101.010…)</span>
         </label>
         <label className="icon-label">
-          <input type="checkbox" className="u-w-auto" checked={importEnableOcr} onChange={(e) => setImportEnableOcr(e.target.checked)} />
+          <input type="checkbox" className="cod-check" checked={importEnableOcr} onChange={(e) => setImportEnableOcr(e.target.checked)} />
           <span>OCR fallback (scanned/corrupt fonts)</span>
         </label>
         {studioTab !== 'sync' && (
           <>
             <label className="icon-label">
-              <input type="checkbox" className="u-w-auto" checked={importOverwrite} onChange={(e) => setImportOverwrite(e.target.checked)} />
+              <input type="checkbox" className="cod-check" checked={importOverwrite} onChange={(e) => setImportOverwrite(e.target.checked)} />
               <span>Overwrite existing</span>
             </label>
             <label className="icon-label">
-              <input type="checkbox" className="u-w-auto" checked={importPublishImmediately} onChange={(e) => setImportPublishImmediately(e.target.checked)} />
+              <input type="checkbox" className="cod-check" checked={importPublishImmediately} onChange={(e) => setImportPublishImmediately(e.target.checked)} />
               <span>Publish immediately</span>
             </label>
           </>
@@ -73,13 +73,13 @@ export default function ImportOptions({ me, chapters, studioTab, options }) {
       </div>
     </div>
     {studioTab !== 'sync' && !importPublishImmediately && (
-      <p className="muted u-m-0-0-p75rem u-fs-85">
+      <p className="muted cod-note cod-para">
         New sections are saved as drafts. Sections that are already public are left unchanged and listed in the result.
       </p>
     )}
 
     {studioTab === 'upload' && me?.role === 'admin' && (
-      <div className="field u-mb-75">
+      <div className="field cod-block">
         <label htmlFor="codification-override-reason">Reason for attaching PDFs that fail the accessibility policy (optional, kept in the audit log)</label>
         <input
           id="codification-override-reason"

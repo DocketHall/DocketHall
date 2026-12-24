@@ -118,7 +118,7 @@ export default function TableOfContents({
         {fullChapters.length > 0 && (
           <button
             type="button"
-            className="link-btn u-fs-75 u-fw-500"
+            className="link-btn cod-toc-link"
             aria-expanded={allExpanded}
             onClick={toggleAllChapters}
           >
@@ -137,9 +137,9 @@ export default function TableOfContents({
       </button>
 
       {loading ? (
-        <p className="muted u-fs-85 u-p-50" role="status">Loading code…</p>
+        <p className="muted cod-note cod-pad-sm" role="status">Loading code…</p>
       ) : !tocChapters.length ? (
-        <p className="muted u-fs-85 u-p-50">
+        <p className="muted cod-note cod-pad-sm">
           {loadFailed ? 'The contents could not be loaded.' : 'No matching sections.'}
         </p>
       ) : (

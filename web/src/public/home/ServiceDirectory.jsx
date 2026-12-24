@@ -22,26 +22,26 @@ import { SERVICE_CATEGORIES, categoryOf } from './tabs.js';
 function ServiceTile({ t, selectTab }) {
   return (
     <div
-      className="card service-tile u-cursor-pointer u-display-flex u-dir-column u-justify-space-between u-gap-75 u-mb-0"
+      className="card service-tile cod-tile"
     >
       <div>
-        <div className="u-display-flex u-items-center u-gap-75 u-mb-50">
+        <div className="cod-tile-head">
           <ServiceIcon id={t.icon || t.id} size={20} badge />
           <h3 className="card-title">
             <button
               type="button"
-              className="link-btn stretched-card-trigger u-text-inherit u-fw-inherit u-fs-inherit u-text-decoration-none"
+              className="link-btn stretched-card-trigger cod-cover-link"
               onClick={() => selectTab(t.id)}
             >
               {t.label}
             </button>
           </h3>
         </div>
-        <p className="muted u-m-0 u-fs-90 u-leading-1p45">
+        <p className="muted cod-tile-text">
           {t.description}
         </p>
       </div>
-      <div className="u-fs-90 u-fw-600 u-text-primary" aria-hidden="true">
+      <div className="cod-tile-cta" aria-hidden="true">
         {t.actionLabel}
       </div>
     </div>
@@ -53,7 +53,7 @@ export default function ServiceDirectory({ visibleTabs, serviceCategory, setServ
     <>
       <div className="between section-band wraps">
         <h2 className="card-title">City Services</h2>
-        <div className="category-chip-bar u-mb-0" role="group" aria-label="Filter city services by category">
+        <div className="category-chip-bar cod-flush-bottom" role="group" aria-label="Filter city services by category">
           {SERVICE_CATEGORIES.map((cat) => (
             <button
               key={cat.id}
@@ -68,7 +68,7 @@ export default function ServiceDirectory({ visibleTabs, serviceCategory, setServ
         </div>
       </div>
       <div
-        className="u-display-grid u-cols-repeat-auto-fit-minmax-min-100pct-290px-1fr u-gap-100"
+        className="cod-tile-grid"
       >
         {(serviceCategory !== 'all'
           ? visibleTabs.filter((t) => categoryOf(t) === serviceCategory)

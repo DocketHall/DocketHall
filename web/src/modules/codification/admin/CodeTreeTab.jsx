@@ -42,7 +42,7 @@ export default function CodeTreeTab({ data, view, selection, chapterForm, sectio
         <AddChapterForm form={chapterForm} />
 
         <AddSectionForm form={sectionForm} allChapters={allChapters} />
-        <p className="muted u-m-p5rem-0-0 u-fs-85">New sections start as drafts. Residents see them after you publish.</p>
+        <p className="muted cod-note cod-help">New sections start as drafts. Residents see them after you publish.</p>
       </div>
 
       {/* BULK ACTION BAR WHEN ROWS ARE SELECTED */}

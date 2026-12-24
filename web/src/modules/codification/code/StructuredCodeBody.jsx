@@ -34,7 +34,7 @@ function Subsection({ blk, sectionMap, currentSectionId, onSelectSection, query,
   return (
     <div id={blk.id} className="code-lib-subsection">
       <div className="code-lib-subsection-head">
-        <h3 className="u-display-inline u-m-0 u-fs-inherit">
+        <h3 className="cod-runin-title">
           <strong className="code-lib-sub-num">
             <HighlightText text={blk.number} query={query} />
           </strong>{' '}
@@ -71,14 +71,14 @@ function Subsection({ blk, sectionMap, currentSectionId, onSelectSection, query,
 
 function Figure({ blk }) {
   return (
-    <figure className="code-lib-figure u-m-p75rem-0 u-text-align-center">
+    <figure className="code-lib-figure cod-figure">
       <img
         src={blk.url}
         alt={blk.alt || ''}
-        className="u-maxw-100pct u-maxh-520px u-border-1px-solid-slate-300"
+        className="cod-figure-image"
       />
       {blk.caption && (
-        <figcaption className="u-fs-85 u-text-slate-600 u-font-style-italic u-mt-25">
+        <figcaption className="cod-caption">
           {blk.caption}
         </figcaption>
       )}

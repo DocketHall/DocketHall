@@ -29,7 +29,7 @@ function SectionNumberCell({ section: s, depth, isOpen, setExpandedAdminRows }) 
       {hasChildren ? (
         <button
           type="button"
-          className="link-btn u-mr-50 u-text-decoration-none"
+          className="link-btn cod-row-link"
           aria-expanded={isOpen}
           aria-label={isOpen ? `Collapse ${s.section_number}` : `Expand ${s.section_number}`}
           onClick={() => setExpandedAdminRows((prev) => ({ ...prev, [s.id]: !isOpen }))}
@@ -37,10 +37,10 @@ function SectionNumberCell({ section: s, depth, isOpen, setExpandedAdminRows }) 
           <span aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
         </button>
       ) : depth > 0 ? (
-        <span className="muted u-mr-50" aria-hidden="true">↳</span>
+        <span className="muted cod-indent-mark" aria-hidden="true">↳</span>
       ) : null}
       <strong>{s.section_number}</strong>
-      {hasChildren && <span className="muted u-fs-80 u-ml-25">({children.length})</span>}
+      {hasChildren && <span className="muted cod-meta cod-count">({children.length})</span>}
     </td>
   );
 }
@@ -79,10 +79,10 @@ function SectionRow({ section: s, depth, isOpen, view }) {
   const { selectedIds, toggleSelectId, setExpandedAdminRows, openSection, loadCode } = view;
   return (
     <tr>
-      <td className="u-w-32px">
+      <td className="cod-select-col">
         <input
           type="checkbox"
-          className="u-w-auto"
+          className="cod-check"
           aria-label={`Select section ${s.section_number}`}
           checked={selectedIds.has(s.id)}
           onChange={() => toggleSelectId(s.id)}
@@ -91,7 +91,7 @@ function SectionRow({ section: s, depth, isOpen, view }) {
       <SectionNumberCell section={s} depth={depth} isOpen={isOpen} setExpandedAdminRows={setExpandedAdminRows} />
       <td>{s.title}</td>
       <td><span className={`badge ${s.is_published ? 'active' : 'draft'}`}>{s.is_published ? 'Published' : 'Draft'}</span></td>
-      <td className="muted u-fs-85">
+      <td className="muted cod-note">
         {s.has_uploaded_pdf ? 'Uploaded PDF' : (s.source_pdf_url ? 'External PDF' : (depth > 0 ? 'Sub-Section' : 'No PDF'))}
         {s.body ? ' · Has Text' : ''}
       </td>

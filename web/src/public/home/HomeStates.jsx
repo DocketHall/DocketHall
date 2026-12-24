@@ -22,11 +22,11 @@ export function CatalogLoading() {
   return (
     <div className="stack-lg">
       <LiveStatus className="sr-only">Loading public services…</LiveStatus>
-      <div className="skeleton u-h-180px" />
+      <div className="skeleton cod-skeleton-hero" />
       <div className="card-grid-auto">
-        <div className="skeleton u-h-140px" />
-        <div className="skeleton u-h-140px" />
-        <div className="skeleton u-h-140px" />
+        <div className="skeleton cod-skeleton-tile" />
+        <div className="skeleton cod-skeleton-tile" />
+        <div className="skeleton cod-skeleton-tile" />
       </div>
     </div>
   );
@@ -35,7 +35,7 @@ export function CatalogLoading() {
 export function CatalogEmpty({ catalogState }) {
   return (
     <div className="card">
-      <p className="muted u-m-0" role={catalogState === 'error' ? 'alert' : undefined}>
+      <p className="muted cod-flush" role={catalogState === 'error' ? 'alert' : undefined}>
         {catalogState === 'error'
           ? 'City services could not be loaded. Please refresh the page to try again.'
           : 'No public modules are currently enabled. Please sign in to access administration.'}
@@ -47,7 +47,7 @@ export function CatalogEmpty({ catalogState }) {
 export function PageNotFound({ selectTab, setSearchOpen }) {
   return (
     <div className="card">
-      <h1 className="u-mt-0">Page not found</h1>
+      <h1 className="cod-first">Page not found</h1>
       <p>The page you asked for does not exist, or this service is not offered here. Check the address, or start from the list of city services.</p>
       <div className="actions">
         <button type="button" className="btn primary" onClick={() => selectTab('overview')}>All Public Services</button>

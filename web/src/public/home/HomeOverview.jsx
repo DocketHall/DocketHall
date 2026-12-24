@@ -44,7 +44,7 @@ export default function HomeOverview({
 }) {
   const blog = { branding, enabledModules, publicFeatures, selectTab };
   return (
-    <div className="u-display-flex u-dir-column u-gap-125">
+    <div className="cod-overview">
       {!branding.has_hero_image && (
         <StoreHero
           branding={branding}

@@ -21,8 +21,8 @@ export default function SearchStatus({ q, viewMode, searchMatchCount, searchFail
   return (
     <>
       {q.trim() && viewMode !== 'search' && (
-        <div className="u-mb-75 u-p-p5rem-p75rem surface u-radius-6px u-display-flex u-justify-space-between u-items-center u-gap-50">
-          <span className="muted u-fs-85">
+        <div className="cod-status-bar surface">
+          <span className="muted cod-note">
             Showing section while filtering for <strong>“{q.trim()}”</strong> ({searchMatchCount} matches)
           </span>
           <button type="button" className="btn sm" onClick={() => setViewMode('search')}>
@@ -32,7 +32,7 @@ export default function SearchStatus({ q, viewMode, searchMatchCount, searchFail
       )}
 
       {searchFailed && (
-        <div className="error-msg u-mb-75" role="alert">
+        <div className="error-msg cod-block" role="alert">
           The search did not work. Check your connection and change the search to try again.
         </div>
       )}

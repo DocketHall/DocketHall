@@ -45,10 +45,10 @@ function DropZone({ upload, importBusy }) {
         }
       }}
     >
-      <div className="u-fw-600 u-mb-25">
+      <div className="cod-strong cod-label-gap">
         Drag &amp; drop a folder of PDFs, a <code>.zip</code> archive, or an entire Code Book PDF here
       </div>
-      <div className="muted u-fs-85 u-mb-75">
+      <div className="muted cod-note cod-block">
         Processes in streamed batches with live progress — ideal for migrating an entire municipality at once.
       </div>
       <input
@@ -67,7 +67,7 @@ function DropZone({ upload, importBusy }) {
         hidden
         onChange={queueFromInput}
       />
-      <div className="actions u-justify-center">
+      <div className="actions cod-center-actions">
         <BusyButton type="button" className="btn sm" busy={importBusy} onClick={() => document.getElementById('codification-bulk-files')?.click()}>
           Select PDF / .zip Files
         </BusyButton>
@@ -87,8 +87,8 @@ export default function UploadTab({ upload, run }) {
       <DropZone upload={upload} importBusy={importBusy} />
 
       {importFiles.length > 0 && (
-        <div className="between u-mb-75 u-p-p5rem-p75rem surface u-radius-6px">
-          <span className="u-fs-90">
+        <div className="between cod-status-bar surface">
+          <span className="cod-detail">
             Ready: <strong>{importFiles.length}</strong> file(s) ({totalSelectedMb} MB)
             {importFiles.slice(0, 3).map((f) => ` · ${f.name}`).join('')}
             {importFiles.length > 3 ? ` + ${importFiles.length - 3} more` : ''}

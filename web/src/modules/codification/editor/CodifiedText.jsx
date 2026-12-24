@@ -71,9 +71,9 @@ function TextTools({ previewMode, setPreviewMode, busy, body, onInsertImage, onR
 export default function CodifiedText({ section, allSectionsMap, form, busy, previewMode, setPreviewMode, taRef, onInsertImage, onReformat, onSplit }) {
   const { body, setBody } = form;
   return (
-    <div className="field u-mb-75">
-      <div className="between u-mb-25">
-        <label htmlFor="sectioneditor-codified-text" className="u-m-0">Codified Text</label>
+    <div className="field cod-block">
+      <div className="between cod-label-gap">
+        <label htmlFor="sectioneditor-codified-text" className="cod-title">Codified Text</label>
         <TextTools
           previewMode={previewMode}
           setPreviewMode={setPreviewMode}
@@ -85,7 +85,7 @@ export default function CodifiedText({ section, allSectionsMap, form, busy, prev
         />
       </div>
       {previewMode ? (
-        <div className="panel u-radius-6px u-p-1rem-1p25rem u-minh-220px">
+        <div className="panel cod-text-preview">
           {body.trim() ? (
             <StructuredCodeBody
               text={body}
@@ -94,7 +94,7 @@ export default function CodifiedText({ section, allSectionsMap, form, busy, prev
               onSelectSection={() => {}}
             />
           ) : (
-            <p className="muted u-m-0">No body text yet.</p>
+            <p className="muted cod-flush">No body text yet.</p>
           )}
         </div>
       ) : (

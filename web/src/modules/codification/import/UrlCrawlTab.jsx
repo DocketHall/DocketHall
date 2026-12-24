@@ -26,7 +26,7 @@ export default function UrlCrawlTab({ urls, importBusy }) {
   return (
     <div>
       <div className="row row-end">
-        <div className="field u-flex-2 u-minw-240px">
+        <div className="field cod-field-wide cod-field-lg">
           <label htmlFor="crawl-page-url">Existing City Code Webpage URL</label>
           <input
             id="crawl-page-url"
@@ -46,18 +46,18 @@ export default function UrlCrawlTab({ urls, importBusy }) {
         </BusyButton>
       </div>
 
-      <details className="u-mb-75">
-        <summary className="u-cursor-pointer u-fs-85 u-text-primary u-fw-600">
+      <details className="cod-block">
+        <summary className="cod-disclosure-label">
           Or paste a list of direct PDF URLs (one per line)
         </summary>
-        <div className="u-mt-50">
+        <div className="cod-follow">
           <textarea id="crawl-urls-text" aria-label="Crawl Urls Text"
             rows={4}
             placeholder={'https://example.gov/code/Section-101.pdf\nhttps://example.gov/code/Section-102.pdf'}
             value={crawlUrlsText}
             onChange={(e) => setCrawlUrlsText(e.target.value)}
           />
-          <div className="u-mt-25">
+          <div className="cod-subline">
             <BusyButton
               type="button"
               className="btn sm"

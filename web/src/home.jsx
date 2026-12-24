@@ -200,7 +200,7 @@ function HomeHeader({ branding, activeTab, me, setMe, searchOpen, setSearchOpen,
       >
         {me && <ActionGavel me={me} />}
       </PublicHeader>
-      {signOutError && <div className="error-msg u-m-p75rem-1rem" role="alert">{signOutError}</div>}
+      {signOutError && <div className="error-msg cod-shell-alert" role="alert">{signOutError}</div>}
       <HeaderSearchOverlay
         open={searchOpen}
         onClose={() => setSearchOpen(false)}
@@ -262,7 +262,7 @@ function PublicHomePage() {
   const showHero = enabledModules !== null && visibleTabs.length > 0 && activeTab === 'overview' && !notFound && branding.has_hero_image;
 
   return (
-    <div className="u-minh-100vh u-display-flex u-dir-column">
+    <div className="cod-shell">
       <a className="skip-link" href="#main-content" onClick={(e) => { const el = document.getElementById('main-content'); if (el) { e.preventDefault(); el.focus(); el.scrollIntoView?.(); } }}>Skip to main content</a>
       <DemoBanner demoMode={Boolean(branding.demo_mode)} />
       <UrgentAlertBanner branding={branding} />
@@ -287,10 +287,10 @@ function PublicHomePage() {
           <HeroBanner branding={branding} canEditHomeText={canEditHomeText} onEditText={editor.openHomeEditor} selectTab={selectTab} />
         )}
 
-        <div className="u-maxw-var-cd-container-max-1200px u-m-0-auto u-p-1p25rem-1p25rem-5rem">
+        <div className="cod-home-main">
         {me?.is_default_password && (
           <div
-            className="banner show tone-error u-border-color-red-400 u-mb-100"
+            className="banner show tone-error cod-signout-banner"
             role="alert"
           >
             <span>

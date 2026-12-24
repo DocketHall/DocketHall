@@ -33,18 +33,18 @@ function ChildItem({ node: chNode, parent: activeSection, openSection }) {
         })
       }
     >
-      <div className="u-display-flex u-justify-space-between u-items-baseline u-gap-50">
-        <strong className="u-text-primary">
+      <div className="cod-entry-head">
+        <strong className="cod-accent">
           {formatNodePrefix(chNode)} — {chNode.title}
         </strong>
         {(chNode.children || []).length > 0 && (
-          <span className="muted u-fs-80">
+          <span className="muted cod-meta">
             {chNode.children.length} items
           </span>
         )}
       </div>
       {(chNode.summary || chNode.body) && (
-        <div className="muted u-fs-85 u-mt-25">
+        <div className="muted cod-note cod-subline">
           {(chNode.summary || chNode.body).replace(/\s+/g, ' ').slice(0, 150)}
           {(chNode.summary || chNode.body).length > 150 ? '…' : ''}
         </div>
@@ -67,7 +67,7 @@ export default function SectionChildren({
 }) {
   return (
     <div style={{ marginTop: activeSection.body ? '1.15rem' : 0 }}>
-      <div className="between u-mb-75">
+      <div className="between cod-block">
         <h2 className="card-title">
           Subsections in {activeSection.section_number} ({activeSection.children.length})
         </h2>
@@ -88,7 +88,7 @@ export default function SectionChildren({
           ))}
         </div>
       ) : (
-        <div className="u-display-grid u-gap-125 u-mt-75">
+        <div className="cod-child-list">
           {activeSection.children.map((chNode) =>
             renderContinuousSection(
               chNode,

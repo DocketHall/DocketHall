@@ -26,7 +26,7 @@ import { withChapter } from './format.js';
 function SectionToolbar({ sec, copied, copySectionLink, hasCompanion }) {
   const me = useReaderAccount();
   return (
-    <div className="actions code-lib-no-print u-wrap-wrap u-minw-0">
+    <div className="actions code-lib-no-print cod-toolbar">
       <button type="button" className="btn sm" onClick={() => copySectionLink(sec.section_number)}>
         {copied ? 'Copied!' : 'Share'}
       </button>
@@ -53,7 +53,7 @@ function SectionToolbar({ sec, copied, copySectionLink, hasCompanion }) {
 function SectionDates({ sec }) {
   if (!sec.ordinance_ref && !sec.effective_date) return null;
   return (
-    <div className="muted u-fs-85 u-m-p25rem-0-p5rem">
+    <div className="muted cod-note cod-crumb">
       {sec.ordinance_ref && <>Ordinance: <strong>{sec.ordinance_ref}</strong></>}
       {sec.ordinance_ref && sec.effective_date && ' · '}
       {sec.effective_date && <>Effective: <strong>{formatDateOnly(sec.effective_date)}</strong></>}
@@ -83,11 +83,11 @@ export function renderContinuousSection(sec, chapter, allSectionsMap, q, copiedK
   return (
     <article key={sec.id} className={`code-lib-section-article${depth > 0 ? ' code-lib-section-nested' : ''}`}>
       {sec.article && depth === 0 && <div className="code-lib-section-kicker">{sec.article}</div>}
-      <div className="between u-items-flex-start u-gap-50 u-wrap-wrap">
+      <div className="between cod-heading-row">
         <h2 style={{ margin: 0, fontSize: depth === 0 ? '1.18rem' : '1.04rem' }}>
           <button
             type="button"
-            className="link-btn u-text-inherit u-fs-inherit"
+            className="link-btn cod-inline-link"
             onClick={() => openSection(withChapter(sec, chapter))}
           >
             {sec.node_type === 'article' || sec.node_type === 'division'

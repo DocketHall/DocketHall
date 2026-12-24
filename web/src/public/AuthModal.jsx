@@ -179,14 +179,14 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
         <button type="button" className="btn sm" data-dialog-close="" aria-label="Close dialog" onClick={onClose}><span aria-hidden="true">✕</span></button>
       </div>
       {reason && mode === 'login' && (
-        <p className="muted u-mt-0 u-fs-90">{reason}</p>
+        <p className="muted cod-detail cod-first">{reason}</p>
       )}
       {demoMode && mode === 'login' && (
-        <div className="u-mb-100 u-pb-75 u-border-bottom-1px-solid-slate-200">
-          <div className="u-fs-80 u-fw-700 u-text-slate-600 u-mb-50">
+        <div className="cod-auth-section cod-block-lg">
+          <div className="cod-auth-label">
             One-Click Demo Sign In
           </div>
-          <div className="u-display-grid u-cols-1fr-1fr u-gap-50">
+          <div className="cod-demo-grid">
             {[
               ['clerk', 'Try as City Clerk'],
               ['inspector', 'Try as Inspector'],
@@ -234,10 +234,10 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
         </div>
       )}
       {o365Enabled && mode === 'login' && (
-        <div className="u-mb-75 u-pb-75 u-border-bottom-1px-solid-slate-200">
+        <div className="cod-auth-section cod-block">
           <a
             href={`/api/auth/o365/login?next=${encodeURIComponent(safeNext)}`}
-            className="u-display-flex u-items-center u-justify-center u-gap-75 u-w-full u-h-41px u-p-0-p75rem u-bg-white u-text-slate-600 u-border-1px-solid-paper-muted u-radius-6px u-fs-90 u-fw-600 u-text-decoration-none u-box-sizing-border-box"
+            className="cod-provider-btn"
           >
             <svg width="21" height="21" viewBox="0 0 21 21" aria-hidden="true">
               <rect x="1" y="1" width="9" height="9" fill="#f25022" />
@@ -391,7 +391,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
           }}
         />
         <LiveStatus className="ok-msg">{info}</LiveStatus>
-        <div className="dialog-actions u-mt-75">
+        <div className="dialog-actions cod-dialog-actions">
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
           <BusyButton type="submit" className="btn primary" busy={busy}>
             {busy
@@ -406,10 +406,10 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
           </BusyButton>
         </div>
       </form>
-      <div className="u-mt-75 u-fs-80 u-text-slate-600">
+      <div className="cod-fine-print">
         Fields marked with * are required.
       </div>
-      <div className="u-mt-50 u-text-align-center u-fs-90 u-display-flex u-dir-column u-items-center u-gap-25">
+      <div className="cod-auth-switch stack-sm">
         {mode === 'login' && (
           <button
             type="button"
