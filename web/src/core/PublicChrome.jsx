@@ -88,19 +88,19 @@ export function PoweredByDocketHall() {
       style={{
         display: 'inline-flex',
         alignItems: 'center',
-        gap: '.4rem',
+        gap: '.45rem',
         color: 'var(--cd-slate-600)',
-        fontSize: '.82rem',
+        fontSize: '.94rem',
         fontWeight: 500,
         textDecoration: 'none',
-        padding: '.25rem .6rem',
+        padding: '.35rem .75rem',
         borderRadius: '999px',
         border: '1px solid var(--cd-border-interactive)',
         background: 'var(--cd-slate-50)',
         whiteSpace: 'nowrap',
       }}
     >
-      <DocketHallLogo size={16} />
+      <DocketHallLogo size={20} />
       <span>
         Powered by <strong style={{ color: 'var(--cd-slate-900)', fontWeight: 700 }}>DocketHall</strong>
       </span>
