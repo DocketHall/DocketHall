@@ -77,7 +77,7 @@ def _require_calendar_payer(
 ) -> Row:
     """Calendar staff and the verified owner may pay; anyone else needs public payment on and the number."""
     is_cal_staff = bool(
-        user and any(has_permission(user, p) for p in ("calendar.manage", "settings.manage"))
+        user and any(has_permission(user, p) for p in ("calendar.manage", "billing.manage"))
     )
     if not is_cal_staff and not (row and is_verified_owner(user, row["payer_email"])):
         if not is_public_card_enabled("reservations"):
