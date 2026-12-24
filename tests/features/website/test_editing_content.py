@@ -69,6 +69,15 @@ def test_notice_dates_are_cleared_by_blank_text_only(admin_client):
         assert ok(admin_client.patch(url, json={field: " "}))[field] is None
 
 
+@pytest.mark.parametrize("blank", ["", "  "])
+def test_a_notice_keeps_its_title_when_a_blank_one_is_sent(admin_client, blank):
+    url = f"/api/notices/{ok(admin_client.post('/api/notices', json=NOTICE), 201)['id']}"
+    refused = admin_client.patch(url, json={"title": blank, "summary": "Later"})
+    assert (refused.status_code, refused.json()["detail"]) == (400, "Title is required")
+    kept = ok(admin_client.get(url))
+    assert (kept["title"], kept["summary"]) == (NOTICE["title"], NOTICE["summary"])
+
+
 def test_a_blog_category_can_decide_what_is_in_the_feed(admin_client):
     ask, include, exclude = [_blog_category(admin_client, rss_policy=p) for p in ("always_ask", "include", "exclude")]
 
