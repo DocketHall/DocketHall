@@ -166,6 +166,25 @@ class AgendaBacklog(Offer):
     add: Callable[[Conn, BacklogItem], int]
 
 
+class MeetingItem(NamedTuple):
+    title: str
+    description: str
+    section: str
+
+
+class AddToMeeting(Protocol):
+    def __call__(self, conn: Conn, agenda_id: int, item: MeetingItem, user: dict) -> int: ...
+
+
+@dataclass(frozen=True)
+class MeetingItems(Offer):
+    """Putting something on the agenda of a meeting."""
+
+    # Adds the item at the end and returns its ID. Raises an HTTPException when there is no such agenda, when this
+    # person may not change it any more, or when a text is too long.
+    add: AddToMeeting
+
+
 class BillFine(Protocol):
     def __call__(
         self, conn: Conn, *, complaint_number: str, property_address: str, ordinance_section: str, fine_cents: int,

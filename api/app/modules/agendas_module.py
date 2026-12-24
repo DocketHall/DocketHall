@@ -16,7 +16,7 @@
 """Agendas & Council Submissions module definition."""
 from .. import agendas
 from ..agendas import schema
-from ..agendas.queries import AGENDA_BACKLOG, PUBLIC_MEETINGS
+from ..agendas.queries import AGENDA_BACKLOG, MEETING_ITEMS, PUBLIC_MEETINGS
 from ..agendas.stored_pdfs import STORED_PDFS
 from ..module_parts import AlertTopic, SavedCopies, StoredFiles
 from ..agendas.readable_copy import READABLE_COPY
@@ -184,7 +184,7 @@ MODULE = CivicModule(
         },
     ],
     backup_tables=AGENDAS_BACKUP_TABLES,
-    offers=(AGENDA_BACKLOG, PUBLIC_MEETINGS),
+    offers=(AGENDA_BACKLOG, MEETING_ITEMS, PUBLIC_MEETINGS),
     search=parts.search,
     public_figures=parts.public_figures,
     alert_topics=[AlertTopic("agendas", "Meeting Agendas & Minutes", "Get notified when finalized meeting agendas are published.", "agendas.manage")],

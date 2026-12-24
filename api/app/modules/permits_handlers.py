@@ -24,11 +24,9 @@ import math
 from fastapi import HTTPException
 
 from .. import db, registry, storage
-from ..agendas import helpers
-from ..agendas import queries as agenda_queries
-from ..agendas.models import ItemIn
 from ..auth import roles as auth_roles
 from ..db import pool
+from ..offers import MeetingItem, MeetingItems
 from ..permits import INSPECTION_RESULTS, queries
 from ..permits.applications import apply_for_permit
 from ..permits.fee_routes import record_fee_entry
@@ -53,12 +51,10 @@ from ..tool_helpers import (
     date_arg,
     extract_document_text,
     read_storage_object_limited,
-    require_screen_limits,
     sent_args,
     text_arg,
 )
 from ..untrusted_text import wrap_untrusted
-from .agendas_handlers import check_agenda_mutable
 
 logger = logging.getLogger(__name__)
 
@@ -195,7 +191,8 @@ def list_inspections_tool(call: ToolCall) -> ToolResult:
 
 def push_permit_to_agenda_tool(call: ToolCall) -> ToolResult:
     conn, name, args, user = call.conn, call.name, call.args, call.user
-    if not registry.is_module_enabled("agendas"):
+    meetings = registry.find_offer(MeetingItems)
+    if not meetings:
         return {"ok": False, "error": "The 'agendas' module is currently disabled."}, None
     if not auth_roles.has_permission(user, "agendas.manage"):
         return {"ok": False, "error": "Insufficient permissions: agendas.manage required"}, None
@@ -204,16 +201,9 @@ def push_permit_to_agenda_tool(call: ToolCall) -> ToolResult:
     p = conn.execute("SELECT id, permit_type_name, property_address, applicant_name FROM permits WHERE permit_number = %s", (pnum,)).fetchone()
     if not p:
         return {"ok": False, "error": f"Permit {pnum} not found"}, None
-    err = check_agenda_mutable(conn, ag_id, user)
-    if err:
-        return {"ok": False, "error": err}, None
-    next_pos = agenda_queries.last_item_position(conn, ag_id) + 1
     title = f"{pnum}: {p['permit_type_name']} — {p['property_address']}"
     desc = f"Applicant: {p['applicant_name'] or 'N/A'}\nProperty: {p['property_address'] or 'N/A'}"
-    values = {"section": sec, "title": title, "description": desc}
-    require_screen_limits(ItemIn, **values)
-    item_id = agenda_queries.insert_item(conn, {"agenda_id": ag_id, "position": next_pos, **values})
-    helpers.touch_agenda(conn, ag_id)
+    item_id = meetings.add(conn, ag_id, MeetingItem(title=title, description=desc, section=sec), user)
     return (
         {"ok": True, "item_id": item_id, "agenda_id": ag_id, "permit_number": pnum},
         {"tool": name, "summary": f"Pushed {pnum} onto agenda #{ag_id}", "route": f"/app/agendas/{ag_id}"},
