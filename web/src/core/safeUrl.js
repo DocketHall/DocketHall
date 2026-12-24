@@ -6,15 +6,20 @@ export function hasControlChars(s) {
   return false;
 }
 
+// The browser or the web server would read these as a different path from the one written.
+const REWRITTEN_PATH = /\/\/|\/\.{1,2}(?:\/|$)|%2e|%2f|%5c/i;
+
 /**
- * Validate a post-login `/app` redirect path using `safeHttpUrl` and an `/app`
- * path-boundary check (`^/app(?:$|[/?#])`). Returns `fallback` if invalid.
+ * Validate a post-login redirect to the workspace, a permit page or the City Code
+ * (`^/app(?:$|[/?#])` and so on). Returns `fallback` if invalid. `_sanitize_next_url` in
+ * api/app/sso.py applies the same rule to Microsoft sign-in.
  */
 export function safeAppRedirectPath(raw, fallback = '/app') {
   const candidate = safeHttpUrl(raw);
   // The home page's email confirmation, which resumes after sign-in.
   if (/^\/\?verify_email=[A-Za-z0-9_-]{16,256}$/.test(candidate)) return candidate;
-  if (!candidate || !/^\/(?:app|permits|code)(?:$|[/?#])/.test(candidate)) {
+  if (!candidate || !/^\/(?:app|permits|code)(?:$|[/?#])/.test(candidate)
+    || REWRITTEN_PATH.test(candidate.split(/[?#]/)[0])) {
     return fallback;
   }
   return candidate;

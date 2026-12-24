@@ -208,6 +208,8 @@ class MicrosoftSignInTests(unittest.TestCase):
         # Valid relative paths
         self.assertEqual(_sanitize_next_url("/app/agendas/3"), "/app/agendas/3")
         self.assertEqual(_sanitize_next_url("/app/permits?tab=open"), "/app/permits?tab=open")
+        for good in ("/app", "/app#agendas", "/code?sec=12.04", "/permits", "/?verify_email=abcdefghijklmnop"):
+            self.assertEqual(_sanitize_next_url(good), good)
 
         # Unsafe open-redirect payloads must fall back to /app
         for bad in (
@@ -221,6 +223,13 @@ class MicrosoftSignInTests(unittest.TestCase):
             "/app\r\nSet-Cookie: a=b",
             "/app\x00/x",
             "javascript:alert(1)",
+            "/api/me",
+            "/application",
+            "/app/../api/me",
+            "/app/%2e%2e/api/me",
+            "/app/..%2Fapi/me",
+            "/app//example.org",
+            "/?reset=abcdefghijklmnop",
         ):
             self.assertEqual(_sanitize_next_url(bad), "/app", f"Failed to sanitize: {bad!r}")
 

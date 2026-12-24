@@ -41,6 +41,15 @@ describe('safeHttpUrl', () => {
     expect(safeAppRedirectPath('https://evil.example/app', '')).toBe('');
   });
 
+  it.each([
+    '/app/../api/me', '/app/./x', '/app/..', '/app/%2e%2e/api/me', '/app/.%2E/api/me', '/app/..%2fapi/me', '/app//example.org', '/code/../?reset=x',
+  ])('does not return to %s', (path) => expect(safeAppRedirectPath(path)).toBe('/app'));
+
+  it('leaves dots and slashes after the path alone', () => {
+    expect(safeAppRedirectPath('/code?sec=12.04..1&from=https://a/../b')).toBe('/code?sec=12.04..1&from=https://a/../b');
+    expect(safeAppRedirectPath('/app/help/v1.2')).toBe('/app/help/v1.2');
+  });
+
   it('allows returning to the portal and code pages after sign-in', () => {
     expect(safeAppRedirectPath('/app/permits-apply?type=3&use=7')).toBe('/app/permits-apply?type=3&use=7');
     expect(safeAppRedirectPath('/permits')).toBe('/permits');
