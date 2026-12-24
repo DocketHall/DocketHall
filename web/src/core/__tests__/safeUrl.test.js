@@ -27,8 +27,9 @@ describe('safeHttpUrl', () => {
   });
 
   it('allows returning to the email confirmation, and nothing else on the home page', () => {
-    expect(safeAppRedirectPath('/?verify_email=abcdefghijklmnop')).toBe('/?verify_email=abcdefghijklmnop');
-    expect(safeAppRedirectPath('/?verify_email=abcdefghijklmnop&next=//x')).toBe('/app');
+    expect(safeAppRedirectPath('/?confirm_email=1')).toBe('/?confirm_email=1');
+    expect(safeAppRedirectPath('/?confirm_email=1&next=//x')).toBe('/app');
+    expect(safeAppRedirectPath('/?verify_email=abcdefghijklmnop')).toBe('/app');
     expect(safeAppRedirectPath('/?reset=abcdefghijklmnop')).toBe('/app');
   });
 

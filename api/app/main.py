@@ -67,6 +67,7 @@ from .middleware.request_log import observability_and_rate_limit_middleware
 from .middleware.tenant import tenant_middleware
 
 observability.configure_structured_logging()
+observability.keep_queries_out_of_access_log()
 logger = logging.getLogger(__name__)
 
 

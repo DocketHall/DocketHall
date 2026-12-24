@@ -60,7 +60,7 @@ def outbox(monkeypatch):
 
 # ------------------------------------------------------------- email verification
 def _token(body):
-    return re.search(r"verify_email=([\w-]+)", body).group(1)
+    return re.search(r"/#verify_email=([\w-]+)", body).group(1)
 
 @pytest.fixture()
 def rate_limits(monkeypatch):

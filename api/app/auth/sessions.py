@@ -263,7 +263,7 @@ def issue_email_verification_token(
         "VALUES (%s, %s, %s, now() + %s)",
         (session_token_hash(raw_token), user_id, clean_email, EMAIL_VERIFICATION_TTL),
     )
-    verify_url = f"{base_url.rstrip('/')}/?verify_email={raw_token}"
+    verify_url = f"{base_url.rstrip('/')}/#verify_email={raw_token}"  # a browser does not send what follows the #
     return (
         [clean_email],
         "[DocketHall] Verify Your Email Address",

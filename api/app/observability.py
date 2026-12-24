@@ -53,6 +53,23 @@ def configure_structured_logging() -> None:
         root.addHandler(handler)
 
 
+class _WithoutQuery(logging.Filter):
+    """Drops what follows the ? from the web server's log lines, because links in emails carry one-time tokens there."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        # uvicorn logs (client, method, address, HTTP version, status).
+        if isinstance(record.args, tuple) and len(record.args) == 5:
+            client, method, address, *rest = record.args
+            record.args = (client, method, str(address).split("?", 1)[0], *rest)
+        return True
+
+
+def keep_queries_out_of_access_log() -> None:
+    access = logging.getLogger("uvicorn.access")
+    if not any(isinstance(f, _WithoutQuery) for f in access.filters):
+        access.addFilter(_WithoutQuery())
+
+
 def send_error_alert(exc_type: str, path: str = "", request_id: str = "") -> None:
     """Send a rate-limited webhook alert on unhandled 500 errors if ERROR_ALERT_WEBHOOK_URL is set."""
     webhook_url = env_settings.error_alert_webhook_url.strip()

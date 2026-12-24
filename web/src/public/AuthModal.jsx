@@ -22,7 +22,6 @@ import { ApiError, clearClientSessionCaches, formatApiError } from '../core/api.
 import BusyButton from '../core/BusyButton.jsx';
 import FormError from '../core/FormError.jsx';
 import { publicData, publicRequest } from '../core/publicRequest.js';
-import { replaceUrl } from '../core/router.js';
 
 const MARK = <span aria-hidden="true"> *</span>;
 
@@ -61,14 +60,6 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
     if (initialResetToken) {
       setMode('reset');
       setResetToken(initialResetToken);
-      if (typeof location !== 'undefined' && location.search.includes('reset=')) {
-        const sp = new URLSearchParams(location.search);
-        if (sp.has('reset')) {
-          sp.delete('reset');
-          const qs = sp.toString();
-          replaceUrl(`${location.pathname}${qs ? `?${qs}` : ''}${location.hash || ''}`);
-        }
-      }
     } else {
       setMode(initialRegister ? 'register' : 'login');
     }
@@ -117,9 +108,6 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
         if (!r.ok) {
           setError(new ApiError(formatApiError(data, 'Invalid or expired reset link.'), r.status, data?.detail));
           return;
-        }
-        if (location.search.includes('reset=')) {
-          replaceUrl(location.pathname + (location.hash || ''));
         }
         setUsername(data.username || '');
         setPassword('');

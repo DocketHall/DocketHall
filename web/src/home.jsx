@@ -15,10 +15,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { Suspense, useCallback, useMemo, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../app.css';
-import { pushUrl } from './core/router.js';
+import { onHashChange, pushUrl } from './core/router.js';
 import ErrorBoundary from './core/ErrorBoundary.jsx';
 import { ConfirmDialogHost } from './core/ConfirmDialog.jsx';
 import { signOutWithFieldWork } from './core/fieldWork.js';
@@ -28,6 +28,7 @@ import { DemoBanner, HeaderSearchOverlay, PublicFooter, PublicHeader, UrgentAler
 import ActionGavel from './core/ActionGavel.jsx';
 import AuthModal from './public/AuthModal.jsx';
 import EmailVerificationBanners from './public/home/EmailVerificationBanners.jsx';
+import { takeEmailedCode } from './public/home/emailedCode.js';
 import HeroBanner from './public/home/HeroBanner.jsx';
 import HomeOverview from './public/home/HomeOverview.jsx';
 import { CatalogEmpty, CatalogLoading, PageNotFound } from './public/home/HomeStates.jsx';
@@ -38,6 +39,9 @@ import useEmailVerification from './public/home/useEmailVerification.js';
 import useHomeData from './public/home/useHomeData.js';
 import useHomeTextEditor from './public/home/useHomeTextEditor.js';
 import useRouteHeading from './public/home/useRouteHeading.js';
+
+// Before anything reads the address.
+const emailed = takeEmailedCode();
 
 const PUBLIC_I18N = {
   es: {
@@ -122,9 +126,9 @@ function initialAuthModal(params) {
     reason = SSO_ERROR_MESSAGES[ssoErr] || 'Microsoft 365 sign-in failed. Please try again.';
   }
   return {
-    open: params.has('next') || params.get('register') === '1' || params.has('reset') || Boolean(ssoErr),
+    open: params.has('next') || params.get('register') === '1' || Boolean(emailed.reset) || Boolean(ssoErr),
     register: params.get('register') === '1',
-    resetToken: params.get('reset') || '',
+    resetToken: emailed.reset,
     nextUrl: cleanNext,
     reason,
   };
@@ -213,8 +217,8 @@ function PublicHomePage() {
   const params = useMemo(() => new URLSearchParams(location.search), []);
   const lang = 'en';
   const t = useCallback((key) => (PUBLIC_I18N[lang]?.[key]) || key, [lang]);
-  const verification = useEmailVerification();
-  const data = useHomeData(params, verification.setVerifyToken);
+  const verification = useEmailVerification(emailed.verify);
+  const data = useHomeData(params);
   const {
     branding, setBranding, enabledModules, publicFeatures, modulePages, switches, me, catalogState,
     activeTab, activeItemSlug, notFound, hiddenCards,
@@ -225,6 +229,14 @@ function PublicHomePage() {
   const [searchOpen, setSearchOpen] = useState(false);
   const editor = useHomeTextEditor(branding, setBranding);
   const [authModal, setAuthModal] = useState(() => initialAuthModal(params));
+
+  // An emailed link opened in a tab that already shows this page changes only the fragment.
+  const { setVerifyToken } = verification;
+  useEffect(() => onHashChange(() => {
+    const { reset, verify } = takeEmailedCode();
+    if (reset) setAuthModal({ open: true, register: false, resetToken: reset, nextUrl: '/app', reason: '' });
+    if (verify) setVerifyToken(verify);
+  }), [setVerifyToken]);
 
   const visibleTabs = useMemo(
     () => buildVisibleTabs(enabledModules, hiddenCards, switches, modulePages),
