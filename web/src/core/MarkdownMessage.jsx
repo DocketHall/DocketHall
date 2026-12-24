@@ -116,12 +116,12 @@ export function normalizeSafeHref(rawHref) {
 }
 
 // The addresses that serve a picture. Anything else on this site would run as a request by the signed-in reader.
-const IMAGE_PATH = new RegExp(`^/api/(?:${[
-  'branding/(?:logo|hero)',
-  'gallery/public/photos/\\d+/image',
-  'codification/images/\\d+/[a-f0-9]{12}\\.(?:png|jpg|gif|webp)',
-  'blog/public/(?:posts|categories)/\\d+/image',
-].join('|')})$`);
+const IMAGE_PATHS = [
+  /^\/api\/branding\/(?:logo|hero)$/,
+  /^\/api\/gallery\/public\/photos\/\d+\/image$/,
+  /^\/api\/codification\/images\/\d+\/[a-f0-9]{12}\.(?:png|jpg|gif|webp)$/,
+  /^\/api\/blog\/public\/(?:posts|categories)\/\d+\/image$/,
+];
 
 /** Pictures in AI text and guides load from this site only: another site would learn who read them and what their address contains. */
 export function sameSiteImageSrc(rawSrc) {
@@ -129,7 +129,7 @@ export function sameSiteImageSrc(rawSrc) {
   if (!src) return null;
   try {
     const url = new URL(src, window.location.origin);
-    return url.origin === window.location.origin && IMAGE_PATH.test(url.pathname) ? url.pathname + url.search : null;
+    return url.origin === window.location.origin && IMAGE_PATHS.some((path) => path.test(url.pathname)) ? url.pathname + url.search : null;
   } catch {
     return null;
   }
