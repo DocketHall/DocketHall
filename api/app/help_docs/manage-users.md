@@ -33,7 +33,7 @@ An administrator.
 
 If email is set up, the person gets a message to verify their address. They sign in and should change the password with **Change Password** in the account menu.
 
-To change access later, use **Edit Grants** in the list and choose a **Position**, or change the **User Type** column. Permissions included in the person's role are already checked. Changing the type removes extra permissions.
+To change access later, use **Edit Grants** in the list and choose a **Position**, or change the **User Type** column. Permissions included in the person's role are already checked. If you have changed permissions by hand, choosing a **Position** replaces them, and DocketHall asks first. Changing the type removes extra permissions.
 
 The Actions menu in each row offers these:
 

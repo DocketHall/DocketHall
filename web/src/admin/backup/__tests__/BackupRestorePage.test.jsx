@@ -19,6 +19,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
+import { hasUnsavedChanges } from '../../../core/unsavedChanges.js';
 import BackupRestorePage from '../BackupRestorePage.jsx';
 
 const mockApi = vi.fn();
@@ -51,6 +52,18 @@ describe('policies and restore', () => {
     retention_enabled: false, retention_complaints_years: 7, retention_foia_years: 5, retention_audit_years: 3,
     last_backup_warning: 'The archive is over the limit for a restore.',
   };
+
+  it('has nothing unsaved until something is changed', async () => {
+    serve({ '/api/backup/policy': { policy, snapshots: [] } });
+    render(<BackupRestorePage reminderDays={30} />);
+    await screen.findByText(/over the limit for a restore/);
+    fireEvent.click(screen.getByRole('tab', { name: /Retention/ }));
+    const box = (await screen.findAllByRole('checkbox'))[0];
+    expect(hasUnsavedChanges()).toBe(false);
+    fireEvent.click(box);
+    expect(hasUnsavedChanges()).toBe(true);
+    expect(hasUnsavedChanges('/app/preferences-backup')).toBe(false);
+  });
 
   it('each policy form sends only its own changes', async () => {
     serve({ '/api/backup/policy': { policy, snapshots: [] } });

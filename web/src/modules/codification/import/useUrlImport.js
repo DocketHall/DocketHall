@@ -22,7 +22,7 @@ import { addToSummary, emptySummary, mergePreviewTree, summaryText } from './imp
 
 /** Finding PDF links on a web page or in a list, and importing the chosen ones. */
 export function useUrlImport({ run, options, showToast, onRefresh }) {
-  const { setImportPreview, setPreviewBatches, setImportBusy, setProgressInfo, setImportSummary } = run;
+  const { setImportPreview, setPreviewBatches, setImportBusy, setImportError, setProgressInfo, setImportSummary } = run;
   const {
     importTargetChapId,
     importOverwrite,
@@ -41,6 +41,7 @@ export function useUrlImport({ run, options, showToast, onRefresh }) {
 
   const runDiscoverUrls = async (mode) => {
     setImportBusy(true);
+    setImportError(null);
     try {
       const payload = mode === 'page'
         ? { page_url: crawlPageUrl.trim(), urls_text: '' }
@@ -56,7 +57,7 @@ export function useUrlImport({ run, options, showToast, onRefresh }) {
       setDiscoverWarnings(res.warnings || []);
       showToast(`Found ${items.length} PDF link(s)`, items.length ? 'ok' : 'error');
     } catch (err) {
-      showToast(err.message || 'URL scan failed', 'error');
+      setImportError(err);
     } finally {
       setImportBusy(false);
     }
@@ -66,6 +67,7 @@ export function useUrlImport({ run, options, showToast, onRefresh }) {
     const items = discoveredUrls.filter((it) => selectedUrls.has(it.url));
     if (!items.length) return;
     setImportBusy(true);
+    setImportError(null);
     setImportSummary(null);
     const previewResponses = [];
     const summary = emptySummary();
@@ -106,7 +108,7 @@ export function useUrlImport({ run, options, showToast, onRefresh }) {
         showToast(`URL import complete: ${summaryText(summary)}`, summary.failed.length ? 'error' : 'ok');
       }
     } catch (err) {
-      showToast(err.message || 'URL import failed', 'error');
+      setImportError(err);
     } finally {
       if (committed) {
         setImportSummary(summary);

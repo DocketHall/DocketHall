@@ -25,7 +25,7 @@ Staff with permission to manage city settings, including administrators.
 2. Select the **SLA Rules** tab.
 3. For each rule, set **Target (Calendar Days)** and **Warning Window (Days Before)**.
 4. Add **Manager Escalation Email(s)** if someone should be told.
-5. Leave **Enabled** and **Auto-escalate** checked for rules you want to run, then select **Save**.
+5. Leave **Enabled** and **Auto-escalate** checked for rules you want to run, then select **Save**. Each rule is saved on its own.
 6. Under **Digest Recipients**, choose who gets the **Daily escalation digest**, and select **Save Notification Routing**. The digest is sent by email only.
 7. On the **Active Alerts** tab, check the list. Select **Open** to go to a record.
 
@@ -39,6 +39,7 @@ Uncheck **Enabled** on a rule, or remove the recipients, and save.
 
 ## If something goes wrong
 
+- "Enter the target in days" or "Enter how many days before the target to warn": a number was left blank. For no early warning, enter 0.
 - "No email was sent": set up outgoing email and check the recipients.
 - "No active SLA alerts to escalate": nothing is late or close to late.
 - A message says a digest was sent recently: wait five minutes.

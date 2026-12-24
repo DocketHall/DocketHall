@@ -19,6 +19,7 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
+import { hasUnsavedChanges } from '../../../core/unsavedChanges.js';
 import IntegrationsPage from '../IntegrationsPage.jsx';
 
 const mockApi = vi.fn();
@@ -52,6 +53,18 @@ describe('IntegrationsPage', () => {
     expect(await screen.findByText(/Lookup failed/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Save/ })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByRole('tab', { name: /Subscribers.*\(250\)/ })).toBeInTheDocument();
+  });
+
+  it('has nothing unsaved until something is changed, and keeps a change when another tab is shown', async () => {
+    serve({ ...base, '/api/integrations/email': { smtp_host: 'mail.oakridge.example', smtp_port: 25, has_password: true, enabled: false } });
+    render(<IntegrationsPage initialTab="o365" />);
+    const tenant = await screen.findByDisplayValue('t');
+    expect(hasUnsavedChanges()).toBe(false);
+    fireEvent.change(tenant, { target: { value: 'other' } });
+    expect(hasUnsavedChanges()).toBe(true);
+    expect(hasUnsavedChanges('/app/integrations/email')).toBe(false);
+    fireEvent.change(tenant, { target: { value: 't' } });
+    expect(hasUnsavedChanges()).toBe(false);
   });
 
   it('asks before removing Microsoft sign-in', async () => {
