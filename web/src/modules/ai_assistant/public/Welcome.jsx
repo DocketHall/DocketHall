@@ -10,39 +10,22 @@ const STARTER_PROMPTS = [
 /** What can be asked, shown until the first question. */
 export default function Welcome({ onAsk: sendPrompt }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '.65rem' }}>
+    <div className="u-display-flex u-dir-column u-gap-65">
       <div
-        style={{
-          background: 'var(--cd-white)',
-          border: '1px solid var(--cd-slate-200)',
-          borderRadius: '10px',
-          padding: '.65rem .75rem',
-          fontSize: '.82rem',
-          color: 'var(--cd-slate-600)',
-          lineHeight: 1.45,
-        }}
+        className="u-bg-white u-border-1px-solid-slate-200 u-radius-10px u-p-p65rem-p75rem u-fs-82 u-text-slate-600 u-leading-1p45"
       >
         Ask about published municipal code, upcoming public meetings, city notices, calendar events, forms, or staff directory info.
       </div>
-      <div style={{ fontSize: '.72rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.04em', color: 'var(--cd-slate-600)' }}>
+      <div className="u-fs-72 u-fw-600 u-text-transform-uppercase u-tracking-p04em u-text-slate-600">
         Try asking
       </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '.4rem' }}>
+      <div className="u-display-flex u-dir-column u-gap-40">
         {STARTER_PROMPTS.map((q) => (
           <button
             key={q}
             type="button"
             onClick={() => sendPrompt(q)}
-            style={{
-              textAlign: 'left',
-              background: 'var(--cd-white)',
-              border: '1px solid var(--cd-slate-500)',
-              borderRadius: '8px',
-              padding: '.5rem .7rem',
-              fontSize: '.82rem',
-              color: 'var(--cd-slate-800)',
-              cursor: 'pointer',
-            }}
+            className="u-text-align-left u-bg-white u-border-1px-solid-slate-500 u-radius-8px u-p-p5rem-p7rem u-fs-82 u-text-slate-800 u-cursor-pointer"
           >
             {q}
           </button>
