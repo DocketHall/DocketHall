@@ -55,10 +55,10 @@ export default function GalleryManagePage({ initialAlbumId = null }) {
 
   return (
     <section ref={keepRef} id="section-gallery-manage">
-      <div className="between" style={{ marginBottom: '1rem', flexWrap: 'wrap', gap: '.5rem' }}>
+      <div className="between u-mb-100 u-wrap-wrap u-gap-50">
         <div>
-          <h1 style={{ margin: 0 }}>Albums &amp; Photos</h1>
-          <p className="muted" style={{ margin: '.2rem 0 0' }}>
+          <h1 className="u-m-0">Albums &amp; Photos</h1>
+          <p className="muted u-m-p2rem-0-0">
             Organize municipal photos into public albums with accessible alt text, captions, credits, display dates, and slideshows.
           </p>
         </div>

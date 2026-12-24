@@ -185,8 +185,8 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
 
   return (
     <div id="tab-gallery">
-      <div className="between" style={{ marginBottom: '1rem', flexWrap: 'wrap', gap: '.5rem' }}>
-        <p className="muted" style={{ margin: 0 }}>
+      <div className="between u-mb-100 u-wrap-wrap u-gap-50">
+        <p className="muted u-m-0">
           Explore municipal event albums, parks, facilities, and community highlights.
         </p>
         {me && (me.permissions || []).some((p) => p === '*' || p === 'gallery.manage') && (
@@ -195,7 +195,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
       </div>
 
       {albumError && (
-        <div role="alert" className="error-msg" style={{ marginBottom: '.75rem' }}>
+        <div role="alert" className="error-msg u-mb-75">
           {albumError.message}{' '}
           <button type="button" className="btn sm" onClick={() => openAlbum(albumError.ref, albumError.updateUrl)}>Try Again</button>
         </div>
@@ -203,12 +203,12 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
 
       {selectedAlbum ? (
         <div className="card">
-          <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '.6rem', flexWrap: 'wrap' }}>
+          <div className="between u-mb-75 u-wrap-wrap u-gap-50">
+            <div className="u-display-flex u-items-center u-gap-60 u-wrap-wrap">
               <button type="button" className="btn sm" onClick={() => openAlbum('')}>
                 <span aria-hidden="true">←</span> All Albums
               </button>
-              <h2 ref={albumHeadingRef} tabIndex={-1} style={{ margin: 0, fontSize: '1.17rem' }}>{selectedAlbum.title}</h2>
+              <h2 ref={albumHeadingRef} tabIndex={-1} className="u-m-0 u-fs-117">{selectedAlbum.title}</h2>
               <span className="badge">{Math.max(selectedAlbum.photo_count || 0, photos.length)} photo{photos.length === 1 ? '' : 's'}</span>
             </div>
             <div className="actions">
@@ -223,31 +223,31 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
             </div>
           </div>
           {selectedAlbum.description && (
-            <p className="muted" style={{ marginTop: 0 }}>{selectedAlbum.description}</p>
+            <p className="muted u-mt-0">{selectedAlbum.description}</p>
           )}
 
           {photos.length === 0 ? (
             <EmptyState>No published photos in this album yet.</EmptyState>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 220px), 1fr))', gap: '.75rem' }}>
+            <div className="u-display-grid u-cols-repeat-auto-fill-minmax-min-100pct-220px-1fr u-gap-75">
               {photos.map((p, idx) => (
-                <div key={p.id} className="item-card" style={{ display: 'flex', flexDirection: 'column', gap: '.35rem' }}>
+                <div key={p.id} className="item-card u-display-flex u-dir-column u-gap-35">
                   <button
                     type="button"
                     onClick={() => setSlideIdx(idx)}
                     aria-label={`Open slideshow for ${p.title}`}
-                    style={{ border: 0, padding: 0, background: 'transparent', cursor: 'pointer', textAlign: 'left' }}
+                    className="u-border-0 u-p-0 u-bg-transparent u-cursor-pointer u-text-align-left"
                   >
                     <img
                       src={p.image_url}
                       alt={p.alt_text}
-                      style={{ width: '100%', height: 160, objectFit: 'cover', borderRadius: 6, display: 'block' }}
+                      className="u-w-full u-h-160px u-object-fit-cover u-radius-6px u-block"
                     />
                   </button>
-                  <strong style={{ fontSize: '.92rem' }}>{p.title}</strong>
-                  {p.caption && <div className="muted" style={{ fontSize: '.82rem' }}>{p.caption}</div>}
-                  {p.credit && <div className="muted" style={{ fontSize: '.75rem' }}>Credit: {p.credit}</div>}
-                  <div className="between" style={{ marginTop: 'auto', paddingTop: '.25rem' }}>
+                  <strong className="u-fs-92">{p.title}</strong>
+                  {p.caption && <div className="muted u-fs-82">{p.caption}</div>}
+                  {p.credit && <div className="muted u-fs-75">Credit: {p.credit}</div>}
+                  <div className="between u-mt-auto u-pt-25">
                     <button type="button" className="btn sm" aria-label={`View photo ${p.title || idx + 1}`} onClick={() => setSlideIdx(idx)}>
                       View
                     </button>
@@ -267,14 +267,14 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
             </div>
           )}
           {photos.length > 0 && (selectedAlbum.photo_count || 0) > photos.length && (
-            <BusyButton className="btn sm" style={{ marginTop: '.75rem' }} busy={moreBusy} onClick={loadMorePhotos}>
+            <BusyButton className="btn sm u-mt-75" busy={moreBusy} onClick={loadMorePhotos}>
               {moreBusy ? 'Loading…' : `Show More Photos (${photos.length} of ${selectedAlbum.photo_count} shown)`}
             </BusyButton>
           )}
         </div>
       ) : listError ? (
         <div className="card">
-          <div role="alert" className="error-msg" style={{ margin: 0 }}>
+          <div role="alert" className="error-msg u-m-0">
             Photo albums could not be loaded: {listError}{' '}
             <button type="button" className="btn sm" onClick={loadAlbums}>Try Again</button>
           </div>
@@ -284,36 +284,31 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
       ) : albums.length === 0 ? (
         <div className="card"><EmptyState>No public photo albums available yet.</EmptyState></div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: '.85rem' }}>
+        <div className="u-display-grid u-cols-repeat-auto-fill-minmax-min-100pct-260px-1fr u-gap-85">
           {albums.map((alb) => (
-            <div key={alb.id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: '.5rem', marginBottom: 0 }}>
+            <div key={alb.id} className="card u-display-flex u-dir-column u-gap-50 u-mb-0">
               {alb.cover_image_url ? (
                 <img
                   src={alb.cover_image_url}
                   alt={`${alb.title} cover`}
-                  style={{ width: '100%', height: 170, objectFit: 'cover', borderRadius: 6 }}
+                  className="u-w-full u-h-170px u-object-fit-cover u-radius-6px"
                 />
               ) : (
                 <div
-                  style={{
-                    width: '100%', height: 170, borderRadius: 6,
-                    background: 'var(--cd-slate-100)', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    color: 'var(--cd-slate-600)', fontSize: '.9rem',
-                  }}
+                  className="u-w-full u-h-170px u-radius-6px u-bg-slate-100 u-display-flex u-items-center u-justify-center u-text-slate-600 u-fs-90"
                 >
                   No Cover Photo
                 </div>
               )}
               <div className="between">
-                <h2 style={{ margin: 0, fontSize: '1.05rem' }}>{alb.title}</h2>
+                <h2 className="u-m-0 u-fs-105">{alb.title}</h2>
                 <span className="badge">{alb.photo_count} photo{alb.photo_count === 1 ? '' : 's'}</span>
               </div>
-              {alb.description && <p className="muted" style={{ margin: 0, fontSize: '.86rem' }}>{alb.description}</p>}
+              {alb.description && <p className="muted u-m-0 u-fs-86">{alb.description}</p>}
               <button
                 type="button"
-                className="btn sm primary"
+                className="btn sm primary u-mt-auto u-align-self-flex-start"
                 aria-label={`Open Album: ${alb.title}`}
-                style={{ marginTop: 'auto', alignSelf: 'flex-start' }}
                 onClick={() => openAlbum(alb.slug || String(alb.id))}
               >
                 Open Album <span aria-hidden="true">→</span>
@@ -329,10 +324,10 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
           ariaLabel={`Slideshow: ${activePhoto.title}`}
           onClose={() => setSlideIdx(null)}
         >
-          <div className="modal-card" style={{ maxWidth: 860, width: '95vw', maxHeight: '92vh', overflowY: 'auto' }}>
+          <div className="modal-card u-maxw-860px u-w-95vw u-maxh-92vh u-overflow-y-auto">
             {/* Inside the dialog, and mounted before the first change. */}
             <div className="sr-only" role="status" data-testid="slide-status">{slideSpoken}</div>
-            <div className="between" style={{ marginBottom: '.5rem' }}>
+            <div className="between u-mb-50">
               <strong>
                 {activePhoto.title} ({slideIdx + 1} / {photos.length})
               </strong>
@@ -340,16 +335,16 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
                 Close (Esc)
               </button>
             </div>
-            <div style={{ textAlign: 'center', background: 'var(--cd-slate-900)', borderRadius: 8, padding: '.5rem', marginBottom: '.65rem' }}>
+            <div className="u-text-align-center u-bg-slate-900 u-radius-8px u-p-50 u-mb-65">
               <img
                 src={activePhoto.image_url}
                 alt={activePhoto.alt_text}
-                style={{ maxWidth: '100%', maxHeight: '62vh', objectFit: 'contain', borderRadius: 4 }}
+                className="u-maxw-100pct u-maxh-62vh u-object-fit-contain u-radius-4px"
               />
             </div>
-            {activePhoto.caption && <p style={{ margin: '0 0 .35rem' }}>{activePhoto.caption}</p>}
-            {activePhoto.credit && <p className="muted" style={{ margin: '0 0 .5rem', fontSize: '.82rem' }}>Photo Credit: {activePhoto.credit}</p>}
-            <div className="between" style={{ flexWrap: 'wrap', gap: '.5rem' }}>
+            {activePhoto.caption && <p className="u-m-0-0-p35rem">{activePhoto.caption}</p>}
+            {activePhoto.credit && <p className="muted u-m-0-0-p5rem u-fs-82">Photo Credit: {activePhoto.credit}</p>}
+            <div className="between u-wrap-wrap u-gap-50">
               <div className="actions">
                 <button
                   type="button"
