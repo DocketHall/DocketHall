@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import BusyButton from './BusyButton.jsx';
-import { attachDialogA11y, scrollBehavior } from './a11y.js';
-import Message from './publicAssistant/Message.jsx';
-import PanelHeader from './publicAssistant/PanelHeader.jsx';
-import SparkleIcon from './publicAssistant/SparkleIcon.jsx';
-import Welcome from './publicAssistant/Welcome.jsx';
-import { useAskChat } from './publicAssistant/useAskChat.js';
-import { useAskStatus } from './publicAssistant/useAskStatus.js';
+import BusyButton from '../../core/BusyButton.jsx';
+import { attachDialogA11y, scrollBehavior } from '../../core/a11y.js';
+import Message from './public/Message.jsx';
+import PanelHeader from './public/PanelHeader.jsx';
+import SparkleIcon from './public/SparkleIcon.jsx';
+import Welcome from './public/Welcome.jsx';
+import { useAskChat } from './public/useAskChat.js';
+import { useAskStatus } from './public/useAskStatus.js';
 
 /** @type {import('react').CSSProperties} */
 const EMBEDDED_STYLE = {
@@ -132,7 +132,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
 
   useEffect(() => {
     if (open || embedded) {
-      import('./MarkdownMessage.jsx');
+      import('../../core/MarkdownMessage.jsx');
     }
   }, [open, embedded]);
 

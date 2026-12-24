@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import BusyButton from '../BusyButton.jsx';
+import BusyButton from '../../../core/BusyButton.jsx';
 import { ProposedAction } from './ProposedAction.jsx';
 
 export default function PendingActions({ message: m, index: i, busy, handleConfirm, handleCancel }) {

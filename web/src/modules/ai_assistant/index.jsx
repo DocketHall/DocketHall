@@ -21,7 +21,7 @@ export default {
   id: 'ai_assistant',
   prefNavItems: [],
   routes: [],
-  HeaderTool: lazy(() => import('../../core/AiAssistantBar.jsx')),
+  HeaderTool: lazy(() => import('./AiAssistantBar.jsx')),
   // The header assistant is for staff, so residents get the public one.
-  ResidentTool: { Tool: lazy(() => import('../../core/PublicAiAssistant.jsx')), feature: 'public_front_page' },
+  ResidentTool: { Tool: lazy(() => import('./PublicAiAssistant.jsx')), feature: 'public_front_page' },
 };

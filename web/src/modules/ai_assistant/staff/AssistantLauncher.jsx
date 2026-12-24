@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import ServiceIcon from '../ServiceIcon.jsx';
+import ServiceIcon from '../../../core/ServiceIcon.jsx';
 
 export default function AssistantLauncher({ buttonRef, messageCount, onOpen }) {
   return (

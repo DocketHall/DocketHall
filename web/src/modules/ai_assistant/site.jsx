@@ -17,7 +17,7 @@
 
 import React, { lazy } from 'react';
 
-const PublicAiAssistant = lazy(() => import('../../core/PublicAiAssistant.jsx'));
+const PublicAiAssistant = lazy(() => import('./PublicAiAssistant.jsx'));
 
 /** What the shared pages show of this module. See core/siteParts.js. */
 export default {
@@ -55,4 +55,5 @@ export default {
       props: () => ({ activeTab: 'assistant', embedded: true }),
     },
   ],
+  floating: [{ order: 10, tab: 'assistant', Tool: PublicAiAssistant }],
 };

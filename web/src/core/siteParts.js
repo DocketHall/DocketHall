@@ -24,6 +24,7 @@
  *   - switchesWhenOff: the switches to assume while the module is off, for pages it shares with another module
  *   - tabs: its pages on the public site. See PublicTab.
  *   - footer: links in the footer, under one of its headings
+ *   - floating: { order, tab, Tool }, a button over every public page but its own, while the page `tab` is on
  *
  * @typedef {object} PublicTab
  * @property {string} id Its address.
@@ -59,6 +60,7 @@ export const SECTION_ICONS = merged('sectionIcons');
 export const ACTION_LABELS = merged('actionLabels');
 export const ACCOUNT_LINKS = inOrder('accountLinks');
 export const FOOTER_LINKS = inOrder('footer');
+export const FLOATING_TOOLS = inOrder('floating');
 /** @type {PublicTab[]} */
 export const PUBLIC_TABS = inOrder('tabs');
 

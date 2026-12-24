@@ -1,6 +1,6 @@
 import React, { Suspense, lazy } from 'react';
 
-const MarkdownMessage = lazy(() => import('../MarkdownMessage.jsx'));
+const MarkdownMessage = lazy(() => import('../../../core/MarkdownMessage.jsx'));
 
 export default function Message({ message: m }) {
   return (

@@ -109,7 +109,7 @@ class AccessibilityTests(unittest.TestCase):
         self.assertIn("@media (prefers-reduced-motion: reduce)", css)
 
     def test_public_ai_assistant_accessibility_attributes(self):
-        src = (SRC_DIR / "core" / "PublicAiAssistant.jsx").read_text(encoding="utf-8")
+        src = (SRC_DIR / "modules" / "ai_assistant" / "PublicAiAssistant.jsx").read_text(encoding="utf-8")
         self.assertIn("attachDialogA11y", src)
         self.assertIn('aria-label="Ask a question about city services"', src)
         self.assertIn('role="alert"', src)

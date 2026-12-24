@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { publicData } from '../publicRequest.js';
+import { publicData } from '../../../core/publicRequest.js';
 
 /** Whether the city has the public assistant turned on. */
 export function useAskStatus() {

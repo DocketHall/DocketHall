@@ -23,6 +23,7 @@ import ErrorBoundary from './core/ErrorBoundary.jsx';
 import { ConfirmDialogHost } from './core/ConfirmDialog.jsx';
 import { signOutWithFieldWork } from './core/fieldWork.js';
 import { safeAppRedirectPath, safeHttpUrl } from './core/safeUrl.js';
+import { FLOATING_TOOLS } from './core/siteParts.js';
 import { DemoBanner, HeaderSearchOverlay, PublicFooter, PublicHeader, UrgentAlertBanner } from './core/PublicChrome.jsx';
 import ActionGavel from './core/ActionGavel.jsx';
 import AuthModal from './public/AuthModal.jsx';
@@ -31,7 +32,6 @@ import HeroBanner from './public/home/HeroBanner.jsx';
 import HomeOverview from './public/home/HomeOverview.jsx';
 import { CatalogEmpty, CatalogLoading, PageNotFound } from './public/home/HomeStates.jsx';
 import HomeTextDialog from './public/home/HomeTextDialog.jsx';
-import PublicAiAssistant from './public/home/PublicAiAssistantLazy.js';
 import PublicTabContent from './public/home/PublicTabContent.jsx';
 import { buildVisibleTabs, cardOf, categoryOf, isPublicTabAllowed, isTabOn, publicPath } from './public/home/tabs.js';
 import useEmailVerification from './public/home/useEmailVerification.js';
@@ -130,15 +130,11 @@ function initialAuthModal(params) {
   };
 }
 
-/** The assistant's floating button, on every page but its own. */
-function FloatingAssistant({ activeTab, enabledModules, publicFeatures }) {
-  const offered = activeTab !== 'assistant' && isTabOn('assistant', enabledModules, publicFeatures);
-  if (!offered) return null;
-  return (
-    <Suspense fallback={null}>
-      <PublicAiAssistant activeTab={activeTab} />
-    </Suspense>
-  );
+/** The modules' floating buttons, such as the assistant's, on every page but their own. */
+function FloatingTools({ activeTab, enabledModules, publicFeatures }) {
+  return FLOATING_TOOLS
+    .filter((tool) => activeTab !== tool.tab && isTabOn(tool.tab, enabledModules, publicFeatures))
+    .map((tool) => <Suspense key={tool.tab} fallback={null}><tool.Tool activeTab={activeTab} /></Suspense>);
 }
 
 function HomeContent(props) {
@@ -320,7 +316,7 @@ function PublicHomePage() {
         onClose={() => setAuthModal((prev) => ({ ...prev, open: false, resetToken: '' }))}
       />
       {editor.homeEditOpen && <HomeTextDialog editor={editor} branding={branding} />}
-      <FloatingAssistant activeTab={activeTab} enabledModules={enabledModules} publicFeatures={publicFeatures} />
+      <FloatingTools activeTab={activeTab} enabledModules={enabledModules} publicFeatures={publicFeatures} />
       <PublicFooter branding={branding} onSelectTab={selectTab} isTabAllowed={tabAllowed} features={switches} />
     </div>
   );

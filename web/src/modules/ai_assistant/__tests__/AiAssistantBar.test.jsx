@@ -19,11 +19,11 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import AiAssistantBar, { ProposedAction } from '../AiAssistantBar.jsx';
-import { ToastProvider } from '../toast.jsx';
+import { ToastProvider } from '../../../core/toast.jsx';
 
 const mockApi = vi.fn();
 const mockApiFetch = vi.fn();
-vi.mock('../api.js', async (importOriginal) => ({
+vi.mock('../../../core/api.js', async (importOriginal) => ({
   ...(await importOriginal()),
   api: (...args) => mockApi(...args),
   apiFetch: (...args) => mockApiFetch(...args),

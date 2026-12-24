@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { MarkdownMessage } from '../MarkdownMessage.jsx';
+import { MarkdownMessage } from '../../../core/MarkdownMessage.jsx';
 import PendingActions from './PendingActions.jsx';
 
 export default function ChatMessage({ message: m, index: i, busy, handleConfirm, handleCancel, onNavigate }) {
