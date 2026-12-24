@@ -96,10 +96,10 @@ export default function RenewalsPage() {
 
   return (
     <section ref={keepRef} id="section-renewals">
-      <div className="between u-mb-100 u-wrap-wrap u-gap-50">
+      <div className="between prm-page-head">
         <div>
-          <h1 className="u-m-0">Recurring Renewals</h1>
-          <p className="muted u-m-p25rem-0-0">
+          <h1 className="prm-flush">Recurring Renewals</h1>
+          <p className="muted subtitle">
             Generate renewal notices &amp; bills 30/60 days before expiration across Annual Licenses, Rental/Fire Inspections, and Contractor Registrations.
           </p>
         </div>
@@ -111,29 +111,29 @@ export default function RenewalsPage() {
         </div>
       </div>
 
-      <div className="u-display-grid u-cols-repeat-auto-fit-minmax-175px-1fr u-gap-75 u-mb-100">
-        <div className="card u-m-0">
-          <div className="muted u-fs-80">Total Upcoming ({days}d)</div>
-          <div className="u-fs-150 u-fw-700">{s.total}</div>
+      <div className="prm-stats">
+        <div className="card prm-stat">
+          <div className="muted prm-meta">Total Upcoming ({days}d)</div>
+          <div className="prm-stat-value">{s.total}</div>
         </div>
-        <div className="card u-m-0">
-          <div className="muted u-fs-80">Annual Licenses</div>
-          <div className="u-fs-150 u-fw-700">{s.business_licenses}</div>
+        <div className="card prm-stat">
+          <div className="muted prm-meta">Annual Licenses</div>
+          <div className="prm-stat-value">{s.business_licenses}</div>
         </div>
-        <div className="card u-m-0">
-          <div className="muted u-fs-80">Rental / Fire Inspections</div>
-          <div className="u-fs-150 u-fw-700">{s.compliance_programs}</div>
+        <div className="card prm-stat">
+          <div className="muted prm-meta">Rental / Fire Inspections</div>
+          <div className="prm-stat-value">{s.compliance_programs}</div>
         </div>
-        <div className="card u-m-0">
-          <div className="muted u-fs-80">Contractor Registrations</div>
-          <div className="u-fs-150 u-fw-700">{s.contractors}</div>
+        <div className="card prm-stat">
+          <div className="muted prm-meta">Contractor Registrations</div>
+          <div className="prm-stat-value">{s.contractors}</div>
         </div>
       </div>
 
-      <div className="card u-mb-100">
-        <h2 className="u-mt-0">Renewal Generation Settings</h2>
+      <div className="card">
+        <h2 className="prm-flush-top">Renewal Generation Settings</h2>
         <FormError error={generateError} />
-        <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-230px-100pct-1fr u-gap-75 u-items-end">
+        <div className="prm-settings-grid">
           <div>
             <label htmlFor="renewalspage-lookahead-window" className="muted hint-label">Lookahead Window</label>
             <select id="renewalspage-lookahead-window" className="input" value={days} onChange={(e) => setDays(Number(e.target.value))}>
@@ -154,7 +154,7 @@ export default function RenewalsPage() {
             <label htmlFor="renewalspage-default-contractor-fee" className="muted hint-label">Default Contractor Fee ($)</label>
             <input id="renewalspage-default-contractor-fee" name="default_contractor_fee" className="input" value={contractorFee} onChange={(e) => setContractorFee(e.target.value)} />
           </div>
-          <label className="u-display-inline-flex u-items-center u-gap-50 u-pb-25">
+          <label className="check-option prm-check">
             <input type="checkbox" checked={sendEmails} onChange={(e) => setSendEmails(e.target.checked)} />
             Send Email Notices
           </label>
@@ -162,7 +162,7 @@ export default function RenewalsPage() {
       </div>
 
       <div className="card">
-        <h2 className="u-mt-0">Upcoming &amp; Expired Renewals</h2>
+        <h2 className="prm-flush-top">Upcoming &amp; Expired Renewals</h2>
         {loading ? (
           <LoadingSkeleton variant="table" label="Loading upcoming renewals…" />
         ) : loadError ? (
@@ -172,7 +172,7 @@ export default function RenewalsPage() {
         ) : !(data.items || []).length ? (
           <EmptyState>No licenses, inspections, or contractor registrations expiring within {days} days.</EmptyState>
         ) : (
-          <div role="region" tabIndex={0} aria-label="Upcoming & Expired Renewals" className="u-scroll-x">
+          <div role="region" tabIndex={0} aria-label="Upcoming & Expired Renewals" className="scroll-x">
           <DataTable aria-label="Upcoming & Expired Renewals">
             <thead>
               <tr>
@@ -191,7 +191,7 @@ export default function RenewalsPage() {
                   <td><strong>{it.reference}</strong></td>
                   <td>
                     <div>{it.entity_name}</div>
-                    <div className="muted u-fs-80">{it.address || it.email || '—'}</div>
+                    <div className="muted prm-meta">{it.address || it.email || '—'}</div>
                   </td>
                   <td>{formatDateOnly(it.expires_at, '—')}</td>
                   <td>
@@ -207,7 +207,7 @@ export default function RenewalsPage() {
                         {it.bill_reference}{it.payment_status ? ` (${it.payment_status})` : ''}
                       </span>
                     ) : (
-                      <span className="muted u-fs-80">Not generated</span>
+                      <span className="muted prm-meta">Not generated</span>
                     )}
                   </td>
                 </tr>

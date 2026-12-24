@@ -28,26 +28,26 @@ export default function PermitUseCard({ u, type: t, onApply: handleApply }) {
 
   return (
     <article
-      className="u-border-1px-solid-border-interactive u-radius-12px u-p-1p25rem-1p25rem u-bg-white u-display-flex u-dir-column u-justify-space-between u-gap-75"
+      className="prm-use-card"
     >
       <div>
         {t?.name && (
-          <span className="badge neutral u-mb-50 u-display-inline-block">
+          <span className="badge neutral prm-category">
             {t.name}
           </span>
         )}
-        <h3 className="u-m-0-0-p25rem u-fs-100">{u.name}</h3>
+        <h3 className="prm-use-name">{u.name}</h3>
         {u.description && (
-          <p className="muted u-m-0-0-p5rem u-fs-90 u-leading-1p45">
+          <p className="muted prm-intro">
             {u.description}
           </p>
         )}
-        <p className="u-m-0 u-fs-90">
+        <p className="prm-bring">
           <strong>Bring:</strong> {reqDocs.length ? reqDocs.join(', ') : 'Application form only'}
         </p>
       </div>
-      <div className="u-display-flex u-items-center u-justify-space-between u-gap-50 u-wrap-wrap u-pt-50 u-border-top-1px-solid-slate-200">
-        <span className="u-fs-85 u-fw-600 u-text-slate-900">
+      <div className="cluster-between prm-card-foot">
+        <span className="prm-fee">
           {u.fee_amount || 'Fee assessed on review'}
         </span>
         <button

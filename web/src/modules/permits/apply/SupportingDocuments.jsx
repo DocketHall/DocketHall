@@ -66,7 +66,7 @@ export default function SupportingDocuments({ queuedDocs, setQueuedDocs }) {
               <button
                 type="button"
                 aria-label={`Remove ${q.file.name}`}
-                className="u-border-0 u-bg-transparent u-cursor-pointer u-fw-700 u-minw-24px u-minh-24px u-display-inline-flex u-items-center u-justify-center u-p-0 u-leading-1"
+                className="prm-remove"
                 onClick={() => setQueuedDocs(prev => prev.filter((_, i) => i !== idx))}
               >
                 &times;

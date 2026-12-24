@@ -40,7 +40,7 @@ export default function SavedParcels({ allParcels, parcelId, address, openParcel
   const filtered = filteredParcels;
   const showTable = showSavedList || Boolean(parcelFilter.trim());
   return (
-    <div className="u-mt-75 u-border-top-1px-solid-slate-200 u-pt-75">
+    <div className="prm-divided">
       <div className="between wraps">
         <div className="cluster-center">
           <button
@@ -52,27 +52,27 @@ export default function SavedParcels({ allParcels, parcelId, address, openParcel
             <span aria-hidden="true">{showTable ? '▾' : '▸'}</span>{' '}
             {showTable ? 'Hide Saved Parcels' : `Browse Saved Parcels (${allParcels.length})`}
           </button>
-          <label htmlFor="saved-parcel-filter" className="u-fs-80">Filter saved parcels</label>
+          <label htmlFor="saved-parcel-filter" className="prm-meta">Filter saved parcels</label>
           <input
             id="saved-parcel-filter"
             type="search"
             placeholder="Address, PIN, or owner"
             value={parcelFilter}
             onChange={(e) => setParcelFilter(e.target.value)}
-            className="u-fs-80 u-p-p25rem-p5rem u-minw-min-285px-100pct u-w-min-285px-100pct"
+            className="prm-compact-input prm-saved-filter"
           />
         </div>
         {showTable && (
-          <span className="muted u-fs-80">
+          <span className="muted prm-meta">
             {filtered.length} matching
           </span>
         )}
       </div>
       {showTable && (
         <>
-          <div className="u-mt-50 u-maxh-280px u-overflow-auto u-border-1px-solid-slate-200 u-radius-6px">
+          <div className="prm-saved-list">
             {filtered.length === 0 ? (
-              <div className="muted u-p-p5rem-p75rem u-fs-85">
+              <div className="muted prm-meta prm-box-pad">
                 No saved parcels match &ldquo;{q}&rdquo;.
               </div>
             ) : (

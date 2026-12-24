@@ -32,10 +32,10 @@ export default function ContractorsManagePage({ initialTab = '' }) {
 
   return (
     <section ref={keepRef} id="section-contractors">
-      <div className="between u-mb-100 u-wrap-wrap u-gap-50">
+      <div className="between prm-page-head">
         <div>
-          <h1 className="u-m-0">Contractors &amp; Licenses</h1>
-          <p className="muted u-m-p25rem-0-0">
+          <h1 className="prm-flush">Contractors &amp; Licenses</h1>
+          <p className="muted subtitle">
             Track contractor licenses, liability insurance, and surety bonds. A permit naming a non-compliant license is flagged when submitted and cannot be issued unless staff override the check.
           </p>
         </div>

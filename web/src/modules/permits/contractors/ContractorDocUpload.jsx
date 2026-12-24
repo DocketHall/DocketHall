@@ -22,16 +22,16 @@ import { api } from '../../../core/api.js';
 export default function ContractorDocUpload({ c, inputPrefix, docCategory, setDocCategory, load, showToast }) {
   const [uploadError, setUploadError] = useState(null);
   return (
-    <div className="u-display-flex u-items-center u-gap-25 u-wrap-wrap">
+    <div className="prm-upload-row">
       <FormError error={uploadError} />
-      <label htmlFor={`${inputPrefix}-category-${c.id}`} className="u-fs-80">
+      <label htmlFor={`${inputPrefix}-category-${c.id}`} className="prm-meta">
         Document category<span className="sr-only"> for {c.business_name}</span>
       </label>
       <select
         id={`${inputPrefix}-category-${c.id}`}
         value={docCategory}
         onChange={(e) => setDocCategory(e.target.value)}
-        className="u-w-auto u-minh-24px u-p-p25rem-p5rem u-fs-80"
+        className="prm-compact-input"
       >
         <option value="Certificate of Insurance">Certificate of Insurance</option>
         <option value="State License">State License</option>
@@ -64,7 +64,7 @@ export default function ContractorDocUpload({ c, inputPrefix, docCategory, setDo
       />
       <button
         type="button"
-        className="btn sm u-p-p25rem-p5rem u-fs-75"
+        className="btn sm"
         aria-label={`+ Upload / Replace Doc for ${c.business_name}`}
         onClick={() => document.getElementById(`${inputPrefix}-${c.id}`)?.click()}
       >

@@ -52,12 +52,12 @@ export default function ProjectFinder({ catalog, form }) {
   };
 
   return (
-    <div className="u-mb-100 u-pb-100 u-border-bottom-1px-solid-border">
-      <h2 className="u-m-0-0-p25rem u-fs-110">What Are You Trying to Do?</h2>
-      <p className="muted u-m-0-0-p75rem u-fs-85">
+    <div className="prm-finder">
+      <h2 className="prm-section-title">What Are You Trying to Do?</h2>
+      <p className="muted prm-intro">
         Pick a project category or describe what you are building — we will show the permits that fit.
       </p>
-      <div className="u-display-grid u-cols-repeat-auto-fit-minmax-200px-1fr u-gap-50 u-mb-75">
+      <div className="prm-choice-grid">
         {PROJECT_CATEGORIES.map((b) => (
           <button
             key={b.id}
@@ -77,13 +77,13 @@ export default function ProjectFinder({ catalog, form }) {
               cursor: 'pointer',
             }}
           >
-            <div className="u-fw-700 u-fs-90 u-mb-25">{b.title}</div>
-            <div className="muted u-fs-80 u-leading-1p35">{b.examples}</div>
+            <div className="prm-item-title">{b.title}</div>
+            <div className="muted prm-meta">{b.examples}</div>
           </button>
         ))}
       </div>
       <label htmlFor="perm-goal">Not sure? Describe your project to find the right permit</label>
-      <div className="row u-gap-50 u-items-center">
+      <div className="row prm-inline-row">
         <input
           id="perm-goal"
           placeholder="e.g., Put up a 6-foot cedar fence along my back lot line"
@@ -100,7 +100,7 @@ export default function ProjectFinder({ catalog, form }) {
         </button>
       </div>
       {bucketUses.length > 0 && (
-        <div role="group" aria-label="Matching permits" className="actions u-mt-75">
+        <div role="group" aria-label="Matching permits" className="actions prm-gap-above">
           {bucketUses.map((u) => (
             <button
               key={u.id}

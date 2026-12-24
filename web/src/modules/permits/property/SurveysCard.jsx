@@ -25,9 +25,9 @@ import SurveyForm from './SurveyForm.jsx';
 export default function SurveysCard({ profile, survey }) {
   const { showSurveyForm, setShowSurveyForm } = survey;
   return (
-    <div className="card u-overflow-visible">
+    <div className="card">
       <div className="between wraps-row">
-        <h2 className="u-m-0">Surveys on File ({(profile.surveys || []).length})</h2>
+        <h2 className="prm-flush">Surveys on File ({(profile.surveys || []).length})</h2>
         {profile.parcel?.id && (
           <button
             type="button"
@@ -43,7 +43,7 @@ export default function SurveysCard({ profile, survey }) {
       {!(profile.surveys || []).length ? (
         <EmptyState>No surveys on file for this property yet.</EmptyState>
       ) : (
-        <div role="region" tabIndex={0} aria-label="Surveys on file" className="u-scroll-x">
+        <div role="region" tabIndex={0} aria-label="Surveys on file" className="scroll-x">
         <DataTable aria-label="Surveys on file">
           <thead>
             <tr><th scope="col">Survey Date</th><th scope="col">Type</th><th scope="col">Surveyor</th><th scope="col">Source Permit #</th><th scope="col">Download</th></tr>

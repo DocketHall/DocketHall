@@ -20,21 +20,21 @@ import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
 export default function LinkedPermitsRow({ c, permitsByCid }) {
   return (
     <tr>
-      <td colSpan={5} className="u-bg-slate-50 u-p-p5rem-p75rem">
-        <strong className="u-fs-85 u-block u-mb-25">
+      <td colSpan={5} className="prm-subrow">
+        <strong className="prm-label">
           Linked Permits for {c.business_name}
         </strong>
         {!permitsByCid[c.id] ? (
-          <span className="muted u-fs-80" role="status">Loading permits…</span>
+          <span className="muted prm-meta" role="status">Loading permits…</span>
         ) : permitsByCid[c.id].length === 0 ? (
-          <span className="muted u-fs-80">No permits linked to this contractor registration yet.</span>
+          <span className="muted prm-meta">No permits linked to this contractor registration yet.</span>
         ) : (
           <div className="cluster">
             {permitsByCid[c.id].map(p => (
               <a
                 key={p.id}
                 href={`/app/permits-review/${p.id}`}
-                className="btn sm u-fs-80"
+                className="btn sm"
               >
                 {p.permit_number} · {p.property_address || p.permit_type_name} ({formatStatusLabel(p.status)})
               </a>

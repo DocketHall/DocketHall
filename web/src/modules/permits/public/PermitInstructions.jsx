@@ -26,20 +26,20 @@ export default function PermitInstructions({ settings: s }) {
         <div className="card">
           {s.general_instructions && (
             <>
-              <h2 className="u-mt-0">General Instructions</h2>
-              <pre className="u-white-space-pre-wrap u-font-family-inherit u-m-0-0-1rem u-leading-1p5">{s.general_instructions}</pre>
+              <h2 className="prm-flush-top">General Instructions</h2>
+              <pre className="prm-prose">{s.general_instructions}</pre>
             </>
           )}
           {s.required_documents_note && (
             <>
               <h3>Required Documents</h3>
-              <pre className="u-white-space-pre-wrap u-font-family-inherit u-m-0-0-1rem u-leading-1p5">{s.required_documents_note}</pre>
+              <pre className="prm-prose">{s.required_documents_note}</pre>
             </>
           )}
           {(s.fee_schedule_url || s.payment_instructions || s.payment_url) && (
             <div>
               <h3>Permit Payment &amp; Fee Schedule</h3>
-              {s.payment_instructions && <p className="muted u-mt-0">{s.payment_instructions}</p>}
+              {s.payment_instructions && <p className="muted prm-flush-top">{s.payment_instructions}</p>}
               <div className="actions">
                 {isExternalHttpUrl(s.payment_url) && (
                   <a className="btn sm primary" href={safeHttpUrl(s.payment_url)} target="_blank" rel="noreferrer">Online Payment<span className="sr-only"> (opens in new tab)</span></a>

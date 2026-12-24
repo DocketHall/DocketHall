@@ -21,7 +21,7 @@ import ContractorDocUpload from './ContractorDocUpload.jsx';
 export default function ContractorDocs({ c, inputPrefix, vm }) {
   const { load, showToast, docCategory, setDocCategory } = vm;
   return (
-    <div className="u-mt-25 u-display-flex u-dir-column u-gap-25">
+    <div className="stack-sm prm-gap-above-tight">
         {(c.documents || []).map((d) => (
           <ContractorDocRow key={d.id} c={c} d={d} load={load} showToast={showToast} />
         ))}

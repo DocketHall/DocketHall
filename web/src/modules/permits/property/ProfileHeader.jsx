@@ -27,11 +27,11 @@ function editValues(parcel) {
 
 export default function ProfileHeader({ profile, headingRef, onEdit }) {
   return (
-    <div className="card u-overflow-visible">
+    <div className="card">
       <div className="between wraps">
         <div>
-          <h2 ref={headingRef} tabIndex={-1} className="u-m-0">{profile.parcel.address || `Parcel ${profile.parcel.parcel_id}`}</h2>
-          <div className="muted u-fs-90 u-mt-25">
+          <h2 ref={headingRef} tabIndex={-1} className="prm-flush">{profile.parcel.address || `Parcel ${profile.parcel.parcel_id}`}</h2>
+          <div className="muted prm-gap-above-tight">
             Parcel ID: <strong>{profile.parcel.parcel_id || '—'}</strong>
             {profile.parcel.owner_name && <> · Owner: <strong>{profile.parcel.owner_name}</strong></>}
             {profile.parcel.zoning_district && <> · Zoning: <strong>{profile.parcel.zoning_district}</strong></>}

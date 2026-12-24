@@ -24,11 +24,11 @@ export default function ContractorDirectory({ vm }) {
   return (
     <div className="card">
       <div className="between wraps-head">
-        <h2 className="u-m-0">Registered Contractors &amp; Businesses ({items.length})</h2>
+        <h2 className="prm-flush">Registered Contractors &amp; Businesses ({items.length})</h2>
         <div className="cluster">
           <label className="labelled-field">
             <span>Search license #, business, contact</span>
-            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} className="u-minw-220px" />
+            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} className="prm-directory-search" />
           </label>
           <label className="labelled-field">
             <span>Status Filter</span>
@@ -53,7 +53,7 @@ export default function ContractorDirectory({ vm }) {
       ) : items.length === 0 ? (
         <EmptyState>No contractor or business licenses match your filter.</EmptyState>
       ) : (
-        <div role="region" tabIndex={0} aria-label="Registered Contractors & Businesses" className="u-scroll-x">
+        <div role="region" tabIndex={0} aria-label="Registered Contractors & Businesses" className="scroll-x">
         <DataTable aria-label="Registered Contractors & Businesses">
           <thead>
             <tr>
@@ -61,7 +61,7 @@ export default function ContractorDirectory({ vm }) {
               <th scope="col">Type</th>
               <th scope="col">Credentials &amp; Expirations</th>
               <th scope="col">Compliance Gate</th>
-              <th scope="col" className="u-w-140px">Actions</th>
+              <th scope="col" className="prm-actions-col">Actions</th>
             </tr>
           </thead>
           <tbody>

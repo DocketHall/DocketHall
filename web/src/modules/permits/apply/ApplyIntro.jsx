@@ -50,8 +50,8 @@ export default function ApplyIntro({ form, settings, forSomeoneElse }) {
   const { correcting, draftId, draftNumber } = form;
   return (
     <>
-      <div className="between u-mb-100">
-        <h1 className="u-m-0">
+      <div className="between prm-page-head">
+        <h1 className="prm-flush">
           {correcting ? `Correct Application ${draftNumber}` : draftId ? `Resume Draft ${draftNumber}` : 'Apply for a Permit'}
         </h1>
         <a href="/permits" target="_blank" rel="noreferrer" className="btn sm">View Public Permits Page<span className="sr-only"> (opens in new tab)</span></a>
@@ -66,9 +66,9 @@ export default function ApplyIntro({ form, settings, forSomeoneElse }) {
       )}
 
       {settings?.required_documents_note && (
-        <div className="card u-bg-slate-50">
-          <h2 className="u-mb-50">Required Documents &amp; Instructions</h2>
-          <pre className="u-m-0 u-white-space-pre-wrap u-font-family-inherit u-fs-90 u-text-slate-600">
+        <div className="card surface">
+          <h2 className="prm-section-title">Required Documents &amp; Instructions</h2>
+          <pre className="muted prm-prose prm-flush">
             {settings.required_documents_note}
           </pre>
         </div>
