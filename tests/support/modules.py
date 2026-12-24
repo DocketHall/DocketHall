@@ -30,7 +30,7 @@ GARDEN_PLOTS = "app.modules.garden_plots"
 @contextmanager
 def garden_plots_installed(app, monkeypatch):
     """The app as it is after the module's folder is added and the server restarted."""
-    from app import main, modules, rate_limit, registry, startup, tenancy
+    from app import main, module_checks, modules, rate_limit, registry, startup, tenancy
     from app.db import pool
 
     monkeypatch.setattr(modules, "__path__", [*modules.__path__, str(FOLDER)])
@@ -38,6 +38,7 @@ def garden_plots_installed(app, monkeypatch):
     monkeypatch.setattr(rate_limit, "_RULES", list(rate_limit._RULES))
     routes = list(app.router.routes)
     [module] = modules.find_modules([str(FOLDER)])
+    module_checks.check([*registry.get_all_registered_modules(), module])
     try:
         registry.register_module(module)
         main.include_module(module)

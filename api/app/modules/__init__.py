@@ -23,6 +23,7 @@ from collections.abc import Iterable
 from importlib import import_module
 import pkgutil
 
+from .. import module_checks
 from ..registry import CivicModule, register_module
 
 _SUFFIX = "_module"
@@ -45,5 +46,7 @@ def find_modules(folders: Iterable[str] = __path__) -> list[CivicModule]:
 
 
 def register_builtin_modules() -> None:
-    for module in find_modules():
+    modules = find_modules()
+    module_checks.check(modules)
+    for module in modules:
         register_module(module)
