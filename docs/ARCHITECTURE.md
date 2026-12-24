@@ -131,6 +131,7 @@ Some areas of that shared code are split by job; import each name from the modul
 - Webhooks: `webhooks.py` is the settings and queues events; `webhook_delivery.py` sends them.
 - Stripe: `stripe_api.py` holds the settings and sends requests; `payments/` starts a checkout and records what Stripe collected. What can be paid for is in each feature's `online_payments.py` (bills: `payments/bill_checkout.py`), or a module's own folder, listed in `CivicModule.payables` using the types in `payable.py`.
 - Permits that come with a purchase, such as a rental, are issued and revoked through the `PermitSales` offer (`modules/permits/sold_permits.py`).
+- A file somebody else may later open: `document_privacy.without_private_details` removes the place of a photo and the author of a document, or refuses the file and says what to send instead.
 - PDFs: `pdf/` checks, reads (with OCR in `ocr.py`) and builds them; `pdf_accessibility/` repairs stored ones and publishes web versions, and knows them only through `Files.pdfs`.
 - Email: `mail.py` queues messages, `mail_server.py` holds the saved server settings and SMTP delivery, and `integrations.py` is the provider settings screens.
 

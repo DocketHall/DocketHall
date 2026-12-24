@@ -18,7 +18,7 @@
 import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
-import { EvidencePrivacy } from '../EvidenceUpload.jsx';
+import { EVIDENCE_TYPES, EvidencePrivacy } from '../EvidenceUpload.jsx';
 
 function ComplainantFields({ filing }) {
   const {
@@ -148,7 +148,7 @@ export default function ComplaintForm({ me, onRequireAuth, filing, presets }) {
       </label>
       <label>
         <div className="muted" style={{ fontSize: '.75rem' }}>Supporting Photos or Documents (optional)</div>
-        <input key={fileInputKey} type="file" multiple aria-describedby="pub-evidence-notice" onChange={(e) => setFiles(Array.from(e.target.files || []))} />
+        <input key={fileInputKey} type="file" multiple accept={EVIDENCE_TYPES} aria-describedby="pub-evidence-notice" onChange={(e) => setFiles(Array.from(e.target.files || []))} />
       </label>
       <EvidencePrivacy id="pub-evidence-notice" confidential={filesConfidential} onChange={setFilesConfidential} />
       <FormError

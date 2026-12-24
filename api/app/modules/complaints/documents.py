@@ -28,8 +28,8 @@ from fastapi import HTTPException
 from ... import storage
 from ...audit import record_audit
 from ...auth.roles import has_permission
-from ...images import strip_image_metadata
 from ...db import pool
+from ...document_privacy import PICTURES, without_private_details
 from ...registry import is_public_card_enabled
 from ...rows import Conn, Row, require_row
 from ...storage import (
@@ -48,7 +48,6 @@ from .filing import hash_upload_token
 from .schema import _SAFE_FILENAME_RE, MAX_COMPLAINT_DOC_BYTES, VALID_DOC_CATEGORIES
 
 MAX_PUBLIC_COMPLAINT_DOCS = 10
-_PICTURES = (".png", ".jpg", ".jpeg", ".webp", ".gif")
 
 
 class Sender(NamedTuple):
@@ -167,12 +166,12 @@ def add_document(
     category = category.strip().lower()
     name = safe_filename(os.path.basename(filename or "attachment"))
     content_type = validate_document_upload(name, raw)
-    ext = os.path.splitext(name)[1].lower()
-    if ext in _PICTURES:
-        try:
-            raw = strip_image_metadata(raw, ext, strict=True)
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
+    is_picture = os.path.splitext(name)[1].lower() in PICTURES
+    # Staff also add what a resident handed them, as evidence. Their own notices keep their author and signature.
+    if is_picture or sender.needs_review or category == "evidence":
+        raw = without_private_details(name, raw)
+        if len(raw) > MAX_COMPLAINT_DOC_BYTES:
+            raise HTTPException(status_code=413, detail="File exceeds 25 MB limit")
     object_key = tenant_object_key(f"complaints/{complaint_id}/{secrets.token_hex(8)}_{name}")
     document = {
         "doc_category": category if category in VALID_DOC_CATEGORIES else "other",
