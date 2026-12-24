@@ -92,4 +92,6 @@ for _ in $(seq 1 90); do
 done
 
 echo "WARNING: /api/health did not respond within 90s" >&2
+echo "         If the api log says that an earlier version made the database, the snapshot is too old for this code:" >&2
+echo "         set the demo up again with an empty database, then run scripts/demo-snapshot.sh." >&2
 exit 1

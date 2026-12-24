@@ -210,7 +210,7 @@ wait_for_stack() {  # stack
 
 CIVICDESK_ENV_FILE="$ENV_FILE" CIVICDESK_UPGRADE_COMMIT="$FULL_COMMIT" ./scripts/deploy.sh || {
   code=$?
-  [ "$code" -ne 3 ] || fail "Some stored records must be corrected first. Nothing was deployed and the site keeps running."
+  [ "$code" -ne 3 ] || fail "The new version cannot use the stored data as it is; the upgrade log says why. Nothing was deployed and the site keeps running."
   exit "$code"
 }
 write_status "running" "Waiting for containers to become healthy..." "$NEW_COMMIT"
