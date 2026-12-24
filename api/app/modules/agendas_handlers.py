@@ -237,7 +237,8 @@ def search_agendas_tool(call: ToolCall) -> ToolResult:
     lim = max(1, min(int(args.get("limit") or 6), 15))
     if not q:
         return ({"ok": False, "error": "query is required"}, None)
-    published_only = not has_permission(user, "agendas.manage")
+    manages = has_permission(user, "agendas.manage")
+    published_only = not manages
     terms = extract_search_terms(q) or [q]
     rows = text_search.search_agendas(conn, q, terms, lim, published_only=published_only)
 
@@ -264,8 +265,9 @@ def search_agendas_tool(call: ToolCall) -> ToolResult:
             "body": r["body"],
             "meeting_date": r["meeting_date"].isoformat() if r["meeting_date"] else None,
             "status": r["status"],
-            "uploaded_packet_name": wrap_untrusted(r["uploaded_packet_name"]),
-            "uploaded_minutes_name": wrap_untrusted(r["uploaded_minutes_name"]),
+            # Only the screens for managing agendas show what the files were called.
+            "uploaded_packet_name": wrap_untrusted(r["uploaded_packet_name"]) if manages else "",
+            "uploaded_minutes_name": wrap_untrusted(r["uploaded_minutes_name"]) if manages else "",
             "packet_excerpt": wrap_untrusted(p_snip[:600]) if p_snip else "",
             "minutes_excerpt": wrap_untrusted(m_snip[:600]) if m_snip else "",
             "matched_items": [

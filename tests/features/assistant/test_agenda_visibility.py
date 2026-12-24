@@ -97,6 +97,20 @@ def test_minutes_are_found_by_others_once_approved(admin_client, reader):
     assert [i["title"] for i in found["matched_items"]] == ["Budget"] and "walrus" not in str(found)
 
 
+@pytest.mark.parametrize("reader", [*READERS, staff()], ids=["council", "resident", "signed in"])
+def test_only_agenda_managers_are_told_the_names_of_uploaded_files(admin_client, reader):
+    agenda = finalize(admin_client, make_agenda(admin_client, title="March")["id"])["id"]
+    sql("UPDATE agendas SET uploaded_packet_name = 'packet v3.pdf', uploaded_minutes_name = 'minutes v2.pdf', "
+        "minutes_status = 'approved' WHERE id = %s", agenda)
+
+    def names(user):
+        (found,) = done("search_agendas", user, query="March")["agendas"]
+        return found["uploaded_packet_name"], found["uploaded_minutes_name"]
+
+    assert names(reader) == ("", "")
+    assert "packet v3.pdf" in names(ADMIN)[0] and "minutes v2.pdf" in names(ADMIN)[1]
+
+
 def test_only_agenda_managers_list_todos_and_items_on_an_agenda_are_not_todos(admin_client):
     make_agenda(admin_client, "Salt contract")
     done("create_todo", title="Order salt")
