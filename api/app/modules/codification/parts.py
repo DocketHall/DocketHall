@@ -17,8 +17,8 @@
 """What the city code adds to the public search."""
 import re
 
-from ..codification.published import VISIBLE_SECTIONS_CTE
-from ..rows import Conn
+from .published import VISIBLE_SECTIONS_CTE
+from ...rows import Conn
 
 IMAGE_FOLDER = "codification/images/"
 _IMAGE_LINK = re.compile(r"/api/codification/images/(\d+)/([a-f0-9]{12}\.(?:png|jpg|gif|webp))")

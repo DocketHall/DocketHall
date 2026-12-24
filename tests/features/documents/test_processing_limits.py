@@ -29,7 +29,7 @@ from app import render_limits
 from app.pdf import check as pdf_check
 from app.pdf_accessibility import companions as pdf_companions
 from app.agenda_pdf import doc_renderers
-from app.codification_parser import clean_pdf_pages, ocr_and_clean, split_section_body_into_children, tree_parser
+from app.modules.codification.parser import clean_pdf_pages, ocr_and_clean, split_section_body_into_children, tree_parser
 from fastapi import HTTPException
 
 from tests.support.waiting import wait_until

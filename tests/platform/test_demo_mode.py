@@ -251,7 +251,7 @@ class DemoModeTests(unittest.TestCase):
             packets,
         )
         from app.agendas.models import TextDocIn
-        from app.codification import routes as codification_routes
+        from app.modules.codification import routes as codification_routes
         from app.complaints import enforcement as complaints_enforcement
         from app.modules.permits import documents as permit_documents
         from app.modules.permits import contractor_routes

@@ -34,7 +34,7 @@ def picture(admin_client):
 
 
 def test_a_section_pdf_over_the_limit_is_not_sent(admin_client, anon_client, monkeypatch):
-    from app.codification import code_pdfs
+    from app.modules.codification import code_pdfs
 
     section = make_section(admin_client)
     attach_pdf(section)
@@ -45,7 +45,7 @@ def test_a_section_pdf_over_the_limit_is_not_sent(admin_client, anon_client, mon
 
 
 def test_a_picture_over_the_limit_is_not_sent(anon_client, monkeypatch, picture):
-    from app.codification import pictures
+    from app.modules.codification import pictures
 
     assert pictures.MAX_PICTURE_BYTES == 10 * 1024 * 1024
     assert anon_client.get(picture).status_code == 200
@@ -58,8 +58,8 @@ def test_a_picture_over_the_limit_is_not_sent(anon_client, monkeypatch, picture)
     ({"MAX_IMAGE_DIMENSION": 39}, False), ({"MAX_IMAGE_PIXELS": 799}, False), ({"MAX_PICTURE_BYTES": 10}, False),
 ])
 def test_a_huge_picture_is_named_in_the_pdf_instead_of_drawn(monkeypatch, picture, limit, drawn):
-    from app.codification import pictures
-    from app.codification.body_html import code_body_html
+    from app.modules.codification import pictures
+    from app.modules.codification.body_html import code_body_html
 
     monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", Image.MAX_IMAGE_PIXELS)  # the app changes it for the whole process
     for name, value in limit.items():
@@ -69,8 +69,8 @@ def test_a_huge_picture_is_named_in_the_pdf_instead_of_drawn(monkeypatch, pictur
 
 
 def test_a_tall_picture_counts_as_huge_too(admin_client, monkeypatch):
-    from app.codification import pictures
-    from app.codification.body_html import code_body_html
+    from app.modules.codification import pictures
+    from app.modules.codification.body_html import code_body_html
 
     out = io.BytesIO()
     Image.new("RGB", (20, 40)).save(out, format="PNG")

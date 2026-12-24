@@ -31,7 +31,7 @@ def _pdf():
 
 def test_attached_pdfs_are_read_only_up_to_a_total_size(admin_client, anon_client, monkeypatch):
     from app.storage import document_bucket, document_storage
-    from app.codification import code_pdfs
+    from app.modules.codification import code_pdfs
 
     data = _pdf()
     chapter = ok(admin_client.post("/api/codification/chapters", json={"code_prefix": uid(), "title": "Zoning", "is_published": True}), 201)

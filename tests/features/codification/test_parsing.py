@@ -23,7 +23,7 @@ import shutil
 import sys
 import unittest
 
-from app.codification_parser import (
+from app.modules.codification.parser import (
     clean_pdf_pages,
     count_subsections,
     extract_ordinance_metadata,

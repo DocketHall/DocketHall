@@ -50,7 +50,7 @@ def titles(rows, word):
 ])
 def test_numbers_come_before_titles_and_text(word, user, best, in_order):
     from app import ai_assistant
-    from app.codification import queries
+    from app.modules.codification import queries
     from app.db import pool
 
     drafts = user is STAFF
@@ -75,7 +75,7 @@ def test_numbers_come_before_titles_and_text(word, user, best, in_order):
 ])
 def test_a_number_may_be_typed_in_part(word, typed, drafts, found):
     from app import ai_assistant
-    from app.codification import queries
+    from app.modules.codification import queries
     from app.db import pool
 
     number = typed.format(word)

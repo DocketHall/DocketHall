@@ -17,7 +17,7 @@
 """Which code sections the public may see."""
 from __future__ import annotations
 
-from ..rows import Conn
+from ...rows import Conn
 
 # City Code sections the public may see: published, in a published chapter, with every parent published.
 VISIBLE_SECTIONS_CTE = (

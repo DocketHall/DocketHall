@@ -28,8 +28,8 @@ from unittest.mock import MagicMock, patch
 import pymupdf
 import pytest
 from app import webhook_delivery
-from app.codification import bulk_import, bulk_workers, code_pdfs, services, url_discovery
-from app.codification import routes as codif_routes
+from app.modules.codification import bulk_import, bulk_workers, code_pdfs, services, url_discovery
+from app.modules.codification import routes as codif_routes
 from app.db import pool
 from fastapi import HTTPException
 from tests.support.rows import row

@@ -20,7 +20,7 @@ from collections import Counter
 import hashlib
 import re
 
-from ..env import settings as env_settings
+from ....env import settings as env_settings
 
 MAX_OCR_PAGES = env_settings.max_ocr_pages
 
@@ -81,7 +81,7 @@ _ENGLISH_WORD_RE = re.compile(r"\b[A-Za-z]{3,25}\b")
 
 
 
-from ..pdf.ocr import extract_pdf_document
+from ....pdf.ocr import extract_pdf_document
 from .ocr_and_clean import (
     chapter_prefix_for_section,
     smart_title,

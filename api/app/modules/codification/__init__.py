@@ -14,17 +14,15 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Municipal Codification module definition."""
-from .. import codification
-from ..codification import schema
-from ..codification.adoption import CODE_ADOPTION
-from ..codification.queries import CODE_CITATIONS
-from ..codification.stored_pdfs import STORED_PDFS
-from ..module_parts import AlertTopic, StoredFiles
-from ..codification.sample import add_sample
-from ..registry import CivicModule
-from . import codification_parts as parts, codification_tools
+from ...module_parts import AlertTopic, StoredFiles
+from ...registry import CivicModule
+from . import parts, routes, schema, tools
+from .adoption import CODE_ADOPTION
+from .queries import CODE_CITATIONS
+from .sample import add_sample
+from .stored_pdfs import STORED_PDFS
 
-CODIFICATION_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
+BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
         "code_chapters",
         ["id", "code_prefix", "title", "description", "sort_order", "is_published"],
@@ -59,7 +57,7 @@ MODULE = CivicModule(
     public_paths={"codification": "/code"},
     name="City Code & Rules",
     description="Manage municipal code chapters, sections, amendments, and public City Code portal.",
-    routers=[codification.router],
+    routers=[routes.router],
     tables=schema.TABLES,
     add_defaults=schema.add_defaults,
     stored_pdfs=STORED_PDFS,
@@ -77,7 +75,7 @@ MODULE = CivicModule(
             ],
         },
     ],
-    backup_tables=CODIFICATION_BACKUP_TABLES,
+    backup_tables=BACKUP_TABLES,
     offers=(CODE_ADOPTION, CODE_CITATIONS),
     search=parts.search,
     alert_topics=[AlertTopic("codification", "City Code Updates", "Get notified when municipal code sections are added or amended.", "codification.manage")],
@@ -89,5 +87,9 @@ MODULE = CivicModule(
     embedded_folders=(parts.IMAGE_FOLDER,),
     content_tables={"code_chapters": "code_chapters"},
     add_samples=add_sample,
-    assistant_tools=codification_tools.TOOLS,
+    rate_limits=[
+        ("GET", "/api/codification/public/full.pdf", 10, 60),
+        ("GET", "/api/codification/sections/*/pdf", 20, 60),
+    ],
+    assistant_tools=tools.TOOLS,
 )

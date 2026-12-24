@@ -29,10 +29,10 @@ from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadF
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
-from ..audit import record_audit
-from ..auth.config import require_not_demo_mode
-from ..auth.sessions import require_permission
-from ..codification_parser import (
+from ...audit import record_audit
+from ...auth.config import require_not_demo_mode
+from ...auth.sessions import require_permission
+from .parser import (
     clean_pdf_pages,
     count_subsections,
     extract_ordinance_metadata,
@@ -40,10 +40,10 @@ from ..codification_parser import (
     parse_code_pdf,
     split_section_body_into_children,
 )
-from ..db import pool
-from ..rate_limit import is_rate_limiting_enabled, rate_limiter
-from ..storage import document_bucket, document_storage, remove_storage_objects, staged_object
-from ..tenancy import get_current_tenant_slug, tenant_object_key
+from ...db import pool
+from ...rate_limit import is_rate_limiting_enabled, rate_limiter
+from ...storage import document_bucket, document_storage, remove_storage_objects, staged_object
+from ...tenancy import get_current_tenant_slug, tenant_object_key
 from .published import section_publicly_visible
 from .schema import (
     MAX_CODE_PDF_BYTES,
@@ -64,9 +64,9 @@ from .url_discovery import (
     fetch_public_pdf_bytes,
     unpack_pdf_zip,
 )
-from ..pdf_accessibility import companions as pdf_companions
-from ..pdf_accessibility.companions import mark_companion_stale_if_changed
-from ..rows import Conn, returned_row
+from ...pdf_accessibility import companions as pdf_companions
+from ...pdf_accessibility.companions import mark_companion_stale_if_changed
+from ...rows import Conn, returned_row
 
 _MAX_TREE_DEPTH = 10
 _MAX_TREE_NODES = 2000

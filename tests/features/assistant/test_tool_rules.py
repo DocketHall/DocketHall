@@ -30,10 +30,10 @@ from app.ai_assistant.catalog import find_tool
 from app.ai_assistant.executor import run_table_tool
 from app.modules import (
     agendas_handlers,
-    codification_handlers,
     complaints_handlers,
     records_handlers,
 )
+from app.modules.codification import handlers as codification_handlers
 from app.modules.permits import handlers as permits_handlers
 
 from tests.support.assistant import act

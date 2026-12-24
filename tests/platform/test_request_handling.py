@@ -154,7 +154,7 @@ def test_csv_formula_injection_neutralized():
 class RequestHandlingTests(unittest.TestCase):
     def test_bounded_staff_and_public_adjacent_models(self):
         from app.modules.communications.blog.helpers import CommentIn
-        from app.codification.bulk_import import ImportUrlItem, ImportUrlsIn
+        from app.modules.codification.bulk_import import ImportUrlItem, ImportUrlsIn
         from app.complaints.models import (
             ComplaintMessageIn,
             ComplaintPatchIn,
@@ -193,7 +193,7 @@ class RequestHandlingTests(unittest.TestCase):
         from app.sign_in.routes import DemoLoginIn
         from app.backup.offsite import BackupPolicyIn
         from app.modules.reservations.models import PublicReservationIn
-        from app.codification.url_discovery import DiscoverUrlsIn
+        from app.modules.codification.url_discovery import DiscoverUrlsIn
         from app.my_account import ProfileUpdateIn
         from app.modules.communications.pages import PageIn
         from app.payments.late_fees import BillingAutomationIn

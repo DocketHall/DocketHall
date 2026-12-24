@@ -18,8 +18,8 @@ from __future__ import annotations
 
 import re
 
-from ..pdf.lists import NestedLists
-from ..pdf.ua import NO_DESCRIPTION_ALT, esc, is_placeholder_alt
+from ...pdf.lists import NestedLists
+from ...pdf.ua import NO_DESCRIPTION_ALT, esc, is_placeholder_alt
 from .pictures import picture_html
 
 _MD_IMAGE_LINE_RE = re.compile(r"^!\[([^\]]*)\]\(([^)\s]+)\)$")
