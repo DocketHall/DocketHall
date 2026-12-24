@@ -230,6 +230,7 @@ def _order_dict(conn: Conn, number: str) -> dict:
         "details_complete": row["details_completed_at"] is not None,
         "buyer_name": row["buyer_name"],
         "pay_by": row["hold_expires_at"].astimezone(tz).date().isoformat() if row["status"] == "awaiting_payment" and row["hold_expires_at"] else "",
+        "payment_url": stripe_api.get_external_payment_url(conn) if row["status"] == "awaiting_payment" else "",
         "needs_email_confirmation": row["status"] == "held" and bool(row["confirm_token_hash"]),
         "period": period,
         "bookings": [

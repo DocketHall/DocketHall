@@ -34,6 +34,7 @@ import { isResident } from '../../core/savedAddresses.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { publicJson, startCheckout } from '../../public/publicJson.js';
 import { publicRequest } from '../../core/publicRequest.js';
+import PayOnlineLink from './PayOnlineLink.jsx';
 
 const STORAGE_KEY = 'dockethall_spot_order';
 const BASE = '/api/calendar/spots/public';
@@ -346,6 +347,7 @@ export default function SpotsPublicSection({ me = null, stripeEnabled = false, p
           <SpotNames bookings={order.bookings} />
           {sale.pay_later_instructions && <p className="keep-lines">{sale.pay_later_instructions}</p>}
           <p>Reference number: <strong>{order.order_number}</strong>. Keep it: it is how city hall finds your reservation.</p>
+          <PayOnlineLink order={order} />
           <FormError error={error} />
           <div className="form-actions">
             <BusyButton className="btn primary" busy={busy} onClick={reserveAnother}>Reserve another spot</BusyButton>
