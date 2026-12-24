@@ -87,6 +87,7 @@ describe('paying later', () => {
     const later = { ...period, pay_later_days: 7, pay_later_instructions: 'Use the drop box.' };
     const order = {
       status: 'awaiting_payment', order_number: 'SPT-2', total_cents: 4000, pay_by: '2031-03-08', period: later,
+      payment_url: 'https://secure.cpteller.com/terminal/portal/?op=x',
       bookings: [{ id: 1, map_name: 'Harbor', spot_label: '1' }],
     };
     vi.stubGlobal('fetch', vi.fn((url) => Promise.resolve({
@@ -96,6 +97,7 @@ describe('paying later', () => {
     render(<SpotsPublicSection stripeEnabled={false} />);
     expect(await screen.findByText(/Pay \$40\.00 by March 8, 2031/)).toBeInTheDocument();
     expect(screen.getByText('Use the drop box.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^Pay \$40\.00 Online/ })).toHaveAttribute('href', order.payment_url);
     fireEvent.click(screen.getByRole('button', { name: 'Reserve another spot' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Spot 1 open, North' })).toBeEnabled());
   });

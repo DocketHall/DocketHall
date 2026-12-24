@@ -173,7 +173,7 @@ def _tell_complainant(conn: Conn, row: Row, request: Request | None) -> None:
         [row["complainant_email"]],
         f"[DocketHall] Code Complaint {row['complaint_number']} Status Updated: {row['status']}",
         f"Your complaint {row['complaint_number']} status has been updated to: {row['status']}.\n\n{row['final_resolution'] or ''}".strip(),
-        link_path="/app#my-complaints" if row["complainant_user_id"] else "/#complaints",
+        link_path="/app#my-complaints" if row["complainant_user_id"] else "/#complaints/log",
         request=request,
         conn=conn,
     )

@@ -318,7 +318,8 @@ describe('filling in an application', () => {
       type(/^Applicant Full Name/, 'Pat');
       type(/^Land Address/, '5 Elm St');
       type(/^Depth/, '4 ft');
-      fireEvent.change(document.querySelector('input[type=file]'), { target: { files: [new File(['x'], 'coi.pdf')] } });
+      // The last file input takes files of the chosen category; the ones before it belong to checklist rows.
+      fireEvent.change([...document.querySelectorAll('input[type=file]')].at(-1), { target: { files: [new File(['x'], 'coi.pdf')] } });
       fireEvent.click(screen.getByRole('checkbox', { name: /^I certify/ }));
       click('Check Your Answers');
     };

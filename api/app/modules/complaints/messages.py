@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from fastapi import HTTPException, Request
 
+from ...rate_limit import check_public_confirm_email_rate_limit
 from ... import mail
 from ...auth.roles import has_permission
 from ...db import pool
@@ -76,7 +77,7 @@ def _tell_complainant(conn: Conn, row: Row, text: str, request: Request) -> None
             [email],
             f"[DocketHall] Update on Complaint {row['complaint_number']}",
             f"City staff posted an update regarding complaint {row['complaint_number']}:\n\n{text}",
-            link_path="/app#my-complaints" if row["complainant_user_id"] else "/#complaints",
+            link_path="/app#my-complaints" if row["complainant_user_id"] else "/#complaints/log",
             request=request,
             conn=conn,
         )
@@ -119,3 +120,13 @@ def post_message(complaint_id: int, body: ComplaintMessageIn, user: dict, reques
         if not internal and user["id"] != row["complainant_user_id"]:
             _tell_complainant(conn, row, text, request)
         return case
+
+
+def confirm_receipt(conn: Conn, email: str, subject: str, body: str, link_path: str, request: Request | None) -> None:
+    """Send the number of what was just sent in to the address given with it.
+
+    Anyone can type someone else's address, so this repeats nothing that was typed and is limited for each address.
+    """
+    if "@" in email and check_public_confirm_email_rate_limit(email):
+        mail.send_direct_email([email], subject, body, link_path=link_path, request=request, conn=conn)
+

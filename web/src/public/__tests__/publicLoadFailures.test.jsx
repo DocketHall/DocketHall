@@ -38,7 +38,7 @@ beforeEach(() => {
 
 describe('public lists that cannot be loaded', () => {
   it.each([
-    ['complaint log', () => <ComplaintsPublicTab onRequireAuth={() => {}} />, 'GET /api/complaints/public-log'],
+    ['complaint log', () => <ComplaintsPublicTab onRequireAuth={() => {}} initialItemId="log" />, 'GET /api/complaints/public-log'],
     ['records', () => <RecordsPublicTab />, 'GET /api/records/public'],
     ['permits', () => <PermitsPublicTab />, null],
     ['transparency', () => <TransparencyPublicTab />, null],

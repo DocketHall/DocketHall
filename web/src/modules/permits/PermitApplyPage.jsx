@@ -147,7 +147,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
             </ApplicationSection>
 
             <ApplicationSection section="documents" title="Supporting Documents">
-              <SupportingDocuments queuedDocs={form.queuedDocs} setQueuedDocs={form.setQueuedDocs} />
+              <SupportingDocuments form={form} selectedUse={selectedUse} />
             </ApplicationSection>
 
             <ApplicationSection section="certification" title="Certification">

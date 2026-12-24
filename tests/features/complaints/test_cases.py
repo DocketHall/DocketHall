@@ -173,6 +173,7 @@ def test_a_fine_is_kept_to_the_cent_and_can_be_cleared(admin_client, anon_client
 def test_complainant_is_emailed_only_when_the_status_changes(admin_client, anon_client, sent_emails):
     c = _file(anon_client, complainant_name="Pat", complainant_email="pat@example.com")
     url = f"/api/complaints/{c['id']}"
+    sent_emails.clear()  # the receipt
     admin_client.patch(url, json={"status": "submitted", "internal_notes": "note"})
     assert sent_emails == []
     admin_client.patch(url, json={"status": "investigating"})

@@ -39,6 +39,8 @@ def email_link_page(
     *,
     action: str = "",
     button: str = "",
+    link: str = "",
+    link_text: str = "",
     status_code: int = 200,
 ) -> HTMLResponse:
     """Render a page with plain-text ``message`` and, when ``action`` is given, one button that POSTs to it."""
@@ -49,6 +51,11 @@ def email_link_page(
         if action
         else ""
     )
+    if link:
+        form += (
+            f"<p><a href='{escape(link, quote=True)}' style='display:inline-block;font-size:1rem;padding:0.75rem 1.25rem;"
+            f"background:#1d4ed8;color:#fff;border-radius:6px;'>{escape(link_text)}</a></p>"
+        )
     return HTMLResponse(
         "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
         "<meta name='viewport' content='width=device-width, initial-scale=1'>"

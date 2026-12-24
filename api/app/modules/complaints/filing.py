@@ -28,6 +28,7 @@ from ...db import pool
 from ...field_errors import field_error
 from ...mail import send_notification_email
 from . import queries
+from .messages import confirm_receipt
 from .case_view import fetch_activity, fetch_docs, serialize_private
 from .models import ComplaintCreateIn
 from .schema import VALID_CHANNELS
@@ -123,6 +124,15 @@ def create_complaint_row(
             link_path=f"/app#complaints-manage/{cid}",
             request=request,
             conn=conn,
+        )
+        confirm_receipt(
+            conn,
+            contact["complainant_email"],
+            f"[DocketHall] We received your code complaint {number}",
+            f"Hello,\n\nThe city received your code complaint. Its number is {number}.\n\n"
+            "Keep this number: it is how you check on the complaint. We email you when its status changes.",
+            f"/#complaints/{number}",
+            request,
         )
         webhooks.dispatch_webhook_event("complaint.created", {"id": cid, "reference_number": number, "status": "submitted", "category": channel}, conn=conn)
     out = serialize_private(row, docs=docs, activity=activity, include_internal=False)

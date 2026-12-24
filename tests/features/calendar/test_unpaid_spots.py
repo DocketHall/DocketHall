@@ -2,6 +2,7 @@
 
 import json
 import re
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
@@ -466,3 +467,25 @@ def test_my_account_says_what_each_unpaid_reservation_waits_for(api_app, anon_cl
     assert [i["href"] for i in listed()] == [""], "the page is gone, so nothing links to it"
     run_out(order, "1 minute")
     assert listed() == []
+
+
+def test_a_buyer_is_given_the_payment_page_filled_in_on_screen_and_by_email(anon_client, rack, mail, monkeypatch):
+    monkeypatch.setattr(stripe_api, "get_external_payment_url", lambda conn: "https://secure.cpteller.com/terminal/portal/?op=abc")
+    period, spots = rack
+    email = f"{uid().lower()}@example.com"
+    order = ready(anon_client, period, spots[:1], email)
+    ok(pay_later(anon_client, order))
+    token = link_in(mail()[-1]).split("token=")[1]
+
+    page = anon_client.get(f"{SPOTS}/public/confirm", params={"token": token})
+    assert "online, by check or in person" in page.text
+    kept = anon_client.post(f"{SPOTS}/public/confirm", params={"token": token})
+    assert "Pay $40.00 Online" in kept.text
+
+    listed = ok(anon_client.get(f"{ORDERS}/{order['order_number']}"))
+    url = listed["payment_url"]
+    query = parse_qs(urlsplit(url).query)
+    number = order["order_number"]
+    assert [query[k] for k in ("op", "Amount", "FirstName", "Comments", "Email")] == [["abc"], ["40.00"], ["Pat"], [number], [email]]
+    assert listed["emails_payment_link"] is True
+    assert any(to == email and url in body for to, _, body in mail())

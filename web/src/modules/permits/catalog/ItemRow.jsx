@@ -34,7 +34,7 @@ export default function ItemRow({ u, vm }) {
       </td>
       <td>{u.gl_account_code ? <code>{u.gl_account_code}</code> : '—'}</td>
       <td className="muted">
-        {[u.requires_coi && 'COI', u.requires_plans && 'Plans', u.requires_survey && 'Survey'].filter(Boolean).join(', ') || 'None'}
+        {[u.requires_coi && 'COI', u.requires_plans && 'Plans', u.requires_survey && 'Survey', ...(u.extra_documents || []).map((d) => d.name)].filter(Boolean).join(', ') || 'None'}
       </td>
       <td>
         <RowActions label={`More actions for permit type ${u.name}`}>
@@ -53,6 +53,7 @@ export default function ItemRow({ u, vm }) {
                 requires_coi: Boolean(u.requires_coi),
                 requires_plans: Boolean(u.requires_plans),
                 requires_survey: Boolean(u.requires_survey),
+                extra_documents: u.extra_documents || [],
               });
             }}
           >

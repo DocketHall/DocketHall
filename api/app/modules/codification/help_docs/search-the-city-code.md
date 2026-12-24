@@ -21,7 +21,7 @@ Have a section number or a word, such as fence.
 ## Steps
 
 1. Go to the [City Code](/code).
-2. Type a section number or keyword in the search box.
+2. Type a section number or keyword in the search box, then select **Search**.
 3. Select a result to read the section.
 4. Or browse chapters in the table of contents.
 5. Select **Share / Copy Link** to copy a link, or **Print Chapter** to print.

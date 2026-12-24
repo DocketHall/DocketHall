@@ -34,6 +34,7 @@ import { isResident } from '../../core/savedAddresses.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { publicJson, startCheckout } from '../../public/publicJson.js';
 import { publicRequest } from '../../core/publicRequest.js';
+import PayOnlineLink from './PayOnlineLink.jsx';
 
 const STORAGE_KEY = 'dockethall_spot_order';
 const BASE = '/api/calendar/spots/public';
@@ -344,6 +345,8 @@ export default function SpotsPublicSection({ me = null, stripeEnabled = false, p
           <h3 ref={heading}>Reserved. Pay {formatCents(order.total_cents)} by {wallDay(order.pay_by)}</h3>
           <p>If you do not pay by then, the spot goes back on sale.</p>
           <SpotNames bookings={order.bookings} />
+          <PayOnlineLink order={order} />
+          {order.payment_url && <h4>Or pay another way</h4>}
           {sale.pay_later_instructions && <p className="keep-lines">{sale.pay_later_instructions}</p>}
           <p>Reference number: <strong>{order.order_number}</strong>. Keep it: it is how city hall finds your reservation.</p>
           <FormError error={error} />
@@ -360,6 +363,7 @@ export default function SpotsPublicSection({ me = null, stripeEnabled = false, p
           {clock}
           <p>We sent a link to the address you gave. Open it and select Keep My Spots before the time runs out, or the spots go back on sale.</p>
           <SpotNames bookings={order.bookings} />
+          {order.emails_payment_link && <p>After you keep your spots, we email you a link to pay online.</p>}
           <p>Reference number: <strong>{order.order_number}</strong></p>
           {linkNote && <p className="spot-note">{linkNote}</p>}
           <FormError error={error} />
@@ -394,7 +398,9 @@ export default function SpotsPublicSection({ me = null, stripeEnabled = false, p
           </dl>
           {sale.pay_later_days > 0 && (
             <p className="field-hint">
-              Paying later: bring or drop off payment within {sale.pay_later_days} days to keep your spot. We may email you a link to open first.
+              {order.online_payment
+                ? `You have ${sale.pay_later_days} days to pay, online or in person.${order.emails_payment_link ? ' We email you a link to pay online, and the next screen has a button too.' : ' The next screen has a button to pay online.'} We may first email you a link to keep your spots.`
+                : `Paying later: bring or drop off payment within ${sale.pay_later_days} days to keep your spot. We may email you a link to open first.`}
             </p>
           )}
           <FormError error={error} />
@@ -402,7 +408,9 @@ export default function SpotsPublicSection({ me = null, stripeEnabled = false, p
             {stripeEnabled && <BusyButton className="btn primary" busy={busy} onClick={payNow}>Pay {formatCents(order.total_cents)} now</BusyButton>}
             {sale.pay_later_days > 0 && (
               <BusyButton className={`btn${stripeEnabled ? '' : ' primary'}`} busy={busy} onClick={payLater}>
-                I will pay {formatCents(order.total_cents)} by check or in person
+                {order.online_payment
+                  ? `Pay ${formatCents(order.total_cents)} online or in person${order.emails_payment_link ? ' (we email you a payment link)' : ''}`
+                  : `I will pay ${formatCents(order.total_cents)} by check or in person`}
               </BusyButton>
             )}
             <BusyButton className="btn" busy={busy} onClick={() => goTo('form')}>Change my details</BusyButton>
