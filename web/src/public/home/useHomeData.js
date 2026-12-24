@@ -42,17 +42,6 @@ function loadMe(params, setMe) {
     .catch(() => setMe(null));
 }
 
-function takeVerifyToken(params, setVerifyToken) {
-  const verifyTok = (params.get('verify_email') || '').trim();
-  if (verifyTok) {
-    const nextParams = new URLSearchParams(location.search);
-    nextParams.delete('verify_email');
-    const qs = nextParams.toString();
-    replaceUrl(`${location.pathname}${qs ? `?${qs}` : ''}${location.hash || ''}`);
-    setVerifyToken(verifyTok);
-  }
-}
-
 function openStartingPage(list, feats, { setActiveTab, setActiveItemSlug, setNotFound }) {
   let parsed = parsePublicLocation(location.pathname, location.hash);
   const moved = findTab(parsed.tab)?.movedTo?.(new URLSearchParams(location.search));
@@ -93,7 +82,7 @@ function loadCatalog(setters) {
 }
 
 /** Branding, the visitor, the module list and which page is showing. */
-export default function useHomeData(params, setVerifyToken) {
+export default function useHomeData(params) {
   const [branding, setBranding] = useState(() => loadCachedBranding());
   const [enabledModules, setEnabledModules] = useState(null);
   const [publicFeatures, setPublicFeatures] = useState({});
@@ -115,12 +104,11 @@ export default function useHomeData(params, setVerifyToken) {
       setBranding(b);
     });
     loadMe(params, setMe);
-    takeVerifyToken(params, setVerifyToken);
     loadCatalog({
       setEnabledModules, setPublicFeatures, setModulePages, setCatalogState, setActiveTab, setActiveItemSlug, setNotFound,
     });
     return cancelBranding;
-  }, [params, setVerifyToken]);
+  }, [params]);
 
   useEffect(() => {
     const onRoute = () => {

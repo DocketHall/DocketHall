@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import { keepForAfterSignIn } from './emailedCode.js';
 
 export default function EmailVerificationBanners({ verification, me, setAuthModal }) {
   const { verifyBanner, setVerifyBanner, verifyToken, setVerifyToken, verifyBusy, confirmEmail } = verification;
@@ -57,7 +58,7 @@ export default function EmailVerificationBanners({ verification, me, setAuthModa
                   open: true,
                   register: false,
                   resetToken: '',
-                  nextUrl: `/?verify_email=${encodeURIComponent(verifyToken)}`,
+                  nextUrl: keepForAfterSignIn(verifyToken),
                   reason: 'Sign in to confirm your email address.',
                 })}
               >

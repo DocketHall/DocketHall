@@ -144,7 +144,7 @@ def test_h3_email_verification_flow_and_swap_protection(admin_client, anon_clien
     first_body = sent_messages[-1][2]
     first_token = urllib.parse.parse_qs(urllib.parse.urlparse(
         [line.strip() for line in first_body.splitlines() if "verify_email=" in line][0]
-    ).query)["verify_email"][0]
+    ).fragment)["verify_email"][0]
 
     # Before verification: My Account returns the user's own email (not blank!) with email_verified=False,
     # while hiding email-matched bills until verified.
@@ -174,7 +174,7 @@ def test_h3_email_verification_flow_and_swap_protection(admin_client, anon_clien
     latest_body = sent_messages[-1][2]
     fresh_token = urllib.parse.parse_qs(urllib.parse.urlparse(
         [line.strip() for line in latest_body.splitlines() if "verify_email=" in line][0]
-    ).query)["verify_email"][0]
+    ).fragment)["verify_email"][0]
 
     confirm_ok = anon_client.post("/api/email-verification/confirm", json={"token": fresh_token})
     assert confirm_ok.status_code == 200, confirm_ok.text

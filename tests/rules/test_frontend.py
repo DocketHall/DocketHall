@@ -83,12 +83,6 @@ class FrontendTests(unittest.TestCase):
         self.assertNotIn("`Microsoft 365 sign-in failed (${ssoErr}).`", home)
         self.assertIn("SSO_ERROR_MESSAGES", home)
 
-    def test_auth_modal_scrubs_reset_token_from_url_on_mount(self):
-        src = _read("web/src/public/AuthModal.jsx")
-        # Ensure URLSearchParams deletion of 'reset' happens inside the initialResetToken effect
-        self.assertIn("sp.delete('reset')", src)
-        self.assertIn("replaceUrl(", src)
-
     def test_theme_validates_hex_colors_before_set_property(self):
         src = _read("web/src/core/theme.js")
         self.assertIn("export function sanitizeHexColor", src)

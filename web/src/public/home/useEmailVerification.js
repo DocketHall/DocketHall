@@ -19,9 +19,9 @@ import { useState } from 'react';
 import { formatApiError } from '../../core/api.js';
 import { publicRequest } from '../../core/publicRequest.js';
 
-export default function useEmailVerification() {
+export default function useEmailVerification(emailedToken = '') {
   const [verifyBanner, setVerifyBanner] = useState(null);
-  const [verifyToken, setVerifyToken] = useState('');
+  const [verifyToken, setVerifyToken] = useState(emailedToken);
   const [verifyBusy, setVerifyBusy] = useState(false);
 
   async function confirmEmail() {

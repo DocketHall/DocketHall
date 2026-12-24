@@ -3,7 +3,7 @@
  * Licensed under the GNU Affero General Public License v3.0+
  */
 
-import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse } from '../../test/fetch.js';
 
@@ -45,6 +45,7 @@ beforeEach(() => {
     if (p === '/api/email-verification/confirm') return jsonResponse({ ok: true, email: 'pat@example.com' });
     if (p === '/api/payments/verify-session') return jsonResponse({ paid: true, item_type: 'bill', item_id: 1 });
     if (p.startsWith('/api/calendar/public')) return jsonResponse({ month: '2026-12', facilities: [], items: [], booked_slots: [] });
+    if (p === '/api/auth/sso-providers') return jsonResponse({ o365_enabled: true });
     if (p === '/api/branding') return jsonResponse({ city_title: 'Testville' });
     return jsonResponse({});
   }));
@@ -83,15 +84,57 @@ describe('public entry page', () => {
     expect(location.search).toBe('?program=4&confirm_registration=tok');
   });
 
-  it('verifies an email address only when the signed-in owner confirms', async () => {
+  // Links in emails sent before the code moved behind the # still work.
+  it.each(['/#verify_email=', '/?verify_email='])('verifies an email address only when the signed-in owner confirms (%s)', async (link) => {
     me = () => jsonResponse({ id: 5, username: 'pat', email: 'pat@example.com', role: 'applicant', permissions: [] });
-    await openHome('/?verify_email=abcdefghijklmnop1234');
+    await openHome(`${link}abcdefghijklmnop1234`);
+    expect(location.href).not.toContain('abcdefghijklmnop1234');
     const button = await screen.findByRole('button', { name: 'Confirm email address' });
     expect(calls.some(([p]) => p === '/api/email-verification/confirm')).toBe(false);
     fireEvent.click(button);
     expect(await screen.findByText(/verified successfully/)).toBeInTheDocument();
     const sent = calls.find(([p]) => p === '/api/email-verification/confirm');
     expect(JSON.parse(sent[1])).toEqual({ token: 'abcdefghijklmnop1234' });
+  });
+
+  it('keeps the email confirmation for after sign-in without putting its code in an address', async () => {
+    await openHome('/#verify_email=abcdefghijklmnop1234');
+    const banner = await screen.findByRole('region', { name: 'Confirm your email address' });
+    fireEvent.click(within(banner).getByRole('button', { name: 'Sign in' }));
+    const microsoft = await screen.findByRole('link', { name: 'Sign in with Microsoft' });
+    expect(microsoft.getAttribute('href')).toBe(`/api/auth/o365/login?next=${encodeURIComponent('/?confirm_email=1')}`);
+    act(() => roots.splice(0).forEach((root) => root.unmount()));
+
+    me = () => jsonResponse({ id: 5, username: 'pat', email: 'pat@example.com', role: 'applicant', permissions: [] });
+    await openHome('/?confirm_email=1');
+    expect(location.search).toBe('');
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm email address' }));
+    await screen.findByText(/verified successfully/);
+    const sent = calls.find(([p]) => p === '/api/email-verification/confirm');
+    expect(JSON.parse(sent[1])).toEqual({ token: 'abcdefghijklmnop1234' });
+  });
+
+  it.each(['/#reset=', '/?reset='])('sets a new password from an emailed link and clears the address (%s)', async (link) => {
+    await openHome(`${link}reset-code-1234567`);
+    expect(location.href).not.toContain('reset-code');
+    const dialog = within(await screen.findByRole('dialog', { name: 'Choose a New Password' }));
+    fireEvent.change(dialog.getByLabelText(/^New Password/), { target: { value: 'Another-Long-Secret-7' } });
+    fireEvent.change(dialog.getByLabelText(/^Confirm New Password/), { target: { value: 'Another-Long-Secret-7' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Save New Password' }));
+    await dialog.findByText(/Password updated/);
+    const sent = calls.find(([p]) => p === '/api/password-reset/confirm');
+    expect(JSON.parse(sent[1])).toEqual({ token: 'reset-code-1234567', new_password: 'Another-Long-Secret-7' });
+  });
+
+  it('opens an emailed link pasted into a tab that already shows the home page', async () => {
+    await openHome('/');
+    await screen.findByRole('group', { name: 'Filter city services by category' });
+    act(() => {
+      history.replaceState(null, '', '/#reset=reset-code-1234567');
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(await screen.findByRole('dialog', { name: 'Choose a New Password' })).toBeInTheDocument();
+    expect(location.hash).toBe('');
   });
 
   it('asks a signed-out visitor to sign in before verifying an email address', async () => {

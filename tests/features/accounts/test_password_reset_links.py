@@ -40,7 +40,7 @@ def ask(name):
 
 
 def link_in(message):
-    return re.search(r"[?]reset=([\w-]+)", message[2]).group(1)
+    return re.search(r"/#reset=([\w-]+)", message[2]).group(1)
 
 
 def use(token, password=NEW):

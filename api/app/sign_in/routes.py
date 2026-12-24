@@ -754,7 +754,7 @@ def request_password_reset(body: PasswordResetRequestIn, request: Request):
             if not allowed_acct:
                 continue
             raw_token = session_queries.new_reset_token(conn, uid, uemail, PASSWORD_RESET_TTL)
-            reset_url = f"{base_url}/?reset={raw_token}"
+            reset_url = f"{base_url}/#reset={raw_token}"  # a browser does not send what follows the #
             pending_emails.append((
                 [uemail],
                 "[DocketHall] Password Reset Request",

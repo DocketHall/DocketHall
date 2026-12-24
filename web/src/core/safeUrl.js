@@ -17,7 +17,7 @@ const REWRITTEN_PATH = /\/\/|\/\.{1,2}(?:\/|$)|%2e|%2f|%5c/i;
 export function safeAppRedirectPath(raw, fallback = '/app') {
   const candidate = safeHttpUrl(raw);
   // The home page's email confirmation, which resumes after sign-in.
-  if (/^\/\?verify_email=[A-Za-z0-9_-]{16,256}$/.test(candidate)) return candidate;
+  if (candidate === '/?confirm_email=1') return candidate;
   if (!candidate || !/^\/(?:app|permits|code)(?:$|[/?#])/.test(candidate)
     || REWRITTEN_PATH.test(candidate.split(/[?#]/)[0])) {
     return fallback;

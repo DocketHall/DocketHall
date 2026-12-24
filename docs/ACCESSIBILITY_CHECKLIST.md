@@ -37,7 +37,7 @@ This checklist covers **every page, route, tab, modal, drawer, and React-constru
 ### 1.2 Auth & Account Modals (`AuthModal` on `/`)
 - [ ] **Sign In View:** Tab through username/email, password, "Forgot password?", Submit, and Close (`Escape` restores focus). Submit empty/invalid credentials and verify error alert is announced.
 - [ ] **Register View:** Switch to Register tab/mode; tab through all registration fields and submit.
-- [ ] **Forgot Password & Reset Token View (`/?reset=<token>`):** Verify form fields, validation errors, and keyboard submission.
+- [ ] **Forgot Password & Reset Token View (`/#reset=<token>`):** Verify form fields, validation errors, and keyboard submission.
 
 ### 1.3 Floating & Embedded Ask City Hall (`PublicAiAssistant`)
 - [ ] **Floating Drawer ("Ask City Hall"):** Open with keyboard, verify `role="dialog"` / focus moves into drawer, submit a question, verify streaming/markdown response and table scroll regions, press `Escape` to close and restore focus. *(Unchecked 2026-12-21: review found failures; code fixed, needs re-verification.)*
