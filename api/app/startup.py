@@ -21,6 +21,7 @@ import logging
 import time
 
 from . import body_guard, crypto, integrations, new_city, rate_limit, registry, sla, tenancy, upgrade_check
+from .ai_assistant import catalog
 from .auth import platform_support
 from .auth.config import is_demo_mode
 from .auth.schema import delete_expired_sessions, issue_first_password
@@ -33,6 +34,7 @@ from .site_settings.queries import set_first_city_title
 
 logger = logging.getLogger(__name__)
 register_builtin_modules()
+catalog.refuse_modules_that_reuse_a_name()
 
 
 def bootstrap_tenant_schema(slug: str, schema: str) -> None:

@@ -36,6 +36,16 @@ def all_tools() -> list[AssistantTool]:
     return [*SHARED_TOOLS, *(tool for m in get_all_registered_modules() for tool in m.assistant_tools)]
 
 
+def refuse_modules_that_reuse_a_name() -> None:
+    """Refuse to start when a module's tool has the name of a shared one, which would always run instead.
+
+    ``module_checks.py`` compares the modules with each other. It is loaded before the shared tools can be.
+    """
+    shared = {tool.name for tool in SHARED_TOOLS}
+    if found := [f"{m.id}: {t.name}" for m in get_all_registered_modules() for t in m.assistant_tools if t.name in shared]:
+        raise RuntimeError(f"These modules have assistant tools with the name of a shared one: {', '.join(found)}")
+
+
 def find_tool(name: str) -> tuple[str, AssistantTool] | None:
     """A tool and the module it belongs to, which is empty for a shared one."""
     shared = next((tool for tool in SHARED_TOOLS if tool.name == name), None)

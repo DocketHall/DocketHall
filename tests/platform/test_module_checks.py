@@ -16,10 +16,12 @@
 """What a module supplies fits the shared code that uses it."""
 
 from dataclasses import replace
+import importlib
 
 import pytest
 
-from app import module_checks, registry
+from app import module_checks, registry, startup
+from app.ai_assistant import catalog
 from app.backup.offsite import BackupPolicyIn
 from app.module_parts import (
     Account, AccountList, AlertTopic, Alerts, AssistantTool, Billing, Files, PublicCard, PublicPage, PublicSection,
@@ -87,6 +89,15 @@ def test_two_modules_cannot_supply_the_same_name(change, what):
     other = CivicModule(id="barns", name="Barns", description="Barns.", **change)
     assert module_checks.problems([first]) == []
     assert module_checks.problems([first, other]) == [f"sheds, barns: more than one {what}"]
+
+
+def test_a_module_cannot_reuse_the_name_of_a_shared_assistant_tool(monkeypatch):
+    catalog.refuse_modules_that_reuse_a_name()
+    tool, = _tool()
+    module = replace(SHEDS, assistant_tools=[tool, replace(tool, name="search_help")])
+    monkeypatch.setitem(registry._REGISTERED, "sheds", module)
+    with pytest.raises(RuntimeError, match="shared one: sheds: search_help$"):
+        importlib.reload(startup)
 
 
 def test_every_permission_that_is_asked_for_exists():
