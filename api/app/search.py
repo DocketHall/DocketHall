@@ -51,8 +51,8 @@ def global_public_search(q: str = Query("", max_length=200)):
     results: list[dict] = []
     with pool.connection() as conn:
         for module in get_enabled_modules():
-            if module.search and is_public_card_enabled(module.id):
-                results += answer_of(conn, module.id, "search results", partial(module.search, conn, f"%{term}%"), [])
+            if module.public.search and is_public_card_enabled(module.id):
+                results += answer_of(conn, module.id, "search results", partial(module.public.search, conn, f"%{term}%"), [])
     return {"query": term, "results": results[:40]}
 
 
@@ -62,13 +62,13 @@ def public_transparency_snapshot():
     metrics: list[dict] = []
     with pool.connection() as conn:
         for module in get_enabled_modules():
-            if module.public_figures:
-                metrics += answer_of(conn, module.id, "public figures", partial(module.public_figures, conn), [])
+            if module.public.figures:
+                metrics += answer_of(conn, module.id, "public figures", partial(module.public.figures, conn), [])
     return {"metrics": metrics}
 
 
 def _performance_reports() -> list[PerformanceReport]:
-    return [m.performance for m in modules_shown() if m.performance]
+    return [m.public.performance for m in modules_shown() if m.public.performance]
 
 
 def _build_performance_metrics() -> dict:
@@ -77,7 +77,7 @@ def _build_performance_metrics() -> dict:
     tables: dict[str, list[dict]] = {}
     with pool.connection() as conn:
         for module in modules_shown():
-            if report := module.performance:
+            if report := module.public.performance:
                 measured = (
                     answer_of(conn, module.id, "performance report", partial(report.measure, conn), None)
                     if module.id in enabled else None
@@ -148,9 +148,10 @@ def public_share_card(request: Request, path: str = Query("/", max_length=512)):
         logger.debug("Optional search/metrics query skipped", exc_info=True)
 
     with pool.connection() as conn:
-        owner = next((m for m in get_enabled_modules() if section in m.link_previews), None)
-        if owner and item_key and is_public_card_enabled(section):
-            preview = answer_of(conn, owner.id, "link preview", partial(owner.link_previews[section], conn, item_key), None)
+        previews = {card.id: (m.id, card.preview) for m in get_enabled_modules() for card in m.public.cards if card.preview}
+        if section in previews and item_key and is_public_card_enabled(section):
+            module_id, preview_of = previews[section]
+            preview = answer_of(conn, module_id, "link preview", partial(preview_of, conn, item_key), None)
             if preview:
                 title = f"{preview.title} — {city_title}"
                 description = preview.description[:220] or description

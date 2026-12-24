@@ -17,7 +17,7 @@
 
 If adding something here needs a change to a shared file under api/app, the module is not pluggable.
 """
-from app.module_parts import AlertTopic, AssistantTool, DeadlineRule, Jobs, PublicPage
+from app.module_parts import AlertTopic, AssistantTool, DeadlineRule, Jobs, PublicPage, PublicSite
 from app.migrations import Migration
 from app.registry import CivicModule
 
@@ -51,9 +51,11 @@ MODULE = CivicModule(
     }],
     rate_limits=[("GET", "/api/garden-plots/public", 7, 60)],
     public_uploads=[(r"^/api/garden-plots/public/photo$", 5 * 1024 * 1024)],
-    public_page=PublicPage("Garden Plots", "Look after a plot in the community garden.", "See the Gardens", category="city_info"),
-    search=parts.search,
-    public_figures=parts.public_figures,
+    public=PublicSite(
+        page=PublicPage("Garden Plots", "Look after a plot in the community garden.", "See the Gardens", category="city_info"),
+        search=parts.search,
+        figures=parts.public_figures,
+    ),
     account_items=parts.account_items,
     action_items=parts.action_items,
     alert_topics=[AlertTopic("garden_plots", "Garden News", "Hear about new plots.", "garden_plots.manage")],

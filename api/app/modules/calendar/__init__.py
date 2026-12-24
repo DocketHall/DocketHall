@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """City Calendar module definition."""
-from ...module_parts import BackupTable
+from ...module_parts import BackupTable, PublicCard, PublicSite
 from ...registry import CivicModule
 from . import routes, schema, search, tools
 
@@ -53,9 +53,7 @@ MODULE = CivicModule(
             ],
         },
     ],
-    public_cards=("calendar",),
-    public_paths={"calendar": "/calendar"},
-    search=search.search,
+    public=PublicSite(cards=(PublicCard("calendar", "/calendar"),), search=search.search),
     alert_groups=("calendar",),
     assistant_tools=tools.TOOLS,
 )

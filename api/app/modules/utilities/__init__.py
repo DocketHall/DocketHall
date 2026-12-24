@@ -16,7 +16,7 @@
 """Utility Billing module definition."""
 from ...payable import BilledAccounts, BillKind
 from ...payments.sample import add_sample
-from ...module_parts import BackupTable, Billing
+from ...module_parts import BackupTable, Billing, PublicCard, PublicSite
 from ...registry import CivicModule
 from . import balances, routes, schema, tools
 
@@ -98,7 +98,7 @@ MODULE = CivicModule(
         ("POST", "/api/utilities/accounts/apply", 15, 300),
         ("POST", "/api/utilities/mail-webhook", 60, 60),
     ],
-    public_cards=("utilities",),
+    public=PublicSite(cards=(PublicCard("utilities"),)),
     billing=Billing(
         bill_kinds=(
             BillKind(

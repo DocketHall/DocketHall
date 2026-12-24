@@ -163,8 +163,8 @@ def search_portal_info_tool(call: ToolCall) -> ToolResult:
         {
             "ok": True,
             "portal_links": {
-                section: path for m in get_enabled_modules() for section, path in m.public_paths.items()
-                if is_public_card_enabled(section)
+                card.id: card.path for m in get_enabled_modules() for card in m.public.cards
+                if card.path and is_public_card_enabled(card.id)
             },
             "pages": [{"slug": r["slug"], "title": r["title"], "url": f"/pages/{r['slug']}", "summary": r["summary"], "body": (r["body"] or "")[:1500]} for r in pages],
             "faqs": [{"question": r["question"], "answer": (r["answer"] or "")[:1000], "url": "/directory"} for r in faqs],

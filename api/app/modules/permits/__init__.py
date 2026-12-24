@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """City Permitting module definition."""
-from ...module_parts import BackupTable, Billing, Files, Jobs, StoredFiles
+from ...module_parts import BackupTable, Billing, Files, Jobs, PublicCard, PublicSite, StoredFiles
 from ...registry import CivicModule
 from . import ai_review_routes, all_routes, pages, schema, tools
 from .compliance import run_daily_compliance_digest
@@ -250,11 +250,12 @@ MODULE = CivicModule(
             ],
         },
     ],
-    public_cards=("permits",),
-    public_paths={"permits": "/permits"},
-    search=pages.search,
-    public_figures=pages.public_figures,
-    performance=pages.PERFORMANCE,
+    public=PublicSite(
+        cards=(PublicCard("permits", "/permits"),),
+        search=pages.search,
+        figures=pages.public_figures,
+        performance=pages.PERFORMANCE,
+    ),
     account_lists={"permits": pages.account_permits, "inspections": pages.account_inspections},
     account_counts=pages.account_counts,
     email_verified=pages.email_verified,

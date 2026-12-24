@@ -88,10 +88,10 @@ def setup_warnings(conn: Conn) -> list[str]:
     if not contact["remediation_target"]:
         out.append("Say by when older documents will be fixed. The accessibility statement currently says no date is set.")
     for mod in get_all_registered_modules():
-        if mod.accessibility_warnings:
+        if mod.public.accessibility_warnings:
             try:
                 with conn.transaction():
-                    out += mod.accessibility_warnings(conn)
+                    out += mod.public.accessibility_warnings(conn)
             except UndefinedTable:
                 continue
     return out

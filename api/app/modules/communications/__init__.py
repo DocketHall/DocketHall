@@ -16,7 +16,9 @@
 """Website & Communications module (Blog, Notices/Bids/Jobs, Directory/FAQs, City Pages, Forms/Polls)."""
 from . import blog, directory, forms, notices, pages, parts, tools
 from .directory.queries import CITY_DEPARTMENTS, official_names
-from ...module_parts import AlertTopic, BackupTable, Files, Jobs, StoredFiles, StoredPdfKind, StoredPdfTable
+from ...module_parts import (
+    AlertTopic, BackupTable, Files, Jobs, PublicCard, PublicSite, StoredFiles, StoredPdfKind, StoredPdfTable,
+)
 from .blog import schema as blog_schema
 from .blog.sample import add_sample
 from .directory import schema as directory_schema
@@ -200,15 +202,22 @@ MODULE = CivicModule(
             ],
         },
     ],
-    public_cards=("blog", "notices", "pages", "forms", "directory", "bids", "jobs", "resources"),
-    public_paths={"directory": "/directory", "notices": "/notices", "blog": "/blog"},
-    link_previews={
-        "blog": parts.preview_post, "pages": parts.preview_page, "notices": parts.preview_notice, "forms": parts.preview_form,
-    },
-    search=parts.search,
-    public_figures=parts.public_figures,
-    accessibility_warnings=pages.accessibility_statement_warnings,
-    official_names=official_names,
+    public=PublicSite(
+        cards=(
+            PublicCard("directory", "/directory"),
+            PublicCard("notices", "/notices", preview=parts.preview_notice),
+            PublicCard("blog", "/blog", preview=parts.preview_post),
+            PublicCard("pages", preview=parts.preview_page),
+            PublicCard("forms", preview=parts.preview_form),
+            PublicCard("bids"),
+            PublicCard("jobs"),
+            PublicCard("resources"),
+        ),
+        search=parts.search,
+        figures=parts.public_figures,
+        accessibility_warnings=pages.accessibility_statement_warnings,
+        official_names=official_names,
+    ),
     account_lists={"form_submissions": parts.account_submissions},
     account_counts=parts.account_counts,
     action_items=parts.action_items,

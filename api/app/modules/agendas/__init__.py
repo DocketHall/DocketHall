@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Agendas & Council Submissions module definition."""
-from ...module_parts import AlertTopic, BackupTable, Files, Jobs, SavedCopies, StoredFiles
+from ...module_parts import AlertTopic, BackupTable, Files, Jobs, PublicCard, PublicSite, SavedCopies, StoredFiles
 from ...registry import CivicModule
 from .queries import AGENDA_BACKLOG, MEETING_DEFAULTS, MEETING_ITEMS, PUBLIC_MEETINGS
 from .stored_pdfs import STORED_PDFS
@@ -187,11 +187,11 @@ MODULE = CivicModule(
             ],
         },
     ],
-    public_cards=("agendas",),
-    public_paths={"agendas": "/agendas"},
-    link_previews={"agendas": pages.preview_agenda},
-    search=pages.search,
-    public_figures=pages.public_figures,
+    public=PublicSite(
+        cards=(PublicCard("agendas", "/agendas", preview=pages.preview_agenda),),
+        search=pages.search,
+        figures=pages.public_figures,
+    ),
     action_items=pages.action_items,
     action_item_keys=("agenda-proposal-", "agenda-comment-", "agenda-speaker-", "agenda-packet-"),
     alert_topics=[AlertTopic("agendas", "Meeting Agendas & Minutes", "Get notified when finalized meeting agendas are published.", "agendas.manage")],

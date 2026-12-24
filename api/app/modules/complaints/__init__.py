@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Administrative & Code Complaints module definition."""
-from ...module_parts import BackupTable, Files, RetentionRule, StoredFiles, TableLink
+from ...module_parts import BackupTable, Files, PublicCard, PublicSite, RetentionRule, StoredFiles, TableLink
 from ...registry import CivicModule
 from . import parts, routes, schema, tools
 from .queries import CODE_CASES
@@ -160,10 +160,11 @@ MODULE = CivicModule(
     ],
     # Evidence, sent with a short-lived upload token (25 MB files).
     public_uploads=[(r"^/api/complaints/[0-9]+/documents/?$", 26 * 1024 * 1024)],
-    public_cards=("complaints",),
-    public_paths={"complaints": "/complaints"},
-    public_figures=parts.public_figures,
-    performance=parts.PERFORMANCE,
+    public=PublicSite(
+        cards=(PublicCard("complaints", "/complaints"),),
+        figures=parts.public_figures,
+        performance=parts.PERFORMANCE,
+    ),
     account_lists={"complaints": parts.account_complaints},
     account_counts=parts.account_counts,
     action_items=parts.action_items,

@@ -14,9 +14,12 @@
 
 """A module that fails is left out of the shared pages; the other modules' parts still show."""
 
+from dataclasses import replace
+
 import pytest
 
 from app import city_modules, module_answers, registry
+from app.module_parts import PublicCard
 from tests.support.modules import garden_plots_installed
 from tests.support.payments import ok, sql
 
@@ -39,9 +42,10 @@ def broken(api_app, monkeypatch, alerts):
         module.position = 0
         ordered = dict(sorted(registry._REGISTERED.items(), key=lambda entry: entry[1].position))
         monkeypatch.setattr(registry, "_REGISTERED", ordered)
-        module.search = lambda conn, _like: read(conn)
-        module.public_figures = read
-        module.link_previews = {module.id: lambda conn, _key: read(conn)}
+        module.public = replace(
+            module.public, search=lambda conn, _like: read(conn), figures=read,
+            cards=(PublicCard(module.id, preview=lambda conn, _key: read(conn)),),
+        )
         module.account_items = lambda conn, _user: read(conn)
         module.action_items = lambda bell: bell.cur.execute("SELECT 1 FROM no_such_table")
         yield module

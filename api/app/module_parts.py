@@ -418,6 +418,37 @@ class AssistantTool:
 
 
 @dataclass(frozen=True)
+class PublicCard:
+    """A section of the home page, by its name in the hidden-cards setting. It closes with the module."""
+
+    id: str
+    # The address of its page, for the assistant.
+    path: str = ""
+    # Previews links to ``/<id>/<key>``, given the key. Not asked while the section is hidden.
+    preview: Callable[[Conn, str], LinkPreview | None] | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class PublicSite:
+    """What a module adds to the city's website."""
+
+    cards: tuple[PublicCard, ...] = ()
+    # A page of its own at /services/<module id>, with a card named after the module.
+    page: PublicPage | None = None
+    # Given an ILIKE pattern, results in the shape of ``SearchHitOut``. Not asked while the section of the home page
+    # with the module's id is hidden.
+    search: Callable[[Conn, str], list[dict]] | None = None
+    # Lines on the transparency page, each with a ``label``, a whole-number ``value`` and the ``tab`` it opens.
+    figures: Callable[[Conn], list[dict]] | None = None
+    # A table on the performance page. Its fields must also be in ``PerformanceOut`` (search_models.py).
+    performance: PerformanceReport | None = None
+    # What staff still have to correct in what the module tells residents about accessibility.
+    accessibility_warnings: Callable[[Conn], list[str]] | None = None
+    # The names of city officials, which nobody else may comment under. Asked whether or not the module is on.
+    official_names: Callable[[Conn], list[str]] | None = None
+
+
+@dataclass(frozen=True)
 class SoldPermits:
     """Permits that residents can only get by buying something from a module."""
 

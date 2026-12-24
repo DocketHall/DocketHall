@@ -207,7 +207,7 @@ def test_nothing_is_left_of_a_kind_whose_module_was_removed(admin_client, anon_c
 
 def test_a_module_can_bring_a_kind_of_its_own(admin_client, monkeypatch):
     from app import registry
-    from app.module_parts import Files, StoredPdfKind, StoredPdfTable
+    from app.module_parts import Files, PublicSite, StoredPdfKind, StoredPdfTable
     from app.registry import CivicModule
 
     number = make_notice(admin_client)
@@ -219,7 +219,7 @@ def test_a_module_can_bring_a_kind_of_its_own(admin_client, monkeypatch):
     )
     module = CivicModule(
         id="plans", name="Plans", description="Plans", files=Files(pdfs=(plans,)),
-        accessibility_warnings=lambda _conn: ["Check the plans."],
+        public=PublicSite(accessibility_warnings=lambda _conn: ["Check the plans."]),
     )
     monkeypatch.setattr(registry, "_REGISTERED", {**registry._REGISTERED, "plans": module})
     monkeypatch.setattr("app.pdf_accessibility.remediate.is_module_enabled", lambda _module: True)
