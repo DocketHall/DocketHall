@@ -43,7 +43,7 @@ You cannot reverse a payment here. Contact City Hall.
 ## If something goes wrong
 
 - "No matching utility bills, citations, or fees found": check both details against the paper bill.
-- "Too many attempts for this bill or account. Try again in 15 minutes, or contact the city.": wait, then try again.
+- "Too many wrong details were entered": wait as long as the message says, then try again with the bill in front of you. The limit counts everyone on the same internet connection. Signed in with the verified email on the bill, you can open it at once.
 - "Pay at City Hall": your city does not take this payment online.
 - "We could not confirm your payment yet. If you were charged, please do not pay again; contact the city.": follow that advice.
 

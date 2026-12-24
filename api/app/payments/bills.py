@@ -17,6 +17,7 @@
 
 import hmac
 import json
+import math
 import re
 import secrets
 import uuid
@@ -39,9 +40,10 @@ from ..db import pool
 from ..money import format_cents, parse_fee_cents, read_cents
 from .bill_kinds import bill_kinds, find_bill_kind, public_bill_types
 from .bill_queries import BILL_COLS, find_bills, insert_bill, insert_numbered_bill
-from ..rate_limit import LoginAttemptTracker, get_client_ip, is_rate_limiting_enabled
+from ..rate_limit import get_client_ip, is_rate_limiting_enabled
 from .account_balances import carry_charge_forward, follow_bill, lock_utility_accounts
 from ..paging import cut_page
+from .lookup_guard import LookupGuard
 from .models import BillOut, DeletedOut, PublicBillOut
 from ..rows import Conn, Row, returned_row
 
@@ -288,26 +290,25 @@ def _matches_account_verify(rows: list[Row], verify: str) -> bool:
     return any(_matches_bill_amount(r, verify) for r in newest[:_RECENT_BILLS_FOR_PROOF])
 
 
-# Wrong second details are counted per bill or account as well as per address, so spreading guesses
-# over many addresses does not help.
-_lookup_failures = LoginAttemptTracker(max_failures=5, account_max_failures=15, lockout_sec=900)
+_lookup_guard = LookupGuard()
 
 
 def _check_lookup_lock(term: str, request: Request) -> None:
     if not is_rate_limiting_enabled():
         return
-    wait = _lookup_failures.is_locked(f"bill:{term.strip()}", get_client_ip(request))
+    wait = _lookup_guard.wait(term.strip(), get_client_ip(request))
     if wait:
+        minutes = math.ceil(wait / 60)
         raise HTTPException(
             status_code=429,
-            detail="Too many attempts for this bill or account. Try again in 15 minutes, or contact the city.",
+            detail=f"Too many wrong details were entered. Try again in {minutes} minute{'s' if minutes != 1 else ''}, or contact the city.",
             headers={"Retry-After": str(wait)},
         )
 
 
 def _record_lookup_failure(term: str, request: Request) -> None:
     if is_rate_limiting_enabled():
-        _lookup_failures.record_failure(f"bill:{term.strip()}", get_client_ip(request))
+        _lookup_guard.record_wrong_detail(term.strip(), get_client_ip(request))
 
 
 def _owns_bill(user: dict | None, row: Row) -> bool:

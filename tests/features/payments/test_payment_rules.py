@@ -28,7 +28,7 @@ from app import stripe_api
 from app.db import pool
 from app.modules.citations.bills import bill_fine
 from app.payments import bills as bills_mod
-from app.rate_limit import LoginAttemptTracker
+from app.payments.lookup_guard import LookupGuard
 
 WEBHOOK_SECRET = "whsec_test_rules"
 
@@ -311,18 +311,50 @@ def test_signed_in_customer_needs_no_second_detail_once_verified(admin_client, a
     assert applicant_client.get(f"/api/payments/public/bills/{ref}/receipt.pdf").status_code == 200
 
 
-def test_wrong_details_lock_the_account_but_not_its_owner(admin_client, anon_client, applicant_client, monkeypatch):
+@pytest.fixture()
+def look_up_from(anon_client, monkeypatch):
+    """Look up a bill or account from a chosen address, with the limits on."""
+    came_from = []
+    monkeypatch.setattr(bills_mod, "is_rate_limiting_enabled", lambda: True)
+    monkeypatch.setattr(bills_mod, "_lookup_guard", LookupGuard())
+    monkeypatch.setattr(bills_mod, "get_client_ip", lambda _request: came_from[-1])
+
+    def look_up(address, term, verify, client=anon_client):
+        came_from.append(address)
+        return _lookup(client, term, verify)
+
+    return look_up
+
+
+def test_wrong_details_from_others_do_not_shut_out_whoever_knows_the_bill(admin_client, applicant_client, look_up_from):
     acct = f"ACCT-{_uid()}"
     bill = _bill(admin_client, account_number=acct, payer_email=_verify_email(applicant_client))
-    monkeypatch.setattr(bills_mod, "is_rate_limiting_enabled", lambda: True)
-    monkeypatch.setattr(bills_mod, "_lookup_failures", LoginAttemptTracker(max_failures=3, account_max_failures=5, lockout_sec=900))
-    addresses = iter(f"203.0.113.{n}" for n in range(1, 50))
-    monkeypatch.setattr(bills_mod, "get_client_ip", lambda _request: next(addresses))
-    for _ in range(5):
-        assert _ok(_lookup(anon_client, acct, "1.00")) == []
-    locked = _lookup(anon_client, acct, bill["reference_number"])
-    assert locked.status_code == 429 and locked.headers["retry-after"]
-    assert len(_ok(_lookup(applicant_client, acct))) == 1
+    for n in range(1, 41):
+        assert _ok(look_up_from(f"203.0.113.{n}", acct, "1.00")) == []
+    assert len(_ok(look_up_from("198.51.100.1", acct, bill["reference_number"]))) == 1
+    # The guessers had one try each, and the bill's owner needs none.
+    waiting = look_up_from("203.0.113.40", acct, bill["reference_number"])
+    assert waiting.status_code == 429 and 900 < int(waiting.headers["retry-after"]) <= 3601
+    assert "minutes" in waiting.json()["detail"]
+    assert len(_ok(look_up_from("203.0.113.40", acct, "", applicant_client))) == 1
+
+
+def test_a_customer_may_mistype_a_few_times(admin_client, look_up_from):
+    bill = _bill(admin_client, payer_name="Jane Doe")
+    for _ in range(4):
+        assert _ok(look_up_from("203.0.113.1", bill["reference_number"], "Dow")) == []
+    assert len(_ok(look_up_from("203.0.113.1", bill["reference_number"], "doe"))) == 1
+    assert _ok(look_up_from("203.0.113.1", bill["reference_number"], "Dow")) == []
+    assert look_up_from("203.0.113.1", bill["reference_number"], "doe").status_code == 429
+
+
+def test_one_address_cannot_try_an_amount_on_account_after_account(admin_client, look_up_from):
+    acct = f"ACCT-{_uid()}"
+    _bill(admin_client, account_number=acct, amount_due="35.00")
+    for n in range(15):
+        assert _ok(look_up_from("2001:db8::1", f"NOBODY-{n}", "35.00")) == []
+    assert look_up_from("2001:db8::2", acct, "35.00").status_code == 429  # the same network
+    assert len(_ok(look_up_from("203.0.113.1", acct, "35.00"))) == 1
 
 
 def test_bill_with_payment_history_cannot_be_deleted(admin_client):
