@@ -16,6 +16,7 @@
  */
 
 import React, { useEffect, useId, useRef } from 'react';
+import { fieldNameFromLoc, formatApiError, plainValidationMessage } from './http.js';
 
 /** Field names the server blamed, from a FastAPI `detail[].loc` list. */
 export function errorFields(error) {
@@ -24,7 +25,9 @@ export function errorFields(error) {
   return detail
     .map((d) => {
       const loc = (d?.loc || []).filter((part) => typeof part === 'string' && part !== 'body' && part !== 'query');
-      return loc.length ? { name: loc[loc.length - 1], message: String(d.msg || '').replace(/^Value error,\s*/i, '') } : null;
+      if (!loc.length) return null;
+      const { text, stock } = plainValidationMessage(d.msg);
+      return { name: loc[loc.length - 1], message: text, stock, fallbackLabel: fieldNameFromLoc(d.loc) };
     })
     .filter(Boolean);
 }
@@ -36,10 +39,18 @@ function findControl(form, name, id) {
   ) || null;
 }
 
+/** What the person sees beside a control, without its "required" or "optional" marker. */
+function visibleLabel(el) {
+  const text = el?.labels?.[0]?.textContent || el?.getAttribute?.('aria-label') || '';
+  return text.replace(/\((required|optional)\)/gi, '').replace(/\*/g, '').replace(/\s+/g, ' ').trim();
+}
+
 /**
- * Persistent error summary for a form (WCAG 3.3.1). Place it inside the <form> (or the
- * element that wraps the fields). Server field errors mark and focus the matching
- * control; errors that name no field mark nothing.
+ * Persistent error summary for a form (WCAG 3.3.1 and 3.3.3). Place it inside the <form> (or
+ * the element that wraps the fields). Every blamed control is marked and the first is focused.
+ * When the text is the server's validation list, each field gets its own line, which starts
+ * with the field's visible label and is that control's description. An error whose `message`
+ * the caller wrote shows that message; one that names no field marks nothing.
  *
  * @param {{ error: any, fields?: Record<string, string> }} props
  *   `error` is an ApiError, Error or string; `fields` maps API field names to element ids.
@@ -50,22 +61,40 @@ export default function FormError({ error, fields }) {
   const message = typeof error === 'string' ? error : error?.message || '';
   const fieldsRef = useRef(fields);
   useEffect(() => { fieldsRef.current = fields; });
+  // A caller that wrote its own sentence keeps it, and the field list only marks the controls.
+  // The lines replace the text only when the text is the server's list, joined.
+  const ownWords = !Array.isArray(error?.detail) || message !== formatApiError({ detail: error.detail });
+  const lines = ownWords ? [] : errorFields(error).map((item, index) => ({ ...item, index })).filter((item) => item.message);
 
   useEffect(() => {
     const box = ref.current;
     if (!error || !box) return undefined;
     const form = box.closest('form') || box.parentElement;
+    const blamed = errorFields(error);
+    const firstLine = box.querySelector('[data-error-line]');
     const marked = [];
-    for (const { name } of errorFields(error)) {
-      const el = findControl(form, name, fieldsRef.current?.[name]);
-      if (!el) continue;
+    const prefixes = [];
+    blamed.forEach((item, index) => {
+      const el = findControl(form, item.name, fieldsRef.current?.[item.name]);
+      const line = box.querySelector(`[data-error-line="${index}"]`);
+      const prefix = line?.querySelector('[data-error-label]');
+      const label = visibleLabel(el) || (item.stock ? item.fallbackLabel : '');
+      // "Longitude: Longitude must be…" says it twice.
+      if (prefix && label && !item.message.toLowerCase().startsWith(label.toLowerCase())) {
+        prefix.textContent = `${label}:`;
+        prefixes.push(prefix);
+      }
+      if (!el) return;
+      // A field blamed without words of its own (the second of a pair) is described by the first line.
+      const describedBy = line?.id || firstLine?.id || id;
       const before = el.getAttribute('aria-describedby') || '';
       el.setAttribute('aria-invalid', 'true');
-      el.setAttribute('aria-describedby', `${before} ${id}`.trim());
+      el.setAttribute('aria-describedby', `${before} ${describedBy}`.trim());
       marked.push([el, before]);
-    }
+    });
     (marked[0]?.[0] || box).focus();
     return () => {
+      for (const prefix of prefixes) prefix.textContent = '';
       for (const [el, before] of marked) {
         el.removeAttribute('aria-invalid');
         if (before) el.setAttribute('aria-describedby', before);
@@ -75,9 +104,23 @@ export default function FormError({ error, fields }) {
   }, [error, id]);
 
   if (!message) return null;
+  if (!lines.length) {
+    return (
+      <div ref={ref} id={id} className="form-error" role="alert" tabIndex={-1}>
+        {message}
+      </div>
+    );
+  }
   return (
     <div ref={ref} id={id} className="form-error" role="alert" tabIndex={-1}>
-      {message}
+      {lines.length > 1 && <p className="form-error-count">Please fix {lines.length} things:</p>}
+      <ul className="form-error-list">
+        {lines.map((line) => (
+          <li key={line.index} id={`${id}-${line.index}`} data-error-line={line.index}>
+            <span data-error-label="" />{' '}{line.message}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

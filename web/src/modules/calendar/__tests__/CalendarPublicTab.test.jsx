@@ -82,7 +82,7 @@ describe('reservations and programs', () => {
     const submit = await screen.findByRole('button', { name: 'Submit Reservation Request' });
     fireEvent.submit(submit.closest('form'));
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('Field required');
+    expect(alert).toHaveTextContent('This is required');
     expect(alert).not.toHaveTextContent('[object Object]');
   });
 

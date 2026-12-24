@@ -27,9 +27,49 @@ export class ApiError extends Error {
   }
 }
 
+/** @type {[RegExp, (m: RegExpMatchArray) => string][]} */
+const STOCK_MESSAGES = [
+  [/^Field required$/i, () => 'This is required'],
+  [/^String should have at most (\d+) characters?$/i, (m) => `Use ${m[1]} characters or fewer`],
+  [/^String should have at least (\d+) characters?$/i, (m) => (m[1] === '1' ? 'This is required' : `Enter at least ${m[1]} characters`)],
+  [/^Input should be less than or equal to (.+)$/i, (m) => `Must be ${m[1]} or less`],
+  [/^Input should be greater than or equal to (.+)$/i, (m) => `Must be ${m[1]} or more`],
+  [/^Input should be less than (.+)$/i, (m) => `Must be less than ${m[1]}`],
+  [/^Input should be greater than (.+)$/i, (m) => `Must be more than ${m[1]}`],
+  [/^Input should be a valid integer/i, () => 'Enter a whole number'],
+  [/^Input should be a valid (number|decimal)/i, () => 'Enter a number'],
+  [/^Input should be a valid (date|datetime)/i, () => 'Enter a valid date'],
+  [/^Input should be a valid time/i, () => 'Enter a valid time'],
+  [/^Input should be a valid (string|boolean|list|dictionary)/i, () => 'This value is not valid'],
+];
+
+/**
+ * Reword the validation library's stock English ("Input should be less than or equal to 180")
+ * in plain terms. Messages the server wrote itself pass through unchanged.
+ * @param {string} msg
+ * @returns {{ text: string, stock: boolean }} `stock` is true when the text does not say which field it means
+ */
+export function plainValidationMessage(msg) {
+  const text = String(msg || '').replace(/^Value error,\s*/i, '');
+  for (const [pattern, reword] of STOCK_MESSAGES) {
+    const m = text.match(pattern);
+    if (m) return { text: reword(m), stock: true };
+  }
+  return { text, stock: false };
+}
+
+/** The field a validation error is about, from its `loc` path: `['body', 'date_observed']` gives "Date observed". */
+export function fieldNameFromLoc(loc) {
+  const parts = (Array.isArray(loc) ? loc : []).filter((part) => typeof part === 'string' && part !== 'body' && part !== 'query');
+  const last = parts[parts.length - 1] || '';
+  const words = last.replace(/_/g, ' ').trim();
+  return words ? words[0].toUpperCase() + words.slice(1) : '';
+}
+
 /**
  * Turn an API error body into readable text. FastAPI validation errors carry a list
  * of objects in `detail`, which must never reach React or `new Error()` directly.
+ * A stock message is given the name of its field, so a banner or toast still says what to fix.
  * @param {any} data Parsed response body (or a bare `detail` value)
  * @param {string} [fallback]
  * @returns {string}
@@ -39,10 +79,21 @@ export function formatApiError(data, fallback = 'Request failed') {
   const one = (d) => {
     if (typeof d === 'string') return d;
     const msg = typeof d?.msg === 'string' ? d.msg : (typeof d?.message === 'string' ? d.message : '');
-    return msg.replace(/^Value error,\s*/i, '');
+    const { text, stock } = plainValidationMessage(msg);
+    const field = stock ? fieldNameFromLoc(d?.loc) : '';
+    return field ? `${field}: ${text[0].toLowerCase()}${text.slice(1)}` : text;
   };
-  const text = Array.isArray(detail) ? detail.map(one).filter(Boolean).join('; ') : one(detail);
+  const text = Array.isArray(detail) ? [...new Set(detail.map(one).filter(Boolean))].join('; ') : one(detail);
   return text || fallback;
+}
+
+/**
+ * An error for checks a form makes itself, in the shape the server uses, so FormError shows
+ * and marks them the same way: `validationError([{ loc: ['body', 'latitude'], msg: '…' }])`.
+ * @param {{ loc: string[], msg: string }[]} detail
+ */
+export function validationError(detail) {
+  return new ApiError(formatApiError({ detail }), 0, detail);
 }
 
 const REAUTH_DETAIL = /^Recent password confirmation required/i;

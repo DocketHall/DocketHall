@@ -46,6 +46,10 @@ label.btn:focus-within, .drop-zone label:focus-within, header :focus-visible {
   margin: 0 0 .85rem; padding: .7rem .9rem; border-radius: 8px;
   background: #fef2f2; border: 1px solid #dc2626; color: #991b1b;
 }
+.form-error-count { margin: 0 0 .3rem; font-weight: 600; }
+.form-error-list { margin: 0; padding: 0; list-style: none; }
+.form-error-list li + li { margin-top: .25rem; }
+.form-error-count + .form-error-list { padding-left: 1.1rem; list-style: disc; }
 [aria-invalid="true"] { border-color: #b91c1c !important; }
 button[aria-disabled="true"] { opacity: .5; cursor: default; }
 details > summary {
