@@ -23,7 +23,7 @@ import pytest
 from app import ai_assistant, background, city_modules, migrations, rate_limit, registry, startup, storage, tenancy
 from app.ai_assistant import catalog
 from app.db import pool
-from app.module_parts import LinkPreview, ReadableCopy
+from app.module_parts import EmbeddedFiles, Files, LinkPreview, ReadableCopy
 from tests.support import assistant
 from tests.support.backup import download_archive, restore
 from tests.support.integrations import audits, staff
@@ -277,7 +277,8 @@ def test_its_readable_copy_and_text_files_are_in_the_backup(garden_plots, admin_
     sql("INSERT INTO garden_plots (name) VALUES ('Rose Lane')")
     names = ReadableCopy(("garden_plots",), lambda tables: {"plots.txt": ", ".join(r["name"] for r in tables["garden_plots"])})
     monkeypatch.setattr(garden_plots, "readable_copy", names)
-    monkeypatch.setattr(garden_plots, "embedded_folders", ("plots/",))
+    in_text = EmbeddedFiles(find=lambda _conn: [], folders=("plots/",))
+    monkeypatch.setattr(garden_plots, "files", Files(embedded=in_text))
     with zipfile.ZipFile(io.BytesIO(download_archive(admin_client))) as saved:
         assert saved.read("human/plots.txt") == b"Rose Lane"
         assert saved.read("files/plots/a.txt") == b"rose"

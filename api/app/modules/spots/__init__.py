@@ -18,7 +18,7 @@
 A module made for one city. ``docs/SPOT_RESERVATIONS_DESIGN.md`` describes it, and the web pages are in
 ``web/src/modules/spots``.
 """
-from ...module_parts import BackupTable, StoredFiles, TableLink
+from ...module_parts import BackupTable, Files, StoredFiles, TableLink
 from ...registry import CivicModule
 from . import orders, routes, schema
 from .online_payments import SPOT_PAYMENTS
@@ -101,5 +101,7 @@ MODULE = CivicModule(
     sold_permit_types=orders.spot_sold_permit_types,
     sold_permits=orders.permits_sold,
     payables=SPOT_PAYMENTS,
-    stored_files=[StoredFiles("spot_orders", "attachment_key", "Spot reservation {label}", "order_number")],
+    files=Files(
+        stored=(StoredFiles("spot_orders", "attachment_key", "Spot reservation {label}", "order_number"),),
+    ),
 )

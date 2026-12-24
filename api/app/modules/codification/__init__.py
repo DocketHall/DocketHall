@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Municipal Codification module definition."""
-from ...module_parts import AlertTopic, BackupTable, StoredFiles
+from ...module_parts import AlertTopic, BackupTable, EmbeddedFiles, Files, StoredFiles
 from ...registry import CivicModule
 from . import parts, routes, schema, tools
 from .adoption import CODE_ADOPTION
@@ -81,13 +81,14 @@ MODULE = CivicModule(
     public_paths={"codification": "/code"},
     search=parts.search,
     alert_topics=[AlertTopic("codification", "City Code Updates", "Get notified when municipal code sections are added or amended.", "codification.manage")],
-    embedded_files=parts.embedded_files,
-    embedded_folders=(parts.IMAGE_FOLDER,),
-    stored_files=[
-        StoredFiles("code_sections", "object_key", "City Code §{label} PDF", "COALESCE(NULLIF(section_number, ''), id::text)"),
-    ],
-    storage_folders={"codification": "City Code"},
-    stored_pdfs=STORED_PDFS,
+    files=Files(
+        stored=(
+            StoredFiles("code_sections", "object_key", "City Code §{label} PDF", "COALESCE(NULLIF(section_number, ''), id::text)"),
+        ),
+        folders={"codification": "City Code"},
+        embedded=EmbeddedFiles(find=parts.embedded_files, folders=(parts.IMAGE_FOLDER,)),
+        pdfs=STORED_PDFS,
+    ),
     content_tables={"code_chapters": "code_chapters"},
     add_samples=add_sample,
     assistant_tools=tools.TOOLS,

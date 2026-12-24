@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Administrative & Code Complaints module definition."""
-from ...module_parts import BackupTable, RetentionRule, StoredFiles, TableLink
+from ...module_parts import BackupTable, Files, RetentionRule, StoredFiles, TableLink
 from ...registry import CivicModule
 from . import parts, routes, schema, tools
 from .queries import CODE_CASES
@@ -176,10 +176,12 @@ MODULE = CivicModule(
     },
     own_events=("complaints_", "complaint.", "work_order."),
     deadlines=[parts.DEADLINE],
-    stored_files=[
-        StoredFiles("complaint_documents", "object_key", "Complaint {label}", "'#' || complaint_id::text || ' ' || COALESCE(NULLIF(filename, ''), id::text)"),
-    ],
-    storage_folders={"complaints": "311 & Code Enforcement"},
+    files=Files(
+        stored=(
+            StoredFiles("complaint_documents", "object_key", "Complaint {label}", "'#' || complaint_id::text || ' ' || COALESCE(NULLIF(filename, ''), id::text)"),
+        ),
+        folders={"complaints": "311 & Code Enforcement"},
+    ),
     assistant_tools=tools.TOOLS,
     offers=(CODE_CASES,),
 )

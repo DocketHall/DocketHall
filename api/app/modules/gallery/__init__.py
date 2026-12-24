@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Photo Gallery module definition."""
-from ...module_parts import BackupTable, StoredFiles
+from ...module_parts import BackupTable, Files, StoredFiles
 from ...registry import CivicModule
 from . import routes, schema
 
@@ -71,7 +71,9 @@ MODULE = CivicModule(
     ],
     public_cards=("gallery",),
     public_paths={"gallery": "/gallery"},
-    stored_files=[
-        StoredFiles("photo_items", "object_key", "Photo gallery: {label}", "COALESCE(NULLIF(filename, ''), NULLIF(title, ''), id::text)"),
-    ],
+    files=Files(
+        stored=(
+            StoredFiles("photo_items", "object_key", "Photo gallery: {label}", "COALESCE(NULLIF(filename, ''), NULLIF(title, ''), id::text)"),
+        ),
+    ),
 )

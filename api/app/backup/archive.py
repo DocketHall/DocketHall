@@ -463,7 +463,7 @@ def _write_table_json(
     rows: list[dict] = []
     count = 0
     key_cols = _OBJECT_KEY_COLUMNS.get(tname, ()) or tuple(
-        files.column for module in get_all_registered_modules() for files in module.stored_files if files.table == tname
+        files.column for module in get_all_registered_modules() for files in module.files.stored if files.table == tname
     )
 
     with zf.open(arc_table, "w") as out_f:
@@ -522,7 +522,7 @@ def _write_tables(zf: zipfile.ZipFile, include_users: bool) -> dict:
 
 def _add_embedded_file_keys(storage_client, bucket: str, object_keys: list[str]) -> None:
     """Files that are named in text, such as pictures in the city code, are found by their folder."""
-    for folder in (f for m in get_all_registered_modules() for f in m.embedded_folders):
+    for folder in (f for m in get_all_registered_modules() if m.files.embedded for f in m.files.embedded.folders):
         try:
             for obj in storage_client.list_objects(bucket, prefix=tenant_object_key(folder), recursive=True):
                 if key := getattr(obj, "object_name", ""):

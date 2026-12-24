@@ -16,7 +16,7 @@
 """Website & Communications module (Blog, Notices/Bids/Jobs, Directory/FAQs, City Pages, Forms/Polls)."""
 from . import blog, directory, forms, notices, pages, parts, tools
 from .directory.queries import CITY_DEPARTMENTS, official_names
-from ...module_parts import AlertTopic, BackupTable, Jobs, StoredFiles, StoredPdfKind, StoredPdfTable
+from ...module_parts import AlertTopic, BackupTable, Files, Jobs, StoredFiles, StoredPdfKind, StoredPdfTable
 from .blog import schema as blog_schema
 from .blog.sample import add_sample
 from .directory import schema as directory_schema
@@ -219,26 +219,28 @@ MODULE = CivicModule(
     ],
     alert_groups=("notices", "forms", "blog"),
     own_events=("notices_", "blog_"),
-    stored_files=[
-        StoredFiles("city_notices", "attachment_key", "City notice #{label} attachment"),
-        StoredFiles("blog_categories", "image_key", "Blog category #{label} image"),
-        StoredFiles("blog_posts", "image_key", "Blog post #{label} image"),
-    ],
-    storage_folders={"notices": "City Notices", "blog": "Blog"},
-    stored_pdfs=[
-        StoredPdfKind(
-            "notice", "notices", "notices.manage", "City Notices", position=20,
-            stored_in=StoredPdfTable(
-                "city_notices", "attachment_key",
-                title_sql="title",
-                filename_sql="COALESCE(NULLIF(attachment_filename, ''), 'notice.pdf')",
-                listed_sql="LOWER(attachment_key) ~ '[.](pdf|docx?|xlsx?|pptx?)$'",
-            ),
-            public_url=lambda _conn, notice_id: f"/api/notices/public/{notice_id}/attachment",
-            is_public=notices.is_notice_public,
-            can_be_web_only=True,
+    files=Files(
+        stored=(
+            StoredFiles("city_notices", "attachment_key", "City notice #{label} attachment"),
+            StoredFiles("blog_categories", "image_key", "Blog category #{label} image"),
+            StoredFiles("blog_posts", "image_key", "Blog post #{label} image"),
         ),
-    ],
+        folders={"notices": "City Notices", "blog": "Blog"},
+        pdfs=(
+            StoredPdfKind(
+                "notice", "notices", "notices.manage", "City Notices", position=20,
+                stored_in=StoredPdfTable(
+                    "city_notices", "attachment_key",
+                    title_sql="title",
+                    filename_sql="COALESCE(NULLIF(attachment_filename, ''), 'notice.pdf')",
+                    listed_sql="LOWER(attachment_key) ~ '[.](pdf|docx?|xlsx?|pptx?)$'",
+                ),
+                public_url=lambda _conn, notice_id: f"/api/notices/public/{notice_id}/attachment",
+                is_public=notices.is_notice_public,
+                can_be_web_only=True,
+            ),
+        ),
+    ),
     jobs=Jobs(
         minute={
             "scheduled_notices": notices.run_scheduled_publishing,

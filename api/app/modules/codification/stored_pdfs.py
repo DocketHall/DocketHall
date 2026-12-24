@@ -38,7 +38,7 @@ def _is_section_public(conn: Conn, section_id: int) -> bool:
     return row is not None
 
 
-STORED_PDFS = [
+STORED_PDFS = (
     StoredPdfKind(
         "codification", "codification", "codification.manage", "City Code", position=30,
         stored_in=StoredPdfTable(
@@ -49,4 +49,4 @@ STORED_PDFS = [
         public_url=lambda _conn, section_id: f"/api/codification/sections/{section_id}/pdf",
         is_public=_is_section_public,
     ),
-]
+)
