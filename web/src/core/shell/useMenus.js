@@ -41,8 +41,10 @@ export function useMenus({ me, modulesMeta, navView, openSubmenus }) {
   const isAdmin = me?.role === 'admin';
   const canManageSettings = hasPermission(me, 'settings.manage');
   const canCheckPdfs = canManageSettings || hasPermission(me, 'agendas.manage');
+  const canVerifyAddresses = hasPermission(me, 'residents.verify');
   const canManageBlog = hasPermission(me, 'blog.manage');
-  const hasStaffView = staffModuleMenus.length > 0 || isAdmin || canCheckPdfs || canManageBlog;
+  const hasAdminMenu = isAdmin || canCheckPdfs || canVerifyAddresses;
+  const hasStaffView = staffModuleMenus.length > 0 || hasAdminMenu || canManageBlog;
   const hasMemberView = memberModuleMenus.length > 0;
   const effectiveNavView = (hasStaffView && hasMemberView)
     ? navView
@@ -51,16 +53,16 @@ export function useMenus({ me, modulesMeta, navView, openSubmenus }) {
 
   const collapsibleGroupIds = useMemo(() => {
     const ids = moduleMenus.filter(m => m.items.length > 1).map(m => m.id);
-    if (effectiveNavView === 'staff' && (isAdmin || canCheckPdfs)) {
+    if (effectiveNavView === 'staff' && hasAdminMenu) {
       ids.push('admin-site-access', 'admin-compliance-system');
     }
     return ids;
-  }, [moduleMenus, effectiveNavView, isAdmin, canCheckPdfs]);
+  }, [moduleMenus, effectiveNavView, hasAdminMenu]);
 
   const allGroupsOpen = collapsibleGroupIds.length > 0 && collapsibleGroupIds.every(id => !!openSubmenus[id]);
 
   return {
-    staffModuleMenus, memberModuleMenus, isAdmin, canManageSettings, canCheckPdfs, canManageBlog,
+    staffModuleMenus, memberModuleMenus, isAdmin, canManageSettings, canCheckPdfs, canVerifyAddresses, canManageBlog, hasAdminMenu,
     hasStaffView, hasMemberView, effectiveNavView, moduleMenus, collapsibleGroupIds, allGroupsOpen,
   };
 }

@@ -46,6 +46,10 @@ _KEY_REF_SPECS: list[tuple[str, str]] = [
         "Site branding: {label}",
     ),
     (
+        "SELECT proof_file_key AS key, id::text AS label FROM address_verifications WHERE proof_file_key <> ''",
+        "Proof of address, request {label}",
+    ),
+    (
         "SELECT source_object_key AS key, source_type || ':' || source_id::text AS label FROM accessible_html_companions WHERE source_object_key <> ''",
         "Web version: {label}",
     ),

@@ -107,6 +107,10 @@ class PeriodIn(BaseModel):
     # The public address, /reserve/<link_name>. Blank keeps the current one, or makes one from the name.
     link_name: str = Field(default="", max_length=LINK_NAME_MAX)
     map_ids: list[int] = Field(..., min_length=1, max_length=100)
+    # Online buyers sign in and have a verified address. Staff can sell to anyone.
+    residents_only: bool = False
+    # Spots one household may have in a residents-only sale. 0 is no limit.
+    household_limit: int = Field(default=0, ge=0, le=100)
 
 
 class BuyerIn(BaseModel):

@@ -45,7 +45,8 @@ from .rows import Row, require_row, returned_row
 from .stripe_api import get_external_payment_url
 from .registry import get_all_registered_modules, get_enabled_module_ids, get_enabled_modules, modules_shown
 from .mail import get_app_base_url
-from . import mail, rate_limit, saved_contact, tenancy
+from .storage import remove_storage_objects
+from . import mail, rate_limit, residency, saved_contact, tenancy
 
 router = APIRouter(prefix="/api/my-account", tags=["my-account"])
 
@@ -203,10 +204,13 @@ def change_my_address(address_id: int, body: AddressIn, user: dict = Depends(req
     user_id = _own_account(user)
     with pool.connection() as conn, conn.transaction():
         saved_contact.lock_account(conn, user_id)
-        if not saved_contact.change_address(conn, user_id, address_id, body.model_dump()):
+        files = saved_contact.change_address(conn, user_id, address_id, body.model_dump())
+        if files is None:
             raise HTTPException(status_code=404, detail="Address not found")
         record_audit(user["username"], "user.address_changed", "users", user_id, "Changed a saved address", conn=conn)
-        return {"addresses": saved_contact.addresses_of(conn, user_id)}
+        addresses = saved_contact.addresses_of(conn, user_id)
+    remove_storage_objects(files)
+    return {"addresses": addresses}
 
 
 @router.delete("/addresses/{address_id}", dependencies=[Depends(_not_in_a_demo)])
@@ -214,10 +218,13 @@ def delete_my_address(address_id: int, user: dict = Depends(require_authenticate
     user_id = _own_account(user)
     with pool.connection() as conn, conn.transaction():
         saved_contact.lock_account(conn, user_id)
-        if not saved_contact.delete_address(conn, user_id, address_id):
+        files = saved_contact.delete_address(conn, user_id, address_id)
+        if files is None:
             raise HTTPException(status_code=404, detail="Address not found")
         record_audit(user["username"], "user.address_deleted", "users", user_id, "Deleted a saved address", conn=conn)
-        return {"addresses": saved_contact.addresses_of(conn, user_id)}
+        addresses = saved_contact.addresses_of(conn, user_id)
+    remove_storage_objects(files)
+    return {"addresses": addresses}
 
 
 @router.post("/verify-email/request")
@@ -321,6 +328,7 @@ def get_my_account_summary(
 
     with pool.connection() as conn:
         contact = saved_contact.contact_details(conn, user["id"])
+        rules = residency.load_settings(conn)
         stripe_row = conn.execute(
             "SELECT enabled, api_key FROM core_integrations WHERE provider = 'stripe'"
         ).fetchone()
@@ -353,6 +361,7 @@ def get_my_account_summary(
             "last_name": user.get("last_name") or "",
             **contact,
         },
+        "address_checks": {key: rules[key] for key in ("enabled", "connections", "must_live_there")},
         "enabled_modules": sorted(get_enabled_module_ids()),
         "stripe_enabled": stripe_enabled,
         "external_payment_url": external_payment_url,

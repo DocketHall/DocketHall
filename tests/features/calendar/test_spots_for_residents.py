@@ -1,0 +1,141 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Spot sales for residents only, and the limit for each household."""
+
+import pytest
+
+from app import stripe_api
+from tests.support.accounts import make_user, sign_in
+from tests.support.payments import ok, sql
+
+SPOTS = "/api/calendar/spots"
+RULES = {"enabled": True, "connections": ["owner", "renter"], "must_live_there": True, "owner_years": 3, "renter_years": 1}
+
+
+@pytest.fixture(autouse=True)
+def _card_payments(monkeypatch):
+    monkeypatch.setattr(stripe_api, "get_active_stripe_secrets", lambda: ("sk_test_1", "whsec_spots", "usd"))
+
+
+@pytest.fixture()
+def sale(admin_client):
+    """Makes a residents-only sale of ten spots. Returns its body, with its id, and the ids of the spots."""
+    ok(admin_client.put("/api/residency/settings", json=RULES))
+    made = ok(admin_client.post(f"{SPOTS}/maps", json={"name": "Harbor"}), 201)["id"]
+    layout = ok(admin_client.post(f"{SPOTS}/maps/{made}/groups", json={"rows": 1, "cols": 10}), 201)
+
+    def put_on_sale(**changes):
+        body = {"name": "Season", "sales_open_at": "2020-03-01T08:00", "starts_at": "2031-04-01T00:00", "ends_at": "2031-10-31T23:59",
+                "price_cents": 4000, "map_ids": [made], "residents_only": True, **changes}
+        return ok(admin_client.post(f"{SPOTS}/periods", json=body), 201)["id"], [s["id"] for s in layout["groups"][0]["spots"]]
+
+    return put_on_sale
+
+
+def neighbor(admin_client, line1="12 Oak Street", *, verified=True, connection="owner"):
+    client = sign_in(make_user()["username"])
+    home = ok(client.post("/api/my-account/addresses", json={
+        "label": "Home", "line1": line1, "city": "Oakridge", "state": "MN", "zip_code": "55000", "connection": connection}), 201)["addresses"][0]["id"]
+    ok(client.post(f"/api/my-account/addresses/{home}/verification", data={"proof_kind": "photo_id", "lives_there": "true", "in_person": "true"}), 201)
+    if verified:
+        [request] = ok(admin_client.get("/api/residency/requests"))["requests"]
+        ok(admin_client.post(f"/api/residency/requests/{request['id']}/approve", json={"proof_kind": "photo_id"}))
+    client.home = home
+    return client
+
+
+def hold(client, period, spots):
+    return client.post(f"{SPOTS}/public/orders", json={"period_id": period, "spot_ids": spots, "name": "Pat", "phone": "651-555-0142"})
+
+
+def held() -> int:
+    return sql("SELECT count(*) FROM spot_bookings WHERE status = 'held'")[0]
+
+
+def test_only_someone_with_a_verified_address_can_hold_a_spot(admin_client, anon_client, sale):
+    period, spots = sale()
+    assert ok(anon_client.get(f"{SPOTS}/public"))["periods"][0]["residents_only"] is True
+    refused = hold(anon_client, period, spots[:1])
+    assert (refused.status_code, "Sign in" in refused.json()["detail"]) == (403, True)
+    asked = neighbor(admin_client, verified=False)
+    refused = hold(asked, period, spots[:1])
+    assert (refused.status_code, "verify your address" in refused.json()["detail"]) == (403, True)
+    assert held() == 0
+    [request] = ok(admin_client.get("/api/residency/requests"))["requests"]
+    ok(admin_client.post(f"/api/residency/requests/{request['id']}/approve", json={"proof_kind": "photo_id"}))
+    ok(hold(asked, period, spots[:1]), 201)
+
+
+def test_an_approval_that_ended_does_not_count(admin_client, sale):
+    period, spots = sale()
+    expired, moved = neighbor(admin_client), neighbor(admin_client, "14 Oak Street")
+    sql("UPDATE address_verifications SET expires_on = current_date - 2 WHERE address_id = %s", expired.home)
+    ok(moved.delete(f"/api/my-account/addresses/{moved.home}"))
+    assert [hold(c, period, spots[:1]).status_code for c in (expired, moved)] == [403, 403]
+
+
+def test_other_sales_stay_open_to_everyone(anon_client, sale):
+    period, spots = sale(residents_only=False)
+    ok(hold(anon_client, period, spots[:1]), 201)
+
+
+def test_staff_can_sell_to_anyone_at_the_counter(admin_client, sale):
+    period, spots = sale(household_limit=1)
+    sold = {"period_id": period, "spot_ids": spots[:3], "name": "Visitor", "phone": "651-555-0142", "payment_method": "cash", "application_received": True}
+    ok(admin_client.post(f"{SPOTS}/orders", json=sold), 201)
+
+
+def test_the_limit_counts_everyone_at_the_address(admin_client, sale):
+    period, spots = sale(household_limit=2)
+    one, other, next_door = neighbor(admin_client), neighbor(admin_client, "12 oak st."), neighbor(admin_client, "14 Oak St")
+    assert hold(one, period, spots[:3]).status_code == 409
+    order = ok(hold(one, period, spots[:1]), 201)
+    refused = hold(other, period, spots[1:3])
+    assert (refused.status_code, "reserve 1 more" in refused.json()["detail"]) == (409, True)
+    ok(hold(other, period, spots[1:2]), 201)
+    assert "has them already" in hold(one, period, spots[2:3]).json()["detail"]
+    ok(hold(next_door, period, spots[2:4]), 201)
+    ok(one.delete(f"{SPOTS}/public/orders/{order['order_number']}"))
+    ok(hold(other, period, spots[:1]), 201)
+
+
+def test_verifying_the_same_address_again_does_not_start_the_limit_over(admin_client, sale):
+    period, spots = sale(household_limit=1)
+    one = neighbor(admin_client)
+    ok(hold(one, period, spots[:1]), 201)
+    ok(one.delete(f"/api/my-account/addresses/{one.home}"))
+    assert hold(neighbor(admin_client), period, spots[1:2]).status_code == 409
+
+
+def test_two_people_at_one_address_cannot_both_take_the_last_one(admin_client, sale):
+    from concurrent.futures import ThreadPoolExecutor
+
+    period, spots = sale(household_limit=1)
+    pair = [neighbor(admin_client), neighbor(admin_client)]
+    with ThreadPoolExecutor(2) as both:
+        answers = list(both.map(lambda n: hold(pair[n], period, [spots[n]]).status_code, range(2)))
+    assert sorted(answers) == [201, 409]
+
+
+def test_a_sale_for_residents_needs_addresses_to_be_verified(admin_client, sale):
+    period, _ = sale(residents_only=False)
+    body = next(p for p in ok(admin_client.get(f"{SPOTS}/periods")) if p["id"] == period)
+    url = f"{SPOTS}/periods/{period}"
+    refused = admin_client.put(url, json={**body, "household_limit": 2})
+    assert refused.status_code == 400 and "residents only" in refused.text
+    ok(admin_client.put("/api/residency/settings", json={**RULES, "enabled": False}))
+    refused = admin_client.put(url, json={**body, "residents_only": True})
+    assert refused.status_code == 400 and "Turn on address verification" in refused.text

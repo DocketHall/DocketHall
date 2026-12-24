@@ -23,7 +23,7 @@ from tests.support.platform import outside_calls_blocked  # noqa: F401
 # Always there: accounts and settings, and what serves several modules. They look at the modules themselves.
 ALWAYS_ON = """
     ai audit auth backup branding change-password demo-login docs email-verification health integrations login me modules
-    my-account notifications password-reset payments pdf platform public ready reauth register session sla subscriptions
+    my-account notifications password-reset payments pdf platform public ready reauth register residency session sla subscriptions
     system users
 """.split()
 

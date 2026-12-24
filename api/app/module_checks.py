@@ -114,7 +114,7 @@ _NAMES: dict[str, Callable[[CivicModule], Iterable[str]]] = {
     "kind of stored PDF": lambda m: (kind.source_type for kind in m.files.pdfs),
     "folder in storage": lambda m: m.files.folders,
     "table in the backup": lambda m: (table for table, _, _, _ in m.backup_tables),
-    "kind of offer": lambda m: (type(offer).__name__ for offer in m.offers),
+    "kind of offer": lambda m: (type(offer).__name__ for offer in m.offers if not offer.from_several),
 }
 
 

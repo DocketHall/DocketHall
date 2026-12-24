@@ -26,12 +26,12 @@ import ViewTabs from './ViewTabs.jsx';
 /** The filter box and the button that opens or closes every group. */
 function MenuTools(props) {
   const {
-    moduleMenus, isAdmin, canCheckPdfs, canManageBlog, menuFilter, setMenuFilter, collapsibleGroupIds,
+    moduleMenus, hasAdminMenu, canManageBlog, menuFilter, setMenuFilter, collapsibleGroupIds,
     allGroupsOpen, setOpenSubmenus,
   } = props;
   return (
     <>
-      {(moduleMenus.reduce((acc, m) => acc + m.items.length, 0) >= 6 || isAdmin || canCheckPdfs || canManageBlog) && (
+      {(moduleMenus.reduce((acc, m) => acc + m.items.length, 0) >= 6 || hasAdminMenu || canManageBlog) && (
         <input
           type="search"
           className="nav-filter"
@@ -67,7 +67,7 @@ function MenuTools(props) {
 }
 
 export default function SideNav(props) {
-  const { navRef, mobileNavOpen, mobileNavTop, hasStaffView, hasMemberView, effectiveNavView, activeSection, hash, navigate, moduleMenus, isAdmin, canCheckPdfs } = props;
+  const { navRef, mobileNavOpen, mobileNavTop, hasStaffView, hasMemberView, effectiveNavView, activeSection, hash, navigate, moduleMenus, hasAdminMenu } = props;
   return (
     <nav
       id="menu"
@@ -93,7 +93,7 @@ export default function SideNav(props) {
       <MenuTools {...props} />
       {moduleMenus.map(mod => <ModuleMenu key={mod.id} {...props} mod={mod} />)}
 
-      {effectiveNavView === 'staff' && (isAdmin || canCheckPdfs) && <AdminMenu {...props} />}
+      {effectiveNavView === 'staff' && hasAdminMenu && <AdminMenu {...props} />}
 
       <NavLink section="help" active={activeSection === 'help'} navigate={navigate}>
         <ServiceIcon id="help" size={15} />

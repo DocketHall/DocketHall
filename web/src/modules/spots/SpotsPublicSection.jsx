@@ -20,6 +20,7 @@ import ApplicationForm from './ApplicationForm.jsx';
 import HoldClock from './HoldClock.jsx';
 import SpotPicker from './SpotPicker.jsx';
 import { formatCents } from './SpotDiagram.jsx';
+import ResidentsOnlyNote from './ResidentsOnlyNote.jsx';
 import { periodToShow } from './periodToShow.js';
 import { clockTime, span, wallDay } from './saleDates.js';
 import { ApiError, formatApiError } from '../../core/api.js';
@@ -29,6 +30,7 @@ import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js
 import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
 import LoadError from '../../core/LoadError.jsx';
+import { isResident } from '../../core/savedAddresses.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { publicJson, startCheckout } from '../../public/publicJson.js';
 import { publicRequest } from '../../core/publicRequest.js';
@@ -226,7 +228,8 @@ export default function SpotsPublicSection({ me = null, stripeEnabled = false, p
     return () => window.removeEventListener('focus', back);
   }, [waiting]);
 
-  const canBuy = Boolean(period?.on_sale && (stripeEnabled || period.pay_later_days > 0));
+  const canPay = Boolean(period?.on_sale && (stripeEnabled || period.pay_later_days > 0));
+  const canBuy = canPay && (!period.residents_only || isResident(me));
   const total = [...picked.values()].reduce((sum, s) => sum + s.price_cents, 0);
 
   function toggle(spot) {
@@ -413,9 +416,10 @@ export default function SpotsPublicSection({ me = null, stripeEnabled = false, p
       {step === 'pick' && period && (
         <>
           <h3 ref={heading}>Choose your spots</h3>
+          {period.residents_only && <ResidentsOnlyNote me={me} limit={period.household_limit} />}
           <SpotPicker
             periods={periods} period={period} mapId={mapId} layout={layout} layoutError={layoutError} onRetry={loadLayout}
-            picked={picked} canBuy={canBuy} onToggle={toggle} onMap={setMapId}
+            picked={picked} canBuy={canBuy} canPay={canPay} onToggle={toggle} onMap={setMapId}
             onPeriod={(id) => {
               setPeriodId(id);
               setMapId(String(periods.find((p) => String(p.id) === id).maps[0].id));

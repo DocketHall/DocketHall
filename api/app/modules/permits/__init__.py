@@ -19,6 +19,7 @@ from ...module_parts import (
 )
 from ...registry import CivicModule
 from . import ai_review_routes, all_routes, pages, schema, tools
+from .address_records import ADDRESS_RECORDS
 from .compliance import run_daily_compliance_digest
 from .licensing_records import LICENSING_RECORDS
 from .online_payments import PERMIT_PAYMENTS
@@ -295,5 +296,5 @@ MODULE = CivicModule(
     ),
     content_tables=("permit_types",),
     assistant_tools=tools.TOOLS,
-    offers=(PERMIT_SALES, LICENSING_RECORDS),
+    offers=(ADDRESS_RECORDS, PERMIT_SALES, LICENSING_RECORDS),
 )

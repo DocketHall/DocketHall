@@ -62,6 +62,7 @@ LARGE_JSON = ("/api/codification/import-tree", "/api/pdf/companions/records/1")
 LARGEST_FILE = {
     "/api/backup/import": 512, "/api/branding/logo": 5, "/api/branding/hero": 10, "/api/payments/bills/import-csv": 5,
     "/api/utilities/import-csv": 5, "/api/complaints/1/documents": 25, "/api/calendar/spots/public/orders/1/details": 8,
+    "/api/my-account/addresses/1/verification": 8,
 }
 
 
