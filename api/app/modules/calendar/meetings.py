@@ -18,9 +18,9 @@ from __future__ import annotations
 
 from datetime import date
 
-from ..offers import PublicMeeting, PublicMeetings
-from ..registry import find_offer, is_public_card_enabled
-from ..rows import Conn
+from ...offers import PublicMeeting, PublicMeetings
+from ...registry import find_offer, is_public_card_enabled
+from ...rows import Conn
 
 
 def _meetings() -> PublicMeetings | None:

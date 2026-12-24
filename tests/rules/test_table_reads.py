@@ -47,14 +47,13 @@ from tests.rules.test_table_owners import APP, CREATE, EXEMPT, _feature, _owners
 # The parts of each module that are not yet in a folder of its own.
 MADE_OF = {
     "agendas": "agendas agenda_pdf",
-    # The Calendar and Reservations & Rentals share a package.
-    "calendar": "city_calendar reservations",
     "codification": "codification codification_parser",
     "communications": """
         blog directory directory_models directory_queries form_queries forms forms_models notice_categories notices
         notices_answers page_queries pages pages_models
     """,
     "complaints": "complaints",
+    "reservations": "city_calendar",
     # Licensing has no tables of its own.
     "permits": "permits licensing",
     # Its folder also has code here, which the assistant and agendas use.
@@ -227,8 +226,8 @@ def test_the_check_knows_whose_each_table_and_feature_is():
     unknown = {table for _, text in _strings() for table in CREATE.findall(text)} - _owner_of().keys()
     assert not unknown, f"Add to OF_EXEMPT: {sorted(unknown)}"
     gone = {part for part in MODULE_OF if not (APP / part).is_dir() and not (APP / f"{part}.py").is_file()}
-    # These have only their files in modules/.
-    assert gone <= {"licensing", "reservations"}, f"No longer there, so delete from MADE_OF: {sorted(gone)}"
+    # It has only its files in modules/.
+    assert gone <= {"licensing"}, f"No longer there, so delete from MADE_OF: {sorted(gone)}"
     unknown = set(LAYERS["features"].split()) - MODULE_OF.keys() - SHARED_FEATURES
     assert not unknown, f"Add to MADE_OF, or to SHARED_FEATURES if no city can turn it off: {sorted(unknown)}"
 

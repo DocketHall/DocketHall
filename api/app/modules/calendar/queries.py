@@ -21,7 +21,7 @@ Columns left out of an insert take the table's default.
 from datetime import date
 
 from psycopg import sql
-from ..rows import Conn, Row, returned_row
+from ...rows import Conn, Row, returned_row
 
 EVENT_COLS = sql.SQL(
     "id, title, event_date, start_time, end_time, location, category, description, is_public, created_by, created_at"

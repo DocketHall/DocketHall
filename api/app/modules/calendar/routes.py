@@ -15,19 +15,19 @@
 
 """City calendar endpoints: the public month, files for a resident's own calendar, and events staff keep.
 
-Each checks the request and the permission. The rules are in ``public_month``, ``event_files`` and
-``event_editing``, and the SQL in ``events`` and ``meetings``.
+Each checks the request and the permission. The rules are in ``public_month``, ``files`` and
+``editing``, and the SQL in ``queries`` and ``meetings``.
 """
 from fastapi import APIRouter, Depends, Query, Response
 
-from ..auth.config import require_not_demo_mode
-from ..auth.sessions import require_permission
-from ..paging import cut_page
-from ..registry import require_public_card_enabled
-from . import event_editing
-from .event_answers import PublicCalendarOut
-from .event_files import EventKind, event_file
-from .event_models import CalendarEventIn, CalendarEventPatch
+from ...auth.config import require_not_demo_mode
+from ...auth.sessions import require_permission
+from ...paging import cut_page
+from ...registry import require_public_card_enabled
+from . import editing
+from .answers import PublicCalendarOut
+from .files import EventKind, event_file
+from .models import CalendarEventIn, CalendarEventPatch
 from .public_month import public_month
 
 router = APIRouter(prefix="/api/calendar", tags=["calendar"])
@@ -68,26 +68,26 @@ def list_calendar_events(
     offset: int = Query(default=0, ge=0),
     _: dict = Depends(require_permission("calendar.manage")),
 ):
-    return cut_page(response, event_editing.list_events(limit + 1, offset), limit, offset)
+    return cut_page(response, editing.list_events(limit + 1, offset), limit, offset)
 
 
 @router.post("/events", status_code=201)
 def create_calendar_event(body: CalendarEventIn, user: dict = Depends(require_permission("calendar.manage"))):
     require_not_demo_mode("Creating calendar events")
-    # audit-exempt: event_editing.create_event calls record_audit()
-    return event_editing.create_event(body, user["username"])
+    # audit-exempt: editing.create_event calls record_audit()
+    return editing.create_event(body, user["username"])
 
 
 @router.patch("/events/{ev_id}")
 def update_calendar_event(ev_id: int, body: CalendarEventPatch, user: dict = Depends(require_permission("calendar.manage"))):
     require_not_demo_mode("Updating calendar events")
-    # audit-exempt: event_editing.update_event calls record_audit()
-    return event_editing.update_event(ev_id, body, user["username"])
+    # audit-exempt: editing.update_event calls record_audit()
+    return editing.update_event(ev_id, body, user["username"])
 
 
 @router.delete("/events/{ev_id}")
 def delete_calendar_event(ev_id: int, user: dict = Depends(require_permission("calendar.manage"))):
     require_not_demo_mode("Deleting calendar events")
-    # audit-exempt: event_editing.delete_event calls record_audit()
-    event_editing.delete_event(ev_id, user["username"])
+    # audit-exempt: editing.delete_event calls record_audit()
+    editing.delete_event(ev_id, user["username"])
     return {"deleted": True, "id": ev_id}
