@@ -32,11 +32,12 @@ fd, tmp_path = tempfile.mkstemp(prefix=".status_", suffix=".tmp", dir=status_dir
 try:
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         json.dump(data, f)
-    os.chmod(tmp_path, 0o644)
-    try:
-        os.chown(tmp_path, 10001, 10001)
-    except OSError:
-        pass
+        # By descriptor: the API container owns this directory and could swap the path.
+        os.fchmod(f.fileno(), 0o644)
+        try:
+            os.fchown(f.fileno(), 10001, 10001)
+        except OSError:
+            pass
     os.replace(tmp_path, status_path)
 except Exception:
     try:
@@ -117,6 +118,8 @@ if [ "${CIVICDESK_VERIFY_GIT_SIG:-true}" = "true" ]; then
     || fail "The release signing key ${RELEASE_KEY_FINGERPRINT} could not be loaded from the installed version."
   REMOTE_REF="$(verified_release_ref "$UPGRADE_BRANCH" HEAD)" \
     || fail "origin/${UPGRADE_BRANCH} is not signed with the release key, and there is no signed release tag newer than the installed version."
+else
+  echo "WARNING: CIVICDESK_VERIFY_GIT_SIG=${CIVICDESK_VERIFY_GIT_SIG}: installing origin/${UPGRADE_BRANCH} without checking who signed it. Remove the setting from ${ENV_FILE} to install signed releases only."
 fi
 
 # As the nightly job does, and before anything changes. Servers without backup settings have no job to repeat.

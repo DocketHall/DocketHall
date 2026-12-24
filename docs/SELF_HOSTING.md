@@ -35,6 +35,8 @@ Settings are saved in `/etc/civicdesk/upgrade.env` (and `/etc/civicdesk/stacks/<
 
 The host updater installs only code signed with the DocketHall release key (`F920545F4D322CD95D01A0E766BE10D892319828`): the tip of `main` when that commit is signed, otherwise the newest signed `vX.Y.Z` release tag that is newer than the installed version. If neither exists, the upgrade is refused and the site keeps running as it is. The update is reported as successful only after Docker has put the new containers of every stack into service. Details are in `/var/log/civicdesk/upgrade.log`.
 
+`CIVICDESK_VERIFY_GIT_SIG=false` makes the installer accept unsigned code from `main`. It applies to that run only and is not saved, so later upgrades install signed releases again. Earlier installers did save it. If `/etc/civicdesk/upgrade.env` contains it, every upgrade installs unsigned code, and the installer and the upgrade log warn about that. The installer does not change the setting by itself: once a signed release is available, run it with `CIVICDESK_VERIFY_GIT_SIG=true`, or remove the line.
+
 Before it changes anything, the updater:
 
 1. **Backs up every stack**, with the settings of the nightly job in `/etc/civicdesk/backup.env`. If a backup fails, the upgrade stops and the site keeps running. To upgrade anyway, for example while the off-site storage is down, add `CIVICDESK_BACKUP_BEFORE_UPGRADE=false` to `/etc/civicdesk/upgrade.env` and remove it afterwards. A server without `backup.env` is upgraded without a backup.
@@ -46,7 +48,7 @@ Servers installed before the release key was introduced need [two upgrades](RELE
 
 ### Image signatures
 
-Images from `ghcr.io/dockethall/` are deployed only if this project's release workflow signed them for the exact version being installed. `scripts/deploy.sh` looks up each image's digest once, checks the signature on that digest and deploys that digest. The checker, [cosign](https://docs.sigstore.dev/), is downloaded once and compared with a pinned checksum; one already on the `PATH` is used instead. The server needs to reach `github.com`, `ghcr.io` and `tuf-repo-cdn.sigstore.dev`.
+Images from `ghcr.io/dockethall/` are deployed only if this project's release workflow signed them for the exact version being installed. The installer and the updater always deploy the image of one commit (`sha-<commit>`). If you set `CIVICDESK_TAG=vX.Y.Z` yourself, run `git fetch --tags` first so that the commit can be checked too. `scripts/deploy.sh` looks up each image's digest once, checks the signature on that digest and deploys that digest. The checker, [cosign](https://docs.sigstore.dev/), is downloaded once and compared with a pinned checksum; one already on the `PATH` is used instead. The server needs to reach `github.com`, `ghcr.io` and `tuf-repo-cdn.sigstore.dev`.
 
 If no valid signature is found, nothing is deployed and the running version stays up. Usually the release workflow for that version has not finished; try again a few minutes later. To deploy without the check, for example during an outage of the signing service, set `CIVICDESK_VERIFY_IMAGE_SIG=false` for one run of `./scripts/deploy.sh`, or in `/etc/civicdesk/upgrade.env` for every upgrade. Anyone who can write to the registry can then replace what the server runs, so remove the setting afterwards.
 
@@ -118,7 +120,7 @@ Stop and remove the stack **and** delete all volumes, secrets, and configs:
 | Variable | Default | Description |
 | --- | --- | --- |
 | `STACK_NAME` | `civicdesk` | Docker Swarm stack name |
-| `CIVICDESK_TAG` | `latest` | Image tag for built services |
+| `CIVICDESK_TAG` | `latest` | Image tag for built services. With `CIVICDESK_PULL_ONLY=true`, use `sha-<commit>`; `latest` then means the commit of the checkout |
 | `CIVICDESK_REGISTRY` | *(empty)* | Optional registry prefix (e.g. `ghcr.io/dockethall/`); pushes images if set |
 | `CIVICDESK_PULL_ONLY` | `false` | Set to `true` to pull prebuilt registry images without building locally |
 | `CIVICDESK_VERIFY_IMAGE_SIG` | on for `ghcr.io/dockethall/`, otherwise off | Check image signatures before deploying pulled images; `true` or `false` overrides. Images built locally are never checked |
