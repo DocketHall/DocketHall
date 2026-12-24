@@ -72,12 +72,12 @@ export default function UnappliedPaymentsCard({ onResolved }) {
   if (!payments.length) return null;
 
   return (
-    <div className="card" style={{ borderLeft: '4px solid var(--cd-amber-600)' }}>
-      <h2 style={{ marginTop: 0 }}>Online Payments Needing Attention ({payments.length})</h2>
-      <p className="muted" style={{ marginTop: 0 }}>
+    <div className="card needs-attention">
+      <h2 className="mt-0">Online Payments Needing Attention ({payments.length})</h2>
+      <p className="muted mt-0">
         These payers were charged, but the payment could not be credited. Apply each one to a bill, or refund it in Stripe and record that here.
       </p>
-      <div role="region" aria-label="Online payments needing attention" tabIndex={0} style={{ overflowX: 'auto' }}>
+      <div role="region" aria-label="Online payments needing attention" tabIndex={0} className="table-scroll">
         <DataTable aria-label="Online payments needing attention">
           <thead>
             <tr>
@@ -96,7 +96,7 @@ export default function UnappliedPaymentsCard({ onResolved }) {
                 <td>{paidItemLabel(p)}</td>
                 <td><strong>{p.amount}</strong>{p.currency && p.currency !== 'usd' ? ` ${p.currency.toUpperCase()}` : ''}</td>
                 <td>{p.reason}</td>
-                <td style={{ wordBreak: 'break-all' }}><code>{p.session_id}</code></td>
+                <td className="break-anywhere"><code>{p.session_id}</code></td>
                 <td>
                   <button
                     type="button"
@@ -117,8 +117,8 @@ export default function UnappliedPaymentsCard({ onResolved }) {
         </DataTable>
       </div>
       {resolving && (
-        <form onSubmit={submit} style={{ display: 'grid', gap: '.65rem', marginTop: '.85rem', maxWidth: 520 }}>
-          <h3 style={{ margin: 0 }}>Resolve {resolving.amount} payment</h3>
+        <form onSubmit={submit} className="needs-attention-form">
+          <h3>Resolve {resolving.amount} payment</h3>
           <FormError error={error} fields={{ reference_number: 'unapplied-ref', note: 'unapplied-note', action: 'unapplied-action' }} />
           <div className="field">
             <label htmlFor="unapplied-action">What was done?</label>
