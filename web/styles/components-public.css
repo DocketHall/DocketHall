@@ -221,7 +221,7 @@
   [role="tab"][aria-selected="true"] {
     border-bottom: 3px solid Highlight;
   }
-  nav button.active {
+  nav button.active, nav .nav-link.active {
     outline: 2px solid Highlight;
   }
 }

@@ -7,7 +7,7 @@ test.describe('Agendas, Backlog, Council & Live Meeting Mode', () => {
     await loginAsAdmin(page);
     const errors = attachErrorListeners(page);
 
-    for (const route of ['/app/agendas', '/app/backlog', '/app/council', '/app/finalized', '/app/preferences-agenda']) {
+    for (const route of ['/app/agendas', '/app/agendas/queue', '/app/council', '/app/finalized-agendas', '/app/preferences-agenda']) {
       errors.reset();
       await page.goto(route, { waitUntil: 'networkidle' });
       await expect(page.locator('h1, h2').first()).toBeVisible();

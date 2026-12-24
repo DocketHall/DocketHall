@@ -113,13 +113,13 @@ async function run() {
 
       // Collect all nav sections & visit every route
       const sections = await page.evaluate(() => {
-        const btns = Array.from(document.querySelectorAll('nav .nav-submenu button, nav > div button'));
+        const btns = Array.from(document.querySelectorAll('nav .nav-submenu a, nav > div button'));
         return btns.map((b) => b.innerText.trim()).filter(Boolean);
       });
 
-      // Visit key sections by clicking nav buttons
+      // Visit key sections by clicking nav links
       const visited = new Set();
-      const navButtons = page.locator('nav .nav-submenu button');
+      const navButtons = page.locator('nav .nav-submenu a');
       const count = await navButtons.count();
       for (let i = 0; i < count; i++) {
         // Re-open mobile menu if clicking a nav item closed it

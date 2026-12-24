@@ -19,6 +19,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { ROLE_LABELS } from './api.js';
 import ServiceIcon from './ServiceIcon.jsx';
 import { ACCOUNT_LINKS } from './siteParts.js';
+import { opensElsewhere } from './shell/NavLink.jsx';
 
 function getInitials(user) {
   const name = String(user?.full_name || [user?.first_name, user?.last_name].filter(Boolean).join(' ') || user?.username || user?.email || 'U').trim();
@@ -52,6 +53,8 @@ export default function AccountMenu({
   const [open, setOpen] = useState(false);
   const wrapRef = useRef(null);
   const btnRef = useRef(null);
+  const signInRef = useRef(null);
+  const wasSignedIn = useRef(false);
   const panelId = useId();
 
   useEffect(() => {
@@ -76,13 +79,26 @@ export default function AccountMenu({
     };
   }, [open]);
 
+  // Signing out in place removes this menu: focus moves to what replaces it.
+  useEffect(() => {
+    if (!me && wasSignedIn.current && document.activeElement === document.body) signInRef.current?.focus();
+    wasSignedIn.current = Boolean(me);
+  }, [me]);
+
+  // Focus goes back to the menu button first, so that a dialog the action opens can return to it.
+  const run = (action) => () => {
+    btnRef.current?.focus();
+    setOpen(false);
+    action();
+  };
+
   if (!me) {
     return (
       <div style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem' }}>
         {onSignIn ? (
-          <button type="button" className="btn sm pill" onClick={onSignIn}>Sign In</button>
+          <button ref={signInRef} type="button" className="btn sm pill" onClick={onSignIn}>Sign In</button>
         ) : (
-          <a className="btn sm pill" href="/">Sign In</a>
+          <a ref={signInRef} className="btn sm pill" href="/">Sign In</a>
         )}
         {onRegister && (
           <button type="button" className="btn sm pill primary header-register" onClick={onRegister}>Create Account</button>
@@ -98,7 +114,7 @@ export default function AccountMenu({
   // Inside the workspace, change section in place instead of reloading the app.
   const go = (section) => (e) => {
     setOpen(false);
-    if (!onNavigate || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    if (!onNavigate || opensElsewhere(e)) return;
     e.preventDefault();
     onNavigate(section);
   };
@@ -171,7 +187,7 @@ export default function AccountMenu({
               <button
                 type="button"
                 className="account-menu-item"
-                onClick={() => { setOpen(false); onChangePassword(); }}
+                onClick={run(onChangePassword)}
               >
                 Change Password
               </button>
@@ -180,7 +196,7 @@ export default function AccountMenu({
               <button
                 type="button"
                 className="account-menu-item danger"
-                onClick={() => { setOpen(false); onSignOut(); }}
+                onClick={run(onSignOut)}
               >
                 Sign Out
               </button>
