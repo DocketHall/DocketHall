@@ -28,7 +28,7 @@ export function useAutoOpenSubmenu(hash, moduleMenus, setOpenSubmenus) {
         toOpen.push(mod.id);
       }
     }
-    if (['preferences-general', 'users', 'modules', 'integrations'].includes(baseSec)) {
+    if (['preferences-general', 'users', 'resident-addresses', 'modules', 'integrations'].includes(baseSec)) {
       toOpen.push('admin-site-access');
     }
     if (['pdf-accessibility', 'sla-rules', 'audit', 'preferences-backup'].includes(baseSec)) {

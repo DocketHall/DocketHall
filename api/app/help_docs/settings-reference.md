@@ -5,7 +5,7 @@ category: Reference
 audience: admin
 type: overview
 sort_order: 800
-routes: [preferences-general, integrations, preferences-backup, sla-rules, pdf-accessibility, preferences-agenda, preferences-permits, preferences-complaints, preferences-calendar]
+routes: [preferences-general, integrations, preferences-backup, sla-rules, pdf-accessibility, resident-addresses, preferences-agenda, preferences-permits, preferences-complaints, preferences-calendar]
 ---
 
 Each settings screen, its fields, starting values and effect. "Blank" means empty until you fill it in.
@@ -82,6 +82,18 @@ Screen: [**PDF Accessibility**](/app/pdf-accessibility), tab **Policy & SLA**.
 | Publishing guardrail for untagged PDFs | Strict | Strict blocks files that fail the checks; advisory only warns |
 | Remediation request turnaround SLA (business days) | 5 (1 to 30) | Time allowed for a resident's request. Weekends and federal holidays do not count |
 | Compliance date | April 26, 2027 | Your city's target date. Confirm the date that applies to you |
+
+## Resident addresses
+
+Screen: [**Resident Addresses**](/app/resident-addresses), tab **Rules**.
+
+| Setting | Starts as | Effect |
+| --- | --- | --- |
+| Residents can ask to have an address verified | Off | Shows **Verify this address** under My Account |
+| Who counts as a resident | People who own it, people who rent it | Applies at once, also to addresses already verified |
+| They must also live there | On | Leaves out owners who live elsewhere |
+| Years an approval lasts for owners | 3 (1 to 10) | Applies to new approvals |
+| Years an approval lasts for everyone else | 1 (1 to 10) | Applies to new approvals |
 
 ## Backup and retention
 

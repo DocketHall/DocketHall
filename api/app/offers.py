@@ -25,13 +25,16 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime
-from typing import Any, NamedTuple, Protocol
+from typing import Any, ClassVar, NamedTuple, Protocol
 
 from .rows import Conn, Row
 
 
 class Offer:
     """One kind of offer. Make each a frozen dataclass."""
+
+    # True: any number of modules may offer it, and ``registry.find_offers`` finds them all.
+    from_several: ClassVar[bool] = False
 
 
 class AdoptedText(NamedTuple):
@@ -300,6 +303,25 @@ class CityDepartments(Offer):
 
     # The names in the public staff directory, in no order.
     published: Callable[[Conn], list[str]]
+
+
+class AddressRecord(NamedTuple):
+    """A property or a customer the city already has at an address."""
+
+    address: str
+    name: str
+    # What it is, such as "Utility account".
+    label: str
+
+
+@dataclass(frozen=True)
+class AddressRecords(Offer):
+    """What a module knows about addresses, to help staff check one. """
+
+    from_several: ClassVar[bool] = True
+
+    # The records whose address starts with one of these house numbers.
+    by_house_number: Callable[[Conn, list[str]], list[AddressRecord]]
 
 
 class SearchContractors(Protocol):

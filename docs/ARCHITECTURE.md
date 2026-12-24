@@ -145,7 +145,7 @@ A module may be off, or its folder may be gone, so no module imports another. Wh
 
 `find_offer` answers None when the other module is off. Pass `even_if_off=True` to finish what began while it was on, or to read what it still holds; the answer is then None only when the module is not in the app. An offer does not check permissions: the route that uses it does.
 
-Shared code uses `CivicModule`'s other fields instead, which ask every module. An offer comes from one module at most.
+Shared code uses `CivicModule`'s other fields instead, which ask every module. An offer comes from one module at most, unless its class says `from_several`; `find_offers` then answers with all of them.
 
 ## Layers
 

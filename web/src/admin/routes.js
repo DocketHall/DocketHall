@@ -20,6 +20,7 @@ import { api } from '../core/api.js';
 import { page } from '../core/shell/resolveRoute.js';
 
 const UsersPage = React.lazy(() => import('./users/UsersPage.jsx'));
+const ResidentAddressesPage = React.lazy(() => import('./residents/ResidentAddressesPage.jsx'));
 const ModulesPage = React.lazy(() => import('./modules/ModulesPage.jsx'));
 const IntegrationsPage = React.lazy(() => import('./integrations/IntegrationsPage.jsx'));
 const AuditLogPage = React.lazy(() => import('./audit/AuditLogPage.jsx'));
@@ -53,11 +54,14 @@ function backupPage(subSeg, { me, applyBranding, reminderDays, refreshBackupBann
 
 /** Pages that need a permission. */
 function settingsPage(basePath, subSeg, ctx) {
-  const { me, canManageSettings, canCheckPdfs, applyBranding, navigate } = ctx;
+  const { me, canManageSettings, canCheckPdfs, canVerifyAddresses, applyBranding, navigate } = ctx;
   if (basePath === 'preferences-general' && canManageSettings) {
     return page(GeneralPrefsPage, { user: me, onBrandingChange: applyBranding, initialTab: subSeg }, 'preferences-general');
   }
   if (basePath === 'sla-rules' && canManageSettings) return page(SlaEscalationPage, { onNavigate: navigate, initialTab: subSeg }, 'sla-rules');
+  if (basePath === 'resident-addresses' && (canVerifyAddresses || canManageSettings)) {
+    return page(ResidentAddressesPage, { canVerifyAddresses, canManageSettings, initialTab: subSeg }, 'resident-addresses');
+  }
   if (basePath === 'preferences-backup' && canManageSettings) return backupPage(subSeg, ctx);
   if (basePath === 'pdf-accessibility' && canCheckPdfs) return page(PdfAccessibilityPage, { canManageSettings }, 'pdf-accessibility');
   return null;

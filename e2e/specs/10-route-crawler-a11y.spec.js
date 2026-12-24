@@ -31,6 +31,7 @@ const CORE_ADMIN_ROUTES = [
   '/app/integrations',
   '/app/audit',
   '/app/preferences-general',
+  '/app/resident-addresses',
   '/app/sla-rules',
   '/app/preferences-backup',
   '/app/pdf-accessibility',

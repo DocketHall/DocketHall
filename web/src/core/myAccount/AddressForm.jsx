@@ -105,6 +105,11 @@ export default function AddressForm({ address, headingRef, onSaved, onCancel }) 
         />
         <span>This is my mailing address. It may be outside the city.</span>
       </label>
+      {(address?.verification?.waiting || address?.verification?.state === 'verified') && (
+        <p className="field-hint">
+          Changing the address or your connection to it means the city has to verify it again. The name and the mailing choice do not matter.
+        </p>
+      )}
       <FormError error={error} />
       <div className="form-actions">
         <BusyButton type="submit" className="btn primary" busy={saving}>{saving ? 'Saving…' : 'Save Address'}</BusyButton>

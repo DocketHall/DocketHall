@@ -21,6 +21,7 @@ from datetime import datetime, UTC
 from fastapi import HTTPException
 from psycopg.types.json import Jsonb
 
+from ... import residency
 from ...civic_time import city_timezone
 from ...db import pool
 from ...field_errors import field_error
@@ -74,6 +75,8 @@ def period_dict(conn: Conn, row: Row, tz) -> dict:
         "pay_later_days": row["pay_later_days"],
         "pay_later_instructions": row["pay_later_instructions"],
         "link_name": period_link_name(row["link_name"], row["name"]),
+        "residents_only": row["residents_only"],
+        "household_limit": row["household_limit"],
         "on_sale": is_on_sale(row, now),
         "sales_closed": now >= _sales_end(row),
         "map_ids": queries.maps_of_period(conn, row["id"]),
@@ -115,6 +118,11 @@ def _write(conn: Conn, body: PeriodIn, current: Row | None) -> int:
         raise field_error("Sales must open before the period ends", "sales_open_at", "ends_at")
     if closes and closes <= opens:
         raise field_error("Sales must close after they open", "sales_close_at", "sales_open_at")
+    if body.household_limit and not body.residents_only:
+        raise field_error("A limit for each household needs a sale for residents only", "household_limit", "residents_only")
+    newly_limited = body.residents_only and not (current and current["residents_only"])
+    if newly_limited and not residency.load_settings(conn)["enabled"]:
+        raise field_error("Turn on address verification first, under Resident Addresses. Otherwise nobody could buy.", "residents_only")
     keys = [f.key for f in body.fields]
     if len(keys) != len(set(keys)):
         raise HTTPException(status_code=400, detail="Application field keys must be unique")

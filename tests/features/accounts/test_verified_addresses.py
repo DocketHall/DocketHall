@@ -1,0 +1,311 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Asking the city to verify an address, how staff decide, and whom the city then counts as a resident."""
+
+import json
+
+import pytest
+
+from app import storage
+from tests.support.accounts import make_user, sign_in
+from tests.support.backup import download_archive, restore
+from tests.support.payments import ok, sql
+
+ADDRESSES = "/api/my-account/addresses"
+RESIDENCY = "/api/residency"
+HOME = {"label": "Home", "line1": "12 Oak Street", "city": "Oakridge", "state": "MN", "zip_code": "55000", "connection": "owner"}
+RULES = {"enabled": True, "connections": ["owner", "renter"], "must_live_there": True, "owner_years": 3, "renter_years": 1}
+PDF = ("bill.pdf", b"%PDF-1.4 a water bill", "application/pdf")
+
+
+@pytest.fixture()
+def rules(admin_client):
+    def save(**changes):
+        return ok(admin_client.put(f"{RESIDENCY}/settings", json={**RULES, **changes}))
+
+    save()
+    return save
+
+
+@pytest.fixture()
+def clerk(api_client, rules):
+    return sign_in(make_user("non_admin_staff", permissions=json.dumps(["residents.verify"]))["username"])
+
+
+def person(**fields):
+    user = make_user(**{"first_name": "Pat", "last_name": "Lee", **fields})
+    client = sign_in(user["username"])
+    client.user = user
+    return client
+
+
+@pytest.fixture()
+def resident(api_client, rules):
+    return person()
+
+
+def add(client, **changes) -> int:
+    return ok(client.post(ADDRESSES, json={**HOME, **changes}), 201)["addresses"][-1]["id"]
+
+
+def send(client, address_id, file=PDF, **data):
+    sent = {"proof_kind": "utility_bill", "lives_there": "true", **data}
+    return client.post(f"{ADDRESSES}/{address_id}/verification", data=sent, files={"file": file} if file else None)
+
+
+def ask(client, address_id, **data) -> dict:
+    return ok(send(client, address_id, **data), 201)["addresses"][-1]["verification"]
+
+
+def standing(client, address_id) -> dict:
+    return next(a for a in ok(client.get("/api/me"))["addresses"] if a["id"] == address_id)["verification"]
+
+
+def waiting(clerk) -> list[dict]:
+    return ok(clerk.get(f"{RESIDENCY}/requests"))["requests"]
+
+
+def approve(clerk, kind="utility_bill") -> dict:
+    [request] = waiting(clerk)
+    ok(clerk.post(f"{RESIDENCY}/requests/{request['id']}/approve", json={"proof_kind": kind}))
+    return request
+
+
+def proof_key(client) -> str:
+    return sql("SELECT proof_file_key FROM address_verifications WHERE user_id = %s ORDER BY id DESC", client.user["id"])[0]
+
+
+def is_stored(key) -> bool:
+    try:
+        storage.get_storage_client().get_object(storage.document_bucket(), key).close()
+    except Exception:
+        return False
+    return True
+
+
+def blamed(res) -> list[str]:
+    assert res.status_code in (400, 413, 422), res.text
+    return [error["loc"][-1] for error in res.json()["detail"]]
+
+
+def test_staff_approve_an_address_from_its_proof(resident, clerk):
+    home = add(resident)
+    assert standing(resident, home)["state"] == "none"
+    assert ask(resident, home)["waiting"] is True
+    [request] = waiting(clerk)
+    assert (request["name"], request["address"], request["has_file"]) == ("Pat Lee", "12 Oak Street, Oakridge, MN 55000", True)
+    proof = clerk.get(f"{RESIDENCY}/requests/{request['id']}/proof")
+    assert proof.content == PDF[1] and proof.headers["content-disposition"].startswith("attachment")
+
+    key = proof_key(resident)
+    assert is_stored(key)
+    approve(clerk, "photo_id")
+    now = standing(resident, home)
+    assert (now["state"], now["waiting"], now["is_resident"]) == ("verified", False, True)
+    assert waiting(clerk) == []
+    assert not is_stored(key) and proof_key(resident) == "", "The proof is not kept"
+    assert clerk.get(f"{RESIDENCY}/requests/{request['id']}/proof").status_code == 404
+    [kept] = ok(clerk.get(f"{RESIDENCY}/verified"))["people"]
+    assert kept["proof_kind"] == "photo_id" and kept["decided_by"] and kept["decided_at"], "What staff saw, who and when are kept"
+
+
+def test_a_declined_request_says_why_and_can_be_sent_again(resident, clerk):
+    home = add(resident)
+    ask(resident, home)
+    key = proof_key(resident)
+    url = f"{RESIDENCY}/requests/{waiting(clerk)[0]['id']}/decline"
+    assert blamed(clerk.post(url, json={"reason": "  "})) == ["reason"]
+    ok(clerk.post(url, json={"reason": "The bill is from 2019"}))
+    now = standing(resident, home)
+    assert (now["state"], now["reason"], now["is_resident"]) == ("declined", "The bill is from 2019", False)
+    assert not is_stored(key)
+    assert clerk.post(url, json={"reason": "Again"}).status_code == 409
+    assert ask(resident, home)["waiting"] is True
+
+
+def test_proof_can_be_shown_at_city_hall(resident, clerk):
+    home = add(resident)
+    assert blamed(send(resident, home, file=None)) == ["file"]
+    ask(resident, home, file=None, in_person="true", proof_kind="photo_id")
+    assert approve(clerk)["has_file"] is False
+    assert standing(resident, home)["is_resident"]
+
+
+@pytest.mark.parametrize("file", [("bill.exe", b"MZ", "application/pdf"), ("bill.pdf", b"not a pdf", "application/pdf")])
+def test_only_a_document_or_a_photo_is_taken(resident, file):
+    assert blamed(send(resident, add(resident), file=file)) == ["file"]
+
+
+def test_a_file_that_is_too_large_is_refused(resident):
+    assert blamed(send(resident, add(resident), file=("bill.pdf", b"%PDF-" + b"0" * (8 * 1024 * 1024), "application/pdf"))) == ["file"]
+
+
+@pytest.mark.parametrize("change", [{"line1": "99 Elm Street"}, {"line2": "Unit 2"}, {"zip_code": "55001"}, {"connection": "renter"}])
+def test_changing_where_the_address_is_ends_the_approval(resident, clerk, change):
+    home = add(resident)
+    ask(resident, home)
+    approve(clerk)
+    ok(resident.put(f"{ADDRESSES}/{home}", json={**HOME, **change}))
+    assert standing(resident, home)["state"] == "none"
+    assert ok(clerk.get(f"{RESIDENCY}/verified"))["people"] == []
+
+
+def test_renaming_an_address_keeps_the_approval(resident, clerk):
+    home = add(resident)
+    ask(resident, home)
+    approve(clerk)
+    ok(resident.put(f"{ADDRESSES}/{home}", json={**HOME, "label": "My house", "is_mailing": True}))
+    assert standing(resident, home)["is_resident"]
+
+
+@pytest.mark.parametrize("leave", ["withdraw", "change", "delete", "delete the account"])
+def test_the_proof_is_deleted_when_the_request_goes(resident, clerk, admin_client, leave):
+    home = add(resident)
+    ask(resident, home)
+    key = proof_key(resident)
+    if leave == "withdraw":
+        ok(resident.delete(f"{ADDRESSES}/{home}/verification"))
+        assert resident.delete(f"{ADDRESSES}/{home}/verification").status_code == 409
+    elif leave == "change":
+        ok(resident.put(f"{ADDRESSES}/{home}", json={**HOME, "line1": "99 Elm Street"}))
+    elif leave == "delete":
+        ok(resident.delete(f"{ADDRESSES}/{home}"))
+    else:
+        ok(admin_client.delete(f"/api/users/{resident.user['id']}"))
+    assert waiting(clerk) == []
+    assert not is_stored(key)
+
+
+@pytest.mark.parametrize(("connection", "years"), [("owner", 3), ("renter", 1)])
+def test_an_approval_expires_and_can_be_renewed_before_that(resident, clerk, connection, years):
+    home = add(resident, connection=connection)
+    ask(resident, home)
+    approve(clerk)
+    left = sql("SELECT expires_on - requested_at::date FROM address_verifications WHERE user_id = %s", resident.user["id"])[0]
+    assert 365 * years - 2 <= left <= 365 * years + 2
+
+    renewal = ask(resident, home)
+    assert (renewal["state"], renewal["waiting"], renewal["is_resident"]) == ("verified", True, True), "It counts while the city looks"
+    approve(clerk)
+    assert len(ok(clerk.get(f"{RESIDENCY}/verified"))["people"]) == 1
+    sql("UPDATE address_verifications SET expires_on = current_date - 2 WHERE user_id = %s", resident.user["id"])
+    now = standing(resident, home)
+    assert (now["state"], now["is_resident"]) == ("expired", False)
+    assert ok(clerk.get(f"{RESIDENCY}/verified"))["people"] == []
+
+
+def test_staff_can_end_an_approval(resident, clerk):
+    home = add(resident)
+    ask(resident, home)
+    approved = approve(clerk)
+    ok(clerk.post(f"{RESIDENCY}/verified/{approved['id']}/end", json={"reason": "Moved away"}))
+    now = standing(resident, home)
+    assert (now["state"], now["reason"], now["is_resident"]) == ("ended", "Moved away", False)
+
+
+def test_the_city_sets_who_can_ask_and_who_counts(resident, clerk, rules):
+    home, shop = add(resident), add(resident, label="Shop", connection="business")
+    assert send(resident, shop).status_code == 409
+    assert blamed(send(resident, home, lives_there="false")) == ["lives_there"]
+    ask(resident, home)
+    rows = {a["id"]: a for a in ok(resident.get("/api/me"))["addresses"]}
+    assert rows[home]["verification"]["waiting"]
+    approve(clerk)
+    rules(connections=["renter"])
+    now = standing(resident, home)
+    assert (now["state"], now["is_resident"]) == ("verified", False), "The rules of today decide"
+    rules(must_live_there=False, connections=["owner", "business"])
+    ok(send(resident, shop, lives_there="false"), 201)
+
+
+def test_nobody_can_ask_until_the_city_turns_it_on(resident, rules):
+    home = add(resident)
+    rules(enabled=False)
+    assert ok(resident.get("/api/my-account/summary"))["address_checks"]["enabled"] is False
+    assert send(resident, home).status_code == 409
+
+
+def test_an_address_has_one_request_at_a_time_and_only_from_its_owner(resident, clerk):
+    home = add(resident)
+    assert send(person(), home).status_code == 404
+    ask(resident, home)
+    key = proof_key(resident)
+    assert send(resident, home).status_code == 409
+    assert is_stored(key) and len(waiting(clerk)) == 1
+
+
+def test_who_may_decide(resident, clerk, admin_client, anon_client):
+    ask(resident, add(resident))
+    request = f"{RESIDENCY}/requests/{waiting(clerk)[0]['id']}"
+    other = sign_in(make_user("non_admin_staff", permissions=json.dumps(["settings.manage"]))["username"])
+    for client, code in ((anon_client, 401), (resident, 403), (other, 403)):
+        assert client.get(f"{RESIDENCY}/requests").status_code == code
+        assert client.get(f"{request}/proof").status_code == code
+        assert client.post(f"{request}/approve", json={"proof_kind": "lease"}).status_code == code
+    assert clerk.put(f"{RESIDENCY}/settings", json=RULES).status_code == 403
+    assert "12 Oak" not in admin_client.get("/api/audit").text, "The audit log does not say which address"
+
+
+def test_staff_see_what_other_records_say_without_the_names(resident, clerk):
+    sql("INSERT INTO utility_accounts (account_number, customer_name, service_address) VALUES "
+        "('U-1', 'LEE, PATRICIA', '12 Oak St.'), ('U-2', 'Kim Doe', '12 Oakwood St'), ('U-3', 'Sam Roe', '112 Oak St')")
+    sql("INSERT INTO permit_parcels (parcel_id, address, owner_name) VALUES ('P-1', '12 OAK STREET, Oakridge', 'Jordan Smith')")
+    neighbor = person(last_name="Roe")
+    ask(neighbor, add(neighbor, line1="12 Oak St"))
+    approve(clerk)
+    ask(resident, add(resident))
+    [request] = waiting(clerk)
+    assert sorted(request["hints"]) == [
+        "Other people verified at this address: 1.",
+        "Property record at this address, in a different last name.",
+        "Utility account at this address, in a matching last name.",
+    ]
+
+
+def test_the_bell_shows_requests_to_those_who_may_decide(resident, clerk, admin_client):
+    ask(resident, add(resident))
+    for client, count in ((clerk, 1), (admin_client, 1), (resident, 0)):
+        items = [i for i in ok(client.get("/api/notifications/pending"))["items"] if i["category"] == "residency"]
+        assert len(items) == count
+    assert ok(clerk.post("/api/notifications/resolve", json={"item_key": items[0]["key"] if items else "residency-1"}))
+
+
+@pytest.mark.parametrize(("one", "other", "same"), [
+    ("12 Oak Street|Apt. 2", "12 oak st #2|", True), ("12 N. Oak Ave|", "12 North Oak Avenue|", True), ("5 O'Brien Rd|", "5 OBrien Road|", True),
+    ("12 Oak St|Unit 2", "12 Oak St|Unit 3", False), ("12 Oak St|", "12 Oak Ave|", False), ("12 Oak St|", "112 Oak St|", False),
+])
+def test_one_home_is_known_however_it_is_written(one, other, same):
+    from app.residency import household_key
+
+    first, second = (household_key({"line1": t.split("|")[0], "line2": t.split("|")[1], "zip_code": z}) for t, z in ((one, "55000"), (other, "55000-1234")))
+    assert (first == second) is same
+
+
+def test_a_backup_brings_approvals_and_rules_back(resident, clerk, admin_client, rules):
+    home = add(resident)
+    ask(resident, home)
+    approve(clerk)
+    rules(renter_years=2)
+    archive = download_archive(admin_client)
+    ok(resident.delete(f"{ADDRESSES}/{home}"))
+    rules(renter_years=5)
+    assert restore(admin_client, archive).status_code == 200
+    assert standing(sign_in(resident.user["username"]), home)["is_resident"]
+    assert ok(sign_in(clerk_name(clerk)).get(f"{RESIDENCY}/settings"))["renter_years"] == 2
+
+
+def clerk_name(client) -> str:
+    return sql("SELECT username FROM users WHERE role = 'non_admin_staff' ORDER BY id DESC")[0]

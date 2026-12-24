@@ -114,7 +114,7 @@ it('asks before it deletes, and keeps focus on the page', async () => {
 
 it('says that nobody checked the addresses, and never calls one verified', async () => {
   const card = (await open([HOME])).closest('.card');
-  expect(card).toHaveTextContent('The city has not checked them, and they do not give you access');
+  expect(card).toHaveTextContent('They do not give you access to bills, permits or other records. The city has not checked them.');
   expect(card).not.toHaveTextContent(/verified/i);
 });
 

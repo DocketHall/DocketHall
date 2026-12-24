@@ -33,7 +33,7 @@ const BASE = '/api/calendar/spots';
 const EMPTY = {
   name: '', sales_open_at: '', sales_close_at: '', starts_at: '', ends_at: '', price: '', hold_minutes: 10, fields: [], waiver_text: '',
   address_required: false, attachment_required: false, attachment_label: '', is_active: true, map_ids: [],
-  pay_later_days: 0, pay_later_instructions: '', link_name: '',
+  pay_later_days: 0, pay_later_instructions: '', link_name: '', residents_only: false, household_limit: 0,
 };
 
 function toForm(p) {
@@ -70,6 +70,7 @@ export function periodPayload(form) {
     is_active: form.is_active, map_ids: form.map_ids,
     pay_later_days: Number(form.pay_later_days) || 0, pay_later_instructions: form.pay_later_instructions || '',
     link_name: (form.link_name || '').trim(),
+    residents_only: Boolean(form.residents_only), household_limit: form.residents_only ? Number(form.household_limit) || 0 : 0,
   };
 }
 
@@ -230,6 +231,11 @@ export default function SpotPeriodsPanel({ maps, periods, onChange }) {
           <Field label="Agreement the buyer must accept (optional)">
             <textarea name="waiver_text" rows={5} maxLength={10000} value={form.waiver_text} onChange={(e) => set({ waiver_text: e.target.value })} />
           </Field>
+          {check('residents_only', 'Residents only: online buyers sign in and need an address that the city has verified')}
+          {form.residents_only && input('household_limit', 'Most spots for one household', {
+            type: 'number', min: 0, max: 100, required: false,
+            hint: '0 = no limit. Counts everyone at the same address. Spots you sell at the counter do not count.',
+          })}
           {check('address_required', 'Require an address')}
           {check('attachment_required', 'Require an uploaded document')}
           {form.attachment_required && input('attachment_label', 'Document to upload', { maxLength: 200 })}

@@ -315,6 +315,11 @@ def find_offer[T: Offer](kind: type[T], *, even_if_off: bool = False) -> T | Non
     return next((offer for mod in modules for offer in mod.offers if isinstance(offer, kind)), None)
 
 
+def find_offers[T: Offer](kind: type[T]) -> list[T]:
+    """What every module that is on offers of this kind."""
+    return [offer for mod in get_enabled_modules() for offer in mod.offers if isinstance(offer, kind)]
+
+
 def require_module_enabled(module_id: str):
     def _dep():
         if not is_module_enabled(module_id):
@@ -403,6 +408,7 @@ def all_permissions_catalog() -> list[dict]:
     perms: list[dict] = [
         {"module": "core", "module_name": "Core & Settings", "key": "settings.manage", "label": "Manage City Branding, Help Guides, Deadline Alerts & PDF Accessibility"},
         {"module": "core", "module_name": "Core & Settings", "key": "billing.manage", "label": "Manage All Bills, Payments, Late Fees & Utility Accounts"},
+        {"module": "core", "module_name": "Core & Settings", "key": "residents.verify", "label": "Verify Residents' Addresses"},
     ]
     for mod in get_enabled_modules():
         for p in mod.permissions:

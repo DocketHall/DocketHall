@@ -40,6 +40,7 @@ from . import (
     outbox,
     payments,
     registry,
+    residency_routes,
     search,
     sla,
     sso,
@@ -155,6 +156,8 @@ app.include_router(pdf_check.router)
 app.include_router(pdf_remediate.router, prefix="/api/pdf", tags=["pdf"])
 app.include_router(pdf_companions.router)
 app.include_router(my_account.router)
+app.include_router(residency_routes.my_router)
+app.include_router(residency_routes.router)
 app.include_router(notifications.router)
 app.include_router(subscriptions.router)
 app.include_router(docs.router)

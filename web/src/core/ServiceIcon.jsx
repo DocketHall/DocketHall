@@ -39,6 +39,7 @@ const SECTION_TO_ICON = {
   'preferences-general': 'settings',
   'pdf-accessibility': 'pdf_a11y',
   'sla-rules': 'sla',
+  'resident-addresses': 'users',
   'preferences-backup': 'backup',
   'license-fees': 'pay',
   'my-account': 'account',

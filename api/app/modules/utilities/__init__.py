@@ -19,6 +19,7 @@ from ...payments.sample import add_sample
 from ...module_parts import BackupTable, Billing, PublicCard, PublicSite
 from ...registry import CivicModule
 from . import balances, routes, schema, tools
+from .address_records import ADDRESS_RECORDS
 
 BACKUP_TABLES: list[BackupTable] = [
     (
@@ -120,6 +121,7 @@ MODULE = CivicModule(
             ),
         ),
     ),
+    offers=(ADDRESS_RECORDS,),
     add_samples=add_sample,
     assistant_tools=tools.TOOLS,
 )
