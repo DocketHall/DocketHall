@@ -20,3 +20,6 @@ e2e/test-results/
 .coverage
 .coverage.*
 web/coverage/
+e2e/voiceover/node_modules/
+e2e/voiceover/playwright-report/
+e2e/voiceover/test-results/
