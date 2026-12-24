@@ -76,7 +76,7 @@ function Unconverted({ gaps }) {
   return (
     <div className="u-mb-75 u-fs-85">
       <strong>Not converted. Add what matters to the text:</strong>
-      <ul className="u-m-p25rem-0-0-1p25rem">{gaps.map((g) => <li key={g.id}>{g.message}</li>)}</ul>
+      <ul className="note-list">{gaps.map((g) => <li key={g.id}>{g.message}</li>)}</ul>
     </div>
   );
 }

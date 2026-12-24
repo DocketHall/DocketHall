@@ -46,7 +46,7 @@ def test_text_grows_with_the_readers_browser_setting():
 # The classes that replaced the styles once written inside the pages.
 _SHARED = [WEB / "styles" / name for name in ("utilities-exact.css", "patterns.css", "utilities-late.css")]
 # Lower this when you remove some. Never raise it: use a named class from web/styles/patterns.css.
-MOST_UTILITY_CLASSES = 529
+MOST_UTILITY_CLASSES = 528
 _FONT_SCALE = {".75rem", ".8rem", ".85rem", ".9rem", "1rem", "1.1rem", "1.25rem", "1.5rem", "2rem",
                ".8em", ".9em", "1em", "1.2em", "inherit"}
 _SPACE_SCALE = {"0", ".25rem", ".5rem", ".75rem", "1rem", "1.25rem", "1.5rem", "2rem", "-.25rem", "auto",

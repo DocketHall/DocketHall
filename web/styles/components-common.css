@@ -125,6 +125,8 @@ tbody tr:hover { background: #f8fafc; }
 .badge.text { background: #e0f2fe; color: #0369a1; }
 .actions { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; }
 .muted { color: #475569; font-size: .9rem; }
+/* A short list under a sentence: one indent, not the browser's padding with a margin added to it. */
+.note-list { margin: .25rem 0 0; padding-left: 1.25rem; }
 .editable { cursor: pointer; border-radius: 4px; transition: background .12s; min-height: 24px; min-width: 24px; }
 span.editable { display: inline-flex; align-items: center; }
 .editable:hover { background: var(--cd-tint); }

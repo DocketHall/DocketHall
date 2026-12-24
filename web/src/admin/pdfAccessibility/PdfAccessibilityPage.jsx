@@ -106,7 +106,7 @@ export default function PdfAccessibilityPage({ canManageSettings = false }) {
       {warnings.length > 0 && (
         <div className="card" role="status">
           <strong>Needs your attention</strong>
-          <ul className="u-m-p25rem-0-0-1p25rem">
+          <ul className="note-list">
             {warnings.map((w) => <li key={w}>{w}</li>)}
           </ul>
         </div>
