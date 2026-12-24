@@ -12,7 +12,7 @@ Issue bills for licenses and miscellaneous city fees, record payments and refund
 
 ## Who can do this
 
-Staff with the **Manage Contractors, Compliance Programs & Renewals** permission, or the **Manage All Bills, Payments, Late Fees & Utility Accounts** permission.
+Staff with the **Manage Contractors, Compliance Programs & Renewals** permission, or the "Manage All Bills, Payments, Late Fees & Utility Accounts" permission.
 
 ## Before you start
 
