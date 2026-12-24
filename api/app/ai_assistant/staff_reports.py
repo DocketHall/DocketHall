@@ -27,8 +27,9 @@ from . import streaming
 from .access import require_ai_module_enabled
 from .conversation import NO_ANSWER, run_command
 from .providers import load_gemini_config
+from .question_limit import check_staff_question_limit
 
-__all__ = ["has_key", "place_for_staff", "require_ai_module_enabled", "write_report"]
+__all__ = ["check_staff_question_limit", "has_key", "place_for_staff", "require_ai_module_enabled", "write_report"]
 
 
 def has_key() -> bool:
@@ -38,12 +39,13 @@ def has_key() -> bool:
 @contextmanager
 def place_for_staff() -> Iterator[None]:
     """Take one of the places that staff conversations use too, or refuse when all are taken."""
-    if not streaming.STAFF_PLACES.acquire(blocking=False):
+    give_back = streaming.STAFF_PLACES.take()
+    if not give_back:
         raise HTTPException(status_code=429, detail="Too many concurrent AI requests. Please try again shortly.")
     try:
         yield
     finally:
-        streaming.STAFF_PLACES.release()
+        give_back()
 
 
 def write_report(prompt: str, user: dict, tools: set[str]) -> tuple[str, str]:

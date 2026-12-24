@@ -15,6 +15,8 @@
 
 """The conversation with the model: it is asked, runs the tools it calls for, and is asked again until it answers."""
 
+import copy
+import json
 import logging
 import threading
 from collections.abc import Callable
@@ -32,7 +34,26 @@ from .providers import call_gemini, load_gemini_config, stream_gemini_or_meta
 logger = logging.getLogger(__name__)
 
 NO_ANSWER = "I couldn't find an answer or propose an action for that request."
-_MAX_ROUNDS = 8
+
+
+@dataclass(frozen=True)
+class Limits:
+    """How much one question may make the assistant do. What a tool finds is counted in characters."""
+
+    rounds: int
+    calls_a_round: int
+    calls: int
+    result: int
+    results: int
+
+
+# Staff may ask for many changes at once, such as a whole agenda.
+STAFF_LIMITS = Limits(rounds=8, calls_a_round=25, calls=60, result=120_000, results=400_000)
+PUBLIC_LIMITS = Limits(rounds=5, calls_a_round=5, calls=12, result=40_000, results=100_000)
+_ENOUGH_CALLS = {"ok": False, "error": "Not run: this question has used as many tools as it may. Answer from what was already found."}
+_TOO_LONG = {"ok": False, "error": "What was found is too long to read here. Ask for something narrower, or answer from what was already found."}
+_LEFT_OUT = "Some of what was found was left out because it is too long. Search for something narrower to see the rest."
+
 _ANSWER_NOW = (
     "Based on the search results above, please answer the question directly. If the requested information was not found in the searched records or websites, state clearly what you searched and that it was not found."
 )
@@ -47,6 +68,33 @@ _ONLY_ADVICE = (
 def _texts(parts: list) -> list[str]:
     """What the model said, without its thoughts."""
     return [p["text"] for p in parts if isinstance(p, dict) and p.get("text") and not p.get("thought")]
+
+
+def _size(value: object) -> int:
+    return len(json.dumps(value, ensure_ascii=False, default=str))
+
+
+def _lists_in(value: object) -> list[list]:
+    if isinstance(value, dict):
+        return [found for inner in value.values() for found in _lists_in(inner)]
+    if isinstance(value, list):
+        return [value, *(found for inner in value for found in _lists_in(inner))]
+    return []
+
+
+def fit_result(result: dict, room: int) -> dict:
+    """What a tool found, without the end of its longest lists if it is too long. Text is never cut in the middle."""
+    size = _size(result)
+    if size <= room:
+        return result
+    result = copy.deepcopy(result)
+    room -= _size(_LEFT_OUT) + 20
+    while size > room:
+        longest = max(_lists_in(result), key=_size, default=None)
+        if not longest:
+            return _TOO_LONG
+        size -= _size(longest.pop()) + 2
+    return {**result, "left_out": _LEFT_OUT}
 
 
 @dataclass
@@ -64,6 +112,12 @@ class _Conversation:
     actions: list[dict] = field(default_factory=list)
     pending: list[dict] = field(default_factory=list)
     used_tools: set[str] = field(default_factory=set)
+    calls: int = 0
+    found: int = 0  # characters of results so far
+
+    @property
+    def limits(self) -> Limits:
+        return PUBLIC_LIMITS if self.public_mode else STAFF_LIMITS
 
     def _tell(self, event: str, data: dict) -> None:
         if self.on_event is not None:
@@ -74,9 +128,9 @@ class _Conversation:
 
     def _send(self, payload: dict) -> dict:
         if self.on_event is None:
-            return call_gemini(self.api_key, self.model, payload)
+            return call_gemini(self.api_key, self.model, payload, public=self.public_mode)
         response: dict = {"candidates": []}
-        stream = stream_gemini_or_meta(self.api_key, self.model, payload)
+        stream = stream_gemini_or_meta(self.api_key, self.model, payload, public=self.public_mode)
         try:
             for event in stream:
                 if self._cancelled():
@@ -126,16 +180,24 @@ class _Conversation:
             return {"ok": False, "error": "Write actions are not available on the public portal."}
         return propose_action(name, args, self.user, self.pending)
 
-    def _answer_call(self, call: dict) -> dict:
+    def _use_tool_within_limits(self, name: str, args: dict, place: int) -> dict:
+        if place >= self.limits.calls_a_round or self.calls >= self.limits.calls:
+            return _ENOUGH_CALLS
+        self.calls += 1
+        result = fit_result(self._use_tool(name, args), min(self.limits.result, self.limits.results - self.found))
+        self.found += _size(result)
+        return result
+
+    def _answer_call(self, call: dict, place: int) -> dict:
         name = call.get("name", "")
-        answer = {"name": name, "response": self._use_tool(name, call.get("args") or {})}
+        answer = {"name": name, "response": self._use_tool_within_limits(name, call.get("args") or {}, place)}
         if call.get("id"):
             answer["id"] = call["id"]
         return {"functionResponse": answer}
 
     def use_tools_until_answered(self) -> str:
         """The model's answer, or "" if it stopped without one or used up its rounds."""
-        for _ in range(_MAX_ROUNDS):
+        for _ in range(self.limits.rounds):
             if self._cancelled():
                 break
             parts = self._ask()
@@ -148,7 +210,7 @@ class _Conversation:
                 return "\n".join(texts).strip()
             if texts:
                 self._tell("reset", {})
-            self.contents.append({"role": "user", "parts": [self._answer_call(call) for call in calls]})
+            self.contents.append({"role": "user", "parts": [self._answer_call(call, place) for place, call in enumerate(calls)]})
         return ""
 
     def answer_from_what_was_found(self) -> str:

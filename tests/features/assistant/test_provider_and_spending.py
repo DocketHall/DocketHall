@@ -18,7 +18,6 @@
 from __future__ import annotations
 
 import io
-import threading
 import unittest
 from unittest import mock
 from unittest.mock import patch
@@ -54,13 +53,13 @@ class ProviderAndSpendingTests(unittest.TestCase):
         from app.ai_assistant import streaming
         from fastapi import HTTPException
 
-        zero_sem = threading.Semaphore(0)
-        with mock.patch.object(streaming, "PUBLIC_PLACES", zero_sem):
+        none = streaming.Places(0, a_city=0)
+        with mock.patch.object(streaming, "PUBLIC_PLACES", none):
             with self.assertRaises(HTTPException) as ctx:
                 streaming.stream_answer("hello", [], {"username": "public"}, None, public_mode=True)
             self.assertEqual(ctx.exception.status_code, 429)
 
-        with mock.patch.object(streaming, "STAFF_PLACES", zero_sem):
+        with mock.patch.object(streaming, "STAFF_PLACES", none):
             with self.assertRaises(HTTPException) as ctx:
                 streaming.stream_answer("hello", [], {"username": "staff"}, None, public_mode=False)
             self.assertEqual(ctx.exception.status_code, 429)

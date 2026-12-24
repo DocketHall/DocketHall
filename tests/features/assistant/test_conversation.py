@@ -47,7 +47,7 @@ def model(monkeypatch):
         seen.sent.append({**payload, "contents": list(payload["contents"])})
         return parts
 
-    def stream(_key, _model, payload):
+    def stream(_key, _model, payload, **_options):
         parts = reply(payload)
         yield from ({"type": "text_delta", "text": p["text"]} for p in parts if "text" in p)
         yield {"type": "response", "data": {"candidates": [{"content": {"parts": parts}}]}}
@@ -61,7 +61,7 @@ def model(monkeypatch):
     monkeypatch.setattr(conversation, "check_tool_access", lambda *_: None)
     monkeypatch.setattr(conversation, "execute_tool", run_tool)
     monkeypatch.setattr(conversation, "record_audit", lambda *args: seen.audited.append(args))
-    monkeypatch.setattr(conversation, "call_gemini", lambda _key, _model, payload: {"candidates": [{"content": {"parts": reply(payload)}}]})
+    monkeypatch.setattr(conversation, "call_gemini", lambda _key, _model, payload, **_options: {"candidates": [{"content": {"parts": reply(payload)}}]})
     monkeypatch.setattr(conversation, "stream_gemini_or_meta", stream)
     monkeypatch.setattr(prompts, "pool", SimpleNamespace(connection=fake_connection))
     monkeypatch.setattr(prompts, "load_external_search_urls", list)
@@ -104,6 +104,48 @@ def test_a_model_that_keeps_calling_tools_is_stopped_and_made_to_answer(model):
     assert ask()["reply"] == "Not found."
     assert model.ran == [LOOKUP] * 8
     assert [p.get("toolConfig") for p in model.sent] == [None] * 8 + [{"functionCallingConfig": {"mode": "NONE"}}]
+
+
+def test_residents_get_fewer_rounds(model):
+    model.answers = [calls(LOOKUP)] * conversation.PUBLIC_LIMITS.rounds + [says("Not found.")]
+    assert ask(PUBLIC, public_mode=True)["reply"] == "Not found."
+    assert len(model.ran) == conversation.PUBLIC_LIMITS.rounds < conversation.STAFF_LIMITS.rounds
+
+
+@pytest.mark.parametrize("user,public,most", [(ADMIN, False, conversation.STAFF_LIMITS), (PUBLIC, True, conversation.PUBLIC_LIMITS)])
+def test_only_so_many_tools_run_at_once_and_for_one_question(model, user, public, most):
+    model.answers = [calls(*[LOOKUP] * 100)] * 3 + [says("Enough.")]
+    assert ask(user, public_mode=public)["reply"] == "Enough."
+    assert len(model.ran) == min(most.calls, 3 * most.calls_a_round)
+    # Every call is still answered, which the provider requires.
+    answers = [p["functionResponse"]["response"] for p in model.sent[1]["contents"][-1]["parts"]]
+    assert len(answers) == 100
+    assert [a["ok"] for a in answers] == [True] * most.calls_a_round + [False] * (100 - most.calls_a_round)
+
+
+def test_a_long_result_loses_the_end_of_its_list(model, monkeypatch):
+    found = [{"n": n, "text": "x" * 1000} for n in range(500)]
+    monkeypatch.setattr(conversation, "execute_tool", lambda *_: ({"ok": True, "records": found}, None))
+    model.answers = [calls(LOOKUP), says("Found it.")]
+    ask(PUBLIC, public_mode=True)
+    sent = told(model.sent[1])[LOOKUP]
+    assert 1 < len(sent["records"]) < 40 and sent["records"] == found[: len(sent["records"])]
+    assert "left out" in sent["left_out"] and len(found) == 500
+
+
+def test_a_long_text_is_not_cut(model, monkeypatch):
+    monkeypatch.setattr(conversation, "execute_tool", lambda *_: ({"ok": True, "text": "x" * 500_000}, None))
+    model.answers = [calls(LOOKUP), says("Too long.")]
+    ask()
+    assert told(model.sent[1])[LOOKUP]["ok"] is False
+
+
+def test_the_results_of_one_question_are_limited_together(model, monkeypatch):
+    monkeypatch.setattr(conversation, "execute_tool", lambda *_: ({"ok": True, "text": "x" * 30_000}, None))
+    model.answers = [calls(*[LOOKUP] * 5), says("Found it.")]
+    ask(PUBLIC, public_mode=True)
+    answers = [p["functionResponse"]["response"]["ok"] for p in model.sent[1]["contents"][-1]["parts"]]
+    assert answers == [True] * 3 + [False] * 2
 
 
 def test_a_model_with_nothing_to_say_is_asked_once_more(model):
