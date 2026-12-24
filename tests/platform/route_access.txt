@@ -615,6 +615,8 @@ GET /api/sla/rules
 GET /api/pdf/companions/{source_type}/{source_id}
 PUT /api/pdf/companions/{source_type}/{source_id}
 POST /api/pdf/companions/{source_type}/{source_id}/approve
+POST /api/pdf/companions/{source_type}/{source_id}/unpublish
+DELETE /api/pdf/reviews/{source_type}/{source_id}
 POST /api/pdf/reviews/{source_type}/{source_id}
 PUT /api/pdf/triage/{source_type}/{source_id}
 

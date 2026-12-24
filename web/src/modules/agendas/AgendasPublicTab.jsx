@@ -42,7 +42,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
   const mediaHeadingRef = useViewFocus(activeMedia ? `${activeMedia.id}:${mediaStartSec}` : null);
   usePageTitle(selectedAgendaId ? agendaDetail?.title : null);
   const list = useAgendaList();
-  const { q, bodyFilter, yearFilter, loading, filtered, companionKeys, updatingKeys } = list;
+  const { q, bodyFilter, yearFilter, loading, filtered, companionKeys, updatingKeys, archivedKeys } = list;
   const pg = usePagination(filtered, 25);
   useResultAnnouncement(`${q}|${bodyFilter}|${yearFilter}`, loading ? null : countFound(filtered.length, 'meeting'));
 
@@ -52,7 +52,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
   }
 
   const view = {
-    companionKeys, updatingKeys, activeMedia, setActiveMedia, setMediaStartSec,
+    companionKeys, updatingKeys, archivedKeys, activeMedia, setActiveMedia, setMediaStartSec,
     selectedAgendaId, setSelectedAgendaId, openAgendaDetail, onItemChange, me,
   };
 

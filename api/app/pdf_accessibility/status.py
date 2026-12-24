@@ -14,15 +14,17 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """What the database says about a PDF's web version and the city's accessibility details."""
+from datetime import date
 from typing import Any
 
 from fastapi import HTTPException
 from psycopg.errors import UndefinedTable
 from ..auth import roles as auth_roles
 from ..registry import find_stored_pdf_kind, get_all_registered_modules, stored_pdf_kinds
-from ..rows import Conn
+from ..rows import Conn, returned_row
 
 
+DEFAULT_COMPLIANCE_DATE = date(2027, 4, 26)
 _CONTACT_KEYS = ("contact_name", "contact_title", "contact_phone", "contact_email", "remediation_target")
 
 
@@ -68,6 +70,24 @@ def mark_companion_stale_if_changed(conn: Conn, source_type: str, source_id: int
         (new_sha256, source_type, source_id, new_sha256),
     )
     return cur is not None
+
+
+def compliance_date(conn: Conn) -> date:
+    """From when the city's documents must be accessible."""
+    row = conn.execute("SELECT compliance_date FROM pdf_accessibility_settings WHERE id = 1").fetchone()
+    return row["compliance_date"] if row and row["compliance_date"] else DEFAULT_COMPLIANCE_DATE
+
+
+def what_a_change_withdraws(conn: Conn, source_type: str, source_id: int) -> tuple[bool, bool]:
+    """Whether changing this file takes down an approved web version, and whether it ends an exemption."""
+    row = returned_row(conn.execute(
+        "SELECT EXISTS (SELECT 1 FROM accessible_html_companions "
+        "               WHERE source_type = %(st)s AND source_id = %(sid)s AND status = 'approved') AS approved, "
+        "       EXISTS (SELECT 1 FROM pdf_triage_status "
+        "               WHERE source_type = %(st)s AND source_id = %(sid)s AND triage_status = 'archived_exempt') AS exempt",
+        {"st": source_type, "sid": source_id},
+    ))
+    return row["approved"], row["exempt"]
 
 
 def get_accessibility_contact(conn: Conn) -> dict[str, Any]:

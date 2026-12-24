@@ -72,8 +72,8 @@ describe('text written by other people', () => {
       title: 'Doc 1', page_count: 1, used_ocr: false, language: 'en', source_sha256: 'abc', html: `<article>${markup}</article>`,
       pages: [{ page: 1, paragraphs: [markup] }], warnings: [], unread_pages: [],
     };
-    const { container } = render(<PdfAccessibilityPage />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Accessible HTML: Doc 1' }));
+    const { container } = render(<PdfAccessibilityPage canManageSettings />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Web version: Doc 1' }));
     await waitFor(() => expect(screen.getByRole('region', { name: 'Converted text' })).toHaveTextContent(markup));
     expect(container.querySelector('img[src="x"]')).toBeNull();
   });

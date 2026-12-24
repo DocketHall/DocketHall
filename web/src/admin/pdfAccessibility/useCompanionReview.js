@@ -19,8 +19,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../../core/api.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import { validationError } from '../../core/http.js';
 import { EMPTY_CHECKLIST, WEB_ONLY_TYPES } from './constants.js';
-import { riskTokensOf, savedPreview } from './previewContent.js';
+import { isEdited, riskTokensOf, savedPreview } from './previewContent.js';
 
 /** What the preview dialog shows, and the choices made in it. */
 export function usePreviewState() {
@@ -28,6 +29,7 @@ export function usePreviewState() {
   const [keepReason, setKeepReason] = useState('');
   const [resolvedGaps, setResolvedGaps] = useState([]);
   const [approveError, setApproveError] = useState(null);
+  const [saveError, setSaveError] = useState(null);
   const [sourceUrl, setSourceUrl] = useState('');
   const [htmlPreview, setHtmlPreview] = useState(null);
   const [previewTarget, setPreviewTarget] = useState(null);
@@ -50,15 +52,15 @@ export function usePreviewState() {
 
   return {
     publication, setPublication, keepReason, setKeepReason, resolvedGaps, setResolvedGaps, approveError, setApproveError,
-    sourceUrl, setSourceUrl, htmlPreview, setHtmlPreview, previewTarget, setPreviewTarget, companion, setCompanion,
+    saveError, setSaveError, sourceUrl, setSourceUrl, htmlPreview, setHtmlPreview, previewTarget, setPreviewTarget, companion, setCompanion,
     companionBusy, setCompanionBusy, splitView, setSplitView, checklist, setChecklist, riskTokens, checklistReady,
   };
 }
 
-/** Loading, saving and approving the accessible version of a stored PDF. */
+/** Loading, saving, approving and unpublishing the web version of a stored file. */
 export function useCompanionReview(preview, { loadAudit, showToast }) {
   const {
-    publication, setPublication, keepReason, setKeepReason, resolvedGaps, setResolvedGaps, setApproveError,
+    publication, setPublication, keepReason, setKeepReason, resolvedGaps, setResolvedGaps, setApproveError, setSaveError,
     setSourceUrl, htmlPreview, setHtmlPreview, previewTarget, setPreviewTarget, companion, setCompanion,
     setCompanionBusy, setSplitView, checklist, setChecklist, checklistReady,
   } = preview;
@@ -74,12 +76,26 @@ export function useCompanionReview(preview, { loadAudit, showToast }) {
     }
   }
 
+  /** Show something else in place of the editor, or close it, unless that loses edits the person wants to keep. */
+  async function leaveEditor(next) {
+    if (isEdited(htmlPreview) && !(await confirmAction({
+      title: 'Discard your edits?',
+      message: 'Your edits to this web version are not saved. If you go on, they will be lost.',
+      confirmLabel: 'Discard edits',
+      cancelLabel: 'Keep editing',
+      danger: true,
+    }))) return;
+    setHtmlPreview(next);
+  }
+
   async function convertStoredPdf(item) {
     setCompanionBusy(true);
     try {
-      setHtmlPreview(await api(`/api/pdf/audit/${item.source_type}/${item.source_id}/html`));
+      const res = await api(`/api/pdf/audit/${item.source_type}/${item.source_id}/html`);
+      setSaveError(null);
+      setHtmlPreview({ ...res, loaded_html: res.html });
     } catch (err) {
-      showToast(err.message || 'Failed to generate accessible HTML', 'error');
+      showToast(err.message || 'The file could not be converted', 'error');
     } finally {
       setCompanionBusy(false);
     }
@@ -93,7 +109,7 @@ export function useCompanionReview(preview, { loadAudit, showToast }) {
       if (res?.html_content) existing = res;
     } catch (err) {
       if (err.status !== 404) {
-        showToast(err.message || 'Failed to open the saved accessible HTML', 'error');
+        showToast(err.message || 'The saved web version could not be opened', 'error');
         return;
       }
     }
@@ -106,25 +122,31 @@ export function useCompanionReview(preview, { loadAudit, showToast }) {
     setKeepReason('');
     setResolvedGaps([]);
     setApproveError(null);
+    setSaveError(null);
     if (existing) setHtmlPreview(savedPreview(existing));
     else await convertStoredPdf(item);
   }
 
   async function saveCompanionDraft() {
     if (!previewTarget || !htmlPreview?.html) return;
+    if (!htmlPreview.language?.trim()) {
+      setSaveError(validationError([{ loc: ['body', 'language'], msg: 'Enter the language of the document, for example en or es.' }]));
+      return;
+    }
     if (companion?.status === 'approved' && !(await confirmAction({
-      title: 'Replace the published version?',
-      message: 'Saving this conversion replaces the published accessible version. Residents cannot open it again until the new version is reviewed and approved.',
+      title: 'Replace the published web version?',
+      message: 'Saving this replaces the published web version. Residents cannot open it again until the new version is reviewed and approved.',
       confirmLabel: 'Replace with draft',
       danger: true,
     }))) return;
     setCompanionBusy(true);
+    setSaveError(null);
     try {
       const saved = await api(`/api/pdf/companions/${previewTarget.source_type}/${previewTarget.source_id}`, {
         method: 'PUT',
         body: JSON.stringify({
           title: htmlPreview.title || previewTarget.title || '',
-          language: htmlPreview.language || 'en-US',
+          language: htmlPreview.language.trim(),
           html_content: htmlPreview.html,
           source_sha256: htmlPreview.source_sha256 || '',
           source_page_count: htmlPreview.page_count || 0,
@@ -135,10 +157,10 @@ export function useCompanionReview(preview, { loadAudit, showToast }) {
       setCompanion(saved);
       setHtmlPreview(savedPreview(saved));
       setChecklist(EMPTY_CHECKLIST);
-      showToast('Saved accessible HTML companion as draft', 'ok');
+      showToast('Saved the web version as a draft', 'ok');
       await loadAudit();
     } catch (err) {
-      showToast(err.message || 'Failed to save companion draft', 'error');
+      setSaveError(err);
     } finally {
       setCompanionBusy(false);
     }
@@ -146,6 +168,12 @@ export function useCompanionReview(preview, { loadAudit, showToast }) {
 
   async function approveCompanion() {
     if (!previewTarget || !companion || !htmlPreview?.saved || !checklistReady) return;
+    if (publication === 'web_only' && !(await confirmAction({
+      title: 'Publish and retire the PDF?',
+      message: `Residents will get the web page and can no longer open the PDF of "${previewTarget.title}". Staff keep the PDF. To make it public again, use Unpublish.`,
+      confirmLabel: 'Publish and retire the PDF',
+      danger: true,
+    }))) return;
     setCompanionBusy(true);
     try {
       const approved = await api(`/api/pdf/companions/${previewTarget.source_type}/${previewTarget.source_id}/approve`, {
@@ -160,12 +188,12 @@ export function useCompanionReview(preview, { loadAudit, showToast }) {
       });
       setApproveError(null);
       setCompanion(approved);
-      showToast('Approved and published accessible HTML companion', 'ok');
+      showToast('Approved and published the web version', 'ok');
       await loadAudit();
     } catch (err) {
       setApproveError(err);
-      showToast(err.message || 'Failed to approve companion', 'error');
       if (err.status === 409) {
+        showToast(err.message, 'error');
         // The source PDF or the saved version changed: show what is stored now, unapproved
         await openStoredHtml(previewTarget);
         await loadAudit();
@@ -175,5 +203,29 @@ export function useCompanionReview(preview, { loadAudit, showToast }) {
     }
   }
 
-  return { showSource, convertStoredPdf, openStoredHtml, saveCompanionDraft, approveCompanion };
+  async function unpublishCompanion() {
+    if (!(await confirmAction({
+      title: 'Unpublish this web version?',
+      message: companion.publication === 'web_only'
+        ? 'Residents can no longer open the web version, and the PDF it replaced becomes public again. The web version stays here as a draft.'
+        : 'Residents can no longer open the web version. The PDF stays public. The web version stays here as a draft.',
+      confirmLabel: 'Unpublish',
+      danger: true,
+    }))) return;
+    setCompanionBusy(true);
+    try {
+      const draft = await api(`/api/pdf/companions/${previewTarget.source_type}/${previewTarget.source_id}/unpublish`, { method: 'POST' });
+      setCompanion(draft);
+      setHtmlPreview(savedPreview(draft));
+      setChecklist(EMPTY_CHECKLIST);
+      showToast('The web version is no longer public', 'ok');
+      await loadAudit();
+    } catch (err) {
+      showToast(err.message || 'The web version could not be unpublished', 'error');
+    } finally {
+      setCompanionBusy(false);
+    }
+  }
+
+  return { showSource, convertStoredPdf, openStoredHtml, saveCompanionDraft, approveCompanion, unpublishCompanion, leaveEditor };
 }

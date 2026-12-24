@@ -48,7 +48,7 @@ export default function RecordCard({ me = null, r, updatingIds }) {
             <div key={f.id} className="u-display-flex u-wrap-wrap u-items-center u-gap-50">
               {f.web_page_url && (
                 <a href={f.web_page_url} target="_blank" rel="noreferrer" className="tap-link">
-                  {f.filename} (web page)
+                  Read {f.filename.replace(/\.[a-z]{3,4}$/i, '')} as a web page
                   <span className="sr-only"> (opens in new tab)</span>
                 </a>
               )}

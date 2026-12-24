@@ -65,7 +65,6 @@ export function usePolicySettings({ setWarnings, showToast }) {
       showToast('Saved PDF accessibility policy settings', 'ok');
     } catch (err) {
       setSaveError(err);
-      showToast(err.message || 'Failed to save settings', 'error');
     } finally {
       setSettingsBusy(false);
     }

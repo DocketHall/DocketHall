@@ -194,9 +194,11 @@ async def upload_section_pdf(  # noqa: C901, PLR0915
                     conn=conn,
                 )
                 mark_companion_stale_if_changed(conn, "codification", section_id, hashlib.sha256(raw).hexdigest())
+                originals = pdf_companions.forget_originals(conn, "codification", [section_id])
                 updated_at = returned_row(conn.execute(
                     "SELECT updated_at FROM code_sections WHERE id = %s", (section_id,)
                 ))[0].isoformat()
+        remove_storage_objects(originals)
         if old_key and old_key != obj_key:
             remove_storage_objects([old_key])
         return {

@@ -25,6 +25,7 @@ import SearchStatus from './reader/SearchStatus.jsx';
 import SectionView from './reader/SectionView.jsx';
 import TableOfContents from './reader/TableOfContents.jsx';
 import Toolbar from './reader/Toolbar.jsx';
+import { ArchivedSections } from './reader/ArchivedBadge.jsx';
 import { useCodeTree, useCompanionIds } from './reader/useCodeData.js';
 import { useCodeNavigation } from './reader/useCodeNavigation.js';
 import { useCodeSearch, useSearchMatches } from './reader/useCodeSearch.js';
@@ -69,7 +70,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
   const { q, setQ, qRef, headingRef, setFocusRequest } = useReaderFocus();
   const cityTitle = (branding?.city_title || '').trim();
 
-  const companionIds = useCompanionIds();
+  const { companionIds, archivedIds } = useCompanionIds();
   const {
     fullChapters,
     loading,
@@ -106,6 +107,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
   const reading = { allSectionsMap, q, copiedKey, copySectionLink, openSection, companionIds };
 
   return (
+    <ArchivedSections.Provider value={archivedIds}>
     <div className="code-lib-shell">
       {/* Top Toolbar */}
       <Toolbar
@@ -203,5 +205,6 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
         </section>
       </div>
     </div>
+    </ArchivedSections.Provider>
   );
 }

@@ -15,7 +15,7 @@
 
 """City-local dates. Containers run in UTC, so "today" must come from the city's time zone."""
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .env import settings as env_settings
@@ -60,6 +60,27 @@ def city_today(conn: Conn | Cursor | None = None) -> date:
     """Current calendar date in the city's time zone."""
     return city_now(conn).date()
 
+
+
+# Month, weekday (Monday is 0) and which one in the month: -1 is the last.
+_MOVING_HOLIDAYS = ((1, 0, 3), (2, 0, 3), (5, 0, -1), (9, 0, 1), (10, 0, 2), (11, 3, 4))
+_FIXED_HOLIDAYS = ((1, 1), (6, 19), (7, 4), (11, 11), (12, 25))
+
+
+def is_federal_holiday(day: date) -> bool:
+    """Whether federal offices are closed: a holiday on a Saturday is kept the Friday before, on a Sunday the Monday after."""
+    near = {4: (day, day + timedelta(days=1)), 0: (day, day - timedelta(days=1))}.get(day.weekday(), (day,))
+    if any((d.month, d.day) in _FIXED_HOLIDAYS for d in near):
+        return True
+    is_last = (day + timedelta(days=7)).month != day.month
+    return any(
+        (day.month, day.weekday()) == (month, weekday) and (is_last if which == -1 else (day.day - 1) // 7 + 1 == which)
+        for month, weekday, which in _MOVING_HOLIDAYS
+    )
+
+
+def is_business_day(day: date) -> bool:
+    return day.weekday() < 5 and not is_federal_holiday(day)
 
 
 def _default_timezone() -> str:

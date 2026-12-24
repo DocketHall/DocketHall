@@ -31,14 +31,15 @@ const CHECKS = [
 
 function Checklist({ checklist, setChecklist }) {
   return (
-    <div className="u-display-grid u-gap-30 u-fs-84 u-mb-55">
+    <fieldset className="u-display-grid u-gap-30 u-fs-84 u-mb-55">
+      <legend>What you checked (the first three are required)</legend>
       {CHECKS.map(([key, label]) => (
         <label key={key} className="u-display-flex u-gap-45 u-items-center">
           <input type="checkbox" checked={checklist[key]} onChange={(e) => { const { checked } = e.target; setChecklist((c) => ({ ...c, [key]: checked })); }} />
           {label}
         </label>
       ))}
-    </div>
+    </fieldset>
   );
 }
 
@@ -91,9 +92,9 @@ export default function SignOff(props) {
     || (companion.gaps || []).some((g) => !resolvedGaps.includes(g.id))
     || (publication === 'alongside' && keepReason.trim().length < 8);
   return (
-    <div className="u-mt-75 u-p-p7rem-p85rem u-border-1px-solid-slate-200 u-bg-slate-50">
+    <div className="u-mt-75 u-p-p7rem-p85rem u-radius-8px u-border-1px-solid-slate-200 u-bg-slate-50">
       <strong className="u-block u-fs-88 u-mb-40">
-        Human QA Sign-Off Checklist (required before publishing)
+        Check it yourself before publishing
       </strong>
       <Checklist checklist={checklist} setChecklist={setChecklist} />
       {companion.gaps?.length > 0 && <Gaps {...props} gaps={companion.gaps} />}

@@ -21,6 +21,8 @@ import BusyButton from '../../core/BusyButton.jsx';
 import AuditFilters from './AuditFilters.jsx';
 import AuditResults from './AuditResults.jsx';
 import AuditSummary from './AuditSummary.jsx';
+import BulkTriage from './BulkTriage.jsx';
+import RepairResult from './RepairResult.jsx';
 
 export default function AuditTab(props) {
   const { loadAudit, loadingAudit, auditErr, auditSummary, auditItems } = props;
@@ -30,7 +32,10 @@ export default function AuditTab(props) {
         <div>
           <h2 className="u-m-0">Stored PDF Accessibility Audit</h2>
           <p className="muted u-m-p2rem-0-0 u-fs-86">
-            Sorted by risk priority (active, resident-facing, missing/stale companion, compliance score).
+            The files most likely to affect residents come first.
+          </p>
+          <p className="muted u-m-p2rem-0-0 u-fs-86">
+            Not listed: packets, minutes and code book PDFs that DocketHall makes itself, and notice files linked from other websites.
           </p>
         </div>
         <BusyButton className="btn sm" onClick={() => loadAudit()} busy={loadingAudit}>
@@ -38,6 +43,7 @@ export default function AuditTab(props) {
         </BusyButton>
       </div>
 
+      <RepairResult {...props} />
 
       {auditSummary && <AuditSummary auditSummary={auditSummary} />}
 
@@ -58,6 +64,7 @@ export default function AuditTab(props) {
         </div>
       )}
 
+      <BulkTriage {...props} />
       <AuditResults {...props} />
     </div>
   );

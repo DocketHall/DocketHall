@@ -26,6 +26,7 @@ import AuditTab from './AuditTab.jsx';
 import ExemptDialog from './ExemptDialog.jsx';
 import PreviewDialog from './PreviewDialog.jsx';
 import RequestsTab from './RequestsTab.jsx';
+import ReviewDialog from './ReviewDialog.jsx';
 import SettingsTab from './SettingsTab.jsx';
 import UploadTab from './UploadTab.jsx';
 import { useAudit } from './useAudit.js';
@@ -36,22 +37,24 @@ import { useRequests } from './useRequests.js';
 import { useUploadActions, useUploadState } from './useUpload.js';
 
 const TABS = ['audit', 'upload', 'requests', 'settings'];
-const TAB_TITLES = { audit: 'PDF Audit', upload: 'Check an Uploaded PDF', requests: 'Accessibility Requests', settings: 'Policy & SLA' };
+// Checking and fixing stored files, and the policy, need permission to manage city settings
+const AGENDA_STAFF_TABS = ['requests', 'upload'];
+const TAB_TITLES = { audit: 'Stored Files', upload: 'Check an Uploaded PDF', requests: 'Accessibility Requests', settings: 'Policy & SLA' };
 const TAB_LABELS = {
-  audit: 'Site-Wide PDF Audit & Remediation',
-  upload: 'Check & Remediate Uploaded PDF',
+  audit: 'Stored Files',
+  upload: 'Check a File',
   requests: 'Accessibility Requests',
   settings: 'Policy & SLA',
 };
 
 /** The page's data and actions. The order of these hooks is the order their effects run in. */
-function usePdfAccessibility(tab) {
+function usePdfAccessibility(tab, canManageSettings) {
   const showToast = useToast();
   const [warnings, setWarnings] = useState([]);
   const upload = useUploadState();
   const preview = usePreviewState();
-  const audit = useAudit(setWarnings);
-  const { loadAudit } = audit;
+  const audit = useAudit(setWarnings, canManageSettings);
+  const { loadAudit, auditItems } = audit;
   const requests = useRequests({ loadAudit, showToast });
   const settings = usePolicySettings({ setWarnings, showToast });
   const { loadRequests } = requests;
@@ -62,7 +65,7 @@ function usePdfAccessibility(tab) {
     if (tab === 'settings') loadSettings();
   }, [tab, loadRequests, loadSettings]);
 
-  const auditActions = useAuditActions({ loadAudit, showToast });
+  const auditActions = useAuditActions({ loadAudit, auditItems, showToast });
   const review = useCompanionReview(preview, { loadAudit, showToast });
   const uploadActions = useUploadActions(upload, { preview, showToast });
 
@@ -76,22 +79,23 @@ function usePdfAccessibility(tab) {
   };
 }
 
-export default function PdfAccessibilityPage() {
-  const [tab, setTab] = useUrlTab('pdf-accessibility', TABS, 'audit');
+export default function PdfAccessibilityPage({ canManageSettings = false }) {
+  const tabs = canManageSettings ? TABS : AGENDA_STAFF_TABS;
+  const [tab, setTab] = useUrlTab('pdf-accessibility', tabs, tabs[0]);
   usePageTitle(TAB_TITLES[tab]);
-  const { warnings, audit, upload, requests, settings, preview } = usePdfAccessibility(tab);
+  const { warnings, audit, upload, requests, settings, preview } = usePdfAccessibility(tab, canManageSettings);
   const openRequests = audit.auditSummary?.open_requests;
 
   return (
     <section id="section-pdf-accessibility">
       <h1>PDF Accessibility</h1>
       <p className="muted u-mt-np25rem u-mb-90">
-        Audit stored PDFs for WCAG 2.1 AA / PDF/UA compliance, triage active vs. archived reference documents, review Accessible HTML companions with human QA sign-off, and track remediation requests.
+        Find files that people using screen readers may not be able to read, and publish web versions of them. Automatic checks find some problems. They cannot prove that a file is accessible.
       </p>
 
       <div className="tabs" role="tablist" aria-label="PDF accessibility sections" onKeyDown={handleTabListKeyDown}>
-        {TABS.map((key) => (
-          <button key={key} role="tab" aria-selected={tab === key} tabIndex={tab === key ? 0 : -1} type="button" className={`btn sm${tab === key ? ' active' : ''}`} onClick={() => setTab(key)}>
+        {tabs.map((key) => (
+          <button key={key} id={`pdf-tab-${key}`} role="tab" aria-controls={tab === key ? 'pdf-tab-panel' : undefined} aria-selected={tab === key} tabIndex={tab === key ? 0 : -1} type="button" className={`btn sm${tab === key ? ' active' : ''}`} onClick={() => setTab(key)}>
             {TAB_LABELS[key]}{key === 'requests' && (openRequests ? ` (${openRequests})` : '')}
           </button>
         ))}
@@ -108,12 +112,15 @@ export default function PdfAccessibilityPage() {
         </div>
       )}
 
-      {tab === 'audit' && <AuditTab {...audit} />}
-      {tab === 'upload' && <UploadTab {...upload} />}
-      {tab === 'requests' && <RequestsTab {...requests} />}
-      {tab === 'settings' && <SettingsTab {...settings} />}
+      <div role="tabpanel" id="pdf-tab-panel" aria-labelledby={`pdf-tab-${tab}`}>
+        {tab === 'audit' && <AuditTab {...audit} />}
+        {tab === 'upload' && <UploadTab {...upload} />}
+        {tab === 'requests' && <RequestsTab {...requests} />}
+        {tab === 'settings' && <SettingsTab {...settings} />}
+      </div>
 
       {audit.exemptModal && <ExemptDialog {...audit} />}
+      {audit.reviewItem && <ReviewDialog {...audit} />}
       {preview.htmlPreview && <PreviewDialog {...preview} />}
     </section>
   );

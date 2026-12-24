@@ -113,6 +113,7 @@ describe('public record files', () => {
     const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href'));
     expect(hrefs.indexOf(page(1))).toBeLessThan(hrefs.indexOf('/api/records/public/files/1/download'));
     expect(hrefs).toContain(page(2));
+    expect(screen.getByRole('link', { name: /^Read file1 as a web page/ })).toHaveAttribute('href', page(1));
     expect(hrefs).not.toContain('/api/records/public/files/2/download');
     expect(screen.getByText('Archived')).toHaveTextContent('file3.pdf');
     expect(screen.getByRole('link', { name: 'Document archive' })).toHaveAttribute('href', '/api/pdf/public/archive?format=html');

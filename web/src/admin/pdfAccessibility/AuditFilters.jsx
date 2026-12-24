@@ -17,6 +17,7 @@
 
 
 import React from 'react';
+import { TRIAGE_LABELS } from './constants.js';
 
 export default function AuditFilters({ moduleFilter, setModuleFilter, statusFilter, setStatusFilter, triageFilter, setTriageFilter }) {
   return (
@@ -35,12 +36,10 @@ export default function AuditFilters({ moduleFilter, setModuleFilter, statusFilt
         <option value="needs_review">Needs human review only</option>
       </select>
       <select value={triageFilter} onChange={(e) => setTriageFilter(e.target.value)} aria-label="Filter by triage status" className="u-w-auto">
-        <option value="all">All triage buckets</option>
-        <option value="active">Active only</option>
-        <option value="archive_candidate">Archive candidates</option>
-        <option value="archived_exempt">Archived reference (exempt)</option>
-        <option value="companion_approved">Companion approved</option>
-        <option value="stale_companion">Stale companions</option>
+        <option value="all">All triage states</option>
+        {Object.entries(TRIAGE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        <option value="companion_approved">Web version published</option>
+        <option value="stale_companion">Web version out of date</option>
       </select>
     </div>
   );

@@ -77,9 +77,15 @@ class PublicCompanionLinkOut(PublicAnswer):
     message: str | None = None
 
 
+class ArchivedFileOut(PublicAnswer):
+    source_type: str
+    source_id: int
+
+
 class PublicCompanionsOut(PublicAnswer):
     items: list[PublicCompanionLinkOut]
     updating: list[PublicCompanionLinkOut]
+    archived: list[ArchivedFileOut]
 
 
 class PublicCompanionOut(PublicAnswer):

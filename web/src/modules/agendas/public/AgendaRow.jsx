@@ -101,7 +101,7 @@ function AgendaRowActions({ a, view }) {
 }
 
 export default function AgendaRow({ a, view }) {
-  const { companionKeys, updatingKeys } = view;
+  const { companionKeys, updatingKeys, archivedKeys } = view;
 
   return (
     <tr>
@@ -109,6 +109,9 @@ export default function AgendaRow({ a, view }) {
         <strong>{a.title}</strong>
         {a.amended_at && (
           <> <span className="badge draft" title={`Amended ${formatDate(a.amended_at)}`}>Amended</span></>
+        )}
+        {(archivedKeys?.has(`agenda_packet:${a.id}`) || archivedKeys?.has(`agenda_minutes:${a.id}`)) && (
+          <> <span className="badge neutral">Archived<span className="sr-only"> document</span></span></>
         )}
       </td>
       <td>{a.body || '—'}</td>

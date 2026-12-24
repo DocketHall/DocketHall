@@ -80,7 +80,7 @@ Screen: [**PDF Accessibility**](/app/pdf-accessibility), tab **Policy & SLA**.
 | Setting | Starts as | Effect |
 | --- | --- | --- |
 | Publishing guardrail for untagged PDFs | Strict | Strict blocks files that fail the checks; advisory only warns |
-| Remediation request turnaround SLA (business days) | 5 (1 to 30) | Time allowed for a resident's request |
+| Remediation request turnaround SLA (business days) | 5 (1 to 30) | Time allowed for a resident's request. Weekends and federal holidays do not count |
 | Compliance date | April 26, 2027 | Your city's target date. Confirm the date that applies to you |
 
 ## Backup and retention

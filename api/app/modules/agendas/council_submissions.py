@@ -351,7 +351,7 @@ async def upload_council_submission_document(  # noqa: C901, PLR0915
                 _lock_accepted_item(conn, sub["accepted_item_id"])
             if content_type == "application/pdf":
                 check = pdf_companions.enforce_pdf_upload_policy(
-                    conn, user, "agenda_document", sub_id, data,
+                    conn, user, "agenda_document", 0, data,
                     filename=safe_name, override_reason=override_reason,
                 )
 

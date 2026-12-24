@@ -37,7 +37,13 @@ export function savedPreview(companion) {
     page_count: companion.source_page_count,
     used_ocr: companion.used_ocr,
     html: companion.html_content,
+    warnings: companion.conversion_warnings,
   };
+}
+
+/** Whether the HTML in the editor differs from what was loaded into it. */
+export function isEdited(htmlPreview) {
+  return Boolean(htmlPreview && !htmlPreview.saved && 'loaded_html' in htmlPreview && htmlPreview.html !== htmlPreview.loaded_html);
 }
 
 /** Amounts and dates in the previewed text, which conversion can get wrong. */
