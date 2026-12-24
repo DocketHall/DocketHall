@@ -12,7 +12,7 @@ vi.mock('../registry.js', async (importOriginal) => {
   return { loadEnabledFrontendModules };
 });
 vi.mock('../../admin/preferences/GeneralPrefsPage.jsx', () => ({ default: () => <div>Branding page</div> }));
-vi.mock('../SlaEscalationPage.jsx', () => ({ default: () => <div>SLA page</div> }));
+vi.mock('../../admin/deadlines/SlaEscalationPage.jsx', () => ({ default: () => <div>SLA page</div> }));
 vi.mock('../../admin/backup/BackupRestorePage.jsx', () => ({ default: () => <div>Backup page</div> }));
 vi.mock('../../admin/pdfAccessibility/PdfAccessibilityPage.jsx', () => ({ default: () => <div>PDF page</div> }));
 

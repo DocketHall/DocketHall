@@ -4,6 +4,14 @@
       "count": 1
     }
   },
+  "src/admin/deadlines/SlaEscalationPage.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
   "src/admin/integrations/WebhooksTab.jsx": {
     "max-lines-per-function": {
       "count": 1
@@ -68,14 +76,6 @@
   "src/core/RichTextContent.jsx": {
     "complexity": {
       "count": 2
-    }
-  },
-  "src/core/SlaEscalationPage.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
     }
   },
   "src/core/http.js": {
