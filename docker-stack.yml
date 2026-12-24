@@ -81,6 +81,8 @@ services:
       POSTGRES_DB: civicdesk
       POSTGRES_USER: civicdesk
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      # false works as the administrator login above for everything
+      POSTGRES_USE_APP_ROLE: "${POSTGRES_USE_APP_ROLE:-true}"
       TRUSTED_PROXIES: "${TRUSTED_PROXIES:-127.0.0.1,${FRONTEND_SUBNET:-10.240.0.0/24}}"
       FORWARDED_ALLOW_IPS: "${FORWARDED_ALLOW_IPS:-${TRUSTED_PROXIES:-127.0.0.1,${FRONTEND_SUBNET:-10.240.0.0/24}}}"
       # Local record storage (PDFs written 0444 + SHA-256 sidecar)
