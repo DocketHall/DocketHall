@@ -19,6 +19,7 @@ from html.parser import HTMLParser
 import io
 import os
 import re
+import time
 from urllib.parse import unquote, urljoin, urlparse
 import zipfile
 import zlib
@@ -215,6 +216,8 @@ _MAX_DISCOVERED_ITEMS = 500
 # /import-urls accepts nothing longer than these
 _MAX_ITEM_URL_CHARS = 2048
 _MAX_ITEM_TEXT_CHARS = 300
+# Looking up an address takes seconds when its name server does not answer
+_MAX_LOOKUP_SECONDS = 30
 
 
 class DiscoverUrlsIn(BaseModel):
@@ -222,7 +225,40 @@ class DiscoverUrlsIn(BaseModel):
     urls_text: str = Field("", max_length=65536)
 
 
-def _discover_urls_worker(body: DiscoverUrlsIn) -> dict:  # noqa: C901
+def _within_limits(items: list[dict], warnings: list[str]) -> list[dict]:
+    usable = [it for it in items if len(it["url"]) <= _MAX_ITEM_URL_CHARS]
+    if len(usable) < len(items):
+        warnings.append(f"Skipped {len(items) - len(usable)} link(s) with an address over {_MAX_ITEM_URL_CHARS} characters")
+    if len(usable) > _MAX_DISCOVERED_ITEMS:
+        warnings.append(f"Showing the first {_MAX_DISCOVERED_ITEMS} of {len(usable)} PDF links")
+    return usable[:_MAX_DISCOVERED_ITEMS]
+
+
+def _public_links(items: list[dict], found_on_page: set[str], warnings: list[str]) -> list[dict]:
+    """The links to public addresses. Each site is looked up once, for ``_MAX_LOOKUP_SECONDS`` in all."""
+    give_up_at = time.monotonic() + _MAX_LOOKUP_SECONDS
+    sites: dict[tuple[str, str], bool] = {}
+    public: list[dict] = []
+    unchecked = 0
+    for it in items:
+        parsed = urlparse(it["url"])
+        site = (parsed.scheme, parsed.netloc)
+        if site not in sites:
+            if time.monotonic() >= give_up_at:
+                unchecked += 1
+                continue
+            sites[site] = is_safe_public_http_url(it["url"])
+        if sites[site]:
+            public.append(it)
+        else:
+            kind = "discovered" if it["url"] in found_on_page else "or invalid"
+            warnings.append(f"Skipped disallowed {kind} URL: {it['url']}")
+    if unchecked:
+        warnings.append(f"Skipped {unchecked} link(s) because looking up their websites took too long. Try fewer at a time.")
+    return public
+
+
+def _discover_urls_worker(body: DiscoverUrlsIn) -> dict:
     page_title = ""
     items: list[dict] = []
     warnings: list[str] = []
@@ -234,13 +270,9 @@ def _discover_urls_worker(body: DiscoverUrlsIn) -> dict:  # noqa: C901
             raise ValueError("Webpage URL must resolve to a public HTTP/HTTPS address")
         final_url, html = _fetch_public_html(page_u)
         page_title, discovered = extract_pdf_links_from_html(html, final_url)
-        for it in discovered:
-            if not is_safe_public_http_url(it["url"]):
-                warnings.append(f"Skipped disallowed discovered URL: {it['url']}")
-                continue
-            if it["url"] not in seen:
-                seen.add(it["url"])
-                items.append(it)
+        items.extend(discovered)
+        seen.update(it["url"] for it in discovered)
+    found_on_page = set(seen)
 
     url_lines = [ln.strip() for ln in (body.urls_text or "").splitlines() if ln.strip()]
     if len(url_lines) > _MAX_DISCOVER_URL_LINES:
@@ -248,13 +280,14 @@ def _discover_urls_worker(body: DiscoverUrlsIn) -> dict:  # noqa: C901
         url_lines = url_lines[:_MAX_DISCOVER_URL_LINES]
 
     for u in url_lines:
-        if not is_safe_public_http_url(u):
-            warnings.append(f"Skipped disallowed or invalid URL: {u}")
-            continue
         if u in seen:
             continue
         seen.add(u)
-        parsed = urlparse(u)
+        try:
+            parsed = urlparse(u)
+        except ValueError:
+            warnings.append(f"Skipped disallowed or invalid URL: {u}")
+            continue
         fname = unquote(os.path.basename(parsed.path)) or "document.pdf"
         info = infer_section_info_from_filename(fname)
         items.append({
@@ -266,12 +299,7 @@ def _discover_urls_worker(body: DiscoverUrlsIn) -> dict:  # noqa: C901
             "title": info["title"] or fname.rsplit(".", 1)[0],
         })
 
-    usable = [it for it in items if len(it["url"]) <= _MAX_ITEM_URL_CHARS]
-    if len(usable) < len(items):
-        warnings.append(f"Skipped {len(items) - len(usable)} link(s) with an address over {_MAX_ITEM_URL_CHARS} characters")
-    if len(usable) > _MAX_DISCOVERED_ITEMS:
-        warnings.append(f"Showing the first {_MAX_DISCOVERED_ITEMS} of {len(usable)} PDF links")
-        usable = usable[:_MAX_DISCOVERED_ITEMS]
+    usable = _public_links(_within_limits(items, warnings), found_on_page, warnings)
     for it in usable:
         it["title"] = it["title"][:_MAX_ITEM_TEXT_CHARS]
         it["link_text"] = it["link_text"][:_MAX_ITEM_TEXT_CHARS]
