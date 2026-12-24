@@ -60,7 +60,7 @@ For production VPS deployment (automatic Caddy HTTPS, `ufw` + `fail2ban`, `unatt
 
 ## Repository Layout
 
-- `web/` — Nginx reverse proxy and React 19 + Vite frontend (`index.html`, `app.html`, `code.html`, `src/core/`, and `src/modules/`)
+- `web/` — Nginx reverse proxy and React 19 + Vite frontend (`index.html`, `app.html`, `code.html`, `src/core/`, `src/admin/`, and `src/modules/`)
 - `api/` — Python FastAPI backend (`main.py`, core services, module routers, and PDF/accessibility tooling)
 - `db/` — PostgreSQL initialization script (`init.sql`)
 - `scripts/` — Swarm deployment (`deploy.sh`), turnkey VPS installer (`install-vps.sh`), city provisioning (`provision-city.sh`), health check (`health-check.sh`), offsite backup (`backup-offsite.sh`), and teardown (`teardown.sh`) scripts

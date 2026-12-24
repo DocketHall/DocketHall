@@ -20,7 +20,7 @@ The product is DocketHall. `civicdesk` is its old name and is still used in sett
 
 ## A request
 
-nginx serves three HTML entry points: `web/index.html` (public site, `home.jsx`), `web/code.html` (City Code reader, `modules/codification/reader.jsx`) and `web/app.html` (signed-in workspace, `main.jsx` and `core/CoreShell.jsx`). It asks the API whether there is a session before it serves the workspace.
+nginx serves three HTML entry points: `web/index.html` (public site, `home.jsx`), `web/code.html` (City Code reader, `modules/codification/reader.jsx`) and `web/app.html` (signed-in workspace, `main.jsx`, `core/CoreShell.jsx` and the screens in `admin/`). It asks the API whether there is a session before it serves the workspace.
 
 An API request then passes, in this order (`api/app/main.py`):
 
@@ -56,9 +56,15 @@ A module with `city_only=True` is made for particular cities. No other city has 
 
 In the web app, `web/src/core/registry.js` finds `web/src/modules/<name>/index.jsx` the same way and loads it when the server lists that module. The file has the module's routes and the permission each needs. Nothing outside a module's folder imports from it, so the web app still builds when the folder is deleted; shared code finds what modules supply with `import.meta.glob`. ESLint enforces it (`web/eslint-rules/moduleFolders.js`). The two exceptions are in `web/eslint.config.js`: Licensing uses pages of Permits, and Reservations uses pages of Calendar. The build also needs `modules/codification/`, which has the City Code reader that `web/code.html` starts. Code that several modules use belongs in `core/`, or in `public/` if only residents' pages use it.
 
+The rest of `web/src/` is in three folders:
+
+- `core/` has what several modules use (requests, dialogs, tables, form parts, rich text, the billing screen) and what the workspace needs to start: the shell, routing, and the pages everyone signed in has, which are Action Items, My Account and Help.
+- `admin/<screen>/` has the screens of site administration, such as users, backups and integrations. `admin/routes.js` says who may open each and loads it when it is opened. Only `main.jsx` imports from `admin/`; ESLint enforces that too. It hands the screens to the shell, so residents' pages never load them.
+- `public/` has the public pages that belong to no single module.
+
 Two more files in that folder load without being asked for by name:
 
-- `site.jsx` has what every page may show: icons, links in the footer and menus, and the public pages of the older modules, loaded when they are opened. See `web/src/core/siteParts.js`. A module made for one city uses `public_page` for its page instead, because these pages are offered in every city's settings.
+- `site.jsx` has what every page may show: icons, links in the footer and menus, a floating button on the public site, and the public pages of the older modules, loaded when they are opened. See `web/src/core/siteParts.js`. A module made for one city uses `public_page` for its page instead, because these pages are offered in every city's settings.
 - `account.jsx` has what the module adds to My Account. See `web/src/core/myAccount/accountParts.js`.
 
 A module can also add to these shared screens and jobs, each through a field of `CivicModule` (types in `module_parts.py`):
@@ -185,9 +191,10 @@ To send a message, add it to the outbox on the same connection as the change tha
 | A route for an existing feature | That feature's package or file in `api/app/`; its router is already registered |
 | A new optional feature | `api/app/modules/<name>/` and `web/src/modules/<name>/`; see [Modules](#modules) |
 | A staff screen | `web/src/modules/<name>/`, listed in its `index.jsx` |
+| A site administration screen | `web/src/admin/<screen>/`, listed in `admin/routes.js`, with its menu entry in `core/shell/AdminMenu.jsx` and its name in `core/routeMeta.js` |
 | A public page of a module | `web/src/modules/<name>/`, listed in its `site.jsx` or named `PublicPage.jsx` |
 | A public page every city has, or that several modules share, such as paying a bill | `web/src/public/`, reached from `home.jsx` |
-| A shared component or helper | `web/src/core/`, which should not import features |
+| A shared component or helper | `web/src/core/`, which imports neither modules nor `admin/` |
 | A schema change | The module's own `migrations`, or `api/app/migrations.py` |
 | A change to a screen | Also its guide in `api/app/help_docs/` |
 | A test | See [`tests/README.md`](../tests/README.md) and [`web/src/test/README.md`](../web/src/test/README.md) |

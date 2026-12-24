@@ -6,6 +6,7 @@ import { WEB_ROOT } from '../sourceFiles.js';
 
 function problems(file, code) {
   const config = /** @type {any} */ ({
+    files: ['**/*.{js,jsx}'],
     plugins: { local: { rules: { 'module-folders': moduleFolders } } },
     rules: { 'local/module-folders': ['error', { allowed: { licensing: ['permits'] } }] },
   });
@@ -27,12 +28,25 @@ it.each([
   ['modules/permits/index.js', 'import', '../licensing/a.js'],
   ['core/a.js', 'lazy import', '../modules/gallery/a.js'],
   ['public/home/a.js', 'import', '../../modules/gallery/a.js'],
+  ['admin/users/a.js', 'import', '../../modules/gallery/a.js'],
   ['home.js', 'import', './modules/gallery/a.js'],
 ])('%s may not have an %s of %s', (file, form, address) => {
   expect(problems(file, FORMS[form](address))).toEqual([expect.stringMatching(/^This imports from modules\//)]);
 });
 
 it.each([
+  ['core/shell/a.js', 'lazy import', '../../admin/users/a.js'],
+  ['modules/spots/index.js', 'import', '../../admin/users/a.js'],
+  ['public/home/a.js', 'export', '../../admin/users/a.js'],
+  ['home.jsx', 'import', './admin/routes.js'],
+])('%s may not have an %s of %s', (file, form, address) => {
+  expect(problems(file, FORMS[form](address))).toEqual([expect.stringMatching(/^This imports from admin\//)]);
+});
+
+it.each([
+  ['main.jsx', 'import', './admin/routes.js'],
+  ['admin/routes.js', 'lazy import', './users/a.js'],
+  ['admin/users/a.js', 'import', '../../core/a.js'],
   ['modules/spots/tabs/a.js', 'import', '../b.js'],
   ['modules/spots/tabs/a.js', 'import', '../../../core/c.js'],
   ['modules/spots/tabs/a.js', 'lazy import', '../../../public/d.js'],

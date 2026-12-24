@@ -75,6 +75,7 @@ export default [
   },
   {
     // Nothing outside a module's folder imports from it. Each exception is two modules that share their pages.
+    // Nothing but main.jsx imports from admin/.
     files: ['src/**/*.{js,jsx}'],
     ignores: ['src/**/__tests__/**'],
     plugins: { local: { rules: { 'module-folders': moduleFolders } } },
