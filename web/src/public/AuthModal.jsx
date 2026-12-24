@@ -393,6 +393,8 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
             type="button"
             className="link-btn"
             onClick={() => {
+              // What was typed is carried to the next step, so nobody types it twice.
+              setIdentifier((prev) => prev || username.trim());
               setMode('forgot');
               setError('');
               setInfo('');
@@ -406,6 +408,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
             type="button"
             className="link-btn"
             onClick={() => {
+              setUsername((prev) => prev || identifier.trim());
               setMode('login');
               setError('');
               setInfo('');
@@ -418,6 +421,8 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
             type="button"
             className="link-btn"
             onClick={() => {
+              if (mode === 'register') setUsername((prev) => prev || email.trim());
+              else if (username.includes('@')) setEmail((prev) => prev || username.trim());
               setMode((v) => (v === 'register' ? 'login' : 'register'));
               setError('');
               setInfo('');
