@@ -69,6 +69,69 @@ def test_assistant_status_change_is_in_the_permit_history(admin_client, run):
     assert detail["status"] == "under_review" and "under_review" in str(detail)
 
 
+def test_assistant_status_change_sends_what_the_screen_sends(admin_client, run, monkeypatch):
+    from app.modules.permits import edits, status_changes
+
+    sent = []
+    monkeypatch.setattr(edits, "notify_permit_staff", lambda event, _permit, what, *a, **k: sent.append((event, what)))
+    monkeypatch.setattr(status_changes, "send_direct_email", lambda to, _subject, text, **k: sent.append((to[0], text)))
+    screen, assistant = _permit(admin_client, fee="$50.00"), _permit(admin_client, fee="$50.00")
+    _ok(admin_client.patch(f"/api/permits/{screen['id']}", json={"status": "approved"}))
+    by_screen = [(to, text.replace(screen["permit_number"], "#")) for to, text in sent]
+    sent.clear()
+    assert run("update_permit_status", permit_number=assistant["permit_number"], status="approved")[0]["ok"]
+    assert [(to, text.replace(assistant["permit_number"], "#")) for to, text in sent] == by_screen
+    assert [to for to, _ in by_screen] == ["alex@example.com", "permits_updated"] and "$50.00" in by_screen[0][1]
+
+
+def _draft(admin):
+    submitted = _permit(admin)
+    return _ok(admin.post("/api/permits", json={
+        "permit_type_id": submitted["permit_type_id"], "permit_use_id": submitted["permit_use_id"], "applicant_name": "Alex Applicant",
+        "property_address": "1 Test St", "save_as_draft": True,
+    }), 201)
+
+
+def test_a_draft_cannot_be_decided_or_put_on_an_agenda(admin_client, run):
+    from fastapi import HTTPException
+
+    from app.ai_assistant.proposals import resolve_action
+
+    draft, agenda = _draft(admin_client), _agenda(admin_client)
+    for tool, args in (("update_permit_status", {"status": "approved"}), ("push_permit_to_agenda", {"agenda_id": agenda["id"]})):
+        args["permit_number"] = draft["permit_number"]
+        res, card = run(tool, **args)
+        assert res["ok"] is False and "draft" in res["error"] and card is None
+        with pytest.raises(HTTPException, match="draft"):
+            resolve_action(tool, args, [])
+    assert admin_client.post(f"/api/permits/{draft['id']}/push-to-agenda").status_code == 409
+    assert _ok(admin_client.get(f"/api/permits/{draft['id']}"))["status"] == "draft"
+    assert _ok(admin_client.get(f"/api/agendas/{agenda['id']}"))["items"] == []
+
+
+def test_a_permit_put_on_an_agenda_is_in_its_history_and_the_audit_log(admin_client, run):
+    from app.db import pool
+
+    p, agenda = _permit(admin_client), _agenda(admin_client)
+    res, _ = run("push_permit_to_agenda", permit_number=p["permit_number"], agenda_id=agenda["id"])
+    note = f"Item #{res['item_id']} on agenda #{agenda['id']}"
+    with pool.connection() as conn:
+        assert conn.execute("SELECT note FROM permit_activity_log WHERE permit_id = %s AND action = 'Pushed to Agenda'", (p["id"],)).fetchone()[0] == note
+        logged = conn.execute("SELECT summary FROM core_audit_log WHERE action = 'permits.pushed_to_agenda' AND target_id = %s", (str(p["id"]),))
+        assert logged.fetchone()[0] == note
+
+
+@pytest.mark.parametrize(("tool", "args", "told"), [
+    ("update_permit_status", {"status": "approved"}, "applicant can see"),
+    ("push_permit_to_agenda", {}, "anyone can read"),
+])
+def test_the_confirmation_says_who_will_see_a_permit_change(admin_client, tool, args, told):
+    from app.ai_assistant.proposals import resolve_action
+
+    agenda = {"agenda_id": _agenda(admin_client)["id"]} if tool == "push_permit_to_agenda" else {}
+    assert told in resolve_action(tool, {"permit_number": _permit(admin_client)["permit_number"], **args, **agenda}, [])[2]
+
+
 def test_assistant_finalize_notifies_subscribers_once(admin_client, run, monkeypatch):
     from app import webhooks
     from app.modules.agendas import publishing

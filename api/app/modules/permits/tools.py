@@ -68,6 +68,8 @@ TOOLS: list[AssistantTool] = [
         },
         open_in_demo=True,
         title=lambda a: f"Update permit {a.get('permit_number', '')} status to '{a.get('status', '')}'",
+        prepare=handlers.check_submitted,
+        audience=lambda _a: "The applicant can see the new status and the notes, and may be emailed them.",
     ),
     AssistantTool(
         name="schedule_inspection",
@@ -226,6 +228,8 @@ TOOLS: list[AssistantTool] = [
         open_in_demo=True,
         title=lambda a: f"Push permit {a.get('permit_number', '')} to agenda #{a.get('agenda_id', '')}",
         defaults={"section_name": "New Business"},
+        prepare=handlers.check_submitted,
+        audience=lambda _a: "The applicant's name and the property address go on the agenda, which anyone can read once it is published.",
     ),
     AssistantTool(
         name="list_parcels",

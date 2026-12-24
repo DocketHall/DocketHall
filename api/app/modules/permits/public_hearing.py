@@ -27,6 +27,7 @@ from ...civic_time import city_today
 from ...db import pool
 from ...offers import AgendaBacklog, BacklogItem
 from ...registry import find_offer
+from ...rows import Conn
 from .loading import get_permit_or_404
 from ...pdf.ua import data_table_html, esc, render_pdf_ua
 
@@ -94,35 +95,60 @@ def get_neighbor_notices_pdf(
     )
 
 
+def permit_for_agenda(conn: Conn, permit_id: int, user: dict) -> dict:
+    """The permit, if this person may put it on an agenda and it has been submitted."""
+    if not has_permission(user, "agendas.manage"):
+        raise HTTPException(status_code=403, detail="Insufficient permissions: agendas.manage required")
+    permit = get_permit_or_404(conn, permit_id)
+    if permit["status"] == "draft":
+        raise HTTPException(status_code=409, detail="This application is a draft. It can go on an agenda once the applicant submits it.")
+    return permit
+
+
+def agenda_text(permit: dict) -> tuple[str, str]:
+    """The title and description of an agenda item about this permit."""
+    pd = permit.get("planning_data") or {}
+    title = f"Public Hearing: {permit['permit_number']} — {permit['permit_type_name']} ({permit['property_address'] or permit['applicant_name']})"
+    desc_parts = [
+        f"Applicant: {permit['applicant_name']}",
+        f"Property: {permit['property_address'] or '—'} (Parcel: {permit['parcel_id'] or '—'})",
+        f"Zoning District: {pd.get('zoning_district') or '—'}",
+        f"Request: {permit['permit_use_name']}",
+    ]
+    if pd.get("conditions_of_approval"):
+        desc_parts.append(f"Proposed Conditions: {pd['conditions_of_approval']}")
+    return title, "\n".join(desc_parts)
+
+
+def record_agenda_push(conn: Conn, permit: dict, user: dict, action: str, note: str) -> None:
+    conn.execute("UPDATE permits SET updated_at = now() WHERE id = %s", (permit["id"],))
+    conn.execute(
+        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) VALUES (%s, %s, %s, %s)",
+        (permit["id"], action, user["username"], note),
+    )
+    record_audit(user["username"], "permits.pushed_to_agenda", "permits", str(permit["id"]), note, conn=conn)
+
+
 @router.post("/{permit_id}/push-to-agenda")
 def push_permit_to_agenda_backlog(
     permit_id: int,
     user: dict = Depends(require_permission("permits.manage")),
 ):
     """Create a Council/Commission Agenda Backlog item for a Planning & Zoning hearing."""
+    # audit-exempt: record_agenda_push calls record_audit()
     backlog = find_offer(AgendaBacklog)
     if not backlog:
         raise HTTPException(status_code=404, detail='Module "agendas" is disabled')
-    if not has_permission(user, "agendas.manage"):
-        raise HTTPException(status_code=403, detail="Insufficient permissions: agendas.manage required")
     with pool.connection() as conn:
-        permit = get_permit_or_404(conn, permit_id)
+        permit = permit_for_agenda(conn, permit_id, user)
         pd = dict(permit.get("planning_data") or {})
-        title = f"Public Hearing: {permit['permit_number']} — {permit['permit_type_name']} ({permit['property_address'] or permit['applicant_name']})"
-        desc_parts = [
-            f"Applicant: {permit['applicant_name']}",
-            f"Property: {permit['property_address'] or '—'} (Parcel: {permit['parcel_id'] or '—'})",
-            f"Zoning District: {pd.get('zoning_district') or '—'}",
-            f"Request: {permit['permit_use_name']}",
-        ]
-        if pd.get("conditions_of_approval"):
-            desc_parts.append(f"Proposed Conditions: {pd['conditions_of_approval']}")
+        title, description = agenda_text(permit)
         target_date = pd.get("council_hearing_date") or pd.get("public_hearing_date") or pd.get("planning_commission_date") or None
         target_body = "City Council" if pd.get("council_hearing_date") else "Planning Commission"
         try:
             backlog_id = backlog.add(conn, BacklogItem(
                 title=title,
-                description="\n".join(desc_parts),
+                description=description,
                 section="Public Hearings",
                 target_body=target_body,
                 target_date=target_date,
@@ -132,20 +158,8 @@ def push_permit_to_agenda_backlog(
             raise HTTPException(status_code=400, detail="Agenda backlog unavailable") from exc
         pd["agenda_backlog_id"] = backlog_id
         conn.execute(
-            "UPDATE permits SET planning_data = %s::jsonb, updated_at = now() WHERE id = %s",
+            "UPDATE permits SET planning_data = %s::jsonb WHERE id = %s",
             (json.dumps(pd), permit_id),
         )
-        conn.execute(
-            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-            "VALUES (%s, 'Pushed to Agenda Backlog', %s, %s)",
-            (permit_id, user["username"], f"Backlog item #{backlog_id} ({target_body})"),
-        )
-        record_audit(
-            user["username"],
-            "permits.pushed_to_agenda",
-            "permits",
-            str(permit_id),
-            f"Backlog item #{backlog_id} ({target_body})",
-            conn=conn,
-        )
+        record_agenda_push(conn, permit, user, "Pushed to Agenda Backlog", f"Backlog item #{backlog_id} ({target_body})")
         return get_permit_or_404(conn, permit_id, include_internal=True)

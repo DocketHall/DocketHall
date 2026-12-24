@@ -203,7 +203,7 @@ def log_permit_activity(
 
 
 def send_permit_update_notices(
-    conn: Conn, request: Request, body: PermitPatchIn, cur: dict, user: dict, result: dict,
+    conn: Conn, request: Request | None, body: PermitPatchIn, cur: dict, user: dict, result: dict,
     status_change, next_status: str, applicant_email: str, email_changes: list[str],
 ) -> None:
     """Tell the applicant and the staff what changed."""
