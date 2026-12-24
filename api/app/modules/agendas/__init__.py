@@ -19,6 +19,7 @@ from ...module_parts import (
 )
 from ...registry import CivicModule
 from .queries import AGENDA_BACKLOG, MEETING_DEFAULTS, MEETING_ITEMS, PUBLIC_MEETINGS
+from .migrations import MIGRATIONS
 from .stored_pdfs import STORED_PDFS
 from .readable_copy import READABLE_COPY
 from .sample import add_sample
@@ -105,7 +106,7 @@ BACKUP_TABLES: list[BackupTable] = [
         "agenda_public_comments",
         [
             "id", "agenda_id", "agenda_item_id", "author_user_id", "author_name",
-            "author_email", "author_address", "body", "status", "created_at",
+            "author_email", "author_address", "body", "status", "created_at", "client_key",
         ],
         set(),
         True,
@@ -154,6 +155,7 @@ MODULE = CivicModule(
     },
     routers=[router],
     tables=schema.TABLES,
+    migrations=MIGRATIONS,
     add_defaults=schema.add_defaults,
     backup_tables=BACKUP_TABLES,
     readable_copy=READABLE_COPY,

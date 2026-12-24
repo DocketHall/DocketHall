@@ -23,10 +23,12 @@ from ...auth.sessions import current_user, db_user_id
 from ...auth.config import require_not_demo_mode
 from ...db import pool
 from ...mail import send_notification_email
+from ...public_limits import client_key
 from ...public_names import comment_display_name
+from ...rate_limit import get_client_ip
 from ...registry import require_public_card_enabled
 from ...tenancy import get_current_tenant_slug
-from ...rows import returned_row
+from ...rows import Conn, returned_row
 from .helpers import (
     is_council_finalized,
     get_staff_user,
@@ -53,6 +55,10 @@ _MAX_PUBLIC_COMMENTS_PER_AGENDA = 200
 _MAX_PUBLIC_COMMENTS_PER_USER_PER_AGENDA = 10
 
 
+# Several accounts can share one address, as at city hall or a library.
+_MAX_PUBLIC_COMMENTS_PER_CLIENT_PER_AGENDA = 50
+
+
 _COMMENT_NOTIFY_COOLDOWN_SECONDS = 300.0
 
 
@@ -71,6 +77,26 @@ def _should_send_comment_notification(agenda_id: int) -> bool:
             return False
         _COMMENT_NOTIFY_LAST[key] = now
         return True
+
+
+def _require_room(conn: Conn, agenda_id: int, user_id: int, client: str) -> None:
+    """Refuse one more comment when the agenda, the account or the connection has sent its share."""
+    sent = returned_row(conn.execute(
+        "SELECT COUNT(*) FILTER (WHERE status != 'hidden') AS in_all, "
+        "       COUNT(*) FILTER (WHERE author_user_id = %s) AS from_user, "
+        "       COUNT(*) FILTER (WHERE client_key = %s AND status != 'hidden') AS from_client "
+        "FROM agenda_public_comments WHERE agenda_id = %s",
+        (user_id, client, agenda_id),
+    ))
+    if sent["in_all"] >= _MAX_PUBLIC_COMMENTS_PER_AGENDA:
+        raise HTTPException(status_code=429, detail="Public comment limit reached for this agenda")
+    if sent["from_user"] >= _MAX_PUBLIC_COMMENTS_PER_USER_PER_AGENDA:
+        raise HTTPException(status_code=429, detail="You have reached the public comment limit for this agenda")
+    if sent["from_client"] >= _MAX_PUBLIC_COMMENTS_PER_CLIENT_PER_AGENDA:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many comments have come from this connection. Please send your comment to the clerk.",
+        )
 
 
 @router.post(
@@ -98,18 +124,8 @@ def submit_public_comment(
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         conn.execute("SELECT id FROM agendas WHERE id = %s FOR UPDATE", (agenda_id,))
-        total_cnt = returned_row(conn.execute(
-            "SELECT COUNT(*) FROM agenda_public_comments WHERE agenda_id = %s AND status != 'hidden'",
-            (agenda_id,),
-        ))[0]
-        if int(total_cnt or 0) >= _MAX_PUBLIC_COMMENTS_PER_AGENDA:
-            raise HTTPException(status_code=429, detail="Public comment limit reached for this agenda")
-        user_cnt = returned_row(conn.execute(
-            "SELECT COUNT(*) FROM agenda_public_comments WHERE agenda_id = %s AND author_user_id = %s",
-            (agenda_id, user["id"]),
-        ))[0]
-        if int(user_cnt or 0) >= _MAX_PUBLIC_COMMENTS_PER_USER_PER_AGENDA:
-            raise HTTPException(status_code=429, detail="You have reached the public comment limit for this agenda")
+        client = client_key(get_client_ip(request), f"agenda-comment:{agenda_id}")
+        _require_room(conn, agenda_id, user["id"], client)
         item_title = ""
         if body.agenda_item_id is not None:
             ok = conn.execute(
@@ -121,8 +137,8 @@ def submit_public_comment(
             item_title = ok["title"] or ""
         row = returned_row(conn.execute(
             "INSERT INTO agenda_public_comments "
-            "(agenda_id, agenda_item_id, author_user_id, author_name, author_email, author_address, body) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s) "
+            "(agenda_id, agenda_item_id, author_user_id, author_name, author_email, author_address, body, client_key) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
             "RETURNING id, created_at",
             (
                 agenda_id,
@@ -132,6 +148,7 @@ def submit_public_comment(
                 user.get("email", ""),
                 body.author_address.strip(),
                 comment_text,
+                client,
             ),
         ))
         if _should_send_comment_notification(agenda_id):

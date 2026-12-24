@@ -166,9 +166,12 @@ def lock_posting(conn: Conn, notice_id: int) -> Row | None:
     ).fetchone()
 
 
-def count_responses(conn: Conn, notice_id: int) -> int:
+def count_responses(conn: Conn, notice_id: int, client_key: str | None = None) -> int:
+    """How many responses a posting has, or how many came from one connection."""
     return returned_row(conn.execute(
-        "SELECT COUNT(*) AS n FROM city_notice_responses WHERE notice_id = %s", (notice_id,)
+        "SELECT COUNT(*) AS n FROM city_notice_responses "
+        "WHERE notice_id = %(notice_id)s AND (%(client_key)s::text IS NULL OR client_key = %(client_key)s)",
+        {"notice_id": notice_id, "client_key": client_key},
     ))["n"]
 
 
