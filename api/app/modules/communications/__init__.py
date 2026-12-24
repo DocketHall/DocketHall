@@ -24,6 +24,7 @@ from .blog import schema as blog_schema
 from .blog.sample import add_sample
 from .directory import schema as directory_schema
 from .forms import schema as forms_schema
+from .migrations import MIGRATIONS
 from .notices import schema as notices_schema
 from .pages import schema as pages_schema
 from ...registry import CivicModule
@@ -119,7 +120,7 @@ BACKUP_TABLES: list[BackupTable] = [
     ),
     (
         "city_form_submissions",
-        ["id", "form_id", "submitter_name", "submitter_email", "responses", "status", "staff_notes", "created_at", "voter_user_key", "voter_email_key"],
+        ["id", "form_id", "submitter_name", "submitter_email", "responses", "status", "staff_notes", "created_at", "voter_user_key", "voter_email_key", "forward_status"],
         {"responses"},
         True,
     ),
@@ -172,6 +173,7 @@ MODULE = CivicModule(
     },
     routers=[notices.router, directory.router, pages.router, forms.router, blog.router],
     tables="".join(part.TABLES for part in (notices_schema, directory_schema, pages_schema, forms_schema, blog_schema)),
+    migrations=MIGRATIONS,
     add_demo_data=_add_demo_data,
     backup_tables=BACKUP_TABLES,
     permissions=[
@@ -257,6 +259,7 @@ MODULE = CivicModule(
         minute={
             "scheduled_notices": notices.run_scheduled_publishing,
             "scheduled_blog_posts": blog.run_scheduled_publishing,
+            "waiting_form_answers": forms.send_waiting_answers,
         },
     ),
     content_tables=("blog_posts",),

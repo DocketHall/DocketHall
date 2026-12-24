@@ -16,7 +16,7 @@
 """The SQL behind forms, polls and their answers. The assistant uses it too. The rules are in ``forms``."""
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 from psycopg import sql
 
@@ -102,6 +102,12 @@ def count_submissions(conn: Conn, form_id: int) -> int:
     return returned_row(conn.execute("SELECT COUNT(*) AS n FROM city_form_submissions WHERE form_id = %s", (form_id,)))["n"]
 
 
+def count_unarchived_submissions(conn: Conn, form_id: int) -> int:
+    return returned_row(conn.execute(
+        "SELECT COUNT(*) AS n FROM city_form_submissions WHERE form_id = %s AND status <> 'archived'", (form_id,)
+    ))["n"]
+
+
 def submissions_by_form(conn: Conn) -> dict[int, int]:
     rows = conn.execute("SELECT form_id, COUNT(*) AS submissions FROM city_form_submissions GROUP BY form_id").fetchall()
     return {r["form_id"]: r["submissions"] for r in rows}
@@ -132,7 +138,7 @@ def insert_submission(conn: Conn, values: dict) -> Row:
 
 def submissions_page(conn: Conn, form_id: int, limit: int, offset: int) -> list[Row]:
     return conn.execute(
-        "SELECT id, form_id, submitter_name, submitter_email, responses, status, staff_notes, created_at "
+        "SELECT id, form_id, submitter_name, submitter_email, responses, status, staff_notes, created_at, forward_status "
         "FROM city_form_submissions WHERE form_id = %s ORDER BY id DESC LIMIT %s OFFSET %s",
         (form_id, limit, offset),
     ).fetchall()
@@ -164,6 +170,40 @@ def update_submission(conn: Conn, sub_id: int, status: str | None, staff_notes: 
         "WHERE id = %s RETURNING id, status, staff_notes",
         (status, staff_notes, sub_id),
     ).fetchone()
+
+
+def set_forward_status(conn: Conn, sub_ids: list[int], status: str) -> None:
+    conn.execute("UPDATE city_form_submissions SET forward_status = %s WHERE id = ANY(%s)", (status, sub_ids))
+
+
+def forms_with_waiting_answers(conn: Conn) -> list[Row]:
+    return conn.execute(
+        sql.SQL("SELECT {} FROM city_forms WHERE id IN "
+                "(SELECT form_id FROM city_form_submissions WHERE forward_status = 'waiting') ORDER BY id").format(sql.SQL(FORM_COLS))
+    ).fetchall()
+
+
+def give_up_forwarding(conn: Conn, older_than: timedelta) -> None:
+    conn.execute(
+        "UPDATE city_form_submissions SET forward_status = 'not_sent' "
+        "WHERE forward_status = 'waiting' AND created_at < now() - %s",
+        (older_than,),
+    )
+
+
+def submission_to_forward(conn: Conn, sub_id: int) -> Row | None:
+    return conn.execute(
+        "SELECT id, submitter_name, submitter_email, responses FROM city_form_submissions WHERE id = %s", (sub_id,)
+    ).fetchone()
+
+
+def lock_waiting_submissions(conn: Conn, form_id: int, limit: int) -> list[Row]:
+    """The answers that have waited longest to be forwarded."""
+    return conn.execute(
+        "SELECT id, submitter_name, submitter_email, responses FROM city_form_submissions "
+        "WHERE form_id = %s AND forward_status = 'waiting' ORDER BY id LIMIT %s FOR UPDATE",
+        (form_id, limit),
+    ).fetchall()
 
 
 def new_submissions(cur: Cursor) -> list[Row]:

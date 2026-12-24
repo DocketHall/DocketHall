@@ -22,21 +22,22 @@ from typing import Any
 
 from fastapi import HTTPException, Request
 
-from . import queries
+from . import forwarding, queries
 from .... import mail
-from ....email_addresses import parse_and_validate_forward_emails
 from ....db import pool
 from ....field_errors import field_error
 from ....mail import send_notification_email
-from ....rate_limit import check_form_forward_email_rate_limit, check_public_confirm_email_rate_limit
+from ....public_limits import enforce_visitor_limit
+from ....rate_limit import check_public_confirm_email_rate_limit
 from ....rows import Conn, Row
 from ....tenancy import get_current_tenant_slug
 from .definitions import lock_open_form, shown_results
 from .models import FormSubmitIn
 from .polls import check_voter
-from .questions import answer_text, known_answers, questions_on, refuse_oversized, require_answers
+from .questions import known_answers, questions_on, refuse_oversized, require_answers
 
 _MAX_SUBMISSIONS_PER_FORM = 10000
+_MAX_ANSWERS_PER_VISITOR_AN_HOUR = 100  # people at a library or City Hall share one address
 _FORM_NOTIFY_COOLDOWN_SECONDS = 300.0
 _FORM_NOTIFY_LAST: dict[tuple[str, int], float] = {}
 _FORM_NOTIFY_LOCK = threading.Lock()
@@ -88,26 +89,7 @@ def _tell_staff(conn: Conn, form: Row, answer: _Answer, request: Request) -> Non
 
 
 def _forward(conn: Conn, form: Row, answer: _Answer, request: Request) -> None:
-    """Send the whole answer to the addresses set on the form."""
-    recipients = parse_and_validate_forward_emails((form["forward_emails"] or "").strip(), strict=False)
-    if not recipients or not check_form_forward_email_rate_limit(form["id"]):
-        return
-    lines = [
-        f"Form: {form['title']}",
-        f"Submission ID: #{answer.number}",
-        f"Submitted By: {answer.name or 'Anonymous'}" + (f" ({answer.email})" if answer.email else ""),
-        "",
-        "Responses:",
-        *(f"- {q.get('label', q['key'])}: {answer_text(answer.responses.get(q['key'], ''))}" for q in questions_on(form)),
-    ]
-    mail.send_direct_email(
-        recipients,
-        f"[DocketHall] Form Submission: {form['title']} (#{answer.number})",
-        "\n".join(lines),
-        link_path="/app#forms-manage",
-        request=request,
-        conn=conn,
-    )
+    forwarding.forward(conn, form, answer.number, request)
 
 
 def _confirm(conn: Conn, form: Row, answer: _Answer, request: Request) -> None:
@@ -133,9 +115,10 @@ def submit(form_id: int, body: FormSubmitIn, user: dict | None, *, request: Requ
         user_key, email_key = _check_sender(conn, form, name, email, user)
         refuse_oversized(body.responses)
         responses = known_answers(questions, body.responses)
-        if queries.count_submissions(conn, form_id) >= _MAX_SUBMISSIONS_PER_FORM:
+        if queries.count_unarchived_submissions(conn, form_id) >= _MAX_SUBMISSIONS_PER_FORM:
             raise HTTPException(status_code=429, detail="Submission limit reached for this form")
         require_answers(questions, responses)
+        enforce_visitor_limit(request, f"form_answers:{form_id}", _MAX_ANSWERS_PER_VISITOR_AN_HOUR, 3600)
         saved = queries.insert_submission(conn, {
             "form_id": form_id,
             "submitter_name": name,

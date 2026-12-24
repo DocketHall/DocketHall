@@ -15,6 +15,7 @@
 
 """Forms and opinion polls that a city makes for its residents."""
 from ....email_addresses import normalize_forward_emails, parse_and_validate_forward_emails
+from .forwarding import send_waiting_answers
 from .models import FormIn, FormPatch, FormSubmitIn
 from .questions import clean_fields
 from .routes import router
@@ -29,4 +30,5 @@ __all__ = [
     "normalize_forward_emails",
     "parse_and_validate_forward_emails",
     "router",
+    "send_waiting_answers",
 ]

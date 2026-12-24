@@ -129,3 +129,13 @@ def at_the_same_moment(hold, *calls) -> list:
             jobs = [threads.submit(c) for c in calls]
             wait_until(lambda: blocked_sessions() == len(calls), "the calls were not all held")
         return [j.result() for j in jobs]
+
+
+def limit_visitors(monkeypatch) -> None:
+    """Turn rate limits on, with nothing counted yet."""
+    from collections import defaultdict, deque
+
+    from app import rate_limit
+
+    monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
+    monkeypatch.setattr(rate_limit.rate_limiter, "_hits", defaultdict(deque))

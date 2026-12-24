@@ -17,6 +17,11 @@
 
 import { formatDate } from '../../../../core/api.js';
 
+const NOT_FORWARDED = {
+  waiting: 'Waiting to be forwarded by email',
+  not_sent: 'Not forwarded by email',
+};
+
 export default function ResponseRow({ s, selectedForm, updateSubmission }) {
   return (
     <tr key={s.id}>
@@ -24,6 +29,7 @@ export default function ResponseRow({ s, selectedForm, updateSubmission }) {
       <td style={{ fontSize: '.85rem' }}>
         <strong>{s.submitter_name || 'Anonymous'}</strong>
         {s.submitter_email && <div className="muted">{s.submitter_email}</div>}
+        {NOT_FORWARDED[s.forward_status] && <div><span className="badge">{NOT_FORWARDED[s.forward_status]}</span></div>}
       </td>
       <td style={{ fontSize: '.84rem' }}>
         {Object.entries(s.responses || {}).map(([k, v]) => (
