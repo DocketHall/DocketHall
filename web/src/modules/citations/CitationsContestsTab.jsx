@@ -39,6 +39,17 @@ const CITATION_NOTIFICATION_EVENTS = [
 ];
 
 const PAGE_SIZE = 200;
+const MAX_NOTES = 5000; // as the server allows
+
+/** While contested, dispute_notes holds the resident's reason. Afterwards it holds the whole record. */
+const contestReason = (citation) => (citation.dispute_status === 'contested' ? (citation.dispute_notes || '').trim() : '');
+const withReason = (reason, decision) => `Resident: ${reason}\nDecision: ${decision}`;
+
+/** How long a decision can be, so that it still fits in one field under the resident's reason. */
+function decisionLimit(citation) {
+  const reason = contestReason(citation);
+  return reason ? Math.max(0, MAX_NOTES - withReason(reason, '').length) : MAX_NOTES;
+}
 
 export default function CitationsContestsTab() {
   const keepRef = useKeepFocus();
@@ -106,12 +117,12 @@ export default function CitationsContestsTab() {
     try {
       const payload = { dispute_status: outcome };
       const notes = resolutionNotes.trim();
-      const reason = reviewing.dispute_status === 'contested' ? (reviewing.dispute_notes || '').trim() : '';
+      const reason = contestReason(reviewing);
       if (!reason) {
         payload.dispute_notes = notes;
       } else if (notes) {
         // One field stores both, so keep the resident's reason above the decision.
-        payload.dispute_notes = `Resident: ${reason}\nDecision: ${notes}`.slice(0, 2000);
+        payload.dispute_notes = withReason(reason, notes);
       }
       if (outcome === 'dismissed') {
         payload.payment_status = 'waived';
@@ -258,6 +269,7 @@ export default function CitationsContestsTab() {
             <textarea
               id="contest-notes"
               rows={3}
+              maxLength={decisionLimit(reviewing)}
               value={resolutionNotes}
               onChange={(e) => setResolutionNotes(e.target.value)}
               placeholder="Record hearing findings, reduced fine rationale, or dismissal reason..."

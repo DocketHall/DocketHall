@@ -200,4 +200,23 @@ describe('a refused decision', () => {
     await waitFor(() => expect(amount).toHaveAttribute('aria-invalid', 'true'));
     await waitFor(() => expect(amount).toHaveFocus());
   });
+
+  it('keeps a long decision whole under a long reason, and stops at what fits', async () => {
+    const bill = {
+      id: 12, reference_number: 'CIT-2026-0012', payer_name: 'Sam Roe', description: 'Parking', amount_due: '$50.00',
+      amount_paid: '$0.00', dispute_status: 'contested', dispute_notes: 'r'.repeat(2000), payment_status: 'unpaid',
+    };
+    mockApi.mockImplementation(async (url, opts) => (opts?.method === 'PATCH' ? {} : url.startsWith('/api/payments/bills?') ? [bill] : {}));
+    render(<CitationsContestsTab />);
+    fireEvent.click(await screen.findByRole('button', { name: /Review \/ Resolve/i }));
+    const box = screen.getByLabelText(/Hearing Decision & Notes/);
+    const decision = 'd'.repeat(box.maxLength);
+    expect(decision.length).toBeGreaterThan(2000);
+    fireEvent.change(box, { target: { value: decision } });
+    fireEvent.click(screen.getByRole('button', { name: 'Uphold Citation' }));
+    await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/api/payments/bills/12', expect.objectContaining({ method: 'PATCH' })));
+    const sent = JSON.parse(mockApi.mock.calls.find(([url]) => url === '/api/payments/bills/12')[1].body).dispute_notes;
+    expect(sent).toBe(`Resident: ${bill.dispute_notes}\nDecision: ${decision}`);
+    expect(sent).toHaveLength(5000);
+  });
 });
