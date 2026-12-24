@@ -633,8 +633,14 @@ describe('positions', () => {
     await open([adminRow, pat], { 'PATCH /api/users/2': {} });
     fireEvent.click(screen.getByRole('button', { name: `Edit Grants for ${pat.username}` }));
     const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.getByLabelText('View agendas')).toBeChecked();
+    expect(dialog.getByLabelText('View agendas')).toBeDisabled();
+    expect(dialog.getByLabelText('Manage permits')).not.toBeChecked();
     fireEvent.change(await dialog.findByLabelText('Position'), { target: { value: 'city_clerk' } });
     expect(dialog.getByRole('status')).toHaveTextContent('from Non-Administrative Staff to Administrative Staff');
+    expect(dialog.getByLabelText('Manage permits')).toBeChecked();
+    expect(dialog.getByLabelText('Manage permits')).toBeDisabled();
+    expect(dialog.getByLabelText('View agendas')).not.toBeChecked();
     fireEvent.click(dialog.getByRole('button', { name: 'Save Grants' }));
     await waitFor(() => expect(sentBody('PATCH', '/api/users/2')).toEqual({ role: 'admin_staff', permissions: [] }));
   });
@@ -644,6 +650,10 @@ describe('positions', () => {
     fireEvent.click(screen.getByRole('button', { name: `Edit Grants for ${pat.username}` }));
     const dialog = within(await screen.findByRole('dialog'));
     fireEvent.change(await dialog.findByLabelText('Position'), { target: { value: 'department_head' } });
+    expect(dialog.getByLabelText('View agendas')).toBeChecked();
+    expect(dialog.getByLabelText('View agendas')).toBeDisabled();
+    expect(dialog.getByLabelText('Propose items')).toBeChecked();
+    expect(dialog.getByLabelText('Propose items')).not.toBeDisabled();
     fireEvent.click(dialog.getByRole('button', { name: 'Save Grants' }));
     await waitFor(() => expect(sentBody('PATCH', '/api/users/2')).toEqual({ permissions: ['agendas.submit'] }));
   });
