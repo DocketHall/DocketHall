@@ -28,6 +28,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from html.parser import HTMLParser
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +37,11 @@ _MAX_FETCH_BYTES = 262144  # 256 KB per page
 _FETCH_TIMEOUT_SEC = 4.5
 _SEARCH_DEADLINE_SEC = 18.0
 _MAX_SITE_FETCH_ATTEMPTS = 4
+_MAX_PAGE_LINKS = 2000
+_MAX_SITEMAP_ADDRESSES = 5000
+_MAX_API_RESULTS = 20
+_PARSE_CHUNK_CHARS = 16384
+_SKIPPED_ELEMENTS = frozenset({"script", "style", "noscript", "svg", "nav", "footer"})
 _USER_AGENT = "DocketHall-CivicAssistant/1.0"
 
 _BLOCKED_HOSTS = frozenset({"localhost", "localhost.localdomain", "metadata.google.internal"})
@@ -299,14 +305,85 @@ def _fetch_text(url: str, *, allowed_hosts: set[str]) -> tuple[str, str]:
     return data.decode("utf-8", errors="replace"), ctype
 
 
-def html_to_text(raw_html: str) -> tuple[str, str]:
+class _PageReader(HTMLParser):
+    """One pass over a page: its title, its text, and its links.
+
+    An element is left out, or counts as the title or main part, only if it is closed, so a page
+    with a missing end tag keeps its text.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.title = ""
+        self.links: list[tuple[str, str]] = []  # (href, link text)
+        self._parts: list[str] = []
+        self._skipping: tuple[str, int] | None = None  # the open element, and where its text starts
+        self._title_start: int | None = None
+        self._link: tuple[str, int] | None = None  # the open link's href, and where its text starts
+        self._main_start: int | None = None  # positions in links
+        self._main_end: int | None = None
+
+    @property
+    def text(self) -> str:
+        return " ".join("".join(self._parts).split())
+
+    @property
+    def main_links(self) -> list[tuple[str, str]]:
+        return self.links if self._main_end is None else self.links[self._main_start:self._main_end]
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self._parts.append(" ")
+        if tag in _SKIPPED_ELEMENTS and self._skipping is None:
+            self._skipping = (tag, len(self._parts))
+        elif tag == "title" and not self.title:
+            self._title_start = len(self._parts)
+        elif tag == "main" and self._main_start is None:
+            self._main_start = len(self.links)
+        elif tag == "a":
+            self._end_link()
+            href = (dict(attrs).get("href") or "").strip()
+            if href and "#" not in href:
+                self._link = (href, len(self._parts))
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "title" and self._title_start is not None:
+            self.title = " ".join("".join(self._parts[self._title_start:]).split())
+            self._title_start = None
+        elif tag == "main" and self._main_start is not None and self._main_end is None:
+            self._end_link()
+            self._main_end = len(self.links)
+        elif tag == "a":
+            self._end_link()
+        if self._skipping and tag == self._skipping[0]:
+            del self._parts[self._skipping[1]:]
+            self._skipping = None
+        self._parts.append(" ")
+
+    def handle_data(self, data: str) -> None:
+        self._parts.append(data)
+
+    def _end_link(self) -> None:
+        if self._link and len(self.links) < _MAX_PAGE_LINKS:
+            href, start = self._link
+            self.links.append((href, "".join(self._parts[start:]).strip()))
+        self._link = None
+
+
+def _read_page(raw_html: str, deadline: float | None = None) -> _PageReader:
+    """Read a page, stopping with what has been read so far if the deadline passes."""
+    reader = _PageReader()
+    for start in range(0, len(raw_html), _PARSE_CHUNK_CHARS):
+        if deadline is not None and time.monotonic() >= deadline:
+            return reader
+        reader.feed(raw_html[start:start + _PARSE_CHUNK_CHARS])
+    reader.close()
+    return reader
+
+
+def html_to_text(raw_html: str, deadline: float | None = None) -> tuple[str, str]:
     """Extract (title, clean_text) from an HTML document."""
-    title_m = re.search(r"<title[^>]*>(.*?)</title>", raw_html, re.IGNORECASE | re.DOTALL)
-    title = html.unescape(re.sub(r"\s+", " ", title_m.group(1))).strip() if title_m else ""
-    cleaned = re.sub(r"<(script|style|noscript|svg|nav|footer)[^>]*>[\s\S]*?</\1>", " ", raw_html, flags=re.IGNORECASE)
-    cleaned = re.sub(r"<[^>]+>", " ", cleaned)
-    cleaned = html.unescape(re.sub(r"\s+", " ", cleaned)).strip()
-    return title, cleaned
+    page = _read_page(raw_html, deadline)
+    return page.title, page.text
 
 
 def extract_excerpt(text: str, terms: list[str], max_len: int = 1600) -> str:
@@ -374,7 +451,7 @@ def search_external_websites(query: str, configured_urls: list[str], site_filter
             wp_url = f"{base_origin}/wp-json/wp/v2/search?search={urllib.parse.quote_plus(' '.join(terms[:4]))}&per_page=4"
             wp_raw, wp_ctype = _fetch_text(wp_url, allowed_hosts=allowed_hosts)
             if "json" in wp_ctype and wp_raw.strip().startswith("["):
-                for item in json.loads(wp_raw):
+                for item in json.loads(wp_raw)[:_MAX_API_RESULTS]:
                     u = str(item.get("url") or "").strip()
                     if u and not _is_skippable_asset_url(u) and u not in candidate_urls:
                         candidate_urls.append(u)
@@ -387,10 +464,7 @@ def search_external_websites(query: str, configured_urls: list[str], site_filter
                 search_url = f"{base_origin}/?s={urllib.parse.quote_plus(' '.join(terms[:4]))}"
                 s_html, s_ctype = _fetch_text(search_url, allowed_hosts=allowed_hosts)
                 if s_html and ("html" in s_ctype or "<html" in s_html[:400].lower()):
-                    main_m = re.search(r"<main[^>]*>([\s\S]*?)</main>", s_html, re.IGNORECASE)
-                    search_scope = main_m.group(1) if main_m else s_html
-                    for m in re.finditer(r'<a[^>]+href=["\']([^"\'#]+)["\'][^>]*>(.*?)</a>', search_scope, re.IGNORECASE | re.DOTALL):
-                        href = html.unescape(m.group(1).strip())
+                    for href, _ in _read_page(s_html, deadline).main_links:
                         abs_url = urllib.parse.urljoin(base_url, href)
                         p = urllib.parse.urlparse(abs_url)
                         if p.scheme.lower() not in ("http", "https") or (p.hostname or "").lower() not in allowed_hosts:
@@ -415,7 +489,10 @@ def search_external_websites(query: str, configured_urls: list[str], site_filter
                 sm_xml, _ = _fetch_text(f"{base_origin}{sm_path}", allowed_hosts=allowed_hosts)
                 if sm_xml and "<loc>" in sm_xml:
                     scored_locs: list[tuple[int, str]] = []
-                    for loc in re.findall(r"<loc>(.*?)</loc>", sm_xml):
+                    for entry in sm_xml.split("<loc>", _MAX_SITEMAP_ADDRESSES + 1)[1:_MAX_SITEMAP_ADDRESSES + 1]:
+                        loc, closed, _ = entry.partition("</loc>")
+                        if not closed:
+                            continue
                         u = html.unescape(loc.strip())
                         p = urllib.parse.urlparse(u)
                         if (p.hostname or "").lower() not in allowed_hosts or _is_skippable_asset_url(u) or u in candidate_urls:
@@ -440,9 +517,7 @@ def search_external_websites(query: str, configured_urls: list[str], site_filter
                 if home_html:
                     scored_links: list[tuple[int, str]] = []
                     seen_links: set[str] = set(candidate_urls)
-                    for m in re.finditer(r'<a[^>]+href=["\']([^"\'#]+)["\'][^>]*>(.*?)</a>', home_html, re.IGNORECASE | re.DOTALL):
-                        href = html.unescape(m.group(1).strip())
-                        anchor = re.sub(r"<[^>]+>", " ", m.group(2)).strip()
+                    for href, anchor in _read_page(home_html, deadline).links:
                         abs_url = urllib.parse.urljoin(base_url, href)
                         p = urllib.parse.urlparse(abs_url)
                         if p.scheme.lower() not in ("http", "https") or (p.hostname or "").lower() not in allowed_hosts:
@@ -473,7 +548,7 @@ def search_external_websites(query: str, configured_urls: list[str], site_filter
                 body, ctype = _fetch_text(page_url, allowed_hosts=allowed_hosts)
                 if not body or ("html" not in ctype and "text" not in ctype and "<html" not in body[:400].lower()):
                     continue
-                title, text = html_to_text(body)
+                title, text = html_to_text(body, deadline)
                 score = _score_text(f"{title} {text}", terms)
                 if score > 0 or page_url == base_url:
                     excerpt = _neutralize_untrusted_tags(extract_excerpt(text, terms))
