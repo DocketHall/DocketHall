@@ -110,6 +110,7 @@ def test_the_email_to_a_reporter_repeats_nothing_they_typed(admin_client, anon_c
     monkeypatch.setattr("app.mail.send_direct_email", lambda to, subject, body, **_: told.append((to, subject, body)))
     typed = {key: f"Visit {key}.evil.example" for key in ("reporter_name", "location", "description", "category")}
     order = ok(anon_client.post(f"{URL}/public", json={**typed, "reporter_email": "pat@example.com"}), 201)
+    told.clear()  # the receipt, which tests/features/complaints/test_receipts.py covers
     ok(admin_client.patch(f"{URL}/{order['id']}", json={"status": status, "completion_notes": "Crew is booked"}))
     [(to, subject, body)] = told
     assert to == ["pat@example.com"]
