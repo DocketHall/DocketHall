@@ -31,4 +31,29 @@ describe('ComplianceProgramsPage', () => {
     await waitFor(() => expect(callsTo(path, 'POST')).toHaveLength(1));
     expect(bodyOf(callsTo(path, 'POST')[0])).toEqual({ result: 'failed', inspected_date: '2026-12-01', inspector: '', notes: 'No smoke alarm' });
   });
+
+  const failed = { id: 3, property_address: '9 Elm', program_type: 'Rental Housing', unit_count: 1, due_status: 'non_compliant', status: 'non_compliant', last_result: 'failed', certificate_number: 'CMP-1' };
+  const LIST = 'GET /api/permits/compliance-programs';
+  const CERT = '/api/permits/compliance-programs/3/certificate';
+
+  it('lets an administrator issue a certificate with a reason', async () => {
+    serve({ [LIST]: [failed], [`POST ${CERT}`]: failed });
+    render(<ComplianceProgramsPage me={{ role: 'admin' }} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'More actions for compliance program for 9 Elm' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /certificate anyway/i }));
+    fireEvent.change(await screen.findByLabelText('Reason for issuing it'), { target: { value: ' Agreed ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Issue Certificate' }));
+    await waitFor(() => expect(callsTo(CERT, 'POST')).toHaveLength(1));
+    expect(bodyOf(callsTo(CERT, 'POST')[0])).toEqual({ reason: 'Agreed' });
+  });
+
+  it('shows other staff no certificate until the property passes', async () => {
+    serve({ [LIST]: [failed, { ...failed, id: 4, property_address: '10 Elm', status: 'active', last_result: 'passed', certificate_number: 'CMP-2' }] });
+    render(<ComplianceProgramsPage me={{ role: 'staff' }} />);
+    expect(await screen.findByRole('link', { name: /CMP-2/ })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /CMP-1/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for compliance program for 9 Elm' }));
+    expect(await screen.findByRole('menuitem', { name: /Delete/ })).toBeInTheDocument();
+    expect(screen.queryByText('Issue Certificate Anyway')).not.toBeInTheDocument();
+  });
 });

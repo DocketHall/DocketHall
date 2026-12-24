@@ -110,6 +110,7 @@ ALLOWED = """
     PATCH /api/permits/admin/uses/{use_id}
     POST /api/permits/compliance-programs
     PATCH /api/permits/compliance-programs/{prog_id}
+    POST /api/permits/compliance-programs/{prog_id}/certificate
     POST /api/permits/compliance-programs/{prog_id}/record-inspection
     POST /api/permits/contractors
     PATCH /api/permits/contractors/{contractor_id}

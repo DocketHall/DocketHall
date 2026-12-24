@@ -698,6 +698,7 @@ GET /api/modules/admin/presets
 PATCH /api/modules/admin/{module_id}
 GET /api/payments/admin/stripe
 PUT /api/payments/admin/stripe +password
+POST /api/permits/compliance-programs/{prog_id}/certificate
 GET /api/subscriptions
 POST /api/subscriptions/bulletin
 DELETE /api/subscriptions/{sub_id}

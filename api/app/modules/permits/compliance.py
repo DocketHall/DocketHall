@@ -31,7 +31,7 @@ from ...money import format_cents, parse_estimate_dollars
 from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...auth.config import is_demo_mode, require_not_demo_mode
-from ...auth.sessions import require_permission
+from ...auth.sessions import require_admin, require_permission
 from ...db import pool
 from ...rows import Conn, Row, returned_row
 from ...mail import send_direct_email, send_notification_email
@@ -40,6 +40,7 @@ from ...registry import find_offer, is_feature_enabled, is_module_enabled
 from .models import (
     COMPLIANCE_PROGRAM_STATUSES,
     COMPLIANCE_RESULTS,
+    CertificateOverrideIn,
     ComplianceProgramIn,
     ComplianceProgramPatch,
     ComplianceRecordInspectionIn,
@@ -97,6 +98,7 @@ def _row_to_comp_program(r, today: date) -> dict:
         "notes": r["notes"],
         "due_status": due_status,
         "days_until_due": days_until,
+        "certificate_override_at": r["certificate_override_at"].isoformat() if r["certificate_override_at"] else None,
         "created_at": r["created_at"].isoformat() if r["created_at"] else None,
         "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
     }
@@ -204,6 +206,8 @@ def update_compliance_program(
             "certificate_number = COALESCE(%s, certificate_number), "
             "status = COALESCE(%s, status), "
             "notes = COALESCE(%s, notes), "
+            # A new result needs a new decision about the certificate.
+            "certificate_override_at = CASE WHEN COALESCE(%s, last_result) = last_result THEN certificate_override_at END, "
             "updated_at = now() "
             f"WHERE id = %s RETURNING {_COMP_COLS}",
             (
@@ -223,6 +227,7 @@ def update_compliance_program(
                 body.certificate_number.strip() if body.certificate_number is not None else None,
                 body.status.strip().lower() if body.status is not None else None,
                 body.notes.strip() if body.notes is not None else None,
+                body.last_result.strip().lower() if body.last_result is not None else None,
                 prog_id,
             ),
         ).fetchone()
@@ -252,7 +257,8 @@ def save_compliance_inspection(prog_id: int, body: ComplianceRecordInspectionIn,
         row = conn.execute(
             "UPDATE recurring_compliance_programs SET "
             "last_inspected_date = %s, next_inspection_date = %s, last_result = %s, "
-            "inspector = %s, status = %s, certificate_number = %s, notes = %s, updated_at = now() "
+            "inspector = %s, status = %s, certificate_number = %s, notes = %s, "
+            "certificate_override_at = NULL, updated_at = now() "
             f"WHERE id = %s RETURNING {_COMP_COLS}",
             (insp_d, next_d, res, body.inspector.strip() or user["username"], next_status, cert_no, notes_val, prog_id),
         ).fetchone()
@@ -287,6 +293,16 @@ def qr_verification_html(label: str, verify_url: str) -> str:
     )
 
 
+_NOT_PASSED_TEXT = (
+    "The city issued this certificate although the property does not have a passing result from its latest inspection. "
+    "It does not say that the property passed inspection or meets municipal ordinances."
+)
+
+
+def _has_passed(p: dict | Row) -> bool:
+    return p["last_result"] == "passed" and p["status"] != "non_compliant"
+
+
 def _render_certificate_pdf(p: dict, letterhead: str, check_url: str) -> bytes:
     """Build the tagged PDF certificate for one compliance program row."""
 
@@ -306,10 +322,40 @@ def _render_certificate_pdf(p: dict, letterhead: str, check_url: str) -> bytes:
     body = (
         f"{letterhead}<h1>Certificate of Compliance — {esc(p['program_type'].upper())}</h1>"
         f'<p class="meta">Certificate Number: <strong>{esc(cert_num)}</strong></p>'
+        f"{'' if _has_passed(p) else f'<p>{esc(_NOT_PASSED_TEXT)}</p>'}"
         f"{kv_table_html(tbl_rows, caption='Compliance Program Details')}"
         f"{qr_verification_html(verify_label, check_url) if check_url else ''}"
     )
     return render_pdf_ua(f"Compliance Certificate {cert_num}", body)
+
+
+@router.post("/compliance-programs/{prog_id}/certificate")
+def issue_compliance_certificate_without_passing(
+    prog_id: int, body: CertificateOverrideIn, admin: dict = Depends(require_admin),
+):
+    """Let the certificate be printed although the property has not passed. The reason goes in the audit log."""
+    with pool.connection() as conn:
+        cur = conn.execute(
+            sql.SQL("SELECT {} FROM recurring_compliance_programs WHERE id = %s FOR UPDATE").format(sql.SQL(_COMP_COLS)),
+            (prog_id,),
+        ).fetchone()
+        if not cur:
+            raise HTTPException(status_code=404, detail="Compliance program not found")
+        if _has_passed(cur):
+            raise HTTPException(status_code=409, detail="This property has passed. Open the certificate; no reason is needed.")
+        number = cur["certificate_number"] or f"CMP-{city_today(conn).year}-{prog_id:04d}"
+        row = conn.execute(
+            "UPDATE recurring_compliance_programs SET certificate_number = %s, certificate_override_reason = %s, "
+            "certificate_override_by = %s, certificate_override_at = now(), updated_at = now() "
+            f"WHERE id = %s RETURNING {_COMP_COLS}",
+            (number, body.reason, admin["username"], prog_id),
+        ).fetchone()
+        record_audit(
+            admin["username"], "permits.compliance_certificate_override", "recurring_compliance_programs", str(prog_id),
+            f"Issued compliance certificate {number} for {cur['property_address']} without a passed inspection. Reason: {body.reason}",
+            conn=conn,
+        )
+        return _row_to_comp_program(row, city_today(conn))
 
 
 @router.get("/compliance-programs/{prog_id}/certificate")
@@ -325,6 +371,11 @@ def get_compliance_certificate_pdf(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Compliance program not found")
+        if not _has_passed(row) and not row["certificate_override_at"]:
+            raise HTTPException(
+                status_code=400,
+                detail="The property must pass its inspection before it gets a Certificate of Compliance. An administrator can issue one with a reason.",
+            )
         letterhead = letterhead_html(conn)
         check_url = verify_url(conn, "recurring_compliance_programs", prog_id, tenancy.resolve_tenant_base_url())
     pdf_bytes = _render_certificate_pdf(_row_to_comp_program(row, city_today()), letterhead, check_url)
@@ -617,7 +668,7 @@ def send_compliance_program_reminders(
     request: Request,
     user: dict = Depends(require_permission("permits.manage")),
 ):
-    """Send inspection renewal reminders to property owners/agents due within 30 days or overdue."""
+    """Remind agents of inspections, and of reinspections after a failed one, that are overdue or due within 30 days."""
     require_not_demo_mode("Sending compliance program reminders")
 
     if rate_limit.is_rate_limiting_enabled():
@@ -630,7 +681,7 @@ def send_compliance_program_reminders(
             )
     with pool.connection() as conn:
         rows = conn.execute(
-            sql.SQL("SELECT {} FROM recurring_compliance_programs WHERE status = 'active'").format(
+            sql.SQL("SELECT {} FROM recurring_compliance_programs WHERE status IN ('active', 'non_compliant')").format(
                 sql.SQL(_COMP_COLS)
             )
         ).fetchall()
@@ -639,19 +690,21 @@ def send_compliance_program_reminders(
     sent: list[str] = []
     skipped = 0
     for p in progs:
-        if p["due_status"] not in ("overdue", "due_soon"):
+        days = p["days_until_due"]
+        if days is None or days > 30:
             continue
+        kind = "reinspection" if p["status"] == "non_compliant" else "inspection"
         email = (p.get("local_agent_email") or "").strip()
         if not email:
             skipped += 1
             continue
         send_direct_email(
             [email],
-            f"[DocketHall] {p['program_type']} Inspection Due — {p['property_address']}",
+            f"[DocketHall] {p['program_type']} {kind.capitalize()} Due — {p['property_address']}",
             f"Hello {p['local_agent_name'] or p['owner_name'] or 'Property Representative'},\n\n"
-            f"This is a reminder that your {p['program_type']} compliance inspection for {p['property_address']} "
-            f"is {p['due_status'].replace('_', ' ')} (Due Date: {p['next_inspection_date'] or 'TBD'}).\n\n"
-            "Please contact City Hall to schedule your inspection.",
+            f"This is a reminder that your {p['program_type']} compliance {kind} for {p['property_address']} "
+            f"is {'overdue' if days < 0 else 'due soon'} (Due Date: {p['next_inspection_date'] or 'TBD'}).\n\n"
+            f"Please contact City Hall to schedule your {kind}.",
             link_path="/directory",
             request=request,
         )

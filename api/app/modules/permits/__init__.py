@@ -201,6 +201,7 @@ BACKUP_TABLES: list[BackupTable] = [
             "cycle_months", "last_inspected_date", "next_inspection_date",
             "last_result", "inspector", "certificate_number", "status", "notes",
             "created_at", "updated_at", "verify_code",
+            "certificate_override_reason", "certificate_override_by", "certificate_override_at",
         ],
         set(),
         True,
