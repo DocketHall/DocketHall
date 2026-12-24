@@ -26,6 +26,8 @@ from . import queries
 
 MAX_PENDING_PER_FACILITY = 25
 MAX_PENDING_PER_REQUESTER = 3
+# From one internet address, which an office or a library may share.
+MAX_PENDING_PER_CLIENT = 10
 
 
 def parse_hhmm_minutes(raw: str, label: str) -> int:
@@ -86,13 +88,19 @@ def find_reservation_conflict(
 
 
 def require_slot_available(
-    conn: Conn, facility_id: int, facility_name: str, ev_date: date, rental_mode: str, start_time: str, end_time: str, email: str, phone: str
+    conn: Conn, facility_id: int, facility_name: str, ev_date: date, rental_mode: str, start_time: str, end_time: str, email: str, phone: str,
+    *, client_key: str = "",
 ) -> None:
     """Raise unless a new request may wait for review. Lock the facility row first. Only verified requests use up capacity."""
     if queries.count_pending_for_facility(conn, facility_id) >= MAX_PENDING_PER_FACILITY:
         raise HTTPException(status_code=429, detail="Too many pending reservation requests for this facility; please try again later")
     if queries.count_pending_from(conn, email.strip(), phone.strip()) >= MAX_PENDING_PER_REQUESTER:
         raise HTTPException(status_code=429, detail="You already have the maximum number of pending reservation requests")
+    if client_key and queries.count_pending_from_client(conn, facility_id, client_key) >= MAX_PENDING_PER_CLIENT:
+        raise HTTPException(
+            status_code=429,
+            detail="Many requests for this facility from your internet connection are already waiting. Please try again later or contact city hall.",
+        )
     conflict = find_reservation_conflict(
         conn, facility_id, ev_date, rental_mode, start_time, end_time, include_pending=True, include_number=False
     )

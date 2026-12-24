@@ -34,7 +34,7 @@ from ...db import pool
 from ...field_errors import field_error
 from ...mail import get_app_base_url
 from ...mail_server import get_smtp_config
-from ...public_limits import enforce_visitor_limit
+from ...public_limits import enforce_visitor_limit, visitor_key
 from ...rate_limit import check_public_confirm_email_rate_limit
 from ...rows import Conn, Row, require_row
 from . import queries
@@ -64,6 +64,8 @@ class _Sender:
     known: bool
     # The site's address for the emailed link, or "" when no link is sent.
     link_base: str
+    # Whose limit the request counts toward, or "" for somebody we know.
+    client_key: str
 
 
 def confirm_link(token: str) -> str:
@@ -131,7 +133,7 @@ def _identify(request: Request, email: str) -> _Sender:
     if not known and not can_mail:
         # Nothing proves who sent this, so staff see it but it does not hold the date.
         enforce_visitor_limit(request, "reservation_unverified", 5, 3600)
-    return _Sender(known, base if can_mail else "")
+    return _Sender(known, base if can_mail else "", "" if known else visitor_key(request))
 
 
 def _lock_open_facility(conn: Conn, facility_id: int, rental_mode: str) -> Row:
@@ -168,6 +170,7 @@ def _save(conn: Conn, facility: Row, slot: _Slot, asked: dict, sender: _Sender, 
         ),
         "status": "unconfirmed" if token else "pending",
         "contact_verified": sender.known,
+        "client_key": sender.client_key,
         "confirm_token_hash": _hash_token(token) if token else "",
         "confirm_expires_at": datetime.now(UTC) + timedelta(hours=CONFIRM_LINK_HOURS) if token else None,
     })["id"]
@@ -187,7 +190,7 @@ def request_reservation(body: PublicReservationIn, request: Request) -> dict:
         queries.delete_expired_requests(conn)
         require_slot_available(
             conn, facility["id"], facility["name"], slot.day, slot.rental_mode, slot.start_time, slot.end_time,
-            email, contact["requester_phone"],
+            email, contact["requester_phone"], client_key=sender.client_key,
         )
         if token:
             _refuse_too_many_mails(email)
