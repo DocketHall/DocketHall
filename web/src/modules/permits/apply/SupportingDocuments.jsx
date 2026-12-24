@@ -18,8 +18,12 @@
 import React, { useRef, useState } from 'react';
 import Field from '../../../core/Field.jsx';
 import { formatSize } from '../../../core/api.js';
+import DocumentChecklist from '../DocumentChecklist.jsx';
+import { documentChecklist } from './missingDocuments.js';
 
-export default function SupportingDocuments({ queuedDocs, setQueuedDocs }) {
+export default function SupportingDocuments({ form, selectedUse }) {
+  const { queuedDocs, setQueuedDocs, draftDocs, performedBy, contractorCheck } = form;
+  const contractorInsured = performedBy === 'contractor' && contractorCheck?.contractor?.coi_on_file;
   const [docCategory, setDocCategory] = useState('Certificate of Insurance');
   const [dropActive, setDropActive] = useState(false);
   const fileRef = useRef(null);
@@ -30,8 +34,16 @@ export default function SupportingDocuments({ queuedDocs, setQueuedDocs }) {
     setQueuedDocs(prev => [...prev, ...list.map(file => ({ file, category: docCategory }))]);
   };
 
+  const attached = [...draftDocs, ...queuedDocs];
+  const checklist = documentChecklist(selectedUse, attached.map((d) => d.category), contractorInsured, attached.map((d) => d.item));
+  const addFor = (item, files) => setQueuedDocs((prev) => [
+    ...prev,
+    ...files.map((file) => ({ file, category: item.built_in ? item.name : 'Other', ...(item.built_in ? {} : { item: item.name }) })),
+  ]);
+
   return (
     <>
+      <DocumentChecklist items={checklist} onFiles={addFor} />
       <Field label="Document category" hint="Choose the category first, then the files that belong to it.">
         <select value={docCategory} onChange={(e) => setDocCategory(e.target.value)}>
           <option value="Certificate of Insurance">Certificate of Insurance</option>
@@ -62,7 +74,7 @@ export default function SupportingDocuments({ queuedDocs, setQueuedDocs }) {
         <div className="cluster">
           {queuedDocs.map((q, idx) => (
             <span key={`${q.file.name}-${idx}`} className="badge neutral icon-label">
-              <span>[{q.category}] {q.file.name} ({formatSize(q.file.size)})</span>
+              <span>[{q.item || q.category}] {q.file.name} ({formatSize(q.file.size)})</span>
               <button
                 type="button"
                 aria-label={`Remove ${q.file.name}`}

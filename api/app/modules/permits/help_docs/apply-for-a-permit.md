@@ -31,7 +31,7 @@ Have these ready:
 4. Check the permit type and use. If you are not sure, describe your project and select **Find Right Permit**.
 5. Fill in your details and the property address. Fields marked "required" must be filled in. The city needs an email or a phone number to reply to you; the email of your account is enough.
 6. Describe the work.
-7. Choose the **Document category**, then add the files that belong to it with **Select Files**. Repeat for other categories.
+7. If the city lists documents for this kind of work, each one shows **Required** or **Optional**. Select **Add File** beside it, and it changes from **Not added** to **✓ Added**. For anything not listed, choose the **Document category**, then add the files with **Select Files**.
 8. Read the certification and check the box.
 9. Select **Check Your Answers**. This page lists every answer and file. Nothing has been sent yet.
 10. To correct something, select **Change** beside it. Your other answers are kept.

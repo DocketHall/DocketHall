@@ -24,7 +24,8 @@ const REQUIRED_DOCS = [
 ];
 
 export default function PermitUseCard({ u, type: t, onApply: handleApply }) {
-  const reqDocs = REQUIRED_DOCS.filter(([key]) => u[key]).map(([, label]) => label);
+  const reqDocs = REQUIRED_DOCS.filter(([key]) => u[key]).map(([, label]) => label)
+    .concat((u.extra_documents || []).map((d) => (d.required ? d.name : `${d.name} (optional)`)));
 
   return (
     <article

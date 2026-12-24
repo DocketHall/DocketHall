@@ -17,6 +17,7 @@
 
 import React from 'react';
 import { applicationFeeText } from '../permitFees.js';
+import { documentChecklist } from './missingDocuments.js';
 
 export default function ApplicationSummary({ selectedType, selectedUse, queuedDocs }) {
   return (
@@ -40,11 +41,9 @@ export default function ApplicationSummary({ selectedType, selectedUse, queuedDo
         <div>
           <dt className="muted prm-term">Attachments</dt>
           <dd className="gap-above-sm flush-bottom">
-            {selectedUse && (selectedUse.requires_plans || selectedUse.requires_coi || selectedUse.requires_survey) ? (
+            {documentChecklist(selectedUse).length > 0 ? (
               <ul className="list-grid sublist">
-                {selectedUse.requires_plans && <li>Design Plans</li>}
-                {selectedUse.requires_coi && <li>Certificate of Insurance</li>}
-                {selectedUse.requires_survey && <li>Land Survey / Photos</li>}
+                {documentChecklist(selectedUse).map((d) => <li key={d.name}>{d.name}{!d.required && ' (optional)'}</li>)}
               </ul>
             ) : (
               <span className="muted">Optional supporting documents</span>

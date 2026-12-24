@@ -15,12 +15,27 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/** Documents an item asks for that are neither attached nor on file for the contractor. */
-export function missingDocuments(use, categories, contractorInsured) {
+const BUILT_IN = [
+  ['requires_plans', 'Design Plans', 'plan'],
+  ['requires_coi', 'Certificate of Insurance', 'insurance'],
+  ['requires_survey', 'Land Survey / Photos', 'survey'],
+];
+
+/**
+ * The documents a permit item asks for, each marked done or not.
+ * `categories` and `items` are the kinds of file and the checklist entries already attached.
+ */
+export function documentChecklist(use, categories = [], contractorInsured = false, items = []) {
   const have = categories.join(' ').toLowerCase();
-  return [
-    use?.requires_plans && !have.includes('plan') && 'Design Plans',
-    use?.requires_coi && !have.includes('insurance') && !contractorInsured && 'Certificate of Insurance',
-    use?.requires_survey && !have.includes('survey') && 'Land Survey / Photos',
-  ].filter(Boolean);
+  const answered = new Set(items.filter(Boolean).map((name) => name.toLowerCase()));
+  const builtIn = BUILT_IN.filter(([key]) => use?.[key]).map(([, name, word]) => ({
+    name, required: true, note: '', built_in: true,
+    done: have.includes(word) || (word === 'insurance' && Boolean(contractorInsured)),
+  }));
+  const extra = (use?.extra_documents || []).map((d) => ({ ...d, built_in: false, done: answered.has(d.name.toLowerCase()) }));
+  return [...builtIn, ...extra];
+}
+
+export function missingDocuments(use, categories, contractorInsured, items = []) {
+  return documentChecklist(use, categories, contractorInsured, items).filter((d) => d.required && !d.done).map((d) => d.name);
 }

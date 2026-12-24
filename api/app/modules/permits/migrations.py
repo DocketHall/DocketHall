@@ -36,4 +36,14 @@ MIGRATIONS = (
         CREATE UNIQUE INDEX recurring_compliance_programs_verify_code_uniq ON recurring_compliance_programs (verify_code);
         """,
     ),
+    Migration(
+        "0002",
+        "document_checklist",
+        # extra_documents: what a catalog item asks for besides plans, insurance and a survey.
+        # checklist_item: which of those an uploaded file answers.
+        """
+        ALTER TABLE permit_uses ADD COLUMN extra_documents JSONB NOT NULL DEFAULT '[]'::jsonb;
+        ALTER TABLE permit_documents ADD COLUMN checklist_item TEXT NOT NULL DEFAULT '';
+        """,
+    ),
 )

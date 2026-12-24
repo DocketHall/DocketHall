@@ -18,6 +18,7 @@
 import React from 'react';
 import Field from '../../../core/Field.jsx';
 import { upfrontFeeCents } from '../permitFees.js';
+import { documentChecklist } from './missingDocuments.js';
 
 export function TypeAndUseSelects({ catalog, form, labels, availableUses, selectedType }) {
   const { typeId, useId, setTypeId, setUseId } = form;
@@ -63,14 +64,10 @@ export function PermitNotices({ selectedType, selectedUse }) {
         </div>
       )}
 
-      {selectedUse && (selectedUse.requires_coi || selectedUse.requires_plans || selectedUse.requires_survey) && (
+      {documentChecklist(selectedUse).length > 0 && (
         <div className="field-hint">
           <strong>Checklist for this permit:</strong>{' '}
-          {[
-            selectedUse.requires_coi && 'Certificate of Insurance',
-            selectedUse.requires_plans && 'Design Plans',
-            selectedUse.requires_survey && 'Land Survey / Photos',
-          ].filter(Boolean).join(' · ')}
+          {documentChecklist(selectedUse).map((d) => (d.required ? d.name : `${d.name} (optional)`)).join(' · ')}
         </div>
       )}
     </>

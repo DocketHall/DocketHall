@@ -314,9 +314,9 @@ def create_permit_use(body: PermitUseIn, user: dict = Depends(require_permission
     with _saving_catalog_entry("use"), pool.connection() as conn:
         row = returned_row(conn.execute(
             "INSERT INTO permit_uses "
-            "(permit_type_id, name, description, fee_amount, requires_plans, requires_coi, requires_survey, sort_order, is_active, gl_account_code, upfront_fee_cents, escrow_cents) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
-            "RETURNING id, permit_type_id, name, description, fee_amount, requires_plans, requires_coi, requires_survey, sort_order, is_active, gl_account_code, upfront_fee_cents, escrow_cents",
+            "(permit_type_id, name, description, fee_amount, requires_plans, requires_coi, requires_survey, sort_order, is_active, gl_account_code, upfront_fee_cents, escrow_cents, extra_documents) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb) "
+            "RETURNING id, permit_type_id, name, description, fee_amount, requires_plans, requires_coi, requires_survey, sort_order, is_active, gl_account_code, upfront_fee_cents, escrow_cents, extra_documents",
             (
                 body.permit_type_id,
                 name,
@@ -330,6 +330,7 @@ def create_permit_use(body: PermitUseIn, user: dict = Depends(require_permission
                 body.gl_account_code.strip(),
                 body.upfront_fee_cents,
                 body.escrow_cents,
+                json.dumps([d.model_dump() for d in body.extra_documents]),
             ),
         ))
         record_audit(user["username"], "permits.use_created", "permit_uses", row["id"], f"Created permit use '{row['name']}'", conn=conn)
@@ -340,6 +341,7 @@ def create_permit_use(body: PermitUseIn, user: dict = Depends(require_permission
         "gl_account_code": row["gl_account_code"],
         "upfront_fee_cents": row["upfront_fee_cents"],
         "escrow_cents": int(row["escrow_cents"] or 0),
+        "extra_documents": row["extra_documents"],
     }
 
 
@@ -359,9 +361,10 @@ def update_permit_use(use_id: int, body: PermitUsePatch, user: dict = Depends(re
             "is_active = COALESCE(%s, is_active), "
             "gl_account_code = COALESCE(%s, gl_account_code), "
             "upfront_fee_cents = CASE WHEN %s THEN %s ELSE upfront_fee_cents END, "
-            "escrow_cents = COALESCE(%s, escrow_cents) "
+            "escrow_cents = COALESCE(%s, escrow_cents), "
+            "extra_documents = COALESCE(%s::jsonb, extra_documents) "
             "WHERE id = %s "
-            "RETURNING id, permit_type_id, name, description, fee_amount, requires_plans, requires_coi, requires_survey, sort_order, is_active, gl_account_code, upfront_fee_cents, escrow_cents",
+            "RETURNING id, permit_type_id, name, description, fee_amount, requires_plans, requires_coi, requires_survey, sort_order, is_active, gl_account_code, upfront_fee_cents, escrow_cents, extra_documents",
             (
                 body.permit_type_id,
                 body.name.strip() if body.name is not None else None,
@@ -376,6 +379,7 @@ def update_permit_use(use_id: int, body: PermitUsePatch, user: dict = Depends(re
                 "upfront_fee_cents" in body.model_fields_set,
                 body.upfront_fee_cents,
                 body.escrow_cents,
+                json.dumps([d.model_dump() for d in body.extra_documents]) if body.extra_documents is not None else None,
                 use_id,
             ),
         ).fetchone()
@@ -389,6 +393,7 @@ def update_permit_use(use_id: int, body: PermitUsePatch, user: dict = Depends(re
         "gl_account_code": row["gl_account_code"],
         "upfront_fee_cents": row["upfront_fee_cents"],
         "escrow_cents": int(row["escrow_cents"] or 0),
+        "extra_documents": row["extra_documents"],
     }
 
 

@@ -475,6 +475,33 @@ class PermitTypePatch(BaseModel):
         return validate_jsonb_payload(v)
 
 
+# Ticked on the catalog item itself, so they cannot be listed again.
+_BUILT_IN_DOCUMENTS = ("design plans", "certificate of insurance", "land survey / photos")
+
+
+class ChecklistDocument(BaseModel):
+    """One more document a catalog item asks for."""
+
+    name: str = Field(..., max_length=120)
+    required: bool = True
+    note: str = Field(default="", max_length=500)
+
+
+def _clean_checklist(items: list[ChecklistDocument] | None) -> list[ChecklistDocument] | None:
+    if items is None:
+        return None
+    seen: set[str] = set(_BUILT_IN_DOCUMENTS)
+    for item in items:
+        item.name = " ".join(item.name.split())
+        item.note = item.note.strip()
+        if not item.name:
+            raise ValueError("Enter a name for each document")
+        if item.name.lower() in seen:
+            raise ValueError(f"'{item.name}' is already on the checklist")
+        seen.add(item.name.lower())
+    return items
+
+
 class PermitUseIn(BaseModel):
     permit_type_id: int
     name: str = Field(..., max_length=500)
@@ -483,12 +510,18 @@ class PermitUseIn(BaseModel):
     requires_plans: bool = False
     requires_coi: bool = False
     requires_survey: bool = False
+    extra_documents: list[ChecklistDocument] = Field(default_factory=list, max_length=30)
     sort_order: int = 0
     is_active: bool = True
     gl_account_code: str = Field(default="", max_length=1000)
     # None charges what the permit type charges; 0 charges nothing when the application is submitted.
     upfront_fee_cents: int | None = Field(default=None, ge=0, le=100_000_000)
     escrow_cents: int = Field(default=0, ge=0, le=100_000_000)
+
+    @field_validator("extra_documents")
+    @classmethod
+    def _checklist(cls, v: list[ChecklistDocument] | None) -> list[ChecklistDocument] | None:
+        return _clean_checklist(v)
 
 
 class PermitUsePatch(BaseModel):
@@ -499,11 +532,17 @@ class PermitUsePatch(BaseModel):
     requires_plans: bool | None = None
     requires_coi: bool | None = None
     requires_survey: bool | None = None
+    extra_documents: list[ChecklistDocument] | None = Field(default=None, max_length=30)
     sort_order: int | None = None
     is_active: bool | None = None
     gl_account_code: str | None = Field(default=None, max_length=1000)
     upfront_fee_cents: int | None = Field(default=None, ge=0, le=100_000_000)
     escrow_cents: int | None = Field(default=None, ge=0, le=100_000_000)
+
+    @field_validator("extra_documents")
+    @classmethod
+    def _checklist(cls, v: list[ChecklistDocument] | None) -> list[ChecklistDocument] | None:
+        return _clean_checklist(v)
 
 
 def validate_estimate(value: str) -> str:
