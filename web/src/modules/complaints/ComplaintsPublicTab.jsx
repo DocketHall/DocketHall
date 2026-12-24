@@ -30,8 +30,8 @@ const VIEW_OF_SLUG = { report: 'file', request: '311' };
 
 function ComplaintViews({ features, subView, showView }) {
   return (
-    <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-      <p className="muted" style={{ margin: 0 }}>
+    <div className="card u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-10px">
+      <p className="muted u-m-0">
         Ask the city to fix something, or report a possible code violation. Both are free and need no account.
       </p>
       <div className="actions">
@@ -66,7 +66,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = /** 
   const { pending, setPending, submitting, retryAttachments, finishFiling } = filing;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+    <div className="u-display-flex u-dir-column u-gap-100">
       <ComplaintViews features={features} subView={subView} showView={showView} />
 
       {features.work_orders !== false && subView === '311' ? (

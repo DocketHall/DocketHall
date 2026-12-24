@@ -21,9 +21,9 @@ import { ComplaintStatusBadge } from '../constants.jsx';
 
 export default function ComplaintDetail({ complaint: selected, headingRef: detailHeadingRef, onClose }) {
   return (
-    <div style={{ border: '1px solid var(--cd-gray-200)', borderRadius: 8, padding: 12, display: 'grid', gap: 8 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h2 ref={detailHeadingRef} tabIndex={-1} style={{ margin: 0, fontSize: '1.1rem' }}>{selected.complaint_number}</h2>
+    <div className="u-border-1px-solid-gray-200 u-radius-8px u-p-12px u-display-grid u-gap-8px">
+      <div className="u-display-flex u-justify-space-between u-items-center">
+        <h2 ref={detailHeadingRef} tabIndex={-1} className="u-m-0 u-fs-110">{selected.complaint_number}</h2>
         <button type="button" className="btn sm" onClick={onClose}>Close</button>
       </div>
       <div><ComplaintStatusBadge status={selected.status} /></div>
@@ -31,24 +31,24 @@ export default function ComplaintDetail({ complaint: selected, headingRef: detai
       <div><strong>Ordinance:</strong> {selected.ordinance_section || '—'}</div>
       <div><strong>Conduct:</strong> {selected.conduct_description}</div>
       {selected.investigation_report && (
-        <div style={{ background: 'var(--cd-slate-50)', padding: 8, borderRadius: 6 }}>
+        <div className="u-bg-slate-50 u-p-8px u-radius-6px">
           <strong>Investigation Report:</strong> {selected.investigation_report}
         </div>
       )}
       {selected.final_resolution && (
-        <div style={{ background: 'var(--cd-green-50)', padding: 8, borderRadius: 6 }}>
+        <div className="u-bg-green-50 u-p-8px u-radius-6px">
           <strong>Final Resolution:</strong> {selected.final_resolution}
         </div>
       )}
       {(selected.messages || []).length > 0 && (
         <div>
           <strong>Updates:</strong>
-          <div style={{ display: 'grid', gap: 6, marginTop: 4 }}>
+          <div className="u-display-grid u-gap-6px u-mt-4px">
             {selected.messages.map((m) => (
-              <div key={m.id} style={{ background: 'var(--cd-slate-50)', padding: 8, borderRadius: 6, fontSize: '.8125rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 2 }}>
+              <div key={m.id} className="u-bg-slate-50 u-p-8px u-radius-6px u-fs-p8125rem">
+                <div className="u-display-flex u-justify-space-between u-mb-2px">
                   <strong>{m.sender_username || 'City Staff'}</strong>
-                  <span className="muted" style={{ fontSize: '.6875rem' }}>{formatDate(m.created_at)}</span>
+                  <span className="muted u-fs-p6875rem">{formatDate(m.created_at)}</span>
                 </div>
                 <div>{m.body}</div>
               </div>
@@ -59,7 +59,7 @@ export default function ComplaintDetail({ complaint: selected, headingRef: detai
       {(selected.documents || []).length > 0 && (
         <div>
           <strong>Public Documents:</strong>
-          <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+          <ul className="u-m-4px-0-0 u-pl-18px">
             {selected.documents.map((d) => (
               <li key={d.id}>
                 <a href={`/api/complaints/documents/${d.id}/download?complaint_number=${encodeURIComponent(selected.complaint_number)}`} target="_blank" rel="noreferrer">{d.filename}<span className="sr-only"> (opens in new tab)</span></a>

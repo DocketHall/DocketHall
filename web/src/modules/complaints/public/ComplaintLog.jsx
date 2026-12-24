@@ -47,13 +47,13 @@ function ComplaintLookup({ log, onItemChange }) {
     <>
       <form
         onSubmit={lookUp}
-        style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: '.85rem', paddingBottom: '.75rem', borderBottom: '1px solid var(--cd-gray-200)' }}
+        className="u-display-flex u-gap-8px u-wrap-wrap u-items-center u-mb-85 u-pb-75 u-border-bottom-1px-solid-gray-200"
       >
-        <label htmlFor="pub-track-num" style={{ fontSize: '.9rem', fontWeight: 700, margin: 0 }}>Track complaint by number</label>
-        <input id="pub-track-num" name="trackNum" aria-invalid={Boolean(trackErr) || undefined} aria-describedby={trackErr ? 'pub-track-err' : undefined} placeholder="e.g. CMP-2026-0001-1A2B3C4D" style={{ maxWidth: 200 }} />
+        <label htmlFor="pub-track-num" className="u-fs-90 u-fw-700 u-m-0">Track complaint by number</label>
+        <input id="pub-track-num" name="trackNum" aria-invalid={Boolean(trackErr) || undefined} aria-describedby={trackErr ? 'pub-track-err' : undefined} placeholder="e.g. CMP-2026-0001-1A2B3C4D" className="u-maxw-200px" />
         <button type="submit" className="btn sm">Look Up</button>
       </form>
-      {trackErr && <div id="pub-track-err" className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>{trackErr}</div>}
+      {trackErr && <div id="pub-track-err" className="error-msg u-mb-75" role="alert">{trackErr}</div>}
     </>
   );
 }
@@ -62,9 +62,9 @@ function LogFilters({ log }) {
   const { q, setQ, statusFilter, setStatusFilter } = log;
 
   return (
-    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: '1rem' }}>
-      <input aria-label="Search complaints" style={{ flex: '1 1 200px', minWidth: 0, maxWidth: '100%' }} placeholder="Search complaint #, property, ordinance, resolution…" value={q} onChange={(e) => setQ(e.target.value)} />
-      <select aria-label="Filter complaints by status" style={{ maxWidth: '100%' }} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+    <div className="u-display-flex u-gap-10px u-wrap-wrap u-mb-100">
+      <input aria-label="Search complaints" className="u-flex-1-1-200px u-minw-0 u-maxw-100pct" placeholder="Search complaint #, property, ordinance, resolution…" value={q} onChange={(e) => setQ(e.target.value)} />
+      <select aria-label="Filter complaints by status" className="u-maxw-100pct" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
         <option value="">All Statuses</option>
         {COMPLAINT_STATUSES.filter((s) => s.value !== 'submitted').map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
       </select>
@@ -86,7 +86,7 @@ export default function ComplaintLog({ state, onItemChange }) {
       <ComplaintLookup log={state} onItemChange={onItemChange} />
       <LogFilters log={state} />
       <div className={`split-detail-layout${selected ? '' : ' single'}`}>
-        <div role="region" aria-label="Public complaint log" style={{ minWidth: 0 }}>
+        <div role="region" aria-label="Public complaint log" className="u-minw-0">
           {log.error && <LoadError message={log.error} onRetry={log.reload} />}
           {log.loading && !items.length ? (
             <LoadingSkeleton variant="table" label="Loading complaint log…" />
