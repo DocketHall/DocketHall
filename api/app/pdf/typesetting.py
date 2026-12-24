@@ -77,6 +77,11 @@ def restricted_weasyprint_url_fetcher(url: str, *args, **kwargs):
 restricted_weasyprint_url_fetcher._fail_on_errors = False  # type: ignore[attr-defined]
 
 
+def minimal_env() -> dict[str, str]:
+    """For a separate process: only what finding Python's packages and the fonts needs, and no passwords."""
+    return {k: os.environ[k] for k in ("PATH", "LD_LIBRARY_PATH", "LANG", "HOME", "XDG_CACHE_HOME") if k in os.environ}
+
+
 def _typeset(full_html: str) -> bytes:
     # Imported here: slow to load.
     from weasyprint import HTML
@@ -104,8 +109,7 @@ def typeset(full_html: str) -> bytes:
             timeout=_LONGEST_SECONDS,
             check=False,
             cwd=Path(__file__).parents[2],
-            # Only what finding Python's packages and the fonts needs: no passwords.
-            env={k: os.environ[k] for k in ("PATH", "LD_LIBRARY_PATH", "LANG", "HOME", "XDG_CACHE_HOME") if k in os.environ},
+            env=minimal_env(),
         )
     except subprocess.TimeoutExpired as exc:
         raise RenderFailed(f"Typesetting took over {_LONGEST_SECONDS} seconds") from exc

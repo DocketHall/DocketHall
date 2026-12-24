@@ -132,7 +132,7 @@ Some areas of that shared code are split by job; import each name from the modul
 - Stripe: `stripe_api.py` holds the settings and sends requests; `payments/` starts a checkout and records what Stripe collected. What can be paid for is in each feature's `online_payments.py` (bills: `payments/bill_checkout.py`), or a module's own folder, listed in `CivicModule.payables` using the types in `payable.py`.
 - Permits that come with a purchase, such as a rental, are issued and revoked through the `PermitSales` offer (`modules/permits/sold_permits.py`).
 - A file somebody else may later open: `document_privacy.without_private_details` removes the place of a photo and the author of a document, or refuses the file and says what to send instead.
-- PDFs: `pdf/` checks, reads (with OCR in `ocr.py`) and builds them; `pdf_accessibility/` repairs stored ones and publishes web versions, and knows them only through `Files.pdfs`.
+- PDFs: `pdf/` checks, reads (with OCR in `ocr.py`) and builds them; both folders open a stored or uploaded PDF only in a separate process with time and memory limits (`separate_process.py` starts `document_worker.py`, or `pdf_accessibility/repair_worker.py`); `pdf_accessibility/` repairs stored ones and publishes web versions, and knows them only through `Files.pdfs`.
 - Email: `mail.py` queues messages, `mail_server.py` holds the saved server settings and SMTP delivery, and `integrations.py` is the provider settings screens.
 
 ### When one module uses another
@@ -206,7 +206,7 @@ The API process does it, unless a worker is running (`python -m app.worker`, the
 
 The first two take a database lock, so only one process runs them at a time. Queue jobs do not, so each piece of work must be claimed before it is started. A worker records a heartbeat in `core_job_runs`, and the API leaves its work alone while that is fresh; if the worker stops, the API takes the work back after about 90 seconds (scheduled jobs at their next check).
 
-PDFs that a request asks for (accessibility checks and fixes, rendering on first download) are still made on the API's side; a long one is typeset in a process of its own. Daily, minute and queue jobs are off under test, and `DAILY_DIGEST_ENABLED` turns all three on or off. With them off, a packet is made when somebody first opens it. Daily and minute jobs are skipped in demo mode; queue jobs are not. `OUTBOX_DISPATCH_ENABLED` controls sending.
+PDFs that a request asks for (accessibility checks and fixes, rendering on first download) are still made on the API's side; a long one is typeset in a process of its own, and stored PDFs are read, repaired and counted in short-lived processes with limits. Daily, minute and queue jobs are off under test, and `DAILY_DIGEST_ENABLED` turns all three on or off. With them off, a packet is made when somebody first opens it. Daily and minute jobs are skipped in demo mode; queue jobs are not. `OUTBOX_DISPATCH_ENABLED` controls sending.
 
 To send a message, add it to the outbox on the same connection as the change that causes it, so both are saved or neither is.
 

@@ -16,6 +16,7 @@
 """Importing many files at once: how much one request may bring in, and what staff are told when it fails."""
 
 import io
+import threading
 import zipfile
 
 import pytest
@@ -173,6 +174,22 @@ def test_a_stored_pdf_over_the_limit_is_not_read(admin_client, monkeypatch):
     assert (res.status_code, res.json()["detail"]) == (400, "Stored PDF exceeds size limit")
     out = ok(admin_client.post(f"{URL}/sections/bulk-action", json={"section_ids": [section], "action": "reextract"}))
     assert [f["error"] for f in out["failed"]] == ["Stored PDF exceeds size limit"]
+
+
+@pytest.mark.parametrize(("name", "value", "status", "message"), [
+    ("JOB_SECONDS", 0.01, 422, "too complex or damaged"), ("_WAIT_SECONDS", 0, 503, "busy"),
+])
+def test_a_stored_pdf_that_cannot_be_read_in_time_is_reported(admin_client, monkeypatch, name, value, status, message):
+    from app.pdf import separate_process
+
+    section = make_section(admin_client)
+    attach_pdf(section)
+    monkeypatch.setattr(separate_process, name, value)
+    if name == "_WAIT_SECONDS":
+        monkeypatch.setattr(separate_process, "_slots", threading.BoundedSemaphore(1))
+        separate_process._slots.acquire()
+    res = admin_client.post(f"{URL}/sections/{section}/extract-pdf")
+    assert res.status_code == status and message in res.json()["detail"]
 
 
 def import_tree(client, sections, **chapter):

@@ -19,12 +19,10 @@ from __future__ import annotations
 
 import asyncio
 import base64
-import builtins
 import io
 import shutil
 import sys
 import threading
-import types
 import unittest
 from contextlib import nullcontext
 from unittest import mock
@@ -540,20 +538,11 @@ class RemediationTests(unittest.TestCase):
         self.assertEqual(ctx3.exception.status_code, 400)
         self.assertIn("Encrypted", ctx3.exception.detail)
 
-    def test_pypdf_fallback_enforces_1000_page_limit(self):
-        fake_reader = types.SimpleNamespace(pages=[object()] * 1001)
-        fake_pypdf = types.SimpleNamespace(PdfReader=lambda _bio: fake_reader)
-        real_import = builtins.__import__
-
-        def _no_fitz_import(name, *args, **kwargs):
-            if name == "pymupdf":
-                raise ImportError("no pymupdf")
-            return real_import(name, *args, **kwargs)
-
-        with (
-            patch.object(builtins, "__import__", side_effect=_no_fitz_import),
-            patch.dict(sys.modules, {"pypdf": fake_pypdf}),
-            self.assertRaises(ValueError) as ctx,
-        ):
-            ocr.extract_pdf_document(b"%PDF-1.4", enable_ocr=False)
-        self.assertIn("1000", str(ctx.exception))
+    def test_text_is_read_from_at_most_1000_pages(self):
+        with pymupdf.open() as doc:
+            for _ in range(1001):
+                doc.new_page(width=72, height=72)
+            pdf = doc.tobytes()
+        with self.assertRaises(ValueError) as ctx:
+            ocr.extract_pdf_document(pdf, enable_ocr=False)
+        self.assertIn("(1001 > 1000)", str(ctx.exception))

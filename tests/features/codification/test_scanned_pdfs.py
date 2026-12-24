@@ -20,10 +20,9 @@ from __future__ import annotations
 import io
 import os
 import shutil
-import sys
 import types
 import unittest
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pymupdf
 import pytest
@@ -95,6 +94,22 @@ def test_unread_pages_are_named(monkeypatch):
 
     off = extract_pdf_document(pdf, enable_ocr=False)
     assert off["unread_pages"] == [1, 2, 3, 4] and "1-4" in off["warnings"][0]
+
+
+def test_a_page_that_cannot_be_drawn_is_named_and_the_others_are_read(monkeypatch):
+    real = ocr.run_job
+
+    def run_job(worker, job, *args, **options):
+        if job == "page_image" and options["page"] == 1:
+            raise ocr.PdfJobError("Stopped")
+        return real(worker, job, *args, **options)
+
+    monkeypatch.setattr(ocr, "_tesseract_available", lambda: True)
+    monkeypatch.setattr(ocr, "run_job", run_job)
+    monkeypatch.setattr(ocr, "_ocr_single_image", lambda path, timeout=45: "Words")
+    out = extract_pdf_document(scanned_pdf("One", "Two", "Three"))
+    assert (out["ocr_pages"], out["unread_pages"]) == ([1, 3], [2])
+    assert out["warnings"] == ["Page 2 could not be read: too complex or damaged to draw for OCR."]
 
 
 def test_busy_ocr_service_is_reported_and_slot_is_returned(monkeypatch):
@@ -214,49 +229,28 @@ class ScannedPdfsTests(unittest.TestCase):
         self.assertNotIn("SESSION_SECRET", captured_env)
 
     def test_extract_pdf_document_enforces_ocr_budget_and_cleans_up_pngs(self):
-        fake_page = MagicMock()
-        fake_page.get_text.side_effect = lambda mode="text": "" if mode == "text" else {"blocks": []}
-        fake_page.rect = types.SimpleNamespace(width=612.0, height=792.0)
-
-        created_paths: list[str] = []
-
-        def _fake_save(p):
-            with open(p, "wb") as fh:
-                fh.write(b"PNG")
-            created_paths.append(p)
-
-        fake_page.get_pixmap.return_value = types.SimpleNamespace(save=_fake_save)
-
-        fake_doc = MagicMock()
-        fake_doc.__len__.return_value = 3
-        fake_doc.__iter__.return_value = iter([fake_page, fake_page, fake_page])
-        fake_doc.__getitem__.side_effect = lambda _i: fake_page
-        fake_doc.get_toc.return_value = []
-
-        fake_fitz = types.SimpleNamespace(
-            open=lambda **_kw: fake_doc,
-            Matrix=lambda sx, sy: (sx, sy),
-            csGRAY="GRAY",
-        )
-
+        pdf = scanned_pdf("One", "Two", "Three")
+        drawn: list[str] = []
         clock = [0.0]
 
-        def _fake_ocr(_path, timeout=45):
+        def _fake_ocr(path, timeout=45):
+            with Image.open(path) as image:
+                self.assertEqual(image.mode, "L")
+            drawn.append(path)
             clock[0] = 200.0
             return "page text"
 
         with (
-            patch.dict(sys.modules, {"pymupdf": fake_fitz}),
             patch.object(ocr, "_tesseract_available", return_value=True),
             patch.object(ocr, "_ocr_single_image", side_effect=_fake_ocr) as ocr_mock,
             patch.object(ocr, "MAX_OCR_SECONDS", 10.0),
             patch.object(ocr.time, "monotonic", side_effect=lambda: clock[0]),
         ):
-            res = ocr.extract_pdf_document(b"%PDF-1.4", enable_ocr=True)
+            res = ocr.extract_pdf_document(pdf, enable_ocr=True)
 
         self.assertGreaterEqual(ocr_mock.call_count, 1)
         self.assertLess(ocr_mock.call_count, 3)
         self.assertTrue(any("time budget exceeded" in w for w in res["warnings"]))
-        # Rendered PNGs were deleted after each worker task completed
-        self.assertGreaterEqual(len(created_paths), 1)
-        self.assertTrue(all(not os.path.exists(p) for p in created_paths))
+        # The pictures of the pages, and the copy of the PDF beside them, are gone
+        self.assertGreaterEqual(len(drawn), 1)
+        self.assertTrue(all(not os.path.exists(os.path.dirname(p)) for p in drawn))

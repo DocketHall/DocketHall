@@ -26,14 +26,11 @@ import time
 from typing import Any, NamedTuple
 import uuid
 
-import pymupdf as fitz
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from psycopg.errors import UndefinedTable
 from pydantic import BaseModel, Field
-from pypdf import PdfReader, PdfWriter
-from pypdf.generic import BooleanObject, DictionaryObject, NameObject, TextStringObject
 
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
@@ -49,15 +46,12 @@ from ..pdf.access import require_pdf_tools
 from ..pdf.check import (
     NEEDS_REVIEW,
     _TENANT_CHECK_LIMITER,
-    analyze_structure,
     check_office_compliance,
-    image_only_pages,
-    is_placeholder_alt,
-    table_needs_headers,
 )
 from ..pdf.check_worker import format_page_list
 from ..pdf.ocr import extract_pdf_document
 from ..pdf.limits import _PDF_OCR_SEMAPHORE, _TENANT_OCR_LIMITER
+from ..pdf.separate_process import PdfJobError, UnreadablePdfError, run_job
 from .status import mark_companion_stale_if_changed, require_source_permission, setup_warnings, source_types_for
 from ..rows import Conn
 
@@ -65,44 +59,37 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 _MAX_PDF_BYTES = 50 * 1024 * 1024
+_REPAIR_WORKER = "app.pdf_accessibility.repair_worker"
 
 
-_MIN_SEARCHABLE_CHARS = 20
+def _run_repair_job(job: str, pdf_bytes: bytes, **options: Any) -> tuple[Any, bytes]:
+    """One step of repairing or converting a PDF, in a separate process with limits."""
+    try:
+        return run_job(_REPAIR_WORKER, job, pdf_bytes, **options)
+    except PdfJobError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except UnreadablePdfError as exc:
+        raise HTTPException(status_code=400, detail="Unable to parse PDF document") from exc
 
 
-def _insert_hidden_text(page, text: str) -> bool:
-    """Write all of ``text`` invisibly on the page, shrinking it until it fits. False if it never does."""
-    rect = fitz.Rect(24, 24, max(100, page.rect.width - 24), max(100, page.rect.height - 24))
-    for size in (8, 6, 5, 4, 3, 2, 1):
-        # insert_textbox writes nothing and returns a negative number when the text overflows the box.
-        # render_mode=3 is invisible, so the visual layout stays intact.
-        if page.insert_textbox(rect, text, fontsize=size, fontname="helv", render_mode=3) >= 0:
-            return True
-    return False
+def _described(pdf_bytes: bytes, verb: str) -> dict[str, Any]:
+    """The page count and language of a PDF that can be worked on."""
+    if not pdf_bytes or not pdf_bytes.lstrip()[:8].startswith(b"%PDF-"):
+        raise HTTPException(status_code=400, detail="File is not a valid PDF document")
+    about, _ = _run_repair_job("describe", pdf_bytes)
+    if about["encrypted"]:
+        raise HTTPException(status_code=400, detail=f"Encrypted PDFs cannot be {verb} automatically")
+    if about["pages"] > 500:
+        raise HTTPException(status_code=413, detail="PDF exceeds maximum supported page count (500 pages)")
+    return about
 
 
-def _insert_positioned_words(page, words: list[dict]) -> bool:
-    """Write each recognised word invisibly where it appears, in reading order."""
-    font = fitz.Font("helv")
-    written = False
-    for word in words:
-        width, height = word["x1"] - word["x0"], word["y1"] - word["y0"]
-        length = font.text_length(word["text"], fontsize=1)
-        if width <= 0 or height <= 0 or length <= 0:
-            continue
-        size = max(1.0, height * 0.9)
-        # OCR boxes are in the coordinates of the page as displayed; text is written unrotated
-        start = fitz.Point(word["x0"], word["y1"] - height * 0.18)
-        origin = start * page.derotation_matrix
-        scale = max(0.1, min(10.0, width / (length * size)))
-        rotation = page.rotation
-        stretch = fitz.Matrix(scale, 1) if rotation in (0, 180) else fitz.Matrix(1, scale)
-        page.insert_text(
-            origin, word["text"] + " ", fontsize=size, fontname="helv", render_mode=3,
-            rotate=rotation, morph=(origin, stretch),
-        )
-        written = True
-    return written
+def source_gaps(pdf_bytes: bytes) -> list[dict[str, str]]:
+    """What a web version cannot be trusted to carry over, for a person to handle one by one.
+
+    Computed from the file alone (no OCR), so conversion and approval always agree.
+    """
+    return _run_repair_job("source_gaps", pdf_bytes)[0]
 
 
 def _apply_ocr_text_layer(
@@ -123,34 +110,16 @@ def _apply_ocr_text_layer(
             f"OCR was not sure of the text on page(s) {format_page_list(extracted['low_confidence_pages'])}. "
             "Compare them with the original."
         )
-    missing = set(extracted.get("unread_pages") or [])
-    added: list[int] = []
-
-    doc = fitz.open(stream=pdf_bytes, filetype="pdf")
-    try:
-        for idx, page in enumerate(doc.pages()):
-            page_txt = (pages_data[idx] or "").strip() if idx < len(pages_data) else ""
-            if not page_txt or len((page.get_text("text") or "").strip()) >= _MIN_SEARCHABLE_CHARS:
-                continue
-            words = words_by_page.get(idx)
-            if _insert_positioned_words(page, words) if words else _insert_hidden_text(page, page_txt):
-                added.append(idx + 1)
-            else:
-                missing.add(idx + 1)
-        if not added:
-            return pdf_bytes, [], sorted(missing)
-        out = doc.tobytes(deflate=True)
-    finally:
-        doc.close()
-
-    # Report a page as searchable only if its text really can be read back
-    with fitz.open(stream=out, filetype="pdf") as check:
-        unreadable = [n for n in added if not (check[n - 1].get_text("text") or "").strip()]
-    missing.update(unreadable)
-    return out, [n for n in added if n not in unreadable], sorted(missing)
+    unread = extracted.get("unread_pages") or []
+    if not any((text or "").strip() for text in pages_data):
+        return pdf_bytes, [], sorted(set(unread))
+    pages, out = _run_repair_job(
+        "add_text_layer", pdf_bytes, pages_text=pages_data, words={str(idx): words for idx, words in words_by_page.items()}
+    )
+    return out or pdf_bytes, pages["added"], sorted({*unread, *pages["missing"]})
 
 
-def remediate_pdf_bytes(  # noqa: C901, PLR0912, PLR0915
+def remediate_pdf_bytes(
     pdf_bytes: bytes,
     title: str = "",
     language: str = "",
@@ -161,22 +130,7 @@ def remediate_pdf_bytes(  # noqa: C901, PLR0912, PLR0915
 
     An empty ``language`` keeps the language the document already declares.
     """
-
-    if not pdf_bytes or not pdf_bytes.lstrip()[:8].startswith(b"%PDF-"):
-        raise HTTPException(status_code=400, detail="File is not a valid PDF document")
-
-    try:
-        reader_check = PdfReader(io.BytesIO(pdf_bytes))
-        is_encrypted = reader_check.is_encrypted
-        page_count = 0 if is_encrypted else len(reader_check.pages)
-    except Exception as exc:
-        logger.warning("Unable to parse uploaded PDF: %s", exc)
-        raise HTTPException(status_code=400, detail="Unable to parse PDF document") from exc
-    if is_encrypted:
-        raise HTTPException(status_code=400, detail="Encrypted PDFs cannot be remediated automatically")
-    if page_count > 500:
-        raise HTTPException(status_code=413, detail="PDF exceeds maximum supported page count (500 pages)")
-
+    about = _described(pdf_bytes, "remediated")
     before = pdf_check.check_pdf_compliance(pdf_bytes, filename=title or "document.pdf")
     working_bytes = pdf_bytes
     actions: list[str] = []
@@ -184,7 +138,7 @@ def remediate_pdf_bytes(  # noqa: C901, PLR0912, PLR0915
     text_check = next((c for c in before.get("checks", []) if c.get("id") == "text"), None)
     if run_ocr and text_check and text_check.get("status") in ("fail", "warn"):
         try:
-            declared = (language or "").strip() or str(reader_check.root_object.get("/Lang") or "")
+            declared = (language or "").strip() or about["language"]
             ocr_warnings: list[str] = []
             working_bytes, ocr_pages, missing_pages = _apply_ocr_text_layer(
                 working_bytes, language=declared, warnings=ocr_warnings
@@ -201,62 +155,11 @@ def remediate_pdf_bytes(  # noqa: C901, PLR0912, PLR0915
             logger.warning("OCR text-layer remediation failed", exc_info=True)
             actions.append("OCR could not be completed, so scanned pages still have no searchable text")
 
-    reader = PdfReader(io.BytesIO(working_bytes))
-    if len(reader.pages) > 500:
-        raise HTTPException(status_code=413, detail="PDF exceeds maximum supported page count (500 pages)")
-    # Clone the whole document: append() copies pages only and would drop its tags and language
-    writer = PdfWriter(clone_from=reader)
-
-    existing_meta: dict = reader.metadata or {}
-    clean_title = (title or "").strip() or str(existing_meta.get("/Title") or "").strip() or "Municipal Document"
-    clean_lang = (language or "").strip()
-
-    meta_updates: dict[str, str] = {"/Title": clean_title}
-    for key in ("/Author", "/Subject", "/Creator"):
-        val = str(existing_meta.get(key) or "").strip()
-        if val:
-            meta_updates[key] = val
-    writer.add_metadata(meta_updates)
-    if not str(existing_meta.get("/Title") or "").strip() or (title or "").strip():
-        actions.append(f'Set document /Title to "{clean_title}"')
-
-    root_obj = writer._root_object
-    existing_lang = str(root_obj.get("/Lang") or "").strip()
-    if clean_lang and clean_lang != existing_lang:
-        root_obj[NameObject("/Lang")] = TextStringObject(clean_lang)
-        actions.append(f'Set document language /Lang to "{clean_lang}"')
-    elif not clean_lang and not existing_lang:
-        root_obj[NameObject("/Lang")] = TextStringObject("en-US")
-        actions.append('Set document language /Lang to "en-US" because the PDF did not state one. Choose a language and run this again if that is wrong.')
-
-    vp = root_obj.get("/ViewerPreferences")
-    if vp is not None and hasattr(vp, "get_object"):
-        vp = vp.get_object()
-    vp_dict = vp if isinstance(vp, DictionaryObject) else DictionaryObject()
-    if not vp_dict.get("/DisplayDocTitle"):
-        vp_dict[NameObject("/DisplayDocTitle")] = BooleanObject(True)
-        root_obj[NameObject("/ViewerPreferences")] = vp_dict
-        actions.append("Enabled DisplayDocTitle window preference")
-
-    raw_root = reader.trailer.get("/Root")
-    has_outlines = False
-    try:
-        resolved_root = raw_root.get_object() if raw_root is not None and hasattr(raw_root, "get_object") else raw_root
-        has_outlines = isinstance(resolved_root, dict) and ("/Outlines" in resolved_root)
-    except Exception:
-        logger.debug("Could not read the document outline", exc_info=True)
-        has_outlines = False
-
-    if add_bookmarks and len(reader.pages) > 1 and not has_outlines:
-        cap = min(len(reader.pages), 200)
-        for idx in range(cap):
-            writer.add_outline_item(title=f"Page {idx + 1}", page_number=idx)
-        actions.append(f"Added {cap} page navigation bookmark(s)")
-
-    out_buf = io.BytesIO()
-    writer.write(out_buf)
-    remediated_bytes = out_buf.getvalue()
-    after = pdf_check.check_pdf_compliance(remediated_bytes, filename=clean_title)
+    done, remediated_bytes = _run_repair_job(
+        "update_details", working_bytes, title=title or "", language=language or "", add_bookmarks=add_bookmarks
+    )
+    actions.extend(done["actions"])
+    after = pdf_check.check_pdf_compliance(remediated_bytes, filename=done["title"])
     if not after.get("is_tagged"):
         actions.insert(
             0,
@@ -265,262 +168,18 @@ def remediate_pdf_bytes(  # noqa: C901, PLR0912, PLR0915
     return remediated_bytes, before, after, actions
 
 
-_MAX_EMBEDDED_IMAGE_BYTES = 600_000  # base64; leaves room for the text within the web version's size limit
-_MAX_WEB_VERSION_PAGES = 500
-_MAX_IMAGE_SIDE = 900
-_MAX_TABLE_SCAN_PAGES = 60
-
-
-def _meaningful_images(page) -> int:
-    """Raster pictures big enough to carry information (not rules, bullets or spacers)."""
-    area = abs(page.rect.width * page.rect.height) or 1
-    count = 0
-    for info in page.get_image_info():
-        box = fitz.Rect(info["bbox"])
-        if box.width >= 32 and box.height >= 32 and abs(box.get_area()) / area > 0.005:
-            count += 1
-    return count
-
-
-def _figures_by_page(figures: list[dict]) -> dict[int, list[dict]]:
-    """Grouped once, so a document with very many figures is not searched again for every page."""
-    grouped: dict[int, list[dict]] = {}
-    for figure in figures:
-        grouped.setdefault(figure["page"], []).append(figure)
-    return grouped
-
-
-def source_gaps(pdf_bytes: bytes) -> list[dict[str, str]]:  # noqa: C901, PLR0912
-    """What a web version cannot be trusted to carry over, for a person to handle one by one.
-
-    Computed from the file alone (no OCR), so conversion and approval always agree.
-    """
-
-    gaps: list[dict[str, str]] = []
-
-    def add(gap_id: str, message: str) -> None:
-        gaps.append({"id": gap_id, "message": message})
-
-    reader = PdfReader(io.BytesIO(pdf_bytes))
-    if reader.is_encrypted:
-        return gaps
-    if len(reader.pages) > _MAX_WEB_VERSION_PAGES:
-        add("too-long", f"The PDF has more than {_MAX_WEB_VERSION_PAGES} pages. Compare the whole web version with it by hand.")
-        return gaps
-    root = reader.root_object
-    tagged = "/StructTreeRoot" in root
-    structure: dict[str, Any] = analyze_structure(reader) if tagged else {"content_refs": 0, "figures": [], "tables": []}
-    tagged = tagged and bool(structure["content_refs"])
-    pictures = set(image_only_pages(pdf_bytes)[0])
-    for number in sorted(pictures):
-        add(f"page-{number}", f"Page {number} is a picture. Check that all of its text and images are in the web version.")
-    by_page = _figures_by_page(structure["figures"]) if tagged else {}
-    with fitz.open(stream=pdf_bytes, filetype="pdf") as doc:
-        for number, page in enumerate(doc, 1):
-            if number in pictures:
-                continue
-            images = _meaningful_images(page)
-            if tagged:
-                figures = by_page.get(number, [])
-                described = [f for f in figures if f["alt"] and not is_placeholder_alt(f["alt"])]
-                if len(figures) > len(described):
-                    add(f"figures-{number}",
-                        f"Page {number}: {len(figures) - len(described)} image(s) have no usable description. Add them with a description.")
-                if len(described) > images:
-                    add(f"drawings-{number}",
-                        f"Page {number}: a chart or drawing was not copied. Check that its description says what it shows.")
-                if images > len(figures):
-                    add(f"images-{number}", f"Page {number}: an image outside the tags was not converted.")
-            else:
-                if images:
-                    add(f"images-{number}", f"Page {number}: {images} image(s) were not converted. Add them with a description, or confirm they are decoration.")
-                if number <= _MAX_TABLE_SCAN_PAGES and page.get_drawings():
-                    try:
-                        found = [t for t in page.find_tables(strategy="lines_strict").tables if t.row_count >= 2 and t.col_count >= 2]
-                    except Exception:
-                        logger.debug("Could not find tables on a page", exc_info=True)
-                        found = []
-                    if found:
-                        add(f"tables-{number}", f"Page {number}: {len(found)} table(s) were not converted. Rebuild each with header cells.")
-    if tagged:
-        for index, table in enumerate(structure["tables"], 1):
-            if not table["headers"] and table_needs_headers(table):
-                add(f"table-{index}", f"Page {table['page'] or '?'}: a table has no header cells. Mark its header cells.")
-    return gaps
-
-
-def _data_image(block: dict, budget: list[int]) -> str:
-    """A downscaled JPEG data URI for an image block, or '' when it cannot be embedded."""
-    try:
-        pix = fitz.Pixmap(block["image"])
-        if pix.alpha or (pix.colorspace and pix.colorspace.n not in (1, 3)):
-            pix = fitz.Pixmap(fitz.csRGB, pix, 0) if pix.alpha else fitz.Pixmap(fitz.csRGB, pix)
-        while max(pix.width, pix.height) > _MAX_IMAGE_SIDE:
-            pix.shrink(1)
-        data = base64.b64encode(pix.tobytes("jpeg", jpg_quality=75)).decode("ascii")
-    except Exception:
-        logger.debug("Could not copy an image from the PDF", exc_info=True)
-        return ""
-    if len(data) > budget[0]:
-        return ""
-    budget[0] -= len(data)
-    return f"data:image/jpeg;base64,{data}"
-
-
-def _block_text(block: dict) -> str:
-    out = ""
-    for line in block.get("lines", []):
-        text = "".join(span.get("text", "") for span in line.get("spans", [])).strip()
-        if not text:
-            continue
-        out = out[:-1] + text if out.endswith("-") and text[:1].islower() else f"{out} {text}".strip()
-    return out
-
-
-def _plain_of(block: dict) -> str:
-    if block.get("type") == 0:
-        return _block_text(block)
-    return " ".join(t for t in (_plain_of(b) for b in block.get("blocks", [])) if t)
-
-
-def _std_role(block: dict) -> str:
-    return str(block.get("std") or block.get("raw") or "")
-
-
-def _tagged_block_html(block: dict, ctx: dict) -> str:  # noqa: C901, PLR0912, PLR0915
-    """HTML for one MuPDF structure or text block, keeping the roles the PDF's tags give."""
-    if block.get("type") == 0:
-        return html.escape(_block_text(block))
-    if block.get("type") == 1:
-        return ""
-    role = _std_role(block)
-    children = block.get("blocks", [])
-
-    def inner() -> str:
-        return " ".join(part for part in (_tagged_block_html(c, ctx) for c in children) if part).strip()
-
-    if role == "Figure":
-        alts = ctx["alts"]
-        alt = alts.pop(0) if alts else ""
-        image = next((c for c in children if c.get("type") == 1), None)
-        if image is None and ctx["images"]:
-            image = ctx["images"].pop(0)
-        elif image is not None and image in ctx["images"]:
-            ctx["images"].remove(image)
-        src = _data_image(image, ctx["budget"]) if image and alt else ""
-        if src:
-            return f'<figure><img src="{src}" alt="{html.escape(alt, quote=True)}"></figure>'
-        label = html.escape(alt) if alt else "no description"
-        return f"<figure><figcaption>Image not copied: {label}</figcaption></figure>"
-    if role == "L":
-        items = [c for c in children if c.get("type") == 2 and _std_role(c) == "LI"]
-        labels = [_plain_of(g) for i in items for g in i.get("blocks", []) if _std_role(g) == "Lbl"]
-        tag = "ol" if labels and all(re.match(r"^\(?[0-9A-Za-z]{1,4}[.)]", x.strip()) for x in labels) else "ul"
-        body = inner()
-        return f"<{tag}>{body}</{tag}>" if body else ""
-    if role == "LI":
-        parts = [_tagged_block_html(c, ctx) for c in children if _std_role(c) != "Lbl" or c.get("type") != 2]
-        body = " ".join(p for p in parts if p)
-        return f"<li>{body}</li>" if body else ""
-    if role == "TR":
-        cells = []
-        for child in children:
-            cell = _std_role(child)
-            if cell not in ("TH", "TD"):
-                continue
-            text = _tagged_block_html(child, ctx)
-            if cell == "TH":
-                cells.append(f'<th scope="{ctx["scope"]}">{text}</th>')
-            else:
-                cells.append(f"<td>{text}</td>")
-        return f"<tr>{''.join(cells)}</tr>" if cells else ""
-    if role == "Table":
-        previous = ctx["scope"]
-        rows = [c for c in children if _std_role(c) == "TR"]
-        parts = []
-        for child in children:
-            child_role = _std_role(child)
-            if child_role in ("THead", "TBody", "TFoot"):
-                ctx["scope"] = "col" if child_role == "THead" else "row"
-            elif child_role == "TR":
-                first = rows and child is rows[0]
-                all_headers = all(_std_role(c) == "TH" for c in child.get("blocks", []) if c.get("type") == 2)
-                ctx["scope"] = "col" if first and all_headers else "row"
-            parts.append(_tagged_block_html(child, ctx))
-        ctx["scope"] = previous
-        body = "".join(parts)
-        return f"<table>{body}</table>" if body else ""
-    body = inner()
-    if not body:
-        return ""
-    if role in ("H", "Title"):
-        return f"<h2>{body}</h2>"
-    if re.fullmatch(r"H[1-6]", role):
-        level = min(6, int(role[1]) + 1)  # the page title is the only h1
-        return f"<h{level}>{body}</h{level}>"
-    wrappers = {"P": "p", "THead": "thead", "TBody": "tbody", "TFoot": "tfoot", "Caption": "caption", "BlockQuote": "blockquote"}
-    wrapper = wrappers.get(role)
-    return f"<{wrapper}>{body}</{wrapper}>" if wrapper else body
-
-
-def _tagged_body_html(pdf_bytes: bytes) -> str:
-    """The document rebuilt from its tag tree, or '' when there is no usable tree."""
-
-    reader = PdfReader(io.BytesIO(pdf_bytes))
-    if "/StructTreeRoot" not in reader.root_object:
-        return ""
-    structure = analyze_structure(reader)
-    if not structure["content_refs"]:
-        return ""
-    budget = [_MAX_EMBEDDED_IMAGE_BYTES]
-    by_page = _figures_by_page(structure["figures"])
-    parts: list[str] = []
-    flags = fitz.TEXTFLAGS_DICT | fitz.TEXT_COLLECT_STRUCTURE
-    with fitz.open(stream=pdf_bytes, filetype="pdf") as doc:
-        for number, page in enumerate(doc, 1):
-            blocks = page.get_text("dict", flags=flags).get("blocks", [])
-            ctx = {
-                "alts": [(f["alt"] or "").strip() for f in by_page.get(number, [])],
-                "images": [b for b in page.get_text("dict").get("blocks", []) if b.get("type") == 1],
-                "scope": "col",
-                "budget": budget,
-            }
-            # Text outside every tag is kept as a paragraph rather than lost
-            for block in blocks:
-                if re.fullmatch(r"Page \d+( of \d+)?", _plain_of(block).strip()):
-                    continue  # a running page number, not content
-                part = _tagged_block_html(block, ctx)
-                if not part:
-                    continue
-                parts.append(part if block.get("type") == 2 else f"<p>{part}</p>")
-            for alt in ctx["alts"]:  # figures with nothing for the page text to report (vector drawings)
-                label = html.escape(alt) if alt else "no description"
-                parts.append(f"<figure><figcaption>Image not copied: {label}</figcaption></figure>")
-    return re.sub(r"<p>\s*(<figure>(?:(?!</figure>).)*</figure>)\s*</p>", r"\1", "\n".join(parts), flags=re.S)
-
-
 def pdf_to_accessible_html(pdf_bytes: bytes, title: str = "") -> dict[str, Any]:
     """Convert a PDF into a draft web version: from its tags when it has them, page text otherwise.
 
     The caller must hold the OCR slot.
     """
-    if not pdf_bytes or not pdf_bytes.lstrip()[:8].startswith(b"%PDF-"):
-        raise HTTPException(status_code=400, detail="File is not a valid PDF document")
-
+    doc_lang = _described(pdf_bytes, "converted")["language"].strip()[:24]
     try:
-        reader_check = PdfReader(io.BytesIO(pdf_bytes))
-        is_encrypted = reader_check.is_encrypted
-        page_count = 0 if is_encrypted else len(reader_check.pages)
-        doc_lang = "" if is_encrypted else str(reader_check.root_object.get("/Lang") or "").strip()[:24]
-    except Exception as exc:
-        logger.warning("Unable to parse uploaded PDF: %s", exc)
+        extracted = extract_pdf_document(pdf_bytes, enable_ocr=True, ocr_slot_held=True, language=doc_lang)
+    except PdfJobError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except UnreadablePdfError as exc:
         raise HTTPException(status_code=400, detail="Unable to parse PDF document") from exc
-    if is_encrypted:
-        raise HTTPException(status_code=400, detail="Encrypted PDFs cannot be converted automatically")
-    if page_count > 500:
-        raise HTTPException(status_code=413, detail="PDF exceeds maximum supported page count (500 pages)")
-
-    extracted = extract_pdf_document(pdf_bytes, enable_ocr=True, ocr_slot_held=True, language=doc_lang)
     unread_pages = extracted.get("unread_pages") or []
     pages = extracted.get("pages_text") or []
     doc_title = (title or "").strip() or "Accessible Document View"
@@ -546,7 +205,7 @@ def pdf_to_accessible_html(pdf_bytes: bytes, title: str = "") -> dict[str, Any]:
     try:
         gaps = source_gaps(pdf_bytes)
         if not extracted.get("used_ocr"):
-            tagged_body = _tagged_body_html(pdf_bytes)
+            tagged_body = _run_repair_job("tagged_body_html", pdf_bytes)[0]
     except Exception:
         logger.warning("Could not rebuild the document from its tags", exc_info=True)
         warnings.append("The document's structure could not be read, so only page text was converted.")

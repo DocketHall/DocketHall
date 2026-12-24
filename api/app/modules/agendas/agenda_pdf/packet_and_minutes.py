@@ -14,14 +14,13 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Generate a combined PDF agenda packet (Table of Contents + items + supporting docs)."""
-import io
 import logging
 import re
 from collections.abc import Callable
 
-from pypdf import PdfReader
 
 from ....env import settings as env_settings
+from ....pdf.separate_process import page_counts
 from ....pdf.ua import qr_img_html
 
 logger = logging.getLogger(__name__)
@@ -138,12 +137,8 @@ def attachment_file_path(agenda_id, doc_id) -> str:
 
 def _pdf_attachment_html(agenda: dict, doc: dict, data: bytes, base_url: str) -> str:
     """A PDF is linked, never merged: merging would strip the tags from the whole packet."""
-    try:
-        count = len(PdfReader(io.BytesIO(data)).pages)
-        kind = f"PDF, {count} page{'' if count == 1 else 's'}"
-    except Exception:
-        logger.warning("Unable to count pages of PDF attachment %s", doc.get("filename"), exc_info=True)
-        kind = "PDF, page count unknown"
+    count = page_counts([data])[0]
+    kind = "PDF, page count unknown" if count is None else f"PDF, {count} page{'' if count == 1 else 's'}"
     title = escape_html(doc["title"] or doc["filename"])
     path = attachment_file_path(agenda.get("id"), doc.get("id"))
     out = [f"<p>This attachment is a separate file and is not copied into this packet ({kind}).</p>"]
