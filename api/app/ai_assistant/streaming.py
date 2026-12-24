@@ -15,7 +15,6 @@
 
 """Sends a conversation to the reader as it happens, in a thread of its own, to only so many readers at once."""
 
-import contextlib
 import json
 import logging
 import queue
@@ -45,27 +44,28 @@ class _Events:
     """What is on its way to the reader. Whoever adds to it waits while it is full."""
 
     def __init__(self) -> None:
-        self.waiting: queue.Queue[tuple[str, dict] | None] = queue.Queue(maxsize=MAX_WAITING_EVENTS)
+        self.waiting: queue.SimpleQueue[tuple[str, dict] | None] = queue.SimpleQueue()
+        # Counted apart from the queue, so that there is always room for the end.
+        self.room = threading.Semaphore(MAX_WAITING_EVENTS)
         self.reader_left = threading.Event()
 
     def send(self, name: str, data: dict) -> None:
         deadline = time.monotonic() + 60.0
         while not self.reader_left.is_set():
-            try:
-                self.waiting.put((name, data), timeout=0.5)
+            if self.room.acquire(timeout=0.5):
+                self.waiting.put((name, data))
                 return
-            except queue.Full:
-                if time.monotonic() >= deadline:
-                    self.reader_left.set()
-                    raise TimeoutError("AI SSE stream consumer stalled") from None
+            if time.monotonic() >= deadline:
+                self.reader_left.set()
+                raise TimeoutError("AI SSE stream consumer stalled")
 
     def end(self) -> None:
-        with contextlib.suppress(queue.Full):
-            self.waiting.put_nowait(None)
+        self.waiting.put(None)
 
     async def as_sent(self) -> AsyncIterator[str]:
         try:
             while (event := await run_in_threadpool(self.waiting.get)) is not None:
+                self.room.release()
                 name, data = event
                 yield f"event: {name}\ndata: {json.dumps(data)}\n\n"
         finally:

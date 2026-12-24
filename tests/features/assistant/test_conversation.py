@@ -201,3 +201,13 @@ def test_the_whole_answer_is_the_last_thing_the_reader_is_sent(monkeypatch):
         return {"reply": "Hi"}
 
     assert streamed_to(ADMIN, monkeypatch, run) == 'event: delta\ndata: {"text": "Hi"}\n\nevent: done\ndata: {"reply": "Hi"}\n\n'
+
+
+def test_the_end_reaches_the_reader_when_the_most_events_are_waiting(monkeypatch):
+    monkeypatch.setattr(streaming, "MAX_WAITING_EVENTS", 3)
+    events = streaming._Events()
+    for number in range(3):
+        events.send("delta", {"text": str(number)})
+    events.end()
+    # Taken with a time limit, because a reader who is never told of the end waits for ever.
+    assert [events.waiting.get(timeout=2) for _ in range(4)] == [*(("delta", {"text": str(n)}) for n in range(3)), None]
