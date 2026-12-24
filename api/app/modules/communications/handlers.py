@@ -21,7 +21,8 @@ from typing import Literal
 
 from psycopg import sql
 
-from ... import audit, page_queries
+from ... import audit
+from .pages import queries as page_queries
 from .forms import queries as form_queries
 from .directory import queries as directory_queries
 from ...auth import config as auth_config
@@ -39,7 +40,7 @@ from .forms import FormPatch, clean_fields
 from ...module_parts import PublicSection
 from .notices import NoticeIn, NoticePatch, add_notice, edit_notice
 from .notices import queries as notice_queries
-from ...pages import PageIn, PagePatch
+from .pages import PageIn, PagePatch
 from ...registry import get_enabled_modules, is_feature_enabled, is_public_card_enabled
 from ...site_settings.models import GeneralPreferencesIn
 from ...site_settings.queries import save_preference_columns

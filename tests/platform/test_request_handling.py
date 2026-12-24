@@ -195,7 +195,7 @@ class RequestHandlingTests(unittest.TestCase):
         from app.modules.reservations.models import PublicReservationIn
         from app.codification.url_discovery import DiscoverUrlsIn
         from app.my_account import ProfileUpdateIn
-        from app.pages import PageIn
+        from app.modules.communications.pages import PageIn
         from app.payments.late_fees import BillingAutomationIn
 
         with self.assertRaises(ValidationError):

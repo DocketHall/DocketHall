@@ -16,8 +16,8 @@
 """The SQL behind city pages and quick links. The assistant uses it too. The rules are in ``pages``."""
 from __future__ import annotations
 
-from .writes import NOW, insert_row, insert_row_if_new, update_row
-from .rows import Conn, Row, returned_row
+from ....writes import NOW, insert_row, insert_row_if_new, update_row
+from ....rows import Conn, Row, returned_row
 
 PAGE_COLS = "id, slug, title, summary, body, category, sort_order, is_public, updated_by, created_at, updated_at"
 LINK_COLS = "id, label, description, url, sort_order, is_public, created_at"

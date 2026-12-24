@@ -29,7 +29,7 @@ from unittest.mock import patch
 
 import pymupdf
 import pytest
-from app.pages import statement
+from app.modules.communications.pages import statement
 from app.pdf import check as pdf_check
 from app.pdf_accessibility import companions as pdf_companions, remediate as pdf_remediate
 from app.db import pool
