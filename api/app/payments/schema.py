@@ -15,16 +15,14 @@
 
 """Configurable Native Online Payments via Stripe Checkout REST API."""
 from datetime import date
-import logging
 import re
 
 
 from ..db import pool
 from ..locks import AdvisoryLock
 from .. import migrations
-from ..rows import Conn
 
-logger = logging.getLogger(__name__)
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS municipal_bills (
     id               BIGSERIAL PRIMARY KEY,
@@ -248,24 +246,7 @@ def normalize_date(raw: str | None) -> str:
     return parsed.isoformat()
 
 
-def _backfill_due_dates(conn: Conn) -> None:
-    """Rewrite due dates stored as typed (MM/DD/YYYY): late fees only match YYYY-MM-DD."""
-    rows = conn.execute(
-        "SELECT id, due_date FROM municipal_bills "
-        "WHERE due_date ~ '^[[:space:]]*[0-9]{1,2}[/-][0-9]{1,2}[/-][0-9]{2,4}[[:space:]]*$' FOR UPDATE"
-    ).fetchall()
-    for row in rows:
-        bill_id = row["id"]
-        try:
-            clean = normalize_date(row["due_date"])
-        except ValueError:
-            logger.warning("Bill #%s has an unreadable due date and will not receive late fees", bill_id)
-            continue
-        conn.execute("UPDATE municipal_bills SET due_date = %s WHERE id = %s", (clean, bill_id))
-
-
 def bootstrap() -> None:
     with pool.connection() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.PAYMENTS_SCHEMA,))
         migrations.run_baseline(conn, SCHEMA)
-        _backfill_due_dates(conn)

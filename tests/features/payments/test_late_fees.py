@@ -29,7 +29,6 @@ from app import payments
 from app.modules.utilities import rates as utility_rates
 from app.db import pool
 from app.payments import late_fees
-from app.payments import schema as payments_schema
 from fastapi import HTTPException
 
 from tests.support.paths import REPO
@@ -106,16 +105,6 @@ def test_generate_bill_rejects_an_unreadable_due_date(admin_client):
     assert admin_client.post("/api/utilities/generate-bill", json={**body, "due_date": "soon"}).status_code == 400
     res = admin_client.post("/api/utilities/generate-bill", json={**body, "due_date": "1/5/2027"})
     assert res.json()["due_date"] == "2027-01-05"
-
-
-def test_existing_bills_with_us_style_due_dates_are_repaired(admin_client):
-    good, bad = _create_bill(admin_client), _create_bill(admin_client)
-    with pool.connection() as conn:
-        conn.execute("UPDATE municipal_bills SET due_date = '1/5/2027' WHERE id = %s", (good["id"],))
-        conn.execute("UPDATE municipal_bills SET due_date = '13/45/2027' WHERE id = %s", (bad["id"],))
-        payments_schema._backfill_due_dates(conn)
-    assert _get_bill(admin_client, good["id"])["due_date"] == "2027-01-05"
-    assert _get_bill(admin_client, bad["id"])["due_date"] == "13/45/2027"
 
 
 def test_late_fees_charge_only_the_requested_bill_type_and_can_be_previewed(admin_client):
