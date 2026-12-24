@@ -32,7 +32,7 @@ def notice(admin_client):
 
 
 def respond(client, notice):
-    return client.post(f"/api/notices/public/{notice}/respond", json={"applicant_name": "Vendor"})
+    return client.post(f"/api/notices/public/{notice}/respond", json={"applicant_name": "Vendor", "applicant_phone": "555-010-0100"})
 
 
 @pytest.mark.parametrize("hide", [

@@ -252,6 +252,7 @@ def test_deadline_day_follows_the_city_clock(admin_client, anon_client, monkeypa
     due = date.today()
     n = _notice(admin_client, deadline_at=due.isoformat(), expires_at=due.isoformat())
     respond = f"/api/notices/public/{n['id']}/respond"
+    vendor = {"applicant_name": "Vendor", "applicant_phone": "555-010-0100"}
 
     def set_city_day(day):
         monkeypatch.setattr("app.modules.communications.notices.queries.city_today", lambda conn=None: day)
@@ -260,13 +261,13 @@ def test_deadline_day_follows_the_city_clock(admin_client, anon_client, monkeypa
         return n["id"] in [x["id"] for x in anon_client.get("/api/notices/public").json()]
 
     set_city_day(due - timedelta(days=1))
-    assert anon_client.post(respond, json={"applicant_name": "Vendor"}).status_code == 201
+    assert anon_client.post(respond, json=vendor).status_code == 201
     assert listed()
     set_city_day(due + timedelta(days=1))
-    assert anon_client.post(respond, json={"applicant_name": "Vendor"}).status_code == 404
+    assert anon_client.post(respond, json=vendor).status_code == 404
     assert not listed()
     admin_client.patch(f"/api/notices/{n['id']}", json={"expires_at": ""})
-    late = anon_client.post(respond, json={"applicant_name": "Vendor"})
+    late = anon_client.post(respond, json=vendor)
     assert late.status_code == 400
     assert "deadline" in late.json()["detail"]
 
@@ -536,4 +537,7 @@ def test_a_phone_number_on_a_response_must_be_one(admin_client, anon_client):
     refused = anon_client.post(respond, json={"applicant_name": "Vendor", "applicant_phone": "call me"})
     assert (refused.status_code, refused.json()["detail"][0]["loc"]) == (422, ["body", "applicant_phone"])
     assert anon_client.post(respond, json={"applicant_name": "Vendor", "applicant_phone": "555-010-0100"}).status_code == 201
-    assert anon_client.post(respond, json={"applicant_name": "Vendor"}).status_code == 201
+    assert anon_client.post(respond, json={"applicant_name": "Vendor", "applicant_email": "vendor@example.org"}).status_code == 201
+    unreachable = anon_client.post(respond, json={"applicant_name": "Vendor", "applicant_email": " "})
+    assert unreachable.status_code == 400
+    assert [part["loc"][-1] for part in unreachable.json()["detail"]] == ["applicant_email", "applicant_phone"]

@@ -49,7 +49,7 @@ def test_responses_from_one_connection_leave_room_for_others(anon_client, admin_
     first, second = (sql("INSERT INTO city_notices (title, category) VALUES ('Clerk', 'job') RETURNING id")[0] for _ in range(2))
 
     def respond(notice):
-        return anon_client.post(f"/api/notices/public/{notice}/respond", json={"applicant_name": "Sam Roe"})
+        return anon_client.post(f"/api/notices/public/{notice}/respond", json={"applicant_name": "Sam Roe", "applicant_phone": "555-010-0100"})
 
     assert [respond(first).status_code for _ in range(3)] == [201, 201, 429]
     ok(respond(second), 201)

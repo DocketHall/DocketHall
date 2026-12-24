@@ -28,6 +28,7 @@ export default function NoticeResponseForm({ n, response }) {
       onSubmit={(e) => submitResponse(e, n)}
     >
       <strong>{n.category === 'job' ? 'Online Job Application' : 'Vendor / Plan-Holder Registration'}</strong>
+      <p className="field-hint">Give an email address or a phone number, so the city can reach you.</p>
       <div className="row" style={{ gap: '.5rem' }}>
         <label style={{ flex: 1, minWidth: 'min(100%, 180px)' }}>
           <span>Full Name *</span>

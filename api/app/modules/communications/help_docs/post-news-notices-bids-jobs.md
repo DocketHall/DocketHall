@@ -35,7 +35,7 @@ To see who answered a bid or job, open the ⋯ menu on its row and select **Resp
 
 - A published post appears on the [public notices page](/notices).
 - Staff chosen under the **Email Notifications** tab are told. Residents are not emailed.
-- Residents can respond to bids and jobs until the deadline passes.
+- Residents can respond to bids and jobs until the deadline passes. They must give an email address or a phone number.
 
 ## How to undo it
 

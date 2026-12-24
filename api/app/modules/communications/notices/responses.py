@@ -22,6 +22,7 @@ from fastapi import HTTPException, Request, Response
 from . import queries
 from .models import NoticeResponseIn
 from ....db import pool
+from ....field_errors import field_error
 from ....mail import send_notification_email
 from .categories import require_notice_category
 from ....public_limits import client_key
@@ -64,6 +65,10 @@ def submit(notice_id: int, body: NoticeResponseIn, *, request: Request) -> dict:
     name, email, phone = body.applicant_name.strip(), body.applicant_email.strip(), body.applicant_phone.strip()
     if not name:
         raise HTTPException(status_code=400, detail="Your name is required")
+    if not email and not phone:
+        raise field_error(
+            "Enter an email address or a phone number, so the city can reach you", "applicant_email", "applicant_phone"
+        )
     with pool.connection() as conn, conn.transaction():
         posting = _require_open(queries.lock_posting(conn, notice_id))
         if queries.count_responses(conn, notice_id) >= _MAX_RESPONSES_PER_NOTICE:
@@ -89,7 +94,7 @@ def submit(notice_id: int, body: NoticeResponseIn, *, request: Request) -> dict:
             send_notification_email(
                 "notices_responses",
                 f"[DocketHall] New {'Job Application' if is_job else 'Bid Plan-Holder'}: {posting['title']}",
-                f"Submitted by {name} ({email or phone or 'no contact'}).",
+                f"Submitted by {name} ({email or phone}).",
                 link_path=f"/app#notices-manage/{notice_id}",
                 request=request,
                 conn=conn,
