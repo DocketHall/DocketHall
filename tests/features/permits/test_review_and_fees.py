@@ -135,21 +135,13 @@ def test_permit_with_unpaid_quoted_fee_cannot_be_closed_without_override(admin_c
     _ok(admin_client.patch(f"/api/permits/{p['id']}", json={"status": "closed", "override_unpaid_balance": True}))
 
 
-def test_counter_payment_is_stored_as_paid_and_cannot_be_deleted(admin_client, db):
+def test_counter_payment_is_stored_as_paid_and_cannot_be_deleted(admin_client):
     p = _permit(admin_client, fee="$50.00")
     for status in ({}, {"status": "unpaid"}):
         out = _ok(admin_client.post(f"/api/permits/{p['id']}/fees", json={"entry_type": "payment", "description": "Cash", "amount_dollars": 10, **status}), 201)
         entry = out["fee_entries"][-1]
         assert entry["status"] == "paid" and entry["paid_at"]
         assert admin_client.delete(f"/api/permits/{p['id']}/fees/{entry['id']}").status_code == 409
-
-    # Payments stored before this rule are protected too, and corrected at startup.
-    db("UPDATE permit_fee_entries SET status = 'unpaid', paid_at = NULL WHERE id = %s", (entry["id"],))
-    assert admin_client.delete(f"/api/permits/{p['id']}/fees/{entry['id']}").status_code == 409
-    from app.permits import bootstrap
-
-    bootstrap()
-    assert db("SELECT status, paid_at IS NOT NULL FROM permit_fee_entries WHERE id = %s", (entry["id"],)) == [("paid", True)]
 
 
 def test_refund_corrects_a_payment_and_cannot_exceed_it(admin_client):

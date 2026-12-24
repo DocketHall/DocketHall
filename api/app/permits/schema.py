@@ -24,7 +24,7 @@ from ..db import pool
 from ..locks import AdvisoryLock
 from ..auth import config as auth_config
 from .. import migrations
-from ..rows import Conn, returned_row
+from ..rows import returned_row
 
 PERMIT_STATUSES = ("draft", "submitted", "under_review", "needs_info", "approved", "issued", "denied", "closed")
 PAYMENT_STATUSES = ("unpaid", "paid", "waived")
@@ -853,27 +853,10 @@ _SEED_CATALOG: list[tuple[str, str, list[tuple[str, bool, bool, bool]]]] = [
 ]
 
 
-def _add_parcel_verified_by(conn: Conn) -> None:
-    """Add permits.parcel_verified_by. Permits that staff had approved or issued count as verified."""
-    present = conn.execute(
-        "SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('permits') "
-        "AND attname = 'parcel_verified_by' AND NOT attisdropped"
-    ).fetchone()
-    if present:
-        return
-    conn.execute("ALTER TABLE permits ADD COLUMN IF NOT EXISTS parcel_verified_by TEXT NOT NULL DEFAULT ''")
-    conn.execute(
-        "UPDATE permits p SET parcel_verified_by = COALESCE(NULLIF(p.reviewed_by, ''), 'staff') "
-        "WHERE p.status IN ('approved', 'issued', 'closed') AND NOT EXISTS ("
-        "SELECT 1 FROM permit_activity_log l WHERE l.permit_id = p.id AND l.action = 'Auto-Issued on Payment')"
-    )
-
-
 def bootstrap() -> None:  # noqa: C901
     with pool.connection() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.PERMITS_SCHEMA,))
         migrations.run_baseline(conn, SCHEMA)
-        _add_parcel_verified_by(conn)
         existing_settings = conn.execute(
             "SELECT id FROM permit_portal_settings WHERE id = 1"
         ).fetchone()
@@ -1005,41 +988,4 @@ def bootstrap() -> None:  # noqa: C901
                     " certificate_number, status, notes) "
                     "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
                     program,
-                )
-
-        # Counter payments used to be stored as unpaid, although the money had been received.
-        conn.execute(
-            "UPDATE permit_fee_entries SET status = 'paid', paid_at = COALESCE(paid_at, created_at) "
-            "WHERE entry_type = 'payment' AND status = 'unpaid'"
-        )
-
-        # Backfill workflow steps for existing open permits that have none yet
-        open_no_wf = conn.execute(
-            "SELECT p.id, p.status, p.permit_kind, pt.workflow_template "
-            "FROM permits p "
-            "LEFT JOIN permit_types pt ON pt.id = p.permit_type_id "
-            "WHERE p.status IN ('submitted', 'under_review', 'needs_info') "
-            "  AND NOT EXISTS (SELECT 1 FROM permit_workflow_steps w WHERE w.permit_id = p.id)"
-        ).fetchall()
-        for row in open_no_wf:
-            p_id = row["id"]
-            p_status = row["status"]
-            p_kind = row["permit_kind"]
-            raw_tpl = row["workflow_template"]
-            steps = (
-                [s for s in raw_tpl if isinstance(s, dict) and str(s.get("step_name") or "").strip()]
-                if isinstance(raw_tpl, list) and len(raw_tpl) > 0
-                else (DEFAULT_LICENSE_WORKFLOW_TEMPLATE if p_kind == "annual_license" else DEFAULT_WORKFLOW_TEMPLATE)
-            )
-            for idx, st in enumerate(steps):
-                st_status = ("revisions_required" if p_status == "needs_info" else "in_progress") if idx == 0 else "pending"
-                conn.execute(
-                    "INSERT INTO permit_workflow_steps (permit_id, step_name, department, assigned_to, status) "
-                    "VALUES (%s, %s, %s, %s, %s)",
-                    (p_id, str(st.get("step_name") or "").strip(), str(st.get("department") or "").strip(), str(st.get("assigned_to") or "").strip(), st_status),
-                )
-            if steps and str(steps[0].get("assigned_to") or "").strip():
-                conn.execute(
-                    "UPDATE permits SET assigned_to = %s WHERE id = %s AND assigned_to = ''",
-                    (str(steps[0]["assigned_to"]).strip(), p_id),
                 )
