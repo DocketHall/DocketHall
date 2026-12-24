@@ -414,3 +414,19 @@ class AssistantTool:
     @property
     def closed_in_demo(self) -> bool:
         return self.changes_data if self.open_in_demo is None else not self.open_in_demo
+
+
+@dataclass(frozen=True, kw_only=True)
+class Jobs:
+    """Background work, name to function, in each city that has the module on.
+
+    Daily and minute jobs are skipped in a demo. A daily run is recorded as ``<module>.<name>`` (job_runs.py), so
+    changing a name can make the job run twice in one day.
+    """
+
+    # Run after late fees are added, and before the backup and the deletion of old records.
+    daily: dict[str, Callable[[], object]] = field(default_factory=dict)
+    minute: dict[str, Callable[[], object]] = field(default_factory=dict)
+    # Work that waits in a queue, looked for every ten seconds, also in a demo. Each is given ``should_stop``, to ask
+    # before it starts on the next piece. Two processes may run one at the same time, so it must claim each piece.
+    queue: dict[str, Callable[[Callable[[], bool]], object]] = field(default_factory=dict)

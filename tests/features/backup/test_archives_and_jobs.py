@@ -152,10 +152,10 @@ def test_daily_jobs_are_not_repeated_by_the_next_check(api_client, db, monkeypat
 
     calls = []
     monkeypatch.setenv("DEMO_MODE", "")
-    monkeypatch.setitem(permits.daily_jobs, "compliance_digest", lambda: calls.append("digest"))
+    monkeypatch.setitem(permits.jobs.daily, "compliance_digest", lambda: calls.append("digest"))
     monkeypatch.setattr(background.sla, "run_sla_escalation_digest", lambda: calls.append("sla"))
     monkeypatch.setattr(background.payments, "run_daily_late_fees_and_delinquency", lambda: calls.append("fees"))
-    monkeypatch.setitem(permits.daily_jobs, "recurring_renewals", lambda: calls.append("renewals"))
+    monkeypatch.setitem(permits.jobs.daily, "recurring_renewals", lambda: calls.append("renewals"))
     monkeypatch.setattr(background.backup, "run_scheduled_offsite_backup", lambda: calls.append("offsite"))
     monkeypatch.setattr(background.backup, "run_retention_policies", lambda: calls.append("retention"))
     db("DELETE FROM core_job_runs")

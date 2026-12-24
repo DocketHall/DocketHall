@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """City Permitting module definition."""
-from ...module_parts import BackupTable, StoredFiles
+from ...module_parts import BackupTable, Jobs, StoredFiles
 from ...registry import CivicModule
 from . import ai_review_routes, all_routes, pages, schema, tools
 from .compliance import run_daily_compliance_digest
@@ -276,11 +276,12 @@ MODULE = CivicModule(
         StoredFiles("contractor_documents", "object_key", "Contractor {label}", "'#' || contractor_id::text || ' ' || COALESCE(NULLIF(filename, ''), id::text)"),
     ],
     storage_folders={"permits": "Permits & Contractors", "surveys": "Permits & Contractors", "contractors": "Permits & Contractors"},
-    daily_job_labels={"compliance_digest": "compliance_digest", "recurring_renewals": "recurring_renewals"},
-    daily_jobs={
-        "compliance_digest": run_daily_compliance_digest,
-        "recurring_renewals": lambda: run_recurring_renewals(days_ahead=60, send_emails=True),
-    },
+    jobs=Jobs(
+        daily={
+            "compliance_digest": run_daily_compliance_digest,
+            "recurring_renewals": lambda: run_recurring_renewals(days_ahead=60, send_emails=True),
+        },
+    ),
     content_tables={"permit_types": "permit_types"},
     assistant_tools=tools.TOOLS,
     offers=(PERMIT_SALES, LICENSING_RECORDS),

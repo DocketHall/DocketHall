@@ -16,7 +16,7 @@
 """Website & Communications module (Blog, Notices/Bids/Jobs, Directory/FAQs, City Pages, Forms/Polls)."""
 from . import blog, directory, forms, notices, pages, parts, tools
 from .directory.queries import CITY_DEPARTMENTS, official_names
-from ...module_parts import AlertTopic, BackupTable, StoredFiles, StoredPdfKind, StoredPdfTable
+from ...module_parts import AlertTopic, BackupTable, Jobs, StoredFiles, StoredPdfKind, StoredPdfTable
 from .blog import schema as blog_schema
 from .blog.sample import add_sample
 from .directory import schema as directory_schema
@@ -239,10 +239,12 @@ MODULE = CivicModule(
             can_be_web_only=True,
         ),
     ],
-    minute_jobs={
-        "scheduled_notices": notices.run_scheduled_publishing,
-        "scheduled_blog_posts": blog.run_scheduled_publishing,
-    },
+    jobs=Jobs(
+        minute={
+            "scheduled_notices": notices.run_scheduled_publishing,
+            "scheduled_blog_posts": blog.run_scheduled_publishing,
+        },
+    ),
     content_tables={"blog_posts": "blog_posts"},
     add_samples=add_sample,
     assistant_tools=tools.TOOLS,

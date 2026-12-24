@@ -41,6 +41,7 @@ from .module_parts import (
     BackupTable,
     DeadlineRule,
     Feature,
+    Jobs,
     LinkPreview,
     NavGroup,
     PerformanceReport,
@@ -177,17 +178,7 @@ class CivicModule:
     saved_copies: list[SavedCopies] = field(default_factory=list)
     stored_pdfs: list[StoredPdfKind] = field(default_factory=list)
 
-    # Run once a day, or every minute, in each city that has the module on. Skipped in a demo. Name to function.
-    # Daily jobs run after late fees are added, and before the backup and the deletion of old records.
-    daily_jobs: dict[str, Callable[[], object]] = field(default_factory=dict)
-    minute_jobs: dict[str, Callable[[], object]] = field(default_factory=dict)
-    # The label a daily job's runs are recorded under (job_runs.py), if it is not ``<module>.<name>``. Changing a
-    # label can make the job run twice in one day.
-    daily_job_labels: dict[str, str] = field(default_factory=dict)
-    # Work that waits in a queue, looked for every ten seconds in each city that has the module on, also in a demo.
-    # Each is given ``should_stop``, to ask before it starts on the next piece. Two processes may run one at the same
-    # time, so it must claim each piece.
-    queue_jobs: dict[str, Callable[[Callable[[], bool]], object]] = field(default_factory=dict)
+    jobs: Jobs = field(default_factory=Jobs)
 
     # Tables whose rows show that a new city has added something of its own, by the name of the count.
     content_tables: dict[str, str] = field(default_factory=dict)

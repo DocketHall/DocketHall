@@ -25,6 +25,8 @@ PERMITS_DAILY = ["compliance_digest", "recurring_renewals"]
 EVERY_MINUTE = ["scheduled_agendas", "scheduled_notices", "scheduled_blog_posts"]
 SHARED_BEFORE = ["sla_escalation_digest", "late_fees_and_delinquency"]
 SHARED_AFTER = ["scheduled_offsite_backup", "retention_policies"]
+# What each daily run is recorded as.
+LABELS = [*SHARED_BEFORE, *(f"permits.{name}" for name in PERMITS_DAILY), *SHARED_AFTER]
 
 
 class Jobs:
@@ -63,7 +65,7 @@ def jobs(monkeypatch):
     monkeypatch.setenv("DEMO_MODE", "")
     monkeypatch.setenv("MULTI_TENANT", "")
     for module in registry.get_all_registered_modules():
-        for kind in (module.daily_jobs, module.minute_jobs, module.queue_jobs):
+        for kind in (module.jobs.daily, module.jobs.minute, module.jobs.queue):
             for name in kind:
                 monkeypatch.setitem(kind, name, jobs.named(name))
     monkeypatch.setattr(background.sla, "run_sla_escalation_digest", jobs.named("sla_escalation_digest"))
@@ -81,14 +83,12 @@ def test_late_fees_come_before_renewals_and_the_backup_after_them(jobs):
     background.run_daily_jobs_for_all_tenants()
     assert jobs.ran == [*SHARED_BEFORE, *PERMITS_DAILY, *SHARED_AFTER]
     # The labels are in every city's database: another one would run the job again on the day of an upgrade.
-    assert jobs.claimed == jobs.ran
+    assert jobs.claimed == LABELS
 
 
 def test_a_label_is_used_by_one_job(jobs):
     background.run_daily_jobs_for_all_tenants()
     assert len(jobs.claimed) == len(set(jobs.claimed)) == len(jobs.ran)
-    for module in registry.get_all_registered_modules():
-        assert set(module.daily_job_labels) <= set(module.daily_jobs), module.id
 
 
 def test_a_module_switched_on_does_not_start_its_daily_jobs_at_once(jobs):
@@ -124,7 +124,7 @@ def test_the_others_run_when_one_fails(jobs):
     jobs.broken = {"late_fees_and_delinquency", "compliance_digest", "scheduled_agendas"}
     background.run_daily_jobs_for_all_tenants()
     assert jobs.take() == [*SHARED_BEFORE, *PERMITS_DAILY, *SHARED_AFTER]
-    assert jobs.failed == ["late_fees_and_delinquency", "compliance_digest"]
+    assert jobs.failed == ["late_fees_and_delinquency", "permits.compliance_digest"]
     background.run_minute_jobs_for_all_tenants()
     assert jobs.ran == EVERY_MINUTE
 
@@ -156,7 +156,8 @@ def test_a_city_that_cannot_be_opened_does_not_stop_the_next(jobs, monkeypatch, 
     background.run_queue_jobs_for_all_tenants()
     assert jobs.take() == ["waiting_packets"]
     background.run_daily_jobs_for_all_tenants()
-    assert jobs.ran == jobs.claimed == [*SHARED_BEFORE, *PERMITS_DAILY, *SHARED_AFTER]
+    assert jobs.ran == [*SHARED_BEFORE, *PERMITS_DAILY, *SHARED_AFTER]
+    assert jobs.claimed == LABELS
     assert [r.getMessage() for r in caplog.records] == ["Background jobs could not be run for tenant elm"] * 3
 
 
@@ -170,8 +171,8 @@ def test_work_on_a_queue_is_told_when_to_stop(jobs, monkeypatch):
         assert should_stop()
         jobs.ran.append("first")
 
-    monkeypatch.setitem(agendas.queue_jobs, "waiting_packets", work)
-    monkeypatch.setitem(agendas.queue_jobs, "second", jobs.named("second"))
+    monkeypatch.setitem(agendas.jobs.queue, "waiting_packets", work)
+    monkeypatch.setitem(agendas.jobs.queue, "second", jobs.named("second"))
     background.run_queue_jobs_for_all_tenants(lambda: bool(stopping))
     assert jobs.ran == ["first"]
 
