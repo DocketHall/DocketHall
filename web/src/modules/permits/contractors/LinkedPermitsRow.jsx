@@ -20,22 +20,21 @@ import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
 export default function LinkedPermitsRow({ c, permitsByCid }) {
   return (
     <tr>
-      <td colSpan={5} style={{ background: 'var(--cd-slate-50)', padding: '.6rem .85rem' }}>
-        <strong style={{ fontSize: '.84rem', display: 'block', marginBottom: '.35rem' }}>
+      <td colSpan={5} className="u-bg-slate-50 u-p-p6rem-p85rem">
+        <strong className="u-fs-84 u-block u-mb-35">
           Linked Permits for {c.business_name}
         </strong>
         {!permitsByCid[c.id] ? (
-          <span className="muted" role="status" style={{ fontSize: '.82rem' }}>Loading permits…</span>
+          <span className="muted u-fs-82" role="status">Loading permits…</span>
         ) : permitsByCid[c.id].length === 0 ? (
-          <span className="muted" style={{ fontSize: '.82rem' }}>No permits linked to this contractor registration yet.</span>
+          <span className="muted u-fs-82">No permits linked to this contractor registration yet.</span>
         ) : (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.45rem' }}>
+          <div className="u-display-flex u-wrap-wrap u-gap-45">
             {permitsByCid[c.id].map(p => (
               <a
                 key={p.id}
                 href={`/app/permits-review/${p.id}`}
-                className="btn sm"
-                style={{ fontSize: '.8rem' }}
+                className="btn sm u-fs-80"
               >
                 {p.permit_number} · {p.property_address || p.permit_type_name} ({formatStatusLabel(p.status)})
               </a>

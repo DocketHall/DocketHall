@@ -21,14 +21,14 @@ export default function InspectorHeader({ vm }) {
   const { online, pendingIds, syncAll, syncing, loadQueue, loading, loadError, syncErrors } = vm;
   return (
     <>
-      <div className="between" style={{ marginBottom: '.85rem', flexWrap: 'wrap', gap: '.5rem' }}>
+      <div className="between u-mb-85 u-wrap-wrap u-gap-50">
         <div>
-          <h1 style={{ margin: 0 }}>Field Inspector Mode</h1>
-          <p className="muted" style={{ margin: '.2rem 0 0' }}>
+          <h1 className="u-m-0">Field Inspector Mode</h1>
+          <p className="muted u-m-p2rem-0-0">
             Mobile-friendly queue with one-tap checklists, camera photos, signature capture, and offline draft sync.
           </p>
         </div>
-        <div className="actions" style={{ flexWrap: 'wrap' }}>
+        <div className="actions u-wrap-wrap">
           <span className={`badge ${online ? 'final' : 'disabled'}`}>
             {online ? 'Online' : 'Offline Mode'}
           </span>
@@ -42,15 +42,15 @@ export default function InspectorHeader({ vm }) {
       </div>
 
       {loadError && (
-        <div className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>
+        <div className="error-msg u-mb-75" role="alert">
           {loadError}{' '}
           <BusyButton type="button" className="btn sm" onClick={loadQueue} busy={loading}>Try Again</BusyButton>
         </div>
       )}
       {syncErrors.length > 0 && (
-        <div className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>
+        <div className="error-msg u-mb-75" role="alert">
           <strong>Not synced yet (kept on this device):</strong>
-          <ul style={{ margin: '.25rem 0 0', paddingLeft: '1.2rem' }}>
+          <ul className="u-m-p25rem-0-0 u-pl-120">
             {syncErrors.map((msg, i) => <li key={i}>{msg}</li>)}
           </ul>
         </div>

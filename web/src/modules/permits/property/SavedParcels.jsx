@@ -40,9 +40,9 @@ export default function SavedParcels({ allParcels, parcelId, address, openParcel
   const filtered = filteredParcels;
   const showTable = showSavedList || Boolean(parcelFilter.trim());
   return (
-    <div style={{ marginTop: '.75rem', borderTop: '1px solid var(--cd-slate-200)', paddingTop: '.65rem' }}>
-      <div className="between" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem', flexWrap: 'wrap' }}>
+    <div className="u-mt-75 u-border-top-1px-solid-slate-200 u-pt-65">
+      <div className="between u-gap-50 u-wrap-wrap">
+        <div className="u-display-flex u-items-center u-gap-50 u-wrap-wrap">
           <button
             type="button"
             className="btn sm"
@@ -57,20 +57,20 @@ export default function SavedParcels({ allParcels, parcelId, address, openParcel
             placeholder="Quick filter by address, PIN, or owner…"
             value={parcelFilter}
             onChange={(e) => setParcelFilter(e.target.value)}
-            style={{ fontSize: '.82rem', padding: '.28rem .55rem', minWidth: 'min(285px, 100%)', width: 'min(285px, 100%)' }}
+            className="u-fs-82 u-p-p28rem-p55rem u-minw-min-285px-100pct u-w-min-285px-100pct"
           />
         </div>
         {showTable && (
-          <span className="muted" style={{ fontSize: '.8rem' }}>
+          <span className="muted u-fs-80">
             {filtered.length} matching
           </span>
         )}
       </div>
       {showTable && (
         <>
-          <div style={{ marginTop: '.55rem', maxHeight: 280, overflow: 'auto', border: '1px solid var(--cd-slate-200)', borderRadius: 6 }}>
+          <div className="u-mt-55 u-maxh-280px u-overflow-auto u-border-1px-solid-slate-200 u-radius-6px">
             {filtered.length === 0 ? (
-              <div className="muted" style={{ padding: '.6rem .75rem', fontSize: '.85rem' }}>
+              <div className="muted u-p-p6rem-p75rem u-fs-85">
                 No saved parcels match &ldquo;{q}&rdquo;.
               </div>
             ) : (

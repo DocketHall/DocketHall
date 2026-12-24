@@ -65,22 +65,22 @@ export default function PermitsPublicTab({ me, onRequireAuth }) {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+    <div className="u-display-flex u-dir-column u-gap-100">
       <PermitInstructions settings={s} />
 
       <PermitLookupCard />
 
       <div className="card">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', marginBottom: '1rem' }}>
+        <div className="u-display-flex u-items-center u-gap-75 u-mb-100">
           <ServiceIcon id="permits" size={20} badge />
-          <h2 style={{ margin: 0 }}>Search Permits &amp; Apply Online</h2>
+          <h2 className="u-m-0">Search Permits &amp; Apply Online</h2>
         </div>
-        <div className="row" style={{ marginBottom: '1rem', alignItems: 'flex-end' }}>
-          <div className="field" style={{ flex: 2, minWidth: 220 }}>
+        <div className="row u-mb-100 u-items-flex-end">
+          <div className="field u-flex-2 u-minw-220px">
             <label htmlFor="pub-permit-search">Search Permit Type or Use</label>
             <input id="pub-permit-search" placeholder="e.g. Fence, Deck, Plumbing, Sign…" value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
-          <div className="field" style={{ flex: 1, minWidth: 180 }}>
+          <div className="field u-grow u-minw-180px">
             <label htmlFor="pub-permit-type">Permit Category</label>
             <select id="pub-permit-type" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
               <option value="">All Categories</option>
@@ -90,7 +90,7 @@ export default function PermitsPublicTab({ me, onRequireAuth }) {
         </div>
         {catalogRes.error && <LoadError message={catalogRes.error} onRetry={catalogRes.reload} />}
         {catalogRes.data && (
-        <p className="muted" role="status" aria-live="polite" style={{ margin: '0 0 .75rem', fontSize: '.84rem' }}>
+        <p className="muted u-m-0-0-p75rem u-fs-84" role="status" aria-live="polite">
           Showing {filteredUses.length} matching permit type{filteredUses.length === 1 ? '' : 's'}
         </p>
         )}

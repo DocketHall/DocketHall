@@ -23,12 +23,12 @@ import { formatDateOnly } from '../../../core/api.js';
 
 export default function ComplianceCard({ profile }) {
   return (
-    <div className="card" style={{ overflow: 'visible' }}>
-      <h2 style={{ marginTop: 0 }}>Recurring Compliance Programs ({profile.compliance_programs.length})</h2>
+    <div className="card u-overflow-visible">
+      <h2 className="u-mt-0">Recurring Compliance Programs ({profile.compliance_programs.length})</h2>
       {!profile.compliance_programs.length ? (
         <EmptyState>No Rental / STR / Fire recurring compliance programs on this property.</EmptyState>
       ) : (
-        <div role="region" tabIndex={0} aria-label="Recurring Compliance Programs" style={{ overflowX: 'auto' }}>
+        <div role="region" tabIndex={0} aria-label="Recurring Compliance Programs" className="u-scroll-x">
         <DataTable aria-label="Recurring Compliance Programs">
           <thead>
             <tr><th scope="col">Program</th><th scope="col">Owner / Agent</th><th scope="col">Next Due</th><th scope="col">Last Result</th><th scope="col">Status</th></tr>

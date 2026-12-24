@@ -20,12 +20,12 @@ import { parcelStatus } from './mapGeometry.js';
 
 export default function MapParcelList({ mapParcels, selectedMp, onSelect }) {
   return (
-    <div style={{ border: '1px solid var(--cd-border-interactive)', borderRadius: 8, maxHeight: 380, overflowY: 'auto', padding: '.4rem', display: 'grid', gap: '.35rem', background: 'var(--cd-slate-50)' }}>
-      <div style={{ fontSize: '.78rem', fontWeight: 700, color: 'var(--cd-slate-600)', padding: '.15rem .35rem' }}>
+    <div className="u-border-1px-solid-border-interactive u-radius-8px u-maxh-380px u-overflow-y-auto u-p-40 u-display-grid u-gap-35 u-bg-slate-50">
+      <div className="u-fs-78 u-fw-700 u-text-slate-600 u-p-p15rem-p35rem">
         Registered Parcels ({mapParcels.length})
       </div>
       {!mapParcels.length ? (
-        <div className="muted" style={{ fontSize: '.84rem', padding: '.35rem' }}>
+        <div className="muted u-fs-84 u-p-35">
           No registered parcels yet. Add a parcel below or search any address above.
         </div>
       ) : mapParcels.map((mp) => {
@@ -48,18 +48,18 @@ export default function MapParcelList({ mapParcels, selectedMp, onSelect }) {
               gap: '.15rem',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '.4rem', fontWeight: 600, fontSize: '.86rem', color: 'var(--cd-slate-900)' }}>
+            <div className="u-display-flex u-items-center u-gap-40 u-fw-600 u-fs-86 u-text-slate-900">
               <span aria-hidden="true" style={{ width: 16, height: 16, borderRadius: '50%', background: dotColor, color: 'var(--cd-white)', fontSize: '.7rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{parcelStatus(mp).glyph}</span>
               <span className="sr-only">{parcelStatus(mp).label}: </span>
               <span>{mp.address || mp.parcel_id}</span>
             </div>
-            <div className="muted" style={{ fontSize: '.76rem' }}>
+            <div className="muted u-fs-76">
               {mp.parcel_id}
               {mp.zoning_district ? ` · ${mp.zoning_district}` : ''}
               {mp.owner_name ? ` · ${mp.owner_name}` : ''}
             </div>
             {(mp.active_permits > 0 || mp.open_code_cases > 0) && (
-              <div style={{ fontSize: '.74rem', color: 'var(--cd-slate-700)' }}>
+              <div className="u-fs-74 u-text-slate-700">
                 {mp.active_permits > 0 ? `${mp.active_permits} active permit(s)` : ''}
                 {mp.active_permits > 0 && mp.open_code_cases > 0 ? ' · ' : ''}
                 {mp.open_code_cases > 0 ? `${mp.open_code_cases} open code case(s)` : ''}

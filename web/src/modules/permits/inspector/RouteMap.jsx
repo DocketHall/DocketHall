@@ -46,9 +46,9 @@ export default function RouteMap({ parcels, queue, openInspection }) {
     y: 260 - ((m.lat - minLat) / spanLat) * 220,
   }));
   return (
-    <div style={{ display: 'grid', gap: '.85rem' }}>
+    <div className="u-display-grid u-gap-85">
       {pts.length === 0 ? (
-        <p className="muted" style={{ margin: 0 }}>
+        <p className="muted u-m-0">
           No scheduled inspections currently match parcels with latitude/longitude coordinates. Add coordinates in Property Profiles to plot inspection routes.
         </p>
       ) : (
@@ -56,7 +56,7 @@ export default function RouteMap({ parcels, queue, openInspection }) {
         <p id="route-map-summary" className="sr-only">
           Map showing {pts.length} scheduled inspection stop{pts.length === 1 ? '' : 's'}. Use the list below for keyboard selection.
         </p>
-        <svg role="group" aria-label="Scheduled inspections route map" aria-describedby="route-map-summary" viewBox="0 0 600 300" style={{ width: '100%', maxHeight: 320, background: 'var(--cd-slate-50)', border: '1px solid var(--cd-slate-500)', borderRadius: 8 }}>
+        <svg role="group" aria-label="Scheduled inspections route map" aria-describedby="route-map-summary" viewBox="0 0 600 300" className="u-w-full u-maxh-320px u-bg-slate-50 u-border-1px-solid-slate-500 u-radius-8px">
           <title>Scheduled inspections route map ({pts.length} stop{pts.length === 1 ? '' : 's'})</title>
           <line aria-hidden="true" x1="20" y1="150" x2="580" y2="150" stroke="var(--cd-slate-200)" strokeDasharray="4 4" />
           <line aria-hidden="true" x1="300" y1="20" x2="300" y2="280" stroke="var(--cd-slate-200)" strokeDasharray="4 4" />
@@ -77,7 +77,7 @@ export default function RouteMap({ parcels, queue, openInspection }) {
               tabIndex={0}
               data-focus-key={`stop-${pt.ins.id}`}
               aria-label={`Open stop ${pt.idx}: ${pt.ins.inspection_type} at ${pt.ins.property_address || pt.ins.permit_number}`}
-              style={{ cursor: 'pointer' }}
+              className="u-cursor-pointer"
               onClick={() => openInspection(pt.ins)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
@@ -95,19 +95,18 @@ export default function RouteMap({ parcels, queue, openInspection }) {
         </svg>
         </>
       )}
-      <div style={{ display: 'grid', gap: '.45rem' }}>
+      <div className="u-display-grid u-gap-45">
         {scheduledStops.map((ins, _i) => {
           const m = pts.find((p) => p.ins.id === ins.id);
           return (
             <div
               key={ins.id}
-              className="between"
+              className="between u-p-p55rem-p75rem u-border-1px-solid-slate-500 u-radius-6px u-cursor-pointer"
               onClick={() => openInspection(ins)}
-              style={{ padding: '.55rem .75rem', border: '1px solid var(--cd-slate-500)', borderRadius: 6, cursor: 'pointer' }}
             >
               <div>
                 <strong>{m ? `#${m.idx} ` : ''}{ins.inspection_type}</strong> — {ins.property_address || ins.permit_number}
-                <div className="muted" style={{ fontSize: '.8rem' }}>
+                <div className="muted u-fs-80">
                   {formatDateOnly(ins.scheduled_date, 'Unscheduled')}{m ? ` · GPS: ${m.lat.toFixed(5)}, ${m.lng.toFixed(5)}` : ' · No parcel GPS coordinates'}
                 </div>
               </div>

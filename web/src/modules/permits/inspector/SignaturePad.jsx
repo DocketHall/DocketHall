@@ -116,8 +116,8 @@ export default function SignaturePad({ value, onChange }) {
 
   return (
     <div>
-      <div className="between" style={{ marginBottom: '.35rem' }}>
-        <span className="muted" style={{ fontSize: '.82rem' }}>Inspector / Site Signature (draw or type below)</span>
+      <div className="between u-mb-35">
+        <span className="muted u-fs-82">Inspector / Site Signature (draw or type below)</span>
         <button type="button" className="btn sm" onClick={clearPad}>Clear</button>
       </div>
       <canvas
@@ -130,23 +130,14 @@ export default function SignaturePad({ value, onChange }) {
         onPointerMove={handleMove}
         onPointerUp={handleUp}
         onPointerCancel={handleUp}
-        style={{
-          width: '100%',
-          maxWidth: 480,
-          height: 130,
-          border: '1px solid var(--cd-slate-500)',
-          borderRadius: 6,
-          background: 'var(--cd-white)',
-          touchAction: 'none',
-          display: 'block',
-        }}
+        className="u-w-full u-maxw-480px u-h-130px u-border-1px-solid-slate-500 u-radius-6px u-bg-white u-touch-action-none u-block"
       />
-      <label htmlFor="field-typed-signature" style={{ display: 'block', marginTop: '.4rem', fontSize: '.82rem' }}>Type full name to sign</label>
-      <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap', maxWidth: 480 }}>
+      <label htmlFor="field-typed-signature" className="u-block u-mt-40 u-fs-82">Type full name to sign</label>
+      <div className="u-display-flex u-gap-40 u-wrap-wrap u-maxw-480px">
         <input
           id="field-typed-signature"
           type="text"
-          style={{ flex: '1 1 12rem', minWidth: 0 }}
+          className="u-flex-1-1-12rem u-minw-0"
           value={typedName}
           onChange={(e) => setTypedName(e.target.value)}
           onKeyDown={(e) => {
