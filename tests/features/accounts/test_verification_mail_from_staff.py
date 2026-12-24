@@ -62,9 +62,10 @@ def test_no_link_goes_to_someone_who_cannot_use_it(admin_client, person, sent, c
     assert sent == []
 
 
-def test_a_link_needs_a_known_person_and_a_known_site_address(admin_client, person, sent, monkeypatch):
-    assert _send(admin_client, {"id": 999999}).status_code == 404
+def test_a_link_needs_a_known_person_and_a_known_site_address(person, sent, monkeypatch):
+    admin = sign_in(make_user("admin")["username"])  # the first administrator still has a password that must be changed
+    assert _send(admin, {"id": 999999}).status_code == 404
     monkeypatch.delenv("APP_BASE_URL")
     monkeypatch.setenv("CIVICDESK_TEST_PG", "")  # which lets the test client's own address pass
-    assert _send(admin_client, person).status_code == 400
+    assert _send(admin, person).status_code == 400
     assert sent == []
