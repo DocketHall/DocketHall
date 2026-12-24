@@ -89,7 +89,7 @@ MODULE = CivicModule(
         embedded=EmbeddedFiles(find=parts.embedded_files, folders=(parts.IMAGE_FOLDER,)),
         pdfs=STORED_PDFS,
     ),
-    content_tables={"code_chapters": "code_chapters"},
+    content_tables=("code_chapters",),
     add_samples=add_sample,
     assistant_tools=tools.TOOLS,
     offers=(CODE_ADOPTION, CODE_CITATIONS),

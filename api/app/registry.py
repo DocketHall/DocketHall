@@ -110,8 +110,8 @@ class CivicModule:
     files: Files = field(default_factory=Files)
     jobs: Jobs = field(default_factory=Jobs)
 
-    # Tables whose rows show that a new city has added something of its own, by the name of the count.
-    content_tables: dict[str, str] = field(default_factory=dict)
+    # Tables whose rows show that a new city has added something of its own.
+    content_tables: tuple[str, ...] = ()
     # Adds examples, given who asked, if there is nothing yet. Returns how many of each.
     add_samples: Callable[[Conn, str], dict[str, int]] | None = None
     assistant_tools: list[AssistantTool] = field(default_factory=list)

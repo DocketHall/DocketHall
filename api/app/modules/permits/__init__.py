@@ -293,7 +293,7 @@ MODULE = CivicModule(
             "recurring_renewals": lambda: run_recurring_renewals(days_ahead=60, send_emails=True),
         },
     ),
-    content_tables={"permit_types": "permit_types"},
+    content_tables=("permit_types",),
     assistant_tools=tools.TOOLS,
     offers=(PERMIT_SALES, LICENSING_RECORDS),
 )

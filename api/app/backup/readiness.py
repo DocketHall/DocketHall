@@ -57,7 +57,7 @@ def get_launch_readiness(_: dict = Depends(require_permission("settings.manage")
                 logger.warning("Could not count rows", exc_info=True)
                 return 0
 
-        counts = {name: _count(table) for m in modules_shown() for name, table in m.content_tables.items()}
+        counts = {table: _count(table) for m in modules_shown() for table in m.content_tables}
 
     return {
         "checks": [

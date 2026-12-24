@@ -259,7 +259,7 @@ MODULE = CivicModule(
             "scheduled_blog_posts": blog.run_scheduled_publishing,
         },
     ),
-    content_tables={"blog_posts": "blog_posts"},
+    content_tables=("blog_posts",),
     add_samples=add_sample,
     assistant_tools=tools.TOOLS,
     offers=(CITY_DEPARTMENTS,),

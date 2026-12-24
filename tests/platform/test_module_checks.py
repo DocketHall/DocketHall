@@ -15,9 +15,85 @@
 
 """What a module supplies fits the shared code that uses it."""
 
-from app import registry
+from dataclasses import replace
+
+import pytest
+
+from app import module_checks, registry
 from app.backup.offsite import BackupPolicyIn
+from app.module_parts import (
+    Account, AccountList, AlertTopic, Alerts, AssistantTool, Billing, Files, PublicCard, PublicPage, PublicSection,
+    PublicSite, StoredFiles,
+)
+from app.payable import BillKind
+from app.registry import CivicModule
 from app.search_models import PerformanceOut, PerformanceSummaryOut
+
+SHEDS = CivicModule(
+    id="sheds", name="Sheds", description="Garden sheds.",
+    backup_tables=[("sheds", ["id", "photo_key"], set(), True)],
+    permissions=[{"key": "sheds.manage", "label": "Manage Sheds"}],
+    features=[{"key": "rent", "label": "Rent", "description": "Rent out sheds.", "default": True}],
+)
+LIST = AccountList("sheds", lambda _page: [], lambda _sheds: {})
+
+
+def _menu(**item):
+    items = [{"section": "sheds", "label": "Sheds", "permission": "sheds.manage", **item}]
+    return [{"id": "sheds", "label": "Sheds", "section_title": "Staff", "items": items}]
+
+
+def _tool(**about):
+    return [AssistantTool("list_sheds", "List the sheds.", ("sheds.manage",), **about)]
+
+
+def _bill(**about):
+    kind = {"module": "sheds", "label": "Shed", "number_prefix": "SH", "permission": "sheds.manage", "ledger_route": "sheds"}
+    return Billing(bill_kinds=(BillKind("shed", **kind | about),))
+
+
+@pytest.mark.parametrize(("change", "problem"), [
+    ({"presets": {"startre": {"rent": True}}}, "there is no preset 'startre'"),
+    ({"presets": {"starter": {}}}, "must set each of its switches, and no others: rent"),
+    ({"presets": {"starter": {"rent": True, "sell": True}}}, "no others: sell"),
+    ({"nav_groups": _menu(feature="rnet")}, "not in its features: rnet"),
+    ({"assistant_tools": _tool(features=("sell",))}, "not in its features: sell"),
+    ({"billing": _bill(late_fee_feature="late")}, "not in its features: late"),
+    ({"alerts": Alerts(groups=("shed",))}, "need these permissions: shed.manage"),
+    ({"assistant_tools": _tool(public_section=PublicSection("sheds", ("sheds.manage",)))}, "not in its cards: sheds"),
+    ({"billing": _bill(public_card="sheds")}, "not in its cards: sheds"),
+    ({"billing": _bill(module="utilities")}, "name another module: shed"),
+    ({"files": Files(stored=(StoredFiles("sheds", "plan_key", "Shed"),))}, "not in its backup_tables: sheds.plan_key"),
+    ({"content_tables": ("shed_rentals",)}, "not in its backup_tables: shed_rentals"),
+])
+def test_a_module_that_contradicts_itself_is_refused(change, problem):
+    assert module_checks.problems([SHEDS]) == []
+    with pytest.raises(RuntimeError, match="The modules cannot be used:\n  sheds: ") as refused:
+        module_checks.check([replace(SHEDS, **change)])
+    assert problem in str(refused.value)
+
+
+@pytest.mark.parametrize(("change", "what"), [
+    ({"permissions": SHEDS.permissions}, "permission is named 'sheds.manage'"),
+    ({"public": PublicSite(cards=(PublicCard("sheds"),))}, "section of the home page is named 'sheds'"),
+    ({"account": Account(lists=(LIST,))}, "list on My Account is named 'sheds'"),
+    ({"alerts": Alerts(topics=(AlertTopic("sheds", "Sheds", "New sheds.", "sheds.manage"),))}, "alert topic is named 'sheds'"),
+    ({"assistant_tools": _tool()}, "assistant tool is named 'list_sheds'"),
+    ({"files": Files(folders={"plans": "Plans"})}, "folder in storage is named 'plans'"),
+])
+def test_two_modules_cannot_supply_the_same_name(change, what):
+    first = replace(SHEDS, public=PublicSite(page=PublicPage("Sheds", "Rent one.", "See them")))
+    first = replace(first, **{key: value for key, value in change.items() if key != "public"})
+    other = CivicModule(id="barns", name="Barns", description="Barns.", **change)
+    assert module_checks.problems([first]) == []
+    assert module_checks.problems([first, other]) == [f"sheds, barns: more than one {what}"]
+
+
+def test_every_permission_that_is_asked_for_exists():
+    modules = registry.get_all_registered_modules()
+    assert module_checks.unknown_permissions(modules) == []
+    wrong = replace(SHEDS, nav_groups=_menu(permission="sheds.mange"))
+    assert module_checks.unknown_permissions([*modules, wrong]) == ["sheds: sheds.mange"]
 
 
 def test_each_performance_report_is_in_the_public_answer():

@@ -219,7 +219,7 @@ MODULE = CivicModule(
         minute={"scheduled_agendas": run_scheduled_publishing},
         queue={"waiting_packets": make_waiting_packets},
     ),
-    content_tables={"agendas": "agendas"},
+    content_tables=("agendas",),
     add_samples=add_sample,
     assistant_tools=tools.TOOLS,
     offers=(AGENDA_BACKLOG, MEETING_DEFAULTS, MEETING_ITEMS, PUBLIC_MEETINGS),
