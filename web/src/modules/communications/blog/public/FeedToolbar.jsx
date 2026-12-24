@@ -25,9 +25,9 @@ export default function FeedToolbar({ q, setQ, subscribe, filters }) {
     ? `/api/blog/rss.xml?category=${encodeURIComponent(filters.selectedCat)}`
     : '/api/blog/rss.xml';
   return (
-    <div className="card" style={{ marginBottom: 0 }}>
+    <div className="card u-mb-0">
       <div className="between" style={{ gap: '.75rem', marginBottom: '.75rem' }}>
-        <p className="muted" style={{ margin: 0 }}>
+        <p className="muted u-m-0">
           Read city articles, community stories, RSS feeds, and share moderated comments.
         </p>
         <div className="actions">

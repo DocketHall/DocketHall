@@ -25,8 +25,8 @@ export default function NoticeAttachmentFields({ vm }) {
   // The server refuses to publish, or to add a picture to a live post, without a description.
   const needsDescription = hasPicture && form.is_published && (Boolean(attachFile) || !editingId || !baseForm.is_published);
   return (
-    <div className="row" style={{ marginBottom: '.75rem' }}>
-      <div className="field" style={{ flex: 1, minWidth: 180 }}>
+    <div className="row u-mb-75">
+      <div className="field u-grow-180">
         <label htmlFor="notice-contact">Contact / How to Apply or Submit</label>
         <input
           id="notice-contact"

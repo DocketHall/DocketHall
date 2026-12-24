@@ -21,7 +21,7 @@ import RichTextEditor from '../../../core/RichTextEditor.jsx';
 export default function BlogPostFields({ categories, postForm, setPostForm, parsedTagsPreview }) {
   return (
     <>
-      <div className="row" style={{ marginBottom: '.75rem' }}>
+      <div className="row u-mb-75">
         <div className="field" style={{ flex: 2, minWidth: 230 }}>
           <label htmlFor="blog-post-title">Post Title (required)</label>
           <input
@@ -32,7 +32,7 @@ export default function BlogPostFields({ categories, postForm, setPostForm, pars
             onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, title: value })); }}
           />
         </div>
-        <div className="field" style={{ flex: 1, minWidth: 180 }}>
+        <div className="field u-grow-180">
           <label htmlFor="blog-post-cat">Blog Category *</label>
           <select aria-required="true"
             id="blog-post-cat"
@@ -44,7 +44,7 @@ export default function BlogPostFields({ categories, postForm, setPostForm, pars
             ))}
           </select>
         </div>
-        <div className="field" style={{ flex: 1, minWidth: 160 }}>
+        <div className="field u-grow-160">
           <label htmlFor="blog-post-author">Author / Department Byline</label>
           <input
             id="blog-post-author"
@@ -57,7 +57,7 @@ export default function BlogPostFields({ categories, postForm, setPostForm, pars
         </div>
       </div>
 
-      <div className="field" style={{ marginBottom: '.75rem' }}>
+      <div className="field u-mb-75">
         <label htmlFor="blog-post-lead">Lead-In Summary (displayed on Blog overview &amp; RSS preview)</label>
         <textarea
           id="blog-post-lead"
@@ -68,7 +68,7 @@ export default function BlogPostFields({ categories, postForm, setPostForm, pars
         />
       </div>
 
-      <div style={{ marginBottom: '.75rem' }}>
+      <div className="u-mb-75">
         <RichTextEditor
           id="blog-post-body"
           label="Full Post Content (Rich Custom Formatting)"
@@ -80,7 +80,7 @@ export default function BlogPostFields({ categories, postForm, setPostForm, pars
         />
       </div>
 
-      <div className="row" style={{ marginBottom: '.75rem' }}>
+      <div className="row u-mb-75">
         <div className="field" style={{ flex: 2, minWidth: 220 }}>
           <label htmlFor="blog-post-tags">Tags (comma-separated keywords)</label>
           <input

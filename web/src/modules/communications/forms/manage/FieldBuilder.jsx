@@ -83,7 +83,7 @@ export default function FieldBuilder({ vm }) {
         </div>
       )}
       <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', fontSize: '.84rem' }}>
-        <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={fReq} onChange={(e) => setFReq(e.target.checked)} />
+        <input type="checkbox" className="u-w-auto u-shrink-0" checked={fReq} onChange={(e) => setFReq(e.target.checked)} />
         Required
       </label>
       <div style={{ textAlign: 'right', display: 'flex', justifyContent: 'flex-end', gap: '.4rem' }}>

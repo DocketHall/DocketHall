@@ -1,0 +1,42 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/*
+ * Stand-ins for styles that were written inside the pages. They are !important so that they win as an inline
+ * style did. Keep this file first after palette.css: a later !important rule of the same strength then still
+ * beats them, which is also what happened to the inline style.
+ */
+.u-m-0 { margin: 0 !important; }
+.u-mt-0 { margin-top: 0 !important; }
+.u-mb-0 { margin-bottom: 0 !important; }
+.u-mb-65 { margin-bottom: .65rem !important; }
+.u-mb-75 { margin-bottom: .75rem !important; }
+.u-mb-100 { margin-bottom: 1rem !important; }
+.u-fs-75 { font-size: .75rem !important; }
+.u-fs-78 { font-size: .78rem !important; }
+.u-fs-80 { font-size: .8rem !important; }
+.u-fs-82 { font-size: .82rem !important; }
+.u-fs-84 { font-size: .84rem !important; }
+.u-block { display: block !important; }
+.u-scroll-x { overflow-x: auto !important; }
+.u-w-auto { width: auto !important; }
+.u-w-full { width: 100% !important; }
+.u-shrink-0 { flex-shrink: 0 !important; }
+.u-grow { flex: 1 !important; }
+.u-grow-160 { flex: 1 !important; min-width: 160px !important; }
+.u-grow-180 { flex: 1 !important; min-width: 180px !important; }
+.u-cell { padding: 8px 6px !important; }

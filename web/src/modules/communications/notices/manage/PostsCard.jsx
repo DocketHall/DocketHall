@@ -28,9 +28,9 @@ export default function PostsCard({ vm }) {
   return (
     <div className="card">
       <div className="between" style={{ marginBottom: '.85rem', flexWrap: 'wrap', gap: '.5rem' }}>
-        <h2 style={{ margin: 0 }}>All Posts ({items.length}{list.hasMore ? '+' : ''})</h2>
+        <h2 className="u-m-0">All Posts ({items.length}{list.hasMore ? '+' : ''})</h2>
         <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
-          <select aria-label="Filter notices by category" value={catFilter} onChange={(e) => setCatFilter(e.target.value)} style={{ width: 'auto' }}>
+          <select aria-label="Filter notices by category" value={catFilter} onChange={(e) => setCatFilter(e.target.value)} className="u-w-auto">
             <option value="">All Categories</option>
             {categories.map((c) => (
               <option key={c.value} value={c.value}>{c.label}</option>
@@ -52,7 +52,7 @@ export default function PostsCard({ vm }) {
         <EmptyState>No posts yet. Create your first news item, public notice, bid/RFP, or job posting above.</EmptyState>
       ) : (
         <>
-        <div role="region" tabIndex={0} aria-label="All Posts" style={{ overflowX: 'auto' }}>
+        <div role="region" tabIndex={0} aria-label="All Posts" className="u-scroll-x">
         <DataTable aria-label="All Posts">
           <thead>
             <tr>

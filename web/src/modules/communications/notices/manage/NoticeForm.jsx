@@ -26,7 +26,7 @@ export default function NoticeForm({ vm }) {
     <div className="card">
       <h2 ref={editHeadingRef} tabIndex={-1}>{editingId ? 'Edit Post' : 'Create News, Notice, Bid, or Job Posting'}</h2>
       <form onSubmit={handleSubmit}>
-        <div className="row" style={{ marginBottom: '.75rem' }}>
+        <div className="row u-mb-75">
           <div className="field" style={{ flex: 2, minWidth: 220 }}>
             <label htmlFor="notice-title">Title (required)</label>
             <input
@@ -37,7 +37,7 @@ export default function NoticeForm({ vm }) {
               onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, title: value })); }}
             />
           </div>
-          <div className="field" style={{ flex: 1, minWidth: 160 }}>
+          <div className="field u-grow-160">
             <label htmlFor="notice-cat">Category</label>
             <select
               id="notice-cat"
@@ -49,7 +49,7 @@ export default function NoticeForm({ vm }) {
               ))}
             </select>
           </div>
-          <div className="field" style={{ flex: 1, minWidth: 160 }}>
+          <div className="field u-grow-160">
             <label htmlFor="notice-dept">Department (optional)</label>
             <input
               id="notice-dept"
@@ -60,7 +60,7 @@ export default function NoticeForm({ vm }) {
           </div>
         </div>
 
-        <div className="field" style={{ marginBottom: '.75rem' }}>
+        <div className="field u-mb-75">
           <label htmlFor="notice-summary">Short Summary (shown on list cards)</label>
           <input
             id="notice-summary"
@@ -70,7 +70,7 @@ export default function NoticeForm({ vm }) {
           />
         </div>
 
-        <div className="field" style={{ marginBottom: '.75rem' }}>
+        <div className="field u-mb-75">
           <label htmlFor="notice-body">Full Details</label>
           <textarea
             id="notice-body"
@@ -90,7 +90,7 @@ export default function NoticeForm({ vm }) {
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
             <input
               type="checkbox"
-              style={{ width: 'auto', flexShrink: 0 }}
+              className="u-w-auto u-shrink-0"
               checked={form.is_published}
               onChange={(e) => { const { checked } = e.target; setForm((f) => ({ ...f, is_published: checked })); }}
             />
@@ -99,7 +99,7 @@ export default function NoticeForm({ vm }) {
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
             <input
               type="checkbox"
-              style={{ width: 'auto', flexShrink: 0 }}
+              className="u-w-auto u-shrink-0"
               checked={form.is_pinned}
               onChange={(e) => { const { checked } = e.target; setForm((f) => ({ ...f, is_pinned: checked })); }}
             />

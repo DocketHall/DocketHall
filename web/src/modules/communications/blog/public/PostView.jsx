@@ -34,7 +34,7 @@ export default function PostView({
   commentForm,
 }) {
   return (
-    <div className="card" style={{ marginBottom: 0 }}>
+    <div className="card u-mb-0">
       <div className="between" style={{ marginBottom: '.85rem' }}>
         <button type="button" className="btn sm" onClick={onBack}>
           <span aria-hidden="true">←</span> Back to All Posts

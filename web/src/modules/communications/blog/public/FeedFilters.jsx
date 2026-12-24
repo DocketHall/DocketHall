@@ -53,7 +53,7 @@ export default function FeedFilters({
 
       {tags.length > 0 && (
         <div role="group" aria-label="Filter posts by tag" style={{ display: 'flex', alignItems: 'center', gap: '.35rem', flexWrap: 'wrap', paddingTop: '.25rem' }}>
-          <span className="muted" style={{ fontSize: '.8rem' }}>Tags:</span>
+          <span className="muted u-fs-80">Tags:</span>
           {selectedTag && (
             <button
               type="button"
