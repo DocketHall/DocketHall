@@ -25,6 +25,7 @@ from fastapi import HTTPException
 from ... import registry, stripe_api, tenancy
 from ...civic_time import city_timezone
 from ...db import pool
+from ...field_errors import field_error
 from ...mail import send_direct_email
 from ...offers import PermitSales
 from ...rows import Conn, Row, require_row
@@ -64,14 +65,14 @@ def _check_payment(body: PaymentIn | StaffOrderIn) -> str:
     """The payment reference. A check needs its number."""
     reference = body.payment_ref.strip()
     if body.payment_method == "check" and not reference:
-        raise HTTPException(status_code=400, detail="Enter the check number")
+        raise field_error("Enter the check number", "payment_ref")
     return reference
 
 
 def create_order(body: StaffOrderIn, username: str) -> dict:
     """Record a paper application. The spots are taken only with both application and payment."""
     if not body.application_received:
-        raise HTTPException(status_code=400, detail="Confirm that the signed application has been received")
+        raise field_error("Confirm that the signed application has been received", "application_received")
     reference = _check_payment(body)
     with pool.connection() as conn, conn.transaction():
         period = get_period(conn, body.period_id)
@@ -80,7 +81,7 @@ def create_order(body: StaffOrderIn, username: str) -> dict:
         )
         for booking in bookings_for_order(conn, order_id):
             given = body.answers.get(booking["spot_id"], {})
-            queries.save_answers(conn, booking["id"], clean_answers(period["fields"] or [], given, spot_label=booking["spot_label"]))
+            queries.save_answers(conn, booking["id"], clean_answers(period["fields"] or [], given, asked_for=booking["spot_id"], spot_label=booking["spot_label"]))
         queries.save_details(conn, order_id, address=body.address.strip(), waiver_text=period["waiver_text"], accepted=True)
         if not confirm_order(conn, order_id, method=body.payment_method, reference=reference, actor=username):
             raise HTTPException(status_code=409, detail="Those spots are no longer available")
@@ -197,7 +198,7 @@ def _refund(booking: Row, booking_id: int, body: CancelIn) -> Refund:
         return Refund(booking["price_cents"], _stripe_refund(booking["payment_ref"], booking_id, booking["price_cents"]))
     reference = body.refund_ref.strip()
     if not reference:
-        raise HTTPException(status_code=400, detail="Enter the refund check number or receipt")
+        raise field_error("Enter the refund check number or receipt", "refund_ref")
     return Refund(booking["price_cents"], reference)
 
 

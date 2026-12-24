@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from datetime import datetime, time, timedelta, UTC
 import hashlib
 import io
+import math
 import os
 import secrets
 from urllib.parse import urlencode
@@ -33,6 +34,7 @@ from ...auth.sessions import current_user
 from ...civic_time import city_timezone, city_today
 from ...db import pool
 from ...env import settings as env_settings
+from ...field_errors import field_error
 from ...mail import get_app_base_url, send_direct_email, send_notification_email
 from ...mail_server import get_smtp_config
 from ...public_limits import visitor_key
@@ -56,6 +58,8 @@ MAX_SPOTS_PER_CLIENT = 60
 MAX_UNCONFIRMED_PROMISES_PER_CLIENT = 20
 # Time to open the emailed link that keeps spots for a later payment.
 CONFIRM_LINK_MINUTES = 30
+# Time to look over the order after the application is sent, so that checking it does not cost the buyer their spots.
+CHECK_ORDER_MINUTES = 5
 CONFIRM_ADDRESS = "/api/calendar/spots/public/confirm"
 
 
@@ -77,16 +81,18 @@ def bookings_for_order(conn: Conn, order_id: int) -> list[dict]:
     ]
 
 
-def clean_answers(fields: list[dict], answers: dict, *, spot_label: str) -> dict:
+def clean_answers(fields: list[dict], answers: dict, *, asked_for: int, spot_label: str) -> dict:
+    """The answers for one spot. ``asked_for`` is the id they were sent under, which names the field in an error."""
     out = {}
     for f in fields:
+        control = ("answers", f"answers.{asked_for}.{f['key']}")
         value = str(answers.get(f["key"], "") or "").strip()
         if f.get("required") and not value:
-            raise HTTPException(status_code=400, detail=f"{f['label']} is required for spot {spot_label}")
+            raise field_error(f"{f['label']} is required for spot {spot_label}", control)
         if value and f.get("type") == "select" and value not in f.get("options", []):
-            raise HTTPException(status_code=400, detail=f"Choose a listed value for {f['label']}")
+            raise field_error(f"{f['label']} for spot {spot_label} must be one of the listed choices", control)
         if len(value) > 128:
-            raise HTTPException(status_code=400, detail=f"{f['label']} is too long")
+            raise field_error(f"{f['label']} for spot {spot_label} must be 128 characters or fewer", control)
         out[f["key"]] = value
     return out
 
@@ -129,9 +135,11 @@ def public_periods(limit: int, offset: int) -> list[dict]:
     with pool.connection() as conn:
         tz = city_timezone(conn)
         periods = [period_dict(conn, r, tz) for r in queries.public_periods(conn, limit, offset)]
+        sends_links = bool(get_smtp_config(conn))
         maps = {m["id"]: {"id": m["id"], "name": m["name"], "description": m["description"]} for m in queries.active_maps(conn)}
     for p in periods:
         p["maps"] = [maps[i] for i in p.pop("map_ids") if i in maps]
+        p["email_required"] = sends_links and p["pay_later_days"] > 0
     return periods
 
 
@@ -194,6 +202,17 @@ def _find_held(conn: Conn, number: str) -> Row:
     return row
 
 
+def _can_extend(order: Row) -> bool:
+    """Whether asking for more time would still give at least a minute."""
+    return order["status"] == "held" and order["hold_expires_at"] + timedelta(minutes=1) <= order["created_at"] + queries.MAX_HOLD
+
+
+def _seconds_left(order: Row) -> int:
+    if order["status"] != "held":
+        return 0
+    return max(1, math.ceil((order["hold_expires_at"] - datetime.now(UTC)).total_seconds()))
+
+
 def _order_dict(conn: Conn, number: str) -> dict:
     row = _find(conn, number)
     tz = city_timezone(conn)
@@ -205,6 +224,8 @@ def _order_dict(conn: Conn, number: str) -> dict:
         "payment_status": row["payment_status"],
         "total_cents": row["total_cents"],
         "hold_expires_at": row["hold_expires_at"].isoformat() if row["hold_expires_at"] else "",
+        "hold_seconds_left": _seconds_left(row),
+        "can_extend_hold": _can_extend(row),
         "details_complete": row["details_completed_at"] is not None,
         "buyer_name": row["buyer_name"],
         "pay_by": row["hold_expires_at"].astimezone(tz).date().isoformat() if row["status"] == "awaiting_payment" and row["hold_expires_at"] else "",
@@ -228,8 +249,8 @@ def _refuse_too_many_for_client(conn: Conn, client_key: str, more: int) -> None:
 def hold_spots(body: HoldIn, request: Request) -> dict:
     card_payments = bool(stripe_api.get_active_stripe_secrets())
     email = body.email.strip().lower()
-    if not email:
-        raise HTTPException(status_code=400, detail="An email address is required")
+    if not email and not body.phone:
+        raise field_error("Enter an email address or a phone number, so that we can reach you", "email", "phone")
     wanted = len(set(body.spot_ids))
     if wanted > MAX_SPOTS_ONLINE:
         raise HTTPException(
@@ -243,11 +264,13 @@ def hold_spots(body: HoldIn, request: Request) -> dict:
             raise HTTPException(status_code=409, detail="These spots are not on sale right now")
         if not card_payments and not period["pay_later_days"]:
             raise HTTPException(status_code=400, detail="Online reservations are not available. Please contact city hall.")
+        if not email and period["pay_later_days"] and get_smtp_config(conn):
+            raise field_error("Enter an email address: paying later depends on a link that we email to you", "email")
         if client_key:
             queries.lock_client(conn, client_key)
         expire_holds(conn)
         _refuse_too_many_for_client(conn, client_key, wanted)
-        if queries.count_unpaid_orders(conn, email) >= MAX_ACTIVE_HOLDS_PER_EMAIL:
+        if queries.count_unpaid_orders(conn, email, body.phone) >= MAX_ACTIVE_HOLDS_PER_EMAIL:
             raise HTTPException(status_code=429, detail="Finish or release your other reservations first")
         _, number = create_held_order(
             conn, body, period, hold_until=now + timedelta(minutes=period["hold_minutes"]), created_by="",
@@ -259,6 +282,21 @@ def hold_spots(body: HoldIn, request: Request) -> dict:
 def get_order(number: str) -> dict:
     with pool.connection() as conn:
         expire_holds(conn)
+        return _order_dict(conn, number)
+
+
+def extend_hold(number: str) -> dict:
+    """Start the time to finish again, up to queries.MAX_HOLD from when the spots were chosen."""
+    with pool.connection() as conn, conn.transaction():
+        order = _find_held(conn, number)
+        if not _can_extend(order):
+            raise HTTPException(
+                status_code=409,
+                detail="These spots cannot be held any longer without payment. Finish before the time runs out.",
+            )
+        period = get_period(conn, order["period_id"])
+        minutes = max(period["hold_minutes"], CONFIRM_LINK_MINUTES) if order["confirm_token_hash"] else period["hold_minutes"]
+        queries.extend_hold(conn, order["id"], minutes)
         return _order_dict(conn, number)
 
 
@@ -295,19 +333,20 @@ def _save_application(number: str, application: Application, key: str, filename:
         period = get_period(conn, order["period_id"])
         old_key = order["attachment_key"]
         if period["address_required"] and not application.address:
-            raise HTTPException(status_code=400, detail="Address is required")
+            raise field_error("Address is required", "address")
         if period["waiver_text"].strip() and not application.waiver_accepted:
-            raise HTTPException(status_code=400, detail="Please accept the agreement to continue")
+            raise field_error("Please accept the agreement to continue", "waiver_accepted")
         if period["attachment_required"] and not key and not old_key:
-            raise HTTPException(status_code=400, detail=f"Please attach: {period['attachment_label'] or 'the required document'}")
+            raise field_error(f"Please attach: {period['attachment_label'] or 'the required document'}", "file")
         for booking in bookings_for_order(conn, order["id"]):
             given = application.answers.get(booking["id"], {})
-            queries.save_answers(conn, booking["id"], clean_answers(period["fields"] or [], given, spot_label=booking["spot_label"]))
+            queries.save_answers(conn, booking["id"], clean_answers(period["fields"] or [], given, asked_for=booking["id"], spot_label=booking["spot_label"]))
         queries.save_details(
             conn, order["id"], address=application.address, waiver_text=period["waiver_text"],
             accepted=application.waiver_accepted, attachment_key=key or old_key,
             attachment_name=filename or order["attachment_name"],
         )
+        queries.extend_hold(conn, order["id"], CHECK_ORDER_MINUTES)
         return _order_dict(conn, number), old_key if key else ""
 
 
@@ -339,6 +378,11 @@ def _ask_to_confirm(conn: Conn, order: Row, period: Row, link_base: str, request
     email = order["buyer_email"]
     if not link_base or not get_smtp_config(conn):
         return False
+    if not email:
+        raise HTTPException(
+            status_code=400,
+            detail="Paying later depends on a link that we email to you. Pay now, or release these spots and choose them again with an email address.",
+        )
     if not check_public_confirm_email_rate_limit(email):
         raise HTTPException(
             status_code=429,
@@ -351,7 +395,7 @@ def _ask_to_confirm(conn: Conn, order: Row, period: Row, link_base: str, request
         f"[DocketHall] Confirm your reservation: {order['order_number']}",
         f"Someone used this address to reserve spots for {period['name']} and pay later.\n\n"
         f"To keep the spots, open this link and press Keep My Spots: {link_base}{confirm_link(token)}\n\n"
-        f"The link works for up to {CONFIRM_LINK_MINUTES} minutes. After that the spots go back on sale. "
+        f"The link works for up to {CONFIRM_LINK_MINUTES} minutes, unless you ask for more time on the reservation page. After that the spots go back on sale. "
         "If you did not ask for this, ignore this email.",
         request=request,
         conn=conn,
@@ -431,7 +475,7 @@ def _send_payment_reminder(
         request=request,
         conn=conn,
     )
-    if confirmed or check_public_confirm_email_rate_limit(email):
+    if email and (confirmed or check_public_confirm_email_rate_limit(email)):
         send_direct_email(
             [email],
             f"[DocketHall] Pay by {due_day} to keep your spot: {order['order_number']}",

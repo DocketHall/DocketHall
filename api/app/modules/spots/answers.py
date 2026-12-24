@@ -37,7 +37,7 @@ class SpotFieldOut(PublicAnswer):
 
 
 class SpotPeriodOut(PublicAnswer):
-    """A sale period. ``maps`` is only in the list of periods."""
+    """A sale period. ``maps`` and ``email_required`` are only in the list of periods."""
 
     id: int
     name: str
@@ -59,6 +59,8 @@ class SpotPeriodOut(PublicAnswer):
     on_sale: bool
     sales_closed: bool
     maps: list[SpotSaleMapOut] | None = None
+    # A phone number alone is not enough, because paying later depends on an emailed link.
+    email_required: bool | None = None
     map_ids: list[int] | None = None
 
 
@@ -110,6 +112,9 @@ class PublicSpotOrderOut(PublicAnswer):
     payment_status: str
     total_cents: int
     hold_expires_at: str
+    # Counted by the server, because the buyer's clock may be wrong. 0 when no hold is running.
+    hold_seconds_left: int
+    can_extend_hold: bool
     details_complete: bool
     buyer_name: str
     pay_by: str

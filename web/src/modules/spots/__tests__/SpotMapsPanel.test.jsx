@@ -19,6 +19,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, serveApi } from '../../../test/api.js';
+import { ApiError } from '../../../core/http.js';
 import SpotMapsPanel from '../SpotMapsPanel.jsx';
 
 const mockApi = vi.fn();
@@ -48,5 +49,49 @@ describe('the permit issued with each spot', () => {
     expect(choice()).toHaveDisplayValue('Slip permit');
     expect(choice()).toHaveAccessibleDescription(/only staff who manage permits can change it/);
     expect(screen.getByRole('checkbox', { name: 'Shown to the public' })).toBeEnabled();
+  });
+});
+
+describe('laying out a map', () => {
+  const place = (over) => ({ id: 9, label: '', pos_row: 1, pos_col: 1, price_cents: null, spots: [{ id: 91, label: '7', row: 1, col: 1, is_blocked: false }], ...over });
+  const laidOut = [{ ...maps[0], groups: [place(), place({ id: 10, label: 'North', pos_col: 2, spots: [] })] }];
+  const spoken = () => document.getElementById('cd-announcer-polite').textContent;
+
+  it('moves a group without losing the focus, and says where it is now', async () => {
+    let finish;
+    serveApi(mockApi, { 'PATCH /api/calendar/spots/groups/10': () => new Promise((resolve) => { finish = () => resolve(laidOut[0]); }) });
+    show({ maps: laidOut });
+    const down = screen.getByRole('button', { name: 'Move North down' });
+    down.focus();
+    fireEvent.click(down);
+    fireEvent.click(down);
+    expect(down).toHaveFocus();
+    expect(down).toBeEnabled();
+    await waitFor(() => expect(finish).toBeDefined());
+    finish();
+    await waitFor(() => expect(spoken()).toBe('North is now in diagram row 2, column 2'));
+    expect(apiCalls(mockApi, 'PATCH', '/api/calendar/spots/groups/10')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Move North up' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: 'Move Group 1 right' })).toBeInTheDocument();
+  });
+
+  it('says that a spot was blocked', async () => {
+    serveApi(mockApi, { 'PATCH /api/calendar/spots/spots/91': laidOut[0] });
+    show({ maps: laidOut });
+    fireEvent.click(screen.getByRole('button', { name: 'Spot 7 open, Group 1' }));
+    await waitFor(() => expect(spoken()).toBe('Spot 7 is blocked'));
+  });
+
+  it('shows on the form why a map or group was refused', async () => {
+    serveApi(mockApi, {
+      'POST /api/calendar/spots/maps': new ApiError('A map with that name already exists', 409, [{ loc: ['body', 'name'], msg: 'A map with that name already exists' }]),
+    });
+    show({ maps: laidOut });
+    const name = screen.getByLabelText(/^New map name/);
+    fireEvent.change(name, { target: { value: 'Marina' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add map' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('A map with that name already exists');
+    expect(name).toHaveFocus();
+    expect(name).toHaveValue('Marina');
   });
 });

@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from ...email_addresses import validate_optional_email
 from ...bounded_types import EmailStr, NameStr, ShortStr, TextStr
+from ...phone_numbers import validate_phone_field
 from ...reserve_links import LINK_NAME_MAX
 
 MAX_SPOTS_PER_ORDER = 50
@@ -117,6 +118,8 @@ class BuyerIn(BaseModel):
     @classmethod
     def _email(cls, v: str) -> str:
         return validate_optional_email(v)
+
+    _phone = field_validator("phone")(validate_phone_field)
 
 
 class HoldIn(BuyerIn):
