@@ -21,7 +21,7 @@ import DataTable from '../../../core/DataTable.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
-import TermTip from '../../../core/TermTip.jsx';
+import TermTip from '../TermTip.jsx';
 import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';

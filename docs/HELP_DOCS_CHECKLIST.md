@@ -22,7 +22,7 @@ Steps 2 to 4 were approved together on 2026-12-22, so there is no stop between t
 - `GET /api/docs/public` exists, but no page in `web/src/` calls it. **Residents cannot read the guides.**
 - In the workspace, help is reached only through the account menu (**Help & Docs**, `/app/help`).
 - The viewer (`web/src/core/HelpDocsPage.jsx`) has its own small Markdown renderer: no images, tables, links between guides or links to a section. `react-markdown` and `remark-gfm` are already dependencies.
-- Help text is kept in four places that can drift apart: the guides, `core/GettingStartedCard.jsx`, `modules/agendas/AgendaQuickGuideModal.jsx` and the glossary in `core/TermTip.jsx` (5 terms).
+- Help text is kept in four places that can drift apart: the guides, `core/GettingStartedCard.jsx`, `modules/agendas/AgendaQuickGuideModal.jsx` and the glossary in `modules/permits/TermTip.jsx` (5 terms).
 - The AI assistant has no tool for reading help.
 - There are no built-in guides for utilities, citations, licensing and compliance, forms and polls, blog, notices, directory, gallery, pages or the AI assistant. Public records get two sentences.
 
