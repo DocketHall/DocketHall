@@ -168,3 +168,26 @@ def test_files_of_private_and_expired_records_stay_with_records_managers(monkeyp
         "shown": True, "expired": False, "hidden": False,
     }
     assert all("Unable to read" in refused("read_record_file", file_id=f) for f in files.values())
+
+
+def test_a_record_whose_expiry_cannot_be_read_is_hidden_as_on_the_website(anon_client, monkeypatch):
+    from app import storage
+
+    def unavailable():
+        raise RuntimeError("no storage here")
+
+    monkeypatch.setattr(storage, "get_storage_client", unavailable)
+    files = {}
+    for name, unpublish in (("shown", False), ("hidden", True)):
+        doc = sql("INSERT INTO repository_documents (title, is_public, auto_unpublish_on_expire, expiration_date) "
+                  "VALUES (%s, TRUE, %s, 'when it ends') RETURNING id", f"Zebra {name}", unpublish)[0][0]
+        files[name] = sql("INSERT INTO repository_files (document_id, filename, object_key) VALUES (%s, 'a.txt', 'k') RETURNING id", doc)[0][0]
+    website = anon_client.get("/api/records/public")
+    assert website.status_code == 200 and "Zebra shown" in website.text and "Zebra hidden" not in website.text
+    for user in (PUBLIC, staff("records.view")):
+        assert found("search_records", user, query="zebra") == found("search_records", user, query="") == {"shown"}
+    assert found("search_records", ADMIN, query="zebra") == {"shown", "hidden"}
+    viewer = staff("records.view")
+    assert "Unable to read" in refused("read_record_file", viewer, file_id=files["shown"])
+    assert "not found" in refused("read_record_file", viewer, file_id=files["hidden"])
+    assert "Unable to read" in refused("read_record_file", file_id=files["hidden"])
