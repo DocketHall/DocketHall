@@ -203,6 +203,8 @@ describe('reserving spots, step by step', () => {
   }
   const press = (name) => fireEvent.click(screen.getByRole('button', { name }));
   const heading = (name) => screen.findByRole('heading', { name });
+  /** The heading takes the focus just after it is drawn. */
+  const focused = (name) => waitFor(() => expect(screen.getByRole('heading', { name })).toHaveFocus());
   const spoken = (kind) => document.getElementById(`cd-announcer-${kind}`).textContent;
 
   async function resume(routes = {}, order = heldOrder()) {
@@ -241,7 +243,7 @@ describe('reserving spots, step by step', () => {
     fireEvent.change(screen.getByLabelText(/^Your name/), { target: { value: 'Pat' } });
     fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '651-555-0100' } });
     press('Hold for 10 minutes');
-    expect(await heading('Your details')).toHaveFocus();
+    await focused('Your details');
 
     const second = within(screen.getByRole('group', { name: /spot 3/ }));
     fireEvent.change(within(screen.getByRole('group', { name: /spot 1/ })).getByLabelText(/^Boat name/), { target: { value: 'Heron' } });
@@ -250,14 +252,14 @@ describe('reserving spots, step by step', () => {
     fireEvent.change(second.getByLabelText('Color'), { target: { value: 'Blue' } });
     press('Continue');
 
-    expect(await heading('Check your reservation and pay')).toHaveFocus();
+    await focused('Check your reservation and pay');
     const details = sent.find(([, url]) => url.endsWith('/details'))[2];
     expect(JSON.parse(details.get('payload')).answers).toEqual({ 1: { boat: 'Heron' }, 2: { boat: 'Heron', color: 'Blue' } });
     expect(screen.getByText('Harbor, spot 1 ($40.00)')).toBeInTheDocument();
     expect(screen.getByText('2031 season: April 1, 2031 to October 31, 2031')).toBeInTheDocument();
     expect(screen.getByText('$80.00')).toBeInTheDocument();
     press('Change my details');
-    expect(await heading('Your details')).toHaveFocus();
+    await focused('Your details');
     expect(within(screen.getByRole('group', { name: /spot 3/ })).getByLabelText('Color')).toHaveValue('Blue');
   });
 
@@ -322,7 +324,7 @@ describe('reserving spots, step by step', () => {
     fireEvent.change(within(screen.getByRole('group', { name: /spot 1/ })).getByLabelText(/^Boat name/), { target: { value: 'Heron' } });
     table['GET /orders/SPT-9'] = heldOrder({ status: 'expired', hold_seconds_left: 0 });
     await act(async () => { vi.advanceTimersByTime(601_000); });
-    expect(await heading('Choose your spots')).toHaveFocus();
+    await focused('Choose your spots');
     expect(screen.getByRole('alert')).toHaveTextContent('What you typed is kept');
     expect(await screen.findByRole('button', { name: 'Spot 1 selected, North' })).toBeInTheDocument();
     table['POST /orders'] = heldOrder({ order_number: 'SPT-10', bookings: [booking(21, 11, '1'), booking(22, 13, '3')] });

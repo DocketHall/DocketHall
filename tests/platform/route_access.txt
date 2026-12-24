@@ -49,6 +49,7 @@ POST /api/calendar/spots/public/orders
 DELETE /api/calendar/spots/public/orders/{order_number}
 GET /api/calendar/spots/public/orders/{order_number}
 POST /api/calendar/spots/public/orders/{order_number}/details
+POST /api/calendar/spots/public/orders/{order_number}/extend
 POST /api/calendar/spots/public/orders/{order_number}/pay-later
 GET /api/calendar/spots/public/periods/{period_id}/maps/{map_id}
 GET /api/codification/images/{section_id}/{filename}
