@@ -44,7 +44,7 @@ Browser tests are in `e2e/`. Read [`tests/README.md`](tests/README.md) or [`web/
 - Name files for their subject, not `helpers`, `utils`, `mod` or `X_and_Y`. Name a test for the behavior, never for a review or ticket.
 - No star imports, and no imports of another feature's private (`_name`) functions.
 - Money is whole cents. Dates use the city's time zone (`civic_time.py`).
-- Read database rows by name. Change the schema only through a migration.
+- Read database rows by name. Change the schema only through a migration, never in a feature's `TABLES`.
 - Never hide an error: handle it, log it, or show it.
 - Search for an existing helper before writing one.
 - Never add to the lists of lint, type or coverage exceptions.

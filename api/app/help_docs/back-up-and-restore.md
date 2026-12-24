@@ -47,6 +47,7 @@ The **Record Retention** tab can delete old closed records for good. Check your 
 
 - "Uploaded file is not a valid .zip archive" or "Checksum mismatch": the file is damaged. Use another copy.
 - "Archive users.json must contain at least one active admin user": the backup has no working administrator. Use another backup.
+- "This archive was made by an earlier version of DocketHall that this version cannot restore": nothing was changed. Use a backup made by this version.
 - "Backup archive exceeds maximum upload size": use the server backup scripts.
 
 ## Related

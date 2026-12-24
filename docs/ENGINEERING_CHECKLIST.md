@@ -24,7 +24,7 @@ Backend paths are relative to `api/app/` and frontend paths to `web/src/` unless
 | Star imports in the backend | 55 | 0 |
 | App imports inside functions | 527 | only where a comment gives the reason |
 | Largest import cycle, counting those | 14 modules | none |
-| `ALTER TABLE` mentions outside the migration system | 250 in 19 files | no new ones |
+| `ALTER TABLE` mentions outside the migration system | 0 (250 in 19 files at the start) | 0 |
 | Inline `style={{` | 3,691 (4,260 at the start) | no new ones (`tests/rules/test_page_styles.py`) |
 | Files named in the type check | 5 | all of `core/`, then the rest |
 | Backend CI job | about 12 minutes, one process | under 5 minutes |
@@ -148,13 +148,11 @@ A module that is off still has its tables, so that every city's database has the
 
 Site settings and the starting schema get much harder to change once there is live data, so do those two first. Splitting the app into separate services, or adding an ORM, would add work without fixing any of these.
 
-- [ ] Move the site settings out of `agenda_preferences` into a table of their own. Time, backups and settings all read a table that the agendas feature creates.
-- [ ] Finish the move to migrations. The startup SQL is frozen and runs once for each city, but data repairs still run at every start, and a new city is built from the old SQL (over 200 `ALTER` and similar statements) followed by every migration. In this order:
-  - [ ] Turn each one-time repair (old agenda statuses, old staff roles, missing due dates) into a migration. Keep true startup work, such as clearing expired sessions, apart from it.
-  - [ ] Move default data (settings rows, templates, the first administrator) into a step that sets up a new city, once.
-  - [ ] Last, just before the first city: replace the old SQL and the migrations with one starting schema for each module, and test that it matches a database built the old way. Bring demo sites to the latest version first.
+- [x] Move the site settings out of `agenda_preferences` into a table of their own. Time, backups and settings all read a table that the agendas feature creates.
+- [x] Finish the move to migrations. Every city is made from one description of each feature's tables, and then the same migrations as an existing city. The old startup SQL, the first 14 migrations and the repairs at each start are gone. Default rows are added once. A database or backup from before is refused, and left as it is.
+- [ ] Store dates as dates. These columns hold a date as text: `municipal_bills.due_date`; `nov_compliance_deadline`, `council_meeting_date`, `reinspection_date` and `date_observed` in `complaints`; `complaint_reinspections.inspect_date`; `permit_inspections.scheduled_date`; `public_records_requests.due_date`; `effective_date` and `expiration_date` in `repository_documents`; `effective_date` in `code_sections` and `code_revisions`; `utility_accounts.last_read_date`; `term_start` and `term_end` in `city_board_members`. Each needs a migration, with a `check` for text that is no date.
 - [ ] Keep rules out of route files. Other code imports working functions from the routes of the City Code, complaints, the calendar and the blog. Split them as agendas, billing, programs and Pick-a-Spot were.
-- [x] Break up `ai_assistant/routes.py` (about 1,000 lines): settings, the conversation, confirmations and permit reviews, which belong to Permits. Create the permit reviews table with a migration, not while answering a request.
+- [x] Break up `ai_assistant/routes.py` (about 1,000 lines): settings, the conversation, confirmations and permit reviews, which belong to Permits. The permit reviews table is no longer made while answering a request.
 - [ ] Share the assistant's reads with the screens. In the modules this is done: every `list_*`, `search_*` and `get_*` tool uses a query its feature owns, so one place decides what is hidden or private. Two parts are left. Some tools that change data still look up a record with SQL of their own first, such as `create_code_section`, `push_permit_to_agenda` and `create_facility_reservation`. So do the assistant's shared tools in `ai_assistant/`: `list_users`, `list_audit_log` and the bill lookups.
 - [ ] Keep the assistant's answers its own: short results, few rows, and text from residents marked as untrusted. The tool handlers are this thin layer over the shared queries. Do not give the assistant a separate API.
 - [ ] Let modules describe their own bills. Payments maps bill types to modules, and the assistant holds the permission for each type. A module could supply both, as Utilities does for account balances.
@@ -196,12 +194,12 @@ Site settings and the starting schema get much harder to change once there is li
 
 ### Data and database
 
-- [x] Use real migrations for every new schema change. Startup SQL runs only until a city records the baseline.
-- [x] Then freeze the startup schema as the baseline, and test an upgrade from the last release as well as a new install. Tested by `tests/platform/test_schema_upgrades.py`.
+- [x] Use real migrations for every new schema change.
+- [x] Freeze the starting tables, and test a later migration on an existing city as well as a new install. Tested by `tests/platform/test_schema_upgrades.py`.
 - [x] Read rows by name. The backend tests fail when app code reads a row of several columns by position (`tests/support/row_reads.py`). A row of one value, such as a count, may still be read with `[0]`.
 - [ ] Store money as whole cents. Many amounts are text (`amount_due TEXT`), some are `NUMERIC`, and some are integer cents. New columns use cents; convert bills first, then permits and rentals. Bills and late-fee settings are done. Still text: fee texts on permits, reservations, programs and facilities (these can hold words and more than one amount), and, because staff type words in them and nothing is charged from them, estimated costs, bond amounts and records fee estimates. Citation fines on complaints are done. Utility balances, minimum charges and fees are still `NUMERIC`.
 - [x] Store `percent_fee` as an exact number instead of `DOUBLE PRECISION` (`payments/schema.py:106`).
-- [ ] Compare the foreign keys and indexes with the slowest real queries, and add what is missing. Migration 0008 added the indexes that the queries in the code call for. Still to do: measure on a city with real data.
+- [ ] Compare the foreign keys and indexes with the slowest real queries, and add what is missing. The starting tables have the indexes that the queries in the code call for, and one for each foreign key. Still to do: measure on a city with real data.
 
 ### API
 
