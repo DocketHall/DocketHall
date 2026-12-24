@@ -88,38 +88,71 @@ def _daily_module_jobs() -> list[tuple[str, Callable[[], object]]]:
     ]
 
 
+def _in_each_city(work: Callable[[str, Callable[[], bool]], None], should_stop: Callable[[], bool]) -> None:
+    for slug, schema in tenancy.all_cities():
+        if should_stop():
+            return
+        try:
+            with tenancy.tenant_context(slug, schema):
+                work(slug, should_stop)
+        except Exception:
+            # The other cities' jobs must still run.
+            logger.exception("Background jobs could not be run for tenant %s", slug)
+
+
+def _run_minute_jobs(slug: str, _should_stop: Callable[[], bool]) -> None:
+    for module in _enabled_modules():
+        for name, job in module.minute_jobs.items():
+            try:
+                job()
+            except Exception:
+                logger.exception("Job %s.%s failed for tenant %s", module.id, name, slug)
+
+
 def run_minute_jobs_for_all_tenants(should_stop: Callable[[], bool] = lambda: False) -> None:
     if is_demo_mode():
         return
 
     with advisory_lock(AdvisoryLock.SCHEDULED_PUBLISH) as acquired:
-        if not acquired:
-            return
-        for slug, schema in tenancy.all_cities():
+        if acquired:
+            _in_each_city(_run_minute_jobs, should_stop)
+
+
+def _run_queue_jobs(slug: str, should_stop: Callable[[], bool]) -> None:
+    for module in _enabled_modules():
+        for name, job in module.queue_jobs.items():
             if should_stop():
                 return
-            with tenancy.tenant_context(slug, schema):
-                for module in _enabled_modules():
-                    for name, job in module.minute_jobs.items():
-                        try:
-                            job()
-                        except Exception:
-                            logger.exception("Job %s.%s failed for tenant %s", module.id, name, slug)
+            try:
+                job(should_stop)
+            except Exception:
+                logger.exception("Job %s.%s failed for tenant %s", module.id, name, slug)
 
 
 def run_queue_jobs_for_all_tenants(should_stop: Callable[[], bool] = lambda: False) -> None:
-    for slug, schema in tenancy.all_cities():
+    _in_each_city(_run_queue_jobs, should_stop)
+
+
+def _run_daily_jobs(slug: str, should_stop: Callable[[], bool]) -> None:
+    daily: list[tuple[str, Callable[[], object]]] = [
+        ("sla_escalation_digest", sla.run_sla_escalation_digest),
+        # Before the modules' jobs, so that a bill one of them adds today is not charged a late fee today.
+        ("late_fees_and_delinquency", payments.run_daily_late_fees_and_delinquency),
+        *_daily_module_jobs(),
+        # Last, so that the backup has today's work in it and is made before old records are deleted.
+        ("scheduled_offsite_backup", backup.run_scheduled_offsite_backup),
+        ("retention_policies", backup.run_retention_policies),
+    ]
+    for label, fn in daily:
+        # Checked before the run is claimed, so a job not started now is run later.
         if should_stop():
             return
-        with tenancy.tenant_context(slug, schema):
-            for module in _enabled_modules():
-                for name, job in module.queue_jobs.items():
-                    if should_stop():
-                        return
-                    try:
-                        job(should_stop)
-                    except Exception:
-                        logger.exception("Job %s.%s failed for tenant %s", module.id, name, slug)
+        try:
+            if job_runs.claim_daily_run(label):
+                fn()
+        except Exception as exc:
+            logger.exception("Daily job %s failed for tenant %s", label, slug)
+            job_runs.record_failure(label, f"{type(exc).__name__}: {exc}")
 
 
 def run_daily_jobs_for_all_tenants(should_stop: Callable[[], bool] = lambda: False) -> None:
@@ -127,29 +160,8 @@ def run_daily_jobs_for_all_tenants(should_stop: Callable[[], bool] = lambda: Fal
         return
 
     with advisory_lock(AdvisoryLock.DAILY_JOBS) as acquired:
-        if not acquired:
-            return
-        for slug, schema in tenancy.all_cities():
-            with tenancy.tenant_context(slug, schema):
-                daily: list[tuple[str, Callable[[], object]]] = [
-                    ("sla_escalation_digest", sla.run_sla_escalation_digest),
-                    # Before the modules' jobs, so that a bill one of them adds today is not charged a late fee today.
-                    ("late_fees_and_delinquency", payments.run_daily_late_fees_and_delinquency),
-                    *_daily_module_jobs(),
-                    # Last, so that the backup has today's work in it and is made before old records are deleted.
-                    ("scheduled_offsite_backup", backup.run_scheduled_offsite_backup),
-                    ("retention_policies", backup.run_retention_policies),
-                ]
-                for label, fn in daily:
-                    # Checked before the run is claimed, so a job not started now is run later.
-                    if should_stop():
-                        return
-                    try:
-                        if job_runs.claim_daily_run(label):
-                            fn()
-                    except Exception as exc:
-                        logger.exception("Daily job %s failed for tenant %s", label, slug)
-                        job_runs.record_failure(label, f"{type(exc).__name__}: {exc}")
+        if acquired:
+            _in_each_city(_run_daily_jobs, should_stop)
 
 
 class BackgroundWork:

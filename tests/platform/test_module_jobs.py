@@ -149,6 +149,17 @@ def test_one_city_failing_does_not_stop_the_queues_of_the_next(jobs, monkeypatch
     assert jobs.ran == ["waiting_packets", "waiting_packets"]
 
 
+def test_a_city_that_cannot_be_opened_does_not_stop_the_next(jobs, monkeypatch, caplog):
+    monkeypatch.setattr(background.tenancy, "all_cities", lambda: [("elm", "not a schema"), ("oak", "tenant_oak")])
+    background.run_minute_jobs_for_all_tenants()
+    assert jobs.take() == EVERY_MINUTE
+    background.run_queue_jobs_for_all_tenants()
+    assert jobs.take() == ["waiting_packets"]
+    background.run_daily_jobs_for_all_tenants()
+    assert jobs.ran == jobs.claimed == [*SHARED_BEFORE, *PERMITS_DAILY, *SHARED_AFTER]
+    assert [r.getMessage() for r in caplog.records] == ["Background jobs could not be run for tenant elm"] * 3
+
+
 def test_work_on_a_queue_is_told_when_to_stop(jobs, monkeypatch):
     stopping = []
     agendas = next(m for m in registry.get_all_registered_modules() if m.id == "agendas")
