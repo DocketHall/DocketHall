@@ -18,7 +18,9 @@ import io
 import os
 import re
 import uuid
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from psycopg import sql
@@ -69,7 +71,7 @@ router = APIRouter()
 
 @router.get("/contractors/check")
 def check_contractor_license(
-    license: str = "",
+    license: Annotated[str, Query(max_length=500)] = "",
     contractor_id: int | None = None,
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
@@ -85,8 +87,8 @@ def check_contractor_license(
 @router.get("/contractors")
 def list_contractors(
     response: Response,
-    q: str = "",
-    status: str = "",
+    q: Annotated[str, Query(max_length=200)] = "",
+    status: Annotated[str, Query(max_length=64)] = "",
     _: dict = Depends(require_permission("permits.manage")),
     limit: Limit = PAGE_SIZE,
     offset: Offset = 0,
@@ -104,7 +106,7 @@ def list_contractors(
 @router.get("/contractors/registered")
 def list_registered_contractors(
     response: Response,
-    q: str = "",
+    q: Annotated[str, Query(max_length=200)] = "",
     _: dict = Depends(require_permission("permits.submit", "permits.manage")),
     limit: Limit = PAGE_SIZE,
     offset: Offset = 0,

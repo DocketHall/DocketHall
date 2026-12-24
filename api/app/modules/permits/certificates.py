@@ -29,6 +29,7 @@ from ...db import pool
 from ...pdf.letterhead import letterhead_html
 from ...pdf.ua import data_table_html, esc, kv_table_html, render_pdf_ua
 from ...rows import Conn, Row
+from .inspections import require_inspections_enabled
 from .loading import check_permit_access, get_permit_or_404
 from .models import CertificateOverrideIn
 from .printed import day_text, local_day_text
@@ -80,6 +81,7 @@ def issue_certificate_without_passing(
     user: dict = Depends(require_permission("permits.manage")),
 ):
     """Issue the certificate although an inspection failed or is missing. The reason goes in the audit log."""
+    require_inspections_enabled()
     with pool.connection() as conn:
         conn.execute("SELECT 1 FROM permits WHERE id = %s FOR UPDATE", (permit_id,))
         permit = get_permit_or_404(conn, permit_id)
@@ -108,6 +110,7 @@ def get_certificate_of_occupancy(
     permit_id: int,
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
+    require_inspections_enabled()
     with pool.connection() as conn:
         permit = get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
         check_permit_access(permit, user)
