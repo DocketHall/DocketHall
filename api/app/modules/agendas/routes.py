@@ -20,7 +20,9 @@ Each checks the request and the permission, and records the change. The rules ar
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request, Response
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query, Request, Response
 
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
@@ -38,7 +40,7 @@ router = APIRouter()
 
 
 @router.get("")
-def list_agendas(response: Response, status: str | None = None, _: dict = Depends(get_staff_user), limit: Limit = PAGE_SIZE, offset: Offset = 0):
+def list_agendas(response: Response, status: Annotated[str | None, Query(max_length=64)] = None, _: dict = Depends(get_staff_user), limit: Limit = PAGE_SIZE, offset: Offset = 0):
     return cut_page(response, listings.staff_list(status, limit + 1, offset), limit, offset)
 
 

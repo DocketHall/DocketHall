@@ -16,7 +16,9 @@
 """General ledger reconciliation report."""
 import io
 from datetime import date
-from fastapi import APIRouter, Depends, HTTPException
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Query
 from psycopg import sql
 from fastapi.responses import Response
 
@@ -144,10 +146,10 @@ def _query_reconciliation_rows(
 
 @router.get("/reconciliation", response_model=ReconciliationOut, response_model_exclude_unset=True)
 def get_gl_reconciliation(
-    date_from: str = "",
-    date_to: str = "",
-    bill_type: str = "",
-    payment_status: str = "",
+    date_from: Annotated[str, Query(max_length=32)] = "",
+    date_to: Annotated[str, Query(max_length=32)] = "",
+    bill_type: Annotated[str, Query(max_length=64)] = "",
+    payment_status: Annotated[str, Query(max_length=64)] = "",
     user: dict = Depends(require_billing_staff),
 ):
     """Summarize billed and collected totals grouped by GL account code."""
@@ -184,10 +186,10 @@ def get_gl_reconciliation(
 
 @router.get("/reconciliation.csv")
 def export_gl_reconciliation_csv(
-    date_from: str = "",
-    date_to: str = "",
-    bill_type: str = "",
-    payment_status: str = "",
+    date_from: Annotated[str, Query(max_length=32)] = "",
+    date_to: Annotated[str, Query(max_length=32)] = "",
+    bill_type: Annotated[str, Query(max_length=64)] = "",
+    payment_status: Annotated[str, Query(max_length=64)] = "",
     user: dict = Depends(require_billing_staff),
 ):
     """Export accounting reconciliation batch CSV with GL account codes."""

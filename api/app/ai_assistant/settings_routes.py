@@ -15,7 +15,9 @@
 
 """The settings screen: the provider's keys, the model, the spending limit and today's use."""
 
-from fastapi import APIRouter, Depends
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query
 
 from ..auth.config import is_demo_mode, require_not_demo_mode
 from ..auth.sessions import require_infra_admin, require_recent_reauth
@@ -80,7 +82,7 @@ def save_ai_config(
 
 @router.delete("/config")
 def delete_ai_config(
-    provider: str | None = None,
+    provider: Annotated[str | None, Query(max_length=64)] = None,
     user: dict = Depends(require_infra_admin),
     _reauth: dict = Depends(require_recent_reauth),
 ):

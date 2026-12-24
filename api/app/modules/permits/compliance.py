@@ -16,11 +16,11 @@
 """City Permitting module: public catalog, applications, documents, review, and Permit PDFs."""
 """Recurring compliance programs, operational/DOLI reports, digests, and reminders."""
 from datetime import date, timedelta
-from typing import Any
+from typing import Annotated, Any
 import logging
 import re
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
 from psycopg import sql
 
@@ -104,9 +104,9 @@ def _row_to_comp_program(r, today: date) -> dict:
 
 @router.get("/compliance-programs")
 def list_compliance_programs(
-    q: str = "",
-    program_type: str = "",
-    status: str = "",
+    q: Annotated[str, Query(max_length=200)] = "",
+    program_type: Annotated[str, Query(max_length=1000)] = "",
+    status: Annotated[str, Query(max_length=64)] = "",
     _: dict = Depends(require_permission("permits.manage")),
 ):
     pt = program_type.strip()
@@ -366,8 +366,8 @@ def _address_match_pattern(address: str) -> str:
 
 @router.get("/parcels/profile")
 def get_property_profile(  # noqa: C901
-    parcel_id: str = "",
-    address: str = "",
+    parcel_id: Annotated[str, Query(max_length=500)] = "",
+    address: Annotated[str, Query(max_length=500)] = "",
     user: dict = Depends(require_permission("permits.manage")),
 ):
     """Unified Property & Parcel Profile linking Permits, Inspections, Compliance Programs, and Code Enforcement."""
@@ -855,7 +855,7 @@ def get_parcels_map(user: dict = Depends(require_permission("permits.manage"))):
 
 @router.get("/link-candidates")
 def list_link_candidates(
-    q: str = "",
+    q: Annotated[str, Query(max_length=200)] = "",
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     is_mgr = has_permission(user, "permits.manage")

@@ -24,7 +24,7 @@ import re
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 
@@ -369,8 +369,8 @@ _VALID_SURVEY_TYPES = ("boundary", "topographic", "as_built", "wetland_shoreland
 
 @router.get("/surveys/lookup")
 def lookup_property_surveys(
-    parcel_id: str = "",
-    address: str = "",
+    parcel_id: Annotated[str, Query(max_length=500)] = "",
+    address: Annotated[str, Query(max_length=500)] = "",
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     pid = parcel_id.strip()
