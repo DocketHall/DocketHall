@@ -36,11 +36,10 @@ from .registry_models import ModulesOut, PublicModulesOut
 from .module_parts import (
     AccountItem,
     AccountPage,
-    AlertTopic,
+    Alerts,
     AssistantTool,
     BackupTable,
     Billing,
-    DeadlineRule,
     Feature,
     Files,
     Jobs,
@@ -52,7 +51,6 @@ from .module_parts import (
     StoredPdfKind,
     TableLink,
 )
-from .notification_items import Bell
 from .offers import Offer
 from .payable import BilledAccounts, BillKind, PayableKind
 from .rows import Conn
@@ -118,22 +116,7 @@ class CivicModule:
     # address stays unverified. Called whether or not the module is on.
     email_verified: Callable[[Conn, int], None] | None = None
 
-    # Topics people can sign up to hear about by email.
-    alert_topics: list[AlertTopic] = field(default_factory=list)
-    # Groups of events for which staff choose who is told. Events are named ``<group>_<event>``, and the choice needs
-    # the permission ``<group>.manage``.
-    alert_groups: tuple[str, ...] = ()
-    # Events that other systems can be told of, by name, with the label on the webhook screen.
-    webhook_events: dict[str, str] = field(default_factory=dict)
-    # How the names of its emails and webhook events start. Those still waiting are not sent once the module is off.
-    own_events: tuple[str, ...] = ()
-    # The bell: what waits for this person, as notifications.py builds it. Each key starts with the module's id and
-    # "-", or with one of ``action_item_keys``.
-    action_items: Callable[[Bell], list[dict]] | None = None
-    action_item_keys: tuple[str, ...] = ()
-    # Work that should be finished in some number of days, for the deadline alerts and their daily email.
-    deadlines: list[DeadlineRule] = field(default_factory=list)
-
+    alerts: Alerts = field(default_factory=Alerts)
     billing: Billing = field(default_factory=Billing)
     files: Files = field(default_factory=Files)
     jobs: Jobs = field(default_factory=Jobs)
@@ -235,7 +218,7 @@ def modules_shown() -> list[CivicModule]:
 
 def module_of_event(name: str) -> str:
     """The module that an email or webhook event certainly belongs to, or an empty string."""
-    return next((m.id for m in _REGISTERED.values() if m.own_events and name.startswith(m.own_events)), "")
+    return next((m.id for m in _REGISTERED.values() if m.alerts.own_events and name.startswith(m.alerts.own_events)), "")
 
 
 def modules_of_city(conn: Conn) -> list[CivicModule]:

@@ -17,7 +17,7 @@
 from . import blog, directory, forms, notices, pages, parts, tools
 from .directory.queries import CITY_DEPARTMENTS, official_names
 from ...module_parts import (
-    AlertTopic, BackupTable, Files, Jobs, PublicCard, PublicSite, StoredFiles, StoredPdfKind, StoredPdfTable,
+    AlertTopic, Alerts, BackupTable, BellItems, Files, Jobs, PublicCard, PublicSite, StoredFiles, StoredPdfKind, StoredPdfTable,
 )
 from .blog import schema as blog_schema
 from .blog.sample import add_sample
@@ -220,14 +220,15 @@ MODULE = CivicModule(
     ),
     account_lists={"form_submissions": parts.account_submissions},
     account_counts=parts.account_counts,
-    action_items=parts.action_items,
-    action_item_keys=("form-sub-", "blog-comment-", "notice-resp-"),
-    alert_topics=[
-        AlertTopic("notices", "News, Notices & Bids", "Get notified when city news, public notices, RFPs/bids, or job postings are published.", "notices.manage"),
-        AlertTopic("blog", "City Blog & Community Articles", "Get notified when new blog articles and community updates are published.", "blog.manage"),
-    ],
-    alert_groups=("notices", "forms", "blog"),
-    own_events=("notices_", "blog_"),
+    alerts=Alerts(
+        topics=(
+            AlertTopic("notices", "News, Notices & Bids", "Get notified when city news, public notices, RFPs/bids, or job postings are published.", "notices.manage"),
+            AlertTopic("blog", "City Blog & Community Articles", "Get notified when new blog articles and community updates are published.", "blog.manage"),
+        ),
+        groups=("notices", "forms", "blog"),
+        own_events=("notices_", "blog_"),
+        bell=BellItems(parts.action_items, keys=("form-sub-", "blog-comment-", "notice-resp-")),
+    ),
     files=Files(
         stored=(
             StoredFiles("city_notices", "attachment_key", "City notice #{label} attachment"),

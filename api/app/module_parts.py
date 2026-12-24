@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any, NotRequired, TypedDict
 
+from .notification_items import Bell
 from .payable import BillKind, FeeLines, PayableKind
 from .rows import Conn, Row
 from .tool_call import ToolAction, ToolHandler
@@ -446,6 +447,33 @@ class PublicSite:
     accessibility_warnings: Callable[[Conn], list[str]] | None = None
     # The names of city officials, which nobody else may comment under. Asked whether or not the module is on.
     official_names: Callable[[Conn], list[str]] | None = None
+
+
+@dataclass(frozen=True)
+class BellItems:
+    """What waits for a person, under the bell, as notifications.py builds it."""
+
+    waiting: Callable[[Bell], list[dict]]
+    # How the keys of its items start, when that is not the module's id and "-".
+    keys: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, kw_only=True)
+class Alerts:
+    """Who is told about what happens in a module."""
+
+    # Topics people can sign up to hear about by email.
+    topics: tuple[AlertTopic, ...] = ()
+    # Groups of events for which staff choose who is told. Events are named ``<group>_<event>``, and the choice needs
+    # the permission ``<group>.manage``.
+    groups: tuple[str, ...] = ()
+    # Events that other systems can be told of, by name, with the label on the webhook screen.
+    webhooks: dict[str, str] = field(default_factory=dict)
+    # How the names of its emails and webhook events start. Those still waiting are not sent once the module is off.
+    own_events: tuple[str, ...] = ()
+    bell: BellItems | None = None
+    # Work that should be finished in some number of days, for the deadline alerts and their daily email.
+    deadlines: tuple[DeadlineRule, ...] = ()
 
 
 @dataclass(frozen=True)

@@ -19,7 +19,7 @@ from dataclasses import replace
 import pytest
 
 from app import city_modules, module_answers, registry
-from app.module_parts import PublicCard
+from app.module_parts import BellItems, PublicCard
 from tests.support.modules import garden_plots_installed
 from tests.support.payments import ok, sql
 
@@ -47,7 +47,8 @@ def broken(api_app, monkeypatch, alerts):
             cards=(PublicCard(module.id, preview=lambda conn, _key: read(conn)),),
         )
         module.account_items = lambda conn, _user: read(conn)
-        module.action_items = lambda bell: bell.cur.execute("SELECT 1 FROM no_such_table")
+        waiting = BellItems(lambda bell: bell.cur.execute("SELECT 1 FROM no_such_table"))
+        module.alerts = replace(module.alerts, bell=waiting)
         yield module
 
 

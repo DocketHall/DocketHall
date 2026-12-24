@@ -15,7 +15,7 @@
 
 """Municipal Citations module definition."""
 from ...payable import BillKind
-from ...module_parts import Billing, PublicCard, PublicSite
+from ...module_parts import Alerts, BellItems, Billing, PublicCard, PublicSite
 from ...registry import CivicModule
 from . import bills, notifications, routes, tools
 
@@ -51,9 +51,10 @@ MODULE = CivicModule(
     ],
     rate_limits=[("POST", "/api/payments/public/bills/contest", 20, 60)],
     public=PublicSite(cards=(PublicCard("citations"),)),
-    action_items=notifications.action_items,
-    action_item_keys=("citation-contested-",),
-    alert_groups=("citations",),
+    alerts=Alerts(
+        groups=("citations",),
+        bell=BellItems(notifications.action_items, keys=("citation-contested-",)),
+    ),
     billing=Billing(
         bill_kinds=(
             BillKind(

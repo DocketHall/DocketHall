@@ -172,7 +172,7 @@ def _account_subscriptions(page: AccountPage) -> list[dict]:
         (page.email, page.limit, page.offset),
     ).fetchall()
     # A topic of a module that is gone has no label.
-    labels = {topic.id: topic.label for m in get_all_registered_modules() for topic in m.alert_topics}
+    labels = {topic.id: topic.label for m in get_all_registered_modules() for topic in m.alerts.topics}
     return [
         {"topic": r["topic"], "label": labels.get(r["topic"], ""), "created_at": r["created_at"].isoformat() if r["created_at"] else None}
         for r in sub_rows

@@ -24,7 +24,7 @@ from .rows import Cursor
 
 @dataclass(frozen=True)
 class Bell:
-    """Who is looking at the bell, for ``CivicModule.action_items``."""
+    """Who is looking at the bell, for ``BellItems`` (module_parts.py)."""
 
     cur: Cursor
     user: dict

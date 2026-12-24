@@ -15,7 +15,7 @@
 
 """Contracts, Resolutions & Document Repository module definition."""
 from ...module_parts import (
-    AlertTopic, BackupTable, Files, PublicCard, PublicSite, RetentionRule, StoredFiles, StoredPdfKind, StoredPdfTable,
+    AlertTopic, Alerts, BackupTable, BellItems, Files, PublicCard, PublicSite, RetentionRule, StoredFiles, StoredPdfKind, StoredPdfTable,
 )
 from ...registry import CivicModule
 from .queries import delete_old_requests
@@ -101,12 +101,13 @@ MODULE = CivicModule(
     ),
     account_lists={"records_requests": pages.account_requests},
     account_counts=pages.account_counts,
-    action_items=pages.action_items,
-    action_item_keys=("foia-",),
-    alert_topics=[AlertTopic("records", "Public Contracts & Records", "Get notified when new public contracts, resolutions, or records are published.", "records.manage")],
-    alert_groups=("records",),
-    own_events=("records_",),
-    deadlines=[deadlines.DEADLINE],
+    alerts=Alerts(
+        topics=(AlertTopic("records", "Public Contracts & Records", "Get notified when new public contracts, resolutions, or records are published.", "records.manage"),),
+        groups=("records",),
+        own_events=("records_",),
+        bell=BellItems(pages.action_items, keys=("foia-",)),
+        deadlines=(deadlines.DEADLINE,),
+    ),
     files=Files(
         stored=(
             StoredFiles("repository_files", "object_key", "Records repository: {label}", "COALESCE(NULLIF(filename, ''), id::text)"),

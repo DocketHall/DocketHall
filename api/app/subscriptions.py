@@ -51,11 +51,11 @@ logger = logging.getLogger(__name__)
 
 def _topics() -> dict[str, tuple[str, AlertTopic]]:
     """Every topic by its id, with the module it belongs to."""
-    return {topic.id: (m.id, topic) for m in modules_shown() for topic in m.alert_topics}
+    return {topic.id: (m.id, topic) for m in modules_shown() for topic in m.alerts.topics}
 
 
 def _topic_label(topic_id: str) -> str:
-    return next((t.label for m in get_all_registered_modules() for t in m.alert_topics if t.id == topic_id), topic_id)
+    return next((t.label for m in get_all_registered_modules() for t in m.alerts.topics if t.id == topic_id), topic_id)
 
 
 def _topic_answers(topics: dict[str, tuple[str, AlertTopic]]) -> list[dict]:

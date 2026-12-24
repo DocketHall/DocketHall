@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Reservations & Rentals module definition: facilities and programs."""
-from ...module_parts import BackupTable, Billing, PublicCard, PublicSite
+from ...module_parts import Alerts, BackupTable, BellItems, Billing, PublicCard, PublicSite
 from ...registry import CivicModule
 from . import pages, routes, schema, tools
 from .bookings import PUBLIC_BOOKINGS
@@ -94,10 +94,11 @@ MODULE = CivicModule(
     public=PublicSite(cards=(PublicCard("reservations", "/reserve"),)),
     account_lists={"reservations": pages.account_reservations},
     account_counts=pages.account_counts,
-    action_items=pages.action_items,
-    action_item_keys=("reservation-", "program-reg-"),
-    webhook_events={"program.registered": "Parks & Rec Program Registration"},
-    own_events=("calendar_reservation_", "program."),
+    alerts=Alerts(
+        webhooks={"program.registered": "Parks & Rec Program Registration"},
+        own_events=("calendar_reservation_", "program."),
+        bell=BellItems(pages.action_items, keys=("reservation-", "program-reg-")),
+    ),
     billing=Billing(payables=CALENDAR_PAYMENTS),
     assistant_tools=tools.TOOLS,
     offers=(PUBLIC_BOOKINGS,),
