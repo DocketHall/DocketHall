@@ -33,12 +33,12 @@ function DocStatusBadges({ doc }) {
 export default function CaseDocuments({ selected, docCategory, setDocCategory, docConfidential, setDocConfidential, actions }) {
   const { uploading, handleUploadDoc, handleDocVisibility, handleDeleteDoc } = actions;
   return (
-    <details open={(selected.documents || []).length > 0} className="u-border-top-1px-solid-gray-200 u-pt-10px">
-      <summary className="u-cursor-pointer u-fw-700 u-fs-80 u-mb-8px">
+    <details open={(selected.documents || []).length > 0} className="u-border-top-1px-solid-gray-200 u-pt-75">
+      <summary className="u-cursor-pointer u-fw-700 u-fs-80 u-mb-50">
         Attachments ({(selected.documents || []).length})
       </summary>
-      <div className="u-display-grid u-gap-8px">
-      <div className="u-display-flex u-gap-8px u-wrap-wrap u-items-center">
+      <div className="u-display-grid u-gap-50">
+      <div className="u-display-flex u-gap-50 u-wrap-wrap u-items-center">
         <select aria-label="Document category"
           className="input u-w-auto"
           value={docCategory}
@@ -50,7 +50,7 @@ export default function CaseDocuments({ selected, docCategory, setDocCategory, d
           <option value="correspondence">Correspondence</option>
           <option value="other">Other</option>
         </select>
-        <label className="u-display-flex u-items-center u-gap-6px u-fs-80 u-cursor-pointer">
+        <label className="u-display-flex u-items-center u-gap-50 u-fs-80 u-cursor-pointer">
           <input
             type="checkbox"
             className="u-w-auto u-shrink-0"
@@ -85,7 +85,7 @@ export default function CaseDocuments({ selected, docCategory, setDocCategory, d
             ({d.doc_category}, {formatSize(d.size_bytes)})
           </span>
           <DocStatusBadges doc={d} />
-          <span className="actions u-display-inline-flex u-ml-6px">
+          <span className="actions u-display-inline-flex u-ml-50">
             {(d.is_confidential || d.pending_review) && (
               <button type="button" className="btn sm" aria-label={`Make public: ${d.filename}`} onClick={() => handleDocVisibility(d, false)}>
                 Make Public

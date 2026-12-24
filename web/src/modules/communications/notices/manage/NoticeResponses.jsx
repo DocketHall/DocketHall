@@ -23,7 +23,7 @@ import { downloadCsv } from '../../../../core/csv.js';
 export default function NoticeResponses({ respPanel, setRespPanel, responsesHeadingRef }) {
   return (
     <div className="card">
-      <div className="between u-mb-65 u-wrap-wrap u-gap-50">
+      <div className="between u-mb-75 u-wrap-wrap u-gap-50">
         <h2 ref={responsesHeadingRef} tabIndex={-1} className="u-m-0">
           {respPanel.notice.category === 'job' ? 'Job Applications' : 'Registered Bid Plan-Holders'} — {respPanel.notice.title} ({respPanel.items.length})
         </h2>

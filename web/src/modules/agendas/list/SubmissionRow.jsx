@@ -112,7 +112,7 @@ export default function SubmissionRow({ sub, agendas, categories = [], onReloadA
               <option value="__new__">+ Create new council agenda…</option>
             </select>
             {selAgenda === '__new__' && (
-              <div className="u-mt-40 u-display-flex u-gap-35">
+              <div className="u-mt-50 u-display-flex u-gap-25">
                 <label className="labelled-field">
                   <span>New agenda title</span>
                   <input name="new_agenda_title" aria-label={`New agenda title for ${sub.title}`} placeholder="New agenda title" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />

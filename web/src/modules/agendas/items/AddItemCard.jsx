@@ -60,7 +60,7 @@ export default function AddItemCard({ agenda, onAgendaUpdated, onOpenImportDialo
 
   return (
     <div className="card">
-      <div className="between u-mb-60">
+      <div className="between u-mb-50">
         <h2 className="u-m-0">Add Agenda Item</h2>
         <button type="button" className="btn sm" onClick={onOpenImportDialog}>
           Import from Another Agenda…
@@ -82,7 +82,7 @@ export default function AddItemCard({ agenda, onAgendaUpdated, onOpenImportDialo
           </div>
           <BusyButton type="submit" className="btn primary" busy={adding}>Add Item</BusyButton>
         </div>
-        <div className="row u-mt-55">
+        <div className="row u-mt-50">
           <div className="field u-grow u-minw-160px">
             <label htmlFor="item-presenter">Presenter (optional)</label>
             <input id="item-presenter" placeholder="e.g. City Engineer" value={presenter} onChange={(e) => setPresenter(e.target.value)} />

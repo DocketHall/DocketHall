@@ -20,7 +20,7 @@ import React from 'react';
 export default function SetupNotice({ canConfigure, onNavigate }) {
   return (
     <div
-      className="u-p-p6rem-p75rem u-bg-amber-50 u-border-bottom-1px-solid-amber-200 u-fs-80 u-text-amber-800 u-display-flex u-items-center u-justify-space-between u-gap-50 u-wrap-wrap"
+      className="u-p-p5rem-p75rem u-bg-amber-50 u-border-bottom-1px-solid-amber-200 u-fs-80 u-text-amber-800 u-display-flex u-items-center u-justify-space-between u-gap-50 u-wrap-wrap"
     >
       <span>AI API key is not configured.</span>
       {canConfigure && (

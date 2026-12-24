@@ -53,7 +53,7 @@ function SectionToolbar({ sec, copied, copySectionLink, hasCompanion }) {
 function SectionDates({ sec }) {
   if (!sec.ordinance_ref && !sec.effective_date) return null;
   return (
-    <div className="muted u-fs-85 u-m-p3rem-0-p6rem">
+    <div className="muted u-fs-85 u-m-p25rem-0-p5rem">
       {sec.ordinance_ref && <>Ordinance: <strong>{sec.ordinance_ref}</strong></>}
       {sec.ordinance_ref && sec.effective_date && ' · '}
       {sec.effective_date && <>Effective: <strong>{formatDateOnly(sec.effective_date)}</strong></>}
@@ -83,7 +83,7 @@ export function renderContinuousSection(sec, chapter, allSectionsMap, q, copiedK
   return (
     <article key={sec.id} className={`code-lib-section-article${depth > 0 ? ' code-lib-section-nested' : ''}`}>
       {sec.article && depth === 0 && <div className="code-lib-section-kicker">{sec.article}</div>}
-      <div className="between u-items-flex-start u-gap-8px u-wrap-wrap">
+      <div className="between u-items-flex-start u-gap-50 u-wrap-wrap">
         <h2 style={{ margin: 0, fontSize: depth === 0 ? '1.18rem' : '1.04rem' }}>
           <button
             type="button"

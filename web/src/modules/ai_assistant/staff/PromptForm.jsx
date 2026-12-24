@@ -22,7 +22,7 @@ export default function PromptForm({ configured, inputRef, prompt, setPrompt, bu
   return (
   <form
     onSubmit={onSubmit}
-    className="u-display-flex u-gap-45 u-p-p6rem-p75rem u-border-top-1px-solid-slate-200 u-bg-white"
+    className="u-display-flex u-gap-50 u-p-p5rem-p75rem u-border-top-1px-solid-slate-200 u-bg-white"
   >
     <input
       ref={inputRef}

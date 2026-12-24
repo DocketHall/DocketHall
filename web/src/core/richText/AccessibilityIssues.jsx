@@ -23,7 +23,7 @@ export default function AccessibilityIssues({ issues }) {
       {issues.length > 0 && (
         <>
           <strong>Check accessibility ({issues.length})</strong>
-          <ul className="u-m-p15rem-0-0 u-pl-110">
+          <ul className="u-m-p25rem-0-0 u-pl-100">
             {issues.map((issue) => <li key={issue}>{issue}</li>)}
           </ul>
         </>

@@ -143,7 +143,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
       <div className="between u-mb-100 u-wrap-wrap u-gap-50">
         <div>
           <h1 className="u-m-0">SLA &amp; Escalations</h1>
-          <p className="muted u-m-p2rem-0-0">
+          <p className="muted u-m-p25rem-0-0">
             Configure statutory &amp; target resolution clocks for FOIA requests, 311/complaints, and permit reviews. All targets count calendar days.
           </p>
         </div>
@@ -183,7 +183,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
       <div className="tabs" role="tablist" aria-label="SLA and escalation sections" onKeyDown={handleTabListKeyDown}>
         <button role="tab" aria-selected={tab === 'alerts'} {...tabAttrs('sla', 'alerts', tab)} tabIndex={tab === 'alerts' ? 0 : -1}
           type="button"
-          className={`btn sm${tab === 'alerts' ? ' active' : ''} u-display-inline-flex u-items-center u-gap-40`}
+          className={`btn sm${tab === 'alerts' ? ' active' : ''} u-display-inline-flex u-items-center u-gap-50`}
           onClick={() => setTab('alerts')}
         >
           <span>Active Alerts</span>
@@ -205,7 +205,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
         {loading ? (
           <LoadingSkeleton variant="table" label="Loading SLA rules…" />
         ) : (
-          <div className="u-display-grid u-gap-85">
+          <div className="u-display-grid u-gap-75">
             {rules.map((r) => (
               <SlaRuleForm
                 key={r.rule_key}

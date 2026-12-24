@@ -40,13 +40,13 @@ export default function TransparencySnapshotBar({ onSelectTab }) {
           Full Performance Dashboard <span aria-hidden="true">→</span>
         </button>
       </div>
-      <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-100pct-150px-1fr u-gap-60">
+      <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-100pct-150px-1fr u-gap-50">
         {metrics.map((m) => (
           <button
             key={m.label}
             type="button"
             onClick={() => onSelectTab(m.tab)}
-            className="u-text-align-left u-p-p6rem-p75rem u-border-1px-solid-border-interactive u-bg-slate-50 u-cursor-pointer"
+            className="u-text-align-left u-p-p5rem-p75rem u-border-1px-solid-border-interactive u-bg-slate-50 u-cursor-pointer"
           >
             <div className="u-fs-125 u-fw-700 u-text-primary">{m.value}</div>
             <div className="muted u-fs-80">{m.label}</div>

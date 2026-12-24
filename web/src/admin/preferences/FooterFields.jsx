@@ -21,7 +21,7 @@ import React from 'react';
 export default function FooterFields({ form, setField }) {
   return (
     <>
-      <h2 className="u-m-1p25rem-0-p4rem u-fs-110">Public Portal Footer</h2>
+      <h2 className="u-m-1p25rem-0-p5rem u-fs-110">Public Portal Footer</h2>
       <p className="muted u-m-0-0-p75rem u-fs-90">
         Shown at the bottom of the Public Portal, Permits Portal, and City Code pages.
       </p>
@@ -47,7 +47,7 @@ export default function FooterFields({ form, setField }) {
         />
         <div className="muted u-fs-80 u-mt-25">911 is always listed first.</div>
       </div>
-      <div className="row u-mb-110">
+      <div className="row u-mb-100">
         <div className="field u-flex-2 u-minw-220px">
           <label htmlFor="pref-city-website-url">Main City Website URL (optional)</label>
           <input
@@ -68,7 +68,7 @@ export default function FooterFields({ form, setField }) {
           />
         </div>
       </div>
-      <div className="row u-mb-110">
+      <div className="row u-mb-100">
         <div className="field u-flex-2 u-minw-220px">
           <label htmlFor="pref-directory-url">Contact / Directory URL (shown in Public Portal header, optional)</label>
           <input

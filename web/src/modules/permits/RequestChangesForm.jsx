@@ -31,7 +31,7 @@ export default function RequestChangesForm({ permit, step = null, onUpdated, onC
 
   return (
     <form
-      className="u-mt-60"
+      className="u-mt-50"
       onSubmit={async (e) => {
         e.preventDefault();
         const text = message.trim();

@@ -265,7 +265,7 @@ export default function CouncilPage({ me = null, onNavigate }) {
             <label htmlFor="cs-desc">Description / Background</label>
             <textarea id="cs-desc" rows={3} placeholder="e.g., Why this item is needed, who it affects, and any background for the council packet..." value={description} onChange={(e) => setDescription(e.target.value)} />
           </div>
-          <div className="field u-mb-85">
+          <div className="field u-mb-75">
             <label id="cs-files-label" htmlFor="cs-files">Attachments (optional &mdash; PDF, Word, Excel, PowerPoint, Image, Text)</label>
             <div
               id="cs-drop-zone"
@@ -300,9 +300,9 @@ export default function CouncilPage({ me = null, onNavigate }) {
               }}
             />
             {queuedFiles.length > 0 && (
-              <div id="cs-file-list" className="u-display-flex u-wrap-wrap u-gap-40 u-mt-45">
+              <div id="cs-file-list" className="u-display-flex u-wrap-wrap u-gap-50 u-mt-50">
                 {queuedFiles.map((f, idx) => (
-                  <span key={`${f.name}-${idx}`} className="badge neutral u-display-inline-flex u-items-center u-gap-35">
+                  <span key={`${f.name}-${idx}`} className="badge neutral u-display-inline-flex u-items-center u-gap-25">
                     <span>{f.name} ({formatSize(f.size)})</span>
                     <button
                       type="button"
@@ -384,9 +384,9 @@ export default function CouncilPage({ me = null, onNavigate }) {
                       {s.review_note || (s.accepted_agenda_title ? `Added to ${s.accepted_agenda_title}` : 'Awaiting staff review')}
                     </div>
                     {docs.length > 0 && (
-                      <ul className="u-m-0-0-p4rem u-pl-110 u-fs-85">
+                      <ul className="u-m-0-0-p5rem u-pl-100 u-fs-85">
                         {docs.map(d => (
-                          <li key={d.id} className="u-mb-20">
+                          <li key={d.id} className="u-mb-25">
                             <span>{d.title || d.filename}</span>
                             {' '}
                             <span className={d.approval_status === 'approved' ? 'badge active' : (d.approval_status === 'declined' ? 'badge disabled' : 'badge draft')}>

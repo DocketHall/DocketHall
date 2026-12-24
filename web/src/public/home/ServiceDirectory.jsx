@@ -25,7 +25,7 @@ function ServiceTile({ t, selectTab }) {
       className="card service-tile u-cursor-pointer u-display-flex u-dir-column u-justify-space-between u-gap-75 u-mb-0"
     >
       <div>
-        <div className="u-display-flex u-items-center u-gap-65 u-mb-45">
+        <div className="u-display-flex u-items-center u-gap-75 u-mb-50">
           <ServiceIcon id={t.icon || t.id} size={20} badge />
           <h3 className="u-m-0 u-fs-110">
             <button

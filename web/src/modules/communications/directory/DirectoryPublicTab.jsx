@@ -56,7 +56,7 @@ export default function DirectoryPublicTab({ features = /** @type {Record<string
           />
         </div>
 
-        <div className="u-display-flex u-gap-40 u-wrap-wrap u-mb-90">
+        <div className="u-display-flex u-gap-50 u-wrap-wrap u-mb-100">
           {[
             { id: 'all', label: 'All' },
             { id: 'contacts', label: `Staff & Council (${data.contacts.length})` },

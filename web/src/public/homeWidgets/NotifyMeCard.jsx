@@ -91,7 +91,7 @@ export default function NotifyMeCard({ t = (k) => k, me = null }) {
 
   return (
     <div className="card">
-      <div className="card-band u-display-flex u-items-center u-gap-65">
+      <div className="card-band u-display-flex u-items-center u-gap-75">
         <ServiceIcon id="alerts" size={20} badge />
         <h2 className="u-fs-110">{t('Public Email Alerts')}</h2>
       </div>
@@ -135,7 +135,7 @@ export default function NotifyMeCard({ t = (k) => k, me = null }) {
           </div>
           <FormError error={error} fields={{ topics: 'notify-me-topics', email: 'notify-me-email' }} />
           </form>
-          <LiveStatus className="ok-msg u-mt-60">{done}</LiveStatus>
+          <LiveStatus className="ok-msg u-mt-50">{done}</LiveStatus>
         </div>
       </div>
     </div>

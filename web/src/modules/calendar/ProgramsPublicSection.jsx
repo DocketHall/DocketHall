@@ -217,7 +217,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
 
       {toConfirm && (
         <div className="u-mb-75">
-          <p className="u-m-0-0-p4rem">Confirm your program registration to keep your spot.</p>
+          <p className="u-m-0-0-p5rem">Confirm your program registration to keep your spot.</p>
           <BusyButton className="btn primary" busy={confirming} onClick={confirmSpot}>
             {confirming ? 'Confirming…' : 'Confirm My Spot'}
           </BusyButton>
@@ -268,10 +268,10 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
           return (
             <div
               key={p.id}
-              className="u-border-1px-solid-slate-200 u-radius-8px u-p-80 u-display-flex u-dir-column u-justify-space-between u-gap-50"
+              className="u-border-1px-solid-slate-200 u-radius-8px u-p-75 u-display-flex u-dir-column u-justify-space-between u-gap-50"
             >
               <div>
-                <div className="u-display-flex u-justify-space-between u-gap-40 u-items-flex-start">
+                <div className="u-display-flex u-justify-space-between u-gap-50 u-items-flex-start">
                   <strong>{single ? 'Details' : p.title}</strong>
                   <span className="badge">{p.category}</span>
                 </div>
@@ -280,13 +280,13 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
                   {p.schedule_summary ? ` · ${p.schedule_summary}` : ''}
                 </div>
                 {(p.location || p.age_group || p.instructor) && (
-                  <div className="muted u-fs-80 u-mt-20">
+                  <div className="muted u-fs-80 u-mt-25">
                     {[p.age_group, p.location, p.instructor ? `Instructor: ${p.instructor}` : ''].filter(Boolean).join(' · ')}
                   </div>
                 )}
-                {!single && p.description && <p className="u-fs-85 u-m-p4rem-0-0">{p.description}</p>}
+                {!single && p.description && <p className="u-fs-85 u-m-p5rem-0-0">{p.description}</p>}
               </div>
-              <div className="u-display-flex u-justify-space-between u-items-center u-pt-40 u-border-top-1px-solid-slate-100">
+              <div className="u-display-flex u-justify-space-between u-items-center u-pt-50 u-border-top-1px-solid-slate-100">
                 <div className="u-fs-80">
                   <strong>{p.fee_amount}</strong> · <span className="muted">{spotsText}</span>
                 </div>
@@ -361,8 +361,8 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
         </form>
       )}
 
-      <div className="u-mt-100 u-pt-85 u-border-top-1px-solid-slate-200 u-maxw-680px">
-        <h3 className="u-fs-90 u-m-0-0-p4rem">Check Program Registration Status</h3>
+      <div className="u-mt-100 u-pt-75 u-border-top-1px-solid-slate-200 u-maxw-680px">
+        <h3 className="u-fs-90 u-m-0-0-p5rem">Check Program Registration Status</h3>
         <form
           className="form-stack"
           onSubmit={async (e) => {
@@ -390,14 +390,14 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
             <BusyButton type="submit" className="btn" busy={lookupBusy}>{lookupBusy ? 'Checking…' : 'Check Status'}</BusyButton>
           </div>
         </form>
-        {lookupErr && <div className="error-msg u-mt-40" role="alert">{lookupErr}</div>}
-        <LiveStatus className="u-mt-50 u-p-60 u-border-1px-solid-slate-300 u-radius-6px u-bg-slate-50 u-fs-90">
+        {lookupErr && <div className="error-msg u-mt-50" role="alert">{lookupErr}</div>}
+        <LiveStatus className="u-mt-50 u-p-50 u-border-1px-solid-slate-300 u-radius-6px u-bg-slate-50 u-fs-90">
           {lookupRes && (
             <>
             <strong>{lookupRes.registration_number}</strong> — {lookupRes.program_title}{' '}
             <StatusBadge status={lookupRes.status} />{' '}
             <span className="badge">{lookupRes.payment_status} ({lookupRes.fee_amount || '$0'})</span>
-            {lookupRes.hold_expires_at && <div className="u-mt-35">{holdText(lookupRes)}</div>}
+            {lookupRes.hold_expires_at && <div className="u-mt-25">{holdText(lookupRes)}</div>}
             {canPay(lookupRes) && (
               <div className="u-mt-50">
                 <button type="button" className="btn sm primary" aria-disabled={paying || undefined} onClick={() => { if (!paying) startPayment(lookupRes); }}>

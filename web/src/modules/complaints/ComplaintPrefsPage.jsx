@@ -144,7 +144,7 @@ export default function ComplaintPrefsPage() {
               />
             </div>
           </div>
-          <div className="field u-mb-85">
+          <div className="field u-mb-75">
             <label htmlFor="cp-presets">Ordinance / Category Presets (one per line)</label>
             <textarea
               id="cp-presets"

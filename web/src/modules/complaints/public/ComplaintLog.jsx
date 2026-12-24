@@ -46,7 +46,7 @@ function ComplaintLookup({ log, onItemChange }) {
     <>
       <form
         onSubmit={lookUp}
-        className="u-display-flex u-gap-8px u-wrap-wrap u-items-center u-mb-85 u-pb-75 u-border-bottom-1px-solid-gray-200"
+        className="u-display-flex u-gap-50 u-wrap-wrap u-items-center u-mb-75 u-pb-75 u-border-bottom-1px-solid-gray-200"
       >
         <label htmlFor="pub-track-num" className="u-fs-90 u-fw-700 u-m-0">Track complaint by number</label>
         <input id="pub-track-num" name="trackNum" aria-invalid={Boolean(trackErr) || undefined} aria-describedby={trackErr ? 'pub-track-err' : undefined} placeholder="e.g. CMP-2026-0001-1A2B3C4D" className="u-maxw-200px" />
@@ -61,7 +61,7 @@ function LogFilters({ log }) {
   const { q, setQ, statusFilter, setStatusFilter } = log;
 
   return (
-    <div className="u-display-flex u-gap-10px u-wrap-wrap u-mb-100">
+    <div className="u-display-flex u-gap-75 u-wrap-wrap u-mb-100">
       <input aria-label="Search complaints" className="u-flex-1-1-200px u-minw-0 u-maxw-100pct" placeholder="Search complaint #, property, ordinance, resolution…" value={q} onChange={(e) => setQ(e.target.value)} />
       <select aria-label="Filter complaints by status" className="u-maxw-100pct" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
         <option value="">All Statuses</option>

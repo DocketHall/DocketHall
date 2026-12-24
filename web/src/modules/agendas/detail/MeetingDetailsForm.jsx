@@ -96,7 +96,7 @@ export default function MeetingDetailsForm({
         <span id="detail-media-captions-hint" className="muted u-fs-80">A published video needs captions you have reviewed; audio needs a transcript. Unchecked automatic captions are not enough.</span>
       </div>
       {details.media_url.trim() !== '' && (
-        <fieldset className="u-flex-basis-100pct u-border-1px-solid-slate-300 u-radius-6px u-p-60">
+        <fieldset className="u-flex-basis-100pct u-border-1px-solid-slate-300 u-radius-6px u-p-50">
           <legend className="u-fw-600 u-fs-90">Captions and transcript</legend>
           <div className="field">
             <label htmlFor="detail-media-transcript">Transcript {details.media_type === 'audio' ? '(required to publish)' : '(optional)'}</label>
@@ -130,7 +130,7 @@ export default function MeetingDetailsForm({
                 Save the media URL first. Captions from YouTube or Vimeo are reviewed on that site; upload a file for a direct video link.
               </span>
               {agenda.media_captions_name && (
-                <div className="u-mt-30">
+                <div className="u-mt-25">
                   Current file: {agenda.media_captions_name}{' '}
                   <button type="button" className="btn sm" onClick={async () => {
                     if (!(await confirmAction({ message: `Remove the caption file "${agenda.media_captions_name}"? Viewers will no longer have these captions.`, confirmLabel: 'Remove Caption File', danger: true }))) return;

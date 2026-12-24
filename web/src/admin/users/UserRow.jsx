@@ -89,7 +89,7 @@ export default function UserRow({ user: u, me, loadUsers, permByKey, openGrantsM
             <select
               value={u.role}
               aria-label={`User type for ${u.username}`}
-              className="u-p-p25rem-p45rem u-fs-85"
+              className="u-p-p25rem-p5rem u-fs-85"
               onChange={(e) => changeRole(u, e.target.value)}
             >
               <option value="council_member">Council Member</option>
@@ -105,8 +105,8 @@ export default function UserRow({ user: u, me, loadUsers, permByKey, openGrantsM
           <span className={`badge ${u.is_active ? 'active' : 'disabled'}`}>
             {u.is_active ? 'Active' : 'Disabled'}
           </span>
-          {u.totp_enabled && <span className="badge u-ml-35" title="Two-factor sign-in is on">2FA</span>}
-          <div className="muted u-fs-80 u-mt-20">{u.last_login_at ? `Last login ${formatDate(u.last_login_at)}` : 'Never signed in'}</div>
+          {u.totp_enabled && <span className="badge u-ml-25" title="Two-factor sign-in is on">2FA</span>}
+          <div className="muted u-fs-80 u-mt-25">{u.last_login_at ? `Last login ${formatDate(u.last_login_at)}` : 'Never signed in'}</div>
         </td>
       <td data-label="Actions">
         <UserActions user={u} isSelf={isSelf} loadUsers={loadUsers} showPassword={showPassword} />

@@ -22,7 +22,7 @@ export default function PhotoCard({ p, coverPhotoId, setEditingPhoto, actions })
   const { setAlbumCover, copyMarkdown, deletePhoto } = actions;
   const isCover = coverPhotoId === p.id;
   return (
-    <div className="item-card u-display-flex u-dir-column u-gap-35">
+    <div className="item-card u-display-flex u-dir-column u-gap-25">
       <img
         src={p.image_url}
         alt={p.alt_text}

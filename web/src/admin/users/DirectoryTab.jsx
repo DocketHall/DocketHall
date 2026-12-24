@@ -35,7 +35,7 @@ export default function DirectoryTab({ users, loadError, loaded, loadUsers, filt
 
   return (
     <div className="card">
-      <div className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-75 u-mb-85">
+      <div className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-75 u-mb-75">
         <h2 className="u-m-0">Users ({filteredUsers.length} of {users.length})</h2>
         <div className="u-display-flex u-gap-50 u-maxw-100pct u-minw-0 u-flex-1-1-260px">
           <input

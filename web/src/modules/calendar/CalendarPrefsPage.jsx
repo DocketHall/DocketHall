@@ -136,7 +136,7 @@ export default function CalendarPrefsPage() {
               setAdding(false);
             }
           }}
-          className="u-display-grid u-gap-65 u-mb-100"
+          className="u-display-grid u-gap-75 u-mb-100"
         >
           <div className="row">
             <div className="field u-flex-2 u-minw-200px">
@@ -198,7 +198,7 @@ export default function CalendarPrefsPage() {
                   <input
                     aria-label={`Daily fee for ${fac.name}`}
                     {...feeErrorProps(fac, 'daily_fee')}
-                    className="u-w-90px u-p-2px-6px u-fs-85"
+                    className="u-w-90px u-p-2px-p5rem u-fs-85"
                     defaultValue={fac.daily_fee}
                     onBlur={(e) => {
                       if (!e.target.value.trim()) e.target.value = fac.daily_fee;
@@ -211,7 +211,7 @@ export default function CalendarPrefsPage() {
                   <input
                     aria-label={`Hourly fee for ${fac.name}`}
                     {...feeErrorProps(fac, 'hourly_fee')}
-                    className="u-w-85px u-p-2px-6px u-fs-85"
+                    className="u-w-85px u-p-2px-p5rem u-fs-85"
                     placeholder="None"
                     defaultValue={fac.hourly_fee || ''}
                     onBlur={(e) => saveFee(e.target, fac, 'hourly_fee', 'hourly fee')}
@@ -222,7 +222,7 @@ export default function CalendarPrefsPage() {
                   <input
                     aria-label={`Deposit for ${fac.name}`}
                     {...feeErrorProps(fac, 'deposit_amount')}
-                    className="u-w-85px u-p-2px-6px u-fs-85"
+                    className="u-w-85px u-p-2px-p5rem u-fs-85"
                     placeholder="None"
                     defaultValue={fac.deposit_amount || ''}
                     onBlur={(e) => saveFee(e.target, fac, 'deposit_amount', 'deposit')}

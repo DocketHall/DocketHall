@@ -25,7 +25,7 @@ export default function BlogPostRow({ p, startEditPost, loadPosts, loadCategorie
   return (
     <tr>
       <td>
-        <div className="u-display-flex u-items-center u-gap-60">
+        <div className="u-display-flex u-items-center u-gap-50">
           {p.has_image && (
             <img
               src={`${p.image_url}?v=${p.updated_at || ''}`}
@@ -36,13 +36,13 @@ export default function BlogPostRow({ p, startEditPost, loadPosts, loadCategorie
           <div>
             <strong>{p.title}</strong>
             {p.is_featured && (
-              <span className="badge neutral u-ml-35">
+              <span className="badge neutral u-ml-25">
                 Featured
               </span>
             )}
             {p.lead_in && <div className="muted u-fs-80">{p.lead_in}</div>}
             {Array.isArray(p.tags) && p.tags.length > 0 && (
-              <div className="u-display-flex u-gap-25 u-wrap-wrap u-mt-20">
+              <div className="u-display-flex u-gap-25 u-wrap-wrap u-mt-25">
                 {p.tags.map((t) => (
                   <span key={t} className="badge neutral u-fs-75">{t}</span>
                 ))}

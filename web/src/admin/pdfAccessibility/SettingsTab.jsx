@@ -92,7 +92,7 @@ export default function SettingsTab(props) {
         </div>
       )}
       {!settingsErr && policy === null && <LoadingSkeleton variant="table" label="Loading policy settings…" />}
-      {policy !== null && <form onSubmit={saveSettings} className="u-display-grid u-cols-minmax-0-1fr u-gap-85 u-maxw-520px">
+      {policy !== null && <form onSubmit={saveSettings} className="u-display-grid u-cols-minmax-0-1fr u-gap-75 u-maxw-520px">
         <FormError error={saveError} fields={{ publish_policy: 'pdf-publish-policy', remediation_sla_days: 'pdf-sla-days', compliance_date: 'pdf-compliance-date' }} />
         <PolicyFields {...props} />
         <ContactFields {...props} />

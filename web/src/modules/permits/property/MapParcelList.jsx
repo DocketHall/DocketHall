@@ -20,12 +20,12 @@ import { parcelStatus } from './mapGeometry.js';
 
 export default function MapParcelList({ mapParcels, selectedMp, onSelect }) {
   return (
-    <div className="u-border-1px-solid-border-interactive u-radius-8px u-maxh-380px u-overflow-y-auto u-p-40 u-display-grid u-gap-35 u-bg-slate-50">
-      <div className="u-fs-80 u-fw-700 u-text-slate-600 u-p-p15rem-p35rem">
+    <div className="u-border-1px-solid-border-interactive u-radius-8px u-maxh-380px u-overflow-y-auto u-p-50 u-display-grid u-gap-25 u-bg-slate-50">
+      <div className="u-fs-80 u-fw-700 u-text-slate-600 u-p-p25rem-p25rem">
         Registered Parcels ({mapParcels.length})
       </div>
       {!mapParcels.length ? (
-        <div className="muted u-fs-85 u-p-35">
+        <div className="muted u-fs-85 u-p-25">
           No registered parcels yet. Add a parcel below or search any address above.
         </div>
       ) : mapParcels.map((mp) => {
@@ -48,7 +48,7 @@ export default function MapParcelList({ mapParcels, selectedMp, onSelect }) {
               gap: '.15rem',
             }}
           >
-            <div className="u-display-flex u-items-center u-gap-40 u-fw-600 u-fs-85 u-text-slate-900">
+            <div className="u-display-flex u-items-center u-gap-50 u-fw-600 u-fs-85 u-text-slate-900">
               <span aria-hidden="true" style={{ width: 16, height: 16, borderRadius: '50%', background: dotColor, color: 'var(--cd-white)', fontSize: '.7rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{parcelStatus(mp).glyph}</span>
               <span className="sr-only">{parcelStatus(mp).label}: </span>
               <span>{mp.address || mp.parcel_id}</span>

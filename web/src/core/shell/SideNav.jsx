@@ -42,7 +42,7 @@ function MenuTools(props) {
         />
       )}
       {collapsibleGroupIds.length >= 2 && !menuFilter.trim() && (
-        <div className="u-display-flex u-justify-space-between u-items-center u-m-0-p4rem-p25rem">
+        <div className="u-display-flex u-justify-space-between u-items-center u-m-0-p5rem-p25rem">
           <span className="u-fs-75 u-fw-700 u-text-transform-uppercase u-tracking-p06em u-text-slate-600">
             Modules
           </span>
@@ -56,7 +56,7 @@ function MenuTools(props) {
                 return next;
               });
             }}
-            className="u-w-auto u-bg-none u-border-none u-p-4px-6px u-minh-24px u-m-0 u-fs-75 u-fw-500 u-text-slate-600 u-cursor-pointer"
+            className="u-w-auto u-bg-none u-border-none u-p-p25rem-p5rem u-minh-24px u-m-0 u-fs-75 u-fw-500 u-text-slate-600 u-cursor-pointer"
           >
             {allGroupsOpen ? 'Collapse all' : 'Expand all'}
           </button>
@@ -79,7 +79,7 @@ export default function SideNav(props) {
       {hasStaffView && hasMemberView && <ViewTabs {...props} />}
       {effectiveNavView === 'staff' && <MenuModeSwitch {...props} />}
       {(effectiveNavView === 'member' || !hasStaffView) && (
-        <div className="u-mb-45 u-pb-45 u-border-bottom-1px-solid-slate-200">
+        <div className="u-mb-50 u-pb-50 u-border-bottom-1px-solid-slate-200">
           <NavLink
             section="my-account"
             active={activeSection === 'my-account' && hash.split('?')[0] !== 'my-account/contractor'}

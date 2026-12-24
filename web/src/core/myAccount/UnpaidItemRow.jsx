@@ -29,12 +29,12 @@ function ViewItem({ item, onNavigate, setTab }) {
 export default function UnpaidItemRow({ item, data, user, displayName, payingKey, handlePayOnline, onNavigate, setTab }) {
   return (
 <div
-  className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-50 u-bg-white u-p-p6rem-p8rem u-border-1px-solid-amber-200"
+  className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-50 u-bg-white u-p-p5rem-p75rem u-border-1px-solid-amber-200"
 >
   <div>
     <strong>{item.label}</strong> &middot; <span className="muted">{item.detail}</span>
   </div>
-      <div className="u-display-flex u-items-center u-gap-60 u-wrap-wrap">
+      <div className="u-display-flex u-items-center u-gap-50 u-wrap-wrap">
         <strong>{item.fee_amount}</strong>
         <PayItemControl
           item={item}

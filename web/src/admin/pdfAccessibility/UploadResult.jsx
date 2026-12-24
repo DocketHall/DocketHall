@@ -25,9 +25,9 @@ const TINT = { fail: 'var(--cd-red-50)', warn: 'var(--cd-amber-50)' };
 export default function UploadResult({ uploadResult, downloadRemediated }) {
   const untagged = uploadResult.remediation_scope === 'metadata_ocr_only' && !uploadResult.is_tagged;
   return (
-    <div className="u-mt-110 u-pt-100 u-border-top-1px-solid-slate-200">
-      <div className="between u-wrap-wrap u-gap-60 u-mb-75">
-        <div className="u-display-flex u-gap-60 u-items-center u-wrap-wrap">
+    <div className="u-mt-100 u-pt-100 u-border-top-1px-solid-slate-200">
+      <div className="between u-wrap-wrap u-gap-50 u-mb-75">
+        <div className="u-display-flex u-gap-50 u-items-center u-wrap-wrap">
           <strong>Before:</strong> {summaryBadge(uploadResult.before?.summary)}
           <span>→</span>
           <strong>After:</strong> {summaryBadge(uploadResult.after?.summary)}
@@ -42,7 +42,7 @@ export default function UploadResult({ uploadResult, downloadRemediated }) {
       {untagged && (
         <div
           role="status"
-          className="u-mb-75 u-p-p55rem-p75rem u-radius-6px u-bg-amber-50 u-border-left-4px-solid-amber-600 u-fs-85"
+          className="u-mb-75 u-p-p5rem-p75rem u-radius-6px u-bg-amber-50 u-border-left-4px-solid-amber-600 u-fs-85"
         >
           <strong>Document is still untagged.</strong> Metadata and OCR updates alone do not add PDF structure tags (<code>/MarkInfo</code> / <code>/StructTreeRoot</code>). Screen readers will not get headings, lists, or table structure — use <strong>Convert to a Web Page</strong>, then correct the result.
         </div>
@@ -50,12 +50,12 @@ export default function UploadResult({ uploadResult, downloadRemediated }) {
       {uploadResult.actions_taken?.length > 0 && (
         <div className="u-mb-75 u-fs-85">
           <strong>Actions applied:</strong>
-          <ul className="u-m-p25rem-0-0-1p2rem">
+          <ul className="u-m-p25rem-0-0-1p25rem">
             {uploadResult.actions_taken.map((a, i) => <li key={i}>{a}</li>)}
           </ul>
         </div>
       )}
-      <div className="u-display-grid u-gap-40">
+      <div className="u-display-grid u-gap-50">
         {(uploadResult.after?.checks || []).map((c) => (
           <div
             key={c.id}

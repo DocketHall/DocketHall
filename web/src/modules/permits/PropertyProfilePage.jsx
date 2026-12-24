@@ -86,7 +86,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
       <div className="between u-mb-100 u-wrap-wrap u-gap-50">
         <div>
           <h1 className="u-m-0">Property &amp; Parcel Profile</h1>
-          <p className="muted u-m-p2rem-0-0">
+          <p className="muted u-m-p25rem-0-0">
             Unified property history linking Permits, Field Inspections, Recurring Compliance Programs, and Code Enforcement cases.
           </p>
         </div>

@@ -33,8 +33,8 @@ export default function ChapterCard({ chapter: c, view, selection, showToast, se
   const panelId = `chapter-panel-${c.id}`;
   return (
     <div className="card">
-      <div className="u-display-flex u-items-center u-justify-space-between u-gap-60 u-wrap-wrap">
-        <div className="u-display-flex u-items-center u-gap-60 u-wrap-wrap">
+      <div className="u-display-flex u-items-center u-justify-space-between u-gap-50 u-wrap-wrap">
+        <div className="u-display-flex u-items-center u-gap-50 u-wrap-wrap">
           <input
             type="checkbox"
             className="u-w-auto"
@@ -47,7 +47,7 @@ export default function ChapterCard({ chapter: c, view, selection, showToast, se
             aria-expanded={isChapOpen}
             aria-controls={panelId}
             onClick={() => setExpandedChapters((prev) => ({ ...prev, [c.id]: !isChapOpen }))}
-            className="u-bg-none u-border-none u-p-p15rem-0 u-m-0 u-cursor-pointer u-font-inherit u-fw-700 u-fs-100 u-text-inherit u-display-inline-flex u-items-center u-gap-55 u-wrap-wrap u-text-align-left"
+            className="u-bg-none u-border-none u-p-p25rem-0 u-m-0 u-cursor-pointer u-font-inherit u-fw-700 u-fs-100 u-text-inherit u-display-inline-flex u-items-center u-gap-50 u-wrap-wrap u-text-align-left"
           >
             <span aria-hidden="true" className="u-w-100 u-display-inline-block">{isChapOpen ? '▾' : '▸'}</span>
             <span className="badge neutral">{c.code_prefix}</span>
@@ -64,7 +64,7 @@ export default function ChapterCard({ chapter: c, view, selection, showToast, se
           role="region"
           aria-label={`Sections in ${c.code_prefix} ${c.title}`}
           tabIndex={0}
-          className="u-mt-85 u-scroll-x"
+          className="u-mt-75 u-scroll-x"
         >
           <DataTable aria-label={`Sections in ${c.code_prefix} ${c.title}`}>
             <thead>

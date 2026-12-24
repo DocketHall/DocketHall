@@ -116,7 +116,7 @@ export default function SignaturePad({ value, onChange }) {
 
   return (
     <div>
-      <div className="between u-mb-35">
+      <div className="between u-mb-25">
         <span className="muted u-fs-80">Inspector / Site Signature (draw or type below)</span>
         <button type="button" className="btn sm" onClick={clearPad}>Clear</button>
       </div>
@@ -132,8 +132,8 @@ export default function SignaturePad({ value, onChange }) {
         onPointerCancel={handleUp}
         className="u-w-full u-maxw-480px u-h-130px u-border-1px-solid-slate-500 u-radius-6px u-bg-white u-touch-action-none u-block"
       />
-      <label htmlFor="field-typed-signature" className="u-block u-mt-40 u-fs-80">Type full name to sign</label>
-      <div className="u-display-flex u-gap-40 u-wrap-wrap u-maxw-480px">
+      <label htmlFor="field-typed-signature" className="u-block u-mt-50 u-fs-80">Type full name to sign</label>
+      <div className="u-display-flex u-gap-50 u-wrap-wrap u-maxw-480px">
         <input
           id="field-typed-signature"
           type="text"

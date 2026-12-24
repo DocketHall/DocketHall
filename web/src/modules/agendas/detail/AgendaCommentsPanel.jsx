@@ -81,7 +81,7 @@ export default function AgendaCommentsPanel({ agendaId }) {
 
   return (
     <div className="card u-mt-100">
-      <div className="between u-mb-65">
+      <div className="between u-mb-75">
         <h2 className="u-m-0 u-fs-110">Online Public Comments ({comments.length})</h2>
         <button type="button" className="btn sm" onClick={loadComments}>Refresh</button>
       </div>
@@ -94,7 +94,7 @@ export default function AgendaCommentsPanel({ agendaId }) {
       ) : (
         <div className="u-display-grid u-gap-50">
           {comments.map((c) => (
-            <div key={c.id} className="u-p-p65rem-p75rem u-border-1px-solid-slate-200 u-radius-6px">
+            <div key={c.id} className="u-p-p75rem-p75rem u-border-1px-solid-slate-200 u-radius-6px">
               <div className="between u-gap-50 u-wrap-wrap u-mb-25">
                 <div>
                   <strong>{c.author_name || c.author_email || 'Resident'}</strong>

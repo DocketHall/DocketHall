@@ -41,7 +41,7 @@ export default function LoadingSkeleton({ variant = 'cards', label = 'Loading…
       ) : (
         <div
           aria-hidden="true"
-          className="u-display-grid u-cols-repeat-auto-fill-minmax-min-100pct-240px-1fr u-gap-85"
+          className="u-display-grid u-cols-repeat-auto-fill-minmax-min-100pct-240px-1fr u-gap-75"
         >
           {Array.from({ length: count }).map((_, i) => (
             <div key={i} className="skeleton u-h-132px u-w-full u-radius-16px" />

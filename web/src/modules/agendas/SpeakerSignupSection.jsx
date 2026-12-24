@@ -112,7 +112,7 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null }
   }
 
   return (
-    <div className="u-mt-100 u-pt-85 u-border-top-1px-solid-slate-200">
+    <div className="u-mt-100 u-pt-75 u-border-top-1px-solid-slate-200">
       <h3 className="u-m-0-0-p5rem u-fs-100">Public Speaker Sign-Up ({speakers.length})</h3>
       {loadErr && (
         <p role="alert" className="u-text-red-700 u-fs-85 u-m-0-0-p5rem">
@@ -121,7 +121,7 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null }
         </p>
       )}
       {speakers.length > 0 && (
-        <div className="u-display-grid u-gap-35 u-mb-75">
+        <div className="u-display-grid u-gap-25 u-mb-75">
           {speakers.map((s) => (
             <div
               key={s.id}

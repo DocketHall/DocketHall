@@ -30,9 +30,9 @@ function CommentList({ comments }) {
       {!(comments || []).length ? (
         <p className="muted u-m-0-0-p75rem">No public comments submitted yet.</p>
       ) : (
-        <div className="u-display-grid u-gap-50 u-mb-85">
+        <div className="u-display-grid u-gap-50 u-mb-75">
           {(comments || []).map((c) => (
-            <div key={c.id} className="u-p-p6rem-p75rem u-border-1px-solid-slate-200 u-radius-6px u-bg-slate-50">
+            <div key={c.id} className="u-p-p5rem-p75rem u-border-1px-solid-slate-200 u-radius-6px u-bg-slate-50">
               <div className="between u-fs-80 u-mb-25 u-gap-50 u-wrap-wrap">
                 <strong>{c.author_name || 'Resident'}</strong>
                 <span className="muted">
@@ -108,7 +108,7 @@ function CommentForm({ items, draft, onSubmit }) {
 
 export default function AgendaComments({ me, onRequireAuth, agendaId: selectedAgendaId, agendaDetail, draft, onSubmit }) {
   return (
-    <div className="u-border-top-1px-solid-slate-200 u-pt-85">
+    <div className="u-border-top-1px-solid-slate-200 u-pt-75">
       <CommentList comments={agendaDetail.public_comments} />
       {!me ? (
         <div className="u-display-flex u-items-center u-gap-75 u-wrap-wrap">

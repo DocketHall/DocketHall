@@ -25,14 +25,14 @@ function DiscoveredToolbar({ urls, importBusy }) {
     <div className="between u-mb-50 u-gap-50 u-wrap-wrap">
       <div>
         <strong>{discoveredUrls.length} PDF Link(s) Discovered</strong>
-        {discoverPageTitle && <span className="muted u-fs-80 u-ml-8px">({discoverPageTitle})</span>}
+        {discoverPageTitle && <span className="muted u-fs-80 u-ml-50">({discoverPageTitle})</span>}
       </div>
       <div className="actions">
         <input
           type="search"
           aria-label="Filter discovered URLs"
           placeholder="Filter PDFs…"
-          className="u-w-160px u-p-p25rem-p45rem u-fs-80"
+          className="u-w-160px u-p-p25rem-p5rem u-fs-80"
           value={urlFilter}
           onChange={(e) => setUrlFilter(e.target.value)}
         />

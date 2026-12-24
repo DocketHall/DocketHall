@@ -26,7 +26,7 @@ export default function AgendaContentsTab({ agenda }) {
       <div className="card">
         <div className="u-mb-100">
           {agenda.body && (
-            <div className="u-fw-700 u-text-blue-800 u-fs-90 u-mb-20">
+            <div className="u-fw-700 u-text-blue-800 u-fs-90 u-mb-25">
               {agenda.body}
             </div>
           )}
@@ -55,8 +55,8 @@ export default function AgendaContentsTab({ agenda }) {
         {!items.length ? (
           <p className="muted">No items in this agenda yet.</p>
         ) : items.map(item => (
-          <div key={item.id} className="u-p-p85rem-0 u-border-bottom-1px-solid-steel-fill">
-            <h3 className="u-m-0-0-p35rem">{item.position}. {item.title}</h3>
+          <div key={item.id} className="u-p-p75rem-0 u-border-bottom-1px-solid-steel-fill">
+            <h3 className="u-m-0-0-p25rem">{item.position}. {item.title}</h3>
             {item.description && <p className="muted u-m-0-0-p5rem">{item.description}</p>}
             {item.documents?.length > 0 ? (
               <ul className="doc-list">

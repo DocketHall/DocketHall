@@ -22,7 +22,7 @@ export default function RateSettings({ settings, setSettings }) {
       </div>
 
       <div>
-        <div className="u-display-flex u-justify-space-between u-items-center u-mb-40">
+        <div className="u-display-flex u-justify-space-between u-items-center u-mb-50">
           <strong>Fixed Charges & Surcharges</strong>
           <button
             type="button"
@@ -33,7 +33,7 @@ export default function RateSettings({ settings, setSettings }) {
           </button>
         </div>
         {(settings.fixed_charges || []).map((fc, idx) => (
-          <div key={idx} className="u-display-flex u-gap-50 u-mb-40">
+          <div key={idx} className="u-display-flex u-gap-50 u-mb-50">
             <label className="labelled-field u-flex-2-1-min-220px-100pct">
               <span>Charge Description</span>
               <input aria-label="Charge Description (e.g. STATE SURCHARGE)"

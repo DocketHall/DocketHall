@@ -45,11 +45,11 @@ export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, showToast
             <DataTable aria-label="Public Works & 311 Work Orders" className="u-w-full u-border-collapse-collapse">
               <thead>
                 <tr className="u-text-align-left u-border-bottom-1px-solid-gray-200">
-                  <th scope="col" className="u-p-6px">WO #</th>
-                  <th scope="col" className="u-p-6px">Category &amp; Asset</th>
-                  <th scope="col" className="u-p-6px">Location &amp; Description</th>
-                  <th scope="col" className="u-p-6px">Crew</th>
-                  <th scope="col" className="u-p-6px">Status</th>
+                  <th scope="col" className="u-p-50">WO #</th>
+                  <th scope="col" className="u-p-50">Category &amp; Asset</th>
+                  <th scope="col" className="u-p-50">Location &amp; Description</th>
+                  <th scope="col" className="u-p-50">Crew</th>
+                  <th scope="col" className="u-p-50">Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -58,8 +58,8 @@ export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, showToast
                     <td className="u-fs-75"><strong>{wo.work_order_number}</strong><div className="muted u-fs-75">{wo.priority}</div></td>
                     <td className="u-fs-75">{wo.category}{wo.asset_id && <div className="muted u-fs-75">Asset: {wo.asset_id}</div>}</td>
                     <td className="u-fs-75"><strong>{wo.location || '—'}</strong><div className="muted u-fs-75">{wo.description}</div></td>
-                    <td className="u-p-6px">{wo.assigned_crew || 'Unassigned'}</td>
-                    <td className="u-p-6px">
+                    <td className="u-p-50">{wo.assigned_crew || 'Unassigned'}</td>
+                    <td className="u-p-50">
                       <select
                         className="input u-w-auto"
                         aria-label={`Status for work order ${wo.work_order_number}`}
@@ -147,26 +147,26 @@ export function ReinspectionQueueTab({ list, onOpen }) {
             <DataTable aria-label="Reinspection & NOV Compliance Queue" className="u-w-full u-border-collapse-collapse">
               <thead>
                 <tr className="u-text-align-left u-border-bottom-1px-solid-gray-200">
-                  <th scope="col" className="u-p-6px">Case #</th>
-                  <th scope="col" className="u-p-6px">Property</th>
-                  <th scope="col" className="u-p-6px">Stage</th>
-                  <th scope="col" className="u-p-6px">Reinspection</th>
-                  <th scope="col" className="u-p-6px">NOV Deadline</th>
-                  <th scope="col" className="u-p-6px">Open</th>
+                  <th scope="col" className="u-p-50">Case #</th>
+                  <th scope="col" className="u-p-50">Property</th>
+                  <th scope="col" className="u-p-50">Stage</th>
+                  <th scope="col" className="u-p-50">Reinspection</th>
+                  <th scope="col" className="u-p-50">NOV Deadline</th>
+                  <th scope="col" className="u-p-50">Open</th>
                 </tr>
               </thead>
               <tbody>
                 {reinspQueue.map((rq) => (
                   <tr key={rq.id} style={{ borderBottom: '1px solid var(--cd-gray-100)', background: rq.is_overdue ? 'var(--cd-red-50)' : 'transparent' }}>
-                    <td className="u-p-6px">
+                    <td className="u-p-50">
                       <strong>{rq.complaint_number}</strong>
-                      {rq.is_overdue && <span className="badge disabled u-ml-6px">Overdue</span>}
+                      {rq.is_overdue && <span className="badge disabled u-ml-50">Overdue</span>}
                     </td>
-                    <td className="u-p-6px">{rq.subject_property_address || '—'}</td>
-                    <td className="u-p-6px"><span className="badge neutral">{formatStatusLabel(rq.enforcement_stage)}</span></td>
-                    <td className="u-p-6px">{formatDateOnly(rq.reinspection_date, '—')}</td>
-                    <td className="u-p-6px">{formatDateOnly(rq.nov_compliance_deadline, '—')}</td>
-                    <td className="u-p-6px">
+                    <td className="u-p-50">{rq.subject_property_address || '—'}</td>
+                    <td className="u-p-50"><span className="badge neutral">{formatStatusLabel(rq.enforcement_stage)}</span></td>
+                    <td className="u-p-50">{formatDateOnly(rq.reinspection_date, '—')}</td>
+                    <td className="u-p-50">{formatDateOnly(rq.nov_compliance_deadline, '—')}</td>
+                    <td className="u-p-50">
                       <button
                         type="button"
                         className="btn sm"
@@ -189,9 +189,9 @@ export function ReinspectionQueueTab({ list, onOpen }) {
 export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, error }) {
   const presets = useOrdinancePresets();
   return (
-        <form className="card u-display-grid u-gap-10px" onSubmit={handleLogOral}>
+        <form className="card u-display-grid u-gap-75" onSubmit={handleLogOral}>
           <h2 className="u-m-0">Log Oral, Anonymous, or Written Complaint</h2>
-          <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-200px-100pct-1fr u-gap-10px">
+          <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-200px-100pct-1fr u-gap-75">
             <label>
               <div className="muted u-fs-75">Intake Channel</div>
               <select
@@ -258,7 +258,7 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, er
             />
           </label>
           <FormError error={error} />
-          <div className="u-display-flex u-gap-8px">
+          <div className="u-display-flex u-gap-50">
             <BusyButton type="submit" className="btn primary" busy={saving}>{saving ? 'Saving…' : 'Save Complaint'}</BusyButton>
           </div>
         </form>

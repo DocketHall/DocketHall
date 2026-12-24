@@ -23,13 +23,13 @@ export default function SectionsEditor({ prefs }) {
   const { sections, setSections, newSection, setNewSection } = prefs;
   return (
     <>
-      <h2 className="u-m-1rem-0-p4rem u-fs-100">Agenda Sections</h2>
-      <p className="muted u-m-0-0-p6rem">
+      <h2 className="u-m-1rem-0-p5rem u-fs-100">Agenda Sections</h2>
+      <p className="muted u-m-0-0-p5rem">
         Suggested section headings when adding or editing agenda items (e.g. Consent, Old Business, New Business).
       </p>
-      <div className="u-display-flex u-wrap-wrap u-gap-45 u-mb-65">
+      <div className="u-display-flex u-wrap-wrap u-gap-50 u-mb-75">
         {sections.map((s, idx) => (
-          <span key={s} className="badge neutral u-display-inline-flex u-items-center u-gap-35 u-p-p25rem-p55rem u-fs-85">
+          <span key={s} className="badge neutral u-display-inline-flex u-items-center u-gap-25 u-p-p25rem-p5rem u-fs-85">
             {s}
             <button
               type="button"
@@ -43,7 +43,7 @@ export default function SectionsEditor({ prefs }) {
           </span>
         ))}
       </div>
-      <div className="row u-mb-110">
+      <div className="row u-mb-100">
         <div className="field u-minw-220px">
           <label className="labelled-field">
             <span>Add section</span>

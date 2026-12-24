@@ -120,10 +120,10 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
 
   return (
     <div className="card u-mt-100">
-      <div className="between u-mb-60">
+      <div className="between u-mb-50">
         <div>
           <h2 className="u-m-0">{title}</h2>
-          <p className="muted u-m-4px-0-0 u-fs-90">
+          <p className="muted u-m-p25rem-0-0 u-fs-90">
             Choose whether each event triggers an in-app Gavel notification, an Email, both, or neither,
             and select which DocketHall users (or leave unchecked for all staff with module permission in Gavel)
             and additional email addresses receive it. Outgoing email is set up under Site &amp; Access → Email &amp; Integrations.
@@ -156,7 +156,7 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
                 key={ev.key}
                 role="group"
                 aria-labelledby={`notif-ev-${moduleId}-${ev.key}`}
-                className="u-border-1px-solid-slate-200 u-radius-6px u-p-85 u-bg-slate-50 u-display-grid u-gap-65"
+                className="u-border-1px-solid-slate-200 u-radius-6px u-p-75 u-bg-slate-50 u-display-grid u-gap-75"
               >
                 <div className="between u-gap-50 u-wrap-wrap">
                   <div>
@@ -173,7 +173,7 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
                 </div>
 
                 <div className="u-display-flex u-wrap-wrap u-gap-p5rem-1p25rem">
-                  <label className="u-display-flex u-items-center u-gap-40 u-fs-85 u-fw-500">
+                  <label className="u-display-flex u-items-center u-gap-50 u-fs-85 u-fw-500">
                     <input
                       type="checkbox"
                       className="u-w-auto"
@@ -182,7 +182,7 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
                     />
                     <span>In-app Gavel notification</span>
                   </label>
-                  <label className="u-display-flex u-items-center u-gap-40 u-fs-85 u-fw-500">
+                  <label className="u-display-flex u-items-center u-gap-50 u-fs-85 u-fw-500">
                     <input
                       type="checkbox"
                       className="u-w-auto"
@@ -194,7 +194,7 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
                 </div>
 
                 <div>
-                  <div className="u-fs-80 u-fw-600 u-mb-35">
+                  <div className="u-fs-80 u-fw-600 u-mb-25">
                     Notify DocketHall Users
                   </div>
                   {users.length === 0 ? (
@@ -202,11 +202,11 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
                       No active staff users found in User Management.
                     </div>
                   ) : (
-                    <div className="u-display-flex u-wrap-wrap u-gap-p6rem-1p1rem">
+                    <div className="u-display-flex u-wrap-wrap u-gap-p5rem-1rem">
                       {users.map((u) => (
                         <label
                           key={u.id}
-                          className="u-display-flex u-items-center u-gap-40 u-fs-90"
+                          className="u-display-flex u-items-center u-gap-50 u-fs-90"
                         >
                           <input
                             type="checkbox"

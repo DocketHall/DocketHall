@@ -24,7 +24,7 @@ export default function UserGrantsCell({ user: u, permByKey, openGrantsModal }) 
       {u.role === 'admin' ? (
         <span className="muted u-white-space-nowrap">All permissions (*)</span>
       ) : (
-        <div className="u-display-flex u-items-center u-gap-45 u-wrap-wrap">
+        <div className="u-display-flex u-items-center u-gap-50 u-wrap-wrap">
           {explicit.length === 0 ? (
             <span className="muted u-fs-80 u-white-space-nowrap">Role preset only</span>
           ) : (

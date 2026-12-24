@@ -69,9 +69,9 @@ export default function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved
 
   return (
     <div className="card" role="group" aria-labelledby={`minutes-item-${item.id}`}>
-      <div className="between u-mb-65 u-gap-50 u-wrap-wrap">
+      <div className="between u-mb-75 u-gap-50 u-wrap-wrap">
         <h3 id={`minutes-item-${item.id}`} className="u-m-0 u-fs-100">{item.position}. {item.title}</h3>
-        <div className="u-display-flex u-items-center u-gap-40">
+        <div className="u-display-flex u-items-center u-gap-50">
           <label htmlFor={`agendaminutestab-ord-res-${item.id}`} className="muted u-fs-80">Ord / Res #:</label>
           <input id={`agendaminutestab-ord-res-${item.id}`}
             className="u-w-150px"
@@ -82,7 +82,7 @@ export default function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved
         </div>
       </div>
       <form onSubmit={handleSubmit}>
-        <div className="row u-mb-60">
+        <div className="row u-mb-50">
           <div className="field u-minw-150px u-grow">
             <label htmlFor={`agendaminutestab-action-taken-${item.id}`}>Action Taken</label>
             <input id={`agendaminutestab-action-taken-${item.id}`} list="minutes-action-datalist" placeholder="e.g. Passed / Approved" value={values.minutes_action} onChange={(e) => setValues({ minutes_action: e.target.value })} />
@@ -101,10 +101,10 @@ export default function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved
           </div>
         </div>
 
-        <div className="u-mb-65 u-p-60 u-border-1px-solid-slate-200 u-radius-6px u-bg-slate-50">
-          <div className="between u-mb-40 u-wrap-wrap u-gap-40">
+        <div className="u-mb-75 u-p-50 u-border-1px-solid-slate-200 u-radius-6px u-bg-slate-50">
+          <div className="between u-mb-50 u-wrap-wrap u-gap-50">
             <strong className="u-fs-85">Roll-Call Votes</strong>
-            <div className="u-display-flex u-gap-35">
+            <div className="u-display-flex u-gap-25">
               <label className="labelled-field">
                 <span>Add councilmember</span>
                 <input aria-label={`Add councilmember for item ${item.position}`}
@@ -121,7 +121,7 @@ export default function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved
           {!rollCall.length ? (
             <div className="muted u-fs-80">Add councilmembers above to record Aye / Nay / Abstain / Absent votes.</div>
           ) : (
-            <div className="u-display-grid u-gap-35">
+            <div className="u-display-grid u-gap-25">
               {rollCall.map((rc) => (
                 <div key={rc.member} className="u-display-flex u-items-center u-justify-space-between u-gap-50 u-wrap-wrap">
                   <span className="u-fs-90 u-fw-500">{rc.member}</span>
@@ -158,7 +158,7 @@ export default function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved
           )}
         </div>
 
-        <div className="field u-mb-60">
+        <div className="field u-mb-50">
           <label htmlFor={`agendaminutestab-minutes-discussion-notes-${item.id}`}>Minutes / Discussion Notes</label>
           <textarea id={`agendaminutestab-minutes-discussion-notes-${item.id}`} rows={2} placeholder="Summary of discussion, public comment, or conditions..." value={values.minutes_notes} onChange={(e) => setValues({ minutes_notes: e.target.value })} />
         </div>

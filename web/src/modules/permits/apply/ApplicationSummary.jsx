@@ -22,26 +22,26 @@ export default function ApplicationSummary({ selectedType, selectedUse, queuedDo
   return (
     <aside className="card permit-summary-card u-bg-slate-50 u-mb-0" aria-label="Application Summary">
       <h2 className="u-m-0-0-p75rem u-fs-100">Application Summary</h2>
-      <dl className="u-m-0 u-display-grid u-gap-60 u-fs-90">
+      <dl className="u-m-0 u-display-grid u-gap-50 u-fs-90">
         <div>
           <dt className="muted u-fs-80 u-text-transform-uppercase u-tracking-p04em">Permit Category</dt>
-          <dd className="u-m-p15rem-0-0 u-fw-600">{selectedType?.name || 'Select a permit type'}</dd>
+          <dd className="u-m-p25rem-0-0 u-fw-600">{selectedType?.name || 'Select a permit type'}</dd>
         </div>
         <div>
           <dt className="muted u-fs-80 u-text-transform-uppercase u-tracking-p04em">Application / Use</dt>
-          <dd className="u-m-p15rem-0-0 u-fw-600">{selectedUse?.name || 'Select a use'}</dd>
+          <dd className="u-m-p25rem-0-0 u-fw-600">{selectedUse?.name || 'Select a use'}</dd>
         </div>
         <div>
           <dt className="muted u-fs-80 u-text-transform-uppercase u-tracking-p04em">Fee Schedule</dt>
-          <dd className="u-m-p15rem-0-0 u-fw-600 u-text-primary">
+          <dd className="u-m-p25rem-0-0 u-fw-600 u-text-primary">
             {applicationFeeText(selectedType, selectedUse)}
           </dd>
         </div>
         <div>
           <dt className="muted u-fs-80 u-text-transform-uppercase u-tracking-p04em">Attachments</dt>
-          <dd className="u-m-p2rem-0-0">
+          <dd className="u-m-p25rem-0-0">
             {selectedUse && (selectedUse.requires_plans || selectedUse.requires_coi || selectedUse.requires_survey) ? (
-              <ul className="u-m-0 u-pl-115 u-display-grid u-gap-20">
+              <ul className="u-m-0 u-pl-125 u-display-grid u-gap-25">
                 {selectedUse.requires_plans && <li>Design Plans</li>}
                 {selectedUse.requires_coi && <li>Certificate of Insurance</li>}
                 {selectedUse.requires_survey && <li>Land Survey / Photos</li>}
@@ -49,7 +49,7 @@ export default function ApplicationSummary({ selectedType, selectedUse, queuedDo
             ) : (
               <span className="muted">Optional supporting documents</span>
             )}
-            <div className="muted u-fs-80 u-mt-35">
+            <div className="muted u-fs-80 u-mt-25">
               {queuedDocs.length} {queuedDocs.length === 1 ? 'file' : 'files'} attached
             </div>
           </dd>

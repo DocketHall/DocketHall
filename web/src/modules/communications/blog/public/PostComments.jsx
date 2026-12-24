@@ -28,7 +28,7 @@ const COMMENT_POLICY_LABELS = {
 export default function PostComments({ detail, commentForm }) {
   return (
     <div className="u-mt-150 u-pt-100 u-border-top-1px-solid-slate-200">
-      <div className="between u-mb-65">
+      <div className="between u-mb-75">
         <h2 className="u-m-0 u-fs-110">
           Resident Comments ({detail.comments?.length || 0})
         </h2>
@@ -42,11 +42,11 @@ export default function PostComments({ detail, commentForm }) {
       ) : (
         <>
           {detail.comments?.length > 0 ? (
-            <div className="u-display-flex u-dir-column u-gap-65 u-mb-110">
+            <div className="u-display-flex u-dir-column u-gap-75 u-mb-100">
               {detail.comments.map((cm) => (
                 <div
                   key={cm.id}
-                  className="u-p-p75rem-p9rem u-bg-slate-50 u-border-1px-solid-slate-200"
+                  className="u-p-p75rem-1rem u-bg-slate-50 u-border-1px-solid-slate-200"
                 >
                   <div className="u-display-flex u-justify-space-between u-gap-50 u-mb-25">
                     <strong className="u-fs-90">{cm.author_name}</strong>

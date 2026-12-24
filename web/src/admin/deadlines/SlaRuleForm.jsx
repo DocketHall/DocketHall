@@ -26,15 +26,15 @@ export default function SlaRuleForm({ rule: r, error, saving, onChange, onSave }
       data-no-unsaved // the page declares its unsaved rules
       noValidate // so a blank or out-of-range number is explained in the form
       onSubmit={(e) => { e.preventDefault(); onSave(); }}
-      className="u-border-1px-solid-slate-200 u-radius-8px u-p-85 u-bg-slate-50"
+      className="u-border-1px-solid-slate-200 u-radius-8px u-p-75 u-bg-slate-50"
     >
       <FormError error={error} />
-      <div className="between u-mb-60 u-wrap-wrap u-gap-50">
+      <div className="between u-mb-50 u-wrap-wrap u-gap-50">
         <div>
           <strong>{r.label}</strong>
           <span className="badge u-ml-50">{r.module_id}</span>
         </div>
-        <label className="u-display-inline-flex u-items-center u-gap-35 u-fs-90">
+        <label className="u-display-inline-flex u-items-center u-gap-25 u-fs-90">
           <input
             type="checkbox"
             aria-label={`Enabled for ${r.label}`}
@@ -44,7 +44,7 @@ export default function SlaRuleForm({ rule: r, error, saving, onChange, onSave }
           Enabled
         </label>
       </div>
-      <div className="u-display-grid u-cols-repeat-auto-fit-minmax-180px-1fr u-gap-65 u-items-end">
+      <div className="u-display-grid u-cols-repeat-auto-fit-minmax-180px-1fr u-gap-75 u-items-end">
         <div>
           <label htmlFor={`sla-target-${r.rule_key}`} className="muted u-fs-80 u-block">Target (Calendar Days)</label>
           <input id={`sla-target-${r.rule_key}`} name="target_days"
@@ -75,7 +75,7 @@ export default function SlaRuleForm({ rule: r, error, saving, onChange, onSave }
           />
         </div>
         <div className="u-display-flex u-items-center u-justify-space-between u-gap-50">
-          <label className="u-display-inline-flex u-items-center u-gap-35 u-fs-85">
+          <label className="u-display-inline-flex u-items-center u-gap-25 u-fs-85">
             <input
               type="checkbox"
               aria-label={`Auto-escalate ${r.label}`}

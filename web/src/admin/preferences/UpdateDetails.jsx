@@ -19,7 +19,7 @@ import React from 'react';
 
 export default function UpdateDetails({ info }) {
   return (
-    <div className="u-fs-90 u-display-grid u-gap-45">
+    <div className="u-fs-90 u-display-grid u-gap-50">
       <div className="u-display-flex u-gap-125 u-wrap-wrap u-items-center">
         <div><strong>Running Commit:</strong> <code>{info.current_commit}</code></div>
         <div><strong>Latest on GitHub:</strong> <code>{info.latest_commit}</code></div>
@@ -37,7 +37,7 @@ export default function UpdateDetails({ info }) {
       )}
 
       {info.upgrade_status && info.upgrade_status.state && info.upgrade_status.state !== 'idle' && (
-        <div className="u-p-p55rem-p75rem u-bg-slate-50 u-border-1px-solid-slate-200 u-fs-85">
+        <div className="u-p-p5rem-p75rem u-bg-slate-50 u-border-1px-solid-slate-200 u-fs-85">
           <strong>Upgrade Status:</strong> {info.upgrade_status.state}
           {info.upgrade_status.message ? ` — ${info.upgrade_status.message}` : ''}
         </div>
@@ -46,7 +46,7 @@ export default function UpdateDetails({ info }) {
       {info.upgrade_log && (
         <details>
           <summary className="u-cursor-pointer u-fs-80 u-text-blue-600">View Upgrade Log</summary>
-          <pre tabIndex={0} aria-label="Upgrade log" className="u-mt-40 u-p-60 u-bg-slate-900 u-text-slate-200 u-radius-6px u-fs-75 u-scroll-x u-maxh-240px">
+          <pre tabIndex={0} aria-label="Upgrade log" className="u-mt-50 u-p-50 u-bg-slate-900 u-text-slate-200 u-radius-6px u-fs-75 u-scroll-x u-maxh-240px">
             {info.upgrade_log}
           </pre>
         </details>
@@ -57,7 +57,7 @@ export default function UpdateDetails({ info }) {
           <summary className="u-cursor-pointer u-fs-85 u-text-blue-600">
             Recent GitHub Commits ({info.repo})
           </summary>
-          <ul className="u-m-p4rem-0-0-1p1rem u-p-0 u-fs-80 u-leading-1p55">
+          <ul className="u-m-p5rem-0-0-1rem u-p-0 u-fs-80 u-leading-1p55">
             {info.recent_commits.map((c) => (
               <li key={c.full_sha}>
                 <code>{c.sha}</code> — {c.message}

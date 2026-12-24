@@ -109,7 +109,7 @@ export default function DocumentTemplatesCard() {
                 <div className="between u-items-flex-start u-gap-100">
                   <div>
                     <strong>{t.name}</strong> <span className="badge">{t.doc_kind}</span>
-                    {t.description && <div className="muted u-fs-85 u-mt-20">{t.description}</div>}
+                    {t.description && <div className="muted u-fs-85 u-mt-25">{t.description}</div>}
                   </div>
                   <div className="actions">
                     <button type="button" className="btn sm" aria-label={`Edit ${t.name}`} data-focus-key={`doctpl-edit-${t.id}`} onClick={() => setEditing({ ...t })}>Edit</button>
@@ -142,7 +142,7 @@ export default function DocumentTemplatesCard() {
       <details>
         <summary className="u-cursor-pointer u-fw-600">+ Create New Document Template</summary>
         <form
-          className="u-mt-60"
+          className="u-mt-50"
           onSubmit={async (e) => {
             e.preventDefault();
             setCreateErr(null);

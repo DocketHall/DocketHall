@@ -27,7 +27,7 @@ export default function RepositoryFilters({ filters }) {
     <>
       {expiringCount > 0 && (
         <div
-          className="card u-bg-amber-50 u-border-1px-solid-amber-300 u-display-flex u-justify-space-between u-items-center u-gap-12px"
+          className="card u-bg-amber-50 u-border-1px-solid-amber-300 u-display-flex u-justify-space-between u-items-center u-gap-75"
         >
           <div>
             <strong>Renewal / Expiration Alert:</strong> {expiringCount} record
@@ -44,7 +44,7 @@ export default function RepositoryFilters({ filters }) {
       )}
 
       <div
-        className="card u-display-flex u-wrap-wrap u-gap-10px u-items-center"
+        className="card u-display-flex u-wrap-wrap u-gap-75 u-items-center"
       >
         <input
           className="input u-flex-1-1-220px"
@@ -75,7 +75,7 @@ export default function RepositoryFilters({ filters }) {
             <option key={s} value={s}>{s}</option>
           ))}
         </select>
-        <label className="u-display-flex u-items-center u-gap-6px u-fs-90 u-cursor-pointer">
+        <label className="u-display-flex u-items-center u-gap-50 u-fs-90 u-cursor-pointer">
           <input
             type="checkbox"
             className="u-w-auto u-shrink-0"

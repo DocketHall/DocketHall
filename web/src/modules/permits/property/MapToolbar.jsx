@@ -22,7 +22,7 @@ import { useToast } from '../../../core/toast.jsx';
 export default function MapToolbar({ mapView, setMapView, mapRegion, setMapRegion, googleOpenUrl, setGeojsonFeatures }) {
   const showToast = useToast();
   return (
-    <div className="between u-mb-65 u-wrap-wrap u-gap-50">
+    <div className="between u-mb-75 u-wrap-wrap u-gap-50">
       <div className="u-display-flex u-items-center u-gap-50 u-wrap-wrap">
         <h2 className="u-m-0">Interactive Parcel &amp; GIS Map</h2>
         <div className="tabs u-m-0" role="tablist" aria-label="Property profile sections" onKeyDown={handleTabListKeyDown}>
@@ -45,7 +45,7 @@ export default function MapToolbar({ mapView, setMapView, mapRegion, setMapRegio
                 placeholder="City, ST ZIP (e.g. Oakridge, MN 55110)"
                 value={mapRegion}
                 onChange={(e) => setMapRegion(e.target.value)}
-                className="u-w-240px u-p-p28rem-p5rem u-fs-80"
+                className="u-w-240px u-p-p25rem-p5rem u-fs-80"
               />
             </label>
             <a className="btn sm" href={googleOpenUrl} target="_blank" rel="noreferrer">

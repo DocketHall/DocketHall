@@ -23,10 +23,10 @@ export default function NovForm({ novForm, setNovForm, onSubmit, busy, error }) 
   return (
     <form
       onSubmit={onSubmit}
-      className="u-bg-red-50 u-border-1px-solid-red-200 u-radius-8px u-p-10px u-display-grid u-gap-8px"
+      className="u-bg-red-50 u-border-1px-solid-red-200 u-radius-8px u-p-75 u-display-grid u-gap-50"
     >
       <strong>Issue Notice of Violation</strong>
-      <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-180px-100pct-1fr u-gap-8px">
+      <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-180px-100pct-1fr u-gap-50">
         <label>
           <div className="muted u-fs-75">Issuing Official (required)</div>
           <input

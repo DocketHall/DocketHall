@@ -60,24 +60,24 @@ export default function FormEditor({ vm }) {
           />
         </div>
 
-        <div className="u-display-flex u-gap-125 u-wrap-wrap u-mb-85">
-          <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
+        <div className="u-display-flex u-gap-125 u-wrap-wrap u-mb-75">
+          <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
             <input type="checkbox" className="u-w-auto u-shrink-0" checked={formDraft.is_public} onChange={(e) => { const { checked } = e.target; setFormDraft((d) => ({ ...d, is_public: checked })); }} />
             <span>Published on Public Portal</span>
           </label>
-          <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
+          <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
             <input type="checkbox" className="u-w-auto u-shrink-0" checked={formDraft.allow_anonymous} onChange={(e) => { const { checked } = e.target; setFormDraft((d) => ({ ...d, allow_anonymous: checked })); }} />
             <span>{formDraft.form_kind === 'poll' ? 'Informal poll: anyone can vote without signing in, and may vote more than once' : 'Allow anonymous submissions'}</span>
           </label>
           {formDraft.form_kind === 'poll' && (
-            <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
+            <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
               <input type="checkbox" className="u-w-auto u-shrink-0" checked={formDraft.show_poll_results} onChange={(e) => { const { checked } = e.target; setFormDraft((d) => ({ ...d, show_poll_results: checked })); }} />
               <span>Show live poll results to residents</span>
             </label>
           )}
         </div>
 
-        <div className="u-p-75 u-bg-slate-50 u-border-1px-solid-slate-200 u-radius-6px u-mb-85">
+        <div className="u-p-75 u-bg-slate-50 u-border-1px-solid-slate-200 u-radius-6px u-mb-75">
           <strong className="u-fs-90">Form Questions ({(formDraft.fields || []).length})</strong>
           <FieldList formDraft={formDraft} startEditField={startEditField} removeField={removeField} />
 

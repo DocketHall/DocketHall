@@ -26,7 +26,7 @@ export default function SurveyForm({ survey }) {
   } = survey;
   return (
     <form
-      className="u-bg-slate-50 u-border-1px-solid-slate-200 u-radius-6px u-p-75 u-mb-85"
+      className="u-bg-slate-50 u-border-1px-solid-slate-200 u-radius-6px u-p-75 u-mb-75"
       onSubmit={uploadSurvey}
     >
       <FormError error={surveyError} />

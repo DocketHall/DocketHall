@@ -204,7 +204,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
       {selectedAlbum ? (
         <div className="card">
           <div className="between u-mb-75 u-wrap-wrap u-gap-50">
-            <div className="u-display-flex u-items-center u-gap-60 u-wrap-wrap">
+            <div className="u-display-flex u-items-center u-gap-50 u-wrap-wrap">
               <button type="button" className="btn sm" onClick={() => openAlbum('')}>
                 <span aria-hidden="true">←</span> All Albums
               </button>
@@ -231,7 +231,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
           ) : (
             <div className="u-display-grid u-cols-repeat-auto-fill-minmax-min-100pct-220px-1fr u-gap-75">
               {photos.map((p, idx) => (
-                <div key={p.id} className="item-card u-display-flex u-dir-column u-gap-35">
+                <div key={p.id} className="item-card u-display-flex u-dir-column u-gap-25">
                   <button
                     type="button"
                     onClick={() => setSlideIdx(idx)}
@@ -284,7 +284,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
       ) : albums.length === 0 ? (
         <div className="card"><EmptyState>No public photo albums available yet.</EmptyState></div>
       ) : (
-        <div className="u-display-grid u-cols-repeat-auto-fill-minmax-min-100pct-260px-1fr u-gap-85">
+        <div className="u-display-grid u-cols-repeat-auto-fill-minmax-min-100pct-260px-1fr u-gap-75">
           {albums.map((alb) => (
             <div key={alb.id} className="card u-display-flex u-dir-column u-gap-50 u-mb-0">
               {alb.cover_image_url ? (
@@ -335,14 +335,14 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
                 Close (Esc)
               </button>
             </div>
-            <div className="u-text-align-center u-bg-slate-900 u-radius-8px u-p-50 u-mb-65">
+            <div className="u-text-align-center u-bg-slate-900 u-radius-8px u-p-50 u-mb-75">
               <img
                 src={activePhoto.image_url}
                 alt={activePhoto.alt_text}
                 className="u-maxw-100pct u-maxh-62vh u-object-fit-contain u-radius-4px"
               />
             </div>
-            {activePhoto.caption && <p className="u-m-0-0-p35rem">{activePhoto.caption}</p>}
+            {activePhoto.caption && <p className="u-m-0-0-p25rem">{activePhoto.caption}</p>}
             {activePhoto.credit && <p className="muted u-m-0-0-p5rem u-fs-80">Photo Credit: {activePhoto.credit}</p>}
             <div className="between u-wrap-wrap u-gap-50">
               <div className="actions">

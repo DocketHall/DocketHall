@@ -22,12 +22,12 @@ export default function ChatLog({ listRef, chatEndRef, messages, busy, thinking,
   return (
   <div
     ref={listRef}
-    className="u-grow u-minh-170px u-maxh-320px u-overflow-y-auto u-p-75 u-display-flex u-dir-column u-gap-55 u-bg-slate-50"
+    className="u-grow u-minh-170px u-maxh-320px u-overflow-y-auto u-p-75 u-display-flex u-dir-column u-gap-50 u-bg-slate-50"
   >
     {messages.length === 0 ? (
       <div className="muted u-fs-80 u-leading-1p45">
         Ask me to perform admin tasks, such as:
-        <ul className="u-m-p35rem-0-0-1p1rem u-p-0">
+        <ul className="u-m-p25rem-0-0-1rem u-p-0">
           <li>&ldquo;Create an agenda entitled Special Meeting for December 1 at 6pm&rdquo;</li>
           <li>&ldquo;Post a notice about leaf pickup next Monday&rdquo;</li>
           <li>&ldquo;Add a backlog todo to review snowplowing contract&rdquo;</li>

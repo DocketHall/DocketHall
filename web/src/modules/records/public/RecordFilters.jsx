@@ -19,11 +19,11 @@ import React from 'react';
 
 export default function RecordFilters({ q, setQ, category, setCategory, year, setYear, yearOptions, features, showFoia, setShowFoia }) {
   return (
-    <div className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-10px u-mb-100">
+    <div className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-75 u-mb-100">
       <p className="muted u-m-0">Publicly published municipal contracts, resolutions, ordinances, and agreements.{' '}
         <a href="/api/pdf/public/archive?format=html">Document archive</a>
       </p>
-      <div className="u-display-flex u-gap-8px u-maxw-100pct u-minw-0 u-flex-1-1-280px">
+      <div className="u-display-flex u-gap-50 u-maxw-100pct u-minw-0 u-flex-1-1-280px">
         <input aria-label="Search public records" placeholder="Search doc #, title, counterparty…" value={q} onChange={(e) => setQ(e.target.value)} className="u-flex-1-1-180px u-minw-0 u-maxw-100pct" />
         <select aria-label="Filter by Category" value={category} onChange={(e) => setCategory(e.target.value)} className="u-w-auto u-maxw-100pct">
           <option value="">All Categories</option>

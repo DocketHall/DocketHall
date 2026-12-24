@@ -21,10 +21,10 @@ export default function InspectorHeader({ vm }) {
   const { online, pendingIds, syncAll, syncing, loadQueue, loading, loadError, syncErrors } = vm;
   return (
     <>
-      <div className="between u-mb-85 u-wrap-wrap u-gap-50">
+      <div className="between u-mb-75 u-wrap-wrap u-gap-50">
         <div>
           <h1 className="u-m-0">Field Inspector Mode</h1>
-          <p className="muted u-m-p2rem-0-0">
+          <p className="muted u-m-p25rem-0-0">
             Mobile-friendly queue with one-tap checklists, camera photos, signature capture, and offline draft sync.
           </p>
         </div>
@@ -50,7 +50,7 @@ export default function InspectorHeader({ vm }) {
       {syncErrors.length > 0 && (
         <div className="error-msg u-mb-75" role="alert">
           <strong>Not synced yet (kept on this device):</strong>
-          <ul className="u-m-p25rem-0-0 u-pl-120">
+          <ul className="u-m-p25rem-0-0 u-pl-125">
             {syncErrors.map((msg, i) => <li key={i}>{msg}</li>)}
           </ul>
         </div>

@@ -49,12 +49,12 @@ export default function ImageUrlDialog({ fieldId, onInsert, onClose }) {
   return (
     <ModalDialog className="modal-backdrop" ariaLabel="Insert Image by URL" onClose={() => onClose()}>
       <div className="modal-card u-maxw-460px u-w-94vw">
-        <div className="between u-mb-65">
+        <div className="between u-mb-75">
           <h2 className="u-m-0 u-fs-110">Insert Image by URL</h2>
           <button type="button" className="btn sm" onClick={() => onClose()}>Close</button>
         </div>
         <form onSubmit={handleInsertImageUrlSubmit}>
-          <div className="field u-mb-65">
+          <div className="field u-mb-75">
             <label htmlFor={`${fieldId}-img-url`}>Image address on this site (/...) *</label>
             <input aria-required="true"
               id={`${fieldId}-img-url`}
@@ -64,7 +64,7 @@ export default function ImageUrlDialog({ fieldId, onInsert, onClose }) {
               required
             />
           </div>
-          <div className="field u-mb-65">
+          <div className="field u-mb-75">
             <label htmlFor={`${fieldId}-img-alt`}>Alternative (Alt) Text *</label>
             <input aria-required="true"
               id={`${fieldId}-img-alt`}

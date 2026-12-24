@@ -30,10 +30,10 @@ export default function OffsiteTab({ settings, jobs, formErrors }) {
   const { runningOffsite, runOffsiteNow, downloadingKey, downloadSnapshot } = jobs;
   return (
   <div className="card u-mb-100">
-    <div className="between u-mb-65 u-wrap-wrap u-gap-50">
+    <div className="between u-mb-75 u-wrap-wrap u-gap-50">
       <div>
         <h2 className="u-m-0">Automated Scheduled Backups (S3 / Offsite Storage)</h2>
-        <p className="muted u-m-p2rem-0-0 u-fs-90">
+        <p className="muted u-m-p25rem-0-0 u-fs-90">
           Schedule automatic snapshots to Local SeaweedFS or an external S3-compatible bucket.
         </p>
       </div>
@@ -43,7 +43,7 @@ export default function OffsiteTab({ settings, jobs, formErrors }) {
     </div>
     <form data-no-unsaved onSubmit={(e) => savePolicy(e, OFFSITE_FIELDS)} className="u-display-grid u-gap-75">
       <FormError error={formErrors.offsite} fields={{ schedule_frequency: 'bk-sched-freq', target_type: 'bk-target-type', s3_prefix: 'bk-s3-prefix', retain_backups_count: 'bk-retain-cnt', s3_endpoint: 'bk-s3-endpoint', s3_bucket: 'bk-s3-bucket', s3_access_key: 'bk-s3-ak', s3_secret_key: 'bk-s3-sk', archive_password: 'bk-archive-pw', archive_password_confirm: 'bk-archive-pw-confirm' }} />
-      <label className="u-display-inline-flex u-items-center u-gap-40 u-fw-600">
+      <label className="u-display-inline-flex u-items-center u-gap-50 u-fw-600">
         <input
           type="checkbox"
           checked={!!policy.enabled}

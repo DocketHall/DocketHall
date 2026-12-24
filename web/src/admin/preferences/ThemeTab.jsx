@@ -23,11 +23,11 @@ import { COLOR_FIELDS, themeOf } from './settings.js';
 export default function ThemeTab({ form, setForm }) {
   return (
     <>
-      <h2 className="u-m-0-0-p4rem u-fs-110">Color Theme</h2>
+      <h2 className="u-m-0-0-p5rem u-fs-110">Color Theme</h2>
       <p className="muted u-m-0-0-p75rem u-fs-90">
         Customize site-wide colors for both the Public Portal and the Staff Workspace.
       </p>
-      <div className="actions u-mb-85">
+      <div className="actions u-mb-75">
         <span className="muted u-fs-85">Presets:</span>
         {THEME_PRESETS.map((preset) => (
           <button
@@ -61,11 +61,11 @@ function ContrastWarnings({ warnings }) {
   if (!warnings.length) return null;
   return (
   <div
-    className="banner show u-bg-amber-50 u-border-color-amber-500 u-text-amber-800 u-dir-column u-items-flex-start u-gap-35 u-mb-100"
+    className="banner show u-bg-amber-50 u-border-color-amber-500 u-text-amber-800 u-dir-column u-items-flex-start u-gap-25 u-mb-100"
     role="alert"
   >
     <strong>WCAG 2.1 AA Contrast Warning:</strong>
-    <ul className="u-m-0-0-0-1p2rem u-p-0 u-fs-85">
+    <ul className="u-m-0-0-0-1p25rem u-p-0 u-fs-85">
       {warnings.map((w) => <li key={w}>{w}</li>)}
     </ul>
     <span className="u-fs-85">Accent colors that are too light are darkened automatically on the site so buttons and links stay readable.</span>

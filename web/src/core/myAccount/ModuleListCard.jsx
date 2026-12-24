@@ -24,9 +24,9 @@ export default function ModuleListCard({ list }) {
   return (
     <div className="card">
       <h2 className="u-mt-0">{list.label} ({list.items.length})</h2>
-      <ul className="u-m-0 u-pl-120">
+      <ul className="u-m-0 u-pl-125">
         {list.items.map((item, i) => (
-          <li key={`${i}|${item.title}`} className="u-mb-35">
+          <li key={`${i}|${item.title}`} className="u-mb-25">
             {safeHttpUrl(item.href) ? <a href={safeHttpUrl(item.href)}>{item.title}</a> : <strong>{item.title}</strong>}
             {item.detail && <span className="muted"> {item.detail}</span>}{' '}
             {item.status && statusBadge(item.status)}

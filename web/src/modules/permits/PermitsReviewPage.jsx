@@ -249,7 +249,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
         <div className="card">
           <h2>Parcel / Property Directory</h2>
           <form
-            className="row u-mb-85 u-items-flex-end"
+            className="row u-mb-75 u-items-flex-end"
             onSubmit={async (e) => {
               e.preventDefault();
               if (busy) return;
@@ -307,7 +307,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
             </div>
             <BusyButton type="submit" className="btn sm primary" busy={busy}>Save Parcel</BusyButton>
           </form>
-          <div className="field u-maxw-320px u-mb-60">
+          <div className="field u-maxw-320px u-mb-50">
             <label htmlFor="perm-parcel-search">Search parcels</label>
             <input id="perm-parcel-search" type="search" placeholder="Parcel ID, address or owner" value={parcelQuery} onChange={(e) => setParcelQuery(e.target.value)} />
           </div>
@@ -385,7 +385,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
           <a className="btn" href={exportUrl} download="permits_export.csv">Export CSV</a>
         </div>
         {loaded && (
-          <div className="muted u-fs-85 u-mt-60">
+          <div className="muted u-fs-85 u-mt-50">
             Showing <strong>{filtered.length}</strong> permit(s) · Assessed Fees: <strong>{feeTotals.total}</strong> (Paid: {feeTotals.paid} · Unpaid: {feeTotals.unpaid})
           </div>
         )}
@@ -445,10 +445,10 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
                   <td>
                     <StatusBadge status={p.status} />
                     {(p.missing_documents || []).length > 0 && ['submitted', 'under_review', 'needs_info'].includes(p.status) && (
-                      <div className="u-mt-4px"><span className="badge draft">Missing: {p.missing_documents.join(', ')}</span></div>
+                      <div className="u-mt-25"><span className="badge draft">Missing: {p.missing_documents.join(', ')}</span></div>
                     )}
                     {outstandingReviewTags(p).map((t) => (
-                      <div key={t.id} className="u-mt-4px">
+                      <div key={t.id} className="u-mt-25">
                         <span className="badge u-bg-blue-100 u-text-blue-800 u-fw-600" title={t.stepName}>
                           {t.label}
                         </span>
@@ -457,7 +457,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
                     {(() => {
                       const exp = permitExpiryInfo(p.expires_at);
                       return exp && exp.cls !== 'muted'
-                        ? <div className="u-mt-4px"><span className={exp.cls}>{exp.label}</span></div>
+                        ? <div className="u-mt-25"><span className={exp.cls}>{exp.label}</span></div>
                         : null;
                     })()}
                   </td>

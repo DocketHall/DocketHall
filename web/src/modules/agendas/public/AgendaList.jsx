@@ -26,7 +26,7 @@ function AgendaFilters({ list, headingRef: listHeadingRef }) {
   const { bodyFilter, setBodyFilter, bodyOptions, yearFilter, setYearFilter, yearOptions, q, setQ } = list;
 
   return (
-    <div className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-10px u-mb-100">
+    <div className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-75 u-mb-100">
       <p ref={listHeadingRef} tabIndex={-1} className="muted u-m-0">
         Finalized meeting agendas, packets, and approved minutes.
       </p>

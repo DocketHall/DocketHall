@@ -94,7 +94,7 @@ export default function AccountMenu({
 
   if (!me) {
     return (
-      <div className="u-display-inline-flex u-items-center u-gap-40">
+      <div className="u-display-inline-flex u-items-center u-gap-50">
         {onSignIn ? (
           <button ref={signInRef} type="button" className="btn sm pill" onClick={onSignIn}>Sign In</button>
         ) : (
@@ -144,12 +144,12 @@ export default function AccountMenu({
 
       {open && (
         <div id={panelId} role="dialog" aria-label="Account menu" className="account-menu-popover">
-          <div className="u-p-p35rem-p5rem-p65rem u-border-bottom-1px-solid-slate-200 u-mb-45">
+          <div className="u-p-p25rem-p5rem-p75rem u-border-bottom-1px-solid-slate-200 u-mb-50">
             <div className="u-fw-700 u-fs-90 u-text-slate-900">{displayName}</div>
             {roleLabel && <div className="muted u-fs-80">{roleLabel}</div>}
           </div>
 
-          <div className="u-display-flex u-dir-column u-gap-15">
+          <div className="u-display-flex u-dir-column u-gap-25">
             <a className="account-menu-item" href="/app/my-account" onClick={go('my-account')}>
               <ServiceIcon id="account" size={16} />
               <span>My Account</span>

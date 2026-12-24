@@ -163,40 +163,40 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
   const components = useMemo(
     () => ({
       p: ({ children }) => (
-        <p className="u-m-0-0-0p35rem">
+        <p className="u-m-0-0-p25rem">
           {linkifyChildren(children, allowStaffLinks, 'p')}
         </p>
       ),
       h1: ({ children }) => (
-        <h3 className="u-fw-700 u-fs-1em u-m-0p45rem-0-0p25rem u-text-slate-900">
+        <h3 className="u-fw-700 u-fs-1em u-m-p5rem-0-p25rem u-text-slate-900">
           {linkifyChildren(children, allowStaffLinks, 'h1')}
         </h3>
       ),
       h2: ({ children }) => (
-        <h4 className="u-fw-700 u-fs-1em u-m-0p4rem-0-0p2rem u-text-slate-900">
+        <h4 className="u-fw-700 u-fs-1em u-m-p5rem-0-p25rem u-text-slate-900">
           {linkifyChildren(children, allowStaffLinks, 'h2')}
         </h4>
       ),
       h3: ({ children }) => (
-        <h5 className="u-fw-700 u-fs-p9em u-m-0p35rem-0-0p15rem u-text-slate-900">
+        <h5 className="u-fw-700 u-fs-p9em u-m-p25rem-0-p25rem u-text-slate-900">
           {linkifyChildren(children, allowStaffLinks, 'h3')}
         </h5>
       ),
       h4: ({ children }) => (
-        <h6 className="u-fw-700 u-fs-p9em u-m-0p3rem-0-0p15rem u-text-slate-900">
+        <h6 className="u-fw-700 u-fs-p9em u-m-p25rem-0-p25rem u-text-slate-900">
           {linkifyChildren(children, allowStaffLinks, 'h4')}
         </h6>
       ),
       ul: ({ children }) => (
-        <ul className="u-m-0p25rem-0 u-pl-115">{children}</ul>
+        <ul className="u-m-p25rem-0 u-pl-125">{children}</ul>
       ),
       ol: ({ start, children }) => (
-        <ol start={start} className="u-m-0p25rem-0 u-pl-125">
+        <ol start={start} className="u-m-p25rem-0 u-pl-125">
           {children}
         </ol>
       ),
       li: ({ children }) => (
-        <li className="u-mb-15">
+        <li className="u-mb-25">
           {linkifyChildren(children, allowStaffLinks, 'li')}
         </li>
       ),
@@ -207,31 +207,31 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
       },
       blockquote: ({ children }) => (
         <blockquote
-          className="u-m-0p35rem-0 u-pl-65 u-border-left-3px-solid-slate-300 u-text-slate-600"
+          className="u-m-p25rem-0 u-pl-75 u-border-left-3px-solid-slate-300 u-text-slate-600"
         >
           {children}
         </blockquote>
       ),
       hr: () => (
-        <hr className="u-border-0 u-border-top-1px-solid-slate-300 u-m-0p45rem-0" />
+        <hr className="u-border-0 u-border-top-1px-solid-slate-300 u-m-p5rem-0" />
       ),
       pre: ({ children }) => (
         <pre
           tabIndex={0}
-          className="u-bg-slate-100 u-p-0p5rem-0p65rem u-radius-6px u-scroll-x u-fs-p8em u-m-0p35rem-0"
+          className="u-bg-slate-100 u-p-p5rem-p75rem u-radius-6px u-scroll-x u-fs-p8em u-m-p25rem-0"
         >
           {children}
         </pre>
       ),
       code: ({ className, children }) => (
         <code
-          className={`${className} u-bg-slate-100 u-p-0p05rem-0p28rem u-radius-4px u-fs-p8em`}
+          className={`${className} u-bg-slate-100 u-p-0-p25rem u-radius-4px u-fs-p8em`}
         >
           {children}
         </code>
       ),
       table: ({ children }) => (
-        <div role="region" aria-label="Message data table" tabIndex={0} className="u-scroll-x u-m-0p35rem-0-0p5rem">
+        <div role="region" aria-label="Message data table" tabIndex={0} className="u-scroll-x u-m-p25rem-0-p5rem">
           <table aria-label="Message data"
             className="u-w-full u-fs-p8em u-border-1px-solid-slate-300 u-bg-white"
           >
@@ -247,14 +247,14 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
       ),
       th: ({ children }) => (
         <th scope="col"
-          className="u-text-align-left u-p-0p35rem-0p45rem u-border-1px-solid-slate-300 u-bg-slate-100 u-fw-700 u-text-slate-900 u-vertical-align-bottom"
+          className="u-text-align-left u-p-p25rem-p5rem u-border-1px-solid-slate-300 u-bg-slate-100 u-fw-700 u-text-slate-900 u-vertical-align-bottom"
         >
           {linkifyChildren(children, allowStaffLinks, 'th')}
         </th>
       ),
       td: ({ children }) => (
         <td
-          className="u-p-0p35rem-0p45rem u-border-1px-solid-slate-300 u-vertical-align-top u-text-slate-800"
+          className="u-p-p25rem-p5rem u-border-1px-solid-slate-300 u-vertical-align-top u-text-slate-800"
         >
           {linkifyChildren(children, allowStaffLinks, 'td')}
         </td>

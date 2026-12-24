@@ -21,7 +21,7 @@ import { PoweredByDocketHall } from '../PublicChrome.jsx';
 export default function ShellFooter() {
   return (
     <footer
-      className="u-mt-200 u-border-top-1px-solid-slate-200 u-bg-white u-p-p85rem-1p25rem"
+      className="u-mt-200 u-border-top-1px-solid-slate-200 u-bg-white u-p-p75rem-1p25rem"
     >
       <div
         className="u-maxw-var-cd-container-max-1200px u-m-0-auto u-display-flex u-items-center u-justify-center"

@@ -77,9 +77,9 @@ export default function AgendaMoreActions({
           id="agenda-more-actions-menu"
           role="region"
           aria-label="More agenda actions"
-          className="u-position-absolute u-right-0 u-top-calc-100pct-4px u-minw-230px u-bg-white u-border-1px-solid-slate-300 u-radius-8px u-box-shadow-0-10px-25px-shade u-p-35 u-z-index-40 u-display-grid u-gap-20"
+          className="u-position-absolute u-right-0 u-top-calc-100pct-4px u-minw-230px u-bg-white u-border-1px-solid-slate-300 u-radius-8px u-box-shadow-0-10px-25px-shade u-p-25 u-z-index-40 u-display-grid u-gap-25"
         >
-          <div className="u-fs-75 u-fw-700 u-text-transform-uppercase u-tracking-p05em u-text-slate-600 u-p-p25rem-p45rem-p1rem">
+          <div className="u-fs-75 u-fw-700 u-text-transform-uppercase u-tracking-p05em u-text-slate-600 u-p-p25rem-p5rem-0">
             PDFs &amp; Accessibility
           </div>
           <a className="btn sm u-justify-flex-start u-text-align-left" href={`/api/agendas/${agenda.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer" onClick={closeMore}>View Summary PDF<span className="sr-only"> (opens in new tab)</span></a>
@@ -149,8 +149,8 @@ export default function AgendaMoreActions({
               Revert to Generated Minutes ({agenda.uploaded_minutes_name || 'PDF'})
             </button>
           )}
-          <div className="u-border-top-1px-solid-slate-200 u-m-p2rem-0" />
-          <div className="u-fs-75 u-fw-700 u-text-transform-uppercase u-tracking-p05em u-text-slate-600 u-p-p15rem-p45rem-p1rem">
+          <div className="u-border-top-1px-solid-slate-200 u-m-p25rem-0" />
+          <div className="u-fs-75 u-fw-700 u-text-transform-uppercase u-tracking-p05em u-text-slate-600 u-p-p25rem-p5rem-0">
             Reuse &amp; Templates
           </div>
           <button

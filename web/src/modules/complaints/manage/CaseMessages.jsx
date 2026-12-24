@@ -22,11 +22,11 @@ import { formatDate } from '../../../core/api.js';
 export default function CaseMessages({ selected, msgText, setMsgText, msgInternal, setMsgInternal, error, actions }) {
   const { sendingMsg, handleSendMessage } = actions;
   return (
-    <details open={(selected.messages || []).length > 0} className="u-border-top-1px-solid-gray-200 u-pt-10px">
-      <summary className="u-cursor-pointer u-fw-700 u-fs-80 u-mb-8px">
+    <details open={(selected.messages || []).length > 0} className="u-border-top-1px-solid-gray-200 u-pt-75">
+      <summary className="u-cursor-pointer u-fw-700 u-fs-80 u-mb-50">
         Messages &amp; Resident Updates ({(selected.messages || []).length})
       </summary>
-      <div className="u-display-grid u-gap-8px">
+      <div className="u-display-grid u-gap-50">
       {(selected.messages || []).map((m) => (
         <div
           key={m.id}
@@ -47,7 +47,7 @@ export default function CaseMessages({ selected, msgText, setMsgText, msgInterna
       ))}
       <form
         onSubmit={handleSendMessage}
-        className="u-display-grid u-gap-6px"
+        className="u-display-grid u-gap-50"
       >
         <label className="labelled-field">
           <span>Write an update</span>
@@ -59,8 +59,8 @@ export default function CaseMessages({ selected, msgText, setMsgText, msgInterna
             onChange={(e) => setMsgText(e.target.value)}
           />
         </label>
-        <div className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-8px">
-          <label className="u-display-flex u-items-center u-gap-6px u-fs-80">
+        <div className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-50">
+          <label className="u-display-flex u-items-center u-gap-50 u-fs-80">
             <input
               type="checkbox"
               className="u-w-auto"

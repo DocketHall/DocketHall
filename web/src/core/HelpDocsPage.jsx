@@ -233,7 +233,7 @@ export default function HelpDocsPage({ me }) {
 
       <div className="help-split-layout">
         <div className="card help-index u-mb-0">
-          <div className="field u-mb-65">
+          <div className="field u-mb-75">
             <input
               aria-label="Search help guides"
               placeholder="Search guides…"
@@ -241,7 +241,7 @@ export default function HelpDocsPage({ me }) {
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <div className="field u-mb-85">
+          <div className="field u-mb-75">
             <select aria-label="Filter help topics by audience" value={audienceFilter} onChange={(e) => setAudienceFilter(e.target.value)}>
               <option value="">All Audiences</option>
               {Object.entries(AUDIENCE_LABELS).map(([k, v]) => (
@@ -265,8 +265,8 @@ export default function HelpDocsPage({ me }) {
           ) : !grouped.length ? (
             <p className="muted u-m-0">No matching guides.</p>
           ) : grouped.map(([cat, list]) => (
-            <div key={cat} className="u-mb-85">
-              <div className="u-fs-75 u-fw-700 u-text-transform-uppercase u-tracking-p05em u-text-ink-muted u-mb-35">
+            <div key={cat} className="u-mb-75">
+              <div className="u-fs-75 u-fw-700 u-text-transform-uppercase u-tracking-p05em u-text-ink-muted u-mb-25">
                 {cat}
               </div>
               <div className="u-display-flex u-dir-column u-gap-25">
@@ -291,7 +291,7 @@ export default function HelpDocsPage({ me }) {
                       }}
                     >
                       {d.title}
-                      {!d.is_published && <span className="badge draft u-ml-6px">Draft</span>}
+                      {!d.is_published && <span className="badge draft u-ml-50">Draft</span>}
                       {search.trim() && <span className="help-snippet">{snippet(d, search)}</span>}
                     </button>
                   );
@@ -386,7 +386,7 @@ export default function HelpDocsPage({ me }) {
             <article>
               <div className="between u-mb-75 u-border-bottom-1px-solid-border u-pb-75">
                 <div>
-                  <h2 ref={headingRef} className="u-m-0-0-p35rem u-fs-125">{selectedDoc.title}</h2>
+                  <h2 ref={headingRef} className="u-m-0-0-p25rem u-fs-125">{selectedDoc.title}</h2>
                   <div className="actions">
                     <span className="badge u-bg-tint u-text-slate-800">
                       {selectedDoc.category}

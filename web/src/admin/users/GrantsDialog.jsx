@@ -44,7 +44,7 @@ export default function GrantsDialog({ grants, positions, groupedPerms, typePerm
       className="modal-backdrop"
     >
       <div className="modal-card lg">
-        <div className="between u-mb-40">
+        <div className="between u-mb-50">
           <h2 id="grants-modal-title" className="u-m-0">
             Module Grants — {grantsUser.username}
           </h2>
@@ -52,7 +52,7 @@ export default function GrantsDialog({ grants, positions, groupedPerms, typePerm
             {ROLE_LABELS[grantsUser.role] || grantsUser.role}
           </span>
         </div>
-        <p className="muted u-fs-85 u-mt-0 u-mb-85">
+        <p className="muted u-fs-85 u-mt-0 u-mb-75">
           Permissions included in this user&apos;s role are already checked. Select any additional module permissions to grant beyond the role preset.
         </p>
         <FormError error={grantsError} />

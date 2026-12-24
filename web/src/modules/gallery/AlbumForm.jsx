@@ -59,7 +59,7 @@ export default function AlbumForm({ editor, savedCount, busy, saveAlbum }) {
             />
           </div>
           <div className="u-display-flex u-gap-125 u-wrap-wrap u-mb-75">
-            <label className="u-display-inline-flex u-items-center u-gap-35">
+            <label className="u-display-inline-flex u-items-center u-gap-25">
               <input
                 type="checkbox"
                 className="u-w-auto"
@@ -68,7 +68,7 @@ export default function AlbumForm({ editor, savedCount, busy, saveAlbum }) {
               />
               Show on Public Gallery
             </label>
-            <label className="u-display-inline-flex u-items-center u-gap-35">
+            <label className="u-display-inline-flex u-items-center u-gap-25">
               <input
                 type="checkbox"
                 className="u-w-auto"

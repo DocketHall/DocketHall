@@ -26,7 +26,7 @@ export default function SurveysCard({ profile, survey }) {
   const { showSurveyForm, setShowSurveyForm } = survey;
   return (
     <div className="card u-overflow-visible">
-      <div className="between u-mb-60 u-wrap-wrap u-gap-50">
+      <div className="between u-mb-50 u-wrap-wrap u-gap-50">
         <h2 className="u-m-0">Surveys on File ({(profile.surveys || []).length})</h2>
         {profile.parcel?.id && (
           <button

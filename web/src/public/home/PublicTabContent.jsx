@@ -77,7 +77,7 @@ export default function PublicTabContent(props) {
         </a>
       </div>
       {activeTabHeading && !(findTab(activeTab)?.headsOwnItems && activeItemSlug) && (
-        <div className="u-display-flex u-items-center u-gap-65">
+        <div className="u-display-flex u-items-center u-gap-75">
           <ServiceIcon id={icon} size={22} badge />
           <h1 className="u-m-0 u-fs-200">{activeTabHeading}</h1>
         </div>

@@ -37,8 +37,8 @@ export default function ChapterView({
           <div className="muted u-fs-85 u-text-transform-uppercase u-tracking-p04em">
             Chapter {activeChapter.code_prefix}
           </div>
-          <ReaderHeading ref={headingRef} tabIndex={-1} className="u-m-p2rem-0-0 u-fs-125">{activeChapter.title}</ReaderHeading>
-          {activeChapter.description && <p className="muted u-m-p35rem-0-0">{activeChapter.description}</p>}
+          <ReaderHeading ref={headingRef} tabIndex={-1} className="u-m-p25rem-0-0 u-fs-125">{activeChapter.title}</ReaderHeading>
+          {activeChapter.description && <p className="muted u-m-p25rem-0-0">{activeChapter.description}</p>}
         </div>
         <button type="button" className="btn sm" onClick={() => window.print()}>Print Chapter</button>
       </div>
@@ -62,7 +62,7 @@ export default function ChapterView({
         </div>
       )}
 
-      <div className="u-display-grid u-gap-175 u-mt-125">
+      <div className="u-display-grid u-gap-200 u-mt-125">
         {(activeChapter.sections || []).map((sec) =>
           renderContinuousSection(sec, activeChapter, allSectionsMap, q, copiedKey, copySectionLink, openSection, companionIds, 0),
         )}

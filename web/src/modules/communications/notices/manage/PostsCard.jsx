@@ -26,7 +26,7 @@ export default function PostsCard({ vm }) {
   const { items, list, catFilter, setCatFilter, categories, q, setQ, loadItems, pg, startEdit, openResponses } = vm;
   return (
     <div className="card">
-      <div className="between u-mb-85 u-wrap-wrap u-gap-50">
+      <div className="between u-mb-75 u-wrap-wrap u-gap-50">
         <h2 className="u-m-0">All Posts ({items.length}{list.hasMore ? '+' : ''})</h2>
         <div className="u-display-flex u-gap-50 u-wrap-wrap">
           <select aria-label="Filter notices by category" value={catFilter} onChange={(e) => setCatFilter(e.target.value)} className="u-w-auto">

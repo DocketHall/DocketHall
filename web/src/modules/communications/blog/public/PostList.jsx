@@ -71,7 +71,7 @@ export default function PostList({
           />
           {feedError && <div role="alert" className="error-msg">{feedError}</div>}
           {hasMore && (
-            <div className="actions u-mt-65">
+            <div className="actions u-mt-75">
               <BusyButton className="btn sm" busy={moreBusy} onClick={loadMorePosts}>
                 {moreBusy ? 'Loading…' : 'Load Older Posts'}
               </BusyButton>

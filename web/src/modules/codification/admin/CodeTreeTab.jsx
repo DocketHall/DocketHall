@@ -32,7 +32,7 @@ export default function CodeTreeTab({ data, view, selection, chapterForm, sectio
     <>
       {/* SEARCH + MANUAL ADD */}
       <div className="card">
-        <div className="row u-mb-85 u-items-flex-end">
+        <div className="row u-mb-75 u-items-flex-end">
           <div className="field u-flex-2 u-minw-220px">
             <label htmlFor="code-admin-search">Search City Code</label>
             <input id="code-admin-search" type="search" placeholder="Search by section #, title, ordinance, or text..." value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -42,7 +42,7 @@ export default function CodeTreeTab({ data, view, selection, chapterForm, sectio
         <AddChapterForm form={chapterForm} />
 
         <AddSectionForm form={sectionForm} allChapters={allChapters} />
-        <p className="muted u-m-p4rem-0-0 u-fs-85">New sections start as drafts. Residents see them after you publish.</p>
+        <p className="muted u-m-p5rem-0-0 u-fs-85">New sections start as drafts. Residents see them after you publish.</p>
       </div>
 
       {/* BULK ACTION BAR WHEN ROWS ARE SELECTED */}

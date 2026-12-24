@@ -58,7 +58,7 @@ export default function GalleryManagePage({ initialAlbumId = null }) {
       <div className="between u-mb-100 u-wrap-wrap u-gap-50">
         <div>
           <h1 className="u-m-0">Albums &amp; Photos</h1>
-          <p className="muted u-m-p2rem-0-0">
+          <p className="muted u-m-p25rem-0-0">
             Organize municipal photos into public albums with accessible alt text, captions, credits, display dates, and slideshows.
           </p>
         </div>

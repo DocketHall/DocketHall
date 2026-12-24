@@ -52,7 +52,7 @@ export default function FaqsTab({ vm }) {
               <label htmlFor="faq-a">Answer</label>
               <textarea id="faq-a" rows={3} placeholder="Clear answer for residents..." value={faqForm.answer} onChange={(e) => { const { value } = e.target; setFaqForm((f) => ({ ...f, answer: value })); }} />
             </div>
-            <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90 u-mb-85">
+            <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90 u-mb-75">
               <input type="checkbox" className="u-w-auto u-shrink-0" checked={faqForm.is_public} onChange={(e) => { const { checked } = e.target; setFaqForm((f) => ({ ...f, is_public: checked })); }} />
               <span>Visible on Public Portal</span>
             </label>

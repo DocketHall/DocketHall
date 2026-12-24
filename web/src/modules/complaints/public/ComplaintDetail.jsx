@@ -21,7 +21,7 @@ import { ComplaintStatusBadge } from '../constants.jsx';
 
 export default function ComplaintDetail({ complaint: selected, headingRef: detailHeadingRef, onClose }) {
   return (
-    <div className="u-border-1px-solid-gray-200 u-radius-8px u-p-12px u-display-grid u-gap-8px">
+    <div className="u-border-1px-solid-gray-200 u-radius-8px u-p-75 u-display-grid u-gap-50">
       <div className="u-display-flex u-justify-space-between u-items-center">
         <h2 ref={detailHeadingRef} tabIndex={-1} className="u-m-0 u-fs-110">{selected.complaint_number}</h2>
         <button type="button" className="btn sm" onClick={onClose}>Close</button>
@@ -31,21 +31,21 @@ export default function ComplaintDetail({ complaint: selected, headingRef: detai
       <div><strong>Ordinance:</strong> {selected.ordinance_section || '—'}</div>
       <div><strong>Conduct:</strong> {selected.conduct_description}</div>
       {selected.investigation_report && (
-        <div className="u-bg-slate-50 u-p-8px u-radius-6px">
+        <div className="u-bg-slate-50 u-p-50 u-radius-6px">
           <strong>Investigation Report:</strong> {selected.investigation_report}
         </div>
       )}
       {selected.final_resolution && (
-        <div className="u-bg-green-50 u-p-8px u-radius-6px">
+        <div className="u-bg-green-50 u-p-50 u-radius-6px">
           <strong>Final Resolution:</strong> {selected.final_resolution}
         </div>
       )}
       {(selected.messages || []).length > 0 && (
         <div>
           <strong>Updates:</strong>
-          <div className="u-display-grid u-gap-6px u-mt-4px">
+          <div className="u-display-grid u-gap-50 u-mt-25">
             {selected.messages.map((m) => (
-              <div key={m.id} className="u-bg-slate-50 u-p-8px u-radius-6px u-fs-80">
+              <div key={m.id} className="u-bg-slate-50 u-p-50 u-radius-6px u-fs-80">
                 <div className="u-display-flex u-justify-space-between u-mb-2px">
                   <strong>{m.sender_username || 'City Staff'}</strong>
                   <span className="muted u-fs-75">{formatDate(m.created_at)}</span>
@@ -59,7 +59,7 @@ export default function ComplaintDetail({ complaint: selected, headingRef: detai
       {(selected.documents || []).length > 0 && (
         <div>
           <strong>Public Documents:</strong>
-          <ul className="u-m-4px-0-0 u-pl-18px">
+          <ul className="u-m-p25rem-0-0 u-pl-125">
             {selected.documents.map((d) => (
               <li key={d.id}>
                 <a href={`/api/complaints/documents/${d.id}/download?complaint_number=${encodeURIComponent(selected.complaint_number)}`} target="_blank" rel="noreferrer">{d.filename}<span className="sr-only"> (opens in new tab)</span></a>

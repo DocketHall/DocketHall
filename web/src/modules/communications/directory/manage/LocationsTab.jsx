@@ -115,12 +115,12 @@ export default function LocationsTab({ vm }) {
               <label htmlFor="loc-desc">Description</label>
               <textarea id="loc-desc" rows={2} value={locForm.description} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, description: value })); }} />
             </div>
-            <div className="u-display-flex u-gap-125 u-wrap-wrap u-mb-85">
-              <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
+            <div className="u-display-flex u-gap-125 u-wrap-wrap u-mb-75">
+              <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
                 <input type="checkbox" className="u-w-auto u-shrink-0" checked={locForm.ada_accessible} onChange={(e) => { const { checked } = e.target; setLocForm((f) => ({ ...f, ada_accessible: checked })); }} />
                 <span>ADA Accessible</span>
               </label>
-              <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
+              <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
                 <input type="checkbox" className="u-w-auto u-shrink-0" checked={locForm.is_public} onChange={(e) => { const { checked } = e.target; setLocForm((f) => ({ ...f, is_public: checked })); }} />
                 <span>Visible on Public Portal</span>
               </label>

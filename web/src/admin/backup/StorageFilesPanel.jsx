@@ -126,7 +126,7 @@ export default function StorageFilesPanel() {
         <div className="between u-gap-75 u-wrap-wrap u-mb-75">
           <div>
             <h2 className="u-m-0">Storage &amp; Orphaned Files</h2>
-            <p className="muted u-m-p2rem-0-0 u-fs-90">
+            <p className="muted u-m-p25rem-0-0 u-fs-90">
               Inspect all files in object storage, see where each file is referenced, and remove unreferenced orphans.
             </p>
           </div>
@@ -147,27 +147,27 @@ export default function StorageFilesPanel() {
 
         {summary && (
           <div
-            className="u-display-grid u-cols-repeat-auto-fit-minmax-170px-1fr u-gap-65 u-mb-85"
+            className="u-display-grid u-cols-repeat-auto-fit-minmax-170px-1fr u-gap-75 u-mb-75"
           >
-            <div className="u-p-p65rem-p75rem u-border-1px-solid-slate-200 u-radius-8px">
+            <div className="u-p-p75rem-p75rem u-border-1px-solid-slate-200 u-radius-8px">
               <div className="muted u-fs-80">Total Stored</div>
               <div className="u-fw-700 u-fs-110">
                 {summary.total_count} files · {formatBytes(summary.total_bytes)}
               </div>
             </div>
-            <div className="u-p-p65rem-p75rem u-border-1px-solid-slate-200 u-radius-8px">
+            <div className="u-p-p75rem-p75rem u-border-1px-solid-slate-200 u-radius-8px">
               <div className="muted u-fs-80">Referenced</div>
               <div className="u-fw-700 u-fs-110 u-text-green-800">
                 {summary.referenced_count} files · {formatBytes(summary.referenced_bytes)}
               </div>
             </div>
-            <div className="u-p-p65rem-p75rem u-border-1px-solid-slate-200 u-radius-8px">
+            <div className="u-p-p75rem-p75rem u-border-1px-solid-slate-200 u-radius-8px">
               <div className="muted u-fs-80">Orphaned</div>
               <div style={{ fontWeight: 700, fontSize: '1.05rem', color: summary.orphaned_count ? 'var(--cd-red-800)' : 'inherit' }}>
                 {summary.orphaned_count} files · {formatBytes(summary.orphaned_bytes)}
               </div>
             </div>
-            <div className="u-p-p65rem-p75rem u-border-1px-solid-slate-200 u-radius-8px">
+            <div className="u-p-p75rem-p75rem u-border-1px-solid-slate-200 u-radius-8px">
               <div className="muted u-fs-80">Recent Unreferenced</div>
               <div className="u-fw-700 u-fs-110 u-text-blue-800">
                 {summary.recent_count} files · {formatBytes(summary.recent_bytes)}
@@ -176,7 +176,7 @@ export default function StorageFilesPanel() {
           </div>
         )}
 
-        <div className="u-display-flex u-gap-60 u-wrap-wrap u-items-center u-mb-85">
+        <div className="u-display-flex u-gap-50 u-wrap-wrap u-items-center u-mb-75">
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}

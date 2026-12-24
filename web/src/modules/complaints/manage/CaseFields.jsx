@@ -20,7 +20,7 @@ import { ASSISTING_AGENCIES, COMPLAINT_STATUSES, ENFORCEMENT_STAGES } from '../c
 /** The short fields of a case. */
 export default function CaseFields({ editForm, setEditForm, codeSections, codeSectionsFailed }) {
   return (
-    <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-180px-100pct-1fr u-gap-8px">
+    <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-180px-100pct-1fr u-gap-50">
       <label>
         <div className="muted u-fs-75">Status</div>
         <select

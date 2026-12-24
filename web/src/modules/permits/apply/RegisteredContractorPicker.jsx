@@ -23,19 +23,19 @@ function SelectedContractor({ id, name, license, check }) {
   if (!id) return null;
   return (
     <div
-      className="u-mt-50 u-p-p55rem-p75rem u-border-1px-solid-border u-bg-slate-50 u-fs-85"
+      className="u-mt-50 u-p-p5rem-p75rem u-border-1px-solid-border u-bg-slate-50 u-fs-85"
     >
       <div>
         <strong>{name}</strong> &middot; License <code>{license}</code>
       </div>
       {check?.matched && check.compliant && (
-        <div className="u-fs-80 u-text-green-700 u-mt-3px">
+        <div className="u-fs-80 u-text-green-700 u-mt-25">
           Verified Active (COI Exp: {formatDateOnly(check.contractor?.insurance_expires_at, 'On file')}
           {check.contractor?.coi_on_file ? ' · COI Document Linked' : ''})
         </div>
       )}
       {check?.matched && !check.compliant && (
-        <div className="u-fs-80 u-text-amber-700 u-mt-3px u-fw-600">
+        <div className="u-fs-80 u-text-amber-700 u-mt-25 u-fw-600">
           Compliance Warning (must be resolved before permit issuance): {check.issues.join('; ')}
         </div>
       )}

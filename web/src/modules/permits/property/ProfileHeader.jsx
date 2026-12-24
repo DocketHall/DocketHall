@@ -31,7 +31,7 @@ export default function ProfileHeader({ profile, headingRef, onEdit }) {
       <div className="between u-wrap-wrap u-gap-50">
         <div>
           <h2 ref={headingRef} tabIndex={-1} className="u-m-0">{profile.parcel.address || `Parcel ${profile.parcel.parcel_id}`}</h2>
-          <div className="muted u-fs-90 u-mt-4px">
+          <div className="muted u-fs-90 u-mt-25">
             Parcel ID: <strong>{profile.parcel.parcel_id || '—'}</strong>
             {profile.parcel.owner_name && <> · Owner: <strong>{profile.parcel.owner_name}</strong></>}
             {profile.parcel.zoning_district && <> · Zoning: <strong>{profile.parcel.zoning_district}</strong></>}
@@ -40,7 +40,7 @@ export default function ProfileHeader({ profile, headingRef, onEdit }) {
             )}
           </div>
         </div>
-        <div className="u-display-flex u-gap-40 u-wrap-wrap u-items-center">
+        <div className="u-display-flex u-gap-50 u-wrap-wrap u-items-center">
           <button
             type="button"
             className="btn sm"

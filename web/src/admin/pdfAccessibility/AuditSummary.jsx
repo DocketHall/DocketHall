@@ -43,7 +43,7 @@ export default function AuditSummary({ auditSummary }) {
         <strong>{auditSummary.open_requests ?? 0}</strong> open requests
       </div>
       <div
-        className="u-display-grid u-cols-repeat-auto-fit-minmax-150px-1fr u-gap-65 u-mb-85"
+        className="u-display-grid u-cols-repeat-auto-fit-minmax-150px-1fr u-gap-75 u-mb-75"
       >
         <Total label="Files checked">{auditSummary.total}</Total>
         <Total label="Average automatic score">{auditSummary.average_score == null ? '—' : `${auditSummary.average_score}%`}</Total>

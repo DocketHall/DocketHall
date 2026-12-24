@@ -78,16 +78,16 @@ export default function ComplaintLogPage({ initialId = null }) {
   });
 
   return (
-    <div className="u-display-flex u-dir-column u-gap-16px">
+    <div className="u-display-flex u-dir-column u-gap-100">
       <div>
         <h1 className="u-m-0">Complaint Log Book</h1>
-        <p className="muted u-m-4px-0-0">
+        <p className="muted u-m-p25rem-0-0">
           Official log of written, anonymous, and investigated oral complaints and their final resolutions.
           Complainant names and confidential data are excluded per applicable public-records law.
         </p>
       </div>
 
-      <div className="card u-display-flex u-wrap-wrap u-gap-10px">
+      <div className="card u-display-flex u-wrap-wrap u-gap-75">
         <input aria-label="Search complaint #, property, ordinance, conduct, resolution"
           className="input u-flex-1-1-240px"
           placeholder="Search complaint #, property, ordinance, conduct, resolution..."
@@ -119,13 +119,13 @@ export default function ComplaintLogPage({ initialId = null }) {
             <DataTable aria-label="Complaint Log Book" className="u-w-full u-border-collapse-collapse">
               <thead>
                 <tr className="u-text-align-left u-border-bottom-1px-solid-gray-200">
-                  <th scope="col" className="u-cell">Complaint #</th>
-                  <th scope="col" className="u-cell">Received</th>
-                  <th scope="col" className="u-cell">Channel</th>
-                  <th scope="col" className="u-cell">Property / Subject</th>
-                  <th scope="col" className="u-cell">Ordinance</th>
-                  <th scope="col" className="u-cell">Status</th>
-                  <th scope="col" className="u-cell">Resolution</th>
+                  <th scope="col" className="u-p-p5rem-p5rem">Complaint #</th>
+                  <th scope="col" className="u-p-p5rem-p5rem">Received</th>
+                  <th scope="col" className="u-p-p5rem-p5rem">Channel</th>
+                  <th scope="col" className="u-p-p5rem-p5rem">Property / Subject</th>
+                  <th scope="col" className="u-p-p5rem-p5rem">Ordinance</th>
+                  <th scope="col" className="u-p-p5rem-p5rem">Status</th>
+                  <th scope="col" className="u-p-p5rem-p5rem">Resolution</th>
                 </tr>
               </thead>
               <tbody>
@@ -139,25 +139,25 @@ export default function ComplaintLogPage({ initialId = null }) {
                       background: selected?.id === c.id ? 'var(--cd-blue-50)' : 'transparent',
                     }}
                   >
-                    <td className="u-cell u-white-space-nowrap u-fw-500">
+                    <td className="u-p-p5rem-p5rem u-white-space-nowrap u-fw-500">
                       <button type="button" className="link-btn" data-focus-key={`log-${c.id}`} onClick={(e) => { e.stopPropagation(); e.currentTarget.focus(); selectCase(c); }}>
                         {c.complaint_number}
                       </button>
                     </td>
-                    <td className="u-cell u-white-space-nowrap">
+                    <td className="u-p-p5rem-p5rem u-white-space-nowrap">
                       {formatDate(c.created_at)}
                     </td>
-                    <td className="u-cell u-text-transform-capitalize">
+                    <td className="u-p-p5rem-p5rem u-text-transform-capitalize">
                       {c.intake_channel}
                     </td>
-                    <td className="u-cell">
+                    <td className="u-p-p5rem-p5rem">
                       {c.subject_property_address || c.subject_person_name || '—'}
                     </td>
-                    <td className="u-cell">{c.ordinance_section || '—'}</td>
-                    <td className="u-cell">
+                    <td className="u-p-p5rem-p5rem">{c.ordinance_section || '—'}</td>
+                    <td className="u-p-p5rem-p5rem">
                       <ComplaintStatusBadge status={c.status} />
                     </td>
-                    <td className="u-cell u-maxw-240px">
+                    <td className="u-p-p5rem-p5rem u-maxw-240px">
                       {c.final_resolution ? (
                         <span>{c.final_resolution.slice(0, 80)}{c.final_resolution.length > 80 ? '…' : ''}</span>
                       ) : (
@@ -183,7 +183,7 @@ export default function ComplaintLogPage({ initialId = null }) {
         </div>
 
         {selected && (
-          <div className="card u-display-flex u-dir-column u-gap-12px">
+          <div className="card u-display-flex u-dir-column u-gap-75">
             <div className="u-display-flex u-justify-space-between u-items-center">
               <h2 ref={detailHeadingRef} tabIndex={-1} className="u-m-0">{selected.complaint_number}</h2>
               <button type="button" className="btn sm" onClick={() => selectCase(null)}>
@@ -192,7 +192,7 @@ export default function ComplaintLogPage({ initialId = null }) {
             </div>
             <div><ComplaintStatusBadge status={selected.status} /></div>
 
-            <div className="u-display-grid u-gap-6px u-fs-90">
+            <div className="u-display-grid u-gap-50 u-fs-90">
               <div><strong>Property / Location:</strong> {selected.subject_property_address || '—'}</div>
               <div><strong>Person(s) Involved:</strong> {selected.subject_person_name || '—'}</div>
               <div><strong>Ordinance:</strong> {selected.ordinance_section || '—'}</div>
@@ -206,7 +206,7 @@ export default function ComplaintLogPage({ initialId = null }) {
             </div>
 
             {selected.investigation_report && (
-              <div className="u-border-top-1px-solid-gray-200 u-pt-10px">
+              <div className="u-border-top-1px-solid-gray-200 u-pt-75">
                 <div className="muted u-fs-75">
                   Written Investigation Report
                 </div>
@@ -216,33 +216,33 @@ export default function ComplaintLogPage({ initialId = null }) {
 
             {novOn && selected.nov_issued_at && (
               <div
-                className="u-bg-red-50 u-border-1px-solid-red-200 u-radius-6px u-p-10px u-fs-80"
+                className="u-bg-red-50 u-border-1px-solid-red-200 u-radius-6px u-p-75 u-fs-80"
               >
                 <strong>Notice of Violation</strong>
                 <div>Issued: {formatDate(selected.nov_issued_at)} by {selected.nov_issuing_official}</div>
                 {selected.nov_violation_datetime && <div>Date of Violation: {[formatDateOnly(selected.nov_violation_datetime), formatTime12h(selected.nov_violation_datetime.split('T')[1])].filter(Boolean).join(' at ')}</div>}
                 <div>Compliance Deadline: {formatDateOnly(selected.nov_compliance_deadline)}</div>
                 {selected.nov_required_action && (
-                  <div className="u-mt-4px">{selected.nov_required_action}</div>
+                  <div className="u-mt-25">{selected.nov_required_action}</div>
                 )}
               </div>
             )}
 
             {selected.final_resolution && (
               <div
-                className="u-bg-green-50 u-border-1px-solid-green-200 u-radius-6px u-p-10px u-fs-80"
+                className="u-bg-green-50 u-border-1px-solid-green-200 u-radius-6px u-p-75 u-fs-80"
               >
                 <strong>Final Resolution</strong>
-                <div className="u-white-space-pre-wrap u-mt-4px">{selected.final_resolution}</div>
+                <div className="u-white-space-pre-wrap u-mt-25">{selected.final_resolution}</div>
               </div>
             )}
 
             {(selected.documents || []).length > 0 && (
-              <div className="u-border-top-1px-solid-gray-200 u-pt-10px">
-                <div className="muted u-fs-75 u-mb-6px">
+              <div className="u-border-top-1px-solid-gray-200 u-pt-75">
+                <div className="muted u-fs-75 u-mb-50">
                   Public Documents
                 </div>
-                <ul className="u-list-style-none u-p-0 u-m-0 u-display-grid u-gap-4px">
+                <ul className="u-list-style-none u-p-0 u-m-0 u-display-grid u-gap-25">
                   {selected.documents.map((d) => (
                     <li key={d.id}>
                       <a

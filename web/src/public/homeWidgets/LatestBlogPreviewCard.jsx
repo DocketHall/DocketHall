@@ -50,7 +50,7 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
   return (
     <div className="card u-mb-0">
       <div className="between card-band">
-        <h2 className="u-m-0 u-display-flex u-items-center u-gap-10px">
+        <h2 className="u-m-0 u-display-flex u-items-center u-gap-75">
           <ServiceIcon id="blog" size={18} badge />
           <span>{sectionTitle}</span>
         </h2>
@@ -64,7 +64,7 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
           {posts.map((p) => (
             <article
               key={p.id}
-              className="u-border-1px-solid-slate-200 u-radius-8px u-p-1rem-1p15rem u-bg-slate-50"
+              className="u-border-1px-solid-slate-200 u-radius-8px u-p-1rem-1p25rem u-bg-slate-50"
             >
               {p.has_image && (
                 <img
@@ -74,7 +74,7 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
                   className="blog-cover-img"
                 />
               )}
-              <div className="u-display-flex u-gap-40 u-wrap-wrap u-items-center u-mb-35">
+              <div className="u-display-flex u-gap-50 u-wrap-wrap u-items-center u-mb-25">
                 <span className="badge neutral">{p.category_name}</span>
                 {p.is_featured && (
                   <span className="badge neutral">Featured</span>
@@ -84,7 +84,7 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
                   {p.author_name ? ` · By ${p.author_name}` : ''}
                 </span>
               </div>
-              <h3 className="u-m-0-0-p45rem u-fs-125">
+              <h3 className="u-m-0-0-p5rem u-fs-125">
                 <a
                   href={`/blog/${encodeURIComponent(p.slug)}`}
                   onClick={(e) => {
@@ -97,13 +97,13 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
                 </a>
               </h3>
               {p.lead_in && (
-                <p className="muted u-m-0-0-p65rem u-fs-100 u-leading-1p5">{p.lead_in}</p>
+                <p className="muted u-m-0-0-p75rem u-fs-100 u-leading-1p5">{p.lead_in}</p>
               )}
               <RichTextContent text={p.body} />
               <div
-                className="between u-mt-85 u-pt-60 u-border-top-1px-solid-slate-200 u-gap-50"
+                className="between u-mt-75 u-pt-50 u-border-top-1px-solid-slate-200 u-gap-50"
               >
-                <div className="u-display-flex u-gap-30 u-wrap-wrap u-items-center">
+                <div className="u-display-flex u-gap-25 u-wrap-wrap u-items-center">
                   {Array.isArray(p.tags) && p.tags.map((t) => (
                     <span key={t} className="badge neutral u-fs-75">#{t}</span>
                   ))}
@@ -130,7 +130,7 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
           {posts.map((p) => (
             <article
               key={p.id}
-              className="u-position-relative u-border-1px-solid-slate-200 u-radius-8px u-p-p75rem-p9rem u-bg-slate-50 u-cursor-pointer u-display-flex u-dir-column u-justify-space-between u-gap-45"
+              className="u-position-relative u-border-1px-solid-slate-200 u-radius-8px u-p-p75rem-1rem u-bg-slate-50 u-cursor-pointer u-display-flex u-dir-column u-justify-space-between u-gap-50"
             >
               <div>
                 {p.has_image && (
@@ -138,10 +138,10 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
                     src={`${p.image_url}?v=${p.updated_at || ''}`}
                     alt={p.image_alt || ''}
                     aria-hidden={p.image_alt ? undefined : 'true'}
-                    className="u-w-full u-h-130px u-object-fit-cover u-radius-6px u-mb-55"
+                    className="u-w-full u-h-130px u-object-fit-cover u-radius-6px u-mb-50"
                   />
                 )}
-                <div className="u-display-flex u-gap-35 u-wrap-wrap u-mb-30">
+                <div className="u-display-flex u-gap-25 u-wrap-wrap u-mb-25">
                   <span className="badge neutral">{p.category_name}</span>
                   <span className="muted u-fs-80">{formatDate(p.publish_at)}</span>
                 </div>

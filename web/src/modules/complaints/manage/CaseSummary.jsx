@@ -18,7 +18,7 @@
 export default function CaseSummary({ selected, canViewPrivate, headingRef, onClose }) {
   return (
     <>
-      <div className="u-display-flex u-justify-space-between u-items-flex-start u-gap-12px">
+      <div className="u-display-flex u-justify-space-between u-items-flex-start u-gap-75">
         <h2 ref={headingRef} tabIndex={-1} className="u-m-0 u-minw-0 u-overflow-wrap-anywhere">{selected.complaint_number}</h2>
         <button
           type="button"
@@ -30,7 +30,7 @@ export default function CaseSummary({ selected, canViewPrivate, headingRef, onCl
       </div>
 
       <div
-        className="u-bg-amber-50 u-border-1px-solid-amber-300 u-radius-6px u-p-10px u-fs-80"
+        className="u-bg-amber-50 u-border-1px-solid-amber-300 u-radius-6px u-p-75 u-fs-80"
       >
         <strong>Confidential Complainant Data (Never in Public Log):</strong>
         {!canViewPrivate ? (

@@ -30,7 +30,7 @@ export default function ShellHeader({
     <header className="global-header workspace-header" ref={headerRef}>
       <a
         href="/"
-        className="brand u-display-flex u-items-center u-gap-55 u-text-decoration-none u-text-inherit"
+        className="brand u-display-flex u-items-center u-gap-50 u-text-decoration-none u-text-inherit"
         title="Go to main page"
       >
         {branding.hasLogo && (

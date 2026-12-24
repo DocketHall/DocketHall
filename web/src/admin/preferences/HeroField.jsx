@@ -21,7 +21,7 @@ import LiveStatus from '../../core/LiveStatus.jsx';
 export default function HeroField({ images }) {
   const { hasHero, heroVer, heroLoadErr, setHeroLoadErr, uploadHeroFile, handleRemoveHero } = images;
   return (
-  <div className="field u-mb-110">
+  <div className="field u-mb-100">
     <label htmlFor="pref-hero-file">Public Portal Hero Banner Image (full-bleed welcome banner)</label>
     <div className="u-display-flex u-items-center u-gap-75 u-wrap-wrap">
       {hasHero && !heroLoadErr && (

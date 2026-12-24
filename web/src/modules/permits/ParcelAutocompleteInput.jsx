@@ -132,7 +132,7 @@ export default function ParcelAutocompleteInput({
           id={listboxId}
           role="listbox"
           aria-label={listboxLabel}
-          className="u-position-absolute u-top-100pct u-left-0 u-right-0 u-z-index-30 u-mt-4px u-maxh-260px u-overflow-y-auto u-bg-surface u-border-1px-solid-slate-300 u-radius-8px u-box-shadow-0-8px-24px-shade-soft"
+          className="u-position-absolute u-top-100pct u-left-0 u-right-0 u-z-index-30 u-mt-25 u-maxh-260px u-overflow-y-auto u-bg-surface u-border-1px-solid-slate-300 u-radius-8px u-box-shadow-0-8px-24px-shade-soft"
         >
           {matches.map((pr, idx) => (
             <div

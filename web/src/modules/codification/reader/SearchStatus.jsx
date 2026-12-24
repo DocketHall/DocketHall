@@ -21,7 +21,7 @@ export default function SearchStatus({ q, viewMode, searchMatchCount, searchFail
   return (
     <>
       {q.trim() && viewMode !== 'search' && (
-        <div className="u-mb-75 u-p-p45rem-p7rem u-bg-slate-50 u-border-1px-solid-slate-200 u-radius-6px u-display-flex u-justify-space-between u-items-center u-gap-8px">
+        <div className="u-mb-75 u-p-p5rem-p75rem u-bg-slate-50 u-border-1px-solid-slate-200 u-radius-6px u-display-flex u-justify-space-between u-items-center u-gap-50">
           <span className="muted u-fs-85">
             Showing section while filtering for <strong>“{q.trim()}”</strong> ({searchMatchCount} matches)
           </span>

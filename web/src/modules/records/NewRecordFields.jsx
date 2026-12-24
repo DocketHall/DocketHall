@@ -21,7 +21,7 @@ import { CATEGORIES, STATUSES } from './recordFields.js';
 export default function NewRecordFields({ newForm, setNewForm }) {
   return (
     <div
-      className="u-display-grid u-cols-repeat-auto-fit-minmax-200px-1fr u-gap-12px"
+      className="u-display-grid u-cols-repeat-auto-fit-minmax-200px-1fr u-gap-75"
     >
       <label>
         <div className="muted u-fs-75">Document #</div>

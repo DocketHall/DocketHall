@@ -121,7 +121,7 @@ export function BlogCategoriesTab({
                     onChange={(e) => setCatImageFile(e.target.files?.[0] || null)}
                   />
                   {editingCatObj?.has_image && (
-                    <div className="u-display-flex u-items-center u-gap-50 u-mt-35">
+                    <div className="u-display-flex u-items-center u-gap-50 u-mt-25">
                       <img
                         src={`${editingCatObj.image_url}?v=${editingCatObj.updated_at || ''}`}
                         alt={editingCatObj.name}
@@ -144,8 +144,8 @@ export function BlogCategoriesTab({
                   )}
                 </div>
 
-                <div className="u-display-flex u-gap-125 u-wrap-wrap u-mb-85">
-                  <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
+                <div className="u-display-flex u-gap-125 u-wrap-wrap u-mb-75">
+                  <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
                     <input
                       type="checkbox"
                       className="u-w-auto u-shrink-0"
@@ -154,7 +154,7 @@ export function BlogCategoriesTab({
                     />
                     <span>Visible on Public Portal</span>
                   </label>
-                  <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
+                  <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
                     <input
                       type="checkbox"
                       className="u-w-auto u-shrink-0"
@@ -163,7 +163,7 @@ export function BlogCategoriesTab({
                     />
                     <span>Allow Email Subscriptions</span>
                   </label>
-                  <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
+                  <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
                     <input
                       type="checkbox"
                       className="u-w-auto u-shrink-0"
@@ -259,7 +259,7 @@ export function BlogCommentsTab({ commentsError = '', commentData, commentFilter
   const pg = usePagination(commentData.items, COMMENTS_PER_PAGE);
   return (
         <div className="card">
-          <div className="between u-mb-85 u-wrap-wrap u-gap-50">
+          <div className="between u-mb-75 u-wrap-wrap u-gap-50">
             <h2 className="u-m-0">Resident Comment Moderation</h2>
             <div className="actions" role="group" aria-label="Filter comments by status">
               {[

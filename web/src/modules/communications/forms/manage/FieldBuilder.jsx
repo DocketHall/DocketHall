@@ -23,7 +23,7 @@ export default function FieldBuilder({ vm }) {
   const { fSection, setFSection, fType, setFType, fLabel, setFLabel, fOptionList, setFOptionList, fReq, setFReq, fNotBefore, setFNotBefore, formDraft, editingFieldIdx, resetFieldBuilder, commitDraftField } = vm;
   const dates = otherDates(formDraft.fields, editingFieldIdx);
   return (
-    <div className="u-display-grid u-cols-repeat-auto-fit-minmax-160px-1fr u-gap-45 u-mt-45">
+    <div className="u-display-grid u-cols-repeat-auto-fit-minmax-160px-1fr u-gap-50 u-mt-50">
       <label className="labelled-field">
         <span>Section</span>
         <input aria-label="Section name" placeholder="Section (e.g. Application Details)" value={fSection} onChange={(e) => setFSection(e.target.value)} />
@@ -56,10 +56,10 @@ export default function FieldBuilder({ vm }) {
         </label>
       )}
       {(fType === 'select' || fType === 'radio') && (
-        <div className="u-grid-column-1-n1 u-display-grid u-gap-40">
+        <div className="u-grid-column-1-n1 u-display-grid u-gap-50">
           <div className="muted u-fs-80 u-fw-600">Answer Options</div>
           {fOptionList.map((opt, optIdx) => (
-            <div key={optIdx} className="u-display-flex u-gap-40 u-items-center">
+            <div key={optIdx} className="u-display-flex u-gap-50 u-items-center">
               <label className="labelled-field">
                 <span>Option</span>
                 <input
@@ -96,11 +96,11 @@ export default function FieldBuilder({ vm }) {
           </div>
         </div>
       )}
-      <label className="u-display-inline-flex u-items-center u-gap-35 u-fs-85">
+      <label className="u-display-inline-flex u-items-center u-gap-25 u-fs-85">
         <input type="checkbox" className="u-w-auto u-shrink-0" checked={fReq} onChange={(e) => setFReq(e.target.checked)} />
         Required
       </label>
-      <div className="u-text-align-right u-display-flex u-justify-flex-end u-gap-40">
+      <div className="u-text-align-right u-display-flex u-justify-flex-end u-gap-50">
         {editingFieldIdx !== null && (
           <button type="button" className="btn sm" onClick={resetFieldBuilder}>Cancel Edit</button>
         )}

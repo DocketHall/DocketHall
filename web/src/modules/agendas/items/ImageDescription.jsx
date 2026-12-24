@@ -33,7 +33,7 @@ export function ImageDescription({ doc, url, onSaved }) {
 
   return (
     <form
-      className="row u-flex-basis-100pct u-items-flex-end u-gap-40"
+      className="row u-flex-basis-100pct u-items-flex-end u-gap-50"
       onSubmit={async (e) => {
         e.preventDefault();
         setError(null);

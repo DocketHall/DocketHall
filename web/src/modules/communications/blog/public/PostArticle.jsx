@@ -23,7 +23,7 @@ import PostComments from './PostComments.jsx';
 export default function PostArticle({ detail, headingRef, onTag, commentForm }) {
   return (
     <article>
-      <div className="u-display-flex u-gap-45 u-wrap-wrap u-items-center u-mb-45">
+      <div className="u-display-flex u-gap-50 u-wrap-wrap u-items-center u-mb-50">
         <span className="badge neutral">{detail.post.category_name}</span>
         {detail.post.is_featured && (
           <span className="badge neutral">Featured</span>
@@ -37,10 +37,10 @@ export default function PostArticle({ detail, headingRef, onTag, commentForm }) 
         </span>
       </div>
 
-      <h2 ref={headingRef} tabIndex={-1} className="u-m-0-0-p6rem u-fs-150">{detail.post.title}</h2>
+      <h2 ref={headingRef} tabIndex={-1} className="u-m-0-0-p5rem u-fs-150">{detail.post.title}</h2>
 
       {detail.post.lead_in && (
-        <p className="u-fs-100 u-text-slate-600 u-leading-1p5 u-m-0-0-p85rem">
+        <p className="u-fs-100 u-text-slate-600 u-leading-1p5 u-m-0-0-p75rem">
           {detail.post.lead_in}
         </p>
       )}
@@ -56,13 +56,13 @@ export default function PostArticle({ detail, headingRef, onTag, commentForm }) 
       <RichTextContent text={detail.post.body} />
 
       {Array.isArray(detail.post.tags) && detail.post.tags.length > 0 && (
-        <div className="u-display-flex u-gap-35 u-wrap-wrap u-mt-100 u-pt-85 u-border-top-1px-solid-slate-200">
+        <div className="u-display-flex u-gap-25 u-wrap-wrap u-mt-100 u-pt-75 u-border-top-1px-solid-slate-200">
           <span className="muted u-fs-80">Tags:</span>
           {detail.post.tags.map((t) => (
             <button
               key={t}
               type="button"
-              className="btn sm u-fs-80 u-p-p15rem-p45rem"
+              className="btn sm u-fs-80 u-p-p25rem-p5rem"
               onClick={() => onTag(t)}
             >
               #{t}

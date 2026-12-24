@@ -38,7 +38,7 @@ export default function PanelHeader({ position, inputRef, minimizeBtnRef, hasMes
   <div className="u-minw-0">
     <strong className="u-fs-90 u-block">Staff Assistant</strong>
   </div>
-  <div className="u-display-flex u-items-center u-gap-30 u-shrink-0">
+  <div className="u-display-flex u-items-center u-gap-25 u-shrink-0">
     <button
       type="button"
       className="btn sm u-fs-75"

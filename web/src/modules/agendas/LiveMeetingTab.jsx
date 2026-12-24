@@ -292,23 +292,23 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
               <EmptyState>No agenda items yet. Add items in Edit Items &amp; Documents.</EmptyState>
             ) : (
               <>
-                <div className="between u-mb-40 u-wrap-wrap u-gap-40">
+                <div className="between u-mb-50 u-wrap-wrap u-gap-50">
                   <span className="badge neutral">{item.section || 'Agenda Item'}</span>
                   <span className="muted u-fs-85">Item {idx + 1} of {items.length}</span>
                 </div>
                 <h2 className="u-m-0-0-p5rem">{item.position}. {item.title}</h2>
-                {item.presenter && <p className="u-m-0-0-p35rem"><strong>Presenter:</strong> {item.presenter}</p>}
+                {item.presenter && <p className="u-m-0-0-p25rem"><strong>Presenter:</strong> {item.presenter}</p>}
                 {item.recommended_motion && (
-                  <p className="u-m-0-0-p35rem u-bg-slate-50 u-p-p5rem-p65rem u-border-1px-solid-slate-200">
+                  <p className="u-m-0-0-p25rem u-bg-slate-50 u-p-p5rem-p75rem u-border-1px-solid-slate-200">
                     <strong>Recommended Motion:</strong> {item.recommended_motion}
                   </p>
                 )}
-                {item.fiscal_impact && <p className="u-m-0-0-p35rem"><strong>Fiscal Impact:</strong> {item.fiscal_impact}</p>}
-                {item.description && <p className="muted u-m-p4rem-0-0 u-white-space-pre-wrap">{item.description}</p>}
+                {item.fiscal_impact && <p className="u-m-0-0-p25rem"><strong>Fiscal Impact:</strong> {item.fiscal_impact}</p>}
+                {item.description && <p className="muted u-m-p5rem-0-0 u-white-space-pre-wrap">{item.description}</p>}
                 {(item.documents || []).length > 0 && (
-                  <div className="u-mt-65 u-pt-55 u-border-top-1px-solid-slate-200">
+                  <div className="u-mt-75 u-pt-50 u-border-top-1px-solid-slate-200">
                     <strong className="u-fs-85">Attachments ({item.documents.length}):</strong>
-                    <ul className="u-m-p3rem-0-0 u-pl-115 u-fs-85">
+                    <ul className="u-m-p25rem-0-0 u-pl-125 u-fs-85">
                       {item.documents.map((d) => (
                         <li key={d.id}>{d.title} <span className="muted">[{d.doc_type}]</span></li>
                       ))}
@@ -321,9 +321,9 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
 
           {/* Public Comment Speaker Timer */}
           <div className="card u-mb-0">
-            <div className="between u-mb-60 u-wrap-wrap u-gap-40">
+            <div className="between u-mb-50 u-wrap-wrap u-gap-50">
               <h3 className="u-m-0">Public Comment Speaker Timer</h3>
-              <div className="u-display-flex u-gap-30">
+              <div className="u-display-flex u-gap-25">
                 {[120, 180, 300].map((s) => (
                   <button
                     key={s}
@@ -405,7 +405,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
         {item && (
           <div className="card u-mb-0" data-no-unsaved>
             <h3 className="u-mt-0">Live Motion &amp; Roll-Call Vote</h3>
-            <div className="row u-mb-60">
+            <div className="row u-mb-50">
               <div className="field u-grow u-minw-150px">
                 <label htmlFor="livemeetingtab-action-outcome">Action / Outcome</label>
                 <input id="livemeetingtab-action-outcome" name="minutes_action" list="live-action-datalist" placeholder="e.g. Approved" value={values.minutes_action} onChange={(e) => setValues({ minutes_action: e.target.value })} />
@@ -415,7 +415,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
                 <input id="livemeetingtab-vote-tally" name="minutes_vote" placeholder="e.g. 5-0" value={values.minutes_vote} onChange={(e) => setValues({ minutes_vote: e.target.value })} />
               </div>
             </div>
-            <div className="row u-mb-60">
+            <div className="row u-mb-50">
               <div className="field u-grow u-minw-150px">
                 <label htmlFor="livemeetingtab-motion-by">Motion By</label>
                 <input id="livemeetingtab-motion-by" name="minutes_motion_by"
@@ -441,11 +441,11 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
 
             {rosterErr && <LoadError message={`Council roster: ${rosterErr}`} onRetry={loadRoster} />}
             {rollCall.length > 0 && (
-              <div className="u-mb-65">
-                <div className="u-fw-600 u-fs-85 u-mb-35">Roll-Call Vote</div>
-                <div className="u-display-grid u-gap-35">
+              <div className="u-mb-75">
+                <div className="u-fw-600 u-fs-85 u-mb-25">Roll-Call Vote</div>
+                <div className="u-display-grid u-gap-25">
                   {rollCall.map((rc) => (
-                    <div key={rc.member} className="between u-p-p3rem-p5rem u-border-1px-solid-slate-200 u-radius-6px u-gap-40">
+                    <div key={rc.member} className="between u-p-p25rem-p5rem u-border-1px-solid-slate-200 u-radius-6px u-gap-50">
                       <strong className="u-fs-90">{rc.member}</strong>
                       <div className="u-display-flex u-gap-25">
                         {['aye', 'nay', 'abstain', 'absent'].map((vk) => (
@@ -467,7 +467,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
               </div>
             )}
 
-            <div className="field u-mb-70">
+            <div className="field u-mb-75">
               <label htmlFor="livemeetingtab-item-discussion-minutes-note">Item Discussion / Minutes Notes</label>
               <textarea id="livemeetingtab-item-discussion-minutes-note" name="minutes_notes" rows={2} value={values.minutes_notes} onChange={(e) => setValues({ minutes_notes: e.target.value })} placeholder="Notes for this item…" />
             </div>

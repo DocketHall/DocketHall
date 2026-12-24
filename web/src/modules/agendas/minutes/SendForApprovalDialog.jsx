@@ -30,7 +30,7 @@ export default function SendForApprovalDialog({ approval }) {
   return (
     <ModalDialog className="modal-backdrop" ariaLabel="Send Minutes to Agenda for Approval" onClose={() => setSendModalOpen(false)}>
       <div className="modal-card u-maxw-520px u-w-94vw">
-        <div className="between u-mb-65">
+        <div className="between u-mb-75">
           <h2 className="u-m-0 u-fs-110">Send Minutes to Agenda for Approval</h2>
           <button type="button" className="btn sm" onClick={() => setSendModalOpen(false)}>Close</button>
         </div>
@@ -38,7 +38,7 @@ export default function SendForApprovalDialog({ approval }) {
           Creates an agenda item on the selected meeting and attaches the current minutes PDF for council/board approval.
         </p>
         <form onSubmit={handleSendForApproval}>
-          <div className="field u-mb-65">
+          <div className="field u-mb-75">
             <label htmlFor="send-minutes-target">Target Agenda (required)</label>
             {targetAgendas.length === 0 ? (
               <p className="muted u-m-p25rem-0 u-fs-85">
@@ -59,7 +59,7 @@ export default function SendForApprovalDialog({ approval }) {
               </select>
             )}
           </div>
-          <div className="field u-mb-65">
+          <div className="field u-mb-75">
             <label htmlFor="send-minutes-section">Agenda Section</label>
             <input
               id="send-minutes-section"
@@ -73,7 +73,7 @@ export default function SendForApprovalDialog({ approval }) {
               </datalist>
             )}
           </div>
-          <div className="field u-mb-65">
+          <div className="field u-mb-75">
             <label htmlFor="send-minutes-title">Agenda Item Title (required)</label>
             <input
               id="send-minutes-title"

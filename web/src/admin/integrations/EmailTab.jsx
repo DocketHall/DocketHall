@@ -43,7 +43,7 @@ export default function EmailTab({ email, isManagedLocked }) {
       <div className="between u-mb-75">
         <div>
           <h2 className="u-m-0">Outgoing Email Server (SMTP)</h2>
-          <p className="muted u-m-4px-0-0">
+          <p className="muted u-m-p25rem-0-0">
             Configure the municipal or organization SMTP server used to send notifications (e.g., Amazon SES, Microsoft 365, Google Workspace, SendGrid, or Gmail with an{' '}
             <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noreferrer">App Password<span className="sr-only"> (opens in new tab)</span></a>).
             Configure who receives each notification type inside each module&apos;s Preferences page.
@@ -61,7 +61,7 @@ export default function EmailTab({ email, isManagedLocked }) {
       <form
         data-no-unsaved
         onSubmit={saveEmail}
-        className="u-display-grid u-gap-90 u-maxw-560px"
+        className="u-display-grid u-gap-100 u-maxw-560px"
       >
         <FormError error={emailSaveError} fields={{ smtp_host: 'em-host', smtp_port: 'em-port', sender_email: 'em-sender', smtp_username: 'em-user', username: 'em-user' }} />
         {!isManagedLocked && <EmailServerFields email={email} />}

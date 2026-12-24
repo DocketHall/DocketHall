@@ -67,7 +67,7 @@ export default function ApplyIntro({ form, settings, forSomeoneElse }) {
 
       {settings?.required_documents_note && (
         <div className="card u-bg-slate-50">
-          <h2 className="u-mb-45">Required Documents &amp; Instructions</h2>
+          <h2 className="u-mb-50">Required Documents &amp; Instructions</h2>
           <pre className="u-m-0 u-white-space-pre-wrap u-font-family-inherit u-fs-90 u-text-steel">
             {settings.required_documents_note}
           </pre>

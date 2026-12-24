@@ -65,7 +65,7 @@ export default function BillingManagePage({ fixedBillType = 'utility', pageTitle
 
   return (
     <section id={`section-${sectionKey}`} className="u-minw-0">
-      <div className="u-mb-85">
+      <div className="u-mb-75">
         <h1 className="u-m-0">{pageTitle}</h1>
         <p className="muted u-m-p25rem-0-0">
           {pageSubtitle}

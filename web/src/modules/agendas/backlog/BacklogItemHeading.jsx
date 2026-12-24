@@ -33,13 +33,13 @@ export default function BacklogItemHeading({ it, isDone, isDue, loadAll, onAgend
           await loadAll();
         }}
       />
-      <div className="u-display-flex u-gap-40 u-wrap-wrap u-mt-30 u-items-center">
+      <div className="u-display-flex u-gap-50 u-wrap-wrap u-mt-25 u-items-center">
         <span className={`badge ${isDone ? 'active' : (isDue ? 'disabled' : 'draft')}`}>
           {isDone ? 'Done' : (isDue ? 'Due' : 'Open')}
         </span>
         <span className="badge neutral">{recurrenceLabel(it)}</span>
         {it.target_body && <span className="badge text">{it.target_body}</span>}
-        <span className="badge u-bg-slate-100 u-text-slate-700 u-display-inline-flex u-items-center u-gap-4px">
+        <span className="badge u-bg-slate-100 u-text-slate-700 u-display-inline-flex u-items-center u-gap-25">
           <span>Folder:</span>
           <InlineEditable
             value={it.folder || ''}

@@ -131,7 +131,7 @@ export default function AgendasListPage({ me = null, onNavigate, onBadge, initia
         {queueOn && (
         <button role="tab" aria-selected={tab === 'queue'} tabIndex={tab === 'queue' ? 0 : -1}
           type="button"
-          className={`btn sm${tab === 'queue' ? ' active' : ''} u-display-inline-flex u-items-center u-gap-40`}
+          className={`btn sm${tab === 'queue' ? ' active' : ''} u-display-inline-flex u-items-center u-gap-50`}
           onClick={() => setTab('queue')}
         >
             <span>{queueLabel}</span>

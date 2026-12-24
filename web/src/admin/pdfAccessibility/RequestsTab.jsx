@@ -26,7 +26,7 @@ const BADGES = { fulfilled: 'active', open: 'disabled' };
 
 function ReplyTo({ r }) {
   return (
-    <div className="muted u-fs-80 u-m-p2rem-0-p45rem">
+    <div className="muted u-fs-80 u-m-p25rem-0-p5rem">
       {r.requester_name || 'Anonymous'}{r.requester_email ? ` (${r.requester_email})` : ''}
       {r.requester_phone ? ` · Phone: ${r.requester_phone}` : ''}
       {!r.requester_email && !r.requester_phone ? ' · No way to reply' : ''} · Answer within {r.sla_target_days} business days
@@ -59,7 +59,7 @@ function RequestActions({ r, updateRequestStatus }) {
 
 function Request({ r, reqNoteById, setReqNoteById, updateRequestStatus }) {
   return (
-    <div className="u-p-p7rem-p85rem u-border-1px-solid-slate-200 u-radius-8px">
+    <div className="u-p-p75rem-p75rem u-border-1px-solid-slate-200 u-radius-8px">
       <div className="between u-gap-50 u-wrap-wrap">
         <strong>{r.document_title}</strong>
         <span className={`badge ${BADGES[r.status] || 'draft'}`}>
@@ -68,14 +68,14 @@ function Request({ r, reqNoteById, setReqNoteById, updateRequestStatus }) {
       </div>
       <ReplyTo r={r} />
       {r.document_url?.startsWith('/') && safeHttpUrl(r.document_url) && (
-        <p className="u-m-0-0-p45rem u-fs-85">
+        <p className="u-m-0-0-p5rem u-fs-85">
           <a href={safeHttpUrl(r.document_url)} target="_blank" rel="noreferrer">
             Open the document<span className="sr-only"> {r.document_title} (opens in new tab)</span>
           </a>
         </p>
       )}
-      {r.notes && <p className="u-m-0-0-p45rem u-fs-85">{r.notes}</p>}
-      <div className="u-display-flex u-gap-40 u-wrap-wrap u-items-center">
+      {r.notes && <p className="u-m-0-0-p5rem u-fs-85">{r.notes}</p>}
+      <div className="u-display-flex u-gap-50 u-wrap-wrap u-items-center">
         <label className="labelled-field">
           <span>Resolution note</span>
           <input
@@ -107,7 +107,7 @@ function RequestList(props) {
     return loadingReqs ? null : <EmptyState>No requests for accessible versions yet.</EmptyState>;
   }
   return (
-    <div className="u-display-grid u-gap-65">
+    <div className="u-display-grid u-gap-75">
       {requests.map((r) => <Request key={r.id} {...props} r={r} />)}
     </div>
   );
@@ -120,7 +120,7 @@ export default function RequestsTab(props) {
       <div className="between u-mb-75 u-gap-50 u-wrap-wrap">
         <div>
           <h2 ref={requestsHeadingRef} tabIndex={-1} className="u-m-0">Requests for Accessible Versions</h2>
-          <p className="muted u-m-p2rem-0-0 u-fs-85">
+          <p className="muted u-m-p25rem-0-0 u-fs-85">
             Residents asked for these documents in a form they can use.
           </p>
         </div>

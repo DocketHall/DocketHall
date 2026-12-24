@@ -206,7 +206,7 @@ export default function CustomFieldsRenderer({
                                     value={rv[col] || ''}
                                     onChange={(e) => updateCell(rname, col, e.target.value)}
                                     placeholder="—"
-                                    className="u-fs-80 u-p-3px-6px"
+                                    className="u-fs-80 u-p-p25rem-p5rem"
                                   />
                                 </td>
                               ))}

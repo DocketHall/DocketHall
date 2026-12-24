@@ -76,7 +76,7 @@ export default function FinalizedAgendasPage({ onNavigate }) {
       </div>
 
       <div className="card">
-        <div className="row u-mb-85 u-items-flex-end">
+        <div className="row u-mb-75 u-items-flex-end">
           <div className="field u-grow u-minw-180px">
             <label htmlFor="finalized-search">Search</label>
             <input

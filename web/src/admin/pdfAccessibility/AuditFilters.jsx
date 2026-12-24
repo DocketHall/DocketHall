@@ -21,7 +21,7 @@ import { TRIAGE_LABELS } from './constants.js';
 
 export default function AuditFilters({ moduleFilter, setModuleFilter, statusFilter, setStatusFilter, triageFilter, setTriageFilter }) {
   return (
-    <div className="u-display-flex u-gap-60 u-wrap-wrap u-mb-85">
+    <div className="u-display-flex u-gap-50 u-wrap-wrap u-mb-75">
       <select value={moduleFilter} onChange={(e) => setModuleFilter(e.target.value)} aria-label="Filter by module" className="u-w-auto">
         <option value="all">All modules</option>
         <option value="Agendas">Agendas</option>

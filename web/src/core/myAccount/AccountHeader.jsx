@@ -25,7 +25,7 @@ export default function AccountHeader({ user, displayName, parts, loading, load,
     <div className="page-header">
       <div className="page-header-text">
         <h1>My Account</h1>
-        <div className="muted u-fs-90 u-display-flex u-items-center u-wrap-wrap u-gap-40">
+        <div className="muted u-fs-90 u-display-flex u-items-center u-wrap-wrap u-gap-50">
           <span>
             Signed in as <strong>{displayName || user.username}</strong>
             {displayName && displayName !== user.username ? ` (${user.username})` : ''} ({ROLE_LABELS[user.role] || user.role})
@@ -51,12 +51,12 @@ export default function AccountHeader({ user, displayName, parts, loading, load,
           )}
         </div>
         {!user.email && (
-          <div className="u-mt-40 u-fs-85 u-text-amber-800 u-bg-amber-100 u-p-p35rem-p6rem u-radius-6px u-display-inline-block">
+          <div className="u-mt-50 u-fs-85 u-text-amber-800 u-bg-amber-100 u-p-p25rem-p5rem u-radius-6px u-display-inline-block">
             Add your email address to automatically link your {[...matches, 'form submissions'].join(', ')}, and alert subscriptions.
           </div>
         )}
         {Boolean(user.email) && !user.email_verified && (
-          <div className="u-mt-40 u-fs-85 u-text-amber-800 u-bg-amber-100 u-p-p35rem-p6rem u-radius-6px u-display-inline-block">
+          <div className="u-mt-50 u-fs-85 u-text-amber-800 u-bg-amber-100 u-p-p25rem-p5rem u-radius-6px u-display-inline-block">
             Verify <strong>{user.email}</strong> to link {['bills', ...matches, 'form submissions'].join(', ')}, and Microsoft 365 SSO.
           </div>
         )}

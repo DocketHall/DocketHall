@@ -244,7 +244,7 @@ export default function PagesManagePage({ initialTab = '' }) {
                     helpText="Supports headings, bold/italic, bullet/numbered lists, callout quotes, links, and dividers."
                   />
                 </div>
-                <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90 u-mb-85">
+                <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90 u-mb-75">
                   <input type="checkbox" className="u-w-auto u-shrink-0" checked={pageForm.is_public} onChange={(e) => { const { checked } = e.target; setPageForm((f) => ({ ...f, is_public: checked })); }} />
                   <span>Published on Public Portal</span>
                 </label>
@@ -332,7 +332,7 @@ export default function PagesManagePage({ initialTab = '' }) {
                   <label htmlFor="ql-desc">Short Description (optional)</label>
                   <input id="ql-desc" value={linkForm.description} onChange={(e) => { const { value } = e.target; setLinkForm((f) => ({ ...f, description: value })); }} />
                 </div>
-                <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90 u-mb-85">
+                <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90 u-mb-75">
                   <input type="checkbox" className="u-w-auto u-shrink-0" checked={linkForm.is_public} onChange={(e) => { const { checked } = e.target; setLinkForm((f) => ({ ...f, is_public: checked })); }} />
                   <span>Visible on Public Portal</span>
                 </label>

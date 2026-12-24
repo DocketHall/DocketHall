@@ -99,7 +99,7 @@ export default function RenewalsPage() {
       <div className="between u-mb-100 u-wrap-wrap u-gap-50">
         <div>
           <h1 className="u-m-0">Recurring Renewals</h1>
-          <p className="muted u-m-p2rem-0-0">
+          <p className="muted u-m-p25rem-0-0">
             Generate renewal notices &amp; bills 30/60 days before expiration across Annual Licenses, Rental/Fire Inspections, and Contractor Registrations.
           </p>
         </div>
@@ -154,7 +154,7 @@ export default function RenewalsPage() {
             <label htmlFor="renewalspage-default-contractor-fee" className="muted u-fs-80 u-block">Default Contractor Fee ($)</label>
             <input id="renewalspage-default-contractor-fee" name="default_contractor_fee" className="input" value={contractorFee} onChange={(e) => setContractorFee(e.target.value)} />
           </div>
-          <label className="u-display-inline-flex u-items-center u-gap-40 u-pb-35">
+          <label className="u-display-inline-flex u-items-center u-gap-50 u-pb-25">
             <input type="checkbox" checked={sendEmails} onChange={(e) => setSendEmails(e.target.checked)} />
             Send Email Notices
           </label>
