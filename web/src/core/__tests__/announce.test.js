@@ -95,3 +95,16 @@ it('speaks from inside the dialog on top, and from the page once it closes', () 
   vi.advanceTimersByTime(100);
   expect(lines()).toEqual(['Saved']);
 });
+
+it('waits until the focus has rested, as after a confirmation closes', () => {
+  const button = document.createElement('button');
+  document.body.append(button);
+  announce('Request received');
+  vi.advanceTimersByTime(20);
+  button.focus();
+  vi.advanceTimersByTime(300);
+  expect(lines()).toEqual([]);
+  vi.advanceTimersByTime(100);
+  expect(lines()).toEqual(['Request received']);
+  button.remove();
+});

@@ -21,7 +21,11 @@
 // that has not been spoken yet.
 const LINE_LIFETIME = 7000;  // long enough to be spoken; then it is out of the reading order
 
+// VoiceOver drops a message that comes just after the focus moves, as when a confirmation closes.
+const FOCUS_REST = 350;  // ms; 250 was enough in every try
+
 const waiting = new Map();
+let focusMovedAt = -FOCUS_REST;
 
 /** The dialog on top, if any. VoiceOver says nothing from outside an open modal dialog. */
 const openDialog = () => [...document.querySelectorAll('[aria-modal="true"]')].at(-1);
@@ -48,7 +52,10 @@ export function addAnnouncer(host = document.body) {
   region('assertive', host);
 }
 
-if (typeof document !== 'undefined') addAnnouncer();
+if (typeof document !== 'undefined') {
+  addAnnouncer();
+  document.addEventListener('focusin', () => { focusMovedAt = performance.now(); }, true);
+}
 
 function addLine(kind, message) {
   const el = typeof document === 'undefined' ? null : region(kind);
@@ -74,8 +81,14 @@ export function announce(message, { assertive = false, delay = 50, topic } = {})
   clearTimeout(waiting.get(key));
   waiting.delete(key);
   if (!message) return;
-  waiting.set(key, setTimeout(() => {
+  const speak = () => {
+    const rested = performance.now() - focusMovedAt;
+    if (rested >= 0 && rested < FOCUS_REST) {  // below zero, the clock was changed
+      waiting.set(key, setTimeout(speak, FOCUS_REST - rested));
+      return;
+    }
     waiting.delete(key);
     addLine(kind, String(message));
-  }, delay));
+  };
+  waiting.set(key, setTimeout(speak, delay));
 }
