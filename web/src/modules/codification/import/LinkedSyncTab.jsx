@@ -23,7 +23,7 @@ export default function LinkedSyncTab({ sync, importBusy, chapters }) {
   const { bulkOnlyEmpty, setBulkOnlyEmpty, bulkReformat, setBulkReformat, runBulkLinkedImport } = sync;
   return (
     <div className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-60 u-p-p4rem-0">
-      <div className="u-display-flex u-gap-100 u-wrap-wrap u-items-center u-fs-86">
+      <div className="u-display-flex u-gap-100 u-wrap-wrap u-items-center u-fs-85">
         <label className="u-display-inline-flex u-items-center u-gap-35">
           <input type="checkbox" className="u-w-auto" checked={bulkOnlyEmpty} onChange={(e) => setBulkOnlyEmpty(e.target.checked)} />
           <span>Only import sections missing body text</span>

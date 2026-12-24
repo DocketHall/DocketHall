@@ -90,7 +90,7 @@ export default function PermitsPublicTab({ me, onRequireAuth }) {
         </div>
         {catalogRes.error && <LoadError message={catalogRes.error} onRetry={catalogRes.reload} />}
         {catalogRes.data && (
-        <p className="muted u-m-0-0-p75rem u-fs-84" role="status" aria-live="polite">
+        <p className="muted u-m-0-0-p75rem u-fs-85" role="status" aria-live="polite">
           Showing {filteredUses.length} matching permit type{filteredUses.length === 1 ? '' : 's'}
         </p>
         )}

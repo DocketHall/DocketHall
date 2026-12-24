@@ -164,7 +164,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
       <div className="u-display-grid u-cols-repeat-auto-fit-minmax-175px-1fr u-gap-75 u-mb-100">
         <div className="card u-m-0">
           <div className="muted u-fs-80">Total Flagged Items</div>
-          <div className="u-fs-160 u-fw-700">{summary.total}</div>
+          <div className="u-fs-150 u-fw-700">{summary.total}</div>
         </div>
         <div className="card" style={{ margin: 0, borderColor: summary.overdue > 0 ? 'var(--cd-red-300)' : undefined }}>
           <div className="muted u-fs-80">Overdue</div>

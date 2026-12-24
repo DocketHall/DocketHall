@@ -168,22 +168,22 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
         </p>
       ),
       h1: ({ children }) => (
-        <h3 className="u-fw-700 u-fs-1p05em u-m-0p45rem-0-0p25rem u-text-slate-900">
+        <h3 className="u-fw-700 u-fs-1em u-m-0p45rem-0-0p25rem u-text-slate-900">
           {linkifyChildren(children, allowStaffLinks, 'h1')}
         </h3>
       ),
       h2: ({ children }) => (
-        <h4 className="u-fw-700 u-fs-0p98em u-m-0p4rem-0-0p2rem u-text-slate-900">
+        <h4 className="u-fw-700 u-fs-1em u-m-0p4rem-0-0p2rem u-text-slate-900">
           {linkifyChildren(children, allowStaffLinks, 'h2')}
         </h4>
       ),
       h3: ({ children }) => (
-        <h5 className="u-fw-700 u-fs-0p93em u-m-0p35rem-0-0p15rem u-text-slate-900">
+        <h5 className="u-fw-700 u-fs-p9em u-m-0p35rem-0-0p15rem u-text-slate-900">
           {linkifyChildren(children, allowStaffLinks, 'h3')}
         </h5>
       ),
       h4: ({ children }) => (
-        <h6 className="u-fw-700 u-fs-0p9em u-m-0p3rem-0-0p15rem u-text-slate-900">
+        <h6 className="u-fw-700 u-fs-p9em u-m-0p3rem-0-0p15rem u-text-slate-900">
           {linkifyChildren(children, allowStaffLinks, 'h4')}
         </h6>
       ),
@@ -218,14 +218,14 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
       pre: ({ children }) => (
         <pre
           tabIndex={0}
-          className="u-bg-slate-100 u-p-0p5rem-0p65rem u-radius-6px u-scroll-x u-fs-0p8em u-m-0p35rem-0"
+          className="u-bg-slate-100 u-p-0p5rem-0p65rem u-radius-6px u-scroll-x u-fs-p8em u-m-0p35rem-0"
         >
           {children}
         </pre>
       ),
       code: ({ className, children }) => (
         <code
-          className={`${className} u-bg-slate-100 u-p-0p05rem-0p28rem u-radius-4px u-fs-0p8em`}
+          className={`${className} u-bg-slate-100 u-p-0p05rem-0p28rem u-radius-4px u-fs-p8em`}
         >
           {children}
         </code>
@@ -233,7 +233,7 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
       table: ({ children }) => (
         <div role="region" aria-label="Message data table" tabIndex={0} className="u-scroll-x u-m-0p35rem-0-0p5rem">
           <table aria-label="Message data"
-            className="u-w-full u-fs-0p8em u-border-1px-solid-slate-300 u-bg-white"
+            className="u-w-full u-fs-p8em u-border-1px-solid-slate-300 u-bg-white"
           >
             {children}
           </table>

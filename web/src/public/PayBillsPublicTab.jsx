@@ -266,7 +266,7 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
                     <td>
                       <div>{b.description || '—'}</div>
                       {Array.isArray(b.line_items) && b.line_items.length > 0 && (
-                        <div className="muted u-fs-78">
+                        <div className="muted u-fs-80">
                           {b.line_items.map((li) => `${li.label}${li.amount ? `: ${li.amount}` : ''}`).join(' · ')}
                         </div>
                       )}
@@ -274,7 +274,7 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
                     <td>{formatDateOnly(b.due_date, '—')}</td>
                     <td>
                       <strong>{b.amount_due}</strong>
-                      {b.amount_paid && <div className="muted u-fs-78">Paid: {b.amount_paid}</div>}
+                      {b.amount_paid && <div className="muted u-fs-80">Paid: {b.amount_paid}</div>}
                       {b.payment_status === 'partial' && <div><strong>Still due: ${centsToAmount(remainingCents(b))}</strong></div>}
                     </td>
                     <td>
@@ -310,7 +310,7 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
                                 Pay Online
                               <span className="sr-only"> (opens in new tab)</span></a>
                             ) : (
-                              <span className="muted u-fs-82">Pay at City Hall</span>
+                              <span className="muted u-fs-80">Pay at City Hall</span>
                             )}
                             {canContest && b.bill_type === 'citation' && b.payment_status === 'unpaid' && !b.dispute_status && (
                               <button

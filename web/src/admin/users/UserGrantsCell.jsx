@@ -26,7 +26,7 @@ export default function UserGrantsCell({ user: u, permByKey, openGrantsModal }) 
       ) : (
         <div className="u-display-flex u-items-center u-gap-45 u-wrap-wrap">
           {explicit.length === 0 ? (
-            <span className="muted u-fs-82 u-white-space-nowrap">Role preset only</span>
+            <span className="muted u-fs-80 u-white-space-nowrap">Role preset only</span>
           ) : (
             <>
               {explicit.slice(0, 2).map(key => {

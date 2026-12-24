@@ -37,7 +37,7 @@ export default function HomeServiceCards({ form, setForm, setField }) {
   return (
     <>
     <div className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-50 u-mb-35">
-      <h2 className="u-m-0 u-fs-95">Public Home Page Service Cards</h2>
+      <h2 className="u-m-0 u-fs-90">Public Home Page Service Cards</h2>
       <div className="u-display-flex u-gap-40">
         <button
           type="button"
@@ -62,7 +62,7 @@ export default function HomeServiceCards({ form, setForm, setField }) {
       {cards.map(([id, label]) => {
         const isVisible = !form.home_hidden_cards.includes(id);
         return (
-          <label key={id} className="u-display-inline-flex u-items-center u-gap-45 u-cursor-pointer u-fs-88">
+          <label key={id} className="u-display-inline-flex u-items-center u-gap-45 u-cursor-pointer u-fs-90">
             <input
               type="checkbox"
               className="u-w-auto u-shrink-0"

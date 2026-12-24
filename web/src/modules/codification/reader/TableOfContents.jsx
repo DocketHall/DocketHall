@@ -118,7 +118,7 @@ export default function TableOfContents({
         {fullChapters.length > 0 && (
           <button
             type="button"
-            className="link-btn u-fs-76 u-fw-500"
+            className="link-btn u-fs-75 u-fw-500"
             aria-expanded={allExpanded}
             onClick={toggleAllChapters}
           >

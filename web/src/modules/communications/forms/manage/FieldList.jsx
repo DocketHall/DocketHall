@@ -24,13 +24,13 @@ export default function FieldList({ formDraft, startEditField, removeField }) {
     {(formDraft.fields || []).length > 0 && (
       <div className="u-display-flex u-dir-column u-gap-30 u-m-p5rem-0-p7rem">
         {formDraft.fields.map((f, idx) => (
-          <div key={`${f.key}-${idx}`} className="u-display-flex u-justify-space-between u-items-center u-bg-white u-border-1px-solid-slate-200 u-radius-4px u-p-4px-8px u-fs-84">
+          <div key={`${f.key}-${idx}`} className="u-display-flex u-justify-space-between u-items-center u-bg-white u-border-1px-solid-slate-200 u-radius-4px u-p-4px-8px u-fs-85">
             <div>
               {f.section && <span className="muted">[{f.section}] </span>}
               <strong id={`frm-question-${idx}`}>{f.label}</strong>{' '}
               <span className="muted">({typeLabel(f.type)}{f.required ? ', required' : ''}{labelOf(f.not_before) ? `, not before ${labelOf(f.not_before)}` : ''})</span>
               {Array.isArray(f.options) && f.options.length > 0 && (
-                <div className="muted u-fs-78">Options: {f.options.join(' · ')}</div>
+                <div className="muted u-fs-80">Options: {f.options.join(' · ')}</div>
               )}
             </div>
             <div className="actions u-gap-35">

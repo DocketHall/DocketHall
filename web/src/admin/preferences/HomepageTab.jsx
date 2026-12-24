@@ -22,8 +22,8 @@ import AlertBannerFields from './AlertBannerFields.jsx';
 export default function HomepageTab({ form, setField }) {
   return (
     <>
-      <h2 className="u-m-0-0-p4rem u-fs-105">Public Portal Welcome &amp; Custom Page Text</h2>
-      <p className="muted u-m-0-0-p75rem u-fs-88">
+      <h2 className="u-m-0-0-p4rem u-fs-110">Public Portal Welcome &amp; Custom Page Text</h2>
+      <p className="muted u-m-0-0-p75rem u-fs-90">
         Customize the welcome heading and rich intro text displayed on the Public Portal overview page. Manage main-page blog feed display under <strong>Blog &amp; Articles → Settings</strong>.
       </p>
       <div className="field u-mb-75">

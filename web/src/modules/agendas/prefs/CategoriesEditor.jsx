@@ -79,7 +79,7 @@ export default function CategoriesEditor({ prefs }) {
             />
           </label>
         </div>
-        <label className="u-display-inline-flex u-items-center u-gap-40 u-fs-88 u-cursor-pointer">
+        <label className="u-display-inline-flex u-items-center u-gap-40 u-fs-90 u-cursor-pointer">
           <input type="checkbox" aria-label="Final: new category" className="u-w-auto" checked={newCatWarn} onChange={(e) => setNewCatWarn(e.target.checked)} />
           <span>Final</span>
         </label>

@@ -52,14 +52,14 @@ export default function SavedParcels({ allParcels, parcelId, address, openParcel
             <span aria-hidden="true">{showTable ? '▾' : '▸'}</span>{' '}
             {showTable ? 'Hide Saved Parcels' : `Browse Saved Parcels (${allParcels.length})`}
           </button>
-          <label htmlFor="saved-parcel-filter" className="u-fs-82">Filter saved parcels</label>
+          <label htmlFor="saved-parcel-filter" className="u-fs-80">Filter saved parcels</label>
           <input
             id="saved-parcel-filter"
             type="search"
             placeholder="Address, PIN, or owner"
             value={parcelFilter}
             onChange={(e) => setParcelFilter(e.target.value)}
-            className="u-fs-82 u-p-p28rem-p55rem u-minw-min-285px-100pct u-w-min-285px-100pct"
+            className="u-fs-80 u-p-p28rem-p55rem u-minw-min-285px-100pct u-w-min-285px-100pct"
           />
         </div>
         {showTable && (

@@ -68,7 +68,7 @@ export default function PermitLookupCard() {
   return (
     <div className="card" id="permit-status">
       <h2 className="u-mt-0">Check Permit Status</h2>
-      <p className="muted u-mt-0 u-fs-88">
+      <p className="muted u-mt-0 u-fs-90">
         Look up public permit status by Permit # (e.g. <code>PRM-2026-0001</code>) or street address.
       </p>
       <form onSubmit={searchPermits} className="row u-items-flex-end u-mb-75">

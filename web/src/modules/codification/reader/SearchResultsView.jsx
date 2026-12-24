@@ -29,7 +29,7 @@ function SearchHit({ sec, q, openSection }) {
       onClick={() => openSection(sec)}
     >
       {pathPrefix && (
-        <div className="muted u-fs-76 u-mb-2px">{pathPrefix}</div>
+        <div className="muted u-fs-75 u-mb-2px">{pathPrefix}</div>
       )}
       <div className="u-fw-600">
         Sec. <HighlightText text={sec.section_number} query={q} /> — <HighlightText text={sec.title} query={q} />
@@ -55,7 +55,7 @@ export default function SearchResultsView({
 }) {
   return (
     <div>
-      <ReaderHeading ref={headingRef} tabIndex={-1} className="u-mt-0 u-fs-130">
+      <ReaderHeading ref={headingRef} tabIndex={-1} className="u-mt-0 u-fs-125">
         Search Results ({searchMatchCount} {searchMatchCount === 1 ? 'section' : 'sections'})
       </ReaderHeading>
       {!flatSearchHitsByChapter.length ? (

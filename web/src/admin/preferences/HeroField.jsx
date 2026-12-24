@@ -33,7 +33,7 @@ export default function HeroField({ images }) {
           className="u-maxh-90px u-maxw-280px u-object-fit-cover u-border-1px-solid-steel-line-strong u-radius-6px"
         />
       )}
-      <LiveStatus className="muted u-fs-84">
+      <LiveStatus className="muted u-fs-85">
         {hasHero && heroLoadErr && 'Hero banner image unavailable — upload a replacement or remove.'}
       </LiveStatus>
       <input
@@ -53,7 +53,7 @@ export default function HeroField({ images }) {
         </button>
       )}
     </div>
-    <div className="muted u-fs-78 u-mt-25">
+    <div className="muted u-fs-80 u-mt-25">
       Recommended: wide landscape image (1600×500px or larger, WebP/JPEG/PNG, up to 10 MB).
     </div>
   </div>

@@ -37,7 +37,7 @@ export default function AgendaQuickGuideModal({ open, onClose, onNavigate }) {
         <button type="button" className="btn sm" aria-label="Close dialog" onClick={onClose}>Close</button>
       </div>
 
-      <div className="u-display-grid u-gap-85 u-fs-92 u-leading-1p5">
+      <div className="u-display-grid u-gap-85 u-fs-90 u-leading-1p5">
         <div className="u-bg-slate-50 u-border-1px-solid-slate-200 u-radius-6px u-p-75">
           <strong className="u-text-blue-900">1. City Clerk / Staff Workflow</strong>
           <ul className="u-m-p4rem-0-0 u-pl-120 u-display-grid u-gap-25">

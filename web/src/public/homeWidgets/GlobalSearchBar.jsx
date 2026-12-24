@@ -154,7 +154,7 @@ export default function GlobalSearchBar({ onSelectTab, heroMode = false }) {
                   <div className="u-display-flex u-items-center u-gap-60 u-minw-0">
                     <ServiceIcon id={item.module_id} size={16} badge />
                     <div className="u-minw-0">
-                      <div className="u-fw-600 u-fs-92 u-text-slate-900">{item.title}</div>
+                      <div className="u-fw-600 u-fs-90 u-text-slate-900">{item.title}</div>
                       {item.subtitle && <div className="muted u-fs-80 u-overflow-hidden u-text-overflow-ellipsis u-white-space-nowrap">{item.subtitle}</div>}
                     </div>
                   </div>

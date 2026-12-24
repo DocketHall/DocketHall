@@ -32,17 +32,17 @@ export function PreviewTreeNode({
       <div className="u-display-flex u-items-center u-gap-40 u-wrap-wrap u-fs-85">
         <input
           aria-label="Preview section number"
-          className="u-w-92px u-p-p2rem-p35rem u-fs-82 u-fw-600"
+          className="u-w-92px u-p-p2rem-p35rem u-fs-80 u-fw-600"
           value={node.section_number}
           onChange={(e) => onUpdateNode(path, 'section_number', e.target.value)}
         />
         <input
           aria-label="Preview section title"
-          className="u-grow u-minw-170px u-p-p2rem-p4rem u-fs-82"
+          className="u-grow u-minw-170px u-p-p2rem-p4rem u-fs-80"
           value={node.title}
           onChange={(e) => onUpdateNode(path, 'title', e.target.value)}
         />
-        <span className="muted u-fs-76">
+        <span className="muted u-fs-75">
           {children.length > 0 ? `${children.length} sub-sections` : `${node.subsection_count || 0} inline subs`}
           {node.ordinance_ref ? ` · ${node.ordinance_ref}` : ''}
         </span>
@@ -58,7 +58,7 @@ export function PreviewTreeNode({
         )}
       </div>
       {node.body_preview && !children.length && (
-        <pre className="u-white-space-pre-wrap u-font-family-inherit u-fs-78 u-m-p25rem-0 u-bg-slate-50 u-p-p35rem-p5rem u-radius-4px u-maxh-110px u-overflow-y-auto">
+        <pre className="u-white-space-pre-wrap u-font-family-inherit u-fs-80 u-m-p25rem-0 u-bg-slate-50 u-p-p35rem-p5rem u-radius-4px u-maxh-110px u-overflow-y-auto">
           {node.body_preview}
         </pre>
       )}

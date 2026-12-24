@@ -30,7 +30,7 @@ export default function BackupAlerts({ policy, offsiteError, policyError, loadPo
         >
           <strong>Offsite Backup Failed:</strong> {activeOffsiteError}
           {policy.last_offsite_error_at && !offsiteError && (
-            <span className="u-block u-fs-78 u-mt-20 u-opacity-0p85">
+            <span className="u-block u-fs-80 u-mt-20 u-opacity-0p85">
               Recorded at {formatDate(policy.last_offsite_error_at)}
             </span>
           )}

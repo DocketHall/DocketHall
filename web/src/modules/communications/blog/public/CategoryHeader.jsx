@@ -26,7 +26,7 @@ export default function CategoryHeader({ activeCategoryObj, canEdit, onEdit }) {
   return (
     <div className="card u-mb-0 u-border-left-4px-solid-primary">
       <div className="between u-mb-45">
-        <h2 className="u-m-0 u-fs-112">{activeCategoryObj.name}</h2>
+        <h2 className="u-m-0 u-fs-110">{activeCategoryObj.name}</h2>
         {canEdit && (
           <button
             type="button"
@@ -45,7 +45,7 @@ export default function CategoryHeader({ activeCategoryObj, canEdit, onEdit }) {
         />
       )}
       {activeCategoryObj.description && (
-        <p className="muted u-m-0-0-p5rem u-fs-92">{activeCategoryObj.description}</p>
+        <p className="muted u-m-0-0-p5rem u-fs-90">{activeCategoryObj.description}</p>
       )}
       {activeCategoryObj.header_text && <RichTextContent text={activeCategoryObj.header_text} />}
     </div>

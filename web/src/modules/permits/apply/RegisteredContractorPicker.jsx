@@ -23,7 +23,7 @@ function SelectedContractor({ id, name, license, check }) {
   if (!id) return null;
   return (
     <div
-      className="u-mt-50 u-p-p55rem-p75rem u-border-1px-solid-border u-bg-slate-50 u-fs-86"
+      className="u-mt-50 u-p-p55rem-p75rem u-border-1px-solid-border u-bg-slate-50 u-fs-85"
     >
       <div>
         <strong>{name}</strong> &middot; License <code>{license}</code>

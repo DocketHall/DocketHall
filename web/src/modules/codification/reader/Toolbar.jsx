@@ -49,7 +49,7 @@ export default function Toolbar({
             <div className="u-m-0 u-fw-700 u-fs-100 u-white-space-nowrap u-overflow-hidden u-text-overflow-ellipsis">
               {cityTitle ? `${cityTitle} Code of Ordinances` : 'Municipal Code of Ordinances'}
             </div>
-            <div className="muted u-fs-78">
+            <div className="muted u-fs-80">
               {chapterCount} Chapters · {totalNodeCount} Sections
             </div>
           </div>

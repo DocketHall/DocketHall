@@ -126,7 +126,7 @@ export default function StorageFilesPanel() {
         <div className="between u-gap-75 u-wrap-wrap u-mb-75">
           <div>
             <h2 className="u-m-0">Storage &amp; Orphaned Files</h2>
-            <p className="muted u-m-p2rem-0-0 u-fs-88">
+            <p className="muted u-m-p2rem-0-0 u-fs-90">
               Inspect all files in object storage, see where each file is referenced, and remove unreferenced orphans.
             </p>
           </div>
@@ -150,26 +150,26 @@ export default function StorageFilesPanel() {
             className="u-display-grid u-cols-repeat-auto-fit-minmax-170px-1fr u-gap-65 u-mb-85"
           >
             <div className="u-p-p65rem-p75rem u-border-1px-solid-slate-200 u-radius-8px">
-              <div className="muted u-fs-78">Total Stored</div>
-              <div className="u-fw-700 u-fs-105">
+              <div className="muted u-fs-80">Total Stored</div>
+              <div className="u-fw-700 u-fs-110">
                 {summary.total_count} files · {formatBytes(summary.total_bytes)}
               </div>
             </div>
             <div className="u-p-p65rem-p75rem u-border-1px-solid-slate-200 u-radius-8px">
-              <div className="muted u-fs-78">Referenced</div>
-              <div className="u-fw-700 u-fs-105 u-text-green-800">
+              <div className="muted u-fs-80">Referenced</div>
+              <div className="u-fw-700 u-fs-110 u-text-green-800">
                 {summary.referenced_count} files · {formatBytes(summary.referenced_bytes)}
               </div>
             </div>
             <div className="u-p-p65rem-p75rem u-border-1px-solid-slate-200 u-radius-8px">
-              <div className="muted u-fs-78">Orphaned</div>
+              <div className="muted u-fs-80">Orphaned</div>
               <div style={{ fontWeight: 700, fontSize: '1.05rem', color: summary.orphaned_count ? 'var(--cd-red-800)' : 'inherit' }}>
                 {summary.orphaned_count} files · {formatBytes(summary.orphaned_bytes)}
               </div>
             </div>
             <div className="u-p-p65rem-p75rem u-border-1px-solid-slate-200 u-radius-8px">
-              <div className="muted u-fs-78">Recent Unreferenced</div>
-              <div className="u-fw-700 u-fs-105 u-text-blue-800">
+              <div className="muted u-fs-80">Recent Unreferenced</div>
+              <div className="u-fw-700 u-fs-110 u-text-blue-800">
                 {summary.recent_count} files · {formatBytes(summary.recent_bytes)}
               </div>
             </div>
@@ -236,18 +236,18 @@ export default function StorageFilesPanel() {
                     </td>
                     <td className="u-white-space-nowrap u-fs-85">{it.module}</td>
                     <td className="u-white-space-nowrap u-fs-85">{formatBytes(it.size_bytes)}</td>
-                    <td className="u-white-space-nowrap u-fs-82">
+                    <td className="u-white-space-nowrap u-fs-80">
                       {it.last_modified ? formatDate(it.last_modified) : '—'}
                     </td>
-                    <td className="u-fs-84 u-maxw-280px">
+                    <td className="u-fs-85 u-maxw-280px">
                       <div className="u-display-flex u-dir-column u-gap-25 u-items-flex-start">
                         <FileStatus status={it.status} />
                         {it.references?.length > 0 ? (
-                          <span className="muted u-fs-78">
+                          <span className="muted u-fs-80">
                             {it.references.join('; ')}
                           </span>
                         ) : (
-                          <span className="muted u-fs-78">
+                          <span className="muted u-fs-80">
                             {it.status === 'recent'
                               ? 'Unreferenced (within grace window)'
                               : 'No database or markdown references'}
@@ -257,7 +257,7 @@ export default function StorageFilesPanel() {
                     </td>
                     <td className="u-white-space-nowrap">
                       {it.status === 'referenced' ? (
-                        <span className="muted u-fs-78" title="Delete from the source record instead">
+                        <span className="muted u-fs-80" title="Delete from the source record instead">
                           In use
                         </span>
                       ) : (

@@ -53,8 +53,8 @@ export default function ProjectFinder({ catalog, form }) {
 
   return (
     <div className="u-mb-100 u-pb-90 u-border-bottom-1px-solid-border">
-      <h2 className="u-m-0-0-p35rem u-fs-105">What Are You Trying to Do?</h2>
-      <p className="muted u-m-0-0-p65rem u-fs-86">
+      <h2 className="u-m-0-0-p35rem u-fs-110">What Are You Trying to Do?</h2>
+      <p className="muted u-m-0-0-p65rem u-fs-85">
         Pick a project category or describe what you are building — we will show the permits that fit.
       </p>
       <div className="u-display-grid u-cols-repeat-auto-fit-minmax-200px-1fr u-gap-55 u-mb-65">
@@ -77,7 +77,7 @@ export default function ProjectFinder({ catalog, form }) {
               cursor: 'pointer',
             }}
           >
-            <div className="u-fw-700 u-fs-88 u-mb-20">{b.title}</div>
+            <div className="u-fw-700 u-fs-90 u-mb-20">{b.title}</div>
             <div className="muted u-fs-80 u-leading-1p35">{b.examples}</div>
           </button>
         ))}
@@ -119,7 +119,7 @@ export default function ProjectFinder({ catalog, form }) {
         </div>
       )}
       {goalHint && (
-        <div className="muted u-fs-82 u-mt-35" role="status">
+        <div className="muted u-fs-80 u-mt-35" role="status">
           {goalHint}
         </div>
       )}

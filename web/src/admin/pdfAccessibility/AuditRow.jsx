@@ -25,7 +25,7 @@ function DocumentCell({ it }) {
   return (
     <td data-label="Document" className="u-maxw-240px">
       <div className="u-fw-600">{it.title}</div>
-      <div className="muted u-fs-76 u-font-family-monospace u-word-break-break-all">
+      <div className="muted u-fs-75 u-font-family-monospace u-word-break-break-all">
         {it.filename}
       </div>
       {it.companion_status && (
@@ -58,14 +58,14 @@ function TriageCell({ it, rowKey, triageBusyKey, saveTriage }) {
     setChoice(stored);
   }
   return (
-    <td data-label="Triage" className="u-white-space-nowrap u-fs-82">
+    <td data-label="Triage" className="u-white-space-nowrap u-fs-80">
       <div className="u-display-grid u-gap-25">
         {triageBadge(stored)}
         <select
           aria-label={`Triage status for ${it.title} `}
           value={choice}
           onChange={(e) => setChoice(e.target.value)}
-          className="u-fs-76 u-p-p15rem-p25rem u-w-auto"
+          className="u-fs-75 u-p-p15rem-p25rem u-w-auto"
         >
           {Object.entries(TRIAGE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
@@ -80,7 +80,7 @@ function TriageCell({ it, rowKey, triageBusyKey, saveTriage }) {
           </BusyButton>
         )}
         {it.exempt_reason && (
-          <span className="muted u-fs-72 u-maxw-140px u-white-space-normal">
+          <span className="muted u-fs-75 u-maxw-140px u-white-space-normal">
             {it.exempt_reason}
           </span>
         )}
@@ -96,7 +96,7 @@ function FindingsCells({ it }) {
       <td data-label="Automatic checks" className="u-white-space-nowrap">
         {summaryBadge(it.summary)}
         {it.human_review && (
-          <div className="muted u-fs-76 u-white-space-normal u-maxw-180px">
+          <div className="muted u-fs-75 u-white-space-normal u-maxw-180px">
             Reviewed by {it.human_review.reviewed_by}{it.human_review.note ? `: ${it.human_review.note}` : ''}
           </div>
         )}

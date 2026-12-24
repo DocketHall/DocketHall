@@ -22,11 +22,11 @@ export function QueueStats({ stats }) {
     <div className="u-display-grid u-cols-repeat-auto-fit-minmax-160px-1fr u-gap-10px">
       <div className="card u-m-0 u-p-p75rem-1rem">
         <div className="muted u-fs-75">Total Complaints</div>
-        <div className="u-fs-135 u-fw-700">{stats.total}</div>
+        <div className="u-fs-125 u-fw-700">{stats.total}</div>
       </div>
       <div className="card u-m-0 u-p-p75rem-1rem">
         <div className="muted u-fs-75">Open Cases</div>
-        <div className="u-fs-135 u-fw-700 u-text-blue-600">{stats.open_count}</div>
+        <div className="u-fs-125 u-fw-700 u-text-blue-600">{stats.open_count}</div>
       </div>
       <div className="card" style={{ margin: 0, padding: '.75rem 1rem', borderColor: stats.overdue_nov_count > 0 ? 'var(--cd-red-300)' : undefined }}>
         <div className="muted u-fs-75">Overdue NOV Deadlines</div>
@@ -36,7 +36,7 @@ export function QueueStats({ stats }) {
       </div>
       <div className="card u-m-0 u-p-p75rem-1rem">
         <div className="muted u-fs-75">Avg. Resolution</div>
-        <div className="u-fs-135 u-fw-700">
+        <div className="u-fs-125 u-fw-700">
           {stats.avg_resolution_days != null ? `${stats.avg_resolution_days}d` : '—'}
         </div>
       </div>

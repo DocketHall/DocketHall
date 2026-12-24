@@ -28,7 +28,7 @@ export default function SystemUpdatesCard() {
       <div className="between u-mb-65 u-wrap-wrap u-gap-50">
         <div>
           <h2 className="u-m-0">System Version &amp; Updates</h2>
-          <p className="muted u-m-p2rem-0-0 u-fs-86">
+          <p className="muted u-m-p2rem-0-0 u-fs-85">
             Check GitHub for newer DocketHall releases without affecting your database or uploaded files.
           </p>
         </div>

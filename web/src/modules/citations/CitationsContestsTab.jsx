@@ -188,7 +188,7 @@ export default function CitationsContestsTab() {
                     <td><code>{c.reference_number}</code></td>
                     <td>
                       <div>{c.payer_name || '—'}</div>
-                      {c.payer_email && <div className="muted u-fs-82">{c.payer_email}</div>}
+                      {c.payer_email && <div className="muted u-fs-80">{c.payer_email}</div>}
                     </td>
                     <td>{c.description || '—'}</td>
                     <td align="right">${centsToAmount(amountToCents(c.amount_due))}</td>
@@ -197,7 +197,7 @@ export default function CitationsContestsTab() {
                         {c.dispute_status}
                       </span>
                     </td>
-                    <td className="u-maxw-300px u-white-space-pre-wrap u-fs-88">
+                    <td className="u-maxw-300px u-white-space-pre-wrap u-fs-90">
                       {c.dispute_notes || '—'}
                     </td>
                     <td align="right">
@@ -222,7 +222,7 @@ export default function CitationsContestsTab() {
       {reviewing && (
         <div className="card u-p-100 u-display-grid u-gap-75 u-border-1px-solid-slate-300">
           <div className="u-display-flex u-justify-space-between u-items-center">
-            <h2 ref={reviewHeadingRef} tabIndex={-1} className="u-m-0 u-fs-1p17em">
+            <h2 ref={reviewHeadingRef} tabIndex={-1} className="u-m-0 u-fs-1p2em">
               Hearing Review: {reviewing.reference_number} ({reviewing.payer_name})
             </h2>
             <button type="button" className="btn sm" onClick={() => setReviewing(null)}>

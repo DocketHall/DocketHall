@@ -25,14 +25,14 @@ export function ContactSections({ elected, staff }) {
     <>
       {elected.length > 0 && (
         <div>
-          <h2 className="u-m-0-0-p5rem u-fs-105">City Council &amp; Elected Officials</h2>
+          <h2 className="u-m-0-0-p5rem u-fs-110">City Council &amp; Elected Officials</h2>
           <ul className="u-list-style-none u-m-0 u-p-0 u-display-grid u-cols-repeat-auto-fill-minmax-min-100pct-230px-1fr u-gap-65">
             {elected.map((c) => (
               <li key={c.id} className="u-border-1px-solid-slate-200 u-radius-8px u-p-75 u-bg-slate-50">
                 <h3 className="u-m-0 u-fs-100 u-display-inline">{c.name}</h3>
                 {c.title_role && <div className="muted u-fs-85">{c.title_role}</div>}
-                {c.email && <div className="u-fs-84 u-mt-4px"><a href={`mailto:${c.email}`} className="tap-link">{c.email}</a></div>}
-                {c.phone && <div className="u-fs-84 u-mt-2px"><a href={`tel:${c.phone}`} className="tap-link">{c.phone}</a></div>}
+                {c.email && <div className="u-fs-85 u-mt-4px"><a href={`mailto:${c.email}`} className="tap-link">{c.email}</a></div>}
+                {c.phone && <div className="u-fs-85 u-mt-2px"><a href={`tel:${c.phone}`} className="tap-link">{c.phone}</a></div>}
               </li>
             ))}
           </ul>
@@ -41,7 +41,7 @@ export function ContactSections({ elected, staff }) {
 
       {staff.length > 0 && (
         <div>
-          <h2 className="u-m-0-0-p5rem u-fs-105">City Staff &amp; Departments</h2>
+          <h2 className="u-m-0-0-p5rem u-fs-110">City Staff &amp; Departments</h2>
           <ul className="u-list-style-none u-m-0 u-p-0 u-display-grid u-cols-repeat-auto-fill-minmax-min-100pct-230px-1fr u-gap-65">
             {staff.map((c) => (
               <li key={c.id} className="u-border-1px-solid-slate-200 u-radius-8px u-p-75 u-bg-white">
@@ -51,8 +51,8 @@ export function ContactSections({ elected, staff }) {
                     {[c.title_role, c.department].filter(Boolean).join(' · ')}
                   </div>
                 )}
-                {c.email && <div className="u-fs-84 u-mt-4px"><a href={`mailto:${c.email}`} className="tap-link">{c.email}</a></div>}
-                {c.phone && <div className="u-fs-84 u-mt-2px"><a href={`tel:${c.phone}`} className="tap-link">{c.phone}</a></div>}
+                {c.email && <div className="u-fs-85 u-mt-4px"><a href={`mailto:${c.email}`} className="tap-link">{c.email}</a></div>}
+                {c.phone && <div className="u-fs-85 u-mt-2px"><a href={`tel:${c.phone}`} className="tap-link">{c.phone}</a></div>}
                 {c.office_hours && <div className="muted u-fs-80 u-mt-2px">Hours: {c.office_hours}</div>}
               </li>
             ))}
@@ -110,14 +110,14 @@ export function ResourceSection({ resources, categories: resourceCategories, res
                 >
                   <div className="between u-gap-40 u-items-flex-start">
                     <h3 className="u-m-0 u-fs-100 u-display-inline">{r.name}</h3>
-                    <span className="badge neutral u-fs-72">{r.category}</span>
+                    <span className="badge neutral u-fs-75">{r.category}</span>
                   </div>
                   {r.description && (
-                    <p className="u-m-p35rem-0-p4rem u-fs-86 u-text-steel">{r.description}</p>
+                    <p className="u-m-p35rem-0-p4rem u-fs-85 u-text-steel">{r.description}</p>
                   )}
-                  {r.address && <div className="muted u-fs-82">{r.address}</div>}
+                  {r.address && <div className="muted u-fs-80">{r.address}</div>}
                   {r.hours && <div className="muted u-fs-80 u-mt-2px">Hours: {r.hours}</div>}
-                  <div className="u-display-flex u-gap-65 u-wrap-wrap u-mt-40 u-fs-83">
+                  <div className="u-display-flex u-gap-65 u-wrap-wrap u-mt-40 u-fs-85">
                     {r.phone && <a href={`tel:${r.phone}`} className="tap-link">{r.phone}</a>}
                     {r.email && <a href={`mailto:${r.email}`} className="tap-link">{r.email}</a>}
                     {safeHttpUrl(r.website_url) && <a className="tap-link" href={safeHttpUrl(r.website_url)} target="_blank" rel="noreferrer">Visit Website <span aria-hidden="true">↗</span><span className="sr-only"> for {r.name} (opens in new tab)</span></a>}
@@ -143,14 +143,14 @@ export function LocationSection({ locations }) {
               <li key={loc.id} className="u-border-1px-solid-slate-200 u-radius-8px u-p-80 u-bg-white">
                 <div className="between u-gap-40 u-items-flex-start">
                   <h3 className="u-m-0 u-fs-100 u-display-inline">{loc.name}</h3>
-                  <span className="badge neutral u-fs-72">{loc.category}</span>
+                  <span className="badge neutral u-fs-75">{loc.category}</span>
                 </div>
-                {loc.description && <p className="u-m-p35rem-0-p4rem u-fs-86 u-text-steel">{loc.description}</p>}
-                {loc.address && <div className="muted u-fs-82">{loc.address}</div>}
+                {loc.description && <p className="u-m-p35rem-0-p4rem u-fs-85 u-text-steel">{loc.description}</p>}
+                {loc.address && <div className="muted u-fs-80">{loc.address}</div>}
                 {loc.hours && <div className="muted u-fs-80 u-mt-2px">Hours: {loc.hours}</div>}
                 {loc.amenities && <div className="muted u-fs-80 u-mt-4px">Amenities: {loc.amenities}</div>}
-                <div className="u-display-flex u-gap-50 u-wrap-wrap u-items-center u-mt-45 u-fs-82">
-                  {loc.ada_accessible && <span className="badge active u-fs-72">ADA Accessible</span>}
+                <div className="u-display-flex u-gap-50 u-wrap-wrap u-items-center u-mt-45 u-fs-80">
+                  {loc.ada_accessible && <span className="badge active u-fs-75">ADA Accessible</span>}
                   {loc.phone && <a href={`tel:${loc.phone}`} className="tap-link">{loc.phone}</a>}
                   {loc.address && (
                     <a className="tap-link" href={`https://www.openstreetmap.org/search?query=${encodeURIComponent(loc.address)}`} target="_blank" rel="noreferrer">
@@ -180,10 +180,10 @@ export function BoardSection({ boards }) {
                   <h3 className="u-m-0 u-fs-100 u-display-inline">{b.board_name}</h3>
                   {b.is_vacant && <span className="badge draft">Vacant Seat</span>}
                 </div>
-                {b.seat_name && <div className="muted u-fs-84">{b.seat_name}</div>}
-                {!b.is_vacant && b.member_name && <div className="u-fs-88 u-mt-4px">{b.member_name}</div>}
+                {b.seat_name && <div className="muted u-fs-85">{b.seat_name}</div>}
+                {!b.is_vacant && b.member_name && <div className="u-fs-90 u-mt-4px">{b.member_name}</div>}
                 {(b.term_start || b.term_end) && (
-                  <div className="muted u-fs-78 u-mt-2px">Term: {formatDateOnly(b.term_start, '—')} – {formatDateOnly(b.term_end, '—')}</div>
+                  <div className="muted u-fs-80 u-mt-2px">Term: {formatDateOnly(b.term_start, '—')} – {formatDateOnly(b.term_end, '—')}</div>
                 )}
               </li>
             ))}
@@ -208,7 +208,7 @@ export function FaqSection({ groups: faqGroups }) {
                 </h3>
                 {grp.items.map((fq) => (
                   <details key={fq.id} className="u-border-top-1px-solid-slate-100 u-p-p4rem-0">
-                    <summary className="u-cursor-pointer u-fw-600 u-fs-92">{fq.question}</summary>
+                    <summary className="u-cursor-pointer u-fw-600 u-fs-90">{fq.question}</summary>
                     <p className="u-m-p4rem-0-p2rem u-text-steel u-fs-90 u-white-space-pre-wrap">{fq.answer}</p>
                   </details>
                 ))}

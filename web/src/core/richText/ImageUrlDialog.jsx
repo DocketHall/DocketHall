@@ -50,7 +50,7 @@ export default function ImageUrlDialog({ fieldId, onInsert, onClose }) {
     <ModalDialog className="modal-backdrop" ariaLabel="Insert Image by URL" onClose={() => onClose()}>
       <div className="modal-card u-maxw-460px u-w-94vw">
         <div className="between u-mb-65">
-          <h2 className="u-m-0 u-fs-117">Insert Image by URL</h2>
+          <h2 className="u-m-0 u-fs-110">Insert Image by URL</h2>
           <button type="button" className="btn sm" onClick={() => onClose()}>Close</button>
         </div>
         <form onSubmit={handleInsertImageUrlSubmit}>

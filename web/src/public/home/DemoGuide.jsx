@@ -25,10 +25,10 @@ export default function DemoGuide({ me, openAuth }) {
       className="u-bg-linear-gradient-135deg-blue-50-0pct-slate-50-100pct u-border-2px-solid-blue-600 u-radius-12px u-p-1rem-1p25rem u-mb-110 u-display-flex u-items-center u-justify-space-between u-gap-100 u-wrap-wrap u-box-shadow-0-4px-14px-shade-blue"
     >
       <div className="u-flex-1-1-320px">
-        <div className="u-fw-800 u-fs-102 u-text-navy u-mb-25">
+        <div className="u-fw-800 u-fs-100 u-text-navy u-mb-25">
           Explore the Full Staff &amp; Resident Experience
         </div>
-        <div className="u-fs-92 u-text-slate-700 u-leading-1p5">
+        <div className="u-fs-90 u-text-slate-700 u-leading-1p5">
           Want to see behind the scenes? Click <strong>Sign In</strong> in the top-right corner to try DocketHall with one click as a <strong>City Clerk</strong>, <strong>Field Inspector</strong>, <strong>Resident</strong>, or <strong>Administrator</strong>—no credentials required.
         </div>
       </div>

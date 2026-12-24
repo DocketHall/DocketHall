@@ -42,7 +42,7 @@ export default function MeetingStage({ me = null, agenda, setAgenda, loadAll, on
               Full Minutes &amp; PDF
             </button>
           </div>
-          <span className="muted u-fs-84">
+          <span className="muted u-fs-85">
             Motions, seconds, and roll-call votes captured in Live Console save directly to the meeting minutes.
           </span>
         </div>

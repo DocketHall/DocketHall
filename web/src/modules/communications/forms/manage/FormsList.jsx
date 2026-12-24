@@ -43,7 +43,7 @@ export default function FormsList({ vm, openedRef, loadSubmissions }) {
             <tr key={frm.id}>
               <td>
                 <strong>{frm.title}</strong>
-                {frm.description && <div className="muted u-fs-82">{frm.description}</div>}
+                {frm.description && <div className="muted u-fs-80">{frm.description}</div>}
               </td>
               <td><span className="badge neutral">{frm.form_kind === 'poll' ? 'Opinion Poll' : 'Form'}</span></td>
               <td>{frm.submission_count || 0}</td>

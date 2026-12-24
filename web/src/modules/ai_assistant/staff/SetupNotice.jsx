@@ -26,7 +26,7 @@ export default function SetupNotice({ canConfigure, onNavigate }) {
       {canConfigure && (
         <button
           type="button"
-          className="btn sm u-fs-74"
+          className="btn sm u-fs-75"
           onClick={() => onNavigate?.('/app/integrations')}
         >
           Email &amp; Integrations &rarr;

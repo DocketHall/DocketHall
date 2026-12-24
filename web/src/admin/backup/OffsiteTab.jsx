@@ -33,7 +33,7 @@ export default function OffsiteTab({ settings, jobs, formErrors }) {
     <div className="between u-mb-65 u-wrap-wrap u-gap-50">
       <div>
         <h2 className="u-m-0">Automated Scheduled Backups (S3 / Offsite Storage)</h2>
-        <p className="muted u-m-p2rem-0-0 u-fs-88">
+        <p className="muted u-m-p2rem-0-0 u-fs-90">
           Schedule automatic snapshots to Local SeaweedFS or an external S3-compatible bucket.
         </p>
       </div>
@@ -62,7 +62,7 @@ export default function OffsiteTab({ settings, jobs, formErrors }) {
           {savingPolicy ? 'Saving…' : 'Save Offsite Policy'}
         </BusyButton>
         {policy.last_offsite_backup_at && (
-          <span className="muted u-fs-84">
+          <span className="muted u-fs-85">
             Last snapshot: {formatDate(policy.last_offsite_backup_at)}
           </span>
         )}

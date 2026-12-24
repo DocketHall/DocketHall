@@ -40,11 +40,11 @@ export default function BlogPostRow({ p, startEditPost, loadPosts, loadCategorie
                 Featured
               </span>
             )}
-            {p.lead_in && <div className="muted u-fs-81">{p.lead_in}</div>}
+            {p.lead_in && <div className="muted u-fs-80">{p.lead_in}</div>}
             {Array.isArray(p.tags) && p.tags.length > 0 && (
               <div className="u-display-flex u-gap-25 u-wrap-wrap u-mt-20">
                 {p.tags.map((t) => (
-                  <span key={t} className="badge neutral u-fs-72">{t}</span>
+                  <span key={t} className="badge neutral u-fs-75">{t}</span>
                 ))}
               </div>
             )}
@@ -52,12 +52,12 @@ export default function BlogPostRow({ p, startEditPost, loadPosts, loadCategorie
         </div>
       </td>
       <td><span className="badge neutral">{p.category_name}</span></td>
-      <td className="muted u-fs-82">
+      <td className="muted u-fs-80">
         <div>Start: {formatDate(p.publish_at)}</div>
         {p.expires_at && <div>Stop: {formatDate(p.expires_at)}</div>}
         <div>RSS: {p.in_rss ? 'Yes' : 'No'}</div>
       </td>
-      <td className="muted u-fs-82">
+      <td className="muted u-fs-80">
         <div>{POLICY_LABELS[p.effective_comment_policy] || p.effective_comment_policy}</div>
         <div>
           {p.approved_comment_count} approved

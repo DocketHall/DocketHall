@@ -65,7 +65,7 @@ export default function ApplicantChangesPanel({ permit, onUpdated, onOpenDocumen
           Send Back to City
         </BusyButton>
       </div>
-      <p className="muted u-m-p5rem-0-0 u-fs-84">
+      <p className="muted u-m-p5rem-0-0 u-fs-85">
         Review does not continue until you send it back.
       </p>
     </section>

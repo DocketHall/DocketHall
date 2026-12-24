@@ -23,7 +23,7 @@ export default function PdfExportChecklist({ defaultOpen = false }) {
       <summary className="u-cursor-pointer u-fw-600 u-fs-90">
         Before You Export: Clerk Accessible PDF Checklist
       </summary>
-      <div className="u-mt-45 u-fs-84 u-leading-1p55">
+      <div className="u-mt-45 u-fs-85 u-leading-1p55">
         <ul className="u-m-0-0-p45rem-1p25rem">
           <li><strong>Word / Google Docs / InDesign:</strong> Use built-in Heading styles (Heading 1 → 2 → 3), real lists, and real tables with header rows (never layout tables or screenshots of tables).</li>
           <li><strong>Alt text:</strong> Add descriptive alt text to logos, seals, maps, charts, and photos.</li>

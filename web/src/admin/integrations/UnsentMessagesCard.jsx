@@ -86,9 +86,9 @@ export default function UnsentMessagesCard() {
               {messages.map((m) => (
                 <tr key={m.id}>
                   <td className="u-white-space-nowrap u-fs-80">{formatDate(m.created_at)}</td>
-                  <td className="u-fs-84">{KINDS[m.kind] || m.kind}: {m.subject}</td>
-                  <td className="u-fs-84 u-word-break-break-all">{m.recipient}</td>
-                  <td className="u-fs-82">{m.last_error}</td>
+                  <td className="u-fs-85">{KINDS[m.kind] || m.kind}: {m.subject}</td>
+                  <td className="u-fs-85 u-word-break-break-all">{m.recipient}</td>
+                  <td className="u-fs-80">{m.last_error}</td>
                   <td>
                     <span className={`badge ${m.status === 'failed' ? 'disabled' : 'active'}`}>
                       {m.status === 'failed' ? 'Failed' : `Retrying (attempt ${m.attempts})`}

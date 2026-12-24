@@ -52,7 +52,7 @@ export default function GrantsDialog({ grants, positions, groupedPerms, typePerm
             {ROLE_LABELS[grantsUser.role] || grantsUser.role}
           </span>
         </div>
-        <p className="muted u-fs-86 u-mt-0 u-mb-85">
+        <p className="muted u-fs-85 u-mt-0 u-mb-85">
           Permissions included in this user&apos;s role are already checked. Select any additional module permissions to grant beyond the role preset.
         </p>
         <FormError error={grantsError} />
@@ -66,7 +66,7 @@ export default function GrantsDialog({ grants, positions, groupedPerms, typePerm
           </div>
         )}
         {grantsRole !== grantsUser.role && (
-          <p role="status" className="u-fs-86">
+          <p role="status" className="u-fs-85">
             Saving changes the user type from {ROLE_LABELS[grantsUser.role] || grantsUser.role} to {roleLabel}.
           </p>
         )}

@@ -57,7 +57,7 @@ export default function FieldBuilder({ vm }) {
       )}
       {(fType === 'select' || fType === 'radio') && (
         <div className="u-grid-column-1-n1 u-display-grid u-gap-40">
-          <div className="muted u-fs-82 u-fw-600">Answer Options</div>
+          <div className="muted u-fs-80 u-fw-600">Answer Options</div>
           {fOptionList.map((opt, optIdx) => (
             <div key={optIdx} className="u-display-flex u-gap-40 u-items-center">
               <label className="labelled-field">
@@ -96,7 +96,7 @@ export default function FieldBuilder({ vm }) {
           </div>
         </div>
       )}
-      <label className="u-display-inline-flex u-items-center u-gap-35 u-fs-84">
+      <label className="u-display-inline-flex u-items-center u-gap-35 u-fs-85">
         <input type="checkbox" className="u-w-auto u-shrink-0" checked={fReq} onChange={(e) => setFReq(e.target.checked)} />
         Required
       </label>

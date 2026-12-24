@@ -221,7 +221,7 @@ export default function ActionGavel({ me, onNavigate }) {
           aria-label="Pending action items"
         >
           <div className="between u-p-p6rem-p75rem u-border-bottom-1px-solid-slate-200 u-gap-50">
-            <strong className="u-fs-92 u-text-slate-900">
+            <strong className="u-fs-90 u-text-slate-900">
               Action Items ({count})
             </strong>
             <div className="actions u-gap-30">
@@ -277,7 +277,7 @@ export default function ActionGavel({ me, onNavigate }) {
 
           <div className="gavel-list">
             {visibleItems.length === 0 ? (
-              <div className="muted u-p-1rem-p85rem u-text-align-center u-fs-88">
+              <div className="muted u-p-1rem-p85rem u-text-align-center u-fs-90">
                 All caught up! No pending action items.
               </div>
             ) : (
@@ -298,12 +298,12 @@ export default function ActionGavel({ me, onNavigate }) {
                       {it.badge}
                     </span>
                     {it.created_at && (
-                      <span className="muted u-fs-74">
+                      <span className="muted u-fs-75">
                         {formatRelativeTime(it.created_at)}
                       </span>
                     )}
                   </div>
-                  <div className="u-fw-600 u-fs-86 u-text-slate-900">
+                  <div className="u-fw-600 u-fs-85 u-text-slate-900">
                     <button
                       type="button"
                       className="link-btn stretched-card-trigger u-text-inherit u-fw-inherit u-fs-inherit u-text-decoration-none"

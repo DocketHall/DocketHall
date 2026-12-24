@@ -25,7 +25,7 @@ import BusyButton from '../../core/BusyButton.jsx';
 export default function BulkTriage({ selected, bulkBusy, bulkResult, bulkTriage }) {
   const unavailable = selected.length === 0;
   return (
-    <div className="u-display-flex u-gap-50 u-wrap-wrap u-items-center u-mb-65 u-fs-86">
+    <div className="u-display-flex u-gap-50 u-wrap-wrap u-items-center u-mb-65 u-fs-85">
       <span>{selected.length} selected</span>
       <BusyButton className="btn sm" busy={bulkBusy} unavailable={unavailable} onClick={() => bulkTriage('archive_candidate')}>
         Set to Archive candidate

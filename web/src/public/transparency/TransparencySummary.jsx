@@ -52,7 +52,7 @@ export default function TransparencySummary({ summary: s, foia }) {
           <div className="u-fs-150 u-fw-700 u-text-primary">
             {foia.compliance_rate_pct != null ? `${foia.compliance_rate_pct}%` : '—'}
           </div>
-          <div className="muted u-fs-78">
+          <div className="muted u-fs-80">
             {foia.on_time_count || 0} of {foia.fulfilled_count || 0} fulfilled on time
           </div>
         </div>

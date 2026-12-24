@@ -21,18 +21,18 @@ export default function NewUserPermissions({ groupedPerms, newPerms, toggleNewPe
   if (groupedPerms.length === 0) return null;
   return (
       <div className="u-mt-95">
-        <div className="u-fs-86 u-fw-600 u-text-steel u-mb-45">
+        <div className="u-fs-85 u-fw-600 u-text-steel u-mb-45">
           Additional Module Permissions (optional{newPerms.length > 0 ? ` — ${newPerms.length} selected` : ''})
         </div>
         <div className="u-display-grid u-cols-repeat-auto-fill-minmax-min-100pct-260px-1fr u-gap-75">
           {groupedPerms.map(grp => (
             <fieldset key={grp.id} className="u-m-0 u-minw-0 u-border-1px-solid-slate-200 u-radius-6px u-p-p6rem-p75rem u-bg-slate-50">
-              <legend className="u-float-left u-w-full u-p-0 u-fs-78 u-fw-700 u-text-transform-uppercase u-tracking-p04em u-text-slate-600 u-mb-40">
+              <legend className="u-float-left u-w-full u-p-0 u-fs-80 u-fw-700 u-text-transform-uppercase u-tracking-p04em u-text-slate-600 u-mb-40">
                 {grp.title}
               </legend>
               <div className="u-clear-both u-display-flex u-dir-column u-gap-35">
                 {grp.items.map(p => (
-                  <label key={p.key} className="u-display-flex u-items-flex-start u-gap-45 u-fs-84 u-cursor-pointer u-leading-1p35">
+                  <label key={p.key} className="u-display-flex u-items-flex-start u-gap-45 u-fs-85 u-cursor-pointer u-leading-1p35">
                     <input
                       type="checkbox"
                       className="u-w-auto u-m-0p18rem-0-0 u-shrink-0"

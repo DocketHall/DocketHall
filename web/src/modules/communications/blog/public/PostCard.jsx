@@ -38,23 +38,23 @@ export default function PostCard({ p, canEdit, onEdit, onRead }) {
           {p.computed_status !== 'published' && (
             <span className="badge disabled">{p.computed_status}</span>
           )}
-          <span className="muted u-fs-82">{formatDate(p.publish_at)}</span>
+          <span className="muted u-fs-80">{formatDate(p.publish_at)}</span>
         </div>
-        <h2 className="u-m-0-0-p4rem u-fs-115">{p.title}</h2>
+        <h2 className="u-m-0-0-p4rem u-fs-110">{p.title}</h2>
         {p.lead_in && (
-          <p className="muted u-m-0-0-p65rem u-fs-92 u-leading-1p5">{p.lead_in}</p>
+          <p className="muted u-m-0-0-p65rem u-fs-90 u-leading-1p5">{p.lead_in}</p>
         )}
         {Array.isArray(p.tags) && p.tags.length > 0 && (
           <div className="u-display-flex u-gap-30 u-wrap-wrap u-mb-65">
             {p.tags.map((t) => (
-              <span key={t} className="badge neutral u-fs-74">#{t}</span>
+              <span key={t} className="badge neutral u-fs-75">#{t}</span>
             ))}
           </div>
         )}
       </div>
 
       <div className="between u-pt-55 u-border-top-1px-solid-slate-200 u-gap-50">
-        <span className="muted u-fs-82">
+        <span className="muted u-fs-80">
           {p.effective_comment_policy === 'disabled'
             ? 'Comments disabled'
             : `${p.approved_comment_count} comment${p.approved_comment_count === 1 ? '' : 's'}`}

@@ -45,10 +45,10 @@ export default function ComplaintDetail({ complaint: selected, headingRef: detai
           <strong>Updates:</strong>
           <div className="u-display-grid u-gap-6px u-mt-4px">
             {selected.messages.map((m) => (
-              <div key={m.id} className="u-bg-slate-50 u-p-8px u-radius-6px u-fs-p8125rem">
+              <div key={m.id} className="u-bg-slate-50 u-p-8px u-radius-6px u-fs-80">
                 <div className="u-display-flex u-justify-space-between u-mb-2px">
                   <strong>{m.sender_username || 'City Staff'}</strong>
-                  <span className="muted u-fs-p6875rem">{formatDate(m.created_at)}</span>
+                  <span className="muted u-fs-75">{formatDate(m.created_at)}</span>
                 </div>
                 <div>{m.body}</div>
               </div>

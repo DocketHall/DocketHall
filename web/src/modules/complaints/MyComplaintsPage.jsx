@@ -66,27 +66,27 @@ export default function MyComplaintsPage({ onNavigate }) {
                   <strong>{c.complaint_number} — {c.subject_property_address || c.ordinance_section || 'Complaint'}</strong>
                   <ComplaintStatusBadge status={c.status} />
                 </div>
-                <div className="muted u-fs-p8125rem">
+                <div className="muted u-fs-80">
                   Filed {formatDate(c.created_at)} · Ordinance: {c.ordinance_section || 'Unspecified'}
                 </div>
                 <div>{c.conduct_description}</div>
                 {c.investigation_report && (
-                  <div className="u-bg-slate-50 u-p-8px u-radius-6px u-fs-p8125rem">
+                  <div className="u-bg-slate-50 u-p-8px u-radius-6px u-fs-80">
                     <strong>Investigation Report:</strong> {c.investigation_report}
                   </div>
                 )}
                 {c.final_resolution && (
-                  <div className="u-bg-green-50 u-p-8px u-radius-6px u-fs-p8125rem">
+                  <div className="u-bg-green-50 u-p-8px u-radius-6px u-fs-80">
                     <strong>Final Resolution:</strong> {c.final_resolution}
                   </div>
                 )}
                 <div className="u-border-top-1px-solid-slate-100 u-pt-8px u-display-grid u-gap-6px">
                   <strong className="u-fs-75">Messages ({(c.messages || []).length})</strong>
                   {(c.messages || []).map((m) => (
-                    <div key={m.id} className="u-bg-slate-50 u-p-6px-8px u-radius-6px u-fs-p8125rem">
+                    <div key={m.id} className="u-bg-slate-50 u-p-6px-8px u-radius-6px u-fs-80">
                       <div className="u-display-flex u-justify-space-between u-mb-2px">
                         <strong>{m.sender_username || 'City Staff'}</strong>
-                        <span className="muted u-fs-p6875rem">{formatDate(m.created_at)}</span>
+                        <span className="muted u-fs-75">{formatDate(m.created_at)}</span>
                       </div>
                       <div className="u-white-space-pre-wrap">{m.body}</div>
                     </div>

@@ -45,7 +45,7 @@ export default function RecordFiles({ me, selected, canManage, dragOver, setDrag
             background: dragOver ? 'var(--cd-blue-50)' : 'var(--cd-slate-50)',
           }}
         >
-          <div className="u-fs-p8125rem u-mb-6px">
+          <div className="u-fs-80 u-mb-6px">
             {uploading ? 'Uploading...' : 'Drag & drop files here or choose a file'}
           </div>
           <input

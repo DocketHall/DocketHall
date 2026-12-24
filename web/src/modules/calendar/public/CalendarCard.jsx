@@ -23,7 +23,7 @@ import { kindLabel } from './labels.js';
 
 function CalendarLegend({ showReservations }) {
   return (
-    <div className="u-display-flex u-wrap-wrap u-gap-65 u-mb-65 u-fs-78 u-text-slate-700" aria-label="Calendar legend">
+    <div className="u-display-flex u-wrap-wrap u-gap-65 u-mb-65 u-fs-80 u-text-slate-700" aria-label="Calendar legend">
       <span className="u-display-inline-flex u-items-center u-gap-30 u-p-2px-7px u-bg-blue-50 u-text-blue-700 u-border-1px-solid-blue-200 u-fw-600">Mtg: Meeting</span>
       {showReservations && (
         <span className="u-display-inline-flex u-items-center u-gap-30 u-p-2px-7px u-bg-red-50 u-text-red-800 u-border-1px-solid-red-200 u-fw-600">Booked: Reservation</span>
@@ -76,7 +76,7 @@ function MonthEvents({ items }) {
               .map((it) => {
                 const rawId = String(it.uid || '').split('-')[1];
                 return (
-                  <div key={it.uid} className="between u-fs-86 u-p-p3rem-p5rem u-bg-slate-50 u-radius-6px u-gap-50">
+                  <div key={it.uid} className="between u-fs-85 u-p-p3rem-p5rem u-bg-slate-50 u-radius-6px u-gap-50">
                     <div>
                       <strong>{formatDateOnly(it.event_date)}</strong>
                       {it.start_time ? ` · ${formatTime12h(it.start_time)}` : ''} — {it.title}

@@ -34,7 +34,7 @@ export default function CaseDocuments({ selected, docCategory, setDocCategory, d
   const { uploading, handleUploadDoc, handleDocVisibility, handleDeleteDoc } = actions;
   return (
     <details open={(selected.documents || []).length > 0} className="u-border-top-1px-solid-gray-200 u-pt-10px">
-      <summary className="u-cursor-pointer u-fw-700 u-fs-p8125rem u-mb-8px">
+      <summary className="u-cursor-pointer u-fw-700 u-fs-80 u-mb-8px">
         Attachments ({(selected.documents || []).length})
       </summary>
       <div className="u-display-grid u-gap-8px">
@@ -50,7 +50,7 @@ export default function CaseDocuments({ selected, docCategory, setDocCategory, d
           <option value="correspondence">Correspondence</option>
           <option value="other">Other</option>
         </select>
-        <label className="u-display-flex u-items-center u-gap-6px u-fs-p8125rem u-cursor-pointer">
+        <label className="u-display-flex u-items-center u-gap-6px u-fs-80 u-cursor-pointer">
           <input
             type="checkbox"
             className="u-w-auto u-shrink-0"
@@ -71,13 +71,13 @@ export default function CaseDocuments({ selected, docCategory, setDocCategory, d
         />
       </div>
       {selected.restricted_document_count > 0 && (
-        <p className="muted u-m-0 u-fs-p8125rem">
+        <p className="muted u-m-0 u-fs-80">
           {selected.restricted_document_count} confidential attachment(s) are hidden. Opening them requires
           permission to view confidential complainant data.
         </p>
       )}
       {(selected.documents || []).map((d) => (
-        <div key={d.id} className="u-fs-p8125rem">
+        <div key={d.id} className="u-fs-80">
           <a href={`/api/complaints/documents/${d.id}/download`} target="_blank" rel="noreferrer">
             {d.filename}
           <span className="sr-only"> (opens in new tab)</span></a>{' '}

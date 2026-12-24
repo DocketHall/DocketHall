@@ -69,7 +69,7 @@ export default function BacklogItemCard({
         value={it.description || ''}
         placeholder="Add description or follow-up notes…"
         title={`Click to edit description of ${it.title}`}
-        className="muted u-fs-88 u-mb-45"
+        className="muted u-fs-90 u-mb-45"
         onSave={async (next) => {
           await api(`/api/agendas/backlog/${it.id}`, { method: 'PATCH', body: JSON.stringify({ description: next }) });
           await loadAll();

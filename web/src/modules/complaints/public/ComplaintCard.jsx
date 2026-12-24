@@ -39,7 +39,7 @@ export default function ComplaintCard({ c, isSel, onOpen }) {
           <button
             type="button"
             data-focus-key={`complaint-${c.id}`}
-            className="link-btn u-fw-700 u-fs-95 u-p-0"
+            className="link-btn u-fw-700 u-fs-90 u-p-0"
             aria-pressed={isSel}
             onClick={() => onOpen(c)}
           >
@@ -47,10 +47,10 @@ export default function ComplaintCard({ c, isSel, onOpen }) {
           </button>
           <ComplaintStatusBadge status={c.status} />
         </div>
-        <div className="u-fw-600 u-fs-94 u-mb-25 u-overflow-wrap-anywhere">
+        <div className="u-fw-600 u-fs-90 u-mb-25 u-overflow-wrap-anywhere">
           {c.subject_property_address || c.subject_person_name || '—'}
         </div>
-        <div className="muted u-fs-82 u-display-flex u-wrap-wrap u-gap-40">
+        <div className="muted u-fs-80 u-display-flex u-wrap-wrap u-gap-40">
           <span>Received {formatDate(c.created_at)}</span>
           {c.ordinance_section && <span>· {c.ordinance_section}</span>}
         </div>

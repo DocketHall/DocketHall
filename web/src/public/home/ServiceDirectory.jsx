@@ -37,7 +37,7 @@ function ServiceTile({ t, selectTab }) {
             </button>
           </h3>
         </div>
-        <p className="muted u-m-0 u-fs-92 u-leading-1p45">
+        <p className="muted u-m-0 u-fs-90 u-leading-1p45">
           {t.description}
         </p>
       </div>
@@ -52,7 +52,7 @@ export default function ServiceDirectory({ visibleTabs, serviceCategory, setServ
   return (
     <>
       <div className="between section-band u-gap-50 u-wrap-wrap">
-        <h2 className="u-m-0 u-fs-115">City Services</h2>
+        <h2 className="u-m-0 u-fs-110">City Services</h2>
         <div className="category-chip-bar u-mb-0" role="group" aria-label="Filter city services by category">
           {SERVICE_CATEGORIES.map((cat) => (
             <button

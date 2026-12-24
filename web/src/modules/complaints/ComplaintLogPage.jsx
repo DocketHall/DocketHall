@@ -192,7 +192,7 @@ export default function ComplaintLogPage({ initialId = null }) {
             </div>
             <div><ComplaintStatusBadge status={selected.status} /></div>
 
-            <div className="u-display-grid u-gap-6px u-fs-p875rem">
+            <div className="u-display-grid u-gap-6px u-fs-90">
               <div><strong>Property / Location:</strong> {selected.subject_property_address || '—'}</div>
               <div><strong>Person(s) Involved:</strong> {selected.subject_person_name || '—'}</div>
               <div><strong>Ordinance:</strong> {selected.ordinance_section || '—'}</div>
@@ -216,7 +216,7 @@ export default function ComplaintLogPage({ initialId = null }) {
 
             {novOn && selected.nov_issued_at && (
               <div
-                className="u-bg-red-50 u-border-1px-solid-red-200 u-radius-6px u-p-10px u-fs-p8125rem"
+                className="u-bg-red-50 u-border-1px-solid-red-200 u-radius-6px u-p-10px u-fs-80"
               >
                 <strong>Notice of Violation</strong>
                 <div>Issued: {formatDate(selected.nov_issued_at)} by {selected.nov_issuing_official}</div>
@@ -230,7 +230,7 @@ export default function ComplaintLogPage({ initialId = null }) {
 
             {selected.final_resolution && (
               <div
-                className="u-bg-green-50 u-border-1px-solid-green-200 u-radius-6px u-p-10px u-fs-p8125rem"
+                className="u-bg-green-50 u-border-1px-solid-green-200 u-radius-6px u-p-10px u-fs-80"
               >
                 <strong>Final Resolution</strong>
                 <div className="u-white-space-pre-wrap u-mt-4px">{selected.final_resolution}</div>

@@ -36,15 +36,15 @@ function NoticeSummary({ n }) {
         <div className="u-display-flex u-items-center u-gap-45 u-wrap-wrap">
           <span className="badge neutral">{CATEGORY_LABELS[n.category] || n.category}</span>
           {n.is_pinned && <span className="badge u-bg-amber-100 u-text-amber-800">Pinned</span>}
-          {n.department && <span className="muted u-fs-82">{n.department}</span>}
+          {n.department && <span className="muted u-fs-80">{n.department}</span>}
         </div>
-        <span className="muted u-fs-82">
+        <span className="muted u-fs-80">
           Posted {formatLocalDate(n.publish_at)}
           {n.deadline_at ? ` · Deadline: ${formatDateOnly(n.deadline_at)}` : ''}
         </span>
       </div>
-      <h2 className="u-m-0-0-p3rem u-fs-105">{n.title}</h2>
-      {n.summary && <p className="u-m-0-0-p45rem u-text-steel u-fs-92">{n.summary}</p>}
+      <h2 className="u-m-0-0-p3rem u-fs-110">{n.title}</h2>
+      {n.summary && <p className="u-m-0-0-p45rem u-text-steel u-fs-90">{n.summary}</p>}
       {n.attachment_url && n.attachment_alt && (
         <p className="muted u-m-0-0-p45rem u-fs-85">Attached picture: {n.attachment_alt}</p>
       )}
@@ -80,7 +80,7 @@ function NoticeLinks({ n, hasCompanion, isUpdating, isArchived }) {
         <span className="sr-only"> for {n.title} (opens in new tab)</span></a>
       )}
       {isUpdating && (
-        <span className="muted u-ml-40 u-fs-82">Accessible version being updated</span>
+        <span className="muted u-ml-40 u-fs-80">Accessible version being updated</span>
       )}
     </>
   );

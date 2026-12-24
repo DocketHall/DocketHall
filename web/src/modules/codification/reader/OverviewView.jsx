@@ -23,7 +23,7 @@ function ChapterCard({ chapter: ch, openChapter, openSection }) {
   return (
     <div className="code-lib-chapter-card">
       <div className="u-display-flex u-justify-space-between u-items-baseline u-gap-8px">
-        <button type="button" className="link-btn u-fs-102" onClick={() => openChapter(ch)}>
+        <button type="button" className="link-btn u-fs-100" onClick={() => openChapter(ch)}>
           <span
             className="badge active u-mr-6px u-white-space-nowrap u-shrink-0"
             aria-hidden={redundantCodeHidden(ch)}
@@ -36,13 +36,13 @@ function ChapterCard({ chapter: ch, openChapter, openSection }) {
           {(ch.sections || []).length} series
         </span>
       </div>
-      {ch.description && <p className="muted u-fs-86 u-m-p35rem-0">{ch.description}</p>}
+      {ch.description && <p className="muted u-fs-85 u-m-p35rem-0">{ch.description}</p>}
       <div className="code-lib-chap-quick-secs">
         {(ch.sections || []).slice(0, 6).map((sec) => (
           <button
             key={sec.id}
             type="button"
-            className="link-btn u-fs-84 u-fw-400"
+            className="link-btn u-fs-85 u-fw-400"
             onClick={() => openSection(withChapter(sec, ch))}
           >
             § {sec.section_number} {sec.title}
@@ -52,7 +52,7 @@ function ChapterCard({ chapter: ch, openChapter, openSection }) {
         {(ch.sections || []).length > 6 && (
           <button
             type="button"
-            className="link-btn u-fs-82"
+            className="link-btn u-fs-80"
             aria-label={`View all ${(ch.sections || []).length} sections in ${ch.title}`}
             onClick={() => openChapter(ch)}
           >

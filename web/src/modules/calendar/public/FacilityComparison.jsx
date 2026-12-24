@@ -33,7 +33,7 @@ export default function FacilityComparison({ facilities, facId, onSelect: setFac
         <tbody>
           {facilities.map((f) => (
             <tr key={`cmp-${f.id}`}>
-              <td><strong>{f.name}</strong>{f.capacity ? <div className="muted u-fs-78">Capacity: {f.capacity}</div> : null}</td>
+              <td><strong>{f.name}</strong>{f.capacity ? <div className="muted u-fs-80">Capacity: {f.capacity}</div> : null}</td>
               <td>{f.daily_fee || 'Free'}</td>
               <td>{f.hourly_fee ? `${f.hourly_fee}/hr` : 'Full day only'}</td>
               <td>

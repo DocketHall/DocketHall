@@ -114,19 +114,19 @@ export default function RenewalsPage() {
       <div className="u-display-grid u-cols-repeat-auto-fit-minmax-175px-1fr u-gap-75 u-mb-100">
         <div className="card u-m-0">
           <div className="muted u-fs-80">Total Upcoming ({days}d)</div>
-          <div className="u-fs-160 u-fw-700">{s.total}</div>
+          <div className="u-fs-150 u-fw-700">{s.total}</div>
         </div>
         <div className="card u-m-0">
           <div className="muted u-fs-80">Annual Licenses</div>
-          <div className="u-fs-160 u-fw-700">{s.business_licenses}</div>
+          <div className="u-fs-150 u-fw-700">{s.business_licenses}</div>
         </div>
         <div className="card u-m-0">
           <div className="muted u-fs-80">Rental / Fire Inspections</div>
-          <div className="u-fs-160 u-fw-700">{s.compliance_programs}</div>
+          <div className="u-fs-150 u-fw-700">{s.compliance_programs}</div>
         </div>
         <div className="card u-m-0">
           <div className="muted u-fs-80">Contractor Registrations</div>
-          <div className="u-fs-160 u-fw-700">{s.contractors}</div>
+          <div className="u-fs-150 u-fw-700">{s.contractors}</div>
         </div>
       </div>
 
@@ -207,7 +207,7 @@ export default function RenewalsPage() {
                         {it.bill_reference}{it.payment_status ? ` (${it.payment_status})` : ''}
                       </span>
                     ) : (
-                      <span className="muted u-fs-82">Not generated</span>
+                      <span className="muted u-fs-80">Not generated</span>
                     )}
                   </td>
                 </tr>

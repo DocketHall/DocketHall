@@ -31,10 +31,10 @@ export default function AuditTab(props) {
       <div className="between u-gap-75 u-wrap-wrap u-mb-75">
         <div>
           <h2 className="u-m-0">Stored PDF Accessibility Audit</h2>
-          <p className="muted u-m-p2rem-0-0 u-fs-86">
+          <p className="muted u-m-p2rem-0-0 u-fs-85">
             The files most likely to affect residents come first.
           </p>
-          <p className="muted u-m-p2rem-0-0 u-fs-86">
+          <p className="muted u-m-p2rem-0-0 u-fs-85">
             Not listed: packets, minutes and code book PDFs that DocketHall makes itself, and notice files linked from other websites.
           </p>
         </div>
@@ -52,7 +52,7 @@ export default function AuditTab(props) {
       {auditErr && <div role="alert" className="u-text-red-800 u-mb-75">{auditErr}</div>}
 
       {!loadingAudit && auditSummary?.total_available > 0 && (
-        <div className="between u-mb-75 u-gap-50 u-wrap-wrap u-fs-86" role="status">
+        <div className="between u-mb-75 u-gap-50 u-wrap-wrap u-fs-85" role="status">
           <span>
             Checked {auditSummary.scanned} of {auditSummary.total_available} stored PDFs. {auditItems.length} match the filters.
           </span>

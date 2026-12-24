@@ -137,17 +137,17 @@ export default function WebhooksTab() {
     <div className="u-display-grid u-gap-100">
       <div className="card">
         <h2 className="u-mt-0">Outbound Webhooks &amp; Integration Hub</h2>
-        <p className="muted u-fs-88">
+        <p className="muted u-fs-90">
           Send signed JSON event payloads (<code>X-DocketHall-Signature: sha256=…</code>) to Zapier, n8n, GIS, accounting, or custom endpoints whenever municipal events occur.
         </p>
-        <p className="muted u-fs-88">
+        <p className="muted u-fs-90">
           Receivers should check <code>X-DocketHall-Signature-V2: t=…,v1=…</code>. It is the HMAC-SHA256 of <code>timestamp.body</code> with your signing secret. Refuse a request whose <code>t</code> is more than five minutes old. The older <code>X-DocketHall-Signature</code> header has no time in it, so it cannot show that a request is being repeated. It is still sent for receivers already set up to use it.
         </p>
 
         {createdSecret && (
           <div
             role="alert"
-            className="u-mb-85 u-p-p65rem-p85rem u-border-1px-solid-green-600 u-bg-green-50 u-text-green-800 u-fs-88"
+            className="u-mb-85 u-p-p65rem-p85rem u-border-1px-solid-green-600 u-bg-green-50 u-text-green-800 u-fs-90"
           >
             <strong>Signing Secret (copy now):</strong>{' '}
             <code className="u-user-select-all">{createdSecret}</code>
@@ -173,12 +173,12 @@ export default function WebhooksTab() {
           <div>
             <div className="muted u-fs-80 u-mb-35">Subscribed Events</div>
             <div className="u-display-flex u-gap-65 u-wrap-wrap">
-              <label className="u-display-inline-flex u-items-center u-gap-30 u-fs-84 u-fw-600">
+              <label className="u-display-inline-flex u-items-center u-gap-30 u-fs-85 u-fw-600">
                 <input type="checkbox" checked={selectedEvents.includes('*')} onChange={() => toggleEvent('*')} />
                 All Events (*)
               </label>
               {eventsCatalog.map((ev) => (
-                <label key={ev.key} className="u-display-inline-flex u-items-center u-gap-30 u-fs-82">
+                <label key={ev.key} className="u-display-inline-flex u-items-center u-gap-30 u-fs-80">
                   <input
                     type="checkbox"
                     checked={selectedEvents.includes('*') || selectedEvents.includes(ev.key)}
@@ -226,12 +226,12 @@ export default function WebhooksTab() {
                   <tr key={h.id}>
                     <td>
                       <strong>{h.name}</strong>
-                      <div className="muted u-font-family-monospace u-fs-78 u-word-break-break-all">
+                      <div className="muted u-font-family-monospace u-fs-80 u-word-break-break-all">
                         {h.target_url}
                       </div>
                     </td>
                     <td className="u-fs-80">{(h.events || []).join(', ')}</td>
-                    <td className="u-font-family-monospace u-fs-78">{h.secret_preview || '—'}</td>
+                    <td className="u-font-family-monospace u-fs-80">{h.secret_preview || '—'}</td>
                     <td>
                       <button
                         type="button"
@@ -284,9 +284,9 @@ export default function WebhooksTab() {
                 {deliveries.map((d) => (
                   <tr key={d.id}>
                     <td className="u-white-space-nowrap u-fs-80">{formatDate(d.delivered_at)}</td>
-                    <td className="u-fs-84">{d.webhook_name}</td>
+                    <td className="u-fs-85">{d.webhook_name}</td>
                     <td className="u-font-family-monospace u-fs-80">{d.event_type}</td>
-                    <td className="u-fs-82">
+                    <td className="u-fs-80">
                       <span className={`badge ${d.success ? 'active' : 'disabled'}`}>
                         {d.success ? `OK (${d.status_code})` : (d.error_message || `HTTP ${d.status_code || '?'}`)}
                       </span>

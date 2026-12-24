@@ -207,7 +207,7 @@ export function BlogCategoriesTab({
                   <tr key={c.id}>
                     <td>
                       <strong>{c.name}</strong>
-                      {c.description && <div className="muted u-fs-81">{c.description}</div>}
+                      {c.description && <div className="muted u-fs-80">{c.description}</div>}
                     </td>
                     <td><span className="badge neutral">{POLICY_LABELS[c.comment_policy] || c.comment_policy}</span></td>
                     <td><span className="badge neutral">{POLICY_LABELS[c.rss_policy] || c.rss_policy}</span></td>
@@ -309,13 +309,13 @@ export function BlogCommentsTab({ commentsError = '', commentData, commentFilter
                       <td>
                         <strong>{cm.author_name}</strong>
                         {cm.author_email && <div className="muted u-fs-80">{cm.author_email}</div>}
-                        <div className="muted u-fs-78">{formatDate(cm.created_at)}</div>
+                        <div className="muted u-fs-80">{formatDate(cm.created_at)}</div>
                       </td>
                       <td>
                         <div className="u-fw-500">{cm.post_title}</div>
-                        <div className="muted u-fs-78">{cm.category_name}</div>
+                        <div className="muted u-fs-80">{cm.category_name}</div>
                       </td>
-                      <td className="u-white-space-pre-wrap u-maxw-340px u-fs-88">{cm.body}</td>
+                      <td className="u-white-space-pre-wrap u-maxw-340px u-fs-90">{cm.body}</td>
                       <td>
                         <span className={`badge ${st.cls || ''}`} style={st.style}>{st.label}</span>
                       </td>
@@ -392,7 +392,7 @@ export function BlogSettingsTab({
         <>
           <div className="card">
             <h2 className="u-mt-0">Main Page Blog Feed Display</h2>
-            <p className="muted u-mt-0 u-fs-88">
+            <p className="muted u-mt-0 u-fs-90">
               Control whether recent blog entries appear on the public main page, how many entries to show, and how they are presented.
               Only categories with <strong>Show Posts on Portal Homepage Feed</strong> enabled appear on the main page.
             </p>

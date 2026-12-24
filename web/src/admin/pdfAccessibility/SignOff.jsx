@@ -31,7 +31,7 @@ const CHECKS = [
 
 function Checklist({ checklist, setChecklist }) {
   return (
-    <fieldset className="u-display-grid u-gap-30 u-fs-84 u-mb-55">
+    <fieldset className="u-display-grid u-gap-30 u-fs-85 u-mb-55">
       <legend>What you checked (the first three are required)</legend>
       {CHECKS.map(([key, label]) => (
         <label key={key} className="u-display-flex u-gap-45 u-items-center">
@@ -45,7 +45,7 @@ function Checklist({ checklist, setChecklist }) {
 
 function Gaps({ gaps, resolvedGaps, setResolvedGaps }) {
   return (
-    <fieldset className="u-mb-55 u-fs-84">
+    <fieldset className="u-mb-55 u-fs-85">
       <legend>Not converted: confirm you handled each item</legend>
       {gaps.map((g) => (
         <label key={g.id} className="u-display-flex u-gap-45 u-items-start">
@@ -63,7 +63,7 @@ function Gaps({ gaps, resolvedGaps, setResolvedGaps }) {
 
 function Publication({ previewTarget, publication, setPublication, keepReason, setKeepReason }) {
   return (
-    <fieldset className="u-mb-55 u-fs-84">
+    <fieldset className="u-mb-55 u-fs-85">
       <legend>What residents get</legend>
       {WEB_ONLY_TYPES.includes(previewTarget.source_type) && (
         <label className="u-display-flex u-gap-45 u-items-start">
@@ -93,7 +93,7 @@ export default function SignOff(props) {
     || (publication === 'alongside' && keepReason.trim().length < 8);
   return (
     <div className="u-mt-75 u-p-p7rem-p85rem u-radius-8px u-border-1px-solid-slate-200 u-bg-slate-50">
-      <strong className="u-block u-fs-88 u-mb-40">
+      <strong className="u-block u-fs-90 u-mb-40">
         Check it yourself before publishing
       </strong>
       <Checklist checklist={checklist} setChecklist={setChecklist} />
@@ -109,7 +109,7 @@ export default function SignOff(props) {
             placeholder="Optional reviewer note"
             value={checklist.review_note}
             onChange={(e) => { const { value } = e.target; setChecklist((c) => ({ ...c, review_note: value })); }}
-            className="u-flex-1-1-220px u-fs-84"
+            className="u-flex-1-1-220px u-fs-85"
           />
         </label>
         <BusyButton

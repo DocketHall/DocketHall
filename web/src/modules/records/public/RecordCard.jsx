@@ -27,17 +27,17 @@ export default function RecordCard({ me = null, r, updatingIds }) {
       <div>
         <div className="u-display-flex u-wrap-wrap u-gap-35 u-items-center u-mb-40">
           <span className="badge info">{r.category}</span>
-          {r.doc_number && <span className="muted u-fs-82 u-fw-600">{r.doc_number}</span>}
+          {r.doc_number && <span className="muted u-fs-80 u-fw-600">{r.doc_number}</span>}
           {r.effective_date && <span className="muted u-fs-80">· {formatDateOnly(r.effective_date)}</span>}
         </div>
-        <h2 className="u-m-0-0-p3rem u-fs-102 u-overflow-wrap-anywhere">{r.title}</h2>
+        <h2 className="u-m-0-0-p3rem u-fs-100 u-overflow-wrap-anywhere">{r.title}</h2>
         {r.counterparty && (
           <p className="muted u-m-0-0-p3rem u-fs-85">
             <strong>Counterparty:</strong> {r.counterparty}
           </p>
         )}
         {r.notes && (
-          <p className="muted u-m-0 u-fs-84 u-leading-1p45">
+          <p className="muted u-m-0 u-fs-85 u-leading-1p45">
             {r.notes}
           </p>
         )}
@@ -64,7 +64,7 @@ export default function RecordCard({ me = null, r, updatingIds }) {
                 <span className="badge neutral">Archived<span className="sr-only"> document: {f.filename}</span></span>
               )}
               {!f.web_page_url && updatingIds.has(f.id) && (
-                <span className="muted u-fs-82">Accessible version being updated</span>
+                <span className="muted u-fs-80">Accessible version being updated</span>
               )}
               <RequestAccessibleVersionButton
                 documentTitle={f.filename}

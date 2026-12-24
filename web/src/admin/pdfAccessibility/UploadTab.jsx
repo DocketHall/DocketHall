@@ -52,7 +52,7 @@ function UploadOptions({ uploadTitle, setUploadTitle, uploadLang, setUploadLang,
     <>
       <div className="u-display-grid u-cols-2fr-1fr u-gap-65">
         <div>
-          <label htmlFor="pdf-a11y-title" className="muted u-fs-82 u-block u-mb-25">Document Title (optional)</label>
+          <label htmlFor="pdf-a11y-title" className="muted u-fs-80 u-block u-mb-25">Document Title (optional)</label>
           <input
             id="pdf-a11y-title"
             type="text"
@@ -62,7 +62,7 @@ function UploadOptions({ uploadTitle, setUploadTitle, uploadLang, setUploadLang,
           />
         </div>
         <div>
-          <label htmlFor="pdfaccessibilitypage-language" className="muted u-fs-82 u-block u-mb-25">Language (optional)</label>
+          <label htmlFor="pdfaccessibilitypage-language" className="muted u-fs-80 u-block u-mb-25">Language (optional)</label>
           <input id="pdfaccessibilitypage-language"
             type="text"
             value={uploadLang}
@@ -71,7 +71,7 @@ function UploadOptions({ uploadTitle, setUploadTitle, uploadLang, setUploadLang,
           />
         </div>
       </div>
-      <label className="u-display-inline-flex u-items-center u-gap-45 u-fs-88">
+      <label className="u-display-inline-flex u-items-center u-gap-45 u-fs-90">
         <input type="checkbox" checked={uploadOcr} onChange={(e) => setUploadOcr(e.target.checked)} />
         Run OCR on scanned pages lacking selectable text
       </label>
@@ -87,17 +87,17 @@ export default function UploadTab(props) {
   return (
     <div className="card">
       <h2 className="u-mt-0">Check a File</h2>
-      <p className="muted u-fs-88">
+      <p className="muted u-fs-90">
         Check a PDF before you post it. You can convert it to a web page, or set its title and language and add text to scanned pages.
       </p>
       <form noValidate onSubmit={handleUploadHtml} className="u-display-grid u-cols-minmax-0-1fr u-gap-75 u-maxw-620px">
         <FormError error={uploadError} fields={{ file: 'pdf-a11y-file', title: 'pdf-a11y-title' }} />
         <div>
-          <label htmlFor="pdf-a11y-file" className="muted u-fs-82 u-block u-mb-25">PDF File<RequiredMark /></label>
+          <label htmlFor="pdf-a11y-file" className="muted u-fs-80 u-block u-mb-25">PDF File<RequiredMark /></label>
           <input id="pdf-a11y-file" ref={fileRef} type="file" accept="application/pdf,.pdf" required onChange={handleFileSelected} className="u-w-full u-minw-0" />
         </div>
 
-        <div role="status" className="muted u-fs-84">{uploadChecking ? 'Running automatic checks…' : ''}</div>
+        <div role="status" className="muted u-fs-85">{uploadChecking ? 'Running automatic checks…' : ''}</div>
         {uploadCheck && <UploadCheck uploadCheck={uploadCheck} />}
 
         <UploadOptions {...props} />

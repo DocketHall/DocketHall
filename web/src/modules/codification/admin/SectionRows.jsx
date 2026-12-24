@@ -40,7 +40,7 @@ function SectionNumberCell({ section: s, depth, isOpen, setExpandedAdminRows }) 
         <span className="muted u-mr-6px" aria-hidden="true">↳</span>
       ) : null}
       <strong>{s.section_number}</strong>
-      {hasChildren && <span className="muted u-fs-78 u-ml-5px">({children.length})</span>}
+      {hasChildren && <span className="muted u-fs-80 u-ml-5px">({children.length})</span>}
     </td>
   );
 }
@@ -91,7 +91,7 @@ function SectionRow({ section: s, depth, isOpen, view }) {
       <SectionNumberCell section={s} depth={depth} isOpen={isOpen} setExpandedAdminRows={setExpandedAdminRows} />
       <td>{s.title}</td>
       <td><span className={`badge ${s.is_published ? 'active' : 'draft'}`}>{s.is_published ? 'Published' : 'Draft'}</span></td>
-      <td className="muted u-fs-84">
+      <td className="muted u-fs-85">
         {s.has_uploaded_pdf ? 'Uploaded PDF' : (s.source_pdf_url ? 'External PDF' : (depth > 0 ? 'Sub-Section' : 'No PDF'))}
         {s.body ? ' · Has Text' : ''}
       </td>

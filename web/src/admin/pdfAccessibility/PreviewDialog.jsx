@@ -29,7 +29,7 @@ function PreviewNotices({ htmlPreview, companion, previewTarget, riskTokens }) {
   return (
     <>
       {previewTarget && (
-        <p className="u-m-0-0-p65rem u-fs-84">
+        <p className="u-m-0-0-p65rem u-fs-85">
           {htmlPreview.saved
             ? (companion?.status === 'approved' ? 'This is the published web version.' : 'This is the saved web version. Residents see it once it is approved.')
             : `This is a new conversion and is not saved.${companion ? ' The saved version has not changed.' : ''}`}
@@ -74,7 +74,7 @@ function PreviewNotices({ htmlPreview, companion, previewTarget, riskTokens }) {
 function Unconverted({ gaps }) {
   if (!gaps?.length) return null;
   return (
-    <div className="u-mb-65 u-fs-84">
+    <div className="u-mb-65 u-fs-85">
       <strong>Not converted. Add what matters to the text:</strong>
       <ul className="u-m-p2rem-0-0-1p2rem">{gaps.map((g) => <li key={g.id}>{g.message}</li>)}</ul>
     </div>

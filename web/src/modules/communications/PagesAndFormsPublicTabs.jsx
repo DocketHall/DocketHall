@@ -119,7 +119,7 @@ export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }) 
                   className="u-block u-border-1px-solid-border-interactive u-radius-8px u-p-75 u-bg-slate-50 u-text-decoration-none u-text-inherit"
                 >
                   <strong className="u-text-primary">{l.label} <span aria-hidden="true">&rarr;</span></strong>
-                  {l.description && <div className="muted u-fs-83 u-mt-3px">{l.description}</div>}
+                  {l.description && <div className="muted u-fs-85 u-mt-3px">{l.description}</div>}
                   {isExternal && <span className="sr-only"> (opens in new tab)</span>}
                 </a>
               );
@@ -187,7 +187,7 @@ export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }) 
                   <div className="between u-gap-50 u-wrap-wrap">
                     <div>
                       <span className="badge neutral u-mr-45">{p.category}</span>
-                      <h2 className="u-display-inline u-m-0 u-fs-104">{p.title}</h2>
+                      <h2 className="u-display-inline u-m-0 u-fs-100">{p.title}</h2>
                     </div>
                     <button
                       type="button"
@@ -347,8 +347,8 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
                   <span className="badge neutral u-mb-35 u-display-inline-block">
                     {frm.form_kind === 'poll' ? 'Opinion Poll' : 'Online Form'}
                   </span>
-                  <h2 className="u-m-0-0-p25rem u-fs-102">{frm.title}</h2>
-                  {frm.description && <p className="muted u-m-0 u-fs-86">{frm.description}</p>}
+                  <h2 className="u-m-0-0-p25rem u-fs-100">{frm.title}</h2>
+                  {frm.description && <p className="muted u-m-0 u-fs-85">{frm.description}</p>}
                 </div>
                 <div>
                   <button
@@ -426,7 +426,7 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
 
           {activeForm.form_kind === 'poll' && activeForm.show_poll_results && activeForm.poll_results && (
             <div className="u-mt-100 u-pt-85 u-border-top-1px-solid-slate-200">
-              <h3 className="u-m-0-0-p5rem u-fs-98">
+              <h3 className="u-m-0-0-p5rem u-fs-100">
                 Current Poll Results ({activeForm.poll_results.total_votes} {activeForm.poll_results.total_votes === 1 ? 'vote' : 'votes'})
               </h3>
               {Object.entries(activeForm.poll_results.tallies || {}).map(([key, counts]) => (
@@ -438,7 +438,7 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
                     const tot = activeForm.poll_results.total_votes || 0;
                     const pct = tot > 0 ? Math.round((cnt / tot) * 100) : 0;
                     return (
-                      <div key={opt} className="u-fs-86">
+                      <div key={opt} className="u-fs-85">
                         <div className="between u-mb-2px">
                           <span>{opt}</span>
                           <span className="muted">{cnt} ({pct}%)</span>

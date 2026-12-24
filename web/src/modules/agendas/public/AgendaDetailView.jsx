@@ -37,7 +37,7 @@ function AgendaDetailHeader({ me, detail, headingRef: detailHeadingRef, onBack, 
           <span aria-hidden="true">←</span> Back to All Agendas
         </button>
         <div>
-          <h2 ref={detailHeadingRef} tabIndex={-1} className="u-m-0 u-fs-115">{agendaDetail ? agendaDetail.title : 'Agenda Details'}</h2>
+          <h2 ref={detailHeadingRef} tabIndex={-1} className="u-m-0 u-fs-110">{agendaDetail ? agendaDetail.title : 'Agenda Details'}</h2>
           {agendaDetail && (
             <p className="muted u-m-p15rem-0-0 u-fs-85">
               {agendaDetail.body || 'Meeting'}{agendaDetail.meeting_date ? ` · ${formatDateOnly(agendaDetail.meeting_date)}` : ''}
@@ -75,7 +75,7 @@ function AgendaItemList({ agenda: agendaDetail, onJump: jumpToTimestamp }) {
                 <div>
                   {it.section && <span className="badge u-mr-40">{it.section}</span>}
                   <strong>{it.title}</strong>
-                  {it.description && <div className="muted u-fs-86">{it.description}</div>}
+                  {it.description && <div className="muted u-fs-85">{it.description}</div>}
                 </div>
                 {it.video_timestamp && agendaDetail.media_url && (
                   <button

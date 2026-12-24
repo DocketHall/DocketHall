@@ -24,7 +24,7 @@ export default function LogoField({ images }) {
   return (
   <div className="settings-section-row">
     <div className="settings-section-meta">
-      <h2 className="u-m-0-0-p25rem u-fs-96 u-fw-600 u-text-slate-900">City Logo</h2>
+      <h2 className="u-m-0-0-p25rem u-fs-100 u-fw-600 u-text-slate-900">City Logo</h2>
       <p>Prints on the public portal header, Agenda packets, and Permit PDFs.</p>
     </div>
     <div className="field u-mb-0">
@@ -39,7 +39,7 @@ export default function LogoField({ images }) {
           className="u-maxh-72px u-maxw-220px u-border-1px-solid-steel-line-strong u-radius-4px u-p-4px u-bg-white"
         />
       )}
-      <LiveStatus className="muted u-fs-84">
+      <LiveStatus className="muted u-fs-85">
         {hasLogo && logoLoadErr && 'Logo image unavailable — upload a replacement or remove.'}
       </LiveStatus>
       <input

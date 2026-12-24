@@ -37,7 +37,7 @@ export default function ChapterView({
           <div className="muted u-fs-85 u-text-transform-uppercase u-tracking-p04em">
             Chapter {activeChapter.code_prefix}
           </div>
-          <ReaderHeading ref={headingRef} tabIndex={-1} className="u-m-p2rem-0-0 u-fs-135">{activeChapter.title}</ReaderHeading>
+          <ReaderHeading ref={headingRef} tabIndex={-1} className="u-m-p2rem-0-0 u-fs-125">{activeChapter.title}</ReaderHeading>
           {activeChapter.description && <p className="muted u-m-p35rem-0-0">{activeChapter.description}</p>}
         </div>
         <button type="button" className="btn sm" onClick={() => window.print()}>Print Chapter</button>
@@ -51,7 +51,7 @@ export default function ChapterView({
               <button
                 key={s.id}
                 type="button"
-                className="link-btn u-fs-88 u-fw-500"
+                className="link-btn u-fs-90 u-fw-500"
                 onClick={() => openSection(withChapter(s, activeChapter))}
               >
                 Sec. {s.section_number}. {s.title}

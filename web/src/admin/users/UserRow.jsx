@@ -34,7 +34,7 @@ export default function UserRow({ user: u, me, loadUsers, permByKey, openGrantsM
                 <>
                   <div>{fullName}</div>
                   {legacyUsername && (
-                    <div className="muted u-fs-78">{legacyUsername}</div>
+                    <div className="muted u-fs-80">{legacyUsername}</div>
                   )}
                 </>
               );

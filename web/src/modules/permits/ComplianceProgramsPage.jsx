@@ -358,11 +358,11 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
                     <span className="badge neutral">{p.program_type}</span>
                     {p.parcel_id && <span className="muted u-fs-80 u-ml-40">Parcel {p.parcel_id}</span>}
                   </td>
-                  <td className="u-fs-83">
+                  <td className="u-fs-85">
                     <div>{p.owner_name || '—'}</div>
                     {p.local_agent_name && <div className="muted">Agent: {p.local_agent_name} {p.local_agent_phone}</div>}
                   </td>
-                  <td className="u-fs-83">
+                  <td className="u-fs-85">
                     <div>Next Due: <strong>{formatDateOnly(p.next_inspection_date, '—')}</strong> ({p.cycle_months}m)</div>
                     <div>
                       {p.due_status === 'overdue' && <span className="badge disabled">Overdue ({Math.abs(p.days_until_due)}d)</span>}
@@ -373,7 +373,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
                       )}
                     </div>
                   </td>
-                  <td className="u-fs-83">
+                  <td className="u-fs-85">
                     <div>{p.last_result} {p.last_inspected_date ? `(${formatDateOnly(p.last_inspected_date)})` : ''}</div>
                     {p.certificate_number && (
                       <a href={`/api/permits/compliance-programs/${p.id}/certificate`} target="_blank" rel="noreferrer">

@@ -32,7 +32,7 @@ export default function InspectionDetail({ vm }) {
             <span aria-hidden="true">←</span> Back to Queue
           </button>
           <h2 ref={headingRef} tabIndex={-1} className="u-m-0">{activeIns.inspection_type}</h2>
-          <div className="muted u-fs-88">
+          <div className="muted u-fs-90">
             {activeIns.property_address} · Permit {activeIns.permit_number} · {formatDateOnly(activeIns.scheduled_date, 'Unscheduled')}
           </div>
         </div>
@@ -58,7 +58,7 @@ export default function InspectionDetail({ vm }) {
 
       <div className="u-display-grid u-gap-50">
         <div>
-          <label htmlFor="field-signed-by" className="muted u-fs-82 u-block">
+          <label htmlFor="field-signed-by" className="muted u-fs-80 u-block">
             Signed By (Inspector / Representative)
           </label>
           <input
