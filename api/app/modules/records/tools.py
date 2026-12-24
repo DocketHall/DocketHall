@@ -95,7 +95,7 @@ TOOLS: list[AssistantTool] = [
             "type": "OBJECT",
             "properties": {
                 "request_number": {"type": "STRING", "description": "FOIA request number (e.g. 'FOIA-2026-0001')"},
-                "status": {"type": "STRING", "description": "Status: 'submitted', 'in_review', 'fulfilled', or 'denied'"},
+                "status": {"type": "STRING", "description": "Status: 'submitted', 'in_review', 'ready', 'fulfilled', or 'denied'"},
                 "assigned_to": {"type": "STRING", "description": "Assigned staff username"},
                 "response_notes": {"type": "STRING", "description": "Response or fulfillment notes"},
                 "estimated_fee": {"type": "STRING", "description": "Optional estimated fee (e.g. '$0.00')"},
