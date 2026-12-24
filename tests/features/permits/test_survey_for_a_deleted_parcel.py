@@ -20,7 +20,7 @@ from tests.support.payments import sql
 
 
 def test_a_parcel_deleted_during_the_upload_is_reported_as_missing(admin_client, monkeypatch):
-    from app.permits import documents
+    from app.modules.permits import documents
 
     parcel = sql("INSERT INTO permit_parcels (parcel_id, address) VALUES ('P-9', '12 Elm St') RETURNING id")[0]
     store = documents.staged_object

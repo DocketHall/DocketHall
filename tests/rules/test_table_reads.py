@@ -53,7 +53,6 @@ MADE_OF = {
         notices_answers page_queries pages pages_models
     """,
     "complaints": "complaints",
-    "permits": "permits",
     # Its folder also has code here, which the assistant and agendas use.
     "records": "records record_queries",
 }
@@ -81,7 +80,7 @@ def _reader(path):
     """The module or shared package that a file belongs to."""
     parts = path.relative_to(APP).parts
     if parts[0] == "modules" and len(parts) == 2:
-        name = re.sub(r"(_module|_parts|_tools|_handlers|_reviews)?\.py$", "", parts[1])
+        name = re.sub(r"(_module|_parts|_tools|_handlers)?\.py$", "", parts[1])
     else:
         name = _feature(path).removeprefix("modules/")
     return MODULE_OF.get(name, name)

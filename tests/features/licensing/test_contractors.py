@@ -228,7 +228,7 @@ def test_contractor_auto_link_requires_verified_email(admin_client, anon_client)
 
 class ContractorsTests(unittest.TestCase):
     def test_contractor_models_reject_invalid_email(self):
-        from app.permits.models import (
+        from app.modules.permits.models import (
             ContractorIn,
             ContractorPatch,
             ContractorSelfPatchIn,
@@ -246,7 +246,7 @@ class ContractorsTests(unittest.TestCase):
             ContractorPatch(email="bad@example..com")
 
     def test_check_contractor_compliance_strips_pii_when_include_private_false(self):
-        from app.permits.contractors import check_contractor_compliance
+        from app.modules.permits.contractors import check_contractor_compliance
 
         future = date.today() + timedelta(days=90)
         sample_row = row(

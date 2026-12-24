@@ -38,7 +38,7 @@ class _FakeConnBase:
 
 class ApplicantUploadTests(unittest.TestCase):
     def test_applicant_blocked_on_terminal_permits_and_approved_as_built_not_reset(self):
-        from app.permits import documents as pdocs
+        from app.modules.permits import documents as pdocs
         from fastapi import HTTPException
 
         applicant = {"id": 7, "username": "alice", "role": "applicant", "permissions": ["permits.submit"]}

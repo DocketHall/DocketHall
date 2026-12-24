@@ -95,7 +95,7 @@ def test_user_title_and_send_permit_for_review(admin_client, applicant_client, m
     """Creating a staff user with a title and sending a permit for review logs message, workflow step, and emails link."""
     sent_emails = []
     monkeypatch.setattr(
-        "app.permits.workflow_routes.send_direct_email",
+        "app.modules.permits.workflow_routes.send_direct_email",
         lambda to, subject, body, link_path="", request=None, conn=None: sent_emails.append(
             {"to": to, "subject": subject, "body": body, "link_path": link_path}
         ),

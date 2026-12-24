@@ -24,7 +24,7 @@ from pydantic import ValidationError
 
 class PermitRequestTests(unittest.TestCase):
     def test_permit_and_compliance_models_validate_emails(self):
-        from app.permits.models import (
+        from app.modules.permits.models import (
             ComplianceProgramIn,
             ComplianceProgramPatch,
             PermitCreateIn,
@@ -53,7 +53,7 @@ class PermitRequestTests(unittest.TestCase):
 
     def test_permit_self_service_rate_limits_and_message_body_cap(self):
         from app import rate_limit
-        from app.permits.models import PermitMessageIn
+        from app.modules.permits.models import PermitMessageIn
 
         self.assertEqual(rate_limit.match_rate_limit_rule("POST", "/api/permits/12/inspections"), ("/api/permits/inspections", 15, 60))
         self.assertEqual(rate_limit.match_rate_limit_rule("POST", "/api/permits/12/messages"), ("/api/permits/messages", 20, 60))

@@ -83,7 +83,7 @@ def sent(monkeypatch):
         mails.append({"to": to_emails, "subject": subject, "body": body, **kwargs})
 
     for mod in ("routes", "notices", "status_changes", "workflow_routes", "inspections", "messages", "renewals"):
-        monkeypatch.setattr(f"app.permits.{mod}.send_direct_email", capture)
+        monkeypatch.setattr(f"app.modules.permits.{mod}.send_direct_email", capture)
     return mails
 
 # ------------------------------------------------------------------ inspections
@@ -154,7 +154,7 @@ def test_refund_corrects_a_payment_and_cannot_exceed_it(admin_client):
 
 
 def test_external_payment_link_asks_for_the_remaining_balance():
-    from app.permits import build_external_payment_url
+    from app.modules.permits.notices import build_external_payment_url
 
     base = "https://secure.cpteller.com/terminal/portal/?op=X"
     summary = {"fees_assessed_cents": 12000, "balance_due_cents": 2050}
@@ -180,7 +180,7 @@ def test_issued_permit_can_be_edited_after_the_contractor_lapses(admin_client):
 
 def test_shared_status_change_applies_gates_dates_and_log(admin_client, db):
     from app.db import pool
-    from app.permits.status_changes import apply_permit_status_change
+    from app.modules.permits.status_changes import apply_permit_status_change
     from fastapi import HTTPException
 
     user = {"username": "admin"}
@@ -323,7 +323,7 @@ def test_parcel_with_surveys_needs_an_explicit_choice(admin_client, db, monkeypa
     assert db("SELECT COUNT(*) FROM property_surveys WHERE property_id = %s", (parcel["id"],)) == [(1,)]
 
     removed = []
-    monkeypatch.setattr("app.permits.parcels.remove_storage_objects", removed.extend)
+    monkeypatch.setattr("app.modules.permits.parcels.remove_storage_objects", removed.extend)
     _ok(admin_client.delete(f"/api/permits/parcels/{parcel['id']}?delete_surveys=true"))
     assert removed == [key]
 

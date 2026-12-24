@@ -944,8 +944,8 @@ def check_public_ai_audit() -> list[str]:
 # 25. Scheduled/background jobs must check is_demo_mode() (and is_module_enabled() when module-scoped)
 _JOB_CHECKS = (
     ("payments/late_fees.py", "run_daily_late_fees_and_delinquency", True, True),
-    ("permits/compliance.py", "run_daily_compliance_digest", True, True),
-    ("permits/renewals.py", "run_recurring_renewals", True, True),
+    ("modules/permits/compliance.py", "run_daily_compliance_digest", True, True),
+    ("modules/permits/renewals.py", "run_recurring_renewals", True, True),
     ("notices/publishing.py", "run_scheduled_publishing", True, True),
     ("agendas/publishing.py", "run_scheduled_publishing", True, True),
     ("sla.py", "run_sla_escalation_digest", True, True),
@@ -970,7 +970,7 @@ def check_scheduled_jobs() -> list[str]:
 
 # 27. Row-locking invariants on critical payment & user mutations
 _ROW_LOCK_CHECKS = (
-    ("permits/online_payments.py", "_mark_permit_paid"),
+    ("modules/permits/online_payments.py", "_mark_permit_paid"),
     ("modules/reservations/online_payments.py", "_mark_reservation_paid"),
     ("modules/spots/online_payments.py", "_mark_spot_order_paid"),
     ("modules/reservations/online_payments.py", "_mark_program_registration_paid"),

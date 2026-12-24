@@ -32,9 +32,9 @@ from app.modules import (
     agendas_handlers,
     codification_handlers,
     complaints_handlers,
-    permits_handlers,
     records_handlers,
 )
+from app.modules.permits import handlers as permits_handlers
 
 from tests.support.assistant import act
 from tests.support.paths import REPO
@@ -404,7 +404,7 @@ class ToolRulesTests(unittest.TestCase):
     def test_ai_complaint_and_email_validation(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app.permits import spreadsheet_imports as ic
+        from app.modules.permits import spreadsheet_imports as ic
 
         user = {"id": 1, "username": "admin", "role": "admin", "permissions": ["*"]}
         for tool, args, field in (

@@ -1,0 +1,142 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""The SQL behind applying for a permit. The rules are in applications."""
+from __future__ import annotations
+
+from ...rows import Conn, Row, returned_row
+from ...writes import insert_row
+
+# ------------------------------------------------------------------ what can be applied for
+
+
+def active_type(conn: Conn, type_id: int) -> Row | None:
+    return conn.execute(
+        "SELECT id, name, kind, required_fields, custom_fields, workflow_template, "
+        "       pricing_mode, base_fee_cents, state_surcharge_cents, auto_issue_on_payment "
+        "FROM permit_types WHERE id = %s AND is_active = TRUE",
+        (type_id,),
+    ).fetchone()
+
+
+def active_use(conn: Conn, use_id: int, type_id: int) -> Row | None:
+    return conn.execute(
+        "SELECT id, name, fee_amount, upfront_fee_cents, escrow_cents FROM permit_uses "
+        "WHERE id = %s AND permit_type_id = %s AND is_active = TRUE",
+        (use_id, type_id),
+    ).fetchone()
+
+
+# ------------------------------------------------------------------ permits
+
+
+def count_drafts(conn: Conn, user_id: int) -> int:
+    return returned_row(conn.execute(
+        "SELECT COUNT(*) AS n FROM permits WHERE applicant_user_id = %s AND status = 'draft'", (user_id,)
+    ))["n"]
+
+
+def count_active(conn: Conn, user_id: int) -> int:
+    """The user's permits that are not finished, drafts included."""
+    return returned_row(conn.execute(
+        "SELECT COUNT(*) AS n FROM permits WHERE applicant_user_id = %s "
+        "AND status NOT IN ('closed', 'withdrawn', 'expired', 'denied')",
+        (user_id,),
+    ))["n"]
+
+
+def owner_and_project(conn: Conn, permit_id: int) -> Row | None:
+    return conn.execute("SELECT applicant_user_id, project_name FROM permits WHERE id = %s", (permit_id,)).fetchone()
+
+
+def insert_permit(conn: Conn, values: dict) -> int:
+    return insert_row(conn, "permits", values)["id"]
+
+
+def set_number(conn: Conn, permit_id: int, number: str) -> None:
+    conn.execute("UPDATE permits SET permit_number = %s WHERE id = %s", (number, permit_id))
+
+
+def set_quoted_fee(conn: Conn, permit_id: int, fee: str) -> None:
+    """Set the fee shown on an unpaid permit whose ledger is empty."""
+    conn.execute(
+        "UPDATE permits SET fee_amount = %s WHERE id = %s AND payment_status = 'unpaid' "
+        "AND NOT EXISTS (SELECT 1 FROM permit_fee_entries e WHERE e.permit_id = permits.id)",
+        (fee, permit_id),
+    )
+
+
+def set_escrow_required(conn: Conn, permit_id: int, cents: int) -> None:
+    conn.execute("UPDATE permits SET escrow_required_cents = %s WHERE id = %s", (cents, permit_id))
+
+
+def forget_parcel_check(conn: Conn, permit_id: int) -> None:
+    conn.execute("UPDATE permits SET parcel_verified_by = '' WHERE id = %s", (permit_id,))
+
+
+# ------------------------------------------------------------------ what belongs to a permit
+
+
+def insert_unpaid_fee(conn: Conn, permit_id: int, category: str, description: str, cents: int, recorded_by: str) -> None:
+    conn.execute(
+        "INSERT INTO permit_fee_entries "
+        "(permit_id, entry_type, category, description, amount_cents, status, recorded_by) "
+        "VALUES (%s, 'fee', %s, %s, %s, 'unpaid', %s)",
+        (permit_id, category, description, cents, recorded_by),
+    )
+
+
+def log_activity(conn: Conn, permit_id: int, action: str, username: str, note: str) -> None:
+    conn.execute(
+        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) VALUES (%s, %s, %s, %s)",
+        (permit_id, action, username, note),
+    )
+
+
+def assigned_steps_in_progress(conn: Conn, permit_id: int) -> list[Row]:
+    """The steps in progress that name a reviewer."""
+    return conn.execute(
+        "SELECT assigned_to, department, step_name FROM permit_workflow_steps "
+        "WHERE permit_id = %s AND status = 'in_progress' AND assigned_to <> ''",
+        (permit_id,),
+    ).fetchall()
+
+
+def active_staff_member(conn: Conn, username: str) -> Row | None:
+    return conn.execute(
+        "SELECT email, title FROM users WHERE username = %s AND is_active = TRUE "
+        "AND role NOT IN ('applicant', 'read_only')",
+        (username,),
+    ).fetchone()
+
+
+def link_permits(conn: Conn, source_id: int, target_id: int, link_type: str) -> None:
+    conn.execute(
+        "INSERT INTO permit_links (source_permit_id, target_permit_id, link_type) "
+        "VALUES (%s, %s, %s) ON CONFLICT DO NOTHING",
+        (source_id, target_id, link_type),
+    )
+
+
+def first_prerequisite(conn: Conn, permit_id: int) -> Row | None:
+    return conn.execute(
+        "SELECT l.id, l.source_permit_id, p.applicant_user_id FROM permit_links l JOIN permits p ON p.id = l.source_permit_id "
+        "WHERE l.target_permit_id = %s AND l.link_type = 'enables' ORDER BY l.id LIMIT 1",
+        (permit_id,),
+    ).fetchone()
+
+
+def delete_link(conn: Conn, link_id: int) -> None:
+    conn.execute("DELETE FROM permit_links WHERE id = %s", (link_id,))

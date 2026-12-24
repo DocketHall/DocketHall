@@ -65,8 +65,8 @@ class DemoModeTests(unittest.TestCase):
         from app.agendas import publishing
         from app.backup import offsite as backup_mod
         from app.payments import late_fees
-        from app.permits import compliance as comp_mod
-        from app.permits import renewals as ren_mod
+        from app.modules.permits import compliance as comp_mod
+        from app.modules.permits import renewals as ren_mod
 
         def _boom(*args, **kwargs):
             raise AssertionError("DB pool must not be touched when job is gated off")
@@ -253,8 +253,8 @@ class DemoModeTests(unittest.TestCase):
         from app.agendas.models import TextDocIn
         from app.codification import routes as codification_routes
         from app.complaints import enforcement as complaints_enforcement
-        from app.permits import documents as permit_documents
-        from app.permits import contractor_routes
+        from app.modules.permits import documents as permit_documents
+        from app.modules.permits import contractor_routes
         from fastapi import HTTPException
 
         fake_file = MagicMock()
@@ -298,9 +298,9 @@ class DemoModeTests(unittest.TestCase):
             pass
         from app.notices import publishing as notices, routes as notice_routes
         from app.agendas import publishing
-        from app.permits import compliance
-        from app.permits import documents as pdocs
-        from app.permits import contractor_routes as ic
+        from app.modules.permits import compliance
+        from app.modules.permits import documents as pdocs
+        from app.modules.permits import contractor_routes as ic
         from fastapi import HTTPException
 
         user = {"id": 1, "username": "demo", "role": "admin", "permissions": ["*"]}

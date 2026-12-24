@@ -49,7 +49,7 @@ def test_applicants_cannot_add_to_a_finished_permit(admin_client, applicant_clie
 
 @pytest.mark.parametrize("kind", ["inspections", "messages", "documents", "links"])
 def test_applicants_cannot_add_without_limit(admin_client, applicant_client, monkeypatch, kind):
-    from app.permits import documents, inspections, link_routes, messages
+    from app.modules.permits import documents, inspections, link_routes, messages
 
     for module, limit in (
         (inspections, "_MAX_INSPECTIONS_PER_PERMIT"), (messages, "_MAX_MESSAGES_PER_PERMIT"),
@@ -73,7 +73,7 @@ def test_applicants_cannot_add_without_limit(admin_client, applicant_client, mon
 
 @pytest.mark.parametrize(("draft", "limit"), [(True, "_MAX_DRAFTS_PER_USER"), (False, "_MAX_ACTIVE_PERMITS_PER_USER")])
 def test_applicants_cannot_open_permits_without_limit(admin_client, applicant_client, monkeypatch, draft, limit):
-    from app.permits import applications
+    from app.modules.permits import applications
 
     assert 0 < getattr(applications, limit) <= 100
     monkeypatch.setattr(applications, limit, 1)

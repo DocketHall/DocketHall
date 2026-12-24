@@ -47,7 +47,7 @@ class PlanningDataTests(unittest.TestCase):
             validate_jsonb_payload(too_many_keys)
 
     def test_clean_planning_data_caps_strings_and_abutting_owners(self) -> None:
-        from app.permits.loading import clean_planning_data
+        from app.modules.permits.loading import clean_planning_data
         from fastapi import HTTPException
 
         raw = {
@@ -75,8 +75,8 @@ class PlanningDataTests(unittest.TestCase):
         from app.blog.helpers import PostIn
         from app.forms import FormSubmitIn
         from app.integrations import ModuleNotificationsIn
-        from app.permits.models import InspectionIn, PermitCreateIn, PermitTypeIn
-        from app.permits.workflow_routes import PermitWatchersIn
+        from app.modules.permits.models import InspectionIn, PermitCreateIn, PermitTypeIn
+        from app.modules.permits.workflow_routes import PermitWatchersIn
         from app.registry import ModuleToggleIn
 
         with self.assertRaises(ValidationError):
@@ -109,9 +109,9 @@ class PlanningDataTests(unittest.TestCase):
         from app.complaints.models import ComplaintCreateIn
         from app.directory import LocationIn
         from app.payments.late_fees import LateFeeIn
-        from app.permits.fee_routes import FeeCalculateIn
-        from app.permits.models import FeeEntryIn, ParcelIn
-        from app.permits.reports import LedgerConfigIn
+        from app.modules.permits.fee_routes import FeeCalculateIn
+        from app.modules.permits.models import FeeEntryIn, ParcelIn
+        from app.modules.permits.reports import LedgerConfigIn
         from app.modules.utilities.rates import UtilitySettingsIn
 
         for bad in (float("nan"), float("inf"), float("-inf")):

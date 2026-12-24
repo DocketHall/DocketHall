@@ -405,7 +405,7 @@ def test_buyer_without_an_account_can_attach_a_large_file(admin_client, anon_cli
 
 
 def test_assistant_does_not_offer_a_permit_comes_with_purchase(admin_client):
-    from app.modules.permits_handlers import find_permit_choice
+    from app.modules.permits.handlers import find_permit_choice
     from app.db import pool
     from fastapi import HTTPException
 

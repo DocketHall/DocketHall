@@ -102,7 +102,7 @@ def test_a_parcels_surveys_open_only_to_a_confirmed_permit_holder(admin_client, 
 
 
 def test_a_survey_for_an_unknown_parcel_never_reaches_storage(admin_client, monkeypatch):
-    from app.permits import documents
+    from app.modules.permits import documents
 
     def fail():
         raise RuntimeError("storage was used")
@@ -112,7 +112,7 @@ def test_a_survey_for_an_unknown_parcel_never_reaches_storage(admin_client, monk
 
 
 def test_a_survey_that_cannot_be_recorded_is_not_kept(admin_client, monkeypatch):
-    from app.permits import documents
+    from app.modules.permits import documents
 
     parcel = make_parcel(admin_client, f"P-{uid()}")
 

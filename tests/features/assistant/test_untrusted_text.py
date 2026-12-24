@@ -24,7 +24,8 @@ from contextlib import contextmanager
 from datetime import date, datetime, UTC
 from unittest.mock import MagicMock, patch
 
-from app.modules import permits_handlers, records_handlers
+from app.modules import records_handlers
+from app.modules.permits import handlers as permits_handlers
 from app.ai_assistant.executor import run_table_tool
 from app.untrusted_text import wrap_untrusted
 
@@ -140,9 +141,9 @@ class UntrustedTextTests(unittest.TestCase):
         with (
             patch("app.storage.document_bucket", return_value="test-bucket"),
             patch("app.storage.get_storage_client", return_value=MagicMock()),
-            patch("app.modules.permits_handlers.read_storage_object_limited", return_value=payload),
-            patch("app.modules.permits_handlers.extract_document_text", return_value=(payload.decode(), False)),
-            patch("app.modules.permits_handlers.wrap_untrusted", wraps=permits_handlers.wrap_untrusted) as wrap_spy,
+            patch("app.modules.permits.handlers.read_storage_object_limited", return_value=payload),
+            patch("app.modules.permits.handlers.extract_document_text", return_value=(payload.decode(), False)),
+            patch("app.modules.permits.handlers.wrap_untrusted", wraps=permits_handlers.wrap_untrusted) as wrap_spy,
         ):
             out, _ = permits_handlers._extract_permit_docs_from_storage(
                 "PRM-2026-0001",

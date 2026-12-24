@@ -18,7 +18,7 @@
 import pytest
 from app.modules.reservations import online_payments as calendar_payments
 from app.payments import bill_checkout
-from app.permits import online_payments as permit_payments
+from app.modules.permits import online_payments as permit_payments
 from fastapi import HTTPException
 from tests.support.payments import clerk, make_bill
 from tests.support.rows import row
