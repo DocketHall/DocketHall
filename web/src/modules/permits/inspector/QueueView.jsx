@@ -24,8 +24,8 @@ export default function QueueView({ vm }) {
   const { tab, setTab, search, setSearch, parcels, queue, openInspection, loading, filteredQueue, pendingIds } = vm;
   return (
     <div className="card">
-      <div style={{ display: 'flex', gap: '.75rem', flexWrap: 'wrap', marginBottom: '.75rem', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div className="tabs" style={{ marginBottom: 0 }} role="tablist" aria-label="Field inspection views" onKeyDown={handleTabListKeyDown}>
+      <div className="u-display-flex u-gap-75 u-wrap-wrap u-mb-75 u-items-center u-justify-space-between">
+        <div className="tabs u-mb-0" role="tablist" aria-label="Field inspection views" onKeyDown={handleTabListKeyDown}>
           {[
             ['today', "Today's Queue"],
             ['mine', 'Assigned to Me'],
@@ -43,7 +43,7 @@ export default function QueueView({ vm }) {
             </button>
           ))}
         </div>
-        <label className="labelled-field" style={{ flex: '0 1 260px' }}>
+        <label className="labelled-field u-flex-0-1-260px">
           <span>Search permit or address</span>
           <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
         </label>
@@ -54,9 +54,9 @@ export default function QueueView({ vm }) {
           ) : loading && !queue.length ? (
         <LoadingSkeleton variant="table" label="Loading inspections…" />
       ) : !filteredQueue.length ? (
-        <p className="muted" style={{ margin: 0 }}>No inspections match this queue view.</p>
+        <p className="muted u-m-0">No inspections match this queue view.</p>
       ) : (
-            <div style={{ display: 'grid', gap: '.6rem' }}>
+            <div className="u-display-grid u-gap-60">
               {filteredQueue.map((ins) => (
                 <QueueCard key={ins.id} ins={ins} hasDraft={pendingIds.has(String(ins.id))} openInspection={openInspection} />
               ))}

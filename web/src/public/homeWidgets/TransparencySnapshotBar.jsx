@@ -30,33 +30,26 @@ export default function TransparencySnapshotBar({ onSelectTab }) {
   if (failed) return <MissingPart>City statistics could not be loaded.</MissingPart>;
   if (!metrics.length) return null;
   return (
-    <div className="card" style={{ marginBottom: 0 }}>
-      <div className="between card-band" style={{ flexWrap: 'wrap', gap: '.5rem' }}>
+    <div className="card u-mb-0">
+      <div className="between card-band u-wrap-wrap u-gap-50">
         <div>
-          <h2 style={{ margin: 0, fontSize: '.95rem', display: 'inline' }}>City Transparency Snapshot</h2>
-          <span className="muted" style={{ fontSize: '.8rem', marginLeft: '.5rem' }}>Live public counts (YTD &amp; upcoming)</span>
+          <h2 className="u-m-0 u-fs-95 u-display-inline">City Transparency Snapshot</h2>
+          <span className="muted u-fs-80 u-ml-50">Live public counts (YTD &amp; upcoming)</span>
         </div>
         <button type="button" className="btn sm" onClick={() => onSelectTab('transparency')}>
           Full Performance Dashboard <span aria-hidden="true">→</span>
         </button>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))', gap: '.6rem' }}>
+      <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-100pct-150px-1fr u-gap-60">
         {metrics.map((m) => (
           <button
             key={m.label}
             type="button"
             onClick={() => onSelectTab(m.tab)}
-            style={{
-              textAlign: 'left',
-              padding: '.6rem .75rem',
-              borderRadius: 8,
-              border: '1px solid var(--cd-border-interactive)',
-              background: 'var(--cd-slate-50)',
-              cursor: 'pointer',
-            }}
+            className="u-text-align-left u-p-p6rem-p75rem u-border-1px-solid-border-interactive u-bg-slate-50 u-cursor-pointer"
           >
-            <div style={{ fontSize: '1.35rem', fontWeight: 700, color: 'var(--cd-primary)' }}>{m.value}</div>
-            <div className="muted" style={{ fontSize: '.78rem' }}>{m.label}</div>
+            <div className="u-fs-135 u-fw-700 u-text-primary">{m.value}</div>
+            <div className="muted u-fs-78">{m.label}</div>
           </button>
         ))}
       </div>

@@ -59,14 +59,14 @@ export default function SupportingDocuments({ queuedDocs, setQueuedDocs }) {
         Drag &amp; drop supporting documents here (tagged as &ldquo;{docCategory}&rdquo;)
       </div>
       {queuedDocs.length > 0 && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.4rem' }}>
+        <div className="u-display-flex u-wrap-wrap u-gap-40">
           {queuedDocs.map((q, idx) => (
-            <span key={`${q.file.name}-${idx}`} className="badge neutral" style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
+            <span key={`${q.file.name}-${idx}`} className="badge neutral u-display-inline-flex u-items-center u-gap-35">
               <span>[{q.category}] {q.file.name} ({formatSize(q.file.size)})</span>
               <button
                 type="button"
                 aria-label={`Remove ${q.file.name}`}
-                style={{ border: 0, background: 'transparent', cursor: 'pointer', fontWeight: 700, minWidth: 24, minHeight: 24, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0, lineHeight: 1 }}
+                className="u-border-0 u-bg-transparent u-cursor-pointer u-fw-700 u-minw-24px u-minh-24px u-display-inline-flex u-items-center u-justify-center u-p-0 u-leading-1"
                 onClick={() => setQueuedDocs(prev => prev.filter((_, i) => i !== idx))}
               >
                 &times;

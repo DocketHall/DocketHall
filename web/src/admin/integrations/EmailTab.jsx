@@ -24,16 +24,7 @@ import EmailServerFields from './EmailServerFields.jsx';
 function EmailSummary({ emailCfg }) {
   return (
     <div
-      style={{
-        background: 'var(--cd-slate-50)',
-        border: '1px solid var(--cd-slate-200)',
-        borderRadius: 6,
-        padding: '.75rem',
-        marginBottom: '1rem',
-        fontSize: '.88rem',
-        display: 'grid',
-        gap: '.25rem',
-      }}
+      className="u-bg-slate-50 u-border-1px-solid-slate-200 u-radius-6px u-p-75 u-mb-100 u-fs-88 u-display-grid u-gap-25"
     >
       <div><strong>SMTP Server:</strong> <code>{emailCfg.smtp_host}:{emailCfg.smtp_port}</code></div>
       {emailCfg.smtp_username && <div><strong>SMTP Username:</strong> <code>{emailCfg.smtp_username}</code></div>}
@@ -49,10 +40,10 @@ export default function EmailTab({ email, isManagedLocked }) {
   const { emailCfg, testRecipient, setTestRecipient, emailMsg, emailSaveError, saveEmail } = email;
   return (
     <div className="card">
-      <div className="between" style={{ marginBottom: '.75rem' }}>
+      <div className="between u-mb-75">
         <div>
-          <h2 style={{ margin: 0 }}>Outgoing Email Server (SMTP)</h2>
-          <p className="muted" style={{ margin: '4px 0 0' }}>
+          <h2 className="u-m-0">Outgoing Email Server (SMTP)</h2>
+          <p className="muted u-m-4px-0-0">
             Configure the municipal or organization SMTP server used to send notifications (e.g., Amazon SES, Microsoft 365, Google Workspace, SendGrid, or Gmail with an{' '}
             <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noreferrer">App Password<span className="sr-only"> (opens in new tab)</span></a>).
             Configure who receives each notification type inside each module&apos;s Preferences page.
@@ -70,7 +61,7 @@ export default function EmailTab({ email, isManagedLocked }) {
       <form
         data-no-unsaved
         onSubmit={saveEmail}
-        style={{ display: 'grid', gap: '.9rem', maxWidth: 560 }}
+        className="u-display-grid u-gap-90 u-maxw-560px"
       >
         <FormError error={emailSaveError} fields={{ smtp_host: 'em-host', smtp_port: 'em-port', sender_email: 'em-sender', smtp_username: 'em-user', username: 'em-user' }} />
         {!isManagedLocked && <EmailServerFields email={email} />}

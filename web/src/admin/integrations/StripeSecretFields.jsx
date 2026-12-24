@@ -22,7 +22,7 @@ export default function StripeSecretFields({ stripe }) {
   return (
     <>
       <div className="row">
-        <div className="field" style={{ flex: 2, minWidth: 220 }}>
+        <div className="field u-flex-2 u-minw-220px">
           <label htmlFor="stripe-sk">
             {cfg?.has_secret_key ? 'Replace Stripe Secret Key (leave blank to keep current)' : 'Stripe Secret Key (sk_test_... or sk_live_...)'}
           </label>
@@ -35,7 +35,7 @@ export default function StripeSecretFields({ stripe }) {
             onChange={(e) => setSecretKey(e.target.value)}
           />
         </div>
-        <div className="field" style={{ flex: 1, minWidth: 160 }}>
+        <div className="field u-grow u-minw-160px">
           <label htmlFor="stripe-cur">Currency</label>
           <select id="stripe-cur" value={currency} onChange={(e) => setCurrency(e.target.value)}>
             <option value="usd">USD ($)</option>
@@ -45,7 +45,7 @@ export default function StripeSecretFields({ stripe }) {
       </div>
 
       <div className="row">
-        <div className="field" style={{ flex: 1, minWidth: 220 }}>
+        <div className="field u-grow u-minw-220px">
           <label htmlFor="stripe-wh">
             {cfg?.has_webhook_secret ? 'Replace Webhook Signing Secret (leave blank to keep current)' : 'Webhook Signing Secret (whsec_..., required for online payments)'}
           </label>
@@ -58,7 +58,7 @@ export default function StripeSecretFields({ stripe }) {
             onChange={(e) => setWebhookSecret(e.target.value)}
           />
         </div>
-        <div className="field" style={{ flex: 1, minWidth: 220 }}>
+        <div className="field u-grow u-minw-220px">
           <label htmlFor="stripe-webhook-url">Webhook Endpoint URL (for Stripe Dashboard)</label>
           <input id="stripe-webhook-url" readOnly aria-describedby="stripe-webhook-events" value={`${window.location.origin}/api/payments/webhook`} />
           <small id="stripe-webhook-events" className="muted">

@@ -26,16 +26,16 @@ function PolicyFields({ policy, setPolicy, slaDays, setSlaDays }) {
   return (
     <>
       <div>
-        <label htmlFor="pdf-publish-policy" className="muted" style={{ fontSize: '.82rem', display: 'block', marginBottom: '.25rem' }}>
+        <label htmlFor="pdf-publish-policy" className="muted u-fs-82 u-block u-mb-25">
           Publishing guardrail for untagged PDFs
         </label>
-        <select id="pdf-publish-policy" value={policy} onChange={(e) => setPolicy(e.target.value)} style={{ width: '100%', minWidth: 0, maxWidth: '100%' }}>
+        <select id="pdf-publish-policy" value={policy} onChange={(e) => setPolicy(e.target.value)} className="u-w-full u-minw-0 u-maxw-100pct">
           <option value="advisory">Advisory: warn, but allow publishing</option>
           <option value="strict">Strict (default): files must pass automatic checks</option>
         </select>
       </div>
       <div>
-        <label htmlFor="pdf-sla-days" className="muted" style={{ fontSize: '.82rem', display: 'block', marginBottom: '.25rem' }}>
+        <label htmlFor="pdf-sla-days" className="muted u-fs-82 u-block u-mb-25">
           Remediation request turnaround SLA (business days)
         </label>
         <input
@@ -45,7 +45,7 @@ function PolicyFields({ policy, setPolicy, slaDays, setSlaDays }) {
           max={30}
           value={slaDays}
           onChange={(e) => setSlaDays(Number(e.target.value || 5))}
-          style={{ width: 120 }}
+          className="u-w-120px"
         />
       </div>
     </>
@@ -84,7 +84,7 @@ export default function SettingsTab(props) {
   const { settingsErr, loadSettings, policy, saveSettings, saveError, settingsBusy, useCurrentStatement } = props;
   return (
     <div className="card">
-      <h2 style={{ marginTop: 0 }}>PDF Accessibility Policy &amp; Turnaround SLA</h2>
+      <h2 className="u-mt-0">PDF Accessibility Policy &amp; Turnaround SLA</h2>
       {settingsErr && (
         <div className="error-msg" role="alert">
           {settingsErr}{' '}
@@ -92,11 +92,11 @@ export default function SettingsTab(props) {
         </div>
       )}
       {!settingsErr && policy === null && <LoadingSkeleton variant="table" label="Loading policy settings…" />}
-      {policy !== null && <form onSubmit={saveSettings} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '.85rem', maxWidth: 520 }}>
+      {policy !== null && <form onSubmit={saveSettings} className="u-display-grid u-cols-minmax-0-1fr u-gap-85 u-maxw-520px">
         <FormError error={saveError} fields={{ publish_policy: 'pdf-publish-policy', remediation_sla_days: 'pdf-sla-days', compliance_date: 'pdf-compliance-date' }} />
         <PolicyFields {...props} />
         <ContactFields {...props} />
-          <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
+          <div className="u-display-flex u-gap-50 u-wrap-wrap">
             <BusyButton type="submit" className="btn sm primary" busy={settingsBusy}>
               {settingsBusy ? 'Saving…' : 'Save Policy Settings'}
             </BusyButton>

@@ -21,8 +21,8 @@ import { handleTabListKeyDown } from '../../../core/a11y.js';
 export default function BlogManageHeader({ tab, setTab, postCount, categoryCount, pendingCount }) {
   return (
     <>
-      <div className="between" style={{ marginBottom: '1rem' }}>
-        <h1 style={{ margin: 0 }}>Blog &amp; Articles</h1>
+      <div className="between u-mb-100">
+        <h1 className="u-m-0">Blog &amp; Articles</h1>
         <div className="actions">
           <a href="/api/blog/rss.xml" target="_blank" rel="noreferrer" className="btn sm">RSS Feed XML<span className="sr-only"> (opens in new tab)</span></a>
           <a href="/blog" target="_blank" rel="noreferrer" className="btn sm">View Public Blog<span className="sr-only"> (opens in new tab)</span></a>
@@ -46,13 +46,12 @@ export default function BlogManageHeader({ tab, setTab, postCount, categoryCount
         </button>
         <button role="tab" aria-selected={tab === 'comments'} tabIndex={tab === 'comments' ? 0 : -1}
           type="button"
-          className={`btn sm${tab === 'comments' ? ' active' : ''}`}
+          className={`btn sm${tab === 'comments' ? ' active' : ''} u-display-inline-flex u-items-center u-gap-40`}
           onClick={() => setTab('comments')}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem' }}
         >
           <span>Comment Moderation</span>
           {pendingCount > 0 && (
-            <span className="badge" style={{ background: 'var(--cd-amber-100)', color: 'var(--cd-amber-800)' }}>{pendingCount}</span>
+            <span className="badge u-bg-amber-100 u-text-amber-800">{pendingCount}</span>
           )}
         </button>
         <button role="tab" aria-selected={tab === 'settings'} tabIndex={tab === 'settings' ? 0 : -1}

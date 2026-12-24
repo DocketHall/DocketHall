@@ -51,17 +51,17 @@ export default function AddChapterForm({ form }) {
   const { addChapterError, newPrefix, setNewPrefix, newChapTitle, setNewChapTitle, handleSubmit } = form;
   return (
     <form
-      className="row"
+      className="row u-mb-75 u-items-flex-end"
       data-no-unsaved
-      style={{ marginBottom: '.75rem', alignItems: 'flex-end' }}
+     
       onSubmit={handleSubmit}
     >
       <FormError error={addChapterError} />
-      <div className="field" style={{ minWidth: '110px' }}>
+      <div className="field u-minw-110px">
         <label htmlFor="codificationadminpage-chapter-prefix">Chapter Prefix (required)</label>
         <input id="codificationadminpage-chapter-prefix" required placeholder="e.g. 10XX" name="code_prefix" value={newPrefix} onChange={(e) => setNewPrefix(e.target.value)} />
       </div>
-      <div className="field" style={{ flex: 2, minWidth: '200px' }}>
+      <div className="field u-flex-2 u-minw-200px">
         <label htmlFor="codificationadminpage-new-chapter-title">New Chapter Title (required)</label>
         <input id="codificationadminpage-new-chapter-title" required placeholder="e.g. Environmental Regulations" name="title" value={newChapTitle} onChange={(e) => setNewChapTitle(e.target.value)} />
       </div>

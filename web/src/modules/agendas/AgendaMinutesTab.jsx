@@ -151,7 +151,7 @@ export default function AgendaMinutesTab({ me = null, agenda, onAgendaUpdated, o
         return (
           <React.Fragment key={item.id}>
             {showSec && (
-              <div style={{ fontSize: '.82rem', fontWeight: 700, letterSpacing: '.04em', textTransform: 'uppercase', color: 'var(--cd-blue-900)', margin: '1rem 0 .4rem', paddingLeft: '.25rem', borderLeft: '3px solid var(--cd-blue-700)' }}>
+              <div className="u-fs-82 u-fw-700 u-tracking-p04em u-text-transform-uppercase u-text-blue-900 u-m-1rem-0-p4rem u-pl-25 u-border-left-3px-solid-blue-700">
                 {sec}
               </div>
             )}

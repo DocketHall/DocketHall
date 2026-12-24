@@ -112,16 +112,16 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null }
   }
 
   return (
-    <div style={{ marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid var(--cd-slate-200)' }}>
-      <h3 style={{ margin: '0 0 .5rem', fontSize: '1rem' }}>Public Speaker Sign-Up ({speakers.length})</h3>
+    <div className="u-mt-100 u-pt-85 u-border-top-1px-solid-slate-200">
+      <h3 className="u-m-0-0-p5rem u-fs-100">Public Speaker Sign-Up ({speakers.length})</h3>
       {loadErr && (
-        <p role="alert" style={{ color: 'var(--cd-red-700)', fontSize: '.85rem', margin: '0 0 .5rem' }}>
+        <p role="alert" className="u-text-red-700 u-fs-85 u-m-0-0-p5rem">
           The speaker list could not be loaded.{' '}
           <button type="button" className="btn sm" onClick={loadSpeakers}>Try Again</button>
         </p>
       )}
       {speakers.length > 0 && (
-        <div style={{ display: 'grid', gap: '.35rem', marginBottom: '.75rem' }}>
+        <div className="u-display-grid u-gap-35 u-mb-75">
           {speakers.map((s) => (
             <div
               key={s.id}
@@ -194,7 +194,7 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null }
           Only city staff see your email, phone and topic.
         </p>
         <FormError error={err} />
-        {msg && <div role="status" style={{ color: 'var(--cd-green-700)', fontSize: '.85rem' }}>{msg}</div>}
+        {msg && <div role="status" className="u-text-green-700 u-fs-85">{msg}</div>}
         <div className="form-actions">
           <BusyButton type="submit" className="btn primary" busy={submitting}>
             {submitting ? 'Submitting…' : 'Sign Up to Speak'}

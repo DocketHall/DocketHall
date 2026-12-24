@@ -27,10 +27,10 @@ export default function RetentionTab({ settings, jobs, formErrors }) {
   const { runningRetention, runRetentionNow } = jobs;
   return (
   <div className="card">
-    <div className="between" style={{ marginBottom: '.65rem', flexWrap: 'wrap', gap: '.5rem' }}>
+    <div className="between u-mb-65 u-wrap-wrap u-gap-50">
       <div>
-        <h2 style={{ margin: 0 }}>Record Retention &amp; Auto-Archival Policies</h2>
-        <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.88rem' }}>
+        <h2 className="u-m-0">Record Retention &amp; Auto-Archival Policies</h2>
+        <p className="muted u-m-p2rem-0-0 u-fs-88">
           Configure statutory retention windows (0 years = keep indefinitely). Applies only to closed/resolved records.
         </p>
       </div>
@@ -38,9 +38,9 @@ export default function RetentionTab({ settings, jobs, formErrors }) {
         {runningRetention ? 'Running…' : 'Run Retention Cleanup Now'}
       </BusyButton>
     </div>
-    <form data-no-unsaved onSubmit={(e) => savePolicy(e, RETENTION_FIELDS)} style={{ display: 'grid', gap: '.75rem' }}>
+    <form data-no-unsaved onSubmit={(e) => savePolicy(e, RETENTION_FIELDS)} className="u-display-grid u-gap-75">
       <FormError error={formErrors.retention} fields={{ retention_complaints_years: 'backuprestorepage-closed-311-complaints-years', retention_foia_years: 'backuprestorepage-fulfilled-foia-requests-year', retention_audit_years: 'backuprestorepage-audit-log-entries-years' }} />
-      <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', fontWeight: 600 }}>
+      <label className="u-display-inline-flex u-items-center u-gap-40 u-fw-600">
         <input
           type="checkbox"
           checked={!!policy.retention_enabled}
@@ -54,7 +54,7 @@ export default function RetentionTab({ settings, jobs, formErrors }) {
           {savingPolicy ? 'Saving…' : 'Save Retention Policies'}
         </BusyButton>
         {policy.last_retention_run_at && (
-          <span className="muted" style={{ fontSize: '.84rem' }}>
+          <span className="muted u-fs-84">
             Last retention run: {formatDate(policy.last_retention_run_at)}
           </span>
         )}

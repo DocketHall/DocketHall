@@ -21,23 +21,15 @@ import React from 'react';
 export default function IntegrationsHeader({ user, isManagedLocked }) {
   return (
     <>
-      <div className="between" style={{ flexWrap: 'wrap', gap: '.5rem', marginBottom: '.5rem' }}>
-        <h1 style={{ margin: 0 }}>Email &amp; Integrations</h1>
+      <div className="between u-wrap-wrap u-gap-50 u-mb-50">
+        <h1 className="u-m-0">Email &amp; Integrations</h1>
         {user?.is_platform_support && (
           <span className="badge active">Platform Support Access</span>
         )}
       </div>
       {isManagedLocked && (
         <div
-          style={{
-            background: 'var(--cd-slate-50)',
-            border: '1px solid var(--cd-slate-300)',
-            borderRadius: 6,
-            padding: '.65rem .85rem',
-            marginBottom: '.75rem',
-            fontSize: '.88rem',
-            color: 'var(--cd-slate-700)',
-          }}
+          className="u-bg-slate-50 u-border-1px-solid-slate-300 u-radius-6px u-p-p65rem-p85rem u-mb-75 u-fs-88 u-text-slate-700"
         >
           Email (SMTP), Google Cloud, and AI Assistant credentials, Print &amp; Mail, and webhooks are managed by your hosting provider. You can manage Subscribers &amp; Bulletins, Stripe payments, and Microsoft 365 SSO here.
         </div>

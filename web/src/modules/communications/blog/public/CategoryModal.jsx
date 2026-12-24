@@ -31,7 +31,7 @@ export default function CategoryModal({ catModal, setCatModal, saveCatModal, mod
       <div className="modal-card md">
         <ModalHeader id="blog-cat-modal-title" onClose={() => setCatModal(null)}>Live Edit: Category &amp; Custom Text</ModalHeader>
         <form onSubmit={saveCatModal}>
-          <div className="field" style={{ marginBottom: '.75rem' }}>
+          <div className="field u-mb-75">
             <label htmlFor="live-cat-name">Category Name *</label>
             <input
               id="live-cat-name"
@@ -40,7 +40,7 @@ export default function CategoryModal({ catModal, setCatModal, saveCatModal, mod
               onChange={(e) => { const { value } = e.target; setCatModal((m) => ({ ...m, name: value })); }}
             />
           </div>
-          <div className="field" style={{ marginBottom: '.75rem' }}>
+          <div className="field u-mb-75">
             <label htmlFor="live-cat-desc">Short Description</label>
             <input
               id="live-cat-desc"
@@ -48,7 +48,7 @@ export default function CategoryModal({ catModal, setCatModal, saveCatModal, mod
               onChange={(e) => { const { value } = e.target; setCatModal((m) => ({ ...m, description: value })); }}
             />
           </div>
-          <div style={{ marginBottom: '.75rem' }}>
+          <div className="u-mb-75">
             <RichTextEditor
               id="live-cat-header"
               label="Custom Header Text on Category Page"
@@ -57,7 +57,7 @@ export default function CategoryModal({ catModal, setCatModal, saveCatModal, mod
               onChange={(next) => setCatModal((m) => ({ ...m, header_text: next }))}
             />
           </div>
-          {modalErr && <div className="error-msg" role="alert" style={{ marginBottom: '.65rem' }}>{modalErr}</div>}
+          {modalErr && <div className="error-msg u-mb-65" role="alert">{modalErr}</div>}
           <div className="actions">
             <BusyButton type="submit" className="btn primary" busy={modalBusy}>
               {modalBusy ? 'Saving…' : 'Save Category Text'}

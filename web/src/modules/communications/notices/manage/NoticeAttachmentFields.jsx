@@ -25,8 +25,8 @@ export default function NoticeAttachmentFields({ vm }) {
   // The server refuses to publish, or to add a picture to a live post, without a description.
   const needsDescription = hasPicture && form.is_published && (Boolean(attachFile) || !editingId || !baseForm.is_published);
   return (
-    <div className="row" style={{ marginBottom: '.75rem' }}>
-      <div className="field" style={{ flex: 1, minWidth: 180 }}>
+    <div className="row u-mb-75">
+      <div className="field u-grow-180">
         <label htmlFor="notice-contact">Contact / How to Apply or Submit</label>
         <input
           id="notice-contact"
@@ -35,7 +35,7 @@ export default function NoticeAttachmentFields({ vm }) {
           onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, contact_info: value })); }}
         />
       </div>
-      <div className="field" style={{ flex: 1, minWidth: 200 }}>
+      <div className="field u-grow u-minw-200px">
         <label htmlFor="notice-url">Attachment / PDF (URL or Upload)</label>
         <input
           id="notice-url"
@@ -48,17 +48,17 @@ export default function NoticeAttachmentFields({ vm }) {
           type="file"
           aria-label="Upload notice attachment"
           accept=".pdf,.png,.jpg,.jpeg,.doc,.docx"
-          style={{ marginTop: 4, fontSize: '.8rem' }}
+          className="u-mt-4px u-fs-80"
           onChange={handleFileChosen}
         />
         {pdfWarn && (
-          <div className="muted" role="alert" style={{ color: 'var(--cd-amber-800)', fontSize: '.8rem', marginTop: 4 }}>
+          <div className="muted u-text-amber-800 u-fs-80 u-mt-4px" role="alert">
             {pdfWarn}
           </div>
         )}
       </div>
       {(hasPicture || form.attachment_alt) && (
-        <div className="field" style={{ flexBasis: '100%' }}>
+        <div className="field u-flex-basis-100pct">
           <label htmlFor="notice-alt">Image description{needsDescription ? ' (required)' : ''}</label>
           <input
             id="notice-alt"
@@ -70,7 +70,7 @@ export default function NoticeAttachmentFields({ vm }) {
           />
         </div>
       )}
-      <div className="field" style={{ minWidth: 150 }}>
+      <div className="field u-minw-150px">
         <label htmlFor="notice-deadline">Deadline Date (Bids/Jobs)</label>
         <input
           id="notice-deadline"
@@ -79,7 +79,7 @@ export default function NoticeAttachmentFields({ vm }) {
           onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, deadline_at: value })); }}
         />
       </div>
-      <div className="field" style={{ minWidth: 150 }}>
+      <div className="field u-minw-150px">
         <label htmlFor="notice-expires">Auto-Hide After Date</label>
         <input
           id="notice-expires"

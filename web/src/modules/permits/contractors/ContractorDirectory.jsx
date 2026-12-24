@@ -23,12 +23,12 @@ export default function ContractorDirectory({ vm }) {
   const { items, q, setQ, statusFilter, setStatusFilter, loadError, load, setLoadError, loaded } = vm;
   return (
     <div className="card">
-      <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
-        <h2 style={{ margin: 0 }}>Registered Contractors &amp; Businesses ({items.length})</h2>
-        <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
+      <div className="between u-mb-75 u-wrap-wrap u-gap-50">
+        <h2 className="u-m-0">Registered Contractors &amp; Businesses ({items.length})</h2>
+        <div className="u-display-flex u-gap-50 u-wrap-wrap">
           <label className="labelled-field">
             <span>Search license #, business, contact</span>
-            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} style={{ minWidth: 220 }} />
+            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} className="u-minw-220px" />
           </label>
           <label className="labelled-field">
             <span>Status Filter</span>
@@ -53,7 +53,7 @@ export default function ContractorDirectory({ vm }) {
       ) : items.length === 0 ? (
         <EmptyState>No contractor or business licenses match your filter.</EmptyState>
       ) : (
-        <div role="region" tabIndex={0} aria-label="Registered Contractors & Businesses" style={{ overflowX: 'auto' }}>
+        <div role="region" tabIndex={0} aria-label="Registered Contractors & Businesses" className="u-scroll-x">
         <DataTable aria-label="Registered Contractors & Businesses">
           <thead>
             <tr>
@@ -61,7 +61,7 @@ export default function ContractorDirectory({ vm }) {
               <th scope="col">Type</th>
               <th scope="col">Credentials &amp; Expirations</th>
               <th scope="col">Compliance Gate</th>
-              <th scope="col" style={{ width: 140 }}>Actions</th>
+              <th scope="col" className="u-w-140px">Actions</th>
             </tr>
           </thead>
           <tbody>

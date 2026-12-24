@@ -22,10 +22,10 @@ import { ProposedAction } from './ProposedAction.jsx';
 /** What became of a change, once it was confirmed or cancelled. */
 function Outcome({ action, onNavigate }) {
   if (action.state === 'cancelled') {
-    return <span className="muted" style={{ fontSize: '.74rem', fontWeight: 600 }}>✕ Cancelled</span>;
+    return <span className="muted u-fs-74 u-fw-600">✕ Cancelled</span>;
   }
   return (
-    <div style={{ fontSize: '.76rem', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+    <div className="u-fs-76 u-white-space-pre-wrap u-overflow-wrap-anywhere">
       <strong>{action.state === 'confirmed' ? '✓ Confirmed' : 'Not done'}</strong> {action.outcome}
       {action.route && (
         <button type="button" className="btn sm" onClick={() => onNavigate?.(action.route)}>
@@ -51,24 +51,18 @@ export default function PendingActions({ message: m, index: i, busy, handleConfi
       role="group"
       aria-label="Proposed changes"
       tabIndex={-1}
-      style={{
-        marginTop: '.45rem',
-        padding: '.45rem .55rem',
-        background: 'var(--cd-slate-50)',
-        border: '1px solid var(--cd-slate-300)',
-        borderRadius: '6px',
-      }}
+      className="u-mt-45 u-p-p45rem-p55rem u-bg-slate-50 u-border-1px-solid-slate-300 u-radius-6px"
     >
-      <div style={{ fontSize: '.75rem', fontWeight: 700, color: 'var(--cd-slate-700)', marginBottom: '.25rem' }}>
+      <div className="u-fs-75 u-fw-700 u-text-slate-700 u-mb-25">
         {m.pendingActions.length > 1 ? 'Proposed Changes (confirm each one, from the top):' : 'Proposed Change:'}
       </div>
-      <ul style={{ margin: '0 0 .2rem 1.05rem', padding: 0, fontSize: '.78rem', color: 'var(--cd-slate-800)' }}>
+      <ul className="u-m-0-0-p2rem-1p05rem u-p-0 u-fs-78 u-text-slate-800">
         {m.pendingActions.map((pa, j) => {
           const name = pa.title || pa.summary;
           return (
-            <li key={j} style={{ marginBottom: '.5rem' }}>
+            <li key={j} className="u-mb-50">
               <ProposedAction action={pa} />
-              {pa.error && <div role="alert" style={{ color: 'var(--cd-red-800)' }}>{pa.error}</div>}
+              {pa.error && <div role="alert" className="u-text-red-800">{pa.error}</div>}
               {pa.state ? <Outcome action={pa} onNavigate={onNavigate} /> : (
                 <div className="flex gap-xs">
                   <BusyButton

@@ -28,16 +28,16 @@ export default function BlogPostList({ data, startEditPost }) {
   } = data;
   return (
     <div className="card">
-      <div className="between" style={{ marginBottom: '.85rem', flexWrap: 'wrap', gap: '.5rem' }}>
-        <h2 style={{ margin: 0 }}>All Blog Posts ({posts.length})</h2>
-        <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
-          <select aria-label="Filter posts by category" value={catFilter} onChange={(e) => setCatFilter(e.target.value)} style={{ width: 'auto' }}>
+      <div className="between u-mb-85 u-wrap-wrap u-gap-50">
+        <h2 className="u-m-0">All Blog Posts ({posts.length})</h2>
+        <div className="u-display-flex u-gap-50 u-wrap-wrap">
+          <select aria-label="Filter posts by category" value={catFilter} onChange={(e) => setCatFilter(e.target.value)} className="u-w-auto">
             <option value="">All Categories</option>
             {categories.map((c) => (
               <option key={c.id} value={c.id}>{c.name}</option>
             ))}
           </select>
-          <select aria-label="Status Filter" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={{ width: 'auto' }}>
+          <select aria-label="Status Filter" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="u-w-auto">
             <option value="">All Statuses</option>
             <option value="published">Published</option>
             <option value="draft">Draft</option>
@@ -48,7 +48,7 @@ export default function BlogPostList({ data, startEditPost }) {
             placeholder="Search posts or tags…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            style={{ minWidth: 200 }}
+            className="u-minw-200px"
           />
         </div>
       </div>
@@ -62,7 +62,7 @@ export default function BlogPostList({ data, startEditPost }) {
         <EmptyState>No matching blog posts yet.</EmptyState>
       ) : (
         <>
-        <div role="region" tabIndex={0} aria-label="All Blog Posts" style={{ overflowX: 'auto' }}>
+        <div role="region" tabIndex={0} aria-label="All Blog Posts" className="u-scroll-x">
         <DataTable aria-label="All Blog Posts">
           <thead>
             <tr>
@@ -71,7 +71,7 @@ export default function BlogPostList({ data, startEditPost }) {
               <th scope="col">Display Window</th>
               <th scope="col">Comments</th>
               <th scope="col">Status</th>
-              <th scope="col" style={{ width: 210 }}>Actions</th>
+              <th scope="col" className="u-w-210px">Actions</th>
             </tr>
           </thead>
           <tbody>

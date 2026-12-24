@@ -22,14 +22,14 @@ import BusyButton from '../../../core/BusyButton.jsx';
 export default function LinkedSyncTab({ sync, importBusy, chapters }) {
   const { bulkOnlyEmpty, setBulkOnlyEmpty, bulkReformat, setBulkReformat, runBulkLinkedImport } = sync;
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.6rem', padding: '.4rem 0' }}>
-      <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'center', fontSize: '.86rem' }}>
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
-          <input type="checkbox" style={{ width: 'auto' }} checked={bulkOnlyEmpty} onChange={(e) => setBulkOnlyEmpty(e.target.checked)} />
+    <div className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-60 u-p-p4rem-0">
+      <div className="u-display-flex u-gap-100 u-wrap-wrap u-items-center u-fs-86">
+        <label className="u-display-inline-flex u-items-center u-gap-35">
+          <input type="checkbox" className="u-w-auto" checked={bulkOnlyEmpty} onChange={(e) => setBulkOnlyEmpty(e.target.checked)} />
           <span>Only import sections missing body text</span>
         </label>
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
-          <input type="checkbox" style={{ width: 'auto' }} checked={bulkReformat} onChange={(e) => setBulkReformat(e.target.checked)} />
+        <label className="u-display-inline-flex u-items-center u-gap-35">
+          <input type="checkbox" className="u-w-auto" checked={bulkReformat} onChange={(e) => setBulkReformat(e.target.checked)} />
           <span>Split &amp; reformat existing sections</span>
         </label>
       </div>

@@ -162,14 +162,14 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
 
   return (
     <section ref={keepRef} id="section-compliance-programs">
-      <div className="between" style={{ marginBottom: '1rem', flexWrap: 'wrap', gap: '.5rem' }}>
+      <div className="between u-mb-100 u-wrap-wrap u-gap-50">
         <div>
-          <h1 style={{ margin: 0 }}>Rental &amp; Fire Compliance</h1>
-          <p className="muted" style={{ margin: '.2rem 0 0' }}>
+          <h1 className="u-m-0">Rental &amp; Fire Compliance</h1>
+          <p className="muted u-m-p2rem-0-0">
             Track recurring Rental Housing, Short-Term Rental (STR), Commercial Fire, and Backflow/FOG inspection cycles with automatic next-due dates and Compliance Certificates.
           </p>
         </div>
-        <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+        <div className="u-display-flex u-gap-50 u-wrap-wrap u-items-center">
           <span className="badge active">Total: {items.length}</span>
           {dueSoonCount > 0 && <span className="badge draft">Due &le; 30d: {dueSoonCount}</span>}
           {overdueCount > 0 && <span className="badge disabled">Overdue: {overdueCount}</span>}
@@ -204,48 +204,48 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
         <h2 ref={editHeadingRef} tabIndex={-1}>{editId ? 'Edit Compliance Program' : 'Register Property for Recurring Inspection'}</h2>
         <form onSubmit={save}>
           <FormError error={saveError} fields={{ program_type: 'cp-type', property_address: 'cp-addr', parcel_id: 'cp-parcel', unit_count: 'cp-units', owner_name: 'cp-owner', local_agent_name: 'cp-agent', local_agent_phone: 'cp-phone', local_agent_email: 'cp-email', cycle_months: 'cp-cycle', last_inspected_date: 'cp-last', next_inspection_date: 'cp-next', status: 'cp-status', inspector: 'cp-insp', certificate_number: 'cp-cert', notes: 'cp-notes' }} />
-          <div className="row" style={{ marginBottom: '.75rem' }}>
-            <div className="field" style={{ flex: 1, minWidth: 180 }}>
+          <div className="row u-mb-75">
+            <div className="field u-grow u-minw-180px">
               <label htmlFor="cp-type">Program Type</label>
               <select id="cp-type" value={form.program_type} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, program_type: value })); }}>
                 {PROGRAM_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
             </div>
-            <div className="field" style={{ flex: 2, minWidth: 210 }}>
+            <div className="field u-flex-2 u-minw-210px">
               <label htmlFor="cp-addr">Property Address (required)</label>
               <input id="cp-addr" required placeholder="e.g. 312 Cedar Lane" value={form.property_address} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, property_address: value })); }} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: 120 }}>
+            <div className="field u-grow u-minw-120px">
               <label htmlFor="cp-parcel">Parcel ID</label>
               <input id="cp-parcel" value={form.parcel_id} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, parcel_id: value })); }} />
             </div>
-            <div className="field" style={{ width: 85 }}>
+            <div className="field u-w-85px">
               <label htmlFor="cp-units">Units</label>
               <input id="cp-units" type="number" min="1" value={form.unit_count} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, unit_count: value })); }} />
             </div>
           </div>
 
-          <div className="row" style={{ marginBottom: '.75rem' }}>
-            <div className="field" style={{ flex: 1, minWidth: 160 }}>
+          <div className="row u-mb-75">
+            <div className="field u-grow u-minw-160px">
               <label htmlFor="cp-owner">Property Owner</label>
               <input id="cp-owner" value={form.owner_name} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, owner_name: value })); }} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: 160 }}>
+            <div className="field u-grow u-minw-160px">
               <label htmlFor="cp-agent">Local Agent / Manager</label>
               <input id="cp-agent" value={form.local_agent_name} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, local_agent_name: value })); }} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: 140 }}>
+            <div className="field u-grow u-minw-140px">
               <label htmlFor="cp-phone">Agent Phone</label>
               <input id="cp-phone" type="tel" autoComplete="off" maxLength={40} value={form.local_agent_phone} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, local_agent_phone: value })); }} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: 170 }}>
+            <div className="field u-grow u-minw-170px">
               <label htmlFor="cp-email">Agent Email</label>
               <input id="cp-email" type="email" autoComplete="email" value={form.local_agent_email} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, local_agent_email: value })); }} />
             </div>
           </div>
 
-          <div className="row" style={{ marginBottom: '.75rem' }}>
-            <div className="field" style={{ width: 120 }}>
+          <div className="row u-mb-75">
+            <div className="field u-w-120px">
               <label htmlFor="cp-cycle">Cycle (Months)</label>
               <select id="cp-cycle" value={form.cycle_months} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, cycle_months: Number(value) })); }}>
                 <option value={6}>6 Months</option>
@@ -254,15 +254,15 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
                 <option value={36}>36 Months</option>
               </select>
             </div>
-            <div className="field" style={{ flex: 1, minWidth: 145 }}>
+            <div className="field u-grow u-minw-145px">
               <label htmlFor="cp-last">Last Inspected</label>
               <input id="cp-last" type="date" value={form.last_inspected_date} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, last_inspected_date: value })); }} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: 145 }}>
+            <div className="field u-grow u-minw-145px">
               <label htmlFor="cp-next">Next Inspection Due</label>
               <input id="cp-next" type="date" value={form.next_inspection_date} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, next_inspection_date: value })); }} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: 130 }}>
+            <div className="field u-grow u-minw-130px">
               <label htmlFor="cp-status">Program Status</label>
               <select id="cp-status" value={form.status} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, status: value })); }}>
                 <option value="active">Active</option>
@@ -273,16 +273,16 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
             </div>
           </div>
 
-          <div className="row" style={{ marginBottom: '.75rem' }}>
-            <div className="field" style={{ flex: 1, minWidth: 150 }}>
+          <div className="row u-mb-75">
+            <div className="field u-grow u-minw-150px">
               <label htmlFor="cp-insp">Assigned Inspector</label>
               <input id="cp-insp" value={form.inspector} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, inspector: value })); }} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: 140 }}>
+            <div className="field u-grow u-minw-140px">
               <label htmlFor="cp-cert">Certificate #</label>
               <input id="cp-cert" placeholder="Auto on Pass" value={form.certificate_number} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, certificate_number: value })); }} />
             </div>
-            <div className="field" style={{ flex: 2, minWidth: 200 }}>
+            <div className="field u-flex-2 u-minw-200px">
               <label htmlFor="cp-notes">Notes</label>
               <input id="cp-notes" value={form.notes} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, notes: value })); }} />
             </div>
@@ -304,9 +304,9 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
 
       {tab === 'directory' && (
       <div className="card">
-        <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
-          <h2 style={{ margin: 0 }}>Registered Compliance Properties ({items.length})</h2>
-          <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
+        <div className="between u-mb-75 u-wrap-wrap u-gap-50">
+          <h2 className="u-m-0">Registered Compliance Properties ({items.length})</h2>
+          <div className="u-display-flex u-gap-50 u-wrap-wrap">
             <label className="labelled-field">
               <span>Search address, owner, agent, cert #</span>
               <input type="search" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -339,7 +339,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
         ) : items.length === 0 ? (
           <EmptyState>No compliance programs match your filter.</EmptyState>
         ) : (
-          <div role="region" tabIndex={0} aria-label="Registered Compliance Properties" style={{ overflowX: 'auto' }}>
+          <div role="region" tabIndex={0} aria-label="Registered Compliance Properties" className="u-scroll-x">
           <DataTable aria-label="Registered Compliance Properties">
             <thead>
               <tr>
@@ -347,7 +347,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
                 <th scope="col">Owner / Local Agent</th>
                 <th scope="col">Schedule &amp; Due</th>
                 <th scope="col">Last Result / Cert</th>
-                <th scope="col" style={{ width: 250 }}>Actions</th>
+                <th scope="col" className="u-w-250px">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -356,13 +356,13 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
                   <td>
                     <div><strong>{p.property_address}</strong> ({p.unit_count} unit{p.unit_count === 1 ? '' : 's'})</div>
                     <span className="badge neutral">{p.program_type}</span>
-                    {p.parcel_id && <span className="muted" style={{ fontSize: '.8rem', marginLeft: '.4rem' }}>Parcel {p.parcel_id}</span>}
+                    {p.parcel_id && <span className="muted u-fs-80 u-ml-40">Parcel {p.parcel_id}</span>}
                   </td>
-                  <td style={{ fontSize: '.83rem' }}>
+                  <td className="u-fs-83">
                     <div>{p.owner_name || '—'}</div>
                     {p.local_agent_name && <div className="muted">Agent: {p.local_agent_name} {p.local_agent_phone}</div>}
                   </td>
-                  <td style={{ fontSize: '.83rem' }}>
+                  <td className="u-fs-83">
                     <div>Next Due: <strong>{formatDateOnly(p.next_inspection_date, '—')}</strong> ({p.cycle_months}m)</div>
                     <div>
                       {p.due_status === 'overdue' && <span className="badge disabled">Overdue ({Math.abs(p.days_until_due)}d)</span>}
@@ -373,7 +373,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
                       )}
                     </div>
                   </td>
-                  <td style={{ fontSize: '.83rem' }}>
+                  <td className="u-fs-83">
                     <div>{p.last_result} {p.last_inspected_date ? `(${formatDateOnly(p.last_inspected_date)})` : ''}</div>
                     {p.certificate_number && (
                       <a href={`/api/permits/compliance-programs/${p.id}/certificate`} target="_blank" rel="noreferrer">

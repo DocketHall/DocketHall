@@ -21,7 +21,7 @@ import FormError from '../../../core/FormError.jsx';
 export default function ReinspectionForm({ selected, reinspForm, setReinspForm, onSubmit, busy, error }) {
   return (
     <form
-      style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}
+      className="u-display-flex u-gap-6px u-wrap-wrap u-items-center"
       onSubmit={onSubmit}
     >
       <input
@@ -29,15 +29,13 @@ export default function ReinspectionForm({ selected, reinspForm, setReinspForm, 
         title={reinspForm.outcome === 'extended' ? 'New compliance deadline (required)' : 'Inspect date'}
         type="date"
         required={reinspForm.outcome === 'extended'}
-        className="input"
-        style={{ width: 'auto' }}
+        className="input u-w-auto"
         data-field="inspect_date"
         value={reinspForm.inspect_date}
         onChange={(e) => setReinspForm({ ...reinspForm, inspect_date: e.target.value })}
       />
       <select aria-label="Outcome"
-        className="input"
-        style={{ width: 'auto' }}
+        className="input u-w-auto"
         data-field="outcome"
         value={reinspForm.outcome}
         onChange={(e) => setReinspForm({ ...reinspForm, outcome: e.target.value })}
@@ -58,7 +56,7 @@ export default function ReinspectionForm({ selected, reinspForm, setReinspForm, 
         />
       </label>
       {reinspForm.outcome === 'in_compliance' && (
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '.75rem' }}>
+        <label className="u-display-inline-flex u-items-center u-gap-4px u-fs-75">
           <input
             type="checkbox"
             checked={reinspForm.resolve_if_compliant}
@@ -68,7 +66,7 @@ export default function ReinspectionForm({ selected, reinspForm, setReinspForm, 
         </label>
       )}
       {reinspForm.outcome === 'extended' && (
-        <span className="muted" style={{ fontSize: '.75rem' }}>
+        <span className="muted u-fs-75">
           The date is the new deadline (current: {selected.nov_compliance_deadline || selected.reinspection_date || 'none'}).
         </span>
       )}

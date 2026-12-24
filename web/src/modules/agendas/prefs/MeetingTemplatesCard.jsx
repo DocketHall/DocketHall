@@ -27,7 +27,7 @@ export default function MeetingTemplatesCard({ templates, tplLoading, tplErr, lo
   return (
     <div className="card">
       <h2>Meeting Templates</h2>
-      <p className="muted" style={{ marginTop: 0 }}>
+      <p className="muted u-mt-0">
         Reusable templates available when creating a new agenda. You can also save any agenda as a template from its detail page.
       </p>
       {tplLoading && !templates.length ? (
@@ -37,7 +37,7 @@ export default function MeetingTemplatesCard({ templates, tplLoading, tplErr, lo
       ) : !templates.length ? (
         <div className="muted">No saved meeting templates.</div>
       ) : (
-        <div role="region" tabIndex={0} aria-label="Meeting Templates" style={{ overflowX: 'auto' }}>
+        <div role="region" tabIndex={0} aria-label="Meeting Templates" className="u-scroll-x">
         <DataTable aria-label="Meeting Templates">
           <thead>
             <tr><th scope="col">Template Name</th><th scope="col">Body</th><th scope="col">Time</th><th scope="col">Items</th><th scope="col">Actions</th></tr>

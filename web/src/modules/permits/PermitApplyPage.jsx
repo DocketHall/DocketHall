@@ -108,7 +108,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
       <ApplySteps form={form} isAnnualLicense={isAnnualLicense} />
 
       <div className="permit-apply-layout">
-      <div className="card" style={{ overflow: 'visible', marginBottom: 0 }}>
+      <div className="card u-overflow-visible u-mb-0">
         {!form.correcting && !form.checking && <ProjectFinder catalog={catalog} form={form} />}
         <form onSubmit={handleSubmit}>
           {/* Hidden, not removed, while the answers are read: the page still knows what is unsaved. */}
@@ -116,7 +116,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
           <div className="form-stack">
             <ApplicationSection section="permit" title="Permit">
               {form.correcting ? (
-                <p style={{ margin: 0 }}>
+                <p className="u-m-0">
                   <strong>{form.correctingName}</strong>
                   <span className="muted"> · To change the permit type, contact the city.</span>
                 </p>

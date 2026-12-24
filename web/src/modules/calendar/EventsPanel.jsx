@@ -28,8 +28,8 @@ export default function EventsPanel({ form, editor, events, eventsPg, loading, l
   const { openEvent, closeEvent, saveEvent } = editor;
   return (
     <div className="card">
-      <h2 ref={eventsHeadingRef} tabIndex={-1} style={{ marginTop: 0 }}>City Events, Holidays &amp; Closures</h2>
-      <p className="muted" style={{ marginTop: 0 }}>
+      <h2 ref={eventsHeadingRef} tabIndex={-1} className="u-mt-0">City Events, Holidays &amp; Closures</h2>
+      <p className="muted u-mt-0">
         Finalized council/board meetings appear on the Public Calendar automatically. Add community events, holidays, or public works notices below.
       </p>
       <EventForm form={form} saveEvent={saveEvent} closeEvent={closeEvent} />
@@ -40,7 +40,7 @@ export default function EventsPanel({ form, editor, events, eventsPg, loading, l
         <EmptyState>No custom calendar events added yet.</EmptyState>
       ) : (
         <>
-        <div role="region" aria-label="City events and closures" tabIndex={0} style={{ overflowX: 'auto' }}>
+        <div role="region" aria-label="City events and closures" tabIndex={0} className="u-scroll-x">
         <DataTable aria-label="City events and closures">
           <thead>
             <tr><th scope="col">Date</th><th scope="col">Title</th><th scope="col">Category</th><th scope="col">Time / Location</th><th scope="col">Visibility</th><th scope="col">Action</th></tr>

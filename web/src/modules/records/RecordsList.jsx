@@ -26,7 +26,7 @@ import RecordRow from './RecordRow.jsx';
 export default function RecordsList({ list, pg, selected, openDetail }) {
   const { items, reload: loadRecords } = list;
   return (
-    <div className="card" role="region" aria-label="Public records repository" tabIndex={0} style={{ overflowX: 'auto' }}>
+    <div className="card u-scroll-x" role="region" aria-label="Public records repository" tabIndex={0}>
       {list.error && <LoadError message={list.error} onRetry={loadRecords} />}
       {list.loading && !items.length ? (
         <LoadingSkeleton variant="table" label="Loading repository records…" />
@@ -34,17 +34,17 @@ export default function RecordsList({ list, pg, selected, openDetail }) {
         <EmptyState>No repository records match the current filters.</EmptyState>
       ) : (
         <>
-        <div role="region" aria-label="Public records and contracts (scrollable)" tabIndex={0} style={{ overflowX: 'auto' }}>
-        <DataTable aria-label="Public records and contracts" style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <div role="region" aria-label="Public records and contracts (scrollable)" tabIndex={0} className="u-scroll-x">
+        <DataTable aria-label="Public records and contracts" className="u-w-full u-border-collapse-collapse">
           <thead>
-            <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--cd-gray-200)' }}>
-              <th scope="col" style={{ padding: '8px 6px' }}>Doc #</th>
-              <th scope="col" style={{ padding: '8px 6px' }}>Title</th>
-              {!selected && <th scope="col" style={{ padding: '8px 6px' }}>Category</th>}
-              {!selected && <th scope="col" style={{ padding: '8px 6px' }}>Counterparty</th>}
-              <th scope="col" style={{ padding: '8px 6px' }}>Expires</th>
-              <th scope="col" style={{ padding: '8px 6px' }}>Status</th>
-              {!selected && <th scope="col" style={{ padding: '8px 6px' }}>Files</th>}
+            <tr className="u-text-align-left u-border-bottom-1px-solid-gray-200">
+              <th scope="col" className="u-cell">Doc #</th>
+              <th scope="col" className="u-cell">Title</th>
+              {!selected && <th scope="col" className="u-cell">Category</th>}
+              {!selected && <th scope="col" className="u-cell">Counterparty</th>}
+              <th scope="col" className="u-cell">Expires</th>
+              <th scope="col" className="u-cell">Status</th>
+              {!selected && <th scope="col" className="u-cell">Files</th>}
             </tr>
           </thead>
           <tbody>

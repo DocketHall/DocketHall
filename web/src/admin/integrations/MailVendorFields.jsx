@@ -27,7 +27,7 @@ export default function MailVendorFields({ mail }) {
   return (
     <>
       <div className="row">
-        <div className="field" style={{ flex: 1, minWidth: 160 }}>
+        <div className="field u-grow u-minw-160px">
           <label htmlFor="mail-vendor">Mail Vendor</label>
           <select id="mail-vendor" value={vendor} onChange={(e) => changeVendor(e.target.value)}>
             <option value="lob">Lob Letters API</option>
@@ -35,14 +35,14 @@ export default function MailVendorFields({ mail }) {
             <option value="custom_webhook">Custom Print-Mail Webhook</option>
           </select>
         </div>
-        <div className="field" style={{ flex: 2, minWidth: 220 }}>
+        <div className="field u-flex-2 u-minw-220px">
           <label htmlFor="mail-api-url">API Endpoint URL</label>
           <input id="mail-api-url" type="url" value={apiUrl} onChange={(e) => setApiUrl(e.target.value)} />
         </div>
       </div>
 
       <div className="row">
-        <div className="field" style={{ flex: 1, minWidth: 220 }}>
+        <div className="field u-grow u-minw-220px">
           <label htmlFor="mail-api-key">API Key {cfg?.has_api_key ? `(saved: ${cfg.api_key_masked})` : ''}</label>
           <input
             id="mail-api-key"
@@ -54,22 +54,22 @@ export default function MailVendorFields({ mail }) {
             value={apiKey}
             onChange={(e) => setApiKey(e.target.value)}
           />
-          <LiveStatus id="mail-api-key-note" style={{ margin: '.25rem 0 0', fontSize: '.85rem' }}>
+          <LiveStatus id="mail-api-key-note" className="u-m-p25rem-0-0 u-fs-85">
             {needsNewKey && 'You changed the vendor or the API address. Enter the API key again so the saved one is not sent to a different company.'}
           </LiveStatus>
         </div>
-        <div className="field" style={{ flex: 1, minWidth: 180 }}>
+        <div className="field u-grow u-minw-180px">
           <label htmlFor="mail-address-placement">Address Placement</label>
           <select id="mail-address-placement" value={placement} onChange={(e) => setPlacement(e.target.value)}>
             <option value="insert_blank_page">Insert Blank Address Page (recommended)</option>
             <option value="top_first_page">Top of First Page</option>
           </select>
         </div>
-        <div className="field" style={{ flex: 1, minWidth: 220 }}>
+        <div className="field u-grow u-minw-220px">
           <label htmlFor="mail-webhook-url">Delivery Webhook URL</label>
           <input id="mail-webhook-url" readOnly value={`${window.location.origin}/api/utilities/mail-webhook`} />
         </div>
-        <div className="field" style={{ flex: 1, minWidth: 220 }}>
+        <div className="field u-grow u-minw-220px">
           <label htmlFor="mail-webhook-secret">
             Delivery Webhook Secret {cfg?.has_webhook_secret ? '(saved)' : '(needed for delivery updates)'}
           </label>

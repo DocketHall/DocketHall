@@ -26,29 +26,25 @@ export default function LoadingSkeleton({ variant = 'cards', label = 'Loading…
     <div>
       <LiveStatus className="sr-only">{label}</LiveStatus>
       {variant === 'table' ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '.5rem' }} aria-hidden="true">
+        <div className="u-display-flex u-dir-column u-gap-50" aria-hidden="true">
           {Array.from({ length: count }).map((_, i) => (
-            <div key={i} className="skeleton" style={{ height: 38, width: '100%' }} />
+            <div key={i} className="skeleton u-h-38px u-w-full" />
           ))}
         </div>
       ) : variant === 'detail' ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '.75rem' }} aria-hidden="true">
-          <div className="skeleton" style={{ height: 28, width: '55%' }} />
-          <div className="skeleton" style={{ height: 18, width: '85%' }} />
-          <div className="skeleton" style={{ height: 18, width: '72%' }} />
-          <div className="skeleton" style={{ height: 120, width: '100%' }} />
+        <div className="u-display-flex u-dir-column u-gap-75" aria-hidden="true">
+          <div className="skeleton u-h-28px u-w-55pct" />
+          <div className="skeleton u-h-18px u-w-85pct" />
+          <div className="skeleton u-h-18px u-w-72pct" />
+          <div className="skeleton u-h-120px u-w-full" />
         </div>
       ) : (
         <div
           aria-hidden="true"
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 240px), 1fr))',
-            gap: '.85rem',
-          }}
+          className="u-display-grid u-cols-repeat-auto-fill-minmax-min-100pct-240px-1fr u-gap-85"
         >
           {Array.from({ length: count }).map((_, i) => (
-            <div key={i} className="skeleton" style={{ height: 132, width: '100%', borderRadius: 16 }} />
+            <div key={i} className="skeleton u-h-132px u-w-full u-radius-16px" />
           ))}
         </div>
       )}

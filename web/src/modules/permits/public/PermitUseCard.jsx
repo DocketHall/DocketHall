@@ -28,35 +28,26 @@ export default function PermitUseCard({ u, type: t, onApply: handleApply }) {
 
   return (
     <article
-      style={{
-        border: '1px solid var(--cd-border-interactive)',
-        borderRadius: 16,
-        padding: '1.15rem 1.25rem',
-        background: 'var(--cd-white)',
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'space-between',
-        gap: '.75rem',
-      }}
+      className="u-border-1px-solid-border-interactive u-radius-16px u-p-1p15rem-1p25rem u-bg-white u-display-flex u-dir-column u-justify-space-between u-gap-75"
     >
       <div>
         {t?.name && (
-          <span className="badge neutral" style={{ marginBottom: '.4rem', display: 'inline-block' }}>
+          <span className="badge neutral u-mb-40 u-display-inline-block">
             {t.name}
           </span>
         )}
-        <h3 style={{ margin: '0 0 .3rem', fontSize: '1.02rem' }}>{u.name}</h3>
+        <h3 className="u-m-0-0-p3rem u-fs-102">{u.name}</h3>
         {u.description && (
-          <p className="muted" style={{ margin: '0 0 .5rem', fontSize: '.88rem', lineHeight: 1.45 }}>
+          <p className="muted u-m-0-0-p5rem u-fs-88 u-leading-1p45">
             {u.description}
           </p>
         )}
-        <p style={{ margin: 0, fontSize: '.88rem' }}>
+        <p className="u-m-0 u-fs-88">
           <strong>Bring:</strong> {reqDocs.length ? reqDocs.join(', ') : 'Application form only'}
         </p>
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '.5rem', flexWrap: 'wrap', paddingTop: '.55rem', borderTop: '1px solid var(--cd-slate-100)' }}>
-        <span style={{ fontSize: '.86rem', fontWeight: 600, color: 'var(--cd-slate-800)' }}>
+      <div className="u-display-flex u-items-center u-justify-space-between u-gap-50 u-wrap-wrap u-pt-55 u-border-top-1px-solid-slate-100">
+        <span className="u-fs-86 u-fw-600 u-text-slate-800">
           {u.fee_amount || 'Fee assessed on review'}
         </span>
         <button

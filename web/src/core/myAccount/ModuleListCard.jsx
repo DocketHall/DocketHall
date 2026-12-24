@@ -23,10 +23,10 @@ import { statusBadge } from './statusBadge.jsx';
 export default function ModuleListCard({ list }) {
   return (
     <div className="card">
-      <h2 style={{ marginTop: 0 }}>{list.label} ({list.items.length})</h2>
-      <ul style={{ margin: 0, paddingLeft: '1.2rem' }}>
+      <h2 className="u-mt-0">{list.label} ({list.items.length})</h2>
+      <ul className="u-m-0 u-pl-120">
         {list.items.map((item, i) => (
-          <li key={`${i}|${item.title}`} style={{ marginBottom: '.35rem' }}>
+          <li key={`${i}|${item.title}`} className="u-mb-35">
             {safeHttpUrl(item.href) ? <a href={safeHttpUrl(item.href)}>{item.title}</a> : <strong>{item.title}</strong>}
             {item.detail && <span className="muted"> {item.detail}</span>}{' '}
             {item.status && statusBadge(item.status)}

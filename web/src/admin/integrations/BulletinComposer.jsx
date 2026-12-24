@@ -64,13 +64,13 @@ export function BulletinComposer({ topics, showToast }) {
 
   return (
     <details className="subtle-box mb-lg">
-      <summary className="font-semibold text-sm" style={{ cursor: 'pointer', color: 'var(--cd-slate-800)' }}>
+      <summary className="font-semibold text-sm u-cursor-pointer u-text-slate-800">
         Send Email Bulletin / Newsletter to Subscribers
       </summary>
       <form onSubmit={handleSend} className="grid-gap-sm mt-md">
         <FormError error={error} fields={{ topic: 'bul-topic', subject: 'bul-subj', body: 'bul-body', link_path: 'bul-link' }} />
         <div className="row">
-          <div className="field" style={{ flex: 1, minWidth: 180 }}>
+          <div className="field u-grow u-minw-180px">
             <label htmlFor="bul-topic">Audience</label>
             <select id="bul-topic" value={topic} onChange={(e) => setTopic(e.target.value)}>
               <option value="all">All Active Subscribers</option>
@@ -79,7 +79,7 @@ export function BulletinComposer({ topics, showToast }) {
               ))}
             </select>
           </div>
-          <div className="field" style={{ flex: 2, minWidth: 220 }}>
+          <div className="field u-flex-2 u-minw-220px">
             <label htmlFor="bul-subj">Subject<RequiredMark /></label>
             <input id="bul-subj" required placeholder="e.g. November City Newsletter & Snow Plow Reminder" value={subject} onChange={(e) => setSubject(e.target.value)} />
           </div>

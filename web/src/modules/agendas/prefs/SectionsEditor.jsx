@@ -23,18 +23,18 @@ export default function SectionsEditor({ prefs }) {
   const { sections, setSections, newSection, setNewSection } = prefs;
   return (
     <>
-      <h2 style={{ margin: '1rem 0 .4rem', fontSize: '1rem' }}>Agenda Sections</h2>
-      <p className="muted" style={{ margin: '0 0 .6rem' }}>
+      <h2 className="u-m-1rem-0-p4rem u-fs-100">Agenda Sections</h2>
+      <p className="muted u-m-0-0-p6rem">
         Suggested section headings when adding or editing agenda items (e.g. Consent, Old Business, New Business).
       </p>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.45rem', marginBottom: '.65rem' }}>
+      <div className="u-display-flex u-wrap-wrap u-gap-45 u-mb-65">
         {sections.map((s, idx) => (
-          <span key={s} className="badge neutral" style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', padding: '.25rem .55rem', fontSize: '.85rem' }}>
+          <span key={s} className="badge neutral u-display-inline-flex u-items-center u-gap-35 u-p-p25rem-p55rem u-fs-85">
             {s}
             <button
               type="button"
               aria-label={`Remove ${s}`}
-              style={{ border: 0, background: 'transparent', cursor: 'pointer', fontWeight: 700, minWidth: 24, minHeight: 24, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0, lineHeight: 1 }}
+              className="u-border-0 u-bg-transparent u-cursor-pointer u-fw-700 u-minw-24px u-minh-24px u-display-inline-flex u-items-center u-justify-center u-p-0 u-leading-1"
               data-focus-group="pref-section"
                 onClick={(e) => { const restore = holdFocus(e.currentTarget); setSections(prev => prev.filter((_, i) => i !== idx)); restore(); }}
             >
@@ -43,8 +43,8 @@ export default function SectionsEditor({ prefs }) {
           </span>
         ))}
       </div>
-      <div className="row" style={{ marginBottom: '1.1rem' }}>
-        <div className="field" style={{ minWidth: '220px' }}>
+      <div className="row u-mb-110">
+        <div className="field u-minw-220px">
           <label className="labelled-field">
             <span>Add section</span>
             <input aria-label="Add section (e.g. Executive Session)"

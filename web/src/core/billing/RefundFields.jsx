@@ -23,11 +23,11 @@ export default function RefundFields({ payment }) {
     <div className="field">
       <label htmlFor="pay-modal-reason">Refund Reason (optional)</label>
       <input id="pay-modal-reason" value={refundReason} onChange={(e) => setRefundReason(e.target.value)} placeholder="e.g. Overpayment / Returned check" />
-      <label style={{ display: 'flex', alignItems: 'center', gap: '.35rem', marginTop: '.5rem' }}>
+      <label className="u-display-flex u-items-center u-gap-35 u-mt-50">
         <input type="checkbox" checked={cancelDebt && isFullRefund} disabled={!isFullRefund} onChange={(e) => setCancelDebt(e.target.checked)} />
         Also cancel this bill (nothing more is owed)
       </label>
-      <p className="muted" style={{ margin: '.25rem 0 0', fontSize: '.82rem' }}>
+      <p className="muted u-m-p25rem-0-0 u-fs-82">
         Otherwise the refunded amount is owed again.
       </p>
     </div>

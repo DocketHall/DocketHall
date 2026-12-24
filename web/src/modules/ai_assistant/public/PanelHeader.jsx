@@ -4,40 +4,22 @@ import SparkleIcon from './SparkleIcon.jsx';
 export default function PanelHeader({ embedded, hasMessages, onClear, onClose }) {
   return (
     <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: '.5rem',
-        padding: '.65rem .85rem',
-        background: 'var(--cd-primary)',
-        color: 'var(--cd-white)',
-      }}
+      className="u-display-flex u-items-center u-justify-space-between u-gap-50 u-p-p65rem-p85rem u-bg-primary u-text-white"
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem', minWidth: 0 }}>
+      <div className="u-display-flex u-items-center u-gap-50 u-minw-0">
         <SparkleIcon size={17} />
-        <div style={{ minWidth: 0 }}>
-          <strong style={{ fontSize: '.92rem', display: 'block', lineHeight: 1.2 }}>Ask City Hall</strong>
-          <span style={{ fontSize: '.74rem', opacity: 0.85 }}>Public records &amp; municipal code</span>
+        <div className="u-minw-0">
+          <strong className="u-fs-92 u-block u-leading-1p2">Ask City Hall</strong>
+          <span className="u-fs-74 u-opacity-0p85">Public records &amp; municipal code</span>
         </div>
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '.25rem' }}>
+      <div className="u-display-flex u-items-center u-gap-25">
         {hasMessages && (
           <button
             type="button"
             onClick={onClear}
             title="Clear conversation"
-            style={{
-              background: 'var(--cd-glass)',
-              color: 'var(--cd-white)',
-              border: 'none',
-              borderRadius: '6px',
-              padding: '.25rem .5rem',
-              minWidth: '24px',
-              minHeight: '24px',
-              fontSize: '.75rem',
-              cursor: 'pointer',
-            }}
+            className="u-bg-glass u-text-white u-border-none u-radius-6px u-p-p25rem-p5rem u-minw-24px u-minh-24px u-fs-75 u-cursor-pointer"
           >
             Clear
           </button>
@@ -48,18 +30,7 @@ export default function PanelHeader({ embedded, hasMessages, onClear, onClose })
             onClick={onClose}
             title="Close assistant"
             aria-label="Close assistant"
-            style={{
-              background: 'var(--cd-glass)',
-              color: 'var(--cd-white)',
-              border: 'none',
-              borderRadius: '6px',
-              padding: '.25rem .55rem',
-              minWidth: '24px',
-              minHeight: '24px',
-              fontSize: '.85rem',
-              lineHeight: 1,
-              cursor: 'pointer',
-            }}
+            className="u-bg-glass u-text-white u-border-none u-radius-6px u-p-p25rem-p55rem u-minw-24px u-minh-24px u-fs-85 u-leading-1 u-cursor-pointer"
           >
             &times;
           </button>

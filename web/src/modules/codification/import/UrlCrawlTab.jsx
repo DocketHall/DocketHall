@@ -25,8 +25,8 @@ export default function UrlCrawlTab({ urls, importBusy }) {
   const { crawlPageUrl, setCrawlPageUrl, crawlUrlsText, setCrawlUrlsText, discoverWarnings, runDiscoverUrls } = urls;
   return (
     <div>
-      <div className="row" style={{ alignItems: 'flex-end', marginBottom: '.65rem' }}>
-        <div className="field" style={{ flex: 2, minWidth: '240px' }}>
+      <div className="row u-items-flex-end u-mb-65">
+        <div className="field u-flex-2 u-minw-240px">
           <label htmlFor="crawl-page-url">Existing City Code Webpage URL</label>
           <input
             id="crawl-page-url"
@@ -46,18 +46,18 @@ export default function UrlCrawlTab({ urls, importBusy }) {
         </BusyButton>
       </div>
 
-      <details style={{ marginBottom: '.75rem' }}>
-        <summary style={{ cursor: 'pointer', fontSize: '.86rem', color: 'var(--cd-primary)', fontWeight: 600 }}>
+      <details className="u-mb-75">
+        <summary className="u-cursor-pointer u-fs-86 u-text-primary u-fw-600">
           Or paste a list of direct PDF URLs (one per line)
         </summary>
-        <div style={{ marginTop: '.45rem' }}>
+        <div className="u-mt-45">
           <textarea id="crawl-urls-text" aria-label="Crawl Urls Text"
             rows={4}
             placeholder={'https://example.gov/code/Section-101.pdf\nhttps://example.gov/code/Section-102.pdf'}
             value={crawlUrlsText}
             onChange={(e) => setCrawlUrlsText(e.target.value)}
           />
-          <div style={{ marginTop: '.35rem' }}>
+          <div className="u-mt-35">
             <BusyButton
               type="button"
               className="btn sm"

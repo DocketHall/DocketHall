@@ -44,7 +44,7 @@ export default function HomeOverview({
 }) {
   const blog = { branding, enabledModules, publicFeatures, selectTab };
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+    <div className="u-display-flex u-dir-column u-gap-125">
       {!branding.has_hero_image && (
         <StoreHero
           branding={branding}

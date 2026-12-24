@@ -27,9 +27,9 @@ export default function ReservationsPanel({
 }) {
   return (
     <div className="card">
-      <div className="between" style={{ marginBottom: '.75rem' }}>
-        <h2 style={{ margin: 0 }}>Reservation Requests</h2>
-        <select aria-label="Status Filter" value={statusFilter} onChange={(e) => changeStatusFilter(e.target.value)} style={{ width: 'auto' }}>
+      <div className="between u-mb-75">
+        <h2 className="u-m-0">Reservation Requests</h2>
+        <select aria-label="Status Filter" value={statusFilter} onChange={(e) => changeStatusFilter(e.target.value)} className="u-w-auto">
           <option value="all">All Statuses</option>
           <option value="pending">Pending</option>
           <option value="approved">Approved</option>
@@ -38,14 +38,14 @@ export default function ReservationsPanel({
           <option value="unconfirmed">Waiting for Email Confirmation</option>
         </select>
       </div>
-      <p className="muted" style={{ marginTop: 0, fontSize: '.84rem' }}>Changing a payment status saves at once.</p>
+      <p className="muted u-mt-0 u-fs-84">Changing a payment status saves at once.</p>
       {!reservations.length && (loading || loadError) ? (
         loading && <LoadingSkeleton variant="table" label="Loading reservations…" />
       ) : !reservations.length ? (
         <EmptyState>No facility reservations found.</EmptyState>
       ) : (
         <>
-        <div role="region" aria-label="Reservation Requests" tabIndex={0} style={{ overflowX: 'auto' }}>
+        <div role="region" aria-label="Reservation Requests" tabIndex={0} className="u-scroll-x">
         <DataTable aria-label="Reservation Requests">
           <thead>
             <tr>

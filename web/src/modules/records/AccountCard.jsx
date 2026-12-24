@@ -25,8 +25,8 @@ import { responseFileTitle } from './responseFile.js';
 export default function AccountCard({ user, items: recordsRequests }) {
   return (
     <div className="card">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.5rem' }}>
-        <h2 style={{ marginTop: 0 }}>My FOIA / Public Records Requests ({recordsRequests.length})</h2>
+      <div className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-50">
+        <h2 className="u-mt-0">My FOIA / Public Records Requests ({recordsRequests.length})</h2>
         <a className="btn sm" href="/records">Submit New Request →</a>
       </div>
       {recordsRequests.length === 0 ? (
@@ -36,7 +36,7 @@ export default function AccountCard({ user, items: recordsRequests }) {
             : 'Add an email address above to see FOIA requests matched to your email.'}
         </p>
       ) : (
-        <div role="region" aria-label="My FOIA / Public Records Requests" tabIndex={0} style={{ overflowX: 'auto' }}>
+        <div role="region" aria-label="My FOIA / Public Records Requests" tabIndex={0} className="u-scroll-x">
           <DataTable aria-label="My FOIA / Public Records Requests">
             <thead>
               <tr>

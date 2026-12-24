@@ -25,39 +25,39 @@ export default function SaveArea({ form, status, onReload, reloadSection }) {
   const { changeSummary, setChangeSummary, notices, saveWarnings, fieldError, saveErr } = status;
   return (
     <>
-      <div className="row" style={{ marginBottom: '.85rem', alignItems: 'center' }}>
-        <div className="field" style={{ flex: 2, minWidth: '220px' }}>
+      <div className="row u-mb-85 u-items-center">
+        <div className="field u-flex-2 u-minw-220px">
           <label htmlFor="sectioneditor-amendment-change-summary-for">Amendment / Change Summary (for revision log)</label>
           <input id="sectioneditor-amendment-change-summary-for" placeholder="e.g. Updated setback table per Ord. 2026-01" name="change_summary" value={changeSummary} onChange={(e) => setChangeSummary(e.target.value)} />
         </div>
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer' }}>
-          <input type="checkbox" style={{ width: 'auto' }} checked={published} onChange={(e) => setPublished(e.target.checked)} />
+        <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer">
+          <input type="checkbox" className="u-w-auto" checked={published} onChange={(e) => setPublished(e.target.checked)} />
           <span>Published in Public City Code</span>
         </label>
       </div>
 
       {notices.length > 0 && (
-        <div role="status" className="code-lib-notice" style={{ marginBottom: '.75rem' }}>
+        <div role="status" className="code-lib-notice u-mb-75">
           <strong>Check the text against the PDF:</strong>
-          <ul style={{ margin: '.25rem 0 0', paddingLeft: '1.2rem' }}>
+          <ul className="u-m-p25rem-0-0 u-pl-120">
             {notices.map((n, i) => <li key={i}>{n}</li>)}
           </ul>
         </div>
       )}
       {saveWarnings.length > 0 && (
-        <div role="status" className="code-lib-notice" style={{ marginBottom: '.75rem' }}>
+        <div role="status" className="code-lib-notice u-mb-75">
           <strong>Saved, but check these:</strong>
-          <ul style={{ margin: '.25rem 0 0', paddingLeft: '1.2rem' }}>
+          <ul className="u-m-p25rem-0-0 u-pl-120">
             {saveWarnings.map((w) => <li key={w}>{w}</li>)}
           </ul>
         </div>
       )}
       <FormError error={fieldError} />
       {saveErr && (
-        <div className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>
+        <div className="error-msg u-mb-75" role="alert">
           {saveErr.message}
           {saveErr.stale && onReload && (
-            <div style={{ marginTop: '.4rem' }}>
+            <div className="u-mt-40">
               <button type="button" className="btn sm" onClick={reloadSection}>Reload Section</button>
             </div>
           )}

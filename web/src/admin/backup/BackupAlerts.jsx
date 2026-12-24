@@ -26,31 +26,23 @@ export default function BackupAlerts({ policy, offsiteError, policyError, loadPo
       {activeOffsiteError && (
         <div
           role="alert"
-          style={{
-            marginBottom: '.85rem',
-            padding: '.75rem 1rem',
-            borderRadius: '8px',
-            border: '1px solid var(--cd-red-600)',
-            background: 'var(--cd-red-50)',
-            color: 'var(--cd-red-800)',
-            fontSize: '.9rem',
-          }}
+          className="u-mb-85 u-p-p75rem-1rem u-border-1px-solid-red-600 u-bg-red-50 u-text-red-800 u-fs-90"
         >
           <strong>Offsite Backup Failed:</strong> {activeOffsiteError}
           {policy.last_offsite_error_at && !offsiteError && (
-            <span style={{ display: 'block', fontSize: '.78rem', marginTop: '.2rem', opacity: 0.85 }}>
+            <span className="u-block u-fs-78 u-mt-20 u-opacity-0p85">
               Recorded at {formatDate(policy.last_offsite_error_at)}
             </span>
           )}
         </div>
       )}
       {policy.last_backup_warning && (
-        <div className="error-msg" role="alert" style={{ marginBottom: '.85rem' }}>
+        <div className="error-msg u-mb-85" role="alert">
           <strong>The latest backup may not restore fully:</strong> {policy.last_backup_warning}
         </div>
       )}
       {policyError && (
-        <div className="error-msg" role="alert" style={{ marginBottom: '.85rem' }}>
+        <div className="error-msg u-mb-85" role="alert">
           The backup and retention settings could not be loaded, so they cannot be changed yet. {policyError}{' '}
           <button type="button" className="btn sm" onClick={loadPolicy}>Try again</button>
         </div>

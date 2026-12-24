@@ -20,22 +20,22 @@ import React from 'react';
 export default function NewUserPermissions({ groupedPerms, newPerms, toggleNewPerm }) {
   if (groupedPerms.length === 0) return null;
   return (
-      <div style={{ marginTop: '.95rem' }}>
-        <div style={{ fontSize: '.86rem', fontWeight: 600, color: 'var(--cd-steel)', marginBottom: '.45rem' }}>
+      <div className="u-mt-95">
+        <div className="u-fs-86 u-fw-600 u-text-steel u-mb-45">
           Additional Module Permissions (optional{newPerms.length > 0 ? ` — ${newPerms.length} selected` : ''})
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: '.75rem' }}>
+        <div className="u-display-grid u-cols-repeat-auto-fill-minmax-min-100pct-260px-1fr u-gap-75">
           {groupedPerms.map(grp => (
-            <fieldset key={grp.id} style={{ margin: 0, minWidth: 0, border: '1px solid var(--cd-slate-200)', borderRadius: '6px', padding: '.6rem .75rem', background: 'var(--cd-slate-50)' }}>
-              <legend style={{ float: 'left', width: '100%', padding: 0, fontSize: '.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em', color: 'var(--cd-slate-600)', marginBottom: '.4rem' }}>
+            <fieldset key={grp.id} className="u-m-0 u-minw-0 u-border-1px-solid-slate-200 u-radius-6px u-p-p6rem-p75rem u-bg-slate-50">
+              <legend className="u-float-left u-w-full u-p-0 u-fs-78 u-fw-700 u-text-transform-uppercase u-tracking-p04em u-text-slate-600 u-mb-40">
                 {grp.title}
               </legend>
-              <div style={{ clear: 'both', display: 'flex', flexDirection: 'column', gap: '.35rem' }}>
+              <div className="u-clear-both u-display-flex u-dir-column u-gap-35">
                 {grp.items.map(p => (
-                  <label key={p.key} style={{ display: 'flex', alignItems: 'flex-start', gap: '.45rem', fontSize: '.84rem', cursor: 'pointer', lineHeight: 1.35 }}>
+                  <label key={p.key} className="u-display-flex u-items-flex-start u-gap-45 u-fs-84 u-cursor-pointer u-leading-1p35">
                     <input
                       type="checkbox"
-                      style={{ width: 'auto', margin: '0.18rem 0 0', flexShrink: 0 }}
+                      className="u-w-auto u-m-0p18rem-0-0 u-shrink-0"
                       checked={newPerms.includes(p.key)}
                       onChange={() => toggleNewPerm(p.key)}
                     />

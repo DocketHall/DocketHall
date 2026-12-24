@@ -26,15 +26,15 @@ export default function SlaRuleForm({ rule: r, error, saving, onChange, onSave }
       data-no-unsaved // the page declares its unsaved rules
       noValidate // so a blank or out-of-range number is explained in the form
       onSubmit={(e) => { e.preventDefault(); onSave(); }}
-      style={{ border: '1px solid var(--cd-slate-200)', borderRadius: 8, padding: '.85rem', background: 'var(--cd-slate-50)' }}
+      className="u-border-1px-solid-slate-200 u-radius-8px u-p-85 u-bg-slate-50"
     >
       <FormError error={error} />
-      <div className="between" style={{ marginBottom: '.6rem', flexWrap: 'wrap', gap: '.5rem' }}>
+      <div className="between u-mb-60 u-wrap-wrap u-gap-50">
         <div>
           <strong>{r.label}</strong>
-          <span className="badge" style={{ marginLeft: '.5rem' }}>{r.module_id}</span>
+          <span className="badge u-ml-50">{r.module_id}</span>
         </div>
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', fontSize: '.88rem' }}>
+        <label className="u-display-inline-flex u-items-center u-gap-35 u-fs-88">
           <input
             type="checkbox"
             aria-label={`Enabled for ${r.label}`}
@@ -44,9 +44,9 @@ export default function SlaRuleForm({ rule: r, error, saving, onChange, onSave }
           Enabled
         </label>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '.65rem', alignItems: 'end' }}>
+      <div className="u-display-grid u-cols-repeat-auto-fit-minmax-180px-1fr u-gap-65 u-items-end">
         <div>
-          <label htmlFor={`sla-target-${r.rule_key}`} className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Target (Calendar Days)</label>
+          <label htmlFor={`sla-target-${r.rule_key}`} className="muted u-fs-80 u-block">Target (Calendar Days)</label>
           <input id={`sla-target-${r.rule_key}`} name="target_days"
             type="number"
             min={1}
@@ -56,7 +56,7 @@ export default function SlaRuleForm({ rule: r, error, saving, onChange, onSave }
           />
         </div>
         <div>
-          <label htmlFor={`sla-warn-${r.rule_key}`} className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Warning Window (Days Before)</label>
+          <label htmlFor={`sla-warn-${r.rule_key}`} className="muted u-fs-80 u-block">Warning Window (Days Before)</label>
           <input id={`sla-warn-${r.rule_key}`} name="warning_days"
             type="number"
             min={0}
@@ -66,7 +66,7 @@ export default function SlaRuleForm({ rule: r, error, saving, onChange, onSave }
           />
         </div>
         <div>
-          <label htmlFor={`sla-email-${r.rule_key}`} className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Manager Escalation Email(s)</label>
+          <label htmlFor={`sla-email-${r.rule_key}`} className="muted u-fs-80 u-block">Manager Escalation Email(s)</label>
           <input id={`sla-email-${r.rule_key}`} name="escalation_email"
             type="text"
             placeholder="clerk@city.gov, manager@city.gov"
@@ -74,8 +74,8 @@ export default function SlaRuleForm({ rule: r, error, saving, onChange, onSave }
             onChange={(e) => onChange({ escalation_email: e.target.value })}
           />
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '.5rem' }}>
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', fontSize: '.85rem' }}>
+        <div className="u-display-flex u-items-center u-justify-space-between u-gap-50">
+          <label className="u-display-inline-flex u-items-center u-gap-35 u-fs-85">
             <input
               type="checkbox"
               aria-label={`Auto-escalate ${r.label}`}

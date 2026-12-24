@@ -239,64 +239,64 @@ export default function ProgramsManageTab({ onCountChange }) {
   }
 
   return (
-    <div style={{ display: 'grid', gap: '1rem' }}>
+    <div className="u-display-grid u-gap-100">
       <div className="card">
-        <h2 ref={formHeadingRef} tabIndex={-1} style={{ marginTop: 0 }}>{editingId ? 'Edit Program / Activity' : 'Create Program / Activity'}</h2>
-        <form onSubmit={saveProgram} style={{ display: 'grid', gap: '.65rem' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: '.65rem' }}>
+        <h2 ref={formHeadingRef} tabIndex={-1} className="u-mt-0">{editingId ? 'Edit Program / Activity' : 'Create Program / Activity'}</h2>
+        <form onSubmit={saveProgram} className="u-display-grid u-gap-65">
+          <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-220px-100pct-1fr u-gap-65">
             <div>
-              <label htmlFor="programsmanagetab-program-title" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Program Title (required)</label>
-              <input id="programsmanagetab-program-title" style={{ width: '100%' }} required value={form.title} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, title: value })); }} placeholder="e.g. Youth Soccer Clinic" />
+              <label htmlFor="programsmanagetab-program-title" className="muted u-fs-80 u-block">Program Title (required)</label>
+              <input id="programsmanagetab-program-title" className="u-w-full" required value={form.title} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, title: value })); }} placeholder="e.g. Youth Soccer Clinic" />
             </div>
             <div>
-              <label htmlFor="programsmanagetab-category" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Category</label>
-              <select id="programsmanagetab-category" style={{ width: '100%' }} value={form.category} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, category: value })); }}>
+              <label htmlFor="programsmanagetab-category" className="muted u-fs-80 u-block">Category</label>
+              <select id="programsmanagetab-category" className="u-w-full" value={form.category} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, category: value })); }}>
                 {categories.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </div>
             <div>
-              <label htmlFor="programsmanagetab-age-group" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Age Group</label>
-              <input id="programsmanagetab-age-group" style={{ width: '100%' }} value={form.age_group} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, age_group: value })); }} placeholder="e.g. Ages 6-12" />
+              <label htmlFor="programsmanagetab-age-group" className="muted u-fs-80 u-block">Age Group</label>
+              <input id="programsmanagetab-age-group" className="u-w-full" value={form.age_group} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, age_group: value })); }} placeholder="e.g. Ages 6-12" />
             </div>
             <div>
-              <label htmlFor="programsmanagetab-location" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Location</label>
-              <input id="programsmanagetab-location" style={{ width: '100%' }} value={form.location} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, location: value })); }} placeholder="e.g. North Park Field A" />
+              <label htmlFor="programsmanagetab-location" className="muted u-fs-80 u-block">Location</label>
+              <input id="programsmanagetab-location" className="u-w-full" value={form.location} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, location: value })); }} placeholder="e.g. North Park Field A" />
             </div>
             <div>
-              <label htmlFor="programsmanagetab-instructor" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Instructor</label>
-              <input id="programsmanagetab-instructor" style={{ width: '100%' }} value={form.instructor} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, instructor: value })); }} placeholder="Instructor name" />
+              <label htmlFor="programsmanagetab-instructor" className="muted u-fs-80 u-block">Instructor</label>
+              <input id="programsmanagetab-instructor" className="u-w-full" value={form.instructor} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, instructor: value })); }} placeholder="Instructor name" />
             </div>
             <div>
-              <label htmlFor="programsmanagetab-schedule-summary" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Schedule Summary</label>
-              <input id="programsmanagetab-schedule-summary" style={{ width: '100%' }} value={form.schedule_summary} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, schedule_summary: value })); }} placeholder="e.g. Sat 9:00 AM - 11:00 AM" />
+              <label htmlFor="programsmanagetab-schedule-summary" className="muted u-fs-80 u-block">Schedule Summary</label>
+              <input id="programsmanagetab-schedule-summary" className="u-w-full" value={form.schedule_summary} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, schedule_summary: value })); }} placeholder="e.g. Sat 9:00 AM - 11:00 AM" />
             </div>
             <div>
-              <label htmlFor="programsmanagetab-start-date" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Start Date (required)</label>
-              <input id="programsmanagetab-start-date" style={{ width: '100%' }} type="date" required value={form.start_date} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, start_date: value })); }} />
+              <label htmlFor="programsmanagetab-start-date" className="muted u-fs-80 u-block">Start Date (required)</label>
+              <input id="programsmanagetab-start-date" className="u-w-full" type="date" required value={form.start_date} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, start_date: value })); }} />
             </div>
             <div>
-              <label htmlFor="programsmanagetab-end-date" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>End Date</label>
-              <input id="programsmanagetab-end-date" style={{ width: '100%' }} type="date" value={form.end_date} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, end_date: value })); }} />
+              <label htmlFor="programsmanagetab-end-date" className="muted u-fs-80 u-block">End Date</label>
+              <input id="programsmanagetab-end-date" className="u-w-full" type="date" value={form.end_date} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, end_date: value })); }} />
             </div>
             <div>
-              <label htmlFor="programsmanagetab-registration-deadline" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Registration Deadline</label>
-              <input id="programsmanagetab-registration-deadline" style={{ width: '100%' }} type="date" value={form.registration_deadline} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, registration_deadline: value })); }} />
+              <label htmlFor="programsmanagetab-registration-deadline" className="muted u-fs-80 u-block">Registration Deadline</label>
+              <input id="programsmanagetab-registration-deadline" className="u-w-full" type="date" value={form.registration_deadline} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, registration_deadline: value })); }} />
             </div>
             <div>
-              <label htmlFor="programsmanagetab-capacity" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Capacity (required unless no limit)</label>
-              <input id="programsmanagetab-capacity" style={{ width: '100%' }} type="number" min={1} max={10000} required={!form.no_limit} disabled={form.no_limit} value={form.no_limit ? '' : form.capacity} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, capacity: value })); }} />
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', fontSize: '.82rem', marginTop: '.25rem' }}>
-                <input type="checkbox" style={{ width: 'auto' }} checked={form.no_limit} onChange={(e) => { const { checked } = e.target; setForm((f) => ({ ...f, no_limit: checked })); }} />
+              <label htmlFor="programsmanagetab-capacity" className="muted u-fs-80 u-block">Capacity (required unless no limit)</label>
+              <input id="programsmanagetab-capacity" className="u-w-full" type="number" min={1} max={10000} required={!form.no_limit} disabled={form.no_limit} value={form.no_limit ? '' : form.capacity} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, capacity: value })); }} />
+              <label className="u-display-inline-flex u-items-center u-gap-35 u-fs-82 u-mt-25">
+                <input type="checkbox" className="u-w-auto" checked={form.no_limit} onChange={(e) => { const { checked } = e.target; setForm((f) => ({ ...f, no_limit: checked })); }} />
                 No limit
               </label>
             </div>
             <div>
-              <label htmlFor="programsmanagetab-fee-amount" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Fee Amount</label>
-              <input id="programsmanagetab-fee-amount" style={{ width: '100%' }} value={form.fee_amount} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, fee_amount: value })); }} placeholder="$25.00" />
+              <label htmlFor="programsmanagetab-fee-amount" className="muted u-fs-80 u-block">Fee Amount</label>
+              <input id="programsmanagetab-fee-amount" className="u-w-full" value={form.fee_amount} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, fee_amount: value })); }} placeholder="$25.00" />
             </div>
             <div>
-              <label htmlFor="programsmanagetab-status" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Status</label>
-              <select id="programsmanagetab-status" style={{ width: '100%' }} value={form.status} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, status: value })); }}>
+              <label htmlFor="programsmanagetab-status" className="muted u-fs-80 u-block">Status</label>
+              <select id="programsmanagetab-status" className="u-w-full" value={form.status} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, status: value })); }}>
                 <option value="open">Open</option>
                 <option value="closed">Closed</option>
                 <option value="cancelled">Cancelled</option>
@@ -304,10 +304,10 @@ export default function ProgramsManageTab({ onCountChange }) {
             </div>
           </div>
           <div>
-            <label htmlFor="programsmanagetab-description" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Description</label>
-            <textarea id="programsmanagetab-description" style={{ width: '100%' }} rows={2} value={form.description} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, description: value })); }} placeholder="Details, equipment needed, etc." />
+            <label htmlFor="programsmanagetab-description" className="muted u-fs-80 u-block">Description</label>
+            <textarea id="programsmanagetab-description" className="u-w-full" rows={2} value={form.description} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, description: value })); }} placeholder="Details, equipment needed, etc." />
           </div>
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', fontSize: '.88rem' }}>
+          <label className="u-display-inline-flex u-items-center u-gap-40 u-fs-88">
             <input type="checkbox" checked={!!form.is_public} onChange={(e) => { const { checked } = e.target; setForm((f) => ({ ...f, is_public: checked })); }} />
             Visible on public calendar &amp; recreation portal
           </label>
@@ -326,7 +326,7 @@ export default function ProgramsManageTab({ onCountChange }) {
       </div>
 
       <div className="card">
-        <h2 style={{ marginTop: 0 }}>Programs &amp; Activities ({programs.length})</h2>
+        <h2 className="u-mt-0">Programs &amp; Activities ({programs.length})</h2>
         {loadError && (
           <div role="alert" className="error-msg">
             Programs could not be loaded: {loadError}{' '}
@@ -337,8 +337,8 @@ export default function ProgramsManageTab({ onCountChange }) {
           !loadError && <LiveStatus className="muted">{loading ? 'Loading programs…' : 'No programs created yet.'}</LiveStatus>
         ) : (
           <>
-          <div role="region" aria-label="Programs & Activities" tabIndex={0} style={{ overflowX: 'auto' }}>
-            <DataTable aria-label="Programs & Activities" className="table" style={{ width: '100%' }}>
+          <div role="region" aria-label="Programs & Activities" tabIndex={0} className="u-scroll-x">
+            <DataTable aria-label="Programs & Activities" className="table u-w-full">
               <thead>
                 <tr>
                   <th scope="col">Program</th>
@@ -354,21 +354,21 @@ export default function ProgramsManageTab({ onCountChange }) {
                   <tr key={p.id}>
                     <td>
                       <strong>{p.title}</strong>
-                      <div className="muted" style={{ fontSize: '.78rem' }}>
+                      <div className="muted u-fs-78">
                         {p.category}{p.age_group ? ` · ${p.age_group}` : ''}{p.location ? ` · ${p.location}` : ''}
                       </div>
                     </td>
-                    <td style={{ fontSize: '.84rem' }}>
+                    <td className="u-fs-84">
                       <div>{formatDateOnly(p.start_date)}{p.end_date ? ` → ${formatDateOnly(p.end_date)}` : ''}</div>
-                      {p.schedule_summary && <div className="muted" style={{ fontSize: '.78rem' }}>{p.schedule_summary}</div>}
+                      {p.schedule_summary && <div className="muted u-fs-78">{p.schedule_summary}</div>}
                     </td>
-                    <td style={{ fontSize: '.84rem', whiteSpace: 'nowrap' }}>
+                    <td className="u-fs-84 u-white-space-nowrap">
                       <strong>{p.enrolled_count}</strong> / {p.capacity > 0 ? p.capacity : '∞'}
-                      {p.waitlist_count > 0 && <div className="muted" style={{ fontSize: '.76rem' }}>Waitlist: {p.waitlist_count}</div>}
+                      {p.waitlist_count > 0 && <div className="muted u-fs-76">Waitlist: {p.waitlist_count}</div>}
                     </td>
-                    <td style={{ whiteSpace: 'nowrap', fontSize: '.85rem' }}>{p.fee_amount}</td>
+                    <td className="u-white-space-nowrap u-fs-85">{p.fee_amount}</td>
                     <td><StatusBadge status={p.status} /></td>
-                    <td style={{ whiteSpace: 'nowrap' }}>
+                    <td className="u-white-space-nowrap">
                       <RowActions label={`More actions for program ${p.title || p.name}`} focusGroup="program-delete">
                         <button type="button" className="btn sm primary" aria-label={`Roster (${p.enrolled_count + p.waitlist_count}): ${p.title}`} data-focus-key={`roster-${p.id}`} onClick={() => openRoster(p)}>
                           Roster ({p.enrolled_count + p.waitlist_count})
@@ -397,14 +397,14 @@ export default function ProgramsManageTab({ onCountChange }) {
 
       {rosterProg && (
         <div className="card">
-          <div className="between" style={{ flexWrap: 'wrap', gap: '.5rem', marginBottom: '.75rem' }}>
+          <div className="between u-wrap-wrap u-gap-50 u-mb-75">
             <div>
-              <h2 ref={rosterHeadingRef} tabIndex={-1} style={{ margin: 0 }}>Roster: {rosterProg.title}</h2>
-              <div className="muted" style={{ fontSize: '.84rem' }}>
+              <h2 ref={rosterHeadingRef} tabIndex={-1} className="u-m-0">Roster: {rosterProg.title}</h2>
+              <div className="muted u-fs-84">
                 Payment changes save at once. Status changes ask first. Cancelling a confirmed participant automatically promotes the next waitlisted registrant.
               </div>
             </div>
-            <div style={{ display: 'flex', gap: '.5rem' }}>
+            <div className="u-display-flex u-gap-50">
               <a
                 className="btn sm"
                 href={`/api/calendar/programs/${rosterProg.id}/registrations/export`}
@@ -428,8 +428,8 @@ export default function ProgramsManageTab({ onCountChange }) {
             <EmptyState>No registrations yet.</EmptyState>
           ) : (
             <>
-            <div role="region" aria-label="Program roster" tabIndex={0} style={{ overflowX: 'auto' }}>
-              <DataTable aria-label="Roster" className="table" style={{ width: '100%' }}>
+            <div role="region" aria-label="Program roster" tabIndex={0} className="u-scroll-x">
+              <DataTable aria-label="Roster" className="table u-w-full">
                 <thead>
                   <tr>
                     <th scope="col">Reg #</th>
@@ -442,14 +442,14 @@ export default function ProgramsManageTab({ onCountChange }) {
                 <tbody>
                   {rosterPg.pageItems.map((r) => (
                     <tr key={r.id}>
-                      <td style={{ fontFamily: 'monospace', fontSize: '.8rem', whiteSpace: 'nowrap' }}>{r.registration_number}</td>
+                      <td className="u-font-family-monospace u-fs-80 u-white-space-nowrap">{r.registration_number}</td>
                       <td>
                         <strong>{r.participant_name}</strong>{r.participant_age ? ` (${r.participant_age})` : ''}
-                        {r.guardian_name && <div className="muted" style={{ fontSize: '.78rem' }}>Guardian: {r.guardian_name}</div>}
-                        {r.emergency_contact && <div className="muted" style={{ fontSize: '.76rem' }}>Emergency: {r.emergency_contact}</div>}
-                        {r.notes && <div style={{ fontSize: '.8rem', whiteSpace: 'pre-wrap' }}><strong>Notes / Allergies:</strong> {r.notes}</div>}
+                        {r.guardian_name && <div className="muted u-fs-78">Guardian: {r.guardian_name}</div>}
+                        {r.emergency_contact && <div className="muted u-fs-76">Emergency: {r.emergency_contact}</div>}
+                        {r.notes && <div className="u-fs-80 u-white-space-pre-wrap"><strong>Notes / Allergies:</strong> {r.notes}</div>}
                       </td>
-                      <td style={{ fontSize: '.82rem' }}>
+                      <td className="u-fs-82">
                         {r.contact_email && <div>{r.contact_email}</div>}
                         {r.contact_phone && <div className="muted">{r.contact_phone}</div>}
                       </td>
@@ -461,14 +461,14 @@ export default function ProgramsManageTab({ onCountChange }) {
                           value={r.status}
                           aria-disabled={busyRegId === r.id || undefined}
                           onChange={(e) => changeStatus(r, e.target.value)}
-                          style={{ width: 'auto' }}
+                          className="u-w-auto"
                         >
                           <option value="confirmed">Confirmed</option>
                           <option value="waitlisted">Waitlisted</option>
                           <option value="cancelled">Cancelled</option>
                         </select>
                         {r.hold_expires_at && (
-                          <div className="muted" style={{ fontSize: '.78rem', marginTop: '.25rem' }}>
+                          <div className="muted u-fs-78 u-mt-25">
                             Held until {formatDate(r.hold_expires_at)}{' '}
                             <button
                               type="button"
@@ -490,7 +490,7 @@ export default function ProgramsManageTab({ onCountChange }) {
                           value={r.payment_status}
                           aria-disabled={busyRegId === r.id || undefined}
                           onChange={(e) => updateRegistration(r, { payment_status: e.target.value })}
-                          style={{ width: 'auto' }}
+                          className="u-w-auto"
                         >
                           <option value="unpaid">Unpaid ({r.fee_amount})</option>
                           <option value="paid">Paid</option>

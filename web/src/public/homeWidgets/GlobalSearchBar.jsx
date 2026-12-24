@@ -59,9 +59,9 @@ export default function GlobalSearchBar({ onSelectTab, heroMode = false }) {
   };
 
   return (
-    <div className={heroMode ? '' : 'card'} style={{ marginBottom: 0 }}>
+    <div className={`${heroMode ? '' : 'card'} u-mb-0`}>
       <form onSubmit={runSearch} className={heroMode ? 'hero-search' : 'row'} style={heroMode ? undefined : { alignItems: 'center', gap: '.5rem' }}>
-        <div style={{ position: 'relative', flex: '1 1 180px', minWidth: 'min(200px, 100%)', maxWidth: '100%', display: 'flex', alignItems: 'center' }}>
+        <div className="u-position-relative u-flex-1-1-180px u-minw-min-200px-100pct u-maxw-100pct u-display-flex u-items-center">
           <svg
             aria-hidden="true"
             viewBox="0 0 24 24"
@@ -72,7 +72,7 @@ export default function GlobalSearchBar({ onSelectTab, heroMode = false }) {
             strokeWidth="2.2"
             strokeLinecap="round"
             strokeLinejoin="round"
-            style={{ position: 'absolute', left: '.7rem', pointerEvents: 'none' }}
+            className="u-position-absolute u-left-70 u-pointer-events-none"
           >
             <circle cx="11" cy="11" r="7" />
             <path d="M21 21l-4.35-4.35" />
@@ -88,10 +88,10 @@ export default function GlobalSearchBar({ onSelectTab, heroMode = false }) {
               if (hint) setHint('');
               if (!e.target.value.trim()) setResults(null);
             }}
-            style={{ width: '100%', paddingLeft: '2.15rem' }}
+            className="u-w-full u-pl-215"
           />
         </div>
-        <BusyButton type="submit" className="btn primary" busy={busy} style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
+        <BusyButton type="submit" className="btn primary u-display-inline-flex u-items-center u-gap-35" busy={busy}>
           <svg
             aria-hidden="true"
             viewBox="0 0 24 24"
@@ -135,9 +135,9 @@ export default function GlobalSearchBar({ onSelectTab, heroMode = false }) {
           }}
         >
           {results.length === 0 ? (
-            <p className="muted" style={{ margin: 0 }}>No matching public items found for &ldquo;{searched}&rdquo;.</p>
+            <p className="muted u-m-0">No matching public items found for &ldquo;{searched}&rdquo;.</p>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '.4rem', maxHeight: 340, overflowY: 'auto' }}>
+            <div className="u-display-flex u-dir-column u-gap-40 u-maxh-340px u-overflow-y-auto">
               {results.map((item, idx) => (
                 <button
                   key={`${item.module_id}-${idx}`}
@@ -149,28 +149,16 @@ export default function GlobalSearchBar({ onSelectTab, heroMode = false }) {
                       onSelectTab(item.tab, item.slug || '');
                     }
                   }}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '.75rem',
-                    width: '100%',
-                    textAlign: 'left',
-                    padding: '.5rem .65rem',
-                    borderRadius: 6,
-                    border: '1px solid var(--cd-border-interactive)',
-                    background: 'var(--cd-slate-50)',
-                    cursor: 'pointer',
-                  }}
+                  className="u-display-flex u-items-center u-justify-space-between u-gap-75 u-w-full u-text-align-left u-p-p5rem-p65rem u-border-1px-solid-border-interactive u-bg-slate-50 u-cursor-pointer"
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '.6rem', minWidth: 0 }}>
+                  <div className="u-display-flex u-items-center u-gap-60 u-minw-0">
                     <ServiceIcon id={item.module_id} size={16} badge />
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: 600, fontSize: '.92rem', color: 'var(--cd-slate-900)' }}>{item.title}</div>
-                      {item.subtitle && <div className="muted" style={{ fontSize: '.8rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.subtitle}</div>}
+                    <div className="u-minw-0">
+                      <div className="u-fw-600 u-fs-92 u-text-slate-900">{item.title}</div>
+                      {item.subtitle && <div className="muted u-fs-80 u-overflow-hidden u-text-overflow-ellipsis u-white-space-nowrap">{item.subtitle}</div>}
                     </div>
                   </div>
-                  <span className="badge neutral" style={{ flexShrink: 0 }}>{item.module_label}</span>
+                  <span className="badge neutral u-shrink-0">{item.module_label}</span>
                 </button>
               ))}
             </div>

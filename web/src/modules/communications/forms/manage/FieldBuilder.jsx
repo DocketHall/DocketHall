@@ -23,7 +23,7 @@ export default function FieldBuilder({ vm }) {
   const { fSection, setFSection, fType, setFType, fLabel, setFLabel, fOptionList, setFOptionList, fReq, setFReq, fNotBefore, setFNotBefore, formDraft, editingFieldIdx, resetFieldBuilder, commitDraftField } = vm;
   const dates = otherDates(formDraft.fields, editingFieldIdx);
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '.45rem', marginTop: '.45rem' }}>
+    <div className="u-display-grid u-cols-repeat-auto-fit-minmax-160px-1fr u-gap-45 u-mt-45">
       <label className="labelled-field">
         <span>Section</span>
         <input aria-label="Section name" placeholder="Section (e.g. Application Details)" value={fSection} onChange={(e) => setFSection(e.target.value)} />
@@ -38,7 +38,7 @@ export default function FieldBuilder({ vm }) {
           placeholder="Question / Field Label"
           value={fLabel}
           onChange={(e) => setFLabel(e.target.value)}
-          style={{ gridColumn: '1 / -1' }}
+          className="u-grid-column-1-n1"
         />
       </label>
       {CONTACT_TYPES.some(([value]) => value === fType) && (
@@ -56,10 +56,10 @@ export default function FieldBuilder({ vm }) {
         </label>
       )}
       {(fType === 'select' || fType === 'radio') && (
-        <div style={{ gridColumn: '1 / -1', display: 'grid', gap: '.4rem' }}>
-          <div className="muted" style={{ fontSize: '.82rem', fontWeight: 600 }}>Answer Options</div>
+        <div className="u-grid-column-1-n1 u-display-grid u-gap-40">
+          <div className="muted u-fs-82 u-fw-600">Answer Options</div>
           {fOptionList.map((opt, optIdx) => (
-            <div key={optIdx} style={{ display: 'flex', gap: '.4rem', alignItems: 'center' }}>
+            <div key={optIdx} className="u-display-flex u-gap-40 u-items-center">
               <label className="labelled-field">
                 <span>Option</span>
                 <input
@@ -96,11 +96,11 @@ export default function FieldBuilder({ vm }) {
           </div>
         </div>
       )}
-      <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', fontSize: '.84rem' }}>
-        <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={fReq} onChange={(e) => setFReq(e.target.checked)} />
+      <label className="u-display-inline-flex u-items-center u-gap-35 u-fs-84">
+        <input type="checkbox" className="u-w-auto u-shrink-0" checked={fReq} onChange={(e) => setFReq(e.target.checked)} />
         Required
       </label>
-      <div style={{ textAlign: 'right', display: 'flex', justifyContent: 'flex-end', gap: '.4rem' }}>
+      <div className="u-text-align-right u-display-flex u-justify-flex-end u-gap-40">
         {editingFieldIdx !== null && (
           <button type="button" className="btn sm" onClick={resetFieldBuilder}>Cancel Edit</button>
         )}

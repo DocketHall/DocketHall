@@ -22,7 +22,7 @@ export default function PaymentNotice({ payMsg }) {
   return (
     <>
       {payMsg.text && (
-        <div className={payMsg.isError ? 'error-msg' : 'ok-msg'} role={payMsg.isError ? 'alert' : 'status'} style={{ margin: 0 }}>
+        <div className={`${payMsg.isError ? 'error-msg' : 'ok-msg'} u-m-0`} role={payMsg.isError ? 'alert' : 'status'}>
           {payMsg.text}
         </div>
       )}

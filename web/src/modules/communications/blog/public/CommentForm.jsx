@@ -36,16 +36,11 @@ export default function CommentForm({
   return (
     <form
       onSubmit={handleCommentSubmit}
-      style={{
-        background: 'var(--cd-slate-50)',
-        border: '1px solid var(--cd-slate-300)',
-        borderRadius: 8,
-        padding: '.9rem 1rem',
-      }}
+      className="u-bg-slate-50 u-border-1px-solid-slate-300 u-radius-8px u-p-p9rem-1rem"
     >
-      <h3 style={{ margin: '0 0 .65rem', fontSize: '1rem' }}>Leave a Comment</h3>
-      <div className="row" style={{ marginBottom: '.65rem' }}>
-        <div className="field" style={{ flex: 1, minWidth: 180 }}>
+      <h3 className="u-m-0-0-p65rem u-fs-100">Leave a Comment</h3>
+      <div className="row u-mb-65">
+        <div className="field u-grow-180">
           <label htmlFor="blog-cm-name">Your Name *</label>
           <input
             id="blog-cm-name"
@@ -56,7 +51,7 @@ export default function CommentForm({
             onChange={(e) => setCName(e.target.value)}
           />
         </div>
-        <div className="field" style={{ flex: 1, minWidth: 180 }}>
+        <div className="field u-grow-180">
           <label htmlFor="blog-cm-email">Email (optional, never shown publicly)</label>
           <input
             id="blog-cm-email"
@@ -73,11 +68,11 @@ export default function CommentForm({
         tabIndex={-1}
         autoComplete="off"
         aria-hidden="true"
-        style={{ position: 'absolute', left: '-9999px', width: 1, height: 1 }}
+        className="u-position-absolute u-left-n9999px u-w-1px u-h-1px"
         value={cWebsite}
         onChange={(e) => setCWebsite(e.target.value)}
       />
-      <div className="field" style={{ marginBottom: '.75rem' }}>
+      <div className="field u-mb-75">
         <label htmlFor="blog-cm-body">Comment *</label>
         <textarea
           id="blog-cm-body"

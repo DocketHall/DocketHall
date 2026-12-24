@@ -27,22 +27,22 @@ export default function ContractorForm({ vm }) {
       <h2 ref={editHeadingRef} tabIndex={-1}>{editId ? 'Edit Contractor / Business License' : 'Register Contractor or Business License'}</h2>
       <form onSubmit={handleSave}>
         <FormError error={saveError} fields={{ license_number: 'ctr-lic', business_name: 'ctr-biz', license_type: 'ctr-type', status: 'ctr-status', contact_name: 'ctr-contact', email: 'ctr-email', phone: 'ctr-phone', address: 'ctr-addr', license_expires_at: 'ctr-lic-exp', insurance_carrier: 'ctr-ins-co', insurance_policy_no: 'ctr-ins-pol', insurance_expires_at: 'ctr-ins-exp', bond_amount: 'ctr-bond-amt', bond_expires_at: 'ctr-bond-exp', notes: 'ctr-notes' }} />
-        <div className="row" style={{ marginBottom: '.75rem' }}>
-          <div className="field" style={{ flex: 1, minWidth: 160 }}>
+        <div className="row u-mb-75">
+          <div className="field u-grow u-minw-160px">
             <label htmlFor="ctr-lic">License Number (required)</label>
             <input id="ctr-lic" required placeholder="e.g. MN-GC-40821" value={form.license_number} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, license_number: value })); }} />
           </div>
-          <div className="field" style={{ flex: 2, minWidth: 200 }}>
+          <div className="field u-flex-2 u-minw-200px">
             <label htmlFor="ctr-biz">Business / Contractor Name (required)</label>
             <input id="ctr-biz" required placeholder="e.g. Northshore Builders LLC" value={form.business_name} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, business_name: value })); }} />
           </div>
-          <div className="field" style={{ flex: 1, minWidth: 160 }}>
+          <div className="field u-grow u-minw-160px">
             <label htmlFor="ctr-type">License Type</label>
             <select id="ctr-type" value={form.license_type} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, license_type: value })); }}>
               {LICENSE_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
           </div>
-          <div className="field" style={{ flex: 1, minWidth: 130 }}>
+          <div className="field u-grow u-minw-130px">
             <label htmlFor="ctr-status">Status</label>
             <select id="ctr-status" value={form.status} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, status: value })); }}>
               <option value="active">Active</option>
@@ -53,54 +53,54 @@ export default function ContractorForm({ vm }) {
           </div>
         </div>
 
-        <div className="row" style={{ marginBottom: '.75rem' }}>
-          <div className="field" style={{ flex: 1, minWidth: 160 }}>
+        <div className="row u-mb-75">
+          <div className="field u-grow u-minw-160px">
             <label htmlFor="ctr-contact">Primary Contact</label>
             <input id="ctr-contact" value={form.contact_name} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, contact_name: value })); }} />
           </div>
-          <div className="field" style={{ flex: 1, minWidth: 180 }}>
+          <div className="field u-grow u-minw-180px">
             <label htmlFor="ctr-email">Email</label>
             <input id="ctr-email" type="email" autoComplete="email" value={form.email} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, email: value })); }} />
           </div>
-          <div className="field" style={{ flex: 1, minWidth: 140 }}>
+          <div className="field u-grow u-minw-140px">
             <label htmlFor="ctr-phone">Phone</label>
             <input id="ctr-phone" type="tel" autoComplete="tel" maxLength={40} value={form.phone} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, phone: value })); }} />
           </div>
-          <div className="field" style={{ flex: 1, minWidth: 180 }}>
+          <div className="field u-grow u-minw-180px">
             <label htmlFor="ctr-addr">Address</label>
             <input id="ctr-addr" value={form.address} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, address: value })); }} />
           </div>
         </div>
 
-        <div className="row" style={{ marginBottom: '.75rem' }}>
-          <div className="field" style={{ flex: 1, minWidth: 150 }}>
+        <div className="row u-mb-75">
+          <div className="field u-grow u-minw-150px">
             <label htmlFor="ctr-lic-exp">License Expiration</label>
             <input id="ctr-lic-exp" type="date" value={form.license_expires_at} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, license_expires_at: value })); }} />
           </div>
-          <div className="field" style={{ flex: 1, minWidth: 170 }}>
+          <div className="field u-grow u-minw-170px">
             <label htmlFor="ctr-ins-co">Insurance Carrier</label>
             <input id="ctr-ins-co" value={form.insurance_carrier} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, insurance_carrier: value })); }} />
           </div>
-          <div className="field" style={{ flex: 1, minWidth: 140 }}>
+          <div className="field u-grow u-minw-140px">
             <label htmlFor="ctr-ins-pol">Policy #</label>
             <input id="ctr-ins-pol" value={form.insurance_policy_no} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, insurance_policy_no: value })); }} />
           </div>
-          <div className="field" style={{ flex: 1, minWidth: 150 }}>
+          <div className="field u-grow u-minw-150px">
             <label htmlFor="ctr-ins-exp">COI / Insurance Exp.</label>
             <input id="ctr-ins-exp" type="date" value={form.insurance_expires_at} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, insurance_expires_at: value })); }} />
           </div>
         </div>
 
-        <div className="row" style={{ marginBottom: '.75rem' }}>
-          <div className="field" style={{ flex: 1, minWidth: 140 }}>
+        <div className="row u-mb-75">
+          <div className="field u-grow u-minw-140px">
             <label htmlFor="ctr-bond-amt">Bond Amount</label>
             <input id="ctr-bond-amt" placeholder="e.g. $50,000" value={form.bond_amount} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, bond_amount: value })); }} />
           </div>
-          <div className="field" style={{ flex: 1, minWidth: 150 }}>
+          <div className="field u-grow u-minw-150px">
             <label htmlFor="ctr-bond-exp">Bond Expiration</label>
             <input id="ctr-bond-exp" type="date" value={form.bond_expires_at} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, bond_expires_at: value })); }} />
           </div>
-          <div className="field" style={{ flex: 2, minWidth: 220 }}>
+          <div className="field u-flex-2 u-minw-220px">
             <label htmlFor="ctr-notes">Notes</label>
             <input id="ctr-notes" value={form.notes} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, notes: value })); }} />
           </div>
@@ -118,10 +118,10 @@ export default function ContractorForm({ vm }) {
         </div>
       </form>
         {editingContractor && (
-          <div style={{ marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid var(--cd-slate-200)' }}>
-            <h3 style={{ margin: '0 0 .45rem', fontSize: '.95rem' }}>Attached Documents &amp; Certificates</h3>
+          <div className="u-mt-100 u-pt-85 u-border-top-1px-solid-slate-200">
+            <h3 className="u-m-0-0-p45rem u-fs-95">Attached Documents &amp; Certificates</h3>
             {!(editingContractor.documents || []).length && (
-              <p className="muted" style={{ margin: '0 0 .4rem', fontSize: '.84rem' }}>No documents uploaded yet.</p>
+              <p className="muted u-m-0-0-p4rem u-fs-84">No documents uploaded yet.</p>
             )}
             <ContractorDocs c={editingContractor} inputPrefix="edit-contractor-doc" vm={vm} />
           </div>

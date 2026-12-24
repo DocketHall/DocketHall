@@ -27,8 +27,8 @@ export default function ReservationStatus({ lookup, paymentsEnabled, busy }) {
   const { resLookupNum, setResLookupNum, resLookupRes, resLookupErr, resLookupBusy, lookUp, payFee } = lookup;
 
   return (
-    <div style={{ marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid var(--cd-slate-200)', maxWidth: 680 }}>
-      <h3 style={{ fontSize: '.92rem', margin: '0 0 .4rem' }}>Check Existing Reservation Status</h3>
+    <div className="u-mt-100 u-pt-85 u-border-top-1px-solid-slate-200 u-maxw-680px">
+      <h3 className="u-fs-92 u-m-0-0-p4rem">Check Existing Reservation Status</h3>
       <form className="form-stack" onSubmit={lookUp}>
         <Field label="Reservation number" required hint="For example: RES-2026-0001.">
           <input
@@ -42,17 +42,17 @@ export default function ReservationStatus({ lookup, paymentsEnabled, busy }) {
           <BusyButton type="submit" className="btn" busy={resLookupBusy}>{resLookupBusy ? 'Checking…' : 'Check Status'}</BusyButton>
         </div>
       </form>
-      {resLookupErr && <div id="res-lookup-err" className="error-msg" role="alert" style={{ marginTop: '.4rem' }}>{resLookupErr}</div>}
-      <LiveStatus style={{ marginTop: '.5rem', padding: '.6rem', border: '1px solid var(--cd-slate-300)', borderRadius: 6, background: 'var(--cd-slate-50)', fontSize: '.88rem' }}>
+      {resLookupErr && <div id="res-lookup-err" className="error-msg u-mt-40" role="alert">{resLookupErr}</div>}
+      <LiveStatus className="u-mt-50 u-p-60 u-border-1px-solid-slate-300 u-radius-6px u-bg-slate-50 u-fs-88">
         {resLookupRes && (
           <>
           <strong>{resLookupRes.reservation_number}</strong> — {resLookupRes.facility_name} on {formatDateOnly(resLookupRes.event_date)}{' '}
           <StatusBadge status={resLookupRes.status} />{' '}
           <span className="badge">{resLookupRes.payment_status} ({resLookupRes.fee_amount || '$0'})</span>
-          {resLookupRes.staff_notes && <div className="muted" style={{ marginTop: '.25rem' }}>Staff note: {resLookupRes.staff_notes}</div>}
+          {resLookupRes.staff_notes && <div className="muted u-mt-25">Staff note: {resLookupRes.staff_notes}</div>}
           {paymentsEnabled && resLookupRes.id && resLookupRes.status === 'approved'
             && resLookupRes.payment_status === 'unpaid' && hasPayableFee(resLookupRes.fee_amount) && (
-            <div style={{ marginTop: '.5rem' }}>
+            <div className="u-mt-50">
               <BusyButton
                 className="btn sm primary"
                 busy={busy}

@@ -39,7 +39,7 @@ export default function EmailPasswordField({ email }) {
         value={appPassword}
         onChange={(e) => setAppPassword(e.target.value)}
       />
-      <LiveStatus id="em-pass-note" style={{ margin: '.25rem 0 0', fontSize: '.85rem' }}>
+      <LiveStatus id="em-pass-note" className="u-m-p25rem-0-0 u-fs-85">
         {smtpNeedsPassword && 'You changed the SMTP server, port, or username. Enter the SMTP password again so the saved one is not sent to a different server.'}
       </LiveStatus>
     </div>

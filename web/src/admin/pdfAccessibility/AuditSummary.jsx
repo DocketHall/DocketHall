@@ -24,7 +24,7 @@ const VALUE = { fontWeight: 700, fontSize: '1.1rem' };
 function Total({ label, color = undefined, children }) {
   return (
     <div style={CARD}>
-      <div className="muted" style={{ fontSize: '.78rem' }}>{label}</div>
+      <div className="muted u-fs-78">{label}</div>
       <div style={color ? { ...VALUE, color } : VALUE}>{children}</div>
     </div>
   );
@@ -34,14 +34,7 @@ export default function AuditSummary({ auditSummary }) {
   return (
     <>
       <div
-        style={{
-          padding: '.5rem .75rem',
-          marginBottom: '.75rem',
-          borderRadius: '6px',
-          background: 'var(--cd-slate-50)',
-          border: '1px solid var(--cd-slate-200)',
-          fontSize: '.85rem',
-        }}
+        className="u-p-p5rem-p75rem u-mb-75 u-bg-slate-50 u-border-1px-solid-slate-200 u-fs-85"
       >
         <strong>{auditSummary.active_needing_attention ?? 0}</strong> active PDFs need attention &middot;{' '}
         <strong>{auditSummary.companions_approved ?? 0}</strong> companions approved &middot;{' '}
@@ -50,12 +43,7 @@ export default function AuditSummary({ auditSummary }) {
         <strong>{auditSummary.open_requests ?? 0}</strong> open requests
       </div>
       <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
-          gap: '.65rem',
-          marginBottom: '.85rem',
-        }}
+        className="u-display-grid u-cols-repeat-auto-fit-minmax-150px-1fr u-gap-65 u-mb-85"
       >
         <Total label="PDFs Scanned">{auditSummary.total}</Total>
         <Total label="Average automatic score">{auditSummary.average_score}%</Total>

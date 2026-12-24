@@ -77,7 +77,7 @@ export default function EditChapterDialog({ edit }) {
         <ModalHeader id="edit-chapter-title" onClose={close}>Edit Code Chapter</ModalHeader>
         <form
           onSubmit={handleSubmit}
-          style={{ display: 'grid', gap: '.75rem' }}
+          className="u-display-grid u-gap-75"
         >
           <FormError error={chapterError} fields={{ code_prefix: 'chap-edit-prefix', title: 'chap-edit-title' }} />
           <div className="field">
@@ -88,7 +88,7 @@ export default function EditChapterDialog({ edit }) {
             <label htmlFor="chap-edit-title">Chapter Title (required)</label>
             <input id="chap-edit-title" required value={editingChapter.title} onChange={(e) => { const { value } = e.target; setEditingChapter((f) => ({ ...f, title: value })); }} />
           </div>
-          <div className="actions" style={{ justifyContent: 'flex-end' }}>
+          <div className="actions u-justify-flex-end">
             <BusyButton type="button" className="btn" busy={savingChapter} onClick={close}>Cancel</BusyButton>
             <BusyButton type="submit" className="btn primary" busy={savingChapter}>{savingChapter ? 'Saving…' : 'Save Chapter'}</BusyButton>
           </div>

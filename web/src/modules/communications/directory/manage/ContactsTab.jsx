@@ -34,49 +34,49 @@ export default function ContactsTab({ vm }) {
           <h2 ref={contactHeadingRef} tabIndex={-1}>{editContactId ? 'Edit Directory Entry' : 'Add Staff Member or Council Official'}</h2>
           <form onSubmit={saveContact}>
             <FormError error={contactError} fields={{ name: 'dir-name', title_role: 'dir-role', department: 'dir-dept', email: 'dir-email', phone: 'dir-phone', office_hours: 'dir-hours', sort_order: 'dir-sort', notes: 'dir-notes' }} />
-            <div className="row" style={{ marginBottom: '.75rem' }}>
-              <div className="field" style={{ flex: 1, minWidth: 180 }}>
+            <div className="row u-mb-75">
+              <div className="field u-grow-180">
                 <label htmlFor="dir-name">Name (required)</label>
                 <input id="dir-name" required value={contactForm.name} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, name: value })); }} />
               </div>
-              <div className="field" style={{ flex: 1, minWidth: 180 }}>
+              <div className="field u-grow-180">
                 <label htmlFor="dir-role">Title / Role</label>
                 <input id="dir-role" placeholder="e.g. Mayor, City Clerk, Building Official" value={contactForm.title_role} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, title_role: value })); }} />
               </div>
-              <div className="field" style={{ flex: 1, minWidth: 160 }}>
+              <div className="field u-grow-160">
                 <label htmlFor="dir-dept">Department</label>
                 <input id="dir-dept" placeholder="e.g. City Council, Administration" value={contactForm.department} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, department: value })); }} />
               </div>
             </div>
-            <div className="row" style={{ marginBottom: '.75rem' }}>
-              <div className="field" style={{ flex: 1, minWidth: 180 }}>
+            <div className="row u-mb-75">
+              <div className="field u-grow-180">
                 <label htmlFor="dir-email">Email</label>
                 <input id="dir-email" type="email" autoComplete="email" value={contactForm.email} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, email: value })); }} />
               </div>
-              <div className="field" style={{ flex: 1, minWidth: 150 }}>
+              <div className="field u-grow u-minw-150px">
                 <label htmlFor="dir-phone">Phone</label>
                 <input id="dir-phone" value={contactForm.phone} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, phone: value })); }} />
               </div>
-              <div className="field" style={{ flex: 1, minWidth: 160 }}>
+              <div className="field u-grow-160">
                 <label htmlFor="dir-hours">Office Hours (optional)</label>
                 <input id="dir-hours" placeholder="e.g. Mon–Thu 8am–4pm" value={contactForm.office_hours} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, office_hours: value })); }} />
               </div>
-              <div className="field" style={{ width: 90 }}>
+              <div className="field u-w-90px">
                 <label htmlFor="dir-sort">Order</label>
                 <input id="dir-sort" type="number" value={contactForm.sort_order} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, sort_order: value })); }} />
               </div>
             </div>
-            <div className="field" style={{ marginBottom: '.75rem' }}>
+            <div className="field u-mb-75">
               <label htmlFor="dir-notes">Notes</label>
               <input id="dir-notes" maxLength={2000} value={contactForm.notes} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, notes: value })); }} />
             </div>
-            <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', marginBottom: '.85rem' }}>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
-                <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={contactForm.is_elected} onChange={(e) => { const { checked } = e.target; setContactForm((f) => ({ ...f, is_elected: checked })); }} />
+            <div className="u-display-flex u-gap-125 u-wrap-wrap u-mb-85">
+              <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
+                <input type="checkbox" className="u-w-auto u-shrink-0" checked={contactForm.is_elected} onChange={(e) => { const { checked } = e.target; setContactForm((f) => ({ ...f, is_elected: checked })); }} />
                 <span>Elected Official (City Council / Mayor)</span>
               </label>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
-                <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={contactForm.is_public} onChange={(e) => { const { checked } = e.target; setContactForm((f) => ({ ...f, is_public: checked })); }} />
+              <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
+                <input type="checkbox" className="u-w-auto u-shrink-0" checked={contactForm.is_public} onChange={(e) => { const { checked } = e.target; setContactForm((f) => ({ ...f, is_public: checked })); }} />
                 <span>Visible on Public Portal</span>
               </label>
             </div>
@@ -99,21 +99,21 @@ export default function ContactsTab({ vm }) {
         {loadError && contacts.length === 0 ? null : contacts.length === 0 ? (
           <EmptyState>No directory entries yet.</EmptyState>
         ) : (
-          <div role="region" aria-label="Directory Entries" tabIndex={0} style={{ overflowX: 'auto' }}>
+          <div role="region" aria-label="Directory Entries" tabIndex={0} className="u-scroll-x">
           <DataTable aria-label="Directory Entries">
             <thead>
-              <tr><th scope="col">Name &amp; Role</th><th scope="col">Department</th><th scope="col">Contact</th><th scope="col">Visibility</th><th scope="col" style={{ width: 150 }}>Actions</th></tr>
+              <tr><th scope="col">Name &amp; Role</th><th scope="col">Department</th><th scope="col">Contact</th><th scope="col">Visibility</th><th scope="col" className="u-w-150px">Actions</th></tr>
             </thead>
             <tbody>
               {contacts.map((c) => (
                 <tr key={c.id}>
                   <td>
                     <strong>{c.name}</strong>
-                    {c.is_elected && <span className="badge neutral" style={{ marginLeft: '.4rem' }}>Council / Elected</span>}
-                    {c.title_role && <div className="muted" style={{ fontSize: '.82rem' }}>{c.title_role}</div>}
+                    {c.is_elected && <span className="badge neutral u-ml-40">Council / Elected</span>}
+                    {c.title_role && <div className="muted u-fs-82">{c.title_role}</div>}
                   </td>
                   <td>{c.department || '—'}</td>
-                  <td style={{ fontSize: '.84rem' }}>
+                  <td className="u-fs-84">
                     {c.email && <div>{c.email}</div>}
                     {c.phone && <div>{c.phone}</div>}
                   </td>

@@ -18,29 +18,29 @@
 /** Publishing, featuring, feed and notification switches of a post. */
 export default function BlogPostOptions({ postForm, setPostForm, selectedCategory }) {
   return (
-    <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', marginBottom: '.85rem' }}>
-      <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+    <div className="u-display-flex u-gap-125 u-wrap-wrap u-mb-85">
+      <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
         <input
           type="checkbox"
-          style={{ width: 'auto', flexShrink: 0 }}
+          className="u-w-auto u-shrink-0"
           checked={postForm.is_published}
           onChange={(e) => { const { checked } = e.target; setPostForm((f) => ({ ...f, is_published: checked })); }}
         />
         <span>Published on Public Portal</span>
       </label>
-      <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+      <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
         <input
           type="checkbox"
-          style={{ width: 'auto', flexShrink: 0 }}
+          className="u-w-auto u-shrink-0"
           checked={postForm.is_featured}
           onChange={(e) => { const { checked } = e.target; setPostForm((f) => ({ ...f, is_featured: checked })); }}
         />
         <span>Pin / Feature Post</span>
       </label>
-      <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+      <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
         <input
           type="checkbox"
-          style={{ width: 'auto', flexShrink: 0 }}
+          className="u-w-auto u-shrink-0"
           disabled={selectedCategory?.rss_policy === 'include' || selectedCategory?.rss_policy === 'exclude'}
           checked={
             selectedCategory?.rss_policy === 'include'
@@ -56,10 +56,10 @@ export default function BlogPostOptions({ postForm, setPostForm, selectedCategor
         </span>
       </label>
       {selectedCategory?.allow_subscriptions !== false && (
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+        <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
           <input
             type="checkbox"
-            style={{ width: 'auto', flexShrink: 0 }}
+            className="u-w-auto u-shrink-0"
             disabled={!postForm.is_published}
             checked={postForm.notify_subscribers && postForm.is_published}
             onChange={(e) => { const { checked } = e.target; setPostForm((f) => ({ ...f, notify_subscribers: checked })); }}

@@ -205,12 +205,12 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
 
   return (
     <div className="card">
-      <p className="muted" style={{ marginTop: 0 }}>
+      <p className="muted u-mt-0">
         Look up water/sewer utility statements, municipal or parking citations, license renewals, or other city fees by Reference / Citation # or Account #, together with one more detail from your bill.
       </p>
-      {payMsg && <div ref={payMsgRef} tabIndex={-1} className="ok-msg" role="status" style={{ marginBottom: '.75rem' }}>{payMsg}</div>}
-      {payErr && <div className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>{payErr}</div>}
-      <form onSubmit={lookup} className="form-stack" style={{ marginBottom: '1rem' }}>
+      {payMsg && <div ref={payMsgRef} tabIndex={-1} className="ok-msg u-mb-75" role="status">{payMsg}</div>}
+      {payErr && <div className="error-msg u-mb-75" role="alert">{payErr}</div>}
+      <form onSubmit={lookup} className="form-stack u-mb-100">
         <div className="field-row">
           <Field label="Account # or Reference / Citation #" hint="Printed on your bill or citation." required>
             <input name="q" maxLength={64} value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -238,7 +238,7 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
               : 'Also enter a second detail from your bill.'}
           </p>
         ) : (
-          <div role="region" aria-label="Public bills, citations, and fees" tabIndex={0} style={{ overflowX: 'auto' }}>
+          <div role="region" aria-label="Public bills, citations, and fees" tabIndex={0} className="u-scroll-x">
             <DataTable>
               <caption className="sr-only">Public bills, citations, and fees</caption>
               <thead>
@@ -266,7 +266,7 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
                     <td>
                       <div>{b.description || '—'}</div>
                       {Array.isArray(b.line_items) && b.line_items.length > 0 && (
-                        <div className="muted" style={{ fontSize: '.78rem' }}>
+                        <div className="muted u-fs-78">
                           {b.line_items.map((li) => `${li.label}${li.amount ? `: ${li.amount}` : ''}`).join(' · ')}
                         </div>
                       )}
@@ -274,7 +274,7 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
                     <td>{formatDateOnly(b.due_date, '—')}</td>
                     <td>
                       <strong>{b.amount_due}</strong>
-                      {b.amount_paid && <div className="muted" style={{ fontSize: '.78rem' }}>Paid: {b.amount_paid}</div>}
+                      {b.amount_paid && <div className="muted u-fs-78">Paid: {b.amount_paid}</div>}
                       {b.payment_status === 'partial' && <div><strong>Still due: ${centsToAmount(remainingCents(b))}</strong></div>}
                     </td>
                     <td>
@@ -310,7 +310,7 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
                                 Pay Online
                               <span className="sr-only"> (opens in new tab)</span></a>
                             ) : (
-                              <span className="muted" style={{ fontSize: '.82rem' }}>Pay at City Hall</span>
+                              <span className="muted u-fs-82">Pay at City Hall</span>
                             )}
                             {canContest && b.bill_type === 'citation' && b.payment_status === 'unpaid' && !b.dispute_status && (
                               <button

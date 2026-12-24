@@ -18,11 +18,11 @@ export default function BatchBilling({ vm }) {
   // The form opens below every bill in the list, so go to it, and back to the bill afterwards.
   const paymentHeadingRef = useViewFocus(paymentBill?.id);
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '1.25rem' }}>
-      <h1 style={{ margin: 0 }}>Meter Reader &amp; Billing</h1>
+    <div className="u-display-grid u-cols-minmax-0-1fr u-gap-125">
+      <h1 className="u-m-0">Meter Reader &amp; Billing</h1>
           {csvImportOn && <CsvUploadForm vm={vm} />}
 
-      {mailProgress && <p role="status" style={{ margin: 0 }}>{mailProgress}</p>}
+      {mailProgress && <p role="status" className="u-m-0">{mailProgress}</p>}
       {listsError && (
         <div className="error-msg" role="alert">
           {listsError} <button type="button" className="btn sm" onClick={loadBatchesAndBills}>Try again</button>

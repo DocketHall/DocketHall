@@ -42,29 +42,16 @@ const FLOATING_STYLE = {
 function Launcher({ buttonRef, onOpen }) {
   return (
     <div
-      style={{
-        position: 'fixed',
-        right: '1.25rem',
-        bottom: '1.25rem',
-        zIndex: 950,
-      }}
+      className="u-position-fixed u-right-125 u-bottom-125 u-z-index-950"
     >
       <button
         ref={buttonRef}
         type="button"
-        className="btn primary ai-launcher"
+        className="btn primary ai-launcher u-display-inline-flex u-items-center u-gap-45 u-radius-999px u-p-p6rem-1p05rem u-fw-600"
         onClick={onOpen}
         aria-haspopup="dialog"
         aria-expanded={false}
         data-testid="public-ai-launcher"
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '.45rem',
-          borderRadius: '999px',
-          padding: '.6rem 1.05rem',
-          fontWeight: 600,
-        }}
       >
         <SparkleIcon size={16} />
         <span>Ask City Hall</span>
@@ -80,14 +67,7 @@ function AskForm({ inputRef, input, setInput, loading, sendPrompt }) {
         e.preventDefault();
         sendPrompt();
       }}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: '.45rem',
-        borderTop: '1px solid var(--cd-slate-200)',
-        background: 'var(--cd-white)',
-        padding: '.6rem .75rem',
-      }}
+      className="u-display-flex u-items-center u-gap-45 u-border-top-1px-solid-slate-200 u-bg-white u-p-p6rem-p75rem"
     >
       <input
         ref={inputRef}
@@ -98,21 +78,13 @@ function AskForm({ inputRef, input, setInput, loading, sendPrompt }) {
         placeholder="Ask about city rules, upcoming meetings, permits, or events..."
         maxLength={2000}
         readOnly={loading}
-        style={{
-          flex: 1,
-          margin: 0,
-          padding: '.45rem .65rem',
-          fontSize: '.84rem',
-          borderRadius: '8px',
-          border: '1px solid var(--cd-slate-500)',
-        }}
+        className="u-grow u-m-0 u-p-p45rem-p65rem u-fs-84 u-border-1px-solid-slate-500"
       />
       <BusyButton
         type="submit"
-        className="btn primary"
+        className="btn primary u-p-p45rem-p8rem u-radius-8px u-fs-84"
         busy={loading}
         unavailable={!input.trim()}
-        style={{ padding: '.45rem .8rem', borderRadius: '8px', fontSize: '.84rem' }}
       >
         Send
       </BusyButton>
@@ -164,8 +136,8 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
   if (!status.enabled || !status.configured) {
     return embedded ? (
       <div className="card">
-        <h2 style={{ marginTop: 0 }}>Ask City Hall</h2>
-        <p className="muted" style={{ marginBottom: 0 }}>
+        <h2 className="u-mt-0">Ask City Hall</h2>
+        <p className="muted u-mb-0">
           Ask City Hall is not currently enabled on this portal.
         </p>
       </div>
@@ -188,15 +160,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
       <PanelHeader embedded={embedded} hasMessages={messages.length > 0} onClear={clear} onClose={() => setOpen(false)} />
 
       <div
-        style={{
-          flex: 1,
-          overflowY: 'auto',
-          background: 'var(--cd-slate-50)',
-          padding: '.85rem',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '.6rem',
-        }}
+        className="u-grow u-overflow-y-auto u-bg-slate-50 u-p-85 u-display-flex u-dir-column u-gap-60"
       >
         {messages.length === 0 ? (
           <Welcome onAsk={sendPrompt} />
@@ -206,14 +170,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
         {error && (
           <div
             role="alert"
-            style={{
-              background: 'var(--cd-red-50)',
-              border: '1px solid var(--cd-red-200)',
-              borderRadius: '8px',
-              padding: '.5rem .75rem',
-              fontSize: '.8rem',
-              color: 'var(--cd-red-700)',
-            }}
+            className="u-bg-red-50 u-border-1px-solid-red-200 u-radius-8px u-p-p5rem-p75rem u-fs-80 u-text-red-700"
           >
             {error}
           </div>
@@ -224,14 +181,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
 
       <AskForm inputRef={inputRef} input={input} setInput={setInput} loading={loading} sendPrompt={sendPrompt} />
       <div
-        style={{
-          padding: '.35rem .75rem .5rem',
-          background: 'var(--cd-slate-50)',
-          borderTop: '1px solid var(--cd-slate-100)',
-          fontSize: '.74rem',
-          color: 'var(--cd-slate-600)',
-          lineHeight: 1.35,
-        }}
+        className="u-p-p35rem-p75rem-p5rem u-bg-slate-50 u-border-top-1px-solid-slate-100 u-fs-74 u-text-slate-600 u-leading-1p35"
       >
         Responses are AI-generated from published city records for convenience only. Verify official rules, fees, and deadlines in the City Code or with City Hall.
       </div>

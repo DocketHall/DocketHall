@@ -26,8 +26,8 @@ export default function FormResponses({ vm, loadSubmissions }) {
   const { responsesHeadingRef, selectedForm, submissions, setSelectedForm, subsError, subsLoading, subPg, updateSubmission } = vm;
   return (
     <div className="card">
-      <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
-        <h2 ref={responsesHeadingRef} tabIndex={-1} style={{ margin: 0 }}>Responses: {selectedForm.title} ({submissions.length})</h2>
+      <div className="between u-mb-75 u-wrap-wrap u-gap-50">
+        <h2 ref={responsesHeadingRef} tabIndex={-1} className="u-m-0">Responses: {selectedForm.title} ({submissions.length})</h2>
         <div className="actions">
           <a className="btn sm" href={`/api/forms/${selectedForm.id}/submissions.csv`} target="_blank" rel="noreferrer">Export CSV<span className="sr-only"> (opens in new tab)</span></a>
           <button
@@ -54,7 +54,7 @@ export default function FormResponses({ vm, loadSubmissions }) {
       ) : (
         <>
         <p id="forms-autosave-hint" className="muted">A response's status saves as soon as you change it.</p>
-        <div role="region" tabIndex={0} aria-label={`Responses for ${selectedForm.title}`} style={{ overflowX: 'auto' }}>
+        <div role="region" tabIndex={0} aria-label={`Responses for ${selectedForm.title}`} className="u-scroll-x">
         <DataTable aria-label={`Responses for ${selectedForm.title}`}>
           <thead>
             <tr><th scope="col">Submitted</th><th scope="col">Submitter</th><th scope="col">Responses</th><th scope="col">Status</th></tr>

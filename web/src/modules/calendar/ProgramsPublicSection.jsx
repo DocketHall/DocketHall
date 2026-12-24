@@ -207,17 +207,17 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
   const canPay = (reg) => stripeEnabled && reg?.id && reg.status === 'confirmed' && reg.payment_status === 'unpaid' && hasPayableFee(reg.fee_amount);
 
   return (
-    <div className="card" style={{ marginTop: '1rem' }}>
-      <h2 style={{ marginTop: 0 }}>{single ? 'Registration' : <>Parks &amp; Recreation Programs</>}</h2>
+    <div className="card u-mt-100">
+      <h2 className="u-mt-0">{single ? 'Registration' : <>Parks &amp; Recreation Programs</>}</h2>
       {!single && (
-        <p className="muted" style={{ marginTop: '-.25rem', fontSize: '.9rem' }}>
+        <p className="muted u-mt-np25rem u-fs-90">
           Register online for classes, youth sports, camps, and community activities.
         </p>
       )}
 
       {toConfirm && (
-        <div style={{ marginBottom: '.75rem' }}>
-          <p style={{ margin: '0 0 .4rem' }}>Confirm your program registration to keep your spot.</p>
+        <div className="u-mb-75">
+          <p className="u-m-0-0-p4rem">Confirm your program registration to keep your spot.</p>
           <BusyButton className="btn primary" busy={confirming} onClick={confirmSpot}>
             {confirming ? 'Confirming…' : 'Confirm My Spot'}
           </BusyButton>
@@ -243,8 +243,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
           {!regMsg.isError && canPay(lastReg) && (
             <button
               type="button"
-              className="btn sm primary"
-              style={{ marginTop: '.5rem' }}
+              className="btn sm primary u-mt-50"
               aria-disabled={paying || undefined}
               onClick={() => { if (!paying) startPayment(lastReg); }}
             >
@@ -261,7 +260,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '.75rem' }}>
+      <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-100pct-260px-1fr u-gap-75">
         {shown.map((p) => {
           const spotsText = p.capacity > 0
             ? (p.is_full ? 'Full (Waitlist open)' : `${p.spots_remaining} of ${p.capacity} spots left`)
@@ -269,34 +268,26 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
           return (
             <div
               key={p.id}
-              style={{
-                border: '1px solid var(--cd-slate-200)',
-                borderRadius: '8px',
-                padding: '.8rem',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                gap: '.5rem',
-              }}
+              className="u-border-1px-solid-slate-200 u-radius-8px u-p-80 u-display-flex u-dir-column u-justify-space-between u-gap-50"
             >
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '.4rem', alignItems: 'flex-start' }}>
+                <div className="u-display-flex u-justify-space-between u-gap-40 u-items-flex-start">
                   <strong>{single ? 'Details' : p.title}</strong>
                   <span className="badge">{p.category}</span>
                 </div>
-                <div className="muted" style={{ fontSize: '.82rem', marginTop: '.25rem' }}>
+                <div className="muted u-fs-82 u-mt-25">
                   {formatDateOnly(p.start_date)}{p.end_date ? ` – ${formatDateOnly(p.end_date)}` : ''}
                   {p.schedule_summary ? ` · ${p.schedule_summary}` : ''}
                 </div>
                 {(p.location || p.age_group || p.instructor) && (
-                  <div className="muted" style={{ fontSize: '.8rem', marginTop: '.2rem' }}>
+                  <div className="muted u-fs-80 u-mt-20">
                     {[p.age_group, p.location, p.instructor ? `Instructor: ${p.instructor}` : ''].filter(Boolean).join(' · ')}
                   </div>
                 )}
-                {!single && p.description && <p style={{ fontSize: '.85rem', margin: '.4rem 0 0' }}>{p.description}</p>}
+                {!single && p.description && <p className="u-fs-85 u-m-p4rem-0-0">{p.description}</p>}
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '.4rem', borderTop: '1px solid var(--cd-slate-100)' }}>
-                <div style={{ fontSize: '.82rem' }}>
+              <div className="u-display-flex u-justify-space-between u-items-center u-pt-40 u-border-top-1px-solid-slate-100">
+                <div className="u-fs-82">
                   <strong>{p.fee_amount}</strong> · <span className="muted">{spotsText}</span>
                 </div>
                 {p.status === 'open' ? (!(single && selectedProg) && (
@@ -370,8 +361,8 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
         </form>
       )}
 
-      <div style={{ marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid var(--cd-slate-200)', maxWidth: 680 }}>
-        <h3 style={{ fontSize: '.92rem', margin: '0 0 .4rem' }}>Check Program Registration Status</h3>
+      <div className="u-mt-100 u-pt-85 u-border-top-1px-solid-slate-200 u-maxw-680px">
+        <h3 className="u-fs-92 u-m-0-0-p4rem">Check Program Registration Status</h3>
         <form
           className="form-stack"
           onSubmit={async (e) => {
@@ -399,16 +390,16 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
             <BusyButton type="submit" className="btn" busy={lookupBusy}>{lookupBusy ? 'Checking…' : 'Check Status'}</BusyButton>
           </div>
         </form>
-        {lookupErr && <div className="error-msg" role="alert" style={{ marginTop: '.4rem' }}>{lookupErr}</div>}
-        <LiveStatus style={{ marginTop: '.5rem', padding: '.6rem', border: '1px solid var(--cd-slate-300)', borderRadius: 6, background: 'var(--cd-slate-50)', fontSize: '.88rem' }}>
+        {lookupErr && <div className="error-msg u-mt-40" role="alert">{lookupErr}</div>}
+        <LiveStatus className="u-mt-50 u-p-60 u-border-1px-solid-slate-300 u-radius-6px u-bg-slate-50 u-fs-88">
           {lookupRes && (
             <>
             <strong>{lookupRes.registration_number}</strong> — {lookupRes.program_title}{' '}
             <StatusBadge status={lookupRes.status} />{' '}
             <span className="badge">{lookupRes.payment_status} ({lookupRes.fee_amount || '$0'})</span>
-            {lookupRes.hold_expires_at && <div style={{ marginTop: '.35rem' }}>{holdText(lookupRes)}</div>}
+            {lookupRes.hold_expires_at && <div className="u-mt-35">{holdText(lookupRes)}</div>}
             {canPay(lookupRes) && (
-              <div style={{ marginTop: '.5rem' }}>
+              <div className="u-mt-50">
                 <button type="button" className="btn sm primary" aria-disabled={paying || undefined} onClick={() => { if (!paying) startPayment(lookupRes); }}>
                   {paying ? 'Redirecting…' : `Pay Registration Fee Online (${lookupRes.fee_amount})`}
                 </button>

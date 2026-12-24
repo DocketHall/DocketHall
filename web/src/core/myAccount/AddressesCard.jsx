@@ -79,8 +79,8 @@ export default function AddressesCard({ addresses, onChange }) {
 
   return (
     <div className="card" ref={keepFocus}>
-      <h2 style={{ marginTop: 0 }}>My addresses</h2>
-      <p className="muted" style={{ marginTop: 0 }}>
+      <h2 className="u-mt-0">My addresses</h2>
+      <p className="muted u-mt-0">
         These only save you typing on forms. The city has not checked them, and they do not give you access to bills,
         permits or other records.
       </p>

@@ -25,16 +25,7 @@ function GoogleSummary({ cfg }) {
   if (!cfg?.has_api_key) return null;
   return (
     <div
-      style={{
-        background: 'var(--cd-slate-50)',
-        border: '1px solid var(--cd-slate-200)',
-        borderRadius: 6,
-        padding: '.75rem',
-        marginBottom: '1rem',
-        fontSize: '.88rem',
-        display: 'grid',
-        gap: '.25rem',
-      }}
+      className="u-bg-slate-50 u-border-1px-solid-slate-200 u-radius-6px u-p-75 u-mb-100 u-fs-88 u-display-grid u-gap-25"
     >
       <div><strong>Stored API Key:</strong> <code>{cfg.api_key_masked}</code></div>
       {cfg.project_id && <div><strong>Project ID:</strong> {cfg.project_id}</div>}
@@ -48,10 +39,10 @@ export default function GoogleTab({ google }) {
   const { cfg, apiKey, setApiKey, projectId, setProjectId, enabled, setEnabled, busy, googleError, statusMsg, handleSave, handleTest, handleDisconnect } = google;
   return (
     <div className="card">
-      <div className="between" style={{ marginBottom: '.75rem' }}>
+      <div className="between u-mb-75">
         <div>
-          <h2 style={{ margin: 0 }}>Google Cloud Account (Optional)</h2>
-          <p className="muted" style={{ margin: '4px 0 0' }}>
+          <h2 className="u-m-0">Google Cloud Account (Optional)</h2>
+          <p className="muted u-m-4px-0-0">
             Optionally link a Google Cloud API key for future Google services. Keys are validated directly against the Google Cloud API before saving.
           </p>
         </div>
@@ -64,7 +55,7 @@ export default function GoogleTab({ google }) {
 
       <GoogleSummary cfg={cfg} />
 
-      <form data-no-unsaved onSubmit={handleSave} style={{ display: 'grid', gap: '.9rem', maxWidth: 560 }}>
+      <form data-no-unsaved onSubmit={handleSave} className="u-display-grid u-gap-90 u-maxw-560px">
         <FormError error={googleError} fields={{ api_key: 'gc-api-key', project_id: 'gc-project-id' }} />
         <div className="field">
           <label htmlFor="gc-api-key">
@@ -90,10 +81,10 @@ export default function GoogleTab({ google }) {
           />
         </div>
 
-        <label style={{ display: 'flex', alignItems: 'center', gap: '.5rem', fontSize: '.9rem' }}>
+        <label className="u-display-flex u-items-center u-gap-50 u-fs-90">
           <input
             type="checkbox"
-            style={{ width: 'auto' }}
+            className="u-w-auto"
             checked={enabled}
             onChange={(e) => setEnabled(e.target.checked)}
           />

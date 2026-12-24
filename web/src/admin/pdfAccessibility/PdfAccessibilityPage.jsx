@@ -85,7 +85,7 @@ export default function PdfAccessibilityPage() {
   return (
     <section id="section-pdf-accessibility">
       <h1>PDF Accessibility</h1>
-      <p className="muted" style={{ marginTop: '-.25rem', marginBottom: '.9rem' }}>
+      <p className="muted u-mt-np25rem u-mb-90">
         Audit stored PDFs for WCAG 2.1 AA / PDF/UA compliance, triage active vs. archived reference documents, review Accessible HTML companions with human QA sign-off, and track remediation requests.
       </p>
 
@@ -102,7 +102,7 @@ export default function PdfAccessibilityPage() {
       {warnings.length > 0 && (
         <div className="card" role="status">
           <strong>Needs your attention</strong>
-          <ul style={{ margin: '.3rem 0 0 1.2rem' }}>
+          <ul className="u-m-p3rem-0-0-1p2rem">
             {warnings.map((w) => <li key={w}>{w}</li>)}
           </ul>
         </div>

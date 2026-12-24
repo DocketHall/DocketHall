@@ -40,10 +40,10 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
   const outcomeRef = useViewFocus(pending ? 'retry' : submittedRec ? 'filed' : null);
 
   return (
-    <div className="page-narrow" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <div className="page-narrow u-display-flex u-dir-column u-gap-16px">
       <div>
-        <h1 style={{ margin: 0 }}>File a Code Complaint</h1>
-        <p className="muted" style={{ margin: '4px 0 0' }}>
+        <h1 className="u-m-0">File a Code Complaint</h1>
+        <p className="muted u-m-4px-0-0">
           There is <strong>no cost or fee</strong> to file a complaint. Pursuant to applicable
           public-records law, your name and contact details are kept{' '}
           <strong>confidential</strong> and are never published in the Complaint Log Book.

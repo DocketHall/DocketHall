@@ -29,8 +29,8 @@ export default function MeetingDetailsForm({
   return (
     <form
       data-no-unsaved // AgendaDetailPage declares these
-      className="row"
-      style={{ marginBottom: '1rem', alignItems: 'flex-end' }}
+      className="row u-mb-100 u-items-flex-end"
+     
       onSubmit={async (e) => {
         e.preventDefault();
         if (busy) return;
@@ -72,9 +72,9 @@ export default function MeetingDetailsForm({
       <div className="field">
         <label htmlFor="detail-time-input">Meeting Time</label>
         <input id="detail-time-input" type="time" aria-describedby={unreadableTime ? 'detail-time-hint' : undefined} value={details.meeting_time} onChange={(e) => setDetails({ meeting_time: e.target.value })} />
-        {unreadableTime && <span id="detail-time-hint" className="muted" style={{ fontSize: '.8rem' }}>Currently &ldquo;{unreadableTime}&rdquo;; kept unless you pick a time.</span>}
+        {unreadableTime && <span id="detail-time-hint" className="muted u-fs-80">Currently &ldquo;{unreadableTime}&rdquo;; kept unless you pick a time.</span>}
       </div>
-      <div className="field" style={{ minWidth: 120 }}>
+      <div className="field u-minw-120px">
         <label htmlFor="detail-media-type">Media Type</label>
         <select id="detail-media-type" value={details.media_type} onChange={(e) => setDetails({ media_type: e.target.value })}>
           <option value="">None</option>
@@ -82,7 +82,7 @@ export default function MeetingDetailsForm({
           <option value="audio">Audio</option>
         </select>
       </div>
-      <div className="field" style={{ flex: 2, minWidth: 'min(315px, 100%)' }}>
+      <div className="field u-flex-2 u-minw-min-315px-100pct">
         <label htmlFor="detail-media-url">Meeting Media URL (optional)</label>
         <input
           id="detail-media-url"
@@ -93,11 +93,11 @@ export default function MeetingDetailsForm({
           value={details.media_url}
           onChange={(e) => setDetails({ media_url: e.target.value, media_captions_confirmed: false })}
         />
-        <span id="detail-media-captions-hint" className="muted" style={{ fontSize: '.8rem' }}>A published video needs captions you have reviewed; audio needs a transcript. Unchecked automatic captions are not enough.</span>
+        <span id="detail-media-captions-hint" className="muted u-fs-80">A published video needs captions you have reviewed; audio needs a transcript. Unchecked automatic captions are not enough.</span>
       </div>
       {details.media_url.trim() !== '' && (
-        <fieldset style={{ flexBasis: '100%', border: '1px solid var(--cd-slate-300)', borderRadius: 6, padding: '.6rem' }}>
-          <legend style={{ fontWeight: 600, fontSize: '.9rem' }}>Captions and transcript</legend>
+        <fieldset className="u-flex-basis-100pct u-border-1px-solid-slate-300 u-radius-6px u-p-60">
+          <legend className="u-fw-600 u-fs-90">Captions and transcript</legend>
           <div className="field">
             <label htmlFor="detail-media-transcript">Transcript {details.media_type === 'audio' ? '(required to publish)' : '(optional)'}</label>
             <textarea
@@ -126,11 +126,11 @@ export default function MeetingDetailsForm({
                   changeCaptions({ method: 'POST', body: fd }, 'Caption file uploaded').finally(() => { input.value = ''; });
                 }}
               />
-              <span id="detail-captions-file-hint" className="muted" style={{ fontSize: '.8rem' }}>
+              <span id="detail-captions-file-hint" className="muted u-fs-80">
                 Save the media URL first. Captions from YouTube or Vimeo are reviewed on that site; upload a file for a direct video link.
               </span>
               {agenda.media_captions_name && (
-                <div style={{ marginTop: '.3rem' }}>
+                <div className="u-mt-30">
                   Current file: {agenda.media_captions_name}{' '}
                   <button type="button" className="btn sm" onClick={async () => {
                     if (!(await confirmAction({ message: `Remove the caption file "${agenda.media_captions_name}"? Viewers will no longer have these captions.`, confirmLabel: 'Remove Caption File', danger: true }))) return;
@@ -144,7 +144,7 @@ export default function MeetingDetailsForm({
             <input
               type="checkbox"
               data-field="media_captions_confirmed"
-              style={{ width: 'auto' }}
+              className="u-w-auto"
               checked={details.media_captions_confirmed}
               onChange={(e) => setDetails({ media_captions_confirmed: e.target.checked })}
             />
@@ -153,7 +153,7 @@ export default function MeetingDetailsForm({
         </fieldset>
       )}
       <BusyButton type="submit" className="btn sm primary" busy={busy}>Save Details</BusyButton>
-      {saveMsg.text && !saveMsg.isError && <span role="status" className="ok-msg" style={{ margin: 0 }}>{saveMsg.text}</span>}
+      {saveMsg.text && !saveMsg.isError && <span role="status" className="ok-msg u-m-0">{saveMsg.text}</span>}
       <FormError error={saveMsg.isError ? (saveMsg.error || saveMsg.text) : null} fields={{ body: 'detail-body-select', meeting_date: 'detail-date-input', meeting_time: 'detail-time-input', media_type: 'detail-media-type', media_url: 'detail-media-url' }} />
     </form>
   );

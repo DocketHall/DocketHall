@@ -30,7 +30,7 @@ const EMAIL_STATUS_LABELS = {
 /** The city's name, welcome heading and time zone. */
 function IdentityStep({ form, setField, timezoneInUse, ready, saving, loadError, loadBranding, saveError, onSave }) {
   return (
-    <form onSubmit={onSave} style={{ display: 'grid', gap: '.75rem' }}>
+    <form onSubmit={onSave} className="u-display-grid u-gap-75">
       <FormError error={saveError} fields={{ city_title: 'wiz-city-title', home_heading: 'wiz-home-heading', city_timezone: 'wiz-timezone' }} />
       <div className="field">
         <label htmlFor="wiz-city-title">Municipality / Organization Name</label>
@@ -166,7 +166,7 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
       <div className="modal-card md">
         <ModalHeader id="setup-wizard-title" onClose={onClose}>Setup Wizard</ModalHeader>
 
-        <div className="actions" style={{ flexWrap: 'wrap', marginBottom: '1rem' }}>
+        <div className="actions u-wrap-wrap u-mb-100">
           {STEPS.map((s, idx) => (
             <button
               key={s.key}
@@ -188,8 +188,8 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
         )}
 
         {step === 1 && (
-          <div style={{ display: 'grid', gap: '.75rem' }}>
-            <p className="muted" style={{ margin: 0 }}>
+          <div className="u-display-grid u-gap-75">
+            <p className="muted u-m-0">
               Enable only the modules your municipality uses (Agendas, Permits, Code Enforcement, Records, Calendar, Utilities, Forms, Codification).
             </p>
             <div className="actions">
@@ -202,8 +202,8 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
         )}
 
         {step === 2 && (
-          <div style={{ display: 'grid', gap: '.75rem' }}>
-            <p className="muted" style={{ margin: 0 }}>
+          <div className="u-display-grid u-gap-75">
+            <p className="muted u-m-0">
               SMTP Email Status:{' '}
               <span className={`badge ${emailStatus === 'configured' ? 'active' : 'draft'}`}>
                 {EMAIL_STATUS_LABELS[emailStatus]}
@@ -219,8 +219,8 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
         )}
 
         {step === 3 && (
-          <div style={{ display: 'grid', gap: '.75rem' }}>
-            <p className="muted" style={{ margin: 0 }}>
+          <div className="u-display-grid u-gap-75">
+            <p className="muted u-m-0">
               Publish standard Accessibility Statement (WCAG 2.1 AA), Privacy Policy, and Portal Terms of Use pages in one click.
             </p>
             <div className="actions">
@@ -233,11 +233,11 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
         )}
 
         {step === 4 && (
-          <div style={{ display: 'grid', gap: '.75rem' }}>
-            <p className="muted" style={{ margin: 0 }}>
+          <div className="u-display-grid u-gap-75">
+            <p className="muted u-m-0">
               Invite staff &amp; council members, or import existing parcels, contractors, and historical permits via CSV.
             </p>
-            <div className="actions" style={{ flexWrap: 'wrap' }}>
+            <div className="actions u-wrap-wrap">
               <button type="button" className="btn" onClick={() => { onClose?.(); onNavigate?.('#users'); }}>
                 Manage Users
               </button>

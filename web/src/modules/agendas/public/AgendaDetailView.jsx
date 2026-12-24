@@ -27,8 +27,8 @@ function AgendaDetailHeader({ me, detail, headingRef: detailHeadingRef, onBack, 
   const { agendaDetail } = detail;
 
   return (
-    <div className="between" style={{ marginBottom: '.85rem', flexWrap: 'wrap', gap: '.5rem', borderBottom: '1px solid var(--cd-slate-200)', paddingBottom: '.75rem' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '.65rem', flexWrap: 'wrap' }}>
+    <div className="between u-mb-85 u-wrap-wrap u-gap-50 u-border-bottom-1px-solid-slate-200 u-pb-75">
+      <div className="u-display-flex u-items-center u-gap-65 u-wrap-wrap">
         <button
           type="button"
           className="btn sm"
@@ -37,9 +37,9 @@ function AgendaDetailHeader({ me, detail, headingRef: detailHeadingRef, onBack, 
           <span aria-hidden="true">←</span> Back to All Agendas
         </button>
         <div>
-          <h2 ref={detailHeadingRef} tabIndex={-1} style={{ margin: 0, fontSize: '1.15rem' }}>{agendaDetail ? agendaDetail.title : 'Agenda Details'}</h2>
+          <h2 ref={detailHeadingRef} tabIndex={-1} className="u-m-0 u-fs-115">{agendaDetail ? agendaDetail.title : 'Agenda Details'}</h2>
           {agendaDetail && (
-            <p className="muted" style={{ margin: '.15rem 0 0', fontSize: '.85rem' }}>
+            <p className="muted u-m-p15rem-0-0 u-fs-85">
               {agendaDetail.body || 'Meeting'}{agendaDetail.meeting_date ? ` · ${formatDateOnly(agendaDetail.meeting_date)}` : ''}
             </p>
           )}
@@ -64,18 +64,18 @@ function AgendaDetailHeader({ me, detail, headingRef: detailHeadingRef, onBack, 
 function AgendaItemList({ agenda: agendaDetail, onJump: jumpToTimestamp }) {
   return (
     <div>
-      <h3 style={{ margin: '0 0 .5rem', fontSize: '1rem' }}>Agenda Items</h3>
+      <h3 className="u-m-0-0-p5rem u-fs-100">Agenda Items</h3>
       {!(agendaDetail.items || []).length ? (
         <EmptyState>No agenda items listed.</EmptyState>
       ) : (
-        <ul style={{ margin: 0, paddingLeft: '1.25rem', display: 'grid', gap: '.45rem' }}>
+        <ul className="u-m-0 u-pl-125 u-display-grid u-gap-45">
           {(agendaDetail.items || []).map((it) => (
             <li key={it.id}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '.5rem', flexWrap: 'wrap' }}>
+              <div className="u-display-flex u-justify-space-between u-items-center u-gap-50 u-wrap-wrap">
                 <div>
-                  {it.section && <span className="badge" style={{ marginRight: '.4rem' }}>{it.section}</span>}
+                  {it.section && <span className="badge u-mr-40">{it.section}</span>}
                   <strong>{it.title}</strong>
-                  {it.description && <div className="muted" style={{ fontSize: '.86rem' }}>{it.description}</div>}
+                  {it.description && <div className="muted u-fs-86">{it.description}</div>}
                 </div>
                 {it.video_timestamp && agendaDetail.media_url && (
                   <button
@@ -107,11 +107,11 @@ export default function AgendaDetailView({ me, onRequireAuth, detail, draft, hea
         <LoadingSkeleton variant="table" label="Loading agenda items…" />
       ) : !agendaDetail ? (
         <div role="alert">
-          <p style={{ color: 'var(--cd-red-700)', margin: '0 0 .5rem' }}>{detailErr || 'Unable to load agenda.'}</p>
+          <p className="u-text-red-700 u-m-0-0-p5rem">{detailErr || 'Unable to load agenda.'}</p>
           <button type="button" className="btn sm" onClick={() => openAgendaDetail(selectedAgendaId)}>Try Again</button>
         </div>
       ) : (
-        <div style={{ display: 'grid', gap: '1rem' }}>
+        <div className="u-display-grid u-gap-100">
           <AgendaItemList agenda={agendaDetail} onJump={jumpToTimestamp} />
 
           <AgendaComments me={me} onRequireAuth={onRequireAuth} agendaId={selectedAgendaId} agendaDetail={agendaDetail} draft={draft} onSubmit={onSubmit} />

@@ -30,8 +30,7 @@ export default function ItemAttachments({ agenda, item, upload, onAgendaUpdated 
   return (
     <>
       <form
-        className="row"
-        style={{ marginTop: '.5rem' }}
+        className="row u-mt-50"
         onSubmit={async (e) => {
           e.preventDefault();
           const f = fileInputRef.current?.files?.[0];
@@ -39,18 +38,18 @@ export default function ItemAttachments({ agenda, item, upload, onAgendaUpdated 
           await handleUploadFiles([f], docTitle.trim(), pickedImage ? docAlt.trim() : '');
         }}
       >
-        <div className="field" style={{ flex: 1, minWidth: '180px' }}>
+        <div className="field u-grow u-minw-180px">
           <label className="labelled-field">
             <span>Document title (optional)</span>
             <input aria-label={`Document title (optional) for ${item.title}`} placeholder="Document title (optional — defaults to filename)" value={docTitle} onChange={(e) => setDocTitle(e.target.value)} />
           </label>
         </div>
         <div className="field">
-          <label htmlFor={`item-file-${item.id}`} style={{ fontSize: '.82rem' }}>Attachment file (required)</label>
+          <label htmlFor={`item-file-${item.id}`} className="u-fs-82">Attachment file (required)</label>
           <input id={`item-file-${item.id}`} ref={fileInputRef} type="file" aria-label={`Attachment file (required) for ${item.title}`} required onChange={(e) => setPickedImage(IMAGE_DOC_RE.test(e.target.files?.[0]?.name || ''))} />
         </div>
         {pickedImage && (
-          <div className="field" style={{ flexBasis: '100%' }}>
+          <div className="field u-flex-basis-100pct">
             <label htmlFor={`item-alt-${item.id}`}>Image description</label>
             <input id={`item-alt-${item.id}`} value={docAlt} maxLength={2000} placeholder="What the picture shows; needed before publishing" onChange={(e) => setDocAlt(e.target.value)} />
           </div>
@@ -65,32 +64,32 @@ export default function ItemAttachments({ agenda, item, upload, onAgendaUpdated 
         Drag &amp; drop PDF, Word, Excel, PowerPoint, image, or text files onto this item to attach
       </div>
 
-      <details style={{ marginTop: '.55rem' }}>
-        <summary style={{ cursor: 'pointer', fontSize: '.85rem', color: 'var(--cd-steel-light)' }}>
+      <details className="u-mt-55">
+        <summary className="u-cursor-pointer u-fs-85 u-text-steel-light">
           Or add inline text / notes as a PDF document
           <span className="sr-only">: {item.title}</span>
         </summary>
         <InlineTextDocForm agendaId={agenda.id} itemId={item.id} onUploaded={onAgendaUpdated} />
       </details>
 
-      <details style={{ marginTop: '.4rem' }}>
-        <summary style={{ cursor: 'pointer', fontSize: '.85rem', color: 'var(--cd-navy-light)', fontWeight: 600 }}>
+      <details className="u-mt-40">
+        <summary className="u-cursor-pointer u-fs-85 u-text-navy-light u-fw-600">
           Draft Resolution / Ordinance from Template (PDF)
           <span className="sr-only">: {item.title}</span>
         </summary>
         <InlineTemplateDocForm agenda={agenda} item={item} onGenerated={onAgendaUpdated} />
       </details>
 
-      <details style={{ marginTop: '.4rem' }}>
-        <summary style={{ cursor: 'pointer', fontSize: '.85rem', color: 'var(--cd-green-800)', fontWeight: 600 }}>
+      <details className="u-mt-40">
+        <summary className="u-cursor-pointer u-fs-85 u-text-green-800 u-fw-600">
           Adopt Ordinance &amp; Tag in City Code
           <span className="sr-only">: {item.title}</span>
         </summary>
         <AdoptToCodeForm agenda={agenda} item={item} onCodified={onAgendaUpdated} />
       </details>
 
-      <details style={{ marginTop: '.4rem' }}>
-        <summary style={{ cursor: 'pointer', fontSize: '.85rem', color: 'var(--cd-blue-800)', fontWeight: 600 }}>
+      <details className="u-mt-40">
+        <summary className="u-cursor-pointer u-fs-85 u-text-blue-800 u-fw-600">
           Archive to Public Records &amp; Contracts
           <span className="sr-only">: {item.title}</span>
         </summary>

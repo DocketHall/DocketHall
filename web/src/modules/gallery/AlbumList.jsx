@@ -22,8 +22,8 @@ import AlbumCard from './AlbumCard.jsx';
 export default function AlbumList({ selection, editor, loading, albumsError, loadAlbums, deleteAlbum }) {
   const { albums, selectedAlbumId, setSelectedAlbumId } = selection;
   return (
-    <div className="card" style={{ marginBottom: '1rem' }}>
-      <h2 style={{ marginTop: 0 }}>Albums ({albums.length})</h2>
+    <div className="card u-mb-100">
+      <h2 className="u-mt-0">Albums ({albums.length})</h2>
       {loading ? (
         <LoadingSkeleton variant="table" label="Loading albums…" />
       ) : albumsError ? (
@@ -34,7 +34,7 @@ export default function AlbumList({ selection, editor, loading, albumsError, loa
       ) : albums.length === 0 ? (
         <EmptyState>No photo albums yet. Create one above to start uploading pictures.</EmptyState>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '.75rem' }}>
+        <div className="u-display-grid u-cols-repeat-auto-fill-minmax-260px-1fr u-gap-75">
           {albums.map((alb) => (
             <AlbumCard
               key={alb.id}

@@ -91,10 +91,10 @@ export default function HelpPublicTab() {
   if (guide) {
     return (
       <article className="card" id="section-help">
-        <p className="help-no-print" style={{ marginTop: 0 }}>
+        <p className="help-no-print u-mt-0">
           <a href="/help" onClick={(e) => { e.preventDefault(); open(null); }}>All help guides</a>
         </p>
-        <h2 ref={headingRef} style={{ marginTop: 0 }}>{guide.title}</h2>
+        <h2 ref={headingRef} className="u-mt-0">{guide.title}</h2>
         <button type="button" className="btn sm help-no-print" onClick={() => window.print()}>Print</button>
         <HelpMarkdown body={guide.body} guides={guides} onOpenGuide={open} />
         <HelpFeedback key={guide.slug} slug={guide.slug} />

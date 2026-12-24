@@ -28,11 +28,11 @@ export function PrintMailCard({ showToast }) {
   const { cfg, loadError, load, enabled, setEnabled, color, setColor, busy, error, removeConfig, save } = mail;
 
   return (
-    <div className="card" style={{ marginTop: '1rem' }}>
-      <div className="between" style={{ marginBottom: '.65rem', flexWrap: 'wrap', gap: '.5rem' }}>
+    <div className="card u-mt-100">
+      <div className="between u-mb-65 u-wrap-wrap u-gap-50">
         <div>
-          <h2 style={{ margin: 0 }}>Automated Print &amp; Mail (Utility Bills)</h2>
-          <p className="muted" style={{ margin: '4px 0 0', fontSize: '.88rem' }}>
+          <h2 className="u-m-0">Automated Print &amp; Mail (Utility Bills)</h2>
+          <p className="muted u-m-4px-0-0 u-fs-88">
             Automatically send generated water &amp; utility statement PDFs to a print-and-mail vendor (Lob, PostGrid, or custom webhook).
           </p>
         </div>
@@ -44,7 +44,7 @@ export function PrintMailCard({ showToast }) {
       <SettingsLoadError message={loadError} onRetry={load} />
 
       <form
-        style={{ display: 'grid', gap: '.75rem' }}
+        className="u-display-grid u-gap-75"
         onSubmit={save}
       >
         <FormError error={error} fields={{ vendor: 'mail-vendor', api_url: 'mail-api-url', api_key: 'mail-api-key', webhook_secret: 'mail-webhook-secret', from_name: 'mail-from-name', from_address_line1: 'mail-from-line1', from_city: 'mail-from-city', from_state: 'mail-from-state', from_zip: 'mail-from-zip', address_placement: 'mail-address-placement' }} />
@@ -52,13 +52,13 @@ export function PrintMailCard({ showToast }) {
 
         <ReturnAddressFields mail={mail} />
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.25rem' }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '.45rem', fontSize: '.9rem', cursor: 'pointer' }}>
-            <input type="checkbox" style={{ width: 'auto' }} checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+        <div className="u-display-flex u-wrap-wrap u-gap-125">
+          <label className="u-display-flex u-items-center u-gap-45 u-fs-90 u-cursor-pointer">
+            <input type="checkbox" className="u-w-auto" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
             <span>Enable automated Print &amp; Mail dispatch for utility batches</span>
           </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '.45rem', fontSize: '.9rem', cursor: 'pointer' }}>
-            <input type="checkbox" style={{ width: 'auto' }} checked={color} onChange={(e) => setColor(e.target.checked)} />
+          <label className="u-display-flex u-items-center u-gap-45 u-fs-90 u-cursor-pointer">
+            <input type="checkbox" className="u-w-auto" checked={color} onChange={(e) => setColor(e.target.checked)} />
             <span>Print in color</span>
           </label>
         </div>

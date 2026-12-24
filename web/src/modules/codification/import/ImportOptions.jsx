@@ -37,9 +37,9 @@ export default function ImportOptions({ me, chapters, studioTab, options }) {
   return (
     <>
     {/* Shared Parsing & Publishing Options */}
-    <div className="row" style={{ alignItems: 'flex-end', marginBottom: '.65rem' }}>
+    <div className="row u-items-flex-end u-mb-65">
       {studioTab !== 'sync' && (
-        <div className="field" style={{ flex: 1, minWidth: '210px' }}>
+        <div className="field u-grow u-minw-210px">
           <label htmlFor="codification-import-target">Target Chapter</label>
           <select id="codification-import-target" value={importTargetChapId} onChange={(e) => setImportTargetChapId(e.target.value)}>
             <option value="">Auto-detect chapters from PDFs / filenames</option>
@@ -49,23 +49,23 @@ export default function ImportOptions({ me, chapters, studioTab, options }) {
           </select>
         </div>
       )}
-      <div style={{ display: 'flex', gap: '.95rem', flexWrap: 'wrap', alignItems: 'center', fontSize: '.85rem', paddingBottom: '.3rem' }}>
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
-          <input type="checkbox" style={{ width: 'auto' }} checked={importSplitChildren} onChange={(e) => setImportSplitChildren(e.target.checked)} />
+      <div className="u-display-flex u-gap-95 u-wrap-wrap u-items-center u-fs-85 u-pb-30">
+        <label className="u-display-inline-flex u-items-center u-gap-35">
+          <input type="checkbox" className="u-w-auto" checked={importSplitChildren} onChange={(e) => setImportSplitChildren(e.target.checked)} />
           <span>Auto-split sub-sections (101 → 101.010…)</span>
         </label>
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
-          <input type="checkbox" style={{ width: 'auto' }} checked={importEnableOcr} onChange={(e) => setImportEnableOcr(e.target.checked)} />
+        <label className="u-display-inline-flex u-items-center u-gap-35">
+          <input type="checkbox" className="u-w-auto" checked={importEnableOcr} onChange={(e) => setImportEnableOcr(e.target.checked)} />
           <span>OCR fallback (scanned/corrupt fonts)</span>
         </label>
         {studioTab !== 'sync' && (
           <>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
-              <input type="checkbox" style={{ width: 'auto' }} checked={importOverwrite} onChange={(e) => setImportOverwrite(e.target.checked)} />
+            <label className="u-display-inline-flex u-items-center u-gap-35">
+              <input type="checkbox" className="u-w-auto" checked={importOverwrite} onChange={(e) => setImportOverwrite(e.target.checked)} />
               <span>Overwrite existing</span>
             </label>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
-              <input type="checkbox" style={{ width: 'auto' }} checked={importPublishImmediately} onChange={(e) => setImportPublishImmediately(e.target.checked)} />
+            <label className="u-display-inline-flex u-items-center u-gap-35">
+              <input type="checkbox" className="u-w-auto" checked={importPublishImmediately} onChange={(e) => setImportPublishImmediately(e.target.checked)} />
               <span>Publish immediately</span>
             </label>
           </>
@@ -73,13 +73,13 @@ export default function ImportOptions({ me, chapters, studioTab, options }) {
       </div>
     </div>
     {studioTab !== 'sync' && !importPublishImmediately && (
-      <p className="muted" style={{ margin: '0 0 .65rem', fontSize: '.85rem' }}>
+      <p className="muted u-m-0-0-p65rem u-fs-85">
         New sections are saved as drafts. Sections that are already public are left unchanged and listed in the result.
       </p>
     )}
 
     {studioTab === 'upload' && me?.role === 'admin' && (
-      <div className="field" style={{ marginBottom: '.75rem' }}>
+      <div className="field u-mb-75">
         <label htmlFor="codification-override-reason">Reason for attaching PDFs that fail the accessibility policy (optional, kept in the audit log)</label>
         <input
           id="codification-override-reason"

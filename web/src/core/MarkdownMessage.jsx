@@ -17,7 +17,7 @@ function renderTextWithLinks(text, keyPrefix, allowStaffLinks = false) {
         <a
           key={`${keyPrefix}-p-${k++}`}
           href="/app/permits-review"
-          style={{ color: 'var(--cd-blue-600)', textDecoration: 'underline', fontWeight: 600 }}
+          className="u-text-blue-600 u-text-decoration-underline u-fw-600"
           title="Open Permit Review Queue"
         >
           {raw}
@@ -28,7 +28,7 @@ function renderTextWithLinks(text, keyPrefix, allowStaffLinks = false) {
         <a
           key={`${keyPrefix}-cmp-${k++}`}
           href="/app/complaints-manage"
-          style={{ color: 'var(--cd-blue-600)', textDecoration: 'underline', fontWeight: 600 }}
+          className="u-text-blue-600 u-text-decoration-underline u-fw-600"
           title="Open Complaints Management"
         >
           {raw}
@@ -45,7 +45,7 @@ function renderTextWithLinks(text, keyPrefix, allowStaffLinks = false) {
           href={`/code?sec=${encodeURIComponent(sec)}`}
           target="_blank"
           rel="noreferrer"
-          style={{ color: 'var(--cd-blue-600)', textDecoration: 'underline', fontWeight: 600 }}
+          className="u-text-blue-600 u-text-decoration-underline u-fw-600"
           title={`Open City Code § ${sec}`}
         >
           {raw}
@@ -163,101 +163,77 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
   const components = useMemo(
     () => ({
       p: ({ children }) => (
-        <p style={{ margin: '0 0 0.35rem' }}>
+        <p className="u-m-0-0-0p35rem">
           {linkifyChildren(children, allowStaffLinks, 'p')}
         </p>
       ),
       h1: ({ children }) => (
-        <h3 style={{ fontWeight: 700, fontSize: '1.05em', margin: '0.45rem 0 0.25rem', color: 'var(--cd-slate-900)' }}>
+        <h3 className="u-fw-700 u-fs-1p05em u-m-0p45rem-0-0p25rem u-text-slate-900">
           {linkifyChildren(children, allowStaffLinks, 'h1')}
         </h3>
       ),
       h2: ({ children }) => (
-        <h4 style={{ fontWeight: 700, fontSize: '0.98em', margin: '0.4rem 0 0.2rem', color: 'var(--cd-slate-900)' }}>
+        <h4 className="u-fw-700 u-fs-0p98em u-m-0p4rem-0-0p2rem u-text-slate-900">
           {linkifyChildren(children, allowStaffLinks, 'h2')}
         </h4>
       ),
       h3: ({ children }) => (
-        <h5 style={{ fontWeight: 700, fontSize: '0.93em', margin: '0.35rem 0 0.15rem', color: 'var(--cd-slate-900)' }}>
+        <h5 className="u-fw-700 u-fs-0p93em u-m-0p35rem-0-0p15rem u-text-slate-900">
           {linkifyChildren(children, allowStaffLinks, 'h3')}
         </h5>
       ),
       h4: ({ children }) => (
-        <h6 style={{ fontWeight: 700, fontSize: '0.9em', margin: '0.3rem 0 0.15rem', color: 'var(--cd-slate-900)' }}>
+        <h6 className="u-fw-700 u-fs-0p9em u-m-0p3rem-0-0p15rem u-text-slate-900">
           {linkifyChildren(children, allowStaffLinks, 'h4')}
         </h6>
       ),
       ul: ({ children }) => (
-        <ul style={{ margin: '0.25rem 0', paddingLeft: '1.15rem' }}>{children}</ul>
+        <ul className="u-m-0p25rem-0 u-pl-115">{children}</ul>
       ),
       ol: ({ start, children }) => (
-        <ol start={start} style={{ margin: '0.25rem 0', paddingLeft: '1.25rem' }}>
+        <ol start={start} className="u-m-0p25rem-0 u-pl-125">
           {children}
         </ol>
       ),
       li: ({ children }) => (
-        <li style={{ marginBottom: '0.15rem' }}>
+        <li className="u-mb-15">
           {linkifyChildren(children, allowStaffLinks, 'li')}
         </li>
       ),
       img: ({ src, alt }) => {
         const safeSrc = sameSiteImageSrc(src);
         if (!safeSrc) return <span>{alt || ''}</span>;
-        return <img src={safeSrc} alt={alt || ''} style={{ maxWidth: '100%', borderRadius: 4 }} />;
+        return <img src={safeSrc} alt={alt || ''} className="u-maxw-100pct u-radius-4px" />;
       },
       blockquote: ({ children }) => (
         <blockquote
-          style={{
-            margin: '0.35rem 0',
-            paddingLeft: '0.65rem',
-            borderLeft: '3px solid var(--cd-slate-300)',
-            color: 'var(--cd-slate-600)',
-          }}
+          className="u-m-0p35rem-0 u-pl-65 u-border-left-3px-solid-slate-300 u-text-slate-600"
         >
           {children}
         </blockquote>
       ),
       hr: () => (
-        <hr style={{ border: 0, borderTop: '1px solid var(--cd-slate-300)', margin: '0.45rem 0' }} />
+        <hr className="u-border-0 u-border-top-1px-solid-slate-300 u-m-0p45rem-0" />
       ),
       pre: ({ children }) => (
         <pre
           tabIndex={0}
-          style={{
-            background: 'var(--cd-slate-100)',
-            padding: '0.5rem 0.65rem',
-            borderRadius: '6px',
-            overflowX: 'auto',
-            fontSize: '0.8em',
-            margin: '0.35rem 0',
-          }}
+          className="u-bg-slate-100 u-p-0p5rem-0p65rem u-radius-6px u-scroll-x u-fs-0p8em u-m-0p35rem-0"
         >
           {children}
         </pre>
       ),
       code: ({ className, children }) => (
         <code
-          className={className}
-          style={{
-            background: 'var(--cd-slate-100)',
-            padding: '0.05rem 0.28rem',
-            borderRadius: '4px',
-            fontSize: '0.8em',
-          }}
+          className={`${className} u-bg-slate-100 u-p-0p05rem-0p28rem u-radius-4px u-fs-0p8em`}
         >
           {children}
         </code>
       ),
       table: ({ children }) => (
-        <div role="region" aria-label="Message data table" tabIndex={0} style={{ overflowX: 'auto', margin: '0.35rem 0 0.5rem' }}>
+        <div role="region" aria-label="Message data table" tabIndex={0} className="u-scroll-x u-m-0p35rem-0-0p5rem">
           <table aria-label="Message data"
-            style={{
-              width: '100%',
-              borderCollapse: 'collapse',
-              fontSize: '0.8em',
-              border: '1px solid var(--cd-slate-300)',
-              background: 'var(--cd-white)',
-            }}
+            className="u-w-full u-fs-0p8em u-border-1px-solid-slate-300 u-bg-white"
           >
             {children}
           </table>
@@ -271,27 +247,14 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
       ),
       th: ({ children }) => (
         <th scope="col"
-          style={{
-            textAlign: 'left',
-            padding: '0.35rem 0.45rem',
-            border: '1px solid var(--cd-slate-300)',
-            background: 'var(--cd-slate-100)',
-            fontWeight: 700,
-            color: 'var(--cd-slate-900)',
-            verticalAlign: 'bottom',
-          }}
+          className="u-text-align-left u-p-0p35rem-0p45rem u-border-1px-solid-slate-300 u-bg-slate-100 u-fw-700 u-text-slate-900 u-vertical-align-bottom"
         >
           {linkifyChildren(children, allowStaffLinks, 'th')}
         </th>
       ),
       td: ({ children }) => (
         <td
-          style={{
-            padding: '0.35rem 0.45rem',
-            border: '1px solid var(--cd-slate-300)',
-            verticalAlign: 'top',
-            color: 'var(--cd-slate-800)',
-          }}
+          className="u-p-0p35rem-0p45rem u-border-1px-solid-slate-300 u-vertical-align-top u-text-slate-800"
         >
           {linkifyChildren(children, allowStaffLinks, 'td')}
         </td>
@@ -306,7 +269,7 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
             href={safeHref}
             target={newTab ? '_blank' : undefined}
             rel={newTab ? 'noreferrer' : undefined}
-            style={{ color: 'var(--cd-blue-600)', textDecoration: 'underline' }}
+            className="u-text-blue-600 u-text-decoration-underline"
           >
             {children}{host && ` (${host})`}
             {newTab && <span className="sr-only"> (opens in new tab)</span>}
@@ -318,7 +281,7 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
   );
 
   return (
-    <div style={{ lineHeight: 1.45 }}>
+    <div className="u-leading-1p45">
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
         {normalized}
       </ReactMarkdown>

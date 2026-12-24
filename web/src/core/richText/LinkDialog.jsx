@@ -50,13 +50,13 @@ export default function LinkDialog({ fieldId, initialText, applyEdit, onClose })
 
   return (
     <ModalDialog className="modal-backdrop" ariaLabel="Insert Link" onClose={() => onClose()}>
-      <div className="modal-card" style={{ maxWidth: 460, width: '94vw' }}>
-        <div className="between" style={{ marginBottom: '.65rem' }}>
-          <h2 style={{ margin: 0, fontSize: '1.17rem' }}>Insert Link</h2>
+      <div className="modal-card u-maxw-460px u-w-94vw">
+        <div className="between u-mb-65">
+          <h2 className="u-m-0 u-fs-117">Insert Link</h2>
           <button type="button" className="btn sm" onClick={() => onClose()}>Close</button>
         </div>
         <form onSubmit={handleInsertLinkSubmit}>
-          <div className="field" style={{ marginBottom: '.65rem' }}>
+          <div className="field u-mb-65">
             <label htmlFor={`${fieldId}-link-url`}>Link URL (https://..., /#..., or mailto:...) *</label>
             <input aria-required="true"
               id={`${fieldId}-link-url`}
@@ -66,7 +66,7 @@ export default function LinkDialog({ fieldId, initialText, applyEdit, onClose })
               required
             />
           </div>
-          <div className="field" style={{ marginBottom: '.65rem' }}>
+          <div className="field u-mb-65">
             <label htmlFor={`${fieldId}-link-text`}>Descriptive Link Text</label>
             <input
               id={`${fieldId}-link-text`}
@@ -76,8 +76,8 @@ export default function LinkDialog({ fieldId, initialText, applyEdit, onClose })
               onChange={(e) => setLinkText(e.target.value)}
             />
           </div>
-          {linkErr && <div role="alert" className="error-msg" style={{ marginBottom: '.5rem' }}>{linkErr}</div>}
-          <div className="actions" style={{ justifyContent: 'flex-end' }}>
+          {linkErr && <div role="alert" className="error-msg u-mb-50">{linkErr}</div>}
+          <div className="actions u-justify-flex-end">
             <button type="button" className="btn" onClick={() => onClose()}>Cancel</button>
             <button type="submit" className="btn primary">Insert Link</button>
           </div>

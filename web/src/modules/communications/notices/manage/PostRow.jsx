@@ -27,11 +27,11 @@ export default function PostRow({ n, startEdit, openResponses, loadItems }) {
     <tr key={n.id}>
       <td>
         <strong>{n.title}</strong>
-        {n.is_pinned && <span className="badge" style={{ marginLeft: '.4rem', background: 'var(--cd-amber-100)', color: 'var(--cd-amber-800)' }}>Pinned</span>}
-        {n.summary && <div className="muted" style={{ fontSize: '.82rem' }}>{n.summary}</div>}
+        {n.is_pinned && <span className="badge u-ml-40 u-bg-amber-100 u-text-amber-800">Pinned</span>}
+        {n.summary && <div className="muted u-fs-82">{n.summary}</div>}
       </td>
       <td><span className="badge neutral">{CATEGORY_LABELS[n.category] || n.category}</span></td>
-      <td className="muted" style={{ fontSize: '.82rem' }}>
+      <td className="muted u-fs-82">
         {n.deadline_at ? `Due: ${formatDateOnly(n.deadline_at)}` : '—'}
         {n.expires_at ? ` · Hides: ${formatDateOnly(n.expires_at)}` : ''}
         <div>Posted {formatDate(n.publish_at)}</div>

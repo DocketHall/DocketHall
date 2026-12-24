@@ -30,13 +30,13 @@ export default function ContractorRow({ c, vm }) {
       <td>
         <div><code>{c.license_number}</code> <strong>{c.business_name}</strong></div>
         {(c.contact_name || c.phone || c.email) && (
-          <div className="muted" style={{ fontSize: '.82rem' }}>
+          <div className="muted u-fs-82">
             {[c.contact_name, c.phone, c.email].filter(Boolean).join(' · ')}
           </div>
         )}
       </td>
       <td><span className="badge neutral">{c.license_type}</span></td>
-      <td style={{ fontSize: '.82rem' }}>
+      <td className="u-fs-82">
         <div>License Exp: {formatDateOnly(c.license_expires_at, '—')}</div>
         <div>COI Exp: {formatDateOnly(c.insurance_expires_at, '—')} {c.insurance_carrier ? `(${c.insurance_carrier})` : ''}</div>
               <ContractorDocs c={c} inputPrefix="contractor-coi" vm={vm} />
@@ -48,7 +48,7 @@ export default function ContractorRow({ c, vm }) {
         ) : (
           <div>
             <span className="badge disabled">Blocked</span>
-            <div style={{ fontSize: '.78rem', color: 'var(--cd-red-700)', marginTop: 3 }}>
+            <div className="u-fs-78 u-text-red-700 u-mt-3px">
               {c.compliance_issues.join('; ')}
             </div>
           </div>

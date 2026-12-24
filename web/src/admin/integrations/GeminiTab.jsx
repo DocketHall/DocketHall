@@ -27,16 +27,7 @@ function GeminiSummary({ geminiCfg }) {
   if (!geminiCfg?.configured) return null;
   return (
     <div
-      style={{
-        background: 'var(--cd-slate-50)',
-        border: '1px solid var(--cd-slate-200)',
-        borderRadius: 6,
-        padding: '.75rem',
-        marginBottom: '1rem',
-        fontSize: '.88rem',
-        display: 'grid',
-        gap: '.25rem',
-      }}
+      className="u-bg-slate-50 u-border-1px-solid-slate-200 u-radius-6px u-p-75 u-mb-100 u-fs-88 u-display-grid u-gap-25"
     >
       <div><strong>Active Model:</strong> <code>{geminiCfg.model}</code></div>
       <div><strong>Key Source:</strong> {geminiCfg.source === 'env' ? 'Environment Variable' : 'Stored in DocketHall Integrations'}</div>
@@ -54,10 +45,10 @@ export default function GeminiTab({ gemini }) {
   const { geminiCfg, geminiBusy, geminiMsg, geminiError, saveGemini, removeGeminiKeys } = gemini;
   return (
     <div className="card">
-      <div className="between" style={{ marginBottom: '.75rem' }}>
+      <div className="between u-mb-75">
         <div>
-          <h2 style={{ margin: 0 }}>AI Assistant (Gemini &amp; Meta Muse)</h2>
-          <p className="muted" style={{ margin: '4px 0 0' }}>
+          <h2 className="u-m-0">AI Assistant (Gemini &amp; Meta Muse)</h2>
+          <p className="muted u-m-4px-0-0">
             Configure the AI model and API keys (Google Gemini or Meta Muse Spark) used by the AI Assistant and Permit Review checks.
           </p>
         </div>
@@ -73,7 +64,7 @@ export default function GeminiTab({ gemini }) {
       <form
         data-no-unsaved
         onSubmit={saveGemini}
-        style={{ display: 'grid', gap: '.9rem', maxWidth: 560 }}
+        className="u-display-grid u-gap-90 u-maxw-560px"
       >
         <FormError error={geminiError} fields={{ model: 'gemini-model', daily_spend_limit_usd: 'gemini-daily-cap', api_key: 'gemini-api-key', meta_api_key: 'meta-api-key' }} />
         <GeminiModelFields gemini={gemini} />
@@ -98,7 +89,7 @@ export default function GeminiTab({ gemini }) {
           )}
         </div>
 
-        <LiveStatus className="ok-msg" style={{ margin: 0 }}>{geminiMsg.text}</LiveStatus>
+        <LiveStatus className="ok-msg u-m-0">{geminiMsg.text}</LiveStatus>
       </form>
     </div>
   );

@@ -21,21 +21,10 @@ import { PoweredByDocketHall } from '../PublicChrome.jsx';
 export default function ShellFooter() {
   return (
     <footer
-      style={{
-        marginTop: '2rem',
-        borderTop: '1px solid var(--cd-slate-200)',
-        background: 'var(--cd-white)',
-        padding: '.85rem 1.25rem',
-      }}
+      className="u-mt-200 u-border-top-1px-solid-slate-200 u-bg-white u-p-p85rem-1p25rem"
     >
       <div
-        style={{
-          maxWidth: 'var(--cd-container-max, 1200px)',
-          margin: '0 auto',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
+        className="u-maxw-var-cd-container-max-1200px u-m-0-auto u-display-flex u-items-center u-justify-center"
       >
         <PoweredByDocketHall />
       </div>

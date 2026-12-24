@@ -59,11 +59,11 @@ export default function PublicTabContent(props) {
     <Suspense fallback={
       <div className="card">
         <LiveStatus className="sr-only">Loading…</LiveStatus>
-        <div className="skeleton" style={{ height: 28, width: '40%', marginBottom: '.75rem' }} />
-        <div className="skeleton" style={{ height: 120 }} />
+        <div className="skeleton u-h-28px u-w-40pct u-mb-75" />
+        <div className="skeleton u-h-120px" />
       </div>
     }>
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+    <div className="u-display-flex u-dir-column u-gap-100">
       <div>
         <a
           href="/"
@@ -77,9 +77,9 @@ export default function PublicTabContent(props) {
         </a>
       </div>
       {activeTabHeading && !(findTab(activeTab)?.headsOwnItems && activeItemSlug) && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '.65rem' }}>
+        <div className="u-display-flex u-items-center u-gap-65">
           <ServiceIcon id={icon} size={22} badge />
-          <h1 style={{ margin: 0, fontSize: '1.75rem' }}>{activeTabHeading}</h1>
+          <h1 className="u-m-0 u-fs-175">{activeTabHeading}</h1>
         </div>
       )}
         <CurrentPage {...props} />

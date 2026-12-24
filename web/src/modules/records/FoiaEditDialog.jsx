@@ -60,14 +60,14 @@ export default function FoiaEditDialog({ editingFoia, setEditingFoia, savingFoia
               setSavingFoia(false);
             }
           }}
-          style={{ display: 'grid', gap: '.75rem' }}
+          className="u-display-grid u-gap-75"
         >
           <div className="row">
-            <div className="field" style={{ flex: 1, minWidth: 160 }}>
+            <div className="field u-grow u-minw-160px">
               <label htmlFor="foia-edit-assigned">Assigned To</label>
               <input id="foia-edit-assigned" value={editingFoia.assigned_to} onChange={(e) => { const { value } = e.target; setEditingFoia((f) => ({ ...f, assigned_to: value })); }} />
             </div>
-            <div className="field" style={{ minWidth: 150 }}>
+            <div className="field u-minw-150px">
               <label htmlFor="foia-edit-due">Due Date</label>
               <input id="foia-edit-due" type="date" value={editingFoia.due_date} onChange={(e) => { const { value } = e.target; setEditingFoia((f) => ({ ...f, due_date: value })); }} />
             </div>
@@ -82,7 +82,7 @@ export default function FoiaEditDialog({ editingFoia, setEditingFoia, savingFoia
             <p id="foia-edit-notes-hint" className="field-hint">The requester sees this when they check the request, and in the email about a status change. Save it before you change the status.</p>
           </div>
           <FormError error={error} fields={{ assigned_to: 'foia-edit-assigned', due_date: 'foia-edit-due', fee_estimate: 'foia-edit-fee', response_notes: 'foia-edit-notes' }} />
-          <div className="actions" style={{ justifyContent: 'flex-end' }}>
+          <div className="actions u-justify-flex-end">
             <BusyButton type="button" className="btn" busy={savingFoia} onClick={close}>Cancel</BusyButton>
             <BusyButton type="submit" className="btn primary" busy={savingFoia}>{savingFoia ? 'Saving…' : 'Save Details'}</BusyButton>
           </div>

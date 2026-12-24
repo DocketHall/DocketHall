@@ -24,21 +24,21 @@ export default function NoticeResponseForm({ n, response }) {
 
   return (
     <form
-      style={{ marginTop: '.65rem', padding: '.75rem', border: '1px solid var(--cd-slate-300)', borderRadius: 8, background: 'var(--cd-slate-50)', display: 'grid', gap: '.5rem' }}
+      className="u-mt-65 u-p-75 u-border-1px-solid-slate-300 u-radius-8px u-bg-slate-50 u-display-grid u-gap-50"
       onSubmit={(e) => submitResponse(e, n)}
     >
       <strong>{n.category === 'job' ? 'Online Job Application' : 'Vendor / Plan-Holder Registration'}</strong>
       <p className="field-hint">Give an email address or a phone number, so the city can reach you.</p>
-      <div className="row" style={{ gap: '.5rem' }}>
-        <label style={{ flex: 1, minWidth: 'min(100%, 180px)' }}>
+      <div className="row u-gap-50">
+        <label className="u-grow u-minw-min-100pct-180px">
           <span>Full Name *</span>
           <input name="applicant_name" maxLength={200} required autoComplete="name" value={respForm.applicant_name} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, applicant_name: value })); }} />
         </label>
-        <label style={{ flex: 1, minWidth: 'min(100%, 180px)' }}>
+        <label className="u-grow u-minw-min-100pct-180px">
           <span>Email</span>
           <input name="applicant_email" type="email" maxLength={254} autoComplete="email" value={respForm.applicant_email} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, applicant_email: value })); }} />
         </label>
-        <label style={{ flex: 1, minWidth: 'min(100%, 180px)' }}>
+        <label className="u-grow u-minw-min-100pct-180px">
           <span>Phone</span>
           <input name="applicant_phone" type="tel" maxLength={40} autoComplete="tel" value={respForm.applicant_phone} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, applicant_phone: value })); }} />
         </label>
@@ -55,7 +55,7 @@ export default function NoticeResponseForm({ n, response }) {
       </label>
       <div className="actions">
         <BusyButton type="submit" className="btn sm primary" busy={responding}>{responding ? 'Submitting…' : 'Submit'}</BusyButton>
-        {respMsg && <span className="muted" style={{ fontSize: '.86rem' }}>{respMsg}</span>}
+        {respMsg && <span className="muted u-fs-86">{respMsg}</span>}
       </div>
       <FormError error={respErr} />
     </form>

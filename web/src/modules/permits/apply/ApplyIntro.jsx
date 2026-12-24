@@ -50,15 +50,15 @@ export default function ApplyIntro({ form, settings, forSomeoneElse }) {
   const { correcting, draftId, draftNumber } = form;
   return (
     <>
-      <div className="between" style={{ marginBottom: '1rem' }}>
-        <h1 style={{ margin: 0 }}>
+      <div className="between u-mb-100">
+        <h1 className="u-m-0">
           {correcting ? `Correct Application ${draftNumber}` : draftId ? `Resume Draft ${draftNumber}` : 'Apply for a Permit'}
         </h1>
         <a href="/permits" target="_blank" rel="noreferrer" className="btn sm">View Public Permits Page<span className="sr-only"> (opens in new tab)</span></a>
       </div>
 
       {forSomeoneElse && (
-        <div className="card" style={{ background: 'var(--cd-blue-50)', border: '1px solid var(--cd-blue-200)' }}>
+        <div className="card u-bg-blue-50 u-border-1px-solid-blue-200">
           <strong>Entering an application for someone else.</strong>{' '}
           Use the applicant&rsquo;s own name, email and phone. If they have an account with that verified email, the permit
           appears under their My Permits. If not, it appears once they create an account and verify the address.
@@ -66,9 +66,9 @@ export default function ApplyIntro({ form, settings, forSomeoneElse }) {
       )}
 
       {settings?.required_documents_note && (
-        <div className="card" style={{ background: 'var(--cd-slate-50)' }}>
-          <h2 style={{ marginBottom: '.45rem' }}>Required Documents &amp; Instructions</h2>
-          <pre style={{ margin: 0, whiteSpace: 'pre-wrap', fontFamily: 'inherit', fontSize: '.9rem', color: 'var(--cd-steel)' }}>
+        <div className="card u-bg-slate-50">
+          <h2 className="u-mb-45">Required Documents &amp; Instructions</h2>
+          <pre className="u-m-0 u-white-space-pre-wrap u-font-family-inherit u-fs-90 u-text-steel">
             {settings.required_documents_note}
           </pre>
         </div>

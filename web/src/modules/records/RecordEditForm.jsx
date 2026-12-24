@@ -21,12 +21,12 @@ import RecordEditFields from './RecordEditFields.jsx';
 
 export default function RecordEditForm({ selected, editForm, setEditForm, canManage, editError, savingEdit, onSubmit, onDelete }) {
   return (
-    <form onSubmit={onSubmit} style={{ display: 'grid', gap: 10 }}>
+    <form onSubmit={onSubmit} className="u-display-grid u-gap-10px">
       <FormError error={editError} />
       <RecordEditFields editForm={editForm} setEditForm={setEditForm} canManage={canManage} />
 
       {canManage && (
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'space-between' }}>
+        <div className="u-display-flex u-gap-8px u-justify-space-between">
           <BusyButton type="submit" className="btn primary" busy={savingEdit}>
             {savingEdit ? 'Saving...' : 'Save Changes'}
           </BusyButton>

@@ -29,10 +29,10 @@ export function StripePaymentsCard({ showToast }) {
 
   return (
     <div className="card">
-      <div className="between" style={{ marginBottom: '.6rem', flexWrap: 'wrap', gap: '.5rem' }}>
+      <div className="between u-mb-60 u-wrap-wrap u-gap-50">
         <div>
-          <h2 style={{ margin: 0 }}>Online Payments (Stripe Checkout)</h2>
-          <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.88rem' }}>
+          <h2 className="u-m-0">Online Payments (Stripe Checkout)</h2>
+          <p className="muted u-m-p2rem-0-0 u-fs-88">
             Allow applicants and residents to pay permit fees and hall rental fees online via Stripe.
           </p>
         </div>
@@ -46,12 +46,12 @@ export function StripePaymentsCard({ showToast }) {
       <SettingsLoadError message={loadError} onRetry={load} />
 
       {cfg?.last_status && (
-        <div className="muted" style={{ fontSize: '.82rem', marginBottom: '.65rem' }}>
+        <div className="muted u-fs-82 u-mb-65">
           Status: {cfg.last_status}{cfg.secret_key_masked ? ` · Key: ${cfg.secret_key_masked}` : ''}
         </div>
       )}
 
-      <form onSubmit={handleSave} style={{ display: 'grid', gap: '.7rem' }}>
+      <form onSubmit={handleSave} className="u-display-grid u-gap-70">
         <FormError error={error} fields={{ secret_key: 'stripe-sk', currency: 'stripe-cur', webhook_secret: 'stripe-wh', external_payment_url: 'stripe-ext-url' }} />
         <StripeSecretFields stripe={stripe} />
 
@@ -64,15 +64,15 @@ export function StripePaymentsCard({ showToast }) {
             value={extUrl}
             onChange={(e) => setExtUrl(e.target.value)}
           />
-          <span className="muted" style={{ fontSize: '.78rem' }}>
+          <span className="muted u-fs-78">
             Used for permits, utility bills, citations, and reservations when Stripe Checkout is not enabled. CPTeller URLs are automatically pre-filled.
           </span>
         </div>
 
-        <label style={{ display: 'flex', alignItems: 'center', gap: '.5rem', fontSize: '.9rem', cursor: 'pointer' }}>
+        <label className="u-display-flex u-items-center u-gap-50 u-fs-90 u-cursor-pointer">
           <input
             type="checkbox"
-            style={{ width: 'auto', flexShrink: 0 }}
+            className="u-w-auto u-shrink-0"
             checked={enabled}
             onChange={(e) => setEnabled(e.target.checked)}
           />

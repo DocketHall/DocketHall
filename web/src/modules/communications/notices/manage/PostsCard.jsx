@@ -26,10 +26,10 @@ export default function PostsCard({ vm }) {
   const { items, list, catFilter, setCatFilter, categories, q, setQ, loadItems, pg, startEdit, openResponses } = vm;
   return (
     <div className="card">
-      <div className="between" style={{ marginBottom: '.85rem', flexWrap: 'wrap', gap: '.5rem' }}>
-        <h2 style={{ margin: 0 }}>All Posts ({items.length}{list.hasMore ? '+' : ''})</h2>
-        <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
-          <select aria-label="Filter notices by category" value={catFilter} onChange={(e) => setCatFilter(e.target.value)} style={{ width: 'auto' }}>
+      <div className="between u-mb-85 u-wrap-wrap u-gap-50">
+        <h2 className="u-m-0">All Posts ({items.length}{list.hasMore ? '+' : ''})</h2>
+        <div className="u-display-flex u-gap-50 u-wrap-wrap">
+          <select aria-label="Filter notices by category" value={catFilter} onChange={(e) => setCatFilter(e.target.value)} className="u-w-auto">
             <option value="">All Categories</option>
             {categories.map((c) => (
               <option key={c.value} value={c.value}>{c.label}</option>
@@ -39,7 +39,7 @@ export default function PostsCard({ vm }) {
             placeholder="Search posts…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            style={{ minWidth: 200 }}
+            className="u-minw-200px"
           />
         </div>
       </div>
@@ -51,7 +51,7 @@ export default function PostsCard({ vm }) {
         <EmptyState>No posts yet. Create your first news item, public notice, bid/RFP, or job posting above.</EmptyState>
       ) : (
         <>
-        <div role="region" tabIndex={0} aria-label="All Posts" style={{ overflowX: 'auto' }}>
+        <div role="region" tabIndex={0} aria-label="All Posts" className="u-scroll-x">
         <DataTable aria-label="All Posts">
           <thead>
             <tr>
@@ -59,7 +59,7 @@ export default function PostsCard({ vm }) {
               <th scope="col">Category</th>
               <th scope="col">Deadline / Expires</th>
               <th scope="col">Status</th>
-              <th scope="col" style={{ width: 200 }}>Actions</th>
+              <th scope="col" className="u-w-200px">Actions</th>
             </tr>
           </thead>
           <tbody>

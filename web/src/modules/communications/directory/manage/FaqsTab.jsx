@@ -34,26 +34,26 @@ export default function FaqsTab({ vm }) {
           <h2 ref={faqHeadingRef} tabIndex={-1}>{editFaqId ? 'Edit FAQ' : 'Add Frequently Asked Question'}</h2>
           <form onSubmit={saveFaq}>
             <FormError error={faqError} fields={{ question: 'faq-q', category: 'faq-cat', sort_order: 'faq-sort', answer: 'faq-a' }} />
-            <div className="row" style={{ marginBottom: '.75rem' }}>
-              <div className="field" style={{ flex: 2, minWidth: 220 }}>
+            <div className="row u-mb-75">
+              <div className="field u-flex-2 u-minw-220px">
                 <label htmlFor="faq-q">Question (required)</label>
                 <input id="faq-q" required placeholder="e.g. When is brush pickup or garbage day?" value={faqForm.question} onChange={(e) => { const { value } = e.target; setFaqForm((f) => ({ ...f, question: value })); }} />
               </div>
-              <div className="field" style={{ flex: 1, minWidth: 160 }}>
+              <div className="field u-grow-160">
                 <label htmlFor="faq-cat">Category</label>
                 <input id="faq-cat" placeholder="e.g. General, Permits, Utilities" value={faqForm.category} onChange={(e) => { const { value } = e.target; setFaqForm((f) => ({ ...f, category: value })); }} />
               </div>
-              <div className="field" style={{ width: 90 }}>
+              <div className="field u-w-90px">
                 <label htmlFor="faq-sort">Order</label>
                 <input id="faq-sort" type="number" value={faqForm.sort_order} onChange={(e) => { const { value } = e.target; setFaqForm((f) => ({ ...f, sort_order: value })); }} />
               </div>
             </div>
-            <div className="field" style={{ marginBottom: '.75rem' }}>
+            <div className="field u-mb-75">
               <label htmlFor="faq-a">Answer</label>
               <textarea id="faq-a" rows={3} placeholder="Clear answer for residents..." value={faqForm.answer} onChange={(e) => { const { value } = e.target; setFaqForm((f) => ({ ...f, answer: value })); }} />
             </div>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem', marginBottom: '.85rem' }}>
-              <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={faqForm.is_public} onChange={(e) => { const { checked } = e.target; setFaqForm((f) => ({ ...f, is_public: checked })); }} />
+            <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90 u-mb-85">
+              <input type="checkbox" className="u-w-auto u-shrink-0" checked={faqForm.is_public} onChange={(e) => { const { checked } = e.target; setFaqForm((f) => ({ ...f, is_public: checked })); }} />
               <span>Visible on Public Portal</span>
             </label>
             <div className="actions">
@@ -75,17 +75,17 @@ export default function FaqsTab({ vm }) {
         {loadError && faqs.length === 0 ? null : faqs.length === 0 ? (
           <EmptyState>No FAQs added yet.</EmptyState>
         ) : (
-          <div role="region" aria-label="FAQs" tabIndex={0} style={{ overflowX: 'auto' }}>
+          <div role="region" aria-label="FAQs" tabIndex={0} className="u-scroll-x">
           <DataTable aria-label="FAQs">
             <thead>
-              <tr><th scope="col">Question</th><th scope="col">Category</th><th scope="col">Visibility</th><th scope="col" style={{ width: 150 }}>Actions</th></tr>
+              <tr><th scope="col">Question</th><th scope="col">Category</th><th scope="col">Visibility</th><th scope="col" className="u-w-150px">Actions</th></tr>
             </thead>
             <tbody>
               {faqs.map((fq) => (
                 <tr key={fq.id}>
                   <td>
                     <strong>{fq.question}</strong>
-                    {fq.answer && <div className="muted" style={{ fontSize: '.82rem' }}>{fq.answer}</div>}
+                    {fq.answer && <div className="muted u-fs-82">{fq.answer}</div>}
                   </td>
                   <td><span className="badge neutral">{fq.category}</span></td>
                   <td><span className={`badge ${fq.is_public ? 'active' : 'disabled'}`}>{fq.is_public ? 'Public' : 'Hidden'}</span></td>

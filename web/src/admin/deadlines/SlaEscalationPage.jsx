@@ -140,10 +140,10 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
 
   return (
     <section id="section-sla-rules">
-      <div className="between" style={{ marginBottom: '1rem', flexWrap: 'wrap', gap: '.5rem' }}>
+      <div className="between u-mb-100 u-wrap-wrap u-gap-50">
         <div>
-          <h1 style={{ margin: 0 }}>SLA &amp; Escalations</h1>
-          <p className="muted" style={{ margin: '.2rem 0 0' }}>
+          <h1 className="u-m-0">SLA &amp; Escalations</h1>
+          <p className="muted u-m-p2rem-0-0">
             Configure statutory &amp; target resolution clocks for FOIA requests, 311/complaints, and permit reviews. All targets count calendar days.
           </p>
         </div>
@@ -156,24 +156,24 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
       </div>
 
       {loadError && (
-        <div className="error-msg" role="alert" style={{ marginBottom: '1rem' }}>
+        <div className="error-msg u-mb-100" role="alert">
           {loadError} <button type="button" className="btn sm" onClick={loadAll}>Try again</button>
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '.75rem', marginBottom: '1rem' }}>
-        <div className="card" style={{ margin: 0 }}>
-          <div className="muted" style={{ fontSize: '.8rem' }}>Total Flagged Items</div>
-          <div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{summary.total}</div>
+      <div className="u-display-grid u-cols-repeat-auto-fit-minmax-175px-1fr u-gap-75 u-mb-100">
+        <div className="card u-m-0">
+          <div className="muted u-fs-80">Total Flagged Items</div>
+          <div className="u-fs-160 u-fw-700">{summary.total}</div>
         </div>
         <div className="card" style={{ margin: 0, borderColor: summary.overdue > 0 ? 'var(--cd-red-300)' : undefined }}>
-          <div className="muted" style={{ fontSize: '.8rem' }}>Overdue</div>
+          <div className="muted u-fs-80">Overdue</div>
           <div style={{ fontSize: '1.6rem', fontWeight: 700, color: summary.overdue > 0 ? 'var(--cd-red-600)' : undefined }}>
             {summary.overdue}
           </div>
         </div>
         <div className="card" style={{ margin: 0, borderColor: summary.warning > 0 ? 'var(--cd-amber-300)' : undefined }}>
-          <div className="muted" style={{ fontSize: '.8rem' }}>Approaching Deadline</div>
+          <div className="muted u-fs-80">Approaching Deadline</div>
           <div style={{ fontSize: '1.6rem', fontWeight: 700, color: summary.warning > 0 ? 'var(--cd-amber-700)' : undefined }}>
             {summary.warning}
           </div>
@@ -183,9 +183,8 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
       <div className="tabs" role="tablist" aria-label="SLA and escalation sections" onKeyDown={handleTabListKeyDown}>
         <button role="tab" aria-selected={tab === 'alerts'} {...tabAttrs('sla', 'alerts', tab)} tabIndex={tab === 'alerts' ? 0 : -1}
           type="button"
-          className={`btn sm${tab === 'alerts' ? ' active' : ''}`}
+          className={`btn sm${tab === 'alerts' ? ' active' : ''} u-display-inline-flex u-items-center u-gap-40`}
           onClick={() => setTab('alerts')}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem' }}
         >
           <span>Active Alerts</span>
           {summary.total > 0 && (
@@ -201,12 +200,12 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
       <div {...tabPanelAttrs('sla', tab)}>
 
       {tab === 'rules' && (
-      <div className="card" style={{ marginBottom: '1rem' }}>
-        <h2 style={{ marginTop: 0 }}>Configured SLA Rules</h2>
+      <div className="card u-mb-100">
+        <h2 className="u-mt-0">Configured SLA Rules</h2>
         {loading ? (
           <LoadingSkeleton variant="table" label="Loading SLA rules…" />
         ) : (
-          <div style={{ display: 'grid', gap: '.85rem' }}>
+          <div className="u-display-grid u-gap-85">
             {rules.map((r) => (
               <SlaRuleForm
                 key={r.rule_key}
@@ -228,13 +227,13 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
 
       {tab === 'alerts' && (
       <div className="card">
-        <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
-          <h2 style={{ margin: 0 }}>Active Overdue &amp; Approaching Items ({filteredAlerts.length})</h2>
+        <div className="between u-mb-75 u-wrap-wrap u-gap-50">
+          <h2 className="u-m-0">Active Overdue &amp; Approaching Items ({filteredAlerts.length})</h2>
           <select
             aria-label="Filter SLA alerts"
             value={filterSeverity}
             onChange={(e) => setFilterSeverity(e.target.value)}
-            style={{ width: 'auto' }}
+            className="u-w-auto"
           >
             <option value="all">All Flagged ({summary.total})</option>
             <option value="overdue">Overdue Only ({summary.overdue})</option>
@@ -242,9 +241,9 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
           </select>
         </div>
         {!filteredAlerts.length ? (
-          !loadError && <p className="muted" style={{ margin: 0 }}>All open items are currently within SLA thresholds.</p>
+          !loadError && <p className="muted u-m-0">All open items are currently within SLA thresholds.</p>
         ) : (
-          <div role="region" tabIndex={0} aria-label="Active Overdue & Approaching Items" style={{ overflowX: 'auto' }}>
+          <div role="region" tabIndex={0} aria-label="Active Overdue & Approaching Items" className="u-scroll-x">
           <table className="responsive-cards" aria-label="Active Overdue & Approaching Items">
             <thead>
               <tr>
@@ -264,7 +263,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
                   <td data-label="Module">{a.module_id}</td>
                   <td data-label="Subject / Property">
                     <div>{a.title}</div>
-                    <div className="muted" style={{ fontSize: '.8rem' }}>{a.detail}</div>
+                    <div className="muted u-fs-80">{a.detail}</div>
                   </td>
                   <td data-label="Status"><StatusBadge status={a.status} /></td>
                   <td data-label="Due Date">{formatDateOnly(a.due_date)}</td>

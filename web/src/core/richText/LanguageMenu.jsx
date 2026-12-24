@@ -50,7 +50,7 @@ export default function LanguageMenu({ fieldId, toolProps, open: langMenuOpen, s
         Lang<span aria-hidden="true">{' ▾'}</span>
       </button>
       {langMenuOpen && (
-        <div className="rte-color-popover" data-escape-layer role="dialog" aria-label="Choose the language of the selected text" style={{ maxHeight: 240, overflow: 'auto' }}>
+        <div className="rte-color-popover u-maxh-240px u-overflow-auto" data-escape-layer role="dialog" aria-label="Choose the language of the selected text">
           {LANGUAGES.map(([code, name]) => (
             <button
               key={code}

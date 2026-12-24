@@ -23,35 +23,20 @@ import { LinkedCodeBody } from './LinkedCodeBody.jsx';
 export function CodeTable({ blk, name, sectionMap, currentSectionId, onSelectSection, query }) {
   return (
     <div
-      className="code-lib-table-wrap"
+      className="code-lib-table-wrap u-scroll-x u-m-0p65rem-0-0p9rem"
       tabIndex={0}
       role="region"
       aria-label={`${name} (scrollable)`}
-      style={{ overflowX: 'auto', margin: '0.65rem 0 0.9rem' }}
     >
       <table aria-label={name}
-        className="code-lib-table"
-        style={{
-          width: '100%',
-          borderCollapse: 'collapse',
-          fontSize: '0.88rem',
-          border: '1px solid var(--cd-slate-300)',
-          background: 'var(--cd-white)',
-        }}
+        className="code-lib-table u-w-full u-fs-88-2 u-border-1px-solid-slate-300 u-bg-white"
       >
         <thead>
-          <tr style={{ background: 'var(--cd-tint)' }}>
+          <tr className="u-bg-tint">
             {blk.headers.map((h, hIdx) => (
               <th scope="col"
                 key={hIdx}
-                style={{
-                  textAlign: 'left',
-                  padding: '0.55rem 0.7rem',
-                  border: '1px solid var(--cd-slate-300)',
-                  fontWeight: 700,
-                  color: 'var(--cd-slate-900)',
-                  verticalAlign: 'bottom',
-                }}
+                className="u-text-align-left u-p-0p55rem-0p7rem u-border-1px-solid-slate-300 u-fw-700 u-text-slate-900 u-vertical-align-bottom"
               >
                 <HighlightText text={h} query={query} />
               </th>
@@ -67,12 +52,7 @@ export function CodeTable({ blk, name, sectionMap, currentSectionId, onSelectSec
               {row.map((cell, cIdx) => (
                 <td
                   key={cIdx}
-                  style={{
-                    padding: '0.5rem 0.7rem',
-                    border: '1px solid var(--cd-slate-300)',
-                    verticalAlign: 'top',
-                    color: 'var(--cd-slate-800)',
-                  }}
+                  className="u-p-0p5rem-0p7rem u-border-1px-solid-slate-300 u-vertical-align-top u-text-slate-800"
                 >
                   <LinkedCodeBody
                     text={cell}

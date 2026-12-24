@@ -216,7 +216,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
   };
 
   return (
-    <div id="live-meeting-pane" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+    <div id="live-meeting-pane" className="u-display-flex u-dir-column u-gap-100">
       <datalist id="live-action-datalist">
         <option value="Approved" />
         <option value="Approved as Amended" />
@@ -228,9 +228,9 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
       </datalist>
 
       {/* Top Clerk Controls + Item Stepper */}
-      <div className="card" style={{ marginBottom: 0 }}>
-        <div className="between" style={{ gap: '.75rem', flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem', flexWrap: 'wrap' }}>
+      <div className="card u-mb-0">
+        <div className="between u-gap-75 u-wrap-wrap">
+          <div className="u-display-flex u-items-center u-gap-50 u-wrap-wrap">
             <BusyButton type="button" className="btn sm" unavailable={idx <= 0} onClick={() => setIdx((i) => Math.max(0, i - 1))}>
               &larr; Prev Item
             </BusyButton>
@@ -238,7 +238,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
               aria-label="Jump to agenda item"
               value={idx}
               onChange={(e) => setIdx(Number(e.target.value))}
-              style={{ width: 'auto', maxWidth: 320 }}
+              className="u-w-auto u-maxw-320px"
             >
               {items.map((it, i) => (
                 <option key={it.id} value={i}>
@@ -284,31 +284,31 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
         )}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '1rem', alignItems: 'start' }}>
+      <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-100pct-320px-1fr u-gap-100 u-items-start">
         {/* Left: Current Agenda Item + Speaker Timer */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          <div className="card" style={{ marginBottom: 0 }}>
+        <div className="u-display-flex u-dir-column u-gap-100">
+          <div className="card u-mb-0">
             {!item ? (
               <EmptyState>No agenda items yet. Add items in Edit Items &amp; Documents.</EmptyState>
             ) : (
               <>
-                <div className="between" style={{ marginBottom: '.4rem', flexWrap: 'wrap', gap: '.4rem' }}>
+                <div className="between u-mb-40 u-wrap-wrap u-gap-40">
                   <span className="badge neutral">{item.section || 'Agenda Item'}</span>
-                  <span className="muted" style={{ fontSize: '.84rem' }}>Item {idx + 1} of {items.length}</span>
+                  <span className="muted u-fs-84">Item {idx + 1} of {items.length}</span>
                 </div>
-                <h2 style={{ margin: '0 0 .5rem' }}>{item.position}. {item.title}</h2>
-                {item.presenter && <p style={{ margin: '0 0 .35rem' }}><strong>Presenter:</strong> {item.presenter}</p>}
+                <h2 className="u-m-0-0-p5rem">{item.position}. {item.title}</h2>
+                {item.presenter && <p className="u-m-0-0-p35rem"><strong>Presenter:</strong> {item.presenter}</p>}
                 {item.recommended_motion && (
-                  <p style={{ margin: '0 0 .35rem', background: 'var(--cd-slate-50)', padding: '.5rem .65rem', borderRadius: 6, border: '1px solid var(--cd-slate-200)' }}>
+                  <p className="u-m-0-0-p35rem u-bg-slate-50 u-p-p5rem-p65rem u-border-1px-solid-slate-200">
                     <strong>Recommended Motion:</strong> {item.recommended_motion}
                   </p>
                 )}
-                {item.fiscal_impact && <p style={{ margin: '0 0 .35rem' }}><strong>Fiscal Impact:</strong> {item.fiscal_impact}</p>}
-                {item.description && <p className="muted" style={{ margin: '.4rem 0 0', whiteSpace: 'pre-wrap' }}>{item.description}</p>}
+                {item.fiscal_impact && <p className="u-m-0-0-p35rem"><strong>Fiscal Impact:</strong> {item.fiscal_impact}</p>}
+                {item.description && <p className="muted u-m-p4rem-0-0 u-white-space-pre-wrap">{item.description}</p>}
                 {(item.documents || []).length > 0 && (
-                  <div style={{ marginTop: '.65rem', paddingTop: '.55rem', borderTop: '1px solid var(--cd-slate-200)' }}>
-                    <strong style={{ fontSize: '.85rem' }}>Attachments ({item.documents.length}):</strong>
-                    <ul style={{ margin: '.3rem 0 0', paddingLeft: '1.15rem', fontSize: '.86rem' }}>
+                  <div className="u-mt-65 u-pt-55 u-border-top-1px-solid-slate-200">
+                    <strong className="u-fs-85">Attachments ({item.documents.length}):</strong>
+                    <ul className="u-m-p3rem-0-0 u-pl-115 u-fs-86">
                       {item.documents.map((d) => (
                         <li key={d.id}>{d.title} <span className="muted">[{d.doc_type}]</span></li>
                       ))}
@@ -320,10 +320,10 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
           </div>
 
           {/* Public Comment Speaker Timer */}
-          <div className="card" style={{ marginBottom: 0 }}>
-            <div className="between" style={{ marginBottom: '.6rem', flexWrap: 'wrap', gap: '.4rem' }}>
-              <h3 style={{ margin: 0 }}>Public Comment Speaker Timer</h3>
-              <div style={{ display: 'flex', gap: '.3rem' }}>
+          <div className="card u-mb-0">
+            <div className="between u-mb-60 u-wrap-wrap u-gap-40">
+              <h3 className="u-m-0">Public Comment Speaker Timer</h3>
+              <div className="u-display-flex u-gap-30">
                 {[120, 180, 300].map((s) => (
                   <button
                     key={s}
@@ -337,7 +337,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
                 ))}
               </div>
             </div>
-            <div className="row" style={{ alignItems: 'center', gap: '.75rem', flexWrap: 'wrap' }}>
+            <div className="row u-items-center u-gap-75 u-wrap-wrap">
               <div
                 style={{
                   fontSize: '2rem',
@@ -360,7 +360,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
                   placeholder="Speaker name (optional)"
                   value={speakerName}
                   onChange={(e) => setSpeakerName(e.target.value)}
-                  style={{ flex: 1, minWidth: 160 }}
+                  className="u-grow u-minw-160px"
                 />
               </label>
               <div className="actions">
@@ -403,20 +403,20 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
 
         {/* Right: Live Motion, Second & Roll-Call Vote */}
         {item && (
-          <div className="card" style={{ marginBottom: 0 }} data-no-unsaved>
-            <h3 style={{ marginTop: 0 }}>Live Motion &amp; Roll-Call Vote</h3>
-            <div className="row" style={{ marginBottom: '.6rem' }}>
-              <div className="field" style={{ flex: 1, minWidth: 150 }}>
+          <div className="card u-mb-0" data-no-unsaved>
+            <h3 className="u-mt-0">Live Motion &amp; Roll-Call Vote</h3>
+            <div className="row u-mb-60">
+              <div className="field u-grow u-minw-150px">
                 <label htmlFor="livemeetingtab-action-outcome">Action / Outcome</label>
                 <input id="livemeetingtab-action-outcome" name="minutes_action" list="live-action-datalist" placeholder="e.g. Approved" value={values.minutes_action} onChange={(e) => setValues({ minutes_action: e.target.value })} />
               </div>
-              <div className="field" style={{ flex: 1, minWidth: 140 }}>
+              <div className="field u-grow u-minw-140px">
                 <label htmlFor="livemeetingtab-vote-tally">Vote Tally</label>
                 <input id="livemeetingtab-vote-tally" name="minutes_vote" placeholder="e.g. 5-0" value={values.minutes_vote} onChange={(e) => setValues({ minutes_vote: e.target.value })} />
               </div>
             </div>
-            <div className="row" style={{ marginBottom: '.6rem' }}>
-              <div className="field" style={{ flex: 1, minWidth: 150 }}>
+            <div className="row u-mb-60">
+              <div className="field u-grow u-minw-150px">
                 <label htmlFor="livemeetingtab-motion-by">Motion By</label>
                 <input id="livemeetingtab-motion-by" name="minutes_motion_by"
                   list="live-roster-datalist"
@@ -425,7 +425,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
                   onChange={(e) => setValues({ minutes_motion_by: e.target.value })}
                 />
               </div>
-              <div className="field" style={{ flex: 1, minWidth: 150 }}>
+              <div className="field u-grow u-minw-150px">
                 <label htmlFor="livemeetingtab-second-by">Second By</label>
                 <input id="livemeetingtab-second-by" name="minutes_second_by"
                   list="live-roster-datalist"
@@ -441,22 +441,21 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
 
             {rosterErr && <LoadError message={`Council roster: ${rosterErr}`} onRetry={loadRoster} />}
             {rollCall.length > 0 && (
-              <div style={{ marginBottom: '.65rem' }}>
-                <div style={{ fontWeight: 600, fontSize: '.86rem', marginBottom: '.35rem' }}>Roll-Call Vote</div>
-                <div style={{ display: 'grid', gap: '.35rem' }}>
+              <div className="u-mb-65">
+                <div className="u-fw-600 u-fs-86 u-mb-35">Roll-Call Vote</div>
+                <div className="u-display-grid u-gap-35">
                   {rollCall.map((rc) => (
-                    <div key={rc.member} className="between" style={{ padding: '.3rem .5rem', border: '1px solid var(--cd-slate-200)', borderRadius: 6, gap: '.4rem' }}>
-                      <strong style={{ fontSize: '.88rem' }}>{rc.member}</strong>
-                      <div style={{ display: 'flex', gap: '.25rem' }}>
+                    <div key={rc.member} className="between u-p-p3rem-p5rem u-border-1px-solid-slate-200 u-radius-6px u-gap-40">
+                      <strong className="u-fs-88">{rc.member}</strong>
+                      <div className="u-display-flex u-gap-25">
                         {['aye', 'nay', 'abstain', 'absent'].map((vk) => (
                           <button
                             key={vk}
                             type="button"
                             aria-pressed={rc.vote === vk}
                             aria-label={`${rc.member}: vote ${vk}`}
-                            className={`btn sm${rc.vote === vk ? ' primary' : ''}`}
+                            className={`btn sm${rc.vote === vk ? ' primary' : ''} u-text-transform-capitalize u-p-p25rem-p5rem u-fs-78 u-minh-24px u-minw-24px`}
                             onClick={() => setValues(voteChange(values, rollCall, rc.member, vk))}
-                            style={{ textTransform: 'capitalize', padding: '.25rem .5rem', fontSize: '.78rem', minHeight: '24px', minWidth: '24px' }}
                           >
                             {vk}
                           </button>
@@ -468,7 +467,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
               </div>
             )}
 
-            <div className="field" style={{ marginBottom: '.7rem' }}>
+            <div className="field u-mb-70">
               <label htmlFor="livemeetingtab-item-discussion-minutes-note">Item Discussion / Minutes Notes</label>
               <textarea id="livemeetingtab-item-discussion-minutes-note" name="minutes_notes" rows={2} value={values.minutes_notes} onChange={(e) => setValues({ minutes_notes: e.target.value })} placeholder="Notes for this item…" />
             </div>
@@ -483,7 +482,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
                   Save &amp; Next Item &rarr;
                 </BusyButton>
               )}
-              {Object.keys(changed).length > 0 && <span className="muted" style={{ fontSize: '.84rem' }}>Unsaved changes</span>}
+              {Object.keys(changed).length > 0 && <span className="muted u-fs-84">Unsaved changes</span>}
             </div>
           </div>
         )}

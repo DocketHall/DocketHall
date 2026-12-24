@@ -23,7 +23,7 @@ import PostComments from './PostComments.jsx';
 export default function PostArticle({ detail, headingRef, onTag, commentForm }) {
   return (
     <article>
-      <div style={{ display: 'flex', gap: '.45rem', flexWrap: 'wrap', alignItems: 'center', marginBottom: '.45rem' }}>
+      <div className="u-display-flex u-gap-45 u-wrap-wrap u-items-center u-mb-45">
         <span className="badge neutral">{detail.post.category_name}</span>
         {detail.post.is_featured && (
           <span className="badge neutral">Featured</span>
@@ -31,16 +31,16 @@ export default function PostArticle({ detail, headingRef, onTag, commentForm }) 
         {detail.post.computed_status !== 'published' && (
           <span className="badge disabled">{detail.post.computed_status}</span>
         )}
-        <span className="muted" style={{ fontSize: '.85rem' }}>
+        <span className="muted u-fs-85">
           {formatDate(detail.post.publish_at)}
           {detail.post.author_name ? ` · By ${detail.post.author_name}` : ''}
         </span>
       </div>
 
-      <h2 ref={headingRef} tabIndex={-1} style={{ margin: '0 0 .6rem', fontSize: '1.45rem' }}>{detail.post.title}</h2>
+      <h2 ref={headingRef} tabIndex={-1} className="u-m-0-0-p6rem u-fs-145">{detail.post.title}</h2>
 
       {detail.post.lead_in && (
-        <p style={{ fontSize: '1.03rem', color: 'var(--cd-slate-600)', lineHeight: 1.5, margin: '0 0 .85rem' }}>
+        <p className="u-fs-103 u-text-slate-600 u-leading-1p5 u-m-0-0-p85rem">
           {detail.post.lead_in}
         </p>
       )}
@@ -56,14 +56,13 @@ export default function PostArticle({ detail, headingRef, onTag, commentForm }) 
       <RichTextContent text={detail.post.body} />
 
       {Array.isArray(detail.post.tags) && detail.post.tags.length > 0 && (
-        <div style={{ display: 'flex', gap: '.35rem', flexWrap: 'wrap', marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid var(--cd-slate-200)' }}>
-          <span className="muted" style={{ fontSize: '.82rem' }}>Tags:</span>
+        <div className="u-display-flex u-gap-35 u-wrap-wrap u-mt-100 u-pt-85 u-border-top-1px-solid-slate-200">
+          <span className="muted u-fs-82">Tags:</span>
           {detail.post.tags.map((t) => (
             <button
               key={t}
               type="button"
-              className="btn sm"
-              style={{ fontSize: '.78rem', padding: '.15rem .45rem' }}
+              className="btn sm u-fs-78 u-p-p15rem-p45rem"
               onClick={() => onTag(t)}
             >
               #{t}

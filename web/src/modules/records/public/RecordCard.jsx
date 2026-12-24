@@ -22,40 +22,30 @@ import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersi
 export default function RecordCard({ me = null, r, updatingIds }) {
   return (
     <article
-      style={{
-        border: '1px solid var(--cd-border)',
-        borderRadius: 12,
-        padding: '1rem 1.1rem',
-        background: 'var(--cd-white)',
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'space-between',
-        gap: '.65rem',
-        minWidth: 0,
-      }}
+      className="u-border-1px-solid-border u-radius-12px u-p-1rem-1p1rem u-bg-white u-display-flex u-dir-column u-justify-space-between u-gap-65 u-minw-0"
     >
       <div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.35rem', alignItems: 'center', marginBottom: '.4rem' }}>
+        <div className="u-display-flex u-wrap-wrap u-gap-35 u-items-center u-mb-40">
           <span className="badge info">{r.category}</span>
-          {r.doc_number && <span className="muted" style={{ fontSize: '.82rem', fontWeight: 600 }}>{r.doc_number}</span>}
-          {r.effective_date && <span className="muted" style={{ fontSize: '.8rem' }}>· {formatDateOnly(r.effective_date)}</span>}
+          {r.doc_number && <span className="muted u-fs-82 u-fw-600">{r.doc_number}</span>}
+          {r.effective_date && <span className="muted u-fs-80">· {formatDateOnly(r.effective_date)}</span>}
         </div>
-        <h2 style={{ margin: '0 0 .3rem', fontSize: '1.02rem', overflowWrap: 'anywhere' }}>{r.title}</h2>
+        <h2 className="u-m-0-0-p3rem u-fs-102 u-overflow-wrap-anywhere">{r.title}</h2>
         {r.counterparty && (
-          <p className="muted" style={{ margin: '0 0 .3rem', fontSize: '.85rem' }}>
+          <p className="muted u-m-0-0-p3rem u-fs-85">
             <strong>Counterparty:</strong> {r.counterparty}
           </p>
         )}
         {r.notes && (
-          <p className="muted" style={{ margin: 0, fontSize: '.84rem', lineHeight: 1.45 }}>
+          <p className="muted u-m-0 u-fs-84 u-leading-1p45">
             {r.notes}
           </p>
         )}
       </div>
       {(r.files || []).length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '.35rem', paddingTop: '.55rem', borderTop: '1px solid var(--cd-slate-100)' }}>
+        <div className="u-display-flex u-dir-column u-gap-35 u-pt-55 u-border-top-1px-solid-slate-100">
           {r.files.map((f) => (
-            <div key={f.id} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '.5rem' }}>
+            <div key={f.id} className="u-display-flex u-wrap-wrap u-items-center u-gap-50">
               {f.web_page_url && (
                 <a href={f.web_page_url} target="_blank" rel="noreferrer" className="tap-link">
                   {f.filename} (web page)
@@ -74,7 +64,7 @@ export default function RecordCard({ me = null, r, updatingIds }) {
                 <span className="badge neutral">Archived<span className="sr-only"> document: {f.filename}</span></span>
               )}
               {!f.web_page_url && updatingIds.has(f.id) && (
-                <span className="muted" style={{ fontSize: '.82rem' }}>Accessible version being updated</span>
+                <span className="muted u-fs-82">Accessible version being updated</span>
               )}
               <RequestAccessibleVersionButton
                 documentTitle={f.filename}

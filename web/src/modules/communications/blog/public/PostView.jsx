@@ -34,13 +34,13 @@ export default function PostView({
   commentForm,
 }) {
   return (
-    <div className="card" style={{ marginBottom: 0 }}>
-      <div className="between" style={{ marginBottom: '.85rem' }}>
+    <div className="card u-mb-0">
+      <div className="between u-mb-85">
         <button type="button" className="btn sm" onClick={onBack}>
           <span aria-hidden="true">←</span> Back to All Posts
         </button>
         <div className="actions">
-          {copyMsg && <span className="muted" style={{ fontSize: '.85rem' }}>{copyMsg}</span>}
+          {copyMsg && <span className="muted u-fs-85">{copyMsg}</span>}
           <button type="button" className="btn sm" onClick={copyPostLink}>
             Copy Link
           </button>
@@ -60,7 +60,7 @@ export default function PostView({
           <button type="button" className="btn sm" onClick={() => loadPostDetail()}>Try Again</button>
         </div>
       ) : !detail?.post ? (
-        <h2 ref={headingRef} tabIndex={-1} style={{ fontSize: '1.1rem' }}>This blog post could not be found.</h2>
+        <h2 ref={headingRef} tabIndex={-1} className="u-fs-110">This blog post could not be found.</h2>
       ) : (
         <PostArticle
           detail={detail}

@@ -92,7 +92,7 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate, onBadge }
       <section id="section-agendas">
         {loadErr ? (
           <>
-            <button type="button" className="btn sm" style={{ marginBottom: '.75rem' }} onClick={() => onNavigate('#agendas')}><span aria-hidden="true">←</span> Back to Agendas</button>
+            <button type="button" className="btn sm u-mb-75" onClick={() => onNavigate('#agendas')}><span aria-hidden="true">←</span> Back to Agendas</button>
             <LoadError message={loadErr} onRetry={() => { setLoadErr(''); loadFirst(); }} />
           </>
         ) : <div className="muted" role="status">Loading agenda…</div>}
