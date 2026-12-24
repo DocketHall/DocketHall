@@ -48,7 +48,7 @@ router = APIRouter()
 
 
 # ------------------------------------------------------------------ inspections
-def _require_inspections_enabled() -> None:
+def require_inspections_enabled() -> None:
     if not is_feature_enabled("permits", "inspections"):
         raise HTTPException(status_code=403, detail="Permit inspections are disabled in Modules -> City Permitting.")
 
@@ -96,7 +96,7 @@ _MAX_INSPECTIONS_PER_PERMIT = env_settings.max_inspections_per_permit
 
 def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, request: Request | None = None) -> dict:
     """Add an inspection. An applicant may only ask for one on their own approved or issued permit."""
-    _require_inspections_enabled()
+    require_inspections_enabled()
     if not body.inspection_type.strip():
         raise HTTPException(status_code=400, detail="Inspection type is required")
     is_mgr = has_permission(user, "permits.manage")
@@ -188,7 +188,7 @@ def edit_inspection(
     permit_id: int, insp_id: int, body: InspectionPatch, user: dict, *, request: Request | None = None
 ) -> dict:
     """Change an inspection, and tell the applicant when its outcome or time changes."""
-    _require_inspections_enabled()
+    require_inspections_enabled()
     if body.result is not None and body.result not in INSPECTION_RESULTS:
         raise HTTPException(status_code=400, detail="Invalid inspection result")
     checklist_json = json.dumps(clean_checklist(body.checklist)) if body.checklist is not None else None
@@ -284,7 +284,7 @@ def delete_inspection(
     user: dict = Depends(require_permission("permits.manage")),
 ):
     require_not_demo_mode("Deleting permit inspections")
-    _require_inspections_enabled()
+    require_inspections_enabled()
     with pool.connection() as conn, conn.transaction():
         row = conn.execute(
             "DELETE FROM permit_inspections WHERE id = %s AND permit_id = %s RETURNING inspection_type",

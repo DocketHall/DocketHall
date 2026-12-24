@@ -22,7 +22,7 @@ import { pushAppUrl } from '../../../core/useUrlTab.js';
 import { allInspectionsPassed } from './inspectionResults.js';
 
 /** The entries of "More permit actions". */
-export function permitMenuItems({ permit, inspections, isManager, askConfirm, onUpdated, onDeleted, showToast }) {
+export function permitMenuItems({ permit, inspections, inspectionsEnabled = true, isManager, askConfirm, onUpdated, onDeleted, showToast }) {
   return [
     {
       key: 'followup',
@@ -51,7 +51,7 @@ export function permitMenuItems({ permit, inspections, isManager, askConfirm, on
     {
       key: 'co',
       label: 'Certificate of Occupancy PDF',
-      hidden: !(permit.status === 'issued' || permit.status === 'closed'),
+      hidden: !inspectionsEnabled || !(permit.status === 'issued' || permit.status === 'closed'),
       onClick: async () => {
         if (isManager && !permit.certificate_override_at && !allInspectionsPassed(inspections)) {
           const reason = await askConfirm({

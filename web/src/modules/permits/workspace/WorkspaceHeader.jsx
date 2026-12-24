@@ -23,7 +23,7 @@ import StatusBadge from '../../../core/StatusBadge.jsx';
 import { permitMenuItems } from './permitMenuItems.js';
 
 export default function WorkspaceHeader({
-  permit, inspections, isManager, outstandingTags, headingRef, sendReviewOpen, setSendReviewOpen, onBack, onUpdated, onDeleted, showToast,
+  permit, inspections, inspectionsEnabled, isManager, outstandingTags, headingRef, sendReviewOpen, setSendReviewOpen, onBack, onUpdated, onDeleted, showToast,
 }) {
   const { askConfirm, confirmDialog } = useConfirmDialog();
   return (
@@ -56,7 +56,7 @@ export default function WorkspaceHeader({
         <a className="btn sm primary" href={`/api/permits/${permit.id}/pdf`} target="_blank" rel="noreferrer">Permit PDF<span className="sr-only"> (opens in new tab)</span></a>
         <ActionMenu
           label="More permit actions"
-          items={permitMenuItems({ permit, inspections, isManager, askConfirm, onUpdated, onDeleted, showToast })}
+          items={permitMenuItems({ permit, inspections, inspectionsEnabled, isManager, askConfirm, onUpdated, onDeleted, showToast })}
         />
       </div>
       {confirmDialog}

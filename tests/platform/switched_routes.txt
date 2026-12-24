@@ -81,6 +81,7 @@ PATCH /api/permits/compliance-programs/{prog_id}
 DELETE /api/permits/compliance-programs/{prog_id}
 POST /api/permits/compliance-programs/{prog_id}/record-inspection
 GET /api/permits/compliance-programs/{prog_id}/certificate
+POST /api/permits/compliance-programs/{prog_id}/certificate
 POST /api/permits/compliance-programs/send-reminders
 
 [licensing.contractors]
@@ -111,6 +112,8 @@ GET /api/permits/inspections/queue
 POST /api/permits/{permit_id}/inspections
 PATCH /api/permits/{permit_id}/inspections/{insp_id}
 DELETE /api/permits/{permit_id}/inspections/{insp_id}
+GET /api/permits/{permit_id}/certificate-of-occupancy
+POST /api/permits/{permit_id}/certificate-of-occupancy
 
 [permits.property_360]
 GET /api/permits/parcels/profile

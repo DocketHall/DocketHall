@@ -21,8 +21,9 @@ import BusyButton from '../../../core/BusyButton.jsx';
 import { api, formatMoney } from '../../../core/api.js';
 
 /** Shown once every inspection of an issued permit has passed. */
-export default function CloseoutNotice({ permit, busy, setBusy, onUpdated, showToast }) {
+export default function CloseoutNotice({ permit, inspectionsEnabled = true, busy, setBusy, onUpdated, showToast }) {
   const escrowBalance = Number(permit.fee_summary?.escrow_held_cents || 0) / 100;
+  if (!inspectionsEnabled) return null;
   return (
     <div
       className="notice success between"

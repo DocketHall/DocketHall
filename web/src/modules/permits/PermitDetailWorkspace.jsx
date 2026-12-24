@@ -79,6 +79,7 @@ export default function PermitDetailWorkspace({ permit, me = null, isManager = f
       <WorkspaceHeader
         permit={permit}
         inspections={inspections}
+        inspectionsEnabled={inspectionsEnabled}
         isManager={isManager}
         outstandingTags={outstandingTags}
         headingRef={headingRef}
@@ -118,7 +119,7 @@ export default function PermitDetailWorkspace({ permit, me = null, isManager = f
 
       <PermitAlerts permit={permit} tab={tab} setTab={setTab} />
 
-      {readyForCloseout && <CloseoutNotice permit={permit} busy={busy} setBusy={setBusy} onUpdated={onUpdated} showToast={showToast} />}
+      {readyForCloseout && <CloseoutNotice inspectionsEnabled={inspectionsEnabled} permit={permit} busy={busy} setBusy={setBusy} onUpdated={onUpdated} showToast={showToast} />}
 
       {permit.as_built_status && permit.as_built_status !== 'not_required' && (
         <AsBuiltCard
