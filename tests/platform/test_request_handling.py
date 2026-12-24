@@ -310,7 +310,7 @@ class RequestHandlingTests(unittest.TestCase):
 
         req_http = MagicMock()
         req_http.method = "POST"
-        req_http.url.path = "/api/agendas"
+        req_http.scope = {"path": "/api/agendas"}
         req_http.headers = {"host": "city.gov", "origin": "http://city.gov"}
         req_http.cookies = {}
 
@@ -323,7 +323,7 @@ class RequestHandlingTests(unittest.TestCase):
 
         req_https = MagicMock()
         req_https.method = "POST"
-        req_https.url.path = "/api/agendas"
+        req_https.scope = {"path": "/api/agendas"}
         req_https.headers = {"host": "city.gov", "origin": "https://city.gov"}
         req_https.cookies = {}
         with (
@@ -340,7 +340,7 @@ class RequestHandlingTests(unittest.TestCase):
         def _make_req(path: str, headers: dict | None = None):
             r = MagicMock()
             r.method = "GET"
-            r.url.path = path
+            r.scope = {"path": path}
             r.headers = headers or {}
             r.cookies = {}
             r.client = types.SimpleNamespace(host="127.0.0.1")

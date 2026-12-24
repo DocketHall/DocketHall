@@ -37,7 +37,7 @@ async def demo_mode_infra_guard_middleware(request: Request, call_next):
     if (
         auth_config.is_demo_mode()
         and request.method in ("POST", "PUT", "PATCH", "DELETE")
-        and any(request.url.path.startswith(prefix) for prefix in _DEMO_BLOCKED_MUTATION_PREFIXES)
+        and any(request.scope["path"].startswith(prefix) for prefix in _DEMO_BLOCKED_MUTATION_PREFIXES)
     ):
         return JSONResponse(status_code=403, content={"detail": "This action is disabled in Demo Mode."})
     return await call_next(request)
