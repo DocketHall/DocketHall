@@ -19,9 +19,9 @@ import React from 'react';
 
 export default function TransparencySummary({ summary: s, foia }) {
   return (
-    <div className="card" style={{ marginBottom: 0 }}>
-      <div className="between" style={{ flexWrap: 'wrap', gap: '.65rem', marginBottom: '1rem' }}>
-        <p className="muted" style={{ margin: 0 }}>
+    <div className="card u-mb-0">
+      <div className="between u-wrap-wrap u-gap-65 u-mb-100">
+        <p className="muted u-m-0">
           Anonymized municipal response times, permitting turnaround, and FOIA fulfillment compliance.
         </p>
         <div className="actions">
@@ -34,31 +34,31 @@ export default function TransparencySummary({ summary: s, foia }) {
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: '.75rem' }}>
-        <div style={{ padding: '.8rem', border: '1px solid var(--cd-slate-200)', borderRadius: 8, background: 'var(--cd-slate-50)' }}>
-          <div className="muted" style={{ fontSize: '.8rem' }}>311 / Code Avg Resolution</div>
-          <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--cd-primary)' }}>
+      <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-100pct-190px-1fr u-gap-75">
+        <div className="u-p-80 u-border-1px-solid-slate-200 u-radius-8px u-bg-slate-50">
+          <div className="muted u-fs-80">311 / Code Avg Resolution</div>
+          <div className="u-fs-150 u-fw-700 u-text-primary">
             {s.complaints_avg_resolution_days != null ? `${s.complaints_avg_resolution_days} days` : '—'}
           </div>
         </div>
-        <div style={{ padding: '.8rem', border: '1px solid var(--cd-slate-200)', borderRadius: 8, background: 'var(--cd-slate-50)' }}>
-          <div className="muted" style={{ fontSize: '.8rem' }}>Permit Avg Turnaround</div>
-          <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--cd-primary)' }}>
+        <div className="u-p-80 u-border-1px-solid-slate-200 u-radius-8px u-bg-slate-50">
+          <div className="muted u-fs-80">Permit Avg Turnaround</div>
+          <div className="u-fs-150 u-fw-700 u-text-primary">
             {s.permits_avg_turnaround_days != null ? `${s.permits_avg_turnaround_days} days` : '—'}
           </div>
         </div>
-        <div style={{ padding: '.8rem', border: '1px solid var(--cd-slate-200)', borderRadius: 8, background: 'var(--cd-slate-50)' }}>
-          <div className="muted" style={{ fontSize: '.8rem' }}>FOIA On-Time Compliance</div>
-          <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--cd-primary)' }}>
+        <div className="u-p-80 u-border-1px-solid-slate-200 u-radius-8px u-bg-slate-50">
+          <div className="muted u-fs-80">FOIA On-Time Compliance</div>
+          <div className="u-fs-150 u-fw-700 u-text-primary">
             {foia.compliance_rate_pct != null ? `${foia.compliance_rate_pct}%` : '—'}
           </div>
-          <div className="muted" style={{ fontSize: '.78rem' }}>
+          <div className="muted u-fs-78">
             {foia.on_time_count || 0} of {foia.fulfilled_count || 0} fulfilled on time
           </div>
         </div>
-        <div style={{ padding: '.8rem', border: '1px solid var(--cd-slate-200)', borderRadius: 8, background: 'var(--cd-slate-50)' }}>
-          <div className="muted" style={{ fontSize: '.8rem' }}>FOIA Avg Fulfillment</div>
-          <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--cd-primary)' }}>
+        <div className="u-p-80 u-border-1px-solid-slate-200 u-radius-8px u-bg-slate-50">
+          <div className="muted u-fs-80">FOIA Avg Fulfillment</div>
+          <div className="u-fs-150 u-fw-700 u-text-primary">
             {foia.avg_fulfillment_days != null ? `${foia.avg_fulfillment_days} days` : '—'}
           </div>
         </div>

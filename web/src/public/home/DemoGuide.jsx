@@ -22,29 +22,17 @@ export default function DemoGuide({ me, openAuth }) {
     <div
       role="region"
       aria-label="Interactive Demo Guide"
-      style={{
-        background: 'linear-gradient(135deg, var(--cd-blue-50) 0%, var(--cd-slate-50) 100%)',
-        border: '2px solid var(--cd-blue-600)',
-        borderRadius: '12px',
-        padding: '1rem 1.25rem',
-        marginBottom: '1.1rem',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: '1rem',
-        flexWrap: 'wrap',
-        boxShadow: '0 4px 14px var(--cd-shade-blue)',
-      }}
+      className="u-bg-linear-gradient-135deg-blue-50-0pct-slate-50-100pct u-border-2px-solid-blue-600 u-radius-12px u-p-1rem-1p25rem u-mb-110 u-display-flex u-items-center u-justify-space-between u-gap-100 u-wrap-wrap u-box-shadow-0-4px-14px-shade-blue"
     >
-      <div style={{ flex: '1 1 320px' }}>
-        <div style={{ fontWeight: 800, fontSize: '1.02rem', color: 'var(--cd-navy)', marginBottom: '.25rem' }}>
+      <div className="u-flex-1-1-320px">
+        <div className="u-fw-800 u-fs-102 u-text-navy u-mb-25">
           Explore the Full Staff &amp; Resident Experience
         </div>
-        <div style={{ fontSize: '.92rem', color: 'var(--cd-slate-700)', lineHeight: 1.5 }}>
+        <div className="u-fs-92 u-text-slate-700 u-leading-1p5">
           Want to see behind the scenes? Click <strong>Sign In</strong> in the top-right corner to try DocketHall with one click as a <strong>City Clerk</strong>, <strong>Field Inspector</strong>, <strong>Resident</strong>, or <strong>Administrator</strong>—no credentials required.
         </div>
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', flexShrink: 0 }}>
+      <div className="u-display-flex u-items-center u-gap-75 u-shrink-0">
         {me ? (
           <a className="btn primary" href="/app">Go to Workspace <span aria-hidden="true">&rarr;</span></a>
         ) : (

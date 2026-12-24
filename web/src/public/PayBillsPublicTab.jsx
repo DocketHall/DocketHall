@@ -139,13 +139,13 @@ export default function PayBillsPublicTab({ billType = '', publicFeatures = /** 
 
   return (
     <div className="card">
-      <p className="muted" style={{ marginTop: 0 }}>
+      <p className="muted u-mt-0">
         Look up water/sewer utility statements, municipal or parking citations, license renewals, or other city fees by Reference / Citation # or Account #, together with one more detail from your bill.
       </p>
-      {payMsg && <div ref={payMsgRef} tabIndex={-1} className="ok-msg" role="status" style={{ marginBottom: '.75rem' }}>{payMsg}</div>}
-      {payErr && <div className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>{payErr}</div>}
-      <form onSubmit={lookup} className="row" style={{ gap: '.5rem', marginBottom: '1rem', alignItems: 'flex-end' }}>
-        <div className="field" style={{ flex: 1, minWidth: 'min(100%, 260px)' }}>
+      {payMsg && <div ref={payMsgRef} tabIndex={-1} className="ok-msg u-mb-75" role="status">{payMsg}</div>}
+      {payErr && <div className="error-msg u-mb-75" role="alert">{payErr}</div>}
+      <form onSubmit={lookup} className="row u-gap-50 u-mb-100 u-items-flex-end">
+        <div className="field u-grow u-minw-min-100pct-260px">
           <label htmlFor="pay-lookup-q">Account # or Reference / Citation # *</label>
           <input
             id="pay-lookup-q"
@@ -154,7 +154,7 @@ export default function PayBillsPublicTab({ billType = '', publicFeatures = /** 
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
-        <div className="field" style={{ flex: 1, minWidth: 'min(100%, 220px)' }}>
+        <div className="field u-grow u-minw-min-100pct-220px">
           <label htmlFor="pay-lookup-verify">Second detail from your bill</label>
           <input
             id="pay-lookup-verify"
@@ -163,7 +163,7 @@ export default function PayBillsPublicTab({ billType = '', publicFeatures = /** 
             value={proof}
             onChange={(e) => setProof(e.target.value)}
           />
-          <span id="pay-lookup-verify-help" className="muted" style={{ fontSize: '.78rem' }}>
+          <span id="pay-lookup-verify-help" className="muted u-fs-78">
             With an Account #: a Reference # or the amount of a recent bill. With a Reference #: your Account #, street number, last name (for a business, its full name), or the utility bill amount. Not needed for your own bills when you are signed in with a verified email.
           </span>
         </div>
@@ -183,7 +183,7 @@ export default function PayBillsPublicTab({ billType = '', publicFeatures = /** 
               : 'Also enter a second detail from your bill.'}
           </p>
         ) : (
-          <div role="region" aria-label="Public bills, citations, and fees" tabIndex={0} style={{ overflowX: 'auto' }}>
+          <div role="region" aria-label="Public bills, citations, and fees" tabIndex={0} className="u-scroll-x">
             <DataTable>
               <caption className="sr-only">Public bills, citations, and fees</caption>
               <thead>
@@ -211,7 +211,7 @@ export default function PayBillsPublicTab({ billType = '', publicFeatures = /** 
                     <td>
                       <div>{b.description || '—'}</div>
                       {Array.isArray(b.line_items) && b.line_items.length > 0 && (
-                        <div className="muted" style={{ fontSize: '.78rem' }}>
+                        <div className="muted u-fs-78">
                           {b.line_items.map((li) => `${li.label}${li.amount ? `: ${li.amount}` : ''}`).join(' · ')}
                         </div>
                       )}
@@ -219,7 +219,7 @@ export default function PayBillsPublicTab({ billType = '', publicFeatures = /** 
                     <td>{formatDateOnly(b.due_date, '—')}</td>
                     <td>
                       <strong>{b.amount_due}</strong>
-                      {b.amount_paid && <div className="muted" style={{ fontSize: '.78rem' }}>Paid: {b.amount_paid}</div>}
+                      {b.amount_paid && <div className="muted u-fs-78">Paid: {b.amount_paid}</div>}
                       {b.payment_status === 'partial' && <div><strong>Still due: ${centsToAmount(remainingCents(b))}</strong></div>}
                     </td>
                     <td>
@@ -254,7 +254,7 @@ export default function PayBillsPublicTab({ billType = '', publicFeatures = /** 
                                 Pay Online
                               <span className="sr-only"> (opens in new tab)</span></a>
                             ) : (
-                              <span className="muted" style={{ fontSize: '.82rem' }}>Pay at City Hall</span>
+                              <span className="muted u-fs-82">Pay at City Hall</span>
                             )}
                             {canContest && b.bill_type === 'citation' && b.payment_status === 'unpaid' && !b.dispute_status && (
                               <button
@@ -290,7 +290,7 @@ export default function PayBillsPublicTab({ billType = '', publicFeatures = /** 
         >
           <div className="modal-card sm">
             <ModalHeader id="contest-bill-title" onClose={() => { if (!contesting) setContestBill(null); }}>Contest Citation — {contestBill.reference_number}</ModalHeader>
-            <p className="muted" style={{ marginTop: 0, fontSize: '.88rem' }}>
+            <p className="muted u-mt-0 u-fs-88">
               Explain why you are contesting this citation or requesting a formal hearing.
             </p>
             <form
@@ -317,7 +317,7 @@ export default function PayBillsPublicTab({ billType = '', publicFeatures = /** 
                   setContesting(false);
                 }
               }}
-              style={{ display: 'grid', gap: '.75rem' }}
+              className="u-display-grid u-gap-75"
             >
               {contestErr && <div className="error-msg" role="alert">{contestErr}</div>}
               <div className="field">
@@ -331,7 +331,7 @@ export default function PayBillsPublicTab({ billType = '', publicFeatures = /** 
                   placeholder="Describe the reason for your dispute..."
                 />
               </div>
-              <div className="actions" style={{ justifyContent: 'flex-end' }}>
+              <div className="actions u-justify-flex-end">
                 <BusyButton className="btn" busy={contesting} onClick={() => setContestBill(null)}>Cancel</BusyButton>
                 <BusyButton type="submit" className="btn primary" busy={contesting}>{contesting ? 'Submitting…' : 'Submit Request'}</BusyButton>
               </div>
