@@ -30,6 +30,7 @@ from ...mail import send_notification_email
 from ...rows import Conn, Row
 from ...writes import NOW
 from . import work_order_queries as queries
+from .messages import confirm_receipt
 from .case_view import iso_or_empty
 from .models import PublicWorkOrderIn, WorkOrderIn, WorkOrderPatch
 from .numbers import ORDER_NUMBERS
@@ -120,6 +121,17 @@ def add_public_request(body: PublicWorkOrderIn, request: Request) -> dict:
             link_path="/app#complaints-manage/work_orders",
             request=request,
             conn=conn,
+        )
+        number = wo["work_order_number"]
+        confirm_receipt(
+            conn,
+            body.reporter_email.strip(),
+            f"[DocketHall] We received your 311 request {number}",
+            f"Hello,\n\nThe city received your service request. Its number is {number}.\n\n"
+            "To check on it, enter that number under Track 311 Work Order # on the city's website. "
+            "We email you when work starts, when it is done, or if it is cancelled.",
+            "/#complaints",
+            request,
         )
     return wo
 
