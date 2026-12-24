@@ -16,7 +16,7 @@
 """City page and quick link endpoints: the public pages, and the staff screens for them.
 
 Each checks the request and the permission, and records the change. The rules are in ``content``, ``links`` and
-``statement``, and the SQL in ``page_queries``.
+``statement``, and the SQL in ``queries``.
 """
 from fastapi import APIRouter, Depends, Query, Response
 
