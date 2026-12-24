@@ -30,7 +30,7 @@ function HomeBlogSettings({ editor }) {
     homeBlogHeadingDraft, setHomeBlogHeadingDraft,
   } = editor;
   return (
-    <div className="u-p-p75rem-1rem u-bg-slate-50 u-border-1px-solid-slate-300 u-radius-8px u-mb-75">
+    <div className="u-p-p75rem-1rem surface u-radius-6px u-mb-75">
       <label style={{ display: 'flex', alignItems: 'center', gap: '.5rem', marginBottom: homeBlogEnabledDraft ? '.65rem' : 0, cursor: 'pointer', fontWeight: 600 }}>
         <input
           type="checkbox"

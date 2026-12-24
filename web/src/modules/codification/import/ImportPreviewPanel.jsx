@@ -27,7 +27,7 @@ export default function ImportPreviewPanel({ run, editing, onCommit }) {
   const { updatePreviewNodeField, flattenPreviewNode, removePreviewChild } = editing;
   if (!importPreview) return null;
   return (
-    <div className="u-border-1px-solid-slate-300 u-radius-8px u-p-75 u-bg-slate-50 u-mt-75">
+    <div className="surface u-radius-6px u-p-75 u-mt-75">
       <div className="between wraps-row">
         <strong>
           Interactive Tree Preview: {importPreview.files_processed} PDF(s), {importPreview.total_nodes || importPreview.total_sections} node(s)
@@ -43,7 +43,7 @@ export default function ImportPreviewPanel({ run, editing, onCommit }) {
       <ImportProblems failed={importPreview.failed} warnings={importPreview.warnings} />
       <div className="u-display-grid u-gap-75 u-maxh-400px u-overflow-y-auto">
         {importPreview.chapters.map((ch, cIdx) => (
-          <div key={cIdx} className="u-bg-white u-border-1px-solid-slate-200 u-radius-6px u-p-p75rem-p75rem">
+          <div key={cIdx} className="panel u-radius-6px u-p-p75rem-p75rem">
             <div className="u-fw-700 u-mb-50">
               <span className="badge active u-mr-50">{ch.code_prefix}</span>
               {ch.title}

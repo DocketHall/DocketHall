@@ -32,7 +32,7 @@ function CommentList({ comments }) {
       ) : (
         <div className="u-display-grid u-gap-50 u-mb-75">
           {(comments || []).map((c) => (
-            <div key={c.id} className="u-p-p5rem-p75rem u-border-1px-solid-slate-200 u-radius-6px u-bg-slate-50">
+            <div key={c.id} className="u-p-p5rem-p75rem surface u-radius-6px">
               <div className="between u-fs-80 u-mb-25 u-gap-50 u-wrap-wrap">
                 <strong>{c.author_name || 'Resident'}</strong>
                 <span className="muted">
@@ -96,7 +96,7 @@ function CommentForm({ items, draft, onSubmit }) {
         />
       </label>
       <FormError error={commentErr} />
-      {commentMsg && <div className="u-text-green-700 u-fs-85">{commentMsg}</div>}
+      {commentMsg && <div className="u-text-green-800 u-fs-85">{commentMsg}</div>}
       <div>
         <BusyButton type="submit" className="btn sm primary" busy={commentSubmitting} disabled={!commentName.trim()}>
           {commentSubmitting ? 'Submitting…' : 'Submit Public Comment'}

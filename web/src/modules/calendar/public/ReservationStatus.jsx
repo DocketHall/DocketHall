@@ -43,7 +43,7 @@ export default function ReservationStatus({ lookup, paymentsEnabled, busy }) {
         </div>
       </form>
       {resLookupErr && <div id="res-lookup-err" className="error-msg u-mt-50" role="alert">{resLookupErr}</div>}
-      <LiveStatus className="u-mt-50 u-p-50 u-border-1px-solid-slate-300 u-radius-6px u-bg-slate-50 u-fs-90">
+      <LiveStatus className="u-mt-50 u-p-50 surface u-radius-6px u-fs-90">
         {resLookupRes && (
           <>
           <strong>{resLookupRes.reservation_number}</strong> — {resLookupRes.facility_name} on {formatDateOnly(resLookupRes.event_date)}{' '}

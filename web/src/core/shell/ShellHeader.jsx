@@ -38,7 +38,7 @@ export default function ShellHeader({
             id="brand-logo"
             alt="City Logo"
             src={`/api/branding/logo?t=${branding.logoVer}`}
-            className="u-h-44px u-w-auto u-radius-4px u-object-fit-contain"
+            className="u-h-44px u-w-auto u-radius-6px u-object-fit-contain"
             onError={(e) => { e.currentTarget.hidden = true; }}
           />
         )}

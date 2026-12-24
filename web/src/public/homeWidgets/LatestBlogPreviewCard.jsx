@@ -64,7 +64,7 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
           {posts.map((p) => (
             <article
               key={p.id}
-              className="u-border-1px-solid-slate-200 u-radius-8px u-p-1rem-1p25rem u-bg-slate-50"
+              className="surface u-radius-6px u-p-1rem-1p25rem"
             >
               {p.has_image && (
                 <img
@@ -130,7 +130,7 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
           {posts.map((p) => (
             <article
               key={p.id}
-              className="u-position-relative u-border-1px-solid-slate-200 u-radius-8px u-p-p75rem-1rem u-bg-slate-50 u-cursor-pointer u-display-flex u-dir-column u-justify-space-between u-gap-50"
+              className="u-position-relative surface u-radius-6px u-p-p75rem-1rem u-cursor-pointer u-display-flex u-dir-column u-justify-space-between u-gap-50"
             >
               <div>
                 {p.has_image && (

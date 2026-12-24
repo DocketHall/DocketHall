@@ -87,7 +87,7 @@ export default function UploadTab({ upload, run }) {
       <DropZone upload={upload} importBusy={importBusy} />
 
       {importFiles.length > 0 && (
-        <div className="between u-mb-75 u-p-p5rem-p75rem u-bg-slate-50 u-border-1px-solid-slate-200 u-radius-6px">
+        <div className="between u-mb-75 u-p-p5rem-p75rem surface u-radius-6px">
           <span className="u-fs-90">
             Ready: <strong>{importFiles.length}</strong> file(s) ({totalSelectedMb} MB)
             {importFiles.slice(0, 3).map((f) => ` · ${f.name}`).join('')}

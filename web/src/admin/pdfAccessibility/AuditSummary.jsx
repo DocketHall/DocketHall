@@ -34,7 +34,7 @@ export default function AuditSummary({ auditSummary }) {
   return (
     <>
       <div
-        className="u-p-p5rem-p75rem u-mb-75 u-bg-slate-50 u-border-1px-solid-slate-200 u-fs-85"
+        className="u-p-p5rem-p75rem u-mb-75 surface u-fs-85"
       >
         <strong>{auditSummary.active_needing_attention ?? 0}</strong> active files need attention &middot;{' '}
         <strong>{auditSummary.companions_approved ?? 0}</strong> web versions published &middot;{' '}

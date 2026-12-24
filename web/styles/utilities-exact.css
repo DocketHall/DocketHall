@@ -52,7 +52,6 @@
 .u-bg-tint { background: var(--cd-tint) !important; }
 .u-bg-transparent { background: transparent !important; }
 .u-bg-white { background: var(--cd-white) !important; }
-.u-bg-xf8fafc { background: #f8fafc !important; }
 .u-bg-yellow-200 { background: var(--cd-yellow-200) !important; }
 .u-border-0 { border: 0 !important; }
 .u-border-1px-solid-amber-200 { border: 1px solid var(--cd-amber-200) !important; }
@@ -63,7 +62,6 @@
 .u-border-1px-solid-border { border: 1px solid var(--cd-border) !important; }
 .u-border-1px-solid-border-interactive { border: 1px solid var(--cd-border-interactive) !important; }
 .u-border-1px-solid-emerald-200 { border: 1px solid var(--cd-emerald-200) !important; }
-.u-border-1px-solid-gray-200 { border: 1px solid var(--cd-gray-200) !important; }
 .u-border-1px-solid-green-200 { border: 1px solid var(--cd-green-200) !important; }
 .u-border-1px-solid-green-300 { border: 1px solid var(--cd-green-300) !important; }
 .u-border-1px-solid-green-500 { border: 1px solid var(--cd-green-500) !important; }
@@ -78,10 +76,8 @@
 .u-border-1px-solid-slate-500 { border: 1px solid var(--cd-slate-500) !important; }
 .u-border-1px-solid-slate-600 { border: 1px solid var(--cd-slate-600) !important; }
 .u-border-1px-solid-slate-700 { border: 1px solid var(--cd-slate-700) !important; }
-.u-border-1px-solid-steel-line { border: 1px solid var(--cd-steel-line) !important; }
 .u-border-1px-solid-steel-line-strong { border: 1px solid var(--cd-steel-line-strong) !important; }
 .u-border-1px-solid-x64748b { border: 1px solid #64748b !important; }
-.u-border-1px-solid-xe2e8f0 { border: 1px solid #e2e8f0 !important; }
 .u-border-2px-solid-blue-600 { border: 2px solid var(--cd-blue-600) !important; }
 .u-border-2px-solid-primary { border: 2px solid var(--cd-primary) !important; }
 .u-border-none { border: none !important; }
@@ -90,41 +86,23 @@
 .u-clear-both { clear: both !important; }
 .u-text-amber-200 { color: var(--cd-amber-200) !important; }
 .u-text-amber-300 { color: var(--cd-amber-300) !important; }
-.u-text-amber-700 { color: var(--cd-amber-700) !important; }
 .u-text-amber-800 { color: var(--cd-amber-800) !important; }
-.u-text-amber-900 { color: var(--cd-amber-900) !important; }
-.u-text-blue-600 { color: var(--cd-blue-600) !important; }
-.u-text-blue-700 { color: var(--cd-blue-700) !important; }
 .u-text-blue-800 { color: var(--cd-blue-800) !important; }
-.u-text-blue-900 { color: var(--cd-blue-900) !important; }
-.u-text-emerald-800 { color: var(--cd-emerald-800) !important; }
 .u-text-green-200 { color: var(--cd-green-200) !important; }
-.u-text-green-700 { color: var(--cd-green-700) !important; }
 .u-text-green-800 { color: var(--cd-green-800) !important; }
 .u-text-inherit { color: inherit !important; }
-.u-text-ink-gray { color: var(--cd-ink-gray) !important; }
-.u-text-ink-muted { color: var(--cd-ink-muted) !important; }
-.u-text-navy { color: var(--cd-navy) !important; }
 .u-text-navy-light { color: var(--cd-navy-light) !important; }
 .u-text-primary { color: var(--cd-primary) !important; }
 .u-text-red-200 { color: var(--cd-red-200) !important; }
-.u-text-red-600 { color: var(--cd-red-600) !important; }
-.u-text-red-700 { color: var(--cd-red-700) !important; }
 .u-text-red-800 { color: var(--cd-red-800) !important; }
-.u-text-sky-700 { color: var(--cd-sky-700) !important; }
 .u-text-slate-200 { color: var(--cd-slate-200) !important; }
 .u-text-slate-300 { color: var(--cd-slate-300) !important; }
 .u-text-slate-400 { color: var(--cd-slate-400) !important; }
 .u-text-slate-50 { color: var(--cd-slate-50) !important; }
 .u-text-slate-600 { color: var(--cd-slate-600) !important; }
-.u-text-slate-700 { color: var(--cd-slate-700) !important; }
-.u-text-slate-800 { color: var(--cd-slate-800) !important; }
 .u-text-slate-900 { color: var(--cd-slate-900) !important; }
-.u-text-steel { color: var(--cd-steel) !important; }
 .u-text-steel-light { color: var(--cd-steel-light) !important; }
 .u-text-white { color: var(--cd-white) !important; }
-.u-text-x334e68 { color: #334e68 !important; }
-.u-text-xb91c1c { color: #b91c1c !important; }
 .u-cursor-pointer { cursor: pointer !important; }
 .u-block { display: block !important; }
 .u-display-flex { display: flex !important; }
@@ -321,9 +299,6 @@
 .u-align-self-flex-start { align-self: flex-start !important; }
 .u-border-bottom-1px-solid-amber-200 { border-bottom: 1px solid var(--cd-amber-200) !important; }
 .u-border-bottom-1px-solid-border { border-bottom: 1px solid var(--cd-border) !important; }
-.u-border-bottom-1px-solid-gray-100 { border-bottom: 1px solid var(--cd-gray-100) !important; }
-.u-border-bottom-1px-solid-gray-200 { border-bottom: 1px solid var(--cd-gray-200) !important; }
-.u-border-bottom-1px-solid-slate-100 { border-bottom: 1px solid var(--cd-slate-100) !important; }
 .u-border-bottom-1px-solid-slate-200 { border-bottom: 1px solid var(--cd-slate-200) !important; }
 .u-border-bottom-1px-solid-steel-fill { border-bottom: 1px solid var(--cd-steel-fill) !important; }
 .u-border-bottom-2px-solid-amber-500 { border-bottom: 2px solid var(--cd-amber-500) !important; }
@@ -340,16 +315,9 @@
 .u-border-left-4px-solid-blue-600 { border-left: 4px solid var(--cd-blue-600) !important; }
 .u-border-left-4px-solid-primary { border-left: 4px solid var(--cd-primary) !important; }
 .u-border-left-4px-solid-slate-500 { border-left: 4px solid var(--cd-slate-500) !important; }
-.u-radius-10px { border-radius: 10px !important; }
 .u-radius-12px { border-radius: 12px !important; }
-.u-radius-16px { border-radius: 16px !important; }
-.u-radius-2px { border-radius: 2px !important; }
-.u-radius-4px { border-radius: 4px !important; }
 .u-radius-6px { border-radius: 6px !important; }
-.u-radius-8px { border-radius: 8px !important; }
 .u-radius-999px { border-radius: 999px !important; }
-.u-border-top-1px-solid-gray-200 { border-top: 1px solid var(--cd-gray-200) !important; }
-.u-border-top-1px-solid-slate-100 { border-top: 1px solid var(--cd-slate-100) !important; }
 .u-border-top-1px-solid-slate-200 { border-top: 1px solid var(--cd-slate-200) !important; }
 .u-border-top-1px-solid-slate-300 { border-top: 1px solid var(--cd-slate-300) !important; }
 .u-box-shadow-0-10px-25px-shade { box-shadow: 0 10px 25px var(--cd-shade) !important; }

@@ -118,7 +118,7 @@ export default function ComplaintLogPage({ initialId = null }) {
             <div role="region" aria-label="Complaint Log Book (scrollable)" tabIndex={0} className="u-scroll-x">
             <DataTable aria-label="Complaint Log Book" className="u-w-full u-border-collapse-collapse">
               <thead>
-                <tr className="u-text-align-left u-border-bottom-1px-solid-gray-200">
+                <tr className="u-text-align-left u-border-bottom-1px-solid-slate-200">
                   <th scope="col" className="u-p-p5rem-p5rem">Complaint #</th>
                   <th scope="col" className="u-p-p5rem-p5rem">Received</th>
                   <th scope="col" className="u-p-p5rem-p5rem">Channel</th>
@@ -206,7 +206,7 @@ export default function ComplaintLogPage({ initialId = null }) {
             </div>
 
             {selected.investigation_report && (
-              <div className="u-border-top-1px-solid-gray-200 u-pt-75">
+              <div className="u-border-top-1px-solid-slate-200 u-pt-75">
                 <div className="muted u-fs-75">
                   Written Investigation Report
                 </div>
@@ -216,7 +216,7 @@ export default function ComplaintLogPage({ initialId = null }) {
 
             {novOn && selected.nov_issued_at && (
               <div
-                className="u-bg-red-50 u-border-1px-solid-red-200 u-radius-6px u-p-75 u-fs-80"
+                className="box-error u-radius-6px u-p-75 u-fs-80"
               >
                 <strong>Notice of Violation</strong>
                 <div>Issued: {formatDate(selected.nov_issued_at)} by {selected.nov_issuing_official}</div>
@@ -230,7 +230,7 @@ export default function ComplaintLogPage({ initialId = null }) {
 
             {selected.final_resolution && (
               <div
-                className="u-bg-green-50 u-border-1px-solid-green-200 u-radius-6px u-p-75 u-fs-80"
+                className="box-success u-radius-6px u-p-75 u-fs-80"
               >
                 <strong>Final Resolution</strong>
                 <div className="u-white-space-pre-wrap u-mt-25">{selected.final_resolution}</div>
@@ -238,7 +238,7 @@ export default function ComplaintLogPage({ initialId = null }) {
             )}
 
             {(selected.documents || []).length > 0 && (
-              <div className="u-border-top-1px-solid-gray-200 u-pt-75">
+              <div className="u-border-top-1px-solid-slate-200 u-pt-75">
                 <div className="muted u-fs-75 u-mb-50">
                   Public Documents
                 </div>

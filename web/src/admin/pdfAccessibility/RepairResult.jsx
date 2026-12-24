@@ -32,7 +32,7 @@ export default function RepairResult({ repairResult, setRepairResult }) {
   return (
     <div role="status">
       {repairResult && (
-        <div className="u-p-p75rem-p75rem u-mb-75 u-border-1px-solid-slate-200 u-radius-8px u-fs-85">
+        <div className="u-p-p75rem-p75rem u-mb-75 u-border-1px-solid-slate-200 u-radius-6px u-fs-85">
           <h3 className="u-m-0-0-p5rem u-fs-90">
             {repairResult.changed ? 'Fixed what could be fixed' : 'Nothing was changed'}: {repairResult.title}
           </h3>

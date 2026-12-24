@@ -295,7 +295,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
                 />
               ) : (
                 <div
-                  className="u-w-full u-h-170px u-radius-6px u-bg-slate-100 u-display-flex u-items-center u-justify-center u-text-slate-600 u-fs-90"
+                  className="u-w-full u-h-170px u-radius-6px tone-neutral u-display-flex u-items-center u-justify-center u-fs-90"
                 >
                   No Cover Photo
                 </div>
@@ -335,11 +335,11 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
                 Close (Esc)
               </button>
             </div>
-            <div className="u-text-align-center u-bg-slate-900 u-radius-8px u-p-50 u-mb-75">
+            <div className="u-text-align-center u-bg-slate-900 u-radius-6px u-p-50 u-mb-75">
               <img
                 src={activePhoto.image_url}
                 alt={activePhoto.alt_text}
-                className="u-maxw-100pct u-maxh-62vh u-object-fit-contain u-radius-4px"
+                className="u-maxw-100pct u-maxh-62vh u-object-fit-contain u-radius-6px"
               />
             </div>
             {activePhoto.caption && <p className="u-m-0-0-p25rem">{activePhoto.caption}</p>}

@@ -79,7 +79,7 @@ export default function PermitNextStep({ permit, onUpdated, onOpenFees }) {
   }[next.kind];
 
   return (
-    <section className="card u-mb-75 u-bg-blue-50 u-border-1px-solid-blue-200" aria-label="Next step">
+    <section className="card u-mb-75 box-info" aria-label="Next step">
       <div className="between wraps">
         <div><strong>Next step:</strong> {text}</div>
         <div className="actions">

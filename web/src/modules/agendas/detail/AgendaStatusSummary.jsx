@@ -44,7 +44,7 @@ export default function AgendaStatusSummary({ agenda, showFinalized, logs, defau
       {agenda.amended_at && <span>· Amended: {formatDate(agenda.amended_at)}</span>}
       {logs.length > 0 && (
         <details style={{ display: 'inline-block', marginLeft: showFinalized ? '.4rem' : 0 }}>
-          <summary className="u-cursor-pointer u-text-blue-700">Status Log ({logs.length})</summary>
+          <summary className="u-cursor-pointer u-text-blue-800">Status Log ({logs.length})</summary>
           <ul className="u-m-p25rem-0-0 u-pl-100">
             {logs.map((ev, i) => (
               <li key={i}>

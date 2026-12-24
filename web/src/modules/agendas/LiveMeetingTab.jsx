@@ -299,7 +299,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
                 <h2 className="u-m-0-0-p5rem">{item.position}. {item.title}</h2>
                 {item.presenter && <p className="u-m-0-0-p25rem"><strong>Presenter:</strong> {item.presenter}</p>}
                 {item.recommended_motion && (
-                  <p className="u-m-0-0-p25rem u-bg-slate-50 u-p-p5rem-p75rem u-border-1px-solid-slate-200">
+                  <p className="u-m-0-0-p25rem surface u-p-p5rem-p75rem">
                     <strong>Recommended Motion:</strong> {item.recommended_motion}
                   </p>
                 )}

@@ -51,7 +51,7 @@ export default function BlogManageHeader({ tab, setTab, postCount, categoryCount
         >
           <span>Comment Moderation</span>
           {pendingCount > 0 && (
-            <span className="badge u-bg-amber-100 u-text-amber-800">{pendingCount}</span>
+            <span className="badge tone-warn">{pendingCount}</span>
           )}
         </button>
         <button role="tab" aria-selected={tab === 'settings'} tabIndex={tab === 'settings' ? 0 : -1}

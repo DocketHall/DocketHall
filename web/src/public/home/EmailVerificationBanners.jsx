@@ -25,7 +25,7 @@ export default function EmailVerificationBanners({ verification, me, setAuthModa
       {verifyToken && me !== undefined && (
         <section
           aria-label="Confirm your email address"
-          className="u-maxw-1180px u-m-1rem-auto-0 u-p-p75rem-1rem u-display-flex u-wrap-wrap u-justify-space-between u-items-center u-gap-75 u-bg-blue-50 u-text-blue-900 u-border-1px-solid-blue-300"
+          className="u-maxw-1180px u-m-1rem-auto-0 u-p-p75rem-1rem u-display-flex u-wrap-wrap u-justify-space-between u-items-center u-gap-75 u-bg-blue-50 u-text-blue-800 u-border-1px-solid-blue-300"
         >
           <span>
             {me

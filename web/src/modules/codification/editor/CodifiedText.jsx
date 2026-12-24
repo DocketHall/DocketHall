@@ -85,7 +85,7 @@ export default function CodifiedText({ section, allSectionsMap, form, busy, prev
         />
       </div>
       {previewMode ? (
-        <div className="u-border-1px-solid-slate-300 u-radius-6px u-p-1rem-1p25rem u-bg-white u-minh-220px">
+        <div className="panel u-radius-6px u-p-1rem-1p25rem u-minh-220px">
           {body.trim() ? (
             <StructuredCodeBody
               text={body}

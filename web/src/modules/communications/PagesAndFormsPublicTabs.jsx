@@ -116,7 +116,7 @@ export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }) 
                   href={safeUrl}
                   target={isExternal ? '_blank' : undefined}
                   rel={isExternal ? 'noreferrer' : undefined}
-                  className="u-block u-border-1px-solid-border-interactive u-radius-8px u-p-75 u-bg-slate-50 u-text-decoration-none u-text-inherit"
+                  className="u-block u-border-1px-solid-border-interactive u-radius-6px u-p-75 u-bg-slate-50 u-text-decoration-none u-text-inherit"
                 >
                   <strong className="u-text-primary">{l.label} <span aria-hidden="true">&rarr;</span></strong>
                   {l.description && <div className="muted u-fs-85 u-mt-25">{l.description}</div>}
@@ -182,7 +182,7 @@ export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }) 
                   key={p.id}
                   id={`pub-page-card-${p.id}`}
                   tabIndex={isOpen ? -1 : undefined}
-                  className="u-border-1px-solid-slate-200 u-radius-8px u-p-p75rem-1rem u-bg-white u-scroll-margin-top-100"
+                  className="panel u-radius-6px u-p-p75rem-1rem u-scroll-margin-top-100"
                 >
                   <div className="between wraps">
                     <div>
@@ -443,7 +443,7 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
                           <span>{opt}</span>
                           <span className="muted">{cnt} ({pct}%)</span>
                         </div>
-                        <div className="u-h-8px u-bg-slate-200 u-radius-4px u-overflow-hidden">
+                        <div className="u-h-8px u-bg-slate-200 u-radius-6px u-overflow-hidden">
                           <div style={{ width: `${pct}%`, height: '100%', background: 'var(--cd-primary)' }} />
                         </div>
                       </div>

@@ -12,7 +12,7 @@ export default function Welcome({ onAsk: sendPrompt }) {
   return (
     <div className="stack">
       <div
-        className="u-bg-white u-border-1px-solid-slate-200 u-radius-10px u-p-p75rem-p75rem u-fs-80 u-text-slate-600 u-leading-1p45"
+        className="u-bg-white u-border-1px-solid-slate-200 u-radius-12px u-p-p75rem-p75rem u-fs-80 u-text-slate-600 u-leading-1p45"
       >
         Ask about published municipal code, upcoming public meetings, city notices, calendar events, forms, or staff directory info.
       </div>
@@ -25,7 +25,7 @@ export default function Welcome({ onAsk: sendPrompt }) {
             key={q}
             type="button"
             onClick={() => sendPrompt(q)}
-            className="u-text-align-left u-bg-white u-border-1px-solid-slate-500 u-radius-8px u-p-p5rem-p75rem u-fs-80 u-text-slate-800 u-cursor-pointer"
+            className="u-text-align-left u-bg-white u-border-1px-solid-slate-500 u-radius-6px u-p-p5rem-p75rem u-fs-80 u-text-slate-900 u-cursor-pointer"
           >
             {q}
           </button>

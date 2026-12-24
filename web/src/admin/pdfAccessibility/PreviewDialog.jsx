@@ -58,10 +58,10 @@ function PreviewNotices({ htmlPreview, companion, previewTarget, riskTokens }) {
       </p>
 
       {riskTokens.length > 0 && (
-        <div className="u-mb-75 u-p-p5rem-p75rem u-bg-amber-50 u-border-1px-solid-amber-200 u-fs-80">
+        <div className="u-mb-75 u-p-p5rem-p75rem box-warn u-fs-80">
           <strong>Verify risky values (amounts/dates):</strong>{' '}
           {riskTokens.map((tok, i) => (
-            <code key={i} className="u-mr-25 u-bg-amber-100 u-p-0-p25rem u-radius-4px">{tok}</code>
+            <code key={i} className="u-mr-25 u-bg-amber-100 u-p-0-p25rem u-radius-6px">{tok}</code>
           ))}
         </div>
       )}

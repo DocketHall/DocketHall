@@ -30,7 +30,7 @@ export default function CaseSummary({ selected, canViewPrivate, headingRef, onCl
       </div>
 
       <div
-        className="u-bg-amber-50 u-border-1px-solid-amber-300 u-radius-6px u-p-75 u-fs-80"
+        className="box-warn u-radius-6px u-p-75 u-fs-80"
       >
         <strong>Confidential Complainant Data (Never in Public Log):</strong>
         {!canViewPrivate ? (

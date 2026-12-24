@@ -92,7 +92,7 @@ export default function SignOff(props) {
     || (companion.gaps || []).some((g) => !resolvedGaps.includes(g.id))
     || (publication === 'alongside' && keepReason.trim().length < 8);
   return (
-    <div className="u-mt-75 u-p-p75rem-p75rem u-radius-8px u-border-1px-solid-slate-200 u-bg-slate-50">
+    <div className="u-mt-75 u-p-p75rem-p75rem u-radius-6px surface">
       <strong className="u-block u-fs-90 u-mb-50">
         Check it yourself before publishing
       </strong>

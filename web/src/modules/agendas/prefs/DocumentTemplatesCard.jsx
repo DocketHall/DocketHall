@@ -53,7 +53,7 @@ export default function DocumentTemplatesCard() {
       ) : (
         <div className="stack u-gap-75 u-mb-100">
           {docTemplates.map((t) => (
-            <div key={t.id} className="u-border-1px-solid-slate-300 u-radius-6px u-p-75 u-bg-slate-50">
+            <div key={t.id} className="surface u-radius-6px u-p-75">
               {editing?.id === t.id ? (
                 <form
                   onSubmit={async (e) => {

@@ -80,7 +80,7 @@ export default function BacklogItemCard({
 
       <div className="drop-zone">
         Drag &amp; drop files here or{' '}
-        <label className="u-text-blue-700 u-cursor-pointer u-text-decoration-underline">
+        <label className="u-text-blue-800 u-cursor-pointer u-text-decoration-underline">
           browse
           <input
             type="file"

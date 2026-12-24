@@ -47,8 +47,8 @@ export default function RevisionHistory({ revisions, revisionsErr, loadRevisions
                   <div>{r.change_summary}</div>
                   {(r.previous_body || r.new_body) && (
                     <details className="help-text">
-                      <summary className="u-cursor-pointer u-text-blue-700">View Snapshot</summary>
-                      <div className="u-white-space-pre-wrap u-bg-slate-50 u-p-50 u-radius-4px u-mt-25 u-maxh-180px u-overflow-y-auto">
+                      <summary className="u-cursor-pointer u-text-blue-800">View Snapshot</summary>
+                      <div className="u-white-space-pre-wrap u-bg-slate-50 u-p-50 u-radius-6px u-mt-25 u-maxh-180px u-overflow-y-auto">
                         {r.new_body || r.previous_body}
                       </div>
                     </details>

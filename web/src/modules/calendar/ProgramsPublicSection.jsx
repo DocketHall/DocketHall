@@ -268,7 +268,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
           return (
             <div
               key={p.id}
-              className="u-border-1px-solid-slate-200 u-radius-8px u-p-75 u-display-flex u-dir-column u-justify-space-between u-gap-50"
+              className="u-border-1px-solid-slate-200 u-radius-6px u-p-75 u-display-flex u-dir-column u-justify-space-between u-gap-50"
             >
               <div>
                 <div className="u-display-flex u-justify-space-between u-gap-50 u-items-flex-start">
@@ -286,7 +286,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
                 )}
                 {!single && p.description && <p className="u-fs-85 u-m-p5rem-0-0">{p.description}</p>}
               </div>
-              <div className="u-display-flex u-justify-space-between u-items-center u-pt-50 u-border-top-1px-solid-slate-100">
+              <div className="u-display-flex u-justify-space-between u-items-center u-pt-50 u-border-top-1px-solid-slate-200">
                 <div className="u-fs-80">
                   <strong>{p.fee_amount}</strong> · <span className="muted">{spotsText}</span>
                 </div>
@@ -391,7 +391,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
           </div>
         </form>
         {lookupErr && <div className="error-msg u-mt-50" role="alert">{lookupErr}</div>}
-        <LiveStatus className="u-mt-50 u-p-50 u-border-1px-solid-slate-300 u-radius-6px u-bg-slate-50 u-fs-90">
+        <LiveStatus className="u-mt-50 u-p-50 surface u-radius-6px u-fs-90">
           {lookupRes && (
             <>
             <strong>{lookupRes.registration_number}</strong> — {lookupRes.program_title}{' '}

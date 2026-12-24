@@ -58,7 +58,7 @@ export function PreviewTreeNode({
         )}
       </div>
       {node.body_preview && !children.length && (
-        <pre className="u-white-space-pre-wrap u-font-family-inherit u-fs-80 u-m-p25rem-0 u-bg-slate-50 u-p-p25rem-p5rem u-radius-4px u-maxh-110px u-overflow-y-auto">
+        <pre className="u-white-space-pre-wrap u-font-family-inherit u-fs-80 u-m-p25rem-0 u-bg-slate-50 u-p-p25rem-p5rem u-radius-6px u-maxh-110px u-overflow-y-auto">
           {node.body_preview}
         </pre>
       )}

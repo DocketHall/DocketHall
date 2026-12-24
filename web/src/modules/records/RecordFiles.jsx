@@ -22,7 +22,7 @@ import { formatDate, formatSize } from '../../core/api.js';
 /** Files attached to the open record: drop zone and list. */
 export default function RecordFiles({ me, selected, canManage, dragOver, setDragOver, uploading, uploadFiles, handleDeleteFile }) {
   return (
-    <div className="u-border-top-1px-solid-gray-200 u-pt-75">
+    <div className="u-border-top-1px-solid-slate-200 u-pt-75">
       <h3 className="u-m-0-0-p5rem">Attached Files</h3>
       {canManage && (
         <div
@@ -69,7 +69,7 @@ export default function RecordFiles({ me, selected, canManage, dragOver, setDrag
           {selected.files.map((f) => (
             <li
               key={f.id}
-              className="u-display-flex u-justify-space-between u-items-center u-p-p5rem-p5rem u-border-1px-solid-gray-200 u-radius-6px u-gap-50"
+              className="u-display-flex u-justify-space-between u-items-center u-p-p5rem-p5rem u-border-1px-solid-slate-200 u-radius-6px u-gap-50"
             >
               <div className="u-minw-0">
                 <a

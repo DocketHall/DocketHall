@@ -113,7 +113,7 @@ export default function PdfComplianceButton({
                       <strong className="u-fs-90">{c.label}</strong>
                       {statusBadge(c.status)}
                     </div>
-                    <div className="u-fs-85 u-text-slate-700 u-leading-1p4">{c.detail}</div>
+                    <div className="u-fs-85 u-text-slate-600 u-leading-1p4">{c.detail}</div>
                   </div>
                 );
               })}

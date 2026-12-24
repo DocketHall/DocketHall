@@ -24,7 +24,7 @@ export default function FieldList({ formDraft, startEditField, removeField }) {
     {(formDraft.fields || []).length > 0 && (
       <div className="u-display-flex u-dir-column u-gap-25 u-m-p5rem-0-p75rem">
         {formDraft.fields.map((f, idx) => (
-          <div key={`${f.key}-${idx}`} className="u-display-flex u-justify-space-between u-items-center u-bg-white u-border-1px-solid-slate-200 u-radius-4px u-p-p25rem-p5rem u-fs-85">
+          <div key={`${f.key}-${idx}`} className="u-display-flex u-justify-space-between u-items-center panel u-radius-6px u-p-p25rem-p5rem u-fs-85">
             <div>
               {f.section && <span className="muted">[{f.section}] </span>}
               <strong id={`frm-question-${idx}`}>{f.label}</strong>{' '}

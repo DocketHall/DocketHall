@@ -17,7 +17,7 @@ function renderTextWithLinks(text, keyPrefix, allowStaffLinks = false) {
         <a
           key={`${keyPrefix}-p-${k++}`}
           href="/app/permits-review"
-          className="u-text-blue-600 u-text-decoration-underline u-fw-600"
+          className="u-text-blue-800 u-text-decoration-underline u-fw-600"
           title="Open Permit Review Queue"
         >
           {raw}
@@ -28,7 +28,7 @@ function renderTextWithLinks(text, keyPrefix, allowStaffLinks = false) {
         <a
           key={`${keyPrefix}-cmp-${k++}`}
           href="/app/complaints-manage"
-          className="u-text-blue-600 u-text-decoration-underline u-fw-600"
+          className="u-text-blue-800 u-text-decoration-underline u-fw-600"
           title="Open Complaints Management"
         >
           {raw}
@@ -45,7 +45,7 @@ function renderTextWithLinks(text, keyPrefix, allowStaffLinks = false) {
           href={`/code?sec=${encodeURIComponent(sec)}`}
           target="_blank"
           rel="noreferrer"
-          className="u-text-blue-600 u-text-decoration-underline u-fw-600"
+          className="u-text-blue-800 u-text-decoration-underline u-fw-600"
           title={`Open City Code § ${sec}`}
         >
           {raw}
@@ -203,7 +203,7 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
       img: ({ src, alt }) => {
         const safeSrc = sameSiteImageSrc(src);
         if (!safeSrc) return <span>{alt || ''}</span>;
-        return <img src={safeSrc} alt={alt || ''} className="u-maxw-100pct u-radius-4px" />;
+        return <img src={safeSrc} alt={alt || ''} className="u-maxw-100pct u-radius-6px" />;
       },
       blockquote: ({ children }) => (
         <blockquote
@@ -225,7 +225,7 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
       ),
       code: ({ className, children }) => (
         <code
-          className={`${className} u-bg-slate-100 u-p-0-p25rem u-radius-4px u-fs-p8em`}
+          className={`${className} u-bg-slate-100 u-p-0-p25rem u-radius-6px u-fs-p8em`}
         >
           {children}
         </code>
@@ -233,7 +233,7 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
       table: ({ children }) => (
         <div role="region" aria-label="Message data table" tabIndex={0} className="u-scroll-x u-m-p25rem-0-p5rem">
           <table aria-label="Message data"
-            className="u-w-full u-fs-p8em u-border-1px-solid-slate-300 u-bg-white"
+            className="u-w-full u-fs-p8em panel"
           >
             {children}
           </table>
@@ -254,7 +254,7 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
       ),
       td: ({ children }) => (
         <td
-          className="u-p-p25rem-p5rem u-border-1px-solid-slate-300 u-vertical-align-top u-text-slate-800"
+          className="u-p-p25rem-p5rem u-border-1px-solid-slate-300 u-vertical-align-top u-text-slate-900"
         >
           {linkifyChildren(children, allowStaffLinks, 'td')}
         </td>
@@ -269,7 +269,7 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
             href={safeHref}
             target={newTab ? '_blank' : undefined}
             rel={newTab ? 'noreferrer' : undefined}
-            className="u-text-blue-600 u-text-decoration-underline"
+            className="u-text-blue-800 u-text-decoration-underline"
           >
             {children}{host && ` (${host})`}
             {newTab && <span className="sr-only"> (opens in new tab)</span>}

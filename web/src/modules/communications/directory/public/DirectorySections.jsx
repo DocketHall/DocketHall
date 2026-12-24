@@ -28,7 +28,7 @@ export function ContactSections({ elected, staff }) {
           <h2 className="u-m-0-0-p5rem u-fs-110">City Council &amp; Elected Officials</h2>
           <ul className="u-list-style-none u-m-0 u-p-0 u-display-grid u-cols-repeat-auto-fill-minmax-min-100pct-230px-1fr u-gap-75">
             {elected.map((c) => (
-              <li key={c.id} className="u-border-1px-solid-slate-200 u-radius-8px u-p-75 u-bg-slate-50">
+              <li key={c.id} className="surface u-radius-6px u-p-75">
                 <h3 className="u-m-0 u-fs-100 u-display-inline">{c.name}</h3>
                 {c.title_role && <div className="muted u-fs-85">{c.title_role}</div>}
                 {c.email && <div className="u-fs-85 u-mt-25"><a href={`mailto:${c.email}`} className="tap-link">{c.email}</a></div>}
@@ -44,7 +44,7 @@ export function ContactSections({ elected, staff }) {
           <h2 className="u-m-0-0-p5rem u-fs-110">City Staff &amp; Departments</h2>
           <ul className="u-list-style-none u-m-0 u-p-0 u-display-grid u-cols-repeat-auto-fill-minmax-min-100pct-230px-1fr u-gap-75">
             {staff.map((c) => (
-              <li key={c.id} className="u-border-1px-solid-slate-200 u-radius-8px u-p-75 u-bg-white">
+              <li key={c.id} className="panel u-radius-6px u-p-75">
                 <h3 className="u-m-0 u-fs-100 u-display-inline">{c.name}</h3>
                 {(c.title_role || c.department) && (
                   <div className="muted u-fs-85">
@@ -113,7 +113,7 @@ export function ResourceSection({ resources, categories: resourceCategories, res
                     <span className="badge neutral u-fs-75">{r.category}</span>
                   </div>
                   {r.description && (
-                    <p className="u-m-p25rem-0-p5rem u-fs-85 u-text-steel">{r.description}</p>
+                    <p className="u-m-p25rem-0-p5rem u-fs-85 u-text-slate-600">{r.description}</p>
                   )}
                   {r.address && <div className="muted u-fs-80">{r.address}</div>}
                   {r.hours && <div className="muted u-fs-80 u-mt-2px">Hours: {r.hours}</div>}
@@ -140,12 +140,12 @@ export function LocationSection({ locations }) {
           <h2 className="panel-title">City Locations, Parks &amp; Trails</h2>
           <ul className="u-list-style-none u-m-0 u-p-0 u-display-grid u-cols-repeat-auto-fill-minmax-min-100pct-260px-1fr u-gap-75">
             {locations.map((loc) => (
-              <li key={loc.id} className="u-border-1px-solid-slate-200 u-radius-8px u-p-75 u-bg-white">
+              <li key={loc.id} className="panel u-radius-6px u-p-75">
                 <div className="between u-gap-50 u-items-flex-start">
                   <h3 className="u-m-0 u-fs-100 u-display-inline">{loc.name}</h3>
                   <span className="badge neutral u-fs-75">{loc.category}</span>
                 </div>
-                {loc.description && <p className="u-m-p25rem-0-p5rem u-fs-85 u-text-steel">{loc.description}</p>}
+                {loc.description && <p className="u-m-p25rem-0-p5rem u-fs-85 u-text-slate-600">{loc.description}</p>}
                 {loc.address && <div className="muted u-fs-80">{loc.address}</div>}
                 {loc.hours && <div className="muted u-fs-80 u-mt-2px">Hours: {loc.hours}</div>}
                 {loc.amenities && <div className="muted help-text">Amenities: {loc.amenities}</div>}
@@ -202,14 +202,14 @@ export function FaqSection({ groups: faqGroups }) {
           <h2 className="panel-title">Frequently Asked Questions</h2>
           <div className="stack">
             {faqGroups.map((grp) => (
-              <div key={grp.category} className="u-border-1px-solid-slate-200 u-radius-8px u-p-75 u-bg-white">
+              <div key={grp.category} className="panel u-radius-6px u-p-75">
                 <h3 className="u-m-0-0-p5rem u-fs-80 u-fw-700 u-text-transform-uppercase u-text-slate-600">
                   {grp.category}
                 </h3>
                 {grp.items.map((fq) => (
-                  <details key={fq.id} className="u-border-top-1px-solid-slate-100 u-p-p5rem-0">
+                  <details key={fq.id} className="u-border-top-1px-solid-slate-200 u-p-p5rem-0">
                     <summary className="u-cursor-pointer u-fw-600 u-fs-90">{fq.question}</summary>
-                    <p className="u-m-p5rem-0-p25rem u-text-steel u-fs-90 u-white-space-pre-wrap">{fq.answer}</p>
+                    <p className="u-m-p5rem-0-p25rem u-text-slate-600 u-fs-90 u-white-space-pre-wrap">{fq.answer}</p>
                   </details>
                 ))}
               </div>

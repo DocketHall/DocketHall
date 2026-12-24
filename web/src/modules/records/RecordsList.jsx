@@ -37,7 +37,7 @@ export default function RecordsList({ list, pg, selected, openDetail }) {
         <div role="region" aria-label="Public records and contracts (scrollable)" tabIndex={0} className="u-scroll-x">
         <DataTable aria-label="Public records and contracts" className="u-w-full u-border-collapse-collapse">
           <thead>
-            <tr className="u-text-align-left u-border-bottom-1px-solid-gray-200">
+            <tr className="u-text-align-left u-border-bottom-1px-solid-slate-200">
               <th scope="col" className="u-p-p5rem-p5rem">Doc #</th>
               <th scope="col" className="u-p-p5rem-p5rem">Title</th>
               {!selected && <th scope="col" className="u-p-p5rem-p5rem">Category</th>}

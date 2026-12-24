@@ -156,7 +156,7 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
                 key={ev.key}
                 role="group"
                 aria-labelledby={`notif-ev-${moduleId}-${ev.key}`}
-                className="u-border-1px-solid-slate-200 u-radius-6px u-p-75 u-bg-slate-50 u-display-grid u-gap-75"
+                className="surface u-radius-6px u-p-75 u-display-grid u-gap-75"
               >
                 <div className="between wraps">
                   <div>

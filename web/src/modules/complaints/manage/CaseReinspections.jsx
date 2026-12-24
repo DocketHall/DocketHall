@@ -21,7 +21,7 @@ import ReinspectionForm from './ReinspectionForm.jsx';
 export default function CaseReinspections({ selected, reinspForm, setReinspForm, error, actions }) {
   const { savingReinsp, handleLogReinspection, handleRemoveReinspection } = actions;
   return (
-    <details open={(selected.reinspections || []).length > 0} className="u-border-top-1px-solid-gray-200 u-pt-75">
+    <details open={(selected.reinspections || []).length > 0} className="u-border-top-1px-solid-slate-200 u-pt-75">
       <summary className="u-cursor-pointer u-fw-700 u-fs-80 u-mb-50">
         Field Inspections &amp; Reinspections ({(selected.reinspections || []).length})
       </summary>
@@ -37,7 +37,7 @@ export default function CaseReinspections({ selected, reinspForm, setReinspForm,
       {(selected.reinspections || []).length > 0 && (
         <div className="stack-sm">
           {selected.reinspections.map((ri) => (
-            <div key={ri.id} className="u-fs-75 u-p-p25rem-p5rem u-bg-slate-50 u-border-1px-solid-slate-200 u-radius-4px u-display-flex u-justify-space-between u-gap-50">
+            <div key={ri.id} className="u-fs-75 u-p-p25rem-p5rem surface u-radius-6px u-display-flex u-justify-space-between u-gap-50">
               <span>
                 <strong>{ri.outcome === 'extended' ? 'New deadline ' : ''}{formatDateOnly(ri.inspect_date, 'TBD')}</strong> · <span className="badge draft">{ri.outcome.replace('_', ' ')}</span> ({ri.inspector})
                 {ri.notes ? ` — ${ri.notes}` : ''}

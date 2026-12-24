@@ -49,7 +49,7 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
         <div><strong>{r.facility_name}</strong></div>
         {r.event_title && <div className="muted u-fs-80">{r.event_title}</div>}
         {r.notes && <div className="muted u-fs-80">Note: {r.notes}</div>}
-        {r.staff_notes && <div className="u-fs-80 u-text-sky-700">Staff: {r.staff_notes}</div>}
+        {r.staff_notes && <div className="u-fs-80 u-text-blue-800">Staff: {r.staff_notes}</div>}
       </td>
       <td>
         <div>{formatDateOnly(r.event_date)}</div>

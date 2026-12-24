@@ -87,13 +87,13 @@ export default function ColorMenu({ fieldId, toolProps, open: colorMenuOpen, set
             ))}
           </div>
           <div className="rte-color-custom">
-            <label htmlFor={`${fieldId}-custom-color`} className="u-fs-75 u-text-x334e68 u-fw-600">Custom:</label>
+            <label htmlFor={`${fieldId}-custom-color`} className="u-fs-75 u-text-slate-600 u-fw-600">Custom:</label>
             <input
               id={`${fieldId}-custom-color`}
               type="color"
               value={selectedColor}
               onChange={(e) => setSelectedColor(e.target.value)}
-              className="u-w-28px u-h-24px u-p-0 u-border-1px-solid-x64748b u-radius-4px u-cursor-pointer"
+              className="u-w-28px u-h-24px u-p-0 u-border-1px-solid-x64748b u-radius-6px u-cursor-pointer"
             />
             <button type="button" className="rte-btn" onClick={() => applyTextColor(selectedColor)}>Apply</button>
           </div>

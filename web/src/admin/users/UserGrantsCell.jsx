@@ -34,7 +34,7 @@ export default function UserGrantsCell({ user: u, permByKey, openGrantsModal }) 
                 return (
                   <span
                     key={key}
-                    className="badge u-bg-blue-50 u-text-blue-700 u-fw-500 u-maxw-210px u-overflow-hidden u-text-overflow-ellipsis u-white-space-nowrap"
+                    className="badge tone-info u-fw-500 u-maxw-210px u-overflow-hidden u-text-overflow-ellipsis u-white-space-nowrap"
                     title={p ? `${p.label} (${key})` : key}
                   >
                     {p ? p.label : key}
@@ -43,7 +43,7 @@ export default function UserGrantsCell({ user: u, permByKey, openGrantsModal }) 
               })}
               {explicit.length > 2 && (
                 <span
-                  className="badge u-bg-slate-100 u-text-slate-600 u-white-space-nowrap"
+                  className="badge tone-neutral u-white-space-nowrap"
                   title={explicit.slice(2).map(k => permByKey.get(k)?.label || k).join('\n')}
                 >
                   +{explicit.length - 2} more

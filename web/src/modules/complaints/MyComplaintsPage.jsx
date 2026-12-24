@@ -60,7 +60,7 @@ export default function MyComplaintsPage({ onNavigate }) {
             {items.map((c) => (
               <div
                 key={c.id}
-                className="u-border-1px-solid-gray-200 u-radius-8px u-p-75 u-display-grid u-gap-50"
+                className="u-border-1px-solid-slate-200 u-radius-6px u-p-75 u-display-grid u-gap-50"
               >
                 <div className="u-display-flex u-justify-space-between u-items-center u-gap-50">
                   <strong>{c.complaint_number} — {c.subject_property_address || c.ordinance_section || 'Complaint'}</strong>
@@ -80,7 +80,7 @@ export default function MyComplaintsPage({ onNavigate }) {
                     <strong>Final Resolution:</strong> {c.final_resolution}
                   </div>
                 )}
-                <div className="u-border-top-1px-solid-slate-100 u-pt-50 u-display-grid u-gap-50">
+                <div className="u-border-top-1px-solid-slate-200 u-pt-50 u-display-grid u-gap-50">
                   <strong className="u-fs-75">Messages ({(c.messages || []).length})</strong>
                   {(c.messages || []).map((m) => (
                     <div key={m.id} className="u-bg-slate-50 u-p-p5rem-p5rem u-radius-6px u-fs-80">

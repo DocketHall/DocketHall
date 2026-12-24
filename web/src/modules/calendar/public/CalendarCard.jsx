@@ -23,12 +23,12 @@ import { kindLabel } from './labels.js';
 
 function CalendarLegend({ showReservations }) {
   return (
-    <div className="u-display-flex u-wrap-wrap u-gap-75 u-mb-75 u-fs-80 u-text-slate-700" aria-label="Calendar legend">
-      <span className="u-display-inline-flex u-items-center u-gap-25 u-p-2px-p5rem u-bg-blue-50 u-text-blue-700 u-border-1px-solid-blue-200 u-fw-600">Mtg: Meeting</span>
+    <div className="u-display-flex u-wrap-wrap u-gap-75 u-mb-75 u-fs-80 u-text-slate-600" aria-label="Calendar legend">
+      <span className="u-display-inline-flex u-items-center u-gap-25 u-p-2px-p5rem u-bg-blue-50 u-text-blue-800 u-border-1px-solid-blue-200 u-fw-600">Mtg: Meeting</span>
       {showReservations && (
         <span className="u-display-inline-flex u-items-center u-gap-25 u-p-2px-p5rem u-bg-red-50 u-text-red-800 u-border-1px-solid-red-200 u-fw-600">Booked: Reservation</span>
       )}
-      <span className="u-display-inline-flex u-items-center u-gap-25 u-p-2px-p5rem u-bg-emerald-50 u-text-emerald-800 u-border-1px-solid-emerald-200 u-fw-600">Event: City Event</span>
+      <span className="u-display-inline-flex u-items-center u-gap-25 u-p-2px-p5rem u-bg-emerald-50 u-text-green-800 u-border-1px-solid-emerald-200 u-fw-600">Event: City Event</span>
     </div>
   );
 }

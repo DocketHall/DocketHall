@@ -48,7 +48,7 @@ export default function GrantsDialog({ grants, positions, groupedPerms, typePerm
           <h2 id="grants-modal-title" className="u-m-0">
             Module Grants — {grantsUser.username}
           </h2>
-          <span className="badge u-bg-slate-100 u-text-steel">
+          <span className="badge tone-neutral">
             {ROLE_LABELS[grantsUser.role] || grantsUser.role}
           </span>
         </div>

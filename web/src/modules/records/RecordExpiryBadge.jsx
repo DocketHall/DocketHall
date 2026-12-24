@@ -19,7 +19,7 @@ export default function ExpiryBadge({ flag }) {
   if (flag === 'expired') {
     return (
       <span
-        className="badge u-bg-red-100 u-text-red-800 u-ml-50"
+        className="badge tone-error u-ml-50"
       >
         Expired
       </span>
@@ -28,7 +28,7 @@ export default function ExpiryBadge({ flag }) {
   if (flag === 'expiring_soon') {
     return (
       <span
-        className="badge u-bg-amber-100 u-text-amber-800 u-ml-50"
+        className="badge tone-warn u-ml-50"
       >
         Expiring Soon
       </span>

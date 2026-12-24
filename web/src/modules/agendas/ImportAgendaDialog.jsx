@@ -142,7 +142,7 @@ export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onI
         {err && <p role="alert" className="error-msg">{err}</p>}
         {source && !(source.items || []).length && <p className="muted">This agenda has no items.</p>}
         {sections.map(({ secName, secItems }) => (
-          <div key={secName || '__none__'} className="u-border-1px-solid-steel-line u-radius-8px u-p-p75rem-p75rem u-bg-slate-50">
+          <div key={secName || '__none__'} className="surface u-radius-6px u-p-p75rem-p75rem">
             {secName && (
               <div className="between u-mb-50">
                 <strong>Section: {secName} ({secItems.length})</strong>
@@ -164,7 +164,7 @@ export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onI
               </div>
             )}
             {secItems.map(it => (
-              <div key={it.id} className="between u-bg-white u-border-1px-solid-slate-200 u-radius-6px u-p-p5rem-p5rem u-mt-25 u-gap-50">
+              <div key={it.id} className="between panel u-radius-6px u-p-p5rem-p5rem u-mt-25 u-gap-50">
                 <span>{it.position}. {it.title}</span>
                 <div className="actions">
                   {[false, true].map(copy => (

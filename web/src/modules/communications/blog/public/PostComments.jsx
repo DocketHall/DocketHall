@@ -46,7 +46,7 @@ export default function PostComments({ detail, commentForm }) {
               {detail.comments.map((cm) => (
                 <div
                   key={cm.id}
-                  className="u-p-p75rem-1rem u-bg-slate-50 u-border-1px-solid-slate-200"
+                  className="u-p-p75rem-1rem surface"
                 >
                   <div className="u-display-flex u-justify-space-between u-gap-50 u-mb-25">
                     <strong className="u-fs-90">{cm.author_name}</strong>

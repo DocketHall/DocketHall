@@ -266,7 +266,7 @@ export default function HelpDocsPage({ me }) {
             <p className="muted u-m-0">No matching guides.</p>
           ) : grouped.map(([cat, list]) => (
             <div key={cat} className="u-mb-75">
-              <div className="u-fs-75 u-fw-700 u-text-transform-uppercase u-tracking-p05em u-text-ink-muted u-mb-25">
+              <div className="u-fs-75 u-fw-700 u-text-transform-uppercase u-tracking-p05em u-text-slate-600 u-mb-25">
                 {cat}
               </div>
               <div className="stack-sm">
@@ -388,10 +388,10 @@ export default function HelpDocsPage({ me }) {
                 <div>
                   <h2 ref={headingRef} className="u-m-0-0-p25rem u-fs-125">{selectedDoc.title}</h2>
                   <div className="actions">
-                    <span className="badge u-bg-tint u-text-slate-800">
+                    <span className="badge u-bg-tint u-text-slate-900">
                       {selectedDoc.category}
                     </span>
-                    <span className="badge u-bg-slate-100 u-text-slate-700">
+                    <span className="badge tone-neutral">
                       {AUDIENCE_LABELS[selectedDoc.audience] || selectedDoc.audience}
                     </span>
                     {!selectedDoc.is_published && <span className="badge draft">Draft</span>}

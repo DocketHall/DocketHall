@@ -26,7 +26,7 @@ function ConvertedText({ pages }) {
       role="region"
       aria-label="Converted text"
       tabIndex={0}
-      className="u-maxh-55vh u-overflow-y-auto u-p-75 u-border-1px-solid-slate-200 u-radius-8px u-bg-white u-leading-1p55"
+      className="u-maxh-55vh u-overflow-y-auto u-p-75 panel u-radius-6px u-leading-1p55"
     >
       <article className="accessible-pdf-doc">
         {(pages || []).map((pg) => (

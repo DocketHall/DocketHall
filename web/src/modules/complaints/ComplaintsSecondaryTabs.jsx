@@ -44,7 +44,7 @@ export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, showToast
             <div role="region" tabIndex={0} aria-label="Public Works & 311 Work Orders" className="u-scroll-x">
             <DataTable aria-label="Public Works & 311 Work Orders" className="u-w-full u-border-collapse-collapse">
               <thead>
-                <tr className="u-text-align-left u-border-bottom-1px-solid-gray-200">
+                <tr className="u-text-align-left u-border-bottom-1px-solid-slate-200">
                   <th scope="col" className="u-p-50">WO #</th>
                   <th scope="col" className="u-p-50">Category &amp; Asset</th>
                   <th scope="col" className="u-p-50">Location &amp; Description</th>
@@ -54,7 +54,7 @@ export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, showToast
               </thead>
               <tbody>
                 {woList.map((wo) => (
-                  <tr key={wo.id} className="u-border-bottom-1px-solid-gray-100">
+                  <tr key={wo.id} className="u-border-bottom-1px-solid-slate-200">
                     <td className="u-fs-75"><strong>{wo.work_order_number}</strong><div className="muted u-fs-75">{wo.priority}</div></td>
                     <td className="u-fs-75">{wo.category}{wo.asset_id && <div className="muted u-fs-75">Asset: {wo.asset_id}</div>}</td>
                     <td className="u-fs-75"><strong>{wo.location || '—'}</strong><div className="muted u-fs-75">{wo.description}</div></td>
@@ -146,7 +146,7 @@ export function ReinspectionQueueTab({ list, onOpen }) {
             <div role="region" tabIndex={0} aria-label="Reinspection & NOV Compliance Queue" className="u-scroll-x">
             <DataTable aria-label="Reinspection & NOV Compliance Queue" className="u-w-full u-border-collapse-collapse">
               <thead>
-                <tr className="u-text-align-left u-border-bottom-1px-solid-gray-200">
+                <tr className="u-text-align-left u-border-bottom-1px-solid-slate-200">
                   <th scope="col" className="u-p-50">Case #</th>
                   <th scope="col" className="u-p-50">Property</th>
                   <th scope="col" className="u-p-50">Stage</th>

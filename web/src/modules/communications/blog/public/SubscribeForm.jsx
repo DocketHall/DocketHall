@@ -22,7 +22,7 @@ export default function SubscribeForm({ handleSubscribe, subEmail, setSubEmail, 
   return (
     <form
       onSubmit={handleSubscribe}
-      className="u-bg-slate-50 u-border-1px-solid-slate-300 u-radius-8px u-p-p75rem-1rem u-mb-75"
+      className="surface u-radius-6px u-p-p75rem-1rem u-mb-75"
     >
       <div className="row u-items-center u-gap-50">
         <label className="labelled-field">

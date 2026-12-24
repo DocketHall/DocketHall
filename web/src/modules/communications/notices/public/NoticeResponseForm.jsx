@@ -24,7 +24,7 @@ export default function NoticeResponseForm({ n, response }) {
 
   return (
     <form
-      className="u-mt-75 u-p-75 u-border-1px-solid-slate-300 u-radius-8px u-bg-slate-50 u-display-grid u-gap-50"
+      className="u-mt-75 u-p-75 surface u-radius-6px u-display-grid u-gap-50"
       onSubmit={(e) => submitResponse(e, n)}
     >
       <strong>{n.category === 'job' ? 'Online Job Application' : 'Vendor / Plan-Holder Registration'}</strong>

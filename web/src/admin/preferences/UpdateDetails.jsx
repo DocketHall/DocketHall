@@ -25,7 +25,7 @@ export default function UpdateDetails({ info }) {
         <div><strong>Latest on GitHub:</strong> <code>{info.latest_commit}</code></div>
         <div>
           {info.update_available ? (
-            <span className="badge u-bg-amber-100 u-text-amber-800">Update Available</span>
+            <span className="badge tone-warn">Update Available</span>
           ) : info.current_commit !== 'unknown' && info.latest_commit !== 'unknown' ? (
             <span className="badge active">Up to Date</span>
           ) : null}
@@ -37,7 +37,7 @@ export default function UpdateDetails({ info }) {
       )}
 
       {info.upgrade_status && info.upgrade_status.state && info.upgrade_status.state !== 'idle' && (
-        <div className="u-p-p5rem-p75rem u-bg-slate-50 u-border-1px-solid-slate-200 u-fs-85">
+        <div className="u-p-p5rem-p75rem surface u-fs-85">
           <strong>Upgrade Status:</strong> {info.upgrade_status.state}
           {info.upgrade_status.message ? ` — ${info.upgrade_status.message}` : ''}
         </div>
@@ -45,7 +45,7 @@ export default function UpdateDetails({ info }) {
 
       {info.upgrade_log && (
         <details>
-          <summary className="u-cursor-pointer u-fs-80 u-text-blue-600">View Upgrade Log</summary>
+          <summary className="u-cursor-pointer u-fs-80 u-text-blue-800">View Upgrade Log</summary>
           <pre tabIndex={0} aria-label="Upgrade log" className="u-mt-50 u-p-50 u-bg-slate-900 u-text-slate-200 u-radius-6px u-fs-75 u-scroll-x u-maxh-240px">
             {info.upgrade_log}
           </pre>
@@ -54,7 +54,7 @@ export default function UpdateDetails({ info }) {
 
       {Array.isArray(info.recent_commits) && info.recent_commits.length > 0 && (
         <details className="u-mt-25">
-          <summary className="u-cursor-pointer u-fs-85 u-text-blue-600">
+          <summary className="u-cursor-pointer u-fs-85 u-text-blue-800">
             Recent GitHub Commits ({info.repo})
           </summary>
           <ul className="u-m-p5rem-0-0-1rem u-p-0 u-fs-80 u-leading-1p55">

@@ -138,7 +138,7 @@ export default function SectionHeader({
         >
           <span aria-hidden="true">{isSecCollapsed ? '▸' : '▾'}</span>
         </button>
-        <span className="u-fw-700 u-fs-90 u-text-transform-uppercase u-tracking-p04em u-text-blue-900">
+        <span className="u-fw-700 u-fs-90 u-text-transform-uppercase u-tracking-p04em u-text-blue-800">
           {group.section}
         </span>
         <span className="muted u-fs-80">

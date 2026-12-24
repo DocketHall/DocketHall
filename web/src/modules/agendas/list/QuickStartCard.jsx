@@ -33,7 +33,7 @@ export default function QuickStartCard({
     <div className="card u-bg-slate-50 u-border-color-blue-200">
       <div className="between u-mb-50">
         <div>
-          <strong className="u-fs-100 u-text-blue-900">Getting Started with Agenda Management</strong>
+          <strong className="u-fs-100 u-text-blue-800">Getting Started with Agenda Management</strong>
           <div className="muted u-fs-85">
             Four quick steps to set up your boards, build packets, and publish to the public.
           </div>

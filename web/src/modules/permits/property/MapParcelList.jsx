@@ -20,7 +20,7 @@ import { parcelStatus } from './mapGeometry.js';
 
 export default function MapParcelList({ mapParcels, selectedMp, onSelect }) {
   return (
-    <div className="u-border-1px-solid-border-interactive u-radius-8px u-maxh-380px u-overflow-y-auto u-p-50 u-display-grid u-gap-25 u-bg-slate-50">
+    <div className="u-border-1px-solid-border-interactive u-radius-6px u-maxh-380px u-overflow-y-auto u-p-50 u-display-grid u-gap-25 u-bg-slate-50">
       <div className="u-fs-80 u-fw-700 u-text-slate-600 u-p-p25rem-p25rem">
         Registered Parcels ({mapParcels.length})
       </div>
@@ -59,7 +59,7 @@ export default function MapParcelList({ mapParcels, selectedMp, onSelect }) {
               {mp.owner_name ? ` · ${mp.owner_name}` : ''}
             </div>
             {(mp.active_permits > 0 || mp.open_code_cases > 0) && (
-              <div className="u-fs-75 u-text-slate-700">
+              <div className="u-fs-75 u-text-slate-600">
                 {mp.active_permits > 0 ? `${mp.active_permits} active permit(s)` : ''}
                 {mp.active_permits > 0 && mp.open_code_cases > 0 ? ' · ' : ''}
                 {mp.open_code_cases > 0 ? `${mp.open_code_cases} open code case(s)` : ''}

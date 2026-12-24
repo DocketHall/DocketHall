@@ -77,7 +77,7 @@ export default function FormEditor({ vm }) {
           )}
         </div>
 
-        <div className="u-p-75 u-bg-slate-50 u-border-1px-solid-slate-200 u-radius-6px u-mb-75">
+        <div className="u-p-75 surface u-radius-6px u-mb-75">
           <strong className="u-fs-90">Form Questions ({(formDraft.fields || []).length})</strong>
           <FieldList formDraft={formDraft} startEditField={startEditField} removeField={removeField} />
 

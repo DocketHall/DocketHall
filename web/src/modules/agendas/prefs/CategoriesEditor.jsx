@@ -29,7 +29,7 @@ export default function CategoriesEditor({ prefs }) {
       </p>
       <div className="u-display-flex u-dir-column u-gap-50 u-mb-75">
         {categories.map((cat, idx) => (
-          <div key={cat.name} className="between u-p-p5rem-p75rem u-bg-slate-50 u-border-1px-solid-slate-200 u-radius-6px">
+          <div key={cat.name} className="between u-p-p5rem-p75rem surface u-radius-6px">
             <div className="cluster-tight">
               <strong>{cat.name}</strong>
               <label className="u-display-inline-flex u-items-center u-gap-25 u-fs-85 u-cursor-pointer">

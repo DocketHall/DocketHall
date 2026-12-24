@@ -30,7 +30,7 @@ export default function BlogPostRow({ p, startEditPost, loadPosts, loadCategorie
             <img
               src={`${p.image_url}?v=${p.updated_at || ''}`}
               alt=""
-              className="u-w-46px u-h-36px u-object-fit-cover u-radius-4px u-shrink-0"
+              className="u-w-46px u-h-36px u-object-fit-cover u-radius-6px u-shrink-0"
             />
           )}
           <div>

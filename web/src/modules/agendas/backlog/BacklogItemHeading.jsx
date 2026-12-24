@@ -39,7 +39,7 @@ export default function BacklogItemHeading({ it, isDone, isDue, loadAll, onAgend
         </span>
         <span className="badge neutral">{recurrenceLabel(it)}</span>
         {it.target_body && <span className="badge text">{it.target_body}</span>}
-        <span className="badge u-bg-slate-100 u-text-slate-700 u-display-inline-flex u-items-center u-gap-25">
+        <span className="badge tone-neutral u-display-inline-flex u-items-center u-gap-25">
           <span>Folder:</span>
           <InlineEditable
             value={it.folder || ''}
