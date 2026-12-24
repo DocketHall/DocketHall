@@ -129,6 +129,22 @@ def test_the_access_log_leaves_out_codes_in_addresses(name):
     assert _look_up(conf, "logged_referer", "https://city.gov/?reset=abc") == "https://city.gov/"
 
 
+def test_only_the_demos_public_pages_may_run_analytics():
+    conf = read_nginx_config("web/nginx.demo.conf")
+    blocks = re.findall(r"^    location ([^\n]*) \{(.*?)^    \}", conf, re.S | re.M)
+    relaxed = [where for where, body in blocks if "page_headers.conf" in body]
+    assert relaxed == [where for where, body in blocks if "sub_filter" in body]
+    assert not [where for where in relaxed if "app" in where]
+    assert "security_headers.conf;" in dict(blocks)["~ ^/app(/.*)?$"]
+
+    mounts = yaml.safe_load((ROOT / "docker-compose.demo.yml").read_text(encoding="utf-8"))["services"]["web"]["volumes"]
+    assert "./web/security_headers.demo.conf:/etc/nginx/page_headers.conf:ro" in mounts
+    assert not [m for m in mounts if ":/etc/nginx/security_headers.conf" in m]
+    assert "googletagmanager" not in (ROOT / "web" / "security_headers.conf").read_text(encoding="utf-8")
+    dockerfile = (ROOT / "web" / "Dockerfile").read_text(encoding="utf-8")
+    assert "COPY security_headers.conf /etc/nginx/page_headers.conf" in dockerfile
+
+
 def test_temporary_files_fit_in_the_web_servers_memory():
     mib = 1024 * 1024
     stack = yaml.safe_load((ROOT / "docker-stack.yml").read_text(encoding="utf-8"))["services"]["web"]
