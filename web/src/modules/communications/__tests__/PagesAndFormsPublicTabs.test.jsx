@@ -122,3 +122,38 @@ describe('rejected answers', () => {
     expect(document.title).toContain('House watch');
   });
 });
+
+describe('asking for an accessible version from the accessibility statement', () => {
+  const ask = async (search) => {
+    history.replaceState(null, '', `/pages/accessibility-statement${search}`);
+    const fetchMock = stubFetch({
+      '/api/pages/public': { pages: [], quick_links: [] },
+      '/api/pdf/public/remediation-requests': { message: 'Accessibility request #4 received.' },
+    });
+    const { container } = render(<PagesPublicTab me={{ email: 'pat@example.org' }} initialItemId="accessibility-statement" />);
+    fireEvent.click(await screen.findByRole('button', { name: /Request an accessible version/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Request' }));
+    await screen.findByText('Accessibility request #4 received.', { selector: 'p' });
+    expect(container.querySelector('b[data-planted]')).toBeNull();
+    return JSON.parse(fetchMock.mock.calls.find(([u]) => String(u).includes('remediation'))[1].body);
+  };
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    history.replaceState(null, '', '/');
+  });
+
+  it('is about the document the reader came from', async () => {
+    const title = 'Budget <b data-planted>2026</b>';
+    const query = new URLSearchParams({ document: title, document_url: '/api/records/public/files/7/download', source_type: 'record', source_id: '7' });
+    expect(await ask(`?${query}`)).toMatchObject({
+      document_title: title, document_url: '/api/records/public/files/7/download', source_type: 'record', source_id: 7,
+    });
+  });
+
+  it('is about any city document when the link leads to another site', async () => {
+    expect(await ask('?document=Budget&document_url=https%3A%2F%2Fevil.example%2F')).toMatchObject({
+      document_title: 'a city document', document_url: '/pages/accessibility-statement', source_id: null,
+    });
+  });
+});
