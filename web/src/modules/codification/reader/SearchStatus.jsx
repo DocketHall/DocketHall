@@ -21,8 +21,8 @@ export default function SearchStatus({ q, viewMode, searchMatchCount, searchFail
   return (
     <>
       {q.trim() && viewMode !== 'search' && (
-        <div style={{ marginBottom: '.75rem', padding: '.45rem .7rem', background: 'var(--cd-slate-50)', border: '1px solid var(--cd-slate-200)', borderRadius: 6, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-          <span className="muted" style={{ fontSize: '.85rem' }}>
+        <div className="u-mb-75 u-p-p45rem-p7rem u-bg-slate-50 u-border-1px-solid-slate-200 u-radius-6px u-display-flex u-justify-space-between u-items-center u-gap-8px">
+          <span className="muted u-fs-85">
             Showing section while filtering for <strong>“{q.trim()}”</strong> ({searchMatchCount} matches)
           </span>
           <button type="button" className="btn sm" onClick={() => setViewMode('search')}>
@@ -32,7 +32,7 @@ export default function SearchStatus({ q, viewMode, searchMatchCount, searchFail
       )}
 
       {searchFailed && (
-        <div className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>
+        <div className="error-msg u-mb-75" role="alert">
           The search did not work. Check your connection and change the search to try again.
         </div>
       )}

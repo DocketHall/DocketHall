@@ -29,8 +29,7 @@ function SectionNumberCell({ section: s, depth, isOpen, setExpandedAdminRows }) 
       {hasChildren ? (
         <button
           type="button"
-          className="link-btn"
-          style={{ marginRight: 6, textDecoration: 'none' }}
+          className="link-btn u-mr-6px u-text-decoration-none"
           aria-expanded={isOpen}
           aria-label={isOpen ? `Collapse ${s.section_number}` : `Expand ${s.section_number}`}
           onClick={() => setExpandedAdminRows((prev) => ({ ...prev, [s.id]: !isOpen }))}
@@ -38,10 +37,10 @@ function SectionNumberCell({ section: s, depth, isOpen, setExpandedAdminRows }) 
           <span aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
         </button>
       ) : depth > 0 ? (
-        <span className="muted" aria-hidden="true" style={{ marginRight: 6 }}>↳</span>
+        <span className="muted u-mr-6px" aria-hidden="true">↳</span>
       ) : null}
       <strong>{s.section_number}</strong>
-      {hasChildren && <span className="muted" style={{ fontSize: '.78rem', marginLeft: 5 }}>({children.length})</span>}
+      {hasChildren && <span className="muted u-fs-78 u-ml-5px">({children.length})</span>}
     </td>
   );
 }
@@ -80,10 +79,10 @@ function SectionRow({ section: s, depth, isOpen, view }) {
   const { selectedIds, toggleSelectId, setExpandedAdminRows, openSection, loadCode } = view;
   return (
     <tr>
-      <td style={{ width: 32 }}>
+      <td className="u-w-32px">
         <input
           type="checkbox"
-          style={{ width: 'auto' }}
+          className="u-w-auto"
           aria-label={`Select section ${s.section_number}`}
           checked={selectedIds.has(s.id)}
           onChange={() => toggleSelectId(s.id)}
@@ -92,7 +91,7 @@ function SectionRow({ section: s, depth, isOpen, view }) {
       <SectionNumberCell section={s} depth={depth} isOpen={isOpen} setExpandedAdminRows={setExpandedAdminRows} />
       <td>{s.title}</td>
       <td><span className={`badge ${s.is_published ? 'active' : 'draft'}`}>{s.is_published ? 'Published' : 'Draft'}</span></td>
-      <td className="muted" style={{ fontSize: '.84rem' }}>
+      <td className="muted u-fs-84">
         {s.has_uploaded_pdf ? 'Uploaded PDF' : (s.source_pdf_url ? 'External PDF' : (depth > 0 ? 'Sub-Section' : 'No PDF'))}
         {s.body ? ' · Has Text' : ''}
       </td>
