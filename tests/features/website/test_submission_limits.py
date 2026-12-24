@@ -25,7 +25,7 @@ from tests.support.website import at_the_same_moment
 
 
 class Comments:
-    table, module, cap = "blog_posts", "app.blog.public", "_MAX_COMMENTS_PER_POST"
+    table, module, cap = "blog_posts", "app.modules.communications.blog.public", "_MAX_COMMENTS_PER_POST"
     told = "_BLOG_COMMENT_NOTIFY_LAST"
 
     @staticmethod

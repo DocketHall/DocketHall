@@ -23,7 +23,7 @@ import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from app import images
-from app.blog import pictures
+from app.modules.communications.blog import pictures
 from fastapi import HTTPException
 
 

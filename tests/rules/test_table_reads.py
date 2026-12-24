@@ -49,7 +49,7 @@ MADE_OF = {
     "agendas": "agendas agenda_pdf",
     "codification": "codification codification_parser",
     "communications": """
-        blog directory directory_models directory_queries form_queries forms forms_models notice_categories notices
+        directory directory_models directory_queries form_queries forms forms_models notice_categories notices
         notices_answers page_queries pages pages_models
     """,
     "complaints": "complaints",

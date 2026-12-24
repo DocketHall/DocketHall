@@ -153,7 +153,7 @@ class EmailTests(unittest.TestCase):
     def test_delimiter_and_quote_emails_rejected_consistently(self):
         from app.sign_in import routes as auth_routes
         from app import integrations, subscriptions
-        from app.blog.rules import validate_comment_input
+        from app.modules.communications.blog.rules import validate_comment_input
         from app.email_addresses import checked_email
         from fastapi import HTTPException, Response
 

@@ -22,7 +22,7 @@ import xml.etree.ElementTree as ET
 from datetime import date, datetime, UTC
 
 from app.images import detect_safe_image_type
-from app.blog.rules import (
+from app.modules.communications.blog.rules import (
     build_rss_xml,
     compute_post_status,
     effective_comment_policy,

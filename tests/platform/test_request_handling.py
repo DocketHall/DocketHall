@@ -153,7 +153,7 @@ def test_csv_formula_injection_neutralized():
 
 class RequestHandlingTests(unittest.TestCase):
     def test_bounded_staff_and_public_adjacent_models(self):
-        from app.blog.helpers import CommentIn
+        from app.modules.communications.blog.helpers import CommentIn
         from app.codification.bulk_import import ImportUrlItem, ImportUrlsIn
         from app.complaints.models import (
             ComplaintMessageIn,

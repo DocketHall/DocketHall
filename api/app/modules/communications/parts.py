@@ -15,7 +15,7 @@
 
 
 """What the website and communications add to the shared pages: search, figures, the bell and My Account."""
-from ...blog.notifications import blog_comment_items
+from .blog.notifications import blog_comment_items
 from ...civic_time import CITY_TODAY_SQL
 from ...notice_categories import off_notice_categories
 from ...forms import form_submission_items

@@ -14,11 +14,12 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Website & Communications module (Blog, Notices/Bids/Jobs, Directory/FAQs, City Pages, Forms/Polls)."""
-from ... import blog, directory, forms, notices, pages
+from . import blog
+from ... import directory, forms, notices, pages
 from ...directory_queries import CITY_DEPARTMENTS, official_names
 from ...module_parts import AlertTopic, StoredFiles, StoredPdfTable
-from ...blog import schema as blog_schema
-from ...blog.sample import add_sample
+from .blog import schema as blog_schema
+from .blog.sample import add_sample
 from ...directory import schema as directory_schema
 from ...forms import schema as forms_schema
 from ...notices import schema as notices_schema

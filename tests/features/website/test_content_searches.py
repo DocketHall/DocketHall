@@ -20,7 +20,7 @@ from datetime import date, timedelta
 import pytest
 
 from app import directory_queries, form_queries, page_queries
-from app.blog import queries as blog_queries
+from app.modules.communications.blog import queries as blog_queries
 from app.db import pool
 from app.notices import queries as notice_queries
 from tests.support.payments import ok, uid

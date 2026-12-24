@@ -170,7 +170,7 @@ class DocumentUploadsTests(unittest.TestCase):
         from app.modules.records import files as record_files, request_routes
         from app.notices import attachments as notice_files, routes as notice_routes
         from app.site_settings import images
-        from app.blog import pictures as blog_pictures, routes as blog_routes
+        from app.modules.communications.blog import pictures as blog_pictures, routes as blog_routes
         from app.modules.permits import documents as permit_docs
         from fastapi import HTTPException
 
