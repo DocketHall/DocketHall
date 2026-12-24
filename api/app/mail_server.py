@@ -154,7 +154,7 @@ def send_smtp_mail(
     msg = EmailMessage()
     msg["From"] = sender_email
     msg["To"] = ", ".join(to_emails)
-    msg["Subject"] = subject
+    msg["Subject"] = " ".join(subject.split())  # a header is one line; names in it may hold line breaks
     for name, value in (extra_headers or {}).items():
         msg[name] = value
     msg.set_content(body)

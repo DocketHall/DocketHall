@@ -71,3 +71,23 @@ def test_a_name_that_also_leads_inside_the_network_is_never_dialled(network, mon
     with pytest.raises(ValueError, match="private or internal"):
         send(587)
     assert not network
+
+
+@pytest.mark.parametrize("subject", ["Request from Pat\r\nLee", "Request from Pat\nLee", "Request from Pat\u2028Lee"])
+def test_a_line_break_in_a_subject_does_not_stop_the_message(network, monkeypatch, subject):
+    from app import mail_server
+
+    sent = []
+
+    class Server:
+        def __init__(self, *_, **__): pass
+        def __enter__(self): return self
+        def __exit__(self, *_): pass
+        def ehlo(self): pass
+        def starttls(self, **_): pass
+        def login(self, *_): pass
+        def send_message(self, message): sent.append(message["Subject"])
+
+    monkeypatch.setattr(mail_server, "_PinnedSMTP", Server)
+    mail_server.send_smtp_mail("smtp.example.org", 587, "clerk@example.com", "pw", ["pat@example.com"], subject, "Hello")
+    assert sent == ["Request from Pat Lee"]
