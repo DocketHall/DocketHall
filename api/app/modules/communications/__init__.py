@@ -16,14 +16,15 @@
 """Website & Communications module (Blog, Notices/Bids/Jobs, Directory/FAQs, City Pages, Forms/Polls)."""
 from . import blog
 from . import directory
-from ... import forms, pages
+from . import forms
+from ... import pages
 from . import notices
 from .directory.queries import CITY_DEPARTMENTS, official_names
 from ...module_parts import AlertTopic, StoredFiles, StoredPdfTable
 from .blog import schema as blog_schema
 from .blog.sample import add_sample
 from .directory import schema as directory_schema
-from ...forms import schema as forms_schema
+from .forms import schema as forms_schema
 from .notices import schema as notices_schema
 from ...pages import schema as pages_schema
 from ...registry import CivicModule, StoredPdfKind

@@ -22,7 +22,7 @@ from contextlib import contextmanager
 from datetime import datetime, UTC
 from unittest.mock import MagicMock, patch
 
-from app.forms import FormSubmitIn, answering, definitions, questions, routes, submissions
+from app.modules.communications.forms import FormSubmitIn, answering, definitions, questions, routes, submissions
 from fastapi import HTTPException
 from pydantic import ValidationError
 from tests.support.rows import row
@@ -175,7 +175,7 @@ def test_form_fields_and_options_round_trip(admin_client, anon_client):
 
 class FormsTests(unittest.TestCase):
     def test_forward_emails_validation_and_cap(self):
-        from app.forms import FormIn, FormPatch, normalize_forward_emails, parse_and_validate_forward_emails
+        from app.modules.communications.forms import FormIn, FormPatch, normalize_forward_emails, parse_and_validate_forward_emails
         from app.sla import SlaRulePatch
 
         self.assertEqual(

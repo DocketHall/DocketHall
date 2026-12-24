@@ -18,7 +18,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-from ..email_addresses import normalize_forward_emails, validate_email_field
+from ....email_addresses import normalize_forward_emails, validate_email_field
 from .questions import MAX_ANSWERS
 
 
