@@ -16,9 +16,24 @@
 """Changes to the module's tables since they were first released."""
 from ...migrations import Migration
 
+# What the public may find: approved minutes only. PostgreSQL works it out again whenever a row changes, also when only
+# the status of the minutes does. Whether the agenda itself is public is for each query to check.
+_PUBLIC_SEARCH = """
+ALTER TABLE agendas ADD COLUMN public_search tsvector GENERATED ALWAYS AS (
+    to_tsvector(
+        'english',
+        title || ' ' || body || ' ' || uploaded_packet_text || ' ' ||
+        CASE WHEN minutes_status = 'approved' THEN uploaded_minutes_text ELSE '' END
+    )
+) STORED;
+CREATE INDEX agendas_public_search_idx ON agendas USING GIN (public_search);
+"""
+
+
 MIGRATIONS = (
     Migration(
         "0001", "comment_client_key",
         "ALTER TABLE agenda_public_comments ADD COLUMN client_key TEXT NOT NULL DEFAULT ''",
     ),
+    Migration("0002", "public_search", _PUBLIC_SEARCH),
 )

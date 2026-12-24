@@ -23,6 +23,7 @@ from ...registry import is_feature_enabled
 from ...rows import Conn, returned_row
 from .helpers import AGENDA_IS_FINALIZED, MINUTES_ARE_APPROVED
 from .notifications import council_proposal_items, missing_packet_items, public_comment_items, speaker_items
+from .text_search import text_matches, word_starts
 
 
 def search(conn: Conn, like: str) -> list[dict]:
@@ -31,39 +32,32 @@ def search(conn: Conn, like: str) -> list[dict]:
     results: list[dict] = []
     for r in conn.execute(
         "SELECT a.id, a.title, a.body, a.meeting_date, "
-        "  CASE WHEN a.uploaded_packet_text ILIKE %s THEN "
-        "    ts_headline('english', a.uploaded_packet_text, websearch_to_tsquery('english', %s), "
+        "  CASE WHEN a.uploaded_packet_text ILIKE %(like)s THEN "
+        "    ts_headline('english', a.uploaded_packet_text, websearch_to_tsquery('english', %(query)s), "
         "                'MaxWords=18, MinWords=6, StartSel=, StopSel=, MaxFragments=1') "
-        f"  WHEN {MINUTES_ARE_APPROVED} AND a.uploaded_minutes_text ILIKE %s THEN "
-        "    ts_headline('english', a.uploaded_minutes_text, websearch_to_tsquery('english', %s), "
+        f"  WHEN {MINUTES_ARE_APPROVED} AND a.uploaded_minutes_text ILIKE %(like)s THEN "
+        "    ts_headline('english', a.uploaded_minutes_text, websearch_to_tsquery('english', %(query)s), "
         "                'MaxWords=18, MinWords=6, StartSel=, StopSel=, MaxFragments=1') "
         "  ELSE COALESCE(( "
         "    SELECT ai.title FROM agenda_items ai "
         "    WHERE ai.agenda_id = a.id "
-        "      AND (ai.title ILIKE %s OR ai.description ILIKE %s OR ai.recommended_motion ILIKE %s "
-        f"           OR ({MINUTES_ARE_APPROVED} AND ai.minutes_notes ILIKE %s)) "
+        "      AND (ai.title ILIKE %(like)s OR ai.description ILIKE %(like)s OR ai.recommended_motion ILIKE %(like)s "
+        f"           OR ({MINUTES_ARE_APPROVED} AND ai.minutes_notes ILIKE %(like)s)) "
         "    ORDER BY ai.position ASC, ai.id ASC LIMIT 1 "
         "  ), '') END AS snippet "
         "FROM agendas a "
         f"WHERE {AGENDA_IS_FINALIZED} "
         "AND ( "
-        "  a.title ILIKE %s OR a.body ILIKE %s "
-        "  OR a.uploaded_packet_text ILIKE %s "
-        f"  OR ({MINUTES_ARE_APPROVED} AND a.uploaded_minutes_text ILIKE %s) "
-        f"  OR to_tsvector('english', coalesce(a.title, '') || ' ' || coalesce(a.body, '') || ' ' || coalesce(a.uploaded_packet_text, '') || ' ' || (CASE WHEN {MINUTES_ARE_APPROVED} THEN coalesce(a.uploaded_minutes_text, '') ELSE '' END)) @@ websearch_to_tsquery('english', %s) "
+        "  a.title ILIKE %(like)s OR a.body ILIKE %(like)s "
+        f"  OR {text_matches(published_only=True)} "
         "  OR EXISTS ( "
         "    SELECT 1 FROM agenda_items ai WHERE ai.agenda_id = a.id "
-        "    AND (ai.title ILIKE %s OR ai.description ILIKE %s OR ai.recommended_motion ILIKE %s "
-        f"         OR ({MINUTES_ARE_APPROVED} AND ai.minutes_notes ILIKE %s)) "
+        "    AND (ai.title ILIKE %(like)s OR ai.description ILIKE %(like)s OR ai.recommended_motion ILIKE %(like)s "
+        f"         OR ({MINUTES_ARE_APPROVED} AND ai.minutes_notes ILIKE %(like)s)) "
         "  ) "
         ") "
         "ORDER BY a.meeting_date DESC NULLS LAST, a.id DESC LIMIT 6",
-        (
-            like, term, like, term,
-            like, like, like, like,
-            like, like, like, like, term,
-            like, like, like, like,
-        ),
+        {"like": like, "query": term, "starts": word_starts(term)},
     ).fetchall():
         meta = " · ".join(x for x in (r["body"], r["meeting_date"].isoformat() if r["meeting_date"] else "") if x)
         snippet = " ".join((r["snippet"] or "").split())
