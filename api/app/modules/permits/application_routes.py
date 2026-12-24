@@ -29,6 +29,7 @@ from .notices import build_payment_context, notify_permit_staff, resolve_applica
 from .fees import permit_payment_received
 from .contractors import next_contractor_link
 from .workflow import reopen_on_applicant_resubmission
+from .edits import check_changed_details
 from .models import PermitCreateIn, PermitDraftPatchIn, clean_custom_data
 from .applications import (
     change_draft_prerequisite,
@@ -36,6 +37,7 @@ from .applications import (
     send_submission_emails,
     apply_for_permit,
     finalize_permit_submission,
+    require_reply_contact,
     validate_submission_fields,
 )
 
@@ -102,6 +104,7 @@ def update_draft_permit(  # noqa: C901
         if correcting:
             next_fee = cur.get("fee_amount") or ""  # already assessed; staff change it during review
 
+        check_changed_details(body, cur)
         next_email = body.applicant_email.strip() if body.applicant_email is not None else None
         email_changed = next_email is not None and next_email != (cur.get("applicant_email") or "")
 
@@ -179,6 +182,7 @@ def resubmit_corrected_permit(
         ).fetchone()
         if t_row:
             validate_submission_fields(t_row, cur)
+            require_reply_contact(cur, user)
         reopen_on_applicant_resubmission(conn, permit_id, user["username"])
         result = get_permit_or_404(conn, permit_id, include_internal=is_mgr)
         notify_permit_staff(
@@ -230,6 +234,7 @@ def submit_draft_permit(
             raise HTTPException(status_code=400, detail="Selected permit use not found")
 
         validate_submission_fields(t_row, cur)
+        require_reply_contact(cur, user)
         cid = cur.get("contractor_id")
         clicense = cur.get("contractor_license") or ""
 

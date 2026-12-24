@@ -15,13 +15,20 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { useState } from 'react';
+import FormError from '../../../core/FormError.jsx';
 import { api } from '../../../core/api.js';
 
 export default function ContractorDocUpload({ c, inputPrefix, docCategory, setDocCategory, load, showToast }) {
+  const [uploadError, setUploadError] = useState(null);
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: '.3rem', flexWrap: 'wrap' }}>
+      <FormError error={uploadError} />
+      <label htmlFor={`${inputPrefix}-category-${c.id}`} style={{ fontSize: '.78rem' }}>
+        Document category<span className="sr-only"> for {c.business_name}</span>
+      </label>
       <select
-        aria-label={`Document category for ${c.business_name}`}
+        id={`${inputPrefix}-category-${c.id}`}
         value={docCategory}
         onChange={(e) => setDocCategory(e.target.value)}
         style={{ width: 'auto', minHeight: 24, padding: '.2rem .45rem', fontSize: '.78rem' }}
@@ -39,6 +46,7 @@ export default function ContractorDocUpload({ c, inputPrefix, docCategory, setDo
         onChange={async (e) => {
           const file = e.target.files?.[0];
           if (!file) return;
+          setUploadError(null);
           const fd = new FormData();
           fd.append('file', file);
           fd.append('doc_category', docCategory);
@@ -48,7 +56,7 @@ export default function ContractorDocUpload({ c, inputPrefix, docCategory, setDo
             showToast(`${docCategory} uploaded`, 'ok');
             await load();
           } catch (err) {
-            showToast(err.message || 'Document upload failed', 'error');
+            setUploadError(err);
           } finally {
             e.target.value = '';
           }

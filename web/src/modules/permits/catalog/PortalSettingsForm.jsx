@@ -26,30 +26,30 @@ export default function PortalSettingsForm({ vm }) {
         <FormError error={settingsError} />
         <div className="field form-row">
           <label htmlFor="permitcatalogadminpage-general-instructions">General Instructions</label>
-          <textarea id="permitcatalogadminpage-general-instructions" rows={3} value={settings.general_instructions} onChange={(e) => { const { value } = e.target; setSettings(s => ({ ...s, general_instructions: value })); }} />
+          <textarea id="permitcatalogadminpage-general-instructions" name="general_instructions" rows={3} value={settings.general_instructions} onChange={(e) => { const { value } = e.target; setSettings(s => ({ ...s, general_instructions: value })); }} />
         </div>
         <div className="field form-row">
           <label htmlFor="permitcatalogadminpage-required-documents-checklist">Required Documents Checklist</label>
-          <textarea id="permitcatalogadminpage-required-documents-checklist" rows={3} value={settings.required_documents_note} onChange={(e) => { const { value } = e.target; setSettings(s => ({ ...s, required_documents_note: value })); }} />
+          <textarea id="permitcatalogadminpage-required-documents-checklist" name="required_documents_note" rows={3} value={settings.required_documents_note} onChange={(e) => { const { value } = e.target; setSettings(s => ({ ...s, required_documents_note: value })); }} />
         </div>
         <div className="row form-row">
           <div className="field field-grow">
             <label htmlFor="permitcatalogadminpage-fee-schedule-link-label">Fee Schedule Link Label</label>
-            <input id="permitcatalogadminpage-fee-schedule-link-label" value={settings.fee_schedule_label} onChange={(e) => { const { value } = e.target; setSettings(s => ({ ...s, fee_schedule_label: value })); }} />
+            <input id="permitcatalogadminpage-fee-schedule-link-label" name="fee_schedule_label" value={settings.fee_schedule_label} onChange={(e) => { const { value } = e.target; setSettings(s => ({ ...s, fee_schedule_label: value })); }} />
           </div>
           <div className="field field-wide">
             <label htmlFor="permitcatalogadminpage-fee-schedule-url-optional-pd">Fee Schedule URL (optional PDF or webpage)</label>
-            <input id="permitcatalogadminpage-fee-schedule-url-optional-pd" placeholder="https://..." value={settings.fee_schedule_url} onChange={(e) => { const { value } = e.target; setSettings(s => ({ ...s, fee_schedule_url: value })); }} />
+            <input id="permitcatalogadminpage-fee-schedule-url-optional-pd" name="fee_schedule_url" placeholder="https://..." value={settings.fee_schedule_url} onChange={(e) => { const { value } = e.target; setSettings(s => ({ ...s, fee_schedule_url: value })); }} />
           </div>
         </div>
         <div className="row form-row">
           <div className="field field-wide">
             <label htmlFor="permitcatalogadminpage-payment-instructions">Payment Instructions</label>
-            <input id="permitcatalogadminpage-payment-instructions" value={settings.payment_instructions} onChange={(e) => { const { value } = e.target; setSettings(s => ({ ...s, payment_instructions: value })); }} />
+            <input id="permitcatalogadminpage-payment-instructions" name="payment_instructions" value={settings.payment_instructions} onChange={(e) => { const { value } = e.target; setSettings(s => ({ ...s, payment_instructions: value })); }} />
           </div>
           <div className="field field-grow">
             <label htmlFor="permitcatalogadminpage-external-payment-url-optiona">External Payment URL (optional)</label>
-            <input id="permitcatalogadminpage-external-payment-url-optiona"
+            <input id="permitcatalogadminpage-external-payment-url-optiona" name="payment_url"
               placeholder="https://secure.cpteller.com/terminal/portal/?op=..."
               value={settings.payment_url}
               onChange={(e) => { const { value } = e.target; setSettings(s => ({ ...s, payment_url: value })); }}
@@ -58,7 +58,7 @@ export default function PortalSettingsForm({ vm }) {
           </div>
         </div>
         <button type="submit" className="btn primary">Save Portal Settings</button>
-        {msg.text && <div className={msg.isError ? 'error-msg' : 'ok-msg'} role={msg.isError ? 'alert' : 'status'}>{msg.text}</div>}
+        {msg.text && <div className="ok-msg" role="status">{msg.text}</div>}
       </form>
     </div>
   );

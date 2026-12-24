@@ -22,7 +22,7 @@ import LedgerSettings from './LedgerSettings.jsx';
 import LedgerTable from './LedgerTable.jsx';
 
 export default function InspectorFeeReport({ vm }) {
-  const { doliData, ledgerCfg, doliYear, setDoliYear, currentYear, doliQuarter, setDoliQuarter, showLedgerCfg, setShowLedgerCfg, editLedgerCfg, savingLedgerCfg, saveLedgerCfg, doliLoading, listErrors, loadDoli } = vm;
+  const { doliData, ledgerCfg, doliYear, setDoliYear, currentYear, doliQuarter, setDoliQuarter, showLedgerCfg, setShowLedgerCfg, editLedgerCfg, savingLedgerCfg, saveLedgerCfg, doliLoading, listErrors, loadDoli, ledgerCfgError } = vm;
   return (
     <div className="card report-card">
       <div className="between card-heading">
@@ -34,8 +34,9 @@ export default function InspectorFeeReport({ vm }) {
           </p>
         </div>
         <div className="report-period">
+          <label htmlFor="permit-report-year">Report Year</label>
           <select
-            aria-label="Report Year"
+            id="permit-report-year"
             value={doliYear}
             onChange={(e) => setDoliYear(Number(e.target.value))}
           >
@@ -43,8 +44,9 @@ export default function InspectorFeeReport({ vm }) {
               <option key={yr} value={yr}>{yr}</option>
             ))}
           </select>
+          <label htmlFor="permit-report-period">Report Period</label>
           <select
-            aria-label="Report Period"
+            id="permit-report-period"
             value={doliQuarter}
             onChange={(e) => setDoliQuarter(e.target.value)}
           >
@@ -81,7 +83,7 @@ export default function InspectorFeeReport({ vm }) {
       </div>
 
       {showLedgerCfg && (
-        <LedgerSettings ledgerCfg={ledgerCfg} editLedgerCfg={editLedgerCfg} savingLedgerCfg={savingLedgerCfg} saveLedgerCfg={saveLedgerCfg} />
+        <LedgerSettings ledgerCfg={ledgerCfg} editLedgerCfg={editLedgerCfg} savingLedgerCfg={savingLedgerCfg} saveLedgerCfg={saveLedgerCfg} ledgerCfgError={ledgerCfgError} />
       )}
 
       {doliLoading ? (

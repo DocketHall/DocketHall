@@ -17,19 +17,37 @@
 
 import React from 'react';
 
-function progressClasses({ typeId, useId, propertyAddress, projectDesc, acceptedTerms }, isAnnualLicense) {
-  const chosen = typeId && useId;
-  const described = (propertyAddress.trim() || isAnnualLicense) && projectDesc.trim();
-  return [
-    chosen ? 'done' : 'active',
-    described ? 'done' : (chosen ? 'active' : ''),
-    acceptedTerms ? 'done' : (described ? 'active' : ''),
+const STEPS = ['Permit Type', 'Property & Details', 'Documents & Certification', 'Check & Submit'];
+
+/** Which steps are done and where the applicant is, in words as well as colour. */
+export function ApplySteps({ form, isAnnualLicense }) {
+  const { typeId, useId, propertyAddress, projectDesc, acceptedTerms, checking } = form;
+  const done = checking ? [true, true, true] : [
+    Boolean(typeId && useId),
+    Boolean((propertyAddress.trim() || isAnnualLicense) && projectDesc.trim()),
+    acceptedTerms,
   ];
+  const firstOpen = done.indexOf(false);
+  const current = checking ? 3 : firstOpen === -1 ? 2 : firstOpen;
+  return (
+    <ol className="step-pills" aria-label="Application progress">
+      {STEPS.map((step, index) => (
+        <li
+          key={step}
+          className={`step-pill ${index === current ? 'active' : done[index] ? 'done' : ''}`}
+          aria-current={index === current ? 'step' : undefined}
+        >
+          {index + 1}. {step}
+          {index === current && <span className="step-state">Current step</span>}
+          {index !== current && done[index] && <span className="step-state">Done</span>}
+        </li>
+      ))}
+    </ol>
+  );
 }
 
-export default function ApplyIntro({ form, settings, forSomeoneElse, isAnnualLicense }) {
+export default function ApplyIntro({ form, settings, forSomeoneElse }) {
   const { correcting, draftId, draftNumber } = form;
-  const [typeStep, detailStep, submitStep] = progressClasses(form, isAnnualLicense);
   return (
     <>
       <div className="between" style={{ marginBottom: '1rem' }}>
@@ -55,12 +73,6 @@ export default function ApplyIntro({ form, settings, forSomeoneElse, isAnnualLic
           </pre>
         </div>
       )}
-
-      <ol className="step-pills" aria-label="Application progress">
-        <li className={`step-pill ${typeStep}`}>1. Permit Type</li>
-        <li className={`step-pill ${detailStep}`}>2. Property &amp; Details</li>
-        <li className={`step-pill ${submitStep}`}>3. Documents &amp; Submit</li>
-      </ol>
     </>
   );
 }

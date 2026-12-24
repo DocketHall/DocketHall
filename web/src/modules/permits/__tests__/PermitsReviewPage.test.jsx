@@ -39,6 +39,22 @@ describe('parcel directory', () => {
     await waitFor(() => expect(callsTo('/api/permits/parcels/4?delete_surveys=true', 'DELETE')).toHaveLength(1));
   });
 
+  it('does not say a list is empty before it has been read', async () => {
+    const finish = {};
+    const later = (name) => () => new Promise((resolve) => { finish[name] = () => resolve([]); });
+    serve({ 'GET /api/permits': later('permits'), 'GET /api/permits/parcels?q=': later('parcels') });
+    render(<PermitsReviewPage onNavigate={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Parcel Directory' }));
+    expect(await screen.findByText('Loading permits…')).toBeInTheDocument();
+    expect(screen.getByText('Loading parcels…')).toBeInTheDocument();
+    expect(screen.queryByText(/No permits need city action|No saved parcels|Showing/)).toBeNull();
+    await waitFor(() => expect(finish.parcels).toBeTypeOf('function'));
+    finish.permits();
+    finish.parcels();
+    expect(await screen.findByText('No permits need city action.')).toBeInTheDocument();
+    expect(await screen.findByText('No saved parcels yet.')).toBeInTheDocument();
+  });
+
   it('leaves blank fields out when saving a parcel from the directory', async () => {
     serve({ 'GET /api/permits': [], 'GET /api/permits/parcels?q=': [] });
     render(<PermitsReviewPage onNavigate={vi.fn()} />);

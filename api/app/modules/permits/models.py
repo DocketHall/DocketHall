@@ -18,13 +18,14 @@
 import re
 from typing import Annotated, Any, Literal
 
-from fastapi import HTTPException
 from pydantic import BaseModel, Field, field_validator
 
 from ...contact_answers import CONTACT_KINDS, check_contact_answer
 from ...email_addresses import validate_email_field, validate_optional_email
 from ...bounded_types import validate_jsonb_payload
 from ...field_errors import field_error
+from ...money import read_cents
+from ...phone_numbers import validate_phone_field
 
 class ValuationBracketIn(BaseModel):
     max_valuation: float | None = Field(default=None, gt=0.0, le=1_000_000_000.0, allow_inf_nan=False)
@@ -387,10 +388,7 @@ def validate_custom_data(custom_fields: list[dict[str, Any]], custom_data: dict[
             ans = str(val.get("answer") or "").strip().lower() if isinstance(val, dict) else ""
             exp = str(val.get("explanation") or "").strip() if isinstance(val, dict) else ""
             if ans not in ("yes", "no") or not exp:
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"'{label}' requires a Yes/No selection and explanation for {type_name}",
-                )
+                raise field_error(f"'{label}' requires a Yes/No selection and explanation for {type_name}", ("custom_data", key))
         elif ftype == "impervious_table":
             has_any = False
             if isinstance(val, dict):
@@ -399,16 +397,10 @@ def validate_custom_data(custom_fields: list[dict[str, Any]], custom_data: dict[
                         has_any = True
                         break
             if not has_any:
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"'{label}' requires at least one entry for {type_name}",
-                )
+                raise field_error(f"'{label}' requires at least one entry for {type_name}", ("custom_data", key))
         else:
             if not str(val or "").strip():
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"'{label}' is required for {type_name}",
-                )
+                raise field_error(f"'{label}' is required for {type_name}", ("custom_data", key))
 
 
 def clean_required_fields(fields: list[str] | None) -> list[str] | None:
@@ -503,6 +495,16 @@ class PermitUsePatch(BaseModel):
     escrow_cents: int | None = Field(default=None, ge=0, le=100_000_000)
 
 
+def validate_estimate(value: str) -> str:
+    """An estimated project value: one amount, or nothing. Kept as it was typed."""
+    clean = value.strip()
+    try:
+        read_cents(clean)
+    except ValueError:
+        raise ValueError("Enter one amount, such as $15,000, or leave it empty") from None
+    return clean
+
+
 class PermitCreateIn(BaseModel):
     permit_type_id: int
     permit_use_id: int
@@ -527,6 +529,8 @@ class PermitCreateIn(BaseModel):
     related_permit_id: int | None = None
 
     _validate_applicant_email = field_validator("applicant_email")(validate_email_field)
+    _validate_applicant_phone = field_validator("applicant_phone")(validate_phone_field)
+    _validate_estimated_value = field_validator("estimated_value")(validate_estimate)
 
     @field_validator("custom_data")
     @classmethod
@@ -626,6 +630,8 @@ class ContractorIn(BaseModel):
     status: str = Field(default="active", max_length=120)
     notes: str = Field(default="", max_length=20000)
 
+    _validate_phone = field_validator("phone")(validate_phone_field)
+
     @field_validator("email")
     @classmethod
     def _validate_email(cls, v: str) -> str:
@@ -647,6 +653,8 @@ class ContractorSelfRegisterIn(BaseModel):
     bond_amount: str = Field(default="", max_length=500)
     bond_expires_at: str = Field(default="", max_length=64)
 
+    _validate_phone = field_validator("phone")(validate_phone_field)
+
     @field_validator("email")
     @classmethod
     def _validate_email(cls, v: str) -> str:
@@ -667,6 +675,8 @@ class ContractorSelfPatchIn(BaseModel):
     insurance_expires_at: str | None = Field(default=None, max_length=64)
     bond_amount: str | None = Field(default=None, max_length=500)
     bond_expires_at: str | None = Field(default=None, max_length=64)
+
+    _validate_phone = field_validator("phone")(validate_phone_field)
 
     @field_validator("email")
     @classmethod
@@ -692,6 +702,8 @@ class ContractorPatch(BaseModel):
     bond_expires_at: str | None = Field(default=None, max_length=64)
     status: str | None = Field(default=None, max_length=120)
     notes: str | None = Field(default=None, max_length=20000)
+
+    _validate_phone = field_validator("phone")(validate_phone_field)
 
     @field_validator("email")
     @classmethod
@@ -896,6 +908,7 @@ class ComplianceProgramIn(BaseModel):
     notes: str = Field(default="", max_length=20000)
 
     _validate_agent_email = field_validator("local_agent_email")(validate_email_field)
+    _validate_agent_phone = field_validator("local_agent_phone")(validate_phone_field)
 
 
 class ComplianceProgramPatch(BaseModel):
@@ -917,6 +930,7 @@ class ComplianceProgramPatch(BaseModel):
     notes: str | None = Field(default=None, max_length=20000)
 
     _validate_agent_email = field_validator("local_agent_email")(validate_email_field)
+    _validate_agent_phone = field_validator("local_agent_phone")(validate_phone_field)
 
 
 class ComplianceRecordInspectionIn(BaseModel):

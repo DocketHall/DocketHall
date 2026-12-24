@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { validationError } from '../../../core/http.js';
 import { usePageTitle } from '../../../core/pageTitle.js';
 import { downscaleImageFile, isConnectionError, dataUrlToBlob } from './storage.js';
 
@@ -100,16 +101,20 @@ export function useInspectionActions(state) {
     toast('Saved field inspection draft locally (offline-safe)');
   }
 
-  async function submitInspection(nextResult = result) {
+  async function submitInspection() {
     if (!activeIns || busy) return;
+    if (result === 'scheduled') {
+      setFormError(validationError([{ loc: ['body', 'result'], msg: 'Choose the result before you submit. To finish later, save a draft.' }]));
+      return;
+    }
     setFormError('');
     if (!online) {
-      saveOfflineDraft(nextResult);
+      saveOfflineDraft();
       return;
     }
     setBusy(true);
     try {
-      await sendDraft(activeIns.id, buildDraft(nextResult));
+      await sendDraft(activeIns.id, buildDraft(result));
       updateDrafts((latest) => {
         const key = String(activeIns.id);
         if (latest[key]?.photos?.length) latest[key] = { ...latest[key], inspectionPatched: true };
@@ -117,7 +122,7 @@ export function useInspectionActions(state) {
         return latest;
       });
     } catch (err) {
-      if (isConnectionError(err)) saveOfflineDraft(nextResult);
+      if (isConnectionError(err)) saveOfflineDraft();
       else setFormError(`Inspection not saved: ${err.message}`);
       setBusy(false);
       return;
@@ -131,7 +136,7 @@ export function useInspectionActions(state) {
         break;
       }
     }
-    toast(`Inspection marked ${nextResult}`);
+    toast(`Inspection marked ${result}`);
     setSyncErrors(photoError ? [`Photos for ${activeIns.inspection_type} are still on this device: ${photoError}`] : []);
     await loadQueue();
     setSelectedId(null, { guard: false });

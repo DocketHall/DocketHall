@@ -187,9 +187,11 @@ describe('changing a fee', () => {
     type('Edit fee amount', '0');
     click('Save fee Plan review');
     expect(mockApi).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter an amount above zero');
+    expect(screen.getByLabelText('Edit fee amount')).toHaveFocus();
     type('Edit fee amount', '99');
     click('Save fee Plan review');
-    await message('Fee ledger entry not found');
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Fee ledger entry not found'));
     expect(screen.getByLabelText('Edit fee amount')).toHaveValue(99);
     click('Cancel editing fee Plan review');
     expect(screen.getByText('Plan review')).toBeInTheDocument();

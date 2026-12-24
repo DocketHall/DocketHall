@@ -132,7 +132,9 @@ export function usePermitReports() {
     }
   }, [doliYear, doliQuarter]);
 
+  const [ledgerCfgError, setLedgerCfgError] = useState(null);
   const saveLedgerCfg = async (nextCfg = ledgerCfg) => {
+    setLedgerCfgError(null);
     setSavingLedgerCfg(true);
     try {
       const saved = await api('/api/permits/reports/doli/config', {
@@ -145,7 +147,7 @@ export function usePermitReports() {
       setShowLedgerCfg(false);
       await loadDoli(doliYear, doliQuarter);
     } catch (err) {
-      showToast(err.message, 'error');
+      setLedgerCfgError(err);
     } finally {
       setSavingLedgerCfg(false);
     }
@@ -157,5 +159,5 @@ export function usePermitReports() {
   const { loading, loadError, reload: load } = useLoad(fetchReport, 'The report could not be loaded.');
   useEffect(() => { loadDoli(doliYear, doliQuarter); }, [doliYear, doliQuarter, loadDoli]);
 
-  return { currentYear, seqRef, assessorQs, inspectorQs, loadAssessor, loadInspector, ledgerCfgEditedRef, showToast, editLedgerCfg, loadDoli, saveLedgerCfg, fetchReport, data, setData, doliYear, setDoliYear, doliQuarter, setDoliQuarter, doliData, setDoliData, doliLoading, setDoliLoading, ledgerCfg, setLedgerCfg, assessorDateField, setAssessorDateField, assessorStart, setAssessorStart, assessorEnd, setAssessorEnd, assessorStatus, setAssessorStatus, assessorRows, setAssessorRows, assessorTotalValue, setAssessorTotalValue, assessorLoading, setAssessorLoading, listErrors, setListErrors, inspFilter, setInspFilter, inspStatus, setInspStatus, inspStart, setInspStart, inspEnd, setInspEnd, inspRows, setInspRows, inspLoading, setInspLoading, showLedgerCfg, setShowLedgerCfg, savingLedgerCfg, setSavingLedgerCfg, loading, loadError, load };
+  return { ledgerCfgError, currentYear, seqRef, assessorQs, inspectorQs, loadAssessor, loadInspector, ledgerCfgEditedRef, showToast, editLedgerCfg, loadDoli, saveLedgerCfg, fetchReport, data, setData, doliYear, setDoliYear, doliQuarter, setDoliQuarter, doliData, setDoliData, doliLoading, setDoliLoading, ledgerCfg, setLedgerCfg, assessorDateField, setAssessorDateField, assessorStart, setAssessorStart, assessorEnd, setAssessorEnd, assessorStatus, setAssessorStatus, assessorRows, setAssessorRows, assessorTotalValue, setAssessorTotalValue, assessorLoading, setAssessorLoading, listErrors, setListErrors, inspFilter, setInspFilter, inspStatus, setInspStatus, inspStart, setInspStart, inspEnd, setInspEnd, inspRows, setInspRows, inspLoading, setInspLoading, showLedgerCfg, setShowLedgerCfg, savingLedgerCfg, setSavingLedgerCfg, loading, loadError, load };
 }

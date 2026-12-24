@@ -124,7 +124,7 @@ function restoreLinks(d, set) {
     set.setSavedPrerequisite(prerequisite);
     set.setPrerequisitePermitId(String(prerequisite.permit_id));
   }
-  set.setDraftDocs((d.documents || []).filter((doc) => !doc.is_superseded).map((doc) => text(doc.doc_category)));
+  set.setDraftDocs((d.documents || []).filter((doc) => !doc.is_superseded).map((doc) => ({ category: text(doc.doc_category), name: text(doc.filename) })));
 }
 
 function restoreDraft(d, set) {

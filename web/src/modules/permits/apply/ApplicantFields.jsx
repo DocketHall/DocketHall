@@ -16,29 +16,29 @@
  */
 
 import React from 'react';
+import Field from '../../../core/Field.jsx';
 
-export default function ApplicantFields({ form, isReq, forSomeoneElse }) {
+export default function ApplicantFields({ form, isReq, labels, forSomeoneElse, needsContact }) {
   const {
     applicantName, applicantEmail, applicantPhone,
     setApplicantName, setApplicantEmail, setApplicantPhone,
   } = form;
   return (
-    <div className="row" style={{ marginBottom: '.75rem' }}>
-      <div className="field" style={{ flex: 2, minWidth: '220px' }}>
-        <label htmlFor="perm-app-name">Applicant Full Name (required)</label>
-        <input id="perm-app-name" autoComplete="name" required value={applicantName} onChange={(e) => setApplicantName(e.target.value)} />
+    <>
+      <Field label={labels.applicant_name} required>
+        <input id="perm-app-name" name="applicant_name" autoComplete="name" maxLength={500} value={applicantName} onChange={(e) => setApplicantName(e.target.value)} />
+      </Field>
+      {needsContact && <p className="field-hint">Enter an email or a phone number, so the city can reply to you.</p>}
+      <div className="field-row">
+        <Field label={labels.applicant_email} required={isReq('applicant_email')}
+          hint={forSomeoneElse ? 'Updates about this permit are sent to this address.' : 'Email updates go to your account’s verified address.'}
+        >
+          <input id="perm-app-email" name="applicant_email" type="email" autoComplete="email" maxLength={254} value={applicantEmail} onChange={(e) => setApplicantEmail(e.target.value)} />
+        </Field>
+        <Field label={labels.applicant_phone} required={isReq('applicant_phone')}>
+          <input id="perm-app-phone" name="applicant_phone" type="tel" autoComplete="tel" maxLength={40} value={applicantPhone} onChange={(e) => setApplicantPhone(e.target.value)} />
+        </Field>
       </div>
-      <div className="field" style={{ flex: 1, minWidth: '180px' }}>
-        <label htmlFor="perm-app-email">Email{isReq('applicant_email') ? ' (required)' : ''}</label>
-        <input id="perm-app-email" type="email" autoComplete="email" required={isReq('applicant_email')} value={applicantEmail} onChange={(e) => setApplicantEmail(e.target.value)} aria-describedby="perm-app-email-help" />
-        <span id="perm-app-email-help" className="muted" style={{ fontSize: '.78rem' }}>
-          {forSomeoneElse ? 'Updates about this permit are sent to this address.' : <>Email updates go to your account&rsquo;s verified address.</>}
-        </span>
-      </div>
-      <div className="field" style={{ flex: 1, minWidth: '160px' }}>
-        <label htmlFor="perm-app-phone">Phone{isReq('applicant_phone') ? ' (required)' : ''}</label>
-        <input id="perm-app-phone" type="tel" autoComplete="tel" required={isReq('applicant_phone')} value={applicantPhone} onChange={(e) => setApplicantPhone(e.target.value)} />
-      </div>
-    </div>
+    </>
   );
 }

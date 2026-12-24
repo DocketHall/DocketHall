@@ -16,8 +16,9 @@
  */
 
 
-import React from 'react';
+import React, { useState } from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
+import FormError from '../../../core/FormError.jsx';
 import { api } from '../../../core/api.js';
 
 function WatcherChoices({ staff, watchers }) {
@@ -46,6 +47,7 @@ function WatcherChoices({ staff, watchers }) {
 
 export default function WatchersPanel({ permit, staffUsers, watchers, watchersBusy, setWatchersBusy, onUpdated, showToast }) {
   const watcherIds = watchers.form.ids;
+  const [saveError, setSaveError] = useState(null);
   const withEmail = staffUsers.filter((u) => u.email);
   return (
     <details open={watcherIds.length > 0} className="watchers">
@@ -60,11 +62,13 @@ export default function WatchersPanel({ permit, staffUsers, watchers, watchersBu
       ) : (
         <>
           <WatcherChoices staff={withEmail} watchers={watchers} />
+          <FormError error={saveError} />
           <BusyButton
             type="button"
             className="btn sm"
             busy={watchersBusy}
             onClick={async () => {
+              setSaveError(null);
               setWatchersBusy(true);
               try {
                 const updated = await api(`/api/permits/${permit.id}/watchers`, {
@@ -75,7 +79,7 @@ export default function WatchersPanel({ permit, staffUsers, watchers, watchersBu
                 showToast('Permit watchers updated', 'ok');
                 onUpdated(updated);
               } catch (err) {
-                showToast(err.message, 'error');
+                setSaveError(err);
               } finally {
                 setWatchersBusy(false);
               }

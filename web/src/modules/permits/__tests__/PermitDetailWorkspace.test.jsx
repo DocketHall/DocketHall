@@ -600,7 +600,7 @@ describe('staff actions', () => {
       await show(answered, { ...catalog, [`PATCH ${PERMIT}`]: fail(400, 'Payload too large') });
       fireEvent.change(screen.getByDisplayValue('4 ft'), { target: { value: '6 ft' } });
       click('Save Form Responses');
-      await message('Payload too large');
+      expect(await screen.findByRole('alert')).toHaveTextContent('Payload too large');
       expect(screen.getByDisplayValue('6 ft')).toBeInTheDocument();
     });
   });

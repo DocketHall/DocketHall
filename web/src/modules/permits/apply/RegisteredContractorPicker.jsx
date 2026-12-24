@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Field from '../../../core/Field.jsx';
 import { api, formatDateOnly } from '../../../core/api.js';
 
 function SelectedContractor({ id, name, license, check }) {
@@ -77,14 +78,20 @@ export default function RegisteredContractorPicker({ form, isReq, seqRef, contra
 
   return (
     <>
-      <div className="between" style={{ marginBottom: '.25rem', gap: '.5rem', flexWrap: 'wrap' }}>
-        <label htmlFor="perm-contractor-select" style={{ margin: 0 }}>
-          Select Registered Contractor{isReq('contractor_name') || isReq('contractor_license') ? ' (required)' : ''}
-        </label>
+      <Field label="Select Registered Contractor" required={isReq('contractor_name') || isReq('contractor_license')}>
+        <select id="perm-contractor-select" name="contractor_id" value={contractorId} onChange={(e) => pick(e.target.value)}>
+          <option value="">— Choose a registered contractor —</option>
+          {registeredContractors.map((c) => (
+            <option key={c.id} value={String(c.id)}>
+              {c.business_name} ({c.license_number}){c.coi_on_file ? ' · COI on File' : ''}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <div>
         <button
           type="button"
           className="link-btn"
-          style={{ fontSize: '.82rem' }}
           onClick={() => {
             setManualContractor(true);
             setContractorId('');
@@ -94,19 +101,6 @@ export default function RegisteredContractorPicker({ form, isReq, seqRef, contra
           Contractor not listed? Enter manually
         </button>
       </div>
-      <select
-        id="perm-contractor-select"
-        value={contractorId}
-        required={isReq('contractor_name') || isReq('contractor_license')}
-        onChange={(e) => pick(e.target.value)}
-      >
-        <option value="">— Choose a registered contractor —</option>
-        {registeredContractors.map((c) => (
-          <option key={c.id} value={String(c.id)}>
-            {c.business_name} ({c.license_number}){c.coi_on_file ? ' · COI on File' : ''}
-          </option>
-        ))}
-      </select>
       <SelectedContractor id={contractorId} name={contractorName} license={contractorLicense} check={contractorCheck} />
     </>
   );

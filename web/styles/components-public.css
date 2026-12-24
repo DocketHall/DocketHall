@@ -297,6 +297,29 @@
   color: #065f46;
   border-color: #6ee7b7;
 }
+.step-state { font-weight: 400; }
+.survey-notice {
+  padding: .55rem .75rem;
+  border: 1px solid var(--cd-blue-300);
+  border-radius: 6px;
+  background: var(--cd-blue-50);
+  color: var(--cd-blue-900);
+  font-size: .86rem;
+}
+
+/* Answers shown back before they are sent (core/AnswerList.jsx). */
+.answers-page { display: grid; gap: 1.1rem; }
+.answers-page h1, .answers-page > p { margin: 0; }
+.answer-section { padding-top: 1rem; border-top: 1px solid #e2e8f0; }
+.answer-section h2 { margin: 0; font-size: 1.02rem; }
+.answer-section .link-btn { min-height: 24px; }
+.answer-section dl { display: grid; gap: .6rem; margin: .6rem 0 0; }
+.answer-section dl > div { display: grid; grid-template-columns: minmax(0, 14rem) minmax(0, 1fr); gap: .25rem 1rem; }
+.answer-section dt { color: #475569; }
+.answer-section dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .answer-section dl > div { grid-template-columns: minmax(0, 1fr); }
+}
 
 @media (max-width: 900px) {
   table.responsive-cards {

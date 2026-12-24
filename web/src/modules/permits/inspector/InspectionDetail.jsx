@@ -73,27 +73,28 @@ export default function InspectionDetail({ vm }) {
       </div>
 
       <FormError error={formError} />
-      <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center', borderTop: '1px solid var(--cd-slate-200)', paddingTop: '.85rem' }}>
-        <select
-          aria-label="Inspection result"
-          value={result}
-          onChange={(e) => setResult(e.target.value)}
-          style={{ width: 'auto', minHeight: 40 }}
-        >
-          <option value="scheduled">Scheduled (In Progress)</option>
-          <option value="passed">Passed</option>
-          <option value="partial">Partial Pass</option>
-          <option value="failed">Failed</option>
-        </select>
+      <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'flex-end', borderTop: '1px solid var(--cd-slate-200)', paddingTop: '.85rem' }}>
+        <div>
+          <label htmlFor="field-result" style={{ fontWeight: 600, display: 'block', marginBottom: '.3rem' }}>Inspection Result</label>
+          <select
+            id="field-result"
+            name="result"
+            value={result}
+            onChange={(e) => setResult(e.target.value)}
+            style={{ width: 'auto', minHeight: 40 }}
+          >
+            <option value="scheduled">Not finished yet</option>
+            <option value="passed">Passed</option>
+            <option value="partial">Partial Pass</option>
+            <option value="failed">Failed</option>
+          </select>
+        </div>
+        <BusyButton type="button" className="btn primary" busy={busy} onClick={() => submitInspection()}>
+          Submit Result
+        </BusyButton>
         <button type="button" className="btn" onClick={() => saveOfflineDraft(result)}>
           Save Offline Draft
         </button>
-        <BusyButton type="button" className="btn primary" busy={busy} onClick={() => submitInspection('passed')}>
-          Pass &amp; Complete
-        </BusyButton>
-        <BusyButton type="button" className="btn" busy={busy} onClick={() => submitInspection(result)}>
-          Submit Result
-        </BusyButton>
       </div>
     </div>
   );
