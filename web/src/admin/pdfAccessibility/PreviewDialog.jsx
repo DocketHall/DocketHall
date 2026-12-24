@@ -27,32 +27,32 @@ function PreviewNotices({ htmlPreview, companion, previewTarget, riskTokens }) {
   return (
     <>
       {previewTarget && (
-        <p style={{ margin: '0 0 .65rem', fontSize: '.84rem' }}>
+        <p className="u-m-0-0-p65rem u-fs-84">
           {htmlPreview.saved
             ? 'This is the saved version. It is what residents see once approved.'
             : `This is a new conversion and is not saved.${companion ? ' The saved version has not changed.' : ''}`}
         </p>
       )}
       {htmlPreview.saved && companion?.status === 'stale' && (
-        <div className="error-msg" role="alert" style={{ marginBottom: '.65rem' }}>
+        <div className="error-msg u-mb-65" role="alert">
           The PDF changed after this version was saved, so it cannot be approved. Convert the PDF again and review the result.
         </div>
       )}
       {htmlPreview.warnings?.length > 0 && (
-        <div className="error-msg" role="alert" style={{ marginBottom: '.65rem' }}>
+        <div className="error-msg u-mb-65" role="alert">
           {htmlPreview.warnings.map((w, i) => <div key={i}>{w}</div>)}
         </div>
       )}
 
-      <p role="note" style={{ marginBottom: '.65rem', fontSize: '.8rem' }}>
+      <p role="note" className="u-mb-65 u-fs-80">
         <strong>Automated conversion:</strong> a tagged PDF keeps its headings, lists, tables and described images. An untagged or scanned PDF becomes plain text. Compare with the PDF and correct the result before publishing.
       </p>
 
       {riskTokens.length > 0 && (
-        <div style={{ marginBottom: '.65rem', padding: '.45rem .65rem', borderRadius: '6px', background: 'var(--cd-amber-50)', border: '1px solid var(--cd-amber-200)', fontSize: '.8rem' }}>
+        <div className="u-mb-65 u-p-p45rem-p65rem u-bg-amber-50 u-border-1px-solid-amber-200 u-fs-80">
           <strong>Verify risky values (amounts/dates):</strong>{' '}
           {riskTokens.map((tok, i) => (
-            <code key={i} style={{ marginRight: '.35rem', background: 'var(--cd-amber-100)', padding: '.05rem .25rem', borderRadius: '4px' }}>{tok}</code>
+            <code key={i} className="u-mr-35 u-bg-amber-100 u-p-p05rem-p25rem u-radius-4px">{tok}</code>
           ))}
         </div>
       )}
@@ -72,7 +72,7 @@ export default function PreviewDialog(props) {
     >
       <div className="modal-card lg" style={{ maxWidth: splitView ? 'min(1120px, calc(100vw - 1.5rem))' : 'min(780px, calc(100vw - 1.5rem))', maxHeight: 'calc(100vh - 2rem)', overflowY: 'auto' }}>
         {/* The title stays here so the dialog and the id that names it are in one file. */}
-        <PreviewHeader {...props} title={<h2 id="pdf-html-preview-title" style={{ margin: 0 }}>{htmlPreview.title}</h2>} />
+        <PreviewHeader {...props} title={<h2 id="pdf-html-preview-title" className="u-m-0">{htmlPreview.title}</h2>} />
 
         <PreviewNotices {...props} />
 

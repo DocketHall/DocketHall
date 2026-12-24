@@ -25,9 +25,9 @@ const TINT = { fail: 'var(--cd-red-50)', warn: 'var(--cd-amber-50)' };
 export default function UploadResult({ uploadResult, downloadRemediated }) {
   const untagged = uploadResult.remediation_scope === 'metadata_ocr_only' && !uploadResult.is_tagged;
   return (
-    <div style={{ marginTop: '1.1rem', paddingTop: '1rem', borderTop: '1px solid var(--cd-slate-200)' }}>
-      <div className="between" style={{ flexWrap: 'wrap', gap: '.6rem', marginBottom: '.75rem' }}>
-        <div style={{ display: 'flex', gap: '.6rem', alignItems: 'center', flexWrap: 'wrap' }}>
+    <div className="u-mt-110 u-pt-100 u-border-top-1px-solid-slate-200">
+      <div className="between u-wrap-wrap u-gap-60 u-mb-75">
+        <div className="u-display-flex u-gap-60 u-items-center u-wrap-wrap">
           <strong>Before:</strong> {summaryBadge(uploadResult.before?.summary)}
           <span>→</span>
           <strong>After:</strong> {summaryBadge(uploadResult.after?.summary)}
@@ -42,27 +42,20 @@ export default function UploadResult({ uploadResult, downloadRemediated }) {
       {untagged && (
         <div
           role="status"
-          style={{
-            marginBottom: '.75rem',
-            padding: '.55rem .75rem',
-            borderRadius: '6px',
-            background: 'var(--cd-amber-50)',
-            borderLeft: '4px solid var(--cd-amber-600)',
-            fontSize: '.84rem',
-          }}
+          className="u-mb-75 u-p-p55rem-p75rem u-radius-6px u-bg-amber-50 u-border-left-4px-solid-amber-600 u-fs-84"
         >
           <strong>Document is still untagged.</strong> Metadata and OCR updates alone do not add PDF structure tags (<code>/MarkInfo</code> / <code>/StructTreeRoot</code>). Screen readers will not get headings, lists, or table structure — use <strong>Convert to Accessible HTML</strong> for a WCAG-friendly companion (human review required).
         </div>
       )}
       {uploadResult.actions_taken?.length > 0 && (
-        <div style={{ marginBottom: '.75rem', fontSize: '.86rem' }}>
+        <div className="u-mb-75 u-fs-86">
           <strong>Actions applied:</strong>
-          <ul style={{ margin: '.25rem 0 0 1.2rem' }}>
+          <ul className="u-m-p25rem-0-0-1p2rem">
             {uploadResult.actions_taken.map((a, i) => <li key={i}>{a}</li>)}
           </ul>
         </div>
       )}
-      <div style={{ display: 'grid', gap: '.4rem' }}>
+      <div className="u-display-grid u-gap-40">
         {(uploadResult.after?.checks || []).map((c) => (
           <div
             key={c.id}

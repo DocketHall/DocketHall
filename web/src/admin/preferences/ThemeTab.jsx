@@ -23,12 +23,12 @@ import { COLOR_FIELDS, themeOf } from './settings.js';
 export default function ThemeTab({ form, setForm }) {
   return (
     <>
-      <h2 style={{ margin: '0 0 .4rem', fontSize: '1.05rem' }}>Color Theme</h2>
-      <p className="muted" style={{ margin: '0 0 .75rem', fontSize: '.88rem' }}>
+      <h2 className="u-m-0-0-p4rem u-fs-105">Color Theme</h2>
+      <p className="muted u-m-0-0-p75rem u-fs-88">
         Customize site-wide colors for both the Public Portal and the Staff Workspace.
       </p>
-      <div className="actions" style={{ marginBottom: '.85rem' }}>
-        <span className="muted" style={{ fontSize: '.85rem' }}>Presets:</span>
+      <div className="actions u-mb-85">
+        <span className="muted u-fs-85">Presets:</span>
         {THEME_PRESETS.map((preset) => (
           <button
             key={preset.id}
@@ -45,12 +45,7 @@ export default function ThemeTab({ form, setForm }) {
         ))}
       </div>
       <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-          gap: '.75rem',
-          marginBottom: '1.25rem',
-        }}
+        className="u-display-grid u-cols-repeat-auto-fit-minmax-220px-1fr u-gap-75 u-mb-125"
       >
         {COLOR_FIELDS.map(({ key, label }) => (
           <ColorField key={key} colorKey={key} label={label} form={form} setForm={setForm} />
@@ -66,23 +61,14 @@ function ContrastWarnings({ warnings }) {
   if (!warnings.length) return null;
   return (
   <div
-    className="banner show"
+    className="banner show u-bg-amber-50 u-border-color-amber-500 u-text-amber-800 u-dir-column u-items-flex-start u-gap-35 u-mb-100"
     role="alert"
-    style={{
-      background: 'var(--cd-amber-50)',
-      borderColor: 'var(--cd-amber-500)',
-      color: 'var(--cd-amber-800)',
-      flexDirection: 'column',
-      alignItems: 'flex-start',
-      gap: '.35rem',
-      marginBottom: '1rem',
-    }}
   >
     <strong>WCAG 2.1 AA Contrast Warning:</strong>
-    <ul style={{ margin: '0 0 0 1.2rem', padding: 0, fontSize: '.86rem' }}>
+    <ul className="u-m-0-0-0-1p2rem u-p-0 u-fs-86">
       {warnings.map((w) => <li key={w}>{w}</li>)}
     </ul>
-    <span style={{ fontSize: '.84rem' }}>Accent colors that are too light are darkened automatically on the site so buttons and links stay readable.</span>
+    <span className="u-fs-84">Accent colors that are too light are darkened automatically on the site so buttons and links stay readable.</span>
   </div>
   );
 }

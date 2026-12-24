@@ -19,9 +19,9 @@ import React from 'react';
 
 export default function ScheduleFields({ policy, setPolicy }) {
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '.65rem' }}>
+    <div className="u-display-grid u-cols-repeat-auto-fit-minmax-180px-1fr u-gap-65">
       <div>
-        <label htmlFor="bk-sched-freq" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Schedule Frequency</label>
+        <label htmlFor="bk-sched-freq" className="muted u-fs-80 u-block">Schedule Frequency</label>
         <select
           id="bk-sched-freq"
           value={policy.schedule_frequency}
@@ -32,7 +32,7 @@ export default function ScheduleFields({ policy, setPolicy }) {
         </select>
       </div>
       <div>
-        <label htmlFor="bk-target-type" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Destination</label>
+        <label htmlFor="bk-target-type" className="muted u-fs-80 u-block">Destination</label>
         <select
           id="bk-target-type"
           value={policy.target_type}
@@ -43,7 +43,7 @@ export default function ScheduleFields({ policy, setPolicy }) {
         </select>
       </div>
       <div>
-        <label htmlFor="bk-s3-prefix" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Object Prefix</label>
+        <label htmlFor="bk-s3-prefix" className="muted u-fs-80 u-block">Object Prefix</label>
         <input
           id="bk-s3-prefix"
           value={policy.s3_prefix}
@@ -51,7 +51,7 @@ export default function ScheduleFields({ policy, setPolicy }) {
         />
       </div>
       <div>
-        <label htmlFor="bk-retain-cnt" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Snapshots to Retain</label>
+        <label htmlFor="bk-retain-cnt" className="muted u-fs-80 u-block">Snapshots to Retain</label>
         <input
           id="bk-retain-cnt"
           type="number"

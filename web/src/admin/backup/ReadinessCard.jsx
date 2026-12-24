@@ -21,9 +21,9 @@ import { safeHttpUrl } from '../../core/safeUrl.js';
 
 export default function ReadinessCard({ readiness, readinessErr }) {
   return (
-    <div className="card" style={{ marginBottom: 0 }}>
-      <h2 style={{ marginTop: 0 }}>City Launch Readiness Checklist</h2>
-      <p className="muted" style={{ marginTop: 0 }}>
+    <div className="card u-mb-0">
+      <h2 className="u-mt-0">City Launch Readiness Checklist</h2>
+      <p className="muted u-mt-0">
         Verify core configuration before sharing your public portal with residents.
       </p>
       {readinessErr ? (
@@ -31,10 +31,10 @@ export default function ReadinessCard({ readiness, readinessErr }) {
       ) : !readiness ? (
         <LoadingSkeleton variant="table" label="Loading readiness checks…" />
       ) : (
-        <div style={{ display: 'grid', gap: '.5rem' }}>
+        <div className="u-display-grid u-gap-50">
           {(readiness.checks || []).map((chk) => (
-            <div key={chk.id} className="between" style={{ padding: '.55rem .75rem', border: '1px solid var(--cd-slate-200)', borderRadius: 6, gap: '.5rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '.55rem' }}>
+            <div key={chk.id} className="between u-p-p55rem-p75rem u-border-1px-solid-slate-200 u-radius-6px u-gap-50">
+              <div className="u-display-flex u-items-center u-gap-55">
                 <span className={`badge ${chk.done ? 'active' : 'draft'}`}>{chk.done ? 'Done' : 'Pending'}</span>
                 <strong>{chk.label}</strong>
               </div>

@@ -25,17 +25,17 @@ export default function ManualTab({ isManagedLocked, archive, formErrors, onRefr
   const { days, setDays, msg, fileRef, passwordRef, handleReminderSave, handleRestore } = archive;
   const showToast = useToast();
   return (
-  <div className="card" style={{ marginBottom: '1rem' }}>
+  <div className="card u-mb-100">
     {isManagedLocked ? (
-      <p className="muted" style={{ marginTop: 0 }}>
+      <p className="muted u-mt-0">
         Your hosting provider downloads and restores archives. You can set how often administrators are reminded.
       </p>
     ) : (
       <>
-        <p className="muted" style={{ marginTop: 0 }}>
+        <p className="muted u-mt-0">
           Download a full archive (.zip) containing human-readable agendas, CSVs, database JSON, users, preferences, templates, and uploaded attachments, or restore onto an instance.
         </p>
-        <div className="actions" style={{ marginBottom: '.75rem' }}>
+        <div className="actions u-mb-75">
           <button
             type="button"
             id="backup-export-btn"
@@ -47,9 +47,9 @@ export default function ManualTab({ isManagedLocked, archive, formErrors, onRefr
         </div>
       </>
     )}
-    <form id="backup-reminder-form" className="row" style={{ alignItems: 'flex-end', marginBottom: '.85rem' }} onSubmit={handleReminderSave}>
+    <form id="backup-reminder-form" className="row u-items-flex-end u-mb-85" onSubmit={handleReminderSave}>
       <FormError error={formErrors.reminder} fields={{ reminder_days: 'backup-days' }} />
-      <div className="field" style={{ maxWidth: '260px' }}>
+      <div className="field u-maxw-260px">
         <label htmlFor="backup-days">Backup Reminder Interval (days, 0 = off)<RequiredMark /></label>
         <input
           id="backup-days"
@@ -64,13 +64,13 @@ export default function ManualTab({ isManagedLocked, archive, formErrors, onRefr
       <button type="submit" className="btn sm">Save Reminder</button>
     </form>
     {!isManagedLocked && (
-      <form id="backup-restore-form" className="row" style={{ alignItems: 'flex-end' }} onSubmit={handleRestore}>
+      <form id="backup-restore-form" className="row u-items-flex-end" onSubmit={handleRestore}>
         <FormError error={formErrors.restore} fields={{ file: 'backup-import-file', archive_password: 'backup-import-password' }} />
-        <div className="field" style={{ flex: 1, minWidth: '220px' }}>
+        <div className="field u-grow u-minw-220px">
           <label htmlFor="backup-import-file">Restore from Archive (.zip)<RequiredMark /></label>
           <input id="backup-import-file" ref={fileRef} type="file" accept=".zip,.enc" required />
         </div>
-        <div className="field" style={{ maxWidth: '260px' }}>
+        <div className="field u-maxw-260px">
           <label htmlFor="backup-import-password">Archive Password (if encrypted)</label>
           <input id="backup-import-password" ref={passwordRef} type="password" autoComplete="off" maxLength={256} />
         </div>

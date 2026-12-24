@@ -22,12 +22,12 @@ import ReadinessCard from './ReadinessCard.jsx';
 export default function OnboardingTab({ checklist }) {
   const { readiness, readinessErr, seedingDemo, seedDemo } = checklist;
   return (
-  <div style={{ display: 'grid', gap: '1rem' }}>
+  <div className="u-display-grid u-gap-100">
       <ReadinessCard readiness={readiness} readinessErr={readinessErr} />
 
-<div className="card" style={{ marginBottom: 0 }}>
-  <h2 style={{ marginTop: 0 }}>One-Click Demo / Sample City Data</h2>
-  <p className="muted" style={{ marginTop: 0 }}>
+<div className="card u-mb-0">
+  <h2 className="u-mt-0">One-Click Demo / Sample City Data</h2>
+  <p className="muted u-mt-0">
     Evaluating DocketHall? Populate sample council agendas, a city code chapter, a welcome blog post, and a sample utility bill without overwriting any existing records.
   </p>
   <BusyButton
