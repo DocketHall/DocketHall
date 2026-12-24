@@ -27,7 +27,7 @@ Staff with permission to manage agendas. Agendas must be turned on.
 4. Select **Create Agenda**.
 5. On **Build & Items**, fill in **Section** and **Item Title**. Add a summary, presenter, recommended motion and fiscal impact if you have them.
 6. Select **Add Item**.
-7. On the item, choose a file under **Attachment file** and select **Upload Document**. PDF, Word, Excel, PowerPoint, image and text files can be attached. You can also drag files onto the item.
+7. On the item, choose a file under **Attachment file** and select **Upload Document**. PDF, Word, Excel, PowerPoint, image and text files can be attached. You can also drag files onto the item. PDF, Word, Excel and PowerPoint files are checked for accessibility as they are uploaded.
 8. For an image, write an **Image description**. The agenda cannot be published without it.
 9. To type a short report instead, open **Or add inline text / notes as a PDF document**. To start from your wording, open **Draft Resolution / Ordinance from Template (PDF)**.
 10. Drag items, or use the arrow buttons, to put them in order.
@@ -47,7 +47,9 @@ To start from a past meeting, open the ⋯ menu next to it in the list and selec
 
 ## If something goes wrong
 
-- A PDF is refused for accessibility: the message says what is wrong. Fix the source file and upload it again. An administrator can select **Publish anyway** and give a reason, which is kept in the audit log.
+- A PDF, Word, Excel or PowerPoint file is refused for accessibility: the message says what is wrong. Fix the source file and upload it again. An administrator can select **Publish anyway** and give a reason, which is kept in the audit log.
+- "This file is damaged and could not be read": open it in the program that made it, save a new copy and upload that.
+- A PowerPoint chart is a table in the packet: the packet shows the numbers stored with the chart. A chart without stored numbers, or a diagram, has a note on its slide. Attach a PDF of the slides if people need to see the drawing.
 - A PDF is stored with an accessibility warning: use **Check PDF** to see why.
 - "This agenda is finalized and cannot be changed": see [Amend or withdraw a published agenda](amend-or-withdraw-an-agenda.md).
 

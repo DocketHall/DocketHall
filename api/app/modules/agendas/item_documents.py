@@ -85,12 +85,11 @@ async def upload_document(
     data = await read_upload_limited(file, MAX_DOC_BYTES, "100 MB")
     if not data:
         raise HTTPException(status_code=400, detail="Uploaded file is empty")
-    safe_name, content_type = validate_doc(file.filename or "", data)
+    safe_name, content_type = await run_in_threadpool(validate_doc, file.filename or "", data)
     doc_title = title.strip() or safe_name
     digest = hashlib.sha256(data).hexdigest()
 
     def _store_document() -> dict:
-        check = None
         with pool.connection() as conn:
             require_agenda_not_finalized(conn, agenda_id)
             if not conn.execute(
@@ -98,16 +97,9 @@ async def upload_document(
                 (item_id, agenda_id),
             ).fetchone():
                 raise HTTPException(status_code=404, detail="Agenda item not found")
-            if content_type == "application/pdf":
-                check = pdf_companions.enforce_pdf_upload_policy(
-                    conn,
-                    user,
-                    "agenda_document",
-                    0,
-                    data,
-                    filename=safe_name,
-                    override_reason=override_reason,
-                )
+            is_pdf = content_type == "application/pdf"
+            enforce = pdf_companions.enforce_pdf_upload_policy if is_pdf else pdf_companions.enforce_document_upload_policy
+            check = enforce(conn, user, "agenda_document", 0, data, filename=safe_name, override_reason=override_reason)
 
         object_key = tenant_object_key(f"agendas/{agenda_id}/{item_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
         with staged_object(  # noqa: SIM117
