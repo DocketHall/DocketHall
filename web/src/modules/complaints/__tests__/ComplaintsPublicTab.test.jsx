@@ -83,6 +83,18 @@ describe('filing', () => {
   });
 });
 
+describe('where the page starts', () => {
+  it('opens on the request form, the first button', () => {
+    render(<ComplaintsPublicTab onRequireAuth={() => {}} />);
+    expect(screen.getByRole('button', { name: 'Request a City Service (311)' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('opens on the complaint form where the city takes no service requests', () => {
+    render(<ComplaintsPublicTab onRequireAuth={() => {}} features={{ work_orders: false }} />);
+    expect(screen.getByRole('button', { name: 'File a Code Complaint' })).toHaveAttribute('aria-pressed', 'true');
+  });
+});
+
 describe('complaint log', () => {
   it('opens a linked complaint that is older than the loaded log', async () => {
     routes['GET /api/complaints/public-lookup?number=COM-2020-0001'] = () => reply({
@@ -106,7 +118,7 @@ describe('complaint panel focus', () => {
     stubFetch({
       '/api/complaints/public-log': { items: [{ id: 5, complaint_number: 'COM-1', status: 'received', conduct_description: 'Noise' }] },
     });
-    render(<ComplaintsPublicTab me={null} onRequireAuth={() => {}} />);
+    render(<ComplaintsPublicTab me={null} onRequireAuth={() => {}} initialItemId="log" />);
     const trigger = await screen.findByRole('button', { name: 'COM-1' });
     trigger.focus();
     fireEvent.click(trigger);

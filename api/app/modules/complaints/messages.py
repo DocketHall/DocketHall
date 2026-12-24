@@ -76,7 +76,7 @@ def _tell_complainant(conn: Conn, row: Row, text: str, request: Request) -> None
             [email],
             f"[DocketHall] Update on Complaint {row['complaint_number']}",
             f"City staff posted an update regarding complaint {row['complaint_number']}:\n\n{text}",
-            link_path="/app#my-complaints" if row["complainant_user_id"] else "/#complaints",
+            link_path="/app#my-complaints" if row["complainant_user_id"] else "/#complaints/log",
             request=request,
             conn=conn,
         )

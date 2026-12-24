@@ -26,7 +26,7 @@ import React from 'react';
 export default function SearchForm({ label, resultsId, className = 'icon-row', children }) {
   const show = (e) => {
     e.preventDefault();
-    document.activeElement?.blur();
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     if (resultsId) document.getElementById(resultsId)?.scrollIntoView?.({ block: 'start' });
   };
   return (
