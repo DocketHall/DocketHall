@@ -220,13 +220,13 @@ export default function CustomFieldsRenderer({
               );
             }
 
-            const field = { label: f.label, required: needed, hint: f.help_text };
+            const field = { required: needed, hint: f.help_text };
             const text = fval !== undefined && fval !== null ? String(fval) : '';
             const change = (e) => updateField(key, e.target.value);
 
             if (ftype === 'select') {
               return (
-                <Field key={key} {...field}>
+                <Field label={f.label} key={key} {...field}>
                   <select data-field={key} disabled={readOnly} value={typeof fval === 'string' ? fval : ''} onChange={change}>
                     <option value="">Select an option…</option>
                     {(Array.isArray(f.options) ? f.options : []).map((opt) => (
@@ -239,7 +239,7 @@ export default function CustomFieldsRenderer({
 
             if (ftype === 'textarea') {
               return (
-                <Field key={key} {...field}>
+                <Field label={f.label} key={key} {...field}>
                   <textarea data-field={key} rows={3} readOnly={readOnly} value={typeof fval === 'string' ? fval : ''} onChange={change} />
                 </Field>
               );
@@ -249,14 +249,14 @@ export default function CustomFieldsRenderer({
               const first = fields.find((other) => other.key === f.not_before);
               const rule = first && `Not before “${first.label}”.`;
               return (
-                <Field key={key} {...field} hint={[f.help_text, rule].filter(Boolean).join(' ')}>
+                <Field label={f.label} key={key} {...field} hint={[f.help_text, rule].filter(Boolean).join(' ')}>
                   <input data-field={key} type="date" min={(first && data[first.key]) || undefined} readOnly={readOnly} value={text} onChange={change} />
                 </Field>
               );
             }
 
             return (
-              <Field key={key} {...field}>
+              <Field label={f.label} key={key} {...field}>
                 <input
                   data-field={key}
                   readOnly={readOnly}
