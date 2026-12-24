@@ -20,7 +20,7 @@ from collections.abc import Iterator
 
 from ...db import pool
 from ...rows import Row
-from . import queries
+from . import member_names, queries
 
 
 def _listed(r: Row) -> dict:
@@ -65,11 +65,15 @@ def _voters(roll_calls: list) -> Iterator[str]:
 
 
 def council_roster() -> list[str]:
-    """Council accounts, then people named in recent roll calls. Capital letters do not make another person."""
+    """Council members, then people named in recent roll calls. Capital letters do not make another person.
+
+    What is chosen here is published with the vote, so a member is listed by the name on the account if it has one.
+    """
     with pool.connection() as conn:
-        names = [*queries.council_usernames(conn), *_voters(queries.recent_roll_calls(conn))]
+        recorded = [*queries.council_usernames(conn), *_voters(queries.recent_roll_calls(conn))]
+        names = member_names.names_by_sign_in(conn)
     roster: dict[str, str] = {}
-    for name in map(str.strip, names):
+    for name in (names.get(who) or who for who in map(str.strip, recorded)):
         if name:
             roster.setdefault(name.lower(), name)
     return list(roster.values())

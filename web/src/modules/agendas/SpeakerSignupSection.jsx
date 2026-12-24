@@ -194,6 +194,10 @@ export default function SpeakerSignupSection({ agendaId, items = [] }) {
             />
           </label>
         </div>
+        <p className="muted" style={{ margin: 0, fontSize: '.82rem' }}>
+          Your name, agenda item and stance are shown on this page. Your organization is shown once you are called to speak.
+          Only city staff see your email and topic.
+        </p>
         <FormError error={err} />
         {msg && <div role="status" style={{ color: 'var(--cd-green-700)', fontSize: '.85rem' }}>{msg}</div>}
         <div>

@@ -40,6 +40,12 @@ describe('SpeakerSignupSection', () => {
     expect(screen.getByText('Opposed', { selector: 'span' })).toBeInTheDocument();
   });
 
+  it('says what is shown to the public', () => {
+    serveFetch({ [`GET ${URL}`]: () => reply([]) });
+    render(<SpeakerSignupSection agendaId={4} items={ITEMS} />);
+    expect(screen.getByText(/Only city staff see your email and topic/)).toBeInTheDocument();
+  });
+
   it('sends the chosen item and stance and gives the place in the queue', async () => {
     const calls = serveFetch({
       [`GET ${URL}`]: () => reply([]),

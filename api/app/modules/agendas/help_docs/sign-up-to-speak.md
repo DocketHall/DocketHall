@@ -27,7 +27,7 @@ The agenda must be published. Check your city's rules for public comment.
 
 ## What happens next
 
-You see your place in the speaker queue. The speaker list and comments are public, so others can read your name and what you wrote.
+You see your place in the speaker queue. The speaker list and comments are public, so others can read your name, your stance and any written comment. If you gave an organization with your sign-up, it is shown once you are called to speak. Only city staff see your email and topic.
 
 ## How to undo it
 
@@ -36,6 +36,8 @@ You cannot remove your sign-up or comment yourself. Contact the City Clerk.
 ## If something goes wrong
 
 - "Too many people have signed up from this connection.": ask the clerk to add you.
+- "Too many comments have come from this connection.": send your comment to the clerk.
+- "That name matches a city official or staff member.": add a middle name or initial.
 - "Public speaker sign-up limit reached for this agenda": contact the clerk.
 
 ## Related

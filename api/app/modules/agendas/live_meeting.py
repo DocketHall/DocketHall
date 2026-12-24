@@ -15,10 +15,6 @@
 
 """Public speaker sign-up queue and Live Electronic Voting Board endpoints."""
 
-import hashlib
-import hmac
-import ipaddress
-import secrets
 import threading
 import time
 from typing import Literal
@@ -28,16 +24,19 @@ from pydantic import BaseModel, Field, field_validator
 
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
+from ...auth.sessions import current_user
 from ...email_addresses import validate_optional_email
-from ...db import read_secret, pool
+from ...db import pool
 from ...mail import send_notification_email
-from ...public_names import public_author_name
+from ...public_limits import client_key
+from ...public_names import comment_display_name, public_author_name
 from ...rate_limit import get_client_ip
 from ...registry import require_public_card_enabled
 from ...tenancy import get_current_tenant_slug
 from ...rows import Row, returned_row
 from .helpers import is_council_finalized, get_staff_user
 from .answers import LiveBoardOut, PublicSpeakerOut
+from .member_names import with_public_names
 
 router = APIRouter()
 
@@ -91,13 +90,18 @@ def _row_to_speaker(r, include_contact: bool = False) -> dict:
     if include_contact:
         out["email"] = r["email"]
         out["phone"] = r["phone"]
+    else:
+        # Nobody has read what a resident typed until the clerk calls them up, and the note is only for the clerk.
+        del out["topic_note"]
+        if not r["added_by_staff"] and r["status"] not in ("speaking", "completed"):
+            out["organization"] = ""
     return out
 
 
 _SPEAKER_SELECT = (
     "SELECT s.id, s.agenda_id, s.agenda_item_id, s.speaker_name, s.organization, "
     "s.email, s.phone, s.stance, s.topic_note, s.queue_order, s.status, "
-    "s.speaking_seconds, s.created_at, COALESCE(i.title, '') AS item_title, i.position AS item_position "
+    "s.speaking_seconds, s.created_at, s.client_key = '' AS added_by_staff, COALESCE(i.title, '') AS item_title, i.position AS item_position "
     "FROM agenda_speakers s "
     "LEFT JOIN agenda_items i ON i.id = s.agenda_item_id AND i.agenda_id = s.agenda_id "
 )
@@ -141,29 +145,9 @@ def list_public_speakers(agenda_id: int, response: Response):
 
 MAX_PUBLIC_SPEAKERS_PER_AGENDA = 200
 MAX_PUBLIC_SPEAKERS_PER_CLIENT = 10
-_FALLBACK_CLIENT_KEY_SECRET = secrets.token_hex(32)
 _SPEAKER_NOTIFY_COOLDOWN_SECONDS = 300.0
 _SPEAKER_NOTIFY_LAST: dict[tuple[str, int], float] = {}
 _SPEAKER_NOTIFY_LOCK = threading.Lock()
-
-
-def _client_key(request: Request, agenda_id: int) -> str:
-    """One-way code for the visitor's network address on this agenda, so the address itself is not stored."""
-    secret = (
-        read_secret("SESSION_SECRET_FILE", "SESSION_SECRET")
-        or read_secret("SECRETS_ENCRYPTION_KEY_FILE", "SECRETS_ENCRYPTION_KEY")
-        or _FALLBACK_CLIENT_KEY_SECRET
-    )
-    address = get_client_ip(request)
-    try:
-        ip = ipaddress.ip_address(address)
-        if isinstance(ip, ipaddress.IPv6Address):
-            # One IPv6 household or office normally holds a whole /64
-            address = str(ip.ipv4_mapped or ipaddress.ip_network((ip, 64), strict=False))
-    except ValueError:
-        pass
-    message = f"agenda-speaker:{get_current_tenant_slug() or 'default'}:{agenda_id}:{address}"
-    return hmac.new(secret.encode("utf-8"), message.encode("utf-8"), hashlib.sha256).hexdigest()[:32]
 
 
 def _should_send_speaker_notification(agenda_id: int) -> bool:
@@ -184,18 +168,22 @@ def _should_send_speaker_notification(agenda_id: int) -> bool:
 )
 def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Request):
     """Allow a resident to sign up for public comment on a published agenda."""
-    name = body.speaker_name.strip()
-    if not name:
+    if not body.speaker_name.strip():
         raise HTTPException(status_code=400, detail="Speaker name is required")
+    user = current_user(request) or {}
     with pool.connection() as conn, conn.transaction():
         if not is_council_finalized(conn, agenda_id):
             raise HTTPException(status_code=404, detail="Agenda not found")
+        try:
+            name = comment_display_name(conn, user, body.speaker_name)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
         conn.execute("SELECT id FROM agendas WHERE id = %s FOR UPDATE", (agenda_id,))
-        client_key = _client_key(request, agenda_id)
+        client = client_key(get_client_ip(request), f"agenda-speaker:{agenda_id}")
         counts = returned_row(conn.execute(
             "SELECT COUNT(*) AS speakers, COUNT(*) FILTER (WHERE client_key = %s) AS client_speakers "
             "FROM agenda_speakers WHERE agenda_id = %s AND status != 'cancelled'",
-            (client_key, agenda_id),
+            (client, agenda_id),
         ))
         speaker_cnt, client_cnt = counts["speakers"], counts["client_speakers"]
         if int(speaker_cnt or 0) >= MAX_PUBLIC_SPEAKERS_PER_AGENDA:
@@ -230,7 +218,7 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
                 body.stance,
                 body.topic_note.strip(),
                 next_ord,
-                client_key,
+                client,
             ),
         ))
         full = conn.execute(_SPEAKER_SELECT + "WHERE s.id = %s", (row["id"],)).fetchone()
@@ -276,13 +264,14 @@ def get_public_live_board(agenda_id: int, response: Response):
             "ORDER BY CASE s.status WHEN 'speaking' THEN 0 ELSE 1 END, s.queue_order ASC, s.id ASC",
             (agenda_id,),
         ).fetchall()
+        # Recorded votes are draft minutes: public only while the board is broadcasting or once approved.
+        show_votes = bool(ag["live_board_active"]) or ag["minutes_status"] == "approved"
+        items = with_public_names(conn, [dict(zip(r.keys(), r, strict=True)) for r in item_rows]) if show_votes else item_rows
 
     items_summary = []
     active_item = None
     live_item_id = ag["live_item_id"]
-    # Recorded votes are draft minutes: public only while the board is broadcasting or once approved.
-    show_votes = bool(ag["live_board_active"]) or ag["minutes_status"] == "approved"
-    for item_row in item_rows:
+    for item_row in items:
         r: Row | dict = item_row
         if not show_votes:
             shown = ("id", "position", "title", "section", "recommended_motion")
@@ -348,7 +337,7 @@ def list_staff_speakers(agenda_id: int, _: dict = Depends(get_staff_user)):
 
 @router.post("/{agenda_id}/speakers", status_code=201)
 def add_staff_speaker(agenda_id: int, body: StaffSpeakerIn, user: dict = Depends(get_staff_user)):
-    name = body.speaker_name.strip()
+    name = " ".join(body.speaker_name.split())
     if not name:
         raise HTTPException(status_code=400, detail="Speaker name is required")
     with pool.connection() as conn, conn.transaction():

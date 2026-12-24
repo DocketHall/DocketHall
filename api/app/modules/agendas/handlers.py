@@ -35,7 +35,7 @@ from ...tool_helpers import (
     require_text,
 )
 from ...untrusted_text import wrap_untrusted
-from . import helpers, queries, text_search
+from . import helpers, member_names, queries, text_search
 from .backlog import assign_backlog_item_to_agenda
 from .council_submissions import (
     AcceptSubmissionIn,
@@ -291,10 +291,10 @@ def get_agenda_details_tool(call: ToolCall) -> ToolResult:
                 "status": ag["status"],
                 "finalized_at": ag["finalized_at"].isoformat() if ag["finalized_at"] else None,
                 "minutes_status": ag["minutes_status"],
-                "items": [
+                "items": member_names.with_public_names(conn, [
                     {"id": it["id"], "position": it["position"], "section": it["section"], "title": it["title"], "description": (it["description"] or "")[:300], "presenter": it["presenter"], "recommended_motion": it["recommended_motion"]}
                     for it in items
-                ],
+                ]),
             },
         },
         None,

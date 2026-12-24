@@ -17,7 +17,7 @@ Staff with permission to manage agendas.
 ## Before you start
 
 - The agenda has its items.
-- Council members have accounts with the **Council Member** role, so their names appear for roll call. An administrator sets this under [**Manage Users**](/app/users). On the minutes screen you can also add a name by hand.
+- Council members have accounts with the **Council Member** role, so their names appear for roll call. Fill in the first and last name on each account: the public sees that name with each vote. An administrator sets this under [**Manage Users**](/app/users). On the minutes screen you can also add a name by hand.
 
 ## Steps
 
@@ -26,7 +26,7 @@ Staff with permission to manage agendas.
 3. Select **Call to Order** to note the time.
 4. To show the current item and votes to the public, select **Broadcast Board**. **Open Voting Board** shows the board itself.
 5. Move between items with **Prev Item**, **Next Item** or the item list.
-6. For public comment, find the **Speaker Queue**. Add people who sign up at the meeting with **Add walk-in speaker** and **Add**. Select **Call Up** to start their time, then **Done** or **Skip**.
+6. For public comment, find the **Speaker Queue**. It shows the organization and topic that people typed when they signed up. The public sees the organization once you call the speaker up, and never the topic. Add people who sign up at the meeting with **Add walk-in speaker** and **Add**. Select **Call Up** to start their time, then **Done** or **Skip**.
 7. You can also run the **Public Comment Speaker Timer** yourself with **Start**, **Pause** and **Reset**.
 8. Fill in **Motion By** and **Second By**.
 9. For each member, press aye, nay, abstain or absent. **Vote Tally** fills in. Type the result in **Action / Outcome**.
@@ -48,6 +48,7 @@ Select the item, change what is wrong and save again. Select **Live Board On** t
 
 - "Unsaved changes": save before you leave the page, or the entries are lost.
 - "Live Voting Board:" followed by an error: select **Try again**. Your recorded votes are saved separately.
+- Roll call shows the name a member signs in with: their account has no first and last name. Add them under **Manage Users**. Until then, the public sees "Council Member".
 - A member's name is missing from roll call: add it on the minutes screen with **+ Member**.
 
 ## Related
