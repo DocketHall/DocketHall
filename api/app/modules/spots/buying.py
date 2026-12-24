@@ -37,6 +37,7 @@ from ...env import settings as env_settings
 from ...field_errors import field_error
 from ...mail import get_app_base_url, send_direct_email, send_notification_email
 from ...mail_server import get_smtp_config
+from ...payment_links import build_external_payment_url
 from ...public_limits import visitor_key
 from ...rate_limit import check_public_confirm_email_rate_limit
 from ...rows import Conn, Row
@@ -214,10 +215,23 @@ def _seconds_left(order: Row) -> int:
     return max(1, math.ceil((order["hold_expires_at"] - datetime.now(UTC)).total_seconds()))
 
 
+def _payment_url(base_url: str, order: Row) -> str:
+    """The city's payment page with this order's amount, reference number and buyer filled in."""
+    return build_external_payment_url(base_url, {
+        "permit_number": order["order_number"],
+        "fee_amount": f"${order['total_cents'] / 100:.2f}",
+        "applicant_name": order["buyer_name"],
+        "property_address": order["buyer_address"],
+        "applicant_email": order["buyer_email"],
+        "applicant_phone": order["buyer_phone"],
+    })
+
+
 def _order_dict(conn: Conn, number: str) -> dict:
     row = _find(conn, number)
     tz = city_timezone(conn)
     period = period_dict(conn, get_period(conn, row["period_id"]), tz)
+    pay_page = stripe_api.get_external_payment_url(conn)
     return {
         "id": row["id"],
         "order_number": row["order_number"],
@@ -230,7 +244,9 @@ def _order_dict(conn: Conn, number: str) -> dict:
         "details_complete": row["details_completed_at"] is not None,
         "buyer_name": row["buyer_name"],
         "pay_by": row["hold_expires_at"].astimezone(tz).date().isoformat() if row["status"] == "awaiting_payment" and row["hold_expires_at"] else "",
-        "payment_url": stripe_api.get_external_payment_url(conn) if row["status"] == "awaiting_payment" else "",
+        "payment_url": _payment_url(pay_page, row) if row["status"] == "awaiting_payment" else "",
+        "online_payment": bool(pay_page),
+        "emails_payment_link": bool(pay_page and row["buyer_email"] and get_smtp_config(conn)),
         "needs_email_confirmation": row["status"] == "held" and bool(row["confirm_token_hash"]),
         "period": period,
         "bookings": [
@@ -512,7 +528,12 @@ def _send_payment_reminder(
             [email],
             f"[DocketHall] Pay by {due_day} to keep your spot: {order['order_number']}",
             f"{spots}\nPlease pay {owed} by {due_day}, or the spot goes back on sale.\n\n"
-            f"{period['pay_later_instructions']}\n\nReference number: {order['order_number']}",
+            + (
+                f"PAY ONLINE NOW\nOpen this link. The amount, your name, address and reference number are filled in:\n"
+                f"{order['payment_url']}\n\nOr pay another way:\n"
+                if order["payment_url"] else ""
+            )
+            + f"{period['pay_later_instructions']}\n\nReference number: {order['order_number']}",
             link_path=f"/reserve/{period_link_name(period['link_name'], period['name'])}",
             request=request,
             conn=conn,

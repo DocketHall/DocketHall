@@ -18,21 +18,22 @@
 
 import React from 'react';
 import { formatCents } from './SpotDiagram.jsx';
-import { buildItemPaymentUrl } from '../../core/paymentUrl.js';
+import { safeHttpUrl } from '../../core/paymentUrl.js';
 
-/** The city's payment page, with the amount and reference number filled in where it takes them. */
+/** How to pay online, on the city's payment page with this order already filled in. */
 export default function PayOnlineLink({ order }) {
-  const href = order.payment_url && buildItemPaymentUrl(order.payment_url, {
-    reference_number: order.order_number,
-    fee_amount: formatCents(order.total_cents),
-    applicant_name: order.buyer_name,
-  });
+  const href = safeHttpUrl(order.payment_url);
   if (!href) return null;
   return (
-    <p>
-      <a className="btn primary" href={href} target="_blank" rel="noreferrer">
-        Pay Online<span className="sr-only"> (opens in new tab)</span>
-      </a>
-    </p>
+    <div>
+      <h4>Pay online now</h4>
+      <p>The amount, your name, address and reference number are filled in for you.</p>
+      <p>
+        <a className="btn primary" href={href} target="_blank" rel="noreferrer">
+          Pay {formatCents(order.total_cents)} Online<span className="sr-only"> (opens in new tab)</span>
+        </a>
+      </p>
+      {order.emails_payment_link && <p>We also emailed you this link, so you can pay later.</p>}
+    </div>
   );
 }

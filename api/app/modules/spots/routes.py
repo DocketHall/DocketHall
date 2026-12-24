@@ -187,7 +187,7 @@ def confirm_order_page(token: str = Query(..., min_length=8, max_length=128)):
         return _confirm_link_invalid()
     return email_link_page(
         "Keep Your Spots",
-        f"Reserve {_spots_in(order)}, and pay ${order['total_cents'] / 100:.2f} by check or in person?",
+        f"Reserve {_spots_in(order)}, and pay ${order['total_cents'] / 100:.2f} {'online, ' if order['online_payment'] else ''}by check or in person?",
         action=buying.confirm_link(token.strip()),
         button="Keep My Spots",
     )
@@ -205,7 +205,10 @@ def confirm_order(request: Request, token: str = Query(..., min_length=8, max_le
     return email_link_page(
         "Spots Reserved",
         f"{_spots_in(order)}. Pay ${order['total_cents'] / 100:.2f} by {order['pay_by']}, or the spots go back on sale. "
-        f"Your reference number is {order['order_number']}.",
+        f"Your reference number is {order['order_number']}."
+        + (" We have also emailed you the payment link." if order["emails_payment_link"] else ""),
+        link=order["payment_url"],
+        link_text=f"Pay ${order['total_cents'] / 100:.2f} Online",
     )
 
 

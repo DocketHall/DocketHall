@@ -31,7 +31,7 @@ Have your email, any details the city asks for, and any required document (PDF o
 
 ## What happens next
 
-A card payment confirms your spot. If you pay later, the screen shows the due date and a reference number. If the city takes payments on another site, **Pay Online** opens it in a new tab. Check that the amount and reference number are filled in there. Either way, the spot goes back on sale if you do not pay by then. If you gave an email address, you may also get email. If you gave only a phone number, keep your reference number.
+A card payment confirms your spot. If you pay later, the screen shows the due date and a reference number. If the city takes payments on another site, the screen has a button to pay online, and the same link is emailed to you. It opens in a new tab. Check that the amount, your name, address and reference number are filled in there. Either way, the spot goes back on sale if you do not pay by then. If you gave an email address, you may also get email. If you gave only a phone number, keep your reference number.
 
 If you have an account with the same email address, and have confirmed it, your reservation also shows under [**My Account**](/app/my-account).
 
