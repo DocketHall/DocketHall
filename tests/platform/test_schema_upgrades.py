@@ -18,7 +18,7 @@ import pytest
 from app import migrations, new_city, registry, startup, tenancy, upgrade_check
 from app.crypto import decrypt_secret, encrypt_secret
 from app.db import pool
-from app.migrations import Migration
+from app.migrations import Folded, Migration
 from tests.support.backup import download_archive, rebuild, restore, rows
 from tests.support.catalog import read_catalog
 from tests.support.payments import ok, sql
@@ -240,3 +240,60 @@ def test_a_module_the_backup_does_not_know_starts_as_in_a_new_city(admin_client,
     sql("UPDATE utility_billing_settings SET utility_name = 'Water works'")
     ok(restore(admin_client, archive))
     assert sql("SELECT id, utility_name = 'Water works' FROM utility_billing_settings") == (1, False)
+
+
+def _fold(monkeypatch, *shared, **of_modules):
+    """The app as it is after these migrations became part of the tables."""
+    monkeypatch.setattr(migrations, "FOLDED", (*migrations.FOLDED, *shared))
+    for module_id, folded in of_modules.items():
+        monkeypatch.setattr(registry._REGISTERED[module_id], "folded", (folded,))
+
+
+def test_a_city_that_lacks_what_was_folded_is_refused_and_left_alone(city, monkeypatch, capsys):
+    monkeypatch.setenv("MULTI_TENANT", "true")
+    sql("INSERT INTO platform_tenants (slug, schema_name, display_name, status) VALUES (%s, %s, 'Older', 'active')", SLUG, SCHEMA)
+    _fold(monkeypatch, gallery=Folded(("9001", "9002"), "v2.9.0"))
+    before = _recorded()
+    # One of the two is not enough. The first city has both.
+    _query("INSERT INTO schema_migrations (version, name) VALUES ('gallery:9001', 'one')")
+    sql("INSERT INTO schema_migrations (version, name) VALUES ('gallery:9001', 'one'), ('gallery:9002', 'two')")
+    with pytest.raises(RuntimeError, match=r"City upgrade: This database is too old .* Install release v2\.9\.0 first"):
+        upgrade_check.refuse_earlier_version()
+    assert upgrade_check.main() == upgrade_check.PROBLEMS_FOUND
+    listed = capsys.readouterr().err
+    assert "City upgrade: 1 thing(s)" in listed and "v2.9.0" in listed and "City default" not in listed
+    with pytest.raises(RuntimeError, match=r"v2\.9\.0"):
+        _start()
+    assert _recorded() == before | {"gallery:9001"}
+
+    _query("INSERT INTO schema_migrations (version, name) VALUES ('gallery:9002', 'two')")
+    upgrade_check.refuse_earlier_version()
+    _start()
+
+
+def test_a_new_city_and_a_module_added_later_have_what_was_folded(api_client, monkeypatch):
+    _fold(monkeypatch, Folded(("9001",), "v2.9.0"), gallery=Folded(("9001",), "v3.9.0"))
+    sql(f"CREATE SCHEMA {SCHEMA}")
+    modules = registry.get_all_registered_modules()
+    with tenancy.tenant_context(SLUG, SCHEMA), pool.connection() as conn, conn.transaction():
+        new_city.bring_up_to_date(conn, [m for m in modules if m.id != "gallery"])
+    assert "9001" in _recorded() and "gallery:9001" not in _recorded()
+    _start()
+    assert "gallery:9001" in _recorded()
+    _start()
+
+
+def test_an_archive_that_lacks_what_was_folded_is_refused_and_changes_nothing(admin_client, monkeypatch):
+    archive = download_archive(admin_client, include_users=False)  # so that the administrator stays signed in
+    sql("UPDATE site_settings SET city_title = 'After the backup'")
+    _fold(monkeypatch, gallery=Folded(("9001",), "v2.9.0"))
+    res = restore(admin_client, archive)
+    assert res.status_code == 400
+    assert "Restore it into release v2.9.0 first" in res.json()["detail"]
+    assert sql("SELECT city_title FROM site_settings") == ("After the backup",)
+
+    recorded = [*rows(archive, "schema_migrations"), {"version": "gallery:9001", "name": "x", "applied_at": "2027-01-01T00:00:00+00:00"}]
+    ok(restore(admin_client, rebuild(archive, tables={"schema_migrations": recorded})))
+    # Made before the app had the module: its tables start as in a new city.
+    without = [row for row in recorded if not row["version"].startswith("gallery:")]
+    ok(restore(admin_client, rebuild(archive, tables={"schema_migrations": without})))

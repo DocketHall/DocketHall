@@ -170,7 +170,7 @@ What the AI assistant can do is listed by each module in its `tools.py`, or in `
 
 ## Database changes
 
-Each feature describes its tables as they were first released, in `TABLES` in its `schema.py` or beside its queries. `new_city.py` makes them in every city, including those that have the module off, and records them in `schema_migrations` as version `0000`, or `<module>:0000`. They never change after that: `tests/rules/test_schema_baseline.py` compares them with a recorded hash. Every later change, including a new table, is a migration: in the module's `migrations` if the module owns the table, otherwise in `migrations.py`. Each numbers its own from `0001`, recorded as `0001` or `<module>:0001`. A new city gets the tables and then every migration, so it goes through the same steps as an existing one.
+Each feature describes its tables as they were first released, in `TABLES` in its `schema.py` or beside its queries. `new_city.py` makes them in every city, including those that have the module off, and records them in `schema_migrations` as version `0000`, or `<module>:0000`. They change after that only when old migrations are [folded](RELEASE_PROCESS.md#folding-old-migrations) into them: `tests/rules/test_schema_baseline.py` compares them with a recorded hash. Every later change, including a new table, is a migration: in the module's `migrations` if the module owns the table, otherwise in `migrations.py`. Each numbers its own from `0001`, recorded as `0001` or `<module>:0001`. A new city gets the tables and then every migration, so it goes through the same steps as an existing one.
 
 A module that is added to the app later gets its tables, and the rows it starts with, when the app next starts. A module that is taken out keeps its tables and records in the cities that had it.
 
@@ -186,7 +186,7 @@ A migration that stored data can stop also has a `check`, which lists the rows i
 
 The rows a city starts with, such as settings, templates and the first administrator, are added by `add_defaults` when the tables are made, and never again, so what a city deletes stays deleted. `startup.py` does the few things that every start needs: rows for new modules and deadline rules, the server's email settings, deleting expired sessions, and samples on a demo site.
 
-A database from before version `0000` was recorded is refused when the app starts, before anything in it changes, and so is a backup archive from then.
+A database from before version `0000` was recorded is refused when the app starts, before anything in it changes, and so is a backup archive from then. So is one that lacks a folded migration, with the name of the release to install or restore into first.
 
 Money on bills and late-fee settings is stored as whole cents (`amount_due_cents`); requests and responses use text such as `$1,234.50`, read and written by `money.py`. Fee texts on permits, reservations, programs and facilities are stored as typed, and utility rates and balances are `NUMERIC`.
 

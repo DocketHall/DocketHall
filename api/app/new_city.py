@@ -56,13 +56,17 @@ def bring_up_to_date(conn: Conn, modules: Iterable[CivicModule]) -> None:
     recorded = migrations.recorded_versions(conn)
     is_new = TABLES_VERSION not in recorded
     added = [module for module in modules if version_of(module.id, TABLES_VERSION) not in recorded]
+    if release := migrations.release_to_install_first(recorded, registry.folded_migrations(modules)):
+        raise RuntimeError(migrations.TOO_OLD.format(what="database", first="Install", release=release))
     if is_new:
         conn.execute(SHARED_TABLES)
         migrations.record(conn, TABLES_VERSION, "tables")
+        migrations.record_folded(conn, migrations.FOLDED)
     for module in added:
         if module.tables:
             conn.execute(module.tables)
         migrations.record(conn, version_of(module.id, TABLES_VERSION), "tables")
+        migrations.record_folded(conn, registry.folded_migrations([module]))
     migrations.apply_migrations(conn, registry.module_migrations(modules))
     link_tables(conn, modules)
     # Last, because this code writes to the tables as the migrations leave them.
