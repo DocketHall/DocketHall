@@ -146,35 +146,27 @@ export default function ModulesPage({ onModulesChanged }) {
       <h1>Manage Modules</h1>
       <FormError error={saveError} />
       {loadError && (
-        <div className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>
+        <div className="error-msg u-mb-75" role="alert">
           {loadError} <button type="button" className="btn sm" onClick={reload}>Try again</button>
         </div>
       )}
 
       {presets.length > 0 && (
         <div className="card">
-          <h2 style={{ marginTop: 0 }}>Quick Complexity Presets</h2>
-          <p className="muted" style={{ marginTop: 0 }}>
+          <h2 className="u-mt-0">Quick Complexity Presets</h2>
+          <p className="muted u-mt-0">
             Start simple and grow over time. Applying a preset configures modules and sub-features in one click without deleting any existing data.
           </p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '.75rem' }}>
+          <div className="u-display-grid u-cols-repeat-auto-fit-minmax-220px-1fr u-gap-75">
             {presets.map(p => (
               <div
                 key={p.id}
-                style={{
-                  border: '1px solid var(--cd-slate-200)',
-                  borderRadius: '8px',
-                  padding: '.85rem',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  gap: '.6rem',
-                }}
+                className="u-border-1px-solid-slate-200 u-radius-8px u-p-85 u-display-flex u-dir-column u-justify-space-between u-gap-60"
               >
                 <div>
-                  <div style={{ fontWeight: 700, marginBottom: '.25rem' }}>{p.label}</div>
-                  <div className="muted" style={{ fontSize: '.84rem', lineHeight: 1.4 }}>{p.description}</div>
-                  <div className="muted" style={{ fontSize: '.78rem', marginTop: '.4rem' }}>
+                  <div className="u-fw-700 u-mb-25">{p.label}</div>
+                  <div className="muted u-fs-84 u-leading-1p4">{p.description}</div>
+                  <div className="muted u-fs-78 u-mt-40">
                     {p.enabled_modules.length} modules active
                   </div>
                 </div>
@@ -193,11 +185,11 @@ export default function ModulesPage({ onModulesChanged }) {
       )}
 
       <div className="card">
-        <h2 style={{ marginTop: 0 }}>Modules &amp; Sub-Features</h2>
-        <p className="muted" style={{ marginTop: 0 }}>
+        <h2 className="u-mt-0">Modules &amp; Sub-Features</h2>
+        <p className="muted u-mt-0">
           Enable or disable pluggable DocketHall modules, or expand a module to toggle finer-grained capabilities. Disabling a module or feature hides its navigation while preserving database records.
         </p>
-        <div role="region" tabIndex={0} aria-label="Modules & Sub-Features" style={{ overflowX: 'auto' }}>
+        <div role="region" tabIndex={0} aria-label="Modules & Sub-Features" className="u-scroll-x">
         <table className="responsive-cards" aria-label="Modules & Sub-Features">
           <thead>
             <tr>
@@ -217,11 +209,11 @@ export default function ModulesPage({ onModulesChanged }) {
                 <React.Fragment key={m.id}>
                   <tr>
                     <td data-label="Module">
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '.6rem' }}>
+                      <div className="u-display-flex u-items-center u-gap-60">
                         <ServiceIcon id={m.id} size={18} badge />
                         <div>
                           <strong>{m.name}</strong>
-                          <div className="muted" style={{ fontSize: '.8rem' }}>{m.id}</div>
+                          <div className="muted u-fs-80">{m.id}</div>
                         </div>
                       </div>
                     </td>
@@ -238,7 +230,7 @@ export default function ModulesPage({ onModulesChanged }) {
                           {isOpen ? 'Hide' : 'Configure'} ({onCount}/{feats.length})
                         </button>
                       ) : (
-                        <span className="muted" style={{ fontSize: '.82rem' }}>Standard</span>
+                        <span className="muted u-fs-82">Standard</span>
                       )}
                     </td>
                     <td data-label="Status">
@@ -260,24 +252,15 @@ export default function ModulesPage({ onModulesChanged }) {
                   </tr>
                   {isOpen && feats.length > 0 && (
                     <tr>
-                      <td colSpan={5} style={{ background: 'var(--cd-slate-50)', padding: '.75rem 1rem' }}>
-                        <div style={{ fontWeight: 600, fontSize: '.86rem', marginBottom: '.45rem' }}>
+                      <td colSpan={5} className="u-bg-slate-50 u-p-p75rem-1rem">
+                        <div className="u-fw-600 u-fs-86 u-mb-45">
                           {m.name} Capabilities {!m.enabled && <span className="muted">(module currently disabled)</span>}
                         </div>
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 250px), 1fr))', gap: '.5rem' }}>
+                        <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-100pct-250px-1fr u-gap-50">
                           {feats.map(f => (
                             <label
                               key={f.key}
-                              style={{
-                                display: 'flex',
-                                alignItems: 'flex-start',
-                                gap: '.5rem',
-                                background: 'var(--cd-white)',
-                                border: '1px solid var(--cd-slate-200)',
-                                borderRadius: '6px',
-                                padding: '.5rem .65rem',
-                                cursor: 'pointer',
-                              }}
+                              className="u-display-flex u-items-flex-start u-gap-50 u-bg-white u-border-1px-solid-slate-200 u-radius-6px u-p-p5rem-p65rem u-cursor-pointer"
                             >
                               <input
                                 type="checkbox"
@@ -285,12 +268,12 @@ export default function ModulesPage({ onModulesChanged }) {
                                 checked={!!f.enabled}
                                 disabled={busyIds.has(`${m.id}:${f.key}`)}
                                 onChange={() => handleFeatureToggle(m, f)}
-                                style={{ width: 'auto', marginTop: '.2rem' }}
+                                className="u-w-auto u-mt-20"
                               />
                               <div>
-                                <div style={{ fontWeight: 600, fontSize: '.86rem' }}>{f.label}</div>
+                                <div className="u-fw-600 u-fs-86">{f.label}</div>
                                 {f.description && (
-                                  <div className="muted" style={{ fontSize: '.78rem' }}>{f.description}</div>
+                                  <div className="muted u-fs-78">{f.description}</div>
                                 )}
                               </div>
                             </label>

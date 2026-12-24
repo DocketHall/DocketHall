@@ -20,21 +20,21 @@ import React from 'react';
 export default function AlertBannerFields({ form, setField }) {
   return (
     <>
-      <h2 style={{ margin: '1.25rem 0 .4rem', fontSize: '1.05rem' }}>Urgent Public Alert Banner</h2>
-      <p className="muted" style={{ margin: '0 0 .75rem', fontSize: '.88rem' }}>
+      <h2 className="u-m-1p25rem-0-p4rem u-fs-105">Urgent Public Alert Banner</h2>
+      <p className="muted u-m-0-0-p75rem u-fs-88">
         Display an urgent notice across the top of the Public Portal (e.g. snow emergency, water shutoff, or City Hall closure).
       </p>
-      <label style={{ display: 'flex', alignItems: 'center', gap: '.5rem', marginBottom: '.75rem', cursor: 'pointer' }}>
+      <label className="u-display-flex u-items-center u-gap-50 u-mb-75 u-cursor-pointer">
         <input
           type="checkbox"
-          style={{ width: 'auto' }}
+          className="u-w-auto"
           checked={form.alert_enabled}
           onChange={(e) => setField('alert_enabled', e.target.checked)}
         />
         <span>Show urgent alert banner on Public Portal</span>
       </label>
-      <div className="row" style={{ marginBottom: '.75rem' }}>
-        <div className="field" style={{ minWidth: 160 }}>
+      <div className="row u-mb-75">
+        <div className="field u-minw-160px">
           <label htmlFor="pref-alert-level">Severity</label>
           <select id="pref-alert-level" value={form.alert_level} onChange={(e) => setField('alert_level', e.target.value)}>
             <option value="danger">Emergency (Red)</option>
@@ -42,7 +42,7 @@ export default function AlertBannerFields({ form, setField }) {
             <option value="info">Information (Blue)</option>
           </select>
         </div>
-        <div className="field" style={{ flex: 1, minWidth: 200 }}>
+        <div className="field u-grow u-minw-200px">
           <label htmlFor="pref-alert-title">Short Title (optional)</label>
           <input
             id="pref-alert-title"
@@ -52,7 +52,7 @@ export default function AlertBannerFields({ form, setField }) {
           />
         </div>
       </div>
-      <div className="field" style={{ marginBottom: '.75rem' }}>
+      <div className="field u-mb-75">
         <label htmlFor="pref-alert-message">Alert Message</label>
         <textarea
           id="pref-alert-message"
@@ -62,8 +62,8 @@ export default function AlertBannerFields({ form, setField }) {
           onChange={(e) => setField('alert_message', e.target.value)}
         />
       </div>
-      <div className="row" style={{ marginBottom: '1.1rem' }}>
-        <div className="field" style={{ flex: 2, minWidth: 220 }}>
+      <div className="row u-mb-110">
+        <div className="field u-flex-2 u-minw-220px">
           <label htmlFor="pref-alert-link-url">Alert Link URL (optional)</label>
           <input
             id="pref-alert-link-url"
@@ -73,7 +73,7 @@ export default function AlertBannerFields({ form, setField }) {
             onChange={(e) => setField('alert_link_url', e.target.value)}
           />
         </div>
-        <div className="field" style={{ flex: 1, minWidth: 160 }}>
+        <div className="field u-grow u-minw-160px">
           <label htmlFor="pref-alert-link-label">Link Label (optional)</label>
           <input
             id="pref-alert-link-label"

@@ -58,9 +58,9 @@ export default function WebVersionEditor({ value, onChange }) {
   };
 
   return (
-    <div style={{ display: 'grid', gap: '.4rem', alignContent: 'start', minWidth: 0 }}>
-      <label htmlFor={id} style={{ fontWeight: 600, fontSize: '.86rem' }}>Web page content (HTML)</label>
-      <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap' }}>
+    <div className="u-display-grid u-gap-40 u-align-content-start u-minw-0">
+      <label htmlFor={id} className="u-fw-600 u-fs-86">Web page content (HTML)</label>
+      <div className="u-display-flex u-gap-40 u-wrap-wrap">
         {SNIPPETS.map(([label, snippet]) => (
           <button key={label} type="button" className="btn sm" onClick={() => insert(snippet)}>{label}</button>
         ))}
@@ -72,9 +72,9 @@ export default function WebVersionEditor({ value, onChange }) {
         value={shown}
         onChange={(e) => emit(e.target.value)}
         aria-describedby={`${id}-hint`}
-        style={{ width: '100%', fontFamily: 'ui-monospace, monospace', fontSize: '.8rem' }}
+        className="u-w-full u-font-family-ui-monospace-monospace u-fs-80"
       />
-      <p id={`${id}-hint`} className="muted" style={{ margin: 0, fontSize: '.78rem' }}>
+      <p id={`${id}-hint`} className="muted u-m-0 u-fs-78">
         Use headings in order, real lists, and header cells in tables. Every image needs a description in its alt text.
       </p>
     </div>

@@ -35,19 +35,19 @@ export default function DirectoryTab({ users, loadError, loaded, loadUsers, filt
 
   return (
     <div className="card">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.75rem', marginBottom: '.85rem' }}>
-        <h2 style={{ margin: 0 }}>Users ({filteredUsers.length} of {users.length})</h2>
-        <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', maxWidth: '100%', minWidth: 0, flex: '1 1 260px' }}>
+      <div className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-75 u-mb-85">
+        <h2 className="u-m-0">Users ({filteredUsers.length} of {users.length})</h2>
+        <div className="u-display-flex u-gap-50 u-maxw-100pct u-minw-0 u-flex-1-1-260px">
           <input
             placeholder="Search name, email, or username…"
             aria-label="Search users"
-            style={{ flex: '1 1 180px', minWidth: 0, maxWidth: '100%' }}
+            className="u-flex-1-1-180px u-minw-0 u-maxw-100pct"
             value={userSearch}
             onChange={(e) => setUserSearch(e.target.value)}
           />
           <select
             aria-label="Filter by user type"
-            style={{ maxWidth: '100%' }}
+            className="u-maxw-100pct"
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value)}
           >
@@ -62,7 +62,7 @@ export default function DirectoryTab({ users, loadError, loaded, loadUsers, filt
           </select>
         </div>
       </div>
-      <div role="region" aria-label="Users directory" tabIndex={0} style={{ overflowX: 'auto', maxWidth: '100%' }}>
+      <div role="region" aria-label="Users directory" tabIndex={0} className="u-scroll-x u-maxw-100pct">
       <table className="responsive-cards" aria-label="Users directory">
         <thead>
           <tr>

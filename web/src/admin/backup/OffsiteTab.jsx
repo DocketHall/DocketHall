@@ -29,11 +29,11 @@ export default function OffsiteTab({ settings, jobs, formErrors }) {
   const { policy, setPolicy, savedPolicy, snapshots, savingPolicy, savePolicy } = settings;
   const { runningOffsite, runOffsiteNow, downloadingKey, downloadSnapshot } = jobs;
   return (
-  <div className="card" style={{ marginBottom: '1rem' }}>
-    <div className="between" style={{ marginBottom: '.65rem', flexWrap: 'wrap', gap: '.5rem' }}>
+  <div className="card u-mb-100">
+    <div className="between u-mb-65 u-wrap-wrap u-gap-50">
       <div>
-        <h2 style={{ margin: 0 }}>Automated Scheduled Backups (S3 / Offsite Storage)</h2>
-        <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.88rem' }}>
+        <h2 className="u-m-0">Automated Scheduled Backups (S3 / Offsite Storage)</h2>
+        <p className="muted u-m-p2rem-0-0 u-fs-88">
           Schedule automatic snapshots to Local SeaweedFS or an external S3-compatible bucket.
         </p>
       </div>
@@ -41,9 +41,9 @@ export default function OffsiteTab({ settings, jobs, formErrors }) {
         {runningOffsite ? 'Uploading…' : 'Run Offsite Backup Now'}
       </BusyButton>
     </div>
-    <form onSubmit={(e) => savePolicy(e, OFFSITE_FIELDS)} style={{ display: 'grid', gap: '.75rem' }}>
+    <form onSubmit={(e) => savePolicy(e, OFFSITE_FIELDS)} className="u-display-grid u-gap-75">
       <FormError error={formErrors.offsite} fields={{ schedule_frequency: 'bk-sched-freq', target_type: 'bk-target-type', s3_prefix: 'bk-s3-prefix', retain_backups_count: 'bk-retain-cnt', s3_endpoint: 'bk-s3-endpoint', s3_bucket: 'bk-s3-bucket', s3_access_key: 'bk-s3-ak', s3_secret_key: 'bk-s3-sk', archive_password: 'bk-archive-pw' }} />
-      <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', fontWeight: 600 }}>
+      <label className="u-display-inline-flex u-items-center u-gap-40 u-fw-600">
         <input
           type="checkbox"
           checked={!!policy.enabled}
@@ -62,7 +62,7 @@ export default function OffsiteTab({ settings, jobs, formErrors }) {
           {savingPolicy ? 'Saving…' : 'Save Offsite Policy'}
         </BusyButton>
         {policy.last_offsite_backup_at && (
-          <span className="muted" style={{ fontSize: '.84rem' }}>
+          <span className="muted u-fs-84">
             Last snapshot: {formatDate(policy.last_offsite_backup_at)}
           </span>
         )}

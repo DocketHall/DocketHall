@@ -54,8 +54,8 @@ export default function UnsentMessagesCard() {
 
   return (
     <div className="card">
-      <div className="between" style={{ marginBottom: '.65rem' }}>
-        <h2 ref={heading} tabIndex={-1} style={{ margin: 0 }}>Unsent Messages ({messages.length})</h2>
+      <div className="between u-mb-65">
+        <h2 ref={heading} tabIndex={-1} className="u-m-0">Unsent Messages ({messages.length})</h2>
         {messages.length > 0 && (
           <BusyButton type="button" className="btn sm" aria-label="Refresh unsent messages" onClick={load} busy={loading}>Refresh</BusyButton>
         )}
@@ -70,8 +70,8 @@ export default function UnsentMessagesCard() {
       ) : !messages.length ? (
         <div className="empty-state">No messages have failed.</div>
       ) : (
-        <div role="region" aria-label="Unsent Messages" tabIndex={0} style={{ overflowX: 'auto' }}>
-          <DataTable aria-label="Unsent Messages" className="table" style={{ width: '100%' }}>
+        <div role="region" aria-label="Unsent Messages" tabIndex={0} className="u-scroll-x">
+          <DataTable aria-label="Unsent Messages" className="table u-w-full">
             <thead>
               <tr>
                 <th scope="col">Created</th>
@@ -85,10 +85,10 @@ export default function UnsentMessagesCard() {
             <tbody>
               {messages.map((m) => (
                 <tr key={m.id}>
-                  <td style={{ whiteSpace: 'nowrap', fontSize: '.8rem' }}>{formatDate(m.created_at)}</td>
-                  <td style={{ fontSize: '.84rem' }}>{KINDS[m.kind] || m.kind}: {m.subject}</td>
-                  <td style={{ fontSize: '.84rem', wordBreak: 'break-all' }}>{m.recipient}</td>
-                  <td style={{ fontSize: '.82rem' }}>{m.last_error}</td>
+                  <td className="u-white-space-nowrap u-fs-80">{formatDate(m.created_at)}</td>
+                  <td className="u-fs-84">{KINDS[m.kind] || m.kind}: {m.subject}</td>
+                  <td className="u-fs-84 u-word-break-break-all">{m.recipient}</td>
+                  <td className="u-fs-82">{m.last_error}</td>
                   <td>
                     <span className={`badge ${m.status === 'failed' ? 'disabled' : 'active'}`}>
                       {m.status === 'failed' ? 'Failed' : `Retrying (attempt ${m.attempts})`}

@@ -25,10 +25,10 @@ export default function SystemUpdatesCard() {
 
   return (
     <div className="card">
-      <div className="between" style={{ marginBottom: '.65rem', flexWrap: 'wrap', gap: '.5rem' }}>
+      <div className="between u-mb-65 u-wrap-wrap u-gap-50">
         <div>
-          <h2 style={{ margin: 0 }}>System Version &amp; Updates</h2>
-          <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.86rem' }}>
+          <h2 className="u-m-0">System Version &amp; Updates</h2>
+          <p className="muted u-m-p2rem-0-0 u-fs-86">
             Check GitHub for newer DocketHall releases without affecting your database or uploaded files.
           </p>
         </div>
@@ -49,7 +49,7 @@ export default function SystemUpdatesCard() {
         </div>
       </div>
 
-      {err && <div className="error-msg" role="alert" style={{ marginBottom: '.65rem' }}>{err}</div>}
+      {err && <div className="error-msg u-mb-65" role="alert">{err}</div>}
 
 
       {info && <UpdateDetails info={info} />}
