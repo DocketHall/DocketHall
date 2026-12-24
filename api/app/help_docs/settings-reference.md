@@ -58,7 +58,7 @@ Screen: [**Email & Integrations**](/app/integrations).
 | Default Role for Auto-Provisioned Users | Non-Administrative Staff | Type given to those accounts |
 | Google Cloud API key and project | Blank | Saved for future use; no current effect |
 | AI Model | gemini-3.5-flash-lite | Model the assistant uses |
-| Daily Spend Cap (USD, 0 = unlimited) | 1.00 | Stops AI use for the day |
+| Daily Spend Cap (USD, 0 = unlimited) | 1.00 | Stops AI use for the day. Residents' questions stop at half |
 | AI API keys and External Websites for AI Search (optional) | Blank | AI access and extra search sites |
 
 ## Deadline alerts

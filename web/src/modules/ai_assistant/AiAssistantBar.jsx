@@ -42,12 +42,15 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
   const listRef = useRef(null);
   const position = usePanelPosition(asideRef);
   const { pos, dockSide } = position;
-  const { prompt, setPrompt, busy, messages, setMessages, runPrompt, handleConfirm, handleCancel } =
+  const { prompt, setPrompt, busy, thinking, messages, setMessages, runPrompt, handleConfirm, handleCancel } =
     useAssistantChat({ onNavigate, currentRoute, inputRef });
 
+  // Deciding on a proposed change adds no text, so the list stays where the person is reading.
+  const lastText = messages.at(-1)?.text;
+
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView?.({ behavior: busy ? 'auto' : scrollBehavior() });
-  }, [messages, busy, minimized]);
+    chatEndRef.current?.scrollIntoView?.({ behavior: thinking ? 'auto' : scrollBehavior() });
+  }, [messages.length, lastText, thinking, minimized]);
 
   // Floating assistant is non-modal: allow Escape inside panel to minimize and restore launcher focus.
   const minimizePanel = () => {
@@ -60,7 +63,7 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
     if (listRef.current) {
       listRef.current.scrollTop = listRef.current.scrollHeight;
     }
-  }, [messages]);
+  }, [messages.length, lastText]);
 
   const runPromptRef = useRef(runPrompt);
 
@@ -146,6 +149,7 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
         chatEndRef={chatEndRef}
         messages={messages}
         busy={busy}
+        thinking={thinking}
         handleConfirm={handleConfirm}
         handleCancel={handleCancel}
         onNavigate={onNavigate}

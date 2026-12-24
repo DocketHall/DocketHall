@@ -27,8 +27,8 @@ export function ProposedAction({ action }) {
       </div>
       {action.visibility && <div style={{ fontWeight: 700 }}>{action.visibility}</div>}
       {details.length > 0 && (
-        <details>
-          <summary style={{ cursor: 'pointer' }}>Show all details</summary>
+        <details open>
+          <summary style={{ cursor: 'pointer' }}>Details</summary>
           <dl style={{ margin: '.25rem 0 0' }}>
             {details.map((d) => (
               <React.Fragment key={d.label}>
