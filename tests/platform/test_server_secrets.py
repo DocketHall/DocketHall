@@ -73,7 +73,8 @@ def test_the_mail_password_is_read_from_a_file_and_kept_encrypted(secret_file, m
 
     secret_file("SMTP_PASSWORD")
     monkeypatch.setenv("SMTP_SENDER_EMAIL", "city@example.com")
-    integrations.bootstrap()
+    with pool.connection() as conn:
+        integrations.apply_server_mail_settings(conn)
     assert SECRET not in sql("SELECT api_key FROM core_integrations WHERE provider = 'gmail_smtp'")[0]
     with pool.connection() as conn:
         assert subscriptions.get_smtp_config(conn)[3] == SECRET

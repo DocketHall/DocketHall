@@ -18,14 +18,12 @@ from ..email_addresses import normalize_forward_emails, parse_and_validate_forwa
 from .models import FormIn, FormPatch, FormSubmitIn
 from .questions import clean_fields
 from .routes import router
-from .schema import bootstrap
 from .submissions import form_submission_items
 
 __all__ = [
     "FormIn",
     "FormPatch",
     "FormSubmitIn",
-    "bootstrap",
     "clean_fields",
     "form_submission_items",
     "normalize_forward_emails",

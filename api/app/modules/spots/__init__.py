@@ -75,7 +75,6 @@ MODULE = CivicModule(
     position=85,
     city_only=True,
     routers=[routes.router],
-    bootstrap=orders.bootstrap,
     tables=schema.TABLES,
     table_links=(
         TableLink("spot_maps", "permit_type_id", "permit_types"), TableLink("spot_bookings", "permit_id", "permits"),

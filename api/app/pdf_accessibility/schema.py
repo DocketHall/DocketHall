@@ -15,6 +15,8 @@
 
 """The tables of the PDF accessibility tools."""
 
+from ..rows import Conn
+
 TABLES = """
 CREATE TABLE accessible_html_companions (
     id                BIGSERIAL PRIMARY KEY,
@@ -129,3 +131,7 @@ CREATE TABLE pdf_human_reviews (
     PRIMARY KEY (source_type, source_id)
 );
 """
+
+
+def add_defaults(conn: Conn) -> None:
+    conn.execute("INSERT INTO pdf_accessibility_settings (id, publish_policy, remediation_sla_days) VALUES (1, 'strict', 5)")

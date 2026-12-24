@@ -83,9 +83,9 @@ def test_a_preset_states_every_switch_of_the_modules_it_turns_on(api_app, preset
 
 
 def test_a_new_city_starts_with_the_optional_programs_off(api_app):
-    from app import registry
+    from app import registry, startup
 
     sql("DELETE FROM core_modules")
-    registry.bootstrap()
+    startup.bootstrap_tenant_schema("default", "public")
     assert registry.is_module_enabled("reservations")
     assert registry.get_module_features("reservations") == {"reservations": True, "programs": False}

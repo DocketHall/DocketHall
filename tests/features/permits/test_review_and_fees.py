@@ -349,46 +349,6 @@ def test_renewals_bill_only_recent_annual_licenses(admin_client, db, sent):
     assert "sign in to My Account" in mail["body"] and mail["link_path"] == "/app/my-account"
 
 
-@pytest.mark.parametrize("demo", ["", "1"])
-def test_sample_records_are_seeded_only_in_demo_mode(api_client, monkeypatch, demo):
-    from contextlib import contextmanager
-
-    from app.db import pool
-    from app.permits import schema
-
-    class Conn:
-        """Records inserts while the seeded tables look empty."""
-
-        def __init__(self, conn):
-            self.conn, self.inserted = conn, []
-
-        def execute(self, query, params=()):
-            text = str(query)
-            for table in ("contractor_licenses", "recurring_compliance_programs"):
-                if text.startswith(f"SELECT COUNT(*) FROM {table}"):
-                    return self.conn.execute("SELECT 0")
-                if text.startswith(f"INSERT INTO {table}"):
-                    self.inserted.append(table)
-                    return None
-            if "Small Craft Permits" in text and text.startswith("INSERT INTO permit_types"):
-                self.inserted.append("small_craft")
-            return self.conn.execute(query, params)
-
-    monkeypatch.setenv("DEMO_MODE", demo)
-    with pool.connection() as real:
-        conn = Conn(real)
-
-        class Pool:
-            @contextmanager
-            def connection(self):
-                yield conn
-
-        monkeypatch.setattr(schema, "pool", Pool())
-        schema.bootstrap()
-    samples = {"contractor_licenses", "recurring_compliance_programs", "small_craft"}
-    assert set(conn.inserted) == (samples if demo else set())
-
-
 def test_export_honours_every_review_filter(admin_client, db):
     plain = _permit(admin_client)
     db("DELETE FROM permit_workflow_steps WHERE permit_id = %s", (plain["id"],))

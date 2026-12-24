@@ -13,117 +13,13 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Utility billing tables, row shapes and the staff permission."""
+"""Utility billing row shapes and the staff permission."""
 
 from decimal import Decimal
 
 from fastapi import Depends
 
 from ...auth.sessions import require_permission
-from ...db import pool
-from ...locks import AdvisoryLock
-from ... import migrations
-
-
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS utility_billing_settings (
-    id                      INTEGER PRIMARY KEY DEFAULT 1,
-    utility_name            TEXT NOT NULL DEFAULT '',
-    utility_address_line1   TEXT NOT NULL DEFAULT '',
-    utility_address_line2   TEXT NOT NULL DEFAULT '',
-    billing_phone           TEXT NOT NULL DEFAULT '',
-    water_emergency_phone   TEXT NOT NULL DEFAULT '',
-    sewer_emergency_phone   TEXT NOT NULL DEFAULT '',
-    payable_to              TEXT NOT NULL DEFAULT '',
-    remit_to_name           TEXT NOT NULL DEFAULT '',
-    remit_to_address_line1  TEXT NOT NULL DEFAULT '',
-    remit_to_address_line2  TEXT NOT NULL DEFAULT '',
-    promo_notice            TEXT NOT NULL DEFAULT '',
-    late_fee_mode           TEXT NOT NULL DEFAULT 'percent',
-    late_penalty_pct        NUMERIC(6, 2) NOT NULL DEFAULT 5.00,
-    late_fee_flat           NUMERIC(12, 2) NOT NULL DEFAULT 0,
-    late_fee_grace_days     INTEGER NOT NULL DEFAULT 0,
-    tax_cert_min_balance    NUMERIC(12, 2) NOT NULL DEFAULT 0,
-    tax_cert_cutoff_month   INTEGER NOT NULL DEFAULT 11,
-    tax_cert_admin_fee      NUMERIC(12, 2) NOT NULL DEFAULT 0,
-    tax_cert_county_name    TEXT NOT NULL DEFAULT '',
-    water_rate_per_unit     NUMERIC(12, 6) NOT NULL DEFAULT 0,
-    water_unit_divisor      NUMERIC(12, 4) NOT NULL DEFAULT 1000,
-    water_min_charge        NUMERIC(12, 2) NOT NULL DEFAULT 0,
-    water_tiers             JSONB NOT NULL DEFAULT '[]'::jsonb,
-    sewer_rate_per_unit     NUMERIC(12, 6) NOT NULL DEFAULT 0,
-    sewer_unit_divisor      NUMERIC(12, 4) NOT NULL DEFAULT 1000,
-    sewer_min_charge        NUMERIC(12, 2) NOT NULL DEFAULT 0,
-    fixed_charges           JSONB NOT NULL DEFAULT '[]'::jsonb,
-    gl_account_code         TEXT NOT NULL DEFAULT '4000-UTIL',
-    updated_at              TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
-
-CREATE TABLE IF NOT EXISTS utility_accounts (
-    id                    BIGSERIAL PRIMARY KEY,
-    account_number        TEXT NOT NULL UNIQUE,
-    customer_name         TEXT NOT NULL DEFAULT '',
-    customer_email        TEXT NOT NULL DEFAULT '',
-    mailing_address_line1 TEXT NOT NULL DEFAULT '',
-    mailing_address_line2 TEXT NOT NULL DEFAULT '',
-    mailing_city          TEXT NOT NULL DEFAULT '',
-    mailing_state         TEXT NOT NULL DEFAULT '',
-    mailing_zip           TEXT NOT NULL DEFAULT '',
-    paperless_only        BOOLEAN NOT NULL DEFAULT FALSE,
-    service_address       TEXT NOT NULL DEFAULT '',
-    billing_cycle         TEXT NOT NULL DEFAULT '1',
-    meter_id              TEXT NOT NULL DEFAULT '',
-    last_read_date        TEXT NOT NULL DEFAULT '',
-    last_read_value       NUMERIC(14, 2) NOT NULL DEFAULT 0,
-    previous_balance      NUMERIC(12, 2) NOT NULL DEFAULT 0,
-    gl_account_code       TEXT NOT NULL DEFAULT '',
-    notes                 TEXT NOT NULL DEFAULT '',
-    created_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at            TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-ALTER TABLE utility_accounts ADD COLUMN IF NOT EXISTS mailing_city TEXT NOT NULL DEFAULT '';
-ALTER TABLE utility_accounts ADD COLUMN IF NOT EXISTS mailing_state TEXT NOT NULL DEFAULT '';
-ALTER TABLE utility_accounts ADD COLUMN IF NOT EXISTS mailing_zip TEXT NOT NULL DEFAULT '';
-ALTER TABLE utility_accounts ADD COLUMN IF NOT EXISTS paperless_only BOOLEAN NOT NULL DEFAULT FALSE;
-ALTER TABLE utility_accounts ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'active';
-ALTER TABLE utility_accounts ADD COLUMN IF NOT EXISTS parcel_id TEXT NOT NULL DEFAULT '';
-ALTER TABLE utility_accounts ADD COLUMN IF NOT EXISTS opened_at TIMESTAMPTZ;
-CREATE UNIQUE INDEX IF NOT EXISTS utility_accounts_account_number_upper_idx
-    ON utility_accounts(UPPER(account_number));
-ALTER TABLE utility_accounts ADD COLUMN IF NOT EXISTS closed_at TIMESTAMPTZ;
-ALTER TABLE utility_accounts ADD COLUMN IF NOT EXISTS transferred_from_account_id BIGINT REFERENCES utility_accounts(id) ON DELETE SET NULL;
-ALTER TABLE utility_accounts ADD COLUMN IF NOT EXISTS tax_certified_year INTEGER;
-ALTER TABLE utility_accounts ADD COLUMN IF NOT EXISTS tax_certified_at TIMESTAMPTZ;
-ALTER TABLE utility_billing_settings ADD COLUMN IF NOT EXISTS late_fee_mode TEXT NOT NULL DEFAULT 'percent';
-ALTER TABLE utility_billing_settings ADD COLUMN IF NOT EXISTS late_fee_flat NUMERIC(12, 2) NOT NULL DEFAULT 0;
-ALTER TABLE utility_billing_settings ADD COLUMN IF NOT EXISTS late_fee_grace_days INTEGER NOT NULL DEFAULT 0;
-ALTER TABLE utility_billing_settings ADD COLUMN IF NOT EXISTS tax_cert_min_balance NUMERIC(12, 2) NOT NULL DEFAULT 0;
-ALTER TABLE utility_billing_settings ADD COLUMN IF NOT EXISTS tax_cert_cutoff_month INTEGER NOT NULL DEFAULT 11;
-ALTER TABLE utility_billing_settings ADD COLUMN IF NOT EXISTS tax_cert_admin_fee NUMERIC(12, 2) NOT NULL DEFAULT 0;
-ALTER TABLE utility_billing_settings ADD COLUMN IF NOT EXISTS tax_cert_county_name TEXT NOT NULL DEFAULT '';
-CREATE INDEX IF NOT EXISTS utility_accounts_acct_idx ON utility_accounts(account_number);
-CREATE INDEX IF NOT EXISTS utility_accounts_meter_idx ON utility_accounts(meter_id);
-CREATE INDEX IF NOT EXISTS utility_accounts_status_idx ON utility_accounts(status);
-
-CREATE TABLE IF NOT EXISTS utility_tax_certifications (
-    id               BIGSERIAL PRIMARY KEY,
-    tax_year         INTEGER NOT NULL,
-    account_id       BIGINT NOT NULL,
-    account_number   TEXT NOT NULL,
-    parcel_id        TEXT NOT NULL DEFAULT '',
-    service_address  TEXT NOT NULL DEFAULT '',
-    customer_name    TEXT NOT NULL DEFAULT '',
-    account_status   TEXT NOT NULL DEFAULT '',
-    balance_cents    INTEGER NOT NULL DEFAULT 0,
-    admin_fee_cents  INTEGER NOT NULL DEFAULT 0,
-    certified_by     TEXT NOT NULL DEFAULT '',
-    certified_at     TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE UNIQUE INDEX IF NOT EXISTS utility_tax_certifications_year_acct_idx
-    ON utility_tax_certifications(tax_year, account_id);
-"""
-
 
 _BAD_EMAIL = "Please enter a valid email address"
 
@@ -146,12 +42,6 @@ _ACCOUNT_COLS = (
     "status, parcel_id, opened_at, closed_at, transferred_from_account_id, "
     "tax_certified_year, tax_certified_at, created_at, updated_at"
 )
-
-
-def bootstrap() -> None:
-    with pool.connection() as conn:
-        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.UTILITIES_SCHEMA,))
-        migrations.run_baseline(conn, SCHEMA)
 
 
 def to_decimal(val) -> Decimal:

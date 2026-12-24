@@ -33,34 +33,15 @@ from .email_addresses import validate_optional_email
 from .crypto import decrypt_config_secrets, decrypt_secret, encrypt_config_secrets, encrypt_secret
 from .db import pool
 from .env import read_env_or_file
-from .locks import AdvisoryLock
 from .mail import load_notification_routing
 from .webhooks import router as _webhooks_router
-from .webhooks import WEBHOOK_SCHEMA
 from .auth import config as auth_config
-from . import migrations
 from .registry import modules_shown
 from .rows import Conn
 
 router = APIRouter(prefix="/api/integrations", tags=["integrations"])
 logger = logging.getLogger(__name__)
 GOOGLE_DISCOVERY_URL = "https://www.googleapis.com/discovery/v1/apis?fields=kind"
-
-
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS core_integrations (
-    provider        TEXT PRIMARY KEY,
-    enabled         BOOLEAN NOT NULL DEFAULT FALSE,
-    api_key         TEXT NOT NULL DEFAULT '',
-    project_id      TEXT NOT NULL DEFAULT '',
-    config          JSONB NOT NULL DEFAULT '{}'::jsonb,
-    validated_at    TIMESTAMPTZ,
-    last_status     TEXT NOT NULL DEFAULT '',
-    updated_by      TEXT NOT NULL DEFAULT '',
-    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-ALTER TABLE core_integrations ADD COLUMN IF NOT EXISTS config JSONB NOT NULL DEFAULT '{}'::jsonb;
-"""
 
 TABLES = """
 CREATE TABLE core_integrations (
@@ -77,37 +58,34 @@ CREATE TABLE core_integrations (
 """
 
 
-def bootstrap() -> None:
-    with pool.connection() as conn, conn.transaction():
-        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.INTEGRATIONS_SCHEMA,))
-        migrations.run_baseline(conn, SCHEMA, WEBHOOK_SCHEMA)
-
-        smtp_email = env_settings.smtp_sender_email.strip()
-        smtp_pass = read_env_or_file("SMTP_PASSWORD")
-        smtp_user = env_settings.smtp_username.strip()
-        if smtp_email and smtp_pass:
-            smtp_host = env_settings.smtp_host.strip() or "smtp.gmail.com"
-            try:
-                smtp_port = env_settings.smtp_port
-            except ValueError:
-                smtp_port = 587
-            cfg_seed: dict = {"smtp_host": smtp_host, "smtp_port": smtp_port}
-            if smtp_user:
-                cfg_seed["smtp_username"] = smtp_user
-            conflict_clause = (
-                "ON CONFLICT (provider) DO UPDATE SET enabled = TRUE, api_key = EXCLUDED.api_key, "
-                "project_id = EXCLUDED.project_id, config = EXCLUDED.config, "
-                "last_status = 'Managed by environment', updated_by = 'system', updated_at = now()"
-                if is_managed_hosting()
-                else "ON CONFLICT (provider) DO NOTHING"
-            )
-            conn.execute(
-                "INSERT INTO core_integrations "
-                "(provider, enabled, api_key, project_id, config, last_status, updated_by, updated_at) "
-                "VALUES ('gmail_smtp', TRUE, %s, %s, %s, 'Seeded from environment', 'system', now()) "
-                + conflict_clause,
-                (encrypt_secret(smtp_pass), smtp_email, Jsonb(cfg_seed)),
-            )
+def apply_server_mail_settings(conn: Conn) -> None:
+    """Set up email from the server's settings. Managed hosting always uses those; elsewhere a city's own come first."""
+    smtp_email = env_settings.smtp_sender_email.strip()
+    smtp_pass = read_env_or_file("SMTP_PASSWORD")
+    smtp_user = env_settings.smtp_username.strip()
+    if smtp_email and smtp_pass:
+        smtp_host = env_settings.smtp_host.strip() or "smtp.gmail.com"
+        try:
+            smtp_port = env_settings.smtp_port
+        except ValueError:
+            smtp_port = 587
+        cfg_seed: dict = {"smtp_host": smtp_host, "smtp_port": smtp_port}
+        if smtp_user:
+            cfg_seed["smtp_username"] = smtp_user
+        conflict_clause = (
+            "ON CONFLICT (provider) DO UPDATE SET enabled = TRUE, api_key = EXCLUDED.api_key, "
+            "project_id = EXCLUDED.project_id, config = EXCLUDED.config, "
+            "last_status = 'Managed by environment', updated_by = 'system', updated_at = now()"
+            if is_managed_hosting()
+            else "ON CONFLICT (provider) DO NOTHING"
+        )
+        conn.execute(
+            "INSERT INTO core_integrations "
+            "(provider, enabled, api_key, project_id, config, last_status, updated_by, updated_at) "
+            "VALUES ('gmail_smtp', TRUE, %s, %s, %s, 'Seeded from environment', 'system', now()) "
+            + conflict_clause,
+            (encrypt_secret(smtp_pass), smtp_email, Jsonb(cfg_seed)),
+        )
 
 
 def mask_key(key: str) -> str:

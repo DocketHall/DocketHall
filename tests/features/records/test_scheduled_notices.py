@@ -20,7 +20,6 @@ import re
 
 import pytest
 
-from app.migrations import BASELINE_VERSION
 from tests.support.payments import ok, sql
 
 LATER = "2099-01-01T00:00:00Z"
@@ -70,15 +69,6 @@ def test_a_notice_taken_down_stays_down(admin_client, anon_client, publish):
 def test_a_draft_without_a_date_stays_a_draft(admin_client, publish):
     _notice(admin_client, is_published=False)
     _time_passes()
-    assert publish() == 0
-
-
-def test_an_older_database_gets_the_schedule_column(publish):
-    from app import notices
-
-    sql("ALTER TABLE city_notices DROP COLUMN scheduled_publish_at")
-    sql("DELETE FROM schema_migrations WHERE version = %s", BASELINE_VERSION)
-    notices.bootstrap()
     assert publish() == 0
 
 

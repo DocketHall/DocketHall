@@ -13,16 +13,20 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""The tables of a new city: what every city needs, then what each module adds.
+"""The tables of a city: what every city needs, then what each module adds.
 
-Each feature keeps its own in ``TABLES``, as they are now.
+Each feature keeps its own in ``TABLES``, as they were first released. Later changes to them are migrations.
 """
 from collections.abc import Iterable
 
 from psycopg import sql
 
-from . import audit, docs, integrations, job_runs, notifications, outbox, registry, sla, subscriptions, webhooks
+from . import (
+    audit, docs, integrations, job_runs, migrations, notifications, outbox, registry, sla, subscriptions, webhooks,
+)
 from .auth import schema as auth
+from .locks import AdvisoryLock
+from .migrations import TABLES_VERSION, version_of
 from .module_parts import TableLink
 from .payments import schema as payments
 from .pdf_accessibility import schema as pdf_accessibility
@@ -34,20 +38,40 @@ from .site_settings import schema as site_settings
 SHARED_TABLES = "".join(
     part.TABLES
     for part in (
-        site_settings, auth, audit, job_runs, integrations, webhooks, outbox, sla, payments, subscriptions, docs,
-        notifications, registry, pdf_accessibility,
+        migrations, site_settings, auth, audit, job_runs, integrations, webhooks, outbox, sla, payments, subscriptions,
+        docs, notifications, registry, pdf_accessibility,
     )
 )
+_SHARED_DEFAULTS = (site_settings.add_defaults, auth.add_defaults, payments.add_defaults, pdf_accessibility.add_defaults)
 
 
-def create_tables(conn: Conn, modules: Iterable[CivicModule]) -> None:
-    """Make the shared tables and those of these modules in the current city, which must have none of them."""
+def bring_up_to_date(conn: Conn, modules: Iterable[CivicModule]) -> None:
+    """Give the current city every table, migration and first row it does not have yet. Call inside a transaction.
+
+    A new city has none. An existing one lacks those of a module added since it last started.
+    """
     modules = list(modules)
-    conn.execute(SHARED_TABLES)
-    for module in modules:
+    conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.CITY_TABLES,))
+    conn.execute("SET LOCAL statement_timeout = 0")  # an index or a rewrite may take a while on a large city
+    recorded = migrations.recorded_versions(conn)
+    is_new = TABLES_VERSION not in recorded
+    added = [module for module in modules if version_of(module.id, TABLES_VERSION) not in recorded]
+    if is_new:
+        conn.execute(SHARED_TABLES)
+        migrations.record(conn, TABLES_VERSION, "tables")
+    for module in added:
         if module.tables:
             conn.execute(module.tables)
+        migrations.record(conn, version_of(module.id, TABLES_VERSION), "tables")
+    migrations.apply_migrations(conn, registry.module_migrations(modules))
     link_tables(conn, modules)
+    # Last, because this code writes to the tables as the migrations leave them.
+    if is_new:
+        for add_defaults in _SHARED_DEFAULTS:
+            add_defaults(conn)
+    for module in added:
+        if module.add_defaults:
+            module.add_defaults(conn)
 
 
 def link_tables(conn: Conn, modules: Iterable[CivicModule]) -> None:

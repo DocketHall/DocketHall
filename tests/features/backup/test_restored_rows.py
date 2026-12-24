@@ -54,12 +54,9 @@ def test_an_unsafe_or_incomplete_row_is_restored_switched_off(table, row):
     assert restored[-1] is False
 
 
-def test_fields_older_archives_left_empty_are_filled():
-    assert archive._restored_value("users", "email", None, set()) == ""
-    assert archive._restored_value("code_sections", "node_type", "", set()) == "section"
+def test_a_subscriber_gets_a_new_token_and_json_is_wrapped():
     assert archive._restored_value("public_subscriptions", "token", None, set())
     assert archive._restored_value("public_subscriptions", "token", "kept", set()) == "kept"
-    assert archive._restored_value("users", "permissions", None, {"permissions"}).obj == []
     assert archive._restored_value("core_modules", "features", None, {"features"}) is None
     assert archive._restored_value("core_modules", "features", {"a": True}, {"features"}).obj == {"a": True}
 

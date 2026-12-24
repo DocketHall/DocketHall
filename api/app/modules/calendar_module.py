@@ -35,7 +35,6 @@ MODULE = CivicModule(
     name="City Calendar",
     description="Public community calendar of city events and closures, synced with council meetings.",
     routers=[event_routes.router],
-    bootstrap=event_schema.bootstrap,
     tables=event_schema.TABLES,
     permissions=[
         {"key": "calendar.manage", "label": "Manage City Calendar, Events & Reservations"},

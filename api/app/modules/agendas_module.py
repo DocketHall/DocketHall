@@ -148,8 +148,8 @@ MODULE = CivicModule(
     name="Agenda Management",
     description="Create, organize, and publish meeting agendas, packets, minutes, and submissions.",
     routers=[agendas.router],
-    bootstrap=agendas.bootstrap,
     tables=schema.TABLES,
+    add_defaults=schema.add_defaults,
     stored_pdfs=STORED_PDFS,
     permissions=[
         {"key": "agendas.manage", "label": "Manage Agendas, Backlog & Agenda Preferences"},

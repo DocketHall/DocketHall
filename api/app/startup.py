@@ -20,51 +20,39 @@ from contextlib import contextmanager
 import logging
 import time
 
-from . import (
-    audit,
-    body_guard,
-    docs,
-    integrations,
-    job_runs,
-    migrations,
-    notifications,
-    payments,
-    rate_limit,
-    registry,
-    sla,
-    subscriptions,
-    tenancy,
-)
-from .auth import schema as auth_schema
-from .db import advisory_lock, open_pool
+from . import body_guard, integrations, new_city, rate_limit, registry, sla, tenancy, upgrade_check
+from .auth import platform_support
+from .auth.config import is_demo_mode
+from .auth.schema import delete_expired_sessions
+from .db import advisory_lock, open_pool, pool, wait_for_database
 from .env import settings as env_settings
 from .locks import AdvisoryLock
 from .modules import register_builtin_modules
-from .site_settings import schema as site_settings_schema
+from .rows import Conn
 from .site_settings.queries import set_first_city_title
-from .pdf_accessibility import companions as pdf_companions
 
 logger = logging.getLogger(__name__)
 register_builtin_modules()
 
 
 def bootstrap_tenant_schema(slug: str, schema: str) -> None:
-    with tenancy.tenant_context(slug, schema):
-        site_settings_schema.bootstrap()
-        auth_schema.bootstrap()
-        audit.bootstrap()
-        job_runs.bootstrap()
-        integrations.bootstrap()
-        sla.bootstrap()
-        payments.bootstrap()
-        subscriptions.bootstrap()
-        docs.bootstrap()
-        notifications.bootstrap()
-        registry.bootstrap()
-        pdf_companions.bootstrap()
-        for mod in registry.get_all_registered_modules():
-            mod.bootstrap()
-        migrations.run_migrations(registry.module_migrations())
+    """Set up a new city, or bring an existing one up to date. When something fails, nothing has changed."""
+    modules = registry.get_all_registered_modules()
+    with tenancy.tenant_context(slug, schema), pool.connection() as conn, conn.transaction():
+        new_city.bring_up_to_date(conn, modules)
+        _at_every_start(conn, modules)
+
+
+def _at_every_start(conn: Conn, modules: list[registry.CivicModule]) -> None:
+    """What depends on the modules in the app, on the server's settings or on the time."""
+    registry.add_missing_modules(conn)
+    sla.add_missing_rules(conn)
+    integrations.apply_server_mail_settings(conn)
+    delete_expired_sessions(conn)
+    if is_demo_mode():
+        for module in modules:
+            if module.add_demo_data:
+                module.add_demo_data(conn)
 
 
 tenancy.register_schema_bootstrapper(bootstrap_tenant_schema)
@@ -87,9 +75,13 @@ def prepare() -> None:
     """Check the settings, open the database and bring every city's tables up to date."""
     env_settings.validate()
     body_guard.configure_upload_spool()
+    wait_for_database()
+    # Before the pool opens, which takes over the tables for the app's own login.
+    upgrade_check.refuse_earlier_version()
     open_pool()
     with _one_process_at_a_time():
         tenancy.bootstrap()
         rate_limit.ensure_shared_schema()
+        platform_support.ensure_shared_schema()
         for slug, schema in tenancy.all_cities():
             bootstrap_tenant_schema(slug, schema)

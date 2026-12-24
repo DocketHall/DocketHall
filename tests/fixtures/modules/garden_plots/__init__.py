@@ -25,9 +25,10 @@ from . import parts, routes
 
 BACKUP_TABLES = [("garden_plots", ["id", "name", "size_sq_ft"], set(), True)]
 
+TABLES = "CREATE TABLE garden_plots (id BIGSERIAL PRIMARY KEY, name TEXT NOT NULL);"
+
 MIGRATIONS = (
-    Migration("0001", "garden_plots", "CREATE TABLE garden_plots (id SERIAL PRIMARY KEY, name TEXT NOT NULL)"),
-    Migration("0002", "plot_sizes", "ALTER TABLE garden_plots ADD COLUMN size_sq_ft INTEGER NOT NULL DEFAULT 100"),
+    Migration("0001", "plot_sizes", "ALTER TABLE garden_plots ADD COLUMN size_sq_ft INTEGER NOT NULL DEFAULT 100"),
 )
 
 MODULE = CivicModule(
@@ -36,6 +37,7 @@ MODULE = CivicModule(
     city_only=True,
     description="Residents look after a plot in the community garden.",
     routers=[routes.router],
+    tables=TABLES,
     migrations=MIGRATIONS,
     backup_tables=BACKUP_TABLES,
     permissions=[{"key": "garden_plots.manage", "label": "Manage Garden Plots"}],

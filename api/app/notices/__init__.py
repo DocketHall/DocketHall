@@ -20,14 +20,12 @@ from .models import NoticeIn, NoticePatch, NoticeResponseIn
 from .publishing import run_scheduled_publishing
 from .responses import notice_response_items
 from .routes import router
-from .schema import bootstrap
 
 __all__ = [
     "NoticeIn",
     "NoticePatch",
     "NoticeResponseIn",
     "add_notice",
-    "bootstrap",
     "edit_notice",
     "is_notice_public",
     "notice_response_items",

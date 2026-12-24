@@ -39,8 +39,6 @@ from .auth.config import is_demo_mode, require_not_demo_mode
 from .db import pool
 from .docs_models import PublicGuideOut
 from .slugs import slugify
-from .locks import AdvisoryLock
-from . import migrations
 from .rows import Row, returned_row
 
 router = APIRouter(prefix="/api/docs", tags=["docs"])
@@ -48,30 +46,6 @@ router = APIRouter(prefix="/api/docs", tags=["docs"])
 _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,63}$")
 AUDIENCE_VALUES = ("all", "public", "council", "staff", "admin")
 BUILTIN_DIR = Path(__file__).parent / "help_docs"
-
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS core_help_guides (
-    id           BIGSERIAL PRIMARY KEY,
-    slug         TEXT NOT NULL UNIQUE,
-    title        TEXT NOT NULL,
-    category     TEXT NOT NULL DEFAULT 'General',
-    audience     TEXT NOT NULL DEFAULT 'all',
-    sort_order   INTEGER NOT NULL DEFAULT 100,
-    body         TEXT NOT NULL DEFAULT '',
-    is_published BOOLEAN NOT NULL DEFAULT TRUE,
-    base_hash    TEXT NOT NULL DEFAULT '',
-    updated_by   TEXT NOT NULL DEFAULT '',
-    created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE TABLE IF NOT EXISTS core_help_feedback (
-    kind       TEXT NOT NULL,
-    subject    TEXT NOT NULL,
-    hits       INTEGER NOT NULL DEFAULT 1,
-    last_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-    PRIMARY KEY (kind, subject)
-);
-"""
 
 TABLES = """
 CREATE TABLE core_help_guides (
@@ -162,12 +136,6 @@ def builtin_guides() -> dict[str, BuiltinGuide]:
         for path in sorted(Path(__file__).parent.glob("modules/*/help_docs/*.md"))
     ]
     return {guide.slug: guide for guide in guides}
-
-
-def bootstrap() -> None:
-    with pool.connection() as conn:
-        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.DOCS_SCHEMA,))
-        migrations.run_baseline(conn, SCHEMA)
 
 
 class DocIn(BaseModel):

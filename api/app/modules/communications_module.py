@@ -24,6 +24,7 @@ from ..forms import schema as forms_schema
 from ..notices import schema as notices_schema
 from ..pages import schema as pages_schema
 from ..registry import CivicModule, StoredPdfKind
+from ..rows import Conn
 from . import communications_parts as parts, communications_tools
 
 COMMUNICATIONS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
@@ -153,12 +154,9 @@ COMMUNICATIONS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
 ]
 
 
-def _bootstrap_communications() -> None:
-    notices.bootstrap()
-    directory.bootstrap()
-    pages.bootstrap()
-    forms.bootstrap()
-    blog.bootstrap()
+def _add_demo_data(conn: Conn) -> None:
+    for part in (directory_schema, pages_schema, forms_schema, blog_schema):
+        part.add_demo_data(conn)
 
 
 MODULE = CivicModule(
@@ -169,8 +167,8 @@ MODULE = CivicModule(
     name="Website & Communications",
     description="Publish blog articles, news, bids & jobs, staff/board directory & FAQs, custom city pages, and online forms/polls.",
     routers=[notices.router, directory.router, pages.router, forms.router, blog.router],
-    bootstrap=_bootstrap_communications,
     tables="".join(part.TABLES for part in (notices_schema, directory_schema, pages_schema, forms_schema, blog_schema)),
+    add_demo_data=_add_demo_data,
     stored_pdfs=[
         StoredPdfKind(
             "notice", "notices", "notices.manage", "City Notices", position=20,

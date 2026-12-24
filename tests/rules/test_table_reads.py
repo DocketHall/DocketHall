@@ -25,9 +25,8 @@ shared, and each package of it counts by its own name.
 - Shared code may read any shared table, since none of it can be taken out.
 - The site's settings have a rule of their own in ``test_table_owners.py``.
 
-``table_reads.txt`` beside this file lists the reads that break this, as ``reader -> table``. ``table_references.txt``
-lists the tables with a foreign key to another module's table, which cannot be made without that module. Each line ends
-with the reason. Delete a line when you fix it; never add one. Moving a file within its module changes neither list.
+A table cannot be made with a foreign key to another module's table either, because it could then not be made without
+that module. A module lists such references in its ``table_links``, and each is added once both tables are there.
 
 The check reads SQL in string constants, joined strings, f-strings and ``sql.SQL(...).format(...)``. Keywords must be in
 upper case, which is how SQL is told from English. Where a table's name is filled in while running, every table named
@@ -41,13 +40,9 @@ from functools import cache
 
 import pytest
 
-from app import constraints
 from tests.rules.test_import_boundaries import LAYERS
 from tests.rules.test_module_names import _module_ids
 from tests.rules.test_table_owners import APP, CREATE, EXEMPT, _feature, _owners, _strings
-from tests.support.paths import REPO
-
-RULES = REPO / "tests" / "rules"
 
 # The parts of each module that are not yet in a folder of its own.
 MADE_OF = {
@@ -71,8 +66,8 @@ SHARED_FEATURES = {"branding", "branding_models", "docs", "docs_models", "paymen
 # Who is signed in, what was done, which modules are on, and what is owed: every feature is about these.
 ANYONE_MAY_READ = {"users", "core_audit_log", "core_modules", "municipal_bills"}
 
-# Made by a migration, so the startup SQL does not say whose they are.
-MADE_LATER = {"agenda_packet_queue": "agendas", "core_outbox": "outbox", "schema_migrations": "migrations"}
+# Of the code in EXEMPT, whose tables _owners() leaves out.
+OF_EXEMPT = {"schema_migrations": "migrations"}
 
 TABLE = r"(?:ONLY\s+)?(?:public\.)?(?:\w+|\{\})(?:(?:\s+AS)?\s+\w+)?"
 READ = re.compile(rf"\b(?:FROM|JOIN|USING)\s+({TABLE}(?:\s*,\s*{TABLE})*)")
@@ -98,7 +93,7 @@ def _reader(path):
 @cache
 def _owner_of():
     """The module or shared package that each table belongs to."""
-    owners = {table: next(iter(names)).removeprefix("modules/") for table, names in _owners().items()} | MADE_LATER
+    owners = {table: next(iter(names)).removeprefix("modules/") for table, names in _owners().items()} | OF_EXEMPT
     return {table: MODULE_OF.get(name, name) for table, name in owners.items()}
 
 
@@ -204,7 +199,7 @@ def _reads_of_others(trees):
 
 def _references_to_others():
     """``table -> table`` for each foreign key to another module's table, with the two owners."""
-    pairs = {(reference.table, reference.parent) for reference in constraints.REFERENCES}
+    pairs = set()
     for _, text in _strings():
         defined = ""
         for table, parent in DEFINES.findall(text):
@@ -219,15 +214,9 @@ def _references_to_others():
     }
 
 
-def _compare(found, baseline, problem):
-    lines = [line for line in (RULES / baseline).read_text(encoding="utf-8").split("\n") if line]
-    unexplained = [line for line in lines if not line.partition("  # ")[2]]
-    assert not unexplained, f"Say why, after two spaces and '# ', in tests/rules/{baseline}: {unexplained}"
-    listed = {line.partition("  # ")[0] for line in lines}
-    new = "".join(f"\n  {line} ({', '.join(sorted(found[line]))})" for line in sorted(found.keys() - listed))
-    assert not new, f"{problem}{new}"
-    fixed = "".join(f"\n  {line}" for line in sorted(listed - found.keys()))
-    assert not fixed, f"No longer true, so delete from tests/rules/{baseline}:{fixed}"
+def _refuse(found, problem):
+    listed = "".join(f"\n  {line} ({', '.join(sorted(where))})" for line, where in sorted(found.items()))
+    assert not listed, f"{problem}{listed}"
 
 
 def _app():
@@ -236,7 +225,7 @@ def _app():
 
 def test_the_check_knows_whose_each_table_and_feature_is():
     unknown = {table for _, text in _strings() for table in CREATE.findall(text)} - _owner_of().keys()
-    assert not unknown, f"Add to MADE_LATER: {sorted(unknown)}"
+    assert not unknown, f"Add to OF_EXEMPT: {sorted(unknown)}"
     gone = {part for part in MODULE_OF if not (APP / part).is_dir() and not (APP / f"{part}.py").is_file()}
     # These have only their files in modules/.
     assert gone <= {"licensing", "reservations"}, f"No longer there, so delete from MADE_OF: {sorted(gone)}"
@@ -244,20 +233,18 @@ def test_the_check_knows_whose_each_table_and_feature_is():
     assert not unknown, f"Add to MADE_OF, or to SHARED_FEATURES if no city can turn it off: {sorted(unknown)}"
 
 
-def test_no_new_reads_of_another_modules_tables():
-    _compare(
+def test_no_reads_of_another_modules_tables():
+    _refuse(
         _reads_of_others(_app()),
-        "table_reads.txt",
         "These read another module's table, or a shared one that is private to its owner. Call one of the owner's "
         "functions, or let the module supply it through CivicModule:",
     )
 
 
-def test_no_new_foreign_keys_to_another_modules_tables():
-    _compare(
+def test_no_table_is_made_with_foreign_keys_to_another_modules_tables():
+    _refuse(
         _references_to_others(),
-        "table_references.txt",
-        "These tables cannot be made without another module's table. Keep the id without a foreign key:",
+        "These tables cannot be made without another module's table. List the reference in the module's table_links:",
     )
 
 

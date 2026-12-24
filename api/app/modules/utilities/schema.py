@@ -15,6 +15,8 @@
 
 """The tables of Utility Billing."""
 
+from ...rows import Conn
+
 TABLES = """
 CREATE TABLE utility_billing_settings (
     id                     INTEGER PRIMARY KEY DEFAULT 1
@@ -105,3 +107,7 @@ CREATE TABLE utility_tax_certifications (
 );
 CREATE UNIQUE INDEX utility_tax_certifications_year_acct_idx ON utility_tax_certifications (tax_year, account_id);
 """
+
+
+def add_defaults(conn: Conn) -> None:
+    conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1)")

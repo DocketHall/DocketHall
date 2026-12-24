@@ -69,8 +69,8 @@ MODULE = CivicModule(
     name="Utility Billing",
     description="Water, sewer, and trash utility accounts, batch CSV statements, late-fee aging, and online payment.",
     routers=[routes.router],
-    bootstrap=routes.bootstrap,
     tables=schema.TABLES,
+    add_defaults=schema.add_defaults,
     permissions=[
         {"key": "utilities.manage", "label": "Manage Utility Accounts & Billing Statements"},
     ],

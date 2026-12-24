@@ -34,7 +34,6 @@ from .bill_pdfs import (
 )
 from .reconciliation import router as reconciliation_router
 from .refunds import router as refunds_router
-from .schema import SCHEMA, bootstrap
 from .stripe_routes import router as stripe_router
 
 router = APIRouter()
@@ -46,13 +45,11 @@ router.include_router(pdf_router, prefix="/api/payments", tags=["payments"])
 router.include_router(reconciliation_router, prefix="/api/payments", tags=["payments"])
 
 __all__ = [
-    "SCHEMA",
     "_BILL_COLS",
     "render_utility_statement_pdf",
     "render_bill_pdf",
     "render_utility_batch_pdf",
     "row_to_bill",
-    "bootstrap",
     "router",
     "run_daily_late_fees_and_delinquency",
 ]

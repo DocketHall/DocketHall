@@ -527,11 +527,12 @@ class AccessibleVersionsTests(unittest.TestCase):
 
 def test_every_kind_of_stored_pdf_that_the_database_allows_has_its_features_rules():
     from app.modules import register_builtin_modules
+    from app.pdf_accessibility.schema import TABLES
     from app.registry import find_stored_pdf_kind, stored_pdf_kinds
 
     register_builtin_modules()
     kinds = [kind.source_type for _, kind in stored_pdf_kinds()]
-    listed = ", ".join(f"'{kind}'" for kind in ("agenda_document", "agenda_packet", "agenda_minutes", "notice", "codification", "record"))
-    assert pdf_companions.COMPANIONS_SCHEMA.count(f"source_type IN ({listed})") == 2
+    listed = ",".join(f"'{kind}'" for kind in ("agenda_document", "agenda_packet", "agenda_minutes", "notice", "codification", "record"))
+    assert "".join(TABLES.split()).count(f"source_typeIN({listed})") == 2
     assert kinds == ["agenda_document", "agenda_packet", "agenda_minutes", "notice", "codification", "record"]
     assert find_stored_pdf_kind("invalid_type") is None

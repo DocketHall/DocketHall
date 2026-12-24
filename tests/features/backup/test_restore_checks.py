@@ -66,6 +66,12 @@ def test_contents_must_match_their_checksums(admin_client, refused, change, word
     refused(rebuild(download_archive(admin_client), files={"a.txt": b"text"}, manifest=change), 400, words)
 
 
+@pytest.mark.parametrize("made_as", ["dockethall-backup-v1", "civicdesk-backup-v1"])
+def test_an_archive_from_an_earlier_version_is_refused(admin_client, refused, made_as):
+    archive = rebuild(download_archive(admin_client), manifest=lambda m: m.update(format=made_as))
+    refused(archive, 400, "made by an earlier version")
+
+
 def test_files_cannot_be_placed_outside_the_city_storage(admin_client, refused):
     refused(rebuild(download_archive(admin_client), files={"../outside.txt": b"text"}), 400, "Invalid object key")
 

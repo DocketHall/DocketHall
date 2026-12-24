@@ -163,12 +163,20 @@ def verify_platform_token(token: str, expected_tenant_slug: str | None = None) -
     return True
 
 
-PLATFORM_REVOCATION_SCHEMA = """
+# Kept in the public schema for the whole server.
+SHARED_SCHEMA = """
 CREATE TABLE IF NOT EXISTS public.revoked_platform_tokens (
     token_hash  TEXT PRIMARY KEY,
     expires_at  TIMESTAMPTZ NOT NULL
 );
 """
+
+
+def ensure_shared_schema() -> None:
+    """Make the table of revoked tokens, and forget those that have expired."""
+    with raw_connection() as conn:
+        conn.execute(SHARED_SCHEMA)
+        conn.execute("DELETE FROM public.revoked_platform_tokens WHERE expires_at < now()")
 
 
 def is_reserved_platform_username(username: str) -> bool:

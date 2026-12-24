@@ -14,7 +14,6 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """AI Admin Assistant module definition."""
-from .. import ai_assistant
 from ..ai_assistant import schema
 from ..registry import CivicModule
 from . import ai_assistant_tools
@@ -34,7 +33,6 @@ MODULE = CivicModule(
     name="Ask City Hall (AI)",
     description="Floating Gemini-powered chat assistant that answers questions from city documents and executes administrative actions across DocketHall.",
     routers=[],
-    bootstrap=ai_assistant.ensure_ai_assistant_schema,
     tables=schema.TABLES,
     permissions=[],
     features=[

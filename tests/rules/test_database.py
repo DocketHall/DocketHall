@@ -126,7 +126,9 @@ class _FakeConn:
     def execute(self, sql_str, params=None):
         self.executed.append((sql_str, params))
         if sql_str.strip().startswith("SELECT version FROM schema_migrations"):
-            return _FakeResult([(v,) for v in sorted(self.applied)])
+            return _FakeResult([{"version": v} for v in sorted(self.applied)])
+        if "to_regclass('schema_migrations')" in sql_str:
+            return _FakeResult([{"found": True}])
         if sql_str.strip().startswith("INSERT INTO schema_migrations"):
             self.applied[params[0]] = params[1]
         if sql_str.startswith("SELECT to_regclass"):
@@ -200,11 +202,10 @@ class DatabaseTests(unittest.TestCase):
         for migrations in (MIGRATIONS, *(m.migrations for m in find_modules())):
             self.assertEqual([m.version for m in migrations], [f"{n:04}" for n in range(1, len(migrations) + 1)])
 
-    def test_apply_migrations_is_idempotent(self):
-        from app.migrations import MIGRATIONS, apply_migrations
+    def test_each_migration_is_applied_once(self):
+        from app.migrations import MIGRATIONS, Migration, apply_migrations, of_module
 
+        added = of_module("garden_plots", [Migration("0001", "plot_sizes", "SELECT 1")])
         conn = _FakeConn()
-        first = apply_migrations(conn)
-        self.assertEqual(first, [m.version for m in MIGRATIONS])
-        second = apply_migrations(conn)
-        self.assertEqual(second, [])
+        self.assertEqual(apply_migrations(conn, added), [*(m.version for m in MIGRATIONS), "garden_plots:0001"])
+        self.assertEqual(apply_migrations(conn, added), [])

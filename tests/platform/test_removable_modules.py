@@ -21,7 +21,7 @@ import app.main
 from app import registry
 print(json.dumps([sorted(m.id for m in registry.get_all_registered_modules()), sorted(sys.modules)]))
 """
-# Prints how many migrations the database has once the app has set it up.
+# Prints how many versions of tables the database has recorded once the app has set it up.
 STARTED = """
 from app import startup
 from app.db import pool
@@ -77,5 +77,10 @@ def test_a_city_that_had_the_modules_still_starts(new_database, tmp_path):
     assert _run(STARTED, tmp_path / "after", FOLDERS, POSTGRES_DB=new_database) == before
 
 
-def test_a_new_city_starts_without_the_modules(new_database, tmp_path):
-    _run(STARTED, tmp_path, FOLDERS, POSTGRES_DB=new_database)
+def test_a_new_city_starts_without_the_modules_and_can_be_given_them_later(new_database, tmp_path):
+    from app import registry
+
+    without = _run(STARTED, tmp_path / "without", FOLDERS, POSTGRES_DB=new_database)
+    given = [module for module in registry.get_all_registered_modules() if module.id in FOLDERS]
+    after = int(without) + sum(1 + len(module.migrations) for module in given)
+    assert _run(STARTED, tmp_path / "with", [], POSTGRES_DB=new_database) == str(after)

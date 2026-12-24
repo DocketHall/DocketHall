@@ -34,29 +34,12 @@ from .email_addresses import normalize_forward_emails, parse_and_validate_forwar
 from .mail import send_direct_email, send_notification_email
 from .module_parts import DeadlineRule
 from .registry import get_all_registered_modules, is_feature_enabled, is_module_enabled, modules_shown
-from .locks import AdvisoryLock
 from . import rate_limit, tenancy
-from . import migrations
 from .rows import Conn
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/sla", tags=["sla"])
-
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS core_sla_rules (
-    rule_key            TEXT PRIMARY KEY,
-    label               TEXT NOT NULL DEFAULT '',
-    module_id           TEXT NOT NULL DEFAULT '',
-    target_days         INTEGER NOT NULL DEFAULT 10,
-    warning_days        INTEGER NOT NULL DEFAULT 3,
-    escalation_email    TEXT NOT NULL DEFAULT '',
-    auto_escalate       BOOLEAN NOT NULL DEFAULT TRUE,
-    enabled             BOOLEAN NOT NULL DEFAULT TRUE,
-    updated_by          TEXT NOT NULL DEFAULT '',
-    updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-"""
 
 TABLES = """
 CREATE TABLE core_sla_rules (
@@ -74,17 +57,15 @@ CREATE TABLE core_sla_rules (
 """
 
 
-def bootstrap() -> None:
-    with pool.connection() as conn, conn.transaction():
-        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.SLA_SCHEMA,))
-        migrations.run_baseline(conn, SCHEMA)
-        for mod in get_all_registered_modules():
-            for rule in mod.deadlines:
-                conn.execute(
-                    "INSERT INTO core_sla_rules (rule_key, label, module_id, target_days, warning_days) "
-                    "VALUES (%s, %s, %s, %s, %s) ON CONFLICT (rule_key) DO NOTHING",
-                    (rule.key, rule.label, mod.id, rule.target_days, rule.warning_days),
-                )
+def add_missing_rules(conn: Conn) -> None:
+    """Every rule the modules supply has a row, so that a city can change it."""
+    for mod in get_all_registered_modules():
+        for rule in mod.deadlines:
+            conn.execute(
+                "INSERT INTO core_sla_rules (rule_key, label, module_id, target_days, warning_days) "
+                "VALUES (%s, %s, %s, %s, %s) ON CONFLICT (rule_key) DO NOTHING",
+                (rule.key, rule.label, mod.id, rule.target_days, rule.warning_days),
+            )
 
 
 def _supplied_rules() -> dict[str, tuple[str, DeadlineRule]]:

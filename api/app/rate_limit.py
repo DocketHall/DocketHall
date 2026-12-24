@@ -185,8 +185,6 @@ CREATE UNLOGGED TABLE IF NOT EXISTS public.login_lockout_state (
     locked_until DOUBLE PRECISION NOT NULL DEFAULT 0,
     updated_at   DOUBLE PRECISION NOT NULL DEFAULT 0
 );
-ALTER TABLE public.login_lockout_state
-    ADD COLUMN IF NOT EXISTS updated_at DOUBLE PRECISION NOT NULL DEFAULT 0;
 """
 
 

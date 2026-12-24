@@ -22,6 +22,7 @@ import pytest
 
 from app import ai_assistant, background, city_modules, migrations, rate_limit, registry, startup, storage, tenancy
 from app.ai_assistant import catalog
+from app.db import pool
 from app.module_parts import LinkPreview, ReadableCopy
 from tests.support import assistant
 from tests.support.backup import download_archive, restore
@@ -76,10 +77,10 @@ def test_a_city_without_it_sees_nothing_of_it(admin_client):
 @pytest.mark.usefixtures("shipped")
 def test_a_new_city_starts_without_it_but_a_demo_shows_it(api_app, monkeypatch):
     sql("DELETE FROM core_modules")
-    registry.bootstrap()
+    startup.bootstrap_tenant_schema("default", "public")
     assert not registry.is_module_enabled("garden_plots")
     monkeypatch.setenv("DEMO_MODE", "true")
-    registry.bootstrap()
+    startup.bootstrap_tenant_schema("default", "public")
     assert registry.is_module_enabled("garden_plots")
 
 
@@ -344,9 +345,9 @@ def test_the_assistant_offers_its_tools_to_its_staff(admin_client):
     assert "disabled" in assistant.refused("list_garden_plots", keeper)
 
 
-def test_its_tables_are_made_by_its_own_migrations_and_only_once(garden_plots, admin_client):
-    recorded = "SELECT array_agg(version ORDER BY version) FROM schema_migrations WHERE name IN ('garden_plots', 'plot_sizes')"
-    assert sql(recorded)[0] == ["garden_plots:0001", "garden_plots:0002"]
+def test_its_tables_are_made_and_changed_only_once(garden_plots, admin_client):
+    recorded = "SELECT array_agg(version ORDER BY version) FROM schema_migrations WHERE version LIKE 'garden_plots:%%'"
+    assert sql(recorded)[0] == ["garden_plots:0000", "garden_plots:0001"]
     sql("INSERT INTO garden_plots (name) VALUES ('Rose Lane')")
     startup.bootstrap_tenant_schema("default", "public")
     assert ok(admin_client.get("/api/garden-plots")) == [{"id": 1, "name": "Rose Lane", "size_sq_ft": 100}]
@@ -355,9 +356,10 @@ def test_its_tables_are_made_by_its_own_migrations_and_only_once(garden_plots, a
 @pytest.mark.usefixtures("garden_plots")
 def test_a_later_release_adds_only_what_is_new(monkeypatch):
     module = registry._REGISTERED["garden_plots"]
-    added = migrations.Migration("0003", "plot_notes", "ALTER TABLE garden_plots ADD COLUMN notes TEXT NOT NULL DEFAULT ''")
+    added = migrations.Migration("0002", "plot_notes", "ALTER TABLE garden_plots ADD COLUMN notes TEXT NOT NULL DEFAULT ''")
     monkeypatch.setattr(module, "migrations", (*module.migrations, added))
-    assert migrations.run_migrations(registry.module_migrations()) == ["garden_plots:0003"]
+    with pool.connection() as conn:
+        assert migrations.apply_migrations(conn, registry.module_migrations()) == ["garden_plots:0002"]
 
 
 @pytest.mark.usefixtures("garden_plots")

@@ -13,53 +13,64 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Look for stored records that would stop an upgrade, before it is deployed.
+"""Look for stored data that would stop an upgrade, before it is deployed.
 
 ``scripts/check-stored-data.sh`` runs it from the new version's image against the running site's database::
 
     python -m app.upgrade_check
 
 It only reads: the connection refuses writes. It ends with 0 when nothing is in the way, and with 3 after
-listing the records to correct.
+listing the records to correct, or when an earlier version made the database.
 """
 
+from collections.abc import Iterator
 import sys
 
 from psycopg import sql
 
 from . import migrations, registry, tenancy
-from .db import conninfo
+from .db import read_only_connection
 from .modules import register_builtin_modules
-from .rows import Conn, named_rows
+from .rows import Conn, returned_row
 
 PROBLEMS_FOUND = 3
 _LISTED = 50
 
 
+def _each_city(conn: Conn) -> Iterator[str]:
+    """The name of each city, with the connection reading its tables."""
+    cities = [("default", "public")]
+    found = "SELECT to_regclass('public.platform_tenants') IS NOT NULL AS found"
+    if tenancy.is_multi_tenant() and returned_row(conn.execute(found))["found"]:
+        cities = tenancy.active_tenants(conn)
+    for slug, schema in cities:
+        conn.execute(sql.SQL("SET LOCAL search_path TO {}").format(sql.Identifier(schema)))
+        yield slug
+
+
+def refuse_earlier_version() -> None:
+    """Stop, having changed nothing, if a version from before ``migrations.TABLES_VERSION`` made the database."""
+    with read_only_connection() as conn:
+        for slug in _each_city(conn):
+            if migrations.is_from_earlier_version(conn):
+                raise RuntimeError(f"City {slug}: {migrations.FROM_EARLIER_VERSION}")
+
+
 def find_problems() -> dict[str, list[str]]:
-    """The records that would stop the upgrade, by city. Cities with none are left out."""
-    found: dict[str, list[str]] = {}
-    # Not the pool, which prepares the database login as it opens.
-    connection: Conn = Conn.connect(conninfo(), row_factory=named_rows)
-    with connection as conn:
-        conn.read_only = True
-        conn.execute("SET LOCAL statement_timeout = 0")  # a large city's tables may take a while to read
-        cities = tenancy.active_tenants(conn) if tenancy.is_multi_tenant() else [("default", "public")]
-        for slug, schema in cities:
-            conn.execute(sql.SQL("SET LOCAL search_path TO {}").format(sql.Identifier(schema)))
-            if problems := migrations.stored_problems(conn, registry.module_migrations()):
-                found[slug] = problems
-    return found
+    """What would stop the upgrade, by city. Cities with nothing in the way are left out."""
+    with read_only_connection() as conn:
+        found = {slug: migrations.stored_problems(conn, registry.module_migrations()) for slug in _each_city(conn)}
+    return {slug: problems for slug, problems in found.items() if problems}
 
 
 def main() -> int:
     register_builtin_modules()
     found = find_problems()
     if not found:
-        print("No stored record is in the way of this version.")
+        print("No stored data is in the way of this version.")
         return 0
     for slug, problems in found.items():
-        print(f"City {slug}: {len(problems)} record(s) to correct first", file=sys.stderr)
+        print(f"City {slug}: {len(problems)} thing(s) in the way", file=sys.stderr)
         for problem in problems[:_LISTED]:
             print(f"  {problem}", file=sys.stderr)
         if len(problems) > _LISTED:

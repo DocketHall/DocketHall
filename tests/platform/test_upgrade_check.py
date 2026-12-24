@@ -16,73 +16,51 @@
 
 import pytest
 
-from app import migrations, tenancy, upgrade_check
-from app.db import pool
-from app.startup import bootstrap_tenant_schema
-
-SLUG, SCHEMA = "older", "tenant_older"
-
-
-def _query(statement, *params):
-    with tenancy.tenant_context(SLUG, SCHEMA), pool.connection() as conn:
-        found = conn.execute(statement, params)
-        return [tuple(row) for row in found.fetchall()] if found.description else []
+from app import migrations, upgrade_check
+from app.migrations import Migration
+from tests.support.payments import sql
+from tests.support.platform import another_city
 
 
 @pytest.fixture()
-def city_before(api_client, monkeypatch):
-    """Makes a second city as a release left it, before the migration with the given number."""
-    monkeypatch.setenv("MULTI_TENANT", "true")
+def city(api_client, monkeypatch):
+    """A second city, and its schema."""
+    with another_city(monkeypatch) as (_, schema):
+        yield schema
 
-    def make(version):
-        with pool.connection() as conn:
-            conn.execute(f"CREATE SCHEMA {SCHEMA}")
-            conn.execute(
-                "INSERT INTO platform_tenants (slug, schema_name, display_name, status) VALUES (%s, %s, 'Older', 'active')",
-                (SLUG, SCHEMA),
-            )
-        with pytest.MonkeyPatch.context() as older:
-            older.setattr(migrations, "MIGRATIONS", tuple(m for m in migrations.MIGRATIONS if m.version < version))
-            bootstrap_tenant_schema(SLUG, SCHEMA)
 
-    return make
+def _release(monkeypatch, check):
+    monkeypatch.setattr(migrations, "MIGRATIONS", (Migration(version="9999", name="new_rule", up="SELECT 1", check=check),))
+
+
+def _bad_bills(conn):
+    rows = conn.execute("SELECT id, description FROM municipal_bills WHERE description = 'BAD'").fetchall()
+    return [f"municipal_bills id {row['id']}: description = {row['description']!r}" for row in rows]
 
 
 def test_an_up_to_date_site_has_nothing_in_the_way(api_client, capsys):
     assert upgrade_check.main() == 0
-    assert "No stored record" in capsys.readouterr().out
+    assert "No stored data" in capsys.readouterr().out
 
 
-def test_rows_that_break_a_new_rule_are_listed_with_their_city(city_before, capsys):
-    city_before("0010")
-    _query("INSERT INTO municipal_bills (reference_number, amount_due_cents) VALUES ('BAD', -5)")
-    _query("INSERT INTO complaints (complaint_number, code_section_id) VALUES ('C-1', 999)")
+def test_rows_that_would_stop_a_migration_are_listed_with_their_city(city, monkeypatch, capsys):
+    _release(monkeypatch, _bad_bills)
+    sql(f"INSERT INTO {city}.municipal_bills (reference_number, description) VALUES ('1', 'BAD')")
     assert upgrade_check.main() == upgrade_check.PROBLEMS_FOUND
     listed = capsys.readouterr().err
-    assert "City older: 2 record(s)" in listed and "City default" not in listed
-    assert "amount_due_cents = '-5'" in listed and "code_section_id = 999" in listed
+    assert "City oakridge: 1 thing(s)" in listed and "City default" not in listed
+    assert "description = 'BAD'" in listed
 
-    _query("UPDATE municipal_bills SET amount_due_cents = 5")
-    _query("UPDATE complaints SET code_section_id = NULL")
+    sql(f"UPDATE {city}.municipal_bills SET description = ''")
     assert upgrade_check.find_problems() == {}
-    bootstrap_tenant_schema(SLUG, SCHEMA)  # what the check passed, the upgrade accepts
 
 
-def test_rows_are_checked_before_the_earlier_migrations_have_run(city_before):
-    """The amounts are still text here, so the rule about the new column has nothing to read yet."""
-    city_before(migrations.BASELINE_VERSION)
-    _query("INSERT INTO municipal_bills (reference_number, amount_due, payment_status) VALUES ('BAD', 'ten dollars', 'settled')")
-    found = upgrade_check.find_problems()[SLUG]
-    assert len(found) == 2
-    assert "'ten dollars' is not an exact amount" in found[0]
-    assert "payment_status = 'settled'" in found[1]
+def test_a_migration_whose_tables_are_not_there_yet_is_passed_over(api_client, monkeypatch):
+    _release(monkeypatch, lambda conn: conn.execute("SELECT 1 FROM made_by_an_earlier_migration").fetchall())
+    assert upgrade_check.find_problems() == {}
 
 
-def test_a_check_cannot_write(city_before, monkeypatch):
-    city_before("0010")
-    writes = migrations.Migration(
-        version="9999", name="writes", up="SELECT 1", check=lambda conn: conn.execute("DELETE FROM users") and []
-    )
-    monkeypatch.setattr(migrations, "MIGRATIONS", (writes,))
+def test_a_check_cannot_write(api_client, monkeypatch):
+    _release(monkeypatch, lambda conn: conn.execute("DELETE FROM users") and [])
     with pytest.raises(Exception, match="read-only"):
         upgrade_check.find_problems()

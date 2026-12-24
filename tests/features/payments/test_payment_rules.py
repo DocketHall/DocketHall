@@ -25,7 +25,6 @@ import uuid
 
 import pytest
 from app import stripe_api
-from app.city_calendar import programs as calendar_programs
 from app.db import pool
 from app.modules.citations.bills import bill_fine
 from app.payments import bills as bills_mod
@@ -427,8 +426,3 @@ def test_free_spot_is_kept_by_the_emailed_link(admin_client, anon_client, sent):
 def test_verified_resident_gets_a_free_spot_at_once(admin_client, applicant_client):
     reg = _register(applicant_client, _program(admin_client), _verify_email(applicant_client))
     assert reg["status"] == "confirmed" and reg["hold_expires_at"] is None
-
-
-def test_program_schema_can_run_again(api_client):
-    with pool.connection() as conn:
-        conn.execute(calendar_programs.PROGRAM_SCHEMA)

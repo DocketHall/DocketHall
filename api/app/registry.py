@@ -17,7 +17,7 @@
 from dataclasses import asdict, dataclass, field
 import logging
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from psycopg.types.json import Jsonb
@@ -31,7 +31,6 @@ from .auth.roles import has_permission
 from .auth.config import is_demo_mode, require_not_demo_mode
 from .db import pool
 from .module_queries import save_module
-from .locks import AdvisoryLock
 from . import migrations, rate_limit
 from .registry_models import ModulesOut, PublicModulesOut
 from .module_parts import (
@@ -118,11 +117,15 @@ class CivicModule:
     # The starting sets of modules that include it (``MODULE_PRESETS``), with its switches in each.
     presets: dict[str, dict[str, bool]] = field(default_factory=dict)
     routers: list[APIRouter] = field(default_factory=list)
-    bootstrap: Callable[[], None] = lambda: None
     # The CREATE TABLE statements for its own tables. They may refer to each other and to shared tables such as
-    # ``users``. A reference to another module's table goes in ``table_links``.
+    # ``users``. A reference to another module's table goes in ``table_links``. Never change them once they have been
+    # released: add a migration.
     tables: str = ""
     table_links: tuple[TableLink, ...] = ()
+    # Adds the rows a city starts with, such as settings and templates. Run once, after the tables are made.
+    add_defaults: Callable[[Conn], None] | None = None
+    # Adds sample records to a demo site, at each start, where there are none.
+    add_demo_data: Callable[[Conn], None] | None = None
     permissions: list[dict] = field(default_factory=list)
     nav_groups: list[dict] = field(default_factory=list)
     # Switches inside the module. ``routes`` in one lists patterns of the addresses that it also turns off.
@@ -240,16 +243,6 @@ MODULE_PRESETS: dict[str, dict[str, str]] = {
     },
 }
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS core_modules (
-    module_id   TEXT PRIMARY KEY,
-    enabled     BOOLEAN NOT NULL DEFAULT TRUE,
-    features    JSONB NOT NULL DEFAULT '{}'::jsonb,
-    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-ALTER TABLE core_modules ADD COLUMN IF NOT EXISTS features JSONB NOT NULL DEFAULT '{}'::jsonb;
-"""
-
 TABLES = """
 CREATE TABLE core_modules (
     module_id  TEXT PRIMARY KEY,
@@ -273,25 +266,23 @@ def _default_enabled_set() -> set[str]:
     return {m.strip() for m in raw.split(",") if m.strip()}
 
 
-def bootstrap() -> None:
+def add_missing_modules(conn: Conn) -> None:
+    """Every module has a row, on or off, so that a city can switch it."""
     defaults = _default_enabled_set()
-    with pool.connection() as conn:
-        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.REGISTRY_SCHEMA,))
-        migrations.run_baseline(conn, SCHEMA)
-        new_city = conn.execute("SELECT 1 FROM core_modules LIMIT 1").fetchone() is None
-        for mid, mod in _REGISTERED.items():
-            # A city has a city-only module once it has a row for it.
-            if mod.city_only and not is_demo_mode():
-                continue
-            # A new city starts with the optional programs off. A demo site shows everything.
-            features = {}
-            if new_city and not is_demo_mode():
-                features = {f["key"]: False for f in mod.features if f.get("new_install") is False}
-            conn.execute(
-                "INSERT INTO core_modules (module_id, enabled, features) "
-                "VALUES (%s, %s, %s) ON CONFLICT (module_id) DO NOTHING",
-                (mid, mid in defaults, Jsonb(features)),
-            )
+    new_city = conn.execute("SELECT 1 FROM core_modules LIMIT 1").fetchone() is None
+    for mid, mod in _REGISTERED.items():
+        # A city has a city-only module once it has a row for it.
+        if mod.city_only and not is_demo_mode():
+            continue
+        # A new city starts with the optional programs off. A demo site shows everything.
+        features = {}
+        if new_city and not is_demo_mode():
+            features = {f["key"]: False for f in mod.features if f.get("new_install") is False}
+        conn.execute(
+            "INSERT INTO core_modules (module_id, enabled, features) "
+            "VALUES (%s, %s, %s) ON CONFLICT (module_id) DO NOTHING",
+            (mid, mid in defaults, Jsonb(features)),
+        )
 
 
 def get_enabled_module_ids() -> list[str]:
@@ -381,8 +372,10 @@ def permits_sold_by_modules(conn: Conn) -> set[int]:
     return {p for mod in _REGISTERED.values() if mod.sold_permits for p in mod.sold_permits(conn)}
 
 
-def module_migrations() -> list[migrations.Migration]:
-    return [migration for m in _REGISTERED.values() for migration in migrations.of_module(m.id, m.migrations)]
+def module_migrations(modules: Iterable[CivicModule] | None = None) -> list[migrations.Migration]:
+    """The migrations of these modules, or of all of them, as they are recorded."""
+    listed = _REGISTERED.values() if modules is None else modules
+    return [migration for m in listed for migration in migrations.of_module(m.id, m.migrations)]
 
 
 def feature_routes() -> list[tuple[str, str, str]]:

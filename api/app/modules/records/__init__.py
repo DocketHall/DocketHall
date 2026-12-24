@@ -62,7 +62,6 @@ MODULE = CivicModule(
     name="Public Documents & Contracts",
     description="Searchable archive of contracts, resolutions, easements, and insurance certificates with expiration tracking.",
     routers=[request_routes.router, document_routes.router],
-    bootstrap=schema.bootstrap,
     tables=schema.TABLES,
     stored_pdfs=[
         StoredPdfKind(

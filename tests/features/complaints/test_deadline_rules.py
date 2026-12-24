@@ -156,7 +156,7 @@ def test_requests_that_are_switched_off_are_not_late(admin_client):
 
 
 def test_a_city_starts_with_these_rules_and_keeps_its_changes(admin_client):
-    from app import sla
+    from app import startup
 
     def rules():
         found = ok(admin_client.get("/api/sla/rules"))["rules"]
@@ -166,7 +166,7 @@ def test_a_city_starts_with_these_rules_and_keeps_its_changes(admin_client):
     assert rules() == DEFAULTS
     sql("DELETE FROM core_sla_rules WHERE rule_key = 'permit_review'")
     ok(admin_client.patch("/api/sla/rules/foia_deadline", json={"target_days": 5, "warning_days": 1}))
-    sla.bootstrap()
+    startup.bootstrap_tenant_schema("default", "public")
     assert rules() == [DEFAULTS[0], (*DEFAULTS[1][:3], 5, 1), DEFAULTS[2]]
 
 

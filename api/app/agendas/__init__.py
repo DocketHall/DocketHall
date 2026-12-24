@@ -37,7 +37,7 @@ from .public_agenda import router as public_agenda_router
 from .preferences import router as preferences_router
 from .publishing import run_scheduled_publishing
 from .routes import router as core_router
-from .schema import CopySource, bootstrap
+from .schema import CopySource
 
 router = APIRouter()
 router.include_router(preferences_router, prefix="/api/agendas", tags=["agendas"])

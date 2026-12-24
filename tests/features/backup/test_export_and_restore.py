@@ -811,6 +811,7 @@ class ExportAndRestoreTests(unittest.TestCase):
                 "format": archive.BACKUP_FORMAT,
                 "table_checksums": table_checksums,
                 "file_checksums": {},
+                "user_names": {},
             }
             zf.writestr("manifest.json", json.dumps(manifest))
 

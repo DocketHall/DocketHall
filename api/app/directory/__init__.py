@@ -19,7 +19,6 @@ from .models import (
     ResourceIn, ResourcePatch,
 )
 from .routes import router
-from .schema import bootstrap
 
 __all__ = [
     "BoardMemberIn",
@@ -32,6 +31,5 @@ __all__ = [
     "LocationPatch",
     "ResourceIn",
     "ResourcePatch",
-    "bootstrap",
     "router",
 ]
