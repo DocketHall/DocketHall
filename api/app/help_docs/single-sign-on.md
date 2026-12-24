@@ -36,6 +36,8 @@ An administrator. On managed hosting, your hosting provider does this.
 
 A sign-in button for Microsoft appears on the sign-in screen. An existing account with the same verified email address is used.
 
+If new accounts are created automatically, and somebody had registered a resident account with that address without ever verifying it, the address moves to the new account. The resident account stays, without an email address. The activity log records it.
+
 ## How to undo it
 
 Uncheck the box and save, or select **Remove**. Make sure people have a password first.

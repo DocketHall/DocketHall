@@ -27,9 +27,9 @@ from .auth.platform_support import is_reserved_platform_username
 from .auth.config import COOKIE_SECURE, SESSION_COOKIE, SESSION_TTL, require_not_demo_mode
 from .auth.sessions import REAUTH_TTL_SECONDS, require_admin, require_admin_recent_reauth, require_authenticated
 from .auth.passwords import hash_password
-from .auth.session_queries import save_oidc_state, start_session, take_oidc_state
+from .auth.session_queries import drop_verification_tokens, save_oidc_state, start_session, take_oidc_state
 from .integration_queries import delete_provider, save_provider
-from .user_queries import end_sessions
+from .user_queries import drop_reset_tokens, end_sessions
 from .crypto import decrypt_secret, encrypt_secret
 from .db import pool
 from .mail import get_app_base_url
@@ -553,13 +553,33 @@ def _provision_o365_user(conn: Conn, cfg: dict, who: _O365Identity) -> Row | Red
         return _o365_redirect("/?sso_error=no_account")
     if who.is_multi_tenant_cfg and not who.has_verified_email:
         raise HTTPException(status_code=403, detail="Verified email claim is required for multi-tenant SSO auto-provisioning")
-    existing_email = conn.execute(
-        "SELECT 1 FROM users WHERE LOWER(email) = %s LIMIT 1",
+    existing = conn.execute(
+        "SELECT id, username, role, email_verified, COALESCE(sso_subject, '') AS sso_subject FROM users "
+        "WHERE LOWER(email) = %s LIMIT 1 FOR UPDATE",
         (who.email,),
     ).fetchone()
-    if existing_email:
-        return _o365_redirect("/?sso_error=email_conflict")
+    if existing:
+        if existing["role"] != "applicant" or existing["email_verified"] or existing["sso_subject"]:
+            return _o365_redirect("/?sso_error=email_conflict")
+        _take_back_email(conn, existing, who.email)
     return _insert_o365_user(conn, cfg, who)
+
+
+def _take_back_email(conn: Conn, holder: Row, email: str) -> None:
+    """Free an address that somebody registered here without ever confirming it, for the person Microsoft says has it.
+
+    The other account keeps its sign-in and its records, but no longer goes by this address.
+    """
+    username = holder["username"]
+    if username.lower() == email:
+        username = f"applicant_{holder['id']}_{secrets.token_hex(3)}"
+    conn.execute("UPDATE users SET email = '', username = %s WHERE id = %s", (username, holder["id"]))
+    drop_reset_tokens(conn, holder["id"])
+    drop_verification_tokens(conn, holder["id"])
+    record_audit(
+        "system", "user.email_released", "users", str(holder["id"]),
+        f"Unconfirmed address {email} released to its owner's Microsoft 365 sign-in; the account is now {username}", conn=conn,
+    )
 
 
 def _insert_o365_user(conn: Conn, cfg: dict, who: _O365Identity) -> Row | RedirectResponse:
