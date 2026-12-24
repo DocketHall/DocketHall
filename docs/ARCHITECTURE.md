@@ -181,7 +181,7 @@ The API process does it, unless a worker is running (`python -m app.worker`, the
 | --- | --- | --- |
 | Modules' `minute_jobs`: publish scheduled notices, agendas and blog posts | Every minute | `background.py` |
 | Daily jobs, in this order: overdue digest, late fees, modules' `daily_jobs` (compliance digest, renewals), off-site backup, retention | Checked every 10 minutes; each runs at most once a day per city | `background.py`, `job_runs.py` |
-| Modules' `queue_jobs`: make the PDFs of published agendas, one at a time, with retries | Checked every 10 seconds | `background.py`, `agendas/packet_queue.py` |
+| Modules' `queue_jobs`: make the PDFs of published agendas, one at a time, with retries | Checked every 10 seconds | `background.py`, `modules/agendas/packet_queue.py` |
 | Send saved email, text and webhook messages | Continuously | `outbox.py` |
 | Log basic numbers | Every five minutes | `metrics.py` |
 
