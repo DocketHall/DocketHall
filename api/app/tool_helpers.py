@@ -29,6 +29,7 @@ from .audit import record_audit
 from .auth.roles import has_permission
 from .db import pool
 from .module_parts import PublicSection
+from .pdf.separate_process import WORKER, run_job
 from .registry import is_public_card_enabled
 from .rows import Conn, Row
 from .slugs import slugify
@@ -127,21 +128,7 @@ def extract_document_text(filename: str, content_type: str, data: bytes, max_cha
     ctype = (content_type or "").lower()
     text = ""
     if lower.endswith(".pdf") or "pdf" in ctype:
-        # Imported here: slow to load.
-        import fitz
-        doc = fitz.open(stream=data, filetype="pdf")
-        try:
-            chunks = []
-            total = 0
-            for page in doc:
-                t = page.get_text("text") or ""
-                chunks.append(t)
-                total += len(t)
-                if total >= max_chars:
-                    break
-            text = "\n".join(chunks)
-        finally:
-            doc.close()
+        text = run_job(WORKER, "plain_text", data, max_chars=max_chars)[0]
     elif lower.endswith(".docx") or "wordprocessingml" in ctype:
         max_xml_bytes = 10 * 1024 * 1024
         with zipfile.ZipFile(io.BytesIO(data)) as zf:

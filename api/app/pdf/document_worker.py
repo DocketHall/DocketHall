@@ -146,6 +146,21 @@ def text(data: bytes) -> tuple[dict[str, Any], bytes]:
     return {"pages": pages, "lines": list(lines.values()), "toc": toc, "body_font_size": body_font_size}, b""
 
 
+def plain_text(data: bytes, max_chars: int) -> tuple[str, bytes]:
+    """The text of the first pages, until there are ``max_chars`` characters."""
+    chunks: list[str] = []
+    total = 0
+    with _open(stream=data) as doc:
+        if doc.needs_pass:
+            raise Refused("This PDF is protected by a password.")
+        for page in doc:
+            chunks.append(page.get_text("text") or "")
+            total += len(chunks[-1]) + 1
+            if total > max_chars:
+                break
+    return "\n".join(chunks), b""
+
+
 def page_image(_data: bytes, path: str, page: int, scale: float) -> tuple[None, bytes]:
     """One page of the PDF at ``path``, drawn in gray as a PNG."""
     # Imported here: slow to load.
@@ -209,4 +224,4 @@ def serve(jobs: dict[str, Job]) -> None:
 
 
 if __name__ == "__main__":
-    serve({"page_counts": page_counts, "text": text, "page_image": page_image})
+    serve({"page_counts": page_counts, "text": text, "plain_text": plain_text, "page_image": page_image})

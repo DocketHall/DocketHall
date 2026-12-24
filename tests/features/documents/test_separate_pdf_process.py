@@ -207,3 +207,24 @@ def test_what_a_web_version_leaves_out_is_listed():
     out = io.BytesIO()
     writer.write(out)
     assert {gap["id"] for gap in repair_worker.source_gaps(out.getvalue())} == {"figures-1", "table-1"}
+
+
+def test_attachments_and_packets_are_read_in_the_separate_process(monkeypatch):
+    from app import tool_helpers
+    from app.modules.agendas import schema
+
+    pdf = text_pdf(SENTENCE, "Second page", "Third page")
+    assert "Third page" in schema.extract_pdf_text(pdf)
+    assert schema.extract_pdf_text(pdf, max_chars=20) == SENTENCE[:20]
+    text, truncated = tool_helpers.extract_document_text("memo.pdf", "application/pdf", pdf)
+    assert SENTENCE in text and "Third page" in text and not truncated
+    assert tool_helpers.extract_document_text("memo.pdf", "application/pdf", pdf, max_chars=20)[1]
+
+    def stopped(*_args, **_options):
+        raise separate_process.PdfJobError("stopped")
+
+    monkeypatch.setattr(schema, "run_job", stopped)
+    monkeypatch.setattr(tool_helpers, "run_job", stopped)
+    assert schema.extract_pdf_text(pdf) == ""
+    with pytest.raises(ValueError, match="stopped"):
+        tool_helpers.extract_document_text("memo.pdf", "application/pdf", pdf)
