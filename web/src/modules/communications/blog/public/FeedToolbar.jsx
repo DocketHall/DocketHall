@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import SearchForm from '../../../../core/SearchForm.jsx';
 import FeedFilters from './FeedFilters.jsx';
 import SubscribeForm from './SubscribeForm.jsx';
 
@@ -31,13 +32,15 @@ export default function FeedToolbar({ q, setQ, subscribe, filters }) {
           Read city articles, community stories, RSS feeds, and share moderated comments.
         </p>
         <div className="actions">
-          <input aria-label="Search blog posts"
-            type="search"
-            placeholder="Search blog posts…"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            className="com-search"
-          />
+          <SearchForm label="Blog posts">
+            <input aria-label="Search blog posts"
+              type="search"
+              placeholder="Search blog posts…"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              className="com-search"
+            />
+          </SearchForm>
           <a href={rssUrl} target="_blank" rel="noreferrer" className="btn sm">
             RSS Feed
           <span className="sr-only"> (opens in new tab)</span></a>
