@@ -39,6 +39,9 @@ from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_permission
 from ..civic_time import city_timezone, city_today
 from ..db import pool
+from ..email_addresses import validate_optional_email
+from ..field_errors import field_error
+from ..phone_numbers import PHONE_ERROR, validate_optional_phone
 from ..notification_items import snippet
 from .status import (
     _CONTACT_KEYS,
@@ -896,10 +899,14 @@ def create_public_remediation_request(body: RemediationRequestCreateIn):
     doc_url = (body.document_url or "").strip()
     if doc_url and not (doc_url.startswith("/") or doc_url.startswith("http://") or doc_url.startswith("https://")):
         doc_url = ""
-    email = body.requester_email.strip()
-    phone = body.requester_phone.strip()
-    if email and not re.fullmatch(r"[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+", email):
-        raise HTTPException(status_code=400, detail="Enter a valid email address, or leave it empty and give a phone number.")
+    try:
+        email = validate_optional_email(body.requester_email)
+    except ValueError as exc:
+        raise field_error("Enter a valid email address, or leave it empty and give a phone number.", "requester_email") from exc
+    try:
+        phone = validate_optional_phone(body.requester_phone)
+    except ValueError as exc:
+        raise field_error(PHONE_ERROR, "requester_phone") from exc
     with pool.connection() as conn, conn.transaction():
         settings = _get_pdf_settings_row(conn)
         contact = get_accessibility_contact(conn)

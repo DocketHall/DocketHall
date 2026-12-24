@@ -57,7 +57,12 @@ describe('request bodies', () => {
 describe('formatApiError', () => {
   it('turns validation error lists into text', () => {
     expect(formatApiError({ detail: [{ msg: 'Value error, Please enter a valid email address' }, { msg: 'Field required' }] }))
-      .toBe('Please enter a valid email address; Field required');
+      .toBe('Please enter a valid email address; This is required');
+    expect(formatApiError({ detail: [
+      { loc: ['body', 'longitude'], msg: 'Input should be less than or equal to 180' },
+      { loc: ['body', 'reporter_name'], msg: 'String should have at most 200 characters' },
+      { loc: ['body', 'reporter_email'], msg: 'Value error, Please enter a valid email address' },
+    ] })).toBe('Longitude: must be 180 or less; Reporter name: use 200 characters or fewer; Please enter a valid email address');
     expect(formatApiError({ detail: 'Nope' })).toBe('Nope');
     expect(formatApiError({ detail: [{ odd: 1 }] }, 'Failed')).toBe('Failed');
     expect(formatApiError({}, 'Failed')).toBe('Failed');

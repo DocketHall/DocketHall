@@ -16,8 +16,8 @@
  */
 
 import { useEffect, useState } from 'react';
+import { announce } from '../../../core/announce.js';
 import { loadKnownContact, saveKnownContact } from '../../../core/contactPrefill.js';
-
 import { publicFetch } from '../../../core/publicFetch.js';
 
 /** A public records request: the form, what came back, and the status lookup. Kept while the panel is closed. */
@@ -40,6 +40,8 @@ export function useFoiaRequest(me) {
   const [foiaSubmitting, setFoiaSubmitting] = useState(false);
   const [foiaLookupNum, setFoiaLookupNum] = useState('');
   const [foiaLookupRes, setFoiaLookupRes] = useState(null);
+  const [foiaLookupErr, setFoiaLookupErr] = useState(null);
+  const [foiaLookupBusy, setFoiaLookupBusy] = useState(false);
 
   async function submitFoia(e) {
     e.preventDefault();
@@ -47,10 +49,14 @@ export function useFoiaRequest(me) {
     setFoiaErr(null);
     setFoiaSubmitting(true);
     try {
-      setFoiaResult(await publicFetch('/api/records/requests/public', {
+      const result = await publicFetch('/api/records/requests/public', {
         body: foiaForm,
         fallback: 'Unable to submit public records request.',
-      }));
+      });
+      setFoiaResult(result);
+      announce(`Request received. Your request number is ${result.request_number}.`);
+      setFoiaLookupNum(result.request_number || '');
+      setFoiaLookupRes(null);
       saveKnownContact({
         name: foiaForm.requester_name,
         email: foiaForm.requester_email,
@@ -64,20 +70,35 @@ export function useFoiaRequest(me) {
     }
   }
 
-  async function lookUpFoia() {
-    if (!foiaLookupNum.trim()) return;
+  async function lookUpFoia(e) {
+    e?.preventDefault?.();
+    if (foiaLookupBusy) return;
+    setFoiaLookupErr(null);
+    setFoiaLookupRes(null);
+    const number = foiaLookupNum.trim();
+    if (!number) {
+      const msg = 'Enter the request number you were given.';
+      setFoiaLookupErr({ message: msg, detail: [{ loc: ['query', 'request_number'], msg }] });
+      return;
+    }
+    setFoiaLookupBusy(true);
     try {
-      setFoiaLookupRes(await publicFetch(
-        `/api/records/requests/public-lookup?request_number=${encodeURIComponent(foiaLookupNum.trim())}`,
+      const found = await publicFetch(
+        `/api/records/requests/public-lookup?request_number=${encodeURIComponent(number)}`,
         { fallback: 'The status could not be checked. Please try again.' },
-      ));
+      );
+      setFoiaLookupRes(found);
+      announce(`${found.request_number}: ${found.status}`);
     } catch (err) {
-      setFoiaLookupRes({ error: err.message });
+      const msg = err.message || 'The status could not be checked. Please try again.';
+      setFoiaLookupErr({ message: msg, detail: [{ loc: ['query', 'request_number'], msg }] });
+    } finally {
+      setFoiaLookupBusy(false);
     }
   }
 
   return {
     foiaForm, setFoiaForm, foiaResult, foiaErr, foiaSubmitting, submitFoia,
-    foiaLookupNum, setFoiaLookupNum, foiaLookupRes, lookUpFoia,
+    foiaLookupNum, setFoiaLookupNum, foiaLookupRes, foiaLookupErr, foiaLookupBusy, lookUpFoia,
   };
 }

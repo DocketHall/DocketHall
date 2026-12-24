@@ -16,7 +16,11 @@
  */
 
 import { useEffect, useState } from 'react';
+import { announce } from '../../../core/announce.js';
+import { todayIso } from '../../../core/api.js';
+import { validationError } from '../../../core/http.js';
 import { loadKnownContact, saveKnownContact } from '../../../core/contactPrefill.js';
+import { coordinateErrors } from './coordinates.js';
 import { publicFetch } from '../../../core/publicFetch.js';
 import { uploadEvidence } from '../EvidenceUpload.jsx';
 
@@ -49,14 +53,16 @@ export function useComplaintFiling(me, reload) {
   // A complaint that is filed but still missing attachments: { complaint, failed, files }
   const [pending, setPending] = useState(null);
   const [submitting, setSubmitting] = useState(false);
-  const [formMsg, setFormMsg] = useState(/** @type {{ text: string, isError: boolean, error?: unknown }} */ ({ text: '', isError: false }));
+  const [formMsg, setFormMsg] = useState(/** @type {{ text: string, isError: boolean, error?: unknown, number?: string }} */ ({ text: '', isError: false }));
 
   function finishFiling(created) {
     setPending(null);
     setFormMsg({
       text: `Complaint ${created.complaint_number} filed at no cost. Confidential complainant details are protected under applicable public-records law.`,
       isError: false,
+      number: created.complaint_number,
     });
+    announce(`Complaint ${created.complaint_number} filed.`);
     setConduct('');
     setSubjectProperty('');
     setSubjectPerson('');
@@ -92,6 +98,15 @@ export function useComplaintFiling(me, reload) {
     if (!conduct.trim()) {
       const text = 'Please describe the specific conduct complained about.';
       setFormMsg({ text, isError: true, error: { message: text, detail: [{ loc: ['body', 'conduct_description'], msg: text }] } });
+      return;
+    }
+    const wrong = coordinateErrors(compLat, compLng);
+    if (dateObserved && dateObserved > todayIso()) {
+      wrong.unshift({ loc: ['body', 'date_observed'], msg: 'The date observed cannot be in the future.' });
+    }
+    if (wrong.length) {
+      const error = validationError(wrong);
+      setFormMsg({ text: error.message, isError: true, error });
       return;
     }
     if (!isAnonymous) {
@@ -140,6 +155,7 @@ export function useComplaintFiling(me, reload) {
       (pos) => {
         setCompLat(pos.coords.latitude.toFixed(6));
         setCompLng(pos.coords.longitude.toFixed(6));
+        announce('Your location was added to the form.');
       },
       (err) => {
         setFormMsg({ text: err?.message || 'Unable to access your GPS location.', isError: true });

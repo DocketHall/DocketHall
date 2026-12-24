@@ -23,6 +23,7 @@ from fastapi import Request
 
 from ... import webhooks
 from ...civic_time import city_today
+from ...dates import saved_date
 from ...db import pool
 from ...field_errors import field_error
 from ...mail import send_notification_email
@@ -74,6 +75,11 @@ def create_complaint_row(
     conduct = body.conduct_description.strip()
     if not conduct:
         raise field_error("Conduct description is required", "conduct_description")
+
+    # The public form sends a calendar date. Older callers may send words, which are kept as written.
+    observed = saved_date(body.date_observed)
+    if observed and observed > city_today():
+        raise field_error("The date observed cannot be in the future", "date_observed")
 
     channel = _channel(body, allow_staff_channel)
     is_anonymous = bool(body.is_anonymous) or channel == "anonymous"

@@ -32,7 +32,7 @@ describe('StripePaymentsCard', () => {
     const save = await screen.findByRole('button', { name: 'Save & Validate Stripe' });
     await waitFor(() => expect(save.getAttribute('aria-disabled')).toBeNull());
     fireEvent.click(save);
-    expect((await screen.findByRole('alert')).textContent).toBe('Key is not valid');
+    expect((await screen.findByRole('alert')).textContent).toBe('Stripe Secret Key (sk_test_... or sk_live_...): Key is not valid');
     await waitFor(() => expect(screen.getByLabelText(/Stripe Secret Key/).getAttribute('aria-invalid')).toBe('true'));
   });
 });

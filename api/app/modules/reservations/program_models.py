@@ -21,6 +21,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
 from ...email_addresses import validate_optional_email
+from ...phone_numbers import validate_phone_field
 
 
 class ProgramIn(BaseModel):
@@ -67,6 +68,8 @@ class PublicProgramRegisterIn(BaseModel):
     notes: str = Field("", max_length=2000)
     # Sent alone, from an emailed link, to confirm an earlier registration in this program.
     confirm_token: str = Field("", max_length=100)
+
+    _validate_phone = field_validator("contact_phone")(validate_phone_field)
 
     @field_validator("contact_email")
     @classmethod

@@ -18,90 +18,103 @@
 import React from 'react';
 import { formatDateOnly } from '../../../core/api.js';
 import BusyButton from '../../../core/BusyButton.jsx';
+import Field from '../../../core/Field.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
 
 function FoiaRequestForm({ foia }) {
-  const { foiaForm, setFoiaForm, foiaErr, foiaSubmitting, submitFoia } = foia;
+  const { foiaForm, setFoiaForm, foiaErr, foiaSubmitting, foiaResult, submitFoia } = foia;
+  const set = (key) => (e) => { const { value } = e.target; setFoiaForm((f) => ({ ...f, [key]: value })); };
+  const noReply = !foiaForm.requester_email.trim() && !foiaForm.requester_phone.trim();
 
   return (
-    <form
-      className="row"
-      style={{ gap: '.6rem', alignItems: 'flex-end', marginBottom: '.75rem' }}
-      onSubmit={submitFoia}
-    >
-      <div style={{ flex: '1 1 100%' }}>
-        <FormError
-          error={foiaErr}
-          fields={{ requester_name: 'foia-req-name', requester_email: 'foia-req-email', subject: 'foia-req-subject', description: 'foia-req-details' }}
-        />
+    <form className="form-stack" onSubmit={submitFoia}>
+      <h2>Request a Public Record (FOIA / Data Practices)</h2>
+      <fieldset className="form-section">
+        <legend>What you are asking for</legend>
+        <Field label="Records Subject" required hint="A few words, such as “2025 road paving contracts”.">
+          <input id="foia-req-subject" name="subject" maxLength={300} value={foiaForm.subject} onChange={set('subject')} />
+        </Field>
+        <Field label="Details / Date Range" hint="Optional. Dates, names, addresses or departments that narrow the search.">
+          <textarea id="foia-req-details" name="description" rows={4} maxLength={5000} value={foiaForm.description} onChange={set('description')} />
+        </Field>
+      </fieldset>
+      <fieldset className="form-section">
+        <legend>How to reach you</legend>
+        <Field label="Your Name" required>
+          <input id="foia-req-name" name="requester_name" autoComplete="name" maxLength={200} value={foiaForm.requester_name} onChange={set('requester_name')} />
+        </Field>
+        <div className="field-row">
+          <Field label="Email">
+            <input id="foia-req-email" name="requester_email" type="email" autoComplete="email" maxLength={254} value={foiaForm.requester_email} onChange={set('requester_email')} />
+          </Field>
+          <Field label="Phone">
+            <input id="foia-req-phone" name="requester_phone" type="tel" autoComplete="tel" maxLength={40} value={foiaForm.requester_phone} onChange={set('requester_phone')} />
+          </Field>
+        </div>
+        <p className="field-hint" id="foia-reply-note">
+          {noReply
+            ? 'With no email or phone number, the city cannot tell you when the records are ready. You can still check with the request number you are given.'
+            : 'Used only to answer this request.'}
+        </p>
+      </fieldset>
+      <FormError
+        error={foiaErr}
+        fields={{ requester_name: 'foia-req-name', requester_email: 'foia-req-email', requester_phone: 'foia-req-phone', subject: 'foia-req-subject', description: 'foia-req-details' }}
+      />
+      {foiaResult && (
+        <div className="form-success">
+          <h3>Request received</h3>
+          <p>
+            Submitted <span className="reference">{foiaResult.request_number}</span> — Target Response Date: <strong>{formatDateOnly(foiaResult.due_date)}</strong>
+          </p>
+          <p>Keep the number: it is how you check on this request. It is already filled in below.</p>
+        </div>
+      )}
+      <div className="form-actions">
+        <BusyButton type="submit" className="btn primary" busy={foiaSubmitting}>{foiaSubmitting ? 'Submitting…' : 'Submit Request'}</BusyButton>
       </div>
-      <div className="field" style={{ flex: '1 1 160px', minWidth: 0 }}>
-        <label htmlFor="foia-req-name">Your Name *</label>
-        <input id="foia-req-name" required autoComplete="name" placeholder="Your Name" value={foiaForm.requester_name} onChange={(e) => { const { value } = e.target; setFoiaForm((f) => ({ ...f, requester_name: value })); }} />
-      </div>
-      <div className="field" style={{ flex: '1 1 170px', minWidth: 0 }}>
-        <label htmlFor="foia-req-email">Email</label>
-        <input id="foia-req-email" type="email" autoComplete="email" placeholder="you@example.com" value={foiaForm.requester_email} onChange={(e) => { const { value } = e.target; setFoiaForm((f) => ({ ...f, requester_email: value })); }} />
-      </div>
-      <div className="field" style={{ flex: '2 1 200px', minWidth: 0 }}>
-        <label htmlFor="foia-req-subject">Records Subject *</label>
-        <input id="foia-req-subject" required placeholder="Records Subject" value={foiaForm.subject} onChange={(e) => { const { value } = e.target; setFoiaForm((f) => ({ ...f, subject: value })); }} />
-      </div>
-      <div className="field" style={{ flex: '2 1 200px', minWidth: 0 }}>
-        <label htmlFor="foia-req-details">Details / Date Range</label>
-        <input id="foia-req-details" placeholder="Details / Date Range" value={foiaForm.description} onChange={(e) => { const { value } = e.target; setFoiaForm((f) => ({ ...f, description: value })); }} />
-      </div>
-      <BusyButton type="submit" className="btn sm primary" busy={foiaSubmitting}>{foiaSubmitting ? 'Submitting…' : 'Submit Request'}</BusyButton>
     </form>
   );
 }
 
+/** Its own form, so that Enter in the number box checks the status. */
 function FoiaStatusLookup({ foia }) {
-  const { foiaLookupNum, setFoiaLookupNum, foiaLookupRes, lookUpFoia } = foia;
+  const { foiaLookupNum, setFoiaLookupNum, foiaLookupRes, foiaLookupErr, foiaLookupBusy, lookUpFoia } = foia;
+  const ready = foiaLookupRes?.fulfillment_filename && (foiaLookupRes.status === 'ready' || foiaLookupRes.status === 'fulfilled');
 
   return (
-    <div style={{ display: 'flex', gap: '.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-      <label className="labelled-field">
-        <span>Track public records request number</span>
-        <input aria-label="Track public records request number" placeholder="Track Request # (e.g. PRR-2026-0001-1A2B3C4D5E6F)" value={foiaLookupNum} onChange={(e) => setFoiaLookupNum(e.target.value)} style={{ width: 'min(100%, 290px)' }} />
-      </label>
-      <button
-        type="button"
-        className="btn sm"
-        onClick={lookUpFoia}
-      >
-        Check Status
-      </button>
-      <span role="status" style={{ fontSize: '.88rem' }}>
-        {foiaLookupRes && (
-          <>
-          {foiaLookupRes.error ? foiaLookupRes.error : (
-            <>
-              {foiaLookupRes.request_number}: {formatStatusLabel(foiaLookupRes.status)} (Due {formatDateOnly(foiaLookupRes.due_date, '—')})
-              {foiaLookupRes.fulfillment_filename && (foiaLookupRes.status === 'ready' || foiaLookupRes.status === 'fulfilled') && (
-                <> · <a href={`/api/records/requests/public-download/${encodeURIComponent(foiaLookupRes.request_number)}`} target="_blank" rel="noreferrer">Download {foiaLookupRes.fulfillment_filename}<span className="sr-only"> (opens in new tab)</span></a></>
-              )}
-            </>
+    <form className="form-stack form-section" onSubmit={lookUpFoia} noValidate>
+      <h2>Check on a request</h2>
+      <Field label="Track public records request number" hint="The number you were given, such as PRR-2026-0001-1A2B3C4D5E6F.">
+        <input id="foia-track" name="request_number" autoComplete="off" spellCheck={false} maxLength={64} value={foiaLookupNum} onChange={(e) => setFoiaLookupNum(e.target.value)} />
+      </Field>
+      <FormError error={foiaLookupErr} fields={{ request_number: 'foia-track' }} />
+      <div className="form-actions">
+        <BusyButton type="submit" className="btn" busy={foiaLookupBusy}>{foiaLookupBusy ? 'Checking…' : 'Check Status'}</BusyButton>
+      </div>
+      {foiaLookupRes && (
+        <div className="form-success">
+          <p>
+            <span className="reference">{foiaLookupRes.request_number}</span>: {formatStatusLabel(foiaLookupRes.status)} (Due {formatDateOnly(foiaLookupRes.due_date, '—')})
+          </p>
+          {ready && (
+            <p>
+              <a href={`/api/records/requests/public-download/${encodeURIComponent(foiaLookupRes.request_number)}`} target="_blank" rel="noreferrer">
+                Download {foiaLookupRes.fulfillment_filename}<span className="sr-only"> (opens in new tab)</span>
+              </a>
+            </p>
           )}
-          </>
-        )}
-      </span>
-    </div>
+        </div>
+      )}
+    </form>
   );
 }
 
 export default function FoiaPanel({ foia }) {
   return (
-    <div style={{ marginBottom: '1rem', padding: '1rem', border: '1px solid var(--cd-border-interactive)', borderRadius: 12, background: 'var(--cd-slate-50)' }}>
-      <h2 style={{ marginTop: 0, fontSize: '1.08rem' }}>Submit or Track a Public Records (FOIA / Data Practices) Request</h2>
-      <p className="muted" style={{ margin: '0 0 .65rem', fontSize: '.82rem' }}>Fields marked with * are required.</p>
+    <div className="foia-panel">
       <FoiaRequestForm foia={foia} />
-      {foia.foiaResult && (
-        <div role="status" style={{ padding: '.5rem .75rem', background: 'var(--cd-green-100)', borderRadius: 6, marginBottom: '.65rem', fontSize: '.9rem' }}>
-          Submitted <strong>{foia.foiaResult.request_number}</strong> — Target Response Date: <strong>{formatDateOnly(foia.foiaResult.due_date)}</strong>
-        </div>
-      )}
       <FoiaStatusLookup foia={foia} />
     </div>
   );

@@ -54,6 +54,7 @@ describe('filing', () => {
     expect(screen.getByLabelText(/Supporting Photos/).accept).not.toMatch(/heic|image\/\*/i); // so that an iPhone sends a JPEG
     fireEvent.change(screen.getByLabelText(/Specific Conduct/), { target: { value: 'Noise' } });
     fireEvent.change(screen.getByLabelText('Latitude (optional)'), { target: { value: '45.1' } });
+    fireEvent.change(screen.getByLabelText('Longitude (optional)'), { target: { value: '-92.9' } });
     fireEvent.change(screen.getByLabelText(/Supporting Photos/), { target: { files: [new File(['x'], 'a.jpg')] } });
     fireEvent.submit(screen.getByLabelText(/Specific Conduct/).closest('form'));
     expect(await screen.findByText(/a\.jpg: The file was not accepted/)).toBeInTheDocument();
