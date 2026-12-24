@@ -88,13 +88,14 @@ async function uploadDocuments(form, saved) {
     const fd = new FormData();
     fd.append('file', item.file);
     fd.append('doc_category', item.category);
+    if (item.item) fd.append('checklist_item', item.item);
     try {
       await api(`/api/permits/${saved.id}/documents`, { method: 'POST', body: fd });
     } catch (error) {
       throw new Error(`"${item.file.name}" could not be uploaded: ${error.message} Your ${correcting ? 'changes to' : 'application is saved as draft'} ${saved.permit_number}${correcting ? ' are saved' : ''}. Remove the file or try again.`, { cause: error });
     }
     setQueuedDocs((prev) => prev.filter((q) => q !== item));
-    setDraftDocs((prev) => [...prev, { category: item.category, name: item.file.name }]);
+    setDraftDocs((prev) => [...prev, { category: item.category, name: item.file.name, ...(item.item ? { item: item.item } : {}) }]);
   }
 }
 

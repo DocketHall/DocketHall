@@ -70,7 +70,7 @@ def load_catalog(conn: Conn, active_only: bool) -> dict:
         sql.SQL(
             "SELECT id, permit_type_id, name, description, fee_amount, "
             "       requires_plans, requires_coi, requires_survey, sort_order, is_active, gl_account_code, "
-            "       upfront_fee_cents, escrow_cents "
+            "       upfront_fee_cents, escrow_cents, extra_documents "
             "FROM permit_uses {}ORDER BY sort_order ASC, name ASC"
         ).format(where)
     ).fetchall()
@@ -110,6 +110,7 @@ def load_catalog(conn: Conn, active_only: bool) -> dict:
             "requires_plans": bool(r["requires_plans"]),
             "requires_coi": bool(r["requires_coi"]),
             "requires_survey": bool(r["requires_survey"]),
+            "extra_documents": r["extra_documents"],
             "sort_order": r["sort_order"],
             "is_active": bool(r["is_active"]),
             "gl_account_code": r["gl_account_code"] or "",
@@ -196,22 +197,31 @@ def _hydrate_links(conn: Conn, ids: list[int], include_internal: bool, owners: s
     return links_by_permit
 
 
-def _required_documents_by_use(conn: Conn, use_ids: list[int]) -> dict[int, list[tuple[str, str]]]:
-    """For each catalog item, the (category, matching word) of every document it asks for."""
+def _checklists_by_use(conn: Conn, use_ids: list[int]) -> dict[int, list[dict]]:
+    """For each catalog item, every document it asks for. `word` is set on the three built-in ones."""
     if not use_ids:
         return {}
     rows = conn.execute(
-        "SELECT id, requires_plans, requires_coi, requires_survey FROM permit_uses WHERE id = ANY(%s)", (use_ids,)
+        "SELECT id, requires_plans, requires_coi, requires_survey, extra_documents FROM permit_uses WHERE id = ANY(%s)",
+        (use_ids,),
     ).fetchall()
-    wanted = (("Design Plans", "plan"), ("Certificate of Insurance", "insurance"), ("Land Survey / Photos", "survey"))
-    return {r["id"]: [doc for doc, needed in zip(wanted, (r["requires_plans"], r["requires_coi"], r["requires_survey"]), strict=True) if needed] for r in rows}
+    built_in = (
+        ("requires_plans", "Design Plans", "plan"),
+        ("requires_coi", "Certificate of Insurance", "insurance"),
+        ("requires_survey", "Land Survey / Photos", "survey"),
+    )
+    return {
+        r["id"]: [{"name": name, "word": word, "required": True, "note": ""} for column, name, word in built_in if r[column]]
+        + [{**extra, "word": ""} for extra in r["extra_documents"]]
+        for r in rows
+    }
 
 
 def documents_by_permit(conn: Conn, ids: list[int]) -> dict[int, list[dict]]:
     """Documents, by permit."""
     doc_rows = conn.execute(
         "SELECT id, permit_id, doc_category, title, filename, content_type, "
-        "       size_bytes, uploaded_by, created_at, inspection_id, revision_round, is_superseded "
+        "       size_bytes, uploaded_by, created_at, inspection_id, checklist_item, revision_round, is_superseded "
         "FROM permit_documents WHERE permit_id = ANY(%s) ORDER BY id ASC",
         (ids,),
     ).fetchall()
@@ -395,14 +405,24 @@ def _permit_type_meta(conn: Conn, type_ids: list[int]) -> dict[int, dict]:
     return type_meta
 
 
-def _missing_documents(r: Row, documents: list[dict], required: list, insured: set) -> list[str]:
-    """The required document categories the permit does not have yet."""
-    on_file = " ".join(d["doc_category"].lower() for d in documents if not d["is_superseded"])
+def _document_checklist(r: Row, documents: list[dict], wanted: list[dict], insured: set) -> list[dict]:
+    """What the permit is asked for, and which of it has arrived."""
+    current = [d for d in documents if not d["is_superseded"]]
+    on_file = " ".join(d["doc_category"].lower() for d in current)
     # A registered contractor's certificate covers the permit.
     if r["contractor_id"] in insured:
         on_file += " insurance"
-    missing_docs = [category for category, word in required if word not in on_file]
-    return missing_docs
+    answered = {d["checklist_item"].lower() for d in current}
+    return [
+        {
+            "name": item["name"],
+            "required": item["required"],
+            "note": item["note"],
+            "built_in": bool(item["word"]),
+            "done": item["word"] in on_file if item["word"] else item["name"].lower() in answered,
+        }
+        for item in wanted
+    ]
 
 
 def _fee_summary(r: Row, f_entries: list[dict]) -> dict:
@@ -486,7 +506,7 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
     fees_by_permit = _permit_fees(conn, ids, include_internal)
     watchers_by_permit = _permit_watchers(conn, ids) if include_internal else {}
     type_meta = _permit_type_meta(conn, list({r["permit_type_id"] for r in rows if r["permit_type_id"] is not None}))
-    required_docs = _required_documents_by_use(conn, sorted({r["permit_use_id"] for r in rows if r["permit_use_id"]}))
+    checklists = _checklists_by_use(conn, sorted({r["permit_use_id"] for r in rows if r["permit_use_id"]}))
     insured = contractors_with_insurance(conn, sorted({r["contractor_id"] for r in rows if r["contractor_id"]}))
 
     today = city_today(conn)
@@ -499,12 +519,14 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
             if lp["direction"] == "prerequisite" and lp["status"] not in _SATISFIED_PREREQ_STATUSES
         ]
         f_entries = fees_by_permit.get(r["id"], [])
+        checklist = _document_checklist(r, documents, checklists.get(r["permit_use_id"], []), insured)
         out.append({
             **_permit_fields(r, include_internal, type_meta.get(r["permit_type_id"], {}), today),
             "linked_permits": permit_links,
             "unmet_prerequisites": unmet_prereqs,
             "documents": documents,
-            "missing_documents": _missing_documents(r, documents, required_docs.get(r["permit_use_id"], []), insured),
+            "document_checklist": checklist,
+            "missing_documents": [i["name"] for i in checklist if i["required"] and not i["done"]],
             "workflow_steps": wf_by_permit.get(r["id"], []),
             "inspections": insp_by_permit.get(r["id"], []),
             "messages": msgs_by_permit.get(r["id"], []),

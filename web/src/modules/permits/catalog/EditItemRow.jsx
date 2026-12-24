@@ -20,6 +20,7 @@ import { useState } from 'react';
 import FormError from '../../../core/FormError.jsx';
 import { validationError } from '../../../core/http.js';
 import { centsFromInput } from '../permitFees.js';
+import ExtraDocumentsEditor from './ExtraDocumentsEditor.jsx';
 
 export default function EditItemRow({ u, vm }) {
   const { useDraft, setUseDraft, showToast, setEditingUseId, onReload } = vm;
@@ -95,6 +96,10 @@ export default function EditItemRow({ u, vm }) {
             </label>
           ))}
         </div>
+        <ExtraDocumentsEditor
+          documents={useDraft.extra_documents || []}
+          onChange={(extra) => setUseDraft(d => ({ ...d, extra_documents: extra }))}
+        />
       </td>
       <td>
         <FormError error={saveError} fields={fields} />
@@ -129,6 +134,8 @@ export default function EditItemRow({ u, vm }) {
                     requires_coi: Boolean(useDraft.requires_coi),
                     requires_plans: Boolean(useDraft.requires_plans),
                     requires_survey: Boolean(useDraft.requires_survey),
+                    // A row left without a name is one that was added and not used.
+                    extra_documents: (useDraft.extra_documents || []).filter((d) => d.name.trim()),
                   }),
                 });
                 setEditingUseId(null);

@@ -45,6 +45,7 @@ export function useSaveApplication({ form, selectedUse, forSomeoneElse, showToas
       selectedUse,
       [...draftDocs.map((d) => d.category), ...queuedDocs.map((q) => q.category)],
       performedBy === 'contractor' && contractorCheck?.contractor?.coi_on_file,
+      [...draftDocs, ...queuedDocs].map((d) => d.item),
     );
     if (!asDraft && !submittedPermit && missing.length > 0 && !(await confirmWithout(missing))) return;
     setErr(null);

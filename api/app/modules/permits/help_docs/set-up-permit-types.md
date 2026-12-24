@@ -27,10 +27,11 @@ Have your fee schedule, the documents you require and your review order ready. U
 5. Under **Custom Form Questions**, add your own questions with **+ Add Question**. These save as soon as you add them.
 6. Under **Review Workflow Template**, add the review steps in order with **+ Add Step**. These also save at once. Removing a step asks first; permits already submitted keep theirs.
 7. Select **Expand** on the category. Add each kind of work with **Add Item**: its name, fee, GL code, and whether it needs **COI**, **Plans** or **Survey**.
-8. To take money at submission or hold a deposit, select **Edit** on an item and fill in **Charged on submission ($)** or **Refundable escrow ($)**.
-9. If you calculate building fees from project value, set up **Building Permit Valuation Fee Brackets** and select **Save Valuation Brackets**.
-10. Open **Portal Instructions & Links** for the applicant instructions, fee schedule link and payment instructions. Select **Save Portal Settings**.
-11. Open **Email Notifications** to choose who is told about new applications, changes, documents and activity.
+8. To ask for other documents, select **Edit** on an item. Under **Other documents**, select **Add Document**, enter its name and a note for applicants, and clear **Required** if not every project needs it. Then save the item. Applicants and staff see which documents have been added. If you rename a document, files added under the old name no longer count toward it.
+9. To take money at submission or hold a deposit, select **Edit** on an item and fill in **Charged on submission ($)** or **Refundable escrow ($)**.
+10. If you calculate building fees from project value, set up **Building Permit Valuation Fee Brackets** and select **Save Valuation Brackets**.
+11. Open **Portal Instructions & Links** for the applicant instructions, fee schedule link and payment instructions. Select **Save Portal Settings**.
+12. Open **Email Notifications** to choose who is told about new applications, changes, documents and activity.
 
 ## What happens next
 

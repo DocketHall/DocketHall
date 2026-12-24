@@ -146,7 +146,13 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
             </ApplicationSection>
 
             <ApplicationSection section="documents" title="Supporting Documents">
-              <SupportingDocuments queuedDocs={form.queuedDocs} setQueuedDocs={form.setQueuedDocs} />
+              <SupportingDocuments
+                queuedDocs={form.queuedDocs}
+                setQueuedDocs={form.setQueuedDocs}
+                draftDocs={form.draftDocs}
+                selectedUse={selectedUse}
+                contractorInsured={form.performedBy === 'contractor' && form.contractorCheck?.contractor?.coi_on_file}
+              />
             </ApplicationSection>
 
             <ApplicationSection section="certification" title="Certification">

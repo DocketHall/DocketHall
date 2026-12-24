@@ -20,6 +20,7 @@ import { api, formatSize } from '../../../core/api.js';
 import EmptyState from '../../../core/EmptyState.jsx';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { useToast } from '../../../core/toast.jsx';
+import DocumentChecklist from '../DocumentChecklist.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
 
@@ -42,6 +43,27 @@ export default function PermitDocumentsTab({ permit, isManager, me = null, onUpd
     }
   };
 
+  const upload = async (files, category, item = '') => {
+    const failed = [];
+    setUploading(true);
+    setUploadError('');
+    for (const file of files) {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('doc_category', category);
+      fd.append('revision_round', String(docRound));
+      if (item) fd.append('checklist_item', item);
+      try {
+        onUpdated(await api(`/api/permits/${permit.id}/documents`, { method: 'POST', body: fd }));
+      } catch (err) {
+        failed.push(`${file.name}: ${err.message}`);
+      }
+    }
+    setUploading(false);
+    if (failed.length) setUploadError(`Not uploaded: ${failed.join('; ')}`);
+    if (files.length > failed.length) showToast(`${files.length - failed.length} document(s) uploaded`, 'ok');
+  };
+
   useEffect(() => {
     const mx = (permit.documents || []).reduce((m, d) => Math.max(m, Number(d.revision_round || 1)), 1);
     setDocRound(permit.status === 'needs_info' ? Math.min(4, mx + 1) : mx);
@@ -50,6 +72,11 @@ export default function PermitDocumentsTab({ permit, isManager, me = null, onUpd
   return (
     <div className="card">
       <h2>Documents</h2>
+      <DocumentChecklist
+        items={permit.document_checklist || []}
+        disabled={uploading}
+        onFiles={(item, files) => upload(files, item.built_in ? item.name : 'Other', item.built_in ? '' : item.name)}
+      />
       {docs.length > 0 ? (
         <ul className="doc-list">
           {docs.map((d) => (
@@ -120,25 +147,8 @@ export default function PermitDocumentsTab({ permit, isManager, me = null, onUpd
           hidden
           onChange={async (e) => {
             const input = e.target;
-            const files = Array.from(input.files || []);
-            const failed = [];
-            setUploading(true);
-            setUploadError('');
-            for (const file of files) {
-              const fd = new FormData();
-              fd.append('file', file);
-              fd.append('doc_category', docCat);
-              fd.append('revision_round', String(docRound));
-              try {
-                onUpdated(await api(`/api/permits/${permit.id}/documents`, { method: 'POST', body: fd }));
-              } catch (err) {
-                failed.push(`${file.name}: ${err.message}`);
-              }
-            }
+            await upload(Array.from(input.files || []), docCat);
             input.value = '';
-            setUploading(false);
-            if (failed.length) setUploadError(`Not uploaded: ${failed.join('; ')}`);
-            if (files.length > failed.length) showToast(`${files.length - failed.length} document(s) uploaded`, 'ok');
           }}
         />
         <BusyButton type="button" className="btn sm" busy={uploading} onClick={() => document.getElementById(`ws-doc-file-${permit.id}`)?.click()}>
