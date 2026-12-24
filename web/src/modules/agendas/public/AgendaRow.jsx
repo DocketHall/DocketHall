@@ -35,7 +35,7 @@ function AgendaDocumentLinks({ a, companionKeys, updatingKeys }) {
         <a className="btn sm" href={`/api/pdf/public/companions/agenda_minutes/${a.id}`} target="_blank" rel="noreferrer">Accessible HTML (Minutes)<span className="sr-only"> for {a.title} (opens in new tab)</span></a>
       )}
       {(updatingKeys.has(`agenda_packet:${a.id}`) || updatingKeys.has(`agenda_minutes:${a.id}`)) && (
-        <span className="muted" style={{ fontSize: '.82rem' }}>Accessible version being updated</span>
+        <span className="muted u-fs-82">Accessible version being updated</span>
       )}
     </>
   );
@@ -98,7 +98,7 @@ export default function AgendaRow({ a, view }) {
         )}
       </td>
       <td>{a.body || '—'}</td>
-      <td style={{ whiteSpace: 'nowrap' }}>{formatDateOnly(a.meeting_date, '—')}</td>
+      <td className="u-white-space-nowrap">{formatDateOnly(a.meeting_date, '—')}</td>
       <td>{a.meeting_time ? formatTime12h(a.meeting_time) : '—'}</td>
       <td>{a.item_count}</td>
       <td>

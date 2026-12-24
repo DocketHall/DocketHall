@@ -25,7 +25,7 @@ export default function AgendaFilterBar({ filters, agendas, categories }) {
   } = filters;
   return (
     <>
-      <div className="actions" role="group" aria-label="Agenda status filter" style={{ marginBottom: '.85rem', flexWrap: 'wrap' }}>
+      <div className="actions u-mb-85 u-wrap-wrap" role="group" aria-label="Agenda status filter">
         <button type="button" aria-pressed={stageFilter === 'all'} className={`category-chip${stageFilter === 'all' ? ' active' : ''}`} onClick={() => setStageFilter('all')}>
           All ({agendas.length})
         </button>
@@ -46,12 +46,12 @@ export default function AgendaFilterBar({ filters, agendas, categories }) {
           Finalized ({agendas.filter(a => isAgendaFinalized(a, categories)).length})
         </button>
       </div>
-      <div className="row" style={{ marginBottom: '1rem', alignItems: 'flex-end' }}>
-        <div className="field" style={{ flex: 1, minWidth: '180px' }}>
+      <div className="row u-mb-100 u-items-flex-end">
+        <div className="field u-grow u-minw-180px">
           <label htmlFor="filter-agenda-search">Search</label>
           <input id="filter-agenda-search" type="search" placeholder="Filter by title…" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
-        <div className="field" style={{ minWidth: '175px' }}>
+        <div className="field u-minw-175px">
           <label>Body</label>
           <details
             className="multi-filter"
@@ -75,7 +75,7 @@ export default function AgendaFilterBar({ filters, agendas, categories }) {
             </div>
           </details>
         </div>
-        <div className="field" style={{ minWidth: '175px' }}>
+        <div className="field u-minw-175px">
           <label>Category</label>
           <details
             className="multi-filter"

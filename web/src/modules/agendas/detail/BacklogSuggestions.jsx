@@ -23,14 +23,14 @@ import { recurrenceLabel } from '../backlog/agendaRules.js';
 
 export default function BacklogSuggestions({ backlogMatches, busy, setPopupDismissed, assignBacklogItem }) {
   return (
-    <div className="card" style={{ background: 'var(--cd-amber-50)', borderColor: 'var(--cd-amber-300)', marginBottom: '1rem' }}>
-      <div className="between" style={{ marginBottom: '.5rem' }}>
-        <strong style={{ color: 'var(--cd-amber-800)' }}>
+    <div className="card u-bg-amber-50 u-border-color-amber-300 u-mb-100">
+      <div className="between u-mb-50">
+        <strong className="u-text-amber-800">
           {backlogMatches.length} scheduled / backlog item(s) ready for this agenda
         </strong>
         <button type="button" className="btn sm" aria-label="Dismiss backlog suggestions" onClick={(e) => { const restore = holdFocus(e.currentTarget); setPopupDismissed(true); restore(); }}>Dismiss</button>
       </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '.45rem' }}>
+      <div className="u-display-flex u-dir-column u-gap-45">
         {backlogMatches.map(it => {
           const isRec = it.recurrence && it.recurrence !== 'none';
           const docCnt = (it.documents || []).length;
@@ -41,7 +41,7 @@ export default function BacklogSuggestions({ backlogMatches, busy, setPopupDismi
           if (it.section) parts.push(it.section);
           if (docCnt) parts.push(`${docCnt} doc(s)`);
           return (
-            <div key={it.id} className="between" style={{ background: 'var(--cd-white)', border: '1px solid var(--cd-amber-200)', borderRadius: '6px', padding: '.45rem .65rem', gap: '.6rem' }}>
+            <div key={it.id} className="between u-bg-white u-border-1px-solid-amber-200 u-radius-6px u-p-p45rem-p65rem u-gap-60">
               <div>
                 <strong>{it.title}</strong>
                 {parts.length > 0 && <span className="muted"> — {parts.join(' · ')}</span>}

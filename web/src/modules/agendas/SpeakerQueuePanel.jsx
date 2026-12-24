@@ -90,15 +90,15 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
   }
 
   return (
-    <div style={{ marginTop: '.75rem', paddingTop: '.65rem', borderTop: '1px solid var(--cd-slate-200)' }}>
-      <div className="between" style={{ marginBottom: '.45rem' }}>
-        <strong style={{ fontSize: '.88rem' }}>Speaker Queue ({speakers.filter((s) => s.status === 'waiting' || s.status === 'speaking').length} active)</strong>
+    <div className="u-mt-75 u-pt-65 u-border-top-1px-solid-slate-200">
+      <div className="between u-mb-45">
+        <strong className="u-fs-88">Speaker Queue ({speakers.filter((s) => s.status === 'waiting' || s.status === 'speaking').length} active)</strong>
         <button type="button" className="btn sm" onClick={loadSpeakers}>Refresh</button>
       </div>
 
       {loadErr && <LoadError message={`Speaker queue: ${loadErr}`} onRetry={loadSpeakers} />}
       {speakers.length > 0 && (
-        <div style={{ display: 'grid', gap: '.35rem', maxHeight: 200, overflowY: 'auto', marginBottom: '.55rem' }}>
+        <div className="u-display-grid u-gap-35 u-maxh-200px u-overflow-y-auto u-mb-55">
           {speakers.map((s) => (
             <div
               key={s.id}
@@ -117,16 +117,16 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
               <div>
                 <strong>#{s.queue_order} {s.speaker_name}</strong>
                 {s.item_title ? <span className="muted"> · {s.item_title}</span> : null}
-                <span className={`badge ${s.status === 'speaking' ? 'active' : 'draft'}`} style={{ marginLeft: '.35rem' }}>
+                <span className={`badge ${s.status === 'speaking' ? 'active' : 'draft'} u-ml-35`}>
                   {s.status}
                 </span>
                 {(s.organization || s.topic_note) && (
-                  <div className="muted" style={{ overflowWrap: 'anywhere' }}>
+                  <div className="muted u-overflow-wrap-anywhere">
                     {[s.organization, s.topic_note].filter(Boolean).join(' · ')}
                   </div>
                 )}
               </div>
-              <div style={{ display: 'flex', gap: '.25rem', flexShrink: 0 }}>
+              <div className="u-display-flex u-gap-25 u-shrink-0">
                 {s.status === 'waiting' && (
                   <button type="button" className="btn sm primary" aria-label={`Call Up: ${s.speaker_name}`} data-focus-key={`speaker-action-${s.id}`} data-focus-group="speaker-action" onClick={() => setSpeakerStatus(s, 'speaking')}>
                     Call Up
@@ -148,7 +148,7 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
         </div>
       )}
 
-      <form onSubmit={addWalkin} className="row" style={{ gap: '.4rem', flexWrap: 'wrap' }}>
+      <form onSubmit={addWalkin} className="row u-gap-40 u-wrap-wrap">
         <label className="labelled-field">
           <span>Add walk-in speaker</span>
           <input aria-label="Add walk-in speaker"
@@ -163,7 +163,7 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
           onChange={(e) => setWalkinItemId(e.target.value)}
           aria-label="Walk-in agenda item"
           data-field="agenda_item_id"
-          style={{ width: 'auto', maxWidth: 180 }}
+          className="u-w-auto u-maxw-180px"
         >
           <option value="">General Comment</option>
           {items.map((it) => (

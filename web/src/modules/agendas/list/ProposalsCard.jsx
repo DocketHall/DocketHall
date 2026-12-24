@@ -24,9 +24,9 @@ import SubmissionRow from './SubmissionRow.jsx';
 export default function ProposalsCard({ submissions, subsErr, agendas, categories, loadAll, loadSubs, onNavigate }) {
   return (
     <div className="card">
-      <div className="between" style={{ marginBottom: '.65rem', flexWrap: 'wrap', gap: '.5rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem' }}>
-          <h2 style={{ margin: 0 }}>Council &amp; Staff Proposals</h2>
+      <div className="between u-mb-65 u-wrap-wrap u-gap-50">
+        <div className="u-display-flex u-items-center u-gap-50">
+          <h2 className="u-m-0">Council &amp; Staff Proposals</h2>
           <span className="badge draft">{submissions.length} pending</span>
         </div>
         <button type="button" className="btn sm" onClick={() => onNavigate('#council')}>
@@ -38,7 +38,7 @@ export default function ProposalsCard({ submissions, subsErr, agendas, categorie
       ) : submissions.length === 0 ? (
         <EmptyState>No pending council or staff proposals.</EmptyState>
       ) : (
-        <div role="region" tabIndex={0} aria-label="Council & Staff Proposals" style={{ overflowX: 'auto' }}>
+        <div role="region" tabIndex={0} aria-label="Council & Staff Proposals" className="u-scroll-x">
         <DataTable aria-label="Council & Staff Proposals">
           <thead>
             <tr><th scope="col">Submitted Item</th><th scope="col">From</th><th scope="col">Requested</th><th scope="col">Assign to Agenda</th><th scope="col">Actions</th></tr>

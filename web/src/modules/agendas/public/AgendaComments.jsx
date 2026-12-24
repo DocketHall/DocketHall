@@ -24,23 +24,23 @@ import SpeakerSignupSection from '../SpeakerSignupSection.jsx';
 function CommentList({ comments }) {
   return (
     <>
-      <h3 style={{ margin: '0 0 .5rem', fontSize: '1rem' }}>
+      <h3 className="u-m-0-0-p5rem u-fs-100">
         Online Public Comments ({(comments || []).length})
       </h3>
       {!(comments || []).length ? (
-        <p className="muted" style={{ margin: '0 0 .75rem' }}>No public comments submitted yet.</p>
+        <p className="muted u-m-0-0-p75rem">No public comments submitted yet.</p>
       ) : (
-        <div style={{ display: 'grid', gap: '.5rem', marginBottom: '.85rem' }}>
+        <div className="u-display-grid u-gap-50 u-mb-85">
           {(comments || []).map((c) => (
-            <div key={c.id} style={{ padding: '.6rem .75rem', border: '1px solid var(--cd-slate-200)', borderRadius: 6, background: 'var(--cd-slate-50)' }}>
-              <div className="between" style={{ fontSize: '.82rem', marginBottom: '.25rem', gap: '.5rem', flexWrap: 'wrap' }}>
+            <div key={c.id} className="u-p-p6rem-p75rem u-border-1px-solid-slate-200 u-radius-6px u-bg-slate-50">
+              <div className="between u-fs-82 u-mb-25 u-gap-50 u-wrap-wrap">
                 <strong>{c.author_name || 'Resident'}</strong>
                 <span className="muted">
                   {c.item_title ? `Re: ${c.item_title} · ` : ''}
                   {formatDate(c.created_at)}
                 </span>
               </div>
-              <div style={{ whiteSpace: 'pre-wrap', fontSize: '.92rem' }}>{c.body}</div>
+              <div className="u-white-space-pre-wrap u-fs-92">{c.body}</div>
             </div>
           ))}
         </div>
@@ -53,14 +53,14 @@ function CommentForm({ items, draft, onSubmit }) {
   const { commentItemId, setCommentItemId, commentName, setTypedCommentName, commentBody, setCommentBody, commentErr, commentMsg, commentSubmitting } = draft;
 
   return (
-    <form onSubmit={onSubmit} style={{ display: 'grid', gap: '.5rem' }}>
-      <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
-        <label htmlFor="public-comment-item" className="muted" style={{ fontSize: '.86rem' }}>Agenda Item:</label>
+    <form onSubmit={onSubmit} className="u-display-grid u-gap-50">
+      <div className="u-display-flex u-gap-50 u-wrap-wrap u-items-center">
+        <label htmlFor="public-comment-item" className="muted u-fs-86">Agenda Item:</label>
         <select
           id="public-comment-item"
           value={commentItemId}
           onChange={(e) => setCommentItemId(e.target.value)}
-          style={{ width: 'auto', maxWidth: '100%' }}
+          className="u-w-auto u-maxw-100pct"
         >
           <option value="">General Meeting Comment</option>
           {items.map((it) => (
@@ -69,7 +69,7 @@ function CommentForm({ items, draft, onSubmit }) {
         </select>
       </div>
       <div>
-        <label htmlFor="public-comment-name" style={{ fontSize: '.86rem' }}>Name shown publicly</label>
+        <label htmlFor="public-comment-name" className="u-fs-86">Name shown publicly</label>
         <input
           id="public-comment-name"
           type="text"
@@ -80,7 +80,7 @@ function CommentForm({ items, draft, onSubmit }) {
           aria-describedby="public-comment-name-help"
           required
         />
-        <div id="public-comment-name-help" className="muted" style={{ fontSize: '.82rem' }}>
+        <div id="public-comment-name-help" className="muted u-fs-82">
           Everyone can see this name beside your comment. Your email address is never shown. City staff can see which account posted it.
         </div>
       </div>
@@ -96,7 +96,7 @@ function CommentForm({ items, draft, onSubmit }) {
         />
       </label>
       <FormError error={commentErr} />
-      {commentMsg && <div style={{ color: 'var(--cd-green-700)', fontSize: '.86rem' }}>{commentMsg}</div>}
+      {commentMsg && <div className="u-text-green-700 u-fs-86">{commentMsg}</div>}
       <div>
         <BusyButton type="submit" className="btn sm primary" busy={commentSubmitting} disabled={!commentName.trim()}>
           {commentSubmitting ? 'Submitting…' : 'Submit Public Comment'}
@@ -108,11 +108,11 @@ function CommentForm({ items, draft, onSubmit }) {
 
 export default function AgendaComments({ me, onRequireAuth, agendaId: selectedAgendaId, agendaDetail, draft, onSubmit }) {
   return (
-    <div style={{ borderTop: '1px solid var(--cd-slate-200)', paddingTop: '.85rem' }}>
+    <div className="u-border-top-1px-solid-slate-200 u-pt-85">
       <CommentList comments={agendaDetail.public_comments} />
       {!me ? (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', flexWrap: 'wrap' }}>
-          <span className="muted" style={{ fontSize: '.9rem' }}>Sign in as a verified resident to submit an online public comment.</span>
+        <div className="u-display-flex u-items-center u-gap-75 u-wrap-wrap">
+          <span className="muted u-fs-90">Sign in as a verified resident to submit an online public comment.</span>
           <button
             type="button"
             className="btn sm primary"
