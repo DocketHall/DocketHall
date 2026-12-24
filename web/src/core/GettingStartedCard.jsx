@@ -331,8 +331,8 @@ export default function GettingStartedCard({ section: page, onNavigate, userRole
   if (!guide || (dismissed && canDismiss)) return null;
 
   return (
-    <div className={`quick-start${open ? ' open' : ''}`}>
-      <div className="quick-start-bar">
+    <div className={open ? 'full-basis surface box-pad text-sm' : 'text-sm'}>
+      <div className={open ? 'cluster-between' : 'cluster-center actions-end'}>
         <button
           type="button"
           className="link-btn"
@@ -368,9 +368,9 @@ export default function GettingStartedCard({ section: page, onNavigate, userRole
         </div>
       </div>
       {open && (
-      <div id={bodyId} className="quick-start-body">
+      <div id={bodyId} className="gap-above-sm">
       <p className="muted small-text gap-below-sm flush-top">{guide.subtitle}</p>
-      <ol className="cor-steps">
+      <ol className="indented-list small-text">
         {guide.steps.map((s, idx) => (
           <li key={idx}>
             <strong>{s.bold}</strong> {s.text}

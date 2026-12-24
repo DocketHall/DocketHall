@@ -56,11 +56,11 @@ export default function ColorMenu({ fieldId, toolProps, open: colorMenuOpen, set
   }, [colorMenuOpen, setColorMenuOpen]);
 
   return (
-    <div ref={colorWrapRef} className="rte-color-wrap">
+    <div ref={colorWrapRef}>
       <button
         ref={colorBtnRef}
         type="button"
-        className="rte-btn"
+        className="btn sm"
         {...toolProps} title="Text Color"
         aria-label="A — Text Color"
         aria-haspopup="dialog"
@@ -71,7 +71,7 @@ export default function ColorMenu({ fieldId, toolProps, open: colorMenuOpen, set
         <span aria-hidden="true">{' ▾'}</span>
       </button>
       {colorMenuOpen && (
-        <div className="rte-color-popover" data-escape-layer role="dialog" aria-label="Choose text color">
+        <div className="popover from-left" data-escape-layer role="dialog" aria-label="Choose text color">
           <div className="rte-color-swatches">
             {TEXT_COLOR_PRESETS.map((c, idx) => (
               <button
@@ -86,16 +86,15 @@ export default function ColorMenu({ fieldId, toolProps, open: colorMenuOpen, set
               />
             ))}
           </div>
-          <div className="rte-color-custom">
+          <div className="cluster-center divided">
             <label htmlFor={`${fieldId}-custom-color`} className="muted-small strong">Custom:</label>
             <input
               id={`${fieldId}-custom-color`}
               type="color"
               value={selectedColor}
               onChange={(e) => setSelectedColor(e.target.value)}
-              className="cor-color-input"
             />
-            <button type="button" className="rte-btn" onClick={() => applyTextColor(selectedColor)}>Apply</button>
+            <button type="button" className="btn sm" onClick={() => applyTextColor(selectedColor)}>Apply</button>
           </div>
         </div>
       )}

@@ -216,7 +216,7 @@ export default function HelpDocsPage({ me }) {
     <section id="section-help">
       <div className="between gap-below">
         <div>
-          <h1 className="icon-row cor-flush">
+          <h1 className="icon-row flush">
             <DocketHallLogo size={28} />
             <span>Help &amp; Docs</span>
           </h1>
@@ -251,7 +251,7 @@ export default function HelpDocsPage({ me }) {
           </div>
 
           {screen && docs.length > 0 && (
-            <p className="muted cor-flush-top">
+            <p className="muted flush-top">
               {forScreen.length ? 'Showing help for the screen you came from. ' : 'No guide covers that screen yet. '}
               <button type="button" className="link-btn" onClick={() => setScreen('')}>Show all guides</button>
             </p>
@@ -263,7 +263,7 @@ export default function HelpDocsPage({ me }) {
               <button type="button" className="btn sm" onClick={retryLoad}>Try Again</button>
             </div>
           ) : !grouped.length ? (
-            <p className="muted cor-flush">No matching guides.</p>
+            <p className="muted flush">No matching guides.</p>
           ) : grouped.map(([cat, list]) => (
             <div key={cat} className="gap-below">
               <h2 className="plain-heading kicker gap-below-sm">
@@ -292,7 +292,7 @@ export default function HelpDocsPage({ me }) {
                     >
                       {d.title}
                       {!d.is_published && <span className="badge draft gap-left">Draft</span>}
-                      {search.trim() && <span className="help-snippet">{snippet(d, search)}</span>}
+                      {search.trim() && <span className="muted hint-label">{snippet(d, search)}</span>}
                     </button>
                   );
                 })}
@@ -306,7 +306,7 @@ export default function HelpDocsPage({ me }) {
           {editing ? (
             <form onSubmit={handleSave}>
               <FormError error={saveError} fields={{ title: 'doc-title', category: 'doc-category', audience: 'doc-audience', slug: 'doc-slug', sort_order: 'doc-order', body: 'doc-body' }} />
-              <h2 ref={editorRef} className="cor-flush-top">{editingGuide ? 'Edit Guide' : 'New Guide'}</h2>
+              <h2 ref={editorRef} className="flush-top">{editingGuide ? 'Edit Guide' : 'New Guide'}</h2>
               <div className="row gap-below">
                 <div className="field field-main">
                   <label htmlFor="doc-title">Title<RequiredMark /></label>
@@ -384,11 +384,11 @@ export default function HelpDocsPage({ me }) {
             </form>
           ) : selectedDoc ? (
             <article>
-              <div className="between cor-article-head">
+              <div className="between ruled gap-below">
                 <div>
                   <h2 ref={headingRef} className="feature-title">{selectedDoc.title}</h2>
                   <div className="actions">
-                    <span className="badge cor-category-badge">
+                    <span className="badge neutral">
                       {selectedDoc.category}
                     </span>
                     <span className="badge tone-neutral">
@@ -414,12 +414,12 @@ export default function HelpDocsPage({ me }) {
                 </div>
               </div>
               {canManage && selectedDoc.builtin_changed && (
-                <p role="note" className="help-changed">
+                <p role="note" className="box-warn box-pad">
                   The built-in guide has changed since your city edited it. Revert to read the new text, or edit and save to keep yours.
                 </p>
               )}
               {sections.length > 3 && (
-                <nav className="help-toc help-no-print" aria-label="In this guide">
+                <nav className="surface box-pad gap-below help-no-print" aria-label="In this guide">
                   <strong>In this guide</strong>
                   <ul>
                     {sections.map((section) => (
@@ -439,7 +439,7 @@ export default function HelpDocsPage({ me }) {
               <HelpFeedback key={selectedDoc.slug} slug={selectedDoc.slug} />
             </article>
           ) : (
-            <p className="muted cor-flush">Select a guide on the left to read.</p>
+            <p className="muted flush">Select a guide on the left to read.</p>
           )}
         </div>
       </div>

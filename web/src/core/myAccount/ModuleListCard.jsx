@@ -23,8 +23,8 @@ import { statusBadge } from './statusBadge.jsx';
 export default function ModuleListCard({ list }) {
   return (
     <div className="card">
-      <h2 className="cor-flush-top">{list.label} ({list.items.length})</h2>
-      <ul className="note-list cor-flush">
+      <h2 className="flush-top">{list.label} ({list.items.length})</h2>
+      <ul className="note-list flush">
         {list.items.map((item, i) => (
           <li key={`${i}|${item.title}`} className="gap-below-sm">
             {safeHttpUrl(item.href) ? <a href={safeHttpUrl(item.href)}>{item.title}</a> : <strong>{item.title}</strong>}

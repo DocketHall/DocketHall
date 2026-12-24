@@ -21,10 +21,10 @@ import { PoweredByDocketHall } from '../PublicChrome.jsx';
 export default function ShellFooter() {
   return (
     <footer
-      className="cor-shell-footer"
+      className="divided boxed-pad"
     >
       <div
-        className="cor-shell-footer-inner"
+        className="cluster-center"
       >
         <PoweredByDocketHall />
       </div>

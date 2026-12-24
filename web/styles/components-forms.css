@@ -33,7 +33,7 @@
 .form-intro { margin: 0; color: #334155; }
 
 .form-section { display: grid; gap: 1rem; min-width: 0; margin: 0; padding: 0; border: 0; }
-.form-section > legend, .form-section-title {
+.form-section > legend {
   padding: 0; margin: 0 0 .7rem; font-size: 1.02rem; font-weight: 700; color: #0f172a;
 }
 .form-section.boxed { padding: 1rem; border: 1px solid var(--cd-blue-200); border-radius: 8px; background: var(--cd-blue-50); }

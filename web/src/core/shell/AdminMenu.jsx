@@ -79,7 +79,7 @@ function AdminGroup({ grp, idx, menuFilter, uiMode, activeSection, openSubmenus,
           {visibleItems.map(it => (
             <NavLink key={it.section} section={it.section} active={activeSection === it.section} navigate={navigate}>
               <ServiceIcon id={it.icon || it.section} size={13} />
-              <span className="cor-nav-label">{it.label}</span>
+              <span className="wrap-anywhere">{it.label}</span>
             </NavLink>
           ))}
         </div>
