@@ -23,20 +23,20 @@ from psycopg import sql
 
 from .. import audit, directory_queries, form_queries, page_queries
 from ..auth import config as auth_config
-from ..auth import roles as auth_roles
 from ..auth.roles import has_permission
+from ..blog import queries as blog_queries
 from ..blog.helpers import PostIn, PostPatch, first_category_id
 from ..blog.routes import add_post, edit_post
 from ..email_addresses import validate_optional_email
-from ..civic_time import CITY_TODAY_SQL
+from ..civic_time import city_today
 from ..dates import parse_optional_date
 from ..db import pool
 from ..directory import ContactIn, ContactPatch, FaqIn, FaqPatch
 from ..email_addresses import normalize_forward_emails
 from ..forms import FormPatch, clean_fields
 from ..module_parts import PublicSection
-from ..notice_categories import off_notice_categories
 from ..notices import NoticeIn, NoticePatch, add_notice, edit_notice
+from ..notices import queries as notice_queries
 from ..pages import PageIn, PagePatch
 from ..registry import get_enabled_modules, is_feature_enabled, is_public_card_enabled
 from ..site_settings.models import GeneralPreferencesIn
@@ -69,35 +69,19 @@ def format_blog_body(body_txt: str) -> str:
     return txt if txt.lstrip().startswith("<") else f"<p>{txt}</p>"
 
 
+def _published(status: str) -> bool | None:
+    return {"draft": False, "published": True}.get(status)
+
+
 def list_notices_tool(call: ToolCall) -> ToolResult:
     conn, args, user = call.conn, call.args, call.user
     lim = max(1, min(int(args.get("limit") or 10), 25))
     q = str(args.get("search") or "").strip()
     st = str(args.get("status") or "all").strip().lower()
-    clauses = [sql.SQL("NOT category = ANY(%s)")]
-    params: list = [off_notice_categories()]
-    if not has_permission(user, "notices.manage"):
-        clauses.append(
-            sql.SQL(
-                "is_published = TRUE AND publish_at <= now() "
-                f"AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL})"
-            )
-        )
-    elif st == "draft":
-        clauses.append(sql.SQL("is_published = FALSE"))
-    elif st == "published":
-        clauses.append(sql.SQL("is_published = TRUE"))
-    if q:
-        clauses.append(sql.SQL("(title ILIKE %s OR summary ILIKE %s)"))
-        params.extend([f"%{q}%", f"%{q}%"])
-    params.append(lim)
-    rows = conn.execute(
-        sql.SQL(
-            "SELECT id, title, category, summary, is_published, publish_at "
-            "FROM city_notices WHERE {} ORDER BY id DESC LIMIT %s"
-        ).format(sql.SQL(" AND ").join(clauses)),
-        tuple(params),
-    ).fetchall()
+    manages = has_permission(user, "notices.manage")
+    rows = notice_queries.latest_notices(
+        conn, public_only=not manages, published=_published(st) if manages else None, search=q, limit=lim
+    )
     return (
         {
             "ok": True,
@@ -122,31 +106,10 @@ def list_blog_posts_tool(call: ToolCall) -> ToolResult:
     lim = max(1, min(int(args.get("limit") or 10), 25))
     q = str(args.get("search") or "").strip()
     st = str(args.get("status") or "all").strip().lower()
-    params_b: list = []
-    clauses_b: list[sql.Composable] = [sql.SQL("1=1")]
-    if not has_permission(user, "blog.manage"):
-        clauses_b.append(
-            sql.SQL(
-                "is_published = TRUE AND publish_at <= now() "
-                f"AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL}) "
-                "AND category_id IN (SELECT id FROM blog_categories WHERE is_public = TRUE)"
-            )
-        )
-    elif st == "draft":
-        clauses_b.append(sql.SQL("is_published = FALSE"))
-    elif st == "published":
-        clauses_b.append(sql.SQL("is_published = TRUE"))
-    if q:
-        clauses_b.append(sql.SQL("(title ILIKE %s OR lead_in ILIKE %s OR slug ILIKE %s)"))
-        params_b.extend([f"%{q}%", f"%{q}%", f"%{q}%"])
-    params_b.append(lim)
-    rows = conn.execute(
-        sql.SQL(
-            "SELECT id, slug, title, lead_in, is_published, publish_at "
-            "FROM blog_posts WHERE {} ORDER BY id DESC LIMIT %s"
-        ).format(sql.SQL(" AND ").join(clauses_b)),
-        tuple(params_b),
-    ).fetchall()
+    manages = has_permission(user, "blog.manage")
+    rows = blog_queries.latest_posts(
+        conn, public_only=not manages, published=_published(st) if manages else None, search=q, limit=lim
+    )
     return (
         {
             "ok": True,
@@ -184,60 +147,15 @@ def search_portal_info_tool(call: ToolCall) -> ToolResult:
     conn, args, user = call.conn, call.args, call.user
     q = str(args.get("query") or "").strip()
     terms = extract_search_terms(q) or [q]
-    like_clauses_pages = sql.SQL(" OR ").join(sql.SQL("(title ILIKE %s OR summary ILIKE %s OR body ILIKE %s)") for _ in terms)
-    p_params = [f"%{t}%" for t in terms for _ in range(3)]
-    pages_pub = sql.SQL("") if has_permission(user, "pages.manage") else sql.SQL(" AND is_public = TRUE")
-    if not section_is_open(PAGES, user):
-        pages = []
-    else:
-        pages = conn.execute(
-            sql.SQL("SELECT slug, title, summary, body FROM city_pages WHERE ({}){} ORDER BY sort_order ASC LIMIT 5").format(
-                like_clauses_pages, pages_pub
-            ),
-            tuple(p_params),
-        ).fetchall()
-    like_clauses_faqs = sql.SQL(" OR ").join(sql.SQL("(question ILIKE %s OR answer ILIKE %s)") for _ in terms)
-    f_params = [f"%{t}%" for t in terms for _ in range(2)]
-    faqs_pub = sql.SQL("") if has_permission(user, "directory.manage") else sql.SQL(" AND is_public = TRUE")
-    if not section_is_open(DIRECTORY, user):
-        faqs = []
-    else:
-        faqs = conn.execute(
-            sql.SQL("SELECT question, answer FROM city_faqs WHERE ({}){} ORDER BY sort_order ASC LIMIT 5").format(
-                like_clauses_faqs, faqs_pub
-            ),
-            tuple(f_params),
-        ).fetchall()
-    like_clauses_notices = sql.SQL(" OR ").join(sql.SQL("(title ILIKE %s OR summary ILIKE %s OR body ILIKE %s)") for _ in terms)
-    notices_pub = (
-        sql.SQL("")
-        if has_permission(user, "notices.manage")
-        else sql.SQL(f" AND is_published = TRUE AND publish_at <= now() AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL})")
-    )
-    if not section_is_open(NOTICES, user):
-        notices = []
-    else:
-        notices = conn.execute(
-            sql.SQL("SELECT id, title, summary, body FROM city_notices WHERE ({}){} AND NOT category = ANY(%s) ORDER BY id DESC LIMIT 5").format(
-                like_clauses_notices, notices_pub
-            ),
-            (*p_params, off_notice_categories()),
-        ).fetchall()
-    like_clauses_blog = sql.SQL(" OR ").join(sql.SQL("(title ILIKE %s OR lead_in ILIKE %s OR body ILIKE %s)") for _ in terms)
-    blog_pub = (
-        sql.SQL("")
-        if has_permission(user, "blog.manage")
-        else sql.SQL(f" AND is_published = TRUE AND publish_at <= now() AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL}) AND category_id IN (SELECT id FROM blog_categories WHERE is_public = TRUE)")
-    )
-    if not is_feature_enabled("communications", "blog") or not section_is_open(BLOG, user):
-        posts = []
-    else:
-        posts = conn.execute(
-            sql.SQL("SELECT slug, title, lead_in, body FROM blog_posts WHERE ({}){} ORDER BY id DESC LIMIT 5").format(
-                like_clauses_blog, blog_pub
-            ),
-            tuple(p_params),
-        ).fetchall()
+    pages = faqs = notices = posts = []
+    if section_is_open(PAGES, user):
+        pages = page_queries.pages_mentioning(conn, terms, public_only=not has_permission(user, "pages.manage"), limit=5)
+    if section_is_open(DIRECTORY, user):
+        faqs = directory_queries.faqs_mentioning(conn, terms, public_only=not has_permission(user, "directory.manage"), limit=5)
+    if section_is_open(NOTICES, user):
+        notices = notice_queries.notices_mentioning(conn, terms, public_only=not has_permission(user, "notices.manage"), limit=5)
+    if is_feature_enabled("communications", "blog") and section_is_open(BLOG, user):
+        posts = blog_queries.posts_mentioning(conn, terms, public_only=not has_permission(user, "blog.manage"), limit=5)
     return (
         {
             "ok": True,
@@ -328,20 +246,7 @@ def list_pages_tool(call: ToolCall) -> ToolResult:
     conn, args, user = call.conn, call.args, call.user
     lim = max(1, min(int(args.get("limit") or 10), 25))
     q = str(args.get("search") or "").strip()
-    pub_only = not has_permission(user, "pages.manage")
-    pub_and = sql.SQL(" AND is_public = TRUE") if pub_only else sql.SQL("")
-    if q:
-        rows = conn.execute(
-            sql.SQL("SELECT id, slug, title, summary, is_public, updated_at FROM city_pages WHERE (title ILIKE %s OR summary ILIKE %s OR slug ILIKE %s){} ORDER BY id DESC LIMIT %s").format(pub_and),
-            (f"%{q}%", f"%{q}%", f"%{q}%", lim),
-        ).fetchall()
-    else:
-        rows = conn.execute(
-            "SELECT id, slug, title, summary, is_public, updated_at FROM city_pages "
-            + ("WHERE is_public = TRUE " if pub_only else "")
-            + "ORDER BY id DESC LIMIT %s",
-            (lim,),
-        ).fetchall()
+    rows = page_queries.latest_pages(conn, public_only=not has_permission(user, "pages.manage"), search=q, limit=lim)
     return (
         {
             "ok": True,
@@ -390,15 +295,7 @@ def update_page_tool(call: ToolCall) -> ToolResult:
 def search_directory_tool(call: ToolCall) -> ToolResult:
     conn, args, user = call.conn, call.args, call.user
     q = str(args.get("query") or "").strip()
-    like = f"%{q}%"
-    dir_pub = "" if has_permission(user, "directory.manage") else " AND is_public = TRUE"
-    rows = conn.execute(
-        "SELECT name, title_role, department, email, phone, office_hours, is_elected, id "
-        "FROM city_directory_entries "
-        f"WHERE (%s = '' OR name ILIKE %s OR title_role ILIKE %s OR department ILIKE %s){dir_pub} "
-        "ORDER BY is_elected DESC, sort_order ASC, id ASC LIMIT 20",
-        (q, like, like, like),
-    ).fetchall()
+    rows = directory_queries.find_contacts(conn, q, public_only=not has_permission(user, "directory.manage"), limit=20)
     return (
         {
             "ok": True,
@@ -414,16 +311,8 @@ def search_directory_tool(call: ToolCall) -> ToolResult:
 def list_forms_tool(call: ToolCall) -> ToolResult:
     conn, args, user = call.conn, call.args, call.user
     q = str(args.get("query") or "").strip()
-    like = f"%{q}%"
     is_mgr = has_permission(user, "forms.manage")
-    pub_and = "" if is_mgr else f" AND is_public = TRUE AND (closes_at IS NULL OR closes_at >= {CITY_TODAY_SQL})"
-    rows = conn.execute(
-        "SELECT id, slug, title, form_kind, description, fields, allow_anonymous, closes_at, is_public, forward_emails "
-        "FROM city_forms "
-        f"WHERE (%s = '' OR title ILIKE %s OR description ILIKE %s){pub_and} "
-        "ORDER BY sort_order ASC, id ASC LIMIT 20",
-        (q, like, like),
-    ).fetchall()
+    rows = form_queries.find_forms(conn, q, open_on=None if is_mgr else city_today(conn), limit=20)
     forms_out = []
     for r in rows:
         item = {
@@ -485,23 +374,7 @@ def list_faqs_tool(call: ToolCall) -> ToolResult:
     conn, args, user = call.conn, call.args, call.user
     lim = max(1, min(int(args.get("limit") or 15), 30))
     q = str(args.get("search") or "").strip()
-    is_mgr = auth_roles.has_permission(user, "directory.manage")
-    if q:
-        where = (
-            sql.SQL("(question ILIKE %s OR answer ILIKE %s)")
-            if is_mgr
-            else sql.SQL("(question ILIKE %s OR answer ILIKE %s) AND is_public = TRUE")
-        )
-        rows = conn.execute(
-            sql.SQL("SELECT id, question, answer, category, is_public FROM city_faqs WHERE {} ORDER BY sort_order ASC, id ASC LIMIT %s").format(where),
-            (f"%{q}%", f"%{q}%", lim),
-        ).fetchall()
-    else:
-        where = sql.SQL("") if is_mgr else sql.SQL("WHERE is_public = TRUE ")
-        rows = conn.execute(
-            sql.SQL("SELECT id, question, answer, category, is_public FROM city_faqs {}ORDER BY sort_order ASC, id ASC LIMIT %s").format(where),
-            (lim,),
-        ).fetchall()
+    rows = directory_queries.faqs_mentioning(conn, [q], public_only=not has_permission(user, "directory.manage"), limit=lim)
     return (
         {"ok": True, "faqs": [{"id": r["id"], "question": r["question"], "answer": r["answer"], "category": r["category"], "is_public": r["is_public"]} for r in rows]},
         None,
@@ -531,10 +404,7 @@ def list_form_submissions_tool(call: ToolCall) -> ToolResult:
     conn, args = call.conn, call.args
     fid = int(args["form_id"])
     lim = max(1, min(int(args.get("limit") or 15), 30))
-    rows = conn.execute(
-        "SELECT id, submitter_name, submitter_email, responses, status, created_at FROM city_form_submissions WHERE form_id = %s ORDER BY id DESC LIMIT %s",
-        (fid, lim),
-    ).fetchall()
+    rows = form_queries.submissions_page(conn, fid, lim, 0)
     return (
         {"ok": True, "submissions": [{"id": r["id"], "submitter_name": wrap_untrusted(r["submitter_name"]), "submitter_email": wrap_untrusted(r["submitter_email"]), "responses": wrap_untrusted(json.dumps(r["responses"])) if r["responses"] is not None else "", "status": r["status"], "created_at": r["created_at"].isoformat() if r["created_at"] else None} for r in rows]},
         None,
