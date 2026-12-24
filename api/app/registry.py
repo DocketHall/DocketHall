@@ -39,6 +39,7 @@ from .module_parts import (
     AlertTopic,
     AssistantTool,
     BackupTable,
+    Billing,
     DeadlineRule,
     Feature,
     Files,
@@ -55,7 +56,7 @@ from .module_parts import (
 )
 from .notification_items import Bell
 from .offers import Offer
-from .payable import BilledAccounts, BillKind, FeeLines, PayableKind
+from .payable import BilledAccounts, BillKind, PayableKind
 from .rows import Conn
 from .site_settings.queries import hidden_home_cards
 
@@ -153,20 +154,7 @@ class CivicModule:
     # Work that should be finished in some number of days, for the deadline alerts and their daily email.
     deadlines: list[DeadlineRule] = field(default_factory=list)
 
-    payables: list[PayableKind] = field(default_factory=list)
-    # The types of bill it issues. Payments keeps the bills themselves.
-    bill_kinds: tuple[BillKind, ...] = ()
-    # The accounts that one type of bill belongs to, when it keeps their balances.
-    billed_accounts: BilledAccounts | None = None
-    # Fees it charges without a bill, for the reconciliation report.
-    fee_lines: FeeLines | None = None
-    # A page elsewhere where people pay, or "". Used while the city has not set one for all payments.
-    payment_page: Callable[[Conn], str] | None = None
-    # The permit types that residents can only get by buying something from this module.
-    sold_permit_types: Callable[[Conn], set[int]] | None = None
-    # The permits it has sold, which are bought again and not renewed.
-    sold_permits: Callable[[Conn], set[int]] | None = None
-
+    billing: Billing = field(default_factory=Billing)
     files: Files = field(default_factory=Files)
     jobs: Jobs = field(default_factory=Jobs)
 
@@ -302,28 +290,27 @@ def find_stored_pdf_kind(source_type: str) -> tuple[str, StoredPdfKind] | None:
 
 def find_payable_kind(item_type: str) -> PayableKind | None:
     """The rules for paying for a kind of item, whether or not its module is on: money may arrive after it is off."""
-    return next((kind for mod in _REGISTERED.values() for kind in mod.payables if kind.item_type == item_type), None)
+    return next((kind for mod in _REGISTERED.values() for kind in mod.billing.payables if kind.item_type == item_type), None)
 
 
 def module_bill_kinds() -> list[BillKind]:
     """The types of bill that modules issue, whether or not each module is on."""
-    return [kind for mod in _REGISTERED.values() for kind in mod.bill_kinds]
+    return [kind for mod in _REGISTERED.values() for kind in mod.billing.bill_kinds]
 
 
 def find_billed_accounts(bill_type: str) -> BilledAccounts | None:
     """Who keeps the accounts that bills of this type belong to, whether or not the module is on."""
-    kept = (mod.billed_accounts for mod in _REGISTERED.values())
-    return next((accounts for accounts in kept if accounts and accounts.bill_type == bill_type), None)
+    return next((kind.accounts for kind in module_bill_kinds() if kind.bill_type == bill_type), None)
 
 
 def permit_types_sold_by_modules(conn: Conn) -> set[int]:
     """Permit types that come with a purchase from another module, so residents cannot apply for them."""
-    return {t for mod in _REGISTERED.values() if mod.sold_permit_types for t in mod.sold_permit_types(conn)}
+    return {t for mod in _REGISTERED.values() if (sold := mod.billing.sold_permits) for t in sold.types(conn)}
 
 
 def permits_sold_by_modules(conn: Conn) -> set[int]:
     """The permits that came with such a purchase."""
-    return {p for mod in _REGISTERED.values() if mod.sold_permits for p in mod.sold_permits(conn)}
+    return {p for mod in _REGISTERED.values() if (sold := mod.billing.sold_permits) for p in sold.permits(conn)}
 
 
 def module_migrations(modules: Iterable[CivicModule] | None = None) -> list[migrations.Migration]:

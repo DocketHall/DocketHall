@@ -16,7 +16,7 @@
 """Utility Billing module definition."""
 from ...payable import BilledAccounts, BillKind
 from ...payments.sample import add_sample
-from ...module_parts import BackupTable
+from ...module_parts import BackupTable, Billing
 from ...registry import CivicModule
 from . import balances, routes, schema, tools
 
@@ -99,24 +99,24 @@ MODULE = CivicModule(
         ("POST", "/api/utilities/mail-webhook", 60, 60),
     ],
     public_cards=("utilities",),
-    bill_kinds=(
-        BillKind(
-            "utility",
-            module="utilities",
-            label="Utility",
-            number_prefix="UTIL",
-            permission="utilities.manage",
-            ledger_route="utilities-manage/ledger",
-            public_card="utilities",
-            amount_is_proof=True,
-            late_fee_feature="late_fees",
-            import_feature="csv_import",
+    billing=Billing(
+        bill_kinds=(
+            BillKind(
+                "utility",
+                module="utilities",
+                label="Utility",
+                number_prefix="UTIL",
+                permission="utilities.manage",
+                ledger_route="utilities-manage/ledger",
+                public_card="utilities",
+                amount_is_proof=True,
+                late_fee_feature="late_fees",
+                import_feature="csv_import",
+                accounts=BilledAccounts(
+                    lock=balances.lock_utility_accounts, carry_forward=balances.carry_charge_forward
+                ),
+            ),
         ),
-    ),
-    billed_accounts=BilledAccounts(
-        bill_type="utility",
-        lock=balances.lock_utility_accounts,
-        carry_forward=balances.carry_charge_forward,
     ),
     add_samples=add_sample,
     assistant_tools=tools.TOOLS,

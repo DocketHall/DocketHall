@@ -181,7 +181,7 @@ def _describe_program_registration(conn: Conn, item_id: int) -> PayableItem | No
     return PayableItem(row["registration_number"], row["payment_status"]) if row else None
 
 
-CALENDAR_PAYMENTS = [
+CALENDAR_PAYMENTS = (
     PayableKind(
         "reservation", charge=_reservation_charge, record_payment=_mark_reservation_paid, describe=_describe_reservation
     ),
@@ -191,4 +191,4 @@ CALENDAR_PAYMENTS = [
         record_payment=_mark_program_registration_paid,
         describe=_describe_program_registration,
     ),
-]
+)

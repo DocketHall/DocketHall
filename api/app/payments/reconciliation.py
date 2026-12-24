@@ -62,7 +62,7 @@ def _fees_requested(user: dict, req_types: list[str]) -> tuple[list[FeeLines], l
     chosen: list[FeeLines] = []
     kinds: set[str] = set()
     for module in get_all_registered_modules():
-        fees = module.fee_lines
+        fees = module.billing.fee_lines
         if not fees:
             continue
         kinds.add(fees.bill_type)

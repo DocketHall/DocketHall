@@ -15,7 +15,7 @@
 
 """The balances of the accounts that utility bills belong to.
 
-The module that has the accounts keeps them (``CivicModule.billed_accounts``). Without it there is nothing to update.
+The module that has the accounts keeps them (``BillKind.accounts``). Without it there is nothing to update.
 """
 from collections.abc import Iterable
 from decimal import Decimal

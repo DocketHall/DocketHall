@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """City Permitting module definition."""
-from ...module_parts import BackupTable, Files, Jobs, StoredFiles
+from ...module_parts import BackupTable, Billing, Files, Jobs, StoredFiles
 from ...registry import CivicModule
 from . import ai_review_routes, all_routes, pages, schema, tools
 from .compliance import run_daily_compliance_digest
@@ -266,9 +266,7 @@ MODULE = CivicModule(
     alert_groups=("permits",),
     webhook_events={"permit.created": "Permit Application Submitted", "permit.status_changed": "Permit Status Updated / Issued"},
     deadlines=[pages.DEADLINE],
-    payables=[PERMIT_PAYMENTS],
-    fee_lines=PERMIT_FEE_LINES,
-    payment_page=pages.payment_page,
+    billing=Billing(payables=(PERMIT_PAYMENTS,), fee_lines=PERMIT_FEE_LINES, payment_page=pages.payment_page),
     files=Files(
         stored=(
             StoredFiles("permit_documents", "object_key", "Permit {label}", "'#' || permit_id::text || ' ' || COALESCE(NULLIF(filename, ''), id::text)"),

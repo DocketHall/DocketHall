@@ -38,8 +38,8 @@ def test_every_type_is_described_once_by_the_module_that_issues_it():
         "utility": "utilities", "citation": "citations", "license": "licensing",
     }
     for module in registry.get_all_registered_modules():
-        assert {kind.module for kind in module.bill_kinds} <= {module.id}
-        for kind in module.bill_kinds:
+        assert {kind.module for kind in module.billing.bill_kinds} <= {module.id}
+        for kind in module.billing.bill_kinds:
             assert {kind.late_fee_feature, kind.import_feature} - {""} <= {f["key"] for f in module.features}
             assert kind.permission in {p["key"] for p in module.permissions}
 

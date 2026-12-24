@@ -43,7 +43,7 @@ def get_external_payment_url(conn: Conn) -> str:
         ext = str(row[0].get("external_payment_url") or "").strip()
         if ext:
             return ext
-    pages = (mod.payment_page(conn) for mod in get_all_registered_modules() if mod.payment_page)
+    pages = (page_of(conn) for mod in get_all_registered_modules() if (page_of := mod.billing.payment_page))
     return next((page for page in pages if page), "")
 
 
