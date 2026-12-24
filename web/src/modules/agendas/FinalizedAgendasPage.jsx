@@ -20,6 +20,7 @@ import { formatTime12h, formatDateOnly, formatDate } from '../../core/api.js';
 import DataTable from '../../core/DataTable.jsx';
 import { safeHttpUrl } from '../../core/safeUrl.js';
 import LoadError from '../../core/LoadError.jsx';
+import SearchForm from '../../core/SearchForm.jsx';
 import RowActions from '../../core/RowActions.jsx';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 
@@ -79,13 +80,16 @@ export default function FinalizedAgendasPage({ onNavigate }) {
         <div className="row row-end">
           <div className="field field-md">
             <label htmlFor="finalized-search">Search</label>
-            <input
-              id="finalized-search"
-              type="search"
-              placeholder="Filter by meeting or body…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
+            <SearchForm label="Finalized agendas" resultsId="finalized-results">
+              <input
+                id="finalized-search"
+                type="search"
+                placeholder="Filter by meeting or body…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="grow"
+              />
+            </SearchForm>
           </div>
           {bodies.length > 1 && (
             <div className="field field-md">
@@ -97,7 +101,7 @@ export default function FinalizedAgendasPage({ onNavigate }) {
             </div>
           )}
         </div>
-        <div role="region" tabIndex={0} aria-label="Finalized Agendas" className="scroll-x">
+        <div id="finalized-results" role="region" tabIndex={0} aria-label="Finalized Agendas" className="scroll-x">
         <DataTable aria-label="Finalized Agendas">
           <thead>
             <tr><th scope="col">Meeting</th><th scope="col">Body</th><th scope="col">Date</th><th scope="col">Time</th><th scope="col">Items</th><th scope="col">Packet &amp; Minutes</th></tr>
