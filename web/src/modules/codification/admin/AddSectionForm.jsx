@@ -89,23 +89,22 @@ export default function AddSectionForm({ form, allChapters }) {
 
   return (
     <form
-      className="row"
-      style={{ alignItems: 'flex-end' }}
+      className="row u-items-flex-end"
       onSubmit={handleSubmit}
     >
       <FormError error={addSectionError} />
       {addWarnings.length > 0 && (
-        <div role="status" className="code-lib-notice" style={{ flexBasis: '100%' }}>
+        <div role="status" className="code-lib-notice u-flex-basis-100pct">
           <strong>Saved, but check these:</strong> {addWarnings.join(' ')}
         </div>
       )}
-      <div className="field" style={{ minWidth: '175px' }}>
+      <div className="field u-minw-175px">
         <label htmlFor="codificationadminpage-chapter">Chapter</label>
         <select id="codificationadminpage-chapter" name="chapter_id" value={newSecChapId} onChange={(e) => { setNewSecChapId(e.target.value); setNewSecParentId(''); }}>
           {allChapters.map(c => <option key={c.id} value={c.id}>{c.code_prefix} — {c.title}</option>)}
         </select>
       </div>
-      <div className="field" style={{ minWidth: '165px' }}>
+      <div className="field u-minw-165px">
         <label htmlFor="codificationadminpage-parent-section-optional">Parent Section (optional)</label>
         <select id="codificationadminpage-parent-section-optional" name="parent_id" value={newSecParentId} onChange={(e) => setNewSecParentId(e.target.value)}>
           <option value="">Top-level section</option>
@@ -116,11 +115,11 @@ export default function AddSectionForm({ form, allChapters }) {
           ))}
         </select>
       </div>
-      <div className="field" style={{ minWidth: '100px' }}>
+      <div className="field u-minw-100px">
         <label htmlFor="codificationadminpage-section">Section # (required)</label>
         <input id="codificationadminpage-section" required placeholder="e.g. 101.010" name="section_number" value={newSecNum} onChange={(e) => setNewSecNum(e.target.value)} />
       </div>
-      <div className="field" style={{ flex: 2, minWidth: '180px' }}>
+      <div className="field u-flex-2 u-minw-180px">
         <label htmlFor="codificationadminpage-new-section-title">New Section Title (required)</label>
         <input id="codificationadminpage-new-section-title" required placeholder="e.g. Stormwater Runoff" name="title" value={newSecTitle} onChange={(e) => setNewSecTitle(e.target.value)} />
       </div>

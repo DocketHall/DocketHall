@@ -26,7 +26,7 @@ export default function BulkActionBar({ selection, allChapters, onAction }) {
   return (
     <div className="code-lib-bulk-bar" role="region" aria-label="Bulk City Code actions">
       <strong>{selectedIds.size} selected</strong>
-      <div className="actions" style={{ alignItems: 'center' }}>
+      <div className="actions u-items-center">
         <BusyButton aria-label="Publish selected sections" type="button" className="btn sm primary" busy={bulkActionBusy} onClick={() => onAction('publish')}>
           Publish
         </BusyButton>
@@ -44,7 +44,7 @@ export default function BulkActionBar({ selection, allChapters, onAction }) {
         </BusyButton>
         <select
           aria-label="Move selected sections to chapter"
-          style={{ width: 'auto', padding: '.25rem .45rem', fontSize: '.82rem' }}
+          className="u-w-auto u-p-p25rem-p45rem u-fs-82"
           value={bulkMoveChapId}
           onChange={(e) => setBulkMoveChapId(e.target.value)}
         >

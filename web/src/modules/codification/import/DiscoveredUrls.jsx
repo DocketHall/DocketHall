@@ -22,17 +22,17 @@ import BusyButton from '../../../core/BusyButton.jsx';
 function DiscoveredToolbar({ urls, importBusy }) {
   const { discoveredUrls, discoverPageTitle, urlFilter, setUrlFilter, selectedUrls, setSelectedUrls, runBatchedUrlImport } = urls;
   return (
-    <div className="between" style={{ marginBottom: '.5rem', gap: '.5rem', flexWrap: 'wrap' }}>
+    <div className="between u-mb-50 u-gap-50 u-wrap-wrap">
       <div>
         <strong>{discoveredUrls.length} PDF Link(s) Discovered</strong>
-        {discoverPageTitle && <span className="muted" style={{ fontSize: '.82rem', marginLeft: 8 }}>({discoverPageTitle})</span>}
+        {discoverPageTitle && <span className="muted u-fs-82 u-ml-8px">({discoverPageTitle})</span>}
       </div>
       <div className="actions">
         <input
           type="search"
           aria-label="Filter discovered URLs"
           placeholder="Filter PDFs…"
-          style={{ width: '160px', padding: '.25rem .45rem', fontSize: '.82rem' }}
+          className="u-w-160px u-p-p25rem-p45rem u-fs-82"
           value={urlFilter}
           onChange={(e) => setUrlFilter(e.target.value)}
         />
@@ -56,10 +56,10 @@ function DiscoveredToolbar({ urls, importBusy }) {
 function DiscoveredTable({ urls }) {
   const { filteredUrls, selectedUrls, setSelectedUrls } = urls;
   return (
-    <div role="region" tabIndex={0} aria-label="City Code import preview" style={{ maxHeight: 260, overflowY: 'auto', overflowX: 'auto', background: 'var(--cd-white)', border: '1px solid var(--cd-slate-200)', borderRadius: 6 }}>
+    <div role="region" tabIndex={0} aria-label="City Code import preview" className="u-maxh-260px u-overflow-y-auto u-scroll-x u-bg-white u-border-1px-solid-slate-200 u-radius-6px">
       <table aria-label="City Code import preview">
         <thead>
-          <tr><th scope="col" style={{ width: 32 }}><span className="sr-only">Select</span></th><th scope="col">Ch.</th><th scope="col">Sec.</th><th scope="col">Title / Link Label</th><th scope="col">Filename</th></tr>
+          <tr><th scope="col" className="u-w-32px"><span className="sr-only">Select</span></th><th scope="col">Ch.</th><th scope="col">Sec.</th><th scope="col">Title / Link Label</th><th scope="col">Filename</th></tr>
         </thead>
         <tbody>
           {filteredUrls.map((it) => (
@@ -67,7 +67,7 @@ function DiscoveredTable({ urls }) {
               <td>
                 <input aria-label="Select city code import option"
                   type="checkbox"
-                  style={{ width: 'auto' }}
+                  className="u-w-auto"
                   checked={selectedUrls.has(it.url)}
                   onChange={() => {
                     setSelectedUrls((prev) => {
@@ -82,7 +82,7 @@ function DiscoveredTable({ urls }) {
               <td><span className="badge active">{it.chapter_prefix}</span></td>
               <td><strong>{it.section_number || '—'}</strong></td>
               <td>{it.title || it.link_text || '—'}</td>
-              <td className="muted" style={{ fontSize: '.78rem' }}>{it.filename}</td>
+              <td className="muted u-fs-78">{it.filename}</td>
             </tr>
           ))}
         </tbody>
@@ -94,7 +94,7 @@ function DiscoveredTable({ urls }) {
 export default function DiscoveredUrls({ urls, importBusy }) {
   if (!urls.discoveredUrls.length) return null;
   return (
-    <div style={{ border: '1px solid var(--cd-slate-300)', borderRadius: 8, padding: '.75rem', background: 'var(--cd-slate-50)', marginBottom: '.75rem' }}>
+    <div className="u-border-1px-solid-slate-300 u-radius-8px u-p-75 u-bg-slate-50 u-mb-75">
       <DiscoveredToolbar urls={urls} importBusy={importBusy} />
       <DiscoveredTable urls={urls} />
     </div>

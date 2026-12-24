@@ -48,8 +48,7 @@ function renderCrossRefSegment(str, sectionMap, currentSectionId, onSelectSectio
       <button
         key={`${keyPrefix}-r-${match.index}`}
         type="button"
-        className="link-btn"
-        style={{ display: 'inline', padding: 0, font: 'inherit', fontWeight: 600 }}
+        className="link-btn u-display-inline u-p-0 u-font-inherit u-fw-600"
         title={`Jump to Section ${target.section_number}: ${target.title}`}
         onClick={() => onSelectSection?.(target, anchorId)}
       >
@@ -82,7 +81,7 @@ export function LinkedCodeBody({ text, sectionMap, currentSectionId, onSelectSec
               key={`img-${idx}`}
               src={m[2].trim()}
               alt={m[1].trim()}
-              style={{ maxWidth: '100%', maxHeight: '480px', borderRadius: 6, border: '1px solid var(--cd-slate-300)', display: 'block', margin: '0.5rem 0' }}
+              className="u-maxw-100pct u-maxh-480px u-border-1px-solid-slate-300 u-block u-m-0p5rem-0"
             />
           );
         }

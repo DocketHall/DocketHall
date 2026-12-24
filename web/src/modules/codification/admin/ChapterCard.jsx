@@ -33,11 +33,11 @@ export default function ChapterCard({ chapter: c, view, selection, showToast, se
   const panelId = `chapter-panel-${c.id}`;
   return (
     <div className="card">
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '.6rem', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '.6rem', flexWrap: 'wrap' }}>
+      <div className="u-display-flex u-items-center u-justify-space-between u-gap-60 u-wrap-wrap">
+        <div className="u-display-flex u-items-center u-gap-60 u-wrap-wrap">
           <input
             type="checkbox"
-            style={{ width: 'auto' }}
+            className="u-w-auto"
             aria-label={`Select all sections in ${c.code_prefix}`}
             checked={chapAllSelected}
             onChange={() => toggleSelectChapter(c)}
@@ -47,28 +47,13 @@ export default function ChapterCard({ chapter: c, view, selection, showToast, se
             aria-expanded={isChapOpen}
             aria-controls={panelId}
             onClick={() => setExpandedChapters((prev) => ({ ...prev, [c.id]: !isChapOpen }))}
-            style={{
-              background: 'none',
-              border: 'none',
-              padding: '.15rem 0',
-              margin: 0,
-              cursor: 'pointer',
-              font: 'inherit',
-              fontWeight: 700,
-              fontSize: '1rem',
-              color: 'inherit',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '.55rem',
-              flexWrap: 'wrap',
-              textAlign: 'left',
-            }}
+            className="u-bg-none u-border-none u-p-p15rem-0 u-m-0 u-cursor-pointer u-font-inherit u-fw-700 u-fs-100 u-text-inherit u-display-inline-flex u-items-center u-gap-55 u-wrap-wrap u-text-align-left"
           >
-            <span aria-hidden="true" style={{ width: '1rem', display: 'inline-block' }}>{isChapOpen ? '▾' : '▸'}</span>
+            <span aria-hidden="true" className="u-w-100 u-display-inline-block">{isChapOpen ? '▾' : '▸'}</span>
             <span className="badge neutral">{c.code_prefix}</span>
             <span>{c.title}</span>
             <StatusBadge status={c.is_published !== false ? 'published' : 'hidden'} />
-            <span className="muted" style={{ fontWeight: 400 }}>({(c.sections || []).length} top-level)</span>
+            <span className="muted u-fw-400">({(c.sections || []).length} top-level)</span>
           </button>
         </div>
         <ChapterActions chapter={c} selection={selection} loadCode={loadCode} showToast={showToast} setEditingChapter={setEditingChapter} />
@@ -79,11 +64,11 @@ export default function ChapterCard({ chapter: c, view, selection, showToast, se
           role="region"
           aria-label={`Sections in ${c.code_prefix} ${c.title}`}
           tabIndex={0}
-          style={{ marginTop: '.85rem', overflowX: 'auto' }}
+          className="u-mt-85 u-scroll-x"
         >
           <DataTable aria-label={`Sections in ${c.code_prefix} ${c.title}`}>
             <thead>
-              <tr><th scope="col" style={{ width: 32 }}><span className="sr-only">Select</span></th><th scope="col">Section</th><th scope="col">Title</th><th scope="col">Status</th><th scope="col">PDF / Text</th><th scope="col">Actions</th></tr>
+              <tr><th scope="col" className="u-w-32px"><span className="sr-only">Select</span></th><th scope="col">Section</th><th scope="col">Title</th><th scope="col">Status</th><th scope="col">PDF / Text</th><th scope="col">Actions</th></tr>
             </thead>
             <tbody>
               {renderAdminSectionRows(view, c.sections || [], 0)}

@@ -71,9 +71,9 @@ function TextTools({ previewMode, setPreviewMode, busy, body, onInsertImage, onR
 export default function CodifiedText({ section, allSectionsMap, form, busy, previewMode, setPreviewMode, taRef, onInsertImage, onReformat, onSplit }) {
   const { body, setBody } = form;
   return (
-    <div className="field" style={{ marginBottom: '.75rem' }}>
-      <div className="between" style={{ marginBottom: '.3rem' }}>
-        <label htmlFor="sectioneditor-codified-text" style={{ margin: 0 }}>Codified Text</label>
+    <div className="field u-mb-75">
+      <div className="between u-mb-30">
+        <label htmlFor="sectioneditor-codified-text" className="u-m-0">Codified Text</label>
         <TextTools
           previewMode={previewMode}
           setPreviewMode={setPreviewMode}
@@ -85,7 +85,7 @@ export default function CodifiedText({ section, allSectionsMap, form, busy, prev
         />
       </div>
       {previewMode ? (
-        <div style={{ border: '1px solid var(--cd-slate-300)', borderRadius: 6, padding: '1rem 1.25rem', background: 'var(--cd-white)', minHeight: 220 }}>
+        <div className="u-border-1px-solid-slate-300 u-radius-6px u-p-1rem-1p25rem u-bg-white u-minh-220px">
           {body.trim() ? (
             <StructuredCodeBody
               text={body}
@@ -94,7 +94,7 @@ export default function CodifiedText({ section, allSectionsMap, form, busy, prev
               onSelectSection={() => {}}
             />
           ) : (
-            <p className="muted" style={{ margin: 0 }}>No body text yet.</p>
+            <p className="muted u-m-0">No body text yet.</p>
           )}
         </div>
       ) : (

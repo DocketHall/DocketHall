@@ -32,7 +32,7 @@ export default function RevisionHistory({ revisions, revisionsErr, loadRevisions
       ) : !revisions.length ? (
         <p className="muted">No revisions recorded yet.</p>
       ) : (
-        <div role="region" tabIndex={0} aria-label="City Code Revision History" style={{ overflowX: 'auto' }}>
+        <div role="region" tabIndex={0} aria-label="City Code Revision History" className="u-scroll-x">
         <DataTable aria-label="City Code Revision History">
           <thead>
             <tr><th scope="col">Date</th><th scope="col">Ordinance</th><th scope="col">Effective</th><th scope="col">Summary</th><th scope="col">Edited By</th></tr>
@@ -46,9 +46,9 @@ export default function RevisionHistory({ revisions, revisionsErr, loadRevisions
                 <td>
                   <div>{r.change_summary}</div>
                   {(r.previous_body || r.new_body) && (
-                    <details style={{ marginTop: '.25rem', fontSize: '.82rem' }}>
-                      <summary style={{ cursor: 'pointer', color: 'var(--cd-blue-700)' }}>View Snapshot</summary>
-                      <div style={{ whiteSpace: 'pre-wrap', background: 'var(--cd-slate-50)', padding: '.45rem', borderRadius: '4px', marginTop: '.25rem', maxHeight: '180px', overflowY: 'auto' }}>
+                    <details className="u-mt-25 u-fs-82">
+                      <summary className="u-cursor-pointer u-text-blue-700">View Snapshot</summary>
+                      <div className="u-white-space-pre-wrap u-bg-slate-50 u-p-45 u-radius-4px u-mt-25 u-maxh-180px u-overflow-y-auto">
                         {r.new_body || r.previous_body}
                       </div>
                     </details>
