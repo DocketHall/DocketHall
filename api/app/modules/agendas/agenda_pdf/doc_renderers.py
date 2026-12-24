@@ -21,13 +21,13 @@ import html
 import io
 from itertools import islice
 import logging
-import re
 import zipfile
 
 from defusedxml import ElementTree as ET
 from openpyxl import load_workbook
 from PIL import Image as PILImage
 
+from ....pdf.check_worker import slide_parts
 from ....pdf.typesetting import typeset
 from .office_html import Budget, docx_html, pptx_slide_html
 
@@ -472,10 +472,8 @@ def render_pptx_body_html(data: bytes, *, heading_tag: str = "h2") -> str:
     try:
         _validate_zip_archive_budget(data)
         with zipfile.ZipFile(io.BytesIO(data)) as zf:
-            slides = sorted(
-                (n for n in zf.namelist() if re.match(r"^ppt/slides/slide\d+\.xml$", n)),
-                key=lambda s: int(s.removeprefix("ppt/slides/slide").removesuffix(".xml")),
-            )
+            names = set(zf.namelist())
+            slides = slide_parts(names, lambda n: ET.fromstring(_read_zip_xml(zf, n)) if n in names else None)
             slides_truncated = len(slides) > _MAX_PPTX_SLIDES
             slides = slides[:_MAX_PPTX_SLIDES]
             if not slides:

@@ -29,6 +29,7 @@ from ...auth.roles import has_permission
 from ...pdf.ua import is_placeholder_alt
 from ...rows import Conn, returned_row
 from ...site_settings.queries import load_city_name, load_site_settings
+from .office_files import is_readable_office_file
 from .schema import (
     ALLOWED_DOCS,
     DEFAULT_BODIES,
@@ -180,6 +181,11 @@ def validate_doc(filename: str, data: bytes) -> tuple[str, str]:
         raise HTTPException(status_code=400, detail="File is not a valid PDF")
     if ext in _ZIP_EXTS and not data.startswith(b"PK\x03\x04"):
         raise HTTPException(status_code=400, detail=f"File is not a valid {ext.upper()[1:]}")
+    if ext in _ZIP_EXTS and not is_readable_office_file(ext, data):
+        raise HTTPException(
+            status_code=400,
+            detail="This file is damaged and could not be read. Open it in the program that made it, save a new copy and upload that.",
+        )
     if ext == ".png" and not data.startswith(b"\x89PNG\r\n\x1a\n"):
         raise HTTPException(status_code=400, detail="File is not a valid PNG")
     if ext in (".jpg", ".jpeg") and not data.startswith(b"\xff\xd8\xff"):

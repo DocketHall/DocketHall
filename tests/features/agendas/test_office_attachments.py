@@ -1,0 +1,109 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Word, Excel and PowerPoint files attached to agenda and backlog items are read and checked as they arrive."""
+import io
+import zipfile
+
+import pytest
+from pypdf import PdfReader
+
+from tests.support import office
+from tests.support.agendas import make_agenda
+from tests.support.payments import ok
+
+GOOD = {
+    "plan.docx": office.word(),
+    "plan.xlsx": office.workbook(),
+    "plan.pptx": office.deck([office.slide("Goals")]),
+}
+NOT_ACCESSIBLE = {
+    "plan.docx": office.word(title=""),
+    "plan.xlsx": office.workbook(title=""),
+    "plan.pptx": office.deck([office.slide("")]),
+}
+
+
+def agenda_item(admin):
+    agenda = make_agenda(admin, "Park plan")
+    return f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}/documents"
+
+
+def backlog_item(admin):
+    made = ok(admin.post("/api/agendas/backlog", json={"title": "Park plan"}), 201)
+    return f"/api/agendas/backlog/{max(i['id'] for i in made) if isinstance(made, list) else made['id']}/documents"
+
+
+@pytest.fixture(params=[agenda_item, backlog_item])
+def url(request, admin_client):
+    return request.param(admin_client)
+
+
+def send(client, url, name, data, **fields):
+    return client.post(url, files={"file": (name, data)}, data=fields)
+
+
+@pytest.mark.parametrize("name", GOOD)
+def test_a_file_that_passes_the_checks_is_attached(admin_client, url, name):
+    ok(send(admin_client, url, name, GOOD[name]), 201)
+
+
+@pytest.mark.parametrize("name", NOT_ACCESSIBLE)
+def test_a_file_that_fails_the_checks_needs_a_reason(admin_client, url, name):
+    refused = send(admin_client, url, name, NOT_ACCESSIBLE[name])
+    assert refused.status_code == 422 and "accessibility checks" in refused.json()["detail"]
+    ok(send(admin_client, url, name, NOT_ACCESSIBLE[name], override_reason="Needed tonight"), 201)
+
+
+def altered(data):
+    """The same file with one byte of its largest part changed."""
+    with zipfile.ZipFile(io.BytesIO(data)) as zf:
+        part = max(zf.infolist(), key=lambda i: i.compress_size)
+    at = part.header_offset + 30 + len(part.filename) + part.compress_size // 2
+    return data[:at] + bytes([data[at] ^ 0xFF]) + data[at + 1:]
+
+
+DAMAGE = {
+    "not an archive": lambda data: b"PK\x03\x04not really",
+    "cut short": lambda data: data[: len(data) // 2],
+    "one byte changed": altered,
+    "another kind of archive": lambda data: office.archive({"readme.txt": "hello"}),
+}
+
+
+@pytest.mark.parametrize("damage", DAMAGE)
+@pytest.mark.parametrize("name", GOOD)
+def test_a_damaged_file_is_refused_even_with_a_reason(admin_client, name, damage):
+    refused = send(admin_client, agenda_item(admin_client), name, DAMAGE[damage](GOOD[name]), override_reason="Needed tonight")
+    assert refused.status_code == 400 and "damaged" in refused.json()["detail"]
+
+
+def test_a_presentation_with_a_broken_slide_is_refused(admin_client, url):
+    refused = send(admin_client, url, "plan.pptx", office.deck([office.slide("Goals"), "<p:sld"]))
+    assert refused.status_code == 400 and "damaged" in refused.json()["detail"]
+
+
+def test_a_large_file_is_not_called_damaged(admin_client):
+    large = office.deck([office.slide("Goals")], extra={"ppt/media/film.mp4": bytes(26 * 1024 * 1024)})
+    ok(send(admin_client, agenda_item(admin_client), "plan.pptx", large), 201)
+
+
+def test_the_packet_shows_slides_in_the_order_of_the_presentation(admin_client):
+    url = agenda_item(admin_client)
+    ok(send(admin_client, url, "plan.pptx", office.deck([office.slide("Costs"), office.slide("Goals")], order=[2, 1])), 201)
+    packet = admin_client.get(f"{url.split('/items/')[0]}/packet.pdf")
+    assert packet.status_code == 200, packet.text
+    text = " ".join(page.extract_text() for page in PdfReader(io.BytesIO(packet.content)).pages)
+    assert text.index("Slide 1: Goals") < text.index("Slide 2: Costs")

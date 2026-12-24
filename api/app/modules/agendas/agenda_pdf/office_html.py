@@ -28,8 +28,10 @@ from collections.abc import Callable
 
 from defusedxml import ElementTree as ET
 
+from ....pdf.check_worker import relationship_targets
 from ....pdf.lists import MAX_LIST_DEPTH, NestedLists
 from ....pdf.ua import is_placeholder_alt
+from .chart_numbers import ChartTable, chart_title, chart_tables
 
 logger = logging.getLogger(__name__)
 
@@ -39,9 +41,12 @@ _P = "{http://schemas.openxmlformats.org/presentationml/2006/main}"
 _R = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
 _WP = "{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}"
 _MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
+_C = "{http://schemas.openxmlformats.org/drawingml/2006/chart}"
 _V = "{urn:schemas-microsoft-com:vml}"
 
 _MAX_IMAGES = 100
+_MAX_CHARTS = 100
+_CHART_COLUMNS = 7  # of numbers in one table; the page is too narrow for more
 _MAX_SPAN = 100
 _MAX_ALT_CHARS = 1000
 _MAX_URL_CHARS = 2000
@@ -126,6 +131,7 @@ class _Package:
         self.images_shown = 0
         self.images_omitted = 0
         self.graphics_omitted = 0
+        self.charts_read = 0
 
     def xml(self, name: str):
         return ET.fromstring(self._read_xml(self.zf, name)) if name in self.names else None
@@ -134,14 +140,7 @@ class _Package:
         """Relationship id -> (target, is_external), with internal targets resolved to ZIP names."""
         folder, base = posixpath.split(part)
         root = self.xml(posixpath.join(folder, "_rels", f"{base}.rels"))
-        out: dict[str, tuple[str, bool]] = {}
-        for rel in (root if root is not None else []):
-            target = rel.get("Target") or ""
-            external = rel.get("TargetMode") == "External"
-            if not external:
-                target = target.lstrip("/") if target.startswith("/") else posixpath.normpath(posixpath.join(folder, target))
-            out[rel.get("Id") or ""] = (target, external)
-        return out
+        return relationship_targets(root, part)
 
     def image(self, target: str, alt: str) -> str:
         alt = alt[:_MAX_ALT_CHARS]
@@ -177,10 +176,12 @@ def _is_decorative(el, budget: Budget) -> bool:
     return any(_local(sub.tag) == "decorative" and sub.get("val") in ("1", "true") for sub in budget.walk(el))
 
 
-def table_html(rows: list[list[dict]], header_rows: int) -> str:
-    """Cells are {"html", "colspan", "rowspan"}; the first ``header_rows`` rows become column headers."""
+def table_html(rows: list[list[dict]], header_rows: int, *, caption: str = "") -> str:
+    """Cells are {"html", "colspan", "rowspan", "row_header"}; the first ``header_rows`` rows become column headers."""
     def _cell(cell: dict, tag: str) -> str:
         attrs = ' scope="col"' if tag == "th" else ""
+        if tag == "td" and cell.get("row_header"):
+            tag, attrs = "th", ' scope="row"'
         for key in ("colspan", "rowspan"):
             if cell.get(key, 1) > 1:
                 attrs += f' {key}="{cell[key]}"'
@@ -189,7 +190,7 @@ def table_html(rows: list[list[dict]], header_rows: int) -> str:
     head = "".join("<tr>" + "".join(_cell(c, "th") for c in r) + "</tr>" for r in rows[:header_rows])
     body = "".join("<tr>" + "".join(_cell(c, "td") for c in r) + "</tr>" for r in rows[header_rows:])
     return (
-        '<table class="att-table">'
+        '<table class="att-table">' + (f"<caption>{caption}</caption>" if caption else "") +
         f"<thead>{head}</thead>" + (f"<tbody>{body}</tbody>" if body else "") + "</table>"
     )
 
@@ -557,6 +558,60 @@ def _slide_shapes(tree, budget: Budget):
             yield el
 
 
+def _chart_table_html(table: ChartTable, caption: str, budget: Budget) -> list[str]:
+    """The numbers of a chart, in as many tables as its columns need."""
+    def cell(text: str, **extra) -> dict:
+        return {"html": escape_html(budget.text(text[:_MAX_ALT_CHARS])), **extra}
+
+    out = []
+    for start in range(0, len(table.columns), _CHART_COLUMNS):
+        columns = table.columns[start:start + _CHART_COLUMNS]
+        rows = [[cell(table.corner), *(cell(name) for name, _ in columns)]]
+        for index, label in table.labels.items():
+            if not all(budget.cell() for _ in range(len(columns) + 1)):
+                break
+            rows.append([cell(label, row_header=True), *(cell(values.get(index, "")) for _, values in columns)])
+        out.append(table_html(rows, 1, caption=caption))
+    return out
+
+
+def _graphic_html(pkg: _Package, frame, rels: dict[str, tuple[str, bool]]) -> list[str]:
+    """A chart as a table of the numbers stored with it. Other graphics, and charts without numbers, get a note."""
+    budget = pkg.budget
+    if _is_decorative(frame, budget):
+        return []
+    data = frame.find(f"{_A}graphic/{_A}graphicData")
+    uri = (data.get("uri") or "") if data is not None else ""
+    kind = "Chart" if "chart" in uri else "Diagram" if uri.endswith("/diagram") else "Graphic"
+    info = frame.find(f"{_P}nvGraphicFramePr/{_P}cNvPr")
+    alt = ((info.get("descr") or info.get("title") or "") if info is not None else "")[:_MAX_ALT_CHARS]
+    described = "" if is_placeholder_alt(alt) else escape_html(budget.text(alt))
+
+    chart = data.find(f"{_C}chart") if data is not None else None
+    if chart is not None and pkg.charts_read < _MAX_CHARTS:
+        pkg.charts_read += 1
+        try:
+            root = pkg.xml(rels.get(chart.get(f"{_R}id") or "", ("", False))[0])
+        except ET.ParseError:
+            root = None
+        if root is not None:
+            for _ in budget.walk(root):  # counts the work of reading it
+                pass
+            try:
+                numbers = chart_tables(root)
+            except ValueError:  # a point with a number that is not one
+                numbers = []
+            title = escape_html(budget.text(chart_title(root)[:_MAX_ALT_CHARS]))
+            caption = "Chart shown as a table" + (f": {title}" if title else "")
+            tables = [html for table in numbers for html in _chart_table_html(table, caption, budget)]
+            if tables:
+                return [f"<p>{described}</p>", *tables] if described else tables
+    return [
+        f"<p><strong>[{kind} not shown here{f': {described}' if described else ''}. "
+        "Ask the City Clerk for the original file.]</strong></p>"
+    ]
+
+
 def _slide_html(pkg: _Package, part: str, number: int, tag: str, root) -> str:  # noqa: C901, PLR0912
     budget = pkg.budget
     rels = pkg.rels(part)
@@ -593,7 +648,8 @@ def _slide_html(pkg: _Package, part: str, number: int, tag: str, root) -> str:  
         elif shape.tag == f"{_P}graphicFrame":
             table = next(shape.iter(f"{_A}tbl"), None)
             if table is None:
-                pkg.graphics_omitted += 1
+                if budget.line():
+                    out.extend(_graphic_html(pkg, shape, rels))
                 continue
             rows = []
             for tr in table.findall(f"{_A}tr"):

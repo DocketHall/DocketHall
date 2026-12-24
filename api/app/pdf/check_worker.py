@@ -19,11 +19,12 @@ This file must not import the application: it is started for every check, and it
 without access to the server's settings or database.
 """
 import contextlib
-from collections.abc import Iterator
+from collections.abc import Callable, Iterable, Iterator
 import io
 import json
 import logging
 import os
+import posixpath
 import re
 import sys
 from typing import Any
@@ -691,6 +692,38 @@ _MAX_OFFICE_TOTAL_BYTES = 60 * 1024 * 1024
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 _A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
 _P = "{http://schemas.openxmlformats.org/presentationml/2006/main}"
+_R_ID = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
+
+
+def relationship_targets(rels, part: str) -> dict[str, tuple[str, bool]]:
+    """Relationship id -> (target, is_external) from the .rels of ``part``, with internal targets as ZIP names."""
+    folder = posixpath.dirname(part)
+    out: dict[str, tuple[str, bool]] = {}
+    for rel in (rels if rels is not None else []):
+        target = rel.get("Target") or ""
+        external = rel.get("TargetMode") == "External"
+        if not external:
+            target = target.lstrip("/") if target.startswith("/") else posixpath.normpath(posixpath.join(folder, target))
+        out[rel.get("Id") or ""] = (target, external)
+    return out
+
+
+def slide_parts(names: Iterable[str], read: Callable[[str], Any]) -> list[str]:
+    """The slides of a PowerPoint file in the order they are shown, which their file names do not give.
+
+    ``read`` returns a part's XML, or None when the file lacks it. A slide that the presentation does not list was
+    deleted. Without a usable list, the slides come in the order of their file names.
+    """
+    numbered = {name: int(m[1]) for name in names if (m := re.fullmatch(r"ppt/slides/slide(\d+)\.xml", name))}
+    by_name = sorted(numbered, key=lambda name: numbered[name])
+    presentation = read("ppt/presentation.xml")
+    if presentation is None:
+        return by_name
+    listed = [el.get(_R_ID) or "" for el in presentation.iterfind(f"{_P}sldIdLst/{_P}sldId")]
+    targets = relationship_targets(read("ppt/_rels/presentation.xml.rels"), "ppt/presentation.xml")
+    present = set(names)
+    shown = [target for target, _ in (targets.get(i, ("", False)) for i in listed) if target in present]
+    return list(dict.fromkeys(shown)) if shown or not listed else by_name
 
 
 class _OfficeParts:
@@ -835,7 +868,7 @@ def _office_checks(parts: _OfficeParts, ext: str) -> list[dict[str, str]]:
 
     styles = parts.part("word/styles.xml") if ext == ".docx" else None
     body = parts.part("word/document.xml") if ext == ".docx" else None
-    slides = parts.parts(r"ppt/slides/slide\d+\.xml") if ext == ".pptx" else []
+    slides = [parts.part(n) for n in slide_parts(parts.sizes, parts.part)] if ext == ".pptx" else []
     checks.append(_office_language_check(ext, _office_language(meta, styles, body, slides)))
 
     picture_parts = (
