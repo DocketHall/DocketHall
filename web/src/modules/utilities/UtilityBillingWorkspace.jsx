@@ -32,7 +32,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
           {settingsError} <button type="button" className="btn sm" onClick={loadSettings}>Try again</button>
         </div>
       )}
-      {section === 'accounts' && <UtilityAccountsTab />}
+      {section === 'accounts' && <UtilityAccountsTab outsideRatesMissing={Boolean(savedSettings && !savedSettings.outside_rates)} />}
 
       {section === 'delinquency' && <UtilityDelinquencyTab settings={savedSettings} />}
 

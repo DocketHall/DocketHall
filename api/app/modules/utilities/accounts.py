@@ -29,7 +29,7 @@ from ...auth.sessions import require_permission
 from ...email_addresses import checked_email
 from ...db import pool
 from ...registry import is_public_card_enabled
-from .common import _ACCOUNT_COLS, _BAD_EMAIL, require_utilities_staff, row_to_account
+from .common import INSIDE, OUTSIDE, _ACCOUNT_COLS, _BAD_EMAIL, require_utilities_staff, row_to_account
 from ...paging import PAGE_SIZE, Limit, Offset, cut_page
 from ...rows import Conn, returned_row
 
@@ -57,6 +57,7 @@ class UtilityAccountIn(BaseModel):
     notes: str = Field("", max_length=2000)
     status: str = Field("active", max_length=16)
     parcel_id: str = Field("", max_length=64)
+    outside_city: bool = False
 
 
 class UtilityAccountPatchIn(BaseModel):
@@ -78,6 +79,7 @@ class UtilityAccountPatchIn(BaseModel):
     notes: str | None = Field(None, max_length=2000)
     status: str | None = Field(None, max_length=16)
     parcel_id: str | None = Field(None, max_length=64)
+    outside_city: bool = False  # like the others, changed only when sent
 
 
 class AccountTransferIn(BaseModel):
@@ -135,8 +137,8 @@ def create_utility_account(body: UtilityAccountIn, user: dict = Depends(require_
                         "INSERT INTO utility_accounts "
                         "(account_number, customer_name, customer_email, mailing_address_line1, mailing_address_line2, "
                         "mailing_city, mailing_state, mailing_zip, paperless_only, "
-                        "service_address, billing_cycle, meter_id, last_read_date, last_read_value, previous_balance, gl_account_code, notes, status, parcel_id, opened_at) "
-                        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, now()) RETURNING {}"
+                        "service_address, billing_cycle, meter_id, last_read_date, last_read_value, previous_balance, gl_account_code, notes, status, parcel_id, outside_city, opened_at) "
+                        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, now()) RETURNING {}"
                     ).format(sql.SQL(_ACCOUNT_COLS)),
                     (
                         acct,
@@ -158,11 +160,12 @@ def create_utility_account(body: UtilityAccountIn, user: dict = Depends(require_
                         body.notes.strip(),
                         body.status if body.status in ("active", "pending", "closed") else "active",
                         body.parcel_id.strip(),
+                        body.outside_city,
                     ),
                 ).fetchone()
         except UniqueViolation:
             raise HTTPException(status_code=409, detail=f"Account {acct} already exists") from None
-    record_audit(user["username"], "utilities.create_account", "utility_account", acct, f"Created utility account {acct}")
+    record_audit(user["username"], "utilities.create_account", "utility_account", acct, f"Created utility account {acct}" + (f", {OUTSIDE.lower()}" if body.outside_city else ""))
     return row_to_account(r)
 
 
@@ -180,16 +183,18 @@ def update_utility_account(account_id: int, body: UtilityAccountPatchIn, user: d
         updates["customer_email"] = checked_email(str(updates["customer_email"] or ""), _BAD_EMAIL)
     sets = [sql.SQL("{} = %s").format(sql.Identifier(k)) for k in updates] + [sql.SQL("updated_at = now()")]
     vals = [v.strip() if isinstance(v, str) else v for v in updates.values()] + [account_id]
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
+        before = conn.execute("SELECT outside_city FROM utility_accounts WHERE id = %s FOR UPDATE", (account_id,)).fetchone()
         r = conn.execute(
             sql.SQL("UPDATE utility_accounts SET {} WHERE id = %s RETURNING {}").format(
                 sql.SQL(", ").join(sets), sql.SQL(_ACCOUNT_COLS)
             ),
             vals,
         ).fetchone()
-        if not r:
+        if not before or not r:
             raise HTTPException(status_code=404, detail="Account not found")
-    record_audit(user["username"], "utilities.update_account", "utility_account", str(account_id), f"Updated utility account {r['account_number']}")
+    moved = f"; now {(OUTSIDE if r['outside_city'] else INSIDE).lower()}" if r["outside_city"] != before["outside_city"] else ""
+    record_audit(user["username"], "utilities.update_account", "utility_account", str(account_id), f"Updated utility account {r['account_number']}{moved}")
     return row_to_account(r)
 
 
@@ -258,8 +263,8 @@ def transfer_utility_account(
                     "(account_number, customer_name, customer_email, mailing_address_line1, mailing_address_line2, "
                     "mailing_city, mailing_state, mailing_zip, paperless_only, "
                     "service_address, billing_cycle, meter_id, last_read_date, last_read_value, "
-                    "previous_balance, gl_account_code, notes, status, parcel_id, opened_at, transferred_from_account_id) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 0, %s, %s, 'active', %s, now(), %s) "
+                    "previous_balance, gl_account_code, notes, status, parcel_id, outside_city, opened_at, transferred_from_account_id) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 0, %s, %s, 'active', %s, %s, now(), %s) "
                     "RETURNING {}"
                 ).format(sql.SQL(_ACCOUNT_COLS)),
                 (
@@ -280,6 +285,7 @@ def transfer_utility_account(
                     old_acct["gl_account_code"],
                     body.notes.strip() or f"Transferred from {old_acct['account_number']}",
                     old_acct["parcel_id"],
+                    old_acct["outside_city"],
                     account_id,
                 ),
             ).fetchone()
@@ -388,10 +394,11 @@ def approve_utility_account(
         carry_read = None
         carry_date = None
         carry_meter = ""
+        carry_outside = False
         closed_prior_balance = 0.0
         if close_existing_at_address and (acct["meter_id"] or acct["service_address"]):
             prior = conn.execute(
-                "SELECT id, last_read_value, last_read_date, meter_id, previous_balance, account_number, customer_name, service_address "
+                "SELECT id, last_read_value, last_read_date, meter_id, previous_balance, account_number, customer_name, service_address, outside_city "
                 "FROM utility_accounts "
                 "WHERE id <> %s AND status = 'active' "
                 "AND ((%s <> '' AND meter_id = %s) OR (%s <> '' AND LOWER(service_address) = LOWER(%s))) "
@@ -421,6 +428,7 @@ def approve_utility_account(
                 carry_read = prior["last_read_value"]
                 carry_date = prior["last_read_date"]
                 carry_meter = (prior["meter_id"] or "").strip()
+                carry_outside = prior["outside_city"]
                 conn.execute(
                     "UPDATE utility_accounts SET status = 'closed', closed_at = now(), updated_at = now() WHERE id = %s",
                     (prev_id,),
@@ -432,12 +440,13 @@ def approve_utility_account(
                 "last_read_value = COALESCE(%s, last_read_value), "
                 "last_read_date = COALESCE(NULLIF(%s, ''), last_read_date), "
                 "meter_id = CASE WHEN meter_id = '' AND %s <> '' THEN %s ELSE meter_id END, "
+                "outside_city = outside_city OR %s, "
                 "updated_at = now() "
                 "WHERE id = %s RETURNING {}"
             ).format(sql.SQL(_ACCOUNT_COLS)),
-            (prev_id, carry_read, carry_date or "", carry_meter, carry_meter, account_id),
+            (prev_id, carry_read, carry_date or "", carry_meter, carry_meter, carry_outside, account_id),
         ).fetchone()
-    record_audit(user["username"], "utilities.approve_account", "utility_account", acct["account_number"], f"Approved utility account {acct['account_number']}" + (f"; closed prior account {prior_label}" if prev_id is not None else ""))
+    record_audit(user["username"], "utilities.approve_account", "utility_account", acct["account_number"], f"Approved utility account {acct['account_number']}" + (f"; closed prior account {prior_label}" if prev_id is not None else "") + (f"; now {OUTSIDE.lower()}" if carry_outside and not acct["outside_city"] else ""))
     out = row_to_account(updated)
     if prev_id is not None:
         out["closed_prior_balance"] = closed_prior_balance

@@ -18,7 +18,7 @@
 import math
 from decimal import Decimal, ROUND_HALF_UP
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from psycopg import sql
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field, field_validator
@@ -26,7 +26,7 @@ from pydantic import BaseModel, Field, field_validator
 from ...audit import record_audit
 from ...db import pool
 from ...money import format_dollars
-from .common import _SETTINGS_COLS, to_decimal, require_utilities_staff, row_to_settings
+from .common import OUTSIDE, _SETTINGS_COLS, to_decimal, require_utilities_staff, row_to_settings
 
 
 settings_router = APIRouter()
@@ -57,15 +57,34 @@ def late_fee_label(settings: dict) -> str:
     return f"{amount} late payment penalty"
 
 
+class OutsideRatesMissing(ValueError):
+    """An account outside the city cannot be charged until the city enters the rates for it."""
+
+    def __init__(self) -> None:
+        super().__init__("No rates are entered for accounts outside the city. Enter them on the Rates & City Rules screen first.")
+
+
+def rates_for(settings: dict, *, outside_city: bool) -> dict:
+    """The settings with the rates of one side of the city limits. Never falls back to the other side's."""
+    if not outside_city:
+        return settings
+    if not settings.get("outside_rates"):
+        raise OutsideRatesMissing
+    return {**settings, **settings["outside_rates"]}
+
+
 def calculate_utility_charges(  # noqa: C901, PLR0912, PLR0915
     settings: dict,
+    *,
+    outside_city: bool,
     water_consumption: float,
     sewer_consumption: float | None = None,
     previous_balance: float = 0.0,
     payments: float = 0.0,
     adjustments: float = 0.0,
 ) -> dict:
-    """Compute itemized water, sewer, and fixed charges from the rate schedule."""
+    """Compute itemized water, sewer, and fixed charges from the rates for the account's side of the city limits."""
+    settings = rates_for(settings, outside_city=outside_city)
     w_cons = max(Decimal("0"), to_decimal(water_consumption))
     s_cons = w_cons if sewer_consumption is None else max(Decimal("0"), to_decimal(sewer_consumption))
 
@@ -130,6 +149,7 @@ def calculate_utility_charges(  # noqa: C901, PLR0912, PLR0915
     after_due = total_due + late_fee_on(settings, total_due)
 
     return {
+        "outside_city": outside_city,
         "line_items": line_items,
         "current_charges": float(current_charges),
         "current_charges_display": format_dollars(current_charges),
@@ -154,6 +174,11 @@ class FixedChargeIn(BaseModel):
     amount: float = Field(..., ge=-1_000_000, le=1_000_000, allow_inf_nan=False)
 
 
+def rates_note(calculated: dict) -> dict:
+    """What the statement says about the rates. Nothing for the regular ones."""
+    return {"rates_applied": OUTSIDE} if calculated["outside_city"] else {}
+
+
 class LineItemOverrideIn(BaseModel):
     label: str = Field(..., min_length=1, max_length=120)
     amount: float | str = Field(...)
@@ -175,7 +200,25 @@ class LineItemOverrideIn(BaseModel):
         return str(v).strip()[:32]
 
 
-class UtilitySettingsIn(BaseModel):
+class RateSetIn(BaseModel):
+    """Everything an account is charged by. A city can have a second set for accounts outside it."""
+
+    water_rate_per_unit: float = Field(default=0.0, ge=0, le=1_000_000, allow_inf_nan=False)
+    water_unit_divisor: float = Field(default=1000.0, gt=0, le=1_000_000_000, allow_inf_nan=False)
+    water_min_charge: float = Field(default=0.0, ge=0, le=1_000_000, allow_inf_nan=False)
+    water_tiers: list[WaterTierIn] = Field(default_factory=list, max_length=50)
+    sewer_rate_per_unit: float = Field(default=0.0, ge=0, le=1_000_000, allow_inf_nan=False)
+    sewer_unit_divisor: float = Field(default=1000.0, gt=0, le=1_000_000_000, allow_inf_nan=False)
+    sewer_min_charge: float = Field(default=0.0, ge=0, le=1_000_000, allow_inf_nan=False)
+    fixed_charges: list[FixedChargeIn] = Field(default_factory=list, max_length=50)
+
+    def charges_something(self) -> bool:
+        usage = [t.rate or t.rate_per_unit or 0 for t in self.water_tiers] or [self.water_rate_per_unit]
+        fixed = [charge.amount for charge in self.fixed_charges]
+        return any(amount > 0 for amount in (*usage, self.water_min_charge, self.sewer_rate_per_unit, self.sewer_min_charge, *fixed))
+
+
+class UtilitySettingsIn(RateSetIn):
     utility_name: str = Field("", max_length=200)
     utility_address_line1: str = Field("", max_length=200)
     utility_address_line2: str = Field("", max_length=200)
@@ -195,15 +238,15 @@ class UtilitySettingsIn(BaseModel):
     tax_cert_cutoff_month: int = Field(default=11, ge=1, le=12)
     tax_cert_admin_fee: float = Field(default=0.0, ge=0, le=1_000_000, allow_inf_nan=False)
     tax_cert_county_name: str = Field("", max_length=160)
-    water_rate_per_unit: float = Field(default=0.0, ge=0, le=1_000_000, allow_inf_nan=False)
-    water_unit_divisor: float = Field(default=1000.0, gt=0, le=1_000_000_000, allow_inf_nan=False)
-    water_min_charge: float = Field(default=0.0, ge=0, le=1_000_000, allow_inf_nan=False)
-    water_tiers: list[WaterTierIn] = Field(default_factory=list, max_length=50)
-    sewer_rate_per_unit: float = Field(default=0.0, ge=0, le=1_000_000, allow_inf_nan=False)
-    sewer_unit_divisor: float = Field(default=1000.0, gt=0, le=1_000_000_000, allow_inf_nan=False)
-    sewer_min_charge: float = Field(default=0.0, ge=0, le=1_000_000, allow_inf_nan=False)
-    fixed_charges: list[FixedChargeIn] = Field(default_factory=list, max_length=50)
     gl_account_code: str = Field("4000-UTIL", max_length=64)
+    outside_rates: RateSetIn | None = None
+
+    @field_validator("outside_rates")
+    @classmethod
+    def _refuse_rates_of_nothing(cls, v: RateSetIn | None) -> RateSetIn | None:
+        if v and not v.charges_something():
+            raise ValueError("Enter at least one rate, minimum or fixed charge for accounts outside the city")
+        return v
 
     @field_validator("late_fee_mode")
     @classmethod
@@ -231,6 +274,8 @@ def update_utility_settings(body: UtilitySettingsIn, user: dict = Depends(requir
             value = Jsonb([t.model_dump(exclude_none=True) for t in value])
         elif field == "fixed_charges":
             value = Jsonb([fc.model_dump() for fc in value])
+        elif field == "outside_rates":
+            value = Jsonb(value.model_dump(exclude_none=True)) if value else None
         elif field == "gl_account_code":
             value = value.strip() or "4000-UTIL"
         elif isinstance(value, str):
@@ -255,6 +300,7 @@ class CalculatePreviewIn(BaseModel):
     previous_balance: float = Field(default=0.0, ge=-10_000_000, le=10_000_000, allow_inf_nan=False)
     payments: float = Field(default=0.0, ge=-10_000_000, le=10_000_000, allow_inf_nan=False)
     adjustments: float = Field(default=0.0, ge=-10_000_000, le=10_000_000, allow_inf_nan=False)
+    outside_city: bool = False
 
 
 @calculate_router.post("/calculate")
@@ -264,11 +310,15 @@ def preview_utility_calculation(body: CalculatePreviewIn, _: dict = Depends(requ
         conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
         r = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
     settings = row_to_settings(r)
-    return calculate_utility_charges(
-        settings,
-        water_consumption=body.water_consumption,
-        sewer_consumption=body.sewer_consumption,
-        previous_balance=body.previous_balance,
-        payments=body.payments,
-        adjustments=body.adjustments,
-    )
+    try:
+        return calculate_utility_charges(
+            settings,
+            outside_city=body.outside_city,
+            water_consumption=body.water_consumption,
+            sewer_consumption=body.sewer_consumption,
+            previous_balance=body.previous_balance,
+            payments=body.payments,
+            adjustments=body.adjustments,
+        )
+    except OutsideRatesMissing as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None

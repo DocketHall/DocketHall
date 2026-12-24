@@ -119,6 +119,15 @@ MIGRATIONS = (
         CREATE INDEX utility_accounts_applicant_user_idx ON utility_accounts (applicant_user_id) WHERE applicant_user_id IS NOT NULL;
         """,
     ),
+    Migration(
+        "0002",
+        "outside_city_rates",
+        """
+        ALTER TABLE utility_accounts ADD COLUMN outside_city BOOLEAN NOT NULL DEFAULT FALSE;
+        -- The second set of rates, whole. NULL until the city enters one.
+        ALTER TABLE utility_billing_settings ADD COLUMN outside_rates JSONB;
+        """,
+    ),
 )
 
 

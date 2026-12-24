@@ -100,6 +100,7 @@ class UtilityBillsTests(unittest.TestCase):
         }
         res = calculate_utility_charges(
             settings,
+            outside_city=False,
             water_consumption=7298,
             previous_balance=190.80,
             payments=190.80,

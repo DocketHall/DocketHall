@@ -30,7 +30,7 @@ _SETTINGS_COLS = (
     "promo_notice, late_fee_mode, late_penalty_pct, late_fee_flat, late_fee_grace_days, "
     "tax_cert_min_balance, tax_cert_cutoff_month, tax_cert_admin_fee, tax_cert_county_name, "
     "water_rate_per_unit, water_unit_divisor, water_min_charge, water_tiers, "
-    "sewer_rate_per_unit, sewer_unit_divisor, sewer_min_charge, fixed_charges, gl_account_code"
+    "sewer_rate_per_unit, sewer_unit_divisor, sewer_min_charge, fixed_charges, gl_account_code, outside_rates"
 )
 
 
@@ -40,8 +40,12 @@ _ACCOUNT_COLS = (
     "service_address, billing_cycle, meter_id, last_read_date, last_read_value, "
     "previous_balance, gl_account_code, notes, "
     "status, parcel_id, opened_at, closed_at, transferred_from_account_id, "
-    "tax_certified_year, tax_certified_at, created_at, updated_at"
+    "tax_certified_year, tax_certified_at, created_at, updated_at, outside_city"
 )
+
+
+OUTSIDE = "Outside the city"
+INSIDE = "Inside the city"
 
 
 def to_decimal(val) -> Decimal:
@@ -86,6 +90,7 @@ def row_to_settings(r) -> dict:
         "sewer_min_charge": float(r["sewer_min_charge"] or 0),
         "fixed_charges": r["fixed_charges"] if isinstance(r["fixed_charges"], list) else [],
         "gl_account_code": r["gl_account_code"] or "4000-UTIL",
+        "outside_rates": r["outside_rates"],
     }
 
 
@@ -118,4 +123,5 @@ def row_to_account(r) -> dict:
         "tax_certified_at": r["tax_certified_at"].isoformat() if r["tax_certified_at"] else None,
         "created_at": r["created_at"].isoformat() if r["created_at"] else None,
         "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
+        "outside_city": r["outside_city"],
     }

@@ -21,13 +21,19 @@ Staff with the **Manage Utility Accounts & Billing Statements** permission. The 
 
 ## Steps
 
-Open [**Accounts & Transfers**](/app/utilities-manage/accounts). Search by account number, customer, meter ID, parcel or address.
+Open [**Accounts & Transfers**](/app/utilities-manage/accounts). Search by account number, customer, meter ID, parcel or address. Use the lists beside the search box to show one status, or only accounts inside or outside the city.
 
 To create an account:
 
 1. Select **+ New Utility Account**.
 2. Fill in **Account #**, **Customer / Resident Name** and **Service Address**. Add **Email**, **Water Meter ID**, **Parcel ID** and **Starting Meter Read** if you know them.
-3. Select **Create Account**.
+3. For a property outside the city limits, set **Service Location** to **Outside the city**.
+4. Select **Create Account**.
+
+To change whether an account is inside or outside the city:
+
+1. Select **Mark outside the city** or **Mark inside the city** on the account.
+2. Read the message and confirm.
 
 To approve an application:
 
@@ -47,11 +53,13 @@ To transfer service to a new resident:
 - An approved account becomes active. The applicant is not emailed, so tell them.
 - One person can have ten applications waiting, three of them for the same address. Several people may apply for one address, so compare them before you approve one.
 - A transfer closes the old account and opens a new active one with a zero balance. The unpaid balance stays with the old account.
+- An account outside the city is billed at the [outside rates](set-utility-rates.md). DocketHall never sets this from an address or a resident's profile, so check it when you approve an application.
+- The location belongs to the property. A transfer keeps it, and so does approving an application that replaces an active account outside the city.
 - A transfer does not create a final bill. Bill the final usage yourself if your city does that.
 
 ## How to undo it
 
-This screen cannot edit, delete, reopen or decline an account. Check the details before you create, approve or transfer. Ask an administrator for help with a mistake.
+You can change the location back. Statements already made keep their amounts. Otherwise this screen cannot edit, delete, reopen or decline an account. Check the details before you create, approve or transfer. Ask an administrator for help with a mistake.
 
 ## If something goes wrong
 

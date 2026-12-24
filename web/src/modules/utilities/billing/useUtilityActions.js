@@ -14,7 +14,7 @@ import { centsToAmount, confirmPayment, postPayment, remainingCents } from '../.
 import { validationError } from '../../../core/http.js';
 import { changedFields } from '../../../core/formFields.js';
 import { safeHttpUrl } from '../../../core/safeUrl.js';
-import { EMPTY_SETTINGS, settingsPayload } from './constants.js';
+import { EMPTY_SETTINGS, outsideRateErrors, settingsPayload } from './constants.js';
 
 export function useUtilityActions(data) {
   const { setSavingSettings, settings, savedSettings, setSettings, setSavedSettings, showToast, csvInputRef, setUploadingCsv, setBatchResult, loadBatchesAndBills, paymentBill, setRecordingPayment, payAmount, payMethod, payRef, setPaymentBill, setPayAmount, setPayRef } = data;
@@ -33,7 +33,7 @@ export function useUtilityActions(data) {
       setSavedSettings(loaded);
       showToast('Saved utility rates & statement settings', 'ok');
     } catch (err) {
-      setSettingsSaveError(err);
+      setSettingsSaveError(Array.isArray(err?.detail) ? validationError(outsideRateErrors(err.detail)) : err);
     } finally {
       setSavingSettings(false);
     }
