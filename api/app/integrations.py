@@ -89,10 +89,11 @@ def apply_server_mail_settings(conn: Conn) -> None:
 
 
 def mask_key(key: str) -> str:
+    """Enough of a long key to tell which one is saved. A shorter one could be guessed from its ends."""
     k = (key or "").strip()
     if not k:
         return ""
-    if len(k) <= 8:
+    if len(k) < 20:
         return "••••••••"
     return f"{k[:4]}••••••••{k[-4:]}"
 
@@ -395,7 +396,7 @@ def load_email_state(conn: Conn) -> dict:
         "smtp_username": (cfg.get("smtp_username") or "").strip(),
         "sender_email": row["project_id"] or "",
         "has_password": bool(plain_pw.strip()),
-        "password_masked": mask_key(plain_pw),
+        "password_masked": "••••••••" if plain_pw else "",
         "validated_at": row["validated_at"].isoformat() if row["validated_at"] else None,
         "last_status": row["last_status"] or "",
         "updated_by": row["updated_by"] or "",
