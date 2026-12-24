@@ -45,6 +45,7 @@ To transfer service to a new resident:
 ## What happens next
 
 - An approved account becomes active. The applicant is not emailed, so tell them.
+- One person can have ten applications waiting, three of them for the same address. Several people may apply for one address, so compare them before you approve one.
 - A transfer closes the old account and opens a new active one with a zero balance. The unpaid balance stays with the old account.
 - A transfer does not create a final bill. Bill the final usage yourself if your city does that.
 

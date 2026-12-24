@@ -38,7 +38,7 @@ def transfer(admin, made, **over):
     return admin.post(f"{ACCOUNTS}/{made['id']}/transfer", json={"new_customer_name": "New Owner", **over})
 
 
-def test_an_address_can_have_three_applications_waiting(admin_client, applicant_client):
+def test_one_person_can_have_three_applications_waiting_for_an_address(admin_client, applicant_client):
     for n in range(3):
         ok(apply(applicant_client, email=f"p{n}@example.com"), 201)
     refused = apply(applicant_client, "1 MAIN st", "p4@example.com")
@@ -47,27 +47,40 @@ def test_an_address_can_have_three_applications_waiting(admin_client, applicant_
     ok(apply(admin_client), 201)  # staff are not limited
 
 
-def test_an_email_address_can_have_ten_applications_waiting(applicant_client):
+def test_one_person_can_have_ten_applications_waiting(applicant_client):
     for n in range(10):
-        ok(apply(applicant_client, f"{n} Main St"), 201)
-    refused = apply(applicant_client, "11 Main St", "PAT@example.com")
-    assert refused.status_code == 429 and "email" in refused.json()["detail"]
+        ok(apply(applicant_client, f"{n} Main St", f"p{n}@example.com"), 201)
+    refused = apply(applicant_client, "11 Main St", "new@example.com")
+    assert refused.status_code == 429 and "10 applications" in refused.json()["detail"]
 
 
-@pytest.mark.parametrize(("lock", "first", "second"), [
-    ("util_app_addr:1 main st", {"service_address": "1 Main St"}, {"email": "new@example.com"}),
-    ("util_app_email:pat@example.com", {"customer_email": "pat@example.com"}, {"address": "99 Oak St"}),
-])
-def test_applications_sent_at_the_same_moment_are_counted_too(admin_client, applicant_client, lock, first, second):
-    count = 3 if "service_address" in first else 10
-    for _ in range(count - 1):
-        pending(admin_client, **first)
-    column, value = next(iter(first.items()))
-    # Another application takes its turn, and is saved while this one waits.
+def test_what_others_typed_does_not_hold_up_an_application(applicant_client):
+    stranger = clerk("permits.submit")
+    for _ in range(3):
+        ok(apply(stranger), 201)
+    for n in range(7):
+        ok(apply(stranger, f"{n} Oak St"), 201)
+    assert apply(stranger, "9 Oak St").status_code == 429
+    ok(apply(applicant_client), 201)  # the same address and email
+
+
+def test_a_reviewed_application_no_longer_counts(admin_client, applicant_client):
+    made = [ok(apply(applicant_client), 201) for _ in range(3)]
+    ok(approve(admin_client, made[0]))
+    ok(apply(applicant_client), 201)
+
+
+@pytest.mark.parametrize(("waiting", "address"), [(2, "1 Main St"), (9, "99 Oak St")])
+def test_applications_sent_at_the_same_moment_are_counted_too(applicant_client, waiting, address):
+    for n in range(waiting):
+        ok(apply(applicant_client, address if waiting == 2 else f"{n} Main St"), 201)
+    user_id = sql("SELECT applicant_user_id FROM utility_accounts WHERE status = 'pending' LIMIT 1")[0]
+    # Another application of theirs takes its turn, and is saved while this one waits.
     res = meanwhile(
         "WITH turn AS MATERIALIZED (SELECT pg_advisory_xact_lock(hashtext(%s))) "
-        f"INSERT INTO utility_accounts (account_number, status, {column}) SELECT 'APP-FIRST', 'pending', %s FROM turn",
-        (lock, value), lambda: apply(applicant_client, **second),
+        "INSERT INTO utility_accounts (account_number, status, service_address, applicant_user_id) "
+        "SELECT 'APP-FIRST', 'pending', %s, %s FROM turn",
+        (f"util_app_user:{user_id}", address, user_id), lambda: apply(applicant_client, address),
     )
     assert res.status_code == 429
 
