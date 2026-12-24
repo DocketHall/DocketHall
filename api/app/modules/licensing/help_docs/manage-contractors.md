@@ -31,7 +31,7 @@ Have the license number, business name, expiration dates and certificate of insu
 
 - **Compliance Gate** shows **Compliant** or **Blocked** with the reason.
 - A permit for a blocked contractor cannot be issued unless staff override the check.
-- Reminders are emailed to contractors with an email address who are blocked or have a date within 30 days.
+- Reminders are emailed to contractors with an email address who are blocked or have a date within 30 days. Registrations with the status **Pending** get none until you review them.
 - A contractor who changes their license details online may go back to **Pending** for you to check.
 
 ## How to undo it
