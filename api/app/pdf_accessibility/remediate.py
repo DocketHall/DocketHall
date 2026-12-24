@@ -39,7 +39,8 @@ from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_permission
 from ..db import pool
-from ..registry import StoredPdfKind, find_stored_pdf_kind, is_module_enabled, stored_pdf_kinds
+from ..module_parts import StoredPdfKind
+from ..registry import find_stored_pdf_kind, is_module_enabled, stored_pdf_kinds
 from ..storage import document_bucket, document_storage, staged_object
 from ..tenancy import get_current_tenant_slug, strip_tenant_prefix, tenant_object_key
 from .. import storage

@@ -19,10 +19,51 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime
-from typing import Any
+from typing import Any, NotRequired, TypedDict
 
 from .rows import Conn, Row
 from .tool_call import ToolAction, ToolHandler
+
+# Its name, its columns, those that hold JSON, and whether it has an ``id`` to continue counting from after a restore.
+type BackupTable = tuple[str, list[str], set[str], bool]
+
+
+class Permission(TypedDict):
+    key: str
+    label: str
+
+
+class Feature(TypedDict):
+    """A switch inside a module."""
+
+    key: str
+    label: str
+    description: str
+    default: bool
+    # False: a new city starts with it off.
+    new_install: NotRequired[bool]
+    # Patterns of the addresses that it also turns off.
+    routes: NotRequired[list[str]]
+
+
+class NavItem(TypedDict):
+    # The staff screen it opens: its address after "/app/".
+    section: str
+    label: str
+    permission: str
+    # The switch it is hidden with.
+    feature: NotRequired[str]
+    icon: NotRequired[str]
+    badge: NotRequired[str]
+
+
+class NavGroup(TypedDict):
+    id: str
+    label: str
+    section_title: str
+    items: list[NavItem]
+    # Without it, the group shows to whoever may see one of its items.
+    permission: NotRequired[str]
 
 
 @dataclass(frozen=True)
@@ -124,6 +165,47 @@ class StoredPdfTable:
             )
         else:
             conn.execute(f"UPDATE {self.table} SET {self.key_column} = %s WHERE id = %s", (new_key, source_id))
+
+
+def _never_locked(_conn: Conn, _source_id: int) -> bool:
+    return False
+
+
+def _allow_changes(_conn: Conn, _source_id: int) -> None:
+    return None
+
+
+@dataclass(frozen=True)
+class StoredPdfKind:
+    """One kind of stored PDF, with its feature's own rules, for the accessibility tools in ``pdf/``.
+
+    Those tools work on every feature's files, so they ask here instead of importing the features.
+    """
+
+    source_type: str
+    public_card: str
+    # What staff need in order to open or change it.
+    permission: str
+    # The name of its group in the list of checked files, and the place of that group, lowest first.
+    label: str
+    position: int
+    stored_in: StoredPdfTable
+    # The address residents open this file at.
+    public_url: Callable[[Conn, int], str]
+    # Whether residents can open this file now. The module and its public card are checked first.
+    is_public: Callable[[Conn, int], bool]
+    # Whether the stored file may no longer change, for lists.
+    is_locked: Callable[[Conn, int], bool] = _never_locked
+    # Refuses a change to a locked file, and keeps it from being locked until the transaction ends.
+    require_unlocked: Callable[[Conn, int], None] = _allow_changes
+    # Whether residents open it on its own, which makes fixing it more urgent.
+    resident_facing: bool = True
+    # Whether the title inside the file should match the one listed. Not when the app composes that one.
+    has_typed_title: bool = True
+    # Whether its public address leads to the web version once the PDF is retired.
+    can_be_web_only: bool = False
+    # Whether its permission also opens the PDF tools themselves: checking any file, and requests from residents.
+    opens_pdf_tools: bool = False
 
 
 @dataclass(frozen=True)

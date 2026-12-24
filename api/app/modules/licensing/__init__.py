@@ -23,11 +23,9 @@ from . import tools
 
 MODULE = CivicModule(
     id="licensing",
-    position=30,
-    public_cards=("licensing",),
     name="Licensing & Compliance",
     description="Contractor licenses, COI/bond tracking, rental & fire compliance inspections, and automated recurring renewals.",
-    routers=[],
+    position=30,
     permissions=[
         {"key": "licensing.manage", "label": "Manage Contractors, Compliance Programs & Renewals"},
     ],
@@ -58,5 +56,6 @@ MODULE = CivicModule(
             ],
         },
     ],
+    public_cards=("licensing",),
     assistant_tools=tools.TOOLS,
 )

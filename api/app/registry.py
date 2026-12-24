@@ -38,15 +38,19 @@ from .module_parts import (
     AccountPage,
     AlertTopic,
     AssistantTool,
+    BackupTable,
     DeadlineRule,
+    Feature,
     LinkPreview,
+    NavGroup,
     PerformanceReport,
+    Permission,
     PublicPage,
     ReadableCopy,
     RetentionRule,
     SavedCopies,
     StoredFiles,
-    StoredPdfTable,
+    StoredPdfKind,
     TableLink,
 )
 from .notification_items import Bell
@@ -58,48 +62,7 @@ from .site_settings.queries import hidden_home_cards
 logger = logging.getLogger(__name__)
 
 
-def _never_locked(_conn: Conn, _source_id: int) -> bool:
-    return False
-
-
-def _allow_changes(_conn: Conn, _source_id: int) -> None:
-    return None
-
-
-@dataclass(frozen=True)
-class StoredPdfKind:
-    """One kind of stored PDF, with its feature's own rules, for the accessibility tools in ``pdf/``.
-
-    Those tools work on every feature's files, so they ask here instead of importing the features.
-    """
-
-    source_type: str
-    public_card: str
-    # What staff need in order to open or change it.
-    permission: str
-    # The name of its group in the list of checked files, and the place of that group, lowest first.
-    label: str
-    position: int
-    stored_in: StoredPdfTable
-    # The address residents open this file at.
-    public_url: Callable[[Conn, int], str]
-    # Whether residents can open this file now. The module and its public card are checked first.
-    is_public: Callable[[Conn, int], bool]
-    # Whether the stored file may no longer change, for lists.
-    is_locked: Callable[[Conn, int], bool] = _never_locked
-    # Refuses a change to a locked file, and keeps it from being locked until the transaction ends.
-    require_unlocked: Callable[[Conn, int], None] = _allow_changes
-    # Whether residents open it on its own, which makes fixing it more urgent.
-    resident_facing: bool = True
-    # Whether the title inside the file should match the one listed. Not when the app composes that one.
-    has_typed_title: bool = True
-    # Whether its public address leads to the web version once the PDF is retired.
-    can_be_web_only: bool = False
-    # Whether its permission also opens the PDF tools themselves: checking any file, and requests from residents.
-    opens_pdf_tools: bool = False
-
-
-@dataclass
+@dataclass(kw_only=True)
 class CivicModule:
     """One feature a city can turn off, and everything it adds to the shared parts of the app.
 
@@ -116,6 +79,7 @@ class CivicModule:
     city_only: bool = False
     # The starting sets of modules that include it (``MODULE_PRESETS``), with its switches in each.
     presets: dict[str, dict[str, bool]] = field(default_factory=dict)
+
     routers: list[APIRouter] = field(default_factory=list)
     # The CREATE TABLE statements for its own tables. They may refer to each other and to shared tables such as
     # ``users``. A reference to another module's table goes in ``table_links``. Never change them once they have been
@@ -126,17 +90,69 @@ class CivicModule:
     add_defaults: Callable[[Conn], None] | None = None
     # Adds sample records to a demo site, at each start, where there are none.
     add_demo_data: Callable[[Conn], None] | None = None
-    permissions: list[dict] = field(default_factory=list)
-    nav_groups: list[dict] = field(default_factory=list)
-    # Switches inside the module. ``routes`` in one lists patterns of the addresses that it also turns off.
-    features: list[dict] = field(default_factory=list)
     # Changes to the module's own tables, numbered from "0001". They run in every city, whether or not it has the
     # module, after those in migrations.py. Never change one that has been released: add another.
     migrations: tuple[migrations.Migration, ...] = ()
-    backup_tables: list[tuple[str, list[str], set[str], bool]] = field(default_factory=list)
-    stored_pdfs: list[StoredPdfKind] = field(default_factory=list)
+    backup_tables: list[BackupTable] = field(default_factory=list)
+    readable_copy: ReadableCopy | None = None
+    retention: list[RetentionRule] = field(default_factory=list)
+
+    permissions: list[Permission] = field(default_factory=list)
+    # Switches inside the module.
+    features: list[Feature] = field(default_factory=list)
+    # The menus of the staff workspace.
+    nav_groups: list[NavGroup] = field(default_factory=list)
+    # (method, address prefix, requests, seconds) for each visitor. In the address, "*" is any one part, such as an id.
+    rate_limits: list[tuple[str, str, int, int]] = field(default_factory=list)
+    # (address pattern, bytes) for uploads that need no account, allowing for the form around the file.
+    public_uploads: list[tuple[str, int]] = field(default_factory=list)
+
+    # Sections of the home page, by the name in the hidden-cards setting, that close with the module.
+    public_cards: tuple[str, ...] = ()
+    public_page: PublicPage | None = None
+    # The addresses of its public pages, by the section of the home page they belong to.
+    public_paths: dict[str, str] = field(default_factory=dict)
+    # Previews of links to its public pages, by the first part of the address. Each is given the second part, and is
+    # not asked while the section of the home page with that name is hidden.
+    link_previews: dict[str, Callable[[Conn, str], LinkPreview | None]] = field(default_factory=dict)
+    # Public search: given a connection and an ILIKE pattern, results in the shape of ``SearchHitOut``. Not asked
+    # while the section of the home page with the module's id is hidden.
+    search: Callable[[Conn, str], list[dict]] | None = None
+    # Lines on the public transparency page, each with a ``label``, a whole-number ``value`` and the ``tab`` it opens.
+    public_figures: Callable[[Conn], list[dict]] | None = None
+    # A table on the public performance page. Its fields must also be in ``PerformanceOut`` (search_models.py).
+    performance: PerformanceReport | None = None
     # What staff still have to correct in what the module tells residents about accessibility.
     accessibility_warnings: Callable[[Conn], list[str]] | None = None
+    # The names of city officials, which nobody else may comment under. Asked whether or not the module is on.
+    official_names: Callable[[Conn], list[str]] | None = None
+
+    # My Account: the signed-in person's own things. Match by email only if ``user["email_verified"]``.
+    account_items: Callable[[Conn, dict], list[AccountItem]] | None = None
+    # The same for a module whose lists have their own design on that page (web/src/core/myAccount), and the totals
+    # above them, which are added up when two modules supply the same one.
+    account_lists: dict[str, Callable[[AccountPage], list[dict]]] = field(default_factory=dict)
+    account_counts: Callable[[dict[str, list[dict]]], dict[str, int]] | None = None
+    # Given the ID of a user who has just verified their email address, in the same transaction. If it fails, the
+    # address stays unverified. Called whether or not the module is on.
+    email_verified: Callable[[Conn, int], None] | None = None
+
+    # Topics people can sign up to hear about by email.
+    alert_topics: list[AlertTopic] = field(default_factory=list)
+    # Groups of events for which staff choose who is told. Events are named ``<group>_<event>``, and the choice needs
+    # the permission ``<group>.manage``.
+    alert_groups: tuple[str, ...] = ()
+    # Events that other systems can be told of, by name, with the label on the webhook screen.
+    webhook_events: dict[str, str] = field(default_factory=dict)
+    # How the names of its emails and webhook events start. Those still waiting are not sent once the module is off.
+    own_events: tuple[str, ...] = ()
+    # The bell: what waits for this person, as notifications.py builds it. Each key starts with the module's id and
+    # "-", or with one of ``action_item_keys``.
+    action_items: Callable[[Bell], list[dict]] | None = None
+    action_item_keys: tuple[str, ...] = ()
+    # Work that should be finished in some number of days, for the deadline alerts and their daily email.
+    deadlines: list[DeadlineRule] = field(default_factory=list)
+
     payables: list[PayableKind] = field(default_factory=list)
     # The types of bill it issues. Payments keeps the bills themselves.
     bill_kinds: tuple[BillKind, ...] = ()
@@ -146,51 +162,21 @@ class CivicModule:
     fee_lines: FeeLines | None = None
     # A page elsewhere where people pay, or "". Used while the city has not set one for all payments.
     payment_page: Callable[[Conn], str] | None = None
-    # Given the ID of a user who has just verified their email address, in the same transaction. If it fails, the
-    # address stays unverified. Called whether or not the module is on.
-    email_verified: Callable[[Conn, int], None] | None = None
-    # The names of city officials, which nobody else may comment under. Asked whether or not the module is on.
-    official_names: Callable[[Conn], list[str]] | None = None
     # The permit types that residents can only get by buying something from this module.
     sold_permit_types: Callable[[Conn], set[int]] | None = None
     # The permits it has sold, which are bought again and not renewed.
     sold_permits: Callable[[Conn], set[int]] | None = None
-    # Sections of the home page, by the name in the hidden-cards setting, that close with the module.
-    public_cards: tuple[str, ...] = ()
-    public_page: PublicPage | None = None
-    # Public search: given a connection and an ILIKE pattern, results in the shape of ``SearchHitOut``. Not asked
-    # while the section of the home page with the module's id is hidden.
-    search: Callable[[Conn, str], list[dict]] | None = None
-    # Previews of links to its public pages, by the first part of the address. Each is given the second part, and is
-    # not asked while the section of the home page with that name is hidden.
-    link_previews: dict[str, Callable[[Conn, str], LinkPreview | None]] = field(default_factory=dict)
-    # The addresses of its public pages, by the section of the home page they belong to.
-    public_paths: dict[str, str] = field(default_factory=dict)
-    # Lines on the public transparency page, each with a ``label``, a whole-number ``value`` and the ``tab`` it opens.
-    public_figures: Callable[[Conn], list[dict]] | None = None
-    # A table on the public performance page. Its fields must also be in ``PerformanceOut`` (search_models.py).
-    performance: PerformanceReport | None = None
-    # Work that should be finished in some number of days, for the deadline alerts and their daily email.
-    deadlines: list[DeadlineRule] = field(default_factory=list)
-    # Topics people can sign up to hear about by email.
-    alert_topics: list[AlertTopic] = field(default_factory=list)
-    # My Account: the signed-in person's own things. Match by email only if ``user["email_verified"]``.
-    account_items: Callable[[Conn, dict], list[AccountItem]] | None = None
-    # The same for a module whose lists have their own design on that page (web/src/core/myAccount), and the totals
-    # above them, which are added up when two modules supply the same one.
-    account_lists: dict[str, Callable[[AccountPage], list[dict]]] = field(default_factory=dict)
-    account_counts: Callable[[dict[str, list[dict]]], dict[str, int]] | None = None
-    # The bell: what waits for this person, as notifications.py builds it. Each key starts with the module's id and
-    # "-", or with one of ``action_item_keys``.
-    action_items: Callable[[Bell], list[dict]] | None = None
-    action_item_keys: tuple[str, ...] = ()
-    # Groups of events for which staff choose who is told. Events are named ``<group>_<event>``, and the choice needs
-    # the permission ``<group>.manage``.
-    alert_groups: tuple[str, ...] = ()
-    # Events that other systems can be told of, by name, with the label on the webhook screen.
-    webhook_events: dict[str, str] = field(default_factory=dict)
-    # How the names of its emails and webhook events start. Those still waiting are not sent once the module is off.
-    own_events: tuple[str, ...] = ()
+
+    stored_files: list[StoredFiles] = field(default_factory=list)
+    # What the storage screen calls each of its folders in storage. A folder named after the module needs no entry.
+    storage_folders: dict[str, str] = field(default_factory=dict)
+    # Files whose keys are in text and not in a column: each key, with what the storage screen calls the file.
+    embedded_files: Callable[[Conn], list[tuple[str, str]]] | None = None
+    # The folders of those files, which a backup copies whole.
+    embedded_folders: tuple[str, ...] = ()
+    saved_copies: list[SavedCopies] = field(default_factory=list)
+    stored_pdfs: list[StoredPdfKind] = field(default_factory=list)
+
     # Run once a day, or every minute, in each city that has the module on. Skipped in a demo. Name to function.
     # Daily jobs run after late fees are added, and before the backup and the deletion of old records.
     daily_jobs: dict[str, Callable[[], object]] = field(default_factory=dict)
@@ -202,24 +188,11 @@ class CivicModule:
     # Each is given ``should_stop``, to ask before it starts on the next piece. Two processes may run one at the same
     # time, so it must claim each piece.
     queue_jobs: dict[str, Callable[[Callable[[], bool]], object]] = field(default_factory=dict)
-    stored_files: list[StoredFiles] = field(default_factory=list)
-    saved_copies: list[SavedCopies] = field(default_factory=list)
-    # Files whose keys are in text and not in a column: each key, with what the storage screen calls the file.
-    embedded_files: Callable[[Conn], list[tuple[str, str]]] | None = None
-    # The folders of those files, which a backup copies whole.
-    embedded_folders: tuple[str, ...] = ()
-    # What the storage screen calls each of its folders in storage. A folder named after the module needs no entry.
-    storage_folders: dict[str, str] = field(default_factory=dict)
-    readable_copy: ReadableCopy | None = None
-    retention: list[RetentionRule] = field(default_factory=list)
+
     # Tables whose rows show that a new city has added something of its own, by the name of the count.
     content_tables: dict[str, str] = field(default_factory=dict)
     # Adds examples, given who asked, if there is nothing yet. Returns how many of each.
     add_samples: Callable[[Conn, str], dict[str, int]] | None = None
-    # (method, address prefix, requests, seconds) for each visitor. In the address, "*" is any one part, such as an id.
-    rate_limits: list[tuple[str, str, int, int]] = field(default_factory=list)
-    # (address pattern, bytes) for uploads that need no account, allowing for the form around the file.
-    public_uploads: list[tuple[str, int]] = field(default_factory=list)
     assistant_tools: list[AssistantTool] = field(default_factory=list)
     # What other modules may use of this one, found with ``find_offer``. One module at most offers each kind.
     offers: tuple[Offer, ...] = ()
@@ -506,8 +479,8 @@ def all_permissions_catalog() -> list[dict]:
     return perms
 
 
-def get_module_backup_tables() -> list[tuple[str, list[str], set[str], bool]]:
-    tables: list[tuple[str, list[str], set[str], bool]] = []
+def get_module_backup_tables() -> list[BackupTable]:
+    tables: list[BackupTable] = []
     for mod in get_all_registered_modules():
         tables.extend(mod.backup_tables)
     return tables

@@ -15,10 +15,11 @@
 
 """AI Admin Assistant module definition."""
 from ..ai_assistant import schema
+from ..module_parts import BackupTable
 from ..registry import CivicModule
 from . import ai_assistant_tools
 
-AI_ASSISTANT_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
+AI_ASSISTANT_BACKUP_TABLES: list[BackupTable] = [
     (
         "ai_daily_usage",
         ["usage_date", "prompt_tokens", "output_tokens", "request_count", "estimated_cost_usd", "updated_at"],
@@ -29,12 +30,11 @@ AI_ASSISTANT_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
 
 MODULE = CivicModule(
     id="ai_assistant",
-    position=120,
     name="Ask City Hall (AI)",
     description="Floating Gemini-powered chat assistant that answers questions from city documents and executes administrative actions across DocketHall.",
-    routers=[],
+    position=120,
     tables=schema.TABLES,
-    permissions=[],
+    backup_tables=AI_ASSISTANT_BACKUP_TABLES,
     features=[
         {
             "key": "public_front_page",
@@ -61,7 +61,5 @@ MODULE = CivicModule(
             "default": False,
         },
     ],
-    nav_groups=[],
-    backup_tables=AI_ASSISTANT_BACKUP_TABLES,
     assistant_tools=ai_assistant_tools.TOOLS,
 )

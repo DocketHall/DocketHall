@@ -43,7 +43,7 @@ from ..audit import record_audit
 from ..integration_queries import merge_provider_config
 from ..site_settings.queries import load_backup_reminder, record_backup_time, save_preference_columns
 from ..db import pool
-from ..module_parts import ReadableCopy
+from ..module_parts import BackupTable, ReadableCopy
 from ..registry import get_all_registered_modules, get_module_backup_tables, module_migrations
 from ..tenancy import get_current_tenant_slug, strip_tenant_prefix, tenant_object_key
 from .. import external_search, migrations, storage
@@ -121,7 +121,7 @@ _OPTIONAL_CORE_TABLES: set[str] = set()
 # agenda_packet_queue is left out: a packet that is missing is made when somebody opens it.
 # core_outbox is deliberately left out: its rows are waiting messages (bodies may hold one-time links)
 # that would be sent again after a restore.
-_CORE_TABLES: list[tuple[str, list[str], set[str], bool]] = [
+_CORE_TABLES: list[BackupTable] = [
     (
         "users",
         ["id", "username", "email", "first_name", "last_name", "title", "password_hash", "role", "permissions", "is_active", "is_default_password", "created_at", "last_login_at", "sso_subject", "email_verified", "totp_secret", "totp_enabled", "totp_last_step"],
@@ -305,7 +305,7 @@ _CORE_TABLES: list[tuple[str, list[str], set[str], bool]] = [
 ]
 
 
-def get_export_tables() -> list[tuple[str, list[str], set[str], bool]]:
+def get_export_tables() -> list[BackupTable]:
     return _CORE_TABLES + get_module_backup_tables()
 
 

@@ -16,17 +16,17 @@
 """Website & Communications module (Blog, Notices/Bids/Jobs, Directory/FAQs, City Pages, Forms/Polls)."""
 from . import blog, directory, forms, notices, pages, parts, tools
 from .directory.queries import CITY_DEPARTMENTS, official_names
-from ...module_parts import AlertTopic, StoredFiles, StoredPdfTable
+from ...module_parts import AlertTopic, BackupTable, StoredFiles, StoredPdfKind, StoredPdfTable
 from .blog import schema as blog_schema
 from .blog.sample import add_sample
 from .directory import schema as directory_schema
 from .forms import schema as forms_schema
 from .notices import schema as notices_schema
 from .pages import schema as pages_schema
-from ...registry import CivicModule, StoredPdfKind
+from ...registry import CivicModule
 from ...rows import Conn
 
-BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
+BACKUP_TABLES: list[BackupTable] = [
     (
         "city_notices",
         [
@@ -160,29 +160,17 @@ def _add_demo_data(conn: Conn) -> None:
 
 MODULE = CivicModule(
     id="communications",
-    position=90,
-    public_cards=("blog", "notices", "pages", "forms", "directory", "bids", "jobs", "resources"),
-    public_paths={"directory": "/directory", "notices": "/notices", "blog": "/blog"},
     name="Website & Communications",
     description="Publish blog articles, news, bids & jobs, staff/board directory & FAQs, custom city pages, and online forms/polls.",
+    position=90,
+    presets={
+        "starter": {"blog": True, "bids": False, "jobs": False, "resources": False},
+        "standard": {"blog": True, "bids": True, "jobs": True, "resources": True},
+    },
     routers=[notices.router, directory.router, pages.router, forms.router, blog.router],
     tables="".join(part.TABLES for part in (notices_schema, directory_schema, pages_schema, forms_schema, blog_schema)),
     add_demo_data=_add_demo_data,
-    stored_pdfs=[
-        StoredPdfKind(
-            "notice", "notices", "notices.manage", "City Notices", position=20,
-            stored_in=StoredPdfTable(
-                "city_notices", "attachment_key",
-                title_sql="title",
-                filename_sql="COALESCE(NULLIF(attachment_filename, ''), 'notice.pdf')",
-                listed_sql="LOWER(attachment_key) ~ '[.](pdf|docx?|xlsx?|pptx?)$'",
-            ),
-            public_url=lambda _conn, notice_id: f"/api/notices/public/{notice_id}/attachment",
-            is_public=notices.is_notice_public,
-            can_be_web_only=True,
-        ),
-    ],
-    accessibility_warnings=pages.accessibility_statement_warnings,
+    backup_tables=BACKUP_TABLES,
     permissions=[
         {"key": "blog.manage", "label": "Manage Blog Categories, Posts & Comments"},
         {"key": "notices.manage", "label": "Manage City News, Public Notices, Bids & Jobs"},
@@ -212,39 +200,51 @@ MODULE = CivicModule(
             ],
         },
     ],
-    backup_tables=BACKUP_TABLES,
-    offers=(CITY_DEPARTMENTS,),
-    official_names=official_names,
+    public_cards=("blog", "notices", "pages", "forms", "directory", "bids", "jobs", "resources"),
+    public_paths={"directory": "/directory", "notices": "/notices", "blog": "/blog"},
+    link_previews={
+        "blog": parts.preview_post, "pages": parts.preview_page, "notices": parts.preview_notice, "forms": parts.preview_form,
+    },
     search=parts.search,
     public_figures=parts.public_figures,
-    alert_topics=[
-        AlertTopic("notices", "News, Notices & Bids", "Get notified when city news, public notices, RFPs/bids, or job postings are published.", "notices.manage"),
-        AlertTopic("blog", "City Blog & Community Articles", "Get notified when new blog articles and community updates are published.", "blog.manage"),
-    ],
+    accessibility_warnings=pages.accessibility_statement_warnings,
+    official_names=official_names,
     account_lists={"form_submissions": parts.account_submissions},
     account_counts=parts.account_counts,
     action_items=parts.action_items,
     action_item_keys=("form-sub-", "blog-comment-", "notice-resp-"),
+    alert_topics=[
+        AlertTopic("notices", "News, Notices & Bids", "Get notified when city news, public notices, RFPs/bids, or job postings are published.", "notices.manage"),
+        AlertTopic("blog", "City Blog & Community Articles", "Get notified when new blog articles and community updates are published.", "blog.manage"),
+    ],
     alert_groups=("notices", "forms", "blog"),
     own_events=("notices_", "blog_"),
-    presets={
-        "starter": {"blog": True, "bids": False, "jobs": False, "resources": False},
-        "standard": {"blog": True, "bids": True, "jobs": True, "resources": True},
-    },
     stored_files=[
         StoredFiles("city_notices", "attachment_key", "City notice #{label} attachment"),
         StoredFiles("blog_categories", "image_key", "Blog category #{label} image"),
         StoredFiles("blog_posts", "image_key", "Blog post #{label} image"),
     ],
     storage_folders={"notices": "City Notices", "blog": "Blog"},
-    link_previews={
-        "blog": parts.preview_post, "pages": parts.preview_page, "notices": parts.preview_notice, "forms": parts.preview_form,
-    },
-    content_tables={"blog_posts": "blog_posts"},
-    add_samples=add_sample,
+    stored_pdfs=[
+        StoredPdfKind(
+            "notice", "notices", "notices.manage", "City Notices", position=20,
+            stored_in=StoredPdfTable(
+                "city_notices", "attachment_key",
+                title_sql="title",
+                filename_sql="COALESCE(NULLIF(attachment_filename, ''), 'notice.pdf')",
+                listed_sql="LOWER(attachment_key) ~ '[.](pdf|docx?|xlsx?|pptx?)$'",
+            ),
+            public_url=lambda _conn, notice_id: f"/api/notices/public/{notice_id}/attachment",
+            is_public=notices.is_notice_public,
+            can_be_web_only=True,
+        ),
+    ],
     minute_jobs={
         "scheduled_notices": notices.run_scheduled_publishing,
         "scheduled_blog_posts": blog.run_scheduled_publishing,
     },
+    content_tables={"blog_posts": "blog_posts"},
+    add_samples=add_sample,
     assistant_tools=tools.TOOLS,
+    offers=(CITY_DEPARTMENTS,),
 )

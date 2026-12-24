@@ -14,13 +14,13 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Contracts, Resolutions & Document Repository module definition."""
-from ...module_parts import AlertTopic, RetentionRule, StoredFiles, StoredPdfTable
-from ...registry import CivicModule, StoredPdfKind
+from ...module_parts import AlertTopic, BackupTable, RetentionRule, StoredFiles, StoredPdfKind, StoredPdfTable
+from ...registry import CivicModule
 from .queries import delete_old_requests
 from .documents import is_file_public
 from . import archive, deadlines, document_routes, pages, performance, request_routes, schema, tools
 
-BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
+BACKUP_TABLES: list[BackupTable] = [
     (
         "repository_documents",
         [
@@ -56,27 +56,16 @@ BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
 
 MODULE = CivicModule(
     id="records",
-    position=50,
-    public_cards=("records",),
     name="Public Documents & Contracts",
     description="Searchable archive of contracts, resolutions, easements, and insurance certificates with expiration tracking.",
+    position=50,
+    presets={
+        "standard": {"foia_requests": True},
+    },
     routers=[request_routes.router, document_routes.router],
     tables=schema.TABLES,
-    stored_pdfs=[
-        StoredPdfKind(
-            "record", "records", "records.manage", "Records", position=40,
-            stored_in=StoredPdfTable(
-                "repository_files", "object_key",
-                title_sql="COALESCE(NULLIF(title, ''), filename)",
-                filename_sql="filename",
-                listed_sql="LOWER(filename) ~ '[.](pdf|docx?|xlsx?|pptx?)$'",
-                has_digest=True,
-            ),
-            public_url=lambda _conn, file_id: f"/api/records/public/files/{file_id}/download",
-            is_public=is_file_public,
-            can_be_web_only=True,
-        ),
-    ],
+    backup_tables=BACKUP_TABLES,
+    retention=[RetentionRule("retention_foia_years", "foia_pruned", delete_old_requests)],
     permissions=[
         {"key": "records.manage", "label": "Manage Contracts, Resolutions & Public Documents"},
         {"key": "records.view", "label": "View Internal Contracts & Documents"},
@@ -96,33 +85,44 @@ MODULE = CivicModule(
             ],
         },
     ],
-    backup_tables=BACKUP_TABLES,
-    offers=(archive.RECORDS_ARCHIVE,),
-    search=pages.search,
-    public_figures=pages.public_figures,
-    performance=performance.PERFORMANCE,
-    deadlines=[deadlines.DEADLINE],
-    alert_topics=[AlertTopic("records", "Public Contracts & Records", "Get notified when new public contracts, resolutions, or records are published.", "records.manage")],
-    account_lists={"records_requests": pages.account_requests},
-    account_counts=pages.account_counts,
-    action_items=pages.action_items,
-    action_item_keys=("foia-",),
-    alert_groups=("records",),
-    own_events=("records_",),
-    presets={
-        "standard": {"foia_requests": True},
-    },
-    stored_files=[
-        StoredFiles("repository_files", "object_key", "Records repository: {label}", "COALESCE(NULLIF(filename, ''), id::text)"),
-        StoredFiles("public_records_requests", "fulfillment_object_key", "FOIA request #{label} fulfillment"),
-    ],
-    storage_folders={"records": "Records & FOIA", "foia": "Records & FOIA"},
-    retention=[RetentionRule("retention_foia_years", "foia_pruned", delete_old_requests)],
     rate_limits=[
         ("GET", "/api/records/public", 30, 60),
         ("POST", "/api/records/requests/public", 30, 60),
         ("GET", "/api/records/requests/public-lookup", 60, 60),
         ("GET", "/api/records/requests/public-download", 30, 60),
     ],
+    public_cards=("records",),
+    search=pages.search,
+    public_figures=pages.public_figures,
+    performance=performance.PERFORMANCE,
+    account_lists={"records_requests": pages.account_requests},
+    account_counts=pages.account_counts,
+    action_items=pages.action_items,
+    action_item_keys=("foia-",),
+    alert_topics=[AlertTopic("records", "Public Contracts & Records", "Get notified when new public contracts, resolutions, or records are published.", "records.manage")],
+    alert_groups=("records",),
+    own_events=("records_",),
+    deadlines=[deadlines.DEADLINE],
+    stored_files=[
+        StoredFiles("repository_files", "object_key", "Records repository: {label}", "COALESCE(NULLIF(filename, ''), id::text)"),
+        StoredFiles("public_records_requests", "fulfillment_object_key", "FOIA request #{label} fulfillment"),
+    ],
+    storage_folders={"records": "Records & FOIA", "foia": "Records & FOIA"},
+    stored_pdfs=[
+        StoredPdfKind(
+            "record", "records", "records.manage", "Records", position=40,
+            stored_in=StoredPdfTable(
+                "repository_files", "object_key",
+                title_sql="COALESCE(NULLIF(title, ''), filename)",
+                filename_sql="filename",
+                listed_sql="LOWER(filename) ~ '[.](pdf|docx?|xlsx?|pptx?)$'",
+                has_digest=True,
+            ),
+            public_url=lambda _conn, file_id: f"/api/records/public/files/{file_id}/download",
+            is_public=is_file_public,
+            can_be_web_only=True,
+        ),
+    ],
     assistant_tools=tools.TOOLS,
+    offers=(archive.RECORDS_ARCHIVE,),
 )

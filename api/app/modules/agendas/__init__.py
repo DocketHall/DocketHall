@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Agendas & Council Submissions module definition."""
-from ...module_parts import AlertTopic, SavedCopies, StoredFiles
+from ...module_parts import AlertTopic, BackupTable, SavedCopies, StoredFiles
 from ...registry import CivicModule
 from .queries import AGENDA_BACKLOG, MEETING_DEFAULTS, MEETING_ITEMS, PUBLIC_MEETINGS
 from .stored_pdfs import STORED_PDFS
@@ -25,7 +25,7 @@ from .packets import make_waiting_packets
 from .publishing import run_scheduled_publishing
 from .routers import router
 
-BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
+BACKUP_TABLES: list[BackupTable] = [
     (
         "agendas",
         [
@@ -143,15 +143,18 @@ BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
 
 MODULE = CivicModule(
     id="agendas",
-    position=10,
-    public_cards=("agendas",),
-    public_paths={"agendas": "/agendas"},
     name="Agenda Management",
     description="Create, organize, and publish meeting agendas, packets, minutes, and submissions.",
+    position=10,
+    presets={
+        "starter": {"backlog": False, "council_submissions": False},
+        "standard": {"backlog": True, "council_submissions": True},
+    },
     routers=[router],
     tables=schema.TABLES,
     add_defaults=schema.add_defaults,
-    stored_pdfs=STORED_PDFS,
+    backup_tables=BACKUP_TABLES,
+    readable_copy=READABLE_COPY,
     permissions=[
         {"key": "agendas.manage", "label": "Manage Agendas, Backlog & Agenda Preferences"},
         {"key": "agendas.view", "label": "View Finalized Agendas & Packets"},
@@ -184,33 +187,30 @@ MODULE = CivicModule(
             ],
         },
     ],
-    backup_tables=BACKUP_TABLES,
-    offers=(AGENDA_BACKLOG, MEETING_DEFAULTS, MEETING_ITEMS, PUBLIC_MEETINGS),
+    public_cards=("agendas",),
+    public_paths={"agendas": "/agendas"},
+    link_previews={"agendas": pages.preview_agenda},
     search=pages.search,
     public_figures=pages.public_figures,
-    alert_topics=[AlertTopic("agendas", "Meeting Agendas & Minutes", "Get notified when finalized meeting agendas are published.", "agendas.manage")],
-    webhook_events={"agenda.finalized": "Agenda Finalized / Published"},
     action_items=pages.action_items,
     action_item_keys=("agenda-proposal-", "agenda-comment-", "agenda-speaker-", "agenda-packet-"),
+    alert_topics=[AlertTopic("agendas", "Meeting Agendas & Minutes", "Get notified when finalized meeting agendas are published.", "agendas.manage")],
     alert_groups=("agendas",),
+    webhook_events={"agenda.finalized": "Agenda Finalized / Published"},
     own_events=("agendas_", "agenda."),
-    presets={
-        "starter": {"backlog": False, "council_submissions": False},
-        "standard": {"backlog": True, "council_submissions": True},
-    },
     stored_files=[
         StoredFiles("agenda_documents", "object_key", "Agenda document: {label}", "COALESCE(NULLIF(filename, ''), NULLIF(title, ''), id::text)"),
         StoredFiles("agendas", "uploaded_packet_key", "Agenda #{label} uploaded packet"),
         StoredFiles("agendas", "uploaded_minutes_key", "Agenda #{label} uploaded minutes"),
         StoredFiles("council_submission_documents", "object_key", "Council submission: {label}", "COALESCE(NULLIF(filename, ''), id::text)"),
     ],
-    saved_copies=[SavedCopies(r"^agendas/(\d+)/pdf_cache/[a-z0-9_]+\.pdf$", "agendas", "Finalized agenda PDF cache")],
     storage_folders={"agendas": "Agendas & Minutes", "backlog": "Agendas & Minutes", "submissions": "Agendas & Minutes"},
-    link_previews={"agendas": pages.preview_agenda},
-    readable_copy=READABLE_COPY,
-    content_tables={"agendas": "agendas"},
-    add_samples=add_sample,
+    saved_copies=[SavedCopies(r"^agendas/(\d+)/pdf_cache/[a-z0-9_]+\.pdf$", "agendas", "Finalized agenda PDF cache")],
+    stored_pdfs=STORED_PDFS,
     minute_jobs={"scheduled_agendas": run_scheduled_publishing},
     queue_jobs={"waiting_packets": make_waiting_packets},
+    content_tables={"agendas": "agendas"},
+    add_samples=add_sample,
     assistant_tools=tools.TOOLS,
+    offers=(AGENDA_BACKLOG, MEETING_DEFAULTS, MEETING_ITEMS, PUBLIC_MEETINGS),
 )

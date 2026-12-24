@@ -14,11 +14,11 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Photo Gallery module definition."""
-from ...module_parts import StoredFiles
+from ...module_parts import BackupTable, StoredFiles
 from ...registry import CivicModule
 from . import routes, schema
 
-BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
+BACKUP_TABLES: list[BackupTable] = [
     (
         "photo_albums",
         [
@@ -44,17 +44,15 @@ BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
 
 MODULE = CivicModule(
     id="gallery",
-    position=130,
-    public_cards=("gallery",),
-    public_paths={"gallery": "/gallery"},
     name="Photo Gallery",
     description="Organize municipal photos into albums with alt text, captions, display schedules, likes, and slideshow viewing, and insert photos into blog posts and pages.",
+    position=130,
     routers=[routes.router],
     tables=schema.TABLES,
+    backup_tables=BACKUP_TABLES,
     permissions=[
         {"key": "gallery.manage", "label": "Manage Photo Albums & Gallery Pictures"},
     ],
-    features=[],
     nav_groups=[
         {
             "id": "gallery-staff",
@@ -66,12 +64,13 @@ MODULE = CivicModule(
             ],
         },
     ],
-    backup_tables=BACKUP_TABLES,
     rate_limits=[
         ("GET", "/api/gallery/public/albums", 60, 60),
         ("GET", "/api/gallery/public/photos/*/image", 60, 60),
         ("POST", "/api/gallery/public/photos/*/like", 60, 60),
     ],
+    public_cards=("gallery",),
+    public_paths={"gallery": "/gallery"},
     stored_files=[
         StoredFiles("photo_items", "object_key", "Photo gallery: {label}", "COALESCE(NULLIF(filename, ''), NULLIF(title, ''), id::text)"),
     ],

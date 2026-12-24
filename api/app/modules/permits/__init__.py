@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """City Permitting module definition."""
-from ...module_parts import StoredFiles
+from ...module_parts import BackupTable, StoredFiles
 from ...registry import CivicModule
 from . import ai_review_routes, all_routes, pages, schema, tools
 from .compliance import run_daily_compliance_digest
@@ -24,7 +24,7 @@ from .reconciliation import PERMIT_FEE_LINES
 from .renewals import run_recurring_renewals
 from .sold_permits import PERMIT_SALES
 
-BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
+BACKUP_TABLES: list[BackupTable] = [
     (
         "permit_portal_settings",
         [
@@ -204,20 +204,17 @@ BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
 
 MODULE = CivicModule(
     id="permits",
-    position=20,
-    public_cards=("permits",),
-    public_paths={"permits": "/permits"},
     name="City Permitting",
     description="Online permit catalog, applications, document uploads, field inspections, and staff review.",
+    position=20,
+    presets={
+        "standard": {"inspections": True, "field_inspector": True, "property_360": True, "reports": False},
+    },
     routers=[all_routes.router, ai_review_routes.router],
     tables=schema.TABLES,
     add_defaults=schema.add_defaults,
     add_demo_data=schema.add_demo_data,
-    payables=[PERMIT_PAYMENTS],
-    fee_lines=PERMIT_FEE_LINES,
-    payment_page=pages.payment_page,
-    email_verified=pages.email_verified,
-    offers=(PERMIT_SALES, LICENSING_RECORDS),
+    backup_tables=BACKUP_TABLES,
     permissions=[
         {"key": "permits.manage", "label": "Review Permits & Manage Permit Catalog"},
         {"key": "permits.submit", "label": "Apply for Permits & Track My Permits"},
@@ -253,23 +250,25 @@ MODULE = CivicModule(
             ],
         },
     ],
-    backup_tables=BACKUP_TABLES,
+    public_cards=("permits",),
+    public_paths={"permits": "/permits"},
     search=pages.search,
     public_figures=pages.public_figures,
     performance=pages.PERFORMANCE,
-    deadlines=[pages.DEADLINE],
     account_lists={"permits": pages.account_permits, "inspections": pages.account_inspections},
     account_counts=pages.account_counts,
-    webhook_events={"permit.created": "Permit Application Submitted", "permit.status_changed": "Permit Status Updated / Issued"},
+    email_verified=pages.email_verified,
     action_items=pages.action_items,
     action_item_keys=(
         "permit-pay-", "permit-info-", "permit-status-", "permit-res-msg-", "permit-step-", "permit-submitted-",
         "permit-as-built-", "permit-msg-",
     ),
     alert_groups=("permits",),
-    presets={
-        "standard": {"inspections": True, "field_inspector": True, "property_360": True, "reports": False},
-    },
+    webhook_events={"permit.created": "Permit Application Submitted", "permit.status_changed": "Permit Status Updated / Issued"},
+    deadlines=[pages.DEADLINE],
+    payables=[PERMIT_PAYMENTS],
+    fee_lines=PERMIT_FEE_LINES,
+    payment_page=pages.payment_page,
     stored_files=[
         StoredFiles("permit_documents", "object_key", "Permit {label}", "'#' || permit_id::text || ' ' || COALESCE(NULLIF(filename, ''), id::text)"),
         StoredFiles("property_surveys", "object_key", "Property survey: {label}", "COALESCE(NULLIF(filename, ''), id::text)"),
@@ -277,11 +276,12 @@ MODULE = CivicModule(
         StoredFiles("contractor_documents", "object_key", "Contractor {label}", "'#' || contractor_id::text || ' ' || COALESCE(NULLIF(filename, ''), id::text)"),
     ],
     storage_folders={"permits": "Permits & Contractors", "surveys": "Permits & Contractors", "contractors": "Permits & Contractors"},
-    content_tables={"permit_types": "permit_types"},
+    daily_job_labels={"compliance_digest": "compliance_digest", "recurring_renewals": "recurring_renewals"},
     daily_jobs={
         "compliance_digest": run_daily_compliance_digest,
         "recurring_renewals": lambda: run_recurring_renewals(days_ahead=60, send_emails=True),
     },
-    daily_job_labels={"compliance_digest": "compliance_digest", "recurring_renewals": "recurring_renewals"},
+    content_tables={"permit_types": "permit_types"},
     assistant_tools=tools.TOOLS,
+    offers=(PERMIT_SALES, LICENSING_RECORDS),
 )
