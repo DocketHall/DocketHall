@@ -52,6 +52,16 @@ def format_dollars(value: float | Decimal) -> str:
     return f"${Decimal(value).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP):,.2f}"
 
 
+def exact(value: float | Decimal) -> Decimal:
+    """A number as it was typed: 0.65, not the nearest binary fraction to it."""
+    return Decimal(str(value))
+
+
+def round_dollars(value: float | Decimal) -> float:
+    """Whole cents, rounding half a cent up. `round()` takes $14.625 down to $14.62."""
+    return float(exact(value).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+
+
 _STORED_RE = re.compile(r"\$?\s*((?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]{1,2}0*)?|\.[0-9]{1,2}0*)")
 _MAX_STORED_CENTS = 10**15
 
