@@ -84,6 +84,14 @@ describe('HelpDocsPage guides', () => {
     expect(container.querySelector('img[onerror]')).toBeNull();
   });
 
+  it('shows only the words of a link to a guide that is hidden from the reader', async () => {
+    mockApi.mockResolvedValue([{ ...first, body: 'See [the other](second.md#steps) and [this one](first.md).' }]);
+    show();
+    expect(await screen.findByText(/See the other and/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'the other' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'this one' })).toHaveAttribute('href', '/app/help/first');
+  });
+
   it('drops a link that would run script, and keeps a web link', async () => {
     mockApi.mockResolvedValue([{ ...second, body: '[run](javascript:alert(1)) and [site](https://example.gov)' }]);
     show();

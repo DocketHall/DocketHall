@@ -39,8 +39,11 @@ export function guideSections(body) {
     .map(([, title]) => ({ title: title.replace(/[*`]/g, ''), id: headingId(title) }));
 }
 
-/** Markdown headings start one level down: the page and the guide title take the first two. */
-export default function HelpMarkdown({ body, onOpenGuide }) {
+/**
+ * Markdown headings start one level down: the page and the guide title take the first two.
+ * A link to a guide that is not among `guides`, those this reader can open, is shown as its words only.
+ */
+export default function HelpMarkdown({ body, guides, onOpenGuide }) {
   const heading = (tag) => function Heading({ children }) {
     return React.createElement(tag, { id: headingId(textOf(children)) }, children);
   };
@@ -52,6 +55,7 @@ export default function HelpMarkdown({ body, onOpenGuide }) {
       const guide = String(href || '').match(GUIDE_LINK);
       if (guide) {
         const [, slug, anchor] = guide;
+        if (!guides.some((g) => g.slug === slug)) return <>{children}</>;
         return (
           <a
             href={guideUrl(slug, anchor)}

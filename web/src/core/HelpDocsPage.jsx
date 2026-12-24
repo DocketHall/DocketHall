@@ -427,7 +427,7 @@ export default function HelpDocsPage({ me }) {
                   </ul>
                 </nav>
               )}
-              <HelpMarkdown body={selectedDoc.body} onOpenGuide={openGuide} />
+              <HelpMarkdown body={selectedDoc.body} guides={docs} onOpenGuide={openGuide} />
               <HelpFeedback key={selectedDoc.slug} slug={selectedDoc.slug} />
             </article>
           ) : (

@@ -92,7 +92,7 @@ export default function HelpPublicTab() {
         </p>
         <h2 ref={headingRef} style={{ marginTop: 0 }}>{guide.title}</h2>
         <button type="button" className="btn sm help-no-print" onClick={() => window.print()}>Print</button>
-        <HelpMarkdown body={guide.body} onOpenGuide={open} />
+        <HelpMarkdown body={guide.body} guides={guides} onOpenGuide={open} />
         <HelpFeedback key={guide.slug} slug={guide.slug} />
       </article>
     );
