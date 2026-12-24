@@ -33,7 +33,7 @@ class Promotion:
     """Someone who got a place from the waitlist."""
 
     number: str
-    participant: str
+    participant: str  # "" when nobody has confirmed the address
     email: str
     fee_amount: str
     hold_days: int | None  # None when the place does not expire
@@ -44,7 +44,9 @@ def _place_note(fee_amount: str, hold_days: int | None, token: str) -> str:
     """What the registrant must do to keep the place."""
     if hold_days is None:
         return "Your spot is confirmed."
-    held = f"Your spot is held for {hold_days} days."
+    held = f"Your spot is held for {hold_days} {'day' if hold_days == 1 else 'days'}."
+    if parse_fee_cents(fee_amount) > 0 and token:
+        return f"{held} Open the link below and choose Confirm My Spot to get more time to pay the fee, online or at City Hall."
     if parse_fee_cents(fee_amount) > 0:
         return f"{held} Pay the fee online or at City Hall to keep it."
     if token:
@@ -68,7 +70,7 @@ def email_promotions(conn: Conn, promoted: list[Promotion], program: Row) -> Non
             subject=f"Waitlist Spot Open: {p.number} — {program['title']}",
             body=(
                 f"Good news! A spot has opened up in {program['title']}.\n\n"
-                f"Participant: {p.participant}\n"
+                + (f"Participant: {p.participant}\n" if p.participant else "") +
                 f"Registration #: {p.number}\n"
                 f"{_place_note(p.fee_amount, p.hold_days, p.token)}\n"
             ),
@@ -85,6 +87,8 @@ def email_registrant(conn: Conn, registration: Row, program: Row, *, hold_days: 
     number, fee, status = registration["registration_number"], registration["fee_amount"], registration["status"]
     if status == "waitlisted":
         note = "The program is currently at capacity, so you have been placed on the waitlist."
+        if token:
+            note += " Open the link below within 1 day and choose Confirm My Spot to keep your turn."
     else:
         note = _place_note(fee, hold_days, token)
     if duplicate:

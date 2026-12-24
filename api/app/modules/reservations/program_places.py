@@ -33,6 +33,8 @@ from .program_mail import Promotion, email_promotions
 # How long an unpaid or unconfirmed spot is held, and how long for a free spot confirmed by email.
 HOLD_DAYS = 7
 EMAIL_CONFIRM_DAYS = 3
+# How long a place, or a turn on the waitlist, is kept for somebody who has not yet opened the emailed link.
+UNCONFIRMED_DAYS = 1
 
 
 def new_token() -> str:
@@ -53,7 +55,7 @@ def hold_until(registration: Row) -> str | None:
 
 
 def release_expired_holds(conn: Conn, program: Row) -> list[Promotion]:
-    """Release spots whose hold ran out, then fill them from the waitlist. Returns the promotions to email."""
+    """Release spots and waitlist turns whose time ran out, then fill them from the waitlist. Returns the promotions to email."""
     expired = queries.cancel_expired_holds(conn, program["id"])
     for r in expired:
         record_audit(
@@ -87,7 +89,8 @@ def promote_waitlist(conn: Conn, program: Row, limit: int | None = None, passing
 
     `passing_over` is the ID of a registration that gets none, because staff just took its place away.
 
-    A spot that is neither paid nor confirmed is held for a limited time. Returns the promotions to email.
+    A spot that is neither paid nor confirmed is held for a limited time, and only briefly for somebody who has not
+    opened the emailed link. Returns the promotions to email.
     """
     bounds = [n for n in (_open_places(conn, program), limit) if n is not None]
     waiting = queries.lock_waitlist(conn, program["id"], min(bounds, default=None), passing_over)
@@ -97,9 +100,13 @@ def promote_waitlist(conn: Conn, program: Row, limit: int | None = None, passing
 def _promote(conn: Conn, registration: Row) -> Promotion:
     email = registration["contact_email"].strip()
     held = registration["confirmed_at"] is None and registration["payment_status"] != "paid"
-    hold_days = HOLD_DAYS if held else None
-    token = new_token() if held and email and parse_fee_cents(registration["fee_amount"]) == 0 else ""
-    queries.give_place(conn, registration["id"], token_hash=hash_token(token), hold_days=hold_days)
-    return Promotion(
-        registration["registration_number"], registration["participant_name"], email, registration["fee_amount"], hold_days, token
+    unconfirmed = held and registration["confirm_expires_at"] is not None
+    hold_days = (UNCONFIRMED_DAYS if unconfirmed else HOLD_DAYS) if held else None
+    token = new_token() if held and email and (unconfirmed or parse_fee_cents(registration["fee_amount"]) == 0) else ""
+    queries.give_place(
+        conn, registration["id"], token_hash=hash_token(token), hold_days=hold_days,
+        confirm_days=UNCONFIRMED_DAYS if unconfirmed else None,
     )
+    # What was typed is only repeated to an address whose owner has confirmed it.
+    participant = registration["participant_name"] if registration["contact_verified"] else ""
+    return Promotion(registration["registration_number"], participant, email, registration["fee_amount"], hold_days, token)

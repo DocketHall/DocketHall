@@ -17,27 +17,31 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import timedelta
 import secrets
 
 from fastapi import HTTPException, Request
 
 from ... import webhooks
+from ...auth.roles import has_permission
 from ...auth.sessions import current_user
 from ...civic_time import city_today
 from ...db import pool
 from ...field_errors import field_error
 from ...money import parse_fee_cents
+from ...public_limits import visitor_key
 from ...rows import Conn, Row
 from . import program_queries as queries
 from .program_mail import email_promotions, email_registrant, tell_staff
 from .program_models import PublicProgramRegisterIn
 from .program_places import (
-    EMAIL_CONFIRM_DAYS, HOLD_DAYS, hash_token, hold_until, new_token, release_expired_holds, sweep_expired_holds,
+    EMAIL_CONFIRM_DAYS, HOLD_DAYS, UNCONFIRMED_DAYS, hash_token, hold_until, new_token, release_expired_holds, sweep_expired_holds,
 )
 
 MAX_WITHOUT_CAPACITY = 5000
 MAX_PER_CONTACT = 10
+# Registrations nobody has confirmed or paid for, in one program, from one internet address. A family or an office may
+# share one.
+MAX_UNCONFIRMED_PER_CLIENT = 10
 
 _ALREADY_REGISTERED = "This participant is already registered for this program"
 
@@ -51,7 +55,21 @@ class _Place:
     is_free: bool
     confirmed: bool  # a free place for a verified address needs nothing more
     hold_days: int | None  # None when nothing is held
-    token: str  # confirms the place from the emailed link
+    token: str  # confirms the place, or the turn, from the emailed link
+    confirm_days: int | None  # how long it is kept without opening that link; None when it need not be opened
+
+
+@dataclass(frozen=True)
+class _Sender:
+    """How far we know who is registering."""
+
+    verified: bool  # signed in with this address, which they have proven is theirs
+    is_staff: bool
+    client_key: str  # whose limit the registration counts toward, or "" for somebody we know
+
+    @property
+    def known(self) -> bool:
+        return self.verified or self.is_staff
 
 
 def registration_dict(r: Row, program: Row | None = None) -> dict:
@@ -101,9 +119,14 @@ def _lock_open_program(conn: Conn, program_id: int) -> Row:
     return program
 
 
-def _refuse_too_many(conn: Conn, program_id: int, typed: dict) -> None:
+def _refuse_too_many(conn: Conn, program_id: int, typed: dict, client_key: str) -> None:
     if queries.count_for_contact(conn, program_id, typed["contact_email"], typed["contact_phone"]) >= MAX_PER_CONTACT:
         raise HTTPException(status_code=429, detail="Maximum registrations reached for this contact on this program")
+    if client_key and queries.count_unconfirmed_from_client(conn, program_id, client_key) >= MAX_UNCONFIRMED_PER_CLIENT:
+        raise HTTPException(
+            status_code=429,
+            detail="Many registrations from your internet connection are waiting to be confirmed. Open the links we emailed, sign in, or contact city hall.",
+        )
 
 
 def _status_for_newcomer(conn: Conn, program: Row) -> str:
@@ -122,32 +145,40 @@ def _status_for_newcomer(conn: Conn, program: Row) -> str:
     return "waitlisted"
 
 
-def _is_verified_address(request: Request, email: str) -> bool:
-    """Whether the person signed in has proven that this address is theirs."""
+def _identify(request: Request, email: str) -> _Sender:
     user = current_user(request) or {}
-    return bool(email and user.get("email_verified") and (user.get("email") or "").strip().lower() == email.lower())
+    verified = bool(email and user.get("email_verified") and (user.get("email") or "").strip().lower() == email.lower())
+    is_staff = has_permission(user, "calendar.manage")
+    return _Sender(verified, is_staff, "" if verified or is_staff else visitor_key(request))
 
 
-def _place_for_newcomer(conn: Conn, program: Row, email: str, *, verified: bool) -> _Place:
+def _place_for_newcomer(conn: Conn, program: Row, email: str, sender: _Sender) -> _Place:
     status = _status_for_newcomer(conn, program)
     fee = (program["fee_amount"] or "$0.00").strip()
     is_free = parse_fee_cents(fee) == 0
-    confirmed = verified and is_free
+    confirmed = sender.verified and is_free
+    if email and not sender.known:
+        hold_days = UNCONFIRMED_DAYS if status == "confirmed" else None
+        return _Place(status, fee, is_free, confirmed, hold_days, token=new_token(), confirm_days=UNCONFIRMED_DAYS)
     if status != "confirmed" or confirmed:
-        return _Place(status, fee, is_free, confirmed, hold_days=None, token="")
+        return _Place(status, fee, is_free, confirmed, hold_days=None, token="", confirm_days=None)
     token = new_token() if is_free and email else ""
-    return _Place(status, fee, is_free, confirmed, hold_days=EMAIL_CONFIRM_DAYS if token else HOLD_DAYS, token=token)
+    return _Place(
+        status, fee, is_free, confirmed, hold_days=EMAIL_CONFIRM_DAYS if token else HOLD_DAYS, token=token, confirm_days=None
+    )
 
 
-def _save(conn: Conn, program_id: int, typed: dict, place: _Place) -> Row:
+def _save(conn: Conn, program_id: int, typed: dict, place: _Place, sender: _Sender) -> Row:
     year = city_today(conn).year
     registration_id = queries.insert_registration(conn, {
         **typed, "program_id": program_id, "registration_number": f"REG-{year}-{secrets.token_hex(6).upper()}",
         "status": place.status, "fee_amount": place.fee_amount, "payment_status": "waived" if place.is_free else "unpaid",
+        "contact_verified": sender.verified, "client_key": sender.client_key,
     })
     return queries.number_registration(
         conn, registration_id, f"REG-{year}-{registration_id:04d}-{secrets.token_hex(4).upper()}",
         token_hash=hash_token(place.token), confirmed=place.confirmed, hold_days=place.hold_days,
+        confirm_days=place.confirm_days,
     )
 
 
@@ -155,18 +186,18 @@ def register(program_id: int, body: PublicProgramRegisterIn, request: Request) -
     """Give the participant a place, or a turn on the waitlist, and tell them and the staff."""
     typed = _clean_request(body)
     email = typed["contact_email"]
-    verified = _is_verified_address(request, email)
+    sender = _identify(request, email)
     with pool.connection() as conn, conn.transaction():
         program = _lock_open_program(conn, program_id)
         promoted = release_expired_holds(conn, program)
         duplicate = queries.is_registered(conn, program_id, typed["participant_name"], email, typed["contact_phone"])
-        _refuse_too_many(conn, program_id, typed)
-        place = _place_for_newcomer(conn, program, email, verified=verified)
+        _refuse_too_many(conn, program_id, typed, sender.client_key)
+        place = _place_for_newcomer(conn, program, email, sender)
         # Saying so to anyone else would tell them who is enrolled. They get a hold like any other, the
         # email says they are already registered, and its link does not keep a second spot.
-        if duplicate and verified:
+        if duplicate and sender.verified:
             raise HTTPException(status_code=409, detail=_ALREADY_REGISTERED)
-        row = _save(conn, program_id, typed, place)
+        row = _save(conn, program_id, typed, place, sender)
         email_promotions(conn, promoted, program)
         webhooks.dispatch_webhook_event("program.registered", {
             "registration_number": row["registration_number"], "program_id": program_id,
@@ -174,26 +205,28 @@ def register(program_id: int, body: PublicProgramRegisterIn, request: Request) -
         }, conn=conn)
         emailed = email_registrant(conn, row, program, hold_days=place.hold_days, token=place.token, duplicate=duplicate)
         if place.token and not emailed:
-            # No link went out, so staff must confirm this spot: allow them the longer hold.
-            longer = timedelta(days=HOLD_DAYS - EMAIL_CONFIRM_DAYS)
-            row = queries.set_hold(conn, row["id"], row["hold_expires_at"] + longer)
+            # No link went out, so staff must confirm this spot: allow them the longer hold. A turn on the waitlist stays.
+            row = queries.stop_waiting_for_link(conn, row["id"], hold_days=HOLD_DAYS if place.hold_days else None)
         tell_staff(conn, row, program, request, duplicate=duplicate)
     return {**registration_dict(row, program), "confirmation_emailed": bool(place.token and emailed)}
 
 
 def confirm(program_id: int, token: str) -> dict:
-    """Keep the spot of the registration an emailed link was sent for."""
+    """Keep the spot, or the turn on the waitlist, that an emailed link was sent for.
+
+    A spot with a fee is then held for the time there is to pay it.
+    """
     token_hash = hash_token(token)
     with pool.connection() as conn, conn.transaction():
         queries.lock_program(conn, program_id)
         if queries.has_kept_another_place(conn, program_id, token_hash):
             raise HTTPException(status_code=409, detail=_ALREADY_REGISTERED)
-        row = queries.confirm_by_token(conn, program_id, token_hash)
+        row = queries.confirm_by_token(conn, program_id, token_hash, days_to_pay=HOLD_DAYS)
     if not row:
         raise HTTPException(status_code=404, detail="This confirmation link has expired. Register again, or contact the city.")
     return {
         "id": row["id"], "registration_number": row["registration_number"], "program_id": program_id,
-        "status": row["status"], "program_title": row["title"], "hold_expires_at": None,
+        "status": row["status"], "program_title": row["title"], "hold_expires_at": hold_until(row),
     }
 
 

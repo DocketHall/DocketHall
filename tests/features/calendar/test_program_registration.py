@@ -22,6 +22,7 @@ from datetime import date, datetime, timedelta, UTC
 import pytest
 
 from tests.support.complaints import audits, during
+from tests.support.integrations import staff
 from tests.support.outbox import mail_settings
 from tests.support.payments import ok, sql
 from tests.support.permits import sign_up
@@ -59,6 +60,15 @@ def enroll(number, count, status="confirmed", phone="555-0199"):
 
 def expire(registration):
     sql("UPDATE program_registrations SET hold_expires_at = now() - interval '1 minute' WHERE id = %s", registration["id"])
+
+
+def link_unopened(registration):
+    """The day to open the emailed link has passed."""
+    sql("UPDATE program_registrations SET confirm_expires_at = now() - interval '1 minute' WHERE id = %s", registration["id"])
+
+
+def open_link(client, number, message):
+    return client.post(f"{URL}/{number}/register", json={"confirm_token": message[2].split("&confirm_registration=")[1]})
 
 
 def status(registration):
@@ -218,6 +228,7 @@ def test_a_newcomer_takes_an_expired_hold_when_nobody_waits(admin_client, anon_c
 def test_a_cancelled_place_goes_to_the_one_who_waited_longest(admin_client, anon_client, mail):
     pid = program(admin_client)
     first, second, third = (ok(join(anon_client, pid, n, f"{n}@example.com".lower()), 201) for n in ("Ann", "Bo", "Cy"))
+    ok(open_link(anon_client, pid, next(m for m in mail() if m[0] == "bo@example.com")), 201)
     changed = ok(admin_client.patch(f"{URL}/registrations/{first['id']}", json={"status": "cancelled"}))
     assert changed["promoted_registration_number"] == second["registration_number"]
     assert (status(second), status(third)) == ("confirmed", "waitlisted")
@@ -311,9 +322,9 @@ def test_holds_in_cancelled_and_past_programs_are_left_alone(admin_client, anon_
 # ------------------------------------------------------------------ free and paid places, and the mail about them
 
 
-def test_a_paid_place_is_held_for_a_week(admin_client, anon_client, mail):
+def test_a_paid_place_entered_by_staff_is_held_for_a_week(admin_client, mail):
     pid = program(admin_client)
-    made = ok(join(anon_client, pid, " Sam ", " kim@example.com ", participant_age=" 9 ", guardian_name=" Kim ", notes=" Shy "), 201)
+    made = ok(join(admin_client, pid, " Sam ", " kim@example.com ", participant_age=" 9 ", guardian_name=" Kim ", notes=" Shy "), 201)
     assert re.fullmatch(rf"REG-{date.today().year}-{made['id']:04d}-[0-9A-F]{{8}}", made["registration_number"])
     shown = ("status", "payment_status", "fee_amount", "participant_name", "participant_age", "guardian_name", "notes",
              "program_id", "program_title", "schedule_summary", "start_date", "confirmation_emailed")
@@ -332,13 +343,13 @@ def test_a_paid_place_is_held_for_a_week(admin_client, anon_client, mail):
         "\n\nOpen in DocketHall (login required if not signed in): https://city.example/app#calendar-manage/programs")
 
 
-def test_a_free_place_is_held_three_days_for_the_emailed_link(admin_client, anon_client, mail):
+def test_a_free_place_is_held_one_day_for_the_emailed_link(admin_client, anon_client, mail):
     pid = program(admin_client, fee_amount="Free", schedule_summary="")
     made = ok(join(anon_client, pid, email="kim@example.com"), 201)
-    assert (made["payment_status"], made["confirmation_emailed"], hold_days(made)) == ("waived", True, 3)
+    assert (made["payment_status"], made["confirmation_emailed"], hold_days(made)) == ("waived", True, 1)
     body = mail()[0][2]
     assert "Schedule: 2099-06-01\nStatus: Held\nFee: Free (waived)\n" in body
-    assert "Your spot is held for 3 days. Open the link below and choose Confirm My Spot to keep it." in body
+    assert "Your spot is held for 1 day. Open the link below and choose Confirm My Spot to keep it." in body
     token = body.split("&confirm_registration=")[1]
     assert f"/reserve/program-{pid}?program={pid}&" in body
     kept = ok(anon_client.post(f"{URL}/{pid}/register", json={"confirm_token": token}), 201)
@@ -368,11 +379,12 @@ def test_a_waitlisted_resident_is_told_so(admin_client, anon_client, mail):
     pid = program(admin_client, fee_amount="Free")
     enroll(pid, 1)
     made = ok(join(anon_client, pid, email="kim@example.com"), 201)
-    assert (made["status"], made["confirmation_emailed"]) == ("waitlisted", False)
+    assert (made["status"], made["confirmation_emailed"], made["hold_expires_at"]) == ("waitlisted", True, None)
     body = mail()[0][2]
     assert "Status: Waitlisted\n" in body
     assert "The program is currently at capacity, so you have been placed on the waitlist." in body
-    assert "confirm_registration" not in body
+    assert "Open the link below within 1 day and choose Confirm My Spot to keep your turn." in body
+    assert "confirm_registration" in body
 
 
 def test_a_free_place_from_the_waitlist_is_kept_by_its_link(admin_client, anon_client, mail):
@@ -382,7 +394,7 @@ def test_a_free_place_from_the_waitlist_is_kept_by_its_link(admin_client, anon_c
     raised = ok(admin_client.patch(f"{URL}/{pid}", json={"capacity": 2}))
     assert raised["promoted_registration_numbers"] == [made["registration_number"]]
     body = mail()[-1][2]
-    assert "Your spot is held for 7 days. Open the link below and choose Confirm My Spot to keep it." in body
+    assert "Your spot is held for 1 day. Open the link below and choose Confirm My Spot to keep it." in body
     ok(anon_client.post(f"{URL}/{pid}/register", json={"confirm_token": body.split("&confirm_registration=")[1]}), 201)
     expire(made)
     ok(anon_client.get(f"{URL}/public"))
@@ -412,6 +424,112 @@ def test_a_verified_resident_moved_up_from_the_waitlist_keeps_the_place(admin_cl
     ok(admin_client.patch(f"{URL}/{pid}", json={"capacity": 2}))
     assert "Your spot is confirmed." in mail()[-1][2]
     assert sql("SELECT status, hold_expires_at FROM program_registrations WHERE id = %s", made["id"]) == ("confirmed", None)
+
+
+# ------------------------------------------------------------------ an address that nobody has confirmed yet
+
+
+def test_a_place_whose_link_nobody_opens_goes_to_the_next_person_after_a_day(admin_client, anon_client, mail):
+    pid = program(admin_client)
+    first, second, third = (ok(join(anon_client, pid, n, f"{n}@example.com".lower()), 201) for n in ("Ann", "Bo", "Cy"))
+    assert (hold_days(first), first["confirmation_emailed"]) == (1, True)
+    assert "Your spot is held for 1 day. Open the link below and choose Confirm My Spot to get more time to pay" in mail()[0][2]
+    link_unopened(first)
+    link_unopened(second)
+    ok(anon_client.get(f"{URL}/public"))
+    assert [status(r) for r in (first, second, third)] == ["cancelled", "cancelled", "confirmed"]
+    left = sql("SELECT round(extract(epoch FROM hold_expires_at - now()) / 86400) FROM program_registrations WHERE id = %s", third["id"])
+    assert left == (1,), "the next one has not confirmed their address either"
+
+
+def test_opening_the_link_starts_the_week_to_pay_once(admin_client, anon_client, mail):
+    pid = program(admin_client)
+    made = ok(join(anon_client, pid, email="kim@example.com"), 201)
+    link = mail()[0]
+    kept = ok(open_link(anon_client, pid, link), 201)
+    assert (kept["status"], hold_days(kept)) == ("confirmed", 7)
+    sql("UPDATE program_registrations SET hold_expires_at = now() + interval '2 days' WHERE id = %s", made["id"])
+    assert hold_days(ok(open_link(anon_client, pid, link), 201)) == 2
+    expire(made)
+    ok(anon_client.get(f"{URL}/public"))
+    assert status(made) == "cancelled"
+
+
+@pytest.mark.parametrize("fee", ["Free", "$25.00"])
+def test_a_confirmed_turn_on_the_waitlist_stays_and_gets_the_usual_place(admin_client, anon_client, mail, fee):
+    pid = program(admin_client, fee_amount=fee)
+    enroll(pid, 1)
+    made = ok(join(anon_client, pid, email="kim@example.com"), 201)
+    kept = ok(open_link(anon_client, pid, mail()[0]), 201)
+    assert (kept["status"], kept["hold_expires_at"]) == ("waitlisted", None)
+    ok(admin_client.patch(f"{URL}/{pid}", json={"capacity": 2}))
+    expected = "Your spot is confirmed." if fee == "Free" else "Your spot is held for 7 days. Pay the fee"
+    assert expected in mail()[-1][2]
+    assert status(made) == "confirmed"
+
+
+def test_registrations_made_without_a_link_to_open_keep_their_terms(admin_client, anon_client):
+    """Those from before links were asked for look the same: nothing says when they must be confirmed."""
+    pid = program(admin_client)
+    held, waiting = ok(join(anon_client, pid, "Ann"), 201), ok(join(anon_client, pid, "Bo", "bo@example.com"), 201)
+    expire(waiting)
+    sql("UPDATE program_registrations SET created_at = now() - interval '6 days'")
+    ok(anon_client.get(f"{URL}/public"))
+    assert (hold_days(held), status(held), status(waiting)) == (7, "confirmed", "waitlisted")
+
+
+def test_staff_and_confirmed_residents_do_not_wait_for_a_link(admin_client, api_app, mail):
+    pid, parent = program(admin_client, capacity=2), sign_up(api_app)
+    entered = ok(join(staff("calendar.manage"), pid, "Ann", "ann@example.com"), 201)
+    own = ok(join(parent, pid, "Bo", parent.user["email"]), 201)
+    waiting = ok(join(parent, pid, "Cy", parent.user["email"]), 201)
+    assert (hold_days(entered), hold_days(own), waiting["status"]) == (7, 7, "waitlisted")
+    assert rows("SELECT 1 FROM program_registrations WHERE confirm_expires_at IS NOT NULL") == []
+
+
+def test_a_decision_by_staff_ends_the_wait_for_the_link(admin_client, anon_client, mail):
+    pid = program(admin_client, capacity=2)
+    kept, moved = (ok(join(anon_client, pid, n, f"{n}@example.com".lower()), 201) for n in ("Ann", "Bo"))
+    ok(admin_client.patch(f"{URL}/registrations/{kept['id']}", json={"status": "confirmed"}))
+    ok(admin_client.patch(f"{URL}/registrations/{moved['id']}", json={"status": "waitlisted"}))
+    assert rows("SELECT 1 FROM program_registrations WHERE confirm_expires_at IS NOT NULL") == []
+
+
+def test_mail_repeats_a_typed_name_only_to_a_confirmed_address(admin_client, anon_client, mail):
+    pid = program(admin_client, fee_amount="Free")
+    enroll(pid, 1)
+    typed = "Visit evil.example now"
+    made = ok(join(anon_client, pid, typed, "kim@example.com", guardian_name=typed, notes=typed), 201)
+    ok(admin_client.patch(f"{URL}/{pid}", json={"capacity": 2}))
+    to_resident = [body for to, _, body in mail() if to == "kim@example.com"]
+    assert len(to_resident) == 2 and typed not in "".join(to_resident)
+    assert f"Registration #: {made['registration_number']}\n" in to_resident[1]
+
+
+def test_one_internet_address_has_only_so_many_unconfirmed_registrations(admin_client, anon_client, api_app, mail, monkeypatch):
+    from app import rate_limit
+
+    monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
+    rate_limit.rate_limiter.reset()
+    pid, parent = program(admin_client, capacity=0), sign_up(api_app)
+    for n in range(10):
+        ok(join(anon_client, pid, f"Child {n}", f"child{n}@example.com"), 201)
+        rate_limit.rate_limiter.reset()
+    late = join(anon_client, pid, "Late", "late@example.com")
+    assert (late.status_code, "your internet connection" in late.json()["detail"]) == (429, True)
+    ok(join(parent, pid, "Lee", parent.user["email"]), 201)
+    ok(join(admin_client, pid, "Walk-in"), 201)
+    ok(open_link(anon_client, pid, next(m for m in mail() if m[0] == "child0@example.com")), 201)
+    ok(join(anon_client, pid, "Late", "late@example.com"), 201)
+    rate_limit.rate_limiter.reset()
+
+
+def test_plus_addresses_share_the_limit_of_their_mailbox(admin_client, anon_client):
+    pid = program(admin_client, capacity=0)
+    for n in range(10):
+        ok(join(anon_client, pid, f"Child {n}", f"kim+{n}@example.com"), 201)
+    assert join(anon_client, pid, "One more", "KIM@example.com").status_code == 429
+    assert rows("SELECT contact_email FROM program_registrations ORDER BY id LIMIT 1")[0][0] == "kim+0@example.com"
 
 
 def test_other_systems_hear_of_a_registration(admin_client, anon_client):
