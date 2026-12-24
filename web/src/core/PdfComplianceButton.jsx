@@ -42,7 +42,7 @@ export default function PdfComplianceButton({
   title = 'PDF Document',
   label = 'Check PDF',
   className = 'btn sm',
-  style,
+  style = undefined,
 }) {
   const showToast = useToast();
   const [busy, setBusy] = useState(false);
