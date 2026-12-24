@@ -16,10 +16,8 @@
 """Reading the text and layout of a PDF, with OCR for scanned pages."""
 from __future__ import annotations
 
-from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
-import io
 import logging
 import math
 import os
@@ -35,6 +33,7 @@ from ..env import settings as env_settings
 from ..tenancy import get_current_tenant_schema, tenant_context
 from .check_worker import format_page_list
 from .limits import _PDF_OCR_SEMAPHORE, _TENANT_OCR_LIMITER
+from .separate_process import WORKER, PdfJobError, UnreadablePdfError, run_job
 from .typesetting import normalize_pdf_text
 
 logger = logging.getLogger(__name__)
@@ -45,6 +44,7 @@ OCR_SLOT_WAIT_SECONDS = env_settings.ocr_slot_wait_seconds
 _MAX_OCR_PIXEL_SIDE = 3500
 _MAX_OCR_PIXEL_AREA = 12_000_000
 _DEFAULT_OCR_DPI = 200
+_PAGE_IMAGE_SECONDS = 30
 
 PAGE_NUMBER_PATTERNS = [
     re.compile(r"^Code\s+\d+[A-Za-z]?\s*[-–—]\s*page\s+\d+.*$", re.IGNORECASE),
@@ -322,15 +322,6 @@ def _ocr_document_slot(already_held: bool = False):
         _TENANT_OCR_LIMITER.release(tenant_slug)
 
 
-def _page_has_only_text(page) -> bool:
-    """True when a page holds no images or drawings, so there is nothing for OCR to add."""
-    try:
-        return not page.get_images() and not page.get_drawings()
-    except Exception:
-        logger.debug("Could not inspect a page for images", exc_info=True)
-        return False
-
-
 class _Extraction:
     """What has been read from one document so far."""
 
@@ -370,71 +361,30 @@ class _Extraction:
         }
 
 
-def _layout_line(ln: dict, font_sizes: Counter[float]) -> dict | None:
-    """One line's text and style, counting its size towards the body font."""
-    spans = ln.get("spans", [])
-    if not spans:
-        return None
-    ltext = "".join(sp.get("text", "") for sp in spans).strip()
-    if not ltext:
-        return None
-    max_sz = max((float(sp.get("size", 0) or 0) for sp in spans), default=0.0)
-    is_bold = any(
-        bool((sp.get("flags", 0) or 0) & 16)
-        or "bold" in str(sp.get("font", "")).lower()
-        for sp in spans
-    )
-    x0 = float((ln.get("bbox") or [0])[0])
-    if len(ltext) >= 20 and max_sz > 0:
-        font_sizes[round(max_sz, 1)] += len(ltext)
-    return {"text": ltext, "size": round(max_sz, 1), "bold": is_bold, "x0": round(x0, 1)}
+def _read_text_layer(out: _Extraction, raw_bytes: bytes) -> list[dict]:
+    """Fill in each page's text and the style of each distinct line. Returns what is known about each page."""
+    read, _ = run_job(WORKER, "text", raw_bytes)
+    out.toc = read["toc"]
+    out.pages_text = [page["text"] for page in read["pages"]]
+    if read["body_font_size"]:
+        out.body_font_size = read["body_font_size"]
+    for ln in read["lines"]:
+        norm_key = re.sub(r"\s+", " ", normalize_raw_text(ln["text"])).strip().lower()
+        if norm_key and norm_key not in out.line_styles:
+            out.line_styles[norm_key] = {
+                "bold": ln["bold"],
+                "larger": ln["size"] >= (out.body_font_size + 1.0),
+                "size": ln["size"],
+                "x0": ln["x0"],
+            }
+    return read["pages"]
 
 
-def _page_layout_lines(page, font_sizes: Counter[float]) -> list[dict]:
-    """The page's styled lines; a page whose layout cannot be read keeps the lines read before the fault."""
-    p_lines: list[dict] = []
-    try:
-        pdata = page.get_text("dict")
-        for blk in pdata.get("blocks", []):
-            if blk.get("type") != 0:
-                continue
-            for ln in blk.get("lines", []):
-                if line := _layout_line(ln, font_sizes):
-                    p_lines.append(line)
-    except Exception:
-        logger.warning("Could not read the layout of a page", exc_info=True)
-    return p_lines
-
-
-def _read_text_layer(out: _Extraction, doc) -> None:
-    """Fill in each page's text and the style of each distinct line."""
-    font_sizes: Counter[float] = Counter()
-    raw_page_lines: list[list[dict]] = []
-
-    for page in doc:
-        out.pages_text.append((page.get_text("text") or "").strip())
-        raw_page_lines.append(_page_layout_lines(page, font_sizes))
-
-    if font_sizes:
-        out.body_font_size = float(font_sizes.most_common(1)[0][0])
-
-    for p_lines in raw_page_lines:
-        for ln in p_lines:
-            norm_key = re.sub(r"\s+", " ", normalize_raw_text(ln["text"])).strip().lower()
-            if norm_key and norm_key not in out.line_styles:
-                out.line_styles[norm_key] = {
-                    "bold": ln["bold"],
-                    "larger": ln["size"] >= (out.body_font_size + 1.0),
-                    "size": ln["size"],
-                    "x0": ln["x0"],
-                }
-
-
-def _pages_to_ocr(doc, pages_text: list[str]) -> list[tuple[int, str]]:
+def _pages_to_ocr(pages: list[dict]) -> list[tuple[int, str]]:
     flagged: list[tuple[int, str]] = []
-    for idx, txt in enumerate(pages_text):
-        need, reason = page_needs_ocr(txt)
-        if need and not (reason == "empty_text" and _page_has_only_text(doc[idx])):
+    for idx, page in enumerate(pages):
+        need, reason = page_needs_ocr(page["text"])
+        if need and not (reason == "empty_text" and page["only_text"]):
             flagged.append((idx, reason))
     return flagged
 
@@ -442,12 +392,15 @@ def _pages_to_ocr(doc, pages_text: list[str]) -> list[tuple[int, str]]:
 class _PageOcr:
     """Renders and reads scanned pages on worker threads, within one shared time budget."""
 
-    def __init__(self, out: _Extraction, doc, fitz_mod, tmpdir: str, language: str, with_words: bool) -> None:
-
+    def __init__(
+        self, out: _Extraction, raw_bytes: bytes, pages: list[dict], tmpdir: str, language: str, with_words: bool
+    ) -> None:
         self.out = out
-        self.doc = doc
-        self.fitz_mod = fitz_mod
+        self.pages = pages
         self.tmpdir = tmpdir
+        self.pdf_path = os.path.join(tmpdir, "document.pdf")
+        with open(self.pdf_path, "wb") as pdf:
+            pdf.write(raw_bytes)
         self.with_words = with_words
         self.tenant_slug, self.tenant_schema = tenancy.get_current_tenant_slug(), get_current_tenant_schema()
         self.ocr_lang = tesseract_language(language) if language else "eng"
@@ -455,6 +408,7 @@ class _PageOcr:
         self.render_lock = threading.Lock()
         self.over_budget: list[int] = []
         self.degenerate: list[int] = []
+        self.undrawn: list[int] = []
 
     def task(self, item: tuple[int, str]) -> str:
 
@@ -465,20 +419,24 @@ class _PageOcr:
     def render(self, p_idx: int, img_path: str) -> float | None:
         """Save the page as an image and return its scale, or None if it was not rendered."""
         with self.render_lock:
-            if time.monotonic() >= self.ocr_deadline:
+            seconds_left = self.ocr_deadline - time.monotonic()
+            if seconds_left <= 0:
                 self.over_budget.append(p_idx + 1)
                 return None
-            page_obj = self.doc[p_idx]
-            rect = page_obj.rect
-            scale = _compute_ocr_scale(float(rect.width), float(rect.height))
+            scale = _compute_ocr_scale(*self.pages[p_idx]["size"])
             if scale is None:
                 self.degenerate.append(p_idx + 1)
                 return None
-            pix = page_obj.get_pixmap(
-                matrix=self.fitz_mod.Matrix(scale, scale),
-                colorspace=self.fitz_mod.csGRAY,
-            )
-            pix.save(img_path)
+            try:
+                _, png = run_job(
+                    WORKER, "page_image", seconds=min(_PAGE_IMAGE_SECONDS, seconds_left + 1), wait_for_slot=False,
+                    path=self.pdf_path, page=p_idx, scale=scale,
+                )
+            except (PdfJobError, UnreadablePdfError):
+                (self.over_budget if time.monotonic() >= self.ocr_deadline else self.undrawn).append(p_idx + 1)
+                return None
+        with open(img_path, "wb") as image:
+            image.write(png)
         return scale
 
     def read_page(self, p_idx: int) -> str:
@@ -516,6 +474,7 @@ class _PageOcr:
 
 def _apply_ocr_results(out: _Extraction, flagged: list[tuple[int, str]], results: list[str], ocr: _PageOcr) -> None:
     no_text: list[int] = []
+    not_drawn = {*ocr.over_budget, *ocr.degenerate, *ocr.undrawn}
     for (p_idx, reason), ocr_txt in zip(flagged, results, strict=False):
         clean_ocr = ocr_txt.strip()
         if clean_ocr:
@@ -523,9 +482,10 @@ def _apply_ocr_results(out: _Extraction, flagged: list[tuple[int, str]], results
             out.used_ocr = True
             out.ocr_pages.append(p_idx + 1)
             out.ocr_reasons.add(reason)
-        elif p_idx + 1 not in ocr.over_budget and p_idx + 1 not in ocr.degenerate:
+        elif p_idx + 1 not in not_drawn:
             no_text.append(p_idx + 1)
     out.note_unread(ocr.degenerate, "invalid page dimensions.")
+    out.note_unread(ocr.undrawn, "too complex or damaged to draw for OCR.")
     out.note_unread(ocr.over_budget, "OCR time budget exceeded.")
     out.note_unread(no_text, "OCR found no readable text.")
     if out.low_confidence:
@@ -536,10 +496,11 @@ def _apply_ocr_results(out: _Extraction, flagged: list[tuple[int, str]], results
 
 
 def _ocr_scanned_pages(
-    out: _Extraction, doc, fitz_mod, *, enable_ocr: bool, ocr_slot_held: bool, language: str, with_words: bool
+    out: _Extraction, raw_bytes: bytes, pages: list[dict], *,
+    enable_ocr: bool, ocr_slot_held: bool, language: str, with_words: bool,
 ) -> None:
     """Replace the text of scanned pages with OCR, or record why they could not be read."""
-    flagged = _pages_to_ocr(doc, out.pages_text)
+    flagged = _pages_to_ocr(pages)
     if not flagged:
         return
     if not enable_ocr:
@@ -564,44 +525,11 @@ def _ocr_scanned_pages(
         )
         flagged = flagged[:MAX_OCR_PAGES]
         with tempfile.TemporaryDirectory(prefix="dh_ocr_") as tmpdir:
-            ocr = _PageOcr(out, doc, fitz_mod, tmpdir, language, with_words)
+            ocr = _PageOcr(out, raw_bytes, pages, tmpdir, language, with_words)
             max_workers = min(2, max(1, len(flagged)))
             with ThreadPoolExecutor(max_workers=max_workers) as ex:
                 results = list(ex.map(ocr.task, flagged))
         _apply_ocr_results(out, flagged, results, ocr)
-
-
-def _read_with_pymupdf(out: _Extraction, fitz_mod, raw_bytes: bytes, **ocr_options) -> None:
-    doc = fitz_mod.open(stream=raw_bytes, filetype="pdf")
-    try:
-        try:
-            out.toc = doc.get_toc(simple=True) or []
-        except Exception:
-            logger.debug("Could not read the table of contents", exc_info=True)
-            out.toc = []
-
-        if len(doc) > 1000:
-            raise ValueError(f"PDF exceeds maximum supported page count ({len(doc)} > 1000)")
-
-        _read_text_layer(out, doc)
-        _ocr_scanned_pages(out, doc, fitz_mod, **ocr_options)
-    finally:
-        doc.close()
-
-
-def _read_with_pypdf(out: _Extraction, raw_bytes: bytes) -> None:
-    """Text only, for a host without PyMuPDF."""
-    # Imported here: slow to load.
-    from pypdf import PdfReader
-
-    reader = PdfReader(io.BytesIO(raw_bytes))
-    if len(reader.pages) > 1000:
-        raise ValueError(f"PDF exceeds maximum supported page count ({len(reader.pages)} > 1000)")
-    out.pages_text = [(p.extract_text() or "").strip() for p in reader.pages]
-    out.note_unread(
-        [i + 1 for i, txt in enumerate(out.pages_text) if page_needs_ocr(txt)[0]],
-        "they look scanned and OCR is unavailable on host.",
-    )
 
 
 def extract_pdf_document(
@@ -617,28 +545,13 @@ def extract_pdf_document(
     named in ``warnings``. Pass ``ocr_slot_held=True`` when the caller already holds the OCR slot.
     ``language`` is the document's language tag. With ``with_words``, ``ocr_words`` maps each
     0-based OCR page to its words (boxes in PDF points of the displayed page).
+
+    The file itself is read only in separate processes; see ``run_job`` for what this raises.
     """
     out = _Extraction()
-
-    fitz_mod = None
-    # Imported here: slow to load.
-    try:
-        import pymupdf as _fitz  # PyMuPDF
-        fitz_mod = _fitz
-    except ImportError:
-        fitz_mod = None
-
-    if fitz_mod is not None:
-        _read_with_pymupdf(
-            out,
-            fitz_mod,
-            raw_bytes,
-            enable_ocr=enable_ocr,
-            ocr_slot_held=ocr_slot_held,
-            language=language,
-            with_words=with_words,
-        )
-    else:
-        _read_with_pypdf(out, raw_bytes)
-
+    pages = _read_text_layer(out, raw_bytes)
+    _ocr_scanned_pages(
+        out, raw_bytes, pages,
+        enable_ocr=enable_ocr, ocr_slot_held=ocr_slot_held, language=language, with_words=with_words,
+    )
     return out.result()

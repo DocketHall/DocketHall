@@ -1,0 +1,212 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+"""Reads PDFs that people sent, as a short-lived program with fixed limits. ``separate_process.run_job`` starts it.
+
+This file must not import the rest of the application: it is started for every PDF, and it reads untrusted
+files without access to the server's settings or database.
+"""
+from collections import Counter
+from collections.abc import Callable
+import contextlib
+import io
+import json
+import logging
+import os
+from pathlib import Path
+import sys
+from typing import Any
+
+logger = logging.getLogger("pdf_document_worker")
+
+MAX_PAGES = 1000
+_MAX_INPUT_BYTES = 100 * 1024 * 1024  # the largest PDF any upload accepts
+# Text shorter than this may be only a page number, so ocr.py asks whether the page holds anything else
+_SHORT_TEXT_CHARS = 200
+
+# Takes the PDF and the options; returns what goes back as JSON, and a file if it makes one.
+Job = Callable[..., tuple[Any, bytes]]
+
+
+class Refused(ValueError):
+    """The document breaks a rule. The message is for the person who sent it."""
+
+
+# ------------------------------------------------------------------ jobs
+
+
+def page_counts(data: bytes, sizes: list[int]) -> tuple[list[int | None], bytes]:
+    """The number of pages in each of several PDFs, sent one after another. None for one that cannot be read."""
+    # Imported here: slow to load.
+    from pypdf import PdfReader
+
+    counts: list[int | None] = []
+    start = 0
+    for size in sizes:
+        try:
+            counts.append(len(PdfReader(io.BytesIO(data[start : start + size])).pages))
+        except Exception:
+            logger.warning("Could not count the pages of a PDF", exc_info=True)
+            counts.append(None)
+        start += size
+    return counts, b""
+
+
+def _open(**source: Any) -> Any:
+    # Imported here: slow to load.
+    import pymupdf
+
+    pymupdf.TOOLS.mupdf_display_errors(False)
+    pymupdf.TOOLS.mupdf_display_warnings(False)
+    return pymupdf.open(filetype="pdf", **source)
+
+
+def _page_has_only_text(page) -> bool:
+    """True when a page holds no images or drawings, so there is nothing for OCR to add."""
+    try:
+        return not page.get_images() and not page.get_drawings()
+    except Exception:
+        logger.debug("Could not inspect a page for images", exc_info=True)
+        return False
+
+
+def _layout_line(ln: dict, font_sizes: Counter[float]) -> dict | None:
+    """One line's text and style, counting its size towards the body font."""
+    spans = ln.get("spans", [])
+    if not spans:
+        return None
+    ltext = "".join(sp.get("text", "") for sp in spans).strip()
+    if not ltext:
+        return None
+    max_sz = max((float(sp.get("size", 0) or 0) for sp in spans), default=0.0)
+    is_bold = any(
+        bool((sp.get("flags", 0) or 0) & 16)
+        or "bold" in str(sp.get("font", "")).lower()
+        for sp in spans
+    )
+    x0 = float((ln.get("bbox") or [0])[0])
+    if len(ltext) >= 20 and max_sz > 0:
+        font_sizes[round(max_sz, 1)] += len(ltext)
+    return {"text": ltext, "size": round(max_sz, 1), "bold": is_bold, "x0": round(x0, 1)}
+
+
+def _page_layout_lines(page, font_sizes: Counter[float]) -> list[dict]:
+    """The page's styled lines; a page whose layout cannot be read keeps the lines read before the fault."""
+    p_lines: list[dict] = []
+    try:
+        pdata = page.get_text("dict")
+        for blk in pdata.get("blocks", []):
+            if blk.get("type") != 0:
+                continue
+            for ln in blk.get("lines", []):
+                if line := _layout_line(ln, font_sizes):
+                    p_lines.append(line)
+    except Exception:
+        logger.warning("Could not read the layout of a page", exc_info=True)
+    return p_lines
+
+
+def text(data: bytes) -> tuple[dict[str, Any], bytes]:
+    """The text of each page, the style of each distinct line, and what OCR needs to know about the pages."""
+    font_sizes: Counter[float] = Counter()
+    pages: list[dict] = []
+    lines: dict[str, dict] = {}
+    toc: list = []
+    with _open(stream=data) as doc:
+        if doc.needs_pass:
+            raise Refused("This PDF is protected by a password. Save a copy without one and try again.")
+        try:
+            toc = doc.get_toc(simple=True) or []
+        except Exception:
+            logger.debug("Could not read the table of contents", exc_info=True)
+        if len(doc) > MAX_PAGES:
+            raise Refused(f"PDF exceeds maximum supported page count ({len(doc)} > {MAX_PAGES})")
+        for page in doc:
+            page_text = (page.get_text("text") or "").strip()
+            is_short = len(" ".join(page_text.split())) < _SHORT_TEXT_CHARS
+            pages.append({
+                "text": page_text,
+                "size": [float(page.rect.width), float(page.rect.height)],
+                "only_text": is_short and _page_has_only_text(page),
+            })
+            for line in _page_layout_lines(page, font_sizes):
+                lines.setdefault(line["text"], line)
+    body_font_size = float(font_sizes.most_common(1)[0][0]) if font_sizes else None
+    return {"pages": pages, "lines": list(lines.values()), "toc": toc, "body_font_size": body_font_size}, b""
+
+
+def page_image(_data: bytes, path: str, page: int, scale: float) -> tuple[None, bytes]:
+    """One page of the PDF at ``path``, drawn in gray as a PNG."""
+    # Imported here: slow to load.
+    import pymupdf
+
+    with _open(filename=path) as doc:
+        pix = doc[page].get_pixmap(matrix=pymupdf.Matrix(scale, scale), colorspace=pymupdf.csGRAY)
+        return None, pix.tobytes("png")
+
+
+# ------------------------------------------------------------------ the program
+
+
+def _limit_resources(cpu_seconds: int, memory_bytes: int) -> None:
+    # Imported here: only Unix has it.
+    import resource
+
+    for kind, value in ((resource.RLIMIT_CPU, cpu_seconds), (resource.RLIMIT_AS, memory_bytes)):
+        # Not every platform enforces both; the caller's time limit always applies.
+        with contextlib.suppress(OSError, ValueError):
+            resource.setrlimit(kind, (value, value))
+    # When memory runs out, Linux ends this process and not the web server
+    with contextlib.suppress(OSError):
+        Path("/proc/self/oom_score_adj").write_text("1000")
+
+
+def _answer(jobs: dict[str, Job]) -> tuple[dict[str, Any], bytes]:
+    asked = json.loads(sys.stdin.buffer.readline())
+    try:
+        data = sys.stdin.buffer.read(_MAX_INPUT_BYTES + 1)
+        if len(data) > _MAX_INPUT_BYTES:
+            raise Refused("This PDF is larger than 100 MB.")
+        result, made = jobs[asked["job"]](data, **asked["options"])
+    except Refused as exc:
+        return {"refused": str(exc)}, b""
+    except (MemoryError, ImportError):  # a library that no longer fits in memory fails to load
+        return {"too_complex": True}, b""
+    except Exception:
+        logger.warning("Could not read a PDF", exc_info=True)
+        return {"unreadable": True}, b""
+    return {"result": result}, made
+
+
+def serve(jobs: dict[str, Job]) -> None:
+    """Do one job. Arguments: CPU seconds, memory bytes, and the most bytes to answer with.
+
+    Standard input is a line of JSON, then the PDF. The answer is a line of JSON, then the file that was made.
+    """
+    cpu_seconds, memory_bytes, answer_bytes = (int(value) for value in sys.argv[1:4])
+    _limit_resources(cpu_seconds, memory_bytes)
+    # Libraries report damaged files on standard output, which carries the answer
+    out = os.fdopen(os.dup(1), "wb")
+    os.dup2(2, 1)
+    answer, made = _answer(jobs)
+    line = json.dumps(answer).encode("ascii")
+    if len(line) + len(made) > answer_bytes:
+        line, made = b'{"too_complex": true}', b""
+    with out:
+        out.write(line + b"\n")
+        out.write(made)
+
+
+if __name__ == "__main__":
+    serve({"page_counts": page_counts, "text": text, "page_image": page_image})

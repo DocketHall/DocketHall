@@ -17,20 +17,19 @@
 from __future__ import annotations
 
 import hashlib
-import io
 import json
 import logging
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import NamedTuple
 from urllib.parse import urlparse
 
 from fastapi import HTTPException, Request
-from pypdf import PdfReader
 
 from ...db import pool
 from ...env import settings as env_settings
 from ...mail import get_app_base_url
+from ...pdf.separate_process import page_counts
 from ...pdf.ua import esc, render_pdf_ua
 from ...registry import is_public_card_enabled
 from ...render_limits import render_gate
@@ -54,21 +53,41 @@ _FULL_CODE_PDF_CACHE_LOCK = threading.Lock()
 # ------------------------------------------------------------------ the whole code
 
 
-def _attached_pdf_html(section_id: int, label: str, data: bytes | None, base_url: str) -> str:
+def _attached_pdf_html(section_id: int, label: str, count: int | None, base_url: str) -> str:
     """A section whose text exists only as a PDF gets a link: merging it would strip the book's tags."""
-    kind = "PDF"
-    if data:
-        try:
-            count = len(PdfReader(io.BytesIO(data)).pages)
-            kind = f"PDF, {count} page{'' if count == 1 else 's'}"
-        except Exception:
-            logger.warning("Unable to count pages of the PDF for code section %s", section_id, exc_info=True)
+    kind = "PDF" if count is None else f"PDF, {count} page{'' if count == 1 else 's'}"
     path = f"/api/codification/sections/{section_id}/pdf"
     intro = f"<p>The full text of this section is a separate file ({kind}).</p>"
     if not base_url:
         return f'{intro}<p class="meta">File address on the city website: {esc(path)}</p>'
     url = esc(base_url + path)
     return f'{intro}<p><a href="{url}">Open {esc(label)} ({kind})</a></p><p class="meta">{url}</p>'
+
+
+def _keys_shown_as_links(nodes: list[dict], sec_keys: dict[int, str]) -> Iterator[str]:
+    """The stored PDFs of sections that have no text of their own, in reading order."""
+    for sec in nodes:
+        key = sec_keys.get(sec["id"], "")
+        if key and not (sec.get("body") or "").strip():
+            yield key
+        yield from _keys_shown_as_links(sec.get("children") or [], sec_keys)
+
+
+def _linked_page_counts(
+    chapters: list[dict], sec_keys: dict[int, str], read_pdf: Callable[[str], bytes | None]
+) -> dict[str, int | None]:
+    """The number of pages in each PDF the book links to, by its storage key."""
+    counted: list[str] = []
+
+    def pdfs() -> Iterator[bytes]:
+        for ch in chapters:
+            for key in _keys_shown_as_links(ch.get("sections") or [], sec_keys):
+                if data := read_pdf(key):
+                    counted.append(key)
+                    yield data
+
+    counts = page_counts(pdfs())
+    return dict(zip(counted, counts, strict=True))
 
 
 def _append_pdf_toc_and_html(
@@ -78,7 +97,7 @@ def _append_pdf_toc_and_html(
     body_parts: list[str],
     sec_keys: dict[int, str],
     base_url: str,
-    read_pdf: Callable[[str], bytes | None],
+    linked_pages: dict[str, int | None],
     size: PrintedSize,
 ) -> None:
     htag = f"h{min(6, depth + 2)}"
@@ -102,13 +121,13 @@ def _append_pdf_toc_and_html(
         if body_txt:
             body_parts.extend(code_body_html(body_txt, size))
         elif obj_key:
-            body_parts.append(_attached_pdf_html(sec["id"], label, read_pdf(obj_key), base_url))
+            body_parts.append(_attached_pdf_html(sec["id"], label, linked_pages.get(obj_key), base_url))
         elif not has_children:
             body_parts.append("<p><em>No body text recorded.</em></p>")
 
         if has_children:
             _append_pdf_toc_and_html(
-                sec["children"], depth + 1, toc_parts, body_parts, sec_keys, base_url, read_pdf, size
+                sec["children"], depth + 1, toc_parts, body_parts, sec_keys, base_url, linked_pages, size
             )
         toc_parts.append("</li>")
     toc_parts.append("</ul>")
@@ -126,6 +145,7 @@ def build_full_code_pdf(
     toc_parts: list[str] = [f"<h1>{esc(heading_title)}</h1>", "<h2>Table of Contents</h2>"]
     body_parts: list[str] = []
     size = PrintedSize()
+    linked_pages = _linked_page_counts(chapters, sec_keys, read_pdf)
 
     if not chapters:
         toc_parts.append("<p>No published code chapters are currently available.</p>")
@@ -139,7 +159,7 @@ def build_full_code_pdf(
                 body_parts.append(f"<p>{esc(ch['description'])}</p>")
             if ch.get("sections"):
                 _append_pdf_toc_and_html(
-                    ch["sections"], 0, toc_parts, body_parts, sec_keys, base_url, read_pdf, size
+                    ch["sections"], 0, toc_parts, body_parts, sec_keys, base_url, linked_pages, size
                 )
             body_parts.append("</section>")
             toc_parts.append("</li>")
