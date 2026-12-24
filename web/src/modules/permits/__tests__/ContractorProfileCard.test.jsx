@@ -74,7 +74,7 @@ it('offers the address of the account in place of another one', async () => {
   mockApi.mockResolvedValue({ contractor: { id: 7, business_name: 'Oakridge Builders', license_number: 'GC-900', email: 'office@oakridge.example' } });
   render(<ContractorProfileCard userEmail="sam@oakridge.example" />);
   expect(await screen.findByLabelText('Business Email')).toHaveAttribute('readonly');
-  fireEvent.click(screen.getByRole('button', { name: 'Use sam@oakridge.example' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Use sam@oakridge.example' }));
   fireEvent.click(screen.getByRole('button', { name: 'Save Registration Updates' }));
   await waitFor(() => expect(mockApi).toHaveBeenCalledWith(
     '/api/permits/contractors/mine',
