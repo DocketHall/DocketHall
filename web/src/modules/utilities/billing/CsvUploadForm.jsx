@@ -35,7 +35,7 @@ export default function CsvUploadForm({ vm }) {
         </BusyButton>
       </div>
       {batchResult && (
-        <div className="box-success svc-banner">
+        <div className="box-success box-pad cluster-between">
           <div>
             <strong>Batch {batchResult.batch_id}:</strong> {batchResult.created_count} utility bills generated.
           </div>

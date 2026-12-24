@@ -43,7 +43,7 @@ export default function AlbumPhotos({ selectedAlbum, selection, photoList, edito
       ) : photos.length === 0 ? (
         <EmptyState>No photos in this album yet.</EmptyState>
       ) : (
-        <div className="svc-photo-grid">
+        <div className="card-grid">
           {photosPg.pageItems.map((p) => (
             <PhotoCard key={p.id} p={p} coverPhotoId={selectedAlbum.cover_photo_id} setEditingPhoto={setEditingPhoto} actions={actions} />
           ))}

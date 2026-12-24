@@ -21,8 +21,8 @@ import { CATEGORIES, STATUSES } from './recordFields.js';
 export default function RecordEditFields({ editForm, setEditForm, canManage }) {
   return (
     <>
-      <div className="svc-field-grid-narrow">
-        <label>
+      <div className="cluster">
+        <label className="field-sm">
           <div className="muted small-text">Doc #</div>
           <input
             className="input"
@@ -32,7 +32,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
             onChange={(e) => setEditForm({ ...editForm, doc_number: e.target.value })}
           />
         </label>
-        <label>
+        <label className="field-sm">
           <div className="muted small-text">Category</div>
           <select
             className="input"
@@ -46,7 +46,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
             ))}
           </select>
         </label>
-        <label>
+        <label className="field-sm">
           <div className="muted small-text">Status</div>
           <select
             className="input"
@@ -60,7 +60,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
             ))}
           </select>
         </label>
-        <label>
+        <label className="field-sm">
           <div className="muted small-text">Renewal Notice (days)</div>
           <input
             type="number"
@@ -74,7 +74,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
             }
           />
         </label>
-        <label>
+        <label className="field-sm">
           <div className="muted small-text">Effective Date</div>
           <input
             type="date"
@@ -87,7 +87,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
             }
           />
         </label>
-        <label>
+        <label className="field-sm">
           <div className="muted small-text">Expiration Date</div>
           <input
             type="date"

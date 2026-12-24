@@ -184,10 +184,7 @@ input[type="date"]:focus-within, input[type="time"]:focus-within, input[type="da
 .grant-row.removed .badge { background: var(--cd-red-100); color: var(--cd-red-800); }
 
 /* Reserving a facility or joining a program. */
-.facility-terms { padding: .6rem .75rem; border: 1px solid var(--cd-slate-200); border-radius: 6px; background: var(--cd-slate-50); }
-.program-form { margin-top: 1rem; }
 .availability { display: grid; gap: .5rem; }
-.availability-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
 .availability table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 3px; }
 .availability caption { padding-bottom: .35rem; text-align: left; color: var(--cd-slate-600); }
 .availability th { padding: 0; text-align: center; color: var(--cd-slate-600); font-size: .85rem; }

@@ -23,12 +23,12 @@ import { kindLabel } from './labels.js';
 
 function CalendarLegend({ showReservations }) {
   return (
-    <div className="svc-legend" aria-label="Calendar legend">
-      <span className="svc-legend-meeting">Mtg: Meeting</span>
+    <div className="cluster gap-below small-text" aria-label="Calendar legend">
+      <span className="box-info box-pad-sm text-info">Mtg: Meeting</span>
       {showReservations && (
-        <span className="svc-legend-booked">Booked: Reservation</span>
+        <span className="box-error box-pad-sm text-error">Booked: Reservation</span>
       )}
-      <span className="svc-legend-event">Event: City Event</span>
+      <span className="box-success box-pad-sm text-success">Event: City Event</span>
     </div>
   );
 }
@@ -76,7 +76,7 @@ function MonthEvents({ items }) {
               .map((it) => {
                 const rawId = String(it.uid || '').split('-')[1];
                 return (
-                  <div key={it.uid} className="between svc-list-row">
+                  <div key={it.uid} className="between surface box-pad-sm">
                     <div>
                       <strong>{formatDateOnly(it.event_date)}</strong>
                       {it.start_time ? ` · ${formatTime12h(it.start_time)}` : ''} — {it.title}
@@ -111,7 +111,7 @@ export default function CalendarCard({ calendar, features }) {
         </p>
         <div className="actions">
           <button type="button" className="btn sm" aria-label="Previous month" onClick={() => shiftMonth(-1)}>&larr; Previous</button>
-          <strong className="svc-month-label">{monthLabel}</strong>
+          <strong className="min-xs">{monthLabel}</strong>
           <button type="button" className="btn sm" aria-label="Next month" onClick={() => shiftMonth(1)}>Next &rarr;</button>
         </div>
       </div>
