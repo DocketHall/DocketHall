@@ -42,7 +42,7 @@ from ...public_limits import within_limit
 from ...rate_limit import get_client_ip
 from ...registry import is_public_card_enabled, require_public_card_enabled
 from ...slugs import slugify
-from ...storage import document_bucket, document_storage, get_object_or_404, read_object_limited, staged_object
+from ...storage import StoredFileResponse, document_bucket, document_storage, open_stored_file, staged_object
 from ...tenancy import tenant_object_key
 from ...paging import cut_page
 from ...rows import Conn, returned_row
@@ -292,20 +292,18 @@ def get_photo_image(photo_id: int, request: Request):
             ).fetchone()
     if not row or not row["object_key"]:
         raise HTTPException(status_code=404, detail="Photo not found")
-    obj = get_object_or_404(document_bucket(), row["object_key"], detail="Photo file not found in storage")
-    try:
-        raw = read_object_limited(obj, _MAX_IMAGE_BYTES, detail="Photo exceeds size limit")
-    finally:
-        obj.close()
-        obj.release_conn()
+    stored = open_stored_file(
+        row["object_key"], _MAX_IMAGE_BYTES,
+        missing="Photo file not found in storage", too_large="Photo exceeds size limit",
+    )
     safe_fn = _SAFE_FILE_RE.sub("_", row["filename"] or f"photo-{photo_id}.jpg").strip("._") or f"photo-{photo_id}.jpg"
-    detected = detect_safe_image_type(raw)
+    detected = detect_safe_image_type(stored.head)
     media_type = detected[1] if detected else "application/octet-stream"
     disp = "inline" if detected else "attachment"
     is_public_visible = bool(card_public and row["is_public_now"])
     cache_hdr = "public, max-age=300, stale-while-revalidate=600" if is_public_visible else "private, no-store"
-    return Response(
-        content=raw,
+    return StoredFileResponse(
+        stored,
         media_type=media_type,
         headers={
             "Content-Disposition": f'{disp}; filename="{safe_fn}"',

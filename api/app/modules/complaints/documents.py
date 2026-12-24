@@ -25,7 +25,6 @@ from typing import NamedTuple
 
 from fastapi import HTTPException
 
-from ... import storage
 from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...db import pool
@@ -33,8 +32,10 @@ from ...document_privacy import PICTURES, without_private_details
 from ...registry import is_public_card_enabled
 from ...rows import Conn, Row, require_row
 from ...storage import (
+    StoredFile,
     document_bucket,
     document_storage,
+    open_stored_file,
     remove_storage_objects,
     safe_inline_media_type,
     staged_object,
@@ -206,24 +207,20 @@ def _check_reader(doc: Row, user: dict | None, complaint_number: str) -> None:
         raise HTTPException(status_code=403, detail="Confidential document requires complaints.view_private")
 
 
-def open_document(doc_id: int, user: dict | None, complaint_number: str) -> tuple[bytes, str, str, str]:
-    """The file's contents, media type, how a browser may show it, and its name."""
+def open_document(doc_id: int, user: dict | None, complaint_number: str) -> tuple[StoredFile, str, str, str]:
+    """The file, its media type, how a browser may show it, and its name."""
     with pool.connection() as conn:
         doc = queries.document_to_download(conn, doc_id)
     if not doc:
         raise HTTPException(status_code=404, detail="Document not found")
     _check_reader(doc, user, complaint_number)
 
-    obj = storage.get_object_or_404(document_bucket(), doc["object_key"], detail="Document file not found in storage")
-    try:
-        data = obj.read(MAX_COMPLAINT_DOC_BYTES + 1)
-    finally:
-        obj.close()
-        obj.release_conn()
-    if len(data) > MAX_COMPLAINT_DOC_BYTES:
-        raise HTTPException(status_code=413, detail="Stored document exceeds size limit")
-    media_type, disposition = safe_inline_media_type(data, doc["content_type"])
-    return data, media_type, disposition, safe_filename(doc["filename"])
+    stored = open_stored_file(
+        doc["object_key"], MAX_COMPLAINT_DOC_BYTES,
+        missing="Document file not found in storage", too_large="Stored document exceeds size limit",
+    )
+    media_type, disposition = safe_inline_media_type(stored.head, doc["content_type"])
+    return stored, media_type, disposition, safe_filename(doc["filename"])
 
 
 def _lock_document(conn: Conn, complaint_id: int, doc_id: int, user: dict) -> Row:

@@ -16,6 +16,7 @@
 """Object storage client: SeaweedFS/S3 via boto3 (default) or local filesystem (STORAGE_BACKEND=local)."""
 from __future__ import annotations
 
+from collections.abc import Iterator
 from contextlib import contextmanager, suppress
 from datetime import datetime, UTC
 import logging
@@ -29,6 +30,7 @@ from . import tenancy
 from .tenancy import tenant_object_key
 from .db import read_secret
 from fastapi import HTTPException, UploadFile
+from fastapi.responses import StreamingResponse
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +40,7 @@ class LocalObjectResponse:
 
     def __init__(self, file_obj):
         self._f = file_obj
+        self.size = os.fstat(file_obj.fileno()).st_size
 
     def read(self, amt: int = -1) -> bytes:
         return self._f.read(amt)
@@ -59,8 +62,9 @@ class LocalObjectResponse:
 class S3ObjectResponse:
     """File-like wrapper around boto3's StreamingBody."""
 
-    def __init__(self, body):
+    def __init__(self, body, size: int | None = None):
         self._body = body
+        self.size = size
 
     def read(self, amt: int = -1) -> bytes:
         return self._body.read() if amt is None or amt < 0 else self._body.read(amt)
@@ -332,7 +336,7 @@ class BotoS3StorageClient:
 
     def get_object(self, bucket_name: str, object_name: str) -> S3ObjectResponse:
         resp = self._client.get_object(Bucket=bucket_name, Key=object_name)
-        return S3ObjectResponse(resp["Body"])
+        return S3ObjectResponse(resp["Body"], resp.get("ContentLength"))
 
     def remove_object(self, bucket_name: str, object_name: str) -> None:
         self._client.delete_object(Bucket=bucket_name, Key=object_name)
@@ -547,6 +551,64 @@ def get_object_or_404(bucket_name: str, object_name: str, *, detail: str = "File
         ):
             raise HTTPException(status_code=404, detail=detail) from exc
         raise
+
+
+class StoredFile:
+    """A stored file that is open for sending. ``head`` is its start, enough to tell what kind of file it is."""
+
+    def __init__(self, obj, max_bytes: int | None, too_large: str):
+        self._obj = obj
+        self._max_bytes = max_bytes
+        self.size: int | None = getattr(obj, "size", None)
+        try:
+            if max_bytes is not None and self.size is not None and self.size > max_bytes:
+                raise HTTPException(status_code=413, detail=too_large)
+            self.head: bytes = obj.read(4096)
+        except BaseException:
+            self.close()
+            raise
+
+    def chunks(self) -> Iterator[bytes]:
+        sent = len(self.head)
+        yield self.head
+        for chunk in self._obj.stream(65536):
+            sent += len(chunk)
+            if self._max_bytes is not None and sent > self._max_bytes:
+                raise RuntimeError("Stored file is larger than its limit")  # Only when storage did not say its size.
+            yield chunk
+
+    def close(self) -> None:
+        self._obj.close()
+        self._obj.release_conn()
+
+
+def open_stored_file(
+    object_name: str,
+    max_bytes: int | None = DEFAULT_MAX_OBJECT_READ_BYTES,
+    *,
+    missing: str = "File not found in storage",
+    too_large: str = "Stored file exceeds maximum readable size",
+) -> StoredFile:
+    """Open a stored file to send with ``StoredFileResponse``. Answers 404 if it is missing and 413 if it is too large."""
+    return StoredFile(get_object_or_404(document_bucket(), object_name, detail=missing), max_bytes, too_large)
+
+
+class StoredFileResponse(StreamingResponse):
+    """Sends a stored file in pieces, so that slow downloads of large files do not fill the memory.
+
+    The file is closed when it has been sent, and when the reader leaves before that.
+    """
+
+    def __init__(self, stored: StoredFile, *, media_type: str, headers: dict[str, str]):
+        length = {} if stored.size is None else {"Content-Length": str(stored.size)}
+        super().__init__(stored.chunks(), media_type=media_type, headers={**headers, **length})
+        self._stored = stored
+
+    async def __call__(self, scope, receive, send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            self._stored.close()
 
 
 _ACTIVE_TEXT_MARKERS = (

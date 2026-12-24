@@ -24,7 +24,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
 from psycopg import sql
 
-from ....storage import document_bucket
+from ....storage import StoredFileResponse, open_stored_file
 from ....auth.sessions import current_user
 from ....auth.roles import has_permission
 from ....images import detect_safe_image_type
@@ -38,7 +38,6 @@ from ....public_names import comment_display_name, public_author_name, public_by
 from ....registry import require_public_card_enabled
 from ....mail import get_app_base_url, send_notification_email
 from ....tenancy import get_current_tenant_slug
-from .... import storage
 from .answers import PublicBlogOut, PublicBlogPostPageOut, SubmittedBlogCommentOut
 
 _MAX_IMAGE_BYTES = 10 * 1024 * 1024
@@ -308,18 +307,15 @@ def _serve_blog_image(key: str, filename: str, is_visible: bool, request: Reques
         user = current_user(request)
         if not user or not has_permission(user, "blog.manage"):
             raise HTTPException(status_code=404, detail="Image not found")
-    resp = storage.get_object_or_404(document_bucket(), key, detail="Image not found in storage")
-    try:
-        data = storage.read_object_limited(resp, _MAX_IMAGE_BYTES, detail="Image exceeds size limit")
-    finally:
-        resp.close()
-        resp.release_conn()
-    detected = detect_safe_image_type(data)
+    stored = open_stored_file(
+        key, _MAX_IMAGE_BYTES, missing="Image not found in storage", too_large="Image exceeds size limit"
+    )
+    detected = detect_safe_image_type(stored.head)
     media = detected[1] if detected else "application/octet-stream"
     disp = "inline" if detected else "attachment"
     fname = _SAFE_FILE_RE.sub("_", filename or "image")
-    return Response(
-        content=data,
+    return StoredFileResponse(
+        stored,
         media_type=media,
         headers={
             "Content-Disposition": f'{disp}; filename="{fname}"',

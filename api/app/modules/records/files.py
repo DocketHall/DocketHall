@@ -32,9 +32,11 @@ from ...pdf_accessibility import companions as pdf_companions
 from ...rows import Row
 from ...storage import (
     ALLOWED_RECORDS_DOCUMENT_EXTS,
+    StoredFileResponse,
     document_bucket,
     document_storage,
     get_object_or_404,
+    open_stored_file,
     read_object_limited,
     remove_storage_objects,
     safe_inline_media_type,
@@ -62,10 +64,10 @@ def _safe_name(filename: str, otherwise: str) -> str:
     return _SAFE_FILENAME_RE.sub("_", filename or otherwise).strip("._") or otherwise
 
 
-def _read(object_key: str, *, missing: str, too_large: str) -> bytes:
-    obj = get_object_or_404(document_bucket(), object_key, detail=missing)
+def _read(object_key: str) -> bytes:
+    obj = get_object_or_404(document_bucket(), object_key, detail="File not found")
     try:
-        return read_object_limited(obj, MAX_REPO_FILE_BYTES, detail=too_large)
+        return read_object_limited(obj, MAX_REPO_FILE_BYTES, detail="File exceeds size limit")
     finally:
         obj.close()
         obj.release_conn()
@@ -80,10 +82,12 @@ def _file_or_404(file_id: int) -> Row:
 
 
 def _send_file(row: Row, cache_control: str) -> Response:
-    data = _read(row["object_key"], missing="File not found", too_large="File exceeds size limit")
-    media_type, disp = safe_inline_media_type(data, row["content_type"])
-    return Response(
-        content=data,
+    stored = open_stored_file(
+        row["object_key"], MAX_REPO_FILE_BYTES, missing="File not found", too_large="File exceeds size limit"
+    )
+    media_type, disp = safe_inline_media_type(stored.head, row["content_type"])
+    return StoredFileResponse(
+        stored,
         media_type=media_type,
         headers={
             "Content-Disposition": f'{disp}; filename="{_safe_name(row["filename"], "document")}"',
@@ -119,7 +123,7 @@ def check_file(file_id: int) -> dict:
         if not pdf_check._PDF_CHECK_SEMAPHORE.acquire(blocking=False):
             raise HTTPException(status_code=503, detail="PDF compliance checker is busy. Please retry shortly.")
         try:
-            data = _read(row["object_key"], missing="File not found", too_large="File exceeds size limit")
+            data = _read(row["object_key"])
             name = row["filename"] or f"file_{file_id}.pdf"
             if name.lower().endswith((".docx", ".xlsx", ".pptx")):
                 return check_office_compliance(data, name)
@@ -209,11 +213,11 @@ def store_request_file(req_id: int, filename: str | None, raw: bytes, user: dict
 def send_request_file(row: Row | None) -> Response:
     if not row or not row["fulfillment_object_key"]:
         raise HTTPException(status_code=404, detail="Fulfillment file not available")
-    data = _read(
-        row["fulfillment_object_key"], missing="Fulfillment file not available", too_large="Fulfillment file exceeds size limit"
-    )
-    return Response(
-        content=data,
+    return StoredFileResponse(
+        open_stored_file(
+            row["fulfillment_object_key"], MAX_REPO_FILE_BYTES,
+            missing="Fulfillment file not available", too_large="Fulfillment file exceeds size limit",
+        ),
         media_type="application/octet-stream",
         headers={
             "Content-Disposition": f'attachment; filename="{_safe_name(row["fulfillment_filename"], "records")}"',

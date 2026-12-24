@@ -19,9 +19,9 @@ The rules are in ``violation_notices``, ``documents``, ``messages`` and ``casewo
 """
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import Response
 
 from ...audit import record_audit
+from ...storage import StoredFileResponse
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import current_user, require_permission
 from . import casework, documents, messages, violation_notices
@@ -69,9 +69,9 @@ async def upload_complaint_document(
 
 @router.get("/documents/{doc_id}/download")
 def download_complaint_document(doc_id: int, request: Request, complaint_number: str = Query("", max_length=64)):
-    data, media_type, disposition, safe_name = documents.open_document(doc_id, current_user(request), complaint_number)
-    return Response(
-        content=data,
+    stored, media_type, disposition, safe_name = documents.open_document(doc_id, current_user(request), complaint_number)
+    return StoredFileResponse(
+        stored,
         media_type=media_type,
         headers={
             "Content-Disposition": f'{disposition}; filename="{safe_name}"',
