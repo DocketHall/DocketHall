@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Contracts, Resolutions & Document Repository module definition."""
-from ...module_parts import AlertTopic, BackupTable, RetentionRule, StoredFiles, StoredPdfKind, StoredPdfTable
+from ...module_parts import AlertTopic, BackupTable, Files, RetentionRule, StoredFiles, StoredPdfKind, StoredPdfTable
 from ...registry import CivicModule
 from .queries import delete_old_requests
 from .documents import is_file_public
@@ -103,26 +103,28 @@ MODULE = CivicModule(
     alert_groups=("records",),
     own_events=("records_",),
     deadlines=[deadlines.DEADLINE],
-    stored_files=[
-        StoredFiles("repository_files", "object_key", "Records repository: {label}", "COALESCE(NULLIF(filename, ''), id::text)"),
-        StoredFiles("public_records_requests", "fulfillment_object_key", "FOIA request #{label} fulfillment"),
-    ],
-    storage_folders={"records": "Records & FOIA", "foia": "Records & FOIA"},
-    stored_pdfs=[
-        StoredPdfKind(
-            "record", "records", "records.manage", "Records", position=40,
-            stored_in=StoredPdfTable(
-                "repository_files", "object_key",
-                title_sql="COALESCE(NULLIF(title, ''), filename)",
-                filename_sql="filename",
-                listed_sql="LOWER(filename) ~ '[.](pdf|docx?|xlsx?|pptx?)$'",
-                has_digest=True,
-            ),
-            public_url=lambda _conn, file_id: f"/api/records/public/files/{file_id}/download",
-            is_public=is_file_public,
-            can_be_web_only=True,
+    files=Files(
+        stored=(
+            StoredFiles("repository_files", "object_key", "Records repository: {label}", "COALESCE(NULLIF(filename, ''), id::text)"),
+            StoredFiles("public_records_requests", "fulfillment_object_key", "FOIA request #{label} fulfillment"),
         ),
-    ],
+        folders={"records": "Records & FOIA", "foia": "Records & FOIA"},
+        pdfs=(
+            StoredPdfKind(
+                "record", "records", "records.manage", "Records", position=40,
+                stored_in=StoredPdfTable(
+                    "repository_files", "object_key",
+                    title_sql="COALESCE(NULLIF(title, ''), filename)",
+                    filename_sql="filename",
+                    listed_sql="LOWER(filename) ~ '[.](pdf|docx?|xlsx?|pptx?)$'",
+                    has_digest=True,
+                ),
+                public_url=lambda _conn, file_id: f"/api/records/public/files/{file_id}/download",
+                is_public=is_file_public,
+                can_be_web_only=True,
+            ),
+        ),
+    ),
     assistant_tools=tools.TOOLS,
     offers=(archive.RECORDS_ARCHIVE,),
 )

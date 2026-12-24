@@ -416,6 +416,28 @@ class AssistantTool:
         return self.changes_data if self.open_in_demo is None else not self.open_in_demo
 
 
+@dataclass(frozen=True)
+class EmbeddedFiles:
+    """Files whose keys are in text and not in a column."""
+
+    # Each key, with what the storage screen calls the file.
+    find: Callable[[Conn], list[tuple[str, str]]]
+    # Their folders, which a backup copies whole.
+    folders: tuple[str, ...]
+
+
+@dataclass(frozen=True, kw_only=True)
+class Files:
+    """What a module keeps in storage, so that backups, the storage screen and the PDF tools find it."""
+
+    stored: tuple[StoredFiles, ...] = ()
+    # What the storage screen calls each of its folders. A folder named after the module needs no entry.
+    folders: dict[str, str] = field(default_factory=dict)
+    embedded: EmbeddedFiles | None = None
+    saved_copies: tuple[SavedCopies, ...] = ()
+    pdfs: tuple[StoredPdfKind, ...] = ()
+
+
 @dataclass(frozen=True, kw_only=True)
 class Jobs:
     """Background work, name to function, in each city that has the module on.

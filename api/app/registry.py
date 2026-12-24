@@ -41,6 +41,7 @@ from .module_parts import (
     BackupTable,
     DeadlineRule,
     Feature,
+    Files,
     Jobs,
     LinkPreview,
     NavGroup,
@@ -49,8 +50,6 @@ from .module_parts import (
     PublicPage,
     ReadableCopy,
     RetentionRule,
-    SavedCopies,
-    StoredFiles,
     StoredPdfKind,
     TableLink,
 )
@@ -168,16 +167,7 @@ class CivicModule:
     # The permits it has sold, which are bought again and not renewed.
     sold_permits: Callable[[Conn], set[int]] | None = None
 
-    stored_files: list[StoredFiles] = field(default_factory=list)
-    # What the storage screen calls each of its folders in storage. A folder named after the module needs no entry.
-    storage_folders: dict[str, str] = field(default_factory=dict)
-    # Files whose keys are in text and not in a column: each key, with what the storage screen calls the file.
-    embedded_files: Callable[[Conn], list[tuple[str, str]]] | None = None
-    # The folders of those files, which a backup copies whole.
-    embedded_folders: tuple[str, ...] = ()
-    saved_copies: list[SavedCopies] = field(default_factory=list)
-    stored_pdfs: list[StoredPdfKind] = field(default_factory=list)
-
+    files: Files = field(default_factory=Files)
     jobs: Jobs = field(default_factory=Jobs)
 
     # Tables whose rows show that a new city has added something of its own, by the name of the count.
@@ -301,7 +291,7 @@ def take_module(conn: Conn, module_id: str) -> bool:
 
 def stored_pdf_kinds() -> list[tuple[str, StoredPdfKind]]:
     """Every kind of stored PDF with the module it belongs to, whether or not the module is on."""
-    kinds = [(mod.id, kind) for mod in _REGISTERED.values() for kind in mod.stored_pdfs]
+    kinds = [(mod.id, kind) for mod in _REGISTERED.values() for kind in mod.files.pdfs]
     return sorted(kinds, key=lambda found: found[1].position)
 
 

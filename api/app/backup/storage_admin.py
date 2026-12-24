@@ -73,7 +73,7 @@ def _collect_referenced_keys(conn: Conn) -> tuple[dict[str, list[str]], str]:  #
             f"SELECT {files.column} AS key, {files.label_sql} AS label FROM {files.table} WHERE {files.column} <> ''",
             files.label,
         )
-        for module in get_all_registered_modules() for files in module.stored_files
+        for module in get_all_registered_modules() for files in module.files.stored
     ]
     for sql_query, fmt in (*_KEY_REF_SPECS, *of_modules):
         try:
@@ -85,11 +85,11 @@ def _collect_referenced_keys(conn: Conn) -> tuple[dict[str, list[str]], str]:  #
             logger.debug("Skipping unbootstrapped table in storage ref query %s", sql_query, exc_info=True)
 
     for module in get_all_registered_modules():
-        if module.embedded_files:
+        if embedded := module.files.embedded:
             try:
                 with conn.transaction():
-                    embedded = module.embedded_files(conn)
-                for key, label in embedded:
+                    found = embedded.find(conn)
+                for key, label in found:
                     _add_ref(refs, tenant_object_key(key), label)
                     _add_ref(refs, key, label)
             except UndefinedTable:
@@ -127,7 +127,7 @@ def _infer_module(key: str) -> str:
     prefix = rel.split("/", 1)[0] if "/" in rel else rel
     folders = {"branding": "Site Branding", "backups": "Offsite Backups"}
     for m in get_all_registered_modules():
-        folders |= ({m.id: m.name} if m.stored_files else {}) | m.storage_folders
+        folders |= ({m.id: m.name} if m.files.stored else {}) | m.files.folders
     return folders.get(prefix, "Other")
 
 
@@ -163,7 +163,7 @@ def _validate_tenant_key(key: str) -> str:
 def _saved_copies(conn: Conn) -> list[tuple[re.Pattern[str], set[int], str]]:
     """For each kind of file made from a table's rows: the pattern of its keys, the ids of the rows, and its label."""
     found = []
-    for copies in (c for module in get_all_registered_modules() for c in module.saved_copies):
+    for copies in (c for module in get_all_registered_modules() for c in module.files.saved_copies):
         try:
             with conn.transaction():
                 ids = {int(row[0]) for row in conn.execute(f"SELECT id FROM {copies.table}").fetchall()}

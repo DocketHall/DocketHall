@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """City Permitting module definition."""
-from ...module_parts import BackupTable, Jobs, StoredFiles
+from ...module_parts import BackupTable, Files, Jobs, StoredFiles
 from ...registry import CivicModule
 from . import ai_review_routes, all_routes, pages, schema, tools
 from .compliance import run_daily_compliance_digest
@@ -269,13 +269,15 @@ MODULE = CivicModule(
     payables=[PERMIT_PAYMENTS],
     fee_lines=PERMIT_FEE_LINES,
     payment_page=pages.payment_page,
-    stored_files=[
-        StoredFiles("permit_documents", "object_key", "Permit {label}", "'#' || permit_id::text || ' ' || COALESCE(NULLIF(filename, ''), id::text)"),
-        StoredFiles("property_surveys", "object_key", "Property survey: {label}", "COALESCE(NULLIF(filename, ''), id::text)"),
-        StoredFiles("contractor_licenses", "coi_object_key", "Contractor #{label} active COI"),
-        StoredFiles("contractor_documents", "object_key", "Contractor {label}", "'#' || contractor_id::text || ' ' || COALESCE(NULLIF(filename, ''), id::text)"),
-    ],
-    storage_folders={"permits": "Permits & Contractors", "surveys": "Permits & Contractors", "contractors": "Permits & Contractors"},
+    files=Files(
+        stored=(
+            StoredFiles("permit_documents", "object_key", "Permit {label}", "'#' || permit_id::text || ' ' || COALESCE(NULLIF(filename, ''), id::text)"),
+            StoredFiles("property_surveys", "object_key", "Property survey: {label}", "COALESCE(NULLIF(filename, ''), id::text)"),
+            StoredFiles("contractor_licenses", "coi_object_key", "Contractor #{label} active COI"),
+            StoredFiles("contractor_documents", "object_key", "Contractor {label}", "'#' || contractor_id::text || ' ' || COALESCE(NULLIF(filename, ''), id::text)"),
+        ),
+        folders={"permits": "Permits & Contractors", "surveys": "Permits & Contractors", "contractors": "Permits & Contractors"},
+    ),
     jobs=Jobs(
         daily={
             "compliance_digest": run_daily_compliance_digest,

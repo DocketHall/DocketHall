@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Agendas & Council Submissions module definition."""
-from ...module_parts import AlertTopic, BackupTable, Jobs, SavedCopies, StoredFiles
+from ...module_parts import AlertTopic, BackupTable, Files, Jobs, SavedCopies, StoredFiles
 from ...registry import CivicModule
 from .queries import AGENDA_BACKLOG, MEETING_DEFAULTS, MEETING_ITEMS, PUBLIC_MEETINGS
 from .stored_pdfs import STORED_PDFS
@@ -198,15 +198,17 @@ MODULE = CivicModule(
     alert_groups=("agendas",),
     webhook_events={"agenda.finalized": "Agenda Finalized / Published"},
     own_events=("agendas_", "agenda."),
-    stored_files=[
-        StoredFiles("agenda_documents", "object_key", "Agenda document: {label}", "COALESCE(NULLIF(filename, ''), NULLIF(title, ''), id::text)"),
-        StoredFiles("agendas", "uploaded_packet_key", "Agenda #{label} uploaded packet"),
-        StoredFiles("agendas", "uploaded_minutes_key", "Agenda #{label} uploaded minutes"),
-        StoredFiles("council_submission_documents", "object_key", "Council submission: {label}", "COALESCE(NULLIF(filename, ''), id::text)"),
-    ],
-    storage_folders={"agendas": "Agendas & Minutes", "backlog": "Agendas & Minutes", "submissions": "Agendas & Minutes"},
-    saved_copies=[SavedCopies(r"^agendas/(\d+)/pdf_cache/[a-z0-9_]+\.pdf$", "agendas", "Finalized agenda PDF cache")],
-    stored_pdfs=STORED_PDFS,
+    files=Files(
+        stored=(
+            StoredFiles("agenda_documents", "object_key", "Agenda document: {label}", "COALESCE(NULLIF(filename, ''), NULLIF(title, ''), id::text)"),
+            StoredFiles("agendas", "uploaded_packet_key", "Agenda #{label} uploaded packet"),
+            StoredFiles("agendas", "uploaded_minutes_key", "Agenda #{label} uploaded minutes"),
+            StoredFiles("council_submission_documents", "object_key", "Council submission: {label}", "COALESCE(NULLIF(filename, ''), id::text)"),
+        ),
+        folders={"agendas": "Agendas & Minutes", "backlog": "Agendas & Minutes", "submissions": "Agendas & Minutes"},
+        saved_copies=(SavedCopies(r"^agendas/(\d+)/pdf_cache/[a-z0-9_]+\.pdf$", "agendas", "Finalized agenda PDF cache"),),
+        pdfs=STORED_PDFS,
+    ),
     jobs=Jobs(
         minute={"scheduled_agendas": run_scheduled_publishing},
         queue={"waiting_packets": make_waiting_packets},

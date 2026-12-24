@@ -84,7 +84,7 @@ def _document_url(conn: Conn, document_id: int) -> str:
     return f"/api/agendas/public/{_agenda_of_document(conn, document_id)}/packet.pdf"
 
 
-STORED_PDFS = [
+STORED_PDFS = (
     StoredPdfKind(
         "agenda_document", "agendas", "agendas.manage", "Agendas", position=10,
         stored_in=StoredPdfTable(
@@ -127,4 +127,4 @@ STORED_PDFS = [
         is_locked=is_council_finalized,
         require_unlocked=_require_agenda_unlocked,
     ),
-]
+)
