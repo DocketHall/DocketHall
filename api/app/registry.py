@@ -34,8 +34,7 @@ from .module_queries import save_module
 from . import migrations, rate_limit
 from .registry_models import ModulesOut, PublicModulesOut
 from .module_parts import (
-    AccountItem,
-    AccountPage,
+    Account,
     Alerts,
     AssistantTool,
     BackupTable,
@@ -105,17 +104,7 @@ class CivicModule:
     public_uploads: list[tuple[str, int]] = field(default_factory=list)
 
     public: PublicSite = field(default_factory=PublicSite)
-
-    # My Account: the signed-in person's own things. Match by email only if ``user["email_verified"]``.
-    account_items: Callable[[Conn, dict], list[AccountItem]] | None = None
-    # The same for a module whose lists have their own design on that page (web/src/core/myAccount), and the totals
-    # above them, which are added up when two modules supply the same one.
-    account_lists: dict[str, Callable[[AccountPage], list[dict]]] = field(default_factory=dict)
-    account_counts: Callable[[dict[str, list[dict]]], dict[str, int]] | None = None
-    # Given the ID of a user who has just verified their email address, in the same transaction. If it fails, the
-    # address stays unverified. Called whether or not the module is on.
-    email_verified: Callable[[Conn, int], None] | None = None
-
+    account: Account = field(default_factory=Account)
     alerts: Alerts = field(default_factory=Alerts)
     billing: Billing = field(default_factory=Billing)
     files: Files = field(default_factory=Files)

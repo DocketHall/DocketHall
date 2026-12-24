@@ -224,10 +224,7 @@ def account_inspections(page: AccountPage) -> list[dict]:
     ]
 
 
-def account_counts(lists: dict[str, list[dict]]) -> dict[str, int]:
-    """The totals shown above the lists."""
-    permits, inspections = lists["permits"], lists["inspections"]
-    today = city_today().isoformat()
+def permit_totals(permits: list[dict]) -> dict[str, int]:
     return {
         "open_permits": sum(1 for p in permits if p["status"] not in ("closed", "denied", "withdrawn", "expired")),
         "total_permits": len(permits),
@@ -237,6 +234,12 @@ def account_counts(lists: dict[str, list[dict]]) -> dict[str, int]:
             and p["status"] not in ("denied", "withdrawn", "expired", "cancelled", "revoked", "closed")
             and parse_fee_cents(p["fee_amount"]) > 0
         ),
+    }
+
+
+def inspection_totals(inspections: list[dict]) -> dict[str, int]:
+    today = city_today().isoformat()
+    return {
         "upcoming_inspections": sum(
             1 for i in inspections
             if i["status"] in ("scheduled", "pending") and (not i["scheduled_date"] or i["scheduled_date"] >= today)

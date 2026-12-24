@@ -15,7 +15,8 @@
 
 """Contracts, Resolutions & Document Repository module definition."""
 from ...module_parts import (
-    AlertTopic, Alerts, BackupTable, BellItems, Files, PublicCard, PublicSite, RetentionRule, StoredFiles, StoredPdfKind, StoredPdfTable,
+    Account, AccountList, AlertTopic, Alerts, BackupTable, BellItems, Files, PublicCard, PublicSite, RetentionRule,
+    StoredFiles, StoredPdfKind, StoredPdfTable,
 )
 from ...registry import CivicModule
 from .queries import delete_old_requests
@@ -99,8 +100,7 @@ MODULE = CivicModule(
         figures=pages.public_figures,
         performance=performance.PERFORMANCE,
     ),
-    account_lists={"records_requests": pages.account_requests},
-    account_counts=pages.account_counts,
+    account=Account(lists=(AccountList("records_requests", pages.account_requests, pages.request_totals),)),
     alerts=Alerts(
         topics=(AlertTopic("records", "Public Contracts & Records", "Get notified when new public contracts, resolutions, or records are published.", "records.manage"),),
         groups=("records",),

@@ -69,8 +69,7 @@ def account_reservations(page: AccountPage) -> list[dict]:
     ]
 
 
-def account_counts(lists: dict[str, list[dict]]) -> dict[str, int]:
-    reservations = lists["reservations"]
+def reservation_totals(reservations: list[dict]) -> dict[str, int]:
     return {
         "reservations": len(reservations),
         "unpaid_items": sum(

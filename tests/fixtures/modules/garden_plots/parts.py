@@ -55,8 +55,8 @@ def plots_to_weed(_conn, last_day):
     return [OpenCase(1, "PLOT-1", PLOT, "Weeds", "open", last_day(datetime.now(UTC) - timedelta(days=30)))]
 
 
-def account_items(_conn, user):
-    return [AccountItem(PLOT, f"Kept by {user['username']}", "active", "/services/garden_plots")]
+def account_items(page):
+    return [AccountItem(PLOT, f"Kept by {page.user['username']}", "active", "/services/garden_plots")]
 
 
 def action_items(bell):

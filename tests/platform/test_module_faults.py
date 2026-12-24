@@ -19,7 +19,7 @@ from dataclasses import replace
 import pytest
 
 from app import city_modules, module_answers, registry
-from app.module_parts import BellItems, PublicCard
+from app.module_parts import Account, AccountList, BellItems, PublicCard
 from tests.support.modules import garden_plots_installed
 from tests.support.payments import ok, sql
 
@@ -46,7 +46,7 @@ def broken(api_app, monkeypatch, alerts):
             module.public, search=lambda conn, _like: read(conn), figures=read,
             cards=(PublicCard(module.id, preview=lambda conn, _key: read(conn)),),
         )
-        module.account_items = lambda conn, _user: read(conn)
+        module.account = Account(items=lambda page: read(page.conn))
         waiting = BellItems(lambda bell: bell.cur.execute("SELECT 1 FROM no_such_table"))
         module.alerts = replace(module.alerts, bell=waiting)
         yield module
@@ -85,8 +85,7 @@ def test_my_account_says_what_is_missing(broken, applicant_client):
 
 
 def test_my_account_survives_totals_that_fail(broken, applicant_client):
-    broken.account_items = None
-    broken.account_counts = lambda lists: lists["no such list"]
+    broken.account = Account(lists=(AccountList("plots", lambda _page: [], lambda plots: plots["no such total"]),))
     assert ok(applicant_client.get("/api/my-account/summary"))["unavailable"] == [broken.name]
 
 

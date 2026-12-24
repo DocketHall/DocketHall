@@ -243,8 +243,8 @@ def account_submissions(page: AccountPage) -> list[dict]:
     ]
 
 
-def account_counts(lists: dict[str, list[dict]]) -> dict[str, int]:
-    return {"form_submissions": len(lists["form_submissions"])}
+def submission_totals(submissions: list[dict]) -> dict[str, int]:
+    return {"form_submissions": len(submissions)}
 
 
 def preview_post(conn: Conn, key: str) -> LinkPreview | None:
