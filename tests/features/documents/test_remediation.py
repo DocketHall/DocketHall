@@ -142,7 +142,7 @@ def test_pdf_remediate_and_accessible_html(admin_client):
     after_checks = {c["id"]: c["status"] for c in body["after"]["checks"]}
     assert after_checks["title"] == "pass"
     assert after_checks["language"] == "pass"
-    assert after_checks["bookmarks"] == "pass"
+    assert after_checks["bookmarks"] == "warn"  # page numbers are not made into bookmarks
     assert after_checks["text"] == "pass"
     decoded = base64.b64decode(body["pdf_base64"])
     assert decoded.startswith(b"%PDF-")
@@ -241,13 +241,13 @@ def test_remediation_keeps_the_documents_own_language():
 
     def lang(raw, **kw):
         out = pdf_remediate.remediate_pdf_bytes(raw, run_ocr=False, **kw)[0]
-        return PdfReader(io.BytesIO(out)).root_object["/Lang"]
+        return PdfReader(io.BytesIO(out)).root_object.get("/Lang")
 
     spanish = text_pdf("Aviso de audiencia", lang="es")
     declared = PdfReader(io.BytesIO(spanish)).root_object["/Lang"]
     assert declared.lower().startswith("es")
     assert lang(spanish) == declared
-    assert lang(text_pdf("Hearing")) == "en-US"
+    assert lang(text_pdf("Hearing")) is None  # not guessed
     assert lang(spanish, language="fr") == "fr"
 
 

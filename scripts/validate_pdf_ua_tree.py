@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import io
 import json
+import os
 import pathlib
 import shutil
 import subprocess
@@ -24,6 +25,22 @@ import sys
 from typing import Any
 
 from pypdf import PdfReader
+
+_API = pathlib.Path(__file__).resolve().parent.parent / "api"
+# In the API image this script is alone, and the application is in the folder it is started from
+sys.path.insert(0, str(_API) if _API.is_dir() else os.getcwd())
+
+from app.pdf.check_worker import (  # noqa: E402
+    analyze_structure,
+    inspect_pdf,
+    is_placeholder_alt,
+    is_placeholder_title,
+)
+from app.pdf.verapdf import parse_verapdf_json  # noqa: E402
+
+IMAGE_VERAPDF = "/opt/verapdf/verapdf"
+# What the upload check finds that this script does not look for itself
+_UPLOAD_CHECKS = ("text", "tag_content")
 
 
 def _resolve(obj: Any) -> Any:
@@ -51,68 +68,37 @@ def _walk_struct(node: Any, state: dict[str, Any], visited: set[int]) -> None:  
         state["role_counts"][role] = state["role_counts"].get(role, 0) + 1
     if role in ("H1", "H2", "H3", "H4", "H5", "H6"):
         state["headings"].append(int(role[1]))
-    elif role == "Table":
-        state["table_count"] += 1
-        sub_state = {"has_th": False}
-        _check_table_has_th(obj.get("/K"), sub_state, set())
-        # Every table the app generates is a data table; layout must not be tagged as one.
-        if not sub_state["has_th"]:
-            state["tables_without_th"] += 1
-    elif role == "Figure":
-        state["figure_count"] += 1
-        alt = str(obj.get("/Alt") or "").strip()
-        if not alt.strip(". \u2026"):  # WeasyPrint writes "..." when it has no description
-            state["figures_without_alt"] += 1
 
     if "/K" in obj:
         _walk_struct(obj.get("/K"), state, visited)
 
 
-def _check_table_has_th(node: Any, out: dict[str, bool], visited: set[int]) -> None:
-    if out["has_th"]:
-        return
-    if isinstance(node, list):
-        for child in node:
-            _check_table_has_th(child, out, visited)
-        return
-    obj = _resolve(node)
-    if not isinstance(obj, dict):
-        return
-    if id(obj) in visited:
-        return
-    visited.add(id(obj))
-    if str(obj.get("/S") or "").lstrip("/") == "TH":
-        out["has_th"] = True
-        return
-    if "/K" in obj:
-        _check_table_has_th(obj.get("/K"), out, visited)
+def find_verapdf() -> str | None:
+    """The veraPDF program: where VERAPDF_BIN says, where the API image has it, or on PATH."""
+    for candidate in (os.environ.get("VERAPDF_BIN", "").strip(), IMAGE_VERAPDF):
+        if candidate and os.access(candidate, os.X_OK):
+            return candidate
+    return shutil.which("verapdf")
 
 
 def _run_verapdf(pdf_path: pathlib.Path) -> dict[str, Any]:
-    if not shutil.which("verapdf"):
-        return {"available": False}
+    binary = find_verapdf()
+    if not binary:
+        return {"available": False, "compliant": False, "error": "veraPDF was not found. Set VERAPDF_BIN, or pass --skip-verapdf."}
     try:
         proc = subprocess.run(
-            ["verapdf", "--flavour", "ua1", "--format", "json", str(pdf_path)],
+            [binary, "--flavour", "ua1", "--format", "json", str(pdf_path)],
             capture_output=True,
             text=True,
             timeout=60,
             check=False,
         )
-        data = json.loads(proc.stdout or "{}")
-        jobs = data.get("report", {}).get("jobs", [])
-        vr = jobs[0].get("validationResult", {}) if jobs else {}
-        return {
-            "available": True,
-            "compliant": bool(vr.get("compliant")),
-            "failed_rules": vr.get("details", {}).get("failedRules", 0),
-            "passed_rules": vr.get("details", {}).get("passedRules", 0),
-        }
-    except Exception as exc:
-        return {"available": True, "error": str(exc)}
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return {"available": True, "compliant": False, "error": f"veraPDF did not finish: {exc}"}
+    return parse_verapdf_json(proc.stdout)
 
 
-def validate_pdf(pdf_path: pathlib.Path) -> dict[str, Any]:  # noqa: C901
+def validate_pdf(pdf_path: pathlib.Path, *, use_verapdf: bool = True) -> dict[str, Any]:  # noqa: C901, PLR0912
     raw = pdf_path.read_bytes()
     reader = PdfReader(io.BytesIO(raw))
     root = _resolve(reader.trailer.get("/Root")) or {}
@@ -136,6 +122,12 @@ def validate_pdf(pdf_path: pathlib.Path) -> dict[str, Any]:  # noqa: C901
     }
     if has_struct:
         _walk_struct(root.get("/StructTreeRoot"), state, set())
+        structure = analyze_structure(reader)
+        state["table_count"] = len(structure["tables"])
+        # Every table the app generates is a data table, but one row has nothing for a header to head
+        state["tables_without_th"] = sum(1 for t in structure["tables"] if len(t["rows"]) > 1 and not t["headers"])
+        state["figure_count"] = len(structure["figures"])
+        state["figures_without_alt"] = sum(1 for f in structure["figures"] if is_placeholder_alt(f["alt"] or ""))
 
     skipped_headings: list[str] = []
     if state["headings"] and state["headings"][0] != 1:
@@ -150,6 +142,8 @@ def validate_pdf(pdf_path: pathlib.Path) -> dict[str, Any]:  # noqa: C901
         issues.append("PDF is not fully tagged (missing /MarkInfo Marked=true or /StructTreeRoot)")
     if not title:
         issues.append("Missing PDF /Title metadata")
+    elif is_placeholder_title(title):
+        issues.append(f'The title "{title}" is a file or template name')
     if not lang:
         issues.append("Missing PDF /Lang catalog entry")
     if not display_doc_title:
@@ -157,13 +151,17 @@ def validate_pdf(pdf_path: pathlib.Path) -> dict[str, Any]:  # noqa: C901
     if state["tables_without_th"] > 0:
         issues.append(f"{state['tables_without_th']} table(s) missing TH header cells")
     if state["figures_without_alt"] > 0:
-        issues.append(f"{state['figures_without_alt']} figure(s) missing /Alt text")
+        issues.append(f"{state['figures_without_alt']} figure(s) without a usable /Alt text")
     if skipped_headings:
         issues.append(f"Skipped heading levels: {', '.join(skipped_headings)}")
 
-    verapdf = _run_verapdf(pdf_path)
-    if verapdf.get("available") and verapdf.get("compliant") is False:
-        issues.append(f"veraPDF PDF/UA-1 failed ({verapdf.get('failed_rules')} rule(s))")
+    issues += [
+        c["detail"] for c in inspect_pdf(raw, pdf_path.name)["checks"] if c["id"] in _UPLOAD_CHECKS and c["status"] != "pass"
+    ]
+
+    verapdf = _run_verapdf(pdf_path) if use_verapdf else {"skipped": True}
+    if use_verapdf and not verapdf["compliant"]:
+        issues.append(verapdf.get("error") or f"veraPDF PDF/UA-1 failed ({verapdf['failed_rules']} rule(s))")
 
     return {
         "file": pdf_path.name,
@@ -185,9 +183,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Validate PDF/UA-1 tag tree structure.")
     parser.add_argument("pdfs", nargs="+", help="One or more PDF file paths")
     parser.add_argument("--json", dest="json_out", help="Optional path to write JSON report")
+    parser.add_argument("--skip-verapdf", action="store_true", help="Leave out veraPDF, when it is run on its own")
     args = parser.parse_args()
 
-    results = [validate_pdf(pathlib.Path(p)) for p in args.pdfs]
+    results = [validate_pdf(pathlib.Path(p), use_verapdf=not args.skip_verapdf) for p in args.pdfs]
     report = {
         "total": len(results),
         "passed": sum(1 for r in results if r["passed"]),
