@@ -26,7 +26,7 @@ from pydantic import BaseModel, Field
 from .. import audit, tenancy, user_queries
 from ..auth import session_queries
 from ..email_addresses import validate_optional_email
-from ..crypto import encrypt_secret
+from ..crypto import decrypt_secret, encrypt_secret
 from ..db import pool
 from ..env import is_managed_hosting
 from ..auth.config import (
@@ -127,7 +127,7 @@ def _used_code(row: Row, code: str, *, wrong: int = 401) -> int | None:
         return None
     if not (code or "").strip():
         raise _WrongCode(status_code=wrong, detail="TOTP verification code required", headers={"X-TOTP-Required": "true"})
-    step = verify_totp_step(row["totp_secret"], code, min_step=int(row["totp_last_step"] or 0))
+    step = verify_totp_step(decrypt_secret(row["totp_secret"]), code, min_step=int(row["totp_last_step"] or 0))
     if step is None:
         raise _WrongCode(status_code=wrong, detail="Invalid TOTP verification code")
     return step
@@ -537,7 +537,7 @@ def enable_totp(body: TotpVerifyIn, request: Request, user: dict = Depends(requi
                 raise HTTPException(status_code=401, detail="Invalid password")
             if not row["totp_secret"]:
                 raise HTTPException(status_code=400, detail="Run TOTP setup before enabling 2FA")
-            matched_step = verify_totp_step(row["totp_secret"], body.code)
+            matched_step = verify_totp_step(decrypt_secret(row["totp_secret"]), body.code)
             if matched_step is None:
                 raise _WrongCode(status_code=400, detail="Invalid TOTP verification code")
             conn.execute(

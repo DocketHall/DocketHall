@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 import threading
 import unittest
@@ -24,6 +25,7 @@ import uuid
 from unittest.mock import MagicMock, patch
 
 from app import registry
+from app.crypto import encrypt_secret
 from app.db import pool
 from app.payments import bills as bills_mod
 
@@ -369,12 +371,16 @@ class UtilityAccountsTests(unittest.TestCase):
             self.assertEqual(ctx.exception.status_code, 409)
 
         # 3) mail_utility_batch skips external API when atomic claim fails (already claimed concurrently)
+        dev_key = patch.dict(os.environ, {"ALLOW_DEV_ENCRYPTION_KEY": "true"})
+        with dev_key:
+            saved_key = encrypt_secret("live_key")
+
         class _MailRaceConn(_FakeConnBase):
             def execute(self, q, params=None):
                 qs = str(q)
                 res = MagicMock()
                 if "FROM core_integrations" in qs:
-                    res.fetchall.return_value = [row(provider="print_mail", enabled=True, api_key="live_key", config={"vendor": "lob"})]
+                    res.fetchall.return_value = [row(provider="print_mail", enabled=True, api_key=saved_key, config={"vendor": "lob"})]
                 elif "FROM municipal_bills" in qs:
                     columns = dict.fromkeys(_BILL_COLS.split(", "))
                     res.fetchall.return_value = [row(**{
@@ -395,6 +401,7 @@ class UtilityAccountsTests(unittest.TestCase):
         fake_pool2.connection.return_value = _MailRaceConn()
         send_mock = MagicMock()
         with (
+            dev_key,
             patch.object(utility_mailing, "pool", fake_pool2),
             patch.object(utility_mailing, "_send_letter_to_print_mail_api", send_mock),
             patch.object(utility_mailing, "record_audit"),

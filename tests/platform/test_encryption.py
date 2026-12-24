@@ -35,4 +35,9 @@ class EncryptionTests(unittest.TestCase):
             self.assertEqual(crypto_mod.decrypt_secret(token), "sk_live_test_123")
         with patch.dict(os.environ, {"SECRETS_ENCRYPTION_KEY": f"{k2},{k1}"}, clear=False):
             self.assertEqual(crypto_mod.decrypt_secret(token), "sk_live_test_123")
-        self.assertEqual(crypto_mod.decrypt_secret("legacy-plain"), "legacy-plain")
+
+    def test_a_stored_secret_that_is_not_encrypted_is_reported_and_not_used(self) -> None:
+        with self.assertLogs("app.crypto", "WARNING") as log:
+            self.assertEqual(crypto_mod.decrypt_secret("plain-key"), "")
+        self.assertIn("not encrypted", log.output[0])
+        self.assertNotIn("plain-key", log.output[0])

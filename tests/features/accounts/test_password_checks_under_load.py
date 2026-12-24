@@ -115,7 +115,9 @@ def test_a_code_used_during_the_check_cannot_be_used_again(api_client, while_has
 
 
 def test_wrong_codes_lock_the_account_like_wrong_passwords(api_client, lockouts):
-    user = make_user("admin", totp_secret="JBSWY3DPEHPK3PXP", totp_enabled=True)
+    from app import crypto
+
+    user = make_user("admin", totp_secret=crypto.encrypt_secret("JBSWY3DPEHPK3PXP"), totp_enabled=True)
     body = {"username": user["username"], "password": PASSWORD, "totp_code": "abc"}
     codes = [browser().post("/api/login", json=body).status_code for _ in range(lockouts.login_tracker.max_failures + 1)]
     assert codes == [401] * lockouts.login_tracker.max_failures + [429]

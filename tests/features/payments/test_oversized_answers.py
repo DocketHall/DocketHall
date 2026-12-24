@@ -19,6 +19,7 @@ import io
 import pytest
 from fastapi import HTTPException
 
+from app.crypto import encrypt_secret
 from tests.support.payments import Endless, http_error, import_batch, ok, sql
 
 GEMINI = "gemini-3.8-flash"
@@ -91,7 +92,7 @@ def test_microsoft_sign_in(monkeypatch, ask):
 
 def test_the_print_service(admin_client, monkeypatch, answer):
     batch = import_batch(admin_client)
-    sql("INSERT INTO core_integrations (provider, enabled, api_key, config) VALUES ('print_mail', TRUE, 'k', '{}')")
+    sql("INSERT INTO core_integrations (provider, enabled, api_key, config) VALUES ('print_mail', TRUE, %s, '{}')", encrypt_secret("k"))
     monkeypatch.setattr("app.external_search.ssrf_safe_urlopen", answer.urlopen)
     res = ok(admin_client.post(f"/api/utilities/batches/{batch['batch_id']}/mail"))
     assert (res["sent_count"], res["failed_count"]) == (0, 1)
