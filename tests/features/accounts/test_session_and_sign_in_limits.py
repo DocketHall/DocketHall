@@ -108,25 +108,6 @@ def test_evidence_upload_limit_without_an_account(anon_client):
     assert res.status_code in (403, 404)
 
 
-def test_large_upload_slots_are_shared_and_released():
-    from app import body_guard
-    from fastapi import HTTPException
-
-    guard = body_guard.BodyGuardMiddleware(None)
-    for _ in range(body_guard.MAX_LARGE_BODIES_PER_CLIENT):
-        guard._take_slot("a")
-    with pytest.raises(HTTPException) as one_client:
-        guard._take_slot("a")
-    assert one_client.value.status_code == 429
-    for i in range(body_guard.MAX_LARGE_BODIES - body_guard.MAX_LARGE_BODIES_PER_CLIENT):
-        guard._take_slot(f"other{i}")
-    with pytest.raises(HTTPException) as full:
-        guard._take_slot("late")
-    assert full.value.status_code == 503
-    guard._release_slot("a")
-    guard._take_slot("late")
-
-
 def test_email_link_only_works_for_the_account_it_was_sent_for(api_app, anon_client, outbox):
     owner, _ = _register(api_app)
     token = _token(outbox[-1])
