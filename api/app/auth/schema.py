@@ -33,7 +33,7 @@ CREATE TABLE users (
     password_hash       TEXT NOT NULL,
     role                TEXT NOT NULL DEFAULT 'read_only'
         CONSTRAINT users_role_allowed CHECK (role IN (
-            'admin', 'admin_staff', 'non_admin_staff', 'council_member', 'applicant', 'read_only', 'staff_member'
+            'admin', 'admin_staff', 'non_admin_staff', 'council_member', 'applicant', 'read_only'
         )),
     permissions         JSONB NOT NULL DEFAULT '[]'::jsonb,
     is_active           BOOLEAN NOT NULL DEFAULT TRUE,
