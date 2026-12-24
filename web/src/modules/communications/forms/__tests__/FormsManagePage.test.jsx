@@ -150,6 +150,23 @@ describe('building forms and reading responses', () => {
     });
   });
 
+  it('marks the responses that were not emailed', async () => {
+    const response = (id, forward_status) => ({ id, forward_status, submitter_name: `Resident ${id}`, status: 'new', responses: {} });
+    mockApi.mockImplementation(async (path) => {
+      if (path === '/api/forms') return [{ id: 5, title: 'Survey', slug: 'survey', form_kind: 'form', is_public: true, fields: [] }];
+      return path.startsWith('/api/forms/5/submissions?')
+        ? [response(1, 'waiting'), response(2, 'not_sent'), response(3, 'sent'), response(4, '')]
+        : [];
+    });
+    render(<FormsManagePage />);
+    fireEvent.click(await screen.findByRole('button', { name: /responses/i }));
+    const row = async (id) => (await screen.findByText(`Resident ${id}`)).closest('tr');
+    expect(await row(1)).toHaveTextContent('Waiting to be forwarded by email');
+    expect(await row(2)).toHaveTextContent('Not forwarded by email');
+    expect(await row(3)).not.toHaveTextContent('forwarded');
+    expect(await row(4)).not.toHaveTextContent('forwarded');
+  });
+
   it('auto-commits pending question and options when saving a new form/poll', async () => {
     mockApi.mockImplementation(async (path, opts) => {
       if (path === '/api/forms' && !opts) return [];

@@ -47,6 +47,7 @@ def page_of(form_id: int, response: Response, limit: int, offset: int) -> list[d
             "status": r["status"],
             "staff_notes": r["staff_notes"],
             "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+            "forward_status": r["forward_status"],
         }
         for r in rows
     ]

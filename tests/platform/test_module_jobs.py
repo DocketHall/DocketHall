@@ -22,7 +22,7 @@ import pytest
 from app import background, registry
 
 PERMITS_DAILY = ["compliance_digest", "recurring_renewals"]
-EVERY_MINUTE = ["scheduled_agendas", "scheduled_notices", "scheduled_blog_posts"]
+EVERY_MINUTE = ["scheduled_agendas", "scheduled_notices", "scheduled_blog_posts", "waiting_form_answers"]
 SHARED_BEFORE = ["sla_escalation_digest", "late_fees_and_delinquency"]
 SHARED_AFTER = ["scheduled_offsite_backup", "retention_policies"]
 # What each daily run is recorded as.
@@ -106,7 +106,7 @@ def test_a_module_switched_on_does_not_start_its_daily_jobs_at_once(jobs):
 def test_the_jobs_of_a_module_that_is_off_do_not_run(jobs):
     jobs.on.remove("agendas")
     background.run_minute_jobs_for_all_tenants()
-    assert jobs.take() == ["scheduled_notices", "scheduled_blog_posts"]
+    assert jobs.take() == ["scheduled_notices", "scheduled_blog_posts", "waiting_form_answers"]
     background.run_queue_jobs_for_all_tenants()
     assert jobs.take() == []
 

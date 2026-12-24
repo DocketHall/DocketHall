@@ -35,6 +35,8 @@ To read answers, select **Responses** on the form's row. Set each status to **Ne
 - The form appears on the [public forms page](/forms).
 - A person who gives an email address gets a confirmation, if email is set up.
 - Staff chosen under the **Email Notifications** tab are told about submissions, not necessarily once for each one.
+- Each response is forwarded in its own email. When more than ten arrive in five minutes, the rest wait and are sent together, at most one email every ten minutes. **Responses** marks those as "Waiting to be forwarded by email".
+- "Not forwarded by email" means that email was not set up, the address was removed, or the response waited more than three days. Read it here instead.
 - A response status or note saves as soon as you change it.
 
 ## How to undo it
@@ -45,6 +47,8 @@ Edit the form and clear **Published on Public Portal** to stop taking responses.
 
 - "Please enter a Question / Field Label for your options before saving.": name the question.
 - A forwarding address is refused: separate addresses with commas.
+- "Submission limit reached for this form": a form holds 10,000 responses that are not **Archived**. Archive old ones to make room. **Export CSV** holds the newest 10,000.
+- "Too many requests": one internet connection can send 100 responses to a form in an hour. For an event where everyone shares a connection, spread them out or use paper.
 - The form is not on the site: check that it is **Public** and that the closing date has not passed.
 
 ## Related
