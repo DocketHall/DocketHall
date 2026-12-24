@@ -18,7 +18,6 @@
 from __future__ import annotations
 
 import ast
-import os
 import sys
 import unittest
 
@@ -374,8 +373,6 @@ class RoutesTests(unittest.TestCase):
         api_dir = str(ROOT / "api")
         if api_dir not in sys.path:
             pass
-        os.environ.setdefault("DATABASE_URL", "postgresql://postgres:postgres@localhost:5432/postgres")
-        os.environ.setdefault("SESSION_SECRET", "test-secret-for-route-allowlist-introspection-32b")
 
         from app.main import app
 
