@@ -20,6 +20,7 @@ import logging
 import re
 from dataclasses import dataclass
 
+from ...pdf.separate_process import WORKER, run_job
 from ...rows import Conn
 
 logger = logging.getLogger(__name__)
@@ -319,26 +320,11 @@ CREATE TABLE agenda_packet_queue (
 """
 
 def extract_pdf_text(data: bytes, max_chars: int = 500_000) -> str:
-    """Extract plain text from PDF bytes using PyMuPDF, capped at max_chars."""
+    """Extract plain text from PDF bytes, capped at max_chars."""
     if not data:
         return ""
     try:
-        # Imported here: slow to load.
-        import fitz
-        doc = fitz.open(stream=data, filetype="pdf")
-        try:
-            chunks: list[str] = []
-            total = 0
-            for page in doc:
-                txt = page.get_text("text") or ""
-                if txt:
-                    chunks.append(txt)
-                    total += len(txt) + 1
-                    if total >= max_chars:
-                        break
-            return "\n".join(chunks).strip()[:max_chars]
-        finally:
-            doc.close()
+        return run_job(WORKER, "plain_text", data, max_chars=max_chars)[0].strip()[:max_chars]
     except Exception:
         logger.warning("Could not read the text of a PDF", exc_info=True)
         return ""
