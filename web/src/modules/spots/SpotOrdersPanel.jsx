@@ -16,8 +16,13 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import BusyButton from '../../core/BusyButton.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import Field from '../../core/Field.jsx';
+import FormError from '../../core/FormError.jsx';
+import RefundDialog from './RefundDialog.jsx';
+import SpotAnswerFields from './SpotAnswerFields.jsx';
 import SpotDiagram, { formatCents } from './SpotDiagram.jsx';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
@@ -36,7 +41,8 @@ export default function SpotOrdersPanel({ maps, periods }) {
   const [picked, setPicked] = useState(() => new Set());
   const [sale, setSale] = useState(EMPTY_SALE);
   const [answers, setAnswers] = useState({});
-  const [refundRef, setRefundRef] = useState('');
+  const [saleError, setSaleError] = useState(null);
+  const [refunding, setRefunding] = useState(null); // the order and booking whose check or cash is given back
   const [received, setReceived] = useState({ payment_method: 'check', payment_ref: '' });
   const [busy, setBusy] = useState(false);
   const seq = useRef(0);
@@ -68,7 +74,8 @@ export default function SpotOrdersPanel({ maps, periods }) {
   const spotLabels = new Map(maps.flatMap((m) => m.groups.flatMap((g) => g.spots.map((s) => [s.id, `${m.name} ${s.label}`]))));
   const rows = orders.flatMap((o) => o.bookings.map((b) => ({ o, b })));
 
-  async function run(action, done) {
+  /** Resolves to whether it worked. A refusal is a toast, unless `onError` shows it in a form. */
+  async function run(action, done, onError = (err) => showToast(err.message, 'error')) {
     setBusy(true);
     try {
       await action();
@@ -76,7 +83,7 @@ export default function SpotOrdersPanel({ maps, periods }) {
       await load();
       return true;
     } catch (err) {
-      showToast(err.message, 'error');
+      onError(err);
       await load();
       return false;
     } finally {
@@ -86,10 +93,11 @@ export default function SpotOrdersPanel({ maps, periods }) {
 
   async function sell(e) {
     e.preventDefault();
+    setSaleError(null);
     const ok = await run(() => api(`${BASE}/orders`, {
       method: 'POST',
       body: { ...sale, period_id: period.id, spot_ids: chosen, answers: Object.fromEntries(chosen.filter((id) => answers[id]).map((id) => [id, answers[id]])) },
-    }), 'Reservation recorded');
+    }), 'Reservation recorded', setSaleError);
     if (ok) {
       setSale(EMPTY_SALE);
       setPicked(new Set());
@@ -97,15 +105,28 @@ export default function SpotOrdersPanel({ maps, periods }) {
     }
   }
 
+  const cancelUrl = (b) => `${BASE}/bookings/${b.id}/cancel`;
+
   async function cancel(o, b, refund) {
-    const how = o.payment_method === 'stripe' ? 'to the card' : `by ${o.payment_method}`;
+    if (refund && o.payment_method !== 'stripe') {
+      setRefunding({ order: o, booking: b });
+      return;
+    }
     const message = refund
-      ? `Cancel spot ${b.spot_label} for ${o.buyer_name} and refund ${formatCents(b.price_cents)} ${how}?`
-      : `Cancel spot ${b.spot_label} for ${o.buyer_name} without a refund?`;
+      ? `Cancel ${b.map_name} ${b.spot_label} for ${o.buyer_name} and refund ${formatCents(b.price_cents)} to the card?`
+      : `Cancel ${b.map_name} ${b.spot_label} for ${o.buyer_name} without a refund?`;
     if (await confirmAction(message)) {
-      await run(() => api(`${BASE}/bookings/${b.id}/cancel`, { method: 'POST', body: { refund, refund_ref: refundRef } }), 'Cancelled');
+      await run(() => api(cancelUrl(b), { method: 'POST', body: { refund, refund_ref: '' } }), 'Cancelled');
     }
   }
+
+  async function giveBack(reference) {
+    await api(cancelUrl(refunding.booking), { method: 'POST', body: { refund: true, refund_ref: reference } });
+    showToast('Cancelled');
+    await load();
+  }
+
+  const typed = (key) => ({ value: sale[key], onChange: (e) => setSale({ ...sale, [key]: e.target.value }) });
 
   const awaiting = orders.filter((o) => o.status === 'awaiting_payment');
 
@@ -115,13 +136,6 @@ export default function SpotOrdersPanel({ maps, periods }) {
       await run(() => api(`${BASE}/periods/${period.id}/release-unpaid`, { method: 'POST' }), 'Released');
     }
   }
-
-  const text = (key, label, props = {}) => (
-    <div className="field">
-      <label htmlFor={`spot-sale-${key}`}>{label}</label>
-      <input id={`spot-sale-${key}`} value={sale[key]} onChange={(e) => setSale({ ...sale, [key]: e.target.value })} {...props} />
-    </div>
-  );
 
   return (
     <>
@@ -151,7 +165,7 @@ export default function SpotOrdersPanel({ maps, periods }) {
         {!loaded && !loadError && <p role="status" className="muted">Loading…</p>}
         {current && loaded && (
           <>
-            <p className="muted">Select open spots to record a paper application.</p>
+            <p className="muted">Select open spots to record a paper application. The form appears below the diagram.</p>
             <SpotDiagram
               groups={current.groups}
               look={current}
@@ -175,39 +189,44 @@ export default function SpotOrdersPanel({ maps, periods }) {
       {chosen.length > 0 && (
         <div className="card">
           <h2>Record a paper application</h2>
-          <form onSubmit={sell}>
-            <div className="row">
-              {text('name', 'Applicant name', { required: true, maxLength: 200 })}
-              {text('email', 'Email', { type: 'email', maxLength: 320 })}
-              {text('phone', 'Phone', { maxLength: 128 })}
-              {text('address', 'Address', { maxLength: 256 })}
-              <div className="field">
-                <label htmlFor="spot-sale-method">Paid by</label>
-                <select id="spot-sale-method" value={sale.payment_method} onChange={(e) => setSale({ ...sale, payment_method: e.target.value })}>
+          <form className="form-stack" onSubmit={sell}>
+            <Field label="Applicant name" required>
+              <input name="name" maxLength={200} {...typed('name')} />
+            </Field>
+            <div className="field-row">
+              <Field label="Email"><input name="email" type="email" maxLength={320} {...typed('email')} /></Field>
+              <Field label="Phone"><input name="phone" type="tel" maxLength={128} {...typed('phone')} /></Field>
+            </div>
+            <Field label="Address"><input name="address" maxLength={256} {...typed('address')} /></Field>
+            <div className="field-row">
+              <Field label="Paid by">
+                <select name="payment_method" {...typed('payment_method')}>
                   <option value="check">Check</option>
                   <option value="cash">Cash</option>
                 </select>
-              </div>
-              {text('payment_ref', sale.payment_method === 'check' ? 'Check number' : 'Receipt number', { required: sale.payment_method === 'check', maxLength: 128 })}
+              </Field>
+              <Field label={sale.payment_method === 'check' ? 'Check number' : 'Receipt number'} required={sale.payment_method === 'check'}>
+                <input name="payment_ref" maxLength={128} {...typed('payment_ref')} />
+              </Field>
             </div>
-            {chosen.map((id) => period.fields.length > 0 && (
-              <fieldset key={id}>
+            {period.fields.length > 0 && chosen.map((id, i) => (
+              <fieldset key={id} className="form-section">
                 <legend>{spotLabels.get(id)}</legend>
-                <div className="row">
-                  {period.fields.map((f) => (
-                    <div className="field" key={f.key}>
-                      <label htmlFor={`spot-a-${id}-${f.key}`}>{f.label}</label>
-                      <input id={`spot-a-${id}-${f.key}`} required={f.required} maxLength={128} list={f.type === 'select' ? `spot-l-${f.key}` : undefined} value={answers[id]?.[f.key] || ''} onChange={(e) => { const { value } = e.target; setAnswers((a) => ({ ...a, [id]: { ...a[id], [f.key]: value } })); }} />
-                      {f.type === 'select' && <datalist id={`spot-l-${f.key}`}>{f.options.map((o) => <option key={o} value={o} />)}</datalist>}
-                    </div>
-                  ))}
-                </div>
+                <SpotAnswerFields
+                  id={id}
+                  fields={period.fields}
+                  values={answers[id]}
+                  onChange={(values) => setAnswers((a) => ({ ...a, [id]: values }))}
+                  above={i > 0 ? { label: spotLabels.get(chosen[i - 1]), values: answers[chosen[i - 1]] } : null}
+                />
               </fieldset>
             ))}
-            <label>
-              <input type="checkbox" required checked={sale.application_received} onChange={(e) => setSale({ ...sale, application_received: e.target.checked })} /> The signed application and the payment are both in hand
+            <label className="check">
+              <input type="checkbox" name="application_received" required checked={sale.application_received} onChange={(e) => setSale({ ...sale, application_received: e.target.checked })} />
+              <span>The signed application and the payment are both in hand (required)</span>
             </label>
-            <div><button type="submit" className="btn primary" disabled={busy}>Record {chosen.length} {chosen.length === 1 ? 'spot' : 'spots'}</button></div>
+            <FormError error={saleError} />
+            <div className="form-actions"><BusyButton type="submit" className="btn primary" busy={busy}>Record {chosen.length} {chosen.length === 1 ? 'spot' : 'spots'}</BusyButton></div>
           </form>
         </div>
       )}
@@ -216,7 +235,7 @@ export default function SpotOrdersPanel({ maps, periods }) {
         <div className="card">
           <h2>Awaiting payment ({awaiting.length})</h2>
           <p>
-            <button type="button" className="btn sm danger" disabled={busy} onClick={releaseAll}>Release all unpaid</button>
+            <BusyButton className="btn sm danger" busy={busy} onClick={releaseAll}>Release all unpaid</BusyButton>
           </p>
           <div className="row">
             <div className="field">
@@ -235,12 +254,12 @@ export default function SpotOrdersPanel({ maps, periods }) {
             {awaiting.map((o) => (
               <li key={o.id} style={{ marginBottom: '.5rem' }}>
                 <strong>{o.buyer_name}</strong>: {o.bookings.map((b) => `${b.map_name} ${b.spot_label}`).join(', ')} · {formatCents(o.total_cents)} due {o.pay_by}{' '}
-                <button type="button" className="btn sm primary" disabled={busy} aria-label={`Record payment from ${o.buyer_name}`} onClick={async () => {
+                <BusyButton className="btn sm primary" busy={busy} aria-label={`Record payment from ${o.buyer_name}`} onClick={async () => {
                   if (await run(() => api(`${BASE}/orders/${o.id}/payment`, { method: 'POST', body: received }), 'Payment recorded')) setReceived({ ...received, payment_ref: '' });
-                }}>Record payment</button>{' '}
-                <button type="button" className="btn sm" disabled={busy} aria-label={`Release the spots held for ${o.buyer_name}`} onClick={async () => {
+                }}>Record payment</BusyButton>{' '}
+                <BusyButton className="btn sm" busy={busy} aria-label={`Release the spots held for ${o.buyer_name}`} onClick={async () => {
                   if (await confirmAction(`Put ${o.buyer_name}'s spots back on sale?`)) await run(() => api(`${BASE}/orders/${o.id}/release`, { method: 'POST' }), 'Released');
-                }}>Release</button>
+                }}>Release</BusyButton>
               </li>
             ))}
           </ul>
@@ -249,10 +268,6 @@ export default function SpotOrdersPanel({ maps, periods }) {
 
       <div className="card">
         <h2>Reservations</h2>
-        <div className="field">
-          <label htmlFor="spot-refund-ref">Refund check number (needed to refund a check or cash payment)</label>
-          <input id="spot-refund-ref" maxLength={128} value={refundRef} onChange={(e) => setRefundRef(e.target.value)} />
-        </div>
         {!rows.length ? <p className="muted">{loaded ? 'No reservations yet.' : 'Reservations are not loaded.'}</p> : (
           <div role="region" aria-label="Spot reservations" tabIndex={0} style={{ overflowX: 'auto' }}>
             <DataTable aria-label="Spot reservations">
@@ -266,15 +281,15 @@ export default function SpotOrdersPanel({ maps, periods }) {
                       {Object.entries(b.answers).filter(([, v]) => v).map(([k, v]) => <div key={k} className="muted">{period.fields.find((f) => f.key === k)?.label || k}: {v}</div>)}
                       {o.has_attachment && <a href={`${BASE}/orders/${o.id}/attachment`}>Download {o.attachment_name}</a>}
                     </td>
-                    <td>{o.payment_status}<div className="muted">{o.payment_method} {o.payment_method === 'stripe' ? '' : o.payment_ref}</div></td>
+                    <td>{o.payment_status.replace('_', ' ')}<div className="muted">{o.payment_method} {o.payment_method === 'stripe' ? '' : o.payment_ref}</div></td>
                     <td>
-                      <input aria-label={`Sticker or ticket number for spot ${b.spot_label}`} defaultValue={b.tag_number} maxLength={128} style={{ width: '7rem' }} onBlur={(e) => { if (e.target.value.trim() !== b.tag_number) run(() => api(`${BASE}/bookings/${b.id}`, { method: 'PATCH', body: { tag_number: e.target.value } }), 'Number saved'); }} />
+                      <input aria-label={`Sticker or ticket number for ${b.map_name} ${b.spot_label}`} defaultValue={b.tag_number} maxLength={128} style={{ width: '7rem' }} onBlur={(e) => { if (e.target.value.trim() !== b.tag_number) run(() => api(`${BASE}/bookings/${b.id}`, { method: 'PATCH', body: { tag_number: e.target.value } }), 'Number saved'); }} />
                     </td>
                     <td>
                       {b.status === 'confirmed' && (
-                        <RowActions label={`More actions for spot ${b.spot_label}`}>
-                          <button type="button" className="btn sm danger" disabled={busy} aria-label={`Cancel and refund spot ${b.spot_label}`} onClick={() => cancel(o, b, true)}>Cancel &amp; refund</button>
-                          <button type="button" className="btn sm" disabled={busy} aria-label={`Cancel spot ${b.spot_label} without refund`} onClick={() => cancel(o, b, false)}>Cancel only</button>
+                        <RowActions label={`More actions for ${b.map_name} ${b.spot_label}`}>
+                          <BusyButton className="btn sm danger" busy={busy} aria-label={`Cancel & refund ${b.map_name} ${b.spot_label}`} onClick={() => cancel(o, b, true)}>Cancel &amp; refund</BusyButton>
+                          <BusyButton className="btn sm" busy={busy} aria-label={`Cancel only ${b.map_name} ${b.spot_label}, without a refund`} onClick={() => cancel(o, b, false)}>Cancel only</BusyButton>
                         </RowActions>
                       )}
                     </td>
@@ -285,6 +300,7 @@ export default function SpotOrdersPanel({ maps, periods }) {
           </div>
         )}
       </div>
+      {refunding && <RefundDialog order={refunding.order} booking={refunding.booking} onRefund={giveBack} onClose={() => setRefunding(null)} />}
     </>
   );
 }

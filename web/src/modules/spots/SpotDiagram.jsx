@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import BusyButton from '../../core/BusyButton.jsx';
 
 /** "$40.00" from 4000. */
 export function formatCents(cents) {
@@ -67,7 +68,8 @@ const SCENES = { lake: Shore, road: Road };
 
 /**
  * A diagram of numbered spots, grouped into blocks placed on a grid.
- * Every spot is a button whose text says its state, so it never depends on colour.
+ * Every spot is a button whose text says its state, so it never depends on colour. Its name
+ * holds that text as shown, so that it can be spoken to voice control.
  * The map's settings choose a picture above and below the spots, and whether
  * the groups are drawn as storage racks.
  *
@@ -76,10 +78,11 @@ const SCENES = { lake: Shore, road: Road };
  * @param {{scene_above?: string, scene_below?: string, group_style?: string}} [props.look]
  * @param {Set<number>} [props.selected]
  * @param {(spot: any) => {text: string, kind: string, disabled?: boolean}} props.describe
+ * @param {boolean} [props.busy] Ignore presses for now, without taking the focus away.
  * @param {(spot: any) => void} [props.onPick]
- * @param {(group: any) => React.ReactNode} [props.groupActions]
+ * @param {(group: any, name: string) => React.ReactNode} [props.groupActions]
  */
-export default function SpotDiagram({ groups, look, selected, describe, onPick, groupActions }) {
+export default function SpotDiagram({ groups, look, selected, describe, busy = false, onPick, groupActions }) {
   if (!groups.length) return <p className="muted">No spots have been laid out yet.</p>;
   const Above = SCENES[look?.scene_above];
   const Below = SCENES[look?.scene_below];
@@ -100,23 +103,23 @@ export default function SpotDiagram({ groups, look, selected, describe, onPick, 
                     const info = describe(s);
                     const isSelected = Boolean(selected?.has(s.id));
                     return (
-                      <button
+                      <BusyButton
                         key={s.id}
-                        type="button"
+                        busy={busy}
                         className={`spot ${info.kind}${isSelected ? ' selected' : ''}`}
                         style={{ gridColumn: s.col, gridRow: s.row }}
                         disabled={!onPick || info.disabled}
                         aria-pressed={selected ? isSelected : undefined}
-                        aria-label={`Spot ${s.label}, ${name}, ${isSelected ? 'selected' : info.text}`}
+                        aria-label={`Spot ${s.label} ${isSelected ? 'selected' : info.text}, ${name}`}
                         onClick={() => onPick?.(s)}
                       >
-                        <strong>{s.label}</strong>
+                        <strong>{s.label}</strong>{' '}
                         <span>{isSelected ? 'selected' : info.text}</span>
-                      </button>
+                      </BusyButton>
                     );
                   })}
                 </div>
-                {groupActions?.(g)}
+                {groupActions?.(g, name)}
               </div>
             );
           })}

@@ -26,6 +26,7 @@
 .spot.unavailable { border-style: dashed; border-color: #475569; background: #f1f5f9; color: #334155; }
 .spot.selected { border-color: #1e40af; background: #1e40af; color: #fff; }
 .spot:disabled { cursor: default; }
+.spot-question { display: grid; gap: .6rem; }
 .spot-group-actions { display: flex; gap: .2rem; margin-top: .35rem; }
 .spot-list-item { display: inline-flex; min-height: 24px; gap: .35rem; align-items: center; margin: 0 1rem .5rem 0; }
 /* A rack: uprights between the columns, an arm under every spot, and a boat

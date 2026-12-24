@@ -49,10 +49,10 @@ describe('SpotsPublicSection', () => {
   it('says each spot’s state in words and lets only open ones be picked', async () => {
     mockFetch();
     render(<SpotsPublicSection stripeEnabled />);
-    const open = await screen.findByRole('button', { name: 'Spot 1, North, open' });
-    expect(screen.getByRole('button', { name: 'Spot 2, North, taken' })).toBeDisabled();
+    const open = await screen.findByRole('button', { name: 'Spot 1 open, North' });
+    expect(screen.getByRole('button', { name: 'Spot 2 taken, North' })).toBeDisabled();
     fireEvent.click(open);
-    expect(screen.getByRole('button', { name: 'Spot 1, North, selected' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Spot 1 selected, North' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Hold for 10 minutes' })).toBeInTheDocument();
   });
 
@@ -68,7 +68,7 @@ describe('SpotsPublicSection', () => {
     mockFetch({ on_sale: false });
     render(<SpotsPublicSection stripeEnabled />);
     expect(await screen.findByText(/Sales open/)).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Spot 1, North, open' })).toBeDisabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Spot 1 open, North' })).toBeDisabled());
   });
 
   it('says when sales closed and sells nothing', async () => {
@@ -76,7 +76,7 @@ describe('SpotsPublicSection', () => {
     render(<SpotsPublicSection stripeEnabled />);
     expect(await screen.findByText(/Sales closed June 30, 2031/)).toBeInTheDocument();
     expect(screen.queryByText(/Sales open/)).not.toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Spot 1, North, open' })).toBeDisabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Spot 1 open, North' })).toBeDisabled());
   });
 });
 
@@ -96,7 +96,7 @@ describe('paying later', () => {
     expect(await screen.findByText(/Pay \$40\.00 by March 8, 2031/)).toBeInTheDocument();
     expect(screen.getByText('Use the drop box.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Reserve another spot' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Spot 1, North, open' })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Spot 1 open, North' })).toBeEnabled());
   });
 });
 
@@ -143,7 +143,7 @@ describe('confirming an email address before paying later', () => {
     change({ status: 'expired', needs_email_confirmation: false });
     fireEvent.click(check);
     expect(await screen.findByRole('alert')).toHaveTextContent('your spots went back on sale');
-    expect(await screen.findByRole('button', { name: 'Spot 1, North, open' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Spot 1 open, North' })).toBeInTheDocument();
   });
 });
 
@@ -221,7 +221,7 @@ describe('reserving spots, step by step', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Down for a moment');
     table['GET /public'] = { periods: [season] };
     press('Try again');
-    expect(await screen.findByRole('button', { name: 'Spot 1, North, open' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Spot 1 open, North' })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
@@ -231,10 +231,10 @@ describe('reserving spots, step by step', () => {
       'POST /details': heldOrder({ details_complete: true }),
     });
     render(<SpotsPublicSection stripeEnabled />);
-    const spot = await screen.findByRole('button', { name: 'Spot 1, North, open' });
+    const spot = await screen.findByRole('button', { name: 'Spot 1 open, North' });
     expect(document.body).toHaveFocus();
     fireEvent.click(spot);
-    press('Spot 3, North, open');
+    press('Spot 3 open, North');
     fireEvent.change(screen.getByLabelText(/^Your name/), { target: { value: 'Pat' } });
     fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '651-555-0100' } });
     press('Hold for 10 minutes');
@@ -263,7 +263,7 @@ describe('reserving spots, step by step', () => {
       'POST /orders': { status: 400, detail: [{ loc: ['body', 'email'], msg: 'Enter an email address or a phone number' }, { loc: ['body', 'phone'], msg: '' }] },
     });
     render(<SpotsPublicSection stripeEnabled />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Spot 1, North, open' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Spot 1 open, North' }));
     press('Hold for 10 minutes');
     expect(await screen.findByRole('alert')).toHaveTextContent('Enter an email address or a phone number');
     expect(screen.getByLabelText('Email')).toHaveFocus();
@@ -281,12 +281,12 @@ describe('reserving spots, step by step', () => {
   it('drops a spot that somebody else took meanwhile', async () => {
     const { table } = serve({ 'POST /orders': { status: 409, detail: 'Spot 1 was just taken' } });
     render(<SpotsPublicSection stripeEnabled />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Spot 1, North, open' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Spot 1 open, North' }));
     const taken = openMap();
     taken.groups[0].spots[0] = { ...taken.groups[0].spots[0], state: 'taken' };
     table['GET /maps/3'] = taken;
     press('Hold for 10 minutes');
-    expect(await screen.findByRole('button', { name: 'Spot 1, North, taken' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'Spot 1 taken, North' })).toBeDisabled();
     expect(screen.getByRole('alert')).toHaveTextContent('Spot 1 was just taken');
     expect(screen.getByText('No spots selected yet.')).toBeInTheDocument();
   });
@@ -294,7 +294,7 @@ describe('reserving spots, step by step', () => {
   it('asks for an email address when paying later needs one', async () => {
     serve({ 'GET /public': { periods: [{ ...season, pay_later_days: 7, email_required: true }] } });
     render(<SpotsPublicSection stripeEnabled />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Spot 1, North, open' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Spot 1 open, North' }));
     expect(screen.getByLabelText(/^Email/)).toBeRequired();
   });
 
@@ -321,7 +321,7 @@ describe('reserving spots, step by step', () => {
     await act(async () => { vi.advanceTimersByTime(601_000); });
     expect(await heading('Choose your spots')).toHaveFocus();
     expect(screen.getByRole('alert')).toHaveTextContent('What you typed is kept');
-    expect(await screen.findByRole('button', { name: 'Spot 1, North, selected' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Spot 1 selected, North' })).toBeInTheDocument();
     table['POST /orders'] = heldOrder({ order_number: 'SPT-10', bookings: [booking(21, 11, '1'), booking(22, 13, '3')] });
     press('Hold for 10 minutes');
     await heading('Your details');
