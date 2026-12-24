@@ -28,19 +28,19 @@ function CommentList({ comments }) {
         Online Public Comments ({(comments || []).length})
       </h3>
       {!(comments || []).length ? (
-        <p className="muted u-m-0-0-p75rem">No public comments submitted yet.</p>
+        <p className="muted agd-lead">No public comments submitted yet.</p>
       ) : (
-        <div className="u-display-grid u-gap-50 u-mb-75">
+        <div className="stack-md agd-group">
           {(comments || []).map((c) => (
-            <div key={c.id} className="u-p-p5rem-p75rem surface u-radius-6px">
-              <div className="between u-fs-80 u-mb-25 u-gap-50 u-wrap-wrap">
+            <div key={c.id} className="agd-box surface">
+              <div className="between agd-meta agd-line">
                 <strong>{c.author_name || 'Resident'}</strong>
                 <span className="muted">
                   {c.item_title ? `Re: ${c.item_title} · ` : ''}
                   {formatDate(c.created_at)}
                 </span>
               </div>
-              <div className="u-white-space-pre-wrap u-fs-90">{c.body}</div>
+              <div className="agd-prose agd-body">{c.body}</div>
             </div>
           ))}
         </div>
@@ -55,12 +55,12 @@ function CommentForm({ items, draft, onSubmit }) {
   return (
     <form onSubmit={onSubmit} className="stack-md">
       <div className="cluster-center">
-        <label htmlFor="public-comment-item" className="muted u-fs-85">Agenda Item:</label>
+        <label htmlFor="public-comment-item" className="muted agd-meta">Agenda Item:</label>
         <select
           id="public-comment-item"
           value={commentItemId}
           onChange={(e) => setCommentItemId(e.target.value)}
-          className="u-w-auto u-maxw-100pct"
+          className="agd-fit"
         >
           <option value="">General Meeting Comment</option>
           {items.map((it) => (
@@ -69,7 +69,7 @@ function CommentForm({ items, draft, onSubmit }) {
         </select>
       </div>
       <div>
-        <label htmlFor="public-comment-name" className="u-fs-85">Name shown publicly</label>
+        <label htmlFor="public-comment-name" className="agd-meta">Name shown publicly</label>
         <input
           id="public-comment-name"
           type="text"
@@ -80,7 +80,7 @@ function CommentForm({ items, draft, onSubmit }) {
           aria-describedby="public-comment-name-help"
           required
         />
-        <div id="public-comment-name-help" className="muted u-fs-80">
+        <div id="public-comment-name-help" className="muted agd-meta">
           Everyone can see this name beside your comment. Your email address is never shown. City staff can see which account posted it.
         </div>
       </div>
@@ -96,7 +96,7 @@ function CommentForm({ items, draft, onSubmit }) {
         />
       </label>
       <FormError error={commentErr} />
-      {commentMsg && <div className="u-text-green-800 u-fs-85">{commentMsg}</div>}
+      {commentMsg && <div className="agd-ok-text agd-meta">{commentMsg}</div>}
       <div>
         <BusyButton type="submit" className="btn sm primary" busy={commentSubmitting} disabled={!commentName.trim()}>
           {commentSubmitting ? 'Submitting…' : 'Submit Public Comment'}
@@ -108,11 +108,11 @@ function CommentForm({ items, draft, onSubmit }) {
 
 export default function AgendaComments({ me, onRequireAuth, agendaId: selectedAgendaId, agendaDetail, draft, onSubmit }) {
   return (
-    <div className="u-border-top-1px-solid-slate-200 u-pt-75">
+    <div className="agd-divided">
       <CommentList comments={agendaDetail.public_comments} />
       {!me ? (
         <div className="cluster-tight">
-          <span className="muted u-fs-90">Sign in as a verified resident to submit an online public comment.</span>
+          <span className="muted agd-body">Sign in as a verified resident to submit an online public comment.</span>
           <button
             type="button"
             className="btn sm primary"

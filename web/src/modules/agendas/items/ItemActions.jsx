@@ -30,7 +30,7 @@ export default function ItemActions({ agenda, item, otherAgendas, onAgendaUpdate
   return (
     <div className="actions">
       <select
-        className="btn sm u-w-auto"
+        className="btn sm agd-fit"
         aria-label={`Revision status: ${item.title}`}
         title="Saves when changed"
         value={item.revision_status || ''}

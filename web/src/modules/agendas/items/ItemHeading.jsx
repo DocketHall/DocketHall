@@ -33,7 +33,7 @@ export default function ItemHeading({
   ].filter(Boolean);
 
   return (
-    <div className="u-display-flex u-items-flex-start u-gap-25">
+    <div className="agd-item-head">
       <span
         className="drag-handle"
         aria-hidden="true"
@@ -46,7 +46,7 @@ export default function ItemHeading({
       </span>
       <BusyButton
         type="button"
-        className="btn sm u-minw-24px u-minh-24px u-p-p25rem-p5rem u-leading-1p1"
+        className="btn sm agd-tiny-btn"
         title="Move item up"
         aria-label={`Move item "${item.title}" up`}
         data-focus-key={`item-up-${item.id}`}
@@ -65,7 +65,7 @@ export default function ItemHeading({
       </BusyButton>
       <BusyButton
         type="button"
-        className="btn sm u-minw-24px u-minh-24px u-p-p25rem-p5rem u-leading-1p1"
+        className="btn sm agd-tiny-btn"
         title="Move item down"
         aria-label={`Move item "${item.title}" down`}
         data-focus-key={`item-down-${item.id}`}
@@ -84,7 +84,7 @@ export default function ItemHeading({
       </BusyButton>
       <button
         type="button"
-        className="btn sm u-minw-24px u-minh-24px u-p-p25rem-p5rem u-leading-1p1"
+        className="btn sm agd-tiny-btn"
         title={collapsed ? 'Expand item' : 'Collapse item'}
         aria-label={collapsed ? `Expand item "${item.title}"` : `Collapse item "${item.title}"`}
         aria-expanded={!collapsed}
@@ -107,12 +107,12 @@ export default function ItemHeading({
               />{' '}
             </>
           )}
-          <span className="u-fw-700">{item.position}. </span>
+          <span className="agd-strong">{item.position}. </span>
           <InlineEditable
             value={item.title}
             required
             title={`Click to edit item title ${item.position}`}
-            className="u-fw-700"
+            className="agd-strong"
             onSave={async (next) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
               method: 'PATCH', body: JSON.stringify({ title: next }),
             }))}
@@ -121,7 +121,7 @@ export default function ItemHeading({
             <>{' '}<span className="badge draft">{item.revision_status}</span></>
           )}
           {collapsed && (
-            <span className="muted u-fs-80 u-ml-50">
+            <span className="muted agd-inline-meta agd-meta">
               ({docs.length} {docs.length === 1 ? 'doc' : 'docs'})
             </span>
           )}
@@ -134,7 +134,7 @@ export default function ItemHeading({
               multiline
               value={item.description || ''}
               placeholder="Add summary or notes…"
-              className="muted u-mt-25"
+              className="muted agd-subline"
               title={`Click to edit summary or notes for ${item.title}`}
               onSave={async (next) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
                 method: 'PATCH', body: JSON.stringify({ description: next }),
@@ -145,7 +145,7 @@ export default function ItemHeading({
                 {itemMeta.join(' · ')}
               </div>
             )}
-            <div className="muted u-fs-80 u-mt-25 u-display-flex u-items-center u-gap-25">
+            <div className="muted agd-meta agd-subline icon-row">
               <span>Video timestamp:</span>
               <InlineEditable
                 value={item.video_timestamp || ''}

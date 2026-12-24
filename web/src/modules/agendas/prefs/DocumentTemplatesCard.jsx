@@ -42,18 +42,18 @@ export default function DocumentTemplatesCard() {
   const { loading, loadError: loadErr, reload: load } = useLoad(fetchTemplates, 'The templates could not be loaded.');
 
   return (
-    <div className="card u-mt-100">
+    <div className="card agd-section">
       <h2>Document Templates (Resolutions &amp; Ordinances)</h2>
-      <p className="muted u-mt-0">
+      <p className="muted agd-intro">
         Customize boilerplate templates for Resolutions, Ordinances, Proclamations, and Staff Memos.
         Supported placeholders: <code>{'{{city_name}}'}</code>, <code>{'{{doc_number}}'}</code>, <code>{'{{title}}'}</code>, <code>{'{{meeting_date}}'}</code>, <code>{'{{effective_date}}'}</code>.
       </p>
       {loading && !docTemplates.length ? (
         <div role="status" aria-live="polite" className="muted">Loading…</div>
       ) : (
-        <div className="stack u-gap-75 u-mb-100">
+        <div className="stack agd-block">
           {docTemplates.map((t) => (
-            <div key={t.id} className="surface u-radius-6px u-p-75">
+            <div key={t.id} className="surface agd-box">
               {editing?.id === t.id ? (
                 <form
                   onSubmit={async (e) => {
@@ -79,13 +79,13 @@ export default function DocumentTemplatesCard() {
                     }
                   }}
                 >
-                  <h3 ref={editHeadingRef} tabIndex={-1} className="u-mt-0 u-fs-100">Edit {t.name}</h3>
-                  <div className="row u-gap-50 u-mb-50">
-                    <div className="field u-flex-2">
+                  <h3 ref={editHeadingRef} tabIndex={-1} className="agd-top-heading agd-subheading">Edit {t.name}</h3>
+                  <div className="row agd-group">
+                    <div className="field field-main">
                       <label htmlFor="agendaprefspage-name">Name (required)</label>
                       <input id="agendaprefspage-name" required value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
                     </div>
-                    <div className="field u-grow">
+                    <div className="field field-sm">
                       <label htmlFor="agendaprefspage-kind">Kind</label>
                       <select id="agendaprefspage-kind" value={editing.doc_kind} onChange={(e) => setEditing({ ...editing, doc_kind: e.target.value })}>
                         <option value="resolution">resolution</option>
@@ -95,7 +95,7 @@ export default function DocumentTemplatesCard() {
                       </select>
                     </div>
                   </div>
-                  <div className="field u-mb-50">
+                  <div className="field agd-group">
                     <label htmlFor="agendaprefspage-template-body">Template Body (required)</label>
                     <textarea id="agendaprefspage-template-body" rows={6} required value={editing.body_template} onChange={(e) => setEditing({ ...editing, body_template: e.target.value })} />
                   </div>
@@ -106,10 +106,10 @@ export default function DocumentTemplatesCard() {
                   <FormError error={err} fields={{ name: 'agendaprefspage-name', doc_kind: 'agendaprefspage-kind', body_template: 'agendaprefspage-template-body' }} />
                 </form>
               ) : (
-                <div className="between u-items-flex-start u-gap-100">
+                <div className="between agd-top-align">
                   <div>
                     <strong>{t.name}</strong> <span className="badge">{t.doc_kind}</span>
-                    {t.description && <div className="muted u-fs-85 u-mt-25">{t.description}</div>}
+                    {t.description && <div className="muted agd-meta agd-subline">{t.description}</div>}
                   </div>
                   <div className="actions">
                     <button type="button" className="btn sm" aria-label={`Edit ${t.name}`} data-focus-key={`doctpl-edit-${t.id}`} onClick={() => setEditing({ ...t })}>Edit</button>
@@ -140,9 +140,9 @@ export default function DocumentTemplatesCard() {
       )}
 
       <details>
-        <summary className="u-cursor-pointer u-fw-600">+ Create New Document Template</summary>
+        <summary className="agd-strong">+ Create New Document Template</summary>
         <form
-          className="u-mt-50"
+          className="agd-follow"
           onSubmit={async (e) => {
             e.preventDefault();
             setCreateErr(null);
@@ -161,12 +161,12 @@ export default function DocumentTemplatesCard() {
             }
           }}
         >
-          <div className="row u-gap-50 u-mb-50">
-            <div className="field u-flex-2">
+          <div className="row agd-group">
+            <div className="field field-main">
               <label htmlFor="agendaprefspage-template-name">Template Name (required)</label>
               <input id="agendaprefspage-template-name" required placeholder="e.g. Budget Amendment Resolution" value={newName} onChange={(e) => setNewName(e.target.value)} />
             </div>
-            <div className="field u-grow">
+            <div className="field field-sm">
               <label htmlFor="agendaprefspage-kind-2">Kind</label>
               <select id="agendaprefspage-kind-2" value={newKind} onChange={(e) => setNewKind(e.target.value)}>
                 <option value="resolution">resolution</option>
@@ -176,7 +176,7 @@ export default function DocumentTemplatesCard() {
               </select>
             </div>
           </div>
-          <div className="field u-mb-50">
+          <div className="field agd-group">
             <label htmlFor="agendaprefspage-template-body-2">Template Body (required)</label>
             <textarea id="agendaprefspage-template-body-2" rows={5} required placeholder="WHEREAS, ..." value={newBody} onChange={(e) => setNewBody(e.target.value)} />
           </div>
@@ -185,8 +185,8 @@ export default function DocumentTemplatesCard() {
         </form>
       </details>
       {loadErr && <LoadError message={loadErr} onRetry={load} />}
-      {msg && <div role="status" className="ok-msg u-mt-50">{msg}</div>}
-      {err && !editing && <div role="alert" className="error-msg u-mt-50">{typeof err === 'string' ? err : err.message}</div>}
+      {msg && <div role="status" className="ok-msg agd-follow">{msg}</div>}
+      {err && !editing && <div role="alert" className="error-msg agd-follow">{typeof err === 'string' ? err : err.message}</div>}
     </div>
   );
 }

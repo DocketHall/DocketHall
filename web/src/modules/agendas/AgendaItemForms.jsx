@@ -30,7 +30,7 @@ export function InlineTextDocForm({ agendaId, itemId, onUploaded }) {
 
   return (
     <form
-      className="u-mt-50"
+      className="agd-follow"
       onSubmit={async (e) => {
         e.preventDefault();
         if (busy) return;
@@ -51,11 +51,11 @@ export function InlineTextDocForm({ agendaId, itemId, onUploaded }) {
         }
       }}
     >
-      <div className="field u-mb-50">
+      <div className="field agd-group">
         <label htmlFor={`textdoc-title-${itemId}`}>Document title (required)</label>
         <input id={`textdoc-title-${itemId}`} placeholder="Document title (e.g. Staff Report)" required value={title} onChange={(e) => setTitle(e.target.value)} />
       </div>
-      <div className="field u-mb-50">
+      <div className="field agd-group">
         <label htmlFor={`textdoc-body-${itemId}`}>Document text content (required)</label>
         <textarea id={`textdoc-body-${itemId}`} rows={3} placeholder="Enter text content (will be converted to PDF in the packet)..." required value={body} onChange={(e) => setBody(e.target.value)} />
       </div>
@@ -145,7 +145,7 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }) {
   return (
     <>
     <form
-      className="u-mt-50 u-p-50 surface"
+      className="agd-follow agd-box surface"
       onFocus={ensureTemplates}
       onSubmit={async (e) => {
         e.preventDefault();
@@ -171,8 +171,8 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }) {
         }
       }}
     >
-      <div className="row u-gap-50 u-mb-50">
-        <div className="field u-grow">
+      <div className="row agd-group">
+        <div className="field field-sm">
           <label htmlFor={`tpl-sel-${item.id}`}>Template</label>
           <select
             id={`tpl-sel-${item.id}`}
@@ -193,20 +193,20 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }) {
             ))}
           </select>
         </div>
-        <div className="field u-grow">
+        <div className="field field-sm">
           <label htmlFor={`tpl-num-${item.id}`}>Document Number</label>
           <input id={`tpl-num-${item.id}`} placeholder="e.g. ORD-2026-04 or RES-2026-12" value={docNumber} onChange={(e) => setDocNumber(e.target.value)} />
         </div>
-        <div className="field u-grow">
+        <div className="field field-sm">
           <label htmlFor={`tpl-date-${item.id}`}>Effective Date (optional)</label>
           <input id={`tpl-date-${item.id}`} type="date" value={effectiveDate} onChange={(e) => setEffectiveDate(e.target.value)} />
         </div>
       </div>
-      <div className="field u-mb-50">
+      <div className="field agd-group">
         <label htmlFor={`tpl-title-${item.id}`}>Document Title (required)</label>
         <input id={`tpl-title-${item.id}`} required value={title} onChange={(e) => setTitle(e.target.value)} />
       </div>
-      <div className="field u-mb-50">
+      <div className="field agd-group">
         <label htmlFor={`tpl-body-${item.id}`}>Body (supports {'{{city_name}}'}, {'{{doc_number}}'}, {'{{title}}'}, {'{{meeting_date}}'}, {'{{effective_date}}'}) (required)</label>
         <textarea id={`tpl-body-${item.id}`} rows={7} required value={body} onChange={(e) => setBody(e.target.value)} />
       </div>
@@ -223,7 +223,7 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }) {
           Save as New Template
         </button>
       </div>
-      {tplMsg && <div role="status" className="ok-msg u-mt-50">{tplMsg}</div>}
+      {tplMsg && <div role="status" className="ok-msg agd-follow">{tplMsg}</div>}
       <FormError error={err} fields={{ doc_kind: `tpl-sel-${item.id}`, doc_number: `tpl-num-${item.id}`, title: `tpl-title-${item.id}`, body: `tpl-body-${item.id}`, body_template: `tpl-body-${item.id}`, effective_date: `tpl-date-${item.id}` }} />
     </form>
     {confirmDialog}
@@ -261,7 +261,7 @@ export function AdoptToCodeForm({ agenda, item, onCodified }) {
 
   return (
     <form
-      className="u-mt-50 u-p-50 box-success"
+      className="agd-follow agd-box box-success"
       onFocus={ensureChapters}
       onSubmit={async (e) => {
         e.preventDefault();
@@ -290,8 +290,8 @@ export function AdoptToCodeForm({ agenda, item, onCodified }) {
         }
       }}
     >
-      <div className="row u-gap-50 u-mb-50">
-        <div className="field u-grow">
+      <div className="row agd-group">
+        <div className="field field-sm">
           <label htmlFor={`agendaitemforms-code-chapter-${item.id}`}>Code Chapter (required)</label>
           <select id={`agendaitemforms-code-chapter-${item.id}`} required value={chapterId} onClick={ensureChapters} onChange={(e) => setChapterId(e.target.value)}>
             <option value="">-- Select chapter --</option>
@@ -300,32 +300,32 @@ export function AdoptToCodeForm({ agenda, item, onCodified }) {
             ))}
           </select>
         </div>
-        <div className="field u-grow">
+        <div className="field field-sm">
           <label htmlFor={`agendaitemforms-section-number-${item.id}`}>Section Number (required)</label>
           <input id={`agendaitemforms-section-number-${item.id}`} required placeholder="e.g. 301.05" value={sectionNumber} onChange={(e) => setSectionNumber(e.target.value)} />
         </div>
-        <div className="field u-grow">
+        <div className="field field-sm">
           <label htmlFor={`agendaitemforms-ordinance-number-${item.id}`}>Ordinance Number (required)</label>
           <input id={`agendaitemforms-ordinance-number-${item.id}`} required placeholder="e.g. ORD-2026-04" value={ordinanceNumber} onChange={(e) => setOrdinanceNumber(e.target.value)} />
         </div>
       </div>
-      <div className="row u-gap-50 u-mb-50">
-        <div className="field u-flex-2">
+      <div className="row agd-group">
+        <div className="field field-main">
           <label htmlFor={`agendaitemforms-code-section-title-${item.id}`}>Code Section Title</label>
           <input id={`agendaitemforms-code-section-title-${item.id}`} value={sectionTitle} onChange={(e) => setSectionTitle(e.target.value)} />
         </div>
-        <div className="field u-grow">
+        <div className="field field-sm">
           <label htmlFor={`agendaitemforms-effective-date-${item.id}`}>Effective Date</label>
           <input id={`agendaitemforms-effective-date-${item.id}`} type="date" value={effectiveDate} onChange={(e) => setEffectiveDate(e.target.value)} />
         </div>
       </div>
-      <div className="field u-mb-50">
+      <div className="field agd-group">
         <label htmlFor={`agendaitemforms-adopted-code-text-${item.id}`}>Adopted Code Text</label>
         <textarea aria-describedby={`agendaitemforms-adopted-hint-${item.id}`} id={`agendaitemforms-adopted-code-text-${item.id}`} rows={4} value={body} onChange={(e) => setBody(e.target.value)} />
-        <span id={`agendaitemforms-adopted-hint-${item.id}`} className="muted u-fs-80">Required for a new section. Leave blank to keep the text of an existing section.</span>
+        <span id={`agendaitemforms-adopted-hint-${item.id}`} className="muted agd-meta">Required for a new section. Leave blank to keep the text of an existing section.</span>
       </div>
       <BusyButton type="submit" className="btn sm primary" busy={busy}>Adopt &amp; Tag City Code</BusyButton>
-      {statusMsg && <div role="status" className="ok-msg u-mt-50">{statusMsg}</div>}
+      {statusMsg && <div role="status" className="ok-msg agd-follow">{statusMsg}</div>}
       <FormError error={err} fields={{ chapter_id: `agendaitemforms-code-chapter-${item.id}`, section_number: `agendaitemforms-section-number-${item.id}`, ordinance_number: `agendaitemforms-ordinance-number-${item.id}`, section_title: `agendaitemforms-code-section-title-${item.id}`, effective_date: `agendaitemforms-effective-date-${item.id}`, body: `agendaitemforms-adopted-code-text-${item.id}` }} />
     </form>
   );
@@ -347,7 +347,7 @@ export function ArchiveToRecordsForm({ agenda, item, onArchived }) {
 
   return (
     <form
-      className="u-mt-50 u-p-50 box-info"
+      className="agd-follow agd-box box-info"
       onSubmit={async (e) => {
         e.preventDefault();
         setErr('');
@@ -375,8 +375,8 @@ export function ArchiveToRecordsForm({ agenda, item, onArchived }) {
         }
       }}
     >
-      <div className="row u-gap-50 u-mb-50">
-        <div className="field u-grow">
+      <div className="row agd-group">
+        <div className="field field-sm">
           <label htmlFor={`agendaitemforms-record-category-${item.id}`}>Record Category</label>
           <select id={`agendaitemforms-record-category-${item.id}`} value={category} onChange={(e) => setCategory(e.target.value)}>
             <option value="Resolution">Resolution</option>
@@ -389,38 +389,38 @@ export function ArchiveToRecordsForm({ agenda, item, onArchived }) {
             <option value="Other">Other</option>
           </select>
         </div>
-        <div className="field u-grow">
+        <div className="field field-sm">
           <label htmlFor={`agendaitemforms-document-number-${item.id}`}>Document Number</label>
           <input id={`agendaitemforms-document-number-${item.id}`} placeholder="e.g. RES-2026-09 or CTR-2026-04" value={docNumber} onChange={(e) => setDocNumber(e.target.value)} />
         </div>
-        <div className="field u-grow">
+        <div className="field field-sm">
           <label htmlFor={`agendaitemforms-counterparty-vendor-optional-${item.id}`}>Counterparty / Vendor (optional)</label>
           <input id={`agendaitemforms-counterparty-vendor-optional-${item.id}`} placeholder="e.g. Heartland Electric" value={counterparty} onChange={(e) => setCounterparty(e.target.value)} />
         </div>
       </div>
-      <div className="row u-gap-50 u-mb-50">
-        <div className="field u-flex-2">
+      <div className="row agd-group">
+        <div className="field field-main">
           <label htmlFor={`agendaitemforms-record-title-${item.id}`}>Record Title (required)</label>
           <input id={`agendaitemforms-record-title-${item.id}`} required value={title} onChange={(e) => setTitle(e.target.value)} />
         </div>
-        <div className="field u-grow">
+        <div className="field field-sm">
           <label htmlFor={`agendaitemforms-effective-date-2-${item.id}`}>Effective Date</label>
           <input id={`agendaitemforms-effective-date-2-${item.id}`} type="date" value={effectiveDate} onChange={(e) => setEffectiveDate(e.target.value)} />
         </div>
-        <div className="field u-grow">
+        <div className="field field-sm">
           <label htmlFor={`agendaitemforms-expiration-date-optional-${item.id}`}>Expiration Date (optional)</label>
           <input id={`agendaitemforms-expiration-date-optional-${item.id}`} type="date" value={expirationDate} onChange={(e) => setExpirationDate(e.target.value)} />
         </div>
       </div>
-      <div className="row u-justify-space-between u-items-center u-gap-50">
-        <label className="u-display-inline-flex u-items-center u-gap-50 u-fs-85 u-cursor-pointer">
+      <div className="row agd-split-row">
+        <label className="check-option">
           <input
             type="checkbox"
             checked={isPublic}
             disabled={!finalized}
             aria-describedby={finalized ? undefined : `agendaitemforms-publish-hint-${item.id}`}
             onChange={(e) => setIsPublic(e.target.checked)}
-            className="u-w-auto"
+            className="agd-fit"
           />
           <span>Publish to Public Records portal</span>
         </label>
@@ -431,7 +431,7 @@ export function ArchiveToRecordsForm({ agenda, item, onArchived }) {
           {busy ? 'Archiving…' : 'Archive to Public Records'}
         </BusyButton>
       </div>
-      {statusMsg && <div role="status" className="ok-msg u-mt-50">{statusMsg}</div>}
+      {statusMsg && <div role="status" className="ok-msg agd-follow">{statusMsg}</div>}
       <FormError error={err} fields={{ category: `agendaitemforms-record-category-${item.id}`, doc_number: `agendaitemforms-document-number-${item.id}`, title: `agendaitemforms-record-title-${item.id}`, counterparty: `agendaitemforms-counterparty-vendor-optional-${item.id}`, effective_date: `agendaitemforms-effective-date-2-${item.id}`, expiration_date: `agendaitemforms-expiration-date-optional-${item.id}` }} />
     </form>
   );

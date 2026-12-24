@@ -26,22 +26,22 @@ function AgendaFilters({ list, headingRef: listHeadingRef }) {
   const { bodyFilter, setBodyFilter, bodyOptions, yearFilter, setYearFilter, yearOptions, q, setQ } = list;
 
   return (
-    <div className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-75 u-mb-100">
-      <p ref={listHeadingRef} tabIndex={-1} className="muted u-m-0">
+    <div className="between agd-block">
+      <p ref={listHeadingRef} tabIndex={-1} className="muted agd-flush">
         Finalized meeting agendas, packets, and approved minutes.
       </p>
-      <div className="u-display-flex u-gap-50 u-wrap-wrap u-items-center u-minw-0 u-maxw-100pct">
-        <select aria-label="Filter by Board" value={bodyFilter} onChange={(e) => setBodyFilter(e.target.value)} className="u-w-auto u-minw-0 u-maxw-100pct">
+      <div className="cluster-center agd-toolbar">
+        <select aria-label="Filter by Board" value={bodyFilter} onChange={(e) => setBodyFilter(e.target.value)} className="agd-fit">
           <option value="">All Boards</option>
           {bodyOptions.map((b) => <option key={b} value={b}>{b}</option>)}
         </select>
-        <select aria-label="Filter by Year" value={yearFilter} onChange={(e) => setYearFilter(e.target.value)} className="u-w-auto">
+        <select aria-label="Filter by Year" value={yearFilter} onChange={(e) => setYearFilter(e.target.value)} className="agd-fit">
           <option value="">All Years</option>
           {yearOptions.map((y) => <option key={y} value={y}>{y}</option>)}
         </select>
         <input
           aria-label="Search meetings"
-          className="u-maxw-240px"
+          className="agd-picker"
           placeholder="Search meetings…"
           value={q}
           onChange={(e) => setQ(e.target.value)}
@@ -61,7 +61,7 @@ export default function AgendaList({ list, pg, view, headingRef }) {
         <LoadingSkeleton variant="table" label="Loading agendas…" />
       ) : loadErr ? (
         <div role="alert">
-          <p className="u-text-red-800 u-m-0-0-p5rem">{loadErr}</p>
+          <p className="agd-error-text agd-lead">{loadErr}</p>
           <button type="button" className="btn sm" onClick={loadAgendas}>Try Again</button>
         </div>
       ) : !filtered.length ? (
@@ -69,7 +69,7 @@ export default function AgendaList({ list, pg, view, headingRef }) {
       ) : (
         <>
           <p className="field-hint" aria-hidden="true">Links marked ↗ open in a new tab.</p>
-          <div role="region" tabIndex={0} aria-label="Published meeting agendas and minutes" className="u-scroll-x">
+          <div role="region" tabIndex={0} aria-label="Published meeting agendas and minutes" className="scroll-x">
             <DataTable>
               <caption className="sr-only">Published meeting agendas and minutes</caption>
               <thead>

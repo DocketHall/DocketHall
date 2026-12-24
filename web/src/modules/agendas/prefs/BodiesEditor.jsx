@@ -24,18 +24,18 @@ export default function BodiesEditor({ prefs }) {
   return (
     <>
       <h2 className="panel-title">Governing Bodies</h2>
-      <p className="muted u-m-0-0-p5rem">
+      <p className="muted agd-lead">
         Bodies available when creating or editing an agenda (e.g. City Council, Parks Committee).
       </p>
-      <div className="u-display-flex u-wrap-wrap u-gap-50 u-mb-75">
+      <div className="cluster agd-group">
         {bodies.map((b, idx) => (
-          <span key={b} className="badge neutral u-display-inline-flex u-items-center u-gap-25 u-p-p25rem-p5rem u-fs-85">
+          <span key={b} className="badge neutral agd-chip">
             {b}
             {bodies.length > 1 && (
               <button
                 type="button"
                 aria-label={`Remove ${b}`}
-                className="u-border-0 u-bg-transparent u-cursor-pointer u-fw-700 u-minw-24px u-minh-24px u-display-inline-flex u-items-center u-justify-center u-p-0 u-leading-1"
+                className="agd-chip-remove"
                 data-focus-group="pref-body"
                 onClick={(e) => { const restore = holdFocus(e.currentTarget); setBodies(prev => prev.filter((_, i) => i !== idx)); restore(); }}
               >
@@ -45,8 +45,8 @@ export default function BodiesEditor({ prefs }) {
           </span>
         ))}
       </div>
-      <div className="row u-mb-100">
-        <div className="field u-minw-220px">
+      <div className="row agd-block">
+        <div className="field field-lg">
           <label className="labelled-field">
             <span>Add governing body</span>
             <input aria-label="Add governing body (e.g. Finance Committee)"

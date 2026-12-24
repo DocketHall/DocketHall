@@ -26,7 +26,7 @@ export default function ProposalsCard({ submissions, subsErr, agendas, categorie
     <div className="card">
       <div className="between wraps-head">
         <div className="icon-row">
-          <h2 className="u-m-0">Council &amp; Staff Proposals</h2>
+          <h2 className="agd-flush">Council &amp; Staff Proposals</h2>
           <span className="badge draft">{submissions.length} pending</span>
         </div>
         <button type="button" className="btn sm" onClick={() => onNavigate('#council')}>
@@ -38,7 +38,7 @@ export default function ProposalsCard({ submissions, subsErr, agendas, categorie
       ) : submissions.length === 0 ? (
         <EmptyState>No pending council or staff proposals.</EmptyState>
       ) : (
-        <div role="region" tabIndex={0} aria-label="Council & Staff Proposals" className="u-scroll-x">
+        <div role="region" tabIndex={0} aria-label="Council & Staff Proposals" className="scroll-x">
         <DataTable aria-label="Council & Staff Proposals">
           <thead>
             <tr><th scope="col">Submitted Item</th><th scope="col">From</th><th scope="col">Requested</th><th scope="col">Assign to Agenda</th><th scope="col">Actions</th></tr>

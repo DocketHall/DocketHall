@@ -151,7 +151,7 @@ export default function AgendaMinutesTab({ me = null, agenda, onAgendaUpdated, o
         return (
           <React.Fragment key={item.id}>
             {showSec && (
-              <div className="u-fs-80 u-fw-700 u-tracking-p04em u-text-transform-uppercase u-text-blue-800 u-m-1rem-0-p5rem u-pl-25 u-border-left-3px-solid-blue-700">
+              <div className="agd-section-label agd-minutes-section">
                 {sec}
               </div>
             )}

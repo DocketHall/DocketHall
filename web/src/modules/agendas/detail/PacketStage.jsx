@@ -22,15 +22,15 @@ import AgendaContentsTab from '../AgendaContentsTab.jsx';
 export default function PacketStage({ agenda, me = null }) {
   return (
     <>
-      <div className="card u-mb-100">
-        <div className="between u-gap-75 u-wrap-wrap">
+      <div className="card agd-block">
+        <div className="between">
           <div>
-            <h2 className="u-m-0-0-p25rem">Packet &amp; Publishing</h2>
-            <p className="muted u-m-0 u-fs-90">
+            <h2 className="agd-lead">Packet &amp; Publishing</h2>
+            <p className="muted agd-flush agd-body">
               Review the packet order, verify PDF accessibility, and switch the agenda category to <strong>Finalized</strong> when ready to publish.
             </p>
           </div>
-          <div className="actions u-wrap-wrap">
+          <div className="actions">
             <a className="btn sm" href={`/api/agendas/${agenda.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer">Summary PDF<span className="sr-only"> (opens in new tab)</span></a>
             <a className="btn sm primary" href={`/api/agendas/${agenda.id}/packet.pdf`} target="_blank" rel="noreferrer">Full Packet PDF<span className="sr-only"> (opens in new tab)</span></a>
             <a className="btn sm" href={`/api/agendas/${agenda.id}/packet.pdf?download=1`} target="_blank" rel="noreferrer">Download Packet<span className="sr-only"> (opens in new tab)</span></a>

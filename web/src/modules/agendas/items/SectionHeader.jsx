@@ -79,7 +79,7 @@ export default function SectionHeader({
         </span>
         <BusyButton
           type="button"
-          className="btn sm u-minw-24px u-minh-24px u-p-p25rem-p5rem u-leading-1p1"
+          className="btn sm agd-tiny-btn"
           title="Move section up"
           aria-label={`Move section "${group.section}" up`}
           data-focus-key={`section-up-${group.section}`}
@@ -101,7 +101,7 @@ export default function SectionHeader({
         </BusyButton>
         <BusyButton
           type="button"
-          className="btn sm u-minw-24px u-minh-24px u-p-p25rem-p5rem u-leading-1p1"
+          className="btn sm agd-tiny-btn"
           title="Move section down"
           aria-label={`Move section "${group.section}" down`}
           data-focus-key={`section-down-${group.section}`}
@@ -123,7 +123,7 @@ export default function SectionHeader({
         </BusyButton>
         <button
           type="button"
-          className="btn sm u-minw-24px u-minh-24px u-p-p25rem-p5rem u-leading-1p1"
+          className="btn sm agd-tiny-btn"
           title={isSecCollapsed ? 'Expand section' : 'Collapse section'}
           aria-label={isSecCollapsed ? `Expand section "${group.section}"` : `Collapse section "${group.section}"`}
           aria-expanded={!isSecCollapsed}
@@ -138,10 +138,10 @@ export default function SectionHeader({
         >
           <span aria-hidden="true">{isSecCollapsed ? '▸' : '▾'}</span>
         </button>
-        <span className="u-fw-700 u-fs-90 u-text-transform-uppercase u-tracking-p04em u-text-blue-800">
+        <span className="agd-section-label">
           {group.section}
         </span>
-        <span className="muted u-fs-80">
+        <span className="muted agd-meta">
           ({group.items.length} {group.items.length === 1 ? 'item' : 'items'})
         </span>
       </div>

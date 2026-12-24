@@ -31,16 +31,16 @@ export default function AgendaQuickGuideModal({ open, onClose, onNavigate }) {
       ariaLabelledBy="agenda-quick-guide-title"
       onClose={onClose}
     >
-      <div className="modal-card md u-maxw-min-680px-calc-100vw-1p5rem">
+      <div className="modal-card md">
       <div className="modal-header">
         <h2 id="agenda-quick-guide-title">Clerk &amp; Councilmember Quick Guide</h2>
         <button type="button" className="btn sm" aria-label="Close dialog" onClick={onClose}>Close</button>
       </div>
 
-      <div className="u-display-grid u-gap-75 u-fs-90 u-leading-1p5">
-        <div className="surface u-radius-6px u-p-75">
-          <strong className="u-text-blue-800">1. City Clerk / Staff Workflow</strong>
-          <ul className="u-m-p5rem-0-0 u-pl-125 u-display-grid u-gap-25">
+      <div className="stack agd-guide">
+        <div className="surface agd-box">
+          <strong className="agd-link">1. City Clerk / Staff Workflow</strong>
+          <ul className="agd-list">
             <li>
               <strong>Set Up Once:</strong> Configure your governing bodies, standard sections, 72-hour posting notice window, and email routing under{' '}
               {onNavigate ? (
@@ -58,17 +58,17 @@ export default function AgendaQuickGuideModal({ open, onClose, onNavigate }) {
           </ul>
         </div>
 
-        <div className="surface u-radius-6px u-p-75">
-          <strong className="u-text-blue-800">2. Councilmember Workflow</strong>
-          <ul className="u-m-p5rem-0-0 u-pl-125 u-display-grid u-gap-25">
+        <div className="surface agd-box">
+          <strong className="agd-link">2. Councilmember Workflow</strong>
+          <ul className="agd-list">
             <li><strong>Review Packets:</strong> View finalized <strong>Summary</strong>, <strong>Full Packet</strong>, <strong>Minutes</strong>, and meeting recordings under <strong>Finalized Agendas</strong>.</li>
             <li><strong>Propose New Items:</strong> Submit a proposed agenda item (with optional supporting files) for an upcoming meeting; staff can accept it directly onto the target agenda.</li>
           </ul>
         </div>
 
-        <div className="surface u-radius-6px u-p-75">
-          <strong className="u-text-blue-800">3. Public Access</strong>
-          <p className="u-m-p5rem-0-0">
+        <div className="surface agd-box">
+          <strong className="agd-link">3. Public Access</strong>
+          <p className="agd-follow">
             Residents can filter published agendas by <strong>Board</strong> and <strong>Year</strong> on the Public Portal, download Summary/Full Packet/Minutes PDFs, watch meeting recordings, and subscribe to automatic <strong>Public Email Alerts</strong>.
           </p>
         </div>

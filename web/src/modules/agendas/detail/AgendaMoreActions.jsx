@@ -59,7 +59,7 @@ export default function AgendaMoreActions({
   return (
     <div
       ref={moreMenuRef}
-      className="u-position-relative"
+      className="agd-menu-anchor"
       onBlur={(e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget) && !inDialog(e.relatedTarget)) setMoreOpen(false); }}
     >
       <button
@@ -77,9 +77,9 @@ export default function AgendaMoreActions({
           id="agenda-more-actions-menu"
           role="region"
           aria-label="More agenda actions"
-          className="u-position-absolute u-right-0 u-top-calc-100pct-4px u-minw-230px panel u-radius-6px u-box-shadow-0-10px-25px-shade u-p-25 u-z-index-40 u-display-grid u-gap-25"
+          className="agd-menu panel"
         >
-          <div className="u-fs-75 u-fw-700 u-text-transform-uppercase u-tracking-p05em u-text-slate-600 u-p-p25rem-p5rem-0">
+          <div className="agd-menu-heading">
             PDFs &amp; Accessibility
           </div>
           <a className="btn sm align-start" href={`/api/agendas/${agenda.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer" onClick={closeMore}>View Summary PDF<span className="sr-only"> (opens in new tab)</span></a>
@@ -91,7 +91,7 @@ export default function AgendaMoreActions({
           <PdfComplianceButton me={me} url={`/api/agendas/${agenda.id}/packet.pdf/compliance`} title="Packet PDF" label="Check Packet Accessibility" className="btn sm align-start" />
           <PdfComplianceButton me={me} url={`/api/agendas/${agenda.id}/packet.pdf/compliance?summary=1`} title="Summary PDF" label="Check Summary Accessibility" className="btn sm align-start" />
           <PdfComplianceButton me={me} url={`/api/agendas/${agenda.id}/minutes.pdf/compliance`} title="Minutes PDF" label="Check Minutes Accessibility" className="btn sm align-start" />
-          <label className="btn sm u-cursor-pointer u-m-0 u-justify-flex-start u-text-align-left">
+          <label className="btn sm agd-menu-item align-start">
             {agenda.has_uploaded_packet ? 'Replace Uploaded Agenda PDF' : 'Upload Existing Agenda PDF'}
             <input
               type="file"
@@ -120,7 +120,7 @@ export default function AgendaMoreActions({
               Revert to Assembled Agenda ({agenda.uploaded_packet_name || 'PDF'})
             </button>
           )}
-          <label className="btn sm u-cursor-pointer u-m-0 u-justify-flex-start u-text-align-left">
+          <label className="btn sm agd-menu-item align-start">
             {agenda.has_uploaded_minutes ? 'Replace Uploaded Minutes PDF' : 'Upload Existing Minutes PDF'}
             <input
               type="file"
@@ -149,8 +149,8 @@ export default function AgendaMoreActions({
               Revert to Generated Minutes ({agenda.uploaded_minutes_name || 'PDF'})
             </button>
           )}
-          <div className="u-border-top-1px-solid-slate-200 u-m-p25rem-0" />
-          <div className="u-fs-75 u-fw-700 u-text-transform-uppercase u-tracking-p05em u-text-slate-600 u-p-p25rem-p5rem-0">
+          <div className="agd-menu-rule" />
+          <div className="agd-menu-heading">
             Reuse &amp; Templates
           </div>
           <button

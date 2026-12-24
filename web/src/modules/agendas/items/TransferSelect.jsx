@@ -27,7 +27,7 @@ export default function TransferSelect({ otherAgendas, className, placeholder, a
 
   return (
     <select
-      className={`btn sm ${className} u-w-auto u-maxw-100pct`}
+      className={`btn sm ${className} agd-fit`}
       aria-label={ariaLabel}
       aria-disabled={busy || undefined}
       defaultValue=""

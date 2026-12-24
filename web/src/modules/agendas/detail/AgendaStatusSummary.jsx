@@ -32,7 +32,7 @@ export default function AgendaStatusSummary({ agenda, showFinalized, logs, defau
     }
   }
   return (
-    <div className="muted u-fs-85 u-mb-75 u-display-flex u-wrap-wrap u-gap-50 u-items-center">
+    <div className="muted agd-meta agd-group cluster-center">
       {showFinalized && <span>Posted / Finalized: {formatDate(agenda.finalized_at)}</span>}
       {noticeAudit && (
         <span className={`badge ${noticeAudit.meets ? 'active' : 'draft'}`}>
@@ -44,8 +44,8 @@ export default function AgendaStatusSummary({ agenda, showFinalized, logs, defau
       {agenda.amended_at && <span>· Amended: {formatDate(agenda.amended_at)}</span>}
       {logs.length > 0 && (
         <details style={{ display: 'inline-block', marginLeft: showFinalized ? '.4rem' : 0 }}>
-          <summary className="u-cursor-pointer u-text-blue-800">Status Log ({logs.length})</summary>
-          <ul className="u-m-p25rem-0-0 u-pl-100">
+          <summary className="agd-link">Status Log ({logs.length})</summary>
+          <ul className="agd-list">
             {logs.map((ev, i) => (
               <li key={i}>
                 {ev.created_at ? formatDate(ev.created_at) : ''} — {ev.action}

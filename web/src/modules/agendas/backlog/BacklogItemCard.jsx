@@ -51,7 +51,7 @@ export default function BacklogItemCard({
         }
       }}
     >
-      <div className="between u-items-flex-start u-mb-50">
+      <div className="between agd-top-align agd-group">
         <BacklogItemHeading it={it} isDone={isDone} isDue={isDue} loadAll={loadAll} onAgendasChanged={onAgendasChanged} />
         <BacklogItemActions
           it={it}
@@ -69,7 +69,7 @@ export default function BacklogItemCard({
         value={it.description || ''}
         placeholder="Add description or follow-up notes…"
         title={`Click to edit description of ${it.title}`}
-        className="muted u-fs-90 u-mb-50"
+        className="muted agd-body agd-group"
         onSave={async (next) => {
           await api(`/api/agendas/backlog/${it.id}`, { method: 'PATCH', body: JSON.stringify({ description: next }) });
           await loadAll();
@@ -80,7 +80,7 @@ export default function BacklogItemCard({
 
       <div className="drop-zone">
         Drag &amp; drop files here or{' '}
-        <label className="u-text-blue-800 u-cursor-pointer u-text-decoration-underline">
+        <label className="agd-upload-link">
           browse
           <input
             type="file"

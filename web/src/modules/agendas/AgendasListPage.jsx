@@ -97,8 +97,8 @@ export default function AgendasListPage({ me = null, onNavigate, onBadge, initia
   const hasTemplate = templates.length > 0;
   return (
     <section id="section-agendas">
-      <div className="between u-mb-75">
-        <h1 className="u-m-0">{tab === 'queue' ? (backlogOn ? 'Submission Backlog' : queueLabel) : 'Manage Agendas'}</h1>
+      <div className="between agd-group">
+        <h1 className="agd-flush">{tab === 'queue' ? (backlogOn ? 'Submission Backlog' : queueLabel) : 'Manage Agendas'}</h1>
         <div className="actions">
           <button type="button" className="btn sm" onClick={() => onNavigate('#preferences-agenda')}>
             Boards &amp; Templates
@@ -131,7 +131,7 @@ export default function AgendasListPage({ me = null, onNavigate, onBadge, initia
         {queueOn && (
         <button role="tab" aria-selected={tab === 'queue'} tabIndex={tab === 'queue' ? 0 : -1}
           type="button"
-          className={`btn sm${tab === 'queue' ? ' active' : ''} u-display-inline-flex u-items-center u-gap-50`}
+          className={`btn sm${tab === 'queue' ? ' active' : ''} icon-label`}
           onClick={() => setTab('queue')}
         >
             <span>{queueLabel}</span>
@@ -174,7 +174,7 @@ export default function AgendasListPage({ me = null, onNavigate, onBadge, initia
 
       {loaded && tab === 'agendas' && (
       <div className="card">
-        <p className="muted u-mt-0 u-fs-85">Changing an agenda&rsquo;s category saves at once.</p>
+        <p className="muted agd-intro agd-meta">Changing an agenda&rsquo;s category saves at once.</p>
         <AgendaFilterBar filters={filters} agendas={agendas} categories={categories} />
 
         {filters.groupedSections.map(sec => (

@@ -33,13 +33,13 @@ export default function BacklogItemHeading({ it, isDone, isDue, loadAll, onAgend
           await loadAll();
         }}
       />
-      <div className="u-display-flex u-gap-50 u-wrap-wrap u-mt-25 u-items-center">
+      <div className="cluster-center agd-subline">
         <span className={`badge ${isDone ? 'active' : (isDue ? 'disabled' : 'draft')}`}>
           {isDone ? 'Done' : (isDue ? 'Due' : 'Open')}
         </span>
         <span className="badge neutral">{recurrenceLabel(it)}</span>
         {it.target_body && <span className="badge text">{it.target_body}</span>}
-        <span className="badge tone-neutral u-display-inline-flex u-items-center u-gap-25">
+        <span className="badge tone-neutral icon-label">
           <span>Folder:</span>
           <InlineEditable
             value={it.folder || ''}
@@ -52,9 +52,9 @@ export default function BacklogItemHeading({ it, isDone, isDue, loadAll, onAgend
             }}
           />
         </span>
-        {it.target_date && <span className="muted u-fs-85">Due: {formatDateOnly(it.target_date)}</span>}
-        {it.assigned_to && <span className="muted u-fs-85">Assigned: {it.assigned_to}</span>}
-        {it.section && <span className="muted u-fs-85">Section: {it.section}</span>}
+        {it.target_date && <span className="muted agd-meta">Due: {formatDateOnly(it.target_date)}</span>}
+        {it.assigned_to && <span className="muted agd-meta">Assigned: {it.assigned_to}</span>}
+        {it.section && <span className="muted agd-meta">Section: {it.section}</span>}
       </div>
     </div>
   );

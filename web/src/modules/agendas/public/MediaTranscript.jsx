@@ -33,11 +33,11 @@ export default function MediaTranscript({ media }) {
   }, [media.id, media.media_transcript]);
 
   return (
-    <details className="u-mt-50">
-      <summary className="u-cursor-pointer u-fw-600">Read transcript</summary>
+    <details className="agd-follow">
+      <summary className="agd-strong">Read transcript</summary>
       {error
         ? <p role="alert" className="muted">{error}</p>
-        : <div className="u-white-space-pre-wrap u-maxh-360px u-overflow-auto u-mt-50" tabIndex={0} role="region" aria-label={`Transcript of ${media.title}`}>{text || <span role="status">Loading transcript…</span>}</div>}
+        : <div className="agd-transcript" tabIndex={0} role="region" aria-label={`Transcript of ${media.title}`}>{text || <span role="status">Loading transcript…</span>}</div>}
     </details>
   );
 }
