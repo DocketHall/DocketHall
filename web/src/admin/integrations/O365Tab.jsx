@@ -42,6 +42,7 @@ export default function O365Tab({ o365, reload }) {
         </div>
       )}
       <form
+        data-no-unsaved
         onSubmit={saveO365}
         style={{ display: 'grid', gap: '.75rem', maxWidth: 560 }}
       >

@@ -18,6 +18,7 @@
 import { useCallback, useState } from 'react';
 import { api } from '../../core/api.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import { useUnsavedChanges } from '../../core/unsavedChanges.js';
 
 export function useO365Settings() {
   const [o365Cfg, setO365Cfg] = useState(null);
@@ -41,6 +42,16 @@ export function useO365Settings() {
     setO365AutoProv(Boolean(o365.auto_provision));
     setO365DefaultRole(o365.default_role || 'non_admin_staff');
   }, []);
+
+  useUnsavedChanges(Boolean(o365Cfg) && (
+    o365Enabled !== Boolean(o365Cfg.enabled)
+    || o365TenantId.trim() !== (o365Cfg.tenant_id || '')
+    || o365ClientId.trim() !== (o365Cfg.client_id || '')
+    || Boolean(o365Secret.trim())
+    || o365Domains.trim() !== (o365Cfg.allowed_domains || '')
+    || o365AutoProv !== Boolean(o365Cfg.auto_provision)
+    || o365DefaultRole !== (o365Cfg.default_role || 'non_admin_staff')
+  ), { within: '/app/integrations' });
 
   async function removeO365(reload) {
     if (!(await confirmAction({

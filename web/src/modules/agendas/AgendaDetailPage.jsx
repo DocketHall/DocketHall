@@ -61,7 +61,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBadge }) {
     media_type: agenda?.media_type || '',
     media_transcript: agenda?.media_transcript || '',
     media_captions_confirmed: Boolean(agenda?.media_captions_confirmed),
-  });
+  }, { within: `/app/agendas/${agendaId}` });
   const [saveMsg, setSaveMsg] = useState(/** @type {import('./types.js').FormMessage} */ ({ text: '', isError: false, error: null }));
   const changeCaptions = async (options, done) => {
     setSaveMsg({ text: '', isError: false });

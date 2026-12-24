@@ -32,7 +32,7 @@ export default function EmailPasswordField({ email }) {
       <input
         id="em-pass"
         type="password"
-        autoComplete="off"
+        autoComplete="new-password"
         required={smtpNeedsPassword}
         aria-describedby={smtpNeedsPassword ? 'em-pass-note' : undefined}
         placeholder={emailCfg?.has_password && !smtpNeedsPassword ? 'Enter new password to replace…' : 'Enter SMTP password or App Password'}

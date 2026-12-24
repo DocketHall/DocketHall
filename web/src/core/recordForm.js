@@ -24,11 +24,14 @@
  * - `useRecordEdits`: drafts are kept for each record while the screen moves between them.
  * - `editedFields` and `rebaseEdit`: the screen holds `{ base, form }` itself.
  *
- * Warnings before leaving with unsaved typing need nothing here: see `unsavedChanges.js`.
+ * The two hooks tell `unsavedChanges.js` about their edits, so leaving with some asks first. Pass
+ * `within` when the page keeps the form while moving between addresses under it. A screen that
+ * holds `{ base, form }` itself calls `useUnsavedChanges`.
  */
 
 import { useEffect, useRef, useState } from 'react';
 import { changedFields } from './formFields.js';
+import { useUnsavedChanges } from './unsavedChanges.js';
 
 /**
  * Fields of `form` that differ from the values it was opened with. Only fields present in `base`
@@ -65,7 +68,7 @@ export const changedRecordFields = (next, original) => changedFields(next, origi
  * `changes()` returns only the edited fields, `markSaved()` is called after a successful
  * save, and `reset()` discards edits.
  */
-export function useRecordForm(recordId, values) {
+export function useRecordForm(recordId, values, { within = '' } = {}) {
   const valuesJson = JSON.stringify(values);
   const [form, setForm] = useState(values);
   const baseRef = useRef({ recordId, values });
@@ -81,12 +84,16 @@ export function useRecordForm(recordId, values) {
     });
   }, [recordId, valuesJson]);
 
+  const changes = () => changedRecordFields(form, baseRef.current.values);
+  const reset = () => setForm(baseRef.current.values);
+  useUnsavedChanges(() => Object.keys(changes()).length > 0, { within, discard: reset });
+
   return {
     form,
     setForm,
-    changes: () => changedRecordFields(form, baseRef.current.values),
+    changes,
     markSaved: () => { baseRef.current = { ...baseRef.current, values: form }; },
-    reset: () => setForm(baseRef.current.values),
+    reset,
   };
 }
 
@@ -101,11 +108,14 @@ const sameEdit = (a, b) => (Array.isArray(a) || Array.isArray(b)
  * updates the untouched fields and never discards unsaved ones. Edits are kept per record id.
  * @param {string | number} recordId
  * @param {Record<string, any>} saved Current server values by field name
+ * @param {{ within?: string }} [options]
  */
-export function useRecordEdits(recordId, saved) {
+export function useRecordEdits(recordId, saved, { within = '' } = {}) {
   const [store, setStore] = useState(/** @type {Record<string, Record<string, any>>} */ ({}));
   const edits = store[recordId] || NO_EDITS;
   const changed = changedFields(edits, saved, sameEdit);
+  const dirty = Object.keys(changed).length > 0 || Object.keys(store).some((id) => id !== String(recordId));
+  useUnsavedChanges(dirty, { within, discard: () => setStore({}) });
 
   const update = (change) => setStore((prev) => {
     const next = change({ ...prev[recordId] });

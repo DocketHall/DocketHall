@@ -24,8 +24,9 @@ export function pushAppUrl(url, { replace = false } = {}) {
  * Sync an in-page tab state with `/app/<baseSection>/<tab>` URLs
  * so every sub-view has its own bookmarkable/shareable URL.
  *
- * `guard: false` is for views that keep what was typed while hidden, so switching
- * between them loses nothing and needs no warning.
+ * A page that keeps a draft while its tab is hidden declares it with
+ * `useUnsavedChanges(dirty, { within })`, so that switching tabs does not ask about it but
+ * leaving the page does. `guard: false` never asks.
  */
 export function useUrlTab(baseSection, validTabs, defaultTab, initialTab = '', { guard = true } = {}) {
   const resolveTab = useCallback(() => {
@@ -52,6 +53,7 @@ export function useUrlTab(baseSection, validTabs, defaultTab, initialTab = '', {
   const setTab = useCallback(
     (next, { skipUrl = false } = {}) => {
       if (!validTabs.includes(next)) return;
+      const address = next === defaultTab ? `/app/${baseSection}` : `/app/${baseSection}/${next}`;
       const go = () => {
         setTabState(next);
         if (
@@ -61,13 +63,13 @@ export function useUrlTab(baseSection, validTabs, defaultTab, initialTab = '', {
           && (location.pathname === `/app/${baseSection}` || location.pathname.startsWith(`/app/${baseSection}/`))
         ) {
           const search = location.search || '';
-          const target = (next === defaultTab ? `/app/${baseSection}` : `/app/${baseSection}/${next}`) + search;
+          const target = address + search;
           if ((location.pathname + search) !== target) {
             pushAppUrl(target);
           }
         }
       };
-      if (guard) guardNavigation(go);
+      if (guard) guardNavigation(go, { to: address });
       else go();
     },
     [baseSection, defaultTab, guard, validTabs],
@@ -81,9 +83,10 @@ export function useUrlTab(baseSection, validTabs, defaultTab, initialTab = '', {
  * so opening/closing a record updates the browser URL and supports reload/Back.
  *
  * A page whose tabs are part of the address passes `within` (the page's own section) and
- * `closed` (the address to return to when no record is open).
+ * `closed` (the address to return to when no record is open). Pass `guard: false` to the
+ * setter when the record was just saved or deleted, so there is nothing left to ask about.
  */
-export function useUrlItemId(baseSection, initialId = null, { within = baseSection, closed = baseSection, guard = true } = {}) {
+export function useUrlItemId(baseSection, initialId = null, { within = baseSection, closed = baseSection } = {}) {
   const resolveId = useCallback(() => {
     if (initialId !== null && initialId !== undefined && initialId !== '') {
       const n = Number(initialId);
@@ -108,7 +111,7 @@ export function useUrlItemId(baseSection, initialId = null, { within = baseSecti
   }, [resolveId]);
 
   const setSelectedId = useCallback(
-    (nextId, { skipUrl = false } = {}) => {
+    (nextId, { skipUrl = false, guard = true } = {}) => {
       const clean = nextId ? Number(nextId) : null;
       const go = () => {
         setSelectedIdState(clean);
@@ -128,7 +131,7 @@ export function useUrlItemId(baseSection, initialId = null, { within = baseSecti
       if (guard) guardNavigation(go);
       else go();
     },
-    [baseSection, closed, guard, within],
+    [baseSection, closed, within],
   );
 
   return [selectedId, setSelectedId];

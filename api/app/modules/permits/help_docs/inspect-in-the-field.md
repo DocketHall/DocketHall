@@ -27,7 +27,7 @@ The permit exists. Applicants can also ask for an inspection once their permit i
 5. Add photos with the photo control. Online, they upload right away. Offline, they wait on the device.
 6. Write in **Field Notes & Corrections**. Fill in **Signed By (Inspector / Representative)**, then draw the signature, or type a name and select **Apply Typed Signature**.
 7. Choose the result and select **Submit Result**, or select **Pass & Complete**. Check the checklist first: **Pass & Complete** marks the visit passed whatever the items say.
-8. With no connection, select **Save Offline Draft** or submit as usual. The draft stays on the device.
+8. With no connection, select **Save Offline Draft** or submit as usual. The draft stays on the device. If you go back to the queue with changes you have not saved, you are asked first.
 9. When you are back online with the page open, drafts are sent. You can also select the **Sync** button.
 
 ## What happens next

@@ -25,7 +25,7 @@ import FieldPhotos from './FieldPhotos.jsx';
 export default function InspectionDetail({ vm }) {
   const { setSelectedId, headingRef, activeIns, checklist, setChecklistStatus, busy, handlePhotoCapture, activePhotos, removePhoto, notes, setNotes, signedBy, setSignedBy, signatureData, setSignatureData, formError, result, setResult, saveOfflineDraft, submitInspection } = vm;
   return (
-    <div className="card" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '1rem' }}>
+    <div className="card" data-no-unsaved style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '1rem' }}>
       <div className="between" style={{ flexWrap: 'wrap', gap: '.5rem' }}>
         <div>
           <button type="button" className="btn sm" onClick={() => setSelectedId(null)} style={{ marginBottom: '.4rem' }}>

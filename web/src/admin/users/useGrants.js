@@ -17,8 +17,12 @@
 
 import { useState } from 'react';
 import { api } from '../../core/api.js';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
+import { guardNavigation, useUnsavedChanges } from '../../core/unsavedChanges.js';
 import { CUSTOM } from './constants.js';
+
+const samePermissions = (a, b) => a.length === b.length && a.every((key) => b.includes(key));
 
 /** The draft behind the Module Grants dialog; `grantsUser` is the account being edited. */
 export function useGrants({ positions, loadUsers }) {
@@ -30,6 +34,15 @@ export function useGrants({ positions, loadUsers }) {
   const [grantsError, setGrantsError] = useState(null);
   const showToast = useToast();
 
+  const savedPerms = Array.isArray(grantsUser?.permissions) ? grantsUser.permissions : [];
+  const edited = Boolean(grantsUser) && (grantsRole !== grantsUser.role || !samePermissions(grantsDraft, savedPerms));
+  useUnsavedChanges(edited, { discard: () => setGrantsUser(null) });
+
+  // The address keeps a half-filled Add User form out of the question.
+  const closeGrants = () => {
+    if (!savingGrants) guardNavigation(() => setGrantsUser(null), { to: '/app/users' });
+  };
+
   const openGrantsModal = (u) => {
     setGrantsError(null);
     setGrantsUser(u);
@@ -38,9 +51,17 @@ export function useGrants({ positions, loadUsers }) {
     setGrantsDraft(Array.isArray(u.permissions) ? [...u.permissions] : []);
   };
 
-  const chooseGrantsPosition = (key) => {
-    setGrantsPosition(key);
+  const chooseGrantsPosition = async (key) => {
     const chosen = positions.find(p => p.key === key);
+    // Boxes ticked by hand would be replaced without a word.
+    if (grantsPosition === CUSTOM && edited && !(await confirmAction({
+      title: 'Replace the permissions you chose?',
+      message: `You have changed permissions for ${grantsUser.username} by hand. Choosing ${chosen?.label || 'this position'} replaces them with the ones that position comes with. Nothing is saved until you choose Save Grants.`,
+      confirmLabel: 'Replace Permissions',
+      cancelLabel: 'Keep My Changes',
+      danger: true,
+    }))) return;
+    setGrantsPosition(key);
     setGrantsRole(chosen ? chosen.role : grantsUser.role);
     setGrantsDraft(chosen ? chosen.permissions : [...(grantsUser.permissions || [])]);
   };
@@ -73,7 +94,7 @@ export function useGrants({ positions, loadUsers }) {
   };
 
   return {
-    grantsUser, setGrantsUser, grantsRole, grantsPosition, setGrantsPosition, grantsDraft,
+    grantsUser, closeGrants, grantsRole, grantsPosition, setGrantsPosition, grantsDraft,
     setGrantsDraft, savingGrants, grantsError, openGrantsModal, chooseGrantsPosition,
     toggleDraftPerm, handleSaveGrants,
   };

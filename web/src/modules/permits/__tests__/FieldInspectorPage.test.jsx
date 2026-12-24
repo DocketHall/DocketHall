@@ -59,6 +59,7 @@ describe('inspection focus and signature', () => {
   beforeEach(() => {
     localStorage.clear();
     mockApi.mockReset();
+    window.confirm = vi.fn(() => false);
     // jsdom has no canvas.
     HTMLCanvasElement.prototype.getContext = () => new Proxy({}, { get: () => () => {}, set: () => true });
     HTMLCanvasElement.prototype.toDataURL = () => 'data:image/png;base64,AA==';
@@ -80,6 +81,15 @@ describe('inspection focus and signature', () => {
     await waitFor(() => expect(document.getElementById('cd-announcer-polite')).toHaveTextContent('signed as Sam Lee'));
 
     fireEvent.click(screen.getByRole('button', { name: /Back to Queue/ }));
-    expect(screen.getByRole('button', { name: 'Inspect Framing for 123 Maple St' })).toHaveFocus();
+    await waitFor(() => expect(window.confirm).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole('img', { name: 'Signature: signed as Sam Lee' })).toBeInTheDocument();
+    window.confirm.mockReturnValue(true);
+    fireEvent.click(screen.getByRole('button', { name: /Back to Queue/ }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Inspect Framing for 123 Maple St' })).toHaveFocus());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect Framing for 123 Maple St' }));
+    fireEvent.click(screen.getByRole('button', { name: /Back to Queue/ }));
+    expect(window.confirm).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('button', { name: 'Inspect Framing for 123 Maple St' })).toBeInTheDocument();
   });
 });

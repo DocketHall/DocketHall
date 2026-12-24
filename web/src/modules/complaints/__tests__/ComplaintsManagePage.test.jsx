@@ -83,6 +83,23 @@ describe('editing cases', () => {
     await waitFor(() => expect(bodies('PATCH', '/api/complaints/11')).toEqual([{ internal_notes: 'Called owner' }]));
   });
 
+  it.each([
+    ['an edited field', /Internal Staff Notes/i],
+    ['a reply that was not sent', /Write an update for the complainant/i],
+  ])('asks before another case replaces %s, and keeps it when told to stay', async (_what, label) => {
+    render(<ComplaintsManagePage me={me} />);
+    await open(11);
+    fireEvent.change(screen.getByLabelText(label), { target: { value: 'Half-typed' } });
+    window.confirm.mockReturnValueOnce(false);
+    fireEvent.click(screen.getByRole('button', { name: 'COM-2026-0022' }));
+    await waitFor(() => expect(window.confirm).toHaveBeenCalledTimes(1));
+    expect(window.location.pathname).toBe('/app/complaints-manage/11');
+    expect(screen.getByLabelText(label)).toHaveValue('Half-typed');
+    fireEvent.click(screen.getByRole('button', { name: 'COM-2026-0022' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/app/complaints-manage/22'));
+    expect(screen.getByLabelText(label)).toHaveValue('');
+  });
+
   it('does not carry a typed reply to another complaint', async () => {
     render(<ComplaintsManagePage me={me} />);
     await open(11);
@@ -441,7 +458,7 @@ describe('staff work on complaints', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent('enter an amount such as $150.00');
       expect(screen.getByLabelText('Citation / Fine Amount')).toHaveValue('lots');
       press('COM-2026-0042');
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
     });
 
     it('deletes a case only after confirming', async () => {

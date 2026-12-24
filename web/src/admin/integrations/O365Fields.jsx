@@ -35,7 +35,7 @@ export default function O365Fields({ o365 }) {
       </div>
       <div className="field">
         <label htmlFor="o365-sec">{o365Cfg?.has_client_secret ? 'Replace Client Secret (leave blank to keep current)' : 'Client Secret'}</label>
-        <input id="o365-sec" type="password" autoComplete="off" value={o365Secret} onChange={(e) => setO365Secret(e.target.value)} />
+        <input id="o365-sec" type="password" autoComplete="new-password" value={o365Secret} onChange={(e) => setO365Secret(e.target.value)} />
       </div>
       <div className="field">
         <label htmlFor="o365-dom">Allowed Email Domains (comma-separated; required to create accounts automatically)</label>

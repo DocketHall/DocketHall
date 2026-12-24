@@ -43,8 +43,12 @@ export function useCaseDrafts(me) {
     setErrors({});
   }
 
+  const hasDrafts = Boolean(msgText.trim())
+    || JSON.stringify(novForm) !== JSON.stringify(emptyNov(me))
+    || JSON.stringify(reinspForm) !== JSON.stringify(emptyReinspection(me));
+
   return {
-    showNov, setShowNov, novForm, setNovForm, docConfidential, setDocConfidential, docCategory, setDocCategory,
+    hasDrafts, showNov, setShowNov, novForm, setNovForm, docConfidential, setDocConfidential, docCategory, setDocCategory,
     msgText, setMsgText, msgInternal, setMsgInternal, reinspForm, setReinspForm, errors, setError, resetCaseDrafts,
   };
 }

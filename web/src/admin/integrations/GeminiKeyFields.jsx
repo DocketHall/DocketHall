@@ -28,7 +28,7 @@ export default function GeminiKeyFields({ gemini }) {
         <input
           id="gemini-api-key"
           type="password"
-          autoComplete="off"
+          autoComplete="new-password"
           placeholder={geminiCfg?.gemini_configured ? '•••••••• (saved)' : 'Paste Gemini API key (AQ... or AIza...)'}
           value={geminiKey}
           onChange={(e) => setGeminiKey(e.target.value)}
@@ -44,7 +44,7 @@ export default function GeminiKeyFields({ gemini }) {
         <input
           id="meta-api-key"
           type="password"
-          autoComplete="off"
+          autoComplete="new-password"
           placeholder={geminiCfg?.meta_configured ? '•••••••• (saved)' : 'Paste Meta AI API key'}
           value={metaKey}
           onChange={(e) => setMetaKey(e.target.value)}

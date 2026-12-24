@@ -29,7 +29,7 @@ export default function StripeSecretFields({ stripe }) {
           <input
             id="stripe-sk"
             type="password"
-            autoComplete="off"
+            autoComplete="new-password"
             placeholder={cfg?.has_secret_key ? 'Enter new secret key to replace…' : 'sk_test_... or sk_live_...'}
             value={secretKey}
             onChange={(e) => setSecretKey(e.target.value)}
@@ -52,7 +52,7 @@ export default function StripeSecretFields({ stripe }) {
           <input
             id="stripe-wh"
             type="password"
-            autoComplete="off"
+            autoComplete="new-password"
             placeholder={cfg?.has_webhook_secret ? 'Saved (enter to replace)' : 'whsec_...'}
             value={webhookSecret}
             onChange={(e) => setWebhookSecret(e.target.value)}

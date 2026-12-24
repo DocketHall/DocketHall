@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
+import React, { useId } from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
@@ -25,7 +25,7 @@ import { CUSTOM } from './constants.js';
 
 export default function GrantsDialog({ grants, positions, groupedPerms, typePermissions, permissionsCatalog }) {
   const {
-    grantsUser, setGrantsUser, grantsRole, grantsPosition, setGrantsPosition, grantsDraft,
+    grantsUser, closeGrants, grantsRole, grantsPosition, setGrantsPosition, grantsDraft,
     setGrantsDraft, savingGrants, grantsError, chooseGrantsPosition, toggleDraftPerm, handleSaveGrants,
   } = grants;
   const rolePerms = new Set(typePermissions[grantsRole] || []);
@@ -40,7 +40,7 @@ export default function GrantsDialog({ grants, positions, groupedPerms, typePerm
   return (
     <ModalDialog
       ariaLabelledBy="grants-modal-title"
-      onClose={() => { if (!savingGrants) setGrantsUser(null); }}
+      onClose={closeGrants}
       className="modal-backdrop"
     >
       <div className="modal-card lg">
@@ -95,7 +95,7 @@ export default function GrantsDialog({ grants, positions, groupedPerms, typePerm
             Clear Extra Grants ({grantsDraft.length})
           </BusyButton>
           <div className="actions">
-            <BusyButton type="button" className="btn" busy={savingGrants} onClick={() => setGrantsUser(null)}>
+            <BusyButton type="button" className="btn" busy={savingGrants} onClick={closeGrants}>
               Cancel
             </BusyButton>
             <BusyButton type="button" className="btn primary" busy={savingGrants} onClick={handleSaveGrants}>
@@ -119,18 +119,20 @@ function GrantsLegend({ roleLabel, roleCount, extraCount, removedCount }) {
 }
 
 function GrantsPermissions({ groupedPerms, rolePerms, originalPerms, roleLabel, grantsDraft, toggleDraftPerm }) {
+  const id = useId();
   return (
     <div className="grants-grid">
       {groupedPerms.map(grp => {
         const activeCount = grp.items.filter(p => rolePerms.has(p.key) || grantsDraft.includes(p.key)).length;
         return (
-          <div key={grp.id} className="grants-group">
-            <div className="between grants-group-head">
-              <div className="grants-group-title">{grp.title}</div>
-              {activeCount > 0 && (
-                <span className="grants-group-count">{activeCount}/{grp.items.length}</span>
-              )}
-            </div>
+          <fieldset key={grp.id} className="grants-group">
+            <legend className="grants-group-title">{grp.title}</legend>
+            {activeCount > 0 && (
+              <span className="grants-group-count">
+                <span aria-hidden="true">{activeCount}/{grp.items.length}</span>
+                <span className="sr-only">{activeCount} of {grp.items.length} given</span>
+              </span>
+            )}
             <div className="grants-list">
               {grp.items.map(p => {
                 const included = rolePerms.has(p.key);
@@ -138,26 +140,29 @@ function GrantsPermissions({ groupedPerms, rolePerms, originalPerms, roleLabel, 
                 const checked = included || isExtra;
                 const isRemoved = !checked && originalPerms.has(p.key);
                 const state = included ? 'role' : isExtra ? 'extra' : isRemoved ? 'removed' : '';
-                const title = included ? `Included in ${roleLabel}` : isRemoved ? 'Will be removed on save' : undefined;
+                const badge = { role: 'Role', extra: 'Extra', removed: 'Removed' }[state];
+                const meaning = { role: `Included in ${roleLabel}`, extra: 'Added beyond the role', removed: 'Will be removed on save' }[state];
+                const stateId = `${id}-${p.key}`;
                 return (
                   <div key={p.key} className={`grant-row ${state}`}>
-                    <label className="grant-label" title={title}>
+                    <label className="grant-label" title={meaning}>
                       <input
                         type="checkbox"
                         checked={checked}
                         disabled={included}
+                        aria-describedby={badge ? stateId : undefined}
                         onChange={() => toggleDraftPerm(p.key)}
                       />
                       <span>{p.label}</span>
                     </label>
-                    {included && <span className="badge">Role</span>}
-                    {isExtra && <span className="badge">Extra</span>}
-                    {isRemoved && <span className="badge">Removed</span>}
+                    {badge && (
+                      <span id={stateId} className="badge">{badge}<span className="sr-only">: {meaning}</span></span>
+                    )}
                   </div>
                 );
               })}
             </div>
-          </div>
+          </fieldset>
         );
       })}
     </div>

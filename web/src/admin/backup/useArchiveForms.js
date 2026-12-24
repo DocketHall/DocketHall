@@ -19,11 +19,13 @@ import { useEffect, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
+import { useUnsavedChanges } from '../../core/unsavedChanges.js';
 
 /** The reminder interval and restoring from an archive. */
 export function useArchiveForms({ reminderDays, onRefreshBackupBanner, onRestored, setFormError }) {
   const showToast = useToast();
   const [days, setDays] = useState(String(reminderDays ?? 0));
+  useUnsavedChanges(Number(days || 0) !== Number(reminderDays ?? 0), { within: '/app/preferences-backup' });
   const [msg, setMsg] = useState('');
   const fileRef = useRef(null);
   const passwordRef = useRef(null);

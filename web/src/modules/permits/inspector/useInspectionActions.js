@@ -19,7 +19,7 @@ import { usePageTitle } from '../../../core/pageTitle.js';
 import { downscaleImageFile, isConnectionError, dataUrlToBlob } from './storage.js';
 
 export function useInspectionActions(state) {
-  const { activeIns, setFormError, setBusy, scope, addPhotos, online, uploadPhoto, toast, me, checklist, notes, signedBy, signatureData, result, updateDrafts, busy, sendDraft, pendingPhotos, setSyncErrors, loadQueue, setSelectedId, tab } = state;
+  const { activeIns, setFormError, setBusy, scope, addPhotos, online, uploadPhoto, toast, me, checklist, notes, signedBy, signatureData, result, updateDrafts, busy, sendDraft, pendingPhotos, setSyncErrors, loadQueue, setSelectedId, noteDraftKept, tab } = state;
   async function handlePhotoCapture(e) {
     const input = e.target;
     const files = Array.from(input.files || []);
@@ -96,6 +96,7 @@ export function useInspectionActions(state) {
       setFormError('This device\'s storage is full, so the draft was not saved. Keep this page open and submit when you have a connection.');
       return;
     }
+    noteDraftKept(nextResult);
     toast('Saved field inspection draft locally (offline-safe)');
   }
 
@@ -133,7 +134,7 @@ export function useInspectionActions(state) {
     toast(`Inspection marked ${nextResult}`);
     setSyncErrors(photoError ? [`Photos for ${activeIns.inspection_type} are still on this device: ${photoError}`] : []);
     await loadQueue();
-    setSelectedId(null);
+    setSelectedId(null, { guard: false });
     setBusy(false);
   }
 

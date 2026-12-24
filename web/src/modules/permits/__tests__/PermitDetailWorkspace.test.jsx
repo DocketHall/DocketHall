@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
 import { PERMIT_PREFILL_STORAGE_KEY } from '../../../core/api.js';
 import { ToastProvider } from '../../../core/toast.jsx';
+import { hasUnsavedChanges } from '../../../core/unsavedChanges.js';
 import PermitDetailWorkspace from '../PermitDetailWorkspace.jsx';
 
 const mockApi = vi.fn();
@@ -63,6 +64,18 @@ describe('permit workspace', () => {
     expect(screen.getByLabelText('Payment Status')).toHaveValue('paid');
     rerender(show({ ...permit, id: 43, review_notes: 'Other permit' }));
     expect(screen.getByLabelText('Review Notes (visible to applicant)')).toHaveValue('Other permit');
+    await act(async () => {});
+  });
+
+  it('counts an edit as unsaved wherever it was made, and nothing before that', async () => {
+    window.history.replaceState(null, '', '/app/permits/42');
+    render(show(permit));
+    await act(async () => {});
+    expect(hasUnsavedChanges()).toBe(false);
+    fireEvent.change(screen.getByLabelText('Review Notes (visible to applicant)'), { target: { value: 'Typed' } });
+    expect(hasUnsavedChanges()).toBe(true);
+    fireEvent.click(screen.getByRole('tab', { name: /Fees/ }));
+    expect(hasUnsavedChanges('/app/users')).toBe(true);
     await act(async () => {});
   });
 

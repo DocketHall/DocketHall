@@ -19,7 +19,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../core/api.js';
 import { validationError } from '../../core/http.js';
 import { useToast } from '../../core/toast.jsx';
-import { DEFAULT_POLICY, NUMBER_FIELDS, RETENTION_FIELDS } from './policy.js';
+import { useUnsavedChanges } from '../../core/unsavedChanges.js';
+import { DEFAULT_POLICY, NUMBER_FIELDS, OFFSITE_FIELDS, RETENTION_FIELDS } from './policy.js';
 
 /**
  * The offsite and retention settings, which share one record on the server.
@@ -35,6 +36,9 @@ export function useBackupPolicy({ isManagedLocked, setFormError }) {
   const [policyError, setPolicyError] = useState('');
   const [snapshots, setSnapshots] = useState([]);
   const [savingPolicy, setSavingPolicy] = useState(false);
+  useUnsavedChanges(Boolean(savedPolicy) && [...OFFSITE_FIELDS, ...RETENTION_FIELDS].some((key) => (
+    key in savedPolicy && String(policy[key] ?? '') !== String(savedPolicy[key] ?? '')
+  )), { within: '/app/preferences-backup' });
 
   const loadPolicy = useCallback(async () => {
     if (isManagedLocked) return;

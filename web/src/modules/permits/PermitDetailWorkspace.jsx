@@ -46,14 +46,16 @@ import { useUrlTab } from '../../core/useUrlTab.js';
 const PERMIT_TABS = ['overview', 'planning', 'fees', 'workflow', 'inspections', 'documents'];
 
 export default function PermitDetailWorkspace({ permit, me = null, isManager = false, inspectionsEnabled = true, onUpdated, onDeleted, onBack }) {
-  const drafts = useWorkspaceDrafts();
-  // Each tab has its own address under the permit's. Typed text is kept in `drafts`.
-  const [picked, setTab] = useUrlTab(`${isManager ? 'permits-review' : 'my-permits'}/${permit.id}`, PERMIT_TABS, 'overview', '', { guard: false });
+  // Each tab has its own address under the permit's. `forms` and `drafts` are kept between tabs.
+  const section = `${isManager ? 'permits-review' : 'my-permits'}/${permit.id}`;
+  const within = `/app/${section}`;
+  const drafts = useWorkspaceDrafts(within);
+  const [picked, setTab] = useUrlTab(section, PERMIT_TABS, 'overview');
   const tab = picked === 'inspections' && !inspectionsEnabled ? 'overview' : picked;
   const headingRef = useViewFocus(permit.id, { focusOnMount: true });
   const keepRef = useKeepFocus();
   usePageTitle(`${permit.permit_number}: ${tab.charAt(0).toUpperCase()}${tab.slice(1)}`);
-  const forms = usePermitForms(permit);
+  const forms = usePermitForms(permit, within);
   const contractorsOn = useFeature('licensing', 'contractors');
   const showToast = useToast();
   const data = usePermitData({ permit, isManager, contractorsOn, onUpdated });
@@ -73,6 +75,7 @@ export default function PermitDetailWorkspace({ permit, me = null, isManager = f
 
   return (
     <div ref={keepRef}>
+      <div data-unsaved-within={within}>
       <WorkspaceHeader
         permit={permit}
         inspections={inspections}
@@ -109,6 +112,8 @@ export default function PermitDetailWorkspace({ permit, me = null, isManager = f
       {isManager && sendReviewOpen && (
         <SendForReviewForm {...drafts} permit={permit} staffUsers={data.staffUsers} onUpdated={onUpdated} showToast={showToast} />
       )}
+
+      </div>
 
       <PermitAlerts permit={permit} tab={tab} setTab={setTab} />
 
