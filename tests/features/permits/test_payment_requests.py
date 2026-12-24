@@ -22,7 +22,7 @@ from __future__ import annotations
 def test_build_external_payment_url_cpteller_prefill():
     import urllib.parse
 
-    from app.permits import build_external_payment_url
+    from app.modules.permits.notices import build_external_payment_url
 
     base = "https://secure.cpteller.com/terminal/portal/?op=DEMO_PORTAL_OP"
     url = build_external_payment_url(
@@ -68,9 +68,9 @@ def test_permit_payment_request_sent_only_when_fee_known(admin_client, monkeypat
     def _capture_email(to_emails, subject, body, **kwargs):
         sent.append({"to": to_emails, "subject": subject, "body": body})
 
-    monkeypatch.setattr("app.permits.applications.send_direct_email", _capture_email)
-    monkeypatch.setattr("app.permits.routes.send_direct_email", _capture_email)
-    monkeypatch.setattr("app.permits.notices.send_direct_email", _capture_email)
+    monkeypatch.setattr("app.modules.permits.applications.send_direct_email", _capture_email)
+    monkeypatch.setattr("app.modules.permits.routes.send_direct_email", _capture_email)
+    monkeypatch.setattr("app.modules.permits.notices.send_direct_email", _capture_email)
 
     # Configure external payment_url so we can verify link suppression/inclusion
     cat_res = admin_client.get("/api/permits/admin/catalog")

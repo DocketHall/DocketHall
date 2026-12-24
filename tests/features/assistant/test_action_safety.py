@@ -26,7 +26,7 @@ import pytest
 from app import ai_assistant
 from app.ai_assistant import confirmations, conversation, providers
 from app.db import pool
-from app.permits import ai_reviews
+from app.modules.permits import ai_reviews
 
 GEMINI = "gemini-3.8-flash"
 

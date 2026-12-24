@@ -110,7 +110,7 @@ class FeesTests(unittest.TestCase):
     def test_permit_ledger_and_renewals_behavioral(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app.permits import fee_routes, renewals as fr
+        from app.modules.permits import fee_routes, renewals as fr
         from fastapi import HTTPException
 
         # Terminal permit blocked

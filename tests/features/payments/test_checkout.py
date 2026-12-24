@@ -51,7 +51,7 @@ def refused(res, status, words):
 def disable(monkeypatch, *modules):
     from app.modules.reservations import online_payments as calendar_payments
     from app.payments import bill_checkout
-    from app.permits import online_payments as permit_payments
+    from app.modules.permits import online_payments as permit_payments
 
     for module in (bill_checkout, calendar_payments, permit_payments):
         monkeypatch.setattr(module, "is_module_enabled", lambda m: m not in modules)

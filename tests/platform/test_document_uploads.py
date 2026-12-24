@@ -171,7 +171,7 @@ class DocumentUploadsTests(unittest.TestCase):
         from app.notices import attachments as notice_files, routes as notice_routes
         from app.site_settings import images
         from app.blog import pictures as blog_pictures, routes as blog_routes
-        from app.permits import documents as permit_docs
+        from app.modules.permits import documents as permit_docs
         from fastapi import HTTPException
 
         # 1. permit document upload DB failure -> cleans up obj_key

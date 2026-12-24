@@ -98,8 +98,8 @@ class LinksAndRenewalsTests(unittest.TestCase):
     def test_renew_permit_validates_and_finalizes_valid_issued_permit(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app.permits import applications
-        from app.permits import renewals as wf
+        from app.modules.permits import applications
+        from app.modules.permits import renewals as wf
         from fastapi import HTTPException
 
         issued_src = {

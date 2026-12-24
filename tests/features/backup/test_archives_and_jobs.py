@@ -148,7 +148,7 @@ def test_daily_job_runs_once_a_day_across_restarts(db):
 
 def test_daily_jobs_are_not_repeated_by_the_next_check(api_client, db, monkeypatch):
     from app import background
-    from app.modules.permits_module import MODULE as permits
+    from app.modules.permits import MODULE as permits
 
     calls = []
     monkeypatch.setenv("DEMO_MODE", "")

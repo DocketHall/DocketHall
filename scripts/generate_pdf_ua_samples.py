@@ -20,7 +20,7 @@ from app.pdf import check as pdf_check  # noqa: E402,F401
 from app.agenda_pdf import build_agenda_packet_pdf, build_minutes_pdf, render_single_document_pdf  # noqa: E402
 from app.codification.code_pdfs import build_full_code_pdf  # noqa: E402
 from app.payments.bill_pdfs import render_utility_batch_pdf  # noqa: E402
-from app.permits.compliance import _render_certificate_pdf  # noqa: E402
+from app.modules.permits.compliance import _render_certificate_pdf  # noqa: E402
 
 import pdf_ua_fixtures as fixtures  # noqa: E402
 

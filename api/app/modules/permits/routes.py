@@ -1,0 +1,366 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""City Permitting module: public catalog, applications, documents, review, and Permit PDFs."""
+"""Looking permits up, listing them, and the staff's edits, deletion and as-built review."""
+import io
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import Response
+from psycopg import sql
+
+from ...civic_time import CITY_TODAY_SQL
+from ...storage import remove_storage_objects
+from ...audit import record_audit
+from ...auth.roles import effective_permissions, has_permission
+from ...auth.config import require_not_demo_mode
+from ...auth.sessions import require_permission
+from ...csv_utils import safe_csv_writer
+from ...db import pool
+from ...mail import send_direct_email
+from ...registry import require_public_card_enabled
+from . import queries
+from .loading import _PERMIT_COLS, get_permit_or_404, hydrate_permits
+from .notices import resolve_applicant_email
+from .fees import permit_payment_received
+from .workflow import maybe_trigger_as_built_pending, require_as_built_approver
+from .status_changes import maybe_auto_issue_permit, apply_permit_status_change
+from .models import AsBuiltReviewIn, PermitPatchIn
+from .schema import PAYMENT_STATUSES, PERMIT_STATUSES
+from ...paging import PAGE_SIZE, Limit, Offset, cut_page
+from .response_models import PermitStatusOut
+from .edits import (
+    confirm_parcel,
+    describe_decision_changes,
+    describe_detail_changes,
+    log_permit_activity,
+    save_permit_fields,
+    send_permit_update_notices,
+)
+
+router = APIRouter()
+
+
+@router.get("/public/lookup", dependencies=[Depends(require_public_card_enabled("permits"))], response_model=list[PermitStatusOut], response_model_exclude_unset=True)
+def public_permit_lookup(q: str = Query("", max_length=120)):
+    term = q.strip()
+    if len(term) < 2:
+        return []
+    like = f"%{term}%"
+    with pool.connection() as conn:
+        rows = conn.execute(
+            "SELECT permit_number, permit_type_name, permit_use_name, property_address, status, created_at, issued_at "
+            "FROM permits "
+            "WHERE status <> 'draft' AND (permit_number ILIKE %s OR property_address ILIKE %s) "
+            "ORDER BY id DESC LIMIT 25",
+            (like, like),
+        ).fetchall()
+    return [
+        {
+            "permit_number": r["permit_number"],
+            "permit_type_name": r["permit_type_name"],
+            "permit_use_name": r["permit_use_name"],
+            "property_address": r["property_address"],
+            "status": r["status"],
+            "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+            "issued_at": r["issued_at"].isoformat() if r["issued_at"] else None,
+        }
+        for r in rows
+    ]
+
+
+@router.get("/mine")
+def list_my_permits(
+    response: Response, limit: Limit = PAGE_SIZE, offset: Offset = 0,
+    user: dict = Depends(require_permission("permits.submit", "permits.manage")),
+):
+    with pool.connection() as conn:
+        rows = conn.execute(
+            sql.SQL(
+                "SELECT {} FROM permits "
+                "WHERE applicant_user_id = %s ORDER BY created_at DESC, id DESC LIMIT %s OFFSET %s"
+            ).format(sql.SQL(_PERMIT_COLS)),
+            (user["id"], limit + 1, offset),
+        ).fetchall()
+        rows = cut_page(response, rows, limit, offset)
+        return hydrate_permits(conn, rows, include_internal=has_permission(user, "permits.manage"))
+
+
+@router.get("/staff-users")
+def list_permit_staff_users(_: dict = Depends(require_permission("permits.manage"))):
+    """Return active staff users (with title, role, email, and permit permission flag) for review routing."""
+    with pool.connection() as conn:
+        rows = conn.execute(
+            "SELECT id, username, role, title, email, permissions FROM users "
+            "WHERE is_active = TRUE AND role NOT IN ('applicant', 'read_only') "
+            "ORDER BY username"
+        ).fetchall()
+    return [
+        {
+            "id": r["id"],
+            "username": r["username"],
+            "role": r["role"],
+            "title": r["title"] or "",
+            "email": r["email"] or "",
+            "can_manage_permits": (
+                "*" in effective_permissions(r["role"], list(r["permissions"]) if r["permissions"] else [])
+                or "permits.manage" in effective_permissions(r["role"], list(r["permissions"]) if r["permissions"] else [])
+            ),
+        }
+        for r in rows
+    ]
+
+
+_ACTIVE_STEP_SQL = (
+    "EXISTS (SELECT 1 FROM permit_workflow_steps w WHERE w.permit_id = permits.id AND w.status = 'in_progress' AND {})"
+)
+
+
+# Review-queue filters that are not permit statuses; keep in step with PermitsReviewPage.jsx.
+_QUEUE_FILTER_SQL = {
+    "needs_action": "status IN ('submitted', 'under_review', 'approved')",
+    "waiting_on_me": "(" + _ACTIVE_STEP_SQL.format("w.assigned_to = %s")
+    + " OR (assigned_to = %s AND status NOT IN ('approved', 'issued', 'denied', 'closed')))",
+    "outstanding_review": _ACTIVE_STEP_SQL.format("(w.department <> '' OR w.assigned_to <> '')"),
+    "statutory_clock": "COALESCE(planning_data->>'complete_date', '') <> ''",
+    "expiring": f"expires_at <= {CITY_TODAY_SQL} + 30",
+    "annual_license": "permit_kind = 'annual_license'",
+}
+
+
+@router.get("/export.csv")
+def export_permits_csv(
+    status: str | None = Query(None, max_length=64),
+    q: str = Query("", max_length=200),
+    user: dict = Depends(require_permission("permits.manage")),
+):
+    clauses = []
+    params: list = []
+    queue_filter = _QUEUE_FILTER_SQL.get(status or "")
+    if queue_filter:
+        clauses.append(sql.SQL("status <> 'draft'"))
+        clauses.append(sql.SQL(queue_filter))
+        params.extend([user["username"]] * queue_filter.count("%s"))
+    elif status and status != "all":
+        clauses.append(sql.SQL("status = %s"))
+        params.append(status)
+    else:
+        clauses.append(sql.SQL("status <> 'draft'"))
+    ql = q.strip()
+    if ql:
+        like = f"%{ql}%"
+        clauses.append(
+            sql.SQL(
+                "(permit_number ILIKE %s OR permit_type_name ILIKE %s OR permit_use_name ILIKE %s "
+                "OR applicant_name ILIKE %s OR property_address ILIKE %s OR parcel_id ILIKE %s)"
+            )
+        )
+        params.extend([like] * 6)
+    where_sql = sql.SQL(" AND ").join(clauses)
+    with pool.connection() as conn:
+        rows = conn.execute(
+            sql.SQL(
+                "SELECT permit_number, status, permit_type_name, permit_use_name, "
+                "       applicant_name, applicant_email, property_address, parcel_id, "
+                "       fee_amount, payment_status, assigned_to, issued_at, expires_at, created_at "
+                "FROM permits WHERE {} ORDER BY created_at DESC, id DESC LIMIT 10000"
+            ).format(where_sql),
+            params,
+        ).fetchall()
+
+    buf = io.StringIO()
+    w = safe_csv_writer(buf)
+    w.writerow([
+        "Permit Number", "Status", "Permit Type", "Permit Use",
+        "Applicant Name", "Applicant Email", "Property Address", "Parcel ID",
+        "Fee Amount", "Payment Status", "Assigned To", "Issued At", "Expires At", "Created At",
+    ])
+    for r in rows:
+        w.writerow([
+            r["permit_number"], r["status"], r["permit_type_name"], r["permit_use_name"],
+            r["applicant_name"], r["applicant_email"], r["property_address"], r["parcel_id"],
+            r["fee_amount"], r["payment_status"], r["assigned_to"],
+            r["issued_at"].isoformat() if r["issued_at"] else "",
+            r["expires_at"].isoformat() if r["expires_at"] else "",
+            r["created_at"].isoformat() if r["created_at"] else "",
+        ])
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="permits_export.csv"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
+    )
+
+
+@router.get("")
+def list_all_permits(response: Response, _: dict = Depends(require_permission("permits.manage")), limit: Limit = PAGE_SIZE, offset: Offset = 0):
+    with pool.connection() as conn:
+        rows = queries.received_permits(conn, limit=limit + 1, offset=offset)
+        rows = cut_page(response, rows, limit, offset)
+        return hydrate_permits(conn, rows)
+
+
+@router.patch("/{permit_id}")
+def update_permit(
+    permit_id: int,
+    body: PermitPatchIn,
+    request: Request,
+    user: dict = Depends(require_permission("permits.manage")),
+):
+    if body.status is not None and body.status not in PERMIT_STATUSES:
+        raise HTTPException(status_code=400, detail="Invalid permit status")
+    if body.payment_status is not None and body.payment_status not in PAYMENT_STATUSES:
+        raise HTTPException(status_code=400, detail="Invalid payment status")
+
+    with pool.connection() as conn, conn.transaction():
+        locked = conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone()
+        if not locked:
+            raise HTTPException(status_code=404, detail="Permit not found")
+        cur = get_permit_or_404(conn, permit_id)
+        applicant_email = resolve_applicant_email(conn, cur)
+        next_status = body.status if body.status is not None else cur["status"]
+        save_permit_fields(conn, permit_id, body, cur, user)
+        status_change = None
+        if next_status != cur["status"]:
+            status_change = apply_permit_status_change(
+                conn,
+                permit_id,
+                next_status,
+                user,
+                override_compliance=body.override_compliance,
+                override_gates=body.override_gates,
+                override_unpaid_balance=body.override_unpaid_balance,
+                set_expiration=body.expires_at is None,
+                log_activity=False,
+            )
+        changes = confirm_parcel(conn, permit_id, body, cur, user)
+        email_changes: list[str] = []
+        describe_decision_changes(body, cur, changes, email_changes)
+        describe_detail_changes(body, cur, changes, email_changes)
+        notes_changed = body.review_notes is not None and body.review_notes.strip() != cur["review_notes"]
+        if notes_changed:
+            email_changes.append("Review Notes updated")
+        if status_change and next_status == "closed" and body.override_unpaid_balance and int((cur.get("fee_summary") or {}).get("balance_due_cents") or 0) > 0:
+            changes.append("Closed with Unpaid Balance Override")
+            email_changes.append("Closed with unpaid balance override")
+        if next_status == "issued":
+            maybe_trigger_as_built_pending(conn, permit_id)
+        if body.payment_status == "paid" and maybe_auto_issue_permit(conn, permit_id, user["username"]):
+            changes.append("Auto-Issued on Payment")
+            email_changes.append("Status: Auto-Issued upon payment confirmation")
+        log_permit_activity(conn, permit_id, body, user, changes, notes_changed)
+        if (changes or notes_changed) and not status_change:  # a status change writes its own audit entry
+            record_audit(
+                user["username"], "permit.updated", "permits", cur["permit_number"],
+                f"{cur['permit_number']}: {', '.join(changes) or 'Review notes updated'}", conn=conn,
+            )
+        result = get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+        send_permit_update_notices(
+            conn, request, body, cur, user, result, status_change, next_status, applicant_email, email_changes
+        )
+    return result
+
+
+@router.delete("/{permit_id}")
+def delete_permit(permit_id: int, user: dict = Depends(require_permission("permits.submit", "permits.manage"))):
+    require_not_demo_mode("Deleting permits")
+    with pool.connection() as conn, conn.transaction():
+        cur_row = conn.execute(
+            "SELECT id, applicant_user_id, status, payment_status FROM permits WHERE id = %s FOR UPDATE",
+            (permit_id,),
+        ).fetchone()
+        if not cur_row:
+            raise HTTPException(status_code=404, detail="Permit not found")
+        is_mgr = has_permission(user, "permits.manage")
+        if not is_mgr:
+            if cur_row["applicant_user_id"] != user["id"] or cur_row["status"] != "draft":
+                raise HTTPException(status_code=403, detail="You can only delete your own draft permits")
+            if permit_payment_received(conn, {"id": permit_id, "payment_status": cur_row["payment_status"]}):
+                raise HTTPException(status_code=409, detail="A payment is recorded on this application. Contact the city to cancel it.")
+        keys = [
+            r["object_key"]
+            for r in conn.execute(
+                "SELECT object_key FROM permit_documents WHERE permit_id = %s", (permit_id,)
+            ).fetchall()
+        ]
+        if is_mgr:
+            row = conn.execute("DELETE FROM permits WHERE id = %s RETURNING id, permit_number", (permit_id,)).fetchone()
+        else:
+            row = conn.execute(
+                "DELETE FROM permits WHERE id = %s AND status = 'draft' RETURNING id, permit_number",
+                (permit_id,),
+            ).fetchone()
+        if not row:
+            raise HTTPException(status_code=409, detail="Permit could not be deleted in its current state")
+    remove_storage_objects(keys)
+    record_audit(user["username"], "permit.deleted", "permits", row["permit_number"], f"Deleted permit {row['permit_number']}")
+    return {"deleted": True, "id": permit_id}
+
+
+@router.post("/{permit_id}/as-built/review")
+def review_as_built(
+    permit_id: int,
+    body: AsBuiltReviewIn,
+    request: Request,
+    user: dict = Depends(require_permission("permits.manage")),
+):
+    with pool.connection() as conn, conn.transaction():
+        locked = conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone()
+        if not locked:
+            raise HTTPException(status_code=404, detail="Permit not found")
+        cur = get_permit_or_404(conn, permit_id, include_internal=True)
+        require_as_built_approver(conn, cur, user)
+        notes_txt = body.notes.strip()
+        if body.action == "approve":
+            conn.execute(
+                "UPDATE permits SET as_built_status = 'approved', "
+                "as_built_approved_by = %s, as_built_approved_at = now(), updated_at = now() "
+                "WHERE id = %s",
+                (user["username"], permit_id),
+            )
+            conn.execute(
+                "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+                "VALUES (%s, 'As-Built Approved', %s, %s)",
+                (permit_id, user["username"], notes_txt or "As-built drawing approved."),
+            )
+            record_audit(user["username"], "permits.as_built_approve", "permits", permit_id, f"Approved As-Built for {cur['permit_number']}", conn=conn)
+        else:
+            conn.execute(
+                "UPDATE permits SET as_built_status = 'revision_requested', "
+                "as_built_approved_by = '', as_built_approved_at = NULL, updated_at = now() "
+                "WHERE id = %s",
+                (permit_id,),
+            )
+            conn.execute(
+                "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+                "VALUES (%s, 'As-Built Revisions Requested', %s, %s)",
+                (permit_id, user["username"], notes_txt or "Revisions requested on as-built drawing."),
+            )
+            record_audit(user["username"], "permits.as_built_revision", "permits", permit_id, f"Requested As-Built revisions for {cur['permit_number']}", conn=conn)
+        updated = get_permit_or_404(conn, permit_id, include_internal=True)
+        applicant_email = resolve_applicant_email(conn, updated)
+        if applicant_email:
+            subj_action = "As-Built Approved" if body.action == "approve" else "As-Built Revisions Requested"
+            send_direct_email(
+                [applicant_email],
+                f"[DocketHall] {subj_action} — Permit {updated['permit_number']}",
+                f"Your As-Built drawing for permit {updated['permit_number']} ({updated['property_address']}) status is now: {updated['as_built_status'].replace('_', ' ')}.\n\n{notes_txt}",
+                link_path=f"/app#my-permits/{permit_id}",
+                request=request,
+                conn=conn,
+            )
+    return updated

@@ -23,7 +23,7 @@ from tests.support.payments import make_permit, ok, sql, uid
 
 @pytest.mark.parametrize(("role", "is_staff"), [("admin_staff", True), ("applicant", False), ("read_only", False)])
 def test_only_staff_are_asked_to_review_a_new_permit(admin_client, applicant_client, monkeypatch, role, is_staff):
-    from app.permits import applications
+    from app.modules.permits import applications
 
     name = f"reviewer_{uid().lower()}"
     sql("INSERT INTO users (username, password_hash, role, email, is_active) VALUES (%s, 'x', %s, %s, TRUE)",

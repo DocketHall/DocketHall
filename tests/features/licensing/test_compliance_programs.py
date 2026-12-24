@@ -50,7 +50,7 @@ class ComplianceProgramsTests(unittest.TestCase):
     def test_record_compliance_inspection_rejects_an_unknown_result(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app.permits import compliance
+        from app.modules.permits import compliance
 
         with patch.object(compliance, "pool") as fake_pool:
             res, action = act(
@@ -61,7 +61,7 @@ class ComplianceProgramsTests(unittest.TestCase):
         fake_pool.connection.assert_not_called()
 
     def test_compliance_program_bounds(self):
-        from app.permits.models import ComplianceProgramIn, ComplianceProgramPatch
+        from app.modules.permits.models import ComplianceProgramIn, ComplianceProgramPatch
 
         for kwargs in (
             {"property_address": "1 Main St", "cycle_months": 0},

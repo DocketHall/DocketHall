@@ -479,7 +479,7 @@ class StripeTests(unittest.TestCase):
             pass
         from app.modules import register_builtin_modules
         from app.payments import stripe_routes as sr
-        from app.permits import online_payments as permit_payments
+        from app.modules.permits import online_payments as permit_payments
 
         register_builtin_modules()
 
@@ -543,7 +543,7 @@ class StripeTests(unittest.TestCase):
         self.assertEqual(form_data["line_items[0][price_data][unit_amount]"], "12500")
 
         # _mark_item_paid records the 12500-cent Stripe payment entry in permit_fee_entries
-        with patch("app.permits.status_changes.maybe_auto_issue_permit"):
+        with patch("app.modules.permits.status_changes.maybe_auto_issue_permit"):
             changed = sr._mark_item_paid(conn, "permit", 1, "cs_test_123")
         self.assertTrue(changed)
         self.assertEqual(len(conn.inserted_payments), 1)

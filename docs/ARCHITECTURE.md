@@ -103,18 +103,18 @@ A module can also add to these shared screens and jobs, each through a field of 
 | Help guides | `help_docs/` in the module's folder. Only cities that have the module see them |
 | Addresses that close with a feature switch | `routes` in that entry of `features` |
 
-Shared pages, except the deadline alerts, ask a module through `answer_of` (`module_answers.py`), so one that fails is left out, logged and sent as an error alert while the rest of the page still shows. Shared code asks every module for what it supplies and does not name one. `tests/rules/test_module_names.py` fails when it does. `modules/spots/` (Pick-a-Spot), `modules/gallery/` (Photo Gallery), `modules/citations/` (Municipal Citations), `modules/utilities/` (Utility Billing), `modules/calendar/` (City Calendar), `modules/reservations/` (Reservations & Rentals) and `modules/records/` (Public Documents & Contracts) are real modules of this kind; the [engineering checklist](ENGINEERING_CHECKLIST.md#one-folder-for-each-module) lists the features still to move. `tests/fixtures/modules/garden_plots/` is a small made-up module that the tests add and use without a change to shared code.
+Shared pages, except the deadline alerts, ask a module through `answer_of` (`module_answers.py`), so one that fails is left out, logged and sent as an error alert while the rest of the page still shows. Shared code asks every module for what it supplies and does not name one. `tests/rules/test_module_names.py` fails when it does. `modules/spots/` (Pick-a-Spot), `modules/gallery/` (Photo Gallery), `modules/citations/` (Municipal Citations), `modules/utilities/` (Utility Billing), `modules/calendar/` (City Calendar), `modules/reservations/` (Reservations & Rentals), `modules/records/` (Public Documents & Contracts), `modules/permits/` (City Permitting) and `modules/licensing/` (Licensing & Compliance) are real modules of this kind; the [engineering checklist](ENGINEERING_CHECKLIST.md#one-folder-for-each-module) lists the features still to move. `tests/fixtures/modules/garden_plots/` is a small made-up module that the tests add and use without a change to shared code.
 
 Code every city needs, such as sign-in, users, payments and backups, is not a module. It is included directly in `main.py`.
 
 Some areas of that shared code are split by job; import each name from the module that owns it:
 
 - `auth/`: `config.py` (cookies, demo mode), `roles.py`, `passwords.py`, `two_factor.py`, `platform_support.py`, `sessions.py` (who is signed in and what a request requires), and `schema.py`. The sign-in, registration and password routes are in `sign_in/`.
-- `permits/`: `loading.py` (reading), `queries.py` (the lists and lookups shared by the screens and the assistant), `applications.py` (applying and submitting), `edits.py` (what staff change), `fees.py`, `contractors.py`, `workflow.py`, `status_changes.py` and `notices.py`. The routes are in `routes.py` and the `*_routes.py` files. The assistant's checks of a permit are in `ai_reviews.py`, with their routes in `modules/permits_reviews.py`.
+- `modules/permits/`: `loading.py` (reading), `queries.py` (the lists and lookups shared by the screens and the assistant), `applications.py` (applying and submitting), `edits.py` (what staff change), `fees.py`, `contractors.py`, `workflow.py`, `status_changes.py` and `notices.py`. The routes are in `routes.py` and the `*_routes.py` files, put together in `all_routes.py`. The assistant's checks of a permit are in `ai_reviews.py`, with their routes in `ai_review_routes.py`.
 - `ai_assistant/`: `conversation.py` (asks the model and runs its tools), `prompts.py` (what the model is told), `streaming.py` (sends the answer as it comes), `confirmations.py` (signs and runs proposed changes), `provider_settings.py`, and `queries.py` for its SQL. The routes are in `routes.py` and `settings_routes.py`. A feature that wants a report written uses `staff_reports.py` and nothing else from it.
 - Webhooks: `webhooks.py` is the settings and queues events; `webhook_delivery.py` sends them.
 - Stripe: `stripe_api.py` holds the settings and sends requests; `payments/` starts a checkout and records what Stripe collected. What can be paid for is in each feature's `online_payments.py` (bills: `payments/bill_checkout.py`), or a module's own folder, listed in `CivicModule.payables` using the types in `payable.py`.
-- Permits that come with a purchase, such as a rental, are issued and revoked through the `PermitSales` offer (`permits/sold_permits.py`).
+- Permits that come with a purchase, such as a rental, are issued and revoked through the `PermitSales` offer (`modules/permits/sold_permits.py`).
 - PDFs: `pdf/` checks, reads (with OCR in `ocr.py`) and builds them; `pdf_accessibility/` repairs stored ones and publishes web versions, and knows them only through `CivicModule.stored_pdfs`.
 - Email: `mail.py` queues messages, `mail_server.py` holds the saved server settings and SMTP delivery, and `integrations.py` is the provider settings screens.
 
@@ -137,7 +137,7 @@ Each module or package directly under `api/app/` is in one layer, and may import
 | Layer | What belongs there |
 | --- | --- |
 | App | What puts features together: `main.py`, the worker and background loops, `modules/`, the AI assistant, search, notifications, backups |
-| Features | One subject each: `agendas/`, `permits/`, `payments/`, `complaints/`, `blog/` and so on. Two features never import each other in a loop |
+| Features | One subject each: `agendas/`, `payments/`, `complaints/`, `blog/` and so on. Two features never import each other in a loop |
 | Services | What features share: `auth/`, `registry.py`, `site_settings/` (city name, time zone, logo, colors, alert banner, home page text), the PDF tools, email, the outbox, webhooks, rate limits |
 | Core | What everything uses, such as `db.py`, `tenancy.py`, `storage.py`, `audit.py` and `money.py` |
 

@@ -35,7 +35,7 @@ def test_the_reviewer_is_checked_against_a_permit_changed_at_the_same_moment(adm
 
 @pytest.mark.parametrize("action", ["approve", "request_revisions"])
 def test_a_decision_that_is_undone_leaves_no_audit_entry(admin_client, applicant_client, monkeypatch, action):
-    from app.permits import routes
+    from app.modules.permits import routes
 
     permit = make_permit(admin_client, applicant_client)
     logged = "SELECT count(*) FROM core_audit_log WHERE action LIKE 'permits.as_built%%' AND target_id = %s"
