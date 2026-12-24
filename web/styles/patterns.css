@@ -49,7 +49,7 @@
 .card-title, h2.card-title, h3.card-title { margin: 0; font-size: 1.1rem; }
 .panel-title, h2.panel-title, h3.panel-title { margin: 0 0 .5rem; font-size: 1rem; }
 .subtitle { margin: .25rem 0 0; font-size: .85rem; }
-.keep-size { width: auto; flex-shrink: 0; }
+.keep-size, select.keep-size { width: auto; flex-shrink: 0; }
 .row-end { align-items: flex-end; margin-bottom: .75rem; }
 .wraps { flex-wrap: wrap; gap: .5rem; }
 .wraps-head { flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; }
