@@ -34,7 +34,7 @@ def test_no_renewals_are_billed_in_the_demo(admin_client, monkeypatch):
 
 
 def test_no_agendas_are_published_in_the_demo(admin_client, monkeypatch):
-    from app.agendas.publishing import run_scheduled_publishing
+    from app.modules.agendas.publishing import run_scheduled_publishing
 
     agenda = make_agenda(admin_client)["id"]
     sql("UPDATE agendas SET scheduled_publish_at = now() - interval '1 hour' WHERE id = %s", agenda)

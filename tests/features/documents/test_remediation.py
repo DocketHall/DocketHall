@@ -424,8 +424,8 @@ class RemediationTests(unittest.TestCase):
     def test_check_agenda_document_pdf_compliance_imports_view_document_as_pdf(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app.agendas import item_documents
-        from app.agendas import packets as pac
+        from app.modules.agendas import item_documents
+        from app.modules.agendas import packets as pac
 
         fake_resp = MagicMock(body=b"%PDF-1.4 fake")
         with (

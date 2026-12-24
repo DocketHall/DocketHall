@@ -70,7 +70,7 @@ class PlanningDataTests(unittest.TestCase):
         self.assertEqual(ctx.exception.status_code, 400)
 
     def test_bounded_complex_models_reject_oversized_collections(self) -> None:
-        from app.agendas.models import AgendaPreferencesIn, ItemPatch, ReorderItemsIn
+        from app.modules.agendas.models import AgendaPreferencesIn, ItemPatch, ReorderItemsIn
         from app.ai_assistant.models import AiPendingActionIn
         from app.modules.communications.blog.helpers import PostIn
         from app.modules.communications.forms import FormSubmitIn

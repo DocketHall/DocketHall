@@ -23,7 +23,7 @@ import unittest
 from contextlib import contextmanager
 from unittest.mock import MagicMock, patch
 
-from app.agendas import validate_media
+from app.modules.agendas.helpers import validate_media
 from fastapi import HTTPException
 
 

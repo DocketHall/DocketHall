@@ -44,7 +44,7 @@ LAYERS = {
         stripe_api subscriptions subscriptions_models tool_helpers user_queries webhook_delivery webhooks
     """,
     "features": """
-        agenda_pdf agendas branding branding_models docs docs_models payments sla
+        branding branding_models docs docs_models payments sla
     """,
     "app": """
         ai_assistant audit_routes background backup city_modules main main_models middleware modules

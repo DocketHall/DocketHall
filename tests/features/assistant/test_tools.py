@@ -378,7 +378,7 @@ def test_demo_login_council_member(anon_client, monkeypatch):
 def test_agenda_cover_page_groups_items_by_section(admin_client):
     import io
 
-    from app.agenda_pdf import build_agenda_packet_pdf
+    from app.modules.agendas.agenda_pdf import build_agenda_packet_pdf
     from pypdf import PdfReader
 
     agenda = {

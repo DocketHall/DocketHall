@@ -98,7 +98,7 @@ def test_earlier_comments_never_show_an_email_address(admin_client, anon_client,
 
 # ------------------------------------------------------------------ speakers
 def test_cancelled_speakers_free_their_place_and_one_connection_is_limited(admin_client, anon_client, monkeypatch):
-    from app.agendas import live_meeting as board
+    from app.modules.agendas import live_meeting as board
 
     agenda = make_agenda(admin_client, "Item")
     finalize(admin_client, agenda["id"])

@@ -322,12 +322,12 @@ def test_publishing_by_hand_ends_the_schedule(admin_client):
 
 
 def test_a_scheduled_agenda_is_published_when_its_time_comes(admin_client, listeners):
-    from app import agendas
+    from app.modules.agendas import publishing
 
     due, later = make_agenda(admin_client, title="June")["id"], make_agenda(admin_client)["id"]
     patch_agenda(admin_client, later, scheduled_publish_at="2099-01-01T09:00:00Z")
     patch_agenda(admin_client, due, scheduled_publish_at="2020-01-01T09:00:00Z")
-    assert agendas.run_scheduled_publishing() == 1
+    assert publishing.run_scheduled_publishing() == 1
     published = get_agenda(admin_client, due)
     assert published["status"] == FINAL and published["finalized_at"] and schedule(due) is None
     assert log(due)[1:] == [(f"moved to {FINAL}", ""), ("scheduled_publish", "Auto-published on schedule")]
@@ -337,20 +337,20 @@ def test_a_scheduled_agenda_is_published_when_its_time_comes(admin_client, liste
 
 
 def test_a_scheduled_agenda_already_in_a_final_category_is_only_stamped(admin_client, listeners):
-    from app import agendas
+    from app.modules.agendas import publishing
 
     agenda = make_agenda(admin_client)["id"]
     sql("UPDATE agendas SET status = %s, scheduled_publish_at = now() - interval '1 hour' WHERE id = %s", FINAL, agenda)
-    assert agendas.run_scheduled_publishing() == 1
+    assert publishing.run_scheduled_publishing() == 1
     assert get_agenda(admin_client, agenda)["finalized_at"] and schedule(agenda) is None
     assert log(agenda)[1:] == [("scheduled_publish", "Auto-published on schedule")]
     assert messages() == [] and not queued(agenda)
-    assert agendas.run_scheduled_publishing() == 0
+    assert publishing.run_scheduled_publishing() == 0
 
 
 def test_a_picture_without_a_description_does_not_stop_a_scheduled_publication(admin_client):
     """Meeting notice deadlines apply. Staff are asked for the description when they set the time."""
-    from app import agendas
+    from app.modules.agendas import publishing
 
     agenda = make_agenda(admin_client, "Budget")
     sql("INSERT INTO agenda_documents (agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key) "
@@ -360,5 +360,5 @@ def test_a_picture_without_a_description_does_not_stop_a_scheduled_publication(a
     assert refused(admin_client, agenda["id"], status=FINAL) == missing
     patch_agenda(admin_client, agenda["id"], scheduled_publish_at="")
     sql("UPDATE agendas SET scheduled_publish_at = now() - interval '1 hour' WHERE id = %s", agenda["id"])
-    assert agendas.run_scheduled_publishing() == 1
+    assert publishing.run_scheduled_publishing() == 1
     assert get_agenda(admin_client, agenda["id"])["finalized_at"]

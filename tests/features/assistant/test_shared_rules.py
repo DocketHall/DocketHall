@@ -71,7 +71,7 @@ def test_assistant_status_change_is_in_the_permit_history(admin_client, run):
 
 def test_assistant_finalize_notifies_subscribers_once(admin_client, run, monkeypatch):
     from app import webhooks
-    from app.agendas import publishing
+    from app.modules.agendas import publishing
 
     sent = []
     monkeypatch.setattr(publishing, "notify_topic_subscribers", lambda topic, *a, **k: sent.append(topic))

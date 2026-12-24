@@ -100,7 +100,7 @@ def test_minutes_are_not_added_to_a_final_agenda(admin_client, close):
 
 
 def test_minutes_are_not_added_to_an_agenda_finalized_while_they_are_prepared(admin_client, monkeypatch):
-    from app.agendas import minutes
+    from app.modules.agendas import minutes
 
     source, target = make_agenda(admin_client)["id"], make_agenda(admin_client)["id"]
     files = stored()
@@ -111,7 +111,7 @@ def test_minutes_are_not_added_to_an_agenda_finalized_while_they_are_prepared(ad
 
 
 def test_minutes_that_cannot_be_attached_leave_nothing_behind(admin_client, monkeypatch):
-    from app.agendas import minutes
+    from app.modules.agendas import minutes
 
     source, target = make_agenda(admin_client)["id"], make_agenda(admin_client)["id"]
     monkeypatch.setattr(minutes, "get_or_render_minutes_bytes", lambda *_, **__: _pdf())

@@ -62,7 +62,7 @@ class DemoModeTests(unittest.TestCase):
         if str(API_ROOT) not in sys.path:
             pass
         from app.modules.communications.notices import publishing as notices_mod
-        from app.agendas import publishing
+        from app.modules.agendas import publishing
         from app.backup import offsite as backup_mod
         from app.payments import late_fees
         from app.modules.permits import compliance as comp_mod
@@ -169,8 +169,8 @@ class DemoModeTests(unittest.TestCase):
     def test_demo_mode_blocks_branding_preferences_and_ai_tools(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app.agendas import preferences
-        from app.modules.agendas_handlers import add_agenda_item_attachment_tool
+        from app.modules.agendas import preferences
+        from app.modules.agendas.handlers import add_agenda_item_attachment_tool
         from app.ai_assistant.executor import run_table_tool
         from app.site_settings import general, images
         from fastapi import HTTPException
@@ -244,13 +244,13 @@ class DemoModeTests(unittest.TestCase):
         if str(API_ROOT) not in sys.path:
             pass
         from app.modules.communications.notices import routes as notice_routes
-        from app.agendas import (
+        from app.modules.agendas import (
             backlog,
             council_submissions,
             item_documents,
             packets,
         )
-        from app.agendas.models import TextDocIn
+        from app.modules.agendas.models import TextDocIn
         from app.modules.codification import routes as codification_routes
         from app.modules.complaints import enforcement as complaints_enforcement
         from app.modules.permits import documents as permit_documents
@@ -297,10 +297,10 @@ class DemoModeTests(unittest.TestCase):
         if str(API_ROOT) not in sys.path:
             pass
         from app.modules.communications.notices import publishing as notices, routes as notice_routes
-        from app.agendas import publishing
         from app.modules.permits import compliance
         from app.modules.permits import documents as pdocs
         from app.modules.permits import contractor_routes as ic
+        from app.modules.agendas import publishing
         from fastapi import HTTPException
 
         user = {"id": 1, "username": "demo", "role": "admin", "permissions": ["*"]}

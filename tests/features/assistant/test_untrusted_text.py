@@ -71,7 +71,7 @@ class _FakeConn_2:
 
 class UntrustedTextTests(unittest.TestCase):
     def test_docx_xml_size_cap_and_defusedxml(self):
-        from app.agenda_pdf.doc_renderers import _MAX_XML_MEMBER_BYTES, _read_zip_xml
+        from app.modules.agendas.agenda_pdf.doc_renderers import _MAX_XML_MEMBER_BYTES, _read_zip_xml
 
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:

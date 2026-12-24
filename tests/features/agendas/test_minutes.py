@@ -85,7 +85,7 @@ class MinutesTests(unittest.TestCase):
     def test_send_minutes_demo_mode_blocked(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app.agendas import minutes as pc
+        from app.modules.agendas import minutes as pc
         from fastapi import HTTPException
 
         body = pc.SendMinutesForApprovalIn(target_agenda_id=2)

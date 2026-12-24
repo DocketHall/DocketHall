@@ -630,9 +630,9 @@ def check_response_iteration(source: Source) -> list[str]:
 
 # 20. Raw .put_object() calls outside storage.py, backup/, and explicit non-transactional allowlist
 _PUT_OBJECT_ALLOWLIST = {
-    ("agendas/packets.py", "_get_or_render_packet_bytes"),
-    ("agendas/packets.py", "get_or_render_minutes_bytes"),
-    ("agendas/item_documents.py", "update_document"),
+    ("modules/agendas/packets.py", "_get_or_render_packet_bytes"),
+    ("modules/agendas/packets.py", "get_or_render_minutes_bytes"),
+    ("modules/agendas/item_documents.py", "update_document"),
 }
 
 
@@ -947,7 +947,7 @@ _JOB_CHECKS = (
     ("modules/permits/compliance.py", "run_daily_compliance_digest", True, True),
     ("modules/permits/renewals.py", "run_recurring_renewals", True, True),
     ("modules/communications/notices/publishing.py", "run_scheduled_publishing", True, True),
-    ("agendas/publishing.py", "run_scheduled_publishing", True, True),
+    ("modules/agendas/publishing.py", "run_scheduled_publishing", True, True),
     ("sla.py", "run_sla_escalation_digest", True, True),
     ("backup/offsite.py", "run_scheduled_offsite_backup", True, False),
     ("backup/offsite.py", "run_retention_policies", True, False),

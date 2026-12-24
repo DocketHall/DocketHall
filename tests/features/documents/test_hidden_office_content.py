@@ -20,7 +20,7 @@ import io
 import zipfile
 
 import openpyxl
-from app.agenda_pdf import doc_renderers
+from app.modules.agendas.agenda_pdf import doc_renderers
 
 W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
 P = (

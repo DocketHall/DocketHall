@@ -28,7 +28,7 @@ import pytest
 from openpyxl import Workbook
 from PIL import Image
 
-from app.agenda_pdf import doc_renderers, packet_and_minutes
+from app.modules.agendas.agenda_pdf import doc_renderers, packet_and_minutes
 
 SECRET = "s3-internal-host"
 

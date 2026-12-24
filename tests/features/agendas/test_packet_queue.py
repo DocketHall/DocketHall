@@ -18,8 +18,8 @@
 from fastapi import HTTPException
 import pytest
 
-from app import agendas, background
-from app.agendas import packet_queue, packets
+from app import background
+from app.modules.agendas import packet_queue, packets
 from tests.support.agendas import finalize, make_agenda, patch_agenda
 from tests.support.payments import sql
 
@@ -69,11 +69,11 @@ def test_a_draft_is_not_queued(admin_client):
 def test_a_failed_packet_waits_and_is_tried_again(published, monkeypatch):
     with monkeypatch.context() as broken:
         _fail(broken, RuntimeError("storage is down"))
-        assert agendas.make_waiting_packets() == 0
+        assert packets.make_waiting_packets() == 0
     assert _waiting(published) == (1, True)
-    assert agendas.make_waiting_packets() == 0  # Not yet its turn.
+    assert packets.make_waiting_packets() == 0  # Not yet its turn.
     _due()
-    assert agendas.make_waiting_packets() == 1
+    assert packets.make_waiting_packets() == 1
     assert _waiting(published) is None
 
 
@@ -82,13 +82,13 @@ def test_a_packet_that_cannot_be_stored_stays_in_the_queue(published, monkeypatc
         raise OSError("disk full")
 
     monkeypatch.setattr(packets, "staged_object", full)
-    assert agendas.make_waiting_packets() == 0
+    assert packets.make_waiting_packets() == 0
     assert _waiting(published) == (1, True)
 
 
 def test_waiting_for_a_busy_server_does_not_use_up_the_tries(published, monkeypatch):
     _fail(monkeypatch, HTTPException(status_code=503, detail="busy"))
-    agendas.make_waiting_packets()
+    packets.make_waiting_packets()
     assert _waiting(published) == (0, True)
 
 
@@ -98,10 +98,10 @@ def test_staff_are_told_when_the_tries_run_out(published, admin_client, monkeypa
         for _ in range(packet_queue.MAX_ATTEMPTS):
             assert _bell(admin_client) == []
             _due()
-            agendas.make_waiting_packets()
+            packets.make_waiting_packets()
     assert [i["route"] for i in _bell(admin_client)] == [f"#agendas/{published}"]
     _due()
-    assert agendas.make_waiting_packets() == 0  # Given up.
+    assert packets.make_waiting_packets() == 0  # Given up.
     # Opening it makes it after all, and the notice goes away.
     assert admin_client.get(f"/api/agendas/{published}/packet.pdf").status_code == 200
     assert _bell(admin_client) == []

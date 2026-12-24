@@ -30,7 +30,7 @@ from tests.support.payments import ok
 @pytest.fixture()
 def clock(monkeypatch):
     """The time in seconds, with no notice sent so far."""
-    from app.agendas import live_meeting
+    from app.modules.agendas import live_meeting
 
     now = SimpleNamespace(seconds=100_000.0)
     monkeypatch.setattr(live_meeting, "time", SimpleNamespace(monotonic=lambda: now.seconds))
@@ -39,7 +39,7 @@ def clock(monkeypatch):
 
 
 def test_one_notice_per_agenda_in_five_minutes(admin_client, anon_client, clock, monkeypatch):
-    from app.agendas import live_meeting
+    from app.modules.agendas import live_meeting
 
     told = []
     monkeypatch.setattr(live_meeting, "send_notification_email", lambda event, subject, *a, **kw: told.append(subject.split(": ")[1]))
@@ -59,7 +59,7 @@ def test_one_notice_per_agenda_in_five_minutes(admin_client, anon_client, clock,
 
 
 def test_two_sign_ups_at_once_give_one_notice(clock, monkeypatch):
-    from app.agendas import live_meeting
+    from app.modules.agendas import live_meeting
 
     both = threading.Barrier(2)
 
