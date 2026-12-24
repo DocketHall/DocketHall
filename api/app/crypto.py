@@ -55,15 +55,14 @@ def _get_multi_fernet() -> MultiFernet:
         env_settings.environment.strip().lower() in ("production", "prod")
         or env_settings.managed_hosting
     )
-    allow_dev_key = (
-        env_settings.allow_dev_encryption_key
-        or env_settings.demo_mode
-        or env_settings.civicdesk_test_pg.strip() == "1"
-        # A plain-HTTP or unset address means a development machine.
-        or not env_settings.app_base_url.strip().lower().startswith("https://")
-    )
+    allow_dev_key = env_settings.allow_dev_encryption_key or env_settings.civicdesk_test_pg.strip() == "1"
     if is_prod or not allow_dev_key:
-        raise RuntimeError("SECRETS_ENCRYPTION_KEY or SECRETS_ENCRYPTION_KEY_FILE must be configured in production")
+        raise RuntimeError(
+            "No encryption key is set. Set SECRETS_ENCRYPTION_KEY (or SECRETS_ENCRYPTION_KEY_FILE) to a long random value "
+            "and keep a copy: the passwords and keys saved in DocketHall cannot be read without it. "
+            "A development or demonstration server can use the built-in key, which is public, with "
+            "ALLOW_DEV_ENCRYPTION_KEY=true, unless ENVIRONMENT=production or MANAGED_HOSTING=true."
+        )
 
     global _DEV_FALLBACK_WARNED
     if not _DEV_FALLBACK_WARNED:
@@ -75,6 +74,11 @@ def _get_multi_fernet() -> MultiFernet:
         )
     fallback = hashlib.sha256(b"dockethall-dev-secrets-v1").digest()
     return MultiFernet([Fernet(base64.urlsafe_b64encode(fallback))])
+
+
+def check_key() -> None:
+    """Stop the start, with what to do about it, rather than fail at the first password somebody saves."""
+    _get_multi_fernet()
 
 
 def encrypt_secret(plaintext: str | None) -> str:

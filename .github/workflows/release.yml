@@ -172,7 +172,7 @@ jobs:
           docker run -d --name api --network rel-smoke \
             -e POSTGRES_HOST=rel-db -e POSTGRES_PORT=5432 -e POSTGRES_DB=civicdesk \
             -e POSTGRES_USER=civicdesk -e POSTGRES_PASSWORD=testpassword \
-            -e STORAGE_BACKEND=local -e ALLOW_DEFAULT_ADMIN_PASSWORD=true \
+            -e STORAGE_BACKEND=local -e ALLOW_DEFAULT_ADMIN_PASSWORD=true -e ALLOW_DEV_ENCRYPTION_KEY=true \
             "ghcr.io/${{ steps.meta.outputs.owner }}/civicdesk-api:${{ steps.meta.outputs.tag }}"
           docker run -d --name web --network rel-smoke -p 18080:8080 \
             "ghcr.io/${{ steps.meta.outputs.owner }}/civicdesk-web:${{ steps.meta.outputs.tag }}"

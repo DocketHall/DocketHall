@@ -20,7 +20,7 @@ from contextlib import contextmanager
 import logging
 import time
 
-from . import body_guard, integrations, new_city, rate_limit, registry, sla, tenancy, upgrade_check
+from . import body_guard, crypto, integrations, new_city, rate_limit, registry, sla, tenancy, upgrade_check
 from .auth import platform_support
 from .auth.config import is_demo_mode
 from .auth.schema import delete_expired_sessions, issue_first_password
@@ -75,6 +75,7 @@ def _one_process_at_a_time() -> Iterator[None]:
 def prepare() -> None:
     """Check the settings, open the database and bring every city's tables up to date."""
     env_settings.validate()
+    crypto.check_key()
     platform_support.log_missing_second_factor()
     body_guard.configure_upload_spool()
     wait_for_database()

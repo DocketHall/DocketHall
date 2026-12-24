@@ -53,6 +53,8 @@ services:
       LOCAL_RECORDS_DIR: /data/records
       STORAGE_BACKEND: local
       DEMO_MODE: "true"
+      # The demonstration holds sample data only.
+      ALLOW_DEV_ENCRYPTION_KEY: "true"
       COOKIE_SECURE: "${COOKIE_SECURE:-true}"
       APP_BASE_URL: "${APP_BASE_URL:-https://demo.dockethall.com}"
       SEED_CITY_PROFILE: "${SEED_CITY_PROFILE:-millbrook}"
