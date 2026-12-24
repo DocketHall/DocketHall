@@ -27,8 +27,8 @@ export default function ImportPreviewPanel({ run, editing, onCommit }) {
   const { updatePreviewNodeField, flattenPreviewNode, removePreviewChild } = editing;
   if (!importPreview) return null;
   return (
-    <div style={{ border: '1px solid var(--cd-slate-300)', borderRadius: 8, padding: '.85rem', background: 'var(--cd-slate-50)', marginTop: '.75rem' }}>
-      <div className="between" style={{ marginBottom: '.5rem', flexWrap: 'wrap', gap: '.5rem' }}>
+    <div className="u-border-1px-solid-slate-300 u-radius-8px u-p-85 u-bg-slate-50 u-mt-75">
+      <div className="between u-mb-50 u-wrap-wrap u-gap-50">
         <strong>
           Interactive Tree Preview: {importPreview.files_processed} PDF(s), {importPreview.total_nodes || importPreview.total_sections} node(s)
           {importPreview.ocr_files ? ` · OCR used on ${importPreview.ocr_files} PDF(s) (${importPreview.ocr_pages} pages)` : ''}
@@ -41,14 +41,14 @@ export default function ImportPreviewPanel({ run, editing, onCommit }) {
         </div>
       </div>
       <ImportProblems failed={importPreview.failed} warnings={importPreview.warnings} />
-      <div style={{ display: 'grid', gap: '.65rem', maxHeight: 400, overflowY: 'auto' }}>
+      <div className="u-display-grid u-gap-65 u-maxh-400px u-overflow-y-auto">
         {importPreview.chapters.map((ch, cIdx) => (
-          <div key={cIdx} style={{ background: 'var(--cd-white)', border: '1px solid var(--cd-slate-200)', borderRadius: 6, padding: '.65rem .8rem' }}>
-            <div style={{ fontWeight: 700, marginBottom: '.4rem' }}>
-              <span className="badge active" style={{ marginRight: 6 }}>{ch.code_prefix}</span>
+          <div key={cIdx} className="u-bg-white u-border-1px-solid-slate-200 u-radius-6px u-p-p65rem-p8rem">
+            <div className="u-fw-700 u-mb-40">
+              <span className="badge active u-mr-6px">{ch.code_prefix}</span>
               {ch.title}
             </div>
-            <div style={{ display: 'grid', gap: '.5rem' }}>
+            <div className="u-display-grid u-gap-50">
               {ch.sections.map((sec, sIdx) => (
                 <PreviewTreeNode
                   key={sIdx}

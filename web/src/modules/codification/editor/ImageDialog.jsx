@@ -28,12 +28,12 @@ export default function ImageDialog({ image }) {
   if (!imgModalOpen) return null;
   return (
     <ModalDialog className="modal-backdrop" ariaLabel="Insert Image into City Code" onClose={() => setImgModalOpen(false)}>
-      <div className="modal-card" style={{ maxWidth: 520, width: '94vw' }}>
-        <div className="between" style={{ marginBottom: '.65rem' }}>
-          <h2 style={{ margin: 0 }}>Insert Image / Diagram</h2>
+      <div className="modal-card u-maxw-520px u-w-94vw">
+        <div className="between u-mb-65">
+          <h2 className="u-m-0">Insert Image / Diagram</h2>
           <button type="button" className="btn sm" onClick={() => setImgModalOpen(false)}>Close</button>
         </div>
-        <div className="field" style={{ marginBottom: '.65rem' }}>
+        <div className="field u-mb-65">
           <label htmlFor="code-img-alt">Alternative (Alt) Text (required)</label>
           <input aria-required="true"
             id="code-img-alt"
@@ -42,7 +42,7 @@ export default function ImageDialog({ image }) {
             onChange={(e) => setImgAlt(e.target.value)}
           />
         </div>
-        <div className="field" style={{ marginBottom: '.75rem' }}>
+        <div className="field u-mb-75">
           <label htmlFor="code-img-caption">Caption (optional)</label>
           <input
             id="code-img-caption"
@@ -51,14 +51,14 @@ export default function ImageDialog({ image }) {
             onChange={(e) => setImgCaption(e.target.value)}
           />
         </div>
-        <div style={{ padding: '.75rem', background: 'var(--cd-slate-50)', borderRadius: 6, border: '1px solid var(--cd-slate-200)', marginBottom: '.75rem' }}>
-          <strong style={{ display: 'block', marginBottom: '.4rem', fontSize: '.9rem' }}>Upload Image File (PNG, JPEG, GIF, WEBP)</strong>
-          <div className="row" style={{ alignItems: 'center' }}>
+        <div className="u-p-75 u-bg-slate-50 u-border-1px-solid-slate-200 u-mb-75">
+          <strong className="u-block u-mb-40 u-fs-90">Upload Image File (PNG, JPEG, GIF, WEBP)</strong>
+          <div className="row u-items-center">
             <input
               aria-label="Upload image file"
               type="file"
               accept="image/png,image/jpeg,image/gif,image/webp"
-              style={{ flex: 1, width: 'auto' }}
+              className="u-grow u-w-auto"
               onChange={(e) => setImgFile(e.target.files?.[0] || null)}
             />
             <BusyButton type="button" className="btn sm primary" busy={imgBusy} onClick={handleUploadImage}>
@@ -66,9 +66,9 @@ export default function ImageDialog({ image }) {
             </BusyButton>
           </div>
         </div>
-        <div style={{ padding: '.75rem', background: 'var(--cd-slate-50)', borderRadius: 6, border: '1px solid var(--cd-slate-200)' }}>
-          <strong style={{ display: 'block', marginBottom: '.4rem', fontSize: '.9rem' }}>Or Use an Image Already on This Site</strong>
-          <div className="row" style={{ alignItems: 'center' }}>
+        <div className="u-p-75 u-bg-slate-50 u-border-1px-solid-slate-200">
+          <strong className="u-block u-mb-40 u-fs-90">Or Use an Image Already on This Site</strong>
+          <div className="row u-items-center">
             <label className="labelled-field">
               <span>Image URL</span>
               <input
@@ -87,7 +87,7 @@ export default function ImageDialog({ image }) {
             </button>
           </div>
         </div>
-        {imgErr && <div className="error-msg" role="alert" style={{ marginTop: '.5rem' }}>{imgErr}</div>}
+        {imgErr && <div className="error-msg u-mt-50" role="alert">{imgErr}</div>}
       </div>
     </ModalDialog>
   );

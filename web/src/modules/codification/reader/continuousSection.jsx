@@ -23,7 +23,7 @@ import { withChapter } from './format.js';
 
 function SectionToolbar({ sec, copied, copySectionLink, hasCompanion }) {
   return (
-    <div className="actions code-lib-no-print" style={{ flexWrap: 'wrap', minWidth: 0 }}>
+    <div className="actions code-lib-no-print u-wrap-wrap u-minw-0">
       <button type="button" className="btn sm" onClick={() => copySectionLink(sec.section_number)}>
         {copied ? 'Copied!' : 'Share'}
       </button>
@@ -48,7 +48,7 @@ function SectionToolbar({ sec, copied, copySectionLink, hasCompanion }) {
 function SectionDates({ sec }) {
   if (!sec.ordinance_ref && !sec.effective_date) return null;
   return (
-    <div className="muted" style={{ fontSize: '.84rem', margin: '.3rem 0 .6rem' }}>
+    <div className="muted u-fs-84 u-m-p3rem-0-p6rem">
       {sec.ordinance_ref && <>Ordinance: <strong>{sec.ordinance_ref}</strong></>}
       {sec.ordinance_ref && sec.effective_date && ' · '}
       {sec.effective_date && <>Effective: <strong>{formatDateOnly(sec.effective_date)}</strong></>}
@@ -78,12 +78,11 @@ export function renderContinuousSection(sec, chapter, allSectionsMap, q, copiedK
   return (
     <article key={sec.id} className={`code-lib-section-article${depth > 0 ? ' code-lib-section-nested' : ''}`}>
       {sec.article && depth === 0 && <div className="code-lib-section-kicker">{sec.article}</div>}
-      <div className="between" style={{ alignItems: 'flex-start', gap: 8, flexWrap: 'wrap' }}>
+      <div className="between u-items-flex-start u-gap-8px u-wrap-wrap">
         <h2 style={{ margin: 0, fontSize: depth === 0 ? '1.18rem' : '1.04rem' }}>
           <button
             type="button"
-            className="link-btn"
-            style={{ color: 'inherit', fontSize: 'inherit' }}
+            className="link-btn u-text-inherit u-fs-inherit"
             onClick={() => openSection(withChapter(sec, chapter))}
           >
             {sec.node_type === 'article' || sec.node_type === 'division'

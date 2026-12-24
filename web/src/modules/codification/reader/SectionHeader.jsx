@@ -47,7 +47,7 @@ function SourceLinks({ parentId, companionIds }) {
 
 function SectionActions({ section: activeSection, copiedKey, copySectionLink, companionIds }) {
   return (
-    <div className="actions code-lib-no-print" style={{ flexWrap: 'wrap', minWidth: 0 }}>
+    <div className="actions code-lib-no-print u-wrap-wrap u-minw-0">
       <button
         type="button"
         className="btn sm"
@@ -96,13 +96,13 @@ export default function SectionHeader({
   companionIds,
 }) {
   return (
-    <div className="between" style={{ alignItems: 'flex-start', borderBottom: '2px solid var(--cd-slate-300)', paddingBottom: '.75rem', marginBottom: '.85rem', gap: 10, flexWrap: 'wrap' }}>
+    <div className="between u-items-flex-start u-border-bottom-2px-solid-slate-300 u-pb-75 u-mb-85 u-gap-10px u-wrap-wrap">
       <div>
-        <div className="muted" style={{ fontSize: '.84rem' }}>
+        <div className="muted u-fs-84">
           {activeSection.chapter_prefix} — {activeSection.chapter_title}
           {activeSection.article ? ` · ${activeSection.article}` : ''}
         </div>
-        <ReaderHeading ref={headingRef} tabIndex={-1} style={{ margin: '.2rem 0 0', fontSize: '1.35rem' }}>
+        <ReaderHeading ref={headingRef} tabIndex={-1} className="u-m-p2rem-0-0 u-fs-135">
           {activeSection.node_type === 'article' || activeSection.node_type === 'division'
             ? `${activeSection.section_number} — ${activeSection.title}`
             : `Sec. ${activeSection.section_number}. — ${activeSection.title}`}

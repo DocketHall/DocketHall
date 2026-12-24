@@ -50,7 +50,7 @@ export default function CodificationImportStudio({ me, chapters, onRefresh }) {
 
   return (
       <div className="card">
-        <h2 style={{ marginTop: 0 }}>Bulk Import &amp; Codify Studio</h2>
+        <h2 className="u-mt-0">Bulk Import &amp; Codify Studio</h2>
 
         <StudioTabs studioTab={studioTab} setStudioTab={setStudioTab} />
 

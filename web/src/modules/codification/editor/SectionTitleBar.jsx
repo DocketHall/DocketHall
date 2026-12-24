@@ -20,10 +20,10 @@ import React from 'react';
 
 export default function SectionTitleBar({ section, saved, headingRef, onBack }) {
   return (
-    <div className="between" style={{ marginBottom: '.85rem' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '.65rem', flexWrap: 'wrap' }}>
+    <div className="between u-mb-85">
+      <div className="u-display-flex u-items-center u-gap-65 u-wrap-wrap">
         <button type="button" className="btn sm" onClick={onBack}><span aria-hidden="true">←</span> Back to Code Chapters</button>
-        <h1 ref={headingRef} tabIndex={-1} style={{ margin: 0 }}>Section {saved.fields.section_number} — {saved.fields.title}</h1>
+        <h1 ref={headingRef} tabIndex={-1} className="u-m-0">Section {saved.fields.section_number} — {saved.fields.title}</h1>
       </div>
       <div className="actions">
         <a className="btn sm" href={`/api/codification/sections/${section.id}/pdf`} target="_blank" rel="noreferrer">View Section PDF<span className="sr-only"> (opens in new tab)</span></a>

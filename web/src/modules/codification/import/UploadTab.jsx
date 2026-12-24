@@ -45,10 +45,10 @@ function DropZone({ upload, importBusy }) {
         }
       }}
     >
-      <div style={{ fontWeight: 600, marginBottom: '.25rem' }}>
+      <div className="u-fw-600 u-mb-25">
         Drag &amp; drop a folder of PDFs, a <code>.zip</code> archive, or an entire Code Book PDF here
       </div>
-      <div className="muted" style={{ fontSize: '.84rem', marginBottom: '.65rem' }}>
+      <div className="muted u-fs-84 u-mb-65">
         Processes in streamed batches with live progress — ideal for migrating an entire municipality at once.
       </div>
       <input
@@ -67,7 +67,7 @@ function DropZone({ upload, importBusy }) {
         hidden
         onChange={queueFromInput}
       />
-      <div className="actions" style={{ justifyContent: 'center' }}>
+      <div className="actions u-justify-center">
         <BusyButton type="button" className="btn sm" busy={importBusy} onClick={() => document.getElementById('codification-bulk-files')?.click()}>
           Select PDF / .zip Files
         </BusyButton>
@@ -87,8 +87,8 @@ export default function UploadTab({ upload, run }) {
       <DropZone upload={upload} importBusy={importBusy} />
 
       {importFiles.length > 0 && (
-        <div className="between" style={{ marginBottom: '.75rem', padding: '.5rem .75rem', background: 'var(--cd-slate-50)', border: '1px solid var(--cd-slate-200)', borderRadius: 6 }}>
-          <span style={{ fontSize: '.88rem' }}>
+        <div className="between u-mb-75 u-p-p5rem-p75rem u-bg-slate-50 u-border-1px-solid-slate-200 u-radius-6px">
+          <span className="u-fs-88">
             Ready: <strong>{importFiles.length}</strong> file(s) ({totalSelectedMb} MB)
             {importFiles.slice(0, 3).map((f) => ` · ${f.name}`).join('')}
             {importFiles.length > 3 ? ` + ${importFiles.length - 3} more` : ''}
