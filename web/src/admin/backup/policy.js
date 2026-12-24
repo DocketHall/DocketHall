@@ -17,7 +17,7 @@
 
 export const OFFSITE_FIELDS = [
   'enabled', 'schedule_frequency', 'target_type', 's3_endpoint', 's3_bucket', 's3_prefix', 's3_access_key',
-  's3_secret_key', 's3_secure', 'retain_backups_count',
+  's3_secret_key', 's3_secure', 'encrypt_archives', 'archive_password', 'retain_backups_count',
 ];
 export const RETENTION_FIELDS = ['retention_enabled', 'retention_complaints_years', 'retention_foia_years', 'retention_audit_years'];
 export const NUMBER_FIELDS = new Set([
@@ -40,12 +40,15 @@ export const DEFAULT_POLICY = {
   s3_access_key: '',
   s3_secret_key: '',
   s3_secure: true,
+  encrypt_archives: false,
+  archive_password: '',
   retain_backups_count: 30,
   retention_enabled: false,
   retention_complaints_years: 0,
   retention_foia_years: 0,
   retention_audit_years: 0,
   has_s3_secret: false,
+  has_archive_password: false,
   last_offsite_backup_at: null,
   last_retention_run_at: null,
 };

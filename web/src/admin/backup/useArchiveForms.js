@@ -26,6 +26,7 @@ export function useArchiveForms({ reminderDays, onRefreshBackupBanner, onRestore
   const [days, setDays] = useState(String(reminderDays ?? 0));
   const [msg, setMsg] = useState('');
   const fileRef = useRef(null);
+  const passwordRef = useRef(null);
 
   useEffect(() => {
     setDays(String(reminderDays ?? 0));
@@ -62,11 +63,13 @@ export function useArchiveForms({ reminderDays, onRefreshBackupBanner, onRestore
     try {
       const fd = new FormData();
       fd.append('file', file);
+      if (passwordRef.current?.value) fd.append('archive_password', passwordRef.current.value);
       const data = await api('/api/backup/import', {
         method: 'POST',
         body: fd,
       });
       if (fileRef.current) fileRef.current.value = '';
+      if (passwordRef.current) passwordRef.current.value = '';
       const totalRows = Object.values(data.row_counts || {}).reduce((a, b) => a + b, 0);
       setMsg(`Restored ${totalRows} database rows and ${data.restored_files || 0} files.`);
       showToast('Archive restored', 'ok');
@@ -77,5 +80,5 @@ export function useArchiveForms({ reminderDays, onRefreshBackupBanner, onRestore
     }
   };
 
-  return { days, setDays, msg, fileRef, handleReminderSave, handleRestore };
+  return { days, setDays, msg, fileRef, passwordRef, handleReminderSave, handleRestore };
 }

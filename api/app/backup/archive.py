@@ -25,8 +25,9 @@ import time
 import zipfile
 from datetime import date, datetime, timedelta, UTC
 from decimal import Decimal
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
@@ -48,6 +49,7 @@ from ..registry import get_all_registered_modules, get_module_backup_tables, mod
 from ..tenancy import get_current_tenant_slug, strip_tenant_prefix, tenant_object_key
 from .. import external_search, migrations, storage
 from ..webhooks import validate_target_url
+from . import encrypted
 from .s3_endpoint import resolve_s3_endpoint_target
 from ..migrations import TABLES_VERSION, version_of
 
@@ -1111,18 +1113,38 @@ def _restore_archive_sync(tmp_path: str, user: dict) -> dict:
     }
 
 
+def _open_encrypted(path: str, password: str) -> str:
+    """The path of the archive, decrypted first if it needs to be."""
+    if not encrypted.is_encrypted(path):
+        return path
+    if not password:
+        with pool.connection() as conn:
+            password = encrypted.saved_password(conn)
+    if not password:
+        raise HTTPException(status_code=400, detail="This archive is encrypted. Enter its archive password.")
+    try:
+        readable = encrypted.decrypt_file(path, password)
+    except encrypted.CannotDecrypt as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+    os.unlink(path)
+    return readable
+
+
 @router.post("/import")
 async def import_archive(
     file: UploadFile = File(...),
     user: dict = Depends(require_infra_admin),
     _reauth: dict = Depends(require_recent_reauth),
+    archive_password: Annotated[str, Form(max_length=256)] = "",
 ):
-    """Reconstruct DocketHall database and stored files from a backup .zip archive."""
+    """Reconstruct DocketHall database and stored files from a backup .zip archive, encrypted or not."""
     require_not_demo_mode("Backup import")
     tmp = tempfile.NamedTemporaryFile(delete=False, prefix=_SPOOL_PREFIX, suffix=".zip", dir=_spool_dir())  # noqa: SIM115
     tmp_path = tmp.name
 
     def _restore_and_audit() -> dict:
+        nonlocal tmp_path
+        tmp_path = _open_encrypted(tmp_path, archive_password.strip())
         result = _restore_archive_sync(tmp_path, user)
         record_audit(
             user["username"],
@@ -1159,6 +1181,7 @@ _DEFAULT_BACKUP_POLICY = {
     "s3_prefix": "backups/",
     "s3_access_key": "",
     "s3_secure": True,
+    "encrypt_archives": False,
     "retain_backups_count": 30,
     "retention_enabled": False,
     "retention_complaints_years": 0,

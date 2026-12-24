@@ -22,7 +22,7 @@ import RequiredMark from '../../core/RequiredMark.jsx';
 import { useToast } from '../../core/toast.jsx';
 
 export default function ManualTab({ isManagedLocked, archive, formErrors, onRefreshBackupBanner, refreshAfterJob }) {
-  const { days, setDays, msg, fileRef, handleReminderSave, handleRestore } = archive;
+  const { days, setDays, msg, fileRef, passwordRef, handleReminderSave, handleRestore } = archive;
   const showToast = useToast();
   return (
   <div className="card" style={{ marginBottom: '1rem' }}>
@@ -65,10 +65,14 @@ export default function ManualTab({ isManagedLocked, archive, formErrors, onRefr
     </form>
     {!isManagedLocked && (
       <form id="backup-restore-form" className="row" style={{ alignItems: 'flex-end' }} onSubmit={handleRestore}>
-        <FormError error={formErrors.restore} fields={{ file: 'backup-import-file' }} />
+        <FormError error={formErrors.restore} fields={{ file: 'backup-import-file', archive_password: 'backup-import-password' }} />
         <div className="field" style={{ flex: 1, minWidth: '220px' }}>
           <label htmlFor="backup-import-file">Restore from Archive (.zip)<RequiredMark /></label>
-          <input id="backup-import-file" ref={fileRef} type="file" accept=".zip" required />
+          <input id="backup-import-file" ref={fileRef} type="file" accept=".zip,.enc" required />
+        </div>
+        <div className="field" style={{ maxWidth: '260px' }}>
+          <label htmlFor="backup-import-password">Archive Password (if encrypted)</label>
+          <input id="backup-import-password" ref={passwordRef} type="password" autoComplete="off" maxLength={256} />
         </div>
         <button type="submit" className="btn danger">Restore Archive</button>
       </form>

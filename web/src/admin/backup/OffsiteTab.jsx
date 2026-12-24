@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import ArchivePasswordFields from './ArchivePasswordFields.jsx';
 import { formatDate } from '../../core/api.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
@@ -41,7 +42,7 @@ export default function OffsiteTab({ settings, jobs, formErrors }) {
       </BusyButton>
     </div>
     <form onSubmit={(e) => savePolicy(e, OFFSITE_FIELDS)} style={{ display: 'grid', gap: '.75rem' }}>
-      <FormError error={formErrors.offsite} fields={{ schedule_frequency: 'bk-sched-freq', target_type: 'bk-target-type', s3_prefix: 'bk-s3-prefix', retain_backups_count: 'bk-retain-cnt', s3_endpoint: 'bk-s3-endpoint', s3_bucket: 'bk-s3-bucket', s3_access_key: 'bk-s3-ak', s3_secret_key: 'bk-s3-sk' }} />
+      <FormError error={formErrors.offsite} fields={{ schedule_frequency: 'bk-sched-freq', target_type: 'bk-target-type', s3_prefix: 'bk-s3-prefix', retain_backups_count: 'bk-retain-cnt', s3_endpoint: 'bk-s3-endpoint', s3_bucket: 'bk-s3-bucket', s3_access_key: 'bk-s3-ak', s3_secret_key: 'bk-s3-sk', archive_password: 'bk-archive-pw' }} />
       <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', fontWeight: 600 }}>
         <input
           type="checkbox"
@@ -53,6 +54,8 @@ export default function OffsiteTab({ settings, jobs, formErrors }) {
         <ScheduleFields policy={policy} setPolicy={setPolicy} />
 
         {policy.target_type === 's3_compatible' && <S3Fields policy={policy} setPolicy={setPolicy} />}
+
+        <ArchivePasswordFields policy={policy} setPolicy={setPolicy} />
 
       <div className="actions">
         <BusyButton type="submit" className="btn sm primary" busy={savingPolicy || !savedPolicy}>
