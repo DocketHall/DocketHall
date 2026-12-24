@@ -54,7 +54,7 @@ from .helpers import (
     get_staff_user,
 )
 from .schema import _SAFE_NAME_RE, extract_pdf_text
-from . import item_documents, member_names, packet_queue
+from . import item_documents, member_names, packet_queue, pdf_sizes
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -283,9 +283,16 @@ def make_agenda_pdfs(agenda_id: int) -> None:
         if not agenda or not _is_finalized_agenda(agenda):
             return
         prefs = load_preferences(conn)
-    _get_or_render_packet_bytes(agenda, prefs, summary=True, must_store=True)
-    _get_or_render_packet_bytes(agenda, prefs, summary=False, must_store=True)
-    get_or_render_minutes_bytes(agenda, prefs, must_store=True)
+    sizes: dict[pdf_sizes.PdfKind, int] = {
+        "summary": len(_get_or_render_packet_bytes(agenda, prefs, summary=True, must_store=True)),
+        "packet": len(_get_or_render_packet_bytes(agenda, prefs, summary=False, must_store=True)),
+    }
+    minutes = get_or_render_minutes_bytes(agenda, prefs, must_store=True)
+    if agenda.get("minutes_status") == "approved":  # A draft is not public, and will change.
+        sizes["minutes"] = len(minutes)
+    with pool.connection() as conn:
+        for kind, size in sizes.items():
+            pdf_sizes.remember(conn, agenda_id, kind, size)
 
 
 def make_waiting_packets(should_stop: Callable[[], bool] = lambda: False) -> int:
@@ -329,7 +336,13 @@ def _build_packet_response(
     }
     if public_cache:
         headers["Vary"] = "Host"
+        _note_size(agenda_id, "summary" if summary else "packet", stored, made)
     return _pdf_response(stored, made, headers)
+
+
+def _note_size(agenda_id: int, kind: pdf_sizes.PdfKind, stored: StoredFile | None, made: bytes) -> None:
+    with pool.connection() as conn:
+        pdf_sizes.remember(conn, agenda_id, kind, stored.size if stored else len(made))
 
 
 def _pdf_response(stored: StoredFile | None, made: bytes, headers: dict[str, str]) -> Response:
@@ -357,6 +370,7 @@ def _build_minutes_response(
     }
     if public_cache:
         headers["Vary"] = "Host"
+        _note_size(agenda_id, "minutes", stored, made)
     return _pdf_response(stored, made, headers)
 
 
@@ -437,7 +451,7 @@ def _upload_standalone_agenda_pdf(  # noqa: C901, PLR0912, PLR0915
                 raise HTTPException(status_code=409, detail="Finalized agenda packet PDF can only be replaced by an administrator")
             if kind == "minutes" and (pre["minutes_status"] or "") == "approved":
                 raise HTTPException(status_code=409, detail="Approved minutes PDF can only be replaced by an administrator")
-        pdf_companions.enforce_pdf_upload_policy(
+        check = pdf_companions.enforce_pdf_upload_policy(
             conn,
             user,
             f"agenda_{kind}",
@@ -473,6 +487,7 @@ def _upload_standalone_agenda_pdf(  # noqa: C901, PLR0912, PLR0915
                 (new_key, orig_name, extracted_text, agenda_id),
             )
             pdf_companions.mark_companion_stale_if_changed(conn, f"agenda_{kind}", agenda_id, hashlib.sha256(raw).hexdigest())
+            pdf_sizes.remember(conn, agenda_id, kind, len(raw))
             log_agenda_event(conn, agenda_id, cfg["upload_event"], user["username"], note)
 
     if old_key and old_key != new_key:
@@ -481,7 +496,7 @@ def _upload_standalone_agenda_pdf(  # noqa: C901, PLR0912, PLR0915
         except Exception:
             logger.warning("Failed removing old agenda PDF object", exc_info=True)
     record_audit(user["username"], f"agenda.{cfg['upload_event']}", "agendas", agenda_id, note)
-    return {cfg["has_field"]: True, cfg["name_field"]: orig_name}
+    return {cfg["has_field"]: True, cfg["name_field"]: orig_name, "upload_check": check}
 
 
 def _clear_standalone_agenda_pdf(
@@ -513,6 +528,7 @@ def _clear_standalone_agenda_pdf(
             ).format(sql.Identifier(key_col), sql.Identifier(name_col), sql.Identifier(text_col)),
             (agenda_id,),
         )
+        pdf_sizes.forget(conn, agenda_id, kind)
         if old_key:
             log_agenda_event(conn, agenda_id, cfg["revert_event"], user["username"], cfg["revert_note"])
 

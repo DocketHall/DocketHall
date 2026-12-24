@@ -98,7 +98,7 @@ def store_attachment(notice_id: int, filename: str | None, raw: bytes, *, alt_te
     key = tenant_object_key(f"notices/{notice_id}/{uuid.uuid4().hex[:12]}-{name}")
     changes = {
         "attachment_key": key, "attachment_filename": name, "attachment_url": uploaded_url(notice_id),
-        "attachment_alt": description,
+        "attachment_alt": description, "attachment_size_bytes": len(data),
     }
     with staged_object(document_storage(), document_bucket(), key, io.BytesIO(data), length=len(data), content_type=media_type):  # noqa: SIM117
         with pool.connection() as conn, conn.transaction():

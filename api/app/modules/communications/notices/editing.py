@@ -127,7 +127,7 @@ def _require_picture_described(prev: Row, body: NoticePatch, schedule: datetime 
 def _attachment_changes(body: NoticePatch, new_url: str | None, *, drop_file: bool) -> dict:
     changes = {} if new_url is None else {"attachment_url": new_url}
     if drop_file:
-        return {**changes, "attachment_key": "", "attachment_filename": "", "attachment_alt": ""}
+        return {**changes, "attachment_key": "", "attachment_filename": "", "attachment_alt": "", "attachment_size_bytes": 0}
     if body.attachment_alt is not None:
         changes["attachment_alt"] = body.attachment_alt.strip()
     return changes

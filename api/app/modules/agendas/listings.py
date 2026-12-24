@@ -52,7 +52,12 @@ def finalized_list(limit: int, offset: int) -> list[dict]:
     with pool.connection() as conn:
         rows = queries.finalized_agenda_list(conn, limit, offset)
     return [
-        {**_listed(r), "has_transcript": bool(r["has_transcript"]), "has_captions": bool(r["has_captions"])}
+        {
+            **_listed(r),
+            "has_transcript": bool(r["has_transcript"]),
+            "has_captions": bool(r["has_captions"]),
+            "pdf_sizes": r["pdf_sizes"],
+        }
         for r in rows
     ]
 

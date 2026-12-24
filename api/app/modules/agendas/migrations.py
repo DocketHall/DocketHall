@@ -69,4 +69,12 @@ MIGRATIONS = (
     ),
     Migration("0002", "public_search", _PUBLIC_SEARCH),
     Migration("0003", "names_of_members", _use_names_of_members, repeat_on_restore=True),
+    Migration("0004", "pdf_sizes", """
+        CREATE TABLE agenda_pdf_sizes (
+            agenda_id  BIGINT NOT NULL REFERENCES agendas(id) ON DELETE CASCADE,
+            kind       TEXT NOT NULL,
+            size_bytes BIGINT NOT NULL,
+            PRIMARY KEY (agenda_id, kind)
+        );
+    """),
 )
