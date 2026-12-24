@@ -30,7 +30,7 @@ export default function ItemAttachments({ agenda, item, upload, onAgendaUpdated 
   return (
     <>
       <form
-        className="row u-mt-50"
+        className="row agd-follow"
         onSubmit={async (e) => {
           e.preventDefault();
           const f = fileInputRef.current?.files?.[0];
@@ -45,11 +45,11 @@ export default function ItemAttachments({ agenda, item, upload, onAgendaUpdated 
           </label>
         </div>
         <div className="field">
-          <label htmlFor={`item-file-${item.id}`} className="u-fs-80">Attachment file (required)</label>
+          <label htmlFor={`item-file-${item.id}`} className="agd-meta">Attachment file (required)</label>
           <input id={`item-file-${item.id}`} ref={fileInputRef} type="file" aria-label={`Attachment file (required) for ${item.title}`} required onChange={(e) => setPickedImage(IMAGE_DOC_RE.test(e.target.files?.[0]?.name || ''))} />
         </div>
         {pickedImage && (
-          <div className="field u-flex-basis-100pct">
+          <div className="field agd-full-row">
             <label htmlFor={`item-alt-${item.id}`}>Image description</label>
             <input id={`item-alt-${item.id}`} value={docAlt} maxLength={2000} placeholder="What the picture shows; needed before publishing" onChange={(e) => setDocAlt(e.target.value)} />
           </div>
@@ -64,32 +64,32 @@ export default function ItemAttachments({ agenda, item, upload, onAgendaUpdated 
         Drag &amp; drop PDF, Word, Excel, PowerPoint, image, or text files onto this item to attach
       </div>
 
-      <details className="u-mt-50">
-        <summary className="u-cursor-pointer u-fs-85 u-text-steel-light">
+      <details className="agd-follow">
+        <summary className="agd-meta">
           Or add inline text / notes as a PDF document
           <span className="sr-only">: {item.title}</span>
         </summary>
         <InlineTextDocForm agendaId={agenda.id} itemId={item.id} onUploaded={onAgendaUpdated} />
       </details>
 
-      <details className="u-mt-50">
-        <summary className="u-cursor-pointer u-fs-85 u-text-navy-light u-fw-600">
+      <details className="agd-follow">
+        <summary className="agd-meta agd-strong">
           Draft Resolution / Ordinance from Template (PDF)
           <span className="sr-only">: {item.title}</span>
         </summary>
         <InlineTemplateDocForm agenda={agenda} item={item} onGenerated={onAgendaUpdated} />
       </details>
 
-      <details className="u-mt-50">
-        <summary className="u-cursor-pointer u-fs-85 u-text-green-800 u-fw-600">
+      <details className="agd-follow">
+        <summary className="agd-meta agd-strong agd-ok-text">
           Adopt Ordinance &amp; Tag in City Code
           <span className="sr-only">: {item.title}</span>
         </summary>
         <AdoptToCodeForm agenda={agenda} item={item} onCodified={onAgendaUpdated} />
       </details>
 
-      <details className="u-mt-50">
-        <summary className="u-cursor-pointer u-fs-85 u-text-blue-800 u-fw-600">
+      <details className="agd-follow">
+        <summary className="agd-meta agd-strong agd-link">
           Archive to Public Records &amp; Contracts
           <span className="sr-only">: {item.title}</span>
         </summary>

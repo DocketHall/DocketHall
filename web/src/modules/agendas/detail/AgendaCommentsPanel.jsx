@@ -80,8 +80,8 @@ export default function AgendaCommentsPanel({ agendaId }) {
   }
 
   return (
-    <div className="card u-mt-100">
-      <div className="between u-mb-75">
+    <div className="card agd-section">
+      <div className="between agd-group">
         <h2 className="card-title">Online Public Comments ({comments.length})</h2>
         <button type="button" className="btn sm" onClick={loadComments}>Refresh</button>
       </div>
@@ -94,15 +94,15 @@ export default function AgendaCommentsPanel({ agendaId }) {
       ) : (
         <div className="stack-md">
           {comments.map((c) => (
-            <div key={c.id} className="u-p-p75rem-p75rem u-border-1px-solid-slate-200 u-radius-6px">
-              <div className="between u-gap-50 u-wrap-wrap u-mb-25">
+            <div key={c.id} className="agd-box agd-outlined">
+              <div className="between agd-line">
                 <div>
                   <strong>{c.author_name || c.author_email || 'Resident'}</strong>
                   {c.author_username && c.author_username !== c.author_name && (
-                    <span className="muted u-ml-50 u-fs-85">Account: {c.author_username}</span>
+                    <span className="muted agd-inline-meta agd-meta">Account: {c.author_username}</span>
                   )}
-                  {c.item_title && <span className="muted u-ml-50 u-fs-85">Re: {c.item_title}</span>}
-                  <span className={`badge ${c.status === 'hidden' ? 'draft' : 'final'} u-ml-50`}>
+                  {c.item_title && <span className="muted agd-inline-meta agd-meta">Re: {c.item_title}</span>}
+                  <span className={`badge ${c.status === 'hidden' ? 'draft' : 'final'} agd-inline-meta`}>
                     {c.status}
                   </span>
                 </div>
@@ -115,7 +115,7 @@ export default function AgendaCommentsPanel({ agendaId }) {
                   <button type="button" className="btn sm" aria-label={`Delete comment by ${c.author_name || c.id}`} data-focus-group="comment-delete" onClick={() => removeComment(c)}>Delete</button>
                 </div>
               </div>
-              <div className="u-white-space-pre-wrap u-fs-90">{c.body}</div>
+              <div className="agd-prose agd-body">{c.body}</div>
             </div>
           ))}
         </div>

@@ -23,20 +23,20 @@ export default function CategoriesEditor({ prefs }) {
   const { categories, setCategories, newCatName, setNewCatName, newCatWarn, setNewCatWarn } = prefs;
   return (
     <>
-      <h2 className="u-m-1rem-0-p5rem u-fs-100">Agenda Categories</h2>
-      <p className="muted u-m-0-0-p5rem">
+      <h2 className="agd-settings-heading">Agenda Categories</h2>
+      <p className="muted agd-lead">
         Categories shown in Manage Agendas. Moving an agenda into a category marked &ldquo;Final&rdquo; finalizes and publishes it: its items can no longer be changed, and only an administrator can move it out again.
       </p>
-      <div className="u-display-flex u-dir-column u-gap-50 u-mb-75">
+      <div className="stack-md agd-group">
         {categories.map((cat, idx) => (
-          <div key={cat.name} className="between u-p-p5rem-p75rem surface u-radius-6px">
+          <div key={cat.name} className="between agd-box surface">
             <div className="cluster-tight">
               <strong>{cat.name}</strong>
-              <label className="u-display-inline-flex u-items-center u-gap-25 u-fs-85 u-cursor-pointer">
+              <label className="check-option">
                 <input
                   type="checkbox"
                   aria-label={`Final: ${cat.name}`}
-                  className="u-w-auto"
+                  className="agd-fit"
                   checked={!!cat.warn_on_leave}
                   onChange={(e) => { const { checked } = e.target; setCategories(prev => prev.map((c, i) => (i === idx ? { ...c, warn_on_leave: checked } : c))); }}
                 />
@@ -57,8 +57,8 @@ export default function CategoriesEditor({ prefs }) {
           </div>
         ))}
       </div>
-      <div className="row u-mb-100 u-items-center">
-        <div className="field u-minw-220px">
+      <div className="row agd-center-row agd-block">
+        <div className="field field-lg">
           <label className="labelled-field">
             <span>Add category</span>
             <input aria-label="Add category (e.g. Archived Agendas)"
@@ -80,7 +80,7 @@ export default function CategoriesEditor({ prefs }) {
           </label>
         </div>
         <label className="check-option">
-          <input type="checkbox" aria-label="Final: new category" className="u-w-auto" checked={newCatWarn} onChange={(e) => setNewCatWarn(e.target.checked)} />
+          <input type="checkbox" aria-label="Final: new category" className="agd-fit" checked={newCatWarn} onChange={(e) => setNewCatWarn(e.target.checked)} />
           <span>Final</span>
         </label>
         <button

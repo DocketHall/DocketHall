@@ -60,8 +60,8 @@ export default function AddItemCard({ agenda, onAgendaUpdated, onOpenImportDialo
 
   return (
     <div className="card">
-      <div className="between u-mb-50">
-        <h2 className="u-m-0">Add Agenda Item</h2>
+      <div className="between agd-group">
+        <h2 className="agd-flush">Add Agenda Item</h2>
         <button type="button" className="btn sm" onClick={onOpenImportDialog}>
           Import from Another Agenda…
         </button>
@@ -82,7 +82,7 @@ export default function AddItemCard({ agenda, onAgendaUpdated, onOpenImportDialo
           </div>
           <BusyButton type="submit" className="btn primary" busy={adding}>Add Item</BusyButton>
         </div>
-        <div className="row u-mt-50">
+        <div className="row agd-follow">
           <div className="field field-sm">
             <label htmlFor="item-presenter">Presenter (optional)</label>
             <input id="item-presenter" placeholder="e.g. City Engineer" value={presenter} onChange={(e) => setPresenter(e.target.value)} />
@@ -95,7 +95,7 @@ export default function AddItemCard({ agenda, onAgendaUpdated, onOpenImportDialo
             <label htmlFor="item-fiscal">Fiscal Impact (optional)</label>
             <input id="item-fiscal" placeholder="e.g. $25,000 General Fund" value={fiscal} onChange={(e) => setFiscal(e.target.value)} />
           </div>
-          <div className="field u-minw-150px">
+          <div className="field field-sm">
             <label htmlFor="item-revision">Revision Status</label>
             <select id="item-revision" value={revision} onChange={(e) => setRevision(e.target.value)}>
               <option value="">Ready / Normal</option>

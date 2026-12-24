@@ -29,8 +29,8 @@ export default function AttendanceCard({
   const { uploadingMinutes, handleUploadMinutesPdf, handleRevertMinutesPdf } = pdf;
   return (
     <div className="card">
-      <div className="between u-mb-50">
-        <h2 className="u-m-0">Meeting Attendance &amp; Summary</h2>
+      <div className="between agd-group">
+        <h2 className="agd-flush">Meeting Attendance &amp; Summary</h2>
         <div className="cluster-center">
           {agenda.has_uploaded_minutes && (
             <span className="badge active" title={`Serving uploaded minutes PDF: ${agenda.uploaded_minutes_name || 'minutes.pdf'}`}>
@@ -43,22 +43,22 @@ export default function AttendanceCard({
         </div>
       </div>
       <form onSubmit={handleMetaSave}>
-        <div className="field u-mb-75 u-maxw-360px">
+        <div className="field agd-group agd-short-field">
           <label htmlFor="minutes-status">Minutes Approval Status</label>
           <select id="minutes-status" value={values.minutes_status} onChange={(e) => setValues({ minutes_status: e.target.value })}>
             <option value="draft">Draft (adds diagonal DRAFT watermark to PDF)</option>
             <option value="approved">Approved (final public minutes, no watermark)</option>
           </select>
         </div>
-        <div className="field u-mb-75">
+        <div className="field agd-group">
           <label htmlFor="minutes-attendance">Attendance / Roll Call</label>
           <textarea id="minutes-attendance" rows={2} placeholder="Present: Mayor, Councilmembers... Absent: ..." value={values.minutes_attendance} onChange={(e) => setValues({ minutes_attendance: e.target.value })} />
         </div>
-        <div className="field u-mb-75">
+        <div className="field agd-group">
           <label htmlFor="minutes-notes">General Meeting Notes / Call to Order &amp; Adjournment</label>
           <textarea id="minutes-notes" rows={2} placeholder="Called to order at 6:30 PM; adjourned at 8:15 PM." value={values.minutes_notes} onChange={(e) => setValues({ minutes_notes: e.target.value })} />
         </div>
-        <div className="actions u-wrap-wrap">
+        <div className="actions">
           <BusyButton type="submit" className="btn sm primary" busy={savingMeta}>Save Attendance &amp; Notes</BusyButton>
           <BusyButton type="button" className="btn sm" onClick={handleGenerateDraft} busy={generating}>
             {generating ? 'Generating…' : 'Auto-Generate Draft Minutes'}
@@ -95,14 +95,14 @@ export default function AttendanceCard({
             </BusyButton>
           )}
           {msg.text && !msg.isError && (
-            <span role="status" className="ok-msg u-m-0">
+            <span role="status" className="ok-msg agd-flush">
               {msg.text}
               {sentTargetInfo?.target_agenda_id && (
                 <>
                   {' '}
                   <button
                     type="button"
-                    className="link-btn u-fs-85 u-fw-600"
+                    className="link-btn agd-meta agd-strong"
                     onClick={() => {
                       if (onNavigate) onNavigate(`#agendas/${sentTargetInfo.target_agenda_id}`);
                       else window.location.href = `/app#agendas/${sentTargetInfo.target_agenda_id}`;

@@ -90,15 +90,15 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
   }
 
   return (
-    <div className="u-mt-75 u-pt-75 u-border-top-1px-solid-slate-200">
-      <div className="between u-mb-50">
-        <strong className="u-fs-90">Speaker Queue ({speakers.filter((s) => s.status === 'waiting' || s.status === 'speaking').length} active)</strong>
+    <div className="agd-divided">
+      <div className="between agd-group">
+        <strong className="agd-body">Speaker Queue ({speakers.filter((s) => s.status === 'waiting' || s.status === 'speaking').length} active)</strong>
         <button type="button" className="btn sm" onClick={loadSpeakers}>Refresh</button>
       </div>
 
       {loadErr && <LoadError message={`Speaker queue: ${loadErr}`} onRetry={loadSpeakers} />}
       {speakers.length > 0 && (
-        <div className="u-display-grid u-gap-25 u-maxh-200px u-overflow-y-auto u-mb-50">
+        <div className="stack-sm agd-queue-list agd-group">
           {speakers.map((s) => (
             <div
               key={s.id}
@@ -117,16 +117,16 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
               <div>
                 <strong>#{s.queue_order} {s.speaker_name}</strong>
                 {s.item_title ? <span className="muted"> · {s.item_title}</span> : null}
-                <span className={`badge ${s.status === 'speaking' ? 'active' : 'draft'} u-ml-25`}>
+                <span className={`badge ${s.status === 'speaking' ? 'active' : 'draft'} agd-inline-meta`}>
                   {s.status}
                 </span>
                 {(s.organization || s.topic_note) && (
-                  <div className="muted u-overflow-wrap-anywhere">
+                  <div className="muted agd-wrap">
                     {[s.organization, s.topic_note].filter(Boolean).join(' · ')}
                   </div>
                 )}
               </div>
-              <div className="u-display-flex u-gap-25 u-shrink-0">
+              <div className="agd-btn-group keep-size">
                 {s.status === 'waiting' && (
                   <button type="button" className="btn sm primary" aria-label={`Call Up: ${s.speaker_name}`} data-focus-key={`speaker-action-${s.id}`} data-focus-group="speaker-action" onClick={() => setSpeakerStatus(s, 'speaking')}>
                     Call Up
@@ -163,7 +163,7 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
           onChange={(e) => setWalkinItemId(e.target.value)}
           aria-label="Walk-in agenda item"
           data-field="agenda_item_id"
-          className="u-w-auto u-maxw-180px"
+          className="agd-fit agd-picker"
         >
           <option value="">General Comment</option>
           {items.map((it) => (

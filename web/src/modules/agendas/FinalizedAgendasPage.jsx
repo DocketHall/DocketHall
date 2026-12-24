@@ -67,7 +67,7 @@ export default function FinalizedAgendasPage({ onNavigate }) {
   return (
     <section id="section-finalized-agendas">
       <div className="between wraps-head">
-        <h1 className="u-m-0">Finalized Agendas</h1>
+        <h1 className="agd-flush">Finalized Agendas</h1>
         {onNavigate && (
           <button type="button" className="btn sm primary" onClick={() => onNavigate('#council')}>
             Propose Agenda Item &rarr;
@@ -88,7 +88,7 @@ export default function FinalizedAgendasPage({ onNavigate }) {
             />
           </div>
           {bodies.length > 1 && (
-            <div className="field u-minw-170px">
+            <div className="field field-md">
               <label htmlFor="finalized-body">Governing Body</label>
               <select id="finalized-body" value={bodyFilter} onChange={(e) => setBodyFilter(e.target.value)}>
                 <option value="">All Bodies</option>
@@ -97,7 +97,7 @@ export default function FinalizedAgendasPage({ onNavigate }) {
             </div>
           )}
         </div>
-        <div role="region" tabIndex={0} aria-label="Finalized Agendas" className="u-scroll-x">
+        <div role="region" tabIndex={0} aria-label="Finalized Agendas" className="scroll-x">
         <DataTable aria-label="Finalized Agendas">
           <thead>
             <tr><th scope="col">Meeting</th><th scope="col">Body</th><th scope="col">Date</th><th scope="col">Time</th><th scope="col">Items</th><th scope="col">Packet &amp; Minutes</th></tr>

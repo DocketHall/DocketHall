@@ -27,7 +27,7 @@ function AgendaDetailHeader({ me, detail, headingRef: detailHeadingRef, onBack, 
   const { agendaDetail } = detail;
 
   return (
-    <div className="between u-mb-75 u-wrap-wrap u-gap-50 u-border-bottom-1px-solid-slate-200 u-pb-75">
+    <div className="between agd-group agd-head-ruled">
       <div className="cluster-tight">
         <button
           type="button"
@@ -68,14 +68,14 @@ function AgendaItemList({ agenda: agendaDetail, onJump: jumpToTimestamp }) {
       {!(agendaDetail.items || []).length ? (
         <EmptyState>No agenda items listed.</EmptyState>
       ) : (
-        <ul className="u-m-0 u-pl-125 u-display-grid u-gap-50">
+        <ul className="agd-list">
           {(agendaDetail.items || []).map((it) => (
             <li key={it.id}>
               <div className="cluster-between">
                 <div>
-                  {it.section && <span className="badge u-mr-50">{it.section}</span>}
+                  {it.section && <span className="badge agd-inline-badge">{it.section}</span>}
                   <strong>{it.title}</strong>
-                  {it.description && <div className="muted u-fs-85">{it.description}</div>}
+                  {it.description && <div className="muted agd-meta">{it.description}</div>}
                 </div>
                 {it.video_timestamp && agendaDetail.media_url && (
                   <button
@@ -107,7 +107,7 @@ export default function AgendaDetailView({ me, onRequireAuth, detail, draft, hea
         <LoadingSkeleton variant="table" label="Loading agenda items…" />
       ) : !agendaDetail ? (
         <div role="alert">
-          <p className="u-text-red-800 u-m-0-0-p5rem">{detailErr || 'Unable to load agenda.'}</p>
+          <p className="agd-error-text agd-lead">{detailErr || 'Unable to load agenda.'}</p>
           <button type="button" className="btn sm" onClick={() => openAgendaDetail(selectedAgendaId)}>Try Again</button>
         </div>
       ) : (

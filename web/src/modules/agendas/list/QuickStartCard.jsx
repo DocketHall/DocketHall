@@ -30,11 +30,11 @@ export default function QuickStartCard({
   if (quickStartDismissed) return null;
 
   return (
-    <div className="card u-bg-slate-50 u-border-color-blue-200">
-      <div className="between u-mb-50">
+    <div className="card agd-quickstart">
+      <div className="between agd-group">
         <div>
-          <strong className="u-fs-100 u-text-blue-800">Getting Started with Agenda Management</strong>
-          <div className="muted u-fs-85">
+          <strong className="agd-link">Getting Started with Agenda Management</strong>
+          <div className="muted agd-meta">
             Four quick steps to set up your boards, build packets, and publish to the public.
           </div>
         </div>
@@ -55,7 +55,7 @@ export default function QuickStartCard({
           </button>
         </div>
       </div>
-      <ol className="u-m-p25rem-0-0 u-pl-125 u-display-grid u-gap-25 u-fs-90">
+      <ol className="agd-list">
         <li>
           <strong>Configure Boards, Sections &amp; Notice Window:</strong> Set your governing bodies, default time, and 72-hour posting notice under{' '}
           <button type="button" className="link-btn" onClick={() => onNavigate('#preferences-agenda')}>Agenda Preferences</button>.

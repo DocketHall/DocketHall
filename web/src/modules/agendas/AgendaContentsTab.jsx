@@ -24,13 +24,13 @@ export default function AgendaContentsTab({ agenda }) {
   return (
     <div id="agenda-contents-pane">
       <div className="card">
-        <div className="u-mb-100">
+        <div className="agd-block">
           {agenda.body && (
-            <div className="u-fw-700 u-text-blue-800 u-fs-90 u-mb-25">
+            <div className="agd-section-label agd-line">
               {agenda.body}
             </div>
           )}
-          <div className="u-fs-110 u-fw-700">{agenda.title}</div>
+          <div className="agd-contents-title">{agenda.title}</div>
           {agenda.meeting_date && <div className="muted">Meeting Date: {formatDateOnly(agenda.meeting_date)}</div>}
         </div>
         <h2>Table of Contents</h2>
@@ -55,9 +55,9 @@ export default function AgendaContentsTab({ agenda }) {
         {!items.length ? (
           <p className="muted">No items in this agenda yet.</p>
         ) : items.map(item => (
-          <div key={item.id} className="u-p-p75rem-0 u-border-bottom-1px-solid-steel-fill">
-            <h3 className="u-m-0-0-p25rem">{item.position}. {item.title}</h3>
-            {item.description && <p className="muted u-m-0-0-p5rem">{item.description}</p>}
+          <div key={item.id} className="agd-contents-item">
+            <h3 className="agd-lead">{item.position}. {item.title}</h3>
+            {item.description && <p className="muted agd-lead">{item.description}</p>}
             {item.documents?.length > 0 ? (
               <ul className="doc-list">
                 {item.documents.map(d => (

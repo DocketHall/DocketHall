@@ -23,9 +23,9 @@ import { recurrenceLabel } from '../backlog/agendaRules.js';
 
 export default function BacklogSuggestions({ backlogMatches, busy, setPopupDismissed, assignBacklogItem }) {
   return (
-    <div className="card u-bg-amber-50 u-border-color-amber-300 u-mb-100">
-      <div className="between u-mb-50">
-        <strong className="u-text-amber-800">
+    <div className="card box-warn agd-block">
+      <div className="between agd-group">
+        <strong className="agd-warn-text">
           {backlogMatches.length} scheduled / backlog item(s) ready for this agenda
         </strong>
         <button type="button" className="btn sm" aria-label="Dismiss backlog suggestions" onClick={(e) => { const restore = holdFocus(e.currentTarget); setPopupDismissed(true); restore(); }}>Dismiss</button>
@@ -41,7 +41,7 @@ export default function BacklogSuggestions({ backlogMatches, busy, setPopupDismi
           if (it.section) parts.push(it.section);
           if (docCnt) parts.push(`${docCnt} doc(s)`);
           return (
-            <div key={it.id} className="between u-bg-white u-border-1px-solid-amber-200 u-radius-6px u-p-p5rem-p75rem u-gap-50">
+            <div key={it.id} className="between agd-line-item agd-suggestion">
               <div>
                 <strong>{it.title}</strong>
                 {parts.length > 0 && <span className="muted"> — {parts.join(' · ')}</span>}

@@ -198,7 +198,7 @@ export default function CouncilPage({ me = null, onNavigate }) {
   return (
     <section id="section-council">
       <div className="between wraps-head">
-        <h1 className="u-m-0">Propose Agenda Item</h1>
+        <h1 className="agd-flush">Propose Agenda Item</h1>
         <div className="actions">
           {onNavigate && (
             <button type="button" className="btn sm" onClick={() => onNavigate('#finalized-agendas')}>
@@ -215,11 +215,11 @@ export default function CouncilPage({ me = null, onNavigate }) {
 
       <div className="card">
         <h2 ref={formHeadingRef} tabIndex={-1}>{editingId !== null ? 'Edit Proposed Agenda Item' : 'Submit an Agenda Item'}</h2>
-        <p className="muted u-mt-0">
+        <p className="muted agd-intro">
           Propose an item for an upcoming agenda. Staff will review and assign it to an agenda.
         </p>
         <form id="council-submit-form" onSubmit={handleSubmit}>
-          <div className="row u-mb-75">
+          <div className="row agd-group">
             <div className="field field-main">
               <label htmlFor="cs-title">Item Title (required)</label>
               <input id="cs-title" required placeholder="e.g. Resolution Supporting Park Trail Grant" value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -229,7 +229,7 @@ export default function CouncilPage({ me = null, onNavigate }) {
               <input id="cs-section" placeholder="e.g. New Business" value={section} onChange={(e) => setSection(e.target.value)} />
             </div>
           </div>
-          <div className="row u-mb-75">
+          <div className="row agd-group">
             <div className="field field-md">
               <label htmlFor="cs-target-agenda">Requested Agenda (optional)</label>
               <select id="cs-target-agenda" value={targetAgendaId} onChange={(e) => setTargetAgendaId(e.target.value)}>
@@ -251,7 +251,7 @@ export default function CouncilPage({ me = null, onNavigate }) {
               <input id="cs-target-note" placeholder="e.g. Next City Council meeting" value={targetNote} onChange={(e) => setTargetNote(e.target.value)} />
             </div>
           </div>
-          <div className="row u-mb-75">
+          <div className="row agd-group">
             <div className="field field-md">
               <label htmlFor="cs-motion">Recommended Motion (optional)</label>
               <input id="cs-motion" placeholder="e.g. Move to approve..." value={motion} onChange={(e) => setMotion(e.target.value)} />
@@ -261,11 +261,11 @@ export default function CouncilPage({ me = null, onNavigate }) {
               <input id="cs-fiscal" placeholder="e.g. None / $5,000" value={fiscal} onChange={(e) => setFiscal(e.target.value)} />
             </div>
           </div>
-          <div className="field u-mb-75">
+          <div className="field agd-group">
             <label htmlFor="cs-desc">Description / Background</label>
             <textarea id="cs-desc" rows={3} placeholder="e.g., Why this item is needed, who it affects, and any background for the council packet..." value={description} onChange={(e) => setDescription(e.target.value)} />
           </div>
-          <div className="field u-mb-75">
+          <div className="field agd-group">
             <label id="cs-files-label" htmlFor="cs-files">Attachments (optional &mdash; PDF, Word, Excel, PowerPoint, Image, Text)</label>
             <div
               id="cs-drop-zone"
@@ -300,14 +300,14 @@ export default function CouncilPage({ me = null, onNavigate }) {
               }}
             />
             {queuedFiles.length > 0 && (
-              <div id="cs-file-list" className="u-display-flex u-wrap-wrap u-gap-50 u-mt-50">
+              <div id="cs-file-list" className="cluster agd-follow">
                 {queuedFiles.map((f, idx) => (
                   <span key={`${f.name}-${idx}`} className="badge neutral icon-label">
                     <span>{f.name} ({formatSize(f.size)})</span>
                     <button
                       type="button"
                       aria-label={`Remove ${f.name}`}
-                      className="u-border-0 u-bg-transparent u-cursor-pointer u-fw-700 u-minw-24px u-minh-24px u-display-inline-flex u-items-center u-justify-center u-p-0 u-leading-1"
+                      className="agd-chip-remove"
                       data-focus-group="queued-file"
                       onClick={(e) => {
                         const restore = holdFocus(e.currentTarget);
@@ -340,7 +340,7 @@ export default function CouncilPage({ me = null, onNavigate }) {
 
       <div className="card">
         <h2>My Submissions</h2>
-        <div role="region" tabIndex={0} aria-label="My Submissions" className="u-scroll-x">
+        <div role="region" tabIndex={0} aria-label="My Submissions" className="scroll-x">
         <DataTable aria-label="My Submissions">
           <thead>
             <tr><th scope="col">Title</th><th scope="col">Requested</th><th scope="col">Status</th><th scope="col">Attachments &amp; Notes</th></tr>
@@ -384,9 +384,9 @@ export default function CouncilPage({ me = null, onNavigate }) {
                       {s.review_note || (s.accepted_agenda_title ? `Added to ${s.accepted_agenda_title}` : 'Awaiting staff review')}
                     </div>
                     {docs.length > 0 && (
-                      <ul className="u-m-0-0-p5rem u-pl-100 u-fs-85">
+                      <ul className="agd-list agd-group">
                         {docs.map(d => (
-                          <li key={d.id} className="u-mb-25">
+                          <li key={d.id}>
                             <span>{d.title || d.filename}</span>
                             {' '}
                             <span className={d.approval_status === 'approved' ? 'badge active' : (d.approval_status === 'declined' ? 'badge disabled' : 'badge draft')}>

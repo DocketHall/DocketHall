@@ -120,11 +120,11 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
       onClose={onClose}
     >
       <div
-        className="modal-card lg u-bg-slate-900 u-text-slate-50 u-border-1px-solid-slate-600"
+        className="modal-card lg agd-board"
       >
       {/* Inside the dialog: regions outside an aria-modal dialog can be ignored. */}
       <div className="sr-only" role="status" data-testid="board-announcement">{announcement}</div>
-      <div className="u-display-flex u-justify-space-between u-items-center u-gap-75 u-mb-100 u-wrap-wrap">
+      <div className="between agd-block">
         <div>
           <div className="icon-row">
             <span
@@ -136,15 +136,15 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
                 background: board?.live_board_active ? 'var(--cd-green-500)' : 'var(--cd-slate-400)',
               }}
             />
-            <span className="u-fs-80 u-text-transform-uppercase u-tracking-p06em u-text-slate-400">
+            <span className="agd-board-kicker">
               {board?.live_board_active ? 'Live Electronic Voting Board' : 'Meeting Board Preview'}
             </span>
           </div>
-          <h2 id="live-voting-board-title" className="u-m-p25rem-0-0 u-text-white u-fs-125">
+          <h2 id="live-voting-board-title" className="agd-board-title">
             {board?.agenda_title || 'Council Meeting'}
           </h2>
           {(board?.meeting_date || board?.meeting_time) && (
-            <div className="u-text-slate-400 u-fs-85">
+            <div className="agd-board-dim">
               {[board.meeting_date, board.meeting_time].filter(Boolean).join(' · ')}
             </div>
           )}
@@ -164,49 +164,49 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
       </div>
 
       {error && (
-        <div role="alert" className="u-p-p5rem-p75rem u-bg-red-950 u-text-red-200 u-radius-6px u-mb-75">
+        <div role="alert" className="agd-board-alert">
           {error}
         </div>
       )}
 
       {board && !board.live_board_active && !active?.minutes_vote && (
-        <p className="u-m-0-0-p75rem u-text-slate-300 u-fs-90">
+        <p className="agd-board-text agd-group">
           Votes appear here while the clerk is broadcasting the meeting.
         </p>
       )}
 
       {active && (
-        <div className="u-bg-slate-800 u-p-100 u-mb-100 u-border-1px-solid-slate-700">
-          <div className="u-fs-80 u-text-slate-400 u-text-transform-uppercase u-tracking-p05em">
+        <div className="agd-board-panel">
+          <div className="agd-board-kicker">
             Item {active.position}{active.section ? ` · ${active.section}` : ''}
           </div>
-          <h3 className="u-fs-125 u-fw-700 u-text-white u-m-p25rem-0-0">
+          <h3 className="agd-board-title">
             {active.title}
           </h3>
           {active.recommended_motion && (
-            <div className="u-text-slate-300 u-fs-90 u-mt-25">
+            <div className="agd-board-text agd-subline">
               <strong>Motion:</strong> {active.recommended_motion}
             </div>
           )}
 
           {/* Large Tally Counters */}
-          <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-100pct-92px-1fr u-gap-75 u-mt-100">
-            <div className="u-bg-green-900 u-p-75 u-text-align-center u-border-1px-solid-green-500">
-              <div className="u-fs-75 u-text-green-200 u-fw-600">AYE</div>
-              <div className="u-fs-200 u-fw-800 u-text-white">{tally.aye}</div>
+          <div className="agd-tally-grid">
+            <div className="agd-tally agd-tally-aye">
+              <div className="agd-tally-label">AYE</div>
+              <div className="agd-tally-count">{tally.aye}</div>
             </div>
-            <div className="u-bg-red-900 u-p-75 u-text-align-center u-border-1px-solid-red-500">
-              <div className="u-fs-75 u-text-red-200 u-fw-600">NAY</div>
-              <div className="u-fs-200 u-fw-800 u-text-white">{tally.nay}</div>
+            <div className="agd-tally agd-tally-nay">
+              <div className="agd-tally-label">NAY</div>
+              <div className="agd-tally-count">{tally.nay}</div>
             </div>
-            <div className="u-bg-amber-900 u-p-75 u-text-align-center u-border-1px-solid-amber-500">
-              <div className="u-fs-75 u-text-amber-200 u-fw-600">ABSTAIN</div>
-              <div className="u-fs-200 u-fw-800 u-text-white">{tally.abstain}</div>
+            <div className="agd-tally agd-tally-abstain">
+              <div className="agd-tally-label">ABSTAIN</div>
+              <div className="agd-tally-count">{tally.abstain}</div>
             </div>
           </div>
 
           {(active.minutes_action || active.minutes_vote || active.minutes_motion_by) && (
-            <div className="u-mt-75 u-fs-90 u-text-slate-200 u-display-flex u-gap-100 u-wrap-wrap">
+            <div className="cluster-tight agd-board-text agd-follow">
               {active.minutes_action && <span><strong>Action:</strong> {active.minutes_action}</span>}
               {active.minutes_vote && <span><strong>Vote:</strong> {active.minutes_vote}</span>}
               {active.minutes_motion_by && <span><strong>Motion:</strong> {active.minutes_motion_by}</span>}
@@ -215,7 +215,7 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
           )}
 
           {rollCall.length > 0 && (
-            <div className="u-display-grid u-cols-repeat-auto-fill-minmax-min-100pct-170px-1fr u-gap-50 u-mt-75">
+            <div className="agd-roll-grid">
               {rollCall.map((rc, idx) => {
                 const st = voteStyle(rc.vote);
                 return (
@@ -245,24 +245,24 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
       )}
 
       {/* Public Speaker Floor */}
-      <div className="u-bg-slate-800 u-p-p75rem-1rem u-border-1px-solid-slate-700">
-        <div className="u-fs-80 u-text-slate-400 u-text-transform-uppercase u-tracking-p05em u-mb-50">
+      <div className="agd-board-panel">
+        <div className="agd-board-kicker agd-group">
           Public Comment Speaker Queue
         </div>
         {board?.active_speaker ? (
-          <div className="u-p-p5rem-p75rem u-bg-blue-700 u-radius-6px u-text-white u-mb-50">
+          <div className="agd-board-speaker">
             <strong>Speaking Now:</strong> {board.active_speaker.speaker_name}
             {board.active_speaker.organization ? ` (${board.active_speaker.organization})` : ''}
             {board.active_speaker.item_title ? ` — ${board.active_speaker.item_title}` : ''}
           </div>
         ) : (
-          <div className="u-text-slate-400 u-fs-85 u-mb-50">No speaker currently at the podium.</div>
+          <div className="agd-board-dim agd-group">No speaker currently at the podium.</div>
         )}
         {(board?.waiting_speakers || []).length > 0 && (
-          <div className="u-display-flex u-gap-50 u-wrap-wrap u-fs-80 u-text-slate-300">
-            <span className="u-text-slate-400">Up next:</span>
+          <div className="cluster agd-board-dim">
+            <span>Up next:</span>
             {board.waiting_speakers.slice(0, 6).map((s, i) => (
-              <span key={s.id} className="u-bg-slate-900 u-p-p25rem-p5rem u-border-1px-solid-slate-700">
+              <span key={s.id} className="agd-board-pill">
                 {i + 1}. {s.speaker_name}
               </span>
             ))}

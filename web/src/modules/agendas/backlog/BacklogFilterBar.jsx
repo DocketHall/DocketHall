@@ -23,12 +23,12 @@ export default function BacklogFilterBar({ filters, bodies }) {
     folderOptions,
   } = filters;
   return (
-    <div className="row u-mb-100 u-items-flex-end">
+    <div className="row agd-block">
       <div className="field field-md">
         <label htmlFor="backlog-search">Search</label>
         <input id="backlog-search" type="search" placeholder="Filter todos &amp; backlog…" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
-      <div className="field u-minw-150px">
+      <div className="field field-sm">
         <label htmlFor="backlog-filter-status">Status</label>
         <select id="backlog-filter-status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
           <option value="open">Open / Active</option>
@@ -38,14 +38,14 @@ export default function BacklogFilterBar({ filters, bodies }) {
           <option value="all">All</option>
         </select>
       </div>
-      <div className="field u-minw-170px">
+      <div className="field field-md">
         <label htmlFor="backlog-filter-body">Target Body</label>
         <select id="backlog-filter-body" value={bodyFilter} onChange={(e) => setBodyFilter(e.target.value)}>
           <option value="">All Bodies</option>
           {bodies.map(b => <option key={b} value={b}>{b}</option>)}
         </select>
       </div>
-      <div className="field u-minw-180px">
+      <div className="field field-md">
         <label htmlFor="backlog-filter-folder">Folder</label>
         <select id="backlog-filter-folder" value={folderFilter} onChange={(e) => setFolderFilter(e.target.value)}>
           <option value="">All Folders</option>

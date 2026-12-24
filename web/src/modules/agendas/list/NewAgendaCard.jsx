@@ -27,9 +27,9 @@ export default function NewAgendaCard({ form, bodies, templates, onNavigate }) {
   } = form;
   return (
     <div className="card">
-      <div className="between u-mb-75">
-        <h2 className="u-m-0">New Agenda</h2>
-        <button type="button" className="link-btn u-fs-85" onClick={() => onNavigate('#preferences-agenda')}>
+      <div className="between agd-group">
+        <h2 className="agd-flush">New Agenda</h2>
+        <button type="button" className="link-btn agd-meta" onClick={() => onNavigate('#preferences-agenda')}>
           Manage Boards &amp; Templates <span aria-hidden="true">&rarr;</span>
         </button>
       </div>
@@ -39,7 +39,7 @@ export default function NewAgendaCard({ form, bodies, templates, onNavigate }) {
             <label htmlFor="agenda-title">Meeting Name (required)</label>
             <input id="agenda-title" required placeholder="e.g. Regular Meeting" value={title} onChange={(e) => setTitle(e.target.value)} />
           </div>
-          <div className="field u-grow u-minw-170px">
+          <div className="field field-md">
             <label htmlFor="agenda-body">Governing Body (required)</label>
             <select id="agenda-body" required value={body} onChange={(e) => setBody(e.target.value)}>
               {bodies.map(b => <option key={b} value={b}>{b}</option>)}
@@ -53,7 +53,7 @@ export default function NewAgendaCard({ form, bodies, templates, onNavigate }) {
             <label htmlFor="agenda-time">Meeting Time</label>
             <input id="agenda-time" type="time" value={meetingTime} onChange={(e) => setMeetingTime(e.target.value)} />
           </div>
-          <div className="field u-grow u-minw-170px">
+          <div className="field field-md">
             <label htmlFor="agenda-template">Start From Template</label>
             <select
               id="agenda-template"

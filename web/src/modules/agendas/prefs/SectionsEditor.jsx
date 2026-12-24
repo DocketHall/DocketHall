@@ -23,18 +23,18 @@ export default function SectionsEditor({ prefs }) {
   const { sections, setSections, newSection, setNewSection } = prefs;
   return (
     <>
-      <h2 className="u-m-1rem-0-p5rem u-fs-100">Agenda Sections</h2>
-      <p className="muted u-m-0-0-p5rem">
+      <h2 className="agd-settings-heading">Agenda Sections</h2>
+      <p className="muted agd-lead">
         Suggested section headings when adding or editing agenda items (e.g. Consent, Old Business, New Business).
       </p>
-      <div className="u-display-flex u-wrap-wrap u-gap-50 u-mb-75">
+      <div className="cluster agd-group">
         {sections.map((s, idx) => (
-          <span key={s} className="badge neutral u-display-inline-flex u-items-center u-gap-25 u-p-p25rem-p5rem u-fs-85">
+          <span key={s} className="badge neutral agd-chip">
             {s}
             <button
               type="button"
               aria-label={`Remove ${s}`}
-              className="u-border-0 u-bg-transparent u-cursor-pointer u-fw-700 u-minw-24px u-minh-24px u-display-inline-flex u-items-center u-justify-center u-p-0 u-leading-1"
+              className="agd-chip-remove"
               data-focus-group="pref-section"
                 onClick={(e) => { const restore = holdFocus(e.currentTarget); setSections(prev => prev.filter((_, i) => i !== idx)); restore(); }}
             >
@@ -43,8 +43,8 @@ export default function SectionsEditor({ prefs }) {
           </span>
         ))}
       </div>
-      <div className="row u-mb-100">
-        <div className="field u-minw-220px">
+      <div className="row agd-block">
+        <div className="field field-lg">
           <label className="labelled-field">
             <span>Add section</span>
             <input aria-label="Add section (e.g. Executive Session)"

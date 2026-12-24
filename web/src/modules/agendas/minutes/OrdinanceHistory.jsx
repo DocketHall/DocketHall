@@ -24,13 +24,13 @@ import { formatDateOnly } from '../../../core/api.js';
 export default function OrdinanceHistory({ ordinancesErr, ordinances, loadOrdinances }) {
   return (
     <div className="card">
-      <h3 className="u-mt-0">Ordinance &amp; Resolution Passage History</h3>
+      <h3 className="agd-top-heading">Ordinance &amp; Resolution Passage History</h3>
       {ordinancesErr ? (
         <LoadError message={ordinancesErr} onRetry={loadOrdinances} />
       ) : !ordinances.length ? (
         <EmptyState>No ordinances or resolutions recorded yet.</EmptyState>
       ) : (
-        <div role="region" tabIndex={0} aria-label="Ordinance & Resolution Passage History" className="u-scroll-x">
+        <div role="region" tabIndex={0} aria-label="Ordinance & Resolution Passage History" className="scroll-x">
         <DataTable aria-label="Ordinance & Resolution Passage History">
           <thead>
             <tr><th scope="col">Ord / Res #</th><th scope="col">Title</th><th scope="col">Meeting</th><th scope="col">Motion / Second</th><th scope="col">Vote</th><th scope="col">Action</th></tr>
