@@ -167,12 +167,12 @@ def is_registered(conn: Conn, program_id: int, participant: str, email: str, pho
 
 
 def count_for_contact(conn: Conn, program_id: int, email: str, phone: str) -> int:
-    """By mailbox, or by phone when no email was given. kim+1@example.com and kim@example.com are one mailbox."""
+    """By mailbox, or by phone among those without an email. kim+1@example.com and kim@example.com are one mailbox."""
     return returned_row(conn.execute(
         "SELECT COUNT(*) AS n FROM program_registrations "
         "WHERE program_id = %(program_id)s AND status IN ('confirmed', 'waitlisted') AND ((%(email)s <> '' "
         "AND regexp_replace(LOWER(contact_email), '[+][^@]*@', '@') = regexp_replace(LOWER(%(email)s), '[+][^@]*@', '@')) "
-        "OR (%(email)s = '' AND contact_phone = %(phone)s))",
+        "OR (%(email)s = '' AND contact_email = '' AND contact_phone = %(phone)s))",
         {"program_id": program_id, "email": email, "phone": phone},
     ))["n"]
 
