@@ -26,11 +26,11 @@ Staff with permission to manage documents. Records requests must be turned on.
 3. Change **Status** to **In Review**. It saves at once.
 4. Select **Edit**. Fill in **Assigned To**, **Due Date**, **Fee Estimate** and **Response Notes**, then select **Save Details**. The requester can read the fee and notes.
 5. To send files, select **Upload Packet** and choose one file. If there are several, put them in one .zip file.
-6. Set **Status** to **Ready for Pickup**, **Fulfilled** or **Denied / Exempt**. Write your **Response Notes** first, because they go in the email.
+6. Set **Status** to **Ready for Pickup**, **Fulfilled** or **Denied / Exempt**. Write your **Response Notes** first, because they go in the email and show when the requester looks up the request. If you deny a request with no notes, you are asked to confirm.
 
 ## What happens next
 
-- The requester can look up the request by its number on the public [records page](/records).
+- The requester can look up the request, your notes and the file by its number on the public [records page](/records). Name and contact details are optional, so for some requests this is the only way to answer.
 - They are emailed when the status changes to ready, fulfilled or denied, if they gave an address and email is set up.
 - Uploading a file to a new or in-review request sets it to **Ready for Pickup** and sends that email straight away.
 - The file can be downloaded by anyone who has the request number while the status is ready or fulfilled.

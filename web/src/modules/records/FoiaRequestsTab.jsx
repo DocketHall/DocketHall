@@ -39,8 +39,8 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
     try {
       const all = await fetchAllPages('/api/records/requests', { maxPages: Infinity });
       downloadCsv('foia-requests.csv', [
-        ['Request #', 'Requester', 'Email', 'Subject', 'Assigned To', 'Due Date', 'Status'],
-        ...all.map((f) => [f.request_number, f.requester_name, f.requester_email, f.subject, f.assigned_to, f.due_date, f.status]),
+        ['Request #', 'Requester', 'Email', 'Subject', 'Assigned To', 'Due Date', 'Status', 'Phone'],
+        ...all.map((f) => [f.request_number, f.requester_name, f.requester_email, f.subject, f.assigned_to, f.due_date, f.status, f.requester_phone]),
       ]);
     } catch (err) {
       showToast(err.message || 'The export failed', 'error');
@@ -88,7 +88,7 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
                 {pg.pageItems.map((fr) => (
                   <tr key={fr.id} style={{ borderBottom: '1px solid var(--cd-gray-100)' }}>
                     <td style={{ padding: 6 }}><strong>{fr.request_number}</strong></td>
-                    <td style={{ padding: 6 }}>{fr.requester_name}<div className="muted" style={{ fontSize: '.6875rem' }}>{fr.requester_email || fr.requester_phone}</div></td>
+                    <td style={{ padding: 6 }}>{fr.requester_name || 'No name given'}<div className="muted" style={{ fontSize: '.6875rem' }}>{[fr.requester_email, fr.requester_phone].filter(Boolean).join(' · ') || 'No contact details'}</div></td>
                     <td style={{ padding: 6 }}>{fr.subject}{fr.description && <div className="muted" style={{ fontSize: '.6875rem' }}>{fr.description}</div>}</td>
                     <td style={{ padding: 6 }}>{formatDateOnly(fr.due_date, '—')}</td>
                     <td style={{ padding: 6 }}>
@@ -130,9 +130,16 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
                         disabled={!canManage}
                         aria-describedby={canManage ? 'foia-autosave-hint' : undefined}
                         onChange={async (e) => {
+                          const status = e.target.value;
+                          if (status === 'denied' && !(fr.response_notes || '').trim() && !(await confirmAction({
+                            title: `Deny ${fr.request_number} without a reason?`,
+                            message: 'The requester sees your Response Notes when they check the request, and there are none yet. To give a reason, go back, select Edit and write it first.',
+                            confirmLabel: 'Deny Without a Reason',
+                            cancelLabel: 'Go Back',
+                          }))) return;
                           const updated = await api(`/api/records/requests/${fr.id}`, {
                             method: 'PATCH',
-                            body: JSON.stringify({ status: e.target.value }),
+                            body: JSON.stringify({ status }),
                           });
                           setFoiaItems((prev) => prev.map((x) => (x.id === fr.id ? updated : x)));
                           showToast('FOIA request updated', 'ok');

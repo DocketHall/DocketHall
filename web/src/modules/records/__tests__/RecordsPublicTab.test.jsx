@@ -16,10 +16,14 @@
  */
 
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reply, serveFetch, stubFetch } from '../../../test/fetch.js';
+import { confirmAction } from '../../../core/ConfirmDialog.jsx';
+import { forgetKnownContact } from '../../../core/contactPrefill.js';
 import RecordsPublicTab from '../RecordsPublicTab.jsx';
+
+vi.mock('../../../core/ConfirmDialog.jsx', async (original) => ({ ...(await original()), confirmAction: vi.fn() }));
 
 describe('records requests', () => {
   let routes;
@@ -31,6 +35,8 @@ describe('records requests', () => {
       'GET /api/records/public': () => reply([]),
     };
     calls = serveFetch(routes);
+    forgetKnownContact();
+    confirmAction.mockReset().mockResolvedValue(true);
   });
 
   const sent = (key) => calls.filter((c) => c.key === key);
@@ -41,11 +47,44 @@ describe('records requests', () => {
     render(<RecordsPublicTab />);
     fireEvent.click(screen.getByRole('button', { name: /Request Public Record/ }));
     const form = screen.getByLabelText(/^Your Name/).closest('form');
+    fireEvent.change(screen.getByLabelText(/^Records Subject/), { target: { value: 'Paving bids' } });
     fireEvent.submit(form);
     fireEvent.submit(form);
-    expect(sent('POST /api/records/requests/public')).toHaveLength(1);
+    await waitFor(() => expect(sent('POST /api/records/requests/public')).toHaveLength(1));
+    expect(confirmAction).toHaveBeenCalledTimes(1);
     await act(async () => finish(reply(EMAIL_ERROR, 422)));
     expect(await screen.findByRole('alert')).toHaveTextContent(/valid email address/);
+  });
+
+  function ask(contact = {}) {
+    render(<RecordsPublicTab />);
+    fireEvent.click(screen.getByRole('button', { name: /Request Public Record/ }));
+    fireEvent.change(screen.getByLabelText(/^Records Subject/), { target: { value: 'Paving bids' } });
+    for (const [label, value] of Object.entries(contact)) fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Request' }));
+  }
+
+  it('repeats the request before sending, and keeps it when the person goes back', async () => {
+    confirmAction.mockResolvedValue(false);
+    ask({ 'Email (optional)': 'pat@example.com', 'Phone (optional)': '555-0100' });
+    await waitFor(() => expect(confirmAction).toHaveBeenCalled());
+    expect(confirmAction.mock.calls[0][0].message).toBe('You are asking for “Paving bids”. The city will reply to pat@example.com or 555-0100.');
+    expect(sent('POST /api/records/requests/public')).toHaveLength(0);
+    expect(screen.getByLabelText(/^Records Subject/)).toHaveValue('Paving bids');
+  });
+
+  it('takes a request with no contact details, and shows its answer from the number alone', async () => {
+    const number = 'PRR-2030-0001-ABCDEF012345';
+    routes['POST /api/records/requests/public'] = () => reply({ request_number: number, due_date: '2030-02-01' }, 201);
+    routes[`GET /api/records/requests/public-lookup?request_number=${number}`] = () => reply({
+      request_number: number, status: 'fulfilled', due_date: '2030-02-01', response_notes: 'Two bids were received.', fulfillment_filename: 'bids.pdf',
+    });
+    ask();
+    expect(await screen.findByText(/it is the only way to see the answer/)).toBeInTheDocument();
+    expect(confirmAction.mock.calls[0][0].message).toMatch(/we cannot reply to you/);
+    fireEvent.click(screen.getByRole('button', { name: 'Check Status' }));
+    expect(await screen.findByText(/Two bids were received/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^Download bids\.pdf/ })).toHaveAttribute('href', `/api/records/requests/public-download/${number}`);
   });
 });
 

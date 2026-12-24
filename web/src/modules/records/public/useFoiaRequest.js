@@ -15,10 +15,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { announce } from '../../../core/announce.js';
 import { loadKnownContact, saveKnownContact } from '../../../core/contactPrefill.js';
+import { confirmAction } from '../../../core/ConfirmDialog.jsx';
+import { validationError } from '../../../core/http.js';
 import { publicFetch } from '../../../core/publicFetch.js';
+
+export const NO_REPLY = 'With no email or phone number, we cannot reply to you. You will get a request number, which is all you need to check on this request and download the records.';
 
 /** A public records request: the form, what came back, and the status lookup. Kept while the panel is closed. */
 export function useFoiaRequest(me) {
@@ -38,6 +42,8 @@ export function useFoiaRequest(me) {
   const [foiaResult, setFoiaResult] = useState(null);
   const [foiaErr, setFoiaErr] = useState(null);
   const [foiaSubmitting, setFoiaSubmitting] = useState(false);
+  // Set before the confirmation opens, when a second press must do nothing yet.
+  const sendingRef = useRef(false);
   const [foiaLookupNum, setFoiaLookupNum] = useState('');
   const [foiaLookupRes, setFoiaLookupRes] = useState(null);
   const [foiaLookupErr, setFoiaLookupErr] = useState(null);
@@ -45,15 +51,30 @@ export function useFoiaRequest(me) {
 
   async function submitFoia(e) {
     e.preventDefault();
-    if (foiaSubmitting) return;
+    if (sendingRef.current) return;
     setFoiaErr(null);
-    setFoiaSubmitting(true);
+    const subject = foiaForm.subject.trim();
+    if (!subject) {
+      setFoiaErr(validationError([{ loc: ['body', 'subject'], msg: 'Say which records you are asking for.' }]));
+      return;
+    }
+    const replyTo = [foiaForm.requester_email, foiaForm.requester_phone].map((v) => v.trim()).filter(Boolean).join(' or ');
+    sendingRef.current = true;
     try {
+      const agreed = await confirmAction({
+        title: 'Send this records request?',
+        message: `You are asking for “${subject}”. ${replyTo ? `The city will reply to ${replyTo}.` : NO_REPLY}`,
+        confirmLabel: 'Send Request',
+        cancelLabel: 'Go Back',
+        danger: false,
+      });
+      if (!agreed) return;
+      setFoiaSubmitting(true);
       const result = await publicFetch('/api/records/requests/public', {
         body: foiaForm,
         fallback: 'Unable to submit public records request.',
       });
-      setFoiaResult(result);
+      setFoiaResult({ ...result, noReply: !replyTo });
       announce(`Request received. Your request number is ${result.request_number}.`);
       setFoiaLookupNum(result.request_number || '');
       setFoiaLookupRes(null);
@@ -66,6 +87,7 @@ export function useFoiaRequest(me) {
     } catch (err) {
       setFoiaErr(err);
     } finally {
+      sendingRef.current = false;
       setFoiaSubmitting(false);
     }
   }
