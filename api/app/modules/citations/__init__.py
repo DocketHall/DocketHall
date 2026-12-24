@@ -15,6 +15,7 @@
 
 """Municipal Citations module definition."""
 from ...payable import BillKind
+from ...module_parts import Billing
 from ...registry import CivicModule
 from . import bills, notifications, routes, tools
 
@@ -53,16 +54,18 @@ MODULE = CivicModule(
     action_items=notifications.action_items,
     action_item_keys=("citation-contested-",),
     alert_groups=("citations",),
-    bill_kinds=(
-        BillKind(
-            "citation",
-            module="citations",
-            label="Citation",
-            number_prefix="CIT",
-            permission="citations.manage",
-            ledger_route="citations-manage",
-            public_card="citations",
-            account_in_reference=True,
+    billing=Billing(
+        bill_kinds=(
+            BillKind(
+                "citation",
+                module="citations",
+                label="Citation",
+                number_prefix="CIT",
+                permission="citations.manage",
+                ledger_route="citations-manage",
+                public_card="citations",
+                account_in_reference=True,
+            ),
         ),
     ),
     assistant_tools=tools.TOOLS,

@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any, NotRequired, TypedDict
 
+from .payable import BillKind, FeeLines, PayableKind
 from .rows import Conn, Row
 from .tool_call import ToolAction, ToolHandler
 
@@ -414,6 +415,30 @@ class AssistantTool:
     @property
     def closed_in_demo(self) -> bool:
         return self.changes_data if self.open_in_demo is None else not self.open_in_demo
+
+
+@dataclass(frozen=True)
+class SoldPermits:
+    """Permits that residents can only get by buying something from a module."""
+
+    # The permit types.
+    types: Callable[[Conn], set[int]]
+    # The permits it has sold, which are bought again and not renewed.
+    permits: Callable[[Conn], set[int]]
+
+
+@dataclass(frozen=True, kw_only=True)
+class Billing:
+    """What a module charges for. Payments asks whether or not the module is on, except where a type says otherwise."""
+
+    payables: tuple[PayableKind, ...] = ()
+    # The types of bill it issues. Payments keeps the bills themselves.
+    bill_kinds: tuple[BillKind, ...] = ()
+    # Fees it charges without a bill, for the reconciliation report.
+    fee_lines: FeeLines | None = None
+    # A page elsewhere where people pay, or "". Used while the city has not set one for all payments.
+    payment_page: Callable[[Conn], str] | None = None
+    sold_permits: SoldPermits | None = None
 
 
 @dataclass(frozen=True)

@@ -87,8 +87,8 @@ def _describe_spot_order(conn: Conn, item_id: int) -> PayableItem | None:
     return PayableItem(row["order_number"], "cancelled" if row["status"] == "cancelled" else row["payment_status"])
 
 
-SPOT_PAYMENTS = [
+SPOT_PAYMENTS = (
     PayableKind(
         "spot_order", charge=_spot_order_charge, record_payment=_mark_spot_order_paid, describe=_describe_spot_order
     ),
-]
+)

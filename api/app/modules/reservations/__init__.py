@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Reservations & Rentals module definition: facilities and programs."""
-from ...module_parts import BackupTable
+from ...module_parts import BackupTable, Billing
 from ...registry import CivicModule
 from . import pages, routes, schema, tools
 from .bookings import PUBLIC_BOOKINGS
@@ -99,7 +99,7 @@ MODULE = CivicModule(
     action_item_keys=("reservation-", "program-reg-"),
     webhook_events={"program.registered": "Parks & Rec Program Registration"},
     own_events=("calendar_reservation_", "program."),
-    payables=CALENDAR_PAYMENTS,
+    billing=Billing(payables=CALENDAR_PAYMENTS),
     assistant_tools=tools.TOOLS,
     offers=(PUBLIC_BOOKINGS,),
 )

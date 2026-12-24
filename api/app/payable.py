@@ -16,7 +16,7 @@
 """What a feature tells the payment screens about the things it charges for.
 
 Payments takes money for permits, reservations and more. Each feature lists its own kinds in
-``CivicModule.payables``, and payments looks them up in the registry instead of importing the feature.
+``Billing.payables`` (module_parts.py), and payments looks them up in the registry instead of importing the feature.
 """
 from __future__ import annotations
 
@@ -73,12 +73,11 @@ class PayableKind:
 
 @dataclass(frozen=True)
 class BilledAccounts:
-    """Accounts that bills of one type belong to, kept by the module that supplies this (``CivicModule.billed_accounts``).
+    """The accounts that bills of one type belong to, kept by the module that issues them (``BillKind.accounts``).
 
     Payments calls these in its own transaction, whether or not the module is on: money may arrive after it is off.
     """
 
-    bill_type: str
     # (conn, account numbers, bill_id=ID or None). Locks these accounts and the bill's. Always called before any of
     # their bills are locked, so that two requests cannot each hold what the other needs.
     lock: Callable[..., None]
@@ -88,7 +87,7 @@ class BilledAccounts:
 
 @dataclass(frozen=True)
 class FeeLines:
-    """Fees a module charges without a bill, for the reconciliation report (``CivicModule.fee_lines``).
+    """Fees a module charges without a bill, for the reconciliation report (``Billing.fee_lines``).
 
     They are left out while the module is off.
     """
@@ -104,7 +103,7 @@ class FeeLines:
 
 @dataclass(frozen=True)
 class BillKind:
-    """One type of bill, with the rules of the module that issues it (``CivicModule.bill_kinds``).
+    """One type of bill, with the rules of the module that issues it (``Billing.bill_kinds``).
 
     Bills outlive the module, so payments asks this whether or not it is on. A type that no installed module issues is
     treated like one whose module is off: staff with ``settings.manage`` still see its bills and record payments.
@@ -130,6 +129,8 @@ class BillKind:
     # Switches in the module's ``features`` that also turn off late fees and CSV imports.
     late_fee_feature: str = ""
     import_feature: str = ""
+    # When each bill belongs to an account whose balance follows it.
+    accounts: BilledAccounts | None = None
 
 
 def is_verified_owner(user: dict | None, record_email: str | None) -> bool:
