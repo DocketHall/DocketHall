@@ -41,6 +41,7 @@ CREATE TABLE spot_groups (
     price_cents INTEGER
         CONSTRAINT spot_groups_price_cents_not_negative CHECK (price_cents >= 0)
 );
+CREATE INDEX spot_groups_map_idx ON spot_groups (map_id);
 
 CREATE TABLE spots (
     id         BIGSERIAL PRIMARY KEY,
@@ -52,6 +53,7 @@ CREATE TABLE spots (
     is_blocked BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (map_id, label)
 );
+CREATE INDEX spots_group_idx ON spots (group_id);
 
 CREATE TABLE spot_periods (
     id                     BIGSERIAL PRIMARY KEY,
@@ -138,4 +140,5 @@ CREATE TABLE spot_bookings (
 );
 CREATE INDEX spot_bookings_order_idx ON spot_bookings (order_id);
 CREATE INDEX spot_bookings_spot_idx ON spot_bookings (spot_id);
+CREATE INDEX spot_bookings_permit_idx ON spot_bookings (permit_id) WHERE permit_id IS NOT NULL;
 """

@@ -117,6 +117,7 @@ CREATE TABLE complaints (
 );
 CREATE INDEX complaints_status_idx ON complaints (status);
 CREATE INDEX complaints_user_idx ON complaints (complainant_user_id);
+CREATE INDEX complaints_code_section_idx ON complaints (code_section_id) WHERE code_section_id IS NOT NULL;
 -- Numbers are looked up ignoring case.
 CREATE INDEX complaints_number_upper_idx ON complaints (UPPER(complaint_number));
 
@@ -241,6 +242,7 @@ CREATE TABLE public_works_orders (
 );
 CREATE INDEX pwo_status_idx ON public_works_orders (status, id DESC);
 CREATE INDEX idx_pwo_asset_record ON public_works_orders (asset_record_id);
+CREATE INDEX public_works_orders_source_complaint_idx ON public_works_orders (source_complaint_id) WHERE source_complaint_id IS NOT NULL;
 -- Numbers are looked up ignoring case.
 CREATE INDEX public_works_orders_number_upper_idx ON public_works_orders (UPPER(work_order_number));
 """

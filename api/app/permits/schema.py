@@ -206,6 +206,8 @@ CREATE INDEX permits_user_idx ON permits (applicant_user_id, created_at DESC);
 CREATE INDEX permits_status_idx ON permits (status, created_at DESC);
 CREATE INDEX permits_contractor_idx ON permits (contractor_id);
 CREATE INDEX permits_renewed_from_idx ON permits (renewed_from_id) WHERE renewed_from_id IS NOT NULL;
+CREATE INDEX permits_permit_type_idx ON permits (permit_type_id) WHERE permit_type_id IS NOT NULL;
+CREATE INDEX permits_permit_use_idx ON permits (permit_use_id) WHERE permit_use_id IS NOT NULL;
 -- Numbers are looked up ignoring case.
 CREATE INDEX permits_number_upper_idx ON permits (UPPER(permit_number));
 
@@ -216,6 +218,7 @@ CREATE TABLE permit_watchers (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (permit_id, user_id)
 );
+CREATE INDEX permit_watchers_user_idx ON permit_watchers (user_id);
 
 CREATE TABLE permit_activity_log (
     id             BIGSERIAL PRIMARY KEY,
@@ -313,6 +316,7 @@ CREATE TABLE permit_documents (
     created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX permit_documents_permit_idx ON permit_documents (permit_id, id);
+CREATE INDEX permit_documents_inspection_idx ON permit_documents (inspection_id) WHERE inspection_id IS NOT NULL;
 
 CREATE TABLE permit_messages (
     id              BIGSERIAL PRIMARY KEY,

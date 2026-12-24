@@ -98,6 +98,8 @@ CREATE INDEX agendas_pdf_fts_idx ON agendas USING GIN (
         coalesce(uploaded_packet_text, '') || ' ' || coalesce(uploaded_minutes_text, '')
     )
 );
+CREATE INDEX agendas_created_by_idx ON agendas (created_by) WHERE created_by IS NOT NULL;
+CREATE INDEX agendas_live_item_idx ON agendas (live_item_id) WHERE live_item_id IS NOT NULL;
 
 CREATE TABLE agenda_items (
     id                 BIGSERIAL PRIMARY KEY,
@@ -137,6 +139,7 @@ CREATE TABLE agenda_items (
 );
 CREATE INDEX agenda_items_agenda_idx ON agenda_items (agenda_id, position);
 CREATE INDEX agenda_items_source_item_idx ON agenda_items (source_item_id) WHERE source_item_id IS NOT NULL;
+CREATE INDEX agenda_items_source_agenda_idx ON agenda_items (source_agenda_id) WHERE source_agenda_id IS NOT NULL;
 ALTER TABLE agendas ADD CONSTRAINT agendas_live_item_id_fkey
     FOREIGN KEY (live_item_id) REFERENCES agenda_items(id) ON DELETE SET NULL DEFERRABLE INITIALLY IMMEDIATE;
 
@@ -146,6 +149,7 @@ CREATE TABLE backlog_agenda_links (
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (backlog_item_id, agenda_id)
 );
+CREATE INDEX backlog_agenda_links_agenda_idx ON backlog_agenda_links (agenda_id);
 
 CREATE TABLE agenda_speakers (
     id               BIGSERIAL PRIMARY KEY,
@@ -169,6 +173,7 @@ CREATE TABLE agenda_speakers (
     updated_at       TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX idx_agenda_speakers_agenda ON agenda_speakers (agenda_id, queue_order, id);
+CREATE INDEX agenda_speakers_agenda_item_idx ON agenda_speakers (agenda_item_id) WHERE agenda_item_id IS NOT NULL;
 
 CREATE TABLE agenda_public_comments (
     id             BIGSERIAL PRIMARY KEY,
@@ -184,6 +189,8 @@ CREATE TABLE agenda_public_comments (
     created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX agenda_comments_agenda_idx ON agenda_public_comments (agenda_id, id DESC);
+CREATE INDEX agenda_public_comments_agenda_item_idx ON agenda_public_comments (agenda_item_id) WHERE agenda_item_id IS NOT NULL;
+CREATE INDEX agenda_public_comments_author_user_idx ON agenda_public_comments (author_user_id) WHERE author_user_id IS NOT NULL;
 
 CREATE TABLE agenda_status_log (
     id             BIGSERIAL PRIMARY KEY,
@@ -231,6 +238,7 @@ CREATE TABLE agenda_documents (
     created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX agenda_docs_item_idx ON agenda_documents (agenda_item_id, position);
+CREATE INDEX agenda_documents_uploaded_by_idx ON agenda_documents (uploaded_by) WHERE uploaded_by IS NOT NULL;
 
 CREATE TABLE council_submissions (
     id                 BIGSERIAL PRIMARY KEY,
@@ -255,6 +263,10 @@ CREATE TABLE council_submissions (
     target_agenda_id   BIGINT REFERENCES agendas(id) ON DELETE SET NULL
 );
 CREATE INDEX council_submissions_submitter_idx ON council_submissions (submitted_by);
+CREATE INDEX council_submissions_accepted_agenda_idx ON council_submissions (accepted_agenda_id) WHERE accepted_agenda_id IS NOT NULL;
+CREATE INDEX council_submissions_accepted_item_idx ON council_submissions (accepted_item_id) WHERE accepted_item_id IS NOT NULL;
+CREATE INDEX council_submissions_reviewed_by_idx ON council_submissions (reviewed_by) WHERE reviewed_by IS NOT NULL;
+CREATE INDEX council_submissions_target_agenda_idx ON council_submissions (target_agenda_id) WHERE target_agenda_id IS NOT NULL;
 
 CREATE TABLE council_submission_documents (
     id                BIGSERIAL PRIMARY KEY,
@@ -278,6 +290,9 @@ CREATE TABLE council_submission_documents (
     reviewed_at       TIMESTAMPTZ
 );
 CREATE INDEX council_sub_docs_idx ON council_submission_documents (submission_id, id);
+CREATE INDEX council_submission_documents_uploaded_by_idx ON council_submission_documents (uploaded_by) WHERE uploaded_by IS NOT NULL;
+CREATE INDEX council_submission_documents_reviewed_by_idx ON council_submission_documents (reviewed_by) WHERE reviewed_by IS NOT NULL;
+CREATE INDEX council_submission_documents_agenda_doc_idx ON council_submission_documents (agenda_doc_id) WHERE agenda_doc_id IS NOT NULL;
 
 CREATE TABLE agenda_preferences (
     id                        INTEGER PRIMARY KEY CHECK (id = 1),
