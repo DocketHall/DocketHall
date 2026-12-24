@@ -14,15 +14,13 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Administrative & Code Complaints module definition."""
-from .. import complaints
-from ..module_parts import RetentionRule, StoredFiles, TableLink
-from ..complaints import schema
-from ..complaints.queries import CODE_CASES
-from ..complaints.retention import delete_old_complaints
-from ..registry import CivicModule
-from . import complaints_parts as parts, complaints_tools
+from ...module_parts import RetentionRule, StoredFiles, TableLink
+from ...registry import CivicModule
+from . import parts, routes, schema, tools
+from .queries import CODE_CASES
+from .retention import delete_old_complaints
 
-COMPLAINTS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
+BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
         "complaint_settings",
         ["id", "code_citation", "privacy_statute", "max_compliance_days", "ordinance_presets", "updated_at"],
@@ -107,7 +105,7 @@ MODULE = CivicModule(
     public_paths={"complaints": "/complaints"},
     name="311 & Code Enforcement",
     description="Zero-fee complaint intake, 311 work orders, municipal asset inventory & PM, investigations, and Notices of Violation.",
-    routers=[complaints.router],
+    routers=[routes.router],
     tables=schema.TABLES,
     table_links=(TableLink("complaints", "code_section_id", "code_sections"),),
     add_demo_data=schema.add_demo_data,
@@ -146,7 +144,7 @@ MODULE = CivicModule(
             ],
         },
     ],
-    backup_tables=COMPLAINTS_BACKUP_TABLES,
+    backup_tables=BACKUP_TABLES,
     offers=(CODE_CASES,),
     public_figures=parts.public_figures,
     performance=parts.PERFORMANCE,
@@ -171,5 +169,17 @@ MODULE = CivicModule(
     ],
     storage_folders={"complaints": "311 & Code Enforcement"},
     retention=[RetentionRule("retention_complaints_years", "complaints_pruned", delete_old_complaints)],
-    assistant_tools=complaints_tools.TOOLS,
+    rate_limits=[
+        ("POST", "/api/complaints/public", 30, 60),
+        ("GET", "/api/complaints/public-log", 30, 60),
+        ("GET", "/api/complaints/public-lookup", 60, 60),
+        ("POST", "/api/complaints/work-orders/public", 30, 60),
+        ("GET", "/api/complaints/work-orders/public-lookup", 60, 60),
+        ("GET", "/api/complaints/documents/*/download", 30, 60),
+        ("POST", "/api/complaints/*/messages", 20, 60),
+        ("POST", "/api/complaints/*/documents", 15, 60),
+    ],
+    # Evidence, sent with a short-lived upload token (25 MB files).
+    public_uploads=[(r"^/api/complaints/[0-9]+/documents/?$", 26 * 1024 * 1024)],
+    assistant_tools=tools.TOOLS,
 )

@@ -21,9 +21,9 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Reques
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 
-from ..audit import record_audit
-from ..auth.config import require_not_demo_mode
-from ..auth.sessions import current_user, require_permission
+from ...audit import record_audit
+from ...auth.config import require_not_demo_mode
+from ...auth.sessions import current_user, require_permission
 from . import casework, documents, messages, violation_notices
 from .models import ComplaintDocumentPatch, ComplaintMessageIn, NoticeOfViolationIn
 from .schema import MAX_COMPLAINT_DOC_BYTES

@@ -92,7 +92,7 @@ def test_orders_can_be_listed_by_status_and_looked_up_by_number(admin_client, an
 
 
 def test_orders_are_found_by_what_they_say(admin_client):
-    from app.complaints.work_orders import find_orders
+    from app.modules.complaints.work_orders import find_orders
     from app.db import pool
 
     first, second = make_order(admin_client, location="Oak Ave"), make_order(admin_client, description="Oak branch down")

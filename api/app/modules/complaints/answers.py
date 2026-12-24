@@ -20,7 +20,7 @@ Only the fields listed here are sent; see ``app.answers``.
 
 from __future__ import annotations
 
-from ..answers import NoFields, PublicAnswer
+from ...answers import NoFields, PublicAnswer
 
 
 class ComplaintSettingsOut(PublicAnswer):

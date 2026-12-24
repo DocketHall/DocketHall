@@ -86,7 +86,7 @@ def test_the_public_needs_the_complaint_number_to_open_a_file(anon_client, compl
 
 
 def test_a_stored_file_over_the_size_limit_is_not_sent(admin_client, public_file, monkeypatch):
-    from app.complaints import documents
+    from app.modules.complaints import documents
 
     monkeypatch.setattr(documents, "MAX_COMPLAINT_DOC_BYTES", len(b"evidence"))
     assert admin_client.get(public_file).status_code == 200

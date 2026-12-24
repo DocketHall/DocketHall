@@ -155,7 +155,7 @@ class RequestHandlingTests(unittest.TestCase):
     def test_bounded_staff_and_public_adjacent_models(self):
         from app.modules.communications.blog.helpers import CommentIn
         from app.modules.codification.bulk_import import ImportUrlItem, ImportUrlsIn
-        from app.complaints.models import (
+        from app.modules.complaints.models import (
             ComplaintMessageIn,
             ComplaintPatchIn,
             ComplaintSettingsIn,

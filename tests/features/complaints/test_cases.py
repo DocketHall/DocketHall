@@ -415,7 +415,7 @@ def test_public_311_strips_staff_fields(admin_client, anon_client):
 
 class CasesTests(unittest.TestCase):
     def test_complaint_create_bounds_email_and_coordinates(self):
-        from app.complaints.models import ComplaintCreateIn
+        from app.modules.complaints.models import ComplaintCreateIn
 
         ok = ComplaintCreateIn(
             complainant_name="Jane Resident",
@@ -445,8 +445,8 @@ class CasesTests(unittest.TestCase):
                 ComplaintCreateIn(conduct_description="desc", latitude=lat, longitude=lon)
 
     def test_complaint_public_quota_recheck_cleans_up_orphan_on_race(self):
-        from app.complaints import documents, enforcement
-        from app.complaints.filing import hash_upload_token
+        from app.modules.complaints import documents, enforcement
+        from app.modules.complaints.filing import hash_upload_token
         from fastapi import HTTPException
 
         tok = "secret-upload-token"
@@ -506,7 +506,7 @@ class CasesTests(unittest.TestCase):
         self.assertIn("complaints/1/", removed[0])
 
     def test_activity_and_messages_mask_complainant_identity_when_not_view_private(self):
-        from app.complaints.case_view import fetch_activity, fetch_messages
+        from app.modules.complaints.case_view import fetch_activity, fetch_messages
 
         mock_conn = MagicMock()
         mock_conn.execute.return_value.fetchall.return_value = [

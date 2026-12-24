@@ -16,7 +16,7 @@
 """Deleting closed complaints once the city's retention period is over."""
 from __future__ import annotations
 
-from ..rows import Conn, returned_row
+from ...rows import Conn, returned_row
 
 
 def delete_old_complaints(conn: Conn, years: int) -> tuple[int, list[str]]:

@@ -73,8 +73,8 @@ def test_asset_inventory_pm_generation_and_completion_sync(admin_client, applica
 
 class AssetsTests(unittest.TestCase):
     def test_work_order_foreign_key_violation_handled(self):
-        from app.complaints.models import WorkOrderIn
-        from app.complaints.work_orders import create_work_order_row
+        from app.modules.complaints.models import WorkOrderIn
+        from app.modules.complaints.work_orders import create_work_order_row
         from fastapi import HTTPException
 
         mock_conn = MagicMock()

@@ -21,9 +21,9 @@ import math
 import re
 
 
-from ..civic_time import city_today
+from ...civic_time import city_today
 
-from ..rows import Conn, returned_row
+from ...rows import Conn, returned_row
 
 
 MAX_COMPLAINT_DOC_BYTES = 25 * 1024 * 1024

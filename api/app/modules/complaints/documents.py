@@ -25,14 +25,14 @@ from typing import NamedTuple
 
 from fastapi import HTTPException
 
-from .. import storage
-from ..audit import record_audit
-from ..auth.roles import has_permission
-from ..images import strip_image_metadata
-from ..db import pool
-from ..registry import is_public_card_enabled
-from ..rows import Conn, Row, require_row
-from ..storage import (
+from ... import storage
+from ...audit import record_audit
+from ...auth.roles import has_permission
+from ...images import strip_image_metadata
+from ...db import pool
+from ...registry import is_public_card_enabled
+from ...rows import Conn, Row, require_row
+from ...storage import (
     document_bucket,
     document_storage,
     remove_storage_objects,
@@ -40,7 +40,7 @@ from ..storage import (
     staged_object,
     validate_document_upload,
 )
-from ..tenancy import tenant_object_key
+from ...tenancy import tenant_object_key
 from . import queries
 from .answers import FiledComplaintOut, PublicComplaintOut
 from .case_view import fetch_activity, fetch_docs, load_staff_case, serialize_private, serialize_public

@@ -20,7 +20,6 @@ here: a large body is accepted only from a signed-in user, and only a few at a t
 """
 import logging
 import os
-import re
 import tempfile
 import time
 
@@ -39,11 +38,6 @@ ANONYMOUS_BODY_BYTES = 2 * _MIB
 SIGNED_IN_BODY_BYTES = 100 * _MIB
 # The archive limit in backup/archive.py plus multipart overhead.
 BACKUP_IMPORT_BODY_BYTES = 513 * _MIB
-# Uploads that need no account, with the route's own file limit plus multipart overhead.
-_PUBLIC_UPLOADS = (
-    # Complaint evidence, sent with a short-lived upload token (25 MB files)
-    (re.compile(r"^/api/complaints/[0-9]+/documents/?$"), 26 * _MIB),
-)
 
 # Bodies above this size share a small number of slots.
 LARGE_BODY_BYTES = 16 * _MIB
@@ -109,9 +103,7 @@ class BodyGuardMiddleware:
 
         request = Request(scope)
         path = scope["path"]
-        public_limit = next(
-            (size for pattern, size in _PUBLIC_UPLOADS if pattern.match(path)), None
-        ) or registry.public_upload_limit(path)
+        public_limit = registry.public_upload_limit(path)
         limit = public_limit or ANONYMOUS_BODY_BYTES
         client = f"ip:{client_rate_key(rate_limit.get_client_ip(request))}"
         checked_user = False
