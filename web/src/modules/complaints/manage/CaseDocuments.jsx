@@ -33,14 +33,14 @@ function DocStatusBadges({ doc }) {
 export default function CaseDocuments({ selected, docCategory, setDocCategory, docConfidential, setDocConfidential, actions }) {
   const { uploading, handleUploadDoc, handleDocVisibility, handleDeleteDoc } = actions;
   return (
-    <details open={(selected.documents || []).length > 0} className="u-border-top-1px-solid-slate-200 u-pt-75">
-      <summary className="u-cursor-pointer u-fw-700 u-fs-80 u-mb-50">
+    <details open={(selected.documents || []).length > 0} className="cmp-section">
+      <summary className="cmp-summary">
         Attachments ({(selected.documents || []).length})
       </summary>
       <div className="stack-md">
       <div className="cluster-center">
         <select aria-label="Document category"
-          className="input u-w-auto"
+          className="input cmp-fit"
           value={docCategory}
           onChange={(e) => setDocCategory(e.target.value)}
         >
@@ -50,7 +50,7 @@ export default function CaseDocuments({ selected, docCategory, setDocCategory, d
           <option value="correspondence">Correspondence</option>
           <option value="other">Other</option>
         </select>
-        <label className="u-display-flex u-items-center u-gap-50 u-fs-80 u-cursor-pointer">
+        <label className="cmp-check">
           <input
             type="checkbox"
             className="keep-size"
@@ -71,13 +71,13 @@ export default function CaseDocuments({ selected, docCategory, setDocCategory, d
         />
       </div>
       {selected.restricted_document_count > 0 && (
-        <p className="muted u-m-0 u-fs-80">
+        <p className="muted cmp-title cmp-caption">
           {selected.restricted_document_count} confidential attachment(s) are hidden. Opening them requires
           permission to view confidential complainant data.
         </p>
       )}
       {(selected.documents || []).map((d) => (
-        <div key={d.id} className="u-fs-80">
+        <div key={d.id} className="cmp-small">
           <a href={`/api/complaints/documents/${d.id}/download`} target="_blank" rel="noreferrer">
             {d.filename}
           <span className="sr-only"> (opens in new tab)</span></a>{' '}
@@ -85,7 +85,7 @@ export default function CaseDocuments({ selected, docCategory, setDocCategory, d
             ({d.doc_category}, {formatSize(d.size_bytes)})
           </span>
           <DocStatusBadges doc={d} />
-          <span className="actions u-display-inline-flex u-ml-50">
+          <span className="actions cmp-inline-actions cmp-after">
             {(d.is_confidential || d.pending_review) && (
               <button type="button" className="btn sm" aria-label={`Make public: ${d.filename}`} onClick={() => handleDocVisibility(d, false)}>
                 Make Public

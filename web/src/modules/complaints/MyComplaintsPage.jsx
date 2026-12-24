@@ -37,10 +37,10 @@ export default function MyComplaintsPage({ onNavigate }) {
 
   return (
     <div className="stack-lg">
-      <div className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-75">
+      <div className="cluster-between">
         <div>
-          <h1 className="u-m-0">My Reports</h1>
-          <p className="muted u-m-p25rem-0-0">
+          <h1 className="cmp-title">My Reports</h1>
+          <p className="muted cmp-lede">
             Code complaints you filed with your name. Anonymous complaints can be followed in the public Complaint Log Book.
           </p>
         </div>
@@ -60,35 +60,35 @@ export default function MyComplaintsPage({ onNavigate }) {
             {items.map((c) => (
               <div
                 key={c.id}
-                className="u-border-1px-solid-slate-200 u-radius-6px u-p-75 u-display-grid u-gap-50"
+                className="cmp-record"
               >
-                <div className="u-display-flex u-justify-space-between u-items-center u-gap-50">
+                <div className="between">
                   <strong>{c.complaint_number} — {c.subject_property_address || c.ordinance_section || 'Complaint'}</strong>
                   <ComplaintStatusBadge status={c.status} />
                 </div>
-                <div className="muted u-fs-80">
+                <div className="muted cmp-caption">
                   Filed {formatDate(c.created_at)} · Ordinance: {c.ordinance_section || 'Unspecified'}
                 </div>
                 <div>{c.conduct_description}</div>
                 {c.investigation_report && (
-                  <div className="u-bg-slate-50 u-p-50 u-radius-6px u-fs-80">
+                  <div className="cmp-note cmp-small">
                     <strong>Investigation Report:</strong> {c.investigation_report}
                   </div>
                 )}
                 {c.final_resolution && (
-                  <div className="u-bg-green-50 u-p-50 u-radius-6px u-fs-80">
+                  <div className="cmp-note cmp-note-success cmp-small">
                     <strong>Final Resolution:</strong> {c.final_resolution}
                   </div>
                 )}
-                <div className="u-border-top-1px-solid-slate-200 u-pt-50 u-display-grid u-gap-50">
-                  <strong className="u-fs-75">Messages ({(c.messages || []).length})</strong>
+                <div className="cmp-section cmp-list">
+                  <strong className="cmp-caption">Messages ({(c.messages || []).length})</strong>
                   {(c.messages || []).map((m) => (
-                    <div key={m.id} className="u-bg-slate-50 u-p-p5rem-p5rem u-radius-6px u-fs-80">
-                      <div className="u-display-flex u-justify-space-between u-mb-2px">
+                    <div key={m.id} className="cmp-note cmp-small">
+                      <div className="cmp-message-head">
                         <strong>{m.sender_username || 'City Staff'}</strong>
-                        <span className="muted u-fs-75">{formatDate(m.created_at)}</span>
+                        <span className="muted cmp-caption">{formatDate(m.created_at)}</span>
                       </div>
-                      <div className="u-white-space-pre-wrap">{m.body}</div>
+                      <div className="cmp-user-text">{m.body}</div>
                     </div>
                   ))}
                   <form
@@ -119,7 +119,7 @@ export default function MyComplaintsPage({ onNavigate }) {
                       <input
                         aria-label={`Reply to city staff on ${c.complaint_number}`}
                         data-field="body"
-                        className="u-grow u-minw-0"
+                        className="cmp-grow"
                         placeholder="Reply to city staff..."
                         value={replyById[c.id] || ''}
                         onChange={(e) => { const { value } = e.target; setReplyById((prev) => ({ ...prev, [c.id]: value })); }}

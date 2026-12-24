@@ -35,11 +35,11 @@ export default function ComplaintCard({ c, isSel, onOpen }) {
       }}
     >
       <div>
-        <div className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-50 u-mb-25">
+        <div className="cluster-between cmp-card-head">
           <button
             type="button"
             data-focus-key={`complaint-${c.id}`}
-            className="link-btn u-fw-700 u-fs-90 u-p-0"
+            className="link-btn cmp-case-link"
             aria-pressed={isSel}
             onClick={() => onOpen(c)}
           >
@@ -47,15 +47,15 @@ export default function ComplaintCard({ c, isSel, onOpen }) {
           </button>
           <ComplaintStatusBadge status={c.status} />
         </div>
-        <div className="u-fw-600 u-fs-90 u-mb-25 u-overflow-wrap-anywhere">
+        <div className="cmp-card-subject cmp-anywhere">
           {c.subject_property_address || c.subject_person_name || '—'}
         </div>
-        <div className="muted u-fs-80 u-display-flex u-wrap-wrap u-gap-50">
+        <div className="muted cluster cmp-caption">
           <span>Received {formatDate(c.created_at)}</span>
           {c.ordinance_section && <span>· {c.ordinance_section}</span>}
         </div>
       </div>
-      <div className="u-fs-85 u-pt-50 u-border-top-1px-solid-slate-200 u-overflow-wrap-anywhere">
+      <div className="cmp-section cmp-card-body cmp-anywhere">
         {c.final_resolution
           ? `${c.final_resolution.slice(0, 90)}${c.final_resolution.length > 90 ? '…' : ''}`
           : <span className="muted">Pending resolution</span>}

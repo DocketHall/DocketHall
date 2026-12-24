@@ -80,22 +80,22 @@ export default function ComplaintLogPage({ initialId = null }) {
   return (
     <div className="stack-lg">
       <div>
-        <h1 className="u-m-0">Complaint Log Book</h1>
-        <p className="muted u-m-p25rem-0-0">
+        <h1 className="cmp-title">Complaint Log Book</h1>
+        <p className="muted cmp-lede">
           Official log of written, anonymous, and investigated oral complaints and their final resolutions.
           Complainant names and confidential data are excluded per applicable public-records law.
         </p>
       </div>
 
-      <div className="card u-display-flex u-wrap-wrap u-gap-75">
+      <div className="card cluster-tight">
         <input aria-label="Search complaint #, property, ordinance, conduct, resolution"
-          className="input u-flex-1-1-240px"
+          className="input cmp-search"
           placeholder="Search complaint #, property, ordinance, conduct, resolution..."
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
         <select aria-label="Status Filter"
-          className="input u-w-auto"
+          className="input cmp-fit"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
         >
@@ -107,7 +107,7 @@ export default function ComplaintLogPage({ initialId = null }) {
       </div>
 
       <div className={`split-detail-layout${selected ? '' : ' single'}`}>
-        <div className="card u-scroll-x" role="region" aria-label="Complaint log" tabIndex={0}>
+        <div className="card scroll-x" role="region" aria-label="Complaint log" tabIndex={0}>
           {log.error && <LoadError message={log.error} onRetry={log.reload} />}
           {log.loading && !items.length ? (
             <LoadingSkeleton variant="table" label="Loading complaint log…" />
@@ -115,17 +115,17 @@ export default function ComplaintLogPage({ initialId = null }) {
             <EmptyState>No complaints in the log book match the current filters.</EmptyState>
           ) : (
             <>
-            <div role="region" aria-label="Complaint Log Book (scrollable)" tabIndex={0} className="u-scroll-x">
-            <DataTable aria-label="Complaint Log Book" className="u-w-full u-border-collapse-collapse">
+            <div role="region" aria-label="Complaint Log Book (scrollable)" tabIndex={0} className="scroll-x">
+            <DataTable aria-label="Complaint Log Book">
               <thead>
-                <tr className="u-text-align-left u-border-bottom-1px-solid-slate-200">
-                  <th scope="col" className="u-p-p5rem-p5rem">Complaint #</th>
-                  <th scope="col" className="u-p-p5rem-p5rem">Received</th>
-                  <th scope="col" className="u-p-p5rem-p5rem">Channel</th>
-                  <th scope="col" className="u-p-p5rem-p5rem">Property / Subject</th>
-                  <th scope="col" className="u-p-p5rem-p5rem">Ordinance</th>
-                  <th scope="col" className="u-p-p5rem-p5rem">Status</th>
-                  <th scope="col" className="u-p-p5rem-p5rem">Resolution</th>
+                <tr>
+                  <th scope="col">Complaint #</th>
+                  <th scope="col">Received</th>
+                  <th scope="col">Channel</th>
+                  <th scope="col">Property / Subject</th>
+                  <th scope="col">Ordinance</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Resolution</th>
                 </tr>
               </thead>
               <tbody>
@@ -139,25 +139,25 @@ export default function ComplaintLogPage({ initialId = null }) {
                       background: selected?.id === c.id ? 'var(--cd-blue-50)' : 'transparent',
                     }}
                   >
-                    <td className="u-p-p5rem-p5rem u-white-space-nowrap u-fw-500">
+                    <td className="cmp-cell-key">
                       <button type="button" className="link-btn" data-focus-key={`log-${c.id}`} onClick={(e) => { e.stopPropagation(); e.currentTarget.focus(); selectCase(c); }}>
                         {c.complaint_number}
                       </button>
                     </td>
-                    <td className="u-p-p5rem-p5rem u-white-space-nowrap">
+                    <td className="cmp-cell-nowrap">
                       {formatDate(c.created_at)}
                     </td>
-                    <td className="u-p-p5rem-p5rem u-text-transform-capitalize">
+                    <td className="cmp-cell-capital">
                       {c.intake_channel}
                     </td>
-                    <td className="u-p-p5rem-p5rem">
+                    <td>
                       {c.subject_property_address || c.subject_person_name || '—'}
                     </td>
-                    <td className="u-p-p5rem-p5rem">{c.ordinance_section || '—'}</td>
-                    <td className="u-p-p5rem-p5rem">
+                    <td>{c.ordinance_section || '—'}</td>
+                    <td>
                       <ComplaintStatusBadge status={c.status} />
                     </td>
-                    <td className="u-p-p5rem-p5rem u-maxw-240px">
+                    <td className="cmp-cell-excerpt">
                       {c.final_resolution ? (
                         <span>{c.final_resolution.slice(0, 80)}{c.final_resolution.length > 80 ? '…' : ''}</span>
                       ) : (
@@ -184,15 +184,15 @@ export default function ComplaintLogPage({ initialId = null }) {
 
         {selected && (
           <div className="card stack">
-            <div className="u-display-flex u-justify-space-between u-items-center">
-              <h2 ref={detailHeadingRef} tabIndex={-1} className="u-m-0">{selected.complaint_number}</h2>
+            <div className="between">
+              <h2 ref={detailHeadingRef} tabIndex={-1} className="cmp-title">{selected.complaint_number}</h2>
               <button type="button" className="btn sm" onClick={() => selectCase(null)}>
                 Close
               </button>
             </div>
             <div><ComplaintStatusBadge status={selected.status} /></div>
 
-            <div className="u-display-grid u-gap-50 u-fs-90">
+            <div className="cmp-list cmp-detail-body">
               <div><strong>Property / Location:</strong> {selected.subject_property_address || '—'}</div>
               <div><strong>Person(s) Involved:</strong> {selected.subject_person_name || '—'}</div>
               <div><strong>Ordinance:</strong> {selected.ordinance_section || '—'}</div>
@@ -201,48 +201,48 @@ export default function ComplaintLogPage({ initialId = null }) {
             </div>
 
             <div>
-              <div className="muted u-fs-75">Conduct Complained About</div>
-              <div className="u-white-space-pre-wrap">{selected.conduct_description}</div>
+              <div className="muted cmp-caption">Conduct Complained About</div>
+              <div className="cmp-user-text">{selected.conduct_description}</div>
             </div>
 
             {selected.investigation_report && (
-              <div className="u-border-top-1px-solid-slate-200 u-pt-75">
-                <div className="muted u-fs-75">
+              <div className="cmp-section">
+                <div className="muted cmp-caption">
                   Written Investigation Report
                 </div>
-                <div className="u-white-space-pre-wrap">{selected.investigation_report}</div>
+                <div className="cmp-user-text">{selected.investigation_report}</div>
               </div>
             )}
 
             {novOn && selected.nov_issued_at && (
               <div
-                className="box-error u-radius-6px u-p-75 u-fs-80"
+                className="box-error cmp-callout cmp-small"
               >
                 <strong>Notice of Violation</strong>
                 <div>Issued: {formatDate(selected.nov_issued_at)} by {selected.nov_issuing_official}</div>
                 {selected.nov_violation_datetime && <div>Date of Violation: {[formatDateOnly(selected.nov_violation_datetime), formatTime12h(selected.nov_violation_datetime.split('T')[1])].filter(Boolean).join(' at ')}</div>}
                 <div>Compliance Deadline: {formatDateOnly(selected.nov_compliance_deadline)}</div>
                 {selected.nov_required_action && (
-                  <div className="u-mt-25">{selected.nov_required_action}</div>
+                  <div className="cmp-gap-above">{selected.nov_required_action}</div>
                 )}
               </div>
             )}
 
             {selected.final_resolution && (
               <div
-                className="box-success u-radius-6px u-p-75 u-fs-80"
+                className="box-success cmp-callout cmp-small"
               >
                 <strong>Final Resolution</strong>
-                <div className="u-white-space-pre-wrap u-mt-25">{selected.final_resolution}</div>
+                <div className="cmp-user-text cmp-gap-above">{selected.final_resolution}</div>
               </div>
             )}
 
             {(selected.documents || []).length > 0 && (
-              <div className="u-border-top-1px-solid-slate-200 u-pt-75">
-                <div className="muted u-fs-75 u-mb-50">
+              <div className="cmp-section">
+                <div className="muted cmp-caption cmp-caption-head">
                   Public Documents
                 </div>
-                <ul className="u-list-style-none u-p-0 u-m-0 u-display-grid u-gap-25">
+                <ul className="cmp-plain-list">
                   {selected.documents.map((d) => (
                     <li key={d.id}>
                       <a
@@ -252,7 +252,7 @@ export default function ComplaintLogPage({ initialId = null }) {
                       >
                         {d.filename}
                       <span className="sr-only"> (opens in new tab)</span></a>{' '}
-                      <span className="muted u-fs-75">
+                      <span className="muted cmp-caption">
                         ({d.doc_category}, {formatSize(d.size_bytes)})
                       </span>
                     </li>

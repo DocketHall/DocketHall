@@ -20,14 +20,14 @@ import { handleTabListKeyDown } from '../../../core/a11y.js';
 export function ManageHeading({ tab, novOn, headingRef }) {
   return (
     <div>
-      <h1 ref={headingRef} tabIndex={-1} className="u-m-0">
+      <h1 ref={headingRef} tabIndex={-1} className="cmp-title">
         {tab === 'work_orders'
           ? 'Work Orders'
           : tab === 'assets'
             ? 'Assets & Preventive Maintenance'
             : 'Complaint Queue & Investigations'}
       </h1>
-      <p className="muted u-m-p25rem-0-0">
+      <p className="muted cmp-lede">
         {tab === 'work_orders'
           ? 'Assign, schedule, and track 311 maintenance and field work orders.'
           : tab === 'assets'

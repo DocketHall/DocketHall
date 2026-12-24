@@ -21,8 +21,8 @@ import { ComplaintStatusBadge } from '../constants.jsx';
 
 export default function ComplaintDetail({ complaint: selected, headingRef: detailHeadingRef, onClose }) {
   return (
-    <div className="u-border-1px-solid-slate-200 u-radius-6px u-p-75 u-display-grid u-gap-50">
-      <div className="u-display-flex u-justify-space-between u-items-center">
+    <div className="cmp-record">
+      <div className="between">
         <h2 ref={detailHeadingRef} tabIndex={-1} className="card-title">{selected.complaint_number}</h2>
         <button type="button" className="btn sm" onClick={onClose}>Close</button>
       </div>
@@ -31,24 +31,24 @@ export default function ComplaintDetail({ complaint: selected, headingRef: detai
       <div><strong>Ordinance:</strong> {selected.ordinance_section || '—'}</div>
       <div><strong>Conduct:</strong> {selected.conduct_description}</div>
       {selected.investigation_report && (
-        <div className="u-bg-slate-50 u-p-50 u-radius-6px">
+        <div className="cmp-note">
           <strong>Investigation Report:</strong> {selected.investigation_report}
         </div>
       )}
       {selected.final_resolution && (
-        <div className="u-bg-green-50 u-p-50 u-radius-6px">
+        <div className="cmp-note cmp-note-success">
           <strong>Final Resolution:</strong> {selected.final_resolution}
         </div>
       )}
       {(selected.messages || []).length > 0 && (
         <div>
           <strong>Updates:</strong>
-          <div className="u-display-grid u-gap-50 u-mt-25">
+          <div className="cmp-list cmp-gap-above">
             {selected.messages.map((m) => (
-              <div key={m.id} className="u-bg-slate-50 u-p-50 u-radius-6px u-fs-80">
-                <div className="u-display-flex u-justify-space-between u-mb-2px">
+              <div key={m.id} className="cmp-note cmp-small">
+                <div className="cmp-message-head">
                   <strong>{m.sender_username || 'City Staff'}</strong>
-                  <span className="muted u-fs-75">{formatDate(m.created_at)}</span>
+                  <span className="muted cmp-caption">{formatDate(m.created_at)}</span>
                 </div>
                 <div>{m.body}</div>
               </div>
@@ -59,7 +59,7 @@ export default function ComplaintDetail({ complaint: selected, headingRef: detai
       {(selected.documents || []).length > 0 && (
         <div>
           <strong>Public Documents:</strong>
-          <ul className="u-m-p25rem-0-0 u-pl-125">
+          <ul className="cmp-file-list">
             {selected.documents.map((d) => (
               <li key={d.id}>
                 <a href={`/api/complaints/documents/${d.id}/download?complaint_number=${encodeURIComponent(selected.complaint_number)}`} target="_blank" rel="noreferrer">{d.filename}<span className="sr-only"> (opens in new tab)</span></a>

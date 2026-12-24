@@ -22,8 +22,8 @@ import { formatDate } from '../../../core/api.js';
 export default function CaseMessages({ selected, msgText, setMsgText, msgInternal, setMsgInternal, error, actions }) {
   const { sendingMsg, handleSendMessage } = actions;
   return (
-    <details open={(selected.messages || []).length > 0} className="u-border-top-1px-solid-slate-200 u-pt-75">
-      <summary className="u-cursor-pointer u-fw-700 u-fs-80 u-mb-50">
+    <details open={(selected.messages || []).length > 0} className="cmp-section">
+      <summary className="cmp-summary">
         Messages &amp; Resident Updates ({(selected.messages || []).length})
       </summary>
       <div className="stack-md">
@@ -38,11 +38,11 @@ export default function CaseMessages({ selected, msgText, setMsgText, msgInterna
             fontSize: '.8125rem',
           }}
         >
-          <div className="u-display-flex u-justify-space-between u-mb-2px">
+          <div className="cmp-message-head">
             <strong>{m.sender_username} {m.is_internal ? '(Internal Note)' : ''}</strong>
-            <span className="muted u-fs-75">{formatDate(m.created_at)}</span>
+            <span className="muted cmp-caption">{formatDate(m.created_at)}</span>
           </div>
-          <div className="u-white-space-pre-wrap">{m.body}</div>
+          <div className="cmp-user-text">{m.body}</div>
         </div>
       ))}
       <form
@@ -60,10 +60,10 @@ export default function CaseMessages({ selected, msgText, setMsgText, msgInterna
           />
         </label>
         <div className="cluster-between">
-          <label className="u-display-flex u-items-center u-gap-50 u-fs-80">
+          <label className="cmp-check">
             <input
               type="checkbox"
-              className="u-w-auto"
+              className="cmp-fit"
               checked={msgInternal}
               onChange={(e) => setMsgInternal(e.target.checked)}
             />

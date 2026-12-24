@@ -29,13 +29,13 @@ export default function ReinspectionForm({ selected, reinspForm, setReinspForm, 
         title={reinspForm.outcome === 'extended' ? 'New compliance deadline (required)' : 'Inspect date'}
         type="date"
         required={reinspForm.outcome === 'extended'}
-        className="input u-w-auto"
+        className="input cmp-fit"
         data-field="inspect_date"
         value={reinspForm.inspect_date}
         onChange={(e) => setReinspForm({ ...reinspForm, inspect_date: e.target.value })}
       />
       <select aria-label="Outcome"
-        className="input u-w-auto"
+        className="input cmp-fit"
         data-field="outcome"
         value={reinspForm.outcome}
         onChange={(e) => setReinspForm({ ...reinspForm, outcome: e.target.value })}
@@ -56,7 +56,7 @@ export default function ReinspectionForm({ selected, reinspForm, setReinspForm, 
         />
       </label>
       {reinspForm.outcome === 'in_compliance' && (
-        <label className="u-display-inline-flex u-items-center u-gap-25 u-fs-75">
+        <label className="cmp-inline-check">
           <input
             type="checkbox"
             checked={reinspForm.resolve_if_compliant}
@@ -66,7 +66,7 @@ export default function ReinspectionForm({ selected, reinspForm, setReinspForm, 
         </label>
       )}
       {reinspForm.outcome === 'extended' && (
-        <span className="muted u-fs-75">
+        <span className="muted cmp-caption">
           The date is the new deadline (current: {selected.nov_compliance_deadline || selected.reinspection_date || 'none'}).
         </span>
       )}
