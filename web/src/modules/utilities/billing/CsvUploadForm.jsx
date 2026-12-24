@@ -15,12 +15,12 @@ import FormError from '../../../core/FormError.jsx';
 export default function CsvUploadForm({ vm }) {
   const { handleCsvUpload, uploadError, csvInputRef, uploadingCsv, batchResult, mailingBatchId, handleMailBatch } = vm;
   return (
-    <form onSubmit={handleCsvUpload} className="card u-p-100 u-display-grid u-gap-75">
+    <form onSubmit={handleCsvUpload} className="card stack">
       <FormError error={uploadError} />
       <div className="cluster-between">
         <div>
-          <h2 className="u-m-0">Upload CSV to Generate Utility Bills</h2>
-          <p className="u-m-p25rem-0-0 u-fs-85 u-text-slate-600">
+          <h2 className="card-title">Upload CSV to Generate Utility Bills</h2>
+          <p className="muted subtitle">
             Upload a CSV of customer meter readings. Charges are calculated from your saved Water & Sewer Rates, saved as payable bills, and compiled into a combined multi-page PDF.
           </p>
         </div>
@@ -35,11 +35,11 @@ export default function CsvUploadForm({ vm }) {
         </BusyButton>
       </div>
       {batchResult && (
-        <div className="box-success u-radius-6px u-p-75 u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-50">
+        <div className="box-success svc-banner">
           <div>
             <strong>Batch {batchResult.batch_id}:</strong> {batchResult.created_count} utility bills generated.
           </div>
-          <div className="actions u-gap-50">
+          <div className="actions">
             <a className="btn sm primary" href={safeHttpUrl(batchResult.pdf_url) || '#'} target="_blank" rel="noreferrer">
               Download Combined Statements PDF ({batchResult.created_count} pages)
             <span className="sr-only"> (opens in new tab)</span></a>

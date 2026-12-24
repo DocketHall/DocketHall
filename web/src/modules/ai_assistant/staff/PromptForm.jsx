@@ -22,7 +22,7 @@ export default function PromptForm({ configured, inputRef, prompt, setPrompt, bu
   return (
   <form
     onSubmit={onSubmit}
-    className="u-display-flex u-gap-50 u-p-p5rem-p75rem u-border-top-1px-solid-slate-200 u-bg-white"
+    className="svc-ai-form"
   >
     <input
       ref={inputRef}
@@ -34,7 +34,7 @@ export default function PromptForm({ configured, inputRef, prompt, setPrompt, bu
       disabled={!configured}
       readOnly={busy}
       onChange={(e) => setPrompt(e.target.value)}
-      className="u-grow u-minw-0"
+      className="svc-ai-input"
     />
     <BusyButton type="submit" className="btn sm primary" busy={!configured || busy || !prompt.trim()}>
       Send

@@ -26,7 +26,7 @@ export default function RecordEditForm({ selected, editForm, setEditForm, canMan
       <RecordEditFields editForm={editForm} setEditForm={setEditForm} canManage={canManage} />
 
       {canManage && (
-        <div className="u-display-flex u-gap-50 u-justify-space-between">
+        <div className="between">
           <BusyButton type="submit" className="btn primary" busy={savingEdit}>
             {savingEdit ? 'Saving...' : 'Save Changes'}
           </BusyButton>

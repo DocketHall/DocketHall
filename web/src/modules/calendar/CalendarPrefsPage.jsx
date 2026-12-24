@@ -111,8 +111,8 @@ export default function CalendarPrefsPage() {
 
       {rentalsOn && (
       <div className="card">
-        <h2 className="u-mt-0">Reservable Facilities</h2>
-        <p className="muted u-mt-0">
+        <h2>Reservable Facilities</h2>
+        <p className="muted">
           Configure which municipal spaces or facilities residents can request to reserve on the Public Portal and their daily rental fee.
         </p>
 
@@ -136,26 +136,26 @@ export default function CalendarPrefsPage() {
               setAdding(false);
             }
           }}
-          className="u-display-grid u-gap-75 u-mb-100"
+          className="svc-form"
         >
           <div className="row">
             <div className="field field-main">
               <label htmlFor="calendarprefspage-facility-name">Facility Name (required)</label>
               <input id="calendarprefspage-facility-name" required placeholder="e.g. Park Pavilion, Fire Hall" value={form.name} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, name: value })); }} />
             </div>
-            <div className="field u-minw-110px">
+            <div className="field svc-field-short">
               <label htmlFor="calendarprefspage-daily-fee">Daily Fee</label>
               <input id="calendarprefspage-daily-fee" placeholder="$75.00" value={form.daily_fee} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, daily_fee: value })); }} />
             </div>
-            <div className="field u-minw-110px">
+            <div className="field svc-field-short">
               <label htmlFor="calendarprefspage-hourly-fee-opt">Hourly Fee (opt.)</label>
               <input id="calendarprefspage-hourly-fee-opt" placeholder="$25.00" value={form.hourly_fee} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, hourly_fee: value })); }} />
             </div>
-            <div className="field u-minw-115px">
+            <div className="field svc-field-short">
               <label htmlFor="calendarprefspage-deposit-opt">Deposit (opt.)</label>
               <input id="calendarprefspage-deposit-opt" placeholder="$100.00" value={form.deposit_amount} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, deposit_amount: value })); }} />
             </div>
-            <div className="field u-minw-120px">
+            <div className="field svc-field-short">
               <label htmlFor="calendarprefspage-capacity-optional">Capacity (optional)</label>
               <input id="calendarprefspage-capacity-optional" placeholder="e.g. 60 people" value={form.capacity} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, capacity: value })); }} />
             </div>
@@ -182,7 +182,7 @@ export default function CalendarPrefsPage() {
             <button type="button" className="btn sm" onClick={load}>Try Again</button>
           </div>
         )}
-        <div role="region" aria-label="Reservable facilities" tabIndex={0} className="u-scroll-x">
+        <div role="region" aria-label="Reservable facilities" tabIndex={0} className="scroll-x">
         <DataTable aria-label="Reservable facilities">
           <thead>
             <tr><th scope="col">Facility</th><th scope="col">Daily Fee</th><th scope="col">Hourly Fee</th><th scope="col">Deposit</th><th scope="col">Capacity</th><th scope="col">Status</th><th scope="col">Actions</th></tr>
@@ -192,13 +192,13 @@ export default function CalendarPrefsPage() {
               <tr key={fac.id}>
                 <td>
                   <strong>{fac.name}</strong>
-                  {fac.description && <div className="muted u-fs-80">{fac.description}</div>}
+                  {fac.description && <div className="muted svc-meta">{fac.description}</div>}
                 </td>
                 <td>
                   <input
                     aria-label={`Daily fee for ${fac.name}`}
                     {...feeErrorProps(fac, 'daily_fee')}
-                    className="u-w-90px u-p-2px-p5rem u-fs-85"
+                    className="svc-fee-input"
                     defaultValue={fac.daily_fee}
                     onBlur={(e) => {
                       if (!e.target.value.trim()) e.target.value = fac.daily_fee;
@@ -211,7 +211,7 @@ export default function CalendarPrefsPage() {
                   <input
                     aria-label={`Hourly fee for ${fac.name}`}
                     {...feeErrorProps(fac, 'hourly_fee')}
-                    className="u-w-85px u-p-2px-p5rem u-fs-85"
+                    className="svc-fee-input"
                     placeholder="None"
                     defaultValue={fac.hourly_fee || ''}
                     onBlur={(e) => saveFee(e.target, fac, 'hourly_fee', 'hourly fee')}
@@ -222,7 +222,7 @@ export default function CalendarPrefsPage() {
                   <input
                     aria-label={`Deposit for ${fac.name}`}
                     {...feeErrorProps(fac, 'deposit_amount')}
-                    className="u-w-85px u-p-2px-p5rem u-fs-85"
+                    className="svc-fee-input"
                     placeholder="None"
                     defaultValue={fac.deposit_amount || ''}
                     onBlur={(e) => saveFee(e.target, fac, 'deposit_amount', 'deposit')}

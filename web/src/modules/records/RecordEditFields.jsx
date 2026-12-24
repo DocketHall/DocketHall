@@ -21,9 +21,9 @@ import { CATEGORIES, STATUSES } from './recordFields.js';
 export default function RecordEditFields({ editForm, setEditForm, canManage }) {
   return (
     <>
-      <div className="u-display-grid u-cols-repeat-auto-fit-minmax-160px-1fr u-gap-50">
+      <div className="svc-field-grid-narrow">
         <label>
-          <div className="muted u-fs-75">Doc #</div>
+          <div className="muted svc-meta">Doc #</div>
           <input
             className="input"
             disabled={!canManage}
@@ -33,7 +33,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
           />
         </label>
         <label>
-          <div className="muted u-fs-75">Category</div>
+          <div className="muted svc-meta">Category</div>
           <select
             className="input"
             disabled={!canManage}
@@ -47,7 +47,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
           </select>
         </label>
         <label>
-          <div className="muted u-fs-75">Status</div>
+          <div className="muted svc-meta">Status</div>
           <select
             className="input"
             disabled={!canManage}
@@ -61,7 +61,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
           </select>
         </label>
         <label>
-          <div className="muted u-fs-75">Renewal Notice (days)</div>
+          <div className="muted svc-meta">Renewal Notice (days)</div>
           <input
             type="number"
             min="0"
@@ -75,7 +75,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
           />
         </label>
         <label>
-          <div className="muted u-fs-75">Effective Date</div>
+          <div className="muted svc-meta">Effective Date</div>
           <input
             type="date"
             className="input"
@@ -88,7 +88,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
           />
         </label>
         <label>
-          <div className="muted u-fs-75">Expiration Date</div>
+          <div className="muted svc-meta">Expiration Date</div>
           <input
             type="date"
             className="input"
@@ -102,7 +102,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
         </label>
       </div>
       <label>
-        <div className="muted u-fs-75">Title</div>
+        <div className="muted svc-meta">Title</div>
         <input
           className="input"
           disabled={!canManage}
@@ -112,7 +112,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
         />
       </label>
       <label>
-        <div className="muted u-fs-75">Counterparty</div>
+        <div className="muted svc-meta">Counterparty</div>
         <input
           className="input"
           disabled={!canManage}
@@ -122,7 +122,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
         />
       </label>
       <label>
-        <div className="muted u-fs-75">Tags</div>
+        <div className="muted svc-meta">Tags</div>
         <input
           className="input"
           disabled={!canManage}
@@ -132,7 +132,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
         />
       </label>
       <label>
-        <div className="muted u-fs-75">Notes</div>
+        <div className="muted svc-meta">Notes</div>
         <textarea
           className="input"
           rows={2}
@@ -142,7 +142,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
           onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })}
         />
       </label>
-      <label className="u-display-flex u-items-center u-gap-50 u-cursor-pointer">
+      <label className="check">
         <input
           type="checkbox"
           className="keep-size"
@@ -153,7 +153,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
         />
         <span>Publicly visible</span>
       </label>
-      <label className="u-display-flex u-items-center u-gap-50 u-cursor-pointer">
+      <label className="check">
         <input
           type="checkbox"
           className="keep-size"

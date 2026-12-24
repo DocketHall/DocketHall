@@ -22,28 +22,28 @@ import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersi
 export default function RecordCard({ me = null, r, updatingIds }) {
   return (
     <article
-      className="u-border-1px-solid-border u-radius-12px u-p-1rem-1rem u-bg-white u-display-flex u-dir-column u-justify-space-between u-gap-75 u-minw-0"
+      className="svc-tile"
     >
       <div>
-        <div className="u-display-flex u-wrap-wrap u-gap-25 u-items-center u-mb-50">
+        <div className="cluster-center svc-row-gap">
           <span className="badge info">{r.category}</span>
-          {r.doc_number && <span className="muted u-fs-80 u-fw-600">{r.doc_number}</span>}
-          {r.effective_date && <span className="muted u-fs-80">· {formatDateOnly(r.effective_date)}</span>}
+          {r.doc_number && <span className="muted svc-meta svc-strong">{r.doc_number}</span>}
+          {r.effective_date && <span className="muted svc-meta">· {formatDateOnly(r.effective_date)}</span>}
         </div>
-        <h2 className="u-m-0-0-p25rem u-fs-100 u-overflow-wrap-anywhere">{r.title}</h2>
+        <h2 className="svc-tile-title">{r.title}</h2>
         {r.counterparty && (
-          <p className="muted u-m-0-0-p25rem u-fs-85">
+          <p className="muted svc-meta svc-tight">
             <strong>Counterparty:</strong> {r.counterparty}
           </p>
         )}
         {r.notes && (
-          <p className="muted u-m-0 u-fs-85 u-leading-1p45">
+          <p className="muted svc-meta svc-flush">
             {r.notes}
           </p>
         )}
       </div>
       {(r.files || []).length > 0 && (
-        <div className="u-display-flex u-dir-column u-gap-25 u-pt-50 u-border-top-1px-solid-slate-200">
+        <div className="svc-tile-links">
           {r.files.map((f) => (
             <div key={f.id} className="cluster-center">
               {f.web_page_url && (
@@ -64,7 +64,7 @@ export default function RecordCard({ me = null, r, updatingIds }) {
                 <span className="badge neutral">Archived<span className="sr-only"> document: {f.filename}</span></span>
               )}
               {!f.web_page_url && updatingIds.has(f.id) && (
-                <span className="muted u-fs-80">Accessible version being updated</span>
+                <span className="muted svc-meta">Accessible version being updated</span>
               )}
               <RequestAccessibleVersionButton
                 documentTitle={f.filename}

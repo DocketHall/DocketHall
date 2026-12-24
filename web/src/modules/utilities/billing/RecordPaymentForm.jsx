@@ -14,10 +14,10 @@ import RequiredMark from '../../../core/RequiredMark.jsx';
 export default function RecordPaymentForm({ vm, headingRef }) {
   const { handleRecordPayment, recordError, paymentBill, payAmount, setPayAmount, payMethod, setPayMethod, payRef, setPayRef, recordingPayment, setPaymentBill } = vm;
   return (
-    <form onSubmit={handleRecordPayment} className="card u-p-100 u-display-grid u-gap-75 u-border-2px-solid-primary">
+    <form onSubmit={handleRecordPayment} className="card stack svc-highlight">
       <FormError error={recordError} />
-      <h2 ref={headingRef} tabIndex={-1} className="u-m-0">Record Payment — {paymentBill.reference_number} ({paymentBill.account_number})</h2>
-      <div className="u-display-grid u-cols-repeat-auto-fit-minmax-180px-1fr u-gap-75">
+      <h2 ref={headingRef} tabIndex={-1} className="card-title">Record Payment — {paymentBill.reference_number} ({paymentBill.account_number})</h2>
+      <div className="svc-field-grid">
         <label className="field"><span>Amount ($)<RequiredMark /></span><input name="payment_amount" required maxLength={32} value={payAmount} onChange={(e) => setPayAmount(e.target.value)} /></label>
         <label className="field">
           <span>Method</span>
@@ -30,7 +30,7 @@ export default function RecordPaymentForm({ vm, headingRef }) {
         </label>
         <label className="field"><span>Check / Reference #</span><input name="payment_ref" maxLength={128} value={payRef} onChange={(e) => setPayRef(e.target.value)} /></label>
       </div>
-      <div className="u-display-flex u-gap-50">
+      <div className="actions">
         <BusyButton type="submit" className="btn primary" busy={recordingPayment}>
           {recordingPayment ? 'Saving…' : 'Confirm Payment'}
         </BusyButton>

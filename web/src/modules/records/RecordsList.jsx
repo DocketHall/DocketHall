@@ -26,7 +26,7 @@ import RecordRow from './RecordRow.jsx';
 export default function RecordsList({ list, pg, selected, openDetail }) {
   const { items, reload: loadRecords } = list;
   return (
-    <div className="card u-scroll-x" role="region" aria-label="Public records repository" tabIndex={0}>
+    <div className="card scroll-x" role="region" aria-label="Public records repository" tabIndex={0}>
       {list.error && <LoadError message={list.error} onRetry={loadRecords} />}
       {list.loading && !items.length ? (
         <LoadingSkeleton variant="table" label="Loading repository records…" />
@@ -34,17 +34,17 @@ export default function RecordsList({ list, pg, selected, openDetail }) {
         <EmptyState>No repository records match the current filters.</EmptyState>
       ) : (
         <>
-        <div role="region" aria-label="Public records and contracts (scrollable)" tabIndex={0} className="u-scroll-x">
-        <DataTable aria-label="Public records and contracts" className="u-w-full u-border-collapse-collapse">
+        <div role="region" aria-label="Public records and contracts (scrollable)" tabIndex={0} className="scroll-x">
+        <DataTable aria-label="Public records and contracts">
           <thead>
-            <tr className="u-text-align-left u-border-bottom-1px-solid-slate-200">
-              <th scope="col" className="u-p-p5rem-p5rem">Doc #</th>
-              <th scope="col" className="u-p-p5rem-p5rem">Title</th>
-              {!selected && <th scope="col" className="u-p-p5rem-p5rem">Category</th>}
-              {!selected && <th scope="col" className="u-p-p5rem-p5rem">Counterparty</th>}
-              <th scope="col" className="u-p-p5rem-p5rem">Expires</th>
-              <th scope="col" className="u-p-p5rem-p5rem">Status</th>
-              {!selected && <th scope="col" className="u-p-p5rem-p5rem">Files</th>}
+            <tr>
+              <th scope="col">Doc #</th>
+              <th scope="col">Title</th>
+              {!selected && <th scope="col">Category</th>}
+              {!selected && <th scope="col">Counterparty</th>}
+              <th scope="col">Expires</th>
+              <th scope="col">Status</th>
+              {!selected && <th scope="col">Files</th>}
             </tr>
           </thead>
           <tbody>

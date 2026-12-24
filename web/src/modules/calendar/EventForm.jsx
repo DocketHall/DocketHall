@@ -24,18 +24,18 @@ export default function EventForm({ form, saveEvent, closeEvent }) {
   return (
     <form
       onSubmit={saveEvent}
-      className="u-mb-100 u-display-grid u-gap-75"
+      className="svc-form"
     >
       <div className="row">
         <div className="field field-main">
           <label htmlFor="calendarmanagepage-event-title">Event Title (required)</label>
           <input id="calendarmanagepage-event-title" required placeholder="e.g. City Hall Closed — Thanksgiving" value={evForm.title} onChange={(e) => { const { value } = e.target; setEvForm(f => ({ ...f, title: value })); }} />
         </div>
-        <div className="field u-minw-150px">
+        <div className="field field-sm">
           <label htmlFor="calendarmanagepage-date">Date (required)</label>
           <input id="calendarmanagepage-date" type="date" required value={evForm.event_date} onChange={(e) => { const { value } = e.target; setEvForm(f => ({ ...f, event_date: value })); }} />
         </div>
-        <div className="field u-minw-160px">
+        <div className="field field-sm">
           <label htmlFor="calendarmanagepage-category">Category</label>
           <select id="calendarmanagepage-category" value={evForm.category} onChange={(e) => { const { value } = e.target; setEvForm(f => ({ ...f, category: value })); }}>
             <option value="Community Event">Community Event</option>
@@ -59,8 +59,8 @@ export default function EventForm({ form, saveEvent, closeEvent }) {
         </div>
       </div>
       <FormError error={evErr} fields={{ title: 'calendarmanagepage-event-title', event_date: 'calendarmanagepage-date', category: 'calendarmanagepage-category', start_time: 'calendarmanagepage-start-time', end_time: 'calendarmanagepage-end-time', location: 'calendarmanagepage-location', description: 'calendarmanagepage-notes-description' }} />
-      <div className="actions u-items-center">
-        <label className="u-display-inline-flex u-items-center u-gap-25 u-mr-50">
+      <div className="actions">
+        <label className="check-label">
           <input type="checkbox" checked={!!evForm.is_public} onChange={(e) => { const { checked } = e.target; setEvForm(f => ({ ...f, is_public: checked })); }} />
           Public Event
         </label>

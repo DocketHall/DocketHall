@@ -23,10 +23,10 @@ export default function NewRecordForm({ newForm, setNewForm, onSubmit, createErr
   return (
     <form className="card stack" onSubmit={onSubmit}>
       <FormError error={createError} />
-      <h2 className="u-m-0">New Repository Record</h2>
+      <h2 className="card-title">New Repository Record</h2>
       <NewRecordFields newForm={newForm} setNewForm={setNewForm} />
       <label>
-        <div className="muted u-fs-75">Notes</div>
+        <div className="muted svc-meta">Notes</div>
         <textarea
           className="input"
           rows={2}
@@ -35,7 +35,7 @@ export default function NewRecordForm({ newForm, setNewForm, onSubmit, createErr
           onChange={(e) => setNewForm({ ...newForm, notes: e.target.value })}
         />
       </label>
-      <label className="u-display-flex u-items-center u-gap-50 u-cursor-pointer">
+      <label className="check">
         <input
           type="checkbox"
           className="keep-size"
@@ -45,7 +45,7 @@ export default function NewRecordForm({ newForm, setNewForm, onSubmit, createErr
         />
         <span>Publish to public repository endpoint</span>
       </label>
-      <label className="u-display-flex u-items-center u-gap-50 u-cursor-pointer">
+      <label className="check">
         <input
           type="checkbox"
           className="keep-size"
@@ -55,7 +55,7 @@ export default function NewRecordForm({ newForm, setNewForm, onSubmit, createErr
         />
         <span>Auto-unpublish from Public Portal after Expiration Date</span>
       </label>
-      <div className="u-display-flex u-gap-50">
+      <div className="actions">
         <BusyButton type="submit" className="btn primary" busy={savingNew}>
           {savingNew ? 'Saving...' : 'Save Record'}
         </BusyButton>

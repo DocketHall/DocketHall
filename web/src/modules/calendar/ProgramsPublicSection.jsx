@@ -207,17 +207,17 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
   const canPay = (reg) => stripeEnabled && reg?.id && reg.status === 'confirmed' && reg.payment_status === 'unpaid' && hasPayableFee(reg.fee_amount);
 
   return (
-    <div className="card u-mt-100">
-      <h2 className="u-mt-0">{single ? 'Registration' : <>Parks &amp; Recreation Programs</>}</h2>
+    <div className="card svc-section">
+      <h2>{single ? 'Registration' : <>Parks &amp; Recreation Programs</>}</h2>
       {!single && (
-        <p className="muted u-mt-np25rem u-fs-90">
+        <p className="muted">
           Register online for classes, youth sports, camps, and community activities.
         </p>
       )}
 
       {toConfirm && (
-        <div className="u-mb-75">
-          <p className="u-m-0-0-p5rem">Confirm your program registration to keep your spot.</p>
+        <div className="svc-head">
+          <p className="svc-tight">Confirm your program registration to keep your spot.</p>
           <BusyButton className="btn primary" busy={confirming} onClick={confirmSpot}>
             {confirming ? 'Confirming…' : 'Confirm My Spot'}
           </BusyButton>
@@ -243,7 +243,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
           {!regMsg.isError && canPay(lastReg) && (
             <button
               type="button"
-              className="btn sm primary u-mt-50"
+              className="btn sm primary svc-gap-above"
               aria-disabled={paying || undefined}
               onClick={() => { if (!paying) startPayment(lastReg); }}
             >
@@ -260,7 +260,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
         </div>
       )}
 
-      <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-100pct-260px-1fr u-gap-75">
+      <div className="svc-tiles">
         {shown.map((p) => {
           const spotsText = p.capacity > 0
             ? (p.is_full ? 'Full (Waitlist open)' : `${p.spots_remaining} of ${p.capacity} spots left`)
@@ -268,10 +268,10 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
           return (
             <div
               key={p.id}
-              className="u-border-1px-solid-slate-200 u-radius-6px u-p-75 u-display-flex u-dir-column u-justify-space-between u-gap-50"
+              className="svc-tile"
             >
               <div>
-                <div className="u-display-flex u-justify-space-between u-gap-50 u-items-flex-start">
+                <div className="svc-tile-head">
                   <strong>{single ? 'Details' : p.title}</strong>
                   <span className="badge">{p.category}</span>
                 </div>
@@ -284,10 +284,10 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
                     {[p.age_group, p.location, p.instructor ? `Instructor: ${p.instructor}` : ''].filter(Boolean).join(' · ')}
                   </div>
                 )}
-                {!single && p.description && <p className="u-fs-85 u-m-p5rem-0-0">{p.description}</p>}
+                {!single && p.description && <p className="subtitle">{p.description}</p>}
               </div>
-              <div className="u-display-flex u-justify-space-between u-items-center u-pt-50 u-border-top-1px-solid-slate-200">
-                <div className="u-fs-80">
+              <div className="svc-tile-foot">
+                <div className="svc-meta">
                   <strong>{p.fee_amount}</strong> · <span className="muted">{spotsText}</span>
                 </div>
                 {p.status === 'open' ? (!(single && selectedProg) && (
@@ -361,8 +361,8 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
         </form>
       )}
 
-      <div className="u-mt-100 u-pt-75 u-border-top-1px-solid-slate-200 u-maxw-680px">
-        <h3 className="u-fs-90 u-m-0-0-p5rem">Check Program Registration Status</h3>
+      <div className="svc-divided svc-lookup">
+        <h3 className="panel-title">Check Program Registration Status</h3>
         <form
           className="form-stack"
           onSubmit={async (e) => {
@@ -390,16 +390,16 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
             <BusyButton type="submit" className="btn" busy={lookupBusy}>{lookupBusy ? 'Checking…' : 'Check Status'}</BusyButton>
           </div>
         </form>
-        {lookupErr && <div className="error-msg u-mt-50" role="alert">{lookupErr}</div>}
-        <LiveStatus className="u-mt-50 u-p-50 surface u-radius-6px u-fs-90">
+        {lookupErr && <div className="error-msg" role="alert">{lookupErr}</div>}
+        <LiveStatus className="surface svc-lookup-result">
           {lookupRes && (
             <>
             <strong>{lookupRes.registration_number}</strong> — {lookupRes.program_title}{' '}
             <StatusBadge status={lookupRes.status} />{' '}
             <span className="badge">{lookupRes.payment_status} ({lookupRes.fee_amount || '$0'})</span>
-            {lookupRes.hold_expires_at && <div className="u-mt-25">{holdText(lookupRes)}</div>}
+            {lookupRes.hold_expires_at && <div className="help-text">{holdText(lookupRes)}</div>}
             {canPay(lookupRes) && (
-              <div className="u-mt-50">
+              <div className="svc-gap-above">
                 <button type="button" className="btn sm primary" aria-disabled={paying || undefined} onClick={() => { if (!paying) startPayment(lookupRes); }}>
                   {paying ? 'Redirecting…' : `Pay Registration Fee Online (${lookupRes.fee_amount})`}
                 </button>

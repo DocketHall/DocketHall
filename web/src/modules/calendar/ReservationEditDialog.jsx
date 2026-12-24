@@ -66,7 +66,7 @@ export default function ReservationEditDialog({
             <textarea id="res-edit-notes" rows={3} value={editingRes.staff_notes} onChange={(e) => { const { value } = e.target; setEditingRes((f) => ({ ...f, staff_notes: value })); }} />
           </div>
           <FormError error={resErr} fields={{ fee_amount: 'res-edit-fee', staff_notes: 'res-edit-notes' }} />
-          <div className="actions u-justify-flex-end">
+          <div className="actions svc-end">
             <BusyButton type="button" className="btn" busy={savingRes} onClick={() => { setEditingRes(null); setResErr(null); }}>Cancel</BusyButton>
             <BusyButton type="submit" className="btn primary" busy={savingRes}>{savingRes ? 'Saving…' : 'Save'}</BusyButton>
           </div>

@@ -158,33 +158,33 @@ export default function UtilityAccountsTab() {
           </button>
         )}
       />
-      <div className="card u-p-100">
+      <div className="card">
         {showNew && (
-          <form onSubmit={handleCreate} className="u-p-75 u-bg-slate-50 u-border-1px-solid-border u-mb-100">
+          <form onSubmit={handleCreate} className="surface svc-inset">
             <FormError error={createError} />
-            <div className="row u-mb-50">
-              <label className="field u-grow"><span>Account # *</span><input name="account_number" required value={form.account_number} onChange={(e) => setForm({ ...form, account_number: e.target.value })} placeholder="e.g. 1042-01" /></label>
-              <label className="field u-grow"><span>Customer / Resident Name *</span><input name="customer_name" required value={form.customer_name} onChange={(e) => setForm({ ...form, customer_name: e.target.value })} /></label>
-              <label className="field u-grow"><span>Email</span><input name="customer_email" type="email" autoComplete="email" value={form.customer_email} onChange={(e) => setForm({ ...form, customer_email: e.target.value })} /></label>
+            <div className="row svc-row-gap">
+              <label className="field field-grow"><span>Account # *</span><input name="account_number" required value={form.account_number} onChange={(e) => setForm({ ...form, account_number: e.target.value })} placeholder="e.g. 1042-01" /></label>
+              <label className="field field-grow"><span>Customer / Resident Name *</span><input name="customer_name" required value={form.customer_name} onChange={(e) => setForm({ ...form, customer_name: e.target.value })} /></label>
+              <label className="field field-grow"><span>Email</span><input name="customer_email" type="email" autoComplete="email" value={form.customer_email} onChange={(e) => setForm({ ...form, customer_email: e.target.value })} /></label>
             </div>
-            <div className="row u-mb-50">
-              <label className="field u-flex-2"><span>Service Address *</span><input name="service_address" required value={form.service_address} onChange={(e) => setForm({ ...form, service_address: e.target.value })} /></label>
-              <label className="field u-grow"><span>Water Meter ID</span><input name="meter_id" value={form.meter_id} onChange={(e) => setForm({ ...form, meter_id: e.target.value })} /></label>
-              <label className="field u-grow"><span>Parcel ID</span><input name="parcel_id" value={form.parcel_id} onChange={(e) => setForm({ ...form, parcel_id: e.target.value })} /></label>
-              <label className="field u-grow"><span>Starting Meter Read</span><input name="last_read_value" type="number" step="0.01" value={form.last_read_value} onChange={(e) => setForm({ ...form, last_read_value: e.target.value })} /></label>
+            <div className="row svc-row-gap">
+              <label className="field field-wide"><span>Service Address *</span><input name="service_address" required value={form.service_address} onChange={(e) => setForm({ ...form, service_address: e.target.value })} /></label>
+              <label className="field field-grow"><span>Water Meter ID</span><input name="meter_id" value={form.meter_id} onChange={(e) => setForm({ ...form, meter_id: e.target.value })} /></label>
+              <label className="field field-grow"><span>Parcel ID</span><input name="parcel_id" value={form.parcel_id} onChange={(e) => setForm({ ...form, parcel_id: e.target.value })} /></label>
+              <label className="field field-grow"><span>Starting Meter Read</span><input name="last_read_value" type="number" step="0.01" value={form.last_read_value} onChange={(e) => setForm({ ...form, last_read_value: e.target.value })} /></label>
             </div>
             <BusyButton type="submit" className="btn primary" busy={saving}>{saving ? 'Creating…' : 'Create Account'}</BusyButton>
           </form>
         )}
 
-        <div className="row u-mb-75 u-gap-50 u-items-center">
+        <div className="row svc-head">
           <input aria-label="Search account #, customer, meter ID, parcel, or address"
             className="field-lg"
             placeholder="Search account #, customer, meter ID, parcel, or address…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
-          <select aria-label="Status Filter" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="u-w-auto">
+          <select aria-label="Status Filter" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="inline-select">
             <option value="all">All Statuses ({accounts.length})</option>
             <option value="active">Active</option>
             <option value="pending">Pending Applications</option>
@@ -201,7 +201,7 @@ export default function UtilityAccountsTab() {
         ) : !filtered.length ? (
           <EmptyState>No utility accounts match your filter.</EmptyState>
         ) : (
-          <div role="region" aria-label="Utility accounts" tabIndex={0} className="u-scroll-x">
+          <div role="region" aria-label="Utility accounts" tabIndex={0} className="scroll-x">
             <DataTable aria-label="Utility accounts">
               <thead>
                 <tr>
@@ -221,7 +221,7 @@ export default function UtilityAccountsTab() {
                     <td><code>{a.account_number}</code></td>
                     <td>
                       <div>{a.customer_name}</div>
-                      {a.customer_email && <div className="muted u-fs-80">{a.customer_email}</div>}
+                      {a.customer_email && <div className="muted svc-meta">{a.customer_email}</div>}
                     </td>
                     <td>{a.service_address || '—'}</td>
                     <td>{a.meter_id || '—'}</td>
@@ -270,23 +270,23 @@ export default function UtilityAccountsTab() {
       </div>
 
       {transferSource && (
-        <form onSubmit={handleTransfer} className="card u-p-100 u-border-left-4px-solid-blue-600">
+        <form onSubmit={handleTransfer} className="card svc-highlight">
           <FormError error={transferError} />
-          <h2 className="u-mt-0">
+          <h2>
             Transfer Service: {transferSource.service_address || transferSource.account_number} (Meter {transferSource.meter_id || '—'})
           </h2>
-          <p className="muted u-fs-85">
+          <p className="muted svc-meta">
             Closes outgoing account <code>{transferSource.account_number}</code> ({transferSource.customer_name}, balance {formatMoney(Number(transferSource.previous_balance || 0))}) and opens a new active account for the incoming resident.
           </p>
-          <div className="row u-mb-50">
-            <label className="field u-grow"><span>New Resident Name *</span><input name="new_customer_name" required value={transferForm.new_customer_name} onChange={(e) => setTransferForm({ ...transferForm, new_customer_name: e.target.value })} /></label>
-            <label className="field u-grow"><span>New Resident Email</span><input name="new_customer_email" type="email" autoComplete="email" value={transferForm.new_customer_email} onChange={(e) => setTransferForm({ ...transferForm, new_customer_email: e.target.value })} /></label>
-            <label className="field u-grow"><span>New Account # (optional)</span><input name="new_account_number" value={transferForm.new_account_number} onChange={(e) => setTransferForm({ ...transferForm, new_account_number: e.target.value })} placeholder="Auto-generated if blank" /></label>
+          <div className="row svc-row-gap">
+            <label className="field field-grow"><span>New Resident Name *</span><input name="new_customer_name" required value={transferForm.new_customer_name} onChange={(e) => setTransferForm({ ...transferForm, new_customer_name: e.target.value })} /></label>
+            <label className="field field-grow"><span>New Resident Email</span><input name="new_customer_email" type="email" autoComplete="email" value={transferForm.new_customer_email} onChange={(e) => setTransferForm({ ...transferForm, new_customer_email: e.target.value })} /></label>
+            <label className="field field-grow"><span>New Account # (optional)</span><input name="new_account_number" value={transferForm.new_account_number} onChange={(e) => setTransferForm({ ...transferForm, new_account_number: e.target.value })} placeholder="Auto-generated if blank" /></label>
           </div>
-          <div className="row u-mb-75">
-            <label className="field u-grow"><span>Final Meter Read</span><input name="final_read_value" type="number" step="0.01" value={transferForm.final_read_value} onChange={(e) => setTransferForm({ ...transferForm, final_read_value: e.target.value })} /></label>
-            <label className="field u-grow"><span>Final Read Date</span><input name="final_read_date" type="date" value={transferForm.final_read_date} onChange={(e) => setTransferForm({ ...transferForm, final_read_date: e.target.value })} /></label>
-            <label className="field u-flex-2"><span>Transfer Notes</span><input name="notes" value={transferForm.notes} onChange={(e) => setTransferForm({ ...transferForm, notes: e.target.value })} /></label>
+          <div className="row svc-head">
+            <label className="field field-grow"><span>Final Meter Read</span><input name="final_read_value" type="number" step="0.01" value={transferForm.final_read_value} onChange={(e) => setTransferForm({ ...transferForm, final_read_value: e.target.value })} /></label>
+            <label className="field field-grow"><span>Final Read Date</span><input name="final_read_date" type="date" value={transferForm.final_read_date} onChange={(e) => setTransferForm({ ...transferForm, final_read_date: e.target.value })} /></label>
+            <label className="field field-wide"><span>Transfer Notes</span><input name="notes" value={transferForm.notes} onChange={(e) => setTransferForm({ ...transferForm, notes: e.target.value })} /></label>
           </div>
           <div className="actions">
             <BusyButton type="submit" className="btn primary" busy={transferring}>{transferring ? 'Transferring…' : 'Complete Account Transfer'}</BusyButton>

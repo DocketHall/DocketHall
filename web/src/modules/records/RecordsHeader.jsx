@@ -22,8 +22,8 @@ export default function RecordsHeader({ tab, setTab, foiaOn, canManage, items, h
   return (
     <>
       <div>
-        <h1 className="u-m-0">{tab === 'foia' ? 'FOIA / Public Records' : 'Contracts & Resolutions'}</h1>
-        <p className="muted u-m-p25rem-0-0">
+        <h1 className="svc-page-title">{tab === 'foia' ? 'FOIA / Public Records' : 'Contracts & Resolutions'}</h1>
+        <p className="muted subtitle">
           {tab === 'foia'
             ? 'Track public records requests from intake to response.'
             : 'Central archive for city contracts, resolutions, ordinances, agreements, and renewal tracking.'}

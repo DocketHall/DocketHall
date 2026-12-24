@@ -27,8 +27,8 @@ export default function ReservationStatus({ lookup, paymentsEnabled, busy }) {
   const { resLookupNum, setResLookupNum, resLookupRes, resLookupErr, resLookupBusy, lookUp, payFee } = lookup;
 
   return (
-    <div className="u-mt-100 u-pt-75 u-border-top-1px-solid-slate-200 u-maxw-680px">
-      <h3 className="u-fs-90 u-m-0-0-p5rem">Check Existing Reservation Status</h3>
+    <div className="svc-divided svc-lookup">
+      <h3 className="panel-title">Check Existing Reservation Status</h3>
       <form className="form-stack" onSubmit={lookUp}>
         <Field label="Reservation number" required hint="For example: RES-2026-0001.">
           <input
@@ -42,17 +42,17 @@ export default function ReservationStatus({ lookup, paymentsEnabled, busy }) {
           <BusyButton type="submit" className="btn" busy={resLookupBusy}>{resLookupBusy ? 'Checking…' : 'Check Status'}</BusyButton>
         </div>
       </form>
-      {resLookupErr && <div id="res-lookup-err" className="error-msg u-mt-50" role="alert">{resLookupErr}</div>}
-      <LiveStatus className="u-mt-50 u-p-50 surface u-radius-6px u-fs-90">
+      {resLookupErr && <div id="res-lookup-err" className="error-msg" role="alert">{resLookupErr}</div>}
+      <LiveStatus className="surface svc-lookup-result">
         {resLookupRes && (
           <>
           <strong>{resLookupRes.reservation_number}</strong> — {resLookupRes.facility_name} on {formatDateOnly(resLookupRes.event_date)}{' '}
           <StatusBadge status={resLookupRes.status} />{' '}
           <span className="badge">{resLookupRes.payment_status} ({resLookupRes.fee_amount || '$0'})</span>
-          {resLookupRes.staff_notes && <div className="muted u-mt-25">Staff note: {resLookupRes.staff_notes}</div>}
+          {resLookupRes.staff_notes && <div className="muted help-text">Staff note: {resLookupRes.staff_notes}</div>}
           {paymentsEnabled && resLookupRes.id && resLookupRes.status === 'approved'
             && resLookupRes.payment_status === 'unpaid' && hasPayableFee(resLookupRes.fee_amount) && (
-            <div className="u-mt-50">
+            <div className="svc-gap-above">
               <BusyButton
                 className="btn sm primary"
                 busy={busy}

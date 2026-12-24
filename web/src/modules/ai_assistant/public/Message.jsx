@@ -25,7 +25,7 @@ export default function Message({ message: m }) {
         {m.role === 'user' ? (
           m.text
         ) : m.streaming && !m.text ? (
-          <div className="ai-thinking-bubble u-p-0 u-bg-transparent u-border-none">
+          <div className="ai-thinking-bubble svc-ai-thinking-bare">
             <span className="ai-thinking-dots" aria-hidden="true">
               <span />
               <span />
@@ -34,7 +34,7 @@ export default function Message({ message: m }) {
             <span>{m.statusText || 'Searching public records…'}</span>
           </div>
         ) : (
-          <Suspense fallback={<span className="u-white-space-pre-wrap">{m.text}</span>}>
+          <Suspense fallback={<span className="svc-prose">{m.text}</span>}>
             <MarkdownMessage text={m.text} />
           </Suspense>
         )}

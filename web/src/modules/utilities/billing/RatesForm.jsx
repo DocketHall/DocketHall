@@ -17,10 +17,10 @@ export default function RatesForm({ vm }) {
   return (
     <form onSubmit={handleSaveSettings} className="page-narrow stack-lg">
       <FormError error={settingsSaveError} />
-      <h1 className="u-m-0">Rates &amp; City Rules</h1>
-      <div className="card u-p-100 u-display-grid u-gap-75">
-        <h2 className="u-m-0">Utility Header & Emergency Contacts</h2>
-        <div className="u-display-grid u-cols-repeat-auto-fit-minmax-220px-1fr u-gap-75">
+      <h1 className="svc-page-title">Rates &amp; City Rules</h1>
+      <div className="card stack">
+        <h2 className="card-title">Utility Header & Emergency Contacts</h2>
+        <div className="svc-field-grid">
           <label className="field"><span>Utility / City Name</span><input name="utility_name" value={settings.utility_name} onChange={(e) => setSettings({ ...settings, utility_name: e.target.value })} placeholder="e.g. City of Example" /></label>
           <label className="field"><span>Address Line 1</span><input name="utility_address_line1" value={settings.utility_address_line1} onChange={(e) => setSettings({ ...settings, utility_address_line1: e.target.value })} placeholder="100 MAIN STREET" /></label>
           <label className="field"><span>Address Line 2</span><input name="utility_address_line2" value={settings.utility_address_line2} onChange={(e) => setSettings({ ...settings, utility_address_line2: e.target.value })} placeholder="e.g. Example, ST 00000" /></label>
@@ -34,9 +34,9 @@ export default function RatesForm({ vm }) {
 
           <LateFeeRules settings={settings} setSettings={setSettings} />
 
-      <div className="card u-p-100 u-display-grid u-gap-75">
-        <h2 className="u-m-0">Remittance Stub & Statement Notice</h2>
-        <div className="u-display-grid u-cols-repeat-auto-fit-minmax-220px-1fr u-gap-75">
+      <div className="card stack">
+        <h2 className="card-title">Remittance Stub & Statement Notice</h2>
+        <div className="svc-field-grid">
           <label className="field"><span>Checks Payable To</span><input name="payable_to" value={settings.payable_to} onChange={(e) => setSettings({ ...settings, payable_to: e.target.value })} placeholder="e.g. City of Example" /></label>
           <label className="field"><span>Remit To Name</span><input name="remit_to_name" value={settings.remit_to_name} onChange={(e) => setSettings({ ...settings, remit_to_name: e.target.value })} placeholder="e.g. City of Example Utility Billing" /></label>
           <label className="field"><span>Remit Address Line 1</span><input name="remit_to_address_line1" value={settings.remit_to_address_line1} onChange={(e) => setSettings({ ...settings, remit_to_address_line1: e.target.value })} placeholder="P.O. BOX 100" /></label>

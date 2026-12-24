@@ -33,15 +33,15 @@ export default function AlbumCard({ alb, selectedAlbumId, setSelectedAlbumId, ed
         <img
           src={alb.cover_image_url}
           alt={`${alb.title} cover`}
-          className="u-w-full u-h-130px u-object-fit-cover u-radius-6px"
+          className="svc-photo"
         />
       )}
       <div className="between">
         <strong>{alb.title}</strong>
         <span className="badge">{alb.photo_count} photo{alb.photo_count === 1 ? '' : 's'}</span>
       </div>
-      {alb.description && <div className="muted u-fs-85">{alb.description}</div>}
-      <div className="muted u-fs-80">
+      {alb.description && <div className="muted svc-meta">{alb.description}</div>}
+      <div className="muted svc-meta">
         {alb.is_public ? 'Public' : 'Hidden'} · {alb.allow_likes ? 'Thumbs-up enabled' : 'Likes off'}
       </div>
       <div className="card-actions">

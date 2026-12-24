@@ -47,13 +47,13 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
       <td><strong>{r.reservation_number}</strong></td>
       <td>
         <div><strong>{r.facility_name}</strong></div>
-        {r.event_title && <div className="muted u-fs-80">{r.event_title}</div>}
-        {r.notes && <div className="muted u-fs-80">Note: {r.notes}</div>}
-        {r.staff_notes && <div className="u-fs-80 u-text-blue-800">Staff: {r.staff_notes}</div>}
+        {r.event_title && <div className="muted svc-meta">{r.event_title}</div>}
+        {r.notes && <div className="muted svc-meta">Note: {r.notes}</div>}
+        {r.staff_notes && <div className="svc-meta svc-staff-note">Staff: {r.staff_notes}</div>}
       </td>
       <td>
         <div>{formatDateOnly(r.event_date)}</div>
-        <div className="muted u-fs-80">
+        <div className="muted svc-meta">
           {r.rental_mode === 'hourly' && r.start_time && r.end_time
             ? `${formatTime12h(r.start_time)}–${formatTime12h(r.end_time)} (Hourly)`
             : 'Full Day (24hrs)'}
@@ -61,11 +61,11 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
       </td>
       <td>
         <div>{r.requester_name}</div>
-        <div className="muted u-fs-80">
+        <div className="muted svc-meta">
           {[r.requester_email, r.requester_phone].filter(Boolean).join(' · ') || '—'}
         </div>
         {r.contact_verified === false && (
-          <div className="u-fs-80 u-fw-600">
+          <div className="svc-meta svc-strong">
             Contact not verified. {r.status === 'pending' ? 'This request does not hold the date.' : ''}
           </div>
         )}
@@ -77,7 +77,7 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
           title="Saves when changed"
           data-focus-key={`res-pay-${r.id}`}
           value={r.payment_status}
-          className="u-w-auto u-fs-80 u-p-2px-p25rem u-mt-2px"
+          className="inline-select svc-row-select"
           aria-disabled={busyResId === r.id || undefined}
           onChange={(e) => patchReservation(r, { payment_status: e.target.value }, 'Payment status updated')}
         >

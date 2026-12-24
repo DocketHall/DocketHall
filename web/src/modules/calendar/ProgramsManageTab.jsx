@@ -241,62 +241,62 @@ export default function ProgramsManageTab({ onCountChange }) {
   return (
     <div className="stack-lg">
       <div className="card">
-        <h2 ref={formHeadingRef} tabIndex={-1} className="u-mt-0">{editingId ? 'Edit Program / Activity' : 'Create Program / Activity'}</h2>
+        <h2 ref={formHeadingRef} tabIndex={-1}>{editingId ? 'Edit Program / Activity' : 'Create Program / Activity'}</h2>
         <form onSubmit={saveProgram} className="stack">
-          <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-220px-100pct-1fr u-gap-75">
+          <div className="svc-field-grid">
             <div>
               <label htmlFor="programsmanagetab-program-title" className="muted hint-label">Program Title (required)</label>
-              <input id="programsmanagetab-program-title" className="u-w-full" required value={form.title} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, title: value })); }} placeholder="e.g. Youth Soccer Clinic" />
+              <input id="programsmanagetab-program-title" required value={form.title} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, title: value })); }} placeholder="e.g. Youth Soccer Clinic" />
             </div>
             <div>
               <label htmlFor="programsmanagetab-category" className="muted hint-label">Category</label>
-              <select id="programsmanagetab-category" className="u-w-full" value={form.category} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, category: value })); }}>
+              <select id="programsmanagetab-category" value={form.category} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, category: value })); }}>
                 {categories.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </div>
             <div>
               <label htmlFor="programsmanagetab-age-group" className="muted hint-label">Age Group</label>
-              <input id="programsmanagetab-age-group" className="u-w-full" value={form.age_group} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, age_group: value })); }} placeholder="e.g. Ages 6-12" />
+              <input id="programsmanagetab-age-group" value={form.age_group} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, age_group: value })); }} placeholder="e.g. Ages 6-12" />
             </div>
             <div>
               <label htmlFor="programsmanagetab-location" className="muted hint-label">Location</label>
-              <input id="programsmanagetab-location" className="u-w-full" value={form.location} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, location: value })); }} placeholder="e.g. North Park Field A" />
+              <input id="programsmanagetab-location" value={form.location} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, location: value })); }} placeholder="e.g. North Park Field A" />
             </div>
             <div>
               <label htmlFor="programsmanagetab-instructor" className="muted hint-label">Instructor</label>
-              <input id="programsmanagetab-instructor" className="u-w-full" value={form.instructor} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, instructor: value })); }} placeholder="Instructor name" />
+              <input id="programsmanagetab-instructor" value={form.instructor} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, instructor: value })); }} placeholder="Instructor name" />
             </div>
             <div>
               <label htmlFor="programsmanagetab-schedule-summary" className="muted hint-label">Schedule Summary</label>
-              <input id="programsmanagetab-schedule-summary" className="u-w-full" value={form.schedule_summary} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, schedule_summary: value })); }} placeholder="e.g. Sat 9:00 AM - 11:00 AM" />
+              <input id="programsmanagetab-schedule-summary" value={form.schedule_summary} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, schedule_summary: value })); }} placeholder="e.g. Sat 9:00 AM - 11:00 AM" />
             </div>
             <div>
               <label htmlFor="programsmanagetab-start-date" className="muted hint-label">Start Date (required)</label>
-              <input id="programsmanagetab-start-date" className="u-w-full" type="date" required value={form.start_date} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, start_date: value })); }} />
+              <input id="programsmanagetab-start-date" type="date" required value={form.start_date} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, start_date: value })); }} />
             </div>
             <div>
               <label htmlFor="programsmanagetab-end-date" className="muted hint-label">End Date</label>
-              <input id="programsmanagetab-end-date" className="u-w-full" type="date" value={form.end_date} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, end_date: value })); }} />
+              <input id="programsmanagetab-end-date" type="date" value={form.end_date} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, end_date: value })); }} />
             </div>
             <div>
               <label htmlFor="programsmanagetab-registration-deadline" className="muted hint-label">Registration Deadline</label>
-              <input id="programsmanagetab-registration-deadline" className="u-w-full" type="date" value={form.registration_deadline} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, registration_deadline: value })); }} />
+              <input id="programsmanagetab-registration-deadline" type="date" value={form.registration_deadline} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, registration_deadline: value })); }} />
             </div>
             <div>
               <label htmlFor="programsmanagetab-capacity" className="muted hint-label">Capacity (required unless no limit)</label>
-              <input id="programsmanagetab-capacity" className="u-w-full" type="number" min={1} max={10000} required={!form.no_limit} disabled={form.no_limit} value={form.no_limit ? '' : form.capacity} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, capacity: value })); }} />
-              <label className="u-display-inline-flex u-items-center u-gap-25 u-fs-80 u-mt-25">
-                <input type="checkbox" className="u-w-auto" checked={form.no_limit} onChange={(e) => { const { checked } = e.target; setForm((f) => ({ ...f, no_limit: checked })); }} />
+              <input id="programsmanagetab-capacity" type="number" min={1} max={10000} required={!form.no_limit} disabled={form.no_limit} value={form.no_limit ? '' : form.capacity} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, capacity: value })); }} />
+              <label className="check-label">
+                <input type="checkbox" checked={form.no_limit} onChange={(e) => { const { checked } = e.target; setForm((f) => ({ ...f, no_limit: checked })); }} />
                 No limit
               </label>
             </div>
             <div>
               <label htmlFor="programsmanagetab-fee-amount" className="muted hint-label">Fee Amount</label>
-              <input id="programsmanagetab-fee-amount" className="u-w-full" value={form.fee_amount} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, fee_amount: value })); }} placeholder="$25.00" />
+              <input id="programsmanagetab-fee-amount" value={form.fee_amount} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, fee_amount: value })); }} placeholder="$25.00" />
             </div>
             <div>
               <label htmlFor="programsmanagetab-status" className="muted hint-label">Status</label>
-              <select id="programsmanagetab-status" className="u-w-full" value={form.status} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, status: value })); }}>
+              <select id="programsmanagetab-status" value={form.status} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, status: value })); }}>
                 <option value="open">Open</option>
                 <option value="closed">Closed</option>
                 <option value="cancelled">Cancelled</option>
@@ -305,9 +305,9 @@ export default function ProgramsManageTab({ onCountChange }) {
           </div>
           <div>
             <label htmlFor="programsmanagetab-description" className="muted hint-label">Description</label>
-            <textarea id="programsmanagetab-description" className="u-w-full" rows={2} value={form.description} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, description: value })); }} placeholder="Details, equipment needed, etc." />
+            <textarea id="programsmanagetab-description" rows={2} value={form.description} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, description: value })); }} placeholder="Details, equipment needed, etc." />
           </div>
-          <label className="u-display-inline-flex u-items-center u-gap-50 u-fs-90">
+          <label className="check-label">
             <input type="checkbox" checked={!!form.is_public} onChange={(e) => { const { checked } = e.target; setForm((f) => ({ ...f, is_public: checked })); }} />
             Visible on public calendar &amp; recreation portal
           </label>
@@ -326,7 +326,7 @@ export default function ProgramsManageTab({ onCountChange }) {
       </div>
 
       <div className="card">
-        <h2 className="u-mt-0">Programs &amp; Activities ({programs.length})</h2>
+        <h2>Programs &amp; Activities ({programs.length})</h2>
         {loadError && (
           <div role="alert" className="error-msg">
             Programs could not be loaded: {loadError}{' '}
@@ -337,8 +337,8 @@ export default function ProgramsManageTab({ onCountChange }) {
           !loadError && <LiveStatus className="muted">{loading ? 'Loading programs…' : 'No programs created yet.'}</LiveStatus>
         ) : (
           <>
-          <div role="region" aria-label="Programs & Activities" tabIndex={0} className="u-scroll-x">
-            <DataTable aria-label="Programs & Activities" className="table u-w-full">
+          <div role="region" aria-label="Programs & Activities" tabIndex={0} className="scroll-x">
+            <DataTable aria-label="Programs & Activities" className="table">
               <thead>
                 <tr>
                   <th scope="col">Program</th>
@@ -354,21 +354,21 @@ export default function ProgramsManageTab({ onCountChange }) {
                   <tr key={p.id}>
                     <td>
                       <strong>{p.title}</strong>
-                      <div className="muted u-fs-80">
+                      <div className="muted svc-meta">
                         {p.category}{p.age_group ? ` · ${p.age_group}` : ''}{p.location ? ` · ${p.location}` : ''}
                       </div>
                     </td>
-                    <td className="u-fs-85">
+                    <td className="svc-meta">
                       <div>{formatDateOnly(p.start_date)}{p.end_date ? ` → ${formatDateOnly(p.end_date)}` : ''}</div>
-                      {p.schedule_summary && <div className="muted u-fs-80">{p.schedule_summary}</div>}
+                      {p.schedule_summary && <div className="muted svc-meta">{p.schedule_summary}</div>}
                     </td>
-                    <td className="u-fs-85 u-white-space-nowrap">
+                    <td className="svc-meta svc-nowrap">
                       <strong>{p.enrolled_count}</strong> / {p.capacity > 0 ? p.capacity : '∞'}
-                      {p.waitlist_count > 0 && <div className="muted u-fs-75">Waitlist: {p.waitlist_count}</div>}
+                      {p.waitlist_count > 0 && <div className="muted svc-meta">Waitlist: {p.waitlist_count}</div>}
                     </td>
-                    <td className="u-white-space-nowrap u-fs-85">{p.fee_amount}</td>
+                    <td className="svc-meta svc-nowrap">{p.fee_amount}</td>
                     <td><StatusBadge status={p.status} /></td>
-                    <td className="u-white-space-nowrap">
+                    <td className="svc-nowrap">
                       <RowActions label={`More actions for program ${p.title || p.name}`} focusGroup="program-delete">
                         <button type="button" className="btn sm primary" aria-label={`Roster (${p.enrolled_count + p.waitlist_count}): ${p.title}`} data-focus-key={`roster-${p.id}`} onClick={() => openRoster(p)}>
                           Roster ({p.enrolled_count + p.waitlist_count})
@@ -399,12 +399,12 @@ export default function ProgramsManageTab({ onCountChange }) {
         <div className="card">
           <div className="between wraps-head">
             <div>
-              <h2 ref={rosterHeadingRef} tabIndex={-1} className="u-m-0">Roster: {rosterProg.title}</h2>
-              <div className="muted u-fs-85">
+              <h2 ref={rosterHeadingRef} tabIndex={-1} className="card-title">Roster: {rosterProg.title}</h2>
+              <div className="muted svc-meta">
                 Payment changes save at once. Status changes ask first. Cancelling a confirmed participant automatically promotes the next waitlisted registrant.
               </div>
             </div>
-            <div className="u-display-flex u-gap-50">
+            <div className="actions">
               <a
                 className="btn sm"
                 href={`/api/calendar/programs/${rosterProg.id}/registrations/export`}
@@ -428,8 +428,8 @@ export default function ProgramsManageTab({ onCountChange }) {
             <EmptyState>No registrations yet.</EmptyState>
           ) : (
             <>
-            <div role="region" aria-label="Program roster" tabIndex={0} className="u-scroll-x">
-              <DataTable aria-label="Roster" className="table u-w-full">
+            <div role="region" aria-label="Program roster" tabIndex={0} className="scroll-x">
+              <DataTable aria-label="Roster" className="table">
                 <thead>
                   <tr>
                     <th scope="col">Reg #</th>
@@ -442,14 +442,14 @@ export default function ProgramsManageTab({ onCountChange }) {
                 <tbody>
                   {rosterPg.pageItems.map((r) => (
                     <tr key={r.id}>
-                      <td className="u-font-family-monospace u-fs-80 u-white-space-nowrap">{r.registration_number}</td>
+                      <td className="svc-code svc-meta svc-nowrap">{r.registration_number}</td>
                       <td>
                         <strong>{r.participant_name}</strong>{r.participant_age ? ` (${r.participant_age})` : ''}
-                        {r.guardian_name && <div className="muted u-fs-80">Guardian: {r.guardian_name}</div>}
-                        {r.emergency_contact && <div className="muted u-fs-75">Emergency: {r.emergency_contact}</div>}
-                        {r.notes && <div className="u-fs-80 u-white-space-pre-wrap"><strong>Notes / Allergies:</strong> {r.notes}</div>}
+                        {r.guardian_name && <div className="muted svc-meta">Guardian: {r.guardian_name}</div>}
+                        {r.emergency_contact && <div className="muted svc-meta">Emergency: {r.emergency_contact}</div>}
+                        {r.notes && <div className="svc-meta svc-prose"><strong>Notes / Allergies:</strong> {r.notes}</div>}
                       </td>
-                      <td className="u-fs-80">
+                      <td className="svc-meta">
                         {r.contact_email && <div>{r.contact_email}</div>}
                         {r.contact_phone && <div className="muted">{r.contact_phone}</div>}
                       </td>
@@ -461,7 +461,7 @@ export default function ProgramsManageTab({ onCountChange }) {
                           value={r.status}
                           aria-disabled={busyRegId === r.id || undefined}
                           onChange={(e) => changeStatus(r, e.target.value)}
-                          className="u-w-auto"
+                          className="inline-select"
                         >
                           <option value="confirmed">Confirmed</option>
                           <option value="waitlisted">Waitlisted</option>
@@ -490,7 +490,7 @@ export default function ProgramsManageTab({ onCountChange }) {
                           value={r.payment_status}
                           aria-disabled={busyRegId === r.id || undefined}
                           onChange={(e) => updateRegistration(r, { payment_status: e.target.value })}
-                          className="u-w-auto"
+                          className="inline-select"
                         >
                           <option value="unpaid">Unpaid ({r.fee_amount})</option>
                           <option value="paid">Paid</option>

@@ -26,7 +26,7 @@ export default function AccountCard({ user, items: recordsRequests }) {
   return (
     <div className="card">
       <div className="cluster-between">
-        <h2 className="u-mt-0">My FOIA / Public Records Requests ({recordsRequests.length})</h2>
+        <h2>My FOIA / Public Records Requests ({recordsRequests.length})</h2>
         <a className="btn sm" href="/records">Submit New Request →</a>
       </div>
       {recordsRequests.length === 0 ? (
@@ -36,7 +36,7 @@ export default function AccountCard({ user, items: recordsRequests }) {
             : 'Add an email address above to see FOIA requests matched to your email.'}
         </p>
       ) : (
-        <div role="region" aria-label="My FOIA / Public Records Requests" tabIndex={0} className="u-scroll-x">
+        <div role="region" aria-label="My FOIA / Public Records Requests" tabIndex={0} className="scroll-x">
           <DataTable aria-label="My FOIA / Public Records Requests">
             <thead>
               <tr>

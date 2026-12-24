@@ -21,11 +21,11 @@ import FormError from '../../core/FormError.jsx';
 export default function PhotoEditForm({ editor, busy, savePhotoEdit }) {
   const { editingPhoto, setEditingPhoto, photoHeadingRef, photoError } = editor;
   return (
-    <form onSubmit={savePhotoEdit} className="u-p-75 u-bg-blue-50 u-border-1px-solid-primary u-mb-100">
+    <form onSubmit={savePhotoEdit} className="box-info svc-inset">
       <FormError error={photoError} fields={{ title: 'edit-photo-title', credit: 'edit-photo-credit', alt_text: 'edit-photo-alt', caption: 'edit-photo-caption', publish_at: 'edit-photo-start', expires_at: 'edit-photo-stop' }} />
       <h3 ref={photoHeadingRef} tabIndex={-1} className="panel-title">Edit Photo: {editingPhoto.title}</h3>
       <div className="row">
-        <div className="field u-grow">
+        <div className="field field-grow">
           <label htmlFor="edit-photo-title">Photo Name</label>
           <input
             id="edit-photo-title"
@@ -33,7 +33,7 @@ export default function PhotoEditForm({ editor, busy, savePhotoEdit }) {
             onChange={(e) => { const { value } = e.target; setEditingPhoto((p) => ({ ...p, title: value })); }}
           />
         </div>
-        <div className="field u-grow">
+        <div className="field field-grow">
           <label htmlFor="edit-photo-credit">Credit</label>
           <input
             id="edit-photo-credit"
@@ -52,7 +52,7 @@ export default function PhotoEditForm({ editor, busy, savePhotoEdit }) {
         />
       </div>
       <div className="row">
-        <div className="field u-flex-2">
+        <div className="field field-wide">
           <label htmlFor="edit-photo-caption">Caption</label>
           <input
             id="edit-photo-caption"
@@ -79,10 +79,9 @@ export default function PhotoEditForm({ editor, busy, savePhotoEdit }) {
           />
         </div>
       </div>
-      <label className="u-display-inline-flex u-items-center u-gap-25 u-mb-75">
+      <label className="check-label svc-head">
         <input
           type="checkbox"
-          className="u-w-auto"
           checked={editingPhoto.is_published}
           onChange={(e) => { const { checked } = e.target; setEditingPhoto((p) => ({ ...p, is_published: checked })); }}
         />

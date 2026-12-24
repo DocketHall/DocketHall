@@ -25,7 +25,7 @@ export default function AccountCard({ user, items: reservations }) {
   return (
     <div className="card">
       <div className="cluster-between">
-        <h2 className="u-mt-0">My Facility Reservations ({reservations.length})</h2>
+        <h2>My Facility Reservations ({reservations.length})</h2>
         <a className="btn sm" href="/reserve">Browse Reservations &amp; Rentals →</a>
       </div>
       {reservations.length === 0 ? (
@@ -35,7 +35,7 @@ export default function AccountCard({ user, items: reservations }) {
             : 'Add an email address above to see facility reservations matched to your email.'}
         </p>
       ) : (
-        <div role="region" aria-label="My Facility Reservations" tabIndex={0} className="u-scroll-x">
+        <div role="region" aria-label="My Facility Reservations" tabIndex={0} className="scroll-x">
           <DataTable aria-label="My Facility Reservations">
             <thead>
               <tr>

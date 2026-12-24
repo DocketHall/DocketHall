@@ -21,10 +21,10 @@ import { CATEGORIES, STATUSES } from './recordFields.js';
 export default function NewRecordFields({ newForm, setNewForm }) {
   return (
     <div
-      className="u-display-grid u-cols-repeat-auto-fit-minmax-200px-1fr u-gap-75"
+      className="svc-field-grid"
     >
       <label>
-        <div className="muted u-fs-75">Document #</div>
+        <div className="muted svc-meta">Document #</div>
         <input
           className="input"
           name="doc_number"
@@ -34,7 +34,7 @@ export default function NewRecordFields({ newForm, setNewForm }) {
         />
       </label>
       <label>
-        <div className="muted u-fs-75">Category</div>
+        <div className="muted svc-meta">Category</div>
         <select
           className="input"
           name="category"
@@ -47,7 +47,7 @@ export default function NewRecordFields({ newForm, setNewForm }) {
         </select>
       </label>
       <label>
-        <div className="muted u-fs-75">Status</div>
+        <div className="muted svc-meta">Status</div>
         <select
           className="input"
           name="status"
@@ -60,7 +60,7 @@ export default function NewRecordFields({ newForm, setNewForm }) {
         </select>
       </label>
       <label>
-        <div className="muted u-fs-75">Title (required)</div>
+        <div className="muted svc-meta">Title (required)</div>
         <input
           className="input"
           required
@@ -71,7 +71,7 @@ export default function NewRecordFields({ newForm, setNewForm }) {
         />
       </label>
       <label>
-        <div className="muted u-fs-75">Counterparty / Vendor</div>
+        <div className="muted svc-meta">Counterparty / Vendor</div>
         <input
           className="input"
           name="counterparty"
@@ -81,7 +81,7 @@ export default function NewRecordFields({ newForm, setNewForm }) {
         />
       </label>
       <label>
-        <div className="muted u-fs-75">Effective Date</div>
+        <div className="muted svc-meta">Effective Date</div>
         <input
           type="date"
           className="input"
@@ -91,7 +91,7 @@ export default function NewRecordFields({ newForm, setNewForm }) {
         />
       </label>
       <label>
-        <div className="muted u-fs-75">Expiration Date</div>
+        <div className="muted svc-meta">Expiration Date</div>
         <input
           type="date"
           className="input"
@@ -101,7 +101,7 @@ export default function NewRecordFields({ newForm, setNewForm }) {
         />
       </label>
       <label>
-        <div className="muted u-fs-75">Renewal Notice (days)</div>
+        <div className="muted svc-meta">Renewal Notice (days)</div>
         <input
           type="number"
           min="0"
@@ -114,7 +114,7 @@ export default function NewRecordFields({ newForm, setNewForm }) {
         />
       </label>
       <label>
-        <div className="muted u-fs-75">Tags</div>
+        <div className="muted svc-meta">Tags</div>
         <input
           className="input"
           name="tags"
