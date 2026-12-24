@@ -62,7 +62,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = /** 
   };
   const service = useServiceRequest(me);
   const state = useComplaintLog(recordSlug);
-  const filing = useComplaintFiling(me, state.log.reload);
+  const filing = useComplaintFiling(me, () => state.log.reload());
   const { pending, setPending, submitting, retryAttachments, finishFiling } = filing;
 
   return (

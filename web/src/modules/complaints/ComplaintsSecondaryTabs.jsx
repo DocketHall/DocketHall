@@ -67,9 +67,16 @@ export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, showToast
                         style={{ width: 'auto' }}
                         value={wo.status}
                         onChange={async (e) => {
+                          const status = e.target.value;
+                          if (status === 'cancelled' && !(wo.completion_notes || '').trim() && !(await confirmAction({
+                            title: `Cancel ${wo.work_order_number} without a reason?`,
+                            message: 'Whoever reported this sees your Completion / Staff Notes when they check the request, and there are none yet. To give a reason, go back, select Edit and write it first.',
+                            confirmLabel: 'Cancel Without a Reason',
+                            cancelLabel: 'Go Back',
+                          }))) return;
                           const updated = await api(`/api/complaints/work-orders/${wo.id}`, {
                             method: 'PATCH',
-                            body: JSON.stringify({ status: e.target.value }),
+                            body: JSON.stringify({ status }),
                           });
                           setWoList((prev) => prev.map((x) => (x.id === wo.id ? updated : x)));
                           showToast('Work order updated', 'ok');

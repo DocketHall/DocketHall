@@ -23,17 +23,17 @@ Know where the problem is.
 1. Go to [Report an Issue](/complaints).
 2. Select **Request a City Service (311)**.
 3. Choose a **Category**.
-4. Enter the **Location / Nearest Address**, or select **Pin My GPS Location**.
+4. Enter the **Location / Nearest Address**, or open **Add a map location** and select **Pin My GPS Location**. You can send the request without either, but a crew may not find the place.
 5. Describe the problem under **Maintenance Issue Description**.
-6. Add your name and email if you want updates.
+6. Add your name and email if you want updates. Without an email, the city cannot reply to you.
 7. Select **Submit 311 Request**.
 8. Write down the work order number.
 
 ## What happens next
 
-City staff are told, if the city has set up that notice. If you gave an email, you get a message with the work order number when work starts and when it is done.
+City staff are told, if the city has set up that notice. If you gave an email, you get a message with the work order number when work starts, when it is done, or if it is cancelled.
 
-To check later, enter the number under **Track 311 Work Order #** and select **Check 311 Status**. These requests do not appear under **My Reports**.
+To check later, enter the number under **Track 311 Work Order #** and select **Check 311 Status**. You see any answer staff wrote. These requests do not appear under **My Reports**.
 
 ## How to undo it
 

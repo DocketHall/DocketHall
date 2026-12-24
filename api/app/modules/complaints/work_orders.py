@@ -218,7 +218,7 @@ def edit_work_order(wo_id: int, body: WorkOrderPatch, user: dict) -> dict:
         )
         if next_status == "completed":
             webhooks.dispatch_webhook_event("work_order.completed", {"id": row["id"], "work_order_number": row["work_order_number"], "category": row["category"], "location": row["location"]}, conn=conn)
-        if row["reporter_email"] and "@" in row["reporter_email"] and next_status in ("in_progress", "completed"):
+        if row["reporter_email"] and "@" in row["reporter_email"] and next_status in ("in_progress", "completed", "cancelled"):
             _tell_reporter(conn, row)
     return _row_to_wo(row)
 
