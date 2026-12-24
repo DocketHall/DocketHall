@@ -115,7 +115,9 @@ def test_only_residents_questions_count_towards_their_share(admin_client, monkey
     assert ai_providers.get_today_public_spend() == 0 < ai_providers.get_today_usage()[0]
     staff = ai_providers.get_today_usage()[0]
     ask(admin_client, PUBLIC_PATH)
-    assert ai_providers.get_today_public_spend() == pytest.approx(ai_providers.get_today_usage()[0] - staff) > 0
+    residents = ai_providers.get_today_public_spend()
+    assert residents > 0
+    assert residents == pytest.approx(ai_providers.get_today_usage()[0] - staff)
 
 
 def test_one_city_cannot_take_every_place():

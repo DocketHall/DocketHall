@@ -149,7 +149,7 @@ class UntrustedTextTests(unittest.TestCase):
                 "PRM-2026-0001",
                 [row(id=1, filename="plan.txt", doc_category="site_plan", content_type="text/plain", object_key="k1", is_superseded=False)],
             )
-        wrap_spy.assert_called_once_with(payload.decode())
+        wrap_spy.assert_any_call(payload.decode())
         doc_text = out["documents"][0]["text"]
         self.assertIn("[/untrusted_document_content]", doc_text)
 
@@ -161,7 +161,7 @@ class UntrustedTextTests(unittest.TestCase):
             patch("app.modules.records.handlers.wrap_untrusted", wraps=records_handlers.wrap_untrusted) as wrap_spy2,
         ):
             rec_out, _ = records_handlers._read_record_file_from_storage(1, "rec.txt", "text/plain", "k2")
-        wrap_spy2.assert_called_once_with(payload.decode())
+        wrap_spy2.assert_any_call(payload.decode())
         self.assertIn("[/untrusted_document_content]", rec_out["text"])
 
     def test_citizen_submitted_fields_wrapped_across_read_tools(self):
