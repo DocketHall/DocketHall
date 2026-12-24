@@ -22,6 +22,7 @@ import logging
 import os
 import re
 import uuid
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
@@ -101,6 +102,21 @@ def document_category(given: str) -> str:
     return next((c for word, c in _CATEGORY_WORDS if word in text), "Other")
 
 
+def _checklist_name(conn: Conn, use_id: int | None, given: str) -> str:
+    """The checklist entry a file answers, spelled as the city lists it, or "" when it answers none."""
+    wanted = " ".join(given.split()).lower()
+    if not wanted:
+        return ""
+    listed = conn.execute(
+        "SELECT e->>'name' AS name FROM permit_uses u, jsonb_array_elements(u.extra_documents) e "
+        "WHERE u.id = %s AND lower(e->>'name') = %s",
+        (use_id, wanted),
+    ).fetchone()
+    if not listed:
+        raise HTTPException(status_code=400, detail="That document is no longer on this permit's checklist")
+    return listed["name"]
+
+
 @router.post("/{permit_id}/documents", status_code=201)
 async def upload_permit_document(  # noqa: C901, PLR0915
     permit_id: int,
@@ -110,8 +126,9 @@ async def upload_permit_document(  # noqa: C901, PLR0915
     title: str = Form("", max_length=300),
     inspection_id: int | None = Form(None),
     revision_round: int = Form(1),
-    checklist_item: str = Form("", max_length=120),
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
+    # Last, and Annotated, so that code calling this directly need not name it.
+    checklist_item: Annotated[str, Form(max_length=120)] = "",
 ):
     require_not_demo_mode("Uploading permit documents")
     def _preflight_permit() -> dict:
@@ -158,7 +175,6 @@ async def upload_permit_document(  # noqa: C901, PLR0915
         sha = hashlib.sha256(raw).hexdigest()
         clean_title = title.strip() or orig_name
         clean_cat = document_category(doc_category)
-        wanted_item = " ".join(checklist_item.split()).lower()
 
         with staged_object(  # noqa: SIM117
             document_storage(),
@@ -196,16 +212,7 @@ async def upload_permit_document(  # noqa: C901, PLR0915
                     ).fetchone()
                     if not insp_ok:
                         raise HTTPException(status_code=400, detail="Selected inspection does not belong to this permit")
-                item_name = ""
-                if wanted_item:
-                    listed = conn.execute(
-                        "SELECT e->>'name' AS name FROM permit_uses u, jsonb_array_elements(u.extra_documents) e "
-                        "WHERE u.id = %s AND lower(e->>'name') = %s",
-                        (permit["permit_use_id"], wanted_item),
-                    ).fetchone()
-                    if not listed:
-                        raise HTTPException(status_code=400, detail="That document is no longer on this permit's checklist")
-                    item_name = listed["name"]
+                item_name = _checklist_name(conn, permit["permit_use_id"], checklist_item)
                 conn.execute(
                     "INSERT INTO permit_documents "
                     "(permit_id, doc_category, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by, inspection_id, revision_round, checklist_item) "

@@ -238,6 +238,7 @@ def documents_by_permit(conn: Conn, ids: list[int]) -> dict[int, list[dict]]:
             "uploaded_by": d["uploaded_by"],
             "created_at": d["created_at"].isoformat() if d["created_at"] else None,
             "inspection_id": d["inspection_id"],
+            "checklist_item": d["checklist_item"],
             "revision_round": d["revision_round"] if d["revision_round"] is not None else 1,
             "is_superseded": bool(d["is_superseded"]),
         })

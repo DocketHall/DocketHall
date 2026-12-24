@@ -20,8 +20,6 @@ Only the fields listed here are sent; see ``app.answers``.
 
 from __future__ import annotations
 
-from typing import Any
-
 from ...answers import PublicAnswer
 
 
@@ -77,6 +75,12 @@ class PermitTypeOut(PublicAnswer):
     comes_with_purchase: bool
 
 
+class ChecklistDocumentOut(PublicAnswer):
+    name: str
+    required: bool
+    note: str
+
+
 class PermitUseOut(PublicAnswer):
     id: int
     permit_type_id: int
@@ -86,7 +90,7 @@ class PermitUseOut(PublicAnswer):
     requires_plans: bool
     requires_coi: bool
     requires_survey: bool
-    extra_documents: list[dict[str, Any]]
+    extra_documents: list[ChecklistDocumentOut]
     sort_order: int | None
     is_active: bool
     upfront_fee_cents: int | None

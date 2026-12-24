@@ -21,7 +21,9 @@ import { formatSize } from '../../../core/api.js';
 import DocumentChecklist from '../DocumentChecklist.jsx';
 import { documentChecklist } from './missingDocuments.js';
 
-export default function SupportingDocuments({ queuedDocs, setQueuedDocs, draftDocs = [], selectedUse = null, contractorInsured = false }) {
+export default function SupportingDocuments({ form, selectedUse }) {
+  const { queuedDocs, setQueuedDocs, draftDocs, performedBy, contractorCheck } = form;
+  const contractorInsured = performedBy === 'contractor' && contractorCheck?.contractor?.coi_on_file;
   const [docCategory, setDocCategory] = useState('Certificate of Insurance');
   const [dropActive, setDropActive] = useState(false);
   const fileRef = useRef(null);
