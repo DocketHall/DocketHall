@@ -54,8 +54,7 @@ export default function RefundDialog({ order, booking, onRefund, onClose }) {
           <h2 id={titleId}>Cancel {booking.map_name} {booking.spot_label} for {order.buyer_name} and refund {formatCents(booking.price_cents)}?</h2>
         </div>
         <form className="form-stack" onSubmit={submit}>
-          <Field
-            label={order.payment_method === 'check' ? 'Refund check number' : 'Refund receipt number'}
+          <Field label={order.payment_method === 'check' ? 'Refund check number' : 'Refund receipt number'}
             required
             hint={`Paid by ${order.payment_method}. Give the money back yourself; this records it. The spot goes back on sale, and this cannot be undone.`}
           >

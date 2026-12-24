@@ -194,10 +194,16 @@ export default function SpotOrdersPanel({ maps, periods }) {
               <input name="name" maxLength={200} {...typed('name')} />
             </Field>
             <div className="field-row">
-              <Field label="Email"><input name="email" type="email" maxLength={320} {...typed('email')} /></Field>
-              <Field label="Phone"><input name="phone" type="tel" maxLength={128} {...typed('phone')} /></Field>
+              <Field label="Email">
+                <input name="email" type="email" maxLength={320} {...typed('email')} />
+              </Field>
+              <Field label="Phone">
+                <input name="phone" type="tel" maxLength={128} {...typed('phone')} />
+              </Field>
             </div>
-            <Field label="Address"><input name="address" maxLength={256} {...typed('address')} /></Field>
+            <Field label="Address">
+              <input name="address" maxLength={256} {...typed('address')} />
+            </Field>
             <div className="field-row">
               <Field label="Paid by">
                 <select name="payment_method" {...typed('payment_method')}>

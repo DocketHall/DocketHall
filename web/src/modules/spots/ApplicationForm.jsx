@@ -62,8 +62,7 @@ export default function ApplicationForm({ order, draft, setDraft, busy, error, h
         </Field>
       )}
       {period.attachment_required && (
-        <Field
-          label={period.attachment_label || 'Required document'}
+        <Field label={period.attachment_label || 'Required document'}
           required={!order.details_complete && !draft.file}
           hint={`PDF or photo, 8 MB or smaller.${draft.file ? ` We will use ${draft.file.name} unless you choose another file.` : order.details_complete ? ' We have your file. Choose another only to replace it.' : ''}`}
         >

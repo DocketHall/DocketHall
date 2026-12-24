@@ -48,13 +48,15 @@ export default function SpotAnswerFields({ id, fields, values = {}, onChange, ab
             onChange: (e) => onChange({ ...values, [f.key]: e.target.value }),
           };
           return (
-            <Field key={f.key} label={f.label} required={Boolean(f.required)}>
+            <Field label={f.label} key={f.key} required={Boolean(f.required)}>
               {f.type === 'select' ? (
                 <select {...shared}>
                   <option value="">Choose…</option>
                   {f.options.map((o) => <option key={o} value={o}>{o}</option>)}
                 </select>
-              ) : <input {...shared} maxLength={128} />}
+              ) : (
+                <input {...shared} maxLength={128} />
+              )}
             </Field>
           );
         })}
