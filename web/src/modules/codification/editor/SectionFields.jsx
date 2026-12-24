@@ -26,16 +26,16 @@ export default function SectionFields({ form }) {
   } = form;
   return (
     <>
-      <div className="row cod-block">
+      <div className="row gap-below">
         <div className="field min-xs">
           <label htmlFor="sectioneditor-section">Section # (required)</label>
           <input id="sectioneditor-section" required name="section_number" value={secNum} onChange={(e) => setSecNum(e.target.value)} />
         </div>
-        <div className="field cod-field-wide min-lg">
+        <div className="field field-main">
           <label htmlFor="sectioneditor-section-title">Section Title (required)</label>
           <input id="sectioneditor-section-title" required name="title" value={title} onChange={(e) => setTitle(e.target.value)} />
         </div>
-        <div className="field cod-field-grow min-lg">
+        <div className="field field-lg">
           <label htmlFor="sectioneditor-article-division-optional">Article / Division (optional)</label>
           <input id="sectioneditor-article-division-optional" placeholder="e.g. Article I — In General" name="article" value={article} onChange={(e) => setArticle(e.target.value)} />
         </div>
@@ -49,12 +49,12 @@ export default function SectionFields({ form }) {
         </div>
       </div>
 
-      <div className="field cod-block">
+      <div className="field gap-below">
         <label htmlFor="sectioneditor-official-pdf-url-external-or">Official PDF URL (external or fallback)</label>
         <input id="sectioneditor-official-pdf-url-external-or" placeholder="https://..." name="source_pdf_url" value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} />
       </div>
 
-      <div className="field cod-block">
+      <div className="field gap-below">
         <label htmlFor="sectioneditor-in-plain-english-optional-re">In Plain English (optional resident summary)</label>
         <input id="sectioneditor-in-plain-english-optional-re" placeholder="e.g., Sheds under 144 sq ft need a Zoning Permit and must sit back from lot lines." name="summary" value={summary} onChange={(e) => setSummary(e.target.value)} />
       </div>

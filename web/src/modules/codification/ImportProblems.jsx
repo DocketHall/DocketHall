@@ -21,7 +21,7 @@ import React from 'react';
 export default function ImportProblems({ failed = [], warnings = [] }) {
   if (!failed.length && !warnings.length) return null;
   return (
-    <div role="alert" className="error-msg gap-above cod-block cod-scroll-list">
+    <div role="alert" className="error-msg gap-above gap-below scroll-y">
       {failed.length > 0 && (
         <>
           <strong>{failed.length} could not be processed:</strong>

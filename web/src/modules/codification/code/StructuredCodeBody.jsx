@@ -24,7 +24,7 @@ import { parseStructuredCodeBody } from './parseCodeBody.js';
 
 function ArticleHeading({ blk, query }) {
   return (
-    <h4 className="code-lib-article-heading">
+    <h4 className="kicker ruled">
       <HighlightText text={blk.label} query={query} />
     </h4>
   );
@@ -33,19 +33,19 @@ function ArticleHeading({ blk, query }) {
 function Subsection({ blk, sectionMap, currentSectionId, onSelectSection, query, onCopyAnchor }) {
   return (
     <div id={blk.id} className="code-lib-subsection">
-      <div className="code-lib-subsection-head">
-        <h3 className="cod-runin-title">
-          <strong className="code-lib-sub-num">
+      <div className="cluster-center">
+        <h3>
+          <strong className="text-accent">
             <HighlightText text={blk.number} query={query} />
           </strong>{' '}
-          <strong className="code-lib-sub-title">
+          <strong>
             <HighlightText text={blk.heading} query={query} />
           </strong>
         </h3>
         {onCopyAnchor && (
           <button
             type="button"
-            className="code-lib-anchor-btn"
+            className="icon-button text-link code-lib-no-print"
             title={`Copy direct link to ${blk.number}`}
             aria-label={`Copy link to subsection ${blk.number}`}
             onClick={() => onCopyAnchor(blk.id)}
@@ -55,7 +55,7 @@ function Subsection({ blk, sectionMap, currentSectionId, onSelectSection, query,
         )}
       </div>
       {blk.text && (
-        <p className="code-lib-subsection-text">
+        <p>
           <LinkedCodeBody
             text={blk.text}
             sectionMap={sectionMap}
@@ -71,14 +71,13 @@ function Subsection({ blk, sectionMap, currentSectionId, onSelectSection, query,
 
 function Figure({ blk }) {
   return (
-    <figure className="code-lib-figure cod-figure">
+    <figure className="flush gap-below">
       <img
         src={blk.url}
         alt={blk.alt || ''}
-        className="cod-figure-image"
       />
       {blk.caption && (
-        <figcaption className="cod-caption">
+        <figcaption className="muted small-text">
           {blk.caption}
         </figcaption>
       )}
@@ -88,9 +87,9 @@ function Figure({ blk }) {
 
 function Clause({ blk, sectionMap, currentSectionId, onSelectSection, query }) {
   return (
-    <div className={`code-lib-clause code-lib-clause-l${blk.level}`}>
-      <span className="code-lib-clause-marker">{blk.marker}</span>
-      <div className="code-lib-clause-body">
+    <div className={`icon-row align-top code-lib-clause-l${blk.level}`}>
+      <span className="strong nowrap">{blk.marker}</span>
+      <div className="grow">
         <LinkedCodeBody
           text={blk.text}
           sectionMap={sectionMap}
@@ -111,13 +110,13 @@ function Block({ blk, tableName, onCopyAnchor, ...links }) {
       return <ArticleHeading blk={blk} query={query} />;
     case 'history':
       return (
-        <p className="code-lib-history">
+        <p className="muted small-text indent-rule">
           <HighlightText text={blk.text} query={query} />
         </p>
       );
     case 'ordaining':
       return (
-        <p className="code-lib-ordaining">
+        <p className="strong">
           <HighlightText text={blk.text} query={query} />
         </p>
       );
@@ -131,7 +130,7 @@ function Block({ blk, tableName, onCopyAnchor, ...links }) {
       return <Clause blk={blk} {...links} />;
     default:
       return (
-        <p className="code-lib-para">
+        <p>
           <LinkedCodeBody text={blk.text} {...links} />
         </p>
       );

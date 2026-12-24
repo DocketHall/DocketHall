@@ -20,7 +20,7 @@ import React from 'react';
 
 export default function SectionTitleBar({ section, saved, headingRef, onBack }) {
   return (
-    <div className="between cod-block">
+    <div className="between gap-below">
       <div className="cluster-tight">
         <button type="button" className="btn sm" onClick={onBack}><span aria-hidden="true">←</span> Back to Code Chapters</button>
         <h1 ref={headingRef} tabIndex={-1} className="flush">Section {saved.fields.section_number} — {saved.fields.title}</h1>

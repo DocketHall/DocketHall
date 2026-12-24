@@ -55,7 +55,7 @@ export default function CodificationImportStudio({ me, chapters, onRefresh }) {
 
   return (
       <div className="card" data-no-unsaved>
-        <h2 className="cod-first">Bulk Import &amp; Codify Studio</h2>
+        <h2 className="flush-top">Bulk Import &amp; Codify Studio</h2>
 
         <StudioTabs studioTab={studioTab} setStudioTab={setStudioTab} />
 

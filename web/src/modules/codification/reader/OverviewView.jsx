@@ -21,11 +21,11 @@ import { redundantCodeHidden, withChapter } from './format.js';
 
 function ChapterCard({ chapter: ch, openChapter, openSection }) {
   return (
-    <div className="code-lib-chapter-card">
-      <div className="cod-entry-head">
+    <div className="surface box-pad stack-md">
+      <div className="between">
         <button type="button" className="link-btn card-title" onClick={() => openChapter(ch)}>
           <span
-            className="badge active cod-code-badge"
+            className="badge active gap-right nowrap"
             aria-hidden={redundantCodeHidden(ch)}
           >
             {ch.code_prefix}
@@ -36,13 +36,13 @@ function ChapterCard({ chapter: ch, openChapter, openSection }) {
           {(ch.sections || []).length} series
         </span>
       </div>
-      {ch.description && <p className="muted small-text gap-around">{ch.description}</p>}
-      <div className="code-lib-chap-quick-secs">
+      {ch.description && <p className="muted small-text flush">{ch.description}</p>}
+      <div className="link-list">
         {(ch.sections || []).slice(0, 6).map((sec) => (
           <button
             key={sec.id}
             type="button"
-            className="link-btn cod-section-link"
+            className="link-btn small-text"
             onClick={() => openSection(withChapter(sec, ch))}
           >
             § {sec.section_number} {sec.title}
@@ -77,7 +77,7 @@ export default function OverviewView({
 }) {
   return (
     <div>
-      <div className="code-lib-cover">
+      <div className="ruled gap-below">
         <ReaderHeading ref={headingRef} tabIndex={-1} className="gap-below-sm flush-top">
           {cityTitle ? `Code of Ordinances — ${cityTitle}` : 'Municipal Code of Ordinances'}
         </ReaderHeading>
@@ -96,7 +96,7 @@ export default function OverviewView({
       ) : !fullChapters.length ? (
         <EmptyState>No published code chapters are currently available.</EmptyState>
       ) : (
-        <div className="code-lib-chapter-grid">
+        <div className="card-grid">
           {fullChapters.map((ch) => (
             <ChapterCard key={ch.id} chapter={ch} openChapter={openChapter} openSection={openSection} />
           ))}

@@ -29,7 +29,7 @@ function SectionNumberCell({ section: s, depth, isOpen, setExpandedAdminRows }) 
       {hasChildren ? (
         <button
           type="button"
-          className="link-btn cod-row-link"
+          className="link-btn gap-right"
           aria-expanded={isOpen}
           aria-label={isOpen ? `Collapse ${s.section_number}` : `Expand ${s.section_number}`}
           onClick={() => setExpandedAdminRows((prev) => ({ ...prev, [s.id]: !isOpen }))}

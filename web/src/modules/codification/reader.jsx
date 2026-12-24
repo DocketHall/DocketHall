@@ -57,7 +57,7 @@ function PublicCityCode() {
   };
 
   return (
-    <div className="cod-shell cod-reader-shell">
+    <div className="cod-shell">
       <a className="skip-link" href="#code-main" onClick={(e) => { const el = document.getElementById('code-main'); if (el) { e.preventDefault(); el.focus(); el.scrollIntoView?.(); } }}>Skip to main content</a>
       <DemoBanner demoMode={Boolean(branding.demo_mode)} />
       <UrgentAlertBanner branding={branding} />
@@ -78,8 +78,8 @@ function PublicCityCode() {
       <HeaderSearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />
       {signOutError && <div className="error-msg cod-shell-alert" role="alert">{signOutError}</div>}
 
-      <main id="code-main" tabIndex={-1} className="cod-reader-main">
-        <p className="cod-block"><a className="page-back-link" href="/"><span aria-hidden="true">←</span> All Public Services</a></p>
+      <main id="code-main" tabIndex={-1} className="code-lib-page">
+        <p className="flush-top"><a className="page-back-link" href="/"><span aria-hidden="true">←</span> All Public Services</a></p>
         <CodeLibraryViewer branding={branding} standalone me={me} />
       </main>
       <PublicFooter branding={branding} />

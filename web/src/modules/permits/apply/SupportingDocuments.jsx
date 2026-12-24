@@ -78,7 +78,7 @@ export default function SupportingDocuments({ form, selectedUse }) {
               <button
                 type="button"
                 aria-label={`Remove ${q.file.name}`}
-                className="remove-button"
+                className="icon-button"
                 onClick={() => setQueuedDocs(prev => prev.filter((_, i) => i !== idx))}
               >
                 &times;

@@ -23,21 +23,16 @@ import { LinkedCodeBody } from './LinkedCodeBody.jsx';
 export function CodeTable({ blk, name, sectionMap, currentSectionId, onSelectSection, query }) {
   return (
     <div
-      className="code-lib-table-wrap gap-below gap-above scroll-x"
+      className="gap-below gap-above scroll-x"
       tabIndex={0}
       role="region"
       aria-label={`${name} (scrollable)`}
     >
-      <table aria-label={name}
-        className="code-lib-table cod-code-table panel"
-      >
+      <table aria-label={name} className="panel">
         <thead>
-          <tr className="cod-table-head">
+          <tr>
             {blk.headers.map((h, hIdx) => (
-              <th scope="col"
-                key={hIdx}
-                className="cod-head-cell"
-              >
+              <th scope="col" key={hIdx}>
                 <HighlightText text={h} query={query} />
               </th>
             ))}
@@ -45,15 +40,9 @@ export function CodeTable({ blk, name, sectionMap, currentSectionId, onSelectSec
         </thead>
         <tbody>
           {blk.rows.map((row, rIdx) => (
-            <tr
-              key={rIdx}
-              style={{ background: rIdx % 2 === 1 ? 'var(--cd-slate-50)' : 'var(--cd-white)' }}
-            >
+            <tr key={rIdx}>
               {row.map((cell, cIdx) => (
-                <td
-                  key={cIdx}
-                  className="cod-cell"
-                >
+                <td key={cIdx}>
                   <LinkedCodeBody
                     text={cell}
                     sectionMap={sectionMap}

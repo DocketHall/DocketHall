@@ -35,7 +35,7 @@ export function PreviewTreeNode({
       <div className="cluster-center small-text">
         <input
           aria-label="Preview section number"
-          className="cod-compact-control cod-level"
+          className="fit-width strong"
           value={node.section_number}
           aria-invalid={clashes || undefined}
           aria-describedby={clashes ? clashId : undefined}
@@ -43,7 +43,7 @@ export function PreviewTreeNode({
         />
         <input
           aria-label="Preview section title"
-          className="cod-compact-control field-md"
+          className="field-md"
           value={node.title}
           onChange={(e) => onUpdateNode(path, 'title', e.target.value)}
         />
@@ -61,7 +61,7 @@ export function PreviewTreeNode({
         </button>
       </div>
       {node.body_preview && !children.length && (
-        <pre className="cod-snapshot cod-node-text">
+        <pre className="surface box-pad-sm keep-lines scroll-y small-text">
           {node.body_preview}
         </pre>
       )}

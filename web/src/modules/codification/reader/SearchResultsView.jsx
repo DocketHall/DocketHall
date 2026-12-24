@@ -25,7 +25,7 @@ function SearchHit({ sec, q, openSection }) {
   return (
     <button
       type="button"
-      className="code-lib-search-hit"
+      className="item surface"
       onClick={() => openSection(sec)}
     >
       {pathPrefix && (
@@ -55,7 +55,7 @@ export default function SearchResultsView({
 }) {
   return (
     <div>
-      <ReaderHeading ref={headingRef} tabIndex={-1} className="cod-reader-title cod-first">
+      <ReaderHeading ref={headingRef} tabIndex={-1} className="feature-title flush-top">
         Search Results ({searchMatchCount} {searchMatchCount === 1 ? 'section' : 'sections'})
       </ReaderHeading>
       {!flatSearchHitsByChapter.length ? (
@@ -63,8 +63,8 @@ export default function SearchResultsView({
       ) : (
         <div className="stack-lg">
           {flatSearchHitsByChapter.map(({ chapter: ch, hits }) => (
-            <div key={ch.id} className="code-lib-search-group">
-              <div className="code-lib-search-chap">
+            <div key={ch.id} className="ruled">
+              <div className="small-text">
                 <button type="button" className="link-btn" onClick={() => openChapter(chapterById.get(ch.id) || ch)}>
                   {ch.code_prefix} — {ch.title}
                 </button>

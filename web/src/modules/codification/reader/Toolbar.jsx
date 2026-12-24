@@ -33,8 +33,8 @@ export default function Toolbar({
 }) {
   const me = useReaderAccount();
   return (
-    <div className="code-lib-topbar card">
-      <div className="code-lib-topbar-left">
+    <div className="card flush cluster-between code-lib-no-print">
+      <div className="media-row">
         <button
           type="button"
           className="btn sm"
@@ -47,7 +47,7 @@ export default function Toolbar({
         <div className="media-row">
           <ServiceIcon id="codification" size={18} badge />
           <div className="shrinkable">
-            <div className="cod-toolbar-title">
+            <div className="strong">
               {cityTitle ? `${cityTitle} Code of Ordinances` : 'Municipal Code of Ordinances'}
             </div>
             <div className="muted small-text">
@@ -57,8 +57,8 @@ export default function Toolbar({
         </div>
       </div>
 
-      <div className="code-lib-topbar-right">
-        <SearchForm label="City Code" resultsId="code-lib-reader-top" className="code-lib-search-wrap">
+      <div className="cluster-center">
+        <SearchForm label="City Code" resultsId="code-lib-reader-top" className="cluster-center field-lg">
           <input
             type="search"
             aria-label="Search City Code"

@@ -329,7 +329,7 @@ export default function CouncilPage({ me = null, onNavigate }) {
                     <button
                       type="button"
                       aria-label={`Remove ${f.name}`}
-                      className="remove-button"
+                      className="icon-button"
                       data-focus-group="queued-file"
                       onClick={(e) => {
                         const restore = holdFocus(e.currentTarget);

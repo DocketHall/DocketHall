@@ -91,14 +91,14 @@ export default function AddSectionForm({ form, allChapters }) {
 
   return (
     <form
-      className="row cod-align-end"
+      className="row row-end"
       data-no-unsaved
      
       onSubmit={handleSubmit}
     >
       <FormError error={addSectionError} />
       {addWarnings.length > 0 && (
-        <div role="status" className="code-lib-notice full-basis">
+        <div role="status" className="box-pad box-warn full-basis">
           <strong>Saved, but check these:</strong> {addWarnings.join(' ')}
         </div>
       )}
@@ -123,7 +123,7 @@ export default function AddSectionForm({ form, allChapters }) {
         <label htmlFor="codificationadminpage-section">Section # (required)</label>
         <input id="codificationadminpage-section" required placeholder="e.g. 101.010" name="section_number" value={newSecNum} onChange={(e) => setNewSecNum(e.target.value)} />
       </div>
-      <div className="field cod-field-wide min-sm">
+      <div className="field field-main">
         <label htmlFor="codificationadminpage-new-section-title">New Section Title (required)</label>
         <input id="codificationadminpage-new-section-title" required placeholder="e.g. Stormwater Runoff" name="title" value={newSecTitle} onChange={(e) => setNewSecTitle(e.target.value)} />
       </div>

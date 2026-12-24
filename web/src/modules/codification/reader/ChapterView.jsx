@@ -32,21 +32,21 @@ export default function ChapterView({
 }) {
   return (
     <div>
-      <div className="between cod-heading-row cod-rule cod-block-lg">
+      <div className="between ruled gap-below">
         <div>
-          <div className="muted small-text cod-eyebrow">
+          <div className="kicker">
             Chapter {activeChapter.code_prefix}
           </div>
-          <ReaderHeading ref={headingRef} tabIndex={-1} className="cod-reader-title">{activeChapter.title}</ReaderHeading>
+          <ReaderHeading ref={headingRef} tabIndex={-1} className="feature-title flush-top flush-bottom">{activeChapter.title}</ReaderHeading>
           {activeChapter.description && <p className="muted gap-above-sm flush-bottom">{activeChapter.description}</p>}
         </div>
         <button type="button" className="btn sm" onClick={() => window.print()}>Print Chapter</button>
       </div>
 
       {(activeChapter.sections || []).length > 0 && (
-        <div className="code-lib-chap-index">
+        <div className="surface box-pad">
           <strong>Sections in this Chapter:</strong>
-          <div className="code-lib-chap-index-grid">
+          <div className="card-grid gap-above-sm">
             {(activeChapter.sections || []).map((s) => (
               <button
                 key={s.id}
@@ -62,7 +62,7 @@ export default function ChapterView({
         </div>
       )}
 
-      <div className="cod-section-list">
+      <div className="stack-lg gap-above">
         {(activeChapter.sections || []).map((sec) =>
           renderContinuousSection(sec, activeChapter, allSectionsMap, q, copiedKey, copySectionLink, openSection, companionIds, 0),
         )}
