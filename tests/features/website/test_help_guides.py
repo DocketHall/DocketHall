@@ -99,6 +99,22 @@ def test_the_assistant_finds_only_guides_the_reader_may_see(admin_client):
     assert "/help/publish-agenda" not in [g["url"] for g in hidden]
 
 
+def test_the_assistant_gets_links_only_to_guides_the_reader_may_open(monkeypatch):
+    from app import docs
+
+    def guide(slug, body="", **changes):
+        return {"slug": slug, "title": slug, "audience": "all", "sort_order": 1, "is_published": True, "body": body, **changes}
+
+    body = "Pay [online](pay.md#cards), see [permits](permits.md), [agendas](agendas.md) or [the site](https://example.gov)."
+    guides = [guide("fees", body), guide("pay"), guide("permits"), guide("agendas", audience="staff")]
+    monkeypatch.setattr(docs, "_all_guides", lambda: guides)
+    monkeypatch.setattr(docs, "_in_use", lambda all_guides: [g for g in all_guides if g["slug"] != "permits"])
+    [public] = docs.search_guides({"id": 0, "role": "public", "permissions": []}, "fees")
+    assert public["text"] == "Pay [online](/help/pay#cards), see permits, agendas or [the site](https://example.gov)."
+    [clerk] = docs.search_guides({"id": 1, "role": "admin_staff", "permissions": []}, "fees")
+    assert "[agendas](/app/help/agendas)" in clerk["text"] and "see permits," in clerk["text"]
+
+
 def test_feedback_is_counted_without_saying_who_sent_it(anon_client, admin_client):
     for kind, subject in (("helpful", "apply-for-a-permit"), ("helpful", "apply-for-a-permit"),
                           ("no_results", "Dog  License"), ("no_results", "me@example.com"),

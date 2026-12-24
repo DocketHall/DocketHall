@@ -246,23 +246,34 @@ def _allowed_audiences_for_user(user: dict) -> tuple[str, ...]:
 _FILLER = {"a", "an", "the", "i", "do", "how", "to", "can", "my", "of", "in", "on", "is", "for", "and", "what", "where"}
 
 
+# HelpMarkdown.jsx reads the same links on the help pages.
+_GUIDE_LINK_RE = re.compile(r"\[([^\]]+)\]\((?:\./)?([a-z0-9][a-z0-9-]*)\.md(#[a-z0-9-]+)?\)")
+
+
+def _with_links_for(body: str, base: str, slugs: set[str]) -> str:
+    """Give links to these guides their address, and leave only the words of links to any other guide."""
+    return _GUIDE_LINK_RE.sub(
+        lambda link: f"[{link[1]}]({base}/{link[2]}{link[3] or ''})" if link[2] in slugs else link[1], body
+    )
+
+
 def search_guides(user: dict, query: str, limit: int = 3) -> list[dict]:
     """The guides this reader may see that best answer a question, for the assistant."""
     signed_in = bool(user.get("id"))
     audiences = _allowed_audiences_for_user(user) if signed_in else ("all", "public")
     terms = [w for w in re.findall(r"[a-z0-9]+", (query or "").lower()) if w not in _FILLER]
     scored = []
-    for guide in _in_use(_all_guides()):
-        if not guide["is_published"] or guide["audience"] not in audiences:
-            continue
+    readable = [g for g in _in_use(_all_guides()) if g["is_published"] and g["audience"] in audiences]
+    for guide in readable:
         title, body = guide["title"].lower(), guide["body"].lower()
         # A question holds words no guide has, so any match counts and more matches rank higher.
         score = sum(10 if term in title else 1 if term in body else 0 for term in terms)
         if score:
             scored.append((-score, guide["sort_order"], guide["slug"], guide))
     base = "/app/help" if signed_in else "/help"
+    slugs = {guide["slug"] for guide in readable}
     return [
-        {"title": guide["title"], "url": f"{base}/{slug}", "text": guide["body"][:6000]}
+        {"title": guide["title"], "url": f"{base}/{slug}", "text": _with_links_for(guide["body"], base, slugs)[:6000]}
         for _, _, slug, guide in sorted(scored, key=lambda hit: hit[:3])[:limit]
     ]
 
