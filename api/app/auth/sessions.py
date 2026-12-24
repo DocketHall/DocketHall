@@ -99,7 +99,7 @@ def current_user(request: Request) -> dict | None:
     if not row:
         return None
     must_change = _must_change_password(bool(row["is_default_password"]))
-    if must_change and request.url.path not in _BEFORE_PASSWORD_CHANGE:
+    if must_change and request.scope["path"] not in _BEFORE_PASSWORD_CHANGE:
         raise HTTPException(status_code=403, detail="Choose your own password before you continue.")
     explicit = list(row["permissions"]) if row["permissions"] else []
     exp_at = row["expires_at"]
