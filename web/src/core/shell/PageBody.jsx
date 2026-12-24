@@ -35,7 +35,7 @@ export default function PageBody({ switchedOff, resolved, routeMissing, startup,
   if (routeMissing) {
     return (
       <div className="card">
-        <h1 style={{ marginTop: 0 }}>Page not found</h1>
+        <h1 className="u-mt-0">Page not found</h1>
         <p>This page does not exist, the feature is turned off, or your account does not have access to it. If you need it, ask an administrator.</p>
         <button type="button" className="btn primary" onClick={() => navigate(homeSection)}>
           Go to {HOME_NAMES[homeSection] || 'my first page'}

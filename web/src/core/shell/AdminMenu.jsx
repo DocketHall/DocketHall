@@ -64,11 +64,10 @@ function AdminGroup({ grp, idx, menuFilter, uiMode, activeSection, openSubmenus,
     >
       <button
         type="button"
-        className="nav-parent"
+        className="nav-parent u-fw-700 u-fs-76 u-text-transform-uppercase u-tracking-p05em u-text-slate-600"
         aria-expanded={grpOpen}
         aria-controls={grpOpen ? `submenu-${grp.id}` : undefined}
         onClick={() => setOpenSubmenus(prev => ({ ...prev, [grp.id]: !grpOpen }))}
-        style={{ fontWeight: 700, fontSize: '.76rem', textTransform: 'uppercase', letterSpacing: '.05em', color: 'var(--cd-slate-600)' }}
       >
         <span>{grp.label}</span>
         <span className="nav-arrow" aria-hidden="true">{grpOpen ? '▾' : '▸'}</span>
@@ -79,13 +78,12 @@ function AdminGroup({ grp, idx, menuFilter, uiMode, activeSection, openSubmenus,
             <button
               key={it.section}
               type="button"
-              className={activeSection === it.section ? 'active' : ''}
+              className={`${activeSection === it.section ? 'active' : ''} u-display-flex u-items-center u-gap-40`}
               aria-current={activeSection === it.section ? 'page' : undefined}
               onClick={() => navigate(`#${it.section}`)}
-              style={{ display: 'flex', alignItems: 'center', gap: '.4rem' }}
             >
               <ServiceIcon id={it.icon || it.section} size={13} />
-              <span style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{it.label}</span>
+              <span className="u-white-space-normal u-overflow-wrap-anywhere">{it.label}</span>
             </button>
           ))}
         </div>

@@ -22,7 +22,7 @@ import BusyButton from './BusyButton.jsx';
 export function LoadMore({ list, noun }) {
   if (!list.hasMore) return null;
   return (
-    <div className="between" style={{ marginTop: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
+    <div className="between u-mt-75 u-wrap-wrap u-gap-50">
       <span className="muted" role="status">
         The first {list.items.length} {noun} are loaded. There may be more.
       </span>

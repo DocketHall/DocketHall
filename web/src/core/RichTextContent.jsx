@@ -47,7 +47,7 @@ function renderInline(text, keyPrefix = 'in', quote = false) {
             key={key}
             src={imgUrl}
             alt={alt}
-            style={{ maxWidth: '100%', borderRadius: 6, margin: '.35rem 0', display: 'block' }}
+            className="u-maxw-100pct u-radius-6px u-m-p35rem-0 u-block"
           />
         );
       } else {

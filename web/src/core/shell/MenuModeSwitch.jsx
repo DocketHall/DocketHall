@@ -45,20 +45,9 @@ function Mode({ mode, label, uiMode, setUiMode }) {
 export default function MenuModeSwitch({ uiMode, setUiMode }) {
   return (
     <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: '.4rem',
-        marginBottom: '.55rem',
-        padding: '.25rem .4rem',
-        background: 'var(--cd-slate-50)',
-        border: '1px solid var(--cd-slate-200)',
-        borderRadius: '8px',
-        fontSize: '.76rem',
-      }}
+      className="u-display-flex u-items-center u-justify-space-between u-gap-40 u-mb-55 u-p-p25rem-p4rem u-bg-slate-50 u-border-1px-solid-slate-200 u-radius-8px u-fs-76"
     >
-      <div role="group" aria-label="Admin menu mode" style={{ display: 'inline-flex', gap: '.2rem' }}>
+      <div role="group" aria-label="Admin menu mode" className="u-display-inline-flex u-gap-20">
         <Mode mode="simple" label="Simple" uiMode={uiMode} setUiMode={setUiMode} />
         <Mode mode="full" label="Full" uiMode={uiMode} setUiMode={setUiMode} />
       </div>

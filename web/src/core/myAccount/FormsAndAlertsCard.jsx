@@ -21,7 +21,7 @@ export default function FormsAndAlertsCard({ user, parts, data }) {
   const subscriptions = data.subscriptions || [];
   return (
     <div className="card">
-      <h2 style={{ marginTop: 0 }}>Form Submissions &amp; Alert Subscriptions</h2>
+      <h2 className="u-mt-0">Form Submissions &amp; Alert Subscriptions</h2>
       {parts.map(({ moduleId, forms }) => forms && <forms.Card key={moduleId} user={user} items={data[forms.list] || []} />)}
 
     <div>
@@ -32,7 +32,7 @@ export default function FormsAndAlertsCard({ user, parts, data }) {
           <a href="/notices">Subscribe to city alerts →</a>
         </p>
       ) : (
-        <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
+        <div className="u-display-flex u-gap-50 u-wrap-wrap">
           {subscriptions.map(sub => (
             <span key={sub.topic} className="badge published">
               {sub.label || sub.topic}

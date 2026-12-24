@@ -39,7 +39,7 @@ export default function BillTable({ ledger, ledgerState, pg, rowActions }) {
   }
   return (
       <>
-      <div role="region" aria-label="Bills and ledger" tabIndex={0} style={{ overflowX: 'auto' }}>
+      <div role="region" aria-label="Bills and ledger" tabIndex={0} className="u-scroll-x">
         <DataTable aria-label="Bills and ledger">
           <thead>
             <tr>
@@ -67,7 +67,7 @@ export default function BillTable({ ledger, ledgerState, pg, rowActions }) {
         onPageSizeChange={pg.setPageSize}
       />
       {hasMore && (
-        <p style={{ margin: '.5rem 0 0' }}>
+        <p className="u-m-p5rem-0-0">
           Showing the newest {bills.length} bills.{' '}
           <BusyButton type="button" className="btn sm" busy={loadingMore} onClick={loadOlderBills}>
             {loadingMore ? 'Loading…' : 'Load older bills'}
