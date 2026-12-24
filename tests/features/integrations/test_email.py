@@ -179,7 +179,7 @@ class EmailTests(unittest.TestCase):
             self.assertEqual(c3.exception.status_code, 400)
             with self.assertRaises(HTTPException) as c4:
                 auth_routes.register(
-                    auth_routes.RegisterIn(username="validuser", password="password123", email=bad),
+                    auth_routes.RegisterIn(first_name="Pat", username="validuser", password="password123", email=bad),
                     Response(),
                 )
             self.assertEqual(c4.exception.status_code, 400)

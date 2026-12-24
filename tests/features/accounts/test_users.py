@@ -197,7 +197,7 @@ class UsersTests(unittest.TestCase):
     def test_update_my_profile_requires_recent_reauth_for_email_change(self):
         req = MagicMock()
         user = {"id": 7, "username": "resident", "role": "applicant"}
-        conn = _FakeConn([[("old@example.com",)]])
+        conn = _FakeConn([[row(email="old@example.com", phone="", preferred_contact="")]])
         conn.transaction = nullcontext
 
         @contextmanager
@@ -338,6 +338,9 @@ class UsersTests(unittest.TestCase):
                 if "SELECT id, role, email FROM users WHERE id = %s FOR UPDATE" in s:
                     res.fetchone.return_value = row(id=2, role="applicant", email="old@example.com")
                     return res
+                if "SELECT email, phone, preferred_contact FROM users" in s:
+                    res.fetchone.return_value = row(email="old@example.com", phone="", preferred_contact="")
+                    return res
                 if "SELECT 1 FROM users WHERE LOWER(email)" in s:
                     res.fetchone.return_value = None
                     return res
@@ -356,7 +359,7 @@ class UsersTests(unittest.TestCase):
         with patch.object(db.pool, "connection", side_effect=lambda: _fake_pool(_EmailDupConn(email_exc))):
             with self.assertRaises(HTTPException) as ctx:
                 auth_routes.register(
-                    auth_routes.RegisterIn(username="alice", password="StrongPass!2026", email="dup@example.com"),
+                    auth_routes.RegisterIn(first_name="Pat", username="alice", password="StrongPass!2026", email="dup@example.com"),
                     Response(),
                 )
             self.assertEqual(ctx.exception.status_code, 409)
@@ -365,7 +368,7 @@ class UsersTests(unittest.TestCase):
         with patch.object(db.pool, "connection", side_effect=lambda: _fake_pool(_EmailDupConn(uname_exc))):
             with self.assertRaises(HTTPException) as ctx:
                 auth_routes.register(
-                    auth_routes.RegisterIn(username="alice", password="StrongPass!2026", email="ok@example.com"),
+                    auth_routes.RegisterIn(first_name="Pat", username="alice", password="StrongPass!2026", email="ok@example.com"),
                     Response(),
                 )
             self.assertEqual(ctx.exception.status_code, 409)
@@ -416,7 +419,7 @@ class UsersTests(unittest.TestCase):
             patch.object(auth_routes, "platform_support_creds", return_value=("PlatformOps", "pw")),
             self.assertRaises(HTTPException) as ctx_ps,
         ):
-            auth_routes.register(auth_routes.RegisterIn(username="platformops", password="Password123!"), resp)
+            auth_routes.register(auth_routes.RegisterIn(first_name="Pat", username="platformops", password="Password123!"), resp)
         self.assertEqual(ctx_ps.exception.status_code, 409)
 
         conn_dup = _FakeConn_2([[(1,)]])
@@ -432,5 +435,5 @@ class UsersTests(unittest.TestCase):
             patch.object(auth_routes, "pool", fake_pool),
             self.assertRaises(HTTPException) as ctx_dup,
         ):
-            auth_routes.register(auth_routes.RegisterIn(username="Admin", password="Password123!"), resp)
+            auth_routes.register(auth_routes.RegisterIn(first_name="Pat", username="Admin", password="Password123!"), resp)
         self.assertEqual(ctx_dup.exception.status_code, 409)
