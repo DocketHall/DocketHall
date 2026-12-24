@@ -52,12 +52,12 @@ def received_permits(conn: Conn, *, limit: int, offset: int) -> list[Row]:
 
 
 def search_permits(conn: Conn, text: str, status: str, *, limit: int) -> list[Row]:
-    """Permits by address, number or type, newest first, for staff. Drafts are included."""
+    """Permits by address, number or type, newest first, for staff. Drafts are left out unless that is the status."""
     like = f"%{text}%"
     return conn.execute(
         "SELECT permit_number, permit_type_name, permit_use_name, property_address, status, fee_amount "
         "FROM permits WHERE (%s = '' OR property_address ILIKE %s OR permit_number ILIKE %s OR permit_type_name ILIKE %s) "
-        "AND (%s = '' OR status = %s) ORDER BY id DESC LIMIT %s",
+        "AND ((%s = '' AND status <> 'draft') OR status = %s) ORDER BY id DESC LIMIT %s",
         (text, like, like, like, status, status, limit),
     ).fetchall()
 

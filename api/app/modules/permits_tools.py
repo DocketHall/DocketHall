@@ -92,7 +92,7 @@ TOOLS: list[AssistantTool] = [
     ),
     AssistantTool(
         name="list_permits",
-        description="List or search existing permits and variance applications.",
+        description="List or search existing permits and variance applications. Drafts that were never submitted are left out unless status is 'draft'.",
         handler=handlers.list_permits_tool,
         permissions=("permits.manage",),
         parameters={
