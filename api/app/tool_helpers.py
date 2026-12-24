@@ -34,6 +34,9 @@ from .rows import Conn, Row
 from .slugs import slugify
 from .tool_call import ToolAction, ToolResult
 
+# What the assistant may call the result of an inspection.
+INSPECTION_RESULT_ALIASES = {"pass": "passed", "fail": "failed"}
+
 
 def section_is_open(section: PublicSection, user: dict) -> bool:
     """Whether the screens show this person a section: the public site does, or a staff screen does while it is hidden."""

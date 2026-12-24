@@ -48,6 +48,7 @@ from ..registry import is_feature_enabled
 from ..rows import Row
 from ..tool_call import ToolCall, ToolResult
 from ..tool_helpers import (
+    INSPECTION_RESULT_ALIASES,
     date_arg,
     extract_document_text,
     read_storage_object_limited,
@@ -219,9 +220,6 @@ def list_parcels_tool(call: ToolCall) -> ToolResult:
         {"ok": True, "parcels": [{"id": r["id"], "parcel_id": wrap_untrusted(r["parcel_id"]), "address": wrap_untrusted(r["address"]), "owner_name": wrap_untrusted(r["owner_name"]), "zoning_district": r["zoning_district"]} for r in rows]},
         None,
     )
-
-
-INSPECTION_RESULT_ALIASES = {"pass": "passed", "fail": "failed"}
 
 
 def find_permit(pnum: str) -> Row | None:

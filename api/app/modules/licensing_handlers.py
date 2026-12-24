@@ -17,32 +17,34 @@
 """What the assistant's tools for this module do. ``licensing_tools.py`` says who may use each."""
 from __future__ import annotations
 
-from ..permits import queries
-from ..permits.compliance import add_compliance_program, save_compliance_inspection
-from ..permits.contractor_routes import add_contractor, edit_contractor
-from ..permits.models import (
-    ComplianceProgramIn,
-    ComplianceRecordInspectionIn,
-    ContractorIn,
-    ContractorPatch,
-)
+from fastapi import HTTPException
+
+from ..offers import LicensingRecords
+from ..registry import find_offer
 from ..tool_call import ToolCall, ToolResult
 from ..tool_helpers import (
+    INSPECTION_RESULT_ALIASES,
     date_arg,
     extract_search_terms,
-    id_by_number,
     sent_args,
     text_arg,
 )
 from ..untrusted_text import wrap_untrusted
-from .permits_handlers import INSPECTION_RESULT_ALIASES
+
+
+def _records() -> LicensingRecords:
+    """Permits keep the records. Each tool ``also_needs`` that module, so whether it is on has been checked."""
+    records = find_offer(LicensingRecords, even_if_off=True)
+    if records is None:
+        raise HTTPException(status_code=404, detail="Contractors and compliance programs need the permits module")
+    return records
 
 
 def list_contractor_licenses_tool(call: ToolCall) -> ToolResult:
     conn, args = call.conn, call.args
     q = str(args.get("query") or "").strip()
     st_f = str(args.get("status") or "").strip().lower()
-    rows = queries.search_contractors(conn, q, st_f, limit=20)
+    rows = _records().search_contractors(conn, q, st_f, limit=20)
     return (
         {
             "ok": True,
@@ -60,7 +62,7 @@ def list_compliance_programs_tool(call: ToolCall) -> ToolResult:
     q = str(args.get("query") or "").strip()
     ptype = str(args.get("program_type") or "").strip()
     st_f = str(args.get("status") or "").strip().lower()
-    rows = queries.search_compliance_programs(conn, extract_search_terms(q), ptype, st_f, limit=20)
+    rows = _records().search_programs(conn, extract_search_terms(q), ptype, st_f, limit=20)
     return (
         {
             "ok": True,
@@ -90,8 +92,8 @@ def list_compliance_programs_tool(call: ToolCall) -> ToolResult:
 
 
 def add_contractor_license_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
-    row = add_contractor(
-        ContractorIn(
+    row = _records().add_contractor(
+        dict(
             license_number=text_arg(args, "license_number"),
             business_name=text_arg(args, "business_name"),
             license_type=text_arg(args, "license_type", "General Contractor"),
@@ -114,8 +116,8 @@ def update_contractor_license_tool(args: dict, user: dict) -> tuple[dict, dict |
         fields["status"] = fields["status"].lower()
     contractor_id = args.get("contractor_id")
     if contractor_id is None:
-        contractor_id = id_by_number("contractor_licenses", "license_number", text_arg(args, "license_number"), "Contractor license")
-    row = edit_contractor(int(contractor_id), ContractorPatch(**fields), user)
+        contractor_id = _records().contractor_id(text_arg(args, "license_number"))
+    row = _records().edit_contractor(int(contractor_id), fields, user)
     return (
         {"ok": True, "contractor_id": row["id"], "business_name": row["business_name"], "license_number": row["license_number"], "status": row["status"]},
         {"summary": f"Updated contractor {row['business_name']} ({row['status']})", "route": "/app/contractors"},
@@ -123,8 +125,8 @@ def update_contractor_license_tool(args: dict, user: dict) -> tuple[dict, dict |
 
 
 def create_compliance_program_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
-    row = add_compliance_program(
-        ComplianceProgramIn(
+    row = _records().add_program(
+        dict(
             program_type=text_arg(args, "program_type"),
             property_address=text_arg(args, "property_address"),
             owner_name=text_arg(args, "owner_name"),
@@ -143,9 +145,9 @@ def create_compliance_program_tool(args: dict, user: dict) -> tuple[dict, dict |
 def record_compliance_inspection_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
     result = text_arg(args, "result").lower()
     result = INSPECTION_RESULT_ALIASES.get(result, result)
-    row = save_compliance_inspection(
+    row = _records().record_inspection(
         int(args["program_id"]),
-        ComplianceRecordInspectionIn(result=result, inspector=text_arg(args, "inspector"), notes=text_arg(args, "notes")),
+        dict(result=result, inspector=text_arg(args, "inspector"), notes=text_arg(args, "notes")),
         user,
     )
     return (

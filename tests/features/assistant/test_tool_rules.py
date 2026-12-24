@@ -32,7 +32,6 @@ from app.modules import (
     agendas_handlers,
     codification_handlers,
     complaints_handlers,
-    licensing_handlers,
     permits_handlers,
     records_handlers,
 )
@@ -209,9 +208,7 @@ class ToolRulesTests(unittest.TestCase):
             ("update_work_order", {"work_order_number": "WO-1", "status": "bogus"}),
             ("update_work_order", {"work_order_number": "WO-1", "priority": "critical_max"}),
         ):
-            with mock.patch.object(licensing_handlers, "id_by_number", return_value=1), mock.patch.object(
-                complaints_handlers, "id_by_number", return_value=1
-            ):
+            with mock.patch.object(complaints_handlers, "id_by_number", return_value=1):
                 res, _ = act(tool, args, admin_user)
             self.assertFalse(res["ok"])
             self.assertIn("Invalid", res["error"])
@@ -415,9 +412,7 @@ class ToolRulesTests(unittest.TestCase):
             ("add_contractor_license", {"business_name": "Acme", "license_number": "L-1", "email": "not-an-email"}, "email"),
             ("update_contractor_license", {"contractor_id": 1, "email": "bad\r\nBcc:evil@example.com"}, "email"),
         ):
-            with patch.object(licensing_handlers, "id_by_number", return_value=1), patch.object(
-                complaints_handlers, "id_by_number", return_value=1
-            ):
+            with patch.object(complaints_handlers, "id_by_number", return_value=1):
                 out, _ = act(tool, args, user)
             self.assertFalse(out["ok"])
             self.assertIn(field, out["error"].lower())
