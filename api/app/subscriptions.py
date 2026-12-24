@@ -30,7 +30,7 @@ from .env import settings as env_settings
 from .audit import record_audit
 from .auth.roles import has_permission
 from .auth.config import is_demo_mode, require_not_demo_mode
-from .auth.sessions import require_permission
+from .auth.sessions import require_admin, require_permission
 from .email_addresses import validate_optional_email
 from .confirm_pages import email_link_page
 from .rate_limit import check_public_confirm_email_rate_limit
@@ -67,7 +67,7 @@ def _topic_answers(topics: dict[str, tuple[str, AlertTopic]]) -> list[dict]:
 
 def _require_bulletin_writer(request: Request) -> dict:
     """Someone who may write to the people signed up to at least one topic."""
-    return require_permission("settings.manage", *(topic.permission for _, topic in _topics().values()))(request)
+    return require_permission("*", *(topic.permission for _, topic in _topics().values()))(request)
 
 
 TABLES = """
@@ -392,7 +392,7 @@ def list_subscribers(
     response: Response,
     limit: int = Query(default=200, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
-    _: dict = Depends(require_permission("settings.manage")),
+    _: dict = Depends(require_admin),
 ):
     with pool.connection() as conn:
         cnt_rows = conn.execute(
@@ -460,7 +460,7 @@ def send_email_bulletin(  # noqa: C901, PLR0912
         raise HTTPException(status_code=400, detail="Subject and message body are required")
     topic = (body.topic or "all").strip()
     mod_id = ""
-    req_perms = ["settings.manage"]
+    req_perms = ["*"]  # everyone who signed up for anything can be written to only by an administrator
     if topic != "all":
         if topic not in (topics := _topics()):
             raise HTTPException(status_code=400, detail="Invalid subscriber topic")
@@ -520,7 +520,7 @@ def send_email_bulletin(  # noqa: C901, PLR0912
 
 
 @router.delete("/{sub_id}")
-def delete_subscriber(sub_id: int, user: dict = Depends(require_permission("settings.manage"))):
+def delete_subscriber(sub_id: int, user: dict = Depends(require_admin)):
     require_not_demo_mode("Deleting subscribers")
     with pool.connection() as conn:
         row = conn.execute(

@@ -392,7 +392,8 @@ def require_feature_enabled(module_id: str, feature_key: str):
 
 def all_permissions_catalog() -> list[dict]:
     perms: list[dict] = [
-        {"module": "core", "module_name": "Core & Settings", "key": "settings.manage", "label": "Manage City Branding, General Preferences & Backups"},
+        {"module": "core", "module_name": "Core & Settings", "key": "settings.manage", "label": "Manage City Branding, Help Guides, Deadline Alerts & PDF Accessibility"},
+        {"module": "core", "module_name": "Core & Settings", "key": "billing.manage", "label": "Manage All Bills, Payments, Late Fees & Utility Accounts"},
     ]
     for mod in get_enabled_modules():
         for p in mod.permissions:

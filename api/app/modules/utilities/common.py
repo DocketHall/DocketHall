@@ -52,7 +52,7 @@ def to_decimal(val) -> Decimal:
         return Decimal("0")
 
 
-def require_utilities_staff(user: dict = Depends(require_permission("utilities.manage", "settings.manage"))) -> dict:
+def require_utilities_staff(user: dict = Depends(require_permission("utilities.manage", "billing.manage"))) -> dict:
     return user
 
 

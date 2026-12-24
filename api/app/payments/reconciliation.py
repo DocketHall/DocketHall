@@ -67,7 +67,7 @@ def _fees_requested(user: dict, req_types: list[str]) -> tuple[list[FeeLines], l
             continue
         kinds.add(fees.bill_type)
         allowed = is_module_enabled(module.id) and (
-            has_permission(user, "settings.manage") or has_permission(user, fees.permission)
+            has_permission(user, "billing.manage") or has_permission(user, fees.permission)
         )
         if fees.bill_type in req_types and not allowed:
             raise HTTPException(status_code=403, detail=f"Insufficient permissions for {fees.bill_type} reconciliation")

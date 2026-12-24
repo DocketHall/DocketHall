@@ -201,7 +201,7 @@ def get_billing_automation_settings(_: dict = Depends(require_billing_staff)):
 
 
 @router.put("/automation-settings", response_model=BillingAutomationOut, response_model_exclude_unset=True)
-def update_billing_automation_settings(body: BillingAutomationIn, user: dict = Depends(require_permission("settings.manage"))):
+def update_billing_automation_settings(body: BillingAutomationIn, user: dict = Depends(require_permission("billing.manage"))):
     require_not_demo_mode("Updating billing automation settings")
     clean_flat = validate_bill_amount(body.flat_fee, field_name="flat_fee", allow_zero=True) or "$0.00"
     with pool.connection() as conn:

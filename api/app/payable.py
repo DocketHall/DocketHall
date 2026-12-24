@@ -94,7 +94,7 @@ class FeeLines:
 
     # What the report calls them, beside the types of bills.
     bill_type: str
-    # Staff need this, or ``settings.manage``.
+    # Staff need this, or ``billing.manage``.
     permission: str
     # (conn, first day or "", last day or "", payment status or "", totals). A dict for each fee with the columns of
     # the report and a ``count`` of 1, or with totals one for each account code, status and amount with its count.
@@ -106,7 +106,7 @@ class BillKind:
     """One type of bill, with the rules of the module that issues it (``Billing.bill_kinds``).
 
     Bills outlive the module, so payments asks this whether or not it is on. A type that no installed module issues is
-    treated like one whose module is off: staff with ``settings.manage`` still see its bills and record payments.
+    treated like one whose module is off: staff with ``billing.manage`` still see its bills and record payments.
     """
 
     bill_type: str
@@ -116,7 +116,7 @@ class BillKind:
     label: str
     # Starts the number of a bill that staff enter without one.
     number_prefix: str
-    # Staff need this or ``settings.manage``. The page that lists these bills is ``ledger_route``, without "/app/".
+    # Staff need this or ``billing.manage``. The page that lists these bills is ``ledger_route``, without "/app/".
     permission: str
     ledger_route: str
     # The section of the home page while which is shown, residents may look up and pay these bills without signing in.

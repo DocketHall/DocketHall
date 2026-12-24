@@ -14,6 +14,8 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """Which staff may see and change which bills."""
 
+import json
+
 import pytest
 
 from app import stripe_api
@@ -76,7 +78,7 @@ def test_an_import_cannot_take_over_another_departments_bill(admin_client):
 
 @pytest.mark.parametrize(("permission", "types"), [
     ("utilities.manage", {"utility"}), ("citations.manage", {"citation"}), ("licensing.manage", {"license", "misc"}),
-    ("settings.manage", {"utility", "citation", "license", "misc"}),
+    ("billing.manage", {"utility", "citation", "license", "misc"}),
 ])
 def test_lists_and_totals_hold_only_the_departments_bills(admin_client, permission, types):
     for bill_type in ("utility", "citation", "license", "misc"):
@@ -96,11 +98,37 @@ def test_late_fees_can_be_charged_only_by_the_department(admin_client):
     assert sql("SELECT amount_due_cents FROM municipal_bills WHERE id = %s", bill["id"])[0] == 10000
 
 
-def test_automatic_late_fees_are_set_by_the_city_administrator(admin_client):
+def test_automatic_late_fees_are_set_by_staff_for_all_bills(admin_client):
     url = "/api/payments/automation-settings"
     for permission in ("utilities.manage", "citations.manage", "licensing.manage"):
         assert clerk(permission).put(url, json={"auto_late_fees_enabled": True}).status_code == 403
-    ok(clerk("settings.manage").put(url, json={"auto_late_fees_enabled": True}))
+    ok(clerk("billing.manage").put(url, json={"auto_late_fees_enabled": True}))
+
+
+@pytest.mark.parametrize("url", [
+    BILLS, "/api/payments/unapplied", "/api/payments/reconciliation", "/api/payments/automation-settings",
+    "/api/utilities/accounts", "/api/utilities/settings",
+])
+def test_staff_for_city_settings_do_not_handle_bills(api_client, url):
+    assert clerk("settings.manage").get(url).status_code == 403
+    ok(clerk("billing.manage").get(url))
+
+
+def test_staff_who_were_given_the_settings_permission_keep_their_access_to_bills(admin_client):
+    from app.db import pool
+    from app.migrations import MIGRATIONS
+
+    given = {"settings": ["settings.manage"], "both": ["settings.manage", "billing.manage"], "permits": ["permits.manage"]}
+    for name, permissions in given.items():
+        sql("INSERT INTO users (username, password_hash, role, permissions) VALUES (%s, 'x', 'non_admin_staff', %s::jsonb)",
+            name, json.dumps(permissions))
+    upgrade, = [m for m in MIGRATIONS if m.name == "billing_permission"]
+    with pool.connection() as conn:
+        upgrade.apply(conn)
+    kept = {name: sorted(sql("SELECT permissions FROM users WHERE username = %s", name)[0]) for name in given}
+    assert kept == {
+        "settings": ["billing.manage", "settings.manage"], "both": ["billing.manage", "settings.manage"], "permits": ["permits.manage"],
+    }
 
 
 def test_permit_fees_are_totalled_only_for_permit_staff(admin_client, applicant_client):
