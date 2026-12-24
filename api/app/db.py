@@ -22,6 +22,7 @@ import hashlib
 import hmac
 import logging
 import os
+import random
 import threading
 import time
 
@@ -88,7 +89,7 @@ SELECT format('ALTER ROUTINE %%s OWNER TO %%I', p.oid::regprocedure, %(role)s::t
 """
 
 
-def _prepare_app_role(tries: int = 5) -> None:
+def _prepare_app_role(tries: int = 20) -> None:
     """Prepare the restricted login. It is shared by every database on the server, so another site may be changing it too."""
     while True:
         tries -= 1
@@ -97,7 +98,8 @@ def _prepare_app_role(tries: int = 5) -> None:
         except (psycopg.errors.InternalError_, psycopg.errors.DuplicateObject, psycopg.errors.UniqueViolation):
             if tries <= 0:
                 raise
-            time.sleep(0.2)
+            # Each one that finishes makes those that waited for it fail, so do not all try again at the same moment.
+            time.sleep(random.uniform(0.05, 0.5))  # noqa: S311 - a wait, not a secret
 
 
 def _prepare_app_role_once() -> None:

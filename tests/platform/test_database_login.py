@@ -48,6 +48,22 @@ def test_the_login_is_prepared_even_if_another_site_does_it_at_the_same_time(api
     assert failed == []
 
 
+def test_many_sites_can_start_at_the_same_time(monkeypatch):
+    from app import db
+
+    others = iter(range(12))
+
+    def prepare():
+        if next(others, None) is not None:
+            raise psycopg.errors.InternalError_("tuple concurrently updated")
+
+    waits = []
+    monkeypatch.setattr(db, "_prepare_app_role_once", prepare)
+    monkeypatch.setattr(db.time, "sleep", waits.append)
+    db._prepare_app_role()
+    assert len(waits) == 12 and len(set(waits)) > 1
+
+
 def test_the_app_stops_rather_than_run_with_full_rights(monkeypatch):
     from app import db
 
