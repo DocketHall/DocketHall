@@ -14,4 +14,6 @@ if (!globalThis.localStorage || typeof globalThis.localStorage.getItem !== 'func
 
 afterEach(() => {
   cleanup();
+  // Spoken lines stay on the page for a few seconds, outside what cleanup() removes.
+  document.querySelectorAll('[id^="cd-announcer-"]').forEach((region) => region.replaceChildren());
 });

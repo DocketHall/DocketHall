@@ -45,7 +45,7 @@ export default function ShellHeader({
         {branding.cityTitle ? (
           <span id="brand-city-title">{branding.cityTitle}</span>
         ) : (
-          !branding.hasLogo && <span className="sr-only">City Portal Home</span>
+          !branding.hasLogo && <span>City Portal Home</span>
         )}
       </a>
       <div className="user-bar">

@@ -32,7 +32,7 @@ export function useResultAnnouncement(filterKey, message) {
     if (filterKey !== initialKey.current) changed.current = true;
     if (!changed.current) return;
     // The delay outlasts the search debounce, so typing is not read letter by letter.
-    announce(message || '', { delay: 600 });
+    announce(message || '', { delay: 600, topic: 'results' });
   }, [filterKey, message]);
 }
 

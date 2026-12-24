@@ -49,7 +49,7 @@ export default function GlobalSearchBar({ onSelectTab, heroMode = false }) {
       const found = Array.isArray(d.results) ? d.results : [];
       setSearched(term);
       setResults(found);
-      announce(`${found.length} search result${found.length === 1 ? '' : 's'}`);
+      announce(`${found.length} search result${found.length === 1 ? '' : 's'}`, { topic: 'results' });
     } catch (err) {
       setResults(null);
       setHint(`Search is not available right now: ${err.message}`);
