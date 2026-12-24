@@ -37,6 +37,7 @@ from ...auth.config import is_demo_mode, require_not_demo_mode
 from ...crypto import decrypt_config_secrets, decrypt_secret
 from ...db import pool
 from ...env import read_env_or_file
+from ...integration_queries import saved_providers
 from ...payments import _BILL_COLS, render_utility_statement_pdf, row_to_bill
 from ...payments.bill_queries import claim_for_mailing, mark_mailed, mark_mailing_failed, record_mail_progress
 from ...tenancy import is_multi_tenant
@@ -110,9 +111,7 @@ def _resolve_bill_mailing_address(conn: Conn, bill: dict) -> tuple[dict | None, 
 
 
 def _load_print_mail_runtime(conn: Conn) -> tuple[bool, str, str, dict]:
-    row = conn.execute(
-        "SELECT enabled, api_key, config FROM core_integrations WHERE provider = 'print_mail'"
-    ).fetchone()
+    row = saved_providers(conn, "print_mail").get("print_mail")
     if not row:
         return False, "lob", "", {}
     cfg = decrypt_config_secrets(row["config"] if isinstance(row["config"], dict) else {}, ("webhook_secret",))

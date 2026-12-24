@@ -18,8 +18,20 @@ from __future__ import annotations
 
 from psycopg.types.json import Jsonb
 
-from .rows import Conn
+from .rows import Conn, Row
 from .writes import NOW, upsert_row
+
+
+def saved_providers(conn: Conn, *providers: str) -> dict[str, Row]:
+    """The settings of those that have any, by name. Keys are still encrypted."""
+    rows = conn.execute(
+        "SELECT provider, enabled, api_key, config FROM core_integrations WHERE provider = ANY(%s)", (list(providers),)
+    ).fetchall()
+    return {row["provider"]: row for row in rows}
+
+
+def lock_providers(conn: Conn, *providers: str) -> None:
+    conn.execute("SELECT 1 FROM core_integrations WHERE provider = ANY(%s) FOR UPDATE", (list(providers),))
 
 
 def save_provider(conn: Conn, provider: str, values: dict, *, only_when_new: tuple[str, ...] = ()) -> None:
