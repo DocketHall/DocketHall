@@ -40,7 +40,7 @@ describe('records requests', () => {
     routes['POST /api/records/requests/public'] = () => new Promise((resolve) => { finish = resolve; });
     render(<RecordsPublicTab />);
     fireEvent.click(screen.getByRole('button', { name: /Request Public Record/ }));
-    const form = screen.getByLabelText('Your Name *').closest('form');
+    const form = screen.getByLabelText(/^Your Name/).closest('form');
     fireEvent.submit(form);
     fireEvent.submit(form);
     expect(sent('POST /api/records/requests/public')).toHaveLength(1);

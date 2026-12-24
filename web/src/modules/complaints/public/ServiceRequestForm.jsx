@@ -17,107 +17,117 @@
 
 import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
+import Field from '../../../core/Field.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
 
+const CATEGORIES = [
+  ['Pothole / Street', 'Pothole / Street'],
+  ['Streetlight', 'Streetlight Outage'],
+  ['Water / Sewer', 'Water / Sewer'],
+  ['Snow / Brush', 'Snow / Brush'],
+  ['Parks / Facilities', 'Parks / Facilities'],
+  ['Other', 'Other'],
+];
+
+/** Its own form, so that Enter in the number box checks the status and never files a request. */
 function ServiceRequestTracker({ service }) {
-  const { woLookupNum, setWoLookupNum, woLookupRes, lookUpRequest } = service;
+  const { woLookupNum, setWoLookupNum, woLookupRes, woLookupErr, woLookupBusy, lookUpRequest } = service;
 
   return (
-    <div style={{ borderTop: '1px solid var(--cd-slate-200)', paddingTop: '.65rem', display: 'flex', gap: '.5rem', alignItems: 'flex-end', flexWrap: 'wrap' }}>
-      <div className="field" style={{ margin: 0, flex: '1 1 200px', minWidth: 0, maxWidth: '100%' }}>
-        <label htmlFor="pub-311-track">Track 311 Work Order #</label>
-        <input id="pub-311-track" placeholder="e.g. WO-2026-0001-1A2B3C4D" value={woLookupNum} onChange={(e) => setWoLookupNum(e.target.value)} />
+    <form className="card form-stack" onSubmit={lookUpRequest} noValidate>
+      <h2>Check on a 311 request</h2>
+      <Field label="Track 311 Work Order #" hint="The number you were given when you sent the request, such as WO-2026-0001-1A2B3C4D.">
+        <input id="pub-311-track" name="work_order_number" autoComplete="off" spellCheck={false} maxLength={64} value={woLookupNum} onChange={(e) => setWoLookupNum(e.target.value)} />
+      </Field>
+      <FormError error={woLookupErr} fields={{ work_order_number: 'pub-311-track' }} />
+      <div className="form-actions">
+        <BusyButton type="submit" className="btn" busy={woLookupBusy}>{woLookupBusy ? 'Checking…' : 'Check 311 Status'}</BusyButton>
       </div>
-      <button
-        type="button"
-        className="btn sm"
-        onClick={lookUpRequest}
-      >
-        Check 311 Status
-      </button>
-      <span role="status" style={{ fontSize: '.88rem' }}>
-        {woLookupRes && (woLookupRes.error ? woLookupRes.error : `${woLookupRes.work_order_number}: ${formatStatusLabel(woLookupRes.status)} (${woLookupRes.category}${woLookupRes.assigned_crew ? ` · ${woLookupRes.assigned_crew}` : ''})`)}
-      </span>
-    </div>
+      {woLookupRes && (
+        <div className="form-success">
+          <p>
+            <span className="reference">{woLookupRes.work_order_number}</span>: {formatStatusLabel(woLookupRes.status)}
+            {' '}({woLookupRes.category}{woLookupRes.assigned_crew ? ` · ${woLookupRes.assigned_crew}` : ''})
+          </p>
+        </div>
+      )}
+    </form>
   );
 }
 
 export default function ServiceRequestForm({ service }) {
   const { woForm, setWoForm, woDone, woErr, woSubmitting, submitRequest, pinLocation } = service;
+  const set = (key) => (e) => { const { value } = e.target; setWoForm((f) => ({ ...f, [key]: value })); };
 
   return (
-    <form
-      className="card"
-      style={{ display: 'grid', gap: 10 }}
-      onSubmit={submitRequest}
-    >
-      <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Request a City Service (311)</h2>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '.6rem' }}>
-        <div style={{ padding: '.55rem .75rem', borderRadius: 10, background: 'var(--cd-slate-50)', border: '1px solid var(--cd-slate-300)', fontSize: '.82rem' }}>
-          <strong>City Service (311):</strong> Potholes, streetlights, park or trail maintenance, and city infrastructure.
+    <>
+      <form className="card form-stack" onSubmit={submitRequest}>
+        <h2>Request a City Service (311)</h2>
+        <p className="form-intro">
+          For potholes, streetlights, parks, trails and other city property. For a problem on someone’s property, such as noise or an unkept yard, use File a Code Complaint instead.
+        </p>
+        <fieldset className="form-section">
+          <legend>What needs attention</legend>
+          <Field label="Category">
+            <select id="pub-311-category" name="category" value={woForm.category} onChange={set('category')}>
+              {CATEGORIES.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+            </select>
+          </Field>
+          <Field label="Maintenance Issue Description" required hint="What is wrong, and anything that helps a crew find it.">
+            <textarea id="pub-311-desc" name="description" rows={4} maxLength={5000} value={woForm.description} onChange={set('description')} />
+          </Field>
+          <Field label="Location / Nearest Address" hint="A street address or the nearest corner.">
+            <input id="pub-311-location" name="location" maxLength={300} value={woForm.location} onChange={set('location')} />
+          </Field>
+          <details className="form-more" open={Boolean(woForm.latitude || woForm.longitude) || undefined}>
+            <summary>Add a map location (optional)</summary>
+            <div className="form-more-body">
+              <p className="field-hint">Use this when there is no street address, such as a spot on a trail. Your device will ask before it shares where you are.</p>
+              <div className="form-actions">
+                <button type="button" className="btn" onClick={pinLocation}>Pin My GPS Location</button>
+              </div>
+              <div className="field-row short">
+                <Field label="Latitude (optional)" hint="For example 45.068000">
+                  <input id="pub-311-lat" name="latitude" inputMode="decimal" value={woForm.latitude} onChange={set('latitude')} />
+                </Field>
+                <Field label="Longitude (optional)" hint="For example -92.971000">
+                  <input id="pub-311-lng" name="longitude" inputMode="decimal" value={woForm.longitude} onChange={set('longitude')} />
+                </Field>
+              </div>
+            </div>
+          </details>
+        </fieldset>
+        <fieldset className="form-section">
+          <legend>About you</legend>
+          <p className="field-hint">Optional. An email lets the city ask you a question about the request.</p>
+          <div className="field-row">
+            <Field label="Your Name (optional)">
+              <input id="pub-311-name" name="reporter_name" autoComplete="name" maxLength={200} value={woForm.reporter_name} onChange={set('reporter_name')} />
+            </Field>
+            <Field label="Email (optional)">
+              <input id="pub-311-email" name="reporter_email" type="email" autoComplete="email" maxLength={254} value={woForm.reporter_email} onChange={set('reporter_email')} />
+            </Field>
+          </div>
+        </fieldset>
+        <FormError
+          error={woErr}
+          fields={{ description: 'pub-311-desc', reporter_email: 'pub-311-email', reporter_name: 'pub-311-name', location: 'pub-311-location', latitude: 'pub-311-lat', longitude: 'pub-311-lng' }}
+        />
+        {woDone && (
+          <div className="form-success">
+            <h3>Request sent</h3>
+            <p>
+              Your work order number is <span className="reference">{woDone.work_order_number}</span> ({woDone.category}).
+              Keep it: it is how you check on this request. It is already filled in below.
+            </p>
+          </div>
+        )}
+        <div className="form-actions">
+          <BusyButton type="submit" className="btn primary" busy={woSubmitting}>{woSubmitting ? 'Submitting…' : 'Submit 311 Request'}</BusyButton>
         </div>
-        <div style={{ padding: '.55rem .75rem', borderRadius: 10, background: 'var(--cd-slate-50)', border: '1px solid var(--cd-slate-300)', fontSize: '.82rem' }}>
-          <strong>Code Complaint:</strong> Zoning, property maintenance, nuisance, noise, or ordinance violations.
-        </div>
-      </div>
-      <FormError
-        error={woErr}
-        fields={{ description: 'pub-311-desc', reporter_email: 'pub-311-email', reporter_name: 'pub-311-name', location: 'pub-311-location', latitude: 'pub-311-lat', longitude: 'pub-311-lng' }}
-      />
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 10 }}>
-        <div className="field" style={{ margin: 0 }}>
-          <label htmlFor="pub-311-category">Category</label>
-          <select id="pub-311-category" value={woForm.category} onChange={(e) => { const { value } = e.target; setWoForm((f) => ({ ...f, category: value })); }}>
-            <option value="Pothole / Street">Pothole / Street</option>
-            <option value="Streetlight">Streetlight Outage</option>
-            <option value="Water / Sewer">Water / Sewer</option>
-            <option value="Snow / Brush">Snow / Brush</option>
-            <option value="Parks / Facilities">Parks / Facilities</option>
-            <option value="Other">Other</option>
-          </select>
-        </div>
-        <div className="field" style={{ margin: 0 }}>
-          <label htmlFor="pub-311-location">Location / Nearest Address</label>
-          <input id="pub-311-location" placeholder="e.g. 123 Main St" value={woForm.location} onChange={(e) => { const { value } = e.target; setWoForm((f) => ({ ...f, location: value })); }} />
-        </div>
-        <div className="field" style={{ margin: 0 }}>
-          <label htmlFor="pub-311-name">Your Name (optional)</label>
-          <input id="pub-311-name" autoComplete="name" placeholder="Your Name" value={woForm.reporter_name} onChange={(e) => { const { value } = e.target; setWoForm((f) => ({ ...f, reporter_name: value })); }} />
-        </div>
-        <div className="field" style={{ margin: 0 }}>
-          <label htmlFor="pub-311-email">Email (optional)</label>
-          <input id="pub-311-email" type="email" autoComplete="email" placeholder="you@example.com" value={woForm.reporter_email} onChange={(e) => { const { value } = e.target; setWoForm((f) => ({ ...f, reporter_email: value })); }} />
-        </div>
-      </div>
-      <div className="field" style={{ margin: 0 }}>
-        <label htmlFor="pub-311-desc">Maintenance Issue Description *</label>
-        <textarea id="pub-311-desc" required rows={3} placeholder="Describe the maintenance issue..." value={woForm.description} onChange={(e) => { const { value } = e.target; setWoForm((f) => ({ ...f, description: value })); }} />
-      </div>
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-        <button
-          type="button"
-          className="btn sm"
-          onClick={pinLocation}
-        >
-          Pin My GPS Location
-        </button>
-        <div className="field" style={{ margin: 0, maxWidth: 155 }}>
-          <label htmlFor="pub-311-lat">Latitude (optional)</label>
-          <input id="pub-311-lat" placeholder="e.g. 45.068000" value={woForm.latitude} onChange={(e) => { const { value } = e.target; setWoForm((f) => ({ ...f, latitude: value })); }} />
-        </div>
-        <div className="field" style={{ margin: 0, maxWidth: 155 }}>
-          <label htmlFor="pub-311-lng">Longitude (optional)</label>
-          <input id="pub-311-lng" placeholder="e.g. -92.971000" value={woForm.longitude} onChange={(e) => { const { value } = e.target; setWoForm((f) => ({ ...f, longitude: value })); }} />
-        </div>
-      </div>
-      <div className="actions"><BusyButton type="submit" className="btn primary" busy={woSubmitting}>{woSubmitting ? 'Submitting…' : 'Submit 311 Request'}</BusyButton></div>
-      {woDone && (
-        <div role="status" style={{ padding: '.6rem .8rem', background: 'var(--cd-green-100)', borderRadius: 6, fontSize: '.9rem' }}>
-          Submitted Work Order <strong>{woDone.work_order_number}</strong> ({woDone.category}).
-        </div>
-      )}
+      </form>
       <ServiceRequestTracker service={service} />
-    </form>
+    </>
   );
 }

@@ -27,15 +27,10 @@ export const EVIDENCE_TYPES = 'image/jpeg,image/png,image/webp,image/gif,.pdf,.d
 /** Explains who can see attachments and lets the filer ask for confidential handling. */
 export function EvidencePrivacy({ id, confidential, onChange }) {
   return (
-    <div style={{ display: 'grid', gap: 4, marginTop: 4 }}>
-      <div id={id} className="muted" style={{ fontSize: '.75rem' }}>{EVIDENCE_NOTICE}</div>
-      <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: '.8125rem' }}>
-        <input
-          type="checkbox"
-          style={{ width: 'auto', flexShrink: 0 }}
-          checked={confidential}
-          onChange={(e) => onChange(e.target.checked)}
-        />
+    <div style={{ display: 'grid', gap: 8 }}>
+      <p id={id} className="field-hint">{EVIDENCE_NOTICE}</p>
+      <label className="check">
+        <input type="checkbox" checked={confidential} onChange={(e) => onChange(e.target.checked)} />
         <span>Keep my attachments confidential (for example, because they identify me)</span>
       </label>
     </div>

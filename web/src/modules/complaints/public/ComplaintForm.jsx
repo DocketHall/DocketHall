@@ -16,9 +16,71 @@
  */
 
 import React from 'react';
+import { todayIso } from '../../../core/api.js';
 import BusyButton from '../../../core/BusyButton.jsx';
+import Field from '../../../core/Field.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { EVIDENCE_TYPES, EvidencePrivacy } from '../EvidenceUpload.jsx';
+
+function IncidentFields({ filing, presets }) {
+  const {
+    conduct, setConduct, subjectProperty, setSubjectProperty, subjectPerson, setSubjectPerson,
+    ordinance, setOrdinance, dateObserved, setDateObserved,
+  } = filing;
+
+  return (
+    <fieldset className="form-section">
+      <legend>What happened</legend>
+      <Field label="Specific Conduct Complained About" required hint="Say what you saw, where, and any contact you have already had about it.">
+        <textarea id="pub-complaint-conduct" name="conduct_description" rows={6} maxLength={5000} value={conduct} onChange={(e) => setConduct(e.target.value)} />
+      </Field>
+      <div className="field-row">
+        <Field label="Property / Location Involved" hint="A street address or the nearest corner.">
+          <input className="input" name="subject_property_address" maxLength={300} value={subjectProperty} onChange={(e) => setSubjectProperty(e.target.value)} />
+        </Field>
+        <Field label="Date Observed" hint="Today or earlier.">
+          <input id="pub-complaint-date" className="input" name="date_observed" type="date" max={todayIso()} value={dateObserved} onChange={(e) => setDateObserved(e.target.value)} />
+        </Field>
+      </div>
+      <div className="field-row">
+        <Field label="Person(s) Involved (if known)">
+          <input className="input" name="subject_person_name" maxLength={200} value={subjectPerson} onChange={(e) => setSubjectPerson(e.target.value)} />
+        </Field>
+        <Field label="Ordinance Provision (if known)">
+          <input className="input" name="ordinance_section" list="pub-ord-presets" maxLength={200} value={ordinance} onChange={(e) => setOrdinance(e.target.value)} />
+        </Field>
+        <datalist id="pub-ord-presets">
+          {presets.map((o) => <option key={o} value={o} />)}
+        </datalist>
+      </div>
+      <LocationFields filing={filing} />
+    </fieldset>
+  );
+}
+
+function LocationFields({ filing }) {
+  const { compLat, setCompLat, compLng, setCompLng, pinComplaintLocation } = filing;
+
+  return (
+    <details className="form-more" open={Boolean(compLat || compLng) || undefined}>
+      <summary>Add a map location (optional)</summary>
+      <div className="form-more-body">
+        <p className="field-hint">Use this when there is no street address, such as a spot in a park. Your device will ask before it shares where you are.</p>
+        <div className="form-actions">
+          <button type="button" className="btn" onClick={pinComplaintLocation}>Pin My GPS Location</button>
+        </div>
+        <div className="field-row short">
+          <Field label="Latitude (optional)" hint="For example 45.068000">
+            <input id="pub-complaint-lat" name="latitude" inputMode="decimal" value={compLat} onChange={(e) => setCompLat(e.target.value)} />
+          </Field>
+          <Field label="Longitude (optional)" hint="For example -92.971000">
+            <input id="pub-complaint-lng" name="longitude" inputMode="decimal" value={compLng} onChange={(e) => setCompLng(e.target.value)} />
+          </Field>
+        </div>
+      </div>
+    </details>
+  );
+}
 
 function ComplainantFields({ filing }) {
   const {
@@ -27,136 +89,86 @@ function ComplainantFields({ filing }) {
   } = filing;
 
   return (
-    <fieldset style={{ background: 'var(--cd-blue-50)', border: '1px solid var(--cd-blue-200)', borderRadius: 8, padding: 12, margin: 0, display: 'grid', gap: 8 }}>
-      <legend style={{ fontWeight: 700, padding: '0 .25rem' }}>Complainant Privacy &amp; Contact (Confidential — Never in Public Log)</legend>
-      <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
-        <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={isAnonymous} onChange={(e) => setIsAnonymous(e.target.checked)} />
+    <fieldset className="form-section boxed">
+      <legend>About you</legend>
+      <p className="field-hint">Confidential: your details are never shown in the public log. An email or phone number lets staff ask you a question.</p>
+      <label className="check">
+        <input type="checkbox" checked={isAnonymous} onChange={(e) => setIsAnonymous(e.target.checked)} />
         <span>File anonymously (accepted at staff discretion)</span>
       </label>
-      <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
-        <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={isRealProperty} onChange={(e) => setIsRealProperty(e.target.checked)} />
+      <label className="check">
+        <input type="checkbox" checked={isRealProperty} onChange={(e) => setIsRealProperty(e.target.checked)} />
         <span>Complaint involves the use of real property (confidential complainant protection)</span>
       </label>
       {!isAnonymous && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 10 }}>
-          <label>
-            <div className="muted" style={{ fontSize: '.75rem' }}>Your Name (Private)</div>
-            <input className="input" autoComplete="name" value={complainantName} onChange={(e) => setComplainantName(e.target.value)} />
-          </label>
-          <label>
-            <div className="muted" style={{ fontSize: '.75rem' }}>Email (Private)</div>
-            <input id="pub-complaint-email" className="input" type="email" autoComplete="email" value={complainantEmail} onChange={(e) => setComplainantEmail(e.target.value)} />
-          </label>
-          <label>
-            <div className="muted" style={{ fontSize: '.75rem' }}>Phone (Private)</div>
-            <input className="input" type="tel" autoComplete="tel" value={complainantPhone} onChange={(e) => setComplainantPhone(e.target.value)} />
-          </label>
-          <label>
-            <div className="muted" style={{ fontSize: '.75rem' }}>Your Address (Private)</div>
-            <input className="input" autoComplete="street-address" value={complainantAddress} onChange={(e) => setComplainantAddress(e.target.value)} />
-          </label>
-        </div>
+        <>
+          <div className="field-row">
+            <Field label="Your Name (Private)">
+              <input className="input" name="complainant_name" autoComplete="name" maxLength={200} value={complainantName} onChange={(e) => setComplainantName(e.target.value)} />
+            </Field>
+            <Field label="Email (Private)">
+              <input id="pub-complaint-email" className="input" name="complainant_email" type="email" autoComplete="email" maxLength={254} value={complainantEmail} onChange={(e) => setComplainantEmail(e.target.value)} />
+            </Field>
+          </div>
+          <div className="field-row">
+            <Field label="Phone (Private)">
+              <input className="input" name="complainant_phone" type="tel" autoComplete="tel" maxLength={40} value={complainantPhone} onChange={(e) => setComplainantPhone(e.target.value)} />
+            </Field>
+            <Field label="Your Address (Private)">
+              <input className="input" name="complainant_address" autoComplete="street-address" maxLength={300} value={complainantAddress} onChange={(e) => setComplainantAddress(e.target.value)} />
+            </Field>
+          </div>
+        </>
       )}
     </fieldset>
   );
 }
 
-function IncidentFields({ filing, presets }) {
-  const { subjectProperty, setSubjectProperty, subjectPerson, setSubjectPerson, ordinance, setOrdinance, dateObserved, setDateObserved } = filing;
-
-  return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 10 }}>
-      <label>
-        <div className="muted" style={{ fontSize: '.75rem' }}>Property / Location Involved</div>
-        <input className="input" value={subjectProperty} onChange={(e) => setSubjectProperty(e.target.value)} placeholder="e.g. 123 Main St" />
-      </label>
-      <label>
-        <div className="muted" style={{ fontSize: '.75rem' }}>Person(s) Involved (if known)</div>
-        <input className="input" value={subjectPerson} onChange={(e) => setSubjectPerson(e.target.value)} />
-      </label>
-      <label>
-        <div className="muted" style={{ fontSize: '.75rem' }}>Ordinance Provision (if known)</div>
-        <input className="input" list="pub-ord-presets" value={ordinance} onChange={(e) => setOrdinance(e.target.value)} />
-        <datalist id="pub-ord-presets">
-          {presets.map((o) => <option key={o} value={o} />)}
-        </datalist>
-      </label>
-      <label>
-        <div className="muted" style={{ fontSize: '.75rem' }}>Date Observed</div>
-        <input className="input" type="date" value={dateObserved} onChange={(e) => setDateObserved(e.target.value)} />
-      </label>
-    </div>
-  );
-}
-
-function LocationFields({ filing }) {
-  const { compLat, setCompLat, compLng, setCompLng, pinComplaintLocation } = filing;
-
-  return (
-    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-      <button
-        type="button"
-        className="btn sm"
-        onClick={pinComplaintLocation}
-      >
-        Pin My GPS Location
-      </button>
-      <label>
-        <div className="muted" style={{ fontSize: '.75rem' }}>Latitude (optional)</div>
-        <input id="pub-complaint-lat" value={compLat} onChange={(e) => setCompLat(e.target.value)} style={{ width: 'min(100%, 175px)' }} />
-      </label>
-      <label>
-        <div className="muted" style={{ fontSize: '.75rem' }}>Longitude (optional)</div>
-        <input id="pub-complaint-lng" value={compLng} onChange={(e) => setCompLng(e.target.value)} style={{ width: 'min(100%, 175px)' }} />
-      </label>
-    </div>
-  );
-}
-
 export default function ComplaintForm({ me, onRequireAuth, filing, presets }) {
   const {
-    conduct, setConduct, setFiles, filesConfidential, setFilesConfidential, fileInputKey, submitting, formMsg, handleFileComplaint,
+    setFiles, filesConfidential, setFilesConfidential, fileInputKey, submitting, formMsg, handleFileComplaint,
   } = filing;
 
   return (
-    <form className="card" onSubmit={handleFileComplaint} style={{ display: 'grid', gap: 12 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-        <h2 style={{ margin: 0, fontSize: '1.1rem' }}>File a Code Complaint</h2>
+    <form className="card form-stack" onSubmit={handleFileComplaint}>
+      <h2>File a Code Complaint</h2>
+      <p className="form-intro">
+        Only the description is required. Filing is free.
         {!me && (
-          <span className="muted" style={{ fontSize: '.8125rem' }}>
-            Want to follow this later in My Reports?{' '}
+          <>
+            {' '}To follow this later in My Reports,{' '}
             <button type="button" className="link-btn" onClick={() => onRequireAuth('/app#my-complaints', false, 'Sign in or create an account to track your reports.')}>
               Sign in / Register
             </button>
-          </span>
+            {' '}first.
+          </>
         )}
-      </div>
-      <ComplainantFields filing={filing} />
+      </p>
       <IncidentFields filing={filing} presets={presets} />
-      <LocationFields filing={filing} />
-      <label style={{ display: 'block', width: '100%' }}>
-        <div className="muted" style={{ fontSize: '.75rem', marginBottom: 4 }}>Specific Conduct Complained About *</div>
-        <textarea
-          id="pub-complaint-conduct"
-          rows={8}
-          required
-          style={{ width: '100%', minHeight: 180, boxSizing: 'border-box', resize: 'vertical' }}
-          value={conduct}
-          onChange={(e) => setConduct(e.target.value)}
-          placeholder="Describe the conduct, location, and any prior personal contact attempts..."
-        />
-      </label>
-      <label>
-        <div className="muted" style={{ fontSize: '.75rem' }}>Supporting Photos or Documents (optional)</div>
-        <input key={fileInputKey} type="file" multiple accept={EVIDENCE_TYPES} aria-describedby="pub-evidence-notice" onChange={(e) => setFiles(Array.from(e.target.files || []))} />
-      </label>
-      <EvidencePrivacy id="pub-evidence-notice" confidential={filesConfidential} onChange={setFilesConfidential} />
+      <fieldset className="form-section">
+        <legend>Photos or documents</legend>
+        <Field label="Supporting Photos or Documents (optional)">
+          <input key={fileInputKey} type="file" multiple accept={EVIDENCE_TYPES} aria-describedby="pub-evidence-notice" onChange={(e) => setFiles(Array.from(e.target.files || []))} />
+        </Field>
+        <EvidencePrivacy id="pub-evidence-notice" confidential={filesConfidential} onChange={setFilesConfidential} />
+      </fieldset>
+      <ComplainantFields filing={filing} />
       <FormError
         error={formMsg.isError ? (formMsg.error || formMsg.text) : null}
-        fields={{ conduct_description: 'pub-complaint-conduct', complainant_email: 'pub-complaint-email', latitude: 'pub-complaint-lat', longitude: 'pub-complaint-lng' }}
+        fields={{ conduct_description: 'pub-complaint-conduct', complainant_email: 'pub-complaint-email', date_observed: 'pub-complaint-date', latitude: 'pub-complaint-lat', longitude: 'pub-complaint-lng' }}
       />
-      {formMsg.text && !formMsg.isError && <div className="ok-msg" role="status">{formMsg.text}</div>}
-      <div>
+      {formMsg.text && !formMsg.isError && (
+        <div className="form-success">
+          {formMsg.number ? (
+            <>
+              <h3>Complaint filed</h3>
+              <p>{formMsg.text}</p>
+              <p>Keep the number <span className="reference">{formMsg.number}</span>: it is how you check on this complaint under Complaint Log Book.</p>
+            </>
+          ) : <p>{formMsg.text}</p>}
+        </div>
+      )}
+      <div className="form-actions">
         <BusyButton type="submit" className="btn primary" busy={submitting}>
           {submitting ? 'Submitting…' : 'Submit Complaint (No Fee)'}
         </BusyButton>

@@ -16,9 +16,11 @@
  */
 
 import { useEffect, useState } from 'react';
-import { loadKnownContact } from '../../../core/contactPrefill.js';
-
+import { announce } from '../../../core/announce.js';
+import { validationError } from '../../../core/http.js';
+import { loadKnownContact, saveKnownContact } from '../../../core/contactPrefill.js';
 import { publicFetch } from '../../../core/publicFetch.js';
+import { coordinateErrors } from './coordinates.js';
 
 /** A 311 service request and the status lookup. Kept by the tab, so switching views keeps what was typed. */
 export function useServiceRequest(me) {
@@ -35,6 +37,8 @@ export function useServiceRequest(me) {
   const [woDone, setWoDone] = useState(null);
   const [woLookupNum, setWoLookupNum] = useState('');
   const [woLookupRes, setWoLookupRes] = useState(null);
+  const [woLookupErr, setWoLookupErr] = useState(null);
+  const [woLookupBusy, setWoLookupBusy] = useState(false);
   const [woSubmitting, setWoSubmitting] = useState(false);
   const [woErr, setWoErr] = useState(null);
 
@@ -49,18 +53,29 @@ export function useServiceRequest(me) {
     e.preventDefault();
     if (woSubmitting) return;
     setWoErr(null);
+    const wrong = coordinateErrors(woForm.latitude, woForm.longitude);
+    if (wrong.length) {
+      setWoErr(validationError(wrong));
+      return;
+    }
     setWoSubmitting(true);
     const payload = {
       ...woForm,
-      latitude: woForm.latitude !== '' ? Number(woForm.latitude) : null,
-      longitude: woForm.longitude !== '' ? Number(woForm.longitude) : null,
+      latitude: woForm.latitude.trim() !== '' ? Number(woForm.latitude) : null,
+      longitude: woForm.longitude.trim() !== '' ? Number(woForm.longitude) : null,
     };
     try {
-      setWoDone(await publicFetch('/api/complaints/work-orders/public', {
+      const done = await publicFetch('/api/complaints/work-orders/public', {
         body: payload,
         fallback: 'Unable to submit 311 service request.',
-      }));
-      setWoForm({ category: 'Pothole / Street', location: '', description: '', reporter_name: '', reporter_email: '', latitude: '', longitude: '' });
+      });
+      setWoDone(done);
+      announce(`Request sent. Your work order number is ${done.work_order_number}.`);
+      // Kept for the next request and the next form, and the number is ready to check.
+      saveKnownContact({ name: woForm.reporter_name, email: woForm.reporter_email });
+      setWoLookupNum(done.work_order_number || '');
+      setWoLookupRes(null);
+      setWoForm((f) => ({ ...f, category: 'Pothole / Street', location: '', description: '', latitude: '', longitude: '' }));
     } catch (err) {
       setWoErr(err);
     } finally {
@@ -80,6 +95,7 @@ export function useServiceRequest(me) {
           latitude: pos.coords.latitude.toFixed(6),
           longitude: pos.coords.longitude.toFixed(6),
         }));
+        announce('Your location was added to the form.');
       },
       (err) => {
         setWoErr(err?.message || 'Unable to access your GPS location.');
@@ -87,20 +103,35 @@ export function useServiceRequest(me) {
     );
   }
 
-  async function lookUpRequest() {
-    if (!woLookupNum.trim()) return;
+  async function lookUpRequest(e) {
+    e?.preventDefault?.();
+    if (woLookupBusy) return;
+    setWoLookupErr(null);
+    setWoLookupRes(null);
+    const number = woLookupNum.trim();
+    if (!number) {
+      const msg = 'Enter the work order number you were given.';
+      setWoLookupErr({ message: msg, detail: [{ loc: ['query', 'work_order_number'], msg }] });
+      return;
+    }
+    setWoLookupBusy(true);
     try {
-      setWoLookupRes(await publicFetch(
-        `/api/complaints/work-orders/public-lookup?work_order_number=${encodeURIComponent(woLookupNum.trim())}`,
+      const found = await publicFetch(
+        `/api/complaints/work-orders/public-lookup?work_order_number=${encodeURIComponent(number)}`,
         { fallback: 'The status could not be checked. Please try again.' },
-      ));
+      );
+      setWoLookupRes(found);
+      announce(`${found.work_order_number}: ${found.status}`);
     } catch (err) {
-      setWoLookupRes({ error: err.message });
+      const msg = err.message || 'The status could not be checked. Please try again.';
+      setWoLookupErr({ message: msg, detail: [{ loc: ['query', 'work_order_number'], msg }] });
+    } finally {
+      setWoLookupBusy(false);
     }
   }
 
   return {
     woForm, setWoForm, woDone, woErr, woSubmitting, submitRequest, pinLocation,
-    woLookupNum, setWoLookupNum, woLookupRes, lookUpRequest,
+    woLookupNum, setWoLookupNum, woLookupRes, woLookupErr, woLookupBusy, lookUpRequest,
   };
 }

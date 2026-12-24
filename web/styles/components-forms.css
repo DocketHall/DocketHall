@@ -1,0 +1,84 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/*
+ * One layout for forms, so that fields line up within a form and from one form to the next.
+ *
+ *   <form class="form-stack">            one column, readable width
+ *     <fieldset class="form-section">    a titled group of fields
+ *       <div class="field-row">          two or more short fields side by side
+ *         <div class="field">            label, control, optional hint (see core/Field.jsx)
+ *     <div class="form-actions">         the buttons, first one is the main action
+ *
+ * In a .field-row every field shares the same three rows (label, control, hint), so the
+ * controls stay level even when one label wraps or one field has no hint.
+ */
+.form-stack { display: grid; gap: 1.1rem; max-width: 46rem; }
+.form-stack.wide { max-width: none; }
+.form-stack > h2, .form-stack > h3 { margin: 0; }
+.form-intro { margin: 0; color: #334155; }
+
+.form-section { display: grid; gap: 1rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.form-section > legend, .form-section-title {
+  padding: 0; margin: 0 0 .7rem; font-size: 1.02rem; font-weight: 700; color: #0f172a;
+}
+.form-section.boxed { padding: 1rem; border: 1px solid var(--cd-blue-200); border-radius: 8px; background: var(--cd-blue-50); }
+.form-section.boxed > legend { float: left; width: 100%; margin-bottom: 0; }
+.form-section.boxed > legend + * { clear: both; }
+.form-section + .form-section { padding-top: 1.1rem; border-top: 1px solid #e2e8f0; }
+.form-section.boxed + .form-section, .form-section + .form-section.boxed { border-top: 0; }
+.form-section + .form-section.boxed { padding-top: 1rem; border-top: 1px solid var(--cd-blue-200); }
+
+.form-stack .field { display: grid; gap: .35rem; min-width: 0; align-content: start; }
+.form-stack .field > label, .form-stack .field > .field-label { font-size: .92rem; font-weight: 600; color: #1f2933; }
+.field-hint { margin: 0; font-size: .86rem; line-height: 1.4; color: #475569; }
+.form-stack .field-optional, .form-stack .required-mark { font-weight: 400; color: #475569; }
+
+.field-row {
+  display: grid; gap: 1rem; align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+}
+.field-row > .field { grid-row: span 3; grid-template-rows: subgrid; row-gap: .35rem; }
+.field-row.short { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 12rem)); }
+
+/* Same height for every kind of control, and 16px text so that phones do not zoom in on focus. */
+.form-stack input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.form-stack select { width: 100%; min-height: 44px; font-size: 1rem; }
+.form-stack textarea { width: 100%; min-height: 7.5rem; font-size: 1rem; line-height: 1.45; resize: vertical; }
+.form-stack input[type="file"] { width: 100%; max-width: 100%; font-size: 1rem; padding: .55rem; border: 1px dashed #64748b; border-radius: 6px; background: #f8fafc; }
+
+.check { display: flex; align-items: flex-start; gap: .6rem; min-height: 24px; cursor: pointer; }
+.check > input { flex: none; width: 1.15rem; height: 1.15rem; margin: .18rem 0 0; }
+
+.form-stack details.form-more > summary { font-weight: 600; color: var(--cd-blue-700, #1d4ed8); }
+.form-stack details.form-more > .form-more-body { display: grid; gap: 1rem; padding-top: .75rem; }
+
+.form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.form-actions .btn { min-height: 44px; }
+
+.form-success {
+  padding: .9rem 1rem; border: 1px solid #059669; border-radius: 8px; background: var(--cd-emerald-50); color: #064e3b;
+}
+.form-success h3 { margin: 0 0 .35rem; font-size: 1.02rem; }
+.form-success p { margin: 0 0 .5rem; }
+.form-success p:last-child { margin-bottom: 0; }
+.form-success .reference { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; overflow-wrap: anywhere; }
+
+/* The public records request: asking and checking are two forms in one tinted panel. */
+.foia-panel { display: grid; gap: 1.25rem; margin-bottom: 1rem; padding: 1.1rem; border: 1px solid var(--cd-border-interactive); border-radius: 12px; background: var(--cd-slate-50); }
+.foia-panel > form + form { padding-top: 1.25rem; border-top: 1px solid #cbd5e1; }
+.foia-panel h2 { font-size: 1.08rem; }
