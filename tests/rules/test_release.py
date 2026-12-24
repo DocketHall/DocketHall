@@ -26,6 +26,7 @@ import unittest
 from pathlib import Path
 
 import check_action_pins
+import yaml
 
 from security_guard import read_nginx_config
 
@@ -57,6 +58,10 @@ def write_exec(path: Path, text: str) -> None:
     path.chmod(0o755)
 
 WORKFLOWS = ROOT / ".github" / "workflows"
+
+def workflow_step(workflow: str, job: str, name: str) -> dict:
+    steps = yaml.safe_load(read(WORKFLOWS / workflow))["jobs"][job]["steps"]
+    return next(step for step in steps if step.get("name") == name)
 
 
 class ReleaseTests(unittest.TestCase):
@@ -148,6 +153,12 @@ esac
         self.assertLess(verify.index("release_tag_ok"), verify.index("pip install"))
         self.assertIn("if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')", publish)
         self.assertLess(publish.index("Smoke-test"), publish.index("docker/login-action"))
+
+    def test_release_images_are_built_without_the_shared_cache(self) -> None:
+        for name in ("api", "web"):
+            settings = workflow_step("release.yml", "publish", f"Build {name} image (local for Trivy scan)")["with"]
+            for key in ("cache-from", "cache-to"):
+                self.assertRegex(settings[key], r"^\$\{\{ !startsWith\(github\.ref, 'refs/tags/'\) && 'type=gha,[^']+' \|\| '' \}\}$")
 
     def test_postgres_images_match_the_deployed_digest(self) -> None:
         image = re.search(r"postgres:16-alpine@sha256:[0-9a-f]{64}", read(ROOT / "docker-stack.yml"))[0]
@@ -241,6 +252,103 @@ class Release2Tests(unittest.TestCase):
         self.assertEqual(self.sync(CIVICDESK_VERIFY_GIT_SIG="false").returncode, 0)
         self.assertEqual(self.installed(), self.git("rev-parse", "HEAD"))
 
+    def add_release_scripts(self) -> None:
+        (self.origin / "scripts").mkdir()
+        for name in ("release-tag.sh", "release-lag.sh"):
+            write_exec(self.origin / "scripts" / name, read(SCRIPTS / name).replace(RELEASE_KEY, self.key))
+        key = self.run_cmd("gpg", "--batch", "--armor", "--export", self.key)
+        (self.origin / "scripts" / "release-signing-key.asc").write_text(key, encoding="utf-8")
+        self.git("add", "-A")
+        self.commit("release scripts")
+
+    def verify_tag(self, tag: str) -> subprocess.CompletedProcess:
+        checkout, runner = Path(tempfile.mkdtemp(dir=self.tmp)), Path(tempfile.mkdtemp(dir=self.tmp))
+        self.run_cmd("git", "clone", "-q", "--branch", tag, str(self.origin), str(checkout))
+        (runner / "gnupg").mkdir(mode=0o700)
+        return bash(workflow_step("release.yml", "verify", "Verify the release tag signature")["run"], {
+            **self.env, "GNUPGHOME": str(runner / "gnupg"), "RUNNER_TEMP": str(runner),
+            "GITHUB_REF_NAME": tag, "GITHUB_SHA": self.git("rev-parse", f"{tag}^{{commit}}"),
+        }, cwd=checkout)
+
+    def test_a_tag_is_checked_against_the_key_on_main(self) -> None:
+        self.add_release_scripts()
+        self.git("tag", "-s", "v1.1.0", "-m", "1.1.0")
+        proc = self.verify_tag("v1.1.0")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+
+        out = self.run_cmd(
+            "gpg", "--batch", "--pinentry-mode", "loopback", "--passphrase", "", "--status-fd", "1",
+            "--quick-generate-key", "other <other@example.org>", "ed25519", "sign", "never",
+        )
+        other = re.search(r"KEY_CREATED \w ([0-9A-F]{40})", out)[1]
+        self.git("checkout", "-q", "-b", "side")
+        lib = self.origin / "scripts" / "release-tag.sh"
+        lib.write_text(read(lib).replace(self.key, other), encoding="utf-8")
+        key = self.run_cmd("gpg", "--batch", "--armor", "--export", other)
+        (self.origin / "scripts" / "release-signing-key.asc").write_text(key, encoding="utf-8")
+        self.git("commit", "-q", "-a", "-m", "another key")
+        self.git("tag", "-u", other, "-m", "1.2.0", "v1.2.0")
+        proc = self.verify_tag("v1.2.0")
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("nothing is published", proc.stdout)
+
+    def lag(self, **env: str) -> dict[str, str]:
+        checkout = Path(tempfile.mkdtemp(dir=self.tmp))
+        self.run_cmd("git", "clone", "-q", str(self.origin), str(checkout))
+        proc = bash("scripts/release-lag.sh", {**self.env, **env}, cwd=checkout)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        return dict(line.split("=", 1) for line in proc.stdout.splitlines())
+
+    def test_main_too_far_ahead_of_the_signed_release_is_reported(self) -> None:
+        self.add_release_scripts()
+        self.git("tag", "-a", "v1.0.0", "-m", "not signed")
+        result = self.lag()
+        self.assertEqual(result["behind"], "true")
+        self.assertIn("No vX.Y.Z tag is signed", result["message"])
+
+        self.git("tag", "-s", "v1.1.0", "-m", "1.1.0")
+        self.assertEqual(self.lag()["behind"], "false")
+        self.commit("two")
+        self.commit("three")
+        self.assertEqual(self.lag()["behind"], "false")
+        result = self.lag(RELEASE_LAG_MAX_COMMITS="1")
+        self.assertEqual(result["behind"], "true")
+        self.assertIn("2 commits ahead of v1.1.0", result["message"])
+
+        self.git("tag", "-s", "v1.2.0", "-m", "1.2.0")
+        self.env["GIT_COMMITTER_DATE"] = "2020-01-01T00:00:00Z"
+        self.commit("waiting for years")
+        del self.env["GIT_COMMITTER_DATE"]
+        self.assertEqual(self.lag()["behind"], "true")
+        self.git("commit", "-q", "--allow-empty", "-S", "-m", "signed tip")
+        self.assertEqual(self.lag()["behind"], "false")
+
+
+class ReleaseLagIssueTests(unittest.TestCase):
+    def report(self, behind: str, issue: str = "") -> str:
+        with tempfile.TemporaryDirectory() as tmp:
+            write_exec(Path(tmp) / "gh", f'#!/bin/sh\necho "$1 $2" >> "{tmp}/calls"\n[ "$2" != list ] || printf "%s" "{issue}"\n')
+            step = workflow_step("release-lag.yml", "report", "Open, update or close the signed release issue")
+            proc = bash(step["run"], {
+                "PATH": f"{tmp}:{os.environ['PATH']}", "BEHIND": behind, "MESSAGE": "", "RUN_URL": "url", "TITLE": "t",
+            })
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            return read(Path(tmp) / "calls").replace("issue list\n", "").strip()
+
+    def test_there_is_one_issue_and_it_closes_after_a_release(self) -> None:
+        self.assertEqual(self.report("true"), "issue create")
+        self.assertEqual(self.report("true", issue="7"), "issue edit")
+        self.assertEqual(self.report("", issue=""), "issue create", "the check itself failed")
+        self.assertEqual(self.report("false", issue="7"), "issue close")
+        self.assertEqual(self.report("false"), "")
+
+    def test_the_check_never_runs_on_pull_requests(self) -> None:
+        workflow = yaml.safe_load(read(WORKFLOWS / "release-lag.yml"))
+        self.assertEqual(set(workflow[True]), {"schedule", "workflow_dispatch"})  # YAML reads the key "on" as true
+        self.assertEqual({name: job["permissions"] for name, job in workflow["jobs"].items()}, {
+            "check": {"contents": "read"}, "report": {"issues": "write"},
+        })
+
 
 class Release3Tests(unittest.TestCase):
     def deploy(self, good_signature: bool = True, **env: str) -> tuple[subprocess.CompletedProcess, str]:
@@ -283,6 +391,25 @@ esac
         self.assertIn("CIVICDESK_VERIFY_IMAGE_SIG=false", proc.stderr)
         self.assertNotIn("docker stack deploy", calls)
         self.assertNotIn("service update", calls)
+
+    def test_a_version_tag_must_be_signed_for_that_tag_and_its_commit(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {"PATH": f"{tmp}:{os.environ['PATH']}", "HOME": tmp, "GIT_CONFIG_NOSYSTEM": "1"}
+            write_exec(Path(tmp) / "cosign", '#!/bin/sh\necho "$*" >&2\n')
+            setup = "git init -q . && git -c user.name=T -c user.email=t@example.org commit -q --allow-empty -m one && git tag v1.1.0"
+            self.assertEqual(bash(setup, env, cwd=tmp).returncode, 0)
+            commit = bash("git rev-parse HEAD", env, cwd=tmp).stdout.strip()
+
+            def verify(tag: str) -> str:
+                proc = bash(f'. "{SCRIPTS}/image-signature.sh"; ensure_cosign; verify_image image@sha256:1 {tag}', env, cwd=tmp)
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                return proc.stderr
+
+            known, unknown = verify("v1.1.0"), verify("v1.2.0")
+        self.assertIn(f"--certificate-github-workflow-ref refs/tags/v1.1.0 --certificate-github-workflow-sha {commit}", known)
+        self.assertIn("--certificate-github-workflow-ref refs/tags/v1.2.0", unknown)
+        self.assertNotIn("--certificate-github-workflow-sha", unknown)
+        self.assertIn("git fetch --tags", unknown)
 
     def test_when_signatures_are_checked(self) -> None:
         other = "registry.example.org/"
