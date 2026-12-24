@@ -14,11 +14,11 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-"""What the assistant can do with this module. The work is in ``reservations_handlers.py``."""
+"""What the assistant can do with this module. The work is in ``handlers.py``."""
 
-from ..module_parts import AssistantTool, PublicSection
-from ..tool_helpers import rest_action
-from . import reservations_handlers as handlers
+from ...module_parts import AssistantTool, PublicSection
+from ...tool_helpers import rest_action
+from . import handlers
 
 
 def _create_facility_reservation_title(a: dict) -> str:

@@ -276,7 +276,7 @@ def test_the_bell_shows_requests_that_wait(admin_client):
 
 
 def test_a_search_hides_what_the_list_hides(admin_client):
-    from app.city_calendar.rentals import search_reservations
+    from app.modules.reservations.queries import search_reservations
     from app.db import pool
 
     made = {status: make_reservation(status=status) for status in ("approved", "pending", "unconfirmed")}

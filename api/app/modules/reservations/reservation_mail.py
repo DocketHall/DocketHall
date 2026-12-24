@@ -21,9 +21,9 @@ from __future__ import annotations
 
 from fastapi import Request
 
-from ..mail import send_direct_email, send_notification_email
-from ..rows import Conn
-from .rental_links import facility_path
+from ...mail import send_direct_email, send_notification_email
+from ...rows import Conn
+from .links import facility_path
 
 CONFIRM_LINK_HOURS = 24
 

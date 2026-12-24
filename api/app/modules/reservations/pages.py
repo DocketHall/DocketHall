@@ -15,12 +15,12 @@
 
 
 """What reservations add to the shared pages: the bell and My Account."""
-from ..city_calendar.program_roster import program_registration_items
-from ..city_calendar.reservations import reservation_request_items
-from ..module_parts import AccountPage
-from ..money import parse_fee_cents
-from ..notification_items import Bell, table_exists
-from ..registry import is_feature_enabled
+from ...module_parts import AccountPage
+from ...money import parse_fee_cents
+from ...notification_items import Bell, table_exists
+from ...registry import is_feature_enabled
+from .program_roster import program_registration_items
+from .reservations import reservation_request_items
 
 
 def action_items(bell: Bell) -> list[dict]:

@@ -22,11 +22,11 @@ from __future__ import annotations
 import hashlib
 import secrets
 
-from ..audit import record_audit
-from ..civic_time import city_today
-from ..db import pool
-from ..money import parse_fee_cents
-from ..rows import Conn, Row
+from ...audit import record_audit
+from ...civic_time import city_today
+from ...db import pool
+from ...money import parse_fee_cents
+from ...rows import Conn, Row
 from . import program_queries as queries
 from .program_mail import Promotion, email_promotions
 

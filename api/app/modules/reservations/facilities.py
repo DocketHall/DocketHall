@@ -19,11 +19,11 @@ from __future__ import annotations
 from fastapi import HTTPException
 from psycopg.errors import UniqueViolation
 
-from ..db import pool
-from ..money import require_fee, require_plain_amount
-from ..rows import Row
-from . import rentals
-from .rental_models import FacilityIn, FacilityPatch
+from ...db import pool
+from ...money import require_fee, require_plain_amount
+from ...rows import Row
+from . import queries
+from .models import FacilityIn, FacilityPatch
 
 _FEE_CHECKS = {"daily_fee": require_fee, "hourly_fee": require_plain_amount, "deposit_amount": require_plain_amount}
 
@@ -51,7 +51,7 @@ def _cleaned(body: FacilityIn | FacilityPatch) -> dict:
 
 def list_facilities() -> list[dict]:
     with pool.connection() as conn:
-        return [facility_dict(r) for r in rentals.all_facilities(conn)]
+        return [facility_dict(r) for r in queries.all_facilities(conn)]
 
 
 def create_facility(body: FacilityIn) -> dict:
@@ -65,7 +65,7 @@ def create_facility(body: FacilityIn) -> dict:
     with pool.connection() as conn:
         try:
             with conn.transaction():
-                row = rentals.insert_facility(conn, values, rentals.FACILITY_COLS)
+                row = queries.insert_facility(conn, values, queries.FACILITY_COLS)
         except UniqueViolation:
             raise HTTPException(status_code=409, detail=f"Facility '{name}' already exists") from None
     return facility_dict(row)
@@ -86,10 +86,10 @@ def update_facility(facility_id: int, body: FacilityPatch) -> dict:
     with pool.connection() as conn:
         try:
             with conn.transaction():
-                stored = rentals.lock_facility(conn, facility_id)
+                stored = queries.lock_facility(conn, facility_id)
                 if stored:
                     _check_new_fees(body, stored)
-                row = rentals.update_facility(conn, facility_id, changes)
+                row = queries.update_facility(conn, facility_id, changes)
         except UniqueViolation:
             raise HTTPException(status_code=409, detail="A facility with that name already exists") from None
     if not row:
@@ -100,12 +100,12 @@ def update_facility(facility_id: int, body: FacilityPatch) -> dict:
 def delete_facility(facility_id: int) -> str:
     """Delete a facility that nobody has paid for. Returns its name."""
     with pool.connection() as conn, conn.transaction():
-        facility = rentals.lock_facility(conn, facility_id)
+        facility = queries.lock_facility(conn, facility_id)
         if not facility:
             raise HTTPException(status_code=404, detail="Facility not found")
-        if rentals.has_paid_reservation(conn, facility_id):
+        if queries.has_paid_reservation(conn, facility_id):
             raise HTTPException(
                 status_code=409, detail="Cannot delete a facility with paid reservations; deactivate it instead"
             )
-        rentals.delete_facility(conn, facility_id)
+        queries.delete_facility(conn, facility_id)
     return facility["name"]

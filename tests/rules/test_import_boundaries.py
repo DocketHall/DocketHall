@@ -44,7 +44,7 @@ LAYERS = {
         stripe_api subscriptions subscriptions_models tool_helpers user_queries webhook_delivery webhooks
     """,
     "features": """
-        agenda_pdf agendas blog branding branding_models city_calendar codification codification_parser complaints directory directory_models
+        agenda_pdf agendas blog branding branding_models codification codification_parser complaints directory directory_models
         directory_queries docs docs_models form_queries forms forms_models notice_categories notices
         notices_answers page_queries pages pages_models payments permits record_queries records sla
     """,

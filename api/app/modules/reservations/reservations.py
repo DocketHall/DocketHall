@@ -18,14 +18,14 @@ from __future__ import annotations
 
 from fastapi import HTTPException, Request
 
-from ..audit import record_audit
-from ..auth.config import require_not_demo_mode
-from ..db import pool
-from ..money import require_fee
-from ..rows import Conn, Cursor, Row, require_row
-from ..writes import NOW
-from . import rentals
-from .rental_models import ReservationPatch
+from ...audit import record_audit
+from ...auth.config import require_not_demo_mode
+from ...db import pool
+from ...money import require_fee
+from ...rows import Conn, Cursor, Row, require_row
+from ...writes import NOW
+from . import queries
+from .models import ReservationPatch
 from .reservation_mail import tell_new_status
 from .reservation_rules import find_reservation_conflict
 
@@ -62,7 +62,7 @@ def look_up(typed: str) -> dict:
     if not number:
         raise HTTPException(status_code=400, detail="Reservation number is required")
     with pool.connection() as conn:
-        row = rentals.reservation_by_number(conn, number)
+        row = queries.reservation_by_number(conn, number)
     if not row:
         raise HTTPException(status_code=404, detail="Reservation not found")
     return {
@@ -82,17 +82,17 @@ def look_up(typed: str) -> dict:
 
 def list_reservations(status: str, limit: int, offset: int) -> list[dict]:
     with pool.connection() as conn:
-        return [reservation_dict(r) for r in rentals.list_reservations(conn, "" if status == "all" else status, limit, offset)]
+        return [reservation_dict(r) for r in queries.list_reservations(conn, "" if status == "all" else status, limit, offset)]
 
 
 def _lock(conn: Conn, reservation_id: int, *, with_facility: bool) -> Row:
     """Lock the reservation, after its facility when that is needed too."""
     if with_facility:
-        facility_id = rentals.facility_of_reservation(conn, reservation_id)
+        facility_id = queries.facility_of_reservation(conn, reservation_id)
         if facility_id is None:
             raise HTTPException(status_code=404, detail="Reservation not found")
-        rentals.lock_facility(conn, facility_id)
-    row = rentals.lock_reservation(conn, reservation_id)
+        queries.lock_facility(conn, facility_id)
+    row = queries.lock_reservation(conn, reservation_id)
     if not row:
         raise HTTPException(status_code=404, detail="Reservation not found")
     return row
@@ -130,7 +130,7 @@ def edit_reservation(res_id: int, body: ReservationPatch, user: dict, *, request
         if body.fee_amount is not None and body.fee_amount.strip() != before["fee_amount"]:
             require_fee(body.fee_amount, "fee_amount")
         updated = reservation_dict(
-            require_row(rentals.update_reservation(conn, res_id, _read_changes(body, user["username"])))
+            require_row(queries.update_reservation(conn, res_id, _read_changes(body, user["username"])))
         )
         if body.status and body.status != before["status"] and updated["requester_email"]:
             tell_new_status(updated, request, conn=conn)
@@ -150,14 +150,14 @@ def delete_reservation(reservation_id: int) -> str:
         row = _lock(conn, reservation_id, with_facility=False)
         if (row["payment_status"] or "").lower() == "paid":
             raise HTTPException(status_code=409, detail="Cannot delete a paid reservation")
-        rentals.delete_reservation(conn, reservation_id)
+        queries.delete_reservation(conn, reservation_id)
     return row["reservation_number"]
 
 
 def reservation_request_items(cur: Cursor) -> list[dict]:
     """Facility reservations waiting for approval, for the notification bell."""
     items: list[dict] = []
-    for r in rentals.newest_requests(cur):
+    for r in queries.newest_requests(cur):
         date_str = r["event_date"].isoformat() if r["event_date"] else ""
         items.append({
             "key": f"reservation-{r['id']}",

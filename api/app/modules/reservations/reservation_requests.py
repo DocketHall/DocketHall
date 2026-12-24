@@ -25,20 +25,20 @@ import uuid
 
 from fastapi import HTTPException, Request
 
-from ..auth.config import is_demo_mode
-from ..auth.roles import has_permission
-from ..auth.sessions import current_user
-from ..civic_time import city_today
-from ..dates import parse_date
-from ..db import pool
-from ..field_errors import field_error
-from ..mail import get_app_base_url
-from ..mail_server import get_smtp_config
-from ..public_limits import enforce_visitor_limit
-from ..rate_limit import check_public_confirm_email_rate_limit
-from ..rows import Conn, Row, require_row
-from . import rentals
-from .rental_models import PublicReservationIn
+from ...auth.config import is_demo_mode
+from ...auth.roles import has_permission
+from ...auth.sessions import current_user
+from ...civic_time import city_today
+from ...dates import parse_date
+from ...db import pool
+from ...field_errors import field_error
+from ...mail import get_app_base_url
+from ...mail_server import get_smtp_config
+from ...public_limits import enforce_visitor_limit
+from ...rate_limit import check_public_confirm_email_rate_limit
+from ...rows import Conn, Row, require_row
+from . import queries
+from .models import PublicReservationIn
 from .reservation_mail import CONFIRM_LINK_HOURS, ask_to_confirm, say_received, tell_staff
 from .reservation_rules import compute_reservation_fee, parse_hhmm_minutes, require_slot_available
 from .reservations import reservation_dict
@@ -135,7 +135,7 @@ def _identify(request: Request, email: str) -> _Sender:
 
 
 def _lock_open_facility(conn: Conn, facility_id: int, rental_mode: str) -> Row:
-    facility = rentals.lock_facility(conn, facility_id)
+    facility = queries.lock_facility(conn, facility_id)
     if not facility or not facility["is_active"]:
         raise HTTPException(status_code=400, detail="Selected facility is not available for reservation")
     if rental_mode == "hourly" and not (facility["hourly_fee"] or "").strip():
@@ -154,7 +154,7 @@ def _refuse_too_many_mails(email: str) -> None:
 def _save(conn: Conn, facility: Row, slot: _Slot, asked: dict, sender: _Sender, token: str) -> dict:
     """Save the request: waiting for its emailed link when there is a token, or for staff."""
     year = city_today(conn).year
-    reservation_id = rentals.insert_reservation(conn, {
+    reservation_id = queries.insert_reservation(conn, {
         **asked,
         "reservation_number": f"RES-{year}-{uuid.uuid4().hex[:8].upper()}",
         "facility_id": facility["id"],
@@ -171,7 +171,7 @@ def _save(conn: Conn, facility: Row, slot: _Slot, asked: dict, sender: _Sender, 
         "confirm_token_hash": _hash_token(token) if token else "",
         "confirm_expires_at": datetime.now(UTC) + timedelta(hours=CONFIRM_LINK_HOURS) if token else None,
     })["id"]
-    return reservation_dict(rentals.number_reservation(conn, reservation_id, year, rentals.RESERVATION_COLS))
+    return reservation_dict(queries.number_reservation(conn, reservation_id, year, queries.RESERVATION_COLS))
 
 
 def request_reservation(body: PublicReservationIn, request: Request) -> dict:
@@ -184,7 +184,7 @@ def request_reservation(body: PublicReservationIn, request: Request) -> dict:
     with pool.connection() as conn, conn.transaction():
         facility = _lock_open_facility(conn, body.facility_id, slot.rental_mode)
         # Requests nobody confirmed in time are dropped rather than kept as personal data.
-        rentals.delete_expired_requests(conn)
+        queries.delete_expired_requests(conn)
         require_slot_available(
             conn, facility["id"], facility["name"], slot.day, slot.rental_mode, slot.start_time, slot.end_time,
             email, contact["requester_phone"],
@@ -197,7 +197,7 @@ def request_reservation(body: PublicReservationIn, request: Request) -> dict:
             if ask_to_confirm(res, f"{sender.link_base}{confirm_link(token)}", request, conn=conn):
                 return {**res, "needs_email_confirmation": True}
             # Email was switched off meanwhile: hand the request to staff as unverified instead of losing it.
-            handed_over = rentals.stop_waiting_for_link(conn, res["id"])
+            handed_over = queries.stop_waiting_for_link(conn, res["id"])
             res = reservation_dict(handed_over) if handed_over else res
         tell_staff(res, request, conn=conn)
         if sender.known and email and check_public_confirm_email_rate_limit(email):
@@ -208,7 +208,7 @@ def request_reservation(body: PublicReservationIn, request: Request) -> dict:
 def find_unconfirmed(token: str) -> dict | None:
     """The request an emailed link was sent for, while the link still works."""
     with pool.connection() as conn:
-        row = rentals.unconfirmed_request(conn, _hash_token(token))
+        row = queries.unconfirmed_request(conn, _hash_token(token))
     return reservation_dict(row) if row else None
 
 
@@ -216,8 +216,8 @@ def confirm(token: str, request: Request) -> dict | None:
     """Pass the request on to staff, holding the date. None when the link no longer works."""
     token_hash = _hash_token(token)
     with pool.connection() as conn, conn.transaction():
-        facility = rentals.lock_facility_of_request(conn, token_hash)
-        row = rentals.lock_unconfirmed_request(conn, token_hash) if facility else None
+        facility = queries.lock_facility_of_request(conn, token_hash)
+        row = queries.lock_unconfirmed_request(conn, token_hash) if facility else None
         if not facility or not row:
             return None
         if not facility["is_active"] or row["event_date"] < city_today(conn):
@@ -227,7 +227,7 @@ def confirm(token: str, request: Request) -> dict | None:
             conn, facility["id"], facility["name"], row["event_date"], waiting["rental_mode"], waiting["start_time"],
             waiting["end_time"], waiting["requester_email"], waiting["requester_phone"],
         )
-        res = reservation_dict(require_row(rentals.confirm_request(conn, waiting["id"])))
+        res = reservation_dict(require_row(queries.confirm_request(conn, waiting["id"])))
         tell_staff(res, request, conn=conn)
         say_received(res, request, conn=conn)
     return res

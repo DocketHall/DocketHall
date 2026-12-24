@@ -30,7 +30,7 @@ SMTP = ("smtp.example.com", 587, "city@example.com", "app-password", "")
 def outbox(monkeypatch):
     """Turn outgoing mail on and collect what would be sent."""
     from app import mail, mail_server, subscriptions
-    from app.city_calendar import reservation_mail, reservation_requests
+    from app.modules.reservations import reservation_mail, reservation_requests
 
     sent = []
 

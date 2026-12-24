@@ -16,7 +16,7 @@
 """Who may start a payment, and which permits and bills can still be paid."""
 
 import pytest
-from app.city_calendar import online_payments as calendar_payments
+from app.modules.reservations import online_payments as calendar_payments
 from app.payments import bill_checkout
 from app.permits import online_payments as permit_payments
 from fastapi import HTTPException

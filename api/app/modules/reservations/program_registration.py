@@ -22,13 +22,13 @@ import secrets
 
 from fastapi import HTTPException, Request
 
-from .. import webhooks
-from ..auth.sessions import current_user
-from ..civic_time import city_today
-from ..db import pool
-from ..field_errors import field_error
-from ..money import parse_fee_cents
-from ..rows import Conn, Row
+from ... import webhooks
+from ...auth.sessions import current_user
+from ...civic_time import city_today
+from ...db import pool
+from ...field_errors import field_error
+from ...money import parse_fee_cents
+from ...rows import Conn, Row
 from . import program_queries as queries
 from .program_mail import email_promotions, email_registrant, tell_staff
 from .program_models import PublicProgramRegisterIn

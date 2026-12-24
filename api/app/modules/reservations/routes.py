@@ -17,20 +17,20 @@
 
 Each checks the request and the permission, and records staff changes. The rules are in ``facilities``,
 ``bookings``, ``reservations``, ``reservation_requests`` and ``reservation_rules``, the mail in
-``reservation_mail``, and the SQL in ``rentals``. The recreation programs are in ``programs``.
+``reservation_mail``, and the SQL in ``queries``. The recreation programs are in ``program_routes``.
 """
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse
 
-from ..audit import record_audit
-from ..auth.config import require_not_demo_mode
-from ..auth.sessions import require_permission
-from ..confirm_pages import email_link_page
-from ..paging import cut_page
-from ..registry import require_public_card_enabled
-from . import bookings, facilities, programs, reservation_requests, reservations
-from .rental_answers import CreatedReservationOut, PublicFacilitiesOut, ReservationLookupOut
-from .rental_models import FacilityIn, FacilityPatch, PublicReservationIn, ReservationPatch
+from ...audit import record_audit
+from ...auth.config import require_not_demo_mode
+from ...auth.sessions import require_permission
+from ...confirm_pages import email_link_page
+from ...paging import cut_page
+from ...registry import require_public_card_enabled
+from . import bookings, facilities, program_routes, reservation_requests, reservations
+from .answers import CreatedReservationOut, PublicFacilitiesOut, ReservationLookupOut
+from .models import FacilityIn, FacilityPatch, PublicReservationIn, ReservationPatch
 from .reservation_mail import reservation_when
 
 router = APIRouter(prefix="/api/calendar", tags=["reservations"])
@@ -169,4 +169,4 @@ def delete_reservation(res_id: int, user: dict = Depends(require_permission("cal
     return {"deleted": True, "id": res_id}
 
 
-router.include_router(programs.router)
+router.include_router(program_routes.router)

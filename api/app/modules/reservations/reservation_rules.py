@@ -20,9 +20,9 @@ from datetime import date
 
 from fastapi import HTTPException
 
-from ..money import format_dollars, parse_plain_cents
-from ..rows import Conn
-from . import rentals
+from ...money import format_dollars, parse_plain_cents
+from ...rows import Conn
+from . import queries
 
 MAX_PENDING_PER_FACILITY = 25
 MAX_PENDING_PER_REQUESTER = 3
@@ -69,7 +69,7 @@ def find_reservation_conflict(
     A pending request blocks the slot only when we know who sent it (``contact_verified``).
     """
     statuses = ["approved", "pending"] if include_pending else ["approved"]
-    existing = rentals.reservations_on(conn, facility_id, ev_date, statuses, exclude_id)
+    existing = queries.reservations_on(conn, facility_id, ev_date, statuses, exclude_id)
     req_mode = rental_mode or "full_day"
     start_min = parse_hhmm_minutes(start_time, "Start time") if (req_mode == "hourly" and start_time) else 0
     end_min = parse_hhmm_minutes(end_time, "End time") if (req_mode == "hourly" and end_time) else 24 * 60
@@ -89,9 +89,9 @@ def require_slot_available(
     conn: Conn, facility_id: int, facility_name: str, ev_date: date, rental_mode: str, start_time: str, end_time: str, email: str, phone: str
 ) -> None:
     """Raise unless a new request may wait for review. Lock the facility row first. Only verified requests use up capacity."""
-    if rentals.count_pending_for_facility(conn, facility_id) >= MAX_PENDING_PER_FACILITY:
+    if queries.count_pending_for_facility(conn, facility_id) >= MAX_PENDING_PER_FACILITY:
         raise HTTPException(status_code=429, detail="Too many pending reservation requests for this facility; please try again later")
-    if rentals.count_pending_from(conn, email.strip(), phone.strip()) >= MAX_PENDING_PER_REQUESTER:
+    if queries.count_pending_from(conn, email.strip(), phone.strip()) >= MAX_PENDING_PER_REQUESTER:
         raise HTTPException(status_code=429, detail="You already have the maximum number of pending reservation requests")
     conflict = find_reservation_conflict(
         conn, facility_id, ev_date, rental_mode, start_time, end_time, include_pending=True, include_number=False
