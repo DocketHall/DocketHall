@@ -313,9 +313,10 @@ def delete_document(conn: Conn, doc_id: int) -> None:
     conn.execute("DELETE FROM complaint_documents WHERE id = %s", (doc_id,))
 
 
-def stored_files(conn: Conn, complaint_id: int) -> list[str]:
-    rows = conn.execute("SELECT object_key FROM complaint_documents WHERE complaint_id = %s", (complaint_id,)).fetchall()
-    return [r["object_key"] for r in rows]
+def lock_files(conn: Conn, complaint_id: int) -> list[Row]:
+    return conn.execute(
+        "SELECT object_key, is_confidential FROM complaint_documents WHERE complaint_id = %s FOR UPDATE", (complaint_id,)
+    ).fetchall()
 
 
 # ------------------------------------------------------------------ reinspections

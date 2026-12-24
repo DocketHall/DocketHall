@@ -16,7 +16,7 @@
 """Requests that need a utility account and its bills take the account first, so they cannot block each other forever."""
 """A deleted complaint is gone with everything residents sent."""
 
-from tests.support.complaints import attach, audits, file_complaint, say, stored
+from tests.support.complaints import attach, audits, file_complaint, say, staff, stored
 from tests.support.payments import ok, sql
 
 
@@ -34,3 +34,20 @@ def test_a_deleted_complaint_takes_its_files_and_messages_with_it(admin_client):
     assert sql("SELECT count(*) FROM complaint_documents WHERE complaint_id = %s", gone["id"]) == (0,)
     assert ok(admin_client.get(f"/api/complaints/{kept['id']}"))["id"] == kept["id"]
     assert audits("complaint.deleted") == [("admin", "complaint.deleted", "complaints", gone["complaint_number"])]
+
+
+def test_a_complaint_with_confidential_files_is_deleted_only_by_someone_who_may_see_them(admin_client, api_app):
+    case = file_complaint(admin_client, "")
+    ok(attach(admin_client, case, b"witness", "witness.txt", is_confidential="true"))
+    before, url = stored(), f"/api/complaints/{case['id']}"
+    clerk = staff(api_app, "complaints.manage")
+    res = clerk.delete(url)
+    assert res.status_code == 403
+    assert "witness" not in res.text
+    assert stored() == before
+    assert ok(admin_client.get(url))["id"] == case["id"]
+
+    ok(staff(api_app, "complaints.manage", "complaints.view_private").delete(url))
+    ordinary = file_complaint(admin_client, "")
+    ok(attach(admin_client, ordinary))
+    ok(clerk.delete(f"/api/complaints/{ordinary['id']}"))
