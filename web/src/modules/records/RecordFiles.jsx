@@ -22,8 +22,8 @@ import { formatDate, formatSize } from '../../core/api.js';
 /** Files attached to the open record: drop zone and list. */
 export default function RecordFiles({ selected, canManage, dragOver, setDragOver, uploading, uploadFiles, handleDeleteFile }) {
   return (
-    <div style={{ borderTop: '1px solid var(--cd-gray-200)', paddingTop: 12 }}>
-      <h3 style={{ margin: '0 0 8px' }}>Attached Files</h3>
+    <div className="u-border-top-1px-solid-gray-200 u-pt-12px">
+      <h3 className="u-m-0-0-8px">Attached Files</h3>
       {canManage && (
         <div
           onDragOver={(e) => {
@@ -45,7 +45,7 @@ export default function RecordFiles({ selected, canManage, dragOver, setDragOver
             background: dragOver ? 'var(--cd-blue-50)' : 'var(--cd-slate-50)',
           }}
         >
-          <div style={{ fontSize: '.8125rem', marginBottom: 6 }}>
+          <div className="u-fs-p8125rem u-mb-6px">
             {uploading ? 'Uploading...' : 'Drag & drop files here or choose a file'}
           </div>
           <input
@@ -65,34 +65,26 @@ export default function RecordFiles({ selected, canManage, dragOver, setDragOver
       {(selected.files || []).length === 0 ? (
         <EmptyState>No files attached.</EmptyState>
       ) : (
-        <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 6 }}>
+        <ul className="u-list-style-none u-p-0 u-m-0 u-display-grid u-gap-6px">
           {selected.files.map((f) => (
             <li
               key={f.id}
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: '6px 8px',
-                border: '1px solid var(--cd-gray-200)',
-                borderRadius: 6,
-                gap: 8,
-              }}
+              className="u-display-flex u-justify-space-between u-items-center u-p-6px-8px u-border-1px-solid-gray-200 u-radius-6px u-gap-8px"
             >
-              <div style={{ minWidth: 0 }}>
+              <div className="u-minw-0">
                 <a
                   href={`/api/records/files/${f.id}/download`}
                   target="_blank"
                   rel="noreferrer"
-                  style={{ fontWeight: 500 }}
+                  className="u-fw-500"
                 >
                   {f.filename}
                 <span className="sr-only"> (opens in new tab)</span></a>
-                <div className="muted" style={{ fontSize: '.75rem' }}>
+                <div className="muted u-fs-75">
                   {formatSize(f.size_bytes)} · {formatDate(f.created_at)}
                 </div>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+              <div className="u-display-flex u-items-center u-gap-6px u-shrink-0">
                 {(f.content_type === 'application/pdf' || /\.pdf$/i.test(f.filename || '')) && (
                   <PdfComplianceButton url={`/api/records/files/${f.id}/compliance`} title={f.filename} label="Check PDF" style={undefined} />
                 )}
