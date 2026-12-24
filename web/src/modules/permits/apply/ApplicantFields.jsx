@@ -23,19 +23,19 @@ export default function ApplicantFields({ form, isReq, forSomeoneElse }) {
     setApplicantName, setApplicantEmail, setApplicantPhone,
   } = form;
   return (
-    <div className="row" style={{ marginBottom: '.75rem' }}>
-      <div className="field" style={{ flex: 2, minWidth: '220px' }}>
+    <div className="row u-mb-75">
+      <div className="field u-flex-2 u-minw-220px">
         <label htmlFor="perm-app-name">Applicant Full Name (required)</label>
         <input id="perm-app-name" autoComplete="name" required value={applicantName} onChange={(e) => setApplicantName(e.target.value)} />
       </div>
-      <div className="field" style={{ flex: 1, minWidth: '180px' }}>
+      <div className="field u-grow u-minw-180px">
         <label htmlFor="perm-app-email">Email{isReq('applicant_email') ? ' (required)' : ''}</label>
         <input id="perm-app-email" type="email" autoComplete="email" required={isReq('applicant_email')} value={applicantEmail} onChange={(e) => setApplicantEmail(e.target.value)} aria-describedby="perm-app-email-help" />
-        <span id="perm-app-email-help" className="muted" style={{ fontSize: '.78rem' }}>
+        <span id="perm-app-email-help" className="muted u-fs-78">
           {forSomeoneElse ? 'Updates about this permit are sent to this address.' : <>Email updates go to your account&rsquo;s verified address.</>}
         </span>
       </div>
-      <div className="field" style={{ flex: 1, minWidth: '160px' }}>
+      <div className="field u-grow u-minw-160px">
         <label htmlFor="perm-app-phone">Phone{isReq('applicant_phone') ? ' (required)' : ''}</label>
         <input id="perm-app-phone" type="tel" autoComplete="tel" required={isReq('applicant_phone')} value={applicantPhone} onChange={(e) => setApplicantPhone(e.target.value)} />
       </div>

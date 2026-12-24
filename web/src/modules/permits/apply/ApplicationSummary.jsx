@@ -20,28 +20,28 @@ import { applicationFeeText } from '../permitFees.js';
 
 export default function ApplicationSummary({ selectedType, selectedUse, queuedDocs }) {
   return (
-    <aside className="card permit-summary-card" aria-label="Application Summary" style={{ background: 'var(--cd-slate-50)', marginBottom: 0 }}>
-      <h2 style={{ margin: '0 0 .75rem', fontSize: '1.02rem' }}>Application Summary</h2>
-      <dl style={{ margin: 0, display: 'grid', gap: '.6rem', fontSize: '.9rem' }}>
+    <aside className="card permit-summary-card u-bg-slate-50 u-mb-0" aria-label="Application Summary">
+      <h2 className="u-m-0-0-p75rem u-fs-102">Application Summary</h2>
+      <dl className="u-m-0 u-display-grid u-gap-60 u-fs-90">
         <div>
-          <dt className="muted" style={{ fontSize: '.78rem', textTransform: 'uppercase', letterSpacing: '.04em' }}>Permit Category</dt>
-          <dd style={{ margin: '.15rem 0 0', fontWeight: 600 }}>{selectedType?.name || 'Select a permit type'}</dd>
+          <dt className="muted u-fs-78 u-text-transform-uppercase u-tracking-p04em">Permit Category</dt>
+          <dd className="u-m-p15rem-0-0 u-fw-600">{selectedType?.name || 'Select a permit type'}</dd>
         </div>
         <div>
-          <dt className="muted" style={{ fontSize: '.78rem', textTransform: 'uppercase', letterSpacing: '.04em' }}>Application / Use</dt>
-          <dd style={{ margin: '.15rem 0 0', fontWeight: 600 }}>{selectedUse?.name || 'Select a use'}</dd>
+          <dt className="muted u-fs-78 u-text-transform-uppercase u-tracking-p04em">Application / Use</dt>
+          <dd className="u-m-p15rem-0-0 u-fw-600">{selectedUse?.name || 'Select a use'}</dd>
         </div>
         <div>
-          <dt className="muted" style={{ fontSize: '.78rem', textTransform: 'uppercase', letterSpacing: '.04em' }}>Fee Schedule</dt>
-          <dd style={{ margin: '.15rem 0 0', fontWeight: 600, color: 'var(--cd-primary)' }}>
+          <dt className="muted u-fs-78 u-text-transform-uppercase u-tracking-p04em">Fee Schedule</dt>
+          <dd className="u-m-p15rem-0-0 u-fw-600 u-text-primary">
             {applicationFeeText(selectedType, selectedUse)}
           </dd>
         </div>
         <div>
-          <dt className="muted" style={{ fontSize: '.78rem', textTransform: 'uppercase', letterSpacing: '.04em' }}>Attachments</dt>
-          <dd style={{ margin: '.2rem 0 0' }}>
+          <dt className="muted u-fs-78 u-text-transform-uppercase u-tracking-p04em">Attachments</dt>
+          <dd className="u-m-p2rem-0-0">
             {selectedUse && (selectedUse.requires_plans || selectedUse.requires_coi || selectedUse.requires_survey) ? (
-              <ul style={{ margin: 0, paddingLeft: '1.15rem', display: 'grid', gap: '.2rem' }}>
+              <ul className="u-m-0 u-pl-115 u-display-grid u-gap-20">
                 {selectedUse.requires_plans && <li>Design Plans</li>}
                 {selectedUse.requires_coi && <li>Certificate of Insurance</li>}
                 {selectedUse.requires_survey && <li>Land Survey / Photos</li>}
@@ -49,7 +49,7 @@ export default function ApplicationSummary({ selectedType, selectedUse, queuedDo
             ) : (
               <span className="muted">Optional supporting documents</span>
             )}
-            <div className="muted" style={{ fontSize: '.82rem', marginTop: '.35rem' }}>
+            <div className="muted u-fs-82 u-mt-35">
               {queuedDocs.length} {queuedDocs.length === 1 ? 'file' : 'files'} attached
             </div>
           </dd>

@@ -21,8 +21,8 @@ import { upfrontFeeCents } from '../permitFees.js';
 export function TypeAndUseSelects({ catalog, form, availableUses, selectedType }) {
   const { typeId, useId, setTypeId, setUseId } = form;
   return (
-    <div className="row" style={{ marginBottom: '.85rem' }}>
-      <div className="field" style={{ flex: 1, minWidth: '220px' }}>
+    <div className="row u-mb-85">
+      <div className="field u-grow u-minw-220px">
         <label htmlFor="permit-type-sel">Permit Type (required)</label>
         <select
           id="permit-type-sel"
@@ -41,7 +41,7 @@ export function TypeAndUseSelects({ catalog, form, availableUses, selectedType }
           ))}
         </select>
       </div>
-      <div className="field" style={{ flex: 2, minWidth: '260px' }}>
+      <div className="field u-flex-2 u-minw-260px">
         <label htmlFor="permit-use-sel">Permit Application / Use (required)</label>
         <select id="permit-use-sel" required value={useId} disabled={!typeId} onChange={(e) => setUseId(e.target.value)}>
           <option value="">{typeId ? 'Choose what the permit is for…' : 'Choose a permit type first'}</option>
@@ -58,14 +58,14 @@ export function PermitNotices({ selectedType, selectedUse }) {
   return (
     <>
       {selectedType?.comes_with_purchase && (
-        <div role="alert" style={{ marginBottom: '.85rem' }}>
+        <div role="alert" className="u-mb-85">
           This permit comes with a reservation, so there is no application here.{' '}
           <a href="/reserve">Make a reservation</a> to get it.
         </div>
       )}
 
       {selectedUse && (selectedUse.requires_coi || selectedUse.requires_plans || selectedUse.requires_survey) && (
-        <div className="muted" style={{ fontSize: '.86rem', marginBottom: '.85rem' }}>
+        <div className="muted u-fs-86 u-mb-85">
           <strong>Checklist for this permit:</strong>{' '}
           {[
             selectedUse.requires_coi && 'Certificate of Insurance',

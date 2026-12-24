@@ -22,12 +22,12 @@ import StatusBadge, { formatStatusLabel } from '../../../core/StatusBadge.jsx';
 
 export default function CodeCasesCard({ profile, onNavigate }) {
   return (
-    <div className="card" style={{ overflow: 'visible' }}>
-      <h2 style={{ marginTop: 0 }}>Code Enforcement Cases ({profile.code_enforcement.length})</h2>
+    <div className="card u-overflow-visible">
+      <h2 className="u-mt-0">Code Enforcement Cases ({profile.code_enforcement.length})</h2>
       {!profile.code_enforcement.length ? (
         <EmptyState>No code enforcement cases on record for this address.</EmptyState>
       ) : (
-        <div role="region" tabIndex={0} aria-label="Code Enforcement Cases" style={{ overflowX: 'auto' }}>
+        <div role="region" tabIndex={0} aria-label="Code Enforcement Cases" className="u-scroll-x">
         <DataTable aria-label="Code Enforcement Cases">
           <thead>
             <tr><th scope="col">Case #</th><th scope="col">Ordinance</th><th scope="col">Stage</th><th scope="col">Status</th><th scope="col">Reinspection / NOV</th><th scope="col">Open</th></tr>

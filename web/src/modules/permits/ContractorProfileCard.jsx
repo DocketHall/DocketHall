@@ -128,7 +128,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
   if (loading) {
     return (
       <div className="card">
-        <h2 style={{ marginTop: 0 }}>My Contractor Registration</h2>
+        <h2 className="u-mt-0">My Contractor Registration</h2>
         <LoadingSkeleton variant="table" label="Loading contractor profile…" />
       </div>
     );
@@ -136,10 +136,10 @@ export default function ContractorProfileCard({ userEmail = '' }) {
 
   return (
     <div className="card">
-      <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
+      <div className="between u-mb-75 u-wrap-wrap u-gap-50">
         <div>
-          <h2 style={{ margin: 0 }}>My Contractor Registration</h2>
-          <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.86rem' }}>
+          <h2 className="u-m-0">My Contractor Registration</h2>
+          <p className="muted u-m-p2rem-0-0 u-fs-86">
             {contractor
               ? 'Keep your city contractor registration, license expiration, and Certificate of Insurance up to date.'
               : 'Register your contracting business once so applicants can select you on permits and staff can verify your COI.'}
@@ -153,21 +153,21 @@ export default function ContractorProfileCard({ userEmail = '' }) {
       </div>
 
       {contractor && contractor.status === 'pending' && (
-        <div style={{ marginBottom: '.85rem', padding: '.55rem .75rem', borderRadius: '6px', background: 'var(--cd-amber-50)', border: '1px solid var(--cd-amber-500)', fontSize: '.86rem', color: 'var(--cd-amber-800)' }}>
+        <div className="u-mb-85 u-p-p55rem-p75rem u-bg-amber-50 u-border-1px-solid-amber-500 u-fs-86 u-text-amber-800">
           Your registration or compliance update is pending staff review.
         </div>
       )}
 
       {contractor && contractor.compliance_issues?.length > 0 && (
-        <div role="alert" style={{ marginBottom: '.85rem', padding: '.55rem .75rem', borderRadius: '6px', background: 'var(--cd-red-50)', border: '1px solid var(--cd-red-200)', fontSize: '.86rem', color: 'var(--cd-red-800)' }}>
+        <div role="alert" className="u-mb-85 u-p-p55rem-p75rem u-bg-red-50 u-border-1px-solid-red-200 u-fs-86 u-text-red-800">
           <strong>Compliance Notice:</strong> {contractor.compliance_issues.join('; ')}
         </div>
       )}
 
       <form onSubmit={handleSave}>
         <FormError error={saveError} fields={{ business_name: 'self-ctr-biz', license_number: 'self-ctr-lic', license_type: 'self-ctr-type', contact_name: 'self-ctr-contact', email: 'self-ctr-email', phone: 'self-ctr-phone', address: 'self-ctr-addr', license_expires_at: 'self-ctr-lic-exp', insurance_carrier: 'self-ctr-ins-carrier', insurance_policy_no: 'self-ctr-ins-pol', insurance_expires_at: 'self-ctr-ins-exp', bond_amount: 'self-ctr-bond', bond_expires_at: 'self-ctr-bond-exp' }} />
-        <div className="row" style={{ marginBottom: '.65rem' }}>
-          <div className="field" style={{ flex: 1, minWidth: '200px' }}>
+        <div className="row u-mb-65">
+          <div className="field u-grow u-minw-200px">
             <label htmlFor="self-ctr-biz">Business Name (required)</label>
             <input
               id="self-ctr-biz"
@@ -176,7 +176,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
               onChange={(e) => setForm({ ...form, business_name: e.target.value })}
             />
           </div>
-          <div className="field" style={{ flex: 1, minWidth: '180px' }}>
+          <div className="field u-grow u-minw-180px">
             <label htmlFor="self-ctr-lic">State License # (required)</label>
             <input
               id="self-ctr-lic"
@@ -185,7 +185,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
               onChange={(e) => setForm({ ...form, license_number: e.target.value })}
             />
           </div>
-          <div className="field" style={{ flex: 1, minWidth: '180px' }}>
+          <div className="field u-grow u-minw-180px">
             <label htmlFor="self-ctr-type">Trade / License Type</label>
             <select
               id="self-ctr-type"
@@ -199,8 +199,8 @@ export default function ContractorProfileCard({ userEmail = '' }) {
           </div>
         </div>
 
-        <div className="row" style={{ marginBottom: '.65rem' }}>
-          <div className="field" style={{ flex: 1, minWidth: '180px' }}>
+        <div className="row u-mb-65">
+          <div className="field u-grow u-minw-180px">
             <label htmlFor="self-ctr-contact">Contact Name</label>
             <input
               id="self-ctr-contact"
@@ -209,7 +209,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
               onChange={(e) => setForm({ ...form, contact_name: e.target.value })}
             />
           </div>
-          <div className="field" style={{ flex: 1, minWidth: '180px' }}>
+          <div className="field u-grow u-minw-180px">
             <label htmlFor="self-ctr-email">Business Email</label>
             <input
               id="self-ctr-email"
@@ -226,7 +226,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
               <button type="button" className="btn sm" onClick={() => setForm({ ...form, email: userEmail })}>Use {userEmail}</button>
             )}
           </div>
-          <div className="field" style={{ flex: 1, minWidth: '150px' }}>
+          <div className="field u-grow u-minw-150px">
             <label htmlFor="self-ctr-phone">Phone</label>
             <input
               id="self-ctr-phone"
@@ -238,7 +238,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
           </div>
         </div>
 
-        <div className="field" style={{ marginBottom: '.65rem' }}>
+        <div className="field u-mb-65">
           <label htmlFor="self-ctr-addr">Business Address</label>
           <input
             id="self-ctr-addr"
@@ -248,8 +248,8 @@ export default function ContractorProfileCard({ userEmail = '' }) {
           />
         </div>
 
-        <div className="row" style={{ marginBottom: '.65rem' }}>
-          <div className="field" style={{ flex: 1, minWidth: '160px' }}>
+        <div className="row u-mb-65">
+          <div className="field u-grow u-minw-160px">
             <label htmlFor="self-ctr-lic-exp">License Expires</label>
             <input
               id="self-ctr-lic-exp"
@@ -258,7 +258,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
               onChange={(e) => setForm({ ...form, license_expires_at: e.target.value })}
             />
           </div>
-          <div className="field" style={{ flex: 1, minWidth: '180px' }}>
+          <div className="field u-grow u-minw-180px">
             <label htmlFor="self-ctr-ins-carrier">Insurance Carrier</label>
             <input
               id="self-ctr-ins-carrier"
@@ -266,7 +266,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
               onChange={(e) => setForm({ ...form, insurance_carrier: e.target.value })}
             />
           </div>
-          <div className="field" style={{ flex: 1, minWidth: '160px' }}>
+          <div className="field u-grow u-minw-160px">
             <label htmlFor="self-ctr-ins-pol">Policy #</label>
             <input
               id="self-ctr-ins-pol"
@@ -274,7 +274,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
               onChange={(e) => setForm({ ...form, insurance_policy_no: e.target.value })}
             />
           </div>
-          <div className="field" style={{ flex: 1, minWidth: '160px' }}>
+          <div className="field u-grow u-minw-160px">
             <label htmlFor="self-ctr-ins-exp">Insurance (COI) Expires</label>
             <input
               id="self-ctr-ins-exp"
@@ -285,8 +285,8 @@ export default function ContractorProfileCard({ userEmail = '' }) {
           </div>
         </div>
 
-        <div className="row" style={{ marginBottom: '.85rem' }}>
-          <div className="field" style={{ flex: 1, minWidth: '160px' }}>
+        <div className="row u-mb-85">
+          <div className="field u-grow u-minw-160px">
             <label htmlFor="self-ctr-bond">Bond Amount</label>
             <input
               id="self-ctr-bond"
@@ -295,7 +295,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
               onChange={(e) => setForm({ ...form, bond_amount: e.target.value })}
             />
           </div>
-          <div className="field" style={{ flex: 1, minWidth: '160px' }}>
+          <div className="field u-grow u-minw-160px">
             <label htmlFor="self-ctr-bond-exp">Bond Expires</label>
             <input
               id="self-ctr-bond-exp"
@@ -326,7 +326,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
       </form>
 
       {contractor?.coi_on_file && (
-        <p className="muted" style={{ marginTop: '.65rem', marginBottom: 0, fontSize: '.84rem' }}>
+        <p className="muted u-mt-65 u-mb-0 u-fs-84">
           Current COI on file: <strong>{contractor.coi_filename}</strong>
         </p>
       )}

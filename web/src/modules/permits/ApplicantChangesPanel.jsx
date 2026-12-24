@@ -28,9 +28,9 @@ export default function ApplicantChangesPanel({ permit, onUpdated, onOpenDocumen
   const [error, setError] = useState(null);
   const showToast = useToast();
   return (
-    <section className="card" aria-label="Changes needed" style={{ marginBottom: '.75rem', background: 'var(--cd-amber-50)', border: '1px solid var(--cd-amber-500)' }}>
+    <section className="card u-mb-75 u-bg-amber-50 u-border-1px-solid-amber-500" aria-label="Changes needed">
       <strong>The city needs changes before it can continue.</strong>
-      <div style={{ whiteSpace: 'pre-wrap', margin: '.4rem 0 .6rem' }}>
+      <div className="u-white-space-pre-wrap u-m-p4rem-0-p6rem">
         {permit.review_notes || 'See the messages on this permit for details.'}
       </div>
       <FormError error={error} />
@@ -65,7 +65,7 @@ export default function ApplicantChangesPanel({ permit, onUpdated, onOpenDocumen
           Send Back to City
         </BusyButton>
       </div>
-      <p className="muted" style={{ margin: '.5rem 0 0', fontSize: '.84rem' }}>
+      <p className="muted u-m-p5rem-0-0 u-fs-84">
         Review does not continue until you send it back.
       </p>
     </section>
