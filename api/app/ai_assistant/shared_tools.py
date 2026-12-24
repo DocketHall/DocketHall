@@ -114,7 +114,7 @@ SHARED_TOOLS: list[AssistantTool] = [
                 "reference_number": {"type": "STRING", "description": "Bill or citation reference number"},
                 "amount_due": {"type": "STRING", "description": "Updated amount due"},
                 "due_date": {"type": "STRING", "description": "Updated due date YYYY-MM-DD"},
-                "dispute_status": {"type": "STRING", "description": "Dispute status: 'none', 'contested', 'upheld', or 'waived'"},
+                "dispute_status": {"type": "STRING", "description": "Dispute status: 'none', 'contested', 'upheld', 'dismissed', or 'waived'"},
                 "notes": {"type": "STRING", "description": "Updated notes"},
             },
             "required": ["reference_number"],

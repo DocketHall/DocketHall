@@ -61,7 +61,7 @@ TOOLS: list[AssistantTool] = [
             "type": "OBJECT",
             "properties": {
                 "permit_number": {"type": "STRING", "description": "Permit number"},
-                "status": {"type": "STRING", "description": "New status: submitted, in_review, approved, issued, denied, closed"},
+                "status": {"type": "STRING", "description": "New status: submitted, under_review, needs_info, approved, issued, denied, closed"},
                 "notes": {"type": "STRING", "description": "Optional review notes"},
             },
             "required": ["permit_number", "status"],
