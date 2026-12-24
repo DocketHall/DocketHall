@@ -69,7 +69,7 @@ def row_to_settings(r) -> dict:
         "remit_to_address_line1": r["remit_to_address_line1"] or "",
         "remit_to_address_line2": r["remit_to_address_line2"] or "",
         "promo_notice": r["promo_notice"] or "",
-        "late_fee_mode": r["late_fee_mode"] or "percent",
+        "late_fee_mode": r["late_fee_mode"],
         "late_penalty_pct": float(r["late_penalty_pct"] or 0),
         "late_fee_flat": float(r["late_fee_flat"] or 0),
         "late_fee_grace_days": int(r["late_fee_grace_days"] or 0),
