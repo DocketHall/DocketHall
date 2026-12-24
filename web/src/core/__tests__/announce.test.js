@@ -67,3 +67,14 @@ it('keeps urgent messages apart, and clears what has been spoken', () => {
   vi.advanceTimersByTime(8000);
   expect(lines()).toEqual([]);
 });
+
+it('drops a message still waiting when the page goes away', () => {
+  announce('Permit saved');
+  vi.stubGlobal('document', undefined);
+  try {
+    expect(() => vi.advanceTimersByTime(100)).not.toThrow();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+  expect(lines()).toEqual([]);
+});

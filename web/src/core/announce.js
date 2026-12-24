@@ -44,9 +44,11 @@ region('polite');
 region('assertive');
 
 function addLine(kind, message) {
+  const el = region(kind);
+  if (!el) return;  // the page has gone since the message was sent
   const line = document.createElement('div');
   line.textContent = message;
-  region(kind)?.appendChild(line);
+  el.appendChild(line);
   setTimeout(() => line.remove(), LINE_LIFETIME);
 }
 
