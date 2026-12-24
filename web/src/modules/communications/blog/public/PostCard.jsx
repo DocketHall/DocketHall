@@ -20,17 +20,17 @@ import { formatDate } from '../../../../core/api.js';
 
 export default function PostCard({ p, canEdit, onEdit, onRead }) {
   return (
-    <div className="card" style={{ marginBottom: 0, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+    <div className="card u-mb-0 u-display-flex u-dir-column u-justify-space-between">
       <div>
         {p.has_image && (
           <img
             src={`${p.image_url}?v=${p.updated_at || ''}`}
             alt={p.image_alt || ''}
             aria-hidden={p.image_alt ? undefined : 'true'}
-            style={{ width: '100%', height: 180, objectFit: 'cover', borderRadius: 6, marginBottom: '.75rem' }}
+            className="u-w-full u-h-180px u-object-fit-cover u-radius-6px u-mb-75"
           />
         )}
-        <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap', alignItems: 'center', marginBottom: '.4rem' }}>
+        <div className="u-display-flex u-gap-40 u-wrap-wrap u-items-center u-mb-40">
           <span className="badge neutral">{p.category_name}</span>
           {p.is_featured && (
             <span className="badge neutral">Featured</span>
@@ -40,20 +40,20 @@ export default function PostCard({ p, canEdit, onEdit, onRead }) {
           )}
           <span className="muted u-fs-82">{formatDate(p.publish_at)}</span>
         </div>
-        <h2 style={{ margin: '0 0 .4rem', fontSize: '1.15rem' }}>{p.title}</h2>
+        <h2 className="u-m-0-0-p4rem u-fs-115">{p.title}</h2>
         {p.lead_in && (
-          <p className="muted" style={{ margin: '0 0 .65rem', fontSize: '.92rem', lineHeight: 1.5 }}>{p.lead_in}</p>
+          <p className="muted u-m-0-0-p65rem u-fs-92 u-leading-1p5">{p.lead_in}</p>
         )}
         {Array.isArray(p.tags) && p.tags.length > 0 && (
-          <div style={{ display: 'flex', gap: '.3rem', flexWrap: 'wrap', marginBottom: '.65rem' }}>
+          <div className="u-display-flex u-gap-30 u-wrap-wrap u-mb-65">
             {p.tags.map((t) => (
-              <span key={t} className="badge neutral" style={{ fontSize: '.74rem' }}>#{t}</span>
+              <span key={t} className="badge neutral u-fs-74">#{t}</span>
             ))}
           </div>
         )}
       </div>
 
-      <div className="between" style={{ paddingTop: '.55rem', borderTop: '1px solid var(--cd-slate-200)', gap: '.5rem' }}>
+      <div className="between u-pt-55 u-border-top-1px-solid-slate-200 u-gap-50">
         <span className="muted u-fs-82">
           {p.effective_comment_policy === 'disabled'
             ? 'Comments disabled'

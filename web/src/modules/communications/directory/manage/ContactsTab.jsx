@@ -53,7 +53,7 @@ export default function ContactsTab({ vm }) {
                 <label htmlFor="dir-email">Email</label>
                 <input id="dir-email" type="email" autoComplete="email" value={contactForm.email} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, email: value })); }} />
               </div>
-              <div className="field" style={{ flex: 1, minWidth: 150 }}>
+              <div className="field u-grow u-minw-150px">
                 <label htmlFor="dir-phone">Phone</label>
                 <input id="dir-phone" value={contactForm.phone} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, phone: value })); }} />
               </div>
@@ -61,7 +61,7 @@ export default function ContactsTab({ vm }) {
                 <label htmlFor="dir-hours">Office Hours (optional)</label>
                 <input id="dir-hours" placeholder="e.g. Mon–Thu 8am–4pm" value={contactForm.office_hours} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, office_hours: value })); }} />
               </div>
-              <div className="field" style={{ width: 90 }}>
+              <div className="field u-w-90px">
                 <label htmlFor="dir-sort">Order</label>
                 <input id="dir-sort" type="number" value={contactForm.sort_order} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, sort_order: value })); }} />
               </div>
@@ -70,12 +70,12 @@ export default function ContactsTab({ vm }) {
               <label htmlFor="dir-notes">Notes</label>
               <input id="dir-notes" maxLength={2000} value={contactForm.notes} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, notes: value })); }} />
             </div>
-            <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', marginBottom: '.85rem' }}>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+            <div className="u-display-flex u-gap-125 u-wrap-wrap u-mb-85">
+              <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
                 <input type="checkbox" className="u-w-auto u-shrink-0" checked={contactForm.is_elected} onChange={(e) => { const { checked } = e.target; setContactForm((f) => ({ ...f, is_elected: checked })); }} />
                 <span>Elected Official (City Council / Mayor)</span>
               </label>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+              <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
                 <input type="checkbox" className="u-w-auto u-shrink-0" checked={contactForm.is_public} onChange={(e) => { const { checked } = e.target; setContactForm((f) => ({ ...f, is_public: checked })); }} />
                 <span>Visible on Public Portal</span>
               </label>
@@ -102,14 +102,14 @@ export default function ContactsTab({ vm }) {
           <div role="region" aria-label="Directory Entries" tabIndex={0} className="u-scroll-x">
           <DataTable aria-label="Directory Entries">
             <thead>
-              <tr><th scope="col">Name &amp; Role</th><th scope="col">Department</th><th scope="col">Contact</th><th scope="col">Visibility</th><th scope="col" style={{ width: 150 }}>Actions</th></tr>
+              <tr><th scope="col">Name &amp; Role</th><th scope="col">Department</th><th scope="col">Contact</th><th scope="col">Visibility</th><th scope="col" className="u-w-150px">Actions</th></tr>
             </thead>
             <tbody>
               {contacts.map((c) => (
                 <tr key={c.id}>
                   <td>
                     <strong>{c.name}</strong>
-                    {c.is_elected && <span className="badge neutral" style={{ marginLeft: '.4rem' }}>Council / Elected</span>}
+                    {c.is_elected && <span className="badge neutral u-ml-40">Council / Elected</span>}
                     {c.title_role && <div className="muted u-fs-82">{c.title_role}</div>}
                   </td>
                   <td>{c.department || '—'}</td>

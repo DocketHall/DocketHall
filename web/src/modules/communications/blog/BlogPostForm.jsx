@@ -51,7 +51,7 @@ export default function BlogPostForm({ post, categories, loadPosts, saving, show
           <FormError error={postError} fields={{ title: 'blog-post-title', category_id: 'blog-post-cat', author_name: 'blog-post-author', lead_in: 'blog-post-lead', body: 'blog-post-body', tags_text: 'blog-post-tags', publish_at: 'blog-post-start', expires_at: 'blog-post-stop', comment_policy_override: 'blog-post-comments' }} />
           <BlogPostFields categories={categories} postForm={postForm} setPostForm={setPostForm} parsedTagsPreview={parsedTagsPreview} />
 
-          <div className="row" style={{ marginBottom: '.75rem', alignItems: 'flex-start' }}>
+          <div className="row u-mb-75 u-items-flex-start">
             <BlogPostImageField
               postForm={postForm}
               setPostForm={setPostForm}
@@ -64,7 +64,7 @@ export default function BlogPostForm({ post, categories, loadPosts, saving, show
               showToast={showToast}
             />
 
-            <div className="field" style={{ flex: 1, minWidth: 200 }}>
+            <div className="field u-grow u-minw-200px">
               <label htmlFor="blog-post-comments">Comment Setting Override</label>
               <select
                 id="blog-post-comments"

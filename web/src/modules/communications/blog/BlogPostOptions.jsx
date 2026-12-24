@@ -18,8 +18,8 @@
 /** Publishing, featuring, feed and notification switches of a post. */
 export default function BlogPostOptions({ postForm, setPostForm, selectedCategory }) {
   return (
-    <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', marginBottom: '.85rem' }}>
-      <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+    <div className="u-display-flex u-gap-125 u-wrap-wrap u-mb-85">
+      <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
         <input
           type="checkbox"
           className="u-w-auto u-shrink-0"
@@ -28,7 +28,7 @@ export default function BlogPostOptions({ postForm, setPostForm, selectedCategor
         />
         <span>Published on Public Portal</span>
       </label>
-      <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+      <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
         <input
           type="checkbox"
           className="u-w-auto u-shrink-0"
@@ -37,7 +37,7 @@ export default function BlogPostOptions({ postForm, setPostForm, selectedCategor
         />
         <span>Pin / Feature Post</span>
       </label>
-      <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+      <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
         <input
           type="checkbox"
           className="u-w-auto u-shrink-0"
@@ -56,7 +56,7 @@ export default function BlogPostOptions({ postForm, setPostForm, selectedCategor
         </span>
       </label>
       {selectedCategory?.allow_subscriptions !== false && (
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+        <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
           <input
             type="checkbox"
             className="u-w-auto u-shrink-0"

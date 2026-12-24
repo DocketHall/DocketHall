@@ -27,7 +27,7 @@ export default function NoticeForm({ vm }) {
       <h2 ref={editHeadingRef} tabIndex={-1}>{editingId ? 'Edit Post' : 'Create News, Notice, Bid, or Job Posting'}</h2>
       <form onSubmit={handleSubmit}>
         <div className="row u-mb-75">
-          <div className="field" style={{ flex: 2, minWidth: 220 }}>
+          <div className="field u-flex-2 u-minw-220px">
             <label htmlFor="notice-title">Title (required)</label>
             <input
               id="notice-title"
@@ -80,14 +80,14 @@ export default function NoticeForm({ vm }) {
             onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, body: value })); }}
           />
           {getLinkTextWarnings(form.body).map((w) => (
-            <div key={w} className="muted" role="status" style={{ color: 'var(--cd-amber-800)', fontSize: '.82rem', marginTop: '.25rem' }}>{w}</div>
+            <div key={w} className="muted u-text-amber-800 u-fs-82 u-mt-25" role="status">{w}</div>
           ))}
         </div>
 
         <NoticeAttachmentFields vm={vm} />
 
-        <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', marginBottom: '.85rem' }}>
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+        <div className="u-display-flex u-gap-125 u-wrap-wrap u-mb-85">
+          <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
             <input
               type="checkbox"
               className="u-w-auto u-shrink-0"
@@ -96,7 +96,7 @@ export default function NoticeForm({ vm }) {
             />
             <span>Published on Public Portal</span>
           </label>
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+          <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
             <input
               type="checkbox"
               className="u-w-auto u-shrink-0"

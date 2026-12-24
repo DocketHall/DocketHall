@@ -71,11 +71,11 @@ export default function PostList({
           />
           {feedError && <div role="alert" className="error-msg">{feedError}</div>}
           {hasMore && (
-            <div className="actions" style={{ marginTop: '.65rem' }}>
+            <div className="actions u-mt-65">
               <BusyButton className="btn sm" busy={moreBusy} onClick={loadMorePosts}>
                 {moreBusy ? 'Loading…' : 'Load Older Posts'}
               </BusyButton>
-              <span className="muted" style={{ fontSize: '.85rem' }}>Showing the first {posts.length} posts.</span>
+              <span className="muted u-fs-85">Showing the first {posts.length} posts.</span>
             </div>
           )}
         </div>

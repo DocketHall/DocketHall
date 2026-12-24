@@ -39,7 +39,7 @@ export default function PostModal({
         <ModalHeader id="blog-post-modal-title" onClose={() => setPostModal(null)}>{postModal.id ? 'Live Edit: Blog Post' : 'Live Edit: New Blog Post'}</ModalHeader>
         <form onSubmit={savePostModal}>
           <div className="row u-mb-75">
-            <div className="field" style={{ flex: 2, minWidth: 220 }}>
+            <div className="field u-flex-2 u-minw-220px">
               <label htmlFor="live-post-title">Post Title *</label>
               <input
                 id="live-post-title"
@@ -97,8 +97,8 @@ export default function PostModal({
               onChange={(next) => setPostModal((m) => ({ ...m, body: next }))}
             />
           </div>
-          <div style={{ display: 'flex', gap: '1.1rem', flexWrap: 'wrap', marginBottom: '.85rem' }}>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+          <div className="u-display-flex u-gap-110 u-wrap-wrap u-mb-85">
+            <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
               <input
                 type="checkbox"
                 className="u-w-auto"
@@ -107,7 +107,7 @@ export default function PostModal({
               />
               <span>{postModal.goLiveLabel || 'Publish Immediately'}</span>
             </label>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+            <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
               <input
                 type="checkbox"
                 className="u-w-auto"
@@ -116,7 +116,7 @@ export default function PostModal({
               />
               <span>Featured</span>
             </label>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+            <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
               <input
                 type="checkbox"
                 className="u-w-auto"
@@ -125,7 +125,7 @@ export default function PostModal({
               />
               <span>Include in RSS</span>
             </label>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+            <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
               <input
                 type="checkbox"
                 className="u-w-auto"

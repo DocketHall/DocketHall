@@ -27,7 +27,7 @@ export default function PostRow({ n, startEdit, openResponses, loadItems }) {
     <tr key={n.id}>
       <td>
         <strong>{n.title}</strong>
-        {n.is_pinned && <span className="badge" style={{ marginLeft: '.4rem', background: 'var(--cd-amber-100)', color: 'var(--cd-amber-800)' }}>Pinned</span>}
+        {n.is_pinned && <span className="badge u-ml-40 u-bg-amber-100 u-text-amber-800">Pinned</span>}
         {n.summary && <div className="muted u-fs-82">{n.summary}</div>}
       </td>
       <td><span className="badge neutral">{CATEGORY_LABELS[n.category] || n.category}</span></td>

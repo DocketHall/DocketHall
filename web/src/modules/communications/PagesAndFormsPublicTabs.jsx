@@ -100,11 +100,11 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
   }, [initialItemId, data.pages]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+    <div className="u-display-flex u-dir-column u-gap-100">
       {data.quick_links.length > 0 && (
         <div className="card">
-          <h2 style={{ margin: '0 0 .65rem' }}>Quick Links</h2>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 230px), 1fr))', gap: '.65rem' }}>
+          <h2 className="u-m-0-0-p65rem">Quick Links</h2>
+          <div className="u-display-grid u-cols-repeat-auto-fill-minmax-min-100pct-230px-1fr u-gap-65">
             {data.quick_links.map((l) => {
               const safeUrl = safeHttpUrl(l.url) || '#';
               const isExternal = isExternalHttpUrl(safeUrl);
@@ -114,18 +114,10 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
                   href={safeUrl}
                   target={isExternal ? '_blank' : undefined}
                   rel={isExternal ? 'noreferrer' : undefined}
-                  style={{
-                    display: 'block',
-                    border: '1px solid var(--cd-border-interactive)',
-                    borderRadius: 8,
-                    padding: '.75rem',
-                    background: 'var(--cd-slate-50)',
-                    textDecoration: 'none',
-                    color: 'inherit',
-                  }}
+                  className="u-block u-border-1px-solid-border-interactive u-radius-8px u-p-75 u-bg-slate-50 u-text-decoration-none u-text-inherit"
                 >
-                  <strong style={{ color: 'var(--cd-primary)' }}>{l.label} <span aria-hidden="true">&rarr;</span></strong>
-                  {l.description && <div className="muted" style={{ fontSize: '.83rem', marginTop: 3 }}>{l.description}</div>}
+                  <strong className="u-text-primary">{l.label} <span aria-hidden="true">&rarr;</span></strong>
+                  {l.description && <div className="muted u-fs-83 u-mt-3px">{l.description}</div>}
                   {isExternal && <span className="sr-only"> (opens in new tab)</span>}
                 </a>
               );
@@ -135,7 +127,7 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
       )}
 
       <div className="card">
-        <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
+        <div className="between u-mb-75 u-wrap-wrap u-gap-50">
           <p className="muted u-m-0">
             Browse city guides, resident information, and community resources.
           </p>
@@ -144,7 +136,7 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
             placeholder="Search city info…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            style={{ minWidth: 210 }}
+            className="u-minw-210px"
           />
         </div>
 
@@ -158,7 +150,7 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
         )}
 
         {initialItemId === 'accessibility-statement' && (
-          <p style={{ margin: '0 0 .75rem' }}>
+          <p className="u-m-0-0-p75rem">
             <RequestAccessibleVersionButton
               documentTitle="a city document"
               documentUrl="/pages/accessibility-statement"
@@ -178,7 +170,7 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
             {q.trim() ? 'No city information pages match your search.' : 'No city information pages published yet.'}
           </p>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '.65rem' }}>
+          <div className="u-display-flex u-dir-column u-gap-65">
             {data.pages.map((p) => {
               const isOpen = openId === p.id;
               return (
@@ -186,12 +178,12 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
                   key={p.id}
                   id={`pub-page-card-${p.id}`}
                   tabIndex={isOpen ? -1 : undefined}
-                  style={{ border: '1px solid var(--cd-slate-200)', borderRadius: 8, padding: '.85rem 1rem', background: 'var(--cd-white)', scrollMarginTop: '1rem' }}
+                  className="u-border-1px-solid-slate-200 u-radius-8px u-p-p85rem-1rem u-bg-white u-scroll-margin-top-100"
                 >
-                  <div className="between" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
+                  <div className="between u-gap-50 u-wrap-wrap">
                     <div>
-                      <span className="badge neutral" style={{ marginRight: '.45rem' }}>{p.category}</span>
-                      <h2 style={{ display: 'inline', margin: 0, fontSize: '1.04rem' }}>{p.title}</h2>
+                      <span className="badge neutral u-mr-45">{p.category}</span>
+                      <h2 className="u-display-inline u-m-0 u-fs-104">{p.title}</h2>
                     </div>
                     <button
                       type="button"
@@ -207,9 +199,9 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
                       {isOpen ? 'Collapse' : 'Read Page'}
                     </button>
                   </div>
-                  {p.summary && <p className="muted" style={{ margin: '.35rem 0 0', fontSize: '.9rem' }}>{p.summary}</p>}
+                  {p.summary && <p className="muted u-m-p35rem-0-0 u-fs-90">{p.summary}</p>}
                   {isOpen && p.body && (
-                    <div style={{ marginTop: '.65rem', paddingTop: '.65rem', borderTop: '1px solid var(--cd-slate-200)' }}>
+                    <div className="u-mt-65 u-pt-65 u-border-top-1px-solid-slate-200">
                       <RichTextContent text={p.body} />
                     </div>
                   )}
@@ -308,9 +300,9 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+    <div className="u-display-flex u-dir-column u-gap-100">
       <div className="card">
-        <p className="muted" style={{ margin: '0 0 .75rem' }}>
+        <p className="muted u-m-0-0-p75rem">
           Submit city applications, data requests, and vote in community polls.
         </p>
         {loading ? (
@@ -323,7 +315,7 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
         ) : forms.length === 0 ? (
           <EmptyState role="status">No active forms or polls right now.</EmptyState>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: '.75rem' }}>
+          <div className="u-display-grid u-cols-repeat-auto-fill-minmax-min-100pct-260px-1fr u-gap-75">
             {forms.map((frm) => (
               <div
                 key={frm.id}
@@ -339,11 +331,11 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
                 }}
               >
                 <div>
-                  <span className="badge neutral" style={{ marginBottom: '.35rem', display: 'inline-block' }}>
+                  <span className="badge neutral u-mb-35 u-display-inline-block">
                     {frm.form_kind === 'poll' ? 'Opinion Poll' : 'Online Form'}
                   </span>
-                  <h2 style={{ margin: '0 0 .25rem', fontSize: '1.02rem' }}>{frm.title}</h2>
-                  {frm.description && <p className="muted" style={{ margin: 0, fontSize: '.86rem' }}>{frm.description}</p>}
+                  <h2 className="u-m-0-0-p25rem u-fs-102">{frm.title}</h2>
+                  {frm.description && <p className="muted u-m-0 u-fs-86">{frm.description}</p>}
                 </div>
                 <div>
                   <button
@@ -385,7 +377,7 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
               )}
             </div>
           ) : (
-          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '.85rem' }}>
+          <form onSubmit={handleSubmit} className="u-display-flex u-dir-column u-gap-85">
             {activeForm.form_kind === 'poll' && (
               <p className="u-m-0">
                 {activeForm.allow_anonymous
@@ -419,25 +411,25 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
           )}
 
           {activeForm.form_kind === 'poll' && activeForm.show_poll_results && activeForm.poll_results && (
-            <div style={{ marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid var(--cd-slate-200)' }}>
-              <h3 style={{ margin: '0 0 .5rem', fontSize: '.98rem' }}>
+            <div className="u-mt-100 u-pt-85 u-border-top-1px-solid-slate-200">
+              <h3 className="u-m-0-0-p5rem u-fs-98">
                 Current Poll Results ({activeForm.poll_results.total_votes} {activeForm.poll_results.total_votes === 1 ? 'vote' : 'votes'})
               </h3>
               {Object.entries(activeForm.poll_results.tallies || {}).map(([key, counts]) => (
-                <div key={key} style={{ display: 'flex', flexDirection: 'column', gap: '.45rem', marginBottom: '.85rem' }}>
-                  <h4 style={{ margin: 0, fontSize: '.9rem' }}>
+                <div key={key} className="u-display-flex u-dir-column u-gap-45 u-mb-85">
+                  <h4 className="u-m-0 u-fs-90">
                     {activeForm.poll_results.labels?.[key] || (activeForm.fields || []).find((f) => f.key === key)?.label || key}
                   </h4>
                   {Object.entries(counts).map(([opt, cnt]) => {
                     const tot = activeForm.poll_results.total_votes || 0;
                     const pct = tot > 0 ? Math.round((cnt / tot) * 100) : 0;
                     return (
-                      <div key={opt} style={{ fontSize: '.86rem' }}>
-                        <div className="between" style={{ marginBottom: 2 }}>
+                      <div key={opt} className="u-fs-86">
+                        <div className="between u-mb-2px">
                           <span>{opt}</span>
                           <span className="muted">{cnt} ({pct}%)</span>
                         </div>
-                        <div style={{ height: 8, background: 'var(--cd-slate-200)', borderRadius: 4, overflow: 'hidden' }}>
+                        <div className="u-h-8px u-bg-slate-200 u-radius-4px u-overflow-hidden">
                           <div style={{ width: `${pct}%`, height: '100%', background: 'var(--cd-primary)' }} />
                         </div>
                       </div>
