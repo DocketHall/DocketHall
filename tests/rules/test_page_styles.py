@@ -22,7 +22,7 @@ from tests.support.paths import REPO
 WEB = REPO / "web"
 PAGES = [p for p in (WEB / "src").rglob("*.jsx") if "__tests__" not in p.parts]
 # Lower this when you remove some. Never raise it: use a class from web/styles/, or add one there.
-MOST_INLINE_STYLES = 102
+MOST_INLINE_STYLES = 101
 
 _PIXEL_TEXT = re.compile(r"fontSize:\s*['\"]?[0-9.]+(?:px)?['\"]?\s*[,}]|font-size:\s*[0-9.]+(?:px|pt)")
 

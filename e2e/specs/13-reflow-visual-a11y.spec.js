@@ -32,7 +32,7 @@ async function checkHorizontalOverflow(page) {
       if (st.display === 'none' || st.visibility === 'hidden') continue;
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) continue;
-      if (el.closest('[style*="overflow-x: auto"], .u-scroll-x, .table-scroll-region, [role="region"]')) continue;
+      if (el.closest('[style*="overflow-x: auto"], .u-scroll-x, .scroll-x, .table-scroll-region, [role="region"]')) continue;
       if (r.right > window.innerWidth + 2) {
         clippedControls.push(`${el.tagName.toLowerCase()}("${(el.innerText || el.getAttribute('aria-label') || '').trim().slice(0, 30)}") right=${Math.round(r.right)} > ${window.innerWidth}`);
       }

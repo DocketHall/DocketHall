@@ -34,7 +34,7 @@ async function sampleFocusState(page) {
       const topEl = document.elementFromPoint(cx, cy);
       if (topEl && topEl !== el && !el.contains(topEl) && !topEl.contains(el)) {
         const topStyle = getComputedStyle(topEl);
-        if (topStyle.position === 'fixed' || topStyle.position === 'sticky' || topEl.closest('[style*="position: fixed"], .u-position-fixed, header, footer')) {
+        if (topStyle.position === 'fixed' || topStyle.position === 'sticky' || topEl.closest('[style*="position: fixed"], .u-position-fixed, .is-fixed, header, footer')) {
           obscuredBy = `${topEl.tagName.toLowerCase()}.${topEl.className || ''}`.slice(0, 60);
         }
       }

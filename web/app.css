@@ -36,3 +36,12 @@
 @import './styles/components-permit-catalog.css';
 @import './styles/components-reports.css';
 @import './styles/utilities-late.css';
+@import './styles/shared-ui.css';
+@import './styles/area-admin.css';
+@import './styles/area-agendas.css';
+@import './styles/area-communications.css';
+@import './styles/area-core.css';
+@import './styles/area-permits.css';
+@import './styles/area-complaints.css';
+@import './styles/area-codification.css';
+@import './styles/area-services.css';
