@@ -146,6 +146,14 @@ def test_no_tool_runs_once_the_reader_has_left(model):
     assert model.ran == []
 
 
+@pytest.mark.parametrize("leaves_at", ["delta", "status"])
+def test_the_model_is_not_asked_again_once_the_reader_has_left(model, leaves_at):
+    gone = threading.Event()
+    model.answers = [[*says("Let me look."), *calls(LOOKUP)]]
+    ask(on_event=lambda name, _data: gone.set() if name == leaves_at else None, cancel_event=gone)
+    assert len(model.sent) == 1
+
+
 def test_an_answer_about_a_permit_says_it_is_only_advice(model):
     model.answers = [calls("get_permit_details"), says("It meets the code.")]
     events = []

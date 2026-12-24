@@ -159,7 +159,7 @@ class _Conversation:
 
     def reply(self) -> str:
         text = self.use_tools_until_answered()
-        if not text and not self.actions and not self.pending:
+        if not text and not self.actions and not self.pending and not self._cancelled():
             text = self.answer_from_what_was_found()
         if not text and self.pending:
             text = "Proposed change (please confirm): " + "; ".join(p["title"] for p in self.pending)
