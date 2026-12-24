@@ -29,7 +29,7 @@ from ...module_parts import AccountPage, DeadlineRule, OpenCase, PerformanceRepo
 from ...notification_items import Bell, table_exists
 from ...registry import is_feature_enabled
 from ...rows import Conn, returned_row
-from ..performance_groups import OTHER_GROUP, group_key
+from ...performance_groups import OTHER_GROUP, group_key
 
 _SECTION_NUMBER_RE = re.compile(r"[0-9A-Za-z]{1,12}(?:[.\-:][0-9A-Za-z]{1,12}){1,6}")
 

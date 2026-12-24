@@ -50,7 +50,7 @@ A module is a feature a city can turn off. Each is a `CivicModule` (`registry.py
 `modules/__init__.py` finds them by looking in `api/app/modules/`, so nothing else lists them:
 
 - `modules/<name>/` is a module with everything it needs on the server in its own folder. Its `__init__.py` has `MODULE`. Use this for a new one. It may import features and shared code, but nothing outside the folder may import from it.
-- `modules/<name>_module.py` describes a feature whose code is elsewhere under `api/app/`. What it adds to the shared pages, such as its search results, is beside it in `<name>_parts.py`.
+- `modules/ai_assistant_module.py` describes the assistant, whose code is in `ai_assistant/`. It is the only module without a folder.
 
 A module with `city_only=True` is made for particular cities. No other city has it or sees it on its Modules screen; `python -m app.city_modules give <module> --city <slug>` hands it out ([how](SELF_HOSTING.md#modules-made-for-one-city)). A city has it when `core_modules` has a row for it, so the choice is in the city's backups. Its tables exist in every city, empty where it is not used, so that every city's database has the same shape.
 
@@ -103,7 +103,7 @@ A module can also add to these shared screens and jobs, each through a field of 
 | Help guides | `help_docs/` in the module's folder. Only cities that have the module see them |
 | Addresses that close with a feature switch | `routes` in that entry of `features` |
 
-Shared pages, except the deadline alerts, ask a module through `answer_of` (`module_answers.py`), so one that fails is left out, logged and sent as an error alert while the rest of the page still shows. Shared code asks every module for what it supplies and does not name one. `tests/rules/test_module_names.py` fails when it does. `modules/spots/` (Pick-a-Spot), `modules/gallery/` (Photo Gallery), `modules/citations/` (Municipal Citations), `modules/utilities/` (Utility Billing), `modules/calendar/` (City Calendar), `modules/reservations/` (Reservations & Rentals), `modules/records/` (Public Documents & Contracts), `modules/permits/` (City Permitting) and `modules/licensing/` (Licensing & Compliance) are real modules of this kind; the [engineering checklist](ENGINEERING_CHECKLIST.md#one-folder-for-each-module) lists the features still to move. `tests/fixtures/modules/garden_plots/` is a small made-up module that the tests add and use without a change to shared code.
+Shared pages, except the deadline alerts, ask a module through `answer_of` (`module_answers.py`), so one that fails is left out, logged and sent as an error alert while the rest of the page still shows. Shared code asks every module for what it supplies and does not name one. `tests/rules/test_module_names.py` fails when it does. Every feature a city can turn off is a module of this kind. Only the AI assistant is not: its code is in `ai_assistant/`, because shared code and every module's tools use it. `tests/fixtures/modules/garden_plots/` is a small made-up module that the tests add and use without a change to shared code.
 
 Code every city needs, such as sign-in, users, payments and backups, is not a module. It is included directly in `main.py`.
 
@@ -137,7 +137,7 @@ Each module or package directly under `api/app/` is in one layer, and may import
 | Layer | What belongs there |
 | --- | --- |
 | App | What puts features together: `main.py`, the worker and background loops, `modules/`, the AI assistant, search, notifications, backups |
-| Features | One subject each: `agendas/`, `payments/`, `complaints/`, `blog/` and so on. Two features never import each other in a loop |
+| Features | One subject each: the modules in `modules/`, and what every city has, such as `payments/`, `docs.py` and `sla.py`. A module never imports another |
 | Services | What features share: `auth/`, `registry.py`, `site_settings/` (city name, time zone, logo, colors, alert banner, home page text), the PDF tools, email, the outbox, webhooks, rate limits |
 | Core | What everything uses, such as `db.py`, `tenancy.py`, `storage.py`, `audit.py` and `money.py` |
 
@@ -149,7 +149,7 @@ Each module or package directly under `api/app/` is in one layer, and may import
 
 Only some features have a separate service or query layer (files named `queries.py`, `*_queries.py` or `services.py`; `writes.py` builds their one-row statements). Most route files check the request, apply the rules and run SQL in the same function. In new and refactored code, keep routes (request and permission), rules and SQL apart, as `modules/spots/` does; see Phase 4 of the [engineering checklist](ENGINEERING_CHECKLIST.md).
 
-What the AI assistant can do is listed by each module in `modules/<name>_tools.py`, or in `ai_assistant/shared_tools.py` for what belongs to none. The work is beside it, in `<name>_handlers.py`. A module with a folder of its own has `tools.py` there, and `handlers.py` if the work is long. `tool_helpers.py` has what they share. The tool also says what is filled in, which record it changes and who will see the result, so the assistant itself knows nothing about any one tool. It can change data. Its actions call the functions the screens' routes call, and run no `INSERT`, `UPDATE` or `DELETE` of their own. New ones should do the same. A route cannot be imported by another feature: put its work in a function beside it, as `create_notice` does with `add_notice` in `modules/communications/notices/editing.py` (`tests/rules/test_import_boundaries.py` checks it).
+What the AI assistant can do is listed by each module in its `tools.py`, or in `ai_assistant/shared_tools.py` for what belongs to none. The work is beside it, in `handlers.py` if it is long. `tool_helpers.py` has what they share. The tool also says what is filled in, which record it changes and who will see the result, so the assistant itself knows nothing about any one tool. It can change data. Its actions call the functions the screens' routes call, and run no `INSERT`, `UPDATE` or `DELETE` of their own. New ones should do the same. A route cannot be imported by another feature: put its work in a function beside it, as `create_notice` does with `add_notice` in `modules/communications/notices/editing.py` (`tests/rules/test_import_boundaries.py` checks it).
 
 ## Database changes
 
