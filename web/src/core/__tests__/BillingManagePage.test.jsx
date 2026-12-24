@@ -120,6 +120,40 @@ describe('BillingManagePage', () => {
     await waitFor(() => expect(calls(path)).toMatchObject([{ dry_run: true }, { bill_type: 'citation', dry_run: false }]));
   });
 
+  it('starts a new bill with the payer of an earlier one', async () => {
+    const LICENSE = { ...BILL, bill_type: 'license', reference_number: 'LIC-1', account_number: 'DOG-7', payer_email: 'pat@example.com', service_address: '12 Elm St' };
+    serve({ '/api/payments/bills': [LICENSE], 'POST /api/payments/bills': { reference_number: 'LIC-2' } });
+    renderBilling({ fixedBillType: 'license' });
+    await more('New Bill for This Payer', 'LIC-1');
+    expect(await screen.findByLabelText('Payer Name')).toHaveValue('Pat');
+    expect(screen.getByRole('heading', { name: 'Create License Bill or Fee' })).toHaveFocus();
+    expect(screen.getByLabelText('Total Amount Due *')).toHaveValue('');
+    fireEvent.change(screen.getByLabelText('Total Amount Due *'), { target: { value: '75' } });
+    fireEvent.click(within(screen.getByRole('tabpanel')).getByRole('button', { name: 'Create License Bill or Fee' }));
+    const created = () => mockApi.mock.calls.find(([path, opts]) => path === '/api/payments/bills' && opts?.method === 'POST');
+    await waitFor(() => expect(created()).toBeTruthy());
+    expect(JSON.parse(created()[1].body)).toMatchObject({
+      bill_type: 'license', account_number: 'DOG-7', payer_name: 'Pat', payer_email: 'pat@example.com', service_address: '12 Elm St', amount_due: '75',
+    });
+  });
+
+  it('does not tie a new citation to the code case of the earlier one, nor clear a half-typed bill unasked', async () => {
+    window.history.replaceState(null, '', '/app/citations-manage');
+    serve({ '/api/payments/bills': [{ ...BILL, bill_type: 'citation', reference_number: 'CIT-1', account_number: 'CMP-1' }] });
+    renderBilling({ fixedBillType: 'citation', sectionKey: 'citations-manage' });
+    await more('New Bill for This Payer', 'CIT-1');
+    expect(await screen.findByLabelText('Payer Name')).toHaveValue('Pat');
+    expect(screen.getByLabelText('Account # (optional)')).toHaveValue('');
+    fireEvent.click(screen.getByRole('tab', { name: /Bills & Ledger/ }));
+    const createTab = screen.getByRole('tab', { name: /Issue Citation/ });
+    createTab.focus();
+    fireEvent.click(createTab);
+    expect(createTab).toHaveFocus();
+    fireEvent.click(screen.getByRole('tab', { name: /Bills & Ledger/ }));
+    await more('New Bill for This Payer', 'CIT-1');
+    expect(await dialog('Replace the bill you started?')).toBeInTheDocument();
+  });
+
   it('requires a bill type for late fees when the page shows every type', async () => {
     serve({});
     renderBilling({ initialTab: 'tools', fixedBillType: 'license' });
