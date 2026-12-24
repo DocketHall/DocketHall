@@ -45,17 +45,17 @@ def permit(admin_client):
     sql("UPDATE permits SET applicant_name = %s, applicant_phone = %s, owner_name = %s, property_address = %s, parcel_id = %s, "
         "project_description = %s, estimated_value = %s, custom_data = jsonb_build_object('a', %s::text), "
         "planning_data = jsonb_build_object('a', %s::text) WHERE id = %s", *[EVIL] * 9, made["id"])
-    sql("INSERT INTO permit_documents (permit_id, filename, object_key) VALUES (%s, %s, 'k')", made["id"], EVIL)
-    sql("INSERT INTO permit_inspections (permit_id, inspection_type, notes) VALUES (%s, %s, %s)", made["id"], EVIL, EVIL)
+    sql("INSERT INTO permit_documents (permit_id, filename, doc_category, object_key) VALUES (%s, %s, %s, 'k')", made["id"], EVIL, EVIL)
+    sql("INSERT INTO permit_inspections (permit_id, inspection_type, scheduled_date, notes) VALUES (%s, %s, %s, %s)", made["id"], EVIL, EVIL, EVIL)
     return made["permit_number"]
 
 
 def test_permit_text_is_marked(permit):
     assert resident_fields(done("list_permits")) == {"address"}
-    assert resident_fields(done("list_inspections")) == {"property_address", "inspection_type", "notes"}
+    assert resident_fields(done("list_inspections")) == {"property_address", "inspection_type", "scheduled_date", "notes"}
     assert resident_fields(done("get_permit_details", permit_number=permit)) == {
         "applicant_name", "applicant_phone", "owner_name", "property_address", "parcel_id", "project_description",
-        "estimated_value", "custom_data", "planning_data", "filename",
+        "estimated_value", "custom_data", "planning_data", "filename", "doc_type",
     }
 
 
@@ -71,7 +71,7 @@ def test_permit_text_is_marked(permit):
      "public_works_orders (work_order_number, category, location, description) VALUES ('WO-1', %s, %s, %s)",
      "category location description"),
     ("list_foia_requests", {},
-     "public_records_requests (request_number, requester_name, subject) VALUES ('PRR-1', %s, %s)", "requester_name subject"),
+     "public_records_requests (request_number, requester_name, subject, department) VALUES ('PRR-1', %s, %s, %s)", "requester_name subject department"),
     ("list_parcels", {}, "permit_parcels (parcel_id, address, owner_name) VALUES (%s, %s, %s)", "parcel_id address owner_name"),
     ("list_compliance_programs", {},
      "recurring_compliance_programs (property_address, parcel_id, owner_name, local_agent_name, notes) VALUES (%s, %s, %s, %s, %s)",
@@ -90,6 +90,25 @@ def test_resident_text_in_lists_is_marked(api_client, tool, args, insert, fields
     sql("INSERT INTO reservable_facilities (name) VALUES ('Pavilion')")
     sql(f"INSERT INTO {insert}", *[EVIL] * insert.count("%s"))
     assert resident_fields(done(tool, **args)) == set(fields.split())
+
+
+def test_the_names_of_files_are_marked(api_client):
+    record = sql("INSERT INTO repository_documents (title) VALUES ('Zoning map') RETURNING id")[0][0]
+    sql("INSERT INTO repository_files (document_id, filename, object_key) VALUES (%s, %s, 'k')", record, EVIL)
+    assert resident_fields(done("search_records", query="Zoning")) == {"filename"}
+
+
+def test_text_on_agendas_and_proposals_is_marked(admin_client):
+    # An item can hold an applicant's name and address, and a proposal comes from a council member.
+    agenda = sql("INSERT INTO agendas (title, meeting_date) VALUES ('Budget', '2027-03-01') RETURNING id")[0][0]
+    item = "INSERT INTO agenda_items (agenda_id, position, title, description, presenter, recommended_motion) VALUES (%s, 1, %s, %s, %s, %s)"
+    sql(item, agenda, *[EVIL] * 4)
+    sql(item, None, *[EVIL] * 4)
+    sql("INSERT INTO council_submissions (submitted_username, title, section, description) VALUES ('kim', %s, %s, %s)", *[EVIL] * 3)
+    assert resident_fields(done("get_agenda_details", agenda_id=agenda)) == {"title", "description", "presenter", "recommended_motion"}
+    assert resident_fields(done("search_agendas", query="Zebra")) == {"title", "description"}
+    assert resident_fields(done("list_backlog_todos")) == {"title", "description"}
+    assert resident_fields(done("list_council_submissions")) == {"title", "section", "description"}
 
 
 def test_form_answers_are_marked(api_client):

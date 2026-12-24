@@ -265,7 +265,7 @@ def search_agendas_tool(call: ToolCall) -> ToolResult:
             "packet_excerpt": wrap_untrusted(p_snip[:600]) if p_snip else "",
             "minutes_excerpt": wrap_untrusted(m_snip[:600]) if m_snip else "",
             "matched_items": [
-                {"title": ir["title"], "section": ir["section"], "description": (ir["description"] or "")[:200]}
+                {"title": wrap_untrusted(ir["title"]), "section": ir["section"], "description": wrap_untrusted((ir["description"] or "")[:200])}
                 for ir in item_rows
             ],
         })
@@ -278,7 +278,9 @@ def get_agenda_details_tool(call: ToolCall) -> ToolResult:
     ag = queries.agenda_details(conn, ag_id, published_only=not has_permission(user, "agendas.manage"))
     if not ag:
         return {"ok": False, "error": f"Agenda #{ag_id} not found"}, None
-    items = queries.agenda_items(conn, ag_id)
+    rows = queries.agenda_items(conn, ag_id)
+    # Before the text is marked, so that the sign-in names in it are still found.
+    items = member_names.with_public_names(conn, [dict(zip(r.keys(), r, strict=True)) for r in rows])
     return (
         {
             "ok": True,
@@ -291,10 +293,10 @@ def get_agenda_details_tool(call: ToolCall) -> ToolResult:
                 "status": ag["status"],
                 "finalized_at": ag["finalized_at"].isoformat() if ag["finalized_at"] else None,
                 "minutes_status": ag["minutes_status"],
-                "items": member_names.with_public_names(conn, [
-                    {"id": it["id"], "position": it["position"], "section": it["section"], "title": it["title"], "description": (it["description"] or "")[:300], "presenter": it["presenter"], "recommended_motion": it["recommended_motion"]}
+                "items": [
+                    {"id": it["id"], "position": it["position"], "section": it["section"], "title": wrap_untrusted(it["title"]), "description": wrap_untrusted((it["description"] or "")[:300]), "presenter": wrap_untrusted(it["presenter"]), "recommended_motion": wrap_untrusted(it["recommended_motion"])}
                     for it in items
-                ]),
+                ],
             },
         },
         None,
@@ -312,8 +314,8 @@ def list_backlog_todos_tool(call: ToolCall) -> ToolResult:
             "todos": [
                 {
                     "id": r["id"],
-                    "title": r["title"],
-                    "description": (r["description"] or "")[:250],
+                    "title": wrap_untrusted(r["title"]),
+                    "description": wrap_untrusted((r["description"] or "")[:250]),
                     "target_body": r["target_body"],
                     "target_date": r["target_date"].isoformat() if r["target_date"] else None,
                     "status": r["todo_status"],
@@ -441,7 +443,7 @@ def list_council_submissions_tool(call: ToolCall) -> ToolResult:
     st = str(args.get("status") or "").strip().lower()
     rows = queries.newest_submissions(conn, user["id"], st, lim, everyones=has_permission(user, "agendas.manage"))
     return (
-        {"ok": True, "submissions": [{"id": r["id"], "title": r["title"], "section": r["section"], "submitted_by": r["submitted_username"], "status": r["status"], "target_date": r["target_date"].isoformat() if r["target_date"] else None, "description": (r["description"] or "")[:500]} for r in rows]},
+        {"ok": True, "submissions": [{"id": r["id"], "title": wrap_untrusted(r["title"]), "section": wrap_untrusted(r["section"]), "submitted_by": r["submitted_username"], "status": r["status"], "target_date": r["target_date"].isoformat() if r["target_date"] else None, "description": wrap_untrusted((r["description"] or "")[:500])} for r in rows]},
         None,
     )
 

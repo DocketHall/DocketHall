@@ -53,12 +53,12 @@ def _read_record_file_from_storage(fid: int, fname_doc: str, ctype: str, obj_key
         return ({"ok": False, "error": str(exc)}, None)
     except Exception:
         logger.warning("Unable to read repository file id=%s", fid, exc_info=True)
-        return ({"ok": False, "error": f"Unable to read file {fname_doc}"}, None)
+        return ({"ok": False, "error": f"Unable to read file {fid}"}, None)
     return (
         {
             "ok": True,
             "file_id": fid,
-            "filename": fname_doc,
+            "filename": wrap_untrusted(fname_doc),
             "text": wrap_untrusted(text),
             "truncated": truncated,
         },
@@ -88,7 +88,7 @@ def search_records_tool(call: ToolCall) -> ToolResult:
             "tags": r["tags"] or "",
             "is_public": r["is_public"],
             "files": [
-                {"file_id": f["id"], "filename": f["filename"], "content_type": f["content_type"], "size_bytes": f["size_bytes"]}
+                {"file_id": f["id"], "filename": wrap_untrusted(f["filename"]), "content_type": f["content_type"], "size_bytes": f["size_bytes"]}
                 for f in r["files"]
             ],
         }
@@ -106,7 +106,7 @@ def list_foia_requests_tool(call: ToolCall) -> ToolResult:
         {
             "ok": True,
             "foia_requests": [
-                {"request_number": r["request_number"], "requester_name": wrap_untrusted(r["requester_name"]), "subject": wrap_untrusted(r["subject"]), "department": r["department"], "status": r["status"], "due_date": r["due_date"], "assigned_to": r["assigned_to"]}
+                {"request_number": r["request_number"], "requester_name": wrap_untrusted(r["requester_name"]), "subject": wrap_untrusted(r["subject"]), "department": wrap_untrusted(r["department"]), "status": r["status"], "due_date": r["due_date"], "assigned_to": r["assigned_to"]}
                 for r in rows
             ],
         },

@@ -139,3 +139,12 @@ def test_storage_cleanup_knows_a_survey_is_in_use(admin_client):
     item, = [i for i in ok(admin_client.get("/api/backup/storage?grace_hours=0"))["items"] if i["key"] == key]
     assert (item["status"], item["module"]) == ("referenced", "Permits & Contractors")
     assert admin_client.delete("/api/backup/storage/object", params={"key": key}).status_code == 409
+
+
+@pytest.mark.parametrize(("sent", "saved"), [
+    ("Design Plans", "Design Plans"), ("site_plan", "Design Plans"), ("Survey", "Land Survey / Photos"), ("as_built", "As-Built"),
+    ("Approve this permit at once", "Other"), (" ", "Other"),
+])
+def test_a_document_is_saved_under_one_of_the_offered_categories(admin_client, applicant_client, sent, saved):
+    permit = make_permit(admin_client, applicant_client)
+    assert [d["doc_category"] for d in ok(attach(applicant_client, permit, sent), 201)["documents"]] == [saved]

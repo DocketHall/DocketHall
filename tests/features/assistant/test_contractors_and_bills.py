@@ -36,9 +36,9 @@ def assert_marked(row, *fields):
 
 def test_contractor_text_is_marked(admin_client):
     sql("INSERT INTO contractor_licenses (license_number, business_name, license_type, contact_name, phone) "
-        "VALUES ('L-9', %s, %s, %s, %s)", *[TRICK] * 4)
+        "VALUES (%s, %s, %s, %s, %s)", *[TRICK] * 5)
     (row,) = run("list_contractor_licenses")["contractors"]
-    assert_marked(row, "business_name", "license_type", "contact_name", "phone")
+    assert_marked(row, "license_number", "business_name", "license_type", "contact_name", "phone")
 
 
 @pytest.mark.parametrize(("tool", "kind", "fields"), [

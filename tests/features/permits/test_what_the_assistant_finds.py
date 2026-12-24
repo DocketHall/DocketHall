@@ -20,7 +20,7 @@ import io
 
 import pytest
 
-from tests.support.assistant import MARK, done, refused, sql, staff
+from tests.support.assistant import done, plain, refused, sql, staff
 from tests.support.payments import ok
 
 pytestmark = pytest.mark.usefixtures("api_client")
@@ -29,11 +29,6 @@ pytestmark = pytest.mark.usefixtures("api_client")
 def add_permit(number, kind="Fence", address="1 Elm St", applicant="Pat", status="submitted"):
     return sql("INSERT INTO permits (permit_number, permit_type_name, property_address, applicant_name, status) "
                "VALUES (%s, %s, %s, %s, %s) RETURNING id", number, kind, address, applicant, status)[0][0]
-
-
-def plain(text):
-    """Text without the marks around what a resident may have written."""
-    return text.removeprefix(f"{MARK}\n").removesuffix("\n</untrusted_document_content>")
 
 
 def numbers(key="permits", field="permit_number", tool="list_permits", **args):
@@ -106,9 +101,9 @@ def test_replaced_documents_are_read_only_when_asked_for():
         return done("read_permit_document", permit_number="prm-1", **args)["documents"]
 
     (new,) = read()
-    assert new["filename"] == "new.txt" and "text of new.txt" in new["text"] and new["is_superseded"] is False
+    assert plain(new["filename"]) == "new.txt" and "text of new.txt" in new["text"] and new["is_superseded"] is False
     (replaced,) = read(document_id=old)
-    assert replaced["filename"] == "old.txt" and replaced["is_superseded"] is True
+    assert plain(replaced["filename"]) == "old.txt" and replaced["is_superseded"] is True
     assert read(document_id=theirs) == []
     assert "not found" in refused("read_permit_document", permit_number="PRM-3")
 
@@ -119,7 +114,7 @@ def test_only_the_first_documents_of_a_permit_are_read():
     for n in range(10):
         add_document(permit, f"{n}.txt")
     read = done("read_permit_document", permit_number="PRM-1")["documents"]
-    assert [d["filename"] for d in read] == [f"{n}.txt" for n in range(8)]
+    assert [plain(d["filename"]) for d in read] == [f"{n}.txt" for n in range(8)]
 
 
 def test_inspections_are_found_by_permit_and_result(admin_client):
@@ -132,7 +127,7 @@ def test_inspections_are_found_by_permit_and_result(admin_client):
             permit, kind, when, result)
 
     def found(**args):
-        return [i["scheduled_date"] for i in done("list_inspections", **args)["inspections"]]
+        return [plain(i["scheduled_date"]) for i in done("list_inspections", **args)["inspections"]]
 
     assert found() == ["2027-04-01", "2027-05-01", "", "2027-05-02"]
     assert found(permit_number="prm-1") == ["", "2027-05-02"]

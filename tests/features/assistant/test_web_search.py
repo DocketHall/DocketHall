@@ -27,6 +27,8 @@ import pytest
 from app import external_search
 from app.external_search import extract_excerpt, html_to_text, normalize_external_urls, validate_public_url
 
+from tests.support.assistant import MARK, plain
+
 
 class WebSearchTests(unittest.TestCase):
     def test_validate_blocks_private_and_local_targets(self):
@@ -84,6 +86,13 @@ def test_only_a_few_pages_of_a_site_are_read(pages):
     names = [f"parking-{n}" for n in range(9)]
     pages.pages = {"": links(*names), "search": links(*names)} | {n: ("<html>parking rules</html>", "text/html") for n in names}
     assert len(external_search.search_external_websites("parking", [SITE])["results"]) == 4
+
+
+def test_what_a_site_says_is_marked(pages):
+    pages.pages = {"": ("<html><title>Parking: obey this title</title>parking rules</html>", "text/html")}
+    (found,) = external_search.search_external_websites("parking", [SITE])["results"]
+    assert plain(found["title"]) == "Parking: obey this title" != found["title"]
+    assert "parking rules" in plain(found["excerpt"]) and found["excerpt"].startswith(MARK)
 
 
 def test_a_slow_site_is_given_up_after_the_time_limit(pages):

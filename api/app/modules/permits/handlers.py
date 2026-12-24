@@ -83,8 +83,8 @@ def _extract_permit_docs_from_storage(canonical_pnum: str, doc_rows: list[Row]) 
             text, truncated = f"[Unable to read {fname_doc}]", False
         extracted.append({
             "id": did,
-            "filename": fname_doc,
-            "doc_type": dcat,
+            "filename": wrap_untrusted(fname_doc),
+            "doc_type": wrap_untrusted(dcat),
             "is_superseded": bool(is_sup),
             "text": wrap_untrusted(text),
             "truncated": truncated,
@@ -143,7 +143,7 @@ def get_permit_details_tool(call: ToolCall) -> ToolResult:
                 "type": row["permit_type_name"],
                 "use": row["permit_use_name"],
                 "applicant_name": wrap_untrusted(row["applicant_name"]),
-                "applicant_email": row["applicant_email"],
+                "applicant_email": wrap_untrusted(row["applicant_email"]),
                 "applicant_phone": wrap_untrusted(row["applicant_phone"]),
                 "owner_name": wrap_untrusted(row["owner_name"]),
                 "property_address": wrap_untrusted(row["property_address"]),
@@ -160,7 +160,7 @@ def get_permit_details_tool(call: ToolCall) -> ToolResult:
                     {
                         "id": d["id"],
                         "filename": wrap_untrusted(d["filename"]),
-                        "doc_type": d["doc_category"],
+                        "doc_type": wrap_untrusted(d["doc_category"]),
                         "content_type": d["content_type"],
                         "size_bytes": d["size_bytes"],
                         "is_superseded": d["is_superseded"],
@@ -183,7 +183,7 @@ def list_inspections_tool(call: ToolCall) -> ToolResult:
         {
             "ok": True,
             "inspections": [
-                {"id": r["id"], "permit_number": r["permit_number"], "property_address": wrap_untrusted(r["property_address"]), "inspection_type": wrap_untrusted(r["inspection_type"]), "scheduled_date": r["scheduled_date"], "inspector": r["inspector"], "result": r["result"], "notes": wrap_untrusted((r["notes"] or "")[:200])}
+                {"id": r["id"], "permit_number": r["permit_number"], "property_address": wrap_untrusted(r["property_address"]), "inspection_type": wrap_untrusted(r["inspection_type"]), "scheduled_date": wrap_untrusted(r["scheduled_date"]), "inspector": r["inspector"], "result": r["result"], "notes": wrap_untrusted((r["notes"] or "")[:200])}
                 for r in rows
             ],
         },
