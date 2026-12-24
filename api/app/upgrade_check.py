@@ -20,7 +20,7 @@
     python -m app.upgrade_check
 
 It only reads: the connection refuses writes. It ends with 0 when nothing is in the way, and with 3 after
-listing the records to correct, or when an earlier version made the database.
+listing the records to correct, or when the database is too old for this version.
 """
 
 from collections.abc import Iterator
@@ -49,17 +49,20 @@ def _each_city(conn: Conn) -> Iterator[str]:
 
 
 def refuse_earlier_version() -> None:
-    """Stop, having changed nothing, if a version from before ``migrations.TABLES_VERSION`` made the database."""
+    """Stop, having changed nothing, if a city's database is too old for this version."""
     with read_only_connection() as conn:
         for slug in _each_city(conn):
-            if migrations.is_from_earlier_version(conn):
-                raise RuntimeError(f"City {slug}: {migrations.FROM_EARLIER_VERSION}")
+            if refused := migrations.refusal(conn, registry.folded_migrations()):
+                raise RuntimeError(f"City {slug}: {refused}")
 
 
 def find_problems() -> dict[str, list[str]]:
     """What would stop the upgrade, by city. Cities with nothing in the way are left out."""
     with read_only_connection() as conn:
-        found = {slug: migrations.stored_problems(conn, registry.module_migrations()) for slug in _each_city(conn)}
+        found = {
+            slug: migrations.stored_problems(conn, registry.module_migrations(), registry.folded_migrations())
+            for slug in _each_city(conn)
+        }
     return {slug: problems for slug, problems in found.items() if problems}
 
 

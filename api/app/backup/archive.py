@@ -45,7 +45,7 @@ from ..integration_queries import merge_provider_config
 from ..site_settings.queries import load_backup_reminder, record_backup_time, save_preference_columns
 from ..db import pool
 from ..module_parts import BackupTable, ReadableCopy
-from ..registry import get_all_registered_modules, get_module_backup_tables, module_migrations
+from ..registry import folded_migrations, get_all_registered_modules, get_module_backup_tables, module_migrations
 from ..tenancy import get_current_tenant_slug, strip_tenant_prefix, tenant_object_key
 from .. import external_search, migrations, storage
 from ..webhooks import validate_target_url
@@ -907,6 +907,23 @@ def _read_archived_tables(
     return table_rows
 
 
+def _versions_made_with(table_rows: dict[str, list[dict]]) -> set[str]:
+    """The migrations that the city had when the archive was made."""
+    return {str(row.get("version")) for row in table_rows["schema_migrations"]}
+
+
+def _refuse_too_old(table_rows: dict[str, list[dict]]) -> None:
+    """What a folded migration did cannot be done again on the archived rows."""
+    release = migrations.release_to_install_first(
+        _versions_made_with(table_rows) | {TABLES_VERSION}, folded_migrations()
+    )
+    if release:
+        raise HTTPException(
+            status_code=400,
+            detail=migrations.TOO_OLD.format(what="archive", first="Restore it into", release=release),
+        )
+
+
 def _clear_broken_links(table_rows: dict[str, list[dict]]) -> None:
     """Empty references to rows of a module that was not in the app when the archive was made, but is now."""
     modules = get_all_registered_modules()
@@ -1055,7 +1072,7 @@ def _restore_database(
             # A column added since the archive was made takes its default, except where a check must fill it.
             cols = [c for c in cols if c in _ALWAYS_WRITTEN or any(c in row for row in rows)]
             _restore_table(conn, tname, cols, jsonb_cols, has_serial, rows, has_users, user_id_map)
-        made_with = {row.get("version") for row in table_rows["schema_migrations"]}
+        made_with = _versions_made_with(table_rows)
         for migration in (*migrations.MIGRATIONS, *module_migrations()):
             if migration.repeat_on_restore and migration.version not in made_with:
                 migration.apply(conn)
@@ -1090,6 +1107,7 @@ def _restore_archive_sync(tmp_path: str, user: dict) -> dict:
         has_users = ("data/users.json" in names) and (user["role"] == "admin")
         export_tables = get_export_tables()
         table_rows = _read_archived_tables(zf, manifest, names, export_tables, has_users, unpacked)
+        _refuse_too_old(table_rows)
         if has_users:
             _require_active_admin(table_rows.get("users", []))
         # Commit Postgres restore before uploading files so table locks and pool connections

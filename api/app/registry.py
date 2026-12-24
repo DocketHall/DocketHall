@@ -30,6 +30,7 @@ from .auth.sessions import current_user, require_admin
 from .auth.roles import has_permission
 from .auth.config import is_demo_mode, require_not_demo_mode
 from .db import pool
+from .migrations import Folded
 from .module_queries import save_module
 from . import migrations, rate_limit
 from .registry_models import ModulesOut, PublicModulesOut
@@ -89,6 +90,8 @@ class CivicModule:
     # Changes to the module's own tables, numbered from "0001". They run in every city, whether or not it has the
     # module, after those in migrations.py. Never change one that has been released: add another.
     migrations: tuple[migrations.Migration, ...] = ()
+    # Those that are now part of ``tables`` instead. See docs/RELEASE_PROCESS.md.
+    folded: tuple[Folded, ...] = ()
     backup_tables: list[BackupTable] = field(default_factory=list)
     readable_copy: ReadableCopy | None = None
     retention: list[RetentionRule] = field(default_factory=list)
@@ -269,6 +272,12 @@ def module_migrations(modules: Iterable[CivicModule] | None = None) -> list[migr
     """The migrations of these modules, or of all of them, as they are recorded."""
     listed = _REGISTERED.values() if modules is None else modules
     return [migration for m in listed for migration in migrations.of_module(m.id, m.migrations)]
+
+
+def folded_migrations(modules: Iterable[CivicModule] | None = None) -> list[Folded]:
+    """The folded migrations of these modules, or of all of them, as they are recorded."""
+    listed = _REGISTERED.values() if modules is None else modules
+    return [folded for m in listed for folded in migrations.folded_of_module(m.id, m.folded)]
 
 
 def feature_routes() -> list[tuple[str, str, str]]:

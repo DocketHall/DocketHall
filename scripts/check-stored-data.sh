@@ -20,7 +20,7 @@
 #   scripts/check-stored-data.sh IMAGE
 #
 # Changes nothing. Ends with 3 when records must be corrected first, after listing
-# them, or when an earlier version made the database. When the check itself cannot run it says so and ends with 0: the new
+# them, or when the database is too old for the new version. When the check itself cannot run it says so and ends with 0: the new
 # version repeats it as it starts, and Docker then keeps the old containers.
 set -euo pipefail
 
