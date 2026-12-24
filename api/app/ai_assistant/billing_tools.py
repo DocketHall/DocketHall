@@ -21,14 +21,14 @@ import math
 from fastapi import HTTPException
 
 from .. import registry
-from ..auth import roles as auth_roles
 from ..db import pool
 from ..money import format_cents, parse_fee_cents
-from ..payments.bill_kinds import GENERAL_KINDS, find_bill_kind
+from ..payments.bill_kinds import find_bill_kind
 from ..payments.bills import (
     BillPatchIn,
     apply_bill_payment,
     bill_ledger_route,
+    bill_types_allowed_for,
     edit_bill,
 )
 from ..tool_call import ToolCall, ToolHandler, ToolResult
@@ -50,10 +50,7 @@ def _bill_payment_refusal(user: dict, bill_type: str, ref: str) -> str | None:
     refusal = _module_refusal(bill_type)
     if refusal:
         return refusal
-    kind = find_bill_kind(bill_type)
-    # Payments on the general kinds need billing.manage here, though the screen also lets licensing staff record them.
-    own_permission = kind.permission if kind and kind not in GENERAL_KINDS else "billing.manage"
-    if not (auth_roles.has_permission(user, "billing.manage") or auth_roles.has_permission(user, own_permission)):
+    if bill_type not in bill_types_allowed_for(user):
         return f"Insufficient permissions to record payment on {bill_type} bill {ref}"
     return None
 

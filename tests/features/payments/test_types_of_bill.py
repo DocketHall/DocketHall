@@ -101,26 +101,35 @@ def test_staff_still_handle_the_bills_of_a_module_that_is_off(admin_client, modu
     assert paid["payment_status"] == "paid"
 
 
+def _clerk(permission):
+    return {"id": 1, "username": "clerk", "role": "non_admin_staff", "permissions": [permission]}
+
+
 @pytest.mark.parametrize(("bill_type", "permissions"), [
     ("utility", {"utilities.manage", "billing.manage"}),
     ("citation", {"citations.manage", "billing.manage"}),
-    ("license", {"billing.manage"}),
-    ("misc", {"billing.manage"}),
+    ("license", {"licensing.manage", "billing.manage"}),
+    ("misc", {"licensing.manage", "billing.manage"}),
 ])
-def test_the_assistant_records_payments_for_fewer_people_than_the_screen(monkeypatch, bill_type, permissions):
+def test_the_assistant_records_payments_for_the_same_people_as_the_screen(monkeypatch, bill_type, permissions):
+    from app.ai_assistant.catalog import check_tool_access
     from app.ai_assistant.executor import run_table_tool
+    from app.payments.bills import bill_types_allowed_for
 
     monkeypatch.setattr(registry, "is_module_enabled", lambda _module: True)
     conn = MagicMock()
     conn.execute.return_value.fetchone.return_value = row(id=1, bill_type=bill_type)
 
     def reaches_the_amount(permission):
-        user = {"id": 1, "username": "clerk", "role": "non_admin_staff", "permissions": [permission]}
+        user = _clerk(permission)
+        if check_tool_access("record_bill_payment", user) or check_tool_access("update_bill", user):
+            return False
         answer = run_table_tool(conn, "record_bill_payment", {"reference_number": "R-1", "amount_paid": "none"}, user, "clerk")[0]
         return "amount_paid" in answer["error"]
 
-    asked = ("utilities.manage", "citations.manage", "licensing.manage", "billing.manage")
+    asked = ("utilities.manage", "citations.manage", "licensing.manage", "billing.manage", "settings.manage")
     assert {p for p in asked if reaches_the_amount(p)} == permissions
+    assert {p for p in asked if bill_type in bill_types_allowed_for(_clerk(p))} == permissions
 
 
 def test_the_assistant_leaves_bills_alone_when_no_module_handles_them(without_citations, monkeypatch):
