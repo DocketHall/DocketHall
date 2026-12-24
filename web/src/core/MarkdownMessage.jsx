@@ -115,16 +115,38 @@ export function normalizeSafeHref(rawHref) {
   return safeHttpUrl(candidate) || null;
 }
 
-/** Images in AI text load from this site only: another site would learn who read the reply and what its address contains. */
+// The addresses that serve a picture. Anything else on this site would run as a request by the signed-in reader.
+const IMAGE_PATH = new RegExp(`^/api/(?:${[
+  'branding/(?:logo|hero)',
+  'gallery/public/photos/\\d+/image',
+  'codification/images/\\d+/[a-f0-9]{12}\\.(?:png|jpg|gif|webp)',
+  'blog/public/(?:posts|categories)/\\d+/image',
+].join('|')})$`);
+
+/** Pictures in AI text and guides load from this site only: another site would learn who read them and what their address contains. */
 export function sameSiteImageSrc(rawSrc) {
   const src = normalizeSafeHref(rawSrc);
   if (!src) return null;
   try {
     const url = new URL(src, window.location.origin);
-    return url.origin === window.location.origin ? url.pathname + url.search : null;
+    return url.origin === window.location.origin && IMAGE_PATH.test(url.pathname) ? url.pathname + url.search : null;
   } catch {
     return null;
   }
+}
+
+export const textOf = (children) => React.Children.toArray(children)
+  .map((child) => (React.isValidElement(child)
+    ? textOf(/** @type {import('react').ReactElement<{ children?: unknown }>} */ (child).props.children)
+    : String(child)))
+  .join('');
+
+/** The site a link leads to, or '' for this site and for links whose own text is the full address. */
+function outsideHost(href, text) {
+  if (!href.startsWith('http')) return '';
+  const url = new URL(href);
+  if (url.host === window.location.host) return '';
+  return text.trim() === href && !url.username && !url.password ? '' : url.host;
 }
 
 function preprocessMarkdown(rawText) {
@@ -277,15 +299,17 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
       a: ({ href, children }) => {
         const safeHref = normalizeSafeHref(href);
         if (!safeHref) return <>{children}</>;
-        const isExt = safeHref.startsWith('http');
+        const newTab = safeHref.startsWith('http') || safeHref.startsWith('/code');
+        const host = outsideHost(safeHref, textOf(children));
         return (
           <a
             href={safeHref}
-            target={isExt || safeHref.startsWith('/code') ? '_blank' : undefined}
-            rel={isExt || safeHref.startsWith('/code') ? 'noreferrer' : undefined}
+            target={newTab ? '_blank' : undefined}
+            rel={newTab ? 'noreferrer' : undefined}
             style={{ color: 'var(--cd-blue-600)', textDecoration: 'underline' }}
           >
-            {children}
+            {children}{host && ` (${host})`}
+            {newTab && <span className="sr-only"> (opens in new tab)</span>}
           </a>
         );
       },

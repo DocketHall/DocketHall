@@ -29,6 +29,8 @@ Do not type private information, such as account numbers.
 
 The answer is written by AI and can be wrong. It uses published records, such as the city code, agendas, notices, the directory and FAQs.
 
+A link to another website shows that site's address in brackets after the link. Check it before you follow the link.
+
 It only answers questions. It cannot apply, pay, file a report, book anything or change your account. It does not look up your own permits or bills, and its answer is not an official decision.
 
 ## How to undo it
