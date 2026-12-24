@@ -14,7 +14,9 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Administrative & Code Complaints module definition."""
-from ...module_parts import BackupTable, Files, PublicCard, PublicSite, RetentionRule, StoredFiles, TableLink
+from ...module_parts import (
+    Alerts, BackupTable, BellItems, Files, PublicCard, PublicSite, RetentionRule, StoredFiles, TableLink,
+)
 from ...registry import CivicModule
 from . import parts, routes, schema, tools
 from .queries import CODE_CASES
@@ -167,16 +169,17 @@ MODULE = CivicModule(
     ),
     account_lists={"complaints": parts.account_complaints},
     account_counts=parts.account_counts,
-    action_items=parts.action_items,
-    action_item_keys=("complaint-", "work-order-"),
-    alert_groups=("complaints",),
-    webhook_events={
-        "complaint.created": "311 / Code Complaint Filed",
-        "work_order.created": "Public Works Order Created",
-        "work_order.completed": "Public Works Order Completed",
-    },
-    own_events=("complaints_", "complaint.", "work_order."),
-    deadlines=[parts.DEADLINE],
+    alerts=Alerts(
+        groups=("complaints",),
+        webhooks={
+            "complaint.created": "311 / Code Complaint Filed",
+            "work_order.created": "Public Works Order Created",
+            "work_order.completed": "Public Works Order Completed",
+        },
+        own_events=("complaints_", "complaint.", "work_order."),
+        bell=BellItems(parts.action_items, keys=("complaint-", "work-order-")),
+        deadlines=(parts.DEADLINE,),
+    ),
     files=Files(
         stored=(
             StoredFiles("complaint_documents", "object_key", "Complaint {label}", "'#' || complaint_id::text || ' ' || COALESCE(NULLIF(filename, ''), id::text)"),

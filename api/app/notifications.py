@@ -107,8 +107,8 @@ def list_pending_notifications(request: Request):
             bell = Bell(cur, user, user_title, is_resident, shows)
             items = _payment_items(bell) + _accessibility_items(bell)
             for module in get_enabled_modules():
-                if module.action_items:
-                    items += answer_of(conn, module.id, "action items", partial(module.action_items, bell), [])
+                if module.alerts.bell:
+                    items += answer_of(conn, module.id, "action items", partial(module.alerts.bell.waiting, bell), [])
 
     visible = [it for it in items if it["key"] not in resolved_keys]
     visible.sort(key=lambda x: (0 if x["severity"] == "urgent" else 1, x["created_at"]), reverse=False)
@@ -125,7 +125,9 @@ _NOTIFICATION_KEY_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,120}$")
 
 
 def _is_valid_notification_key(key: str) -> bool:
-    of_modules = [k for m in get_all_registered_modules() if m.action_items for k in (f"{m.id}-", *m.action_item_keys)]
+    of_modules = [
+        k for m in get_all_registered_modules() if m.alerts.bell for k in (f"{m.id}-", *m.alerts.bell.keys)
+    ]
     return bool(_NOTIFICATION_KEY_RE.fullmatch(key or "") and key.startswith((*_SHARED_KEYS, *of_modules)))
 
 

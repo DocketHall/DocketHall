@@ -14,7 +14,9 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Agendas & Council Submissions module definition."""
-from ...module_parts import AlertTopic, BackupTable, Files, Jobs, PublicCard, PublicSite, SavedCopies, StoredFiles
+from ...module_parts import (
+    AlertTopic, Alerts, BackupTable, BellItems, Files, Jobs, PublicCard, PublicSite, SavedCopies, StoredFiles,
+)
 from ...registry import CivicModule
 from .queries import AGENDA_BACKLOG, MEETING_DEFAULTS, MEETING_ITEMS, PUBLIC_MEETINGS
 from .stored_pdfs import STORED_PDFS
@@ -192,12 +194,16 @@ MODULE = CivicModule(
         search=pages.search,
         figures=pages.public_figures,
     ),
-    action_items=pages.action_items,
-    action_item_keys=("agenda-proposal-", "agenda-comment-", "agenda-speaker-", "agenda-packet-"),
-    alert_topics=[AlertTopic("agendas", "Meeting Agendas & Minutes", "Get notified when finalized meeting agendas are published.", "agendas.manage")],
-    alert_groups=("agendas",),
-    webhook_events={"agenda.finalized": "Agenda Finalized / Published"},
-    own_events=("agendas_", "agenda."),
+    alerts=Alerts(
+        topics=(AlertTopic("agendas", "Meeting Agendas & Minutes", "Get notified when finalized meeting agendas are published.", "agendas.manage"),),
+        groups=("agendas",),
+        webhooks={"agenda.finalized": "Agenda Finalized / Published"},
+        own_events=("agendas_", "agenda."),
+        bell=BellItems(
+            pages.action_items,
+            keys=("agenda-proposal-", "agenda-comment-", "agenda-speaker-", "agenda-packet-"),
+        ),
+    ),
     files=Files(
         stored=(
             StoredFiles("agenda_documents", "object_key", "Agenda document: {label}", "COALESCE(NULLIF(filename, ''), NULLIF(title, ''), id::text)"),

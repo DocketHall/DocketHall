@@ -17,7 +17,7 @@
 
 If adding something here needs a change to a shared file under api/app, the module is not pluggable.
 """
-from app.module_parts import AlertTopic, AssistantTool, DeadlineRule, Jobs, PublicPage, PublicSite
+from app.module_parts import AlertTopic, Alerts, AssistantTool, BellItems, DeadlineRule, Jobs, PublicPage, PublicSite
 from app.migrations import Migration
 from app.registry import CivicModule
 
@@ -57,12 +57,14 @@ MODULE = CivicModule(
         figures=parts.public_figures,
     ),
     account_items=parts.account_items,
-    action_items=parts.action_items,
-    alert_topics=[AlertTopic("garden_plots", "Garden News", "Hear about new plots.", "garden_plots.manage")],
-    alert_groups=("garden_plots",),
-    webhook_events={"garden_plot.requested": "Garden Plot Requested"},
-    own_events=("garden_plots_", "garden_plot."),
-    deadlines=[DeadlineRule("plot_weeding", "Plots to Weed", 7, 2, "garden_plots.manage", "#garden-plots", parts.plots_to_weed)],
+    alerts=Alerts(
+        topics=(AlertTopic("garden_plots", "Garden News", "Hear about new plots.", "garden_plots.manage"),),
+        groups=("garden_plots",),
+        webhooks={"garden_plot.requested": "Garden Plot Requested"},
+        own_events=("garden_plots_", "garden_plot."),
+        bell=BellItems(parts.action_items),
+        deadlines=(DeadlineRule("plot_weeding", "Plots to Weed", 7, 2, "garden_plots.manage", "#garden-plots", parts.plots_to_weed),),
+    ),
     jobs=Jobs(
         daily={"count_plots": parts.count_plots},
         minute={"open_gardens": parts.count_plots},

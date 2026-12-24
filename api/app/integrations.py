@@ -354,7 +354,7 @@ _SHARED_ALERT_GROUPS = ("sla",)
 
 
 def _alert_groups() -> set[str]:
-    return {*_SHARED_ALERT_GROUPS, *(group for m in modules_shown() for group in m.alert_groups)}
+    return {*_SHARED_ALERT_GROUPS, *(group for m in modules_shown() for group in m.alerts.groups)}
 
 
 def _require_alert_manager(request: Request) -> dict:

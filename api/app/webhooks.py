@@ -70,7 +70,7 @@ CREATE INDEX idx_webhook_deliveries_hook ON outbound_webhook_deliveries (webhook
 
 
 def _webhook_events() -> list[dict[str, str]]:
-    of_modules = {key: label for m in modules_shown() for key, label in m.webhook_events.items()}
+    of_modules = {key: label for m in modules_shown() for key, label in m.alerts.webhooks.items()}
     return [{"key": key, "label": label} for key, label in (of_modules | {"payment.succeeded": "Online Payment Received"}).items()]
 
 

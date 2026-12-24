@@ -15,7 +15,7 @@
 
 """Deadline rules a city can change, the list of what is late, and the daily email about it.
 
-Each module supplies its rules and its unfinished work (``CivicModule.deadlines``).
+Each module supplies its rules and its unfinished work (``Alerts.deadlines``).
 """
 import logging
 from datetime import date, datetime, timedelta
@@ -60,7 +60,7 @@ CREATE TABLE core_sla_rules (
 def add_missing_rules(conn: Conn) -> None:
     """Every rule the modules supply has a row, so that a city can change it."""
     for mod in get_all_registered_modules():
-        for rule in mod.deadlines:
+        for rule in mod.alerts.deadlines:
             conn.execute(
                 "INSERT INTO core_sla_rules (rule_key, label, module_id, target_days, warning_days) "
                 "VALUES (%s, %s, %s, %s, %s) ON CONFLICT (rule_key) DO NOTHING",
@@ -70,7 +70,7 @@ def add_missing_rules(conn: Conn) -> None:
 
 def _supplied_rules() -> dict[str, tuple[str, DeadlineRule]]:
     """The rules of the modules this city may be told about (``modules_shown``): key to (module, rule)."""
-    return {rule.key: (mod.id, rule) for mod in modules_shown() for rule in mod.deadlines}
+    return {rule.key: (mod.id, rule) for mod in modules_shown() for rule in mod.alerts.deadlines}
 
 
 def _row_to_rule(r) -> dict:
