@@ -49,6 +49,19 @@ DocketHall uses **release branches (`release/<major>.<minor>`)** alongside a mov
 
 ---
 
+## How old a version can be upgraded
+
+A city can upgrade directly to a new release from any release of the **two years** before it. The same limit applies to restoring a backup. The two years count from the first release that a real city runs; nothing older is supported.
+
+- **Older than that:** upgrade first to a release that still accepts the old version, then to the new one. Restore an old backup the same way: into a release that accepts it, then upgrade. Keep every signed `v*` tag and its images, because a city may need one for this.
+- **Refused, not damaged:** a release that is too new for a database or a backup says so and changes nothing.
+- **Removing old migrations:** only in a major release, at most once a year, and only migrations that every release of the last two years already has. Fold them into the starting schema, and name the oldest version that can upgrade directly in the release notes.
+- **Backups are not an archive.** Records a city must keep for longer than two years should also be exported in a format that does not need DocketHall.
+
+The parts that enforce this are still to be built: see "Before the first city, and after" in the [engineering checklist](ENGINEERING_CHECKLIST.md).
+
+---
+
 ## Release signing key
 
 | | |
