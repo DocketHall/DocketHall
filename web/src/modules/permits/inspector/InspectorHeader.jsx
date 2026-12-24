@@ -23,12 +23,12 @@ export default function InspectorHeader({ vm }) {
     <>
       <div className="between wraps-head">
         <div>
-          <h1 className="u-m-0">Field Inspector Mode</h1>
-          <p className="muted u-m-p25rem-0-0">
+          <h1 className="prm-flush">Field Inspector Mode</h1>
+          <p className="muted subtitle">
             Mobile-friendly queue with one-tap checklists, camera photos, signature capture, and offline draft sync.
           </p>
         </div>
-        <div className="actions u-wrap-wrap">
+        <div className="actions">
           <span className={`badge ${online ? 'final' : 'disabled'}`}>
             {online ? 'Online' : 'Offline Mode'}
           </span>
@@ -42,15 +42,15 @@ export default function InspectorHeader({ vm }) {
       </div>
 
       {loadError && (
-        <div className="error-msg u-mb-75" role="alert">
+        <div className="error-msg prm-form-row" role="alert">
           {loadError}{' '}
           <BusyButton type="button" className="btn sm" onClick={loadQueue} busy={loading}>Try Again</BusyButton>
         </div>
       )}
       {syncErrors.length > 0 && (
-        <div className="error-msg u-mb-75" role="alert">
+        <div className="error-msg prm-form-row" role="alert">
           <strong>Not synced yet (kept on this device):</strong>
-          <ul className="u-m-p25rem-0-0 u-pl-125">
+          <ul className="prm-bullets">
             {syncErrors.map((msg, i) => <li key={i}>{msg}</li>)}
           </ul>
         </div>

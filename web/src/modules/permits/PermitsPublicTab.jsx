@@ -71,11 +71,11 @@ export default function PermitsPublicTab({ me, onRequireAuth }) {
       <PermitLookupCard />
 
       <div className="card">
-        <div className="u-display-flex u-items-center u-gap-75 u-mb-100">
+        <div className="prm-title-row">
           <ServiceIcon id="permits" size={20} badge />
-          <h2 className="u-m-0">Search Permits &amp; Apply Online</h2>
+          <h2 className="prm-flush">Search Permits &amp; Apply Online</h2>
         </div>
-        <div className="row u-mb-100 u-items-flex-end">
+        <div className="row prm-form-row">
           <div className="field field-main">
             <label htmlFor="pub-permit-search">Search Permit Type or Use</label>
             <input id="pub-permit-search" placeholder="e.g. Fence, Deck, Plumbing, Sign…" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -90,7 +90,7 @@ export default function PermitsPublicTab({ me, onRequireAuth }) {
         </div>
         {catalogRes.error && <LoadError message={catalogRes.error} onRetry={catalogRes.reload} />}
         {catalogRes.data && (
-        <p className="muted u-m-0-0-p75rem u-fs-85" role="status" aria-live="polite">
+        <p className="muted prm-intro" role="status" aria-live="polite">
           Showing {filteredUses.length} matching permit type{filteredUses.length === 1 ? '' : 's'}
         </p>
         )}

@@ -23,12 +23,12 @@ import { formatDate } from '../../../core/api.js';
 
 export default function PermitsCard({ profile, onNavigate }) {
   return (
-    <div className="card u-overflow-visible">
-      <h2 className="u-mt-0">Permits ({profile.permits.length})</h2>
+    <div className="card">
+      <h2 className="prm-flush-top">Permits ({profile.permits.length})</h2>
       {!profile.permits.length ? (
         <EmptyState>No permits linked to this property.</EmptyState>
       ) : (
-        <div role="region" tabIndex={0} aria-label="Permits" className="u-scroll-x">
+        <div role="region" tabIndex={0} aria-label="Permits" className="scroll-x">
         <DataTable aria-label="Permits">
           <thead>
             <tr><th scope="col">Permit #</th><th scope="col">Type / Use</th><th scope="col">Contractor</th><th scope="col">Status</th><th scope="col">Submitted</th><th scope="col">Open</th></tr>

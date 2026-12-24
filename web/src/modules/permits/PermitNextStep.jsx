@@ -79,7 +79,7 @@ export default function PermitNextStep({ permit, onUpdated, onOpenFees }) {
   }[next.kind];
 
   return (
-    <section className="card u-mb-75 box-info" aria-label="Next step">
+    <section className="card box-info" aria-label="Next step">
       <div className="between wraps">
         <div><strong>Next step:</strong> {text}</div>
         <div className="actions">
@@ -106,7 +106,7 @@ export default function PermitNextStep({ permit, onUpdated, onOpenFees }) {
         </div>
       </div>
       {next.kind === 'waiting' && permit.review_notes && (
-        <div className="u-mt-50 u-white-space-pre-wrap u-fs-90">Requested: {permit.review_notes}</div>
+        <div className="prm-quote">Requested: {permit.review_notes}</div>
       )}
       <FormError error={error} />
       {asking && ['review', 'approve'].includes(next.kind) && (

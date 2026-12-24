@@ -20,16 +20,16 @@ export default function ChecklistItems({ checklist, setChecklistStatus }) {
     <div>
       <h3 className="panel-title">Checklist Items</h3>
       {!checklist.length ? (
-        <p className="muted u-m-0">No checklist items configured for this inspection.</p>
+        <p className="muted prm-flush">No checklist items configured for this inspection.</p>
       ) : (
         <div className="stack-md">
           {checklist.map((item, idx) => (
             <div
               key={idx}
-              className="u-p-p75rem-p75rem surface u-radius-6px u-display-flex u-justify-space-between u-items-center u-gap-50 u-wrap-wrap"
+              className="surface cluster-between prm-check-row"
             >
-              <span className="u-fw-500 u-flex-1-1-220px">{item.item || item.label}</span>
-              <div className="u-display-flex u-gap-25">
+              <span className="prm-check-text">{item.item || item.label}</span>
+              <div className="prm-choices">
                 {[
                   ['pass', 'Pass', 'var(--cd-green-700)'],
                   ['fail', 'Fail', 'var(--cd-red-700)'],

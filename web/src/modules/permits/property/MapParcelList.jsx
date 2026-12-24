@@ -20,12 +20,12 @@ import { parcelStatus } from './mapGeometry.js';
 
 export default function MapParcelList({ mapParcels, selectedMp, onSelect }) {
   return (
-    <div className="u-border-1px-solid-border-interactive u-radius-6px u-maxh-380px u-overflow-y-auto u-p-50 u-display-grid u-gap-25 u-bg-slate-50">
-      <div className="u-fs-80 u-fw-700 u-text-slate-600 u-p-p25rem-p25rem">
+    <div className="prm-map-list">
+      <div className="prm-map-list-head">
         Registered Parcels ({mapParcels.length})
       </div>
       {!mapParcels.length ? (
-        <div className="muted u-fs-85 u-p-25">
+        <div className="muted prm-meta">
           No registered parcels yet. Add a parcel below or search any address above.
         </div>
       ) : mapParcels.map((mp) => {
@@ -48,18 +48,18 @@ export default function MapParcelList({ mapParcels, selectedMp, onSelect }) {
               gap: '.15rem',
             }}
           >
-            <div className="u-display-flex u-items-center u-gap-50 u-fw-600 u-fs-85 u-text-slate-900">
+            <div className="prm-map-title">
               <span aria-hidden="true" style={{ width: 16, height: 16, borderRadius: '50%', background: dotColor, color: 'var(--cd-white)', fontSize: '.7rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{parcelStatus(mp).glyph}</span>
               <span className="sr-only">{parcelStatus(mp).label}: </span>
               <span>{mp.address || mp.parcel_id}</span>
             </div>
-            <div className="muted u-fs-75">
+            <div className="muted prm-meta">
               {mp.parcel_id}
               {mp.zoning_district ? ` · ${mp.zoning_district}` : ''}
               {mp.owner_name ? ` · ${mp.owner_name}` : ''}
             </div>
             {(mp.active_permits > 0 || mp.open_code_cases > 0) && (
-              <div className="u-fs-75 u-text-slate-600">
+              <div className="muted prm-meta">
                 {mp.active_permits > 0 ? `${mp.active_permits} active permit(s)` : ''}
                 {mp.active_permits > 0 && mp.open_code_cases > 0 ? ' · ' : ''}
                 {mp.open_code_cases > 0 ? `${mp.open_code_cases} open code case(s)` : ''}

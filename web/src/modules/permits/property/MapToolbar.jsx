@@ -24,8 +24,8 @@ export default function MapToolbar({ mapView, setMapView, mapRegion, setMapRegio
   return (
     <div className="between wraps-head">
       <div className="cluster-center">
-        <h2 className="u-m-0">Interactive Parcel &amp; GIS Map</h2>
-        <div className="tabs u-m-0" role="tablist" aria-label="Property profile sections" onKeyDown={handleTabListKeyDown}>
+        <h2 className="prm-flush">Interactive Parcel &amp; GIS Map</h2>
+        <div className="tabs prm-tabs-flush" role="tablist" aria-label="Property profile sections" onKeyDown={handleTabListKeyDown}>
           <button role="tab" aria-selected={mapView === 'map'} tabIndex={mapView === 'map' ? 0 : -1} type="button" className={`btn sm${mapView === 'map' ? ' active' : ''}`} onClick={() => setMapView('map')}>
             Interactive Map
           </button>
@@ -34,7 +34,7 @@ export default function MapToolbar({ mapView, setMapView, mapRegion, setMapRegio
           </button>
         </div>
       </div>
-      <div className="actions u-wrap-wrap">
+      <div className="actions">
         {mapView === 'map' && (
           <>
             <label className="labelled-field">
@@ -45,7 +45,7 @@ export default function MapToolbar({ mapView, setMapView, mapRegion, setMapRegio
                 placeholder="City, ST ZIP (e.g. Oakridge, MN 55110)"
                 value={mapRegion}
                 onChange={(e) => setMapRegion(e.target.value)}
-                className="u-w-240px u-p-p25rem-p5rem u-fs-80"
+                className="prm-compact-input prm-map-search"
               />
             </label>
             <a className="btn sm" href={googleOpenUrl} target="_blank" rel="noreferrer">
@@ -54,7 +54,7 @@ export default function MapToolbar({ mapView, setMapView, mapRegion, setMapRegio
           </>
         )}
         {mapView === 'geojson' && (
-          <label className="btn sm u-cursor-pointer">
+          <label className="btn sm">
             Load GeoJSON Layer (.geojson / .json)
             <input
               type="file"

@@ -25,14 +25,14 @@ import FieldPhotos from './FieldPhotos.jsx';
 export default function InspectionDetail({ vm }) {
   const { setSelectedId, headingRef, activeIns, checklist, setChecklistStatus, busy, handlePhotoCapture, activePhotos, removePhoto, notes, setNotes, signedBy, setSignedBy, signatureData, setSignatureData, formError, result, setResult, saveOfflineDraft, submitInspection } = vm;
   return (
-    <div className="card u-display-grid u-cols-minmax-0-1fr u-gap-100" data-no-unsaved>
+    <div className="card prm-inspection" data-no-unsaved>
       <div className="between wraps">
         <div>
-          <button type="button" className="btn sm u-mb-50" onClick={() => setSelectedId(null)}>
+          <button type="button" className="btn sm prm-back" onClick={() => setSelectedId(null)}>
             <span aria-hidden="true">←</span> Back to Queue
           </button>
-          <h2 ref={headingRef} tabIndex={-1} className="u-m-0">{activeIns.inspection_type}</h2>
-          <div className="muted u-fs-90">
+          <h2 ref={headingRef} tabIndex={-1} className="prm-flush">{activeIns.inspection_type}</h2>
+          <div className="muted">
             {activeIns.property_address} · Permit {activeIns.permit_number} · {formatDateOnly(activeIns.scheduled_date, 'Unscheduled')}
           </div>
         </div>
@@ -44,7 +44,7 @@ export default function InspectionDetail({ vm }) {
           <FieldPhotos busy={busy} handlePhotoCapture={handlePhotoCapture} activePhotos={activePhotos} removePhoto={removePhoto} />
 
       <div>
-        <label htmlFor="field-notes" className="u-fw-600 u-block u-mb-25">
+        <label htmlFor="field-notes" className="prm-label">
           Field Notes &amp; Corrections
         </label>
         <textarea
@@ -66,22 +66,22 @@ export default function InspectionDetail({ vm }) {
             type="text"
             value={signedBy}
             onChange={(e) => setSignedBy(e.target.value)}
-            className="u-maxw-320px"
+            className="prm-note-input"
           />
         </div>
         <SignaturePad value={signatureData} onChange={setSignatureData} />
       </div>
 
       <FormError error={formError} />
-      <div className="u-display-flex u-gap-50 u-wrap-wrap u-items-flex-end u-border-top-1px-solid-slate-200 u-pt-75">
+      <div className="prm-result-row">
         <div>
-          <label htmlFor="field-result" className="u-fw-600 u-block u-mb-25">Inspection Result</label>
+          <label htmlFor="field-result" className="prm-label">Inspection Result</label>
           <select
             id="field-result"
             name="result"
             value={result}
             onChange={(e) => setResult(e.target.value)}
-            className="u-w-auto u-minh-40px"
+            className="prm-result-select"
           >
             <option value="scheduled">Not finished yet</option>
             <option value="passed">Passed</option>

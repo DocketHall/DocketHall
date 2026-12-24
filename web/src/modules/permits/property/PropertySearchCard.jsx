@@ -24,9 +24,9 @@ export default function PropertySearchCard({
   parcelId, setParcelId, address, setAddress, allParcels, loading, parcelsError, loadParcels, loadProfile, openParcel, onAdd,
 }) {
   return (
-    <div className="card u-overflow-visible">
+    <div className="card">
       <form
-        className="row u-items-flex-end"
+        className="row"
         onSubmit={(e) => {
           e.preventDefault();
           loadProfile(parcelId, address);
@@ -69,7 +69,7 @@ export default function PropertySearchCard({
       </form>
 
       {parcelsError && (
-        <div className="error-msg u-mt-75" role="alert">
+        <div className="error-msg prm-gap-above" role="alert">
           {parcelsError} <button type="button" className="btn sm" onClick={loadParcels}>Try Again</button>
         </div>
       )}

@@ -116,8 +116,8 @@ export default function SignaturePad({ value, onChange }) {
 
   return (
     <div>
-      <div className="between u-mb-25">
-        <span className="muted u-fs-80">Inspector / Site Signature (draw or type below)</span>
+      <div className="between prm-card-head">
+        <span className="muted prm-meta">Inspector / Site Signature (draw or type below)</span>
         <button type="button" className="btn sm" onClick={clearPad}>Clear</button>
       </div>
       <canvas
@@ -130,14 +130,14 @@ export default function SignaturePad({ value, onChange }) {
         onPointerMove={handleMove}
         onPointerUp={handleUp}
         onPointerCancel={handleUp}
-        className="u-w-full u-maxw-480px u-h-130px panel u-radius-6px u-touch-action-none u-block"
+        className="panel prm-signature-pad"
       />
-      <label htmlFor="field-typed-signature" className="u-block u-mt-50 u-fs-80">Type full name to sign</label>
-      <div className="u-display-flex u-gap-50 u-wrap-wrap u-maxw-480px">
+      <label htmlFor="field-typed-signature" className="hint-label prm-gap-above">Type full name to sign</label>
+      <div className="cluster prm-signature-row">
         <input
           id="field-typed-signature"
           type="text"
-          className="u-flex-1-1-12rem u-minw-0"
+          className="prm-signature-input"
           value={typedName}
           onChange={(e) => setTypedName(e.target.value)}
           onKeyDown={(e) => {

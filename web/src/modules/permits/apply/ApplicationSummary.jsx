@@ -20,28 +20,28 @@ import { applicationFeeText } from '../permitFees.js';
 
 export default function ApplicationSummary({ selectedType, selectedUse, queuedDocs }) {
   return (
-    <aside className="card permit-summary-card u-bg-slate-50 u-mb-0" aria-label="Application Summary">
-      <h2 className="u-m-0-0-p75rem u-fs-100">Application Summary</h2>
-      <dl className="u-m-0 u-display-grid u-gap-50 u-fs-90">
+    <aside className="card permit-summary-card" aria-label="Application Summary">
+      <h2>Application Summary</h2>
+      <dl className="prm-summary">
         <div>
-          <dt className="muted u-fs-80 u-text-transform-uppercase u-tracking-p04em">Permit Category</dt>
-          <dd className="u-m-p25rem-0-0 u-fw-600">{selectedType?.name || 'Select a permit type'}</dd>
+          <dt className="muted prm-term">Permit Category</dt>
+          <dd className="prm-value prm-value-strong">{selectedType?.name || 'Select a permit type'}</dd>
         </div>
         <div>
-          <dt className="muted u-fs-80 u-text-transform-uppercase u-tracking-p04em">Application / Use</dt>
-          <dd className="u-m-p25rem-0-0 u-fw-600">{selectedUse?.name || 'Select a use'}</dd>
+          <dt className="muted prm-term">Application / Use</dt>
+          <dd className="prm-value prm-value-strong">{selectedUse?.name || 'Select a use'}</dd>
         </div>
         <div>
-          <dt className="muted u-fs-80 u-text-transform-uppercase u-tracking-p04em">Fee Schedule</dt>
-          <dd className="u-m-p25rem-0-0 u-fw-600 u-text-primary">
+          <dt className="muted prm-term">Fee Schedule</dt>
+          <dd className="prm-value prm-value-strong prm-value-accent">
             {applicationFeeText(selectedType, selectedUse)}
           </dd>
         </div>
         <div>
-          <dt className="muted u-fs-80 u-text-transform-uppercase u-tracking-p04em">Attachments</dt>
-          <dd className="u-m-p25rem-0-0">
+          <dt className="muted prm-term">Attachments</dt>
+          <dd className="prm-value">
             {selectedUse && (selectedUse.requires_plans || selectedUse.requires_coi || selectedUse.requires_survey) ? (
-              <ul className="u-m-0 u-pl-125 u-display-grid u-gap-25">
+              <ul className="prm-bullets">
                 {selectedUse.requires_plans && <li>Design Plans</li>}
                 {selectedUse.requires_coi && <li>Certificate of Insurance</li>}
                 {selectedUse.requires_survey && <li>Land Survey / Photos</li>}

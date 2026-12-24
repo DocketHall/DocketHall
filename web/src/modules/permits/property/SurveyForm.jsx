@@ -26,11 +26,11 @@ export default function SurveyForm({ survey }) {
   } = survey;
   return (
     <form
-      className="surface u-radius-6px u-p-75 u-mb-75"
+      className="surface prm-inline-form"
       onSubmit={uploadSurvey}
     >
       <FormError error={surveyError} />
-      <div className="row u-mb-50">
+      <div className="row prm-form-row">
         <div className="field field-sm">
           <label htmlFor="propertyprofilepage-survey-type">Survey Type</label>
           <select id="propertyprofilepage-survey-type" name="survey_type" value={surveyType} onChange={(e) => setSurveyType(e.target.value)}>
@@ -50,8 +50,8 @@ export default function SurveyForm({ survey }) {
           <input id="propertyprofilepage-surveyor-firm" placeholder="e.g. Northwoods Surveying" name="surveyor_name" value={surveyorName} onChange={(e) => setSurveyorName(e.target.value)} />
         </div>
       </div>
-      <div className="row u-items-flex-end">
-        <div className="field u-flex-2 u-minw-180px">
+      <div className="row">
+        <div className="field field-main">
           <label htmlFor="propertyprofilepage-notes-optional">Notes (optional)</label>
           <input id="propertyprofilepage-notes-optional" placeholder="e.g. 2019 lot line & impervious calc" name="notes" value={surveyNotes} onChange={(e) => setSurveyNotes(e.target.value)} />
         </div>
