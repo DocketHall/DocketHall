@@ -46,6 +46,7 @@ Submit a different result, or on the permit's **Inspections** tab change the **R
 - "The server cannot be reached. Showing the inspections last saved on this device.": keep working; save drafts.
 - "This device's storage is full, so the draft was not saved.": keep the page open and submit when connected.
 - Signing out with unsent work asks what to do. On a shared device, sync first. Work kept for later is deleted after 30 days if you do not come back.
+- The list of inspections is missing when you are offline: the copy on this device is removed when you sign out, when your session ends or when somebody else signs in. Open the page once while connected. Unsent work is kept.
 - **Route Map** is empty: the properties have no latitude and longitude. See [Look up a property](look-up-a-property.md).
 
 ## Related
