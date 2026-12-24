@@ -19,6 +19,7 @@
 import pytest
 
 from app.ai_assistant import conversation
+from app.crypto import encrypt_secret
 from tests.support.payments import sql
 from tests.support.platform import nothing_leaves_this_computer, outside_calls_blocked  # noqa: F401
 
@@ -51,7 +52,7 @@ def test_the_print_service(admin_client, monkeypatch):
     def fail(*_args):
         raise RuntimeError(SECRET)
 
-    sql("INSERT INTO core_integrations (provider, enabled, api_key) VALUES ('print_mail', TRUE, 'key')")
+    sql("INSERT INTO core_integrations (provider, enabled, api_key) VALUES ('print_mail', TRUE, %s)", encrypt_secret("key"))
     sql("INSERT INTO municipal_bills (bill_type, reference_number, payer_name, amount_due_cents, statement_meta) VALUES "
         "('utility', 'UTIL-1', 'Pat', 1000, "
         "'{\"batch_id\": \"B1\", \"mailing_address_line1\": \"1 Elm St\", \"mailing_city\": \"Oakridge\", \"mailing_state\": \"MN\", \"mailing_zip\": \"55000\"}')")

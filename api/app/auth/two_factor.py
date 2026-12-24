@@ -22,8 +22,6 @@ import struct
 from datetime import UTC, datetime
 from urllib.parse import quote
 
-from ..crypto import decrypt_secret
-
 _logger = logging.getLogger(__name__)
 
 def _totp_code(secret_b32: str, counter: int) -> str:
@@ -38,7 +36,6 @@ def _totp_code(secret_b32: str, counter: int) -> str:
 
 
 def verify_totp_step(secret_b32: str, code: str, *, min_step: int = 0, window: int = 1) -> int | None:
-    secret_b32 = decrypt_secret(secret_b32)
     clean = (code or "").strip().replace(" ", "")
     if not secret_b32 or len(clean) != 6 or not clean.isdigit():
         return None

@@ -93,13 +93,16 @@ def encrypt_secret(plaintext: str | None) -> str:
 
 
 def decrypt_secret(ciphertext: str | None) -> str:
-    """Decrypt a stored secret string; passes through legacy unencrypted values.
-    Returns ``""`` with a warning if the active encryption key cannot decrypt the ciphertext,
+    """Decrypt a stored secret string.
+    Returns ``""`` with a warning if it is not encrypted or the active key cannot decrypt it,
     allowing admins to overwrite stale/corrupted secrets instead of crashing configuration UIs.
     """
     val = ciphertext or ""
-    if not val or not val.startswith(_ENC_PREFIX):
-        return val
+    if not val:
+        return ""
+    if not val.startswith(_ENC_PREFIX):
+        logger.warning("A stored secret is not encrypted, so it is not used; enter it again")
+        return ""
     token = val[len(_ENC_PREFIX):].encode("ascii")
     try:
         return _get_multi_fernet().decrypt(token).decode("utf-8")

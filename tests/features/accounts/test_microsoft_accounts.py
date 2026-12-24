@@ -28,6 +28,7 @@ import pytest
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
+from app.crypto import encrypt_secret
 from tests.support.accounts import PASSWORD, browser, make_user, sign_in, user_field, while_changing
 from tests.support.payments import ok, sql
 
@@ -143,7 +144,7 @@ def test_any_organization_sign_in_needs_an_email_microsoft_has_verified(admin_cl
 
 
 def test_two_factor_accounts_sign_in_with_their_password_and_code(linking, anon_client):
-    user = make_user("admin", email_verified=True, totp_enabled=True, totp_secret="JBSWY3DPEHPK3PXP")
+    user = make_user("admin", email_verified=True, totp_enabled=True, totp_secret=encrypt_secret("JBSWY3DPEHPK3PXP"))
     sent_away(anon_client, linking.sign_in(anon_client, email=user["email"]), "totp_required")
 
 
