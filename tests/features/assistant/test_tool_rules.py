@@ -25,6 +25,7 @@ from datetime import UTC, datetime
 from unittest import mock
 from unittest.mock import MagicMock, patch
 
+from app import registry
 from app.ai_assistant import billing_tools
 from app.ai_assistant.catalog import find_tool
 from app.ai_assistant.executor import run_table_tool
@@ -567,7 +568,7 @@ class ToolRulesTests(unittest.TestCase):
         ])
         with (
             patch("app.auth.config.is_demo_mode", return_value=False),
-            patch("app.registry.is_module_enabled", return_value=True),
+            patch("app.registry.get_enabled_modules", registry.get_all_registered_modules),
             patch("app.auth.roles.has_permission", return_value=True),
         ):
             res_draft, _ = run_table_tool(
@@ -581,13 +582,13 @@ class ToolRulesTests(unittest.TestCase):
         self.assertFalse(res_draft["is_public"])
         insert_sql, insert_params = conn_draft.executed[2]
         self.assertIn("repository_documents", insert_sql)
-        self.assertFalse(insert_params[4])
+        self.assertFalse(insert_params[7])
 
         # Draft agenda rejects explicit is_public=True
         conn_draft_pub = _FakeConn_2([[row(title="Draft Item", description="Internal notes", finalized_at=None, status="Draft")]])
         with (
             patch("app.auth.config.is_demo_mode", return_value=False),
-            patch("app.registry.is_module_enabled", return_value=True),
+            patch("app.registry.get_enabled_modules", registry.get_all_registered_modules),
             patch("app.auth.roles.has_permission", return_value=True),
         ):
             res_reject, _ = run_table_tool(
@@ -608,7 +609,7 @@ class ToolRulesTests(unittest.TestCase):
         ])
         with (
             patch("app.auth.config.is_demo_mode", return_value=False),
-            patch("app.registry.is_module_enabled", return_value=True),
+            patch("app.registry.get_enabled_modules", registry.get_all_registered_modules),
             patch("app.auth.roles.has_permission", return_value=True),
         ):
             res_final, _ = run_table_tool(
@@ -620,7 +621,7 @@ class ToolRulesTests(unittest.TestCase):
             )
         self.assertTrue(res_final["ok"])
         self.assertTrue(res_final["is_public"])
-        self.assertTrue(conn_final.executed[2][1][4])
+        self.assertTrue(conn_final.executed[2][1][7])
 
     def test_delete_agenda_item_tool_skips_shared_storage_keys(self):
         user = {"id": 1, "username": "clerk", "role": "admin"}

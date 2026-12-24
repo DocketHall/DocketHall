@@ -21,7 +21,6 @@ from datetime import date
 from psycopg import sql
 
 from .civic_time import CITY_TIMEZONE_SQL
-from .offers import ArchivedRecord, RecordsArchive
 from .rows import Conn, Row, require_row, returned_row
 from .writes import NOW, insert_row, update_row
 
@@ -265,19 +264,6 @@ def delete_request_row(conn: Conn, req_id: int) -> Row | None:
     return conn.execute(
         "DELETE FROM public_records_requests WHERE id = %s RETURNING request_number, fulfillment_object_key", (req_id,)
     ).fetchone()
-
-
-def archive_record(conn: Conn, record: ArchivedRecord, *, created_by: str) -> int:
-    """Add an active record with its files, which are already in storage."""
-    values = record._asdict()
-    files = values.pop("files")
-    record_id = insert_record(conn, {**values, "status": "active", "created_by": created_by})
-    for file in files:
-        insert_record_file(conn, {**file._asdict(), "document_id": record_id, "uploaded_by": created_by})
-    return record_id
-
-
-RECORDS_ARCHIVE = RecordsArchive(archive=archive_record)
 
 
 def delete_old_requests(conn: Conn, years: int) -> tuple[int, list[str]]:
