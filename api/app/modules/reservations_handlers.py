@@ -180,7 +180,7 @@ def create_facility_reservation_tool(call: ToolCall) -> ToolResult:
             return {"ok": False, "error": "End time must be after start time."}, None
         st_time = f"{st_min // 60:02d}:{st_min % 60:02d}"
         en_time = f"{en_min // 60:02d}:{en_min % 60:02d}"
-    conn.execute("SELECT id FROM reservable_facilities WHERE id = %s FOR UPDATE", (fac["id"],))
+    rentals.lock_facility(conn, fac["id"])
     conflict = find_reservation_conflict(
         conn, fac["id"], ev_date, rental_mode, st_time, en_time, include_pending=True
     )
