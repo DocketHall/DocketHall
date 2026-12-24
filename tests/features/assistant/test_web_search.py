@@ -17,7 +17,9 @@
 
 from __future__ import annotations
 
+import itertools
 import socket
+import time
 import unittest
 from types import SimpleNamespace
 
@@ -89,6 +91,53 @@ def test_a_slow_site_is_given_up_after_the_time_limit(pages):
     pages.pages = {"": links("parking-1", "parking-2"), "search": links("parking-1", "parking-2")}
     external_search.search_external_websites("parking", [SITE, "https://second.example/"])
     assert len(pages.fetched) == 4
+
+
+def test_a_page_is_read_without_its_menus_scripts_and_footer():
+    title, text = html_to_text(
+        "<title>Parks &amp;\n Pools</title><nav>Menu</nav><STYLE>p{}</STYLE><script>if (a<b) {}</script>"
+        '<p class="a>b">Open&nbsp;at <b>9</b> &lt;daily&gt;</p><svg><path/></svg><noscript>Turn it on</noscript><footer>Contact</footer>'
+    )
+    assert title == "Parks & Pools"
+    assert text == "Parks & Pools Open at 9 <daily>"
+
+
+def test_a_menu_that_is_never_closed_does_not_hide_the_page():
+    assert html_to_text("<nav>Menu<p>Parking rules</p>") == ("", "Menu Parking rules")
+
+
+def test_links_are_followed_from_the_main_part_of_search_results(pages):
+    pages.pages = {"search": (
+        '<html><a href="/header">Header</a><main><a class="x" href=\'/found?a=1&amp;b=2\'><b>Found</b></a>'
+        '<a href="#top">Top</a></main><a href="/after">After</a></html>', "text/html")}
+    external_search.search_external_websites("parking", [SITE])
+    assert f"{SITE}found?a=1&b=2" in pages.fetched
+    assert not {f"{SITE}header", f"{SITE}after"} & set(pages.fetched)
+
+
+def test_home_page_links_are_chosen_by_their_words(pages):
+    pages.pages = {"": ('<html><nav><a href="/a"><i>Parking</i> permits</a><a href="/b">Pools</a></nav></html>', "text/html")}
+    external_search.search_external_websites("parking", [SITE])
+    assert f"{SITE}a" in pages.fetched
+    assert f"{SITE}b" not in pages.fetched
+
+
+@pytest.mark.parametrize("tag", ["<script>", "<nav>", "<title>", "<main>", "<a href='/x'>", "<a ", "<loc>", "<!--"])
+def test_a_page_of_unclosed_tags_is_read_quickly(pages, tag):
+    page = "<html><loc>" + tag * (250_000 // len(tag)), "text/html"
+    pages.pages = {"": page, "search": page, "sitemap.xml": page}
+    started = time.process_time()
+    external_search.search_external_websites("parking", [SITE])
+    assert time.process_time() - started < 8  # well under a second, unless each tag rereads the rest of the page
+
+
+def test_reading_a_page_stops_at_the_time_limit(monkeypatch):
+    clock = itertools.count()
+    monkeypatch.setattr(external_search, "time", SimpleNamespace(monotonic=lambda: next(clock)))
+    page = "<p>word</p>" * 20_000
+    _, everything = html_to_text(page)
+    _, some = html_to_text(page, deadline=3)
+    assert 0 < len(some) < len(everything)
 
 
 def test_downloads_and_images_are_not_opened(pages):
