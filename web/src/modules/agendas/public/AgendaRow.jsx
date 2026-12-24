@@ -25,14 +25,14 @@ function AgendaDocumentLinks({ a, companionKeys, updatingKeys }) {
       <a className="btn sm" href={`/api/agendas/public/${a.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer">Summary<span className="sr-only"> for {a.title} (opens in new tab)</span></a>
       <a className="btn sm primary" href={`/api/agendas/public/${a.id}/packet.pdf`} target="_blank" rel="noreferrer">Full Packet<span className="sr-only"> for {a.title} (opens in new tab)</span></a>
       {companionKeys.has(`agenda_packet:${a.id}`) && (
-        <a className="btn sm" href={`/api/pdf/public/companions/agenda_packet/${a.id}`} target="_blank" rel="noreferrer">Accessible HTML<span className="sr-only"> packet for {a.title} (opens in new tab)</span></a>
+        <a className="btn sm" href={`/api/pdf/public/companions/agenda_packet/${a.id}`} target="_blank" rel="noreferrer">Web page<span className="sr-only"> packet for {a.title} (opens in new tab)</span></a>
       )}
       <a className="btn sm" href={`/api/agendas/public/${a.id}/packet.pdf?download=1`} target="_blank" rel="noreferrer">Download<span className="sr-only"> packet for {a.title} (opens in new tab)</span></a>
       {a.minutes_status === 'approved' && (
         <a className="btn sm" href={`/api/agendas/public/${a.id}/minutes.pdf`} target="_blank" rel="noreferrer">Minutes<span className="sr-only"> for {a.title} (opens in new tab)</span></a>
       )}
       {companionKeys.has(`agenda_minutes:${a.id}`) && (
-        <a className="btn sm" href={`/api/pdf/public/companions/agenda_minutes/${a.id}`} target="_blank" rel="noreferrer">Accessible HTML (Minutes)<span className="sr-only"> for {a.title} (opens in new tab)</span></a>
+        <a className="btn sm" href={`/api/pdf/public/companions/agenda_minutes/${a.id}`} target="_blank" rel="noreferrer">Minutes (web page)<span className="sr-only"> for {a.title} (opens in new tab)</span></a>
       )}
       {(updatingKeys.has(`agenda_packet:${a.id}`) || updatingKeys.has(`agenda_minutes:${a.id}`)) && (
         <span className="muted" style={{ fontSize: '.82rem' }}>Accessible version being updated</span>
@@ -87,7 +87,7 @@ function AgendaRowActions({ a, view }) {
 }
 
 export default function AgendaRow({ a, view }) {
-  const { companionKeys, updatingKeys } = view;
+  const { companionKeys, updatingKeys, archivedKeys } = view;
 
   return (
     <tr>
@@ -95,6 +95,9 @@ export default function AgendaRow({ a, view }) {
         <strong>{a.title}</strong>
         {a.amended_at && (
           <> <span className="badge draft" title={`Amended ${formatDate(a.amended_at)}`}>Amended</span></>
+        )}
+        {(archivedKeys?.has(`agenda_packet:${a.id}`) || archivedKeys?.has(`agenda_minutes:${a.id}`)) && (
+          <> <span className="badge neutral">Archived<span className="sr-only"> document</span></span></>
         )}
       </td>
       <td>{a.body || '—'}</td>

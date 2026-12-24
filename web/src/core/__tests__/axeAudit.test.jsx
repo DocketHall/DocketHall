@@ -460,14 +460,14 @@ describe('axe-core WCAG 2.2 AA automated audit', () => {
     const { container } = render(
       <ToastProvider>
         <main>
-          <PdfAccessibilityPage />
+          <PdfAccessibilityPage canManageSettings />
         </main>
       </ToastProvider>,
     );
-    expect(await screen.findByRole('button', { name: 'Accessible HTML: Budget summary' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Web version: Budget summary' })).toBeInTheDocument();
     await expectNoAxeViolations(container, 'PdfAccessibilityPage (Audit)');
 
-    fireEvent.click(screen.getByRole('tab', { name: /Upload/i }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Check a File' }));
     expect(screen.getByLabelText(/^PDF File/)).toBeInTheDocument();
     await expectNoAxeViolations(container, 'PdfAccessibilityPage (Upload)');
   });

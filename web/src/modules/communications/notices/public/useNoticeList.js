@@ -27,6 +27,7 @@ const NOTICES_PAGE_SIZE = 100;
 export function useNoticeList({ cat, q }) {
   const [companionIds, setCompanionIds] = useState(() => new Set());
   const [updatingIds, setUpdatingIds] = useState(() => new Set());
+  const [archivedIds, setArchivedIds] = useState(() => new Set());
 
   const loadPage = useCallback(async (offset) => {
     const params = new URLSearchParams();
@@ -46,9 +47,10 @@ export function useNoticeList({ cat, q }) {
       .then((d) => {
         setCompanionIds(new Set((d.items || []).map((c) => Number(c.source_id))));
         setUpdatingIds(new Set((d.updating || []).map((c) => Number(c.source_id))));
+        setArchivedIds(new Set((d.archived || []).map((c) => Number(c.source_id))));
       })
       .catch(() => setCompanionIds(new Set()));
   }, []);
 
-  return { list, items, companionIds, updatingIds };
+  return { list, items, companionIds, updatingIds, archivedIds };
 }

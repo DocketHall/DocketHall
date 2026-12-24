@@ -38,7 +38,7 @@ function UploadCheck({ uploadCheck }) {
         >
           <strong>Upload-time check: {uploadCheck.summary}.</strong>{' '}
           {uploadCheck.is_tagged === false && 'This PDF is untagged. '}
-          Consider replacing it with a tagged export from the source file, or click <strong>Convert to Accessible HTML</strong> below.
+          Consider replacing it with a tagged export from the source file, or select <strong>Convert to a Web Page</strong> below.
         </div>
       )}
       {uploadCheck && uploadCheck.compliant && (
@@ -47,12 +47,12 @@ function UploadCheck({ uploadCheck }) {
           style={{
             padding: '.55rem .8rem',
             borderRadius: '6px',
-            background: 'var(--cd-green-50)',
+            background: 'var(--cd-slate-50)',
             borderLeft: '4px solid var(--cd-slate-500)',
             fontSize: '.85rem',
           }}
         >
-          <strong>No problems found by automatic checks, needs human review.</strong>
+          <strong>Automatic checks found no problems.</strong> They cannot tell whether the file is accessible: a person must review it.
         </div>
       )}
     </>
@@ -98,24 +98,24 @@ export default function UploadTab(props) {
   } = props;
   return (
     <div className="card">
-      <h2 style={{ marginTop: 0 }}>Check &amp; Remediate Uploaded PDF</h2>
+      <h2 style={{ marginTop: 0 }}>Check a File</h2>
       <p className="muted" style={{ fontSize: '.88rem' }}>
-        Upload any PDF to check it immediately, convert it to Accessible HTML, or update metadata, bookmarks, and optional OCR text layers.
+        Check a PDF before you post it. You can convert it to a web page, or set its title and language and add text to scanned pages.
       </p>
-      <form onSubmit={handleUploadHtml} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '.75rem', maxWidth: '620px' }}>
+      <form noValidate onSubmit={handleUploadHtml} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '.75rem', maxWidth: '620px' }}>
         <FormError error={uploadError} fields={{ file: 'pdf-a11y-file', title: 'pdf-a11y-title' }} />
         <div>
           <label htmlFor="pdf-a11y-file" className="muted" style={{ fontSize: '.82rem', display: 'block', marginBottom: '.25rem' }}>PDF File<RequiredMark /></label>
           <input id="pdf-a11y-file" ref={fileRef} type="file" accept="application/pdf,.pdf" required onChange={handleFileSelected} style={{ width: '100%', minWidth: 0 }} />
         </div>
 
-        {uploadChecking && <div className="muted" style={{ fontSize: '.84rem' }}>Checking PDF accessibility…</div>}
+        <div role="status" className="muted" style={{ fontSize: '.84rem' }}>{uploadChecking ? 'Running automatic checks…' : ''}</div>
         {uploadCheck && <UploadCheck uploadCheck={uploadCheck} />}
 
         <UploadOptions {...props} />
           <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
             <BusyButton type="submit" className="btn sm primary" busy={uploadBusy}>
-              Convert to Accessible HTML
+              Convert to a Web Page
             </BusyButton>
             <BusyButton className="btn sm" busy={uploadBusy} onClick={handleUploadRemediate}>
               {uploadBusy ? 'Processing…' : 'Fix Metadata / OCR Only'}

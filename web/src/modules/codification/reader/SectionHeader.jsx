@@ -17,6 +17,7 @@
 
 import React from 'react';
 import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
+import ArchivedBadge from './ArchivedBadge.jsx';
 
 function SourceLinks({ parentId, companionIds }) {
   return (
@@ -38,7 +39,7 @@ function SourceLinks({ parentId, companionIds }) {
           target="_blank"
           rel="noreferrer"
         >
-          Source Accessible HTML
+          Source Web Page
         <span className="sr-only"> (opens in new tab)</span></a>
       )}
     </>
@@ -66,6 +67,7 @@ function SectionActions({ section: activeSection, copiedKey, copySectionLink, co
       >
         Section PDF
       <span className="sr-only"> (opens in new tab)</span></a>
+      <ArchivedBadge sectionId={activeSection.id} sectionNumber={activeSection.section_number} />
       <RequestAccessibleVersionButton
         documentTitle={`City Code Section ${activeSection.section_number}`}
         documentUrl={`/code?sec=${encodeURIComponent(activeSection.section_number)}`}
@@ -79,7 +81,7 @@ function SectionActions({ section: activeSection, copiedKey, copySectionLink, co
           target="_blank"
           rel="noreferrer"
         >
-          Accessible HTML
+          Web page
         <span className="sr-only"> for Section {activeSection.section_number} (opens in new tab)</span></a>
       )}
       <SourceLinks parentId={activeSection.parent_pdf_section_id} companionIds={companionIds} />

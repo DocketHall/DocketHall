@@ -18,6 +18,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../../core/api.js';
+import { validationError } from '../../core/http.js';
+
+const noFile = () => validationError([{ loc: ['body', 'file'], msg: 'Select a PDF file first.' }]);
 
 /** The file chosen on this computer and what has come of it. Held by the page so tabs keep it. */
 export function useUploadState() {
@@ -77,7 +80,7 @@ export function useUploadActions(upload, { preview, showToast }) {
     if (e?.preventDefault) e.preventDefault();
     const f = fileRef.current?.files?.[0];
     if (!f) {
-      showToast('Select a PDF file first', 'error');
+      setUploadError(noFile());
       return;
     }
     setUploadBusy(true);
@@ -95,7 +98,6 @@ export function useUploadActions(upload, { preview, showToast }) {
       showToast(`Set title and language. ${left ? `${left} problem(s) remain.` : 'It still needs human review.'}`, 'info');
     } catch (err) {
       setUploadError(err);
-      showToast(err.message || 'PDF remediation failed', 'error');
     } finally {
       setUploadBusy(false);
     }
@@ -105,7 +107,7 @@ export function useUploadActions(upload, { preview, showToast }) {
     if (e?.preventDefault) e.preventDefault();
     const f = fileRef.current?.files?.[0];
     if (!f) {
-      showToast('Select a PDF file first', 'error');
+      setUploadError(noFile());
       return;
     }
     setUploadBusy(true);
@@ -121,7 +123,6 @@ export function useUploadActions(upload, { preview, showToast }) {
       setHtmlPreview(res);
     } catch (err) {
       setUploadError(err);
-      showToast(err.message || 'Accessible HTML conversion failed', 'error');
     } finally {
       setUploadBusy(false);
     }

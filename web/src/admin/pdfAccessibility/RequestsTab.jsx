@@ -20,6 +20,7 @@ import React from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import { safeHttpUrl } from '../../core/safeUrl.js';
+import { REQUEST_LABELS } from './constants.js';
 
 const BADGES = { fulfilled: 'active', open: 'disabled' };
 
@@ -28,7 +29,7 @@ function ReplyTo({ r }) {
     <div className="muted" style={{ fontSize: '.82rem', margin: '.2rem 0 .45rem' }}>
       {r.requester_name || 'Anonymous'}{r.requester_email ? ` (${r.requester_email})` : ''}
       {r.requester_phone ? ` · Phone: ${r.requester_phone}` : ''}
-      {!r.requester_email && !r.requester_phone ? ' · No way to reply' : ''} · SLA: {r.sla_target_days} business days
+      {!r.requester_email && !r.requester_phone ? ' · No way to reply' : ''} · Answer within {r.sla_target_days} business days
       {r.due_at ? ` · Due ${r.due_at.slice(0, 10)}` : ''}
     </div>
   );
@@ -62,7 +63,7 @@ function Request({ r, reqNoteById, setReqNoteById, updateRequestStatus }) {
       <div className="between" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
         <strong>{r.document_title}</strong>
         <span className={`badge ${BADGES[r.status] || 'draft'}`}>
-          {r.status}
+          {REQUEST_LABELS[r.status] || r.status}
         </span>
       </div>
       <ReplyTo r={r} />
@@ -103,7 +104,7 @@ function RequestList(props) {
     );
   }
   if (requests.length === 0) {
-    return loadingReqs ? null : <EmptyState>No accessibility remediation requests yet.</EmptyState>;
+    return loadingReqs ? null : <EmptyState>No requests for accessible versions yet.</EmptyState>;
   }
   return (
     <div style={{ display: 'grid', gap: '.65rem' }}>
@@ -113,20 +114,21 @@ function RequestList(props) {
 }
 
 export default function RequestsTab(props) {
-  const { requestsHeadingRef, loadRequests, loadingReqs } = props;
+  const { requestsHeadingRef, loadRequests, loadingReqs, requestResult } = props;
   return (
     <div className="card">
       <div className="between" style={{ marginBottom: '.75rem', gap: '.5rem', flexWrap: 'wrap' }}>
         <div>
-          <h2 ref={requestsHeadingRef} tabIndex={-1} style={{ margin: 0 }}>Accessibility Remediation Requests</h2>
+          <h2 ref={requestsHeadingRef} tabIndex={-1} style={{ margin: 0 }}>Requests for Accessible Versions</h2>
           <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.86rem' }}>
-            Resident requests for accessible versions of PDFs, tracked against your SLA target.
+            Residents asked for these documents in a form they can use.
           </p>
         </div>
         <BusyButton className="btn sm" onClick={loadRequests} busy={loadingReqs}>
           {loadingReqs ? 'Loading…' : 'Refresh'}
         </BusyButton>
       </div>
+      <p role="status" style={{ margin: requestResult ? '0 0 .75rem' : 0 }}>{requestResult}</p>
       <RequestList {...props} />
     </div>
   );

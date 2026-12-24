@@ -30,9 +30,10 @@ export default function AuditResults(props) {
       <table aria-label="PDF accessibility audit results" className="table responsive-cards" style={{ width: '100%' }}>
         <thead>
           <tr>
+            <th scope="col">Select</th>
             <th scope="col">Document</th>
             <th scope="col">Module</th>
-            <th scope="col">Triage (saves when changed)</th>
+            <th scope="col">Triage</th>
             <th scope="col">Automatic checks</th>
             <th scope="col">Findings</th>
             <th scope="col">Actions</th>

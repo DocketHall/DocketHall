@@ -31,14 +31,15 @@ const CHECKS = [
 
 function Checklist({ checklist, setChecklist }) {
   return (
-    <div style={{ display: 'grid', gap: '.3rem', fontSize: '.84rem', marginBottom: '.55rem' }}>
+    <fieldset style={{ display: 'grid', gap: '.3rem', fontSize: '.84rem', marginBottom: '.55rem' }}>
+      <legend>What you checked (the first three are required)</legend>
       {CHECKS.map(([key, label]) => (
         <label key={key} style={{ display: 'flex', gap: '.45rem', alignItems: 'center' }}>
           <input type="checkbox" checked={checklist[key]} onChange={(e) => { const { checked } = e.target; setChecklist((c) => ({ ...c, [key]: checked })); }} />
           {label}
         </label>
       ))}
-    </div>
+    </fieldset>
   );
 }
 
@@ -93,7 +94,7 @@ export default function SignOff(props) {
   return (
     <div style={{ marginTop: '.75rem', padding: '.7rem .85rem', borderRadius: '8px', border: '1px solid var(--cd-slate-200)', background: 'var(--cd-slate-50)' }}>
       <strong style={{ display: 'block', fontSize: '.88rem', marginBottom: '.4rem' }}>
-        Human QA Sign-Off Checklist (required before publishing)
+        Check it yourself before publishing
       </strong>
       <Checklist checklist={checklist} setChecklist={setChecklist} />
       {companion.gaps?.length > 0 && <Gaps {...props} gaps={companion.gaps} />}

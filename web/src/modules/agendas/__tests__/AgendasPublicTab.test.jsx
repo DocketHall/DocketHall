@@ -50,6 +50,12 @@ describe('public agendas', () => {
     expect(screen.queryByRole('link', { name: /Minutes.*April Meeting/ })).not.toBeInTheDocument();
   });
 
+  it('labels a meeting whose stored document is archived', async () => {
+    routes['/api/pdf/public/companions?source_type=agenda_packet,agenda_minutes'] = () => jsonResponse({ items: [], updating: [], archived: [{ source_type: 'agenda_packet', source_id: 2 }] });
+    render(<AgendasPublicTab />);
+    expect((await screen.findByText('Archived')).closest('tr')).toHaveTextContent('April Meeting');
+  });
+
   it('lets the commenter see and change the public name before posting', async () => {
     let sent;
     routes['/api/agendas/public/1'] = () => jsonResponse(row(1, 'March Meeting', { items: [], comments: [] }));

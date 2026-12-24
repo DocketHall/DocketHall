@@ -61,7 +61,7 @@ export default function RecordCard({ r, updatingIds }) {
             <div key={f.id} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '.5rem' }}>
               {f.web_page_url && (
                 <a href={f.web_page_url} target="_blank" rel="noreferrer" style={FILE_LINK_STYLE}>
-                  {f.filename} (web page)
+                  Read {f.filename.replace(/\.[a-z]{3,4}$/i, '')} as a web page
                   <span className="sr-only"> (opens in new tab)</span>
                 </a>
               )}

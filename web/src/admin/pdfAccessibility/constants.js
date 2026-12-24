@@ -18,6 +18,11 @@
 
 export const WEB_ONLY_TYPES = ['record', 'notice'];
 
+/** One name for each state, wherever staff see it. */
+export const TRIAGE_LABELS = { active: 'Active', archive_candidate: 'Archive candidate', archived_exempt: 'Exempt (archived)' };
+export const WEB_VERSION_LABELS = { draft: 'draft, not published', approved: 'published', stale: 'out of date' };
+export const REQUEST_LABELS = { open: 'Open', in_progress: 'In progress', fulfilled: 'Fulfilled', declined: 'Declined' };
+
 export const EXEMPTION_CONDITIONS = {
   archived_web: [
     ['kept_for_reference', 'It is kept only for reference, research or recordkeeping'],

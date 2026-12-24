@@ -29,7 +29,7 @@ beforeEach(() => {
   codeOk = true;
   Element.prototype.scrollIntoView = vi.fn();
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
-    if (String(url).startsWith('/api/pdf/')) return new Response('{"items":[]}');
+    if (String(url).startsWith('/api/pdf/')) return new Response(JSON.stringify({ items: [], archived: [{ source_type: 'codification', source_id: 12 }] }));
     return codeOk ? new Response(JSON.stringify({ chapters })) : new Response('{}', { status: 503 });
   });
 });
@@ -70,6 +70,15 @@ describe('public City Code reader', () => {
     fireEvent.click(screen.getByRole('button', { name: /Sec\. 102: Penalty/ }));
     expect(await sectionHeading('102')).toHaveFocus();
     expect(window.location.search).toBe('?sec=102');
+  });
+
+  it('labels only a section whose PDF is archived', async () => {
+    window.history.replaceState(null, '', '/code?sec=102');
+    render(<CodeLibraryViewer standalone />);
+    expect(await screen.findByText('Archived')).toHaveTextContent('Archived PDF of Section 102');
+    await goTo('/code?sec=101');
+    await sectionHeading('101');
+    expect(screen.queryByText('Archived')).toBeNull();
   });
 
   it('says the code could not be loaded, and retries', async () => {

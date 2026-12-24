@@ -43,10 +43,10 @@ export default function AuditSummary({ auditSummary }) {
           fontSize: '.85rem',
         }}
       >
-        <strong>{auditSummary.active_needing_attention ?? 0}</strong> active PDFs need attention &middot;{' '}
-        <strong>{auditSummary.companions_approved ?? 0}</strong> companions approved &middot;{' '}
-        <strong>{auditSummary.companions_stale ?? 0}</strong> stale &middot;{' '}
-        <strong>{auditSummary.archived_exempt ?? 0}</strong> marked archived reference &middot;{' '}
+        <strong>{auditSummary.active_needing_attention ?? 0}</strong> active files need attention &middot;{' '}
+        <strong>{auditSummary.companions_approved ?? 0}</strong> web versions published &middot;{' '}
+        <strong>{auditSummary.companions_stale ?? 0}</strong> out of date &middot;{' '}
+        <strong>{auditSummary.archived_exempt ?? 0}</strong> exempt (archived) &middot;{' '}
         <strong>{auditSummary.open_requests ?? 0}</strong> open requests
       </div>
       <div
@@ -57,8 +57,8 @@ export default function AuditSummary({ auditSummary }) {
           marginBottom: '.85rem',
         }}
       >
-        <Total label="PDFs Scanned">{auditSummary.total}</Total>
-        <Total label="Average automatic score">{auditSummary.average_score}%</Total>
+        <Total label="Files checked">{auditSummary.total}</Total>
+        <Total label="Average automatic score">{auditSummary.average_score == null ? '—' : `${auditSummary.average_score}%`}</Total>
         <Total label="Needs human review">{auditSummary.needs_review}</Total>
         <Total label="Needs Attention" color="var(--cd-amber-700)">{auditSummary.needs_attention}</Total>
         <Total label="Non-Compliant" color={auditSummary.non_compliant ? 'var(--cd-red-800)' : 'inherit'}>{auditSummary.non_compliant}</Total>

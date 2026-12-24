@@ -54,7 +54,7 @@ function ConvertedText({ pages }) {
   );
 }
 
-/** The accessible version, beside the source PDF when that is asked for. */
+/** The web version, beside the source PDF when that is asked for. */
 export default function PreviewPanes({ htmlPreview, splitView, sourceUrl, uploadBlobUrl }) {
   const beside = splitView && (sourceUrl || uploadBlobUrl);
   const framed = htmlPreview.saved || htmlPreview.from_tags || htmlPreview.editing;
@@ -63,7 +63,7 @@ export default function PreviewPanes({ htmlPreview, splitView, sourceUrl, upload
       {beside && <iframe title="Original source PDF" src={sourceUrl || uploadBlobUrl} style={FRAME} />}
       {framed ? (
         <iframe
-          title={htmlPreview.saved ? 'Saved accessible version' : 'Preview of the unsaved version'}
+          title={htmlPreview.saved ? 'Saved web version' : 'Preview of the unsaved version'}
           sandbox=""
           srcDoc={htmlPreview.html}
           style={{ ...FRAME, background: 'var(--cd-white)' }}

@@ -18,7 +18,14 @@
 
 import { useCallback, useRef, useState } from 'react';
 import { api } from '../../core/api.js';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
+import { REQUEST_LABELS } from './constants.js';
+
+const QUESTIONS = {
+  fulfilled: ['Mark this request fulfilled?', 'Mark fulfilled'],
+  declined: ['Decline this request?', 'Decline request'],
+};
 
 /** Residents' requests for accessible versions. */
 export function useRequests({ loadAudit, showToast }) {
@@ -26,6 +33,7 @@ export function useRequests({ loadAudit, showToast }) {
   const [requestsErr, setRequestsErr] = useState('');
   const [loadingReqs, setLoadingReqs] = useState(false);
   const [reqNoteById, setReqNoteById] = useState(/** @type {Record<string, string>} */ ({}));
+  const [requestResult, setRequestResult] = useState('');
   const requestsHeadingRef = useRef(null);
 
   const loadRequests = useCallback(async () => {
@@ -41,8 +49,19 @@ export function useRequests({ loadAudit, showToast }) {
   }, []);
 
   async function updateRequestStatus(reqItem, nextStatus) {
+    const [title, confirmLabel] = QUESTIONS[nextStatus] || [];
+    if (title && !(await confirmAction({
+      title,
+      message: `Request #${reqItem.id}, "${reqItem.document_title}". `
+        + (reqItem.requester_email
+          ? `An email with the result and your resolution note goes to ${reqItem.requester_email} now.`
+          : `No email will be sent, because the person gave no email address.${reqItem.requester_phone ? ` Call ${reqItem.requester_phone}.` : ''}`),
+      confirmLabel,
+      danger: nextStatus === 'declined',
+    }))) return;
+    setRequestResult('');
     try {
-      await api(`/api/pdf/remediation-requests/${reqItem.id}`, {
+      const res = await api(`/api/pdf/remediation-requests/${reqItem.id}`, {
         method: 'PATCH',
         body: JSON.stringify({
           status: nextStatus,
@@ -51,15 +70,16 @@ export function useRequests({ loadAudit, showToast }) {
         }),
       });
       setReqNoteById(({ [reqItem.id]: _sent, ...rest }) => rest);
-      showToast(`Updated request #${reqItem.id} to ${nextStatus}`, 'ok');
+      const emailed = res?.result_emailed ? `An email was sent to ${reqItem.requester_email}.` : 'No email was sent.';
+      setRequestResult(`Request #${reqItem.id} is now: ${REQUEST_LABELS[nextStatus]}.${title ? ` ${emailed}` : ''}`);
       // The pressed button is removed with the status change, so keep focus nearby
       requestsHeadingRef.current?.focus();
       await loadRequests();
       await loadAudit();
     } catch (err) {
-      showToast(err.message || 'Failed to update request', 'error');
+      showToast(err.message || 'The request could not be updated', 'error');
     }
   }
 
-  return { requests, requestsErr, loadingReqs, reqNoteById, setReqNoteById, requestsHeadingRef, loadRequests, updateRequestStatus };
+  return { requests, requestsErr, loadingReqs, reqNoteById, setReqNoteById, requestResult, requestsHeadingRef, loadRequests, updateRequestStatus };
 }
