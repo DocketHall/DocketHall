@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterEach } from 'vitest';
+import { cancelWaitingMessages } from '../core/announce.js';
 
 if (!globalThis.localStorage || typeof globalThis.localStorage.getItem !== 'function') {
   const store = new Map();
@@ -14,6 +15,7 @@ if (!globalThis.localStorage || typeof globalThis.localStorage.getItem !== 'func
 
 afterEach(() => {
   cleanup();
+  cancelWaitingMessages();
   // Spoken lines stay on the page for a few seconds, outside what cleanup() removes.
   document.querySelectorAll('[id^="cd-announcer-"]').forEach((region) => region.replaceChildren());
 });

@@ -92,3 +92,9 @@ export function announce(message, { assertive = false, delay = 50, topic } = {})
   };
   waiting.set(key, setTimeout(speak, delay));
 }
+
+/** Forget the messages that have not been spoken yet, so that one test does not speak in the next. */
+export function cancelWaitingMessages() {
+  waiting.forEach((timer) => clearTimeout(timer));
+  waiting.clear();
+}
