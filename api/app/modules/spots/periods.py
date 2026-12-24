@@ -23,6 +23,7 @@ from psycopg.types.json import Jsonb
 
 from ...civic_time import city_timezone
 from ...db import pool
+from ...field_errors import field_error
 from ...reserve_links import is_link_name
 from ...rows import Conn, Row
 from ...storage import remove_storage_objects
@@ -32,11 +33,11 @@ from .models import PeriodIn
 from .orders import expire_holds
 
 
-def _local(value: str, tz, label: str) -> datetime:
+def _local(value: str, tz, label: str, field: str) -> datetime:
     try:
         parsed = datetime.fromisoformat(value.strip())
     except ValueError:
-        raise HTTPException(status_code=400, detail=f"{label} must be a date and time") from None
+        raise field_error(f"{label} must be a date and time", field) from None
     return parsed.replace(tzinfo=tz) if parsed.tzinfo is None else parsed
 
 
@@ -93,9 +94,8 @@ def _load(conn: Conn, period_id: int) -> dict:
 def _link_name(conn: Conn, body: PeriodIn, current: Row | None) -> str:
     link_name = body.link_name.strip().lower()
     if link_name and not is_link_name(link_name):
-        raise HTTPException(
-            status_code=400,
-            detail="Link name may use letters, numbers and single hyphens, and cannot be a facility or program address",
+        raise field_error(
+            "Link name may use letters, numbers and single hyphens, and cannot be a facility or program address", "link_name"
         )
     if link_name:
         return link_name
@@ -105,16 +105,16 @@ def _link_name(conn: Conn, body: PeriodIn, current: Row | None) -> str:
 def _write(conn: Conn, body: PeriodIn, current: Row | None) -> int:
     """Add a period, or replace ``current``. Returns its id."""
     tz = city_timezone(conn)
-    opens = _local(body.sales_open_at, tz, "Sales open")
-    starts = _local(body.starts_at, tz, "Start")
-    ends = _local(body.ends_at, tz, "End")
-    closes = _local(body.sales_close_at, tz, "Sales close") if body.sales_close_at.strip() else None
+    opens = _local(body.sales_open_at, tz, "Sales open", "sales_open_at")
+    starts = _local(body.starts_at, tz, "Start", "starts_at")
+    ends = _local(body.ends_at, tz, "End", "ends_at")
+    closes = _local(body.sales_close_at, tz, "Sales close", "sales_close_at") if body.sales_close_at.strip() else None
     if ends <= starts:
-        raise HTTPException(status_code=400, detail="The end must be after the start")
+        raise field_error("The end must be after the start", "ends_at", "starts_at")
     if opens >= ends:
-        raise HTTPException(status_code=400, detail="Sales must open before the period ends")
+        raise field_error("Sales must open before the period ends", "sales_open_at", "ends_at")
     if closes and closes <= opens:
-        raise HTTPException(status_code=400, detail="Sales must close after they open")
+        raise field_error("Sales must close after they open", "sales_close_at", "sales_open_at")
     keys = [f.key for f in body.fields]
     if len(keys) != len(set(keys)):
         raise HTTPException(status_code=400, detail="Application field keys must be unique")

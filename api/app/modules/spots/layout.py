@@ -21,6 +21,7 @@ from psycopg.errors import UniqueViolation
 
 from ... import registry
 from ...db import pool
+from ...field_errors import field_error
 from ...offers import PermitSales
 from ...rows import Conn
 from . import queries
@@ -84,7 +85,7 @@ def create_map(body: MapIn, *, may_choose_permit: bool) -> dict:
             map_id = queries.insert_map(conn, {**body.model_dump(), "name": body.name.strip()})
             return load_map(conn, map_id)
     except UniqueViolation:
-        raise HTTPException(status_code=409, detail="A map with that name already exists") from None
+        raise field_error("A map with that name already exists", "name", status_code=409) from None
 
 
 def update_map(map_id: int, body: MapPatch, *, may_choose_permit: bool) -> dict:
@@ -99,7 +100,7 @@ def update_map(map_id: int, body: MapPatch, *, may_choose_permit: bool) -> dict:
             queries.update_map(conn, map_id, changes)
             return load_map(conn, map_id)
     except UniqueViolation:
-        raise HTTPException(status_code=409, detail="A map with that name already exists") from None
+        raise field_error("A map with that name already exists", "name", status_code=409) from None
 
 
 def delete_map(map_id: int) -> str:
@@ -118,7 +119,7 @@ def delete_map(map_id: int) -> str:
 def add_group(map_id: int, body: GroupIn) -> dict:
     """Add a block of rows x cols spots, numbered left to right, then top to bottom."""
     if body.rows * body.cols > MAX_SPOTS_IN_GROUP:
-        raise HTTPException(status_code=400, detail=f"A group can hold at most {MAX_SPOTS_IN_GROUP} spots")
+        raise field_error(f"A group can hold at most {MAX_SPOTS_IN_GROUP} spots", "rows", "cols")
     places = [
         (f"{body.prefix}{body.first_number + r * body.cols + c}", r + 1, c + 1)
         for r in range(body.rows)
@@ -134,7 +135,7 @@ def add_group(map_id: int, body: GroupIn) -> dict:
             queries.insert_spots(conn, map_id, group_id, places)
             return load_map(conn, map_id)
     except UniqueViolation:
-        raise HTTPException(status_code=409, detail="Those spot numbers are already used on this map") from None
+        raise field_error("Those spot numbers are already used on this map", "first_number", "prefix", status_code=409) from None
 
 
 def _map_of_group(conn: Conn, group_id: int) -> int:

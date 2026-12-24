@@ -18,7 +18,7 @@ def limited(monkeypatch):
 def test_neighbours_can_finish_what_they_hold(anon_client, limited):
     # No such order: the limit comes before the answer.
     steps = [anon_client.post(f"{ORDERS}/none-{n}/{step}", data={"payload": "{}"}).status_code
-             for n in range(40) for step in ("details", "pay-later")]
+             for n in range(40) for step in ("details", "pay-later", "extend")]
     assert 429 not in steps
     assert anon_client.post(ORDERS, json={}).status_code == 422
 

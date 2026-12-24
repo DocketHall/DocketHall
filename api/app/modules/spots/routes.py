@@ -34,6 +34,7 @@ from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
 from ...confirm_pages import email_link_page
 from ...db import pool
+from ...field_errors import field_error
 from ...offers import PermitSales
 from ...paging import Limit, Offset, cut_page
 from ...registry import find_offer, get_hidden_home_cards
@@ -104,6 +105,16 @@ def release_order(order_number: str):  # audit-exempt: a buyer dropping their ow
     return {"released": True}
 
 
+@router.post(
+    "/public/orders/{order_number}/extend", dependencies=_PUBLIC,
+    response_model=PublicSpotOrderOut, response_model_exclude_unset=True,
+)
+def extend_hold(order_number: str):  # audit-exempt: a buyer asking for more time on their own unpaid hold
+    """More time to finish, within the limit on how long unpaid spots may be held."""
+    require_not_demo_mode("Online reservations")
+    return buying.extend_hold(order_number)
+
+
 def _read_application(payload: str) -> buying.Application:
     try:
         data = json.loads(payload)
@@ -115,7 +126,7 @@ def _read_application(payload: str) -> buying.Application:
     except (ValueError, TypeError, AttributeError):
         raise HTTPException(status_code=400, detail="Invalid application details") from None
     if len(application.address) > 300:
-        raise HTTPException(status_code=400, detail="Address is too long")
+        raise field_error("Address must be 300 characters or fewer", "address")
     return application
 
 
@@ -124,9 +135,12 @@ def _read_attachment(file: UploadFile | None) -> buying.Attachment | None:
         return None
     raw = file.file.read(staff_orders.MAX_ATTACHMENT_BYTES + 1)
     if len(raw) > staff_orders.MAX_ATTACHMENT_BYTES:
-        raise HTTPException(status_code=413, detail="The file must be 8 MB or smaller")
+        raise field_error("The file must be 8 MB or smaller", "file", status_code=413)
     filename = os.path.basename(file.filename)[:200]
-    content_type = validate_document_upload(filename, raw, allowed_exts=ATTACHMENT_EXTS)
+    try:
+        content_type = validate_document_upload(filename, raw, allowed_exts=ATTACHMENT_EXTS)
+    except HTTPException as exc:
+        raise field_error(str(exc.detail), "file", status_code=exc.status_code) from None
     return buying.Attachment(filename, raw, content_type) if raw else None
 
 
