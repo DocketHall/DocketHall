@@ -21,9 +21,9 @@ import { handleTabListKeyDown, tabAttrs } from '../a11y.js';
 export default function AccountTabs({ tab, setTab, parts, data }) {
   const countOf = (list) => (data[list] || []).length;
   return (
-    <div className="card u-p-p5rem-p75rem">
+    <div className="card cor-tabs-card">
       <div className="cluster-between">
-        <div className="tabs u-mb-0" role="tablist" aria-label="Account settings sections" onKeyDown={handleTabListKeyDown}>
+        <div className="tabs cor-tabs-flush" role="tablist" aria-label="Account settings sections" onKeyDown={handleTabListKeyDown}>
           {[
             ['all', 'All Activity'],
             ...parts.flatMap(({ tab: own }) => (own ? [[own.id, `${own.label} (${countOf(own.list)})`]] : [])),

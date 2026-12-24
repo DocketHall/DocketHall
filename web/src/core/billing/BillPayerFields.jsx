@@ -19,7 +19,7 @@ import React from 'react';
 
 export default function BillPayerFields({ form, setForm }) {
   return (
-    <div className="row u-mb-75">
+    <div className="row cor-form-line">
       <div className="field field-sm">
         <label htmlFor="bill-name">Payer Name</label>
         <input id="bill-name" value={form.payer_name} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, payer_name: value })); }} />

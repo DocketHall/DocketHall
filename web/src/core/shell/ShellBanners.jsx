@@ -24,7 +24,7 @@ export function SessionBanners({ headerHeight, sessionWarnMinutes, sessionExpire
     <div className="session-banners" style={{ position: 'sticky', top: headerHeight, zIndex: 40 }}>
     {sessionWarnMinutes !== null && (
       <div
-        className="banner show tone-warn u-border-color-amber-500 u-mb-100"
+        className="banner show tone-warn cor-banner-warn"
         role="alert"
       >
         <span>
@@ -42,7 +42,7 @@ export function SessionBanners({ headerHeight, sessionWarnMinutes, sessionExpire
     )}
 
     {sessionExpired && (
-      <div className="banner show tone-warn u-border-color-amber-500 u-mb-100" role="alert">
+      <div className="banner show tone-warn cor-banner-warn" role="alert">
         <span><strong>Your session has ended.</strong> Copy any unsaved text, then sign in again.</span>
         <a className="btn sm primary" href={`/?next=${encodeURIComponent(`${location.pathname}${location.search}`)}`}>Sign in</a>
       </div>
@@ -57,7 +57,7 @@ export function AccountBanners({ me, backupStatus, openPasswordDialog, refreshBa
     <>
       {me?.is_default_password && (
         <div
-          className="banner show tone-error u-border-color-red-400 u-mb-100"
+          className="banner show tone-error cor-banner-error"
           role="alert"
         >
           <span>
@@ -74,7 +74,7 @@ export function AccountBanners({ me, backupStatus, openPasswordDialog, refreshBa
       )}
 
       {backupStatus.overdue && me?.can_manage_infra && (
-        <div className="banner show tone-error u-border-color-red-300 u-mb-100" role="alert">
+        <div className="banner show tone-error cor-banner-error" role="alert">
           <span>
             {backupStatus.last_backup_at
               ? `Backup reminder: Last backup was ${backupStatus.days_since_backup} day(s) ago (interval: every ${backupStatus.reminder_days} days).`

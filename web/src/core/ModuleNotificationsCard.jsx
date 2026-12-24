@@ -119,10 +119,10 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
   }
 
   return (
-    <div className="card u-mt-100">
-      <div className="between u-mb-50">
+    <div className="card cor-section-top">
+      <div className="between cor-head-line">
         <div>
-          <h2 className="u-m-0">{title}</h2>
+          <h2 className="cor-flush">{title}</h2>
           <p className="muted subtitle">
             Choose whether each event triggers an in-app Gavel notification, an Email, both, or neither,
             and select which DocketHall users (or leave unchecked for all staff with module permission in Gavel)
@@ -156,13 +156,13 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
                 key={ev.key}
                 role="group"
                 aria-labelledby={`notif-ev-${moduleId}-${ev.key}`}
-                className="surface u-radius-6px u-p-75 u-display-grid u-gap-75"
+                className="surface stack cor-inset"
               >
                 <div className="between wraps">
                   <div>
-                    <strong id={`notif-ev-${moduleId}-${ev.key}`} className="u-fs-90">{ev.label}</strong>
+                    <strong id={`notif-ev-${moduleId}-${ev.key}`} className="cor-item-title">{ev.label}</strong>
                     {ev.description && (
-                      <div className="muted u-fs-80 u-mt-2px">
+                      <div className="muted help-text">
                         {ev.description}
                       </div>
                     )}
@@ -172,20 +172,20 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
                   </span>
                 </div>
 
-                <div className="u-display-flex u-wrap-wrap u-gap-p5rem-1p25rem">
-                  <label className="u-display-flex u-items-center u-gap-50 u-fs-85 u-fw-500">
+                <div className="cor-choices">
+                  <label className="icon-row cor-choice-strong">
                     <input
                       type="checkbox"
-                      className="u-w-auto"
+                     
                       checked={gavelOn}
                       onChange={() => toggleChannel(ev.key, 'gavel_enabled')}
                     />
                     <span>In-app Gavel notification</span>
                   </label>
-                  <label className="u-display-flex u-items-center u-gap-50 u-fs-85 u-fw-500">
+                  <label className="icon-row cor-choice-strong">
                     <input
                       type="checkbox"
-                      className="u-w-auto"
+                     
                       checked={emailOn}
                       onChange={() => toggleChannel(ev.key, 'email_enabled')}
                     />
@@ -194,23 +194,23 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
                 </div>
 
                 <div>
-                  <div className="u-fs-80 u-fw-600 u-mb-25">
+                  <div className="cor-subhead">
                     Notify DocketHall Users
                   </div>
                   {users.length === 0 ? (
-                    <div className="muted u-fs-80">
+                    <div className="muted cor-meta">
                       No active staff users found in User Management.
                     </div>
                   ) : (
-                    <div className="u-display-flex u-wrap-wrap u-gap-p5rem-1rem">
+                    <div className="cor-choices">
                       {users.map((u) => (
                         <label
                           key={u.id}
-                          className="u-display-flex u-items-center u-gap-50 u-fs-90"
+                          className="icon-row cor-choice"
                         >
                           <input
                             type="checkbox"
-                            className="u-w-auto"
+                           
                             checked={rule.user_ids.includes(u.id)}
                             onChange={() => toggleUser(ev.key, u.id)}
                           />
@@ -223,8 +223,8 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
                   )}
                 </div>
 
-                <div className="field u-mb-0">
-                  <label htmlFor={`extra-${moduleId}-${ev.key}`} className="u-fs-80">
+                <div className="field">
+                  <label htmlFor={`extra-${moduleId}-${ev.key}`} className="cor-meta">
                     Additional Email Addresses (comma-separated, optional)
                   </label>
                   <input

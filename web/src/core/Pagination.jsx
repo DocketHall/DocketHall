@@ -102,20 +102,20 @@ export default function Pagination({
 
   return (
     <div
-      className="between u-mt-75 u-pt-50 u-border-top-1px-solid-slate-200 u-wrap-wrap u-gap-50 u-fs-85"
+      className="between cor-pager"
     >
       <span className="muted">
         Showing {start}–{end} of {hasMore && more?.total ? more.total : `${totalItems}${plus}`}
       </span>
-      <div className="actions u-items-center u-gap-50 u-wrap-wrap">
+      <div className="actions cor-pager-controls">
         {onPageSizeChange && (
-          <label className="u-display-inline-flex u-items-center u-gap-25 u-m-0 u-fs-80">
+          <label className="icon-label cor-pager-size">
             <span className="muted">Rows:</span>
             <select
               aria-label="Rows per page"
               value={pageSize}
               onChange={(e) => onPageSizeChange(Number(e.target.value))}
-              className="u-w-auto u-p-p25rem-p5rem u-fs-80"
+             
             >
               {pageSizeOptions.map((n) => (
                 <option key={n} value={n}>{n}</option>
@@ -132,7 +132,7 @@ export default function Pagination({
             >
               &laquo; Prev
             </BusyButton>
-            <span className="muted u-minw-550 u-text-align-center">
+            <span className="muted cor-pager-count">
               Page {safePage} of {totalPages}{plus}
             </span>
             <BusyButton

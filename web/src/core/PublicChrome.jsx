@@ -47,7 +47,7 @@ export function UrgentAlertBanner({ branding }) {
       }}
     >
       <div
-        className="u-maxw-1180px u-m-0-auto u-display-flex u-items-center u-justify-space-between u-gap-75 u-wrap-wrap"
+        className="cluster-between cor-alert-inner"
       >
         <div>
           {branding.alert_title?.trim() && (
@@ -77,13 +77,13 @@ export function PoweredByDocketHall() {
       href="https://www.dockethall.com"
       target="_blank"
       rel="noreferrer"
-      className="u-display-inline-flex u-items-center u-gap-50 u-text-slate-600 u-fs-90 u-fw-500 u-text-decoration-none u-p-p25rem-p75rem u-border-1px-solid-border-interactive u-bg-slate-50 u-white-space-nowrap"
+      className="cor-powered"
     >
       <DocketHallLogo size={20} />
       <span>
-        Powered by <strong className="u-text-slate-900 u-fw-700">DocketHall</strong>
+        Powered by <strong className="cor-powered-name">DocketHall</strong>
       </span>
-      <span aria-hidden="true" className="u-text-primary u-fw-700">&rarr;</span>
+      <span aria-hidden="true" className="cor-powered-arrow">&rarr;</span>
       <span className="sr-only"> (opens in new tab)</span>
     </a>
   );
@@ -184,7 +184,7 @@ export function PublicFooter({ branding, onSelectTab, isTabAllowed, features = {
         </div>
       </div>
       <div className="doormat-legal">
-        <div className="u-white-space-pre-wrap">
+        <div className="cor-footer-text">
           <div>&copy; {new Date().getFullYear()} {cityTitle || 'DocketHall Public Portal'}</div>
           {footerText && <div>{footerText}</div>}
         </div>
@@ -218,7 +218,7 @@ export function DocketHallLogo({ size = 24 }) {
       width={size}
       height={size}
       aria-hidden="true"
-      className="u-display-inline-block u-vertical-align-middle u-shrink-0"
+      className="cor-logo"
     />
   );
 }
@@ -267,7 +267,7 @@ export function PublicHeader({
       <div className="brand icon-row">
         <a
           href={brandHref}
-          className="u-display-inline-flex u-items-center u-gap-50 u-text-decoration-none u-text-inherit"
+          className="cor-brand-link"
           title="Go to main page"
           onClick={onBrandClick}
         >
@@ -293,7 +293,7 @@ export function PublicHeader({
         )}
       </div>
       {categoryNav}
-      <div className="user-bar u-gap-50">
+      <div className="user-bar cor-header-tools">
         <DirectoryHeaderLink branding={branding} />
         {onSearchToggle && (
           <button
@@ -398,7 +398,7 @@ export function HeaderSearchOverlay({ open, onClose, onSelectResult }) {
             onChange={(e) => { setQ(e.target.value); if (hint) setHint(''); }}
             aria-invalid={Boolean(hint) || undefined}
             aria-describedby={hint ? 'header-omnibox-hint' : undefined}
-            className="u-grow u-minw-0"
+            className="cor-grow"
           />
           <BusyButton type="submit" className="btn sm primary" busy={busy}>{busy ? 'Searching…' : 'Search'}</BusyButton>
           <button type="button" className="btn sm" aria-label="Close search" onClick={onClose}>Close</button>
@@ -409,17 +409,17 @@ export function HeaderSearchOverlay({ open, onClose, onSelectResult }) {
             ? (results.length === 0 ? `No results found for “${searched}”.` : `${Math.min(results.length, 8)} result${results.length === 1 ? '' : 's'} shown`)
             : ''}
         </div>
-        {hint && <p id="header-omnibox-hint" role="alert" className="u-m-p75rem-0-0">{hint}</p>}
-        {searchError && <p role="alert" className="u-m-p75rem-0-0">{searchError}</p>}
+        {hint && <p id="header-omnibox-hint" role="alert" className="cor-search-note">{hint}</p>}
+        {searchError && <p role="alert" className="cor-search-note">{searchError}</p>}
         {Array.isArray(results) && (
-          <div className="u-mt-75 u-maxh-280px u-overflow-y-auto u-display-flex u-dir-column u-gap-25">
+          <div className="stack-sm cor-search-results">
             {results.length === 0 ? (
-              <p className="muted u-m-0 u-fs-90">No results found for “{searched}”.</p>
+              <p className="muted cor-flush">No results found for “{searched}”.</p>
             ) : results.slice(0, 8).map((item, idx) => (
               <button
                 key={`${item.module_id}-${item.id || idx}`}
                 type="button"
-                className="account-menu-item u-justify-space-between u-border-1px-solid-border-interactive"
+                className="account-menu-item cor-search-result"
                 onClick={() => {
                   onClose?.();
                   if (onSelectResult) onSelectResult(item);
@@ -442,16 +442,16 @@ export function DemoBanner({ demoMode }) {
   return (
     <div
       role="status"
-      className="u-bg-navy u-text-slate-50 u-border-bottom-2px-solid-amber-500 u-p-p5rem-1p25rem u-fs-85 u-text-align-center"
+      className="cor-demo-banner"
     >
       <strong>Public Demo</strong> — resets every 2 hours. Do not enter real personal information.{' '}
-      <span className="u-opacity-0p9">·</span>{' '}
+      <span>·</span>{' '}
       Want this for your city?{' '}
       <a
         href="https://www.dockethall.com/"
         target="_blank"
         rel="noreferrer"
-        className="u-text-amber-300 u-fw-600 u-text-decoration-underline"
+        className="cor-demo-link"
       >
         Managed hosting &amp; pricing at www.dockethall.com <span aria-hidden="true">&rarr;</span>
         <span className="sr-only"> (opens in new tab)</span>

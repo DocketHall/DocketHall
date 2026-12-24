@@ -29,13 +29,13 @@ export default function ActivityTiles({ parts, data, onNavigate, setTab }) {
   ];
   return (
     <div
-      className="u-display-grid u-cols-repeat-auto-fit-minmax-128px-1fr u-gap-75 u-mb-100"
+      className="cor-tiles"
     >
       {tiles.map(({ label, value, detail, to, tab }) => (
-        <button key={label} type="button" className="card u-mb-0 u-cursor-pointer u-text-align-left u-w-full" onClick={() => (to ? onNavigate(to) : setTab(tab))}>
-          <div className="muted u-fs-80">{label}</div>
-          <div className="u-fs-150 u-fw-700">{value ?? 0}</div>
-          <div className="muted u-fs-80">{detail}</div>
+        <button key={label} type="button" className="card cor-card-flush cor-tile" onClick={() => (to ? onNavigate(to) : setTab(tab))}>
+          <div className="muted cor-meta">{label}</div>
+          <div className="cor-tile-value">{value ?? 0}</div>
+          <div className="muted cor-meta">{detail}</div>
         </button>
       ))}
     </div>

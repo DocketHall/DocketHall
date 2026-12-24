@@ -180,8 +180,8 @@ export default function CustomFieldsRenderer({
 
               return (
                 <Question key={key} field={f} helpId={helpId}>
-                  <div role="region" aria-label={f.label || 'Custom field table'} tabIndex={0} className="u-scroll-x">
-                    <table aria-label={f.label || 'Custom field table'} aria-describedby={helpId} className="u-fs-80">
+                  <div role="region" aria-label={f.label || 'Custom field table'} tabIndex={0} className="scroll-x">
+                    <table aria-label={f.label || 'Custom field table'} aria-describedby={helpId} className="cor-meta">
                       <thead>
                         <tr>
                           <th scope="col">Surface</th>
@@ -195,7 +195,7 @@ export default function CustomFieldsRenderer({
                           const rv = tableVal[rname] && typeof tableVal[rname] === 'object' ? tableVal[rname] : {};
                           return (
                             <tr key={rname}>
-                              <th scope="row" className="u-text-align-left">{rname}</th>
+                              <th scope="row">{rname}</th>
                               {['existing', 'proposed', 'change'].map((col) => (
                                 <td key={col}>
                                   <input
@@ -206,7 +206,7 @@ export default function CustomFieldsRenderer({
                                     value={rv[col] || ''}
                                     onChange={(e) => updateCell(rname, col, e.target.value)}
                                     placeholder="—"
-                                    className="u-fs-80 u-p-p25rem-p5rem"
+                                    className="cor-matrix-input"
                                   />
                                 </td>
                               ))}

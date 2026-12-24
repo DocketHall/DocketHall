@@ -146,7 +146,7 @@ export default function RequestAccessibleVersionButton({
   const cityEmail = String(contact?.contact_email || '').trim();
   const who = [contact?.contact_name, contact?.contact_title].filter(Boolean).join(', ');
   const askDirectly = (cityPhone || cityEmail) && (
-    <p className="u-m-0 u-fs-90">
+    <p className="cor-request-line">
       You can also ask {who || 'City Hall'} directly:{' '}
       {cityPhone && <>phone <a href={`tel:${cityPhone.replace(/[^+\d]/g, '')}`}>{cityPhone}</a></>}
       {cityPhone && cityEmail && ' or '}
@@ -163,7 +163,7 @@ export default function RequestAccessibleVersionButton({
       {receipt && !open && <span className="field-hint">{receipt}</span>}
       {open && (
         <ModalDialog className="modal-backdrop" ariaLabelledBy={titleId} onClose={closeModal}>
-          <div className="modal-card sm u-maxw-min-480px-calc-100vw-1p5rem">
+          <div className="modal-card sm cor-request-card">
             <div className="modal-header">
               <h2 id={titleId}>Request an Accessible Version</h2>
               <button type="button" className="btn sm" aria-label="Close dialog" onClick={closeModal}><span aria-hidden="true">✕</span></button>

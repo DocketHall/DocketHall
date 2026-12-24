@@ -61,9 +61,9 @@ export default function RichTextEditor({
 
   return (
     <div className="field">
-      <div className="between u-gap-50 u-mb-25">
+      <div className="between cor-label-line">
         {label ? <label htmlFor={fieldId}>{label}{required ? ' *' : ''}</label> : <span />}
-        <div className="actions u-gap-25">
+        <div className="actions cor-tight-actions">
           <button
             type="button"
             className={`btn sm${mode === 'write' ? ' primary' : ''}`}
@@ -106,14 +106,14 @@ export default function RichTextEditor({
             placeholder={placeholder}
             value={current}
             onChange={(e) => onChange(e.target.value)}
-            className="u-border-top-left-radius-0 u-border-top-right-radius-0"
+            className="cor-editor-input"
           />
         </>
       ) : (
         <div className="rte-preview">
           {current.trim()
             ? <RichTextContent text={current} />
-            : <p className="muted u-m-0">Nothing to preview yet.</p>}
+            : <p className="muted cor-flush">Nothing to preview yet.</p>}
         </div>
       )}
 

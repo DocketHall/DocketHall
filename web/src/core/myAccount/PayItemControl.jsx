@@ -53,5 +53,5 @@ export default function PayItemControl({ item, data, user, displayName, payingKe
     <span className="sr-only"> (opens in new tab)</span></a>
     );
   }
-  return <span className="muted u-fs-80">Pay at City Hall</span>;
+  return <span className="muted cor-meta">Pay at City Hall</span>;
 }
