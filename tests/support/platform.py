@@ -15,6 +15,7 @@
 
 """Walking every route of the app, every file it stores, other cities, and requests that overlap."""
 
+import copy
 import io
 import ipaddress
 import re
@@ -22,6 +23,7 @@ import socket
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from urllib.parse import quote
 
 import pytest
 
@@ -50,7 +52,8 @@ class Operation:
     def __init__(self, schema, path, method, spec):
         self._schemas = schema.get("components", {}).get("schemas", {})
         self.path, self.method, self.spec = path, method, spec
-        self.name = f"{method} {path}"
+        self.name, self.template = f"{method} {path}", path
+        self.names = re.findall(r"\{(\w+)", path)
         self.parameters = spec.get("parameters", [])
         content = (spec.get("requestBody") or {}).get("content", {})
         self._json = content.get("application/json", {}).get("schema")
@@ -97,6 +100,12 @@ class Operation:
     def url(self):
         kinds = {p["name"]: p["schema"].get("type") for p in self.parameters if p["in"] == "path"}
         return re.sub(r"\{(\w+)(?::\w+)?\}", lambda m: "nobody" if kinds.get(m[1]) == "string" else str(MISSING_ID), self.path)
+
+    def at(self, values):
+        """The same request about these records: a value for each name in braces."""
+        op = copy.copy(self)
+        op.path = re.sub(r"\{(\w+)(?::\w+)?\}", lambda m: quote(str(values[m[1]]), safe=""), self.template)
+        return op
 
     def query(self):
         return {p["name"]: self._sample(p["schema"], p["name"]) for p in self.parameters if p["in"] == "query" and p.get("required")}

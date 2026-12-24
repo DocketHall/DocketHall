@@ -813,6 +813,8 @@ def upsert_pdf_triage(
         confirmed = {k: True for k in _EXEMPTION_CONDITIONS[exemption_type]}
         _, source_hash = _current_source(st, source_id)
     with pool.connection() as conn:
+        if not _stored_source_key(conn, st, source_id, lock=True):
+            raise HTTPException(status_code=404, detail="There is no stored PDF for this document")
         row = returned_row(conn.execute(
             "INSERT INTO pdf_triage_status (source_type, source_id, triage_status, exempt_reason, source_sha256, updated_by, "
             "exemption_type, document_date, conditions) "
