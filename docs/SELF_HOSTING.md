@@ -38,7 +38,7 @@ The host updater installs only code signed with the DocketHall release key (`F92
 Before it changes anything, the updater:
 
 1. **Backs up every stack**, with the settings of the nightly job in `/etc/civicdesk/backup.env`. If a backup fails, the upgrade stops and the site keeps running. To upgrade anyway, for example while the off-site storage is down, add `CIVICDESK_BACKUP_BEFORE_UPGRADE=false` to `/etc/civicdesk/upgrade.env` and remove it afterwards. A server without `backup.env` is upgraded without a backup.
-2. **Checks the stored records** of every city against the new version. The database refuses impossible values, such as an unknown status or a reference to a record that is gone, and one such row left from an older version would keep the new one from starting. The log lists each one by table and id. Correct them, then upgrade again. `scripts/deploy.sh` makes the same check whenever it replaces a running site.
+2. **Checks the stored records** of every city against the new version. The database refuses impossible values, such as an unknown status or a reference to a record that is gone, and one such row left from an older version would keep the new one from starting. The log lists each one by table and id. Correct them, then upgrade again. `scripts/deploy.sh` makes the same check whenever it replaces a running site. It also stops, and changes nothing, when the database was made before the starting tables were redone in December 2026. Such a city cannot be upgraded and has to be set up again with an empty database.
 
 Upgrade at least once every two years: a release accepts databases and backups only from [the two years before it](RELEASE_PROCESS.md#how-old-a-version-can-be-upgraded).
 
@@ -182,7 +182,7 @@ as a file instead, by naming it in the same variable with `_FILE` added.
 | `ALLOW_TENANT_HEADER` | `false` | Accept the `X-Tenant-Slug` header. For testing only |
 | `CITY_TIMEZONE` | *(empty)* | Time zone for a city that has not chosen one |
 | `ENABLED_MODULES` | *(unset)* | Comma-separated modules a new city starts with. Unset means all |
-| `SEED_SAMPLE_CODE` | `false` | Load a sample municipal code into an empty library |
+| `SEED_SAMPLE_CODE` | `false` | Load a sample municipal code into the library of a new city |
 | `DEFAULT_FEE_SCHEDULE_URL` | *(empty)* | Fee schedule link a new permit portal starts with |
 | `DEFAULT_FEE_SCHEDULE_LABEL` | *(empty)* | Text of that link |
 | `SESSION_SECRET` | *(empty)* | Signs sessions and links. Or `SESSION_SECRET_FILE` |

@@ -147,7 +147,7 @@ class Settings:
     allow_tenant_header = _only_true("Accept the `X-Tenant-Slug` header. For testing only")
     city_timezone = _text("", "Time zone for a city that has not chosen one")
     enabled_modules = _optional("Comma-separated modules a new city starts with. Unset means all")
-    seed_sample_code = _only_true("Load a sample municipal code into an empty library")
+    seed_sample_code = _only_true("Load a sample municipal code into the library of a new city")
     default_fee_schedule_url = _text("", "Fee schedule link a new permit portal starts with")
     default_fee_schedule_label = _text("", "Text of that link")
 

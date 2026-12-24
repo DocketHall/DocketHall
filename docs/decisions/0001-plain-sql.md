@@ -8,4 +8,4 @@
 
 **What it costs:** nothing checks column names before a query runs.
 
-**So:** pass values as parameters and build names with `psycopg.sql`. Read rows by name; the backend tests fail if a row of several columns is read by position. Change the schema through `migrations.py`.
+**So:** pass values as parameters and build names with `psycopg.sql`. Read rows by name; the backend tests fail if a row of several columns is read by position. Change the schema through a migration.

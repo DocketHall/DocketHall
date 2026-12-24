@@ -153,15 +153,23 @@ What the AI assistant can do is listed by each module in `modules/<name>_tools.p
 
 ## Database changes
 
-The startup SQL of each core feature and module is a frozen baseline. A city runs it until it has recorded the baseline in `schema_migrations`, and never again; `tests/rules/test_schema_baseline.py` fails if it changes. Every later change to a table, including a new one, is a migration: in the module's `migrations` if it has a folder of its own, otherwise in `migrations.py`. A module numbers its own from `0001`, and `schema_migrations` records them as `<module>:0001`. One that changes data can set `repeat_on_restore`, to run again after an older backup is restored. They run after the shared ones, in every city, including those without the module. Add a new table or column to the module's list of backup tables too (`tests/rules/test_database.py` checks this), and if a column is renamed or converted, convert it when an older backup archive is restored.
+Each feature describes its tables as they were first released, in `TABLES` in its `schema.py` or beside its queries. `new_city.py` makes them in every city, including those that have the module off, and records them in `schema_migrations` as version `0000`, or `<module>:0000`. They never change after that: `tests/rules/test_schema_baseline.py` compares them with a recorded hash. Every later change, including a new table, is a migration: in the module's `migrations` if the module owns the table, otherwise in `migrations.py`. Each numbers its own from `0001`, recorded as `0001` or `<module>:0001`. A new city gets the tables and then every migration, so it goes through the same steps as an existing one.
 
-The table of site settings is made before all others (`site_settings/schema.py`), because setting up the modules reads it. Where it is missing, startup makes it and copies the values an older city kept in `agenda_preferences`; migration 0014 then drops them there. Restoring a backup from before that takes them from the archived agenda settings. `agenda_preferences` holds only the settings of agendas.
+A module that is added to the app later gets its tables, and the rows it starts with, when the app next starts. A module that is taken out keeps its tables and records in the cities that had it.
 
-The database itself refuses unknown statuses and types, negative amounts and references to missing rows (`constraints.py`, migration 0010). A new status or type needs a migration that widens its rule before any code writes it.
+A table cannot be made with a foreign key to another module's table, since either module may be missing. The module lists it in `table_links` instead, and it is added once both tables are there. The column is emptied when the other row is deleted.
+
+Add a new table or column to the backup tables too (`tests/rules/test_database.py` checks this). When an older backup is restored, a column it does not have takes its default. A migration that changes data can set `repeat_on_restore`, to run again on what was restored. If a column is renamed or converted, convert it when an older archive is restored.
+
+The database itself refuses unknown statuses and types, negative amounts and references to missing rows. A new status or type needs a migration that widens its rule before any code writes it.
+
+`site_settings` holds what the whole website uses. `agenda_preferences` holds only the settings of agendas.
 
 A migration that stored data can stop also has a `check`, which lists the rows in its way and only reads. `scripts/deploy.sh` runs these checks for every city, from the new image, before it replaces a running site (`upgrade_check.py`).
 
-Startup still runs each feature's seed data and data repairs on every start.
+The rows a city starts with, such as settings, templates and the first administrator, are added by `add_defaults` when the tables are made, and never again, so what a city deletes stays deleted. `startup.py` does the few things that every start needs: rows for new modules and deadline rules, the server's email settings, deleting expired sessions, and samples on a demo site.
+
+A database from before version `0000` was recorded is refused when the app starts, before anything in it changes, and so is a backup archive from then.
 
 Money on bills and late-fee settings is stored as whole cents (`amount_due_cents`); requests and responses use text such as `$1,234.50`, read and written by `money.py`. Fee texts on permits, reservations, programs and facilities are stored as typed, and utility rates and balances are `NUMERIC`.
 
@@ -196,7 +204,7 @@ To send a message, add it to the outbox on the same connection as the change tha
 | A public page of a module | `web/src/modules/<name>/`, listed in its `site.jsx` or named `PublicPage.jsx` |
 | A public page every city has, or that several modules share, such as paying a bill | `web/src/public/`, reached from `home.jsx` |
 | A shared component or helper | `web/src/core/`, which imports neither modules nor `admin/` |
-| A schema change | The module's own `migrations`, or `api/app/migrations.py` |
+| A schema change | A migration, in the module's own `migrations` or in `api/app/migrations.py` |
 | A change to a screen | Also its guide in `api/app/help_docs/` |
 | A test | See [`tests/README.md`](../tests/README.md) and [`web/src/test/README.md`](../web/src/test/README.md) |
 
