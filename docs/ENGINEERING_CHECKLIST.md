@@ -163,6 +163,7 @@ Site settings and the starting schema get much harder to change once there is li
   - [ ] In CI, upgrade a saved database from the oldest supported release, and restore a backup from it, on every pull request. Save both, with sample data in every module, when each release is made.
   - [ ] Refuse a database or backup that is too old, and name the release to install first.
   - [ ] Let the server's updater install that release first. Today it always goes to the newest signed one, so a city older than the limit could not move on by itself.
+- [ ] Give the few tables shared by all cities on a server (`platform_tenants`, rate limits, revoked platform tokens) numbered migrations too. They are made with `CREATE TABLE IF NOT EXISTS`, so a later change would not reach an existing server.
 - [ ] Shrink the lists of known exceptions: `tests/rules/import_cycles.txt`, `tests/rules/private_imports.txt` and the complexity exemptions.
 - [ ] Clean up old branches and worktrees (more than 60 on 2026-12-23), after checking each for work that is not merged.
 

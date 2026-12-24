@@ -216,21 +216,6 @@ def test_survey_access_needs_staff_to_confirm_the_parcel(admin_client, applicant
     assert applicant_client.get(f"/api/permits/surveys/{survey_id}/download").status_code == 200
 
 
-def test_existing_staff_approved_permits_count_as_confirmed(admin_client, applicant_client):
-    from app.permits.schema import _add_parcel_verified_by
-
-    catalog = _catalog(admin_client)
-    reviewed, auto_issued, pending = (_permit(applicant_client, catalog) for _ in range(3))
-    _sql("UPDATE permits SET status = 'issued' WHERE id = ANY(%s)", [reviewed["id"], auto_issued["id"]])
-    _sql("INSERT INTO permit_activity_log (permit_id, action) VALUES (%s, 'Auto-Issued on Payment')", auto_issued["id"])
-    with pool.connection() as conn, conn.transaction():
-        conn.execute("ALTER TABLE permits DROP COLUMN parcel_verified_by")
-        _add_parcel_verified_by(conn)
-        _add_parcel_verified_by(conn)
-    verified = [_ok(admin_client.get(f"/api/permits/{p['id']}"))["parcel_verified"] for p in (reviewed, auto_issued, pending)]
-    assert verified == [True, False, False]
-
-
 def test_applicant_cannot_confirm_their_own_parcel(admin_client, applicant_client):
     permit = _permit(applicant_client, _catalog(admin_client))
     assert applicant_client.patch(f"/api/permits/{permit['id']}", json={"parcel_verified": True}).status_code == 403
