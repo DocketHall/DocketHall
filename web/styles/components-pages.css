@@ -197,3 +197,8 @@ input[type="date"]:focus-within, input[type="time"]:focus-within, input[type="da
 .availability .day.part { border-color: #b45309; background: var(--cd-amber-50); color: #78350f; }
 .availability .day.closed { border-color: var(--cd-slate-300); background: var(--cd-slate-100); color: var(--cd-slate-600); }
 .availability .day[aria-pressed="true"] { outline: 3px solid var(--cd-blue-700); outline-offset: -1px; }
+
+/* The saved addresses under My Account. */
+.address-list { display: grid; gap: .75rem; margin: 0 0 1rem; padding: 0; list-style: none; }
+.address-list > li { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .75rem; padding-bottom: .75rem; border-bottom: 1px solid #e2e8f0; overflow-wrap: anywhere; }
+.address-list-actions { display: flex; gap: .5rem; }

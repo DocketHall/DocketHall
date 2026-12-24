@@ -79,7 +79,7 @@ def staff_client(api_app, admin_client):
 
     name = f"clerk_{uuid.uuid4().hex[:8]}"
     client = TestClient(api_app, headers={"X-Requested-With": "test"})
-    res = client.post("/api/register", json={"username": name, "email": f"{name}@example.com", "password": "TestPassword123!"})
+    res = client.post("/api/register", json={"first_name": "Pat", "username": name, "email": f"{name}@example.com", "password": "TestPassword123!"})
     assert res.status_code == 201, res.text
     with pool.connection() as conn:
         conn.execute("UPDATE users SET role = 'admin_staff', permissions = '[]'::jsonb WHERE username = %s", (name,))

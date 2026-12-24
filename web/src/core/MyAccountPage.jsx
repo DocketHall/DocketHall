@@ -23,6 +23,7 @@ import { FeaturesContext, isFeatureOn } from './features.js';
 import { usePageTitle } from './pageTitle.js';
 import AccountHeader from './myAccount/AccountHeader.jsx';
 import AccountSections from './myAccount/AccountSections.jsx';
+import AddressesCard from './myAccount/AddressesCard.jsx';
 import AccountTabs from './myAccount/AccountTabs.jsx';
 import ActivityTiles from './myAccount/ActivityTiles.jsx';
 import ProfileCard from './myAccount/ProfileCard.jsx';
@@ -114,6 +115,8 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
       />
 
       <ProfileCard account={account} actions={actions} />
+
+      <AddressesCard addresses={user.addresses || []} onChange={account.setAddresses} />
 
       {unpaidItems.length > 0 && (
         <UnpaidFeesCard

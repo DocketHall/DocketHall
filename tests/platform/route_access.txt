@@ -126,6 +126,9 @@ GET /api/docs
 POST /api/email-verification/confirm
 GET /api/me
 GET /api/modules
+POST /api/my-account/addresses
+DELETE /api/my-account/addresses/{address_id}
+PUT /api/my-account/addresses/{address_id}
 PUT /api/my-account/profile
 GET /api/my-account/summary
 POST /api/my-account/verify-email/request

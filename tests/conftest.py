@@ -193,7 +193,7 @@ def applicant_client(api_client, api_app):
     client = TestClient(api_app, headers={"X-Requested-With": "test"})
     res = client.post(
         "/api/register",
-        json={"username": uname, "email": f"{uname}@example.com", "password": "TestPassword123!"},
+        json={"first_name": "Pat", "username": uname, "email": f"{uname}@example.com", "password": "TestPassword123!"},
     )
     assert res.status_code == 201, f"Applicant register failed: {res.status_code} {res.text}"
     return client

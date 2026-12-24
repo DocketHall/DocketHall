@@ -84,6 +84,8 @@ test.describe('Whole tasks by clicking', () => {
     await button(resident, 'Sign In').first().click();
     await button(resident, /Create an account/).click();
     const dialog = resident.getByRole('dialog');
+    await dialog.getByLabel(/^First Name/).fill('Pat');
+    await dialog.getByLabel(/^Last Name/).fill('Lee');
     await dialog.getByLabel(/^Email Address/).fill(`pat-${id}@example.com`);
     await dialog.getByLabel(/^Password/).fill('A-long-password-1');
     await button(dialog, 'Create Account').click();

@@ -118,7 +118,10 @@ def _strip_secret_config_keys(obj):
 # Core table definitions in foreign-key dependency order.
 # (table_name, columns, jsonb_columns, has_serial_id)
 # Tables added by a migration, so a restore accepts an archive without them.
-_OPTIONAL_CORE_TABLES: set[str] = set()
+_OPTIONAL_CORE_TABLES: set[str] = {"user_addresses"}
+
+# Left out of an archive without accounts, and kept as they are when one is restored.
+_ACCOUNT_TABLES = {"users", "user_addresses"}
 
 # agenda_packet_queue is left out: a packet that is missing is made when somebody opens it.
 # agenda_pdf_sizes is left out: a size that is missing is noted when somebody opens the PDF.
@@ -127,8 +130,17 @@ _OPTIONAL_CORE_TABLES: set[str] = set()
 _CORE_TABLES: list[BackupTable] = [
     (
         "users",
-        ["id", "username", "email", "first_name", "last_name", "title", "password_hash", "role", "permissions", "is_active", "is_default_password", "created_at", "last_login_at", "sso_subject", "email_verified", "totp_secret", "totp_enabled", "totp_last_step"],
+        ["id", "username", "email", "first_name", "last_name", "title", "password_hash", "role", "permissions", "is_active", "is_default_password", "created_at", "last_login_at", "sso_subject", "email_verified", "totp_secret", "totp_enabled", "totp_last_step", "phone", "preferred_contact"],
         {"permissions"},
+        True,
+    ),
+    (
+        "user_addresses",
+        [
+            "id", "user_id", "label", "line1", "line2", "city", "state", "zip_code", "connection", "is_mailing",
+            "created_at", "updated_at",
+        ],
+        set(),
         True,
     ),
     (
@@ -520,7 +532,7 @@ def _write_tables(zf: zipfile.ZipFile, include_users: bool) -> dict:
             str(r["id"]): r["username"] for r in conn.execute("SELECT id, username FROM users").fetchall()
         }
         for tname, cols, _, _ in get_export_tables():
-            if tname == "users" and not include_users:
+            if tname in _ACCOUNT_TABLES and not include_users:
                 continue
             count, checksum, rows = _write_table_json(
                 zf, conn, tname, cols, out["object_keys"], tname in readable
@@ -887,7 +899,7 @@ def _read_archived_tables(
     table_rows: dict[str, list[dict]] = {}
     core_names = {t for t, _, _, _ in _CORE_TABLES}
     for tname, _, _, _ in export_tables:
-        if tname == "users" and not has_users:
+        if tname in _ACCOUNT_TABLES and not has_users:
             continue
         path = f"data/{tname}.json"
         if path not in names:
@@ -1059,7 +1071,7 @@ def _restore_database(
 
         # Which migrations have run describes these tables, not the archived rows, so it stays.
         export_tables = [entry for entry in export_tables if entry[0] != "schema_migrations"]
-        truncate_targets = [t for t, _, _, _ in reversed(export_tables) if (t != "users" or has_users)]
+        truncate_targets = [t for t, _, _, _ in reversed(export_tables) if (t not in _ACCOUNT_TABLES or has_users)]
         conn.execute(
             sql.SQL("TRUNCATE TABLE {} RESTART IDENTITY CASCADE").format(
                 sql.SQL(", ").join(sql.Identifier(t) for t in truncate_targets)

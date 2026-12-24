@@ -31,6 +31,16 @@ describe('contactPrefill (WCAG 3.3.7 Redundant Entry)', () => {
     });
   });
 
+  it('takes the phone number and the mailing address from the account', () => {
+    const home = { id: 1, label: 'Home', line1: '12 Oak St', line2: '', city: 'Oakridge', state: 'MN', zip_code: '55000', connection: 'owner', is_mailing: false };
+    const cabin = { ...home, id: 2, line1: '4 Shore Rd', is_mailing: true };
+    saveKnownContact({ phone: '651-555-0100', address: '9 Elm St' });
+    expect(loadKnownContact({ phone: '651-555-0142', addresses: [home, cabin] })).toMatchObject({
+      phone: '651-555-0142', address: '4 Shore Rd, Oakridge, MN 55000',
+    });
+    expect(loadKnownContact({ phone: '', addresses: [home] })).toMatchObject({ phone: '651-555-0100', address: '9 Elm St' });
+  });
+
   it('clears saved contact details on logout cache clear', () => {
     saveKnownContact({ name: 'Jane Resident', email: 'jane@example.com' });
     clearClientSessionCaches();

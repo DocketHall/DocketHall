@@ -15,14 +15,16 @@
 
 """Unified 'My Account' summary & self-service profile endpoints."""
 
+import re
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import asdict
 from functools import partial
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from psycopg.errors import UniqueViolation
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from .paging import Limit, Offset, cut_pages
 from .audit import record_audit
@@ -32,15 +34,18 @@ from .auth.session_queries import drop_verification_tokens
 from .user_queries import drop_reset_tokens
 from .email_addresses import validate_optional_email
 from .crypto import decrypt_secret
+from .field_errors import field_error
+from .phone_numbers import validate_phone_field
 from .db import pool
 from .module_answers import answer_of
 from .module_parts import AccountItem, AccountPage
 from .money import parse_fee_cents
 from .payments.my_bills import bills_for_email
+from .rows import Row, require_row, returned_row
 from .stripe_api import get_external_payment_url
 from .registry import get_all_registered_modules, get_enabled_module_ids, get_enabled_modules, modules_shown
 from .mail import get_app_base_url
-from . import mail, rate_limit, tenancy
+from . import mail, rate_limit, saved_contact, tenancy
 
 router = APIRouter(prefix="/api/my-account", tags=["my-account"])
 
@@ -49,13 +54,71 @@ class ProfileUpdateIn(BaseModel):
     email: str | None = Field(None, max_length=254)
     first_name: str | None = Field(None, max_length=100)
     last_name: str | None = Field(None, max_length=100)
+    phone: str | None = Field(None, max_length=40)
+    preferred_contact: Literal["", "email", "phone", "text"] | None = None
+
+    _phone = field_validator("phone")(validate_phone_field)
+
+
+def _filled(value: str) -> str:
+    if not value.strip():
+        raise ValueError("This is required")
+    return value.strip()
+
+
+class AddressIn(BaseModel):
+    label: str = Field(..., max_length=60)
+    # Together they fit the 300 characters that forms take for an address.
+    line1: str = Field(..., max_length=100)
+    line2: str = Field("", max_length=60)
+    city: str = Field(..., max_length=60)
+    state: str = Field(..., max_length=2)
+    zip_code: str = Field(..., max_length=10)
+    connection: Literal["owner", "renter", "manager", "business", "other"]
+    is_mailing: bool = False
+
+    _required = field_validator("label", "line1", "city", "state", "zip_code")(_filled)
+
+    @field_validator("line2")
+    @classmethod
+    def _trimmed(cls, value: str) -> str:
+        return value.strip()
+
+    @field_validator("state")
+    @classmethod
+    def _is_a_state(cls, value: str) -> str:
+        if value.upper() not in saved_contact.STATES:
+            raise ValueError("Choose a state")
+        return value.upper()
+
+    @field_validator("zip_code")
+    @classmethod
+    def _is_a_zip_code(cls, value: str) -> str:
+        if not re.fullmatch(r"[0-9]{5}(-[0-9]{4})?", value):
+            raise ValueError("Enter a ZIP code, such as 55000 or 55000-1234")
+        return value
+
+
+def _own_account(user: dict) -> int:
+    if user.get("is_platform_support"):
+        raise HTTPException(status_code=400, detail="Platform support sessions do not have a local profile")
+    return user["id"]
+
+
+def _check_preferred_contact(body: ProfileUpdateIn, saved: Row) -> None:
+    """A call or a text needs a number, whichever of the two was changed."""
+    phone = saved["phone"] if body.phone is None else body.phone
+    preferred = saved["preferred_contact"] if body.preferred_contact is None else body.preferred_contact
+    if preferred in ("phone", "text") and not phone:
+        raise field_error("Add a phone number, or choose another way to be contacted", "phone")
 
 
 @router.put("/profile")
 def update_my_profile(body: ProfileUpdateIn, request: Request, user: dict = Depends(require_authenticated)):
     require_not_demo_mode("Updating account profile")
-    if body.email is None and body.first_name is None and body.last_name is None:
+    if not body.model_dump(exclude_none=True):
         raise HTTPException(status_code=400, detail="No profile fields to update")
+    user_id = _own_account(user)
     new_email: str | None = None
     if body.email is not None:
         try:
@@ -65,17 +128,14 @@ def update_my_profile(body: ProfileUpdateIn, request: Request, user: dict = Depe
     new_first = body.first_name.strip() if body.first_name is not None else None
     new_last = body.last_name.strip() if body.last_name is not None else None
 
-    email_changed = False
-    verified_after = False
-    final_email = ""
-    final_first = ""
-    final_last = ""
     try:
         with pool.connection() as conn, conn.transaction():
             # Locked until the update commits, so the comparison cannot go stale.
-            cur_row = conn.execute("SELECT email FROM users WHERE id = %s FOR UPDATE", (user["id"],)).fetchone()
-            cur_email = (cur_row[0] if cur_row else "") or ""
-            final_email = cur_email if new_email is None else new_email
+            saved = require_row(conn.execute(
+                "SELECT email, phone, preferred_contact FROM users WHERE id = %s FOR UPDATE", (user_id,)
+            ).fetchone())
+            _check_preferred_contact(body, saved)
+            cur_email = saved["email"] or ""
             email_changed = new_email is not None and new_email.lower() != cur_email.strip().lower()
             if email_changed:
                 verify_recent_reauth_for_user(request, user, conn=conn)
@@ -86,24 +146,20 @@ def update_my_profile(body: ProfileUpdateIn, request: Request, user: dict = Depe
                 ).fetchone()
                 if dup:
                     raise HTTPException(status_code=409, detail="Email address is already in use")
-            upd = conn.execute(
+            updated = returned_row(conn.execute(
                 "UPDATE users SET "
                 "email = COALESCE(%s, email), "
                 "email_verified = CASE WHEN %s THEN FALSE ELSE email_verified END, "
                 "first_name = COALESCE(%s, first_name), "
-                "last_name = COALESCE(%s, last_name) "
-                "WHERE id = %s RETURNING email, COALESCE(email_verified, FALSE) AS email_verified, "
-                "COALESCE(first_name, '') AS first_name, COALESCE(last_name, '') AS last_name",
-                (new_email, email_changed, new_first, new_last, user["id"]),
-            ).fetchone()
-            if upd:
-                final_email = upd["email"] or ""
-                verified_after = bool(upd["email_verified"])
-                final_first = upd["first_name"] or ""
-                final_last = upd["last_name"] or ""
+                "last_name = COALESCE(%s, last_name), "
+                "phone = COALESCE(%s, phone), "
+                "preferred_contact = COALESCE(%s, preferred_contact) "
+                "WHERE id = %s RETURNING email, email_verified, first_name, last_name, phone, preferred_contact",
+                (new_email, email_changed, new_first, new_last, body.phone, body.preferred_contact, user_id),
+            ))
             if email_changed:
-                drop_verification_tokens(conn, user["id"])
-                drop_reset_tokens(conn, user["id"])
+                drop_verification_tokens(conn, user_id)
+                drop_reset_tokens(conn, user_id)
     except UniqueViolation as exc:
         raise HTTPException(status_code=409, detail="Email address is already in use") from exc
     record_audit(user["username"], "user.profile_updated", "users", user["id"], "Updated account profile")
@@ -111,11 +167,57 @@ def update_my_profile(body: ProfileUpdateIn, request: Request, user: dict = Depe
         "id": user["id"],
         "username": user["username"],
         "role": user["role"],
-        "email": final_email,
-        "email_verified": verified_after,
-        "first_name": final_first,
-        "last_name": final_last,
+        "email": updated["email"],
+        "email_verified": updated["email_verified"],
+        "first_name": updated["first_name"],
+        "last_name": updated["last_name"],
+        "phone": updated["phone"],
+        "preferred_contact": updated["preferred_contact"],
     }
+
+
+def _not_in_a_demo() -> None:
+    """Asked before the address is checked, so that a demo gives the real reason."""
+    require_not_demo_mode("Changing saved addresses")
+
+
+@router.post("/addresses", status_code=201, dependencies=[Depends(_not_in_a_demo)])
+def add_my_address(body: AddressIn, user: dict = Depends(require_authenticated)):
+    """Each change answers with every address of the account, as making one the mailing address changes another."""
+    user_id = _own_account(user)
+    with pool.connection() as conn, conn.transaction():
+        saved_contact.lock_account(conn, user_id)
+        if saved_contact.count_addresses(conn, user_id) >= saved_contact.MAX_ADDRESSES:
+            raise HTTPException(
+                status_code=409,
+                detail=f"You can save up to {saved_contact.MAX_ADDRESSES} addresses. Delete one to add another.",
+            )
+        saved_contact.add_address(conn, user_id, body.model_dump())
+        # Staff read the audit log, so it does not say which address.
+        record_audit(user["username"], "user.address_added", "users", user_id, "Added a saved address", conn=conn)
+        return {"addresses": saved_contact.addresses_of(conn, user_id)}
+
+
+@router.put("/addresses/{address_id}", dependencies=[Depends(_not_in_a_demo)])
+def change_my_address(address_id: int, body: AddressIn, user: dict = Depends(require_authenticated)):
+    user_id = _own_account(user)
+    with pool.connection() as conn, conn.transaction():
+        saved_contact.lock_account(conn, user_id)
+        if not saved_contact.change_address(conn, user_id, address_id, body.model_dump()):
+            raise HTTPException(status_code=404, detail="Address not found")
+        record_audit(user["username"], "user.address_changed", "users", user_id, "Changed a saved address", conn=conn)
+        return {"addresses": saved_contact.addresses_of(conn, user_id)}
+
+
+@router.delete("/addresses/{address_id}", dependencies=[Depends(_not_in_a_demo)])
+def delete_my_address(address_id: int, user: dict = Depends(require_authenticated)):
+    user_id = _own_account(user)
+    with pool.connection() as conn, conn.transaction():
+        saved_contact.lock_account(conn, user_id)
+        if not saved_contact.delete_address(conn, user_id, address_id):
+            raise HTTPException(status_code=404, detail="Address not found")
+        record_audit(user["username"], "user.address_deleted", "users", user_id, "Deleted a saved address", conn=conn)
+        return {"addresses": saved_contact.addresses_of(conn, user_id)}
 
 
 @router.post("/verify-email/request")
@@ -218,6 +320,7 @@ def get_my_account_summary(
     email = raw_user_email if can_match_email else ""
 
     with pool.connection() as conn:
+        contact = saved_contact.contact_details(conn, user["id"])
         stripe_row = conn.execute(
             "SELECT enabled, api_key FROM core_integrations WHERE provider = 'stripe'"
         ).fetchone()
@@ -248,6 +351,7 @@ def get_my_account_summary(
             "email_verified": can_match_email,
             "first_name": user.get("first_name") or "",
             "last_name": user.get("last_name") or "",
+            **contact,
         },
         "enabled_modules": sorted(get_enabled_module_ids()),
         "stripe_enabled": stripe_enabled,

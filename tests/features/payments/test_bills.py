@@ -69,7 +69,7 @@ def test_account_lookup_proof(name, address, proof, accepted):
 
 def test_my_account_shows_what_is_still_owed(anon_client, admin_client):
     email = f"owner_{_uid().lower()}@example.com"
-    reg = anon_client.post("/api/register", json={"username": f"own_{_uid().lower()}", "email": email, "password": "TestPassword123!"})
+    reg = anon_client.post("/api/register", json={"first_name": "Pat", "username": f"own_{_uid().lower()}", "email": email, "password": "TestPassword123!"})
     assert reg.status_code == 201, reg.text
     with pool.connection() as conn:
         conn.execute("UPDATE users SET email_verified = TRUE WHERE email = %s", (email,))

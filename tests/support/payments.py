@@ -112,7 +112,7 @@ def clerk(*permissions):
 
     name = f"clerk_{uid().lower()}"
     client = TestClient(app, headers={"X-Requested-With": "test"})
-    ok(client.post("/api/register", json={"username": name, "email": f"{name}@example.com", "password": "TestPassword123!"}), 201)
+    ok(client.post("/api/register", json={"first_name": "Pat", "username": name, "email": f"{name}@example.com", "password": "TestPassword123!"}), 201)
     sql("UPDATE users SET role = 'non_admin_staff', permissions = %s::jsonb WHERE username = %s", json.dumps(permissions), name)
     return client
 

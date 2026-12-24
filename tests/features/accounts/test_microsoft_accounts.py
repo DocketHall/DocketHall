@@ -256,7 +256,7 @@ def test_an_address_another_account_uses_is_not_taken_over(creating, anon_client
 
 def test_a_registration_nobody_confirmed_does_not_keep_the_owner_of_the_address_out(creating, anon_client, sent_emails):
     stranger = browser()
-    ok(stranger.post("/api/register", json={"email": "pat@example.com", "password": PASSWORD}), 201)
+    ok(stranger.post("/api/register", json={"first_name": "Pat", "email": "pat@example.com", "password": PASSWORD}), 201)
     holder = ok(stranger.get("/api/me"))
     creating.sign_in(anon_client, email="pat@example.com")
 

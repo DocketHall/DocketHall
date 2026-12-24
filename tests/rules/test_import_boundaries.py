@@ -41,7 +41,7 @@ LAYERS = {
     """,
     "services": """
         auth body_guard feature_gate integration_queries integrations job_runs lookup_guard mail mail_server module_answers module_checks module_parts module_queries notification_items offers outbox
-        payable pdf pdf_accessibility positions public_limits public_names rate_limit registry registry_models reserve_links site_settings
+        payable pdf pdf_accessibility positions public_limits public_names rate_limit registry registry_models reserve_links saved_contact site_settings
         stripe_api subscriptions subscriptions_models tool_helpers user_queries webhook_delivery webhooks
     """,
     "features": """

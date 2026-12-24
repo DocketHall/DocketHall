@@ -82,6 +82,7 @@ Each of these is rendered dynamically in React via tab selection or direct URL (
 
 - [x] **My Account (`/app/my-account` — `MyAccountPage`):**
   - [x] Arrow-key navigate all 8 tabs: `All`, `Permits`, `Contractor Profile`, `Complaints`, `Reservations`, `Records`, `Bills`, `Forms`.
+  - [ ] Add, edit and delete an address under My addresses; focus must return to the button used, or to the heading.
   - [ ] Update profile details, test `ContractorProfileCard` (if contractor), open any linked item.
 - [x] **Apply for a Permit (`/app/permits-apply` — `PermitApplyPage`):**
   - [x] Select Permit Type & Use, use `ParcelAutocompleteInput` (verify keyboard arrow selection and full-width input with no clipped placeholder), fill `CustomFieldsRenderer` fields (including repeatable tables/checkboxes/dates), upload documents, submit.

@@ -130,5 +130,5 @@ def test_no_link_is_sent_for_a_site_address_the_visitor_made_up(api_client, sent
     monkeypatch.delenv("APP_BASE_URL", raising=False)
     user = make_user()
     auth_routes.request_password_reset(auth_routes.PasswordResetRequestIn(identifier=user["username"]), request_to(**headers))
-    auth_routes.register(auth_routes.RegisterIn(email="new@example.com", password=NEW), Response(), request_to(**headers))
+    auth_routes.register(auth_routes.RegisterIn(first_name="Pat", email="new@example.com", password=NEW), Response(), request_to(**headers))
     assert not sent_emails
