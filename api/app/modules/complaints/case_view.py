@@ -323,6 +323,7 @@ def serialize_private(
             "complainant_address": row["complainant_address"] if include_complainant_private else "",
             "assigned_to": row["assigned_to"] if include_internal else "",
             "internal_notes": row["internal_notes"] if include_internal else "",
+            "nov_observed_violation": row["nov_observed_violation"] if include_internal else "",
             "can_view_private": include_complainant_private,
         }
     )

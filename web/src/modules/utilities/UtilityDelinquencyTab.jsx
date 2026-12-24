@@ -7,7 +7,7 @@
  * License, or (at your option) any later version.
  */
 
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { useFeature } from '../../core/features.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import DataTable from '../../core/DataTable.jsx';
@@ -19,6 +19,8 @@ import { centsToAmount } from '../../core/billPayments.js';
 import { useToast } from '../../core/toast.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import { useLoad } from '../../core/useLoad.js';
+import { focusElement } from '../../core/useViewFocus.js';
+import NoParcelAccounts from './NoParcelAccounts.jsx';
 
 function lateFeeRule(settings) {
   const flat = `${formatMoney(Number(settings.late_fee_flat || 0))}`;
@@ -30,9 +32,10 @@ function lateFeeRule(settings) {
 export default function UtilityDelinquencyTab({ settings }) {
   const lateFeesOn = useFeature('utilities', 'late_fees');
   const showToast = useToast();
+  const rollHeading = useRef(null);
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [roll, setRoll] = useState(
-    /** @type {{ items: any[], count: number, total_certified: number, certified_count?: number, certified_total?: number }} */
+    /** @type {{ items: any[], count: number, total_certified: number, certified_count?: number, certified_total?: number, no_parcel?: any[] }} */
     ({ items: [], count: 0, total_certified: 0 }),
   );
   const [applyingLate, setApplyingLate] = useState(false);
@@ -74,10 +77,19 @@ export default function UtilityDelinquencyTab({ settings }) {
     }
   };
 
+  const noParcel = roll.no_parcel || [];
+
+  const handleParcelSaved = async () => {
+    await loadRoll();
+    // The row, with the pressed button, has just moved to the roll.
+    focusElement(rollHeading.current);
+  };
+
   const handleCertify = async () => {
     const ok = await confirmAction({
       title: 'Certify to property taxes?',
       message: `Certify ${roll.count} delinquent account(s) totaling ${formatMoney(Number(roll.total_certified || 0))} to ${year} property taxes and clear their utility ledger balances? `
+        + (noParcel.length ? `${noParcel.length} more account(s) have no parcel ID. They are left out and keep their balances. ` : '')
         + 'This cannot be undone here. The certified roll stays available to export afterwards.',
       confirmLabel: 'Certify accounts',
       danger: true,
@@ -86,7 +98,8 @@ export default function UtilityDelinquencyTab({ settings }) {
     setCertifying(true);
     try {
       const res = await api(`/api/utilities/tax-certification/certify?year=${encodeURIComponent(year)}`, { method: 'POST' });
-      showToast(`Certified ${res.certified_count} account(s) to ${res.year} property taxes`, 'ok');
+      const leftOut = res.no_parcel?.length ? `. Left out, with no parcel ID: ${res.no_parcel.join(', ')}` : '';
+      showToast(`Certified ${res.certified_count} account(s) to ${res.year} property taxes${leftOut}`, 'ok');
       await loadRoll();
     } catch (err) {
       showToast(err.message || 'Certification failed', 'error');
@@ -118,7 +131,7 @@ export default function UtilityDelinquencyTab({ settings }) {
       <div className="card">
         <div className="between gap-below">
           <div>
-            <h2 className="card-title">Year-End Delinquent Utility Roll (Certify to Property Taxes)</h2>
+            <h2 className="card-title" ref={rollHeading} tabIndex={-1}>Year-End Delinquent Utility Roll (Certify to Property Taxes)</h2>
             <p className="muted subtitle">
               Unpaid utility balances over {settings ? `${formatMoney(Number(settings.tax_cert_min_balance || 0))}` : 'the minimum set by the city'}
               {settings?.tax_cert_county_name ? ` for ${settings.tax_cert_county_name}` : ''}.
@@ -192,6 +205,10 @@ export default function UtilityDelinquencyTab({ settings }) {
               </tbody>
             </DataTable>
           </div>
+        )}
+
+        {!loading && !loadError && noParcel.length > 0 && (
+          <NoParcelAccounts accounts={noParcel} onSaved={handleParcelSaved} />
         )}
       </div>
     </div>

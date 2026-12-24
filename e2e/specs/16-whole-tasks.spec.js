@@ -60,6 +60,7 @@ test.describe('Whole tasks by clicking', () => {
     await staff.getByLabel(/^Date of Violation/).fill('2026-01-05');
     await staff.getByLabel(/^Time of Violation/).fill('14:30');
     await staff.getByLabel(/^Compliance Deadline/).fill(daysFromNow(14));
+    await staff.getByLabel(/^Observed Violation/).fill('Grass over 12 inches');
     await staff.getByLabel(/^Required Compliance Action/).fill('Mow the lawn');
     await button(staff, 'Confirm & Issue Notice of Violation').click();
     await expect(staff.getByText('Notice of Violation issued')).toBeVisible();

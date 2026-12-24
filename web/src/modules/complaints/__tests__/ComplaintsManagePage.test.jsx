@@ -198,11 +198,12 @@ describe('editing cases', () => {
     expect(screen.getByLabelText(/Date of Violation/i)).toBeRequired();
     fireEvent.change(screen.getByLabelText(/Date of Violation/i), { target: { value: '2026-01-05' } });
     if (time) fireEvent.change(screen.getByLabelText(/Time of Violation/i), { target: { value: time } });
+    fireEvent.change(screen.getByLabelText(/Observed Violation/i), { target: { value: 'Tall grass' } });
     fireEvent.change(screen.getByLabelText(/Required Compliance Action/i), { target: { value: 'Mow' } });
     fireEvent.change(screen.getByLabelText(/Compliance Deadline/i), { target: { value: '2026-02-05' } });
     fireEvent.submit(screen.getByRole('button', { name: /Confirm & Issue/i }).closest('form'));
     await waitFor(() => expect(bodies('POST', '/api/complaints/11/nov')).toEqual([
-      { issuing_official: me.username, violation_datetime: sent, required_action: 'Mow', compliance_deadline: '2026-02-05' },
+      { issuing_official: me.username, violation_datetime: sent, observed_violation: 'Tall grass', required_action: 'Mow', compliance_deadline: '2026-02-05' },
     ]));
   });
 
@@ -303,6 +304,7 @@ describe('enforcement', () => {
       target: { value: 'Mow lawn below 6 inches' },
     });
     fireEvent.change(screen.getByLabelText(/Compliance Deadline/i), { target: { value: '2026-12-15' } });
+    fireEvent.change(screen.getByLabelText(/Observed Violation/i), { target: { value: 'Tall grass' } });
     fireEvent.change(screen.getByLabelText(/Date of Violation/i), { target: { value: '2026-01-05' } });
     fireEvent.click(screen.getByRole('button', { name: /Confirm & Issue Notice of Violation/i }));
 
@@ -491,6 +493,7 @@ describe('staff work on complaints', () => {
       type(/^Date of Violation/, '2026-01-05');
       type(/^Compliance Deadline/, '2026-04-30');
       type(/^Required Compliance Action/, 'Keep the noise down');
+      type(/^Observed Violation/, 'Music heard from the street');
       press(/^Confirm & Issue/);
       expect(await screen.findByRole('alert')).toHaveTextContent('cannot exceed 60 days');
       expect(screen.getByLabelText(/^Required Compliance Action/)).toHaveValue('Keep the noise down');
@@ -499,6 +502,30 @@ describe('staff work on complaints', () => {
       press(/^Confirm & Issue/);
       await waitFor(() => expect(screen.getByLabelText('Status')).toHaveValue('notice_of_violation'));
       expect(screen.queryByLabelText(/^Required Compliance Action/)).not.toBeInTheDocument();
+      await settle();
+    });
+
+    it('offers the notice to print only once it is issued and says what the city saw', async () => {
+      const issued = { nov_issued_at: '2026-04-01T15:00:00+00:00', nov_observed_violation: '' };
+      const { change, c } = await openCase();
+      const link = () => screen.queryByRole('link', { name: /NOV \/ Citation PDF/ });
+      expect(link()).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(/^Observed Violation/)).not.toBeInTheDocument();
+      change(`POST ${CASE}/nov`, issued);
+      press('Issue Notice of Violation');
+      type(/^Date of Violation/, '2026-01-05');
+      type(/^Compliance Deadline/, '2026-04-30');
+      type(/^Observed Violation \(required/, 'x');
+      type(/^Required Compliance Action/, 'Quiet');
+      press(/^Confirm & Issue/);
+      // An older notice, without the words: staff add them, and then it can be printed.
+      const box = await screen.findByLabelText('Observed Violation (printed on the notice)');
+      expect(link()).not.toBeInTheDocument();
+      fireEvent.change(box, { target: { value: 'Music heard from the street' } });
+      change(`PATCH ${CASE}`, { ...issued, nov_observed_violation: 'Music heard from the street' });
+      press('Save Case');
+      await waitFor(() => expect(link()).toHaveAttribute('href', `/api/complaints/${c.id}/nov-pdf`));
+      expect(sent('PATCH', CASE)).toEqual({ nov_observed_violation: 'Music heard from the street' });
       await settle();
     });
 

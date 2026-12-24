@@ -27,6 +27,9 @@ class ComplaintSettingsOut(PublicAnswer):
     code_citation: str
     privacy_statute: str
     max_compliance_days: int
+    hearing_body: str
+    hearing_request_days: int
+    hearing_instructions: str
     ordinance_presets: list[str]
 
 

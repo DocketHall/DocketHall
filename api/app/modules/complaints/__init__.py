@@ -20,13 +20,17 @@ from ...module_parts import (
 )
 from ...registry import CivicModule
 from . import parts, routes, schema, tools
+from .migrations import MIGRATIONS
 from .queries import CODE_CASES
 from .retention import delete_old_complaints
 
 BACKUP_TABLES: list[BackupTable] = [
     (
         "complaint_settings",
-        ["id", "code_citation", "privacy_statute", "max_compliance_days", "ordinance_presets", "updated_at"],
+        [
+            "id", "code_citation", "privacy_statute", "max_compliance_days", "ordinance_presets", "updated_at",
+            "hearing_body", "hearing_request_days", "hearing_instructions",
+        ],
         {"ordinance_presets"},
         False,
     ),
@@ -45,6 +49,7 @@ BACKUP_TABLES: list[BackupTable] = [
             "code_section_id", "enforcement_stage", "reinspection_date",
             "citation_amount_cents", "citation_issued_at",
             "created_at", "updated_at", "latitude", "longitude", "upload_token_hash",
+            "nov_observed_violation", "nov_hearing_days",
         ],
         set(),
         True,
@@ -112,6 +117,7 @@ MODULE = CivicModule(
     },
     routers=[routes.router],
     tables=schema.TABLES,
+    migrations=MIGRATIONS,
     table_links=(TableLink("complaints", "code_section_id", "code_sections"),),
     add_demo_data=schema.add_demo_data,
     backup_tables=BACKUP_TABLES,

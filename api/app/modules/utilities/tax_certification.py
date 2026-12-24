@@ -63,7 +63,7 @@ def _load_certified_roll(conn: Conn, year: int) -> list[dict]:
 
 def _load_tax_roll_for_export(conn: Conn, year: int, roll: str) -> tuple[dict, list[dict], bool]:
     """Rows for the county export: the certified roll once there is one, otherwise the pending accounts."""
-    settings, pending = _load_tax_certification_rows(conn, year)
+    settings, pending, _no_parcel = _load_tax_certification_rows(conn, year)
     certified = _load_certified_roll(conn, year)
     use_certified = roll == "certified" or (roll == "auto" and bool(certified))
     return settings, (certified if use_certified else pending), use_certified
@@ -71,8 +71,11 @@ def _load_tax_roll_for_export(conn: Conn, year: int, roll: str) -> tuple[dict, l
 
 def _load_tax_certification_rows(
     conn: Conn, year: int, *, for_update: bool = False
-) -> tuple[dict, list[dict]]:
-    """Delinquent accounts not yet certified for `year`."""
+) -> tuple[dict, list[dict], list[dict]]:
+    """The settings, the delinquent accounts not yet certified for `year`, and those among them without a parcel ID.
+
+    The county bills a parcel, so an account without one cannot be certified. It keeps its balance.
+    """
     conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
     sr = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
     settings = row_to_settings(sr)
@@ -92,12 +95,13 @@ def _load_tax_certification_rows(
         ).format(sql.SQL(_ACCOUNT_COLS)),
         (min_bal, year),
     ).fetchall()
-    items = []
+    items: list[dict] = []
+    no_parcel: list[dict] = []
     for r in rows:
         a = row_to_account(r)
         bal = round(float(a["previous_balance"]), 2)
         total = round(bal + admin_fee, 2)
-        items.append({
+        (items if (a["parcel_id"] or "").strip() else no_parcel).append({
             "account_id": a["id"],
             "account_number": a["account_number"],
             "parcel_id": a["parcel_id"],
@@ -109,7 +113,7 @@ def _load_tax_certification_rows(
             "total_certified": total,
             "tax_certified_year": a["tax_certified_year"],
         })
-    return settings, items
+    return settings, items, no_parcel
 
 
 @router.get("/tax-certification")
@@ -120,7 +124,7 @@ def get_tax_certification_list(
 ):
     with pool.connection() as conn:
         yr = year or city_today(conn).year
-        settings, items = _load_tax_certification_rows(conn, yr)
+        settings, items, no_parcel = _load_tax_certification_rows(conn, yr)
         certified = _load_certified_roll(conn, yr)
     if include_certified:
         items = certified + items
@@ -135,6 +139,7 @@ def get_tax_certification_list(
         "certified_count": len(certified),
         "certified_total": round(sum(it["total_certified"] for it in certified), 2),
         "items": items,
+        "no_parcel": no_parcel,
     }
 
 
@@ -234,7 +239,7 @@ def mark_tax_certification_applied(
     certified_count = 0
     with pool.connection() as conn, conn.transaction():
         yr = year or city_today(conn).year
-        _, items = _load_tax_certification_rows(conn, yr, for_update=True)
+        _, items, no_parcel = _load_tax_certification_rows(conn, yr, for_update=True)
         for it in items:
             conn.execute(
                 "SELECT id FROM municipal_bills "
@@ -262,5 +267,10 @@ def mark_tax_certification_applied(
             )
             certify_open_statements(conn, it["account_number"])
             certified_count += 1
-    record_audit(user["username"], "utilities.certify_tax_roll", "tax_year", str(yr), f"Certified {certified_count} delinquent utility account(s) to {yr} property taxes")
-    return {"year": yr, "certified_count": certified_count}
+    left_out = [it["account_number"] for it in no_parcel]
+    record_audit(
+        user["username"], "utilities.certify_tax_roll", "tax_year", str(yr),
+        f"Certified {certified_count} delinquent utility account(s) to {yr} property taxes"
+        + (f"; left out {len(left_out)} without a parcel ID" if left_out else ""),
+    )
+    return {"year": yr, "certified_count": certified_count, "no_parcel": left_out}

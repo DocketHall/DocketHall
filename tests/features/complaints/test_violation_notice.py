@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Turning parts of the site on and off is for administrators, and each change is in the audit log."""
-"""What a Notice of Violation says about when the violation happened and when the notice was issued."""
+"""What a Notice of Violation says: who sent it, what was found and when, and how to ask for a hearing."""
 
 import io
 from datetime import datetime, timedelta
@@ -33,12 +33,13 @@ def case(admin_client):
     return f"/api/complaints/{made['id']}"
 
 
-def issue(client, case, happened):
+def issue(client, case, happened="2026-01-05", **over):
     from app.civic_time import city_today
 
     return client.post(f"{case}/nov", json={
         "issuing_official": "Code Officer", "required_action": "Remove debris", "violation_datetime": happened,
-        "compliance_deadline": (city_today() + timedelta(days=14)).isoformat()})
+        "observed_violation": "Boards and tires by the garage",
+        "compliance_deadline": (city_today() + timedelta(days=14)).isoformat(), **over})
 
 
 def printed(client, case) -> str:
@@ -47,7 +48,7 @@ def printed(client, case) -> str:
     return " ".join(" ".join(p.extract_text() for p in PdfReader(io.BytesIO(res.content)).pages).split())
 
 
-@pytest.mark.parametrize(("happened", "shown"), [("2026-01-05T14:30", "2026-01-05 at 14:30"), ("2026-01-05", "2026-01-05")])
+@pytest.mark.parametrize(("happened", "shown"), [("2026-01-05T14:30", "January 5, 2026 at 2:30 PM"), ("2026-01-05", "January 5, 2026")])
 def test_the_notice_says_when_the_violation_happened(admin_client, case, happened, shown):
     assert ok(issue(admin_client, case, happened))["nov_violation_datetime"] == happened
     assert f"Date of Violation {shown}" in printed(admin_client, case)
@@ -70,8 +71,77 @@ def test_the_violation_cannot_be_later_than_now_in_the_city(admin_client, case):
 
 def test_a_notice_printed_again_keeps_the_day_it_was_issued(admin_client, case):
     """The time to ask for a hearing runs from that day."""
-    assert "Date Issued: Not issued" in printed(admin_client, case)
     ok(issue(admin_client, case, "2026-01-05"))
     # An evening in the city, which is already the next day in UTC.
     sql("UPDATE complaints SET nov_issued_at = %s", datetime.fromisoformat("2026-02-11T03:00:00+00:00"))
-    assert "Date Issued: 2026-02-10" in printed(admin_client, case)
+    assert "Date Issued: February 10, 2026" in printed(admin_client, case)
+
+
+def test_a_notice_cannot_be_printed_before_it_is_issued(admin_client, case):
+    refused = admin_client.get(f"{case}/nov-pdf")
+    assert (refused.status_code, refused.json()["detail"]) == (409, "Issue the Notice of Violation before printing it")
+
+
+def test_the_notice_says_what_the_city_saw_and_not_what_the_complaint_said(admin_client, case):
+    sql("UPDATE complaints SET conduct_description = 'I see it from my kitchen window next door'")
+    for blank in ("", "  "):
+        assert issue(admin_client, case, observed_violation=blank).status_code == 400
+    ok(issue(admin_client, case))
+    text = printed(admin_client, case)
+    assert "Boards and tires by the garage" in text and "kitchen window" not in text
+
+
+def test_an_older_notice_is_printed_once_staff_add_what_the_city_saw(admin_client, case):
+    add = {"nov_observed_violation": "Tires by the garage"}
+    assert admin_client.patch(case, json=add).status_code == 409  # nothing was issued yet
+    ok(issue(admin_client, case))
+    sql("UPDATE complaints SET nov_observed_violation = ''")
+    refused = admin_client.get(f"{case}/nov-pdf")
+    assert refused.status_code == 409 and "Add the observed violation" in refused.json()["detail"]
+    assert ok(admin_client.patch(case, json=add))["nov_observed_violation"] == "Tires by the garage"
+    assert "Tires by the garage" in printed(admin_client, case)
+    # It may have been delivered by now.
+    assert admin_client.patch(case, json={"nov_observed_violation": "Something else"}).status_code == 409
+
+
+def test_what_the_city_saw_is_only_for_staff(admin_client, anon_client, case):
+    number = ok(issue(admin_client, case))["complaint_number"]
+    found = ok(anon_client.get("/api/complaints/public-lookup", params={"number": number}))
+    assert found["nov_required_action"] == "Remove debris" and "nov_observed_violation" not in found
+
+
+def test_the_notice_names_the_city_and_leaves_out_the_stage(admin_client, case):
+    ok(admin_client.put("/api/branding", json={"city_title": "City of Oakridge"}))
+    ok(issue(admin_client, case))
+    text = printed(admin_client, case)
+    assert "City of Oakridge" in text and "Formal Nov" not in text and "Enforcement Stage" not in text
+
+
+def test_the_last_day_to_ask_for_a_hearing_is_counted_in_the_city(admin_client, case):
+    ok(issue(admin_client, case))
+    # An evening in the city, which is already the next day in UTC.
+    sql("UPDATE complaints SET nov_issued_at = %s", datetime.fromisoformat("2026-02-11T03:00:00+00:00"))
+    text = printed(admin_client, case)
+    assert "before the City Council within 10 days of this Notice. The last day to ask is February 20, 2026." in text
+    assert "To ask for a hearing, contact the city." in text
+
+
+def test_the_city_sets_the_hearing_terms_and_an_issued_notice_keeps_its_days(admin_client, case):
+    url = "/api/complaints/settings"
+    ok(admin_client.put(url, json={
+        "hearing_body": "Board of Appeals", "hearing_request_days": 21, "hearing_instructions": "Write to the clerk."}))
+    noted = ok(issue(admin_client, case))["activity"]
+    assert any("21-day public hearing request window" in a["note"] for a in noted)
+    ok(admin_client.put(url, json={"hearing_request_days": 5}))
+    text = printed(admin_client, case)
+    assert "before the Board of Appeals within 21 days" in text and "Write to the clerk." in text
+    for days in (0, 366):
+        assert admin_client.put(url, json={"hearing_request_days": days}).status_code == 422
+    assert ok(admin_client.put(url, json={"hearing_body": " "}))["hearing_body"] == "City Council"
+
+
+def test_line_breaks_in_the_corrective_action_are_kept(admin_client, case):
+    ok(issue(admin_client, case, required_action="Remove the tires\nMow the lawn"))
+    pages = PdfReader(io.BytesIO(admin_client.get(f"{case}/nov-pdf").content)).pages
+    lines = [line.strip() for page in pages for line in page.extract_text().splitlines()]
+    assert "Remove the tires" in lines and "Mow the lawn" in lines

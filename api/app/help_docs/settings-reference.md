@@ -151,6 +151,9 @@ Screen: [**311 & Code Preferences**](/app/preferences-complaints).
 | Local Code Citation (optional) | Blank | Cited in notices |
 | Public-Records Privacy Citation (optional) | Blank | Cited about privacy |
 | Max NOV Compliance Days (0 = none) | 60 | Longest time allowed to comply |
+| Who Hears Appeals of a Notice | City Council | Named on the notice |
+| Days to Ask for a Hearing | 10 | Sets the last day printed on the notice |
+| How to Ask for a Hearing (printed on the notice) | Blank | Printed on the notice. Blank prints "contact the city" |
 | Ordinance / Category Presets (one per line) | Zoning, property maintenance, noise and animals, signs, other | Choices when filing |
 
 ## Calendar and reservations

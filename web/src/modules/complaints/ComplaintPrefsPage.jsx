@@ -48,6 +48,9 @@ const settingsToForm = (s) => ({
   code_citation: s.code_citation || '',
   privacy_statute: s.privacy_statute || '',
   max_compliance_days: String(s.max_compliance_days ?? 60),
+  hearing_body: s.hearing_body || '',
+  hearing_request_days: String(s.hearing_request_days ?? 10),
+  hearing_instructions: s.hearing_instructions || '',
   ordinance_presets: (s.ordinance_presets || []).join('\n'),
 });
 
@@ -85,6 +88,7 @@ export default function ComplaintPrefsPage() {
     try {
       const changes = editedFields(edit.base, edit.form);
       if ('max_compliance_days' in changes) changes.max_compliance_days = Number(changes.max_compliance_days) || 0;
+      if ('hearing_request_days' in changes) changes.hearing_request_days = Number(changes.hearing_request_days) || 0;
       if ('ordinance_presets' in changes) {
         changes.ordinance_presets = changes.ordinance_presets.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
       }
@@ -107,7 +111,7 @@ export default function ComplaintPrefsPage() {
       <div className="card">
         <h2 className="flush-top">Ordinance &amp; Enforcement Settings</h2>
         <p className="muted flush-top">
-          Customize optional local code/statute citations, Notice of Violation compliance window, and ordinance categories.
+          Customize optional local code/statute citations, Notice of Violation compliance window and hearing terms, and ordinance categories.
         </p>
         {loadError && <LoadError message={loadError} onRetry={load} />}
         {!edit && !loadError && <LoadingSkeleton variant="table" label="Loading settings…" />}
@@ -144,6 +148,45 @@ export default function ComplaintPrefsPage() {
               />
             </div>
           </div>
+          {novOn && (
+            <>
+              <div className="row gap-below">
+                <div className="field field-md">
+                  <label htmlFor="cp-hearing-body">Who Hears Appeals of a Notice</label>
+                  <input
+                    id="cp-hearing-body"
+                    maxLength={200}
+                    placeholder="City Council"
+                    value={edit.form.hearing_body}
+                    onChange={setField('hearing_body')}
+                  />
+                </div>
+                <div className="field field-sm">
+                  <label htmlFor="cp-hearing-days">Days to Ask for a Hearing</label>
+                  <input
+                    id="cp-hearing-days"
+                    type="number"
+                    min={1}
+                    max={365}
+                    required
+                    value={edit.form.hearing_request_days}
+                    onChange={setField('hearing_request_days')}
+                  />
+                </div>
+              </div>
+              <div className="field gap-below">
+                <label htmlFor="cp-hearing-how">How to Ask for a Hearing (printed on the notice)</label>
+                <textarea
+                  id="cp-hearing-how"
+                  rows={3}
+                  maxLength={2000}
+                  placeholder="e.g. Write to the City Clerk at City Hall, or call the office."
+                  value={edit.form.hearing_instructions}
+                  onChange={setField('hearing_instructions')}
+                />
+              </div>
+            </>
+          )}
           <div className="field gap-below">
             <label htmlFor="cp-presets">Ordinance / Category Presets (one per line)</label>
             <textarea
@@ -153,7 +196,7 @@ export default function ComplaintPrefsPage() {
               onChange={setField('ordinance_presets')}
             />
           </div>
-          <FormError error={saveErr} fields={{ code_citation: 'cp-code-citation', privacy_statute: 'cp-privacy-statute', max_compliance_days: 'cp-max-days', ordinance_presets: 'cp-presets' }} />
+          <FormError error={saveErr} fields={{ code_citation: 'cp-code-citation', privacy_statute: 'cp-privacy-statute', max_compliance_days: 'cp-max-days', hearing_body: 'cp-hearing-body', hearing_request_days: 'cp-hearing-days', hearing_instructions: 'cp-hearing-how', ordinance_presets: 'cp-presets' }} />
           <BusyButton type="submit" className="btn primary" busy={saving}>
             {saving ? 'Saving…' : 'Save Complaint Settings'}
           </BusyButton>

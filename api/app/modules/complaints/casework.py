@@ -123,6 +123,16 @@ def _hearing_changes(body: ComplaintPatchIn) -> Changes:
     return changes
 
 
+def _observed_changes(typed: str | None, prev: Row) -> Changes:
+    """What the city observed, for a notice issued without it. A notice that says it already may have been delivered."""
+    observed = (typed or "").strip()
+    if not observed or observed == prev["nov_observed_violation"]:
+        return []
+    if not prev["nov_issued_at"] or prev["nov_observed_violation"]:
+        raise field_error("Issue a new notice to change what it says", "nov_observed_violation", status_code=409)
+    return [("nov_observed_violation", observed)]
+
+
 def _bill_fine(conn: Conn, row: Row, fine_cents: int, actor: str) -> None:
     """Bill the fine, even while citations are off. In an app without them, the case still keeps the fine."""
     fines = find_offer(FineBilling, even_if_off=True)
@@ -188,6 +198,7 @@ def edit_complaint(
         prev = queries.lock_before_change(conn, complaint_id)
         if not prev:
             raise HTTPException(status_code=404, detail="Complaint not found")
+        changes += _observed_changes(body.nov_observed_violation, prev)
         # The stage and the fine both set when the citation was issued, and SQL takes a column only once.
         row = queries.update_case(conn, complaint_id, list(dict(changes).items()))
         # Re-saving the same fine must not reset a bill that has since gained a late fee.

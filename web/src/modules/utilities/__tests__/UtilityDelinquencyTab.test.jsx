@@ -20,6 +20,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { serveApi } from '../../../test/api.js';
 import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
+import { ToastProvider } from '../../../core/toast.jsx';
 import UtilityDelinquencyTab from '../UtilityDelinquencyTab.jsx';
 
 const mockApi = vi.fn();
@@ -52,6 +53,41 @@ describe('late fee preview and certified roll', () => {
     show(<UtilityDelinquencyTab settings={null} />);
     const link = await screen.findByRole('link', { name: 'Certified roll CSV' });
     expect(link.getAttribute('href')).toMatch(/roll=certified$/);
+  });
+
+  it('lists the accounts without a parcel ID, and says they are left out before and after certifying', async () => {
+    const row = (id, over) => ({ account_id: id, account_number: `U-${id}`, customer_name: 'Pat', service_address: '1 Elm St', status: 'active', utility_balance: 70, ...over });
+    serve({
+      'GET /api/utilities/tax-certification': { items: [row(1, { parcel_id: 'PAR-1' })], count: 1, total_certified: 70, no_parcel: [row(2)] },
+      'POST /api/utilities/tax-certification/certify': { year: 2026, certified_count: 1, no_parcel: ['U-2'] },
+    });
+    render(<ToastProvider><ConfirmDialogHost /><UtilityDelinquencyTab settings={null} /></ToastProvider>);
+    const left = await screen.findByRole('table', { name: 'Accounts without a parcel ID' });
+    expect(left).toHaveTextContent('U-2');
+    expect(left).not.toHaveTextContent('U-1');
+    fireEvent.click(screen.getByRole('button', { name: 'Certify 1 Account(s)' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Certify to property taxes?' });
+    expect(confirm).toHaveTextContent('1 more account(s) have no parcel ID. They are left out and keep their balances.');
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Certify accounts' }));
+    expect(await screen.findByText(/Left out, with no parcel ID: U-2/)).toBeInTheDocument();
+  });
+
+  it('saves a parcel ID that was missing and reads the roll again', async () => {
+    const routes = {
+      'GET /api/utilities/tax-certification': { items: [], count: 0, total_certified: 0, no_parcel: [{ account_id: 2, account_number: 'U-2', customer_name: 'Pat', utility_balance: 70 }] },
+      'PATCH /api/utilities/accounts/2': {},
+    };
+    serve(routes);
+    show(<UtilityDelinquencyTab settings={null} />);
+    const box = await screen.findByLabelText('Parcel ID for U-2');
+    expect(screen.getByRole('button', { name: 'Save parcel ID for U-2' })).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.change(box, { target: { value: ' PAR-2 ' } });
+    routes['GET /api/utilities/tax-certification'] = { items: [], count: 0, total_certified: 0, no_parcel: [] };
+    fireEvent.click(screen.getByRole('button', { name: 'Save parcel ID for U-2' }));
+    await waitFor(() => expect(screen.queryByLabelText('Parcel ID for U-2')).not.toBeInTheDocument());
+    const saved = mockApi.mock.calls.find(([path]) => path === '/api/utilities/accounts/2');
+    expect(JSON.parse(saved[1].body)).toEqual({ parcel_id: 'PAR-2' });
+    expect(screen.getByRole('heading', { name: /Year-End Delinquent/ })).toHaveFocus();
   });
 });
 

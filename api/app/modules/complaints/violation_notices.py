@@ -25,7 +25,9 @@ from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...civic_time import city_now, city_timezone, city_today
 from ...db import pool
+from ...field_errors import field_error
 from ...mail import send_notification_email
+from ...pdf.letterhead import letterhead_html
 from ...pdf.ua import esc, kv_table_html, render_pdf_ua
 from ...rows import Conn
 from . import queries
@@ -70,18 +72,25 @@ def issue_notice(complaint_id: int, body: NoticeOfViolationIn, user: dict, reque
     deadline = body.compliance_deadline.strip()
     if not official or not action or not deadline:
         raise HTTPException(status_code=400, detail="Issuing official, required action, and deadline are required")
+    observed = body.observed_violation.strip()
+    if not observed:
+        raise field_error("Describe the violation the city observed", "observed_violation")
     happened = body.violation_datetime.strip()
     due, happened_at = _read_dates(deadline, happened)
 
     with pool.connection() as conn:
         _check_dates(conn, due, happened_at)
+        hearing_days = load_complaint_settings(conn)["hearing_request_days"]
         with conn.transaction():
-            row = queries.record_notice(conn, complaint_id, official=official, happened=happened, action=action, deadline=deadline)
+            row = queries.record_notice(
+                conn, complaint_id, official=official, happened=happened, observed=observed, action=action,
+                deadline=deadline, hearing_days=hearing_days,
+            )
             if not row:
                 raise HTTPException(status_code=404, detail="Complaint not found")
             queries.add_activity(
                 conn, complaint_id, "notice_of_violation", user["username"],
-                f"Notice of Violation issued by {official}; compliance deadline {deadline} (10-day public hearing request window).",
+                f"Notice of Violation issued by {official}; compliance deadline {deadline} ({hearing_days}-day public hearing request window).",
             )
             record_audit(
                 user["username"],
@@ -103,15 +112,43 @@ def issue_notice(complaint_id: int, body: NoticeOfViolationIn, user: dict, reque
     return case
 
 
+def _in_words(saved: str) -> str:
+    """January 5, 2026 at 2:30 PM, for a saved date with or without a time. Text that is no date stays as it is."""
+    try:
+        when = datetime.fromisoformat(saved)
+    except ValueError:
+        return saved
+    day = f"{when:%B} {when.day}, {when.year}"
+    return f"{day} at {when.hour % 12 or 12}:{when:%M %p}" if "T" in saved else day
+
+
+def _hearing_text(issued: date, days: int, settings: dict) -> str:
+    last_day = _in_words((issued + timedelta(days=days)).isoformat())
+    return (
+        f"You have the right to request a public hearing before the {settings['hearing_body']} "
+        f"within {days} {'day' if days == 1 else 'days'} of this Notice. The last day to ask is {last_day}.\n"
+        f"{settings['hearing_instructions'] or 'To ask for a hearing, contact the city.'}"
+    )
+
+
 def notice_pdf(complaint_id: int) -> tuple[bytes, str]:
     """The printed notice, and the case's number."""
     with pool.connection() as conn:
         row = queries.case_row(conn, complaint_id)
         if not row:
             raise HTTPException(status_code=404, detail="Complaint not found")
+        if not row["nov_issued_at"]:
+            raise HTTPException(status_code=409, detail="Issue the Notice of Violation before printing it")
+        # The complaint itself is never printed in its place: its words can tell the owner who complained.
+        if not row["nov_observed_violation"]:
+            raise HTTPException(
+                status_code=409, detail="This notice does not say what the city observed. Add the observed violation to the case, then print it"
+            )
         section = linked_section(conn, row["code_section_id"])
         # The day the notice was issued, however often it is printed: the time to ask for a hearing runs from it.
-        issued = row["nov_issued_at"].astimezone(city_timezone(conn)).date().isoformat() if row["nov_issued_at"] else "Not issued"
+        issued = row["nov_issued_at"].astimezone(city_timezone(conn)).date()
+        hearing = _hearing_text(issued, row["nov_hearing_days"], load_complaint_settings(conn))
+        letterhead = letterhead_html(conn)
 
     c = serialize_public(row, linked_code_section=section)
     title = "Administrative Citation & Notice of Violation" if c["citation_amount"] else "Notice of Municipal Code Violation"
@@ -119,10 +156,9 @@ def notice_pdf(complaint_id: int) -> tuple[bytes, str]:
         ("Property / Location", c["subject_property_address"] or "—"),
         ("Subject / Owner", c["subject_person_name"] or "—"),
         ("Ordinance Cited", c["ordinance_section"] or "—"),
-        ("Date of Violation", c["nov_violation_datetime"].replace("T", " at ") or "Not recorded"),
-        ("Enforcement Stage", c["enforcement_stage"].replace("_", " ").title()),
-        ("Compliance Deadline", c["nov_compliance_deadline"] or "—"),
-        ("Next Reinspection", c["reinspection_date"] or "—"),
+        ("Date of Violation", _in_words(c["nov_violation_datetime"]) or "Not recorded"),
+        ("Compliance Deadline", _in_words(c["nov_compliance_deadline"]) or "—"),
+        ("Next Reinspection", _in_words(c["reinspection_date"]) or "—"),
         ("Administrative Citation", c["citation_amount"] or "None assessed"),
         ("Issuing Official", c["nov_issuing_official"] or "City Code Enforcement"),
     ]
@@ -132,16 +168,22 @@ def notice_pdf(complaint_id: int) -> tuple[bytes, str]:
             f"<h2>Cited City Code — § {esc(section['section_number'])} {esc(section['title'])}</h2>"
             f"<p>{esc(section['summary'] or 'See official Municipal Code for full section text.')}</p>"
         )
+    action = c["nov_required_action"] or "Bring property into full compliance with the cited municipal code section prior to the reinspection date."
     body = (
+        f"{letterhead}"
         f"<h1>{esc(title)}</h1>"
-        f'<p class="meta">Case Number: <strong>{esc(c['complaint_number'])}</strong> · Date Issued: {issued}</p>'
+        f'<p class="meta">Case Number: <strong>{esc(c['complaint_number'])}</strong> · Date Issued: {_in_words(issued.isoformat())}</p>'
         f"{kv_table_html(facts, caption='Case Summary')}"
         f"{code_html}"
-        "<h2>Observed Violation / Conduct</h2>"
-        f"<p>{esc(c['conduct_description'] or '—')}</p>"
+        "<h2>Observed Violation</h2>"
+        f'<p class="typed">{esc(row["nov_observed_violation"])}</p>'
         "<h2>Required Corrective Action</h2>"
-        f"<p>{esc(c['nov_required_action'] or 'Bring property into full compliance with the cited municipal code section prior to the reinspection date.')}</p>"
-        '<p class="meta" style="margin-top:16pt;">You have the right to request a public hearing before the City Council within 10 days of this Notice.</p>'
+        f'<p class="typed">{esc(action)}</p>'
+        "<h2>Your Right to a Hearing</h2>"
+        f'<p class="typed">{esc(hearing)}</p>'
     )
-    pdf = render_pdf_ua(f"{title} — {c['complaint_number']}", body, extra_css=".kv-table th { background: #fef2f2; }")
+    pdf = render_pdf_ua(
+        f"{title} — {c['complaint_number']}", body,
+        extra_css=".kv-table th { background: #fef2f2; } .typed { white-space: pre-line; }",
+    )
     return pdf, str(c["complaint_number"] or "")

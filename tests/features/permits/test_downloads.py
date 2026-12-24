@@ -87,7 +87,8 @@ def test_the_public_permit_catalog_can_be_cached(anon_client):
 
 
 def test_violation_notices_download_privately(admin_client):
-    complaint = sql("INSERT INTO complaints (complaint_number, subject_property_address) VALUES (%s, '1 Main St') RETURNING id", f"C-{uid()}")
+    complaint = sql("INSERT INTO complaints (complaint_number, subject_property_address, nov_issued_at, nov_observed_violation) "
+                    "VALUES (%s, '1 Main St', now(), 'Tall grass') RETURNING id", f"C-{uid()}")
     assert_private(admin_client.get(f"/api/complaints/{complaint[0]}/nov-pdf"))
 
 
