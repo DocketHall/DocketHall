@@ -22,7 +22,7 @@ export default function BlogPostFields({ categories, postForm, setPostForm, pars
   return (
     <>
       <div className="row u-mb-75">
-        <div className="field" style={{ flex: 2, minWidth: 230 }}>
+        <div className="field u-flex-2 u-minw-230px">
           <label htmlFor="blog-post-title">Post Title (required)</label>
           <input
             id="blog-post-title"
@@ -81,7 +81,7 @@ export default function BlogPostFields({ categories, postForm, setPostForm, pars
       </div>
 
       <div className="row u-mb-75">
-        <div className="field" style={{ flex: 2, minWidth: 220 }}>
+        <div className="field u-flex-2 u-minw-220px">
           <label htmlFor="blog-post-tags">Tags (comma-separated keywords)</label>
           <input
             id="blog-post-tags"
@@ -90,14 +90,14 @@ export default function BlogPostFields({ categories, postForm, setPostForm, pars
             onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, tags_text: value })); }}
           />
           {parsedTagsPreview.length > 0 && (
-            <div style={{ display: 'flex', gap: '.3rem', flexWrap: 'wrap', marginTop: '.25rem' }}>
+            <div className="u-display-flex u-gap-30 u-wrap-wrap u-mt-25">
               {parsedTagsPreview.map((t, idx) => (
                 <span key={`${t}-${idx}`} className="badge neutral">{t}</span>
               ))}
             </div>
           )}
         </div>
-        <div className="field" style={{ minWidth: 190 }}>
+        <div className="field u-minw-190px">
           <label htmlFor="blog-post-start">Start Display Date / Time</label>
           <input
             id="blog-post-start"
@@ -106,7 +106,7 @@ export default function BlogPostFields({ categories, postForm, setPostForm, pars
             onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, publish_at: value })); }}
           />
         </div>
-        <div className="field" style={{ minWidth: 160 }}>
+        <div className="field u-minw-160px">
           <label htmlFor="blog-post-stop">Stop Display Date (optional)</label>
           <input
             id="blog-post-stop"

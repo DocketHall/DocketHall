@@ -26,7 +26,7 @@ export default function FeedToolbar({ q, setQ, subscribe, filters }) {
     : '/api/blog/rss.xml';
   return (
     <div className="card u-mb-0">
-      <div className="between" style={{ gap: '.75rem', marginBottom: '.75rem' }}>
+      <div className="between u-gap-75 u-mb-75">
         <p className="muted u-m-0">
           Read city articles, community stories, RSS feeds, and share moderated comments.
         </p>
@@ -36,7 +36,7 @@ export default function FeedToolbar({ q, setQ, subscribe, filters }) {
             placeholder="Search blog posts…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            style={{ minWidth: 190 }}
+            className="u-minw-190px"
           />
           <a href={rssUrl} target="_blank" rel="noreferrer" className="btn sm">
             RSS Feed

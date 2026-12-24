@@ -41,9 +41,9 @@ export default function DirectoryPublicTab({ features = /** @type {Record<string
   const entryCount = data.contacts.length + data.faqs.length + data.resources.length + data.boards.length + data.locations.length;
   useResultAnnouncement(`${q}|${resourceCat}`, directory.loading ? null : countFound(entryCount, 'directory entry', 'directory entries'));
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+    <div className="u-display-flex u-dir-column u-gap-100">
       <div className="card">
-        <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
+        <div className="between u-mb-75 u-wrap-wrap u-gap-50">
           <p className="muted u-m-0">
             Find City Council &amp; staff contacts{features.resources !== false ? ', local businesses, community resources,' : ''} and FAQs.
           </p>
@@ -52,11 +52,11 @@ export default function DirectoryPublicTab({ features = /** @type {Record<string
             placeholder={features.resources !== false ? 'Search contacts, businesses, resources, or FAQs…' : 'Search contacts or FAQs…'}
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            style={{ width: 'min(100%, 370px)' }}
+            className="u-w-min-100pct-370px"
           />
         </div>
 
-        <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap', marginBottom: '.9rem' }}>
+        <div className="u-display-flex u-gap-40 u-wrap-wrap u-mb-90">
           {[
             { id: 'all', label: 'All' },
             { id: 'contacts', label: `Staff & Council (${data.contacts.length})` },

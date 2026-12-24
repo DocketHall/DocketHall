@@ -36,7 +36,7 @@ export default function FormsList({ vm, openedRef, loadSubmissions }) {
       <div role="region" tabIndex={0} aria-label="Configured Forms & Polls" className="u-scroll-x">
       <DataTable aria-label="Configured Forms & Polls">
         <thead>
-          <tr><th scope="col">Title</th><th scope="col">Type</th><th scope="col">Submissions</th><th scope="col">Status</th><th scope="col" style={{ width: 240 }}>Actions</th></tr>
+          <tr><th scope="col">Title</th><th scope="col">Type</th><th scope="col">Submissions</th><th scope="col">Status</th><th scope="col" className="u-w-240px">Actions</th></tr>
         </thead>
         <tbody>
           {forms.map((frm) => (

@@ -28,18 +28,18 @@ export default function FormEditor({ vm }) {
       <form onSubmit={saveForm}>
         <FormError error={saveError} fields={{ title: 'frm-title', form_kind: 'frm-kind', closes_at: 'frm-closes', description: 'frm-desc', forward_emails: 'frm-forward' }} />
         <div className="row u-mb-75">
-          <div className="field" style={{ flex: 2, minWidth: 220 }}>
+          <div className="field u-flex-2 u-minw-220px">
             <label htmlFor="frm-title">Title (required)</label>
             <input id="frm-title" required value={formDraft.title} onChange={(e) => { const { value } = e.target; setFormDraft((d) => ({ ...d, title: value })); }} />
           </div>
-          <div className="field" style={{ flex: 1, minWidth: 150 }}>
+          <div className="field u-grow u-minw-150px">
             <label htmlFor="frm-kind">Type</label>
             <select id="frm-kind" value={formDraft.form_kind} onChange={(e) => { const { value } = e.target; setFormDraft((d) => ({ ...d, form_kind: value })); }}>
               <option value="form">Custom Form / Application</option>
               <option value="poll">Community Opinion Poll</option>
             </select>
           </div>
-          <div className="field" style={{ minWidth: 150 }}>
+          <div className="field u-minw-150px">
             <label htmlFor="frm-closes">Closes After Date</label>
             <input id="frm-closes" type="date" value={formDraft.closes_at || ''} onChange={(e) => { const { value } = e.target; setFormDraft((d) => ({ ...d, closes_at: value })); }} />
           </div>
@@ -60,25 +60,25 @@ export default function FormEditor({ vm }) {
           />
         </div>
 
-        <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', marginBottom: '.85rem' }}>
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+        <div className="u-display-flex u-gap-125 u-wrap-wrap u-mb-85">
+          <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
             <input type="checkbox" className="u-w-auto u-shrink-0" checked={formDraft.is_public} onChange={(e) => { const { checked } = e.target; setFormDraft((d) => ({ ...d, is_public: checked })); }} />
             <span>Published on Public Portal</span>
           </label>
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+          <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
             <input type="checkbox" className="u-w-auto u-shrink-0" checked={formDraft.allow_anonymous} onChange={(e) => { const { checked } = e.target; setFormDraft((d) => ({ ...d, allow_anonymous: checked })); }} />
             <span>{formDraft.form_kind === 'poll' ? 'Informal poll: anyone can vote without signing in, and may vote more than once' : 'Allow anonymous submissions'}</span>
           </label>
           {formDraft.form_kind === 'poll' && (
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+            <label className="u-display-inline-flex u-items-center u-gap-40 u-cursor-pointer u-fs-90">
               <input type="checkbox" className="u-w-auto u-shrink-0" checked={formDraft.show_poll_results} onChange={(e) => { const { checked } = e.target; setFormDraft((d) => ({ ...d, show_poll_results: checked })); }} />
               <span>Show live poll results to residents</span>
             </label>
           )}
         </div>
 
-        <div style={{ padding: '.75rem', background: 'var(--cd-slate-50)', border: '1px solid var(--cd-slate-200)', borderRadius: 6, marginBottom: '.85rem' }}>
-          <strong style={{ fontSize: '.9rem' }}>Form Questions ({(formDraft.fields || []).length})</strong>
+        <div className="u-p-75 u-bg-slate-50 u-border-1px-solid-slate-200 u-radius-6px u-mb-85">
+          <strong className="u-fs-90">Form Questions ({(formDraft.fields || []).length})</strong>
           <FieldList formDraft={formDraft} startEditField={startEditField} removeField={removeField} />
 
           <FieldBuilder vm={vm} />

@@ -46,13 +46,12 @@ export default function BlogManageHeader({ tab, setTab, postCount, categoryCount
         </button>
         <button role="tab" aria-selected={tab === 'comments'} tabIndex={tab === 'comments' ? 0 : -1}
           type="button"
-          className={`btn sm${tab === 'comments' ? ' active' : ''}`}
+          className={`btn sm${tab === 'comments' ? ' active' : ''} u-display-inline-flex u-items-center u-gap-40`}
           onClick={() => setTab('comments')}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem' }}
         >
           <span>Comment Moderation</span>
           {pendingCount > 0 && (
-            <span className="badge" style={{ background: 'var(--cd-amber-100)', color: 'var(--cd-amber-800)' }}>{pendingCount}</span>
+            <span className="badge u-bg-amber-100 u-text-amber-800">{pendingCount}</span>
           )}
         </button>
         <button role="tab" aria-selected={tab === 'settings'} tabIndex={tab === 'settings' ? 0 : -1}

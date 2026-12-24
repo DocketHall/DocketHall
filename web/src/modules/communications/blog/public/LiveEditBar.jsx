@@ -28,8 +28,8 @@ export default function LiveEditBar({ liveEdit, setLiveEdit, onNewPost }) {
         marginBottom: 0,
       }}
     >
-      <div className="between" style={{ gap: '.65rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '.65rem', flexWrap: 'wrap' }}>
+      <div className="between u-gap-65">
+        <div className="u-display-flex u-items-center u-gap-65 u-wrap-wrap">
           <button
             type="button"
             aria-pressed={liveEdit}
@@ -38,7 +38,7 @@ export default function LiveEditBar({ liveEdit, setLiveEdit, onNewPost }) {
           >
             {liveEdit ? 'Live Edit: ON' : 'Live Edit: OFF'}
           </button>
-          <span className="muted" style={{ fontSize: '.85rem' }}>
+          <span className="muted u-fs-85">
             {liveEdit
               ? 'Live Edit active — create posts, edit custom category headers, and publish directly on this page.'
               : 'Turn on Live Edit to add posts or customize page text right from this view.'}
