@@ -41,7 +41,7 @@ export default function PostList({
   if (feedError && posts.length === 0) {
     return (
       <div className="card">
-        <div role="alert" className="error-msg" style={{ margin: 0 }}>
+        <div role="alert" className="error-msg u-m-0">
           Blog posts could not be loaded: {feedError}{' '}
           <button type="button" className="btn sm" onClick={loadFeed}>Try Again</button>
         </div>
@@ -59,7 +59,7 @@ export default function PostList({
         ))}
       </div>
       {(postsPg.totalPages > 1 || feedError || hasMore) && (
-        <div className="card" style={{ marginBottom: 0 }}>
+        <div className="card u-mb-0">
           <Pagination
             page={postsPg.page}
             totalPages={postsPg.totalPages}

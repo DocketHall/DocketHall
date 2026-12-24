@@ -21,8 +21,8 @@ import { handleTabListKeyDown } from '../../../core/a11y.js';
 export default function BlogManageHeader({ tab, setTab, postCount, categoryCount, pendingCount }) {
   return (
     <>
-      <div className="between" style={{ marginBottom: '1rem' }}>
-        <h1 style={{ margin: 0 }}>Blog &amp; Articles</h1>
+      <div className="between u-mb-100">
+        <h1 className="u-m-0">Blog &amp; Articles</h1>
         <div className="actions">
           <a href="/api/blog/rss.xml" target="_blank" rel="noreferrer" className="btn sm">RSS Feed XML<span className="sr-only"> (opens in new tab)</span></a>
           <a href="/blog" target="_blank" rel="noreferrer" className="btn sm">View Public Blog<span className="sr-only"> (opens in new tab)</span></a>

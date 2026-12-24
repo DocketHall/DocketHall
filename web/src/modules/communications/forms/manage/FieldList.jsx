@@ -27,7 +27,7 @@ export default function FieldList({ formDraft, startEditField, removeField }) {
               <strong id={`frm-question-${idx}`}>{f.label}</strong>{' '}
               <span className="muted">({f.type}{f.required ? ', required' : ''})</span>
               {Array.isArray(f.options) && f.options.length > 0 && (
-                <div className="muted" style={{ fontSize: '.78rem' }}>Options: {f.options.join(' · ')}</div>
+                <div className="muted u-fs-78">Options: {f.options.join(' · ')}</div>
               )}
             </div>
             <div className="actions" style={{ gap: '.35rem' }}>

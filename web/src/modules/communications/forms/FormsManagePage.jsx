@@ -63,8 +63,8 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
 
   return (
     <section ref={keepRef} id="section-forms-manage">
-      <div className="between" style={{ marginBottom: '1rem' }}>
-        <h1 style={{ margin: 0 }}>Forms &amp; Opinion Polls</h1>
+      <div className="between u-mb-100">
+        <h1 className="u-m-0">Forms &amp; Opinion Polls</h1>
         <div className="actions">
           {tab !== 'create' && (
             <button type="button" className="btn primary" onClick={openNewForm}>

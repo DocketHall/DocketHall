@@ -27,7 +27,7 @@ export default function FormEditor({ vm }) {
       <h2 ref={editHeadingRef} tabIndex={-1}>{editingId ? 'Edit Form / Poll' : 'Create New Form or Opinion Poll'}</h2>
       <form onSubmit={saveForm}>
         <FormError error={saveError} fields={{ title: 'frm-title', form_kind: 'frm-kind', closes_at: 'frm-closes', description: 'frm-desc', forward_emails: 'frm-forward' }} />
-        <div className="row" style={{ marginBottom: '.75rem' }}>
+        <div className="row u-mb-75">
           <div className="field" style={{ flex: 2, minWidth: 220 }}>
             <label htmlFor="frm-title">Title (required)</label>
             <input id="frm-title" required value={formDraft.title} onChange={(e) => { const { value } = e.target; setFormDraft((d) => ({ ...d, title: value })); }} />
@@ -45,12 +45,12 @@ export default function FormEditor({ vm }) {
           </div>
         </div>
 
-        <div className="field" style={{ marginBottom: '.75rem' }}>
+        <div className="field u-mb-75">
           <label htmlFor="frm-desc">Description / Instructions</label>
           <input id="frm-desc" value={formDraft.description} onChange={(e) => { const { value } = e.target; setFormDraft((d) => ({ ...d, description: value })); }} />
         </div>
 
-        <div className="field" style={{ marginBottom: '.75rem' }}>
+        <div className="field u-mb-75">
           <label htmlFor="frm-forward">Forward Submissions To (optional, comma-separated email addresses)</label>
           <input
             id="frm-forward"
@@ -62,16 +62,16 @@ export default function FormEditor({ vm }) {
 
         <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', marginBottom: '.85rem' }}>
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
-            <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={formDraft.is_public} onChange={(e) => { const { checked } = e.target; setFormDraft((d) => ({ ...d, is_public: checked })); }} />
+            <input type="checkbox" className="u-w-auto u-shrink-0" checked={formDraft.is_public} onChange={(e) => { const { checked } = e.target; setFormDraft((d) => ({ ...d, is_public: checked })); }} />
             <span>Published on Public Portal</span>
           </label>
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
-            <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={formDraft.allow_anonymous} onChange={(e) => { const { checked } = e.target; setFormDraft((d) => ({ ...d, allow_anonymous: checked })); }} />
+            <input type="checkbox" className="u-w-auto u-shrink-0" checked={formDraft.allow_anonymous} onChange={(e) => { const { checked } = e.target; setFormDraft((d) => ({ ...d, allow_anonymous: checked })); }} />
             <span>{formDraft.form_kind === 'poll' ? 'Informal poll: anyone can vote without signing in, and may vote more than once' : 'Allow anonymous submissions'}</span>
           </label>
           {formDraft.form_kind === 'poll' && (
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
-              <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={formDraft.show_poll_results} onChange={(e) => { const { checked } = e.target; setFormDraft((d) => ({ ...d, show_poll_results: checked })); }} />
+              <input type="checkbox" className="u-w-auto u-shrink-0" checked={formDraft.show_poll_results} onChange={(e) => { const { checked } = e.target; setFormDraft((d) => ({ ...d, show_poll_results: checked })); }} />
               <span>Show live poll results to residents</span>
             </label>
           )}

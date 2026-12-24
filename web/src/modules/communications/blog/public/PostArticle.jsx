@@ -57,7 +57,7 @@ export default function PostArticle({ detail, headingRef, onTag, commentForm }) 
 
       {Array.isArray(detail.post.tags) && detail.post.tags.length > 0 && (
         <div style={{ display: 'flex', gap: '.35rem', flexWrap: 'wrap', marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid var(--cd-slate-200)' }}>
-          <span className="muted" style={{ fontSize: '.82rem' }}>Tags:</span>
+          <span className="muted u-fs-82">Tags:</span>
           {detail.post.tags.map((t) => (
             <button
               key={t}

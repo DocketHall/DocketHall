@@ -35,9 +35,9 @@ function NoticeSummary({ n }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: '.45rem', flexWrap: 'wrap' }}>
           <span className="badge neutral">{CATEGORY_LABELS[n.category] || n.category}</span>
           {n.is_pinned && <span className="badge" style={{ background: 'var(--cd-amber-100)', color: 'var(--cd-amber-800)' }}>Pinned</span>}
-          {n.department && <span className="muted" style={{ fontSize: '.82rem' }}>{n.department}</span>}
+          {n.department && <span className="muted u-fs-82">{n.department}</span>}
         </div>
-        <span className="muted" style={{ fontSize: '.82rem' }}>
+        <span className="muted u-fs-82">
           Posted {formatLocalDate(n.publish_at)}
           {n.deadline_at ? ` · Deadline: ${formatDateOnly(n.deadline_at)}` : ''}
         </span>

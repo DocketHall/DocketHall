@@ -22,7 +22,7 @@ export default function BlogPostOptions({ postForm, setPostForm, selectedCategor
       <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
         <input
           type="checkbox"
-          style={{ width: 'auto', flexShrink: 0 }}
+          className="u-w-auto u-shrink-0"
           checked={postForm.is_published}
           onChange={(e) => { const { checked } = e.target; setPostForm((f) => ({ ...f, is_published: checked })); }}
         />
@@ -31,7 +31,7 @@ export default function BlogPostOptions({ postForm, setPostForm, selectedCategor
       <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
         <input
           type="checkbox"
-          style={{ width: 'auto', flexShrink: 0 }}
+          className="u-w-auto u-shrink-0"
           checked={postForm.is_featured}
           onChange={(e) => { const { checked } = e.target; setPostForm((f) => ({ ...f, is_featured: checked })); }}
         />
@@ -40,7 +40,7 @@ export default function BlogPostOptions({ postForm, setPostForm, selectedCategor
       <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
         <input
           type="checkbox"
-          style={{ width: 'auto', flexShrink: 0 }}
+          className="u-w-auto u-shrink-0"
           disabled={selectedCategory?.rss_policy === 'include' || selectedCategory?.rss_policy === 'exclude'}
           checked={
             selectedCategory?.rss_policy === 'include'
@@ -59,7 +59,7 @@ export default function BlogPostOptions({ postForm, setPostForm, selectedCategor
         <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
           <input
             type="checkbox"
-            style={{ width: 'auto', flexShrink: 0 }}
+            className="u-w-auto u-shrink-0"
             disabled={!postForm.is_published}
             checked={postForm.notify_subscribers && postForm.is_published}
             onChange={(e) => { const { checked } = e.target; setPostForm((f) => ({ ...f, notify_subscribers: checked })); }}

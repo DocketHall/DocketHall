@@ -46,11 +46,11 @@ export default function NoticesPublicTab({ me = null, features = /** @type {Reco
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       <div className="card">
         <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
-          <p className="muted" style={{ margin: 0 }}>
+          <p className="muted u-m-0">
             Read city news flashes, public hearing notices{features.bids !== false ? ', open RFPs/bids' : ''}{features.jobs !== false ? ', and job postings' : ''}.
           </p>
           <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
-            <select aria-label="Filter notices by category" value={cat} onChange={(e) => setCat(e.target.value)} style={{ width: 'auto' }}>
+            <select aria-label="Filter notices by category" value={cat} onChange={(e) => setCat(e.target.value)} className="u-w-auto">
               <option value="">All Categories</option>
               <option value="news">City News</option>
               <option value="public_notice">Public Notices</option>

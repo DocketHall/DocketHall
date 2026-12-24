@@ -42,7 +42,7 @@ export function BlogCategoriesTab({
               <h2 ref={headingRef} tabIndex={-1}>{editCatId ? 'Edit Blog Category' : 'Add Blog Category'}</h2>
               <form onSubmit={handleSaveCategory}>
                 <FormError error={formError} fields={{ name: 'blog-cat-name', comment_policy: 'blog-cat-comments', rss_policy: 'blog-cat-rss', sort_order: 'blog-cat-order', description: 'blog-cat-desc', header_text: 'blog-cat-header' }} />
-                <div className="row" style={{ marginBottom: '.75rem' }}>
+                <div className="row u-mb-75">
                   <div className="field" style={{ flex: 2, minWidth: 210 }}>
                     <label htmlFor="blog-cat-name">Blog Category Name (required)</label>
                     <input
@@ -53,7 +53,7 @@ export function BlogCategoriesTab({
                       onChange={(e) => { const { value } = e.target; setCatForm((f) => ({ ...f, name: value })); }}
                     />
                   </div>
-                  <div className="field" style={{ flex: 1, minWidth: 180 }}>
+                  <div className="field u-grow-180">
                     <label htmlFor="blog-cat-comments">Comments Option</label>
                     <select
                       id="blog-cat-comments"
@@ -65,7 +65,7 @@ export function BlogCategoriesTab({
                       ))}
                     </select>
                   </div>
-                  <div className="field" style={{ flex: 1, minWidth: 180 }}>
+                  <div className="field u-grow-180">
                     <label htmlFor="blog-cat-rss">RSS Feed Behavior</label>
                     <select
                       id="blog-cat-rss"
@@ -88,7 +88,7 @@ export function BlogCategoriesTab({
                   </div>
                 </div>
 
-                <div className="field" style={{ marginBottom: '.75rem' }}>
+                <div className="field u-mb-75">
                   <label htmlFor="blog-cat-desc">Short Description</label>
                   <input
                     id="blog-cat-desc"
@@ -98,7 +98,7 @@ export function BlogCategoriesTab({
                   />
                 </div>
 
-                <div style={{ marginBottom: '.75rem' }}>
+                <div className="u-mb-75">
                   <RichTextEditor
                     id="blog-cat-header"
                     label="Custom Page / Category Header Text"
@@ -110,14 +110,14 @@ export function BlogCategoriesTab({
                   />
                 </div>
 
-                <div className="field" style={{ marginBottom: '.75rem' }}>
+                <div className="field u-mb-75">
                   <label htmlFor="blog-cat-img">Category Banner Image (PNG, JPEG, GIF, WEBP)</label>
                   <input
                     key={catImageInputKey}
                     id="blog-cat-img"
                     type="file"
                     accept="image/png,image/jpeg,image/gif,image/webp,.png,.jpg,.jpeg,.gif,.webp"
-                    style={{ width: 'auto' }}
+                    className="u-w-auto"
                     onChange={(e) => setCatImageFile(e.target.files?.[0] || null)}
                   />
                   {editingCatObj?.has_image && (
@@ -148,7 +148,7 @@ export function BlogCategoriesTab({
                   <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
                     <input
                       type="checkbox"
-                      style={{ width: 'auto', flexShrink: 0 }}
+                      className="u-w-auto u-shrink-0"
                       checked={catForm.is_public}
                       onChange={(e) => { const { checked } = e.target; setCatForm((f) => ({ ...f, is_public: checked })); }}
                     />
@@ -157,7 +157,7 @@ export function BlogCategoriesTab({
                   <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
                     <input
                       type="checkbox"
-                      style={{ width: 'auto', flexShrink: 0 }}
+                      className="u-w-auto u-shrink-0"
                       checked={catForm.allow_subscriptions}
                       onChange={(e) => { const { checked } = e.target; setCatForm((f) => ({ ...f, allow_subscriptions: checked })); }}
                     />
@@ -166,7 +166,7 @@ export function BlogCategoriesTab({
                   <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
                     <input
                       type="checkbox"
-                      style={{ width: 'auto', flexShrink: 0 }}
+                      className="u-w-auto u-shrink-0"
                       checked={catForm.show_on_home}
                       onChange={(e) => { const { checked } = e.target; setCatForm((f) => ({ ...f, show_on_home: checked })); }}
                     />
@@ -190,7 +190,7 @@ export function BlogCategoriesTab({
 
           <div className="card">
             <h2>Blog Categories ({categories.length})</h2>
-            <div role="region" tabIndex={0} aria-label="Blog Categories" style={{ overflowX: 'auto' }}>
+            <div role="region" tabIndex={0} aria-label="Blog Categories" className="u-scroll-x">
             <DataTable aria-label="Blog Categories">
               <thead>
                 <tr>
@@ -260,7 +260,7 @@ export function BlogCommentsTab({ commentsError = '', commentData, commentFilter
   return (
         <div className="card">
           <div className="between" style={{ marginBottom: '.85rem', flexWrap: 'wrap', gap: '.5rem' }}>
-            <h2 style={{ margin: 0 }}>Resident Comment Moderation</h2>
+            <h2 className="u-m-0">Resident Comment Moderation</h2>
             <div className="actions" role="group" aria-label="Filter comments by status">
               {[
                 { key: 'pending', label: `Pending (${commentData.counts.pending || 0})` },
@@ -290,7 +290,7 @@ export function BlogCommentsTab({ commentsError = '', commentData, commentFilter
             <EmptyState>No comments in this queue.</EmptyState>
           ) : (
             <>
-            <div role="region" tabIndex={0} aria-label="Resident Comment Moderation" style={{ overflowX: 'auto' }}>
+            <div role="region" tabIndex={0} aria-label="Resident Comment Moderation" className="u-scroll-x">
             <DataTable aria-label="Resident Comment Moderation">
               <thead>
                 <tr>
@@ -308,12 +308,12 @@ export function BlogCommentsTab({ commentsError = '', commentData, commentFilter
                     <tr key={cm.id}>
                       <td>
                         <strong>{cm.author_name}</strong>
-                        {cm.author_email && <div className="muted" style={{ fontSize: '.8rem' }}>{cm.author_email}</div>}
-                        <div className="muted" style={{ fontSize: '.78rem' }}>{formatDate(cm.created_at)}</div>
+                        {cm.author_email && <div className="muted u-fs-80">{cm.author_email}</div>}
+                        <div className="muted u-fs-78">{formatDate(cm.created_at)}</div>
                       </td>
                       <td>
                         <div style={{ fontWeight: 500 }}>{cm.post_title}</div>
-                        <div className="muted" style={{ fontSize: '.78rem' }}>{cm.category_name}</div>
+                        <div className="muted u-fs-78">{cm.category_name}</div>
                       </td>
                       <td style={{ whiteSpace: 'pre-wrap', maxWidth: 340, fontSize: '.88rem' }}>{cm.body}</td>
                       <td>
@@ -391,7 +391,7 @@ export function BlogSettingsTab({
   return (
         <>
           <div className="card">
-            <h2 style={{ marginTop: 0 }}>Main Page Blog Feed Display</h2>
+            <h2 className="u-mt-0">Main Page Blog Feed Display</h2>
             <p className="muted" style={{ marginTop: 0, fontSize: '.88rem' }}>
               Control whether recent blog entries appear on the public main page, how many entries to show, and how they are presented.
               Only categories with <strong>Show Posts on Portal Homepage Feed</strong> enabled appear on the main page.
@@ -401,14 +401,14 @@ export function BlogSettingsTab({
               <label style={{ display: 'flex', alignItems: 'center', gap: '.5rem', marginBottom: homeBlogEnabled ? '.85rem' : '1rem', cursor: 'pointer', fontWeight: 600 }}>
                 <input
                   type="checkbox"
-                  style={{ width: 'auto' }}
+                  className="u-w-auto"
                   checked={homeBlogEnabled}
                   onChange={(e) => setHomeBlogEnabled(e.target.checked)}
                 />
                 <span>Show recent blog entries on the main page</span>
               </label>
               {homeBlogEnabled && (
-                <div className="row" style={{ marginBottom: '1rem' }}>
+                <div className="row u-mb-100">
                   <div className="field" style={{ width: 150 }}>
                     <label htmlFor="blog-adm-home-count">Entries to Show (1–20)</label>
                     <input
@@ -420,7 +420,7 @@ export function BlogSettingsTab({
                       onChange={(e) => setHomeBlogCount(e.target.value)}
                     />
                   </div>
-                  <div className="field" style={{ flex: 1, minWidth: 180 }}>
+                  <div className="field u-grow-180">
                     <label htmlFor="blog-adm-home-style">Display Style</label>
                     <select
                       id="blog-adm-home-style"
@@ -431,7 +431,7 @@ export function BlogSettingsTab({
                       <option value="full">Full Blog Entries</option>
                     </select>
                   </div>
-                  <div className="field" style={{ flex: 1, minWidth: 180 }}>
+                  <div className="field u-grow-180">
                     <label htmlFor="blog-adm-home-pos">Placement</label>
                     <select
                       id="blog-adm-home-pos"

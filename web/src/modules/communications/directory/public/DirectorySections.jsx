@@ -115,7 +115,7 @@ export function ResourceSection({ resources, categories: resourceCategories, res
                   {r.description && (
                     <p style={{ margin: '.35rem 0 .4rem', fontSize: '.86rem', color: 'var(--cd-steel)' }}>{r.description}</p>
                   )}
-                  {r.address && <div className="muted" style={{ fontSize: '.82rem' }}>{r.address}</div>}
+                  {r.address && <div className="muted u-fs-82">{r.address}</div>}
                   {r.hours && <div className="muted" style={{ fontSize: '.8rem', marginTop: 2 }}>Hours: {r.hours}</div>}
                   <div style={{ display: 'flex', gap: '.65rem', flexWrap: 'wrap', marginTop: '.4rem', fontSize: '.83rem' }}>
                     {r.phone && <a href={`tel:${r.phone}`}>{r.phone}</a>}
@@ -146,7 +146,7 @@ export function LocationSection({ locations }) {
                   <span className="badge neutral" style={{ fontSize: '.72rem' }}>{loc.category}</span>
                 </div>
                 {loc.description && <p style={{ margin: '.35rem 0 .4rem', fontSize: '.86rem', color: 'var(--cd-steel)' }}>{loc.description}</p>}
-                {loc.address && <div className="muted" style={{ fontSize: '.82rem' }}>{loc.address}</div>}
+                {loc.address && <div className="muted u-fs-82">{loc.address}</div>}
                 {loc.hours && <div className="muted" style={{ fontSize: '.8rem', marginTop: 2 }}>Hours: {loc.hours}</div>}
                 {loc.amenities && <div className="muted" style={{ fontSize: '.8rem', marginTop: 4 }}>Amenities: {loc.amenities}</div>}
                 <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center', marginTop: '.45rem', fontSize: '.82rem' }}>
@@ -180,7 +180,7 @@ export function BoardSection({ boards }) {
                   <h3 style={{ margin: 0, fontSize: '1rem', display: 'inline' }}>{b.board_name}</h3>
                   {b.is_vacant && <span className="badge draft">Vacant Seat</span>}
                 </div>
-                {b.seat_name && <div className="muted" style={{ fontSize: '.84rem' }}>{b.seat_name}</div>}
+                {b.seat_name && <div className="muted u-fs-84">{b.seat_name}</div>}
                 {!b.is_vacant && b.member_name && <div style={{ fontSize: '.88rem', marginTop: 4 }}>{b.member_name}</div>}
                 {(b.term_start || b.term_end) && (
                   <div className="muted" style={{ fontSize: '.78rem', marginTop: 2 }}>Term: {formatDateOnly(b.term_start, '—')} – {formatDateOnly(b.term_end, '—')}</div>

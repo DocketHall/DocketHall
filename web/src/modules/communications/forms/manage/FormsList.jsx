@@ -33,7 +33,7 @@ export default function FormsList({ vm, openedRef, loadSubmissions }) {
           <button type="button" className="btn sm" onClick={loadForms}>Try Again</button>
         </div>
       )}
-      <div role="region" tabIndex={0} aria-label="Configured Forms & Polls" style={{ overflowX: 'auto' }}>
+      <div role="region" tabIndex={0} aria-label="Configured Forms & Polls" className="u-scroll-x">
       <DataTable aria-label="Configured Forms & Polls">
         <thead>
           <tr><th scope="col">Title</th><th scope="col">Type</th><th scope="col">Submissions</th><th scope="col">Status</th><th scope="col" style={{ width: 240 }}>Actions</th></tr>
@@ -43,7 +43,7 @@ export default function FormsList({ vm, openedRef, loadSubmissions }) {
             <tr key={frm.id}>
               <td>
                 <strong>{frm.title}</strong>
-                {frm.description && <div className="muted" style={{ fontSize: '.82rem' }}>{frm.description}</div>}
+                {frm.description && <div className="muted u-fs-82">{frm.description}</div>}
               </td>
               <td><span className="badge neutral">{frm.form_kind === 'poll' ? 'Opinion Poll' : 'Form'}</span></td>
               <td>{frm.submission_count || 0}</td>

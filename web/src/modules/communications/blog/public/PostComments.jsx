@@ -28,17 +28,17 @@ const COMMENT_POLICY_LABELS = {
 export default function PostComments({ detail, commentForm }) {
   return (
     <div style={{ marginTop: '1.5rem', paddingTop: '1rem', borderTop: '1px solid var(--cd-slate-200)' }}>
-      <div className="between" style={{ marginBottom: '.65rem' }}>
+      <div className="between u-mb-65">
         <h2 style={{ margin: 0, fontSize: '1.1rem' }}>
           Resident Comments ({detail.comments?.length || 0})
         </h2>
-        <span className="muted" style={{ fontSize: '.82rem' }}>
+        <span className="muted u-fs-82">
           {COMMENT_POLICY_LABELS[detail.post.effective_comment_policy] || 'Comments'}
         </span>
       </div>
 
       {detail.post.effective_comment_policy === 'disabled' ? (
-        <p className="muted" style={{ margin: 0 }}>Comments are disabled for this post.</p>
+        <p className="muted u-m-0">Comments are disabled for this post.</p>
       ) : (
         <>
           {detail.comments?.length > 0 ? (
@@ -55,7 +55,7 @@ export default function PostComments({ detail, commentForm }) {
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: '.5rem', marginBottom: '.25rem' }}>
                     <strong style={{ fontSize: '.92rem' }}>{cm.author_name}</strong>
-                    <span className="muted" style={{ fontSize: '.8rem' }}>{formatDate(cm.created_at)}</span>
+                    <span className="muted u-fs-80">{formatDate(cm.created_at)}</span>
                   </div>
                   <div style={{ whiteSpace: 'pre-wrap', fontSize: '.92rem', lineHeight: 1.5 }}>{cm.body}</div>
                 </div>

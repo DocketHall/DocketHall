@@ -17,6 +17,7 @@
 
 /* The order of these files is the cascade order: a later rule wins a tie. */
 @import './styles/palette.css';
+@import './styles/utilities-exact.css';
 @import './styles/base.css';
 @import './styles/layout.css';
 @import './styles/components-common.css';

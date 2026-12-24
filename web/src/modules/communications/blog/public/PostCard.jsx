@@ -38,7 +38,7 @@ export default function PostCard({ p, canEdit, onEdit, onRead }) {
           {p.computed_status !== 'published' && (
             <span className="badge disabled">{p.computed_status}</span>
           )}
-          <span className="muted" style={{ fontSize: '.82rem' }}>{formatDate(p.publish_at)}</span>
+          <span className="muted u-fs-82">{formatDate(p.publish_at)}</span>
         </div>
         <h2 style={{ margin: '0 0 .4rem', fontSize: '1.15rem' }}>{p.title}</h2>
         {p.lead_in && (
@@ -54,7 +54,7 @@ export default function PostCard({ p, canEdit, onEdit, onRead }) {
       </div>
 
       <div className="between" style={{ paddingTop: '.55rem', borderTop: '1px solid var(--cd-slate-200)', gap: '.5rem' }}>
-        <span className="muted" style={{ fontSize: '.82rem' }}>
+        <span className="muted u-fs-82">
           {p.effective_comment_policy === 'disabled'
             ? 'Comments disabled'
             : `${p.approved_comment_count} comment${p.approved_comment_count === 1 ? '' : 's'}`}

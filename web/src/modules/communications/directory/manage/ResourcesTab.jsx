@@ -35,12 +35,12 @@ export default function ResourcesTab({ vm }) {
           <h2 ref={resourceHeadingRef} tabIndex={-1}>{editResourceId ? 'Edit Local Business / Community Resource' : 'Add Local Business or Community Resource'}</h2>
           <form onSubmit={saveResource}>
             <FormError error={resourceError} fields={{ name: 'res-name', category: 'res-cat', sort_order: 'res-sort', description: 'res-desc', address: 'res-addr', phone: 'res-phone', email: 'res-email', website_url: 'res-url', hours: 'res-hours' }} />
-            <div className="row" style={{ marginBottom: '.75rem' }}>
+            <div className="row u-mb-75">
               <div className="field" style={{ flex: 2, minWidth: 200 }}>
                 <label htmlFor="res-name">Business or Organization Name (required)</label>
                 <input id="res-name" required placeholder="e.g. Lakeview Hardware & Supply" value={resourceForm.name} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, name: value })); }} />
               </div>
-              <div className="field" style={{ flex: 1, minWidth: 180 }}>
+              <div className="field u-grow-180">
                 <label htmlFor="res-cat">Category</label>
                 <select id="res-cat" value={resourceForm.category} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, category: value })); }}>
                   {withCurrent(RESOURCE_CATEGORIES, resourceForm.category).map((cat) => (
@@ -53,12 +53,12 @@ export default function ResourcesTab({ vm }) {
                 <input id="res-sort" type="number" value={resourceForm.sort_order} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, sort_order: value })); }} />
               </div>
             </div>
-            <div className="field" style={{ marginBottom: '.75rem' }}>
+            <div className="field u-mb-75">
               <label htmlFor="res-desc">Description</label>
               <textarea id="res-desc" rows={2} placeholder="Services offered, who they serve, or helpful notes..." value={resourceForm.description} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, description: value })); }} />
             </div>
-            <div className="row" style={{ marginBottom: '.75rem' }}>
-              <div className="field" style={{ flex: 1, minWidth: 180 }}>
+            <div className="row u-mb-75">
+              <div className="field u-grow-180">
                 <label htmlFor="res-addr">Street Address</label>
                 <input id="res-addr" placeholder="e.g. 214 Main Street" value={resourceForm.address} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, address: value })); }} />
               </div>
@@ -71,23 +71,23 @@ export default function ResourcesTab({ vm }) {
                 <input id="res-email" type="email" autoComplete="email" value={resourceForm.email} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, email: value })); }} />
               </div>
             </div>
-            <div className="row" style={{ marginBottom: '.75rem' }}>
+            <div className="row u-mb-75">
               <div className="field" style={{ flex: 1, minWidth: 200 }}>
                 <label htmlFor="res-url">Website URL (https://...)</label>
                 <input id="res-url" placeholder="https://example.com" value={resourceForm.website_url} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, website_url: value })); }} />
               </div>
-              <div className="field" style={{ flex: 1, minWidth: 180 }}>
+              <div className="field u-grow-180">
                 <label htmlFor="res-hours">Hours</label>
                 <input id="res-hours" placeholder="e.g. Mon–Sat 8am–6pm" value={resourceForm.hours} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, hours: value })); }} />
               </div>
             </div>
             <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', marginBottom: '.85rem' }}>
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
-                <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={resourceForm.is_featured} onChange={(e) => { const { checked } = e.target; setResourceForm((f) => ({ ...f, is_featured: checked })); }} />
+                <input type="checkbox" className="u-w-auto u-shrink-0" checked={resourceForm.is_featured} onChange={(e) => { const { checked } = e.target; setResourceForm((f) => ({ ...f, is_featured: checked })); }} />
                 <span>Featured on Public Portal</span>
               </label>
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
-                <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={resourceForm.is_public} onChange={(e) => { const { checked } = e.target; setResourceForm((f) => ({ ...f, is_public: checked })); }} />
+                <input type="checkbox" className="u-w-auto u-shrink-0" checked={resourceForm.is_public} onChange={(e) => { const { checked } = e.target; setResourceForm((f) => ({ ...f, is_public: checked })); }} />
                 <span>Visible on Public Portal</span>
               </label>
             </div>
@@ -110,7 +110,7 @@ export default function ResourcesTab({ vm }) {
         {loadError && resources.length === 0 ? null : resources.length === 0 ? (
           <EmptyState>No local businesses or community resources added yet.</EmptyState>
         ) : (
-          <div role="region" aria-label="Local Businesses & Community Resources" tabIndex={0} style={{ overflowX: 'auto' }}>
+          <div role="region" aria-label="Local Businesses & Community Resources" tabIndex={0} className="u-scroll-x">
           <DataTable aria-label="Local Businesses & Community Resources">
             <thead>
               <tr><th scope="col">Name &amp; Details</th><th scope="col">Category</th><th scope="col">Contact</th><th scope="col">Visibility</th><th scope="col" style={{ width: 150 }}>Actions</th></tr>
@@ -121,11 +121,11 @@ export default function ResourcesTab({ vm }) {
                   <td>
                     <strong>{r.name}</strong>
                     {r.is_featured && <span className="badge neutral" style={{ marginLeft: '.4rem' }}>Featured</span>}
-                    {r.description && <div className="muted" style={{ fontSize: '.82rem' }}>{r.description}</div>}
-                    {r.address && <div className="muted" style={{ fontSize: '.8rem' }}>{r.address}</div>}
+                    {r.description && <div className="muted u-fs-82">{r.description}</div>}
+                    {r.address && <div className="muted u-fs-80">{r.address}</div>}
                   </td>
                   <td><span className="badge neutral">{r.category}</span></td>
-                  <td style={{ fontSize: '.84rem' }}>
+                  <td className="u-fs-84">
                     {r.phone && <div>{r.phone}</div>}
                     {r.email && <div>{r.email}</div>}
                     {safeHttpUrl(r.website_url) && <div><a href={safeHttpUrl(r.website_url)} target="_blank" rel="noreferrer">Website<span className="sr-only"> (opens in new tab)</span></a></div>}
