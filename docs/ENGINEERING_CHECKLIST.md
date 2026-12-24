@@ -133,7 +133,7 @@ Move each feature a city can turn off into `api/app/modules/<name>/`, as `module
 - [x] Give each module its own assistant tools. `AssistantTool` also holds what `ai_assistant/proposals.py` listed for each tool by name.
 - [x] Give each module its own jobs: `daily_jobs`, `minute_jobs` and `queue_jobs`. `background.py` imports no module.
 - [ ] Public Records. The routes, files, tables, shared pages and guides are in `modules/records/`. The rules (`records/`) and SQL (`record_queries.py`) move in once the assistant's tools are in the folder and agendas no longer import them. `pdf_accessibility/` reads its tables.
-- [ ] Website & Communications: blog, notices, directory, forms and pages.
+- [x] Website & Communications: blog, notices, directory, forms and pages, each a package in `modules/communications/`. `subscriptions.py` stays shared, because every module can add alert topics.
 - [x] Calendar, and Reservations & Rentals, a folder each. The calendar asks for what is booked through the `PublicBookings` offer. The rentals and Pick-a-Spot still use the calendar's permission, `calendar.manage`, and its choice of who is emailed.
 - [x] Let one module offer something another may use, and carry on without it: `offers.py` and `registry.find_offer`. Done for agendas adopting into the City Code and archiving to records, permits adding to the agenda backlog, spots issuing permits, complaints citing the City Code and having Citations bill a fine, permits showing code cases, the calendar showing meetings and bookings, records using the department names in the directory, and licensing using the contractors and programs that permits keep.
 - [ ] City Code, then Complaints, then Agendas.
