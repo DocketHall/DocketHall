@@ -34,6 +34,23 @@ def platform_support_creds() -> tuple[str, str]:
     return user, pw
 
 
+def has_second_factor() -> bool:
+    return bool(read_env_or_file("PLATFORM_SUPPORT_TOTP_SECRET"))
+
+
+def is_second_factor_missing() -> bool:
+    """On managed hosting this account opens every city, so its password alone must not be enough."""
+    return is_managed_hosting() and env_settings.civicdesk_test_pg.strip() != "1" and not has_second_factor()
+
+
+def log_missing_second_factor() -> None:
+    if all(platform_support_creds()) and is_second_factor_missing():
+        _logger.error(
+            "Platform support cannot sign in: MANAGED_HOSTING=true needs PLATFORM_SUPPORT_TOTP_SECRET. "
+            "See 'Platform support sign-in' in docs/SELF_HOSTING.md. The rest of the site is not affected."
+        )
+
+
 def verify_platform_totp(code: str) -> str:
     """Check the support account's second factor: "" when accepted or not configured, else the problem."""
     secret = read_env_or_file("PLATFORM_SUPPORT_TOTP_SECRET")

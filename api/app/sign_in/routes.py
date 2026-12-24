@@ -28,7 +28,7 @@ from ..auth import session_queries
 from ..email_addresses import validate_optional_email
 from ..crypto import encrypt_secret
 from ..db import pool
-from ..env import constant_time_equal, is_managed_hosting
+from ..env import is_managed_hosting
 from ..auth.config import (
     COOKIE_SECURE,
     SESSION_COOKIE,
@@ -40,6 +40,8 @@ from ..auth.config import (
 from ..auth.passwords import _DUMMY_HASH, hash_password, validate_password_strength, verify_password
 from ..auth.platform_support import (
     check_platform_password,
+    has_second_factor,
+    is_second_factor_missing,
     issue_platform_token,
     platform_support_creds,
     platform_token_auth_time,
@@ -63,7 +65,7 @@ from ..auth.two_factor import qr_svg, build_otpauth_uri, verify_totp_step
 from ..registry import get_all_registered_modules
 from .. import mail
 from .. import rate_limit
-from ..rows import returned_row
+from ..rows import Conn, Row, returned_row
 
 router = APIRouter(prefix="/api")
 
@@ -90,103 +92,163 @@ class ChangePasswordIn(BaseModel):
     new_password: str = Field(..., max_length=1024)
 
 
-@router.post("/login", response_model=LoginOut, response_model_exclude_unset=True)
-def login(body: LoginIn, request: Request, response: Response):  # noqa: C901, PLR0912, PLR0915
+def _refuse_for_now(seconds: int, what: str = "login") -> HTTPException:
+    return HTTPException(
+        status_code=429,
+        detail=f"Too many failed {what} attempts. Try again in {seconds} seconds.",
+        headers={"Retry-After": str(seconds)},
+    )
 
-    client_ip = rate_limit.get_client_ip(request)
-    rl_on = rate_limit.is_rate_limiting_enabled()
-    # Count failures against the account, whether it was named by username or by email.
-    account = body.username.strip()
-    if not is_reserved_platform_username(account):
-        with pool.connection() as conn:
-            named = conn.execute(
-                "SELECT username FROM users WHERE is_active "
-                "AND (LOWER(username) = LOWER(%s) OR (email <> '' AND LOWER(email) = LOWER(%s))) "
-                "ORDER BY CASE WHEN LOWER(username) = LOWER(%s) THEN 0 ELSE 1 END LIMIT 1",
-                (account, account, account),
-            ).fetchone()
-        if named:
-            account = named[0]
-    if rl_on:
-        locked_for = rate_limit.login_tracker.is_locked(account, client_ip, known_device=is_known_device(request, account))
+
+def _refuse_if_locked(account: str, client_ip: str, what: str = "login", *, known_device: bool = False) -> None:
+    if rate_limit.is_rate_limiting_enabled():
+        locked_for = rate_limit.login_tracker.is_locked(account, client_ip, known_device=known_device)
         if locked_for > 0:
-            raise HTTPException(
-                status_code=429,
-                detail=f"Too many failed login attempts. Try again in {locked_for} seconds.",
-                headers={"Retry-After": str(locked_for)},
-            )
+            raise _refuse_for_now(locked_for, what)
 
-    with pool.connection() as conn, conn.transaction():
-        support_user, support_pw = platform_support_creds()
-        if (
-            support_user
-            and support_pw
-            and constant_time_equal(body.username.strip().lower(), support_user.lower())
-        ):
-            if check_platform_password(body.password):
-                totp_problem = verify_platform_totp(body.totp_code)
-                if totp_problem:
-                    if rl_on:
-                        rate_limit.login_tracker.record_failure(account, client_ip)
-                    raise_platform_totp(totp_problem)
-                if rl_on:
-                    rate_limit.login_tracker.clear(account, client_ip)
-                ps_token = issue_platform_token()
-                audit.record_audit(support_user, "auth.login", "user", "platform_support", "Platform support logged in", conn=conn)
-                response.set_cookie(
-                    SESSION_COOKIE, ps_token,
-                    max_age=int(SESSION_TTL.total_seconds()),
-                    httponly=True, secure=COOKIE_SECURE, samesite="strict", path="/",
-                )
-                remember_device(response, support_user)
-                return {"username": support_user, "is_platform_support": True}
-            if rl_on:
-                rate_limit.login_tracker.record_failure(account, client_ip)
+
+def _count_failure(account: str, client_ip: str) -> None:
+    if rate_limit.is_rate_limiting_enabled():
+        rate_limit.login_tracker.record_failure(account, client_ip)
+
+
+def _forget_failures(account: str, client_ip: str) -> None:
+    if rate_limit.is_rate_limiting_enabled():
+        rate_limit.login_tracker.clear(account, client_ip)
+
+
+class _WrongCode(HTTPException):
+    """A missing or wrong authenticator code. Caught outside the transaction, to be counted as a failed attempt."""
+
+
+def _used_code(row: Row, code: str, *, wrong: int = 401) -> int | None:
+    """The time step of an accepted code, or None when the account has no second factor. `row` must be locked."""
+    if not (row["totp_enabled"] and row["totp_secret"]):
+        return None
+    if not (code or "").strip():
+        raise _WrongCode(status_code=wrong, detail="TOTP verification code required", headers={"X-TOTP-Required": "true"})
+    step = verify_totp_step(row["totp_secret"], code, min_step=int(row["totp_last_step"] or 0))
+    if step is None:
+        raise _WrongCode(status_code=wrong, detail="Invalid TOTP verification code")
+    return step
+
+
+def _confirm_password(
+    user: dict, password: str, client_ip: str, *, wrong: int = 401, detail: str = "Invalid password"
+) -> str:
+    """Refuse a wrong password, or return the hash it matches.
+
+    Checking takes a while on purpose, so no database connection is held meanwhile. The caller then locks the
+    account by id and this hash, which finds nothing if it was disabled or got another password since.
+    """
+    with pool.connection() as conn:
+        row = conn.execute("SELECT password_hash FROM users WHERE id = %s AND is_active", (user["id"],)).fetchone()
+    if not (row and verify_password(password, row["password_hash"])):
+        _count_failure(user["username"], client_ip)
+        raise HTTPException(status_code=wrong, detail=detail)
+    return row["password_hash"]
+
+
+# Codes that may be tried with the right support password, on all cities together.
+_SUPPORT_CODES, _SUPPORT_CODES_SECONDS = 20, 300
+
+
+def _check_support_code(code: str) -> None:
+    if (code or "").strip() and has_second_factor() and rate_limit.is_rate_limiting_enabled():
+        allowed, _, retry_after = rate_limit.rate_limiter.check(
+            "platform_support_code", "all", _SUPPORT_CODES, _SUPPORT_CODES_SECONDS
+        )
+        if not allowed:
+            raise _refuse_for_now(retry_after)
+    problem = verify_platform_totp(code)
+    if problem:
+        raise_platform_totp(problem)
+
+
+def _sign_in_support(body: LoginIn, request: Request, response: Response, client_ip: str) -> dict:
+    support_user, _ = platform_support_creds()
+    known = is_known_device(request, support_user)
+    two_factor = has_second_factor()
+    _refuse_if_locked(support_user, client_ip, known_device=known or two_factor)
+    # Failures from other addresses do not stop someone with the right password and code, or anybody who knows
+    # the name could keep support out of every city. Meanwhile no answer says whether the password was right.
+    held = 0
+    if two_factor and rate_limit.is_rate_limiting_enabled():
+        held = rate_limit.login_tracker.is_locked(support_user, client_ip, known_device=known)
+    if held and not body.totp_code.strip():
+        raise_platform_totp("TOTP verification code required")
+    try:
+        if not check_platform_password(body.password):
             raise HTTPException(status_code=401, detail="Invalid username or password")
+        if is_second_factor_missing():
+            raise HTTPException(
+                status_code=403,
+                detail="Platform support sign-in is off on this server until PLATFORM_SUPPORT_TOTP_SECRET is set. "
+                "See docs/SELF_HOSTING.md.",
+            )
+        _check_support_code(body.totp_code)
+    except HTTPException as exc:
+        if exc.status_code == 401:
+            _count_failure(support_user, client_ip)
+        if held:
+            raise _refuse_for_now(held) from exc
+        raise
+    _forget_failures(support_user, client_ip)
+    token = issue_platform_token()
+    audit.record_audit(support_user, "auth.login", "user", "platform_support", "Platform support logged in")
+    response.set_cookie(
+        SESSION_COOKIE, token,
+        max_age=int(SESSION_TTL.total_seconds()),
+        httponly=True, secure=COOKIE_SECURE, samesite="strict", path="/",
+    )
+    remember_device(response, support_user)
+    return {"username": support_user, "is_platform_support": True}
 
-        ident = body.username.strip()
-        row = conn.execute(
-            "SELECT id, username, password_hash, totp_enabled, totp_secret, COALESCE(totp_last_step, 0) AS totp_last_step "
-            "FROM users WHERE is_active "
-            "  AND (LOWER(username) = LOWER(%s) OR (email <> '' AND LOWER(email) = LOWER(%s))) "
-            "ORDER BY CASE WHEN LOWER(username) = LOWER(%s) THEN 0 ELSE 1 END "
-            "LIMIT 1 FOR UPDATE",
+
+@router.post("/login", response_model=LoginOut, response_model_exclude_unset=True)
+def login(body: LoginIn, request: Request, response: Response):
+    client_ip = rate_limit.get_client_ip(request)
+    ident = body.username.strip()
+    if is_reserved_platform_username(ident) and all(platform_support_creds()):
+        return _sign_in_support(body, request, response, client_ip)
+
+    with pool.connection() as conn:
+        found = conn.execute(
+            "SELECT id, username, password_hash FROM users WHERE is_active "
+            "AND (LOWER(username) = LOWER(%s) OR (email <> '' AND LOWER(email) = LOWER(%s))) "
+            "ORDER BY CASE WHEN LOWER(username) = LOWER(%s) THEN 0 ELSE 1 END LIMIT 1",
             (ident, ident, ident),
         ).fetchone()
-        ok = verify_password(body.password, row["password_hash"] if row else _DUMMY_HASH)
-        if not (row and ok):
-            if rl_on:
-                rate_limit.login_tracker.record_failure(account, client_ip)
-            raise HTTPException(status_code=401, detail="Invalid username or password")
+    # Count failures against the account, whether it was named by username or by email.
+    account = found["username"] if found else ident
+    _refuse_if_locked(account, client_ip, known_device=is_known_device(request, account))
+    # Slow on purpose, so no database connection is held meanwhile.
+    ok = verify_password(body.password, found["password_hash"] if found else _DUMMY_HASH)
+    if not (found and ok):
+        _count_failure(account, client_ip)
+        raise HTTPException(status_code=401, detail="Invalid username or password")
 
-        matched_step: int | None = None
-        if row["totp_enabled"] and row["totp_secret"]:
-            if not (body.totp_code or "").strip():
-                if rl_on:
-                    rate_limit.login_tracker.record_failure(account, client_ip)
-                raise HTTPException(
-                    status_code=401,
-                    detail="TOTP verification code required",
-                    headers={"X-TOTP-Required": "true"},
-                )
-            matched_step = verify_totp_step(row["totp_secret"], body.totp_code, min_step=int(row["totp_last_step"] or 0))
-            if matched_step is None:
-                if rl_on:
-                    rate_limit.login_tracker.record_failure(account, client_ip)
-                raise HTTPException(status_code=401, detail="Invalid TOTP verification code")
-
-        if rl_on:
-            rate_limit.login_tracker.clear(account, client_ip)
-        token = session_queries.start_session(conn, row["id"])
-        if matched_step is not None:
+    try:
+        with pool.connection() as conn, conn.transaction():
+            row = conn.execute(
+                "SELECT id, username, totp_enabled, totp_secret, COALESCE(totp_last_step, 0) AS totp_last_step "
+                "FROM users WHERE id = %s AND is_active AND password_hash = %s FOR UPDATE",
+                (found["id"], found["password_hash"]),
+            ).fetchone()
+            if not row:  # disabled, or given another password, since it was read above
+                raise HTTPException(status_code=401, detail="Invalid username or password")
+            step = _used_code(row, body.totp_code)
+            token = session_queries.start_session(conn, row["id"])
             conn.execute(
-                "UPDATE users SET last_login_at = now(), totp_last_step = %s WHERE id = %s",
-                (matched_step, row["id"]),
+                "UPDATE users SET last_login_at = now(), totp_last_step = COALESCE(%s, totp_last_step) WHERE id = %s",
+                (step, row["id"]),
             )
-        else:
-            conn.execute("UPDATE users SET last_login_at = now() WHERE id = %s", (row["id"],))
-        canonical_username = row["username"]
-        audit.record_audit(canonical_username, "auth.login", "user", str(row["id"]), "User logged in", conn=conn)
+            canonical_username = row["username"]
+            audit.record_audit(canonical_username, "auth.login", "user", str(row["id"]), "User logged in", conn=conn)
+    except _WrongCode:
+        _count_failure(account, client_ip)
+        raise
+    _forget_failures(account, client_ip)
 
     response.set_cookie(
         SESSION_COOKIE, token,
@@ -316,6 +378,8 @@ def register(body: RegisterIn, response: Response, request: Request = None):  # 
                 )
         raise HTTPException(status_code=409, detail=detail)
 
+    # Slow on purpose, so it is done before a database connection is taken.
+    password_hash = hash_password(body.password)
     try:
         with pool.connection() as conn, conn.transaction():
             dup_user = conn.execute(
@@ -334,7 +398,7 @@ def register(body: RegisterIn, response: Response, request: Request = None):  # 
             row = returned_row(conn.execute(
                 "INSERT INTO users (username, email, password_hash, role, email_verified) "
                 "VALUES (%s, %s, %s, 'applicant', FALSE) RETURNING id",
-                (username, clean_email, hash_password(body.password)),
+                (username, clean_email, password_hash),
             ))
             token = session_queries.start_session(conn, row[0])
             if clean_email and base_url:
@@ -376,35 +440,25 @@ class ReauthIn(BaseModel):
 
 
 @router.post("/reauth")
-def reauthenticate_session(body: ReauthIn, request: Request, response: Response, user: dict = Depends(require_authenticated)):  # noqa: C901, PLR0912, PLR0915
+def reauthenticate_session(body: ReauthIn, request: Request, response: Response, user: dict = Depends(require_authenticated)):
     """Confirm the current user's password to refresh recent-reauth timestamp on the session."""
 
     token = request.cookies.get(SESSION_COOKIE)
     if not token:
         raise HTTPException(status_code=401, detail="Not authenticated")
     client_ip = rate_limit.get_client_ip(request)
-    rl_on = rate_limit.is_rate_limiting_enabled()
-    if rl_on:
-        locked_for = rate_limit.login_tracker.is_locked(user["username"], client_ip)
-        if locked_for > 0:
-            raise HTTPException(
-                status_code=429,
-                detail=f"Too many failed attempts. Try again in {locked_for} seconds.",
-                headers={"Retry-After": str(locked_for)},
-            )
     if user.get("is_platform_support"):
-        support_user, support_pw = platform_support_creds()
-        if not (support_user and support_pw and check_platform_password(body.password)):
-            if rl_on:
-                rate_limit.login_tracker.record_failure(user["username"], client_ip)
-            raise HTTPException(status_code=401, detail="Invalid password")
-        totp_problem = verify_platform_totp(body.totp_code)
-        if totp_problem:
-            if rl_on:
-                rate_limit.login_tracker.record_failure(user["username"], client_ip)
-            raise_platform_totp(totp_problem)
-        if rl_on:
-            rate_limit.login_tracker.clear(user["username"], client_ip)
+        # Holding a support session, this person is not kept waiting by failures from other addresses.
+        _refuse_if_locked(user["username"], client_ip, "password", known_device=has_second_factor())
+        try:
+            if not check_platform_password(body.password):
+                raise HTTPException(status_code=401, detail="Invalid password")
+            _check_support_code(body.totp_code)
+        except HTTPException as exc:
+            if exc.status_code == 401:
+                _count_failure(user["username"], client_ip)
+            raise
+        _forget_failures(user["username"], client_ip)
         revoke_platform_token(token)
         new_ps = issue_platform_token()
         response.set_cookie(
@@ -414,38 +468,25 @@ def reauthenticate_session(body: ReauthIn, request: Request, response: Response,
         )
         audit.record_audit(user["username"], "auth.reauth", "sessions", "platform_support", "Confirmed password for sensitive operation")
         return {"reauthenticated": True, "expires_in_seconds": REAUTH_TTL_SECONDS}
-    with pool.connection() as conn, conn.transaction():
-        row = conn.execute(
-            "SELECT password_hash, totp_enabled, totp_secret, COALESCE(totp_last_step, 0) AS totp_last_step FROM users WHERE id = %s AND is_active FOR UPDATE",
-            (user["id"],),
-        ).fetchone()
-        if not row or not verify_password(body.password, row["password_hash"]):
-            if rl_on:
-                rate_limit.login_tracker.record_failure(user["username"], client_ip)
-            raise HTTPException(status_code=401, detail="Invalid password")
-        matched_step: int | None = None
-        if row["totp_enabled"] and row["totp_secret"]:
-            if not (body.totp_code or "").strip():
-                if rl_on:
-                    rate_limit.login_tracker.record_failure(user["username"], client_ip)
-                raise HTTPException(
-                    status_code=401,
-                    detail="TOTP verification code required",
-                    headers={"X-TOTP-Required": "true"},
-                )
-            matched_step = verify_totp_step(row["totp_secret"], body.totp_code, min_step=int(row["totp_last_step"] or 0))
-            if matched_step is None:
-                if rl_on:
-                    rate_limit.login_tracker.record_failure(user["username"], client_ip)
-                raise HTTPException(status_code=401, detail="Invalid TOTP verification code")
-        if rl_on:
-            rate_limit.login_tracker.clear(user["username"], client_ip)
-        if matched_step is not None:
-            conn.execute(
-                "UPDATE users SET totp_last_step = %s WHERE id = %s",
-                (matched_step, user["id"]),
-            )
-        session_queries.mark_reauthenticated(conn, token)
+    _refuse_if_locked(user["username"], client_ip, "password")
+    confirmed = _confirm_password(user, body.password, client_ip)
+    try:
+        with pool.connection() as conn, conn.transaction():
+            row = conn.execute(
+                "SELECT totp_enabled, totp_secret, COALESCE(totp_last_step, 0) AS totp_last_step FROM users "
+                "WHERE id = %s AND is_active AND password_hash = %s FOR UPDATE",
+                (user["id"], confirmed),
+            ).fetchone()
+            if not row:
+                raise HTTPException(status_code=401, detail="Invalid password")
+            step = _used_code(row, body.totp_code)
+            if step is not None:
+                conn.execute("UPDATE users SET totp_last_step = %s WHERE id = %s", (step, user["id"]))
+            session_queries.mark_reauthenticated(conn, token)
+    except _WrongCode:
+        _count_failure(user["username"], client_ip)
+        raise
+    _forget_failures(user["username"], client_ip)
     audit.record_audit(user["username"], "auth.reauth", "sessions", str(user["id"]), "Confirmed password for sensitive operation")
     return {"reauthenticated": True, "expires_in_seconds": REAUTH_TTL_SECONDS}
 
@@ -477,48 +518,40 @@ def setup_totp(user: dict = Depends(require_admin)):
 
 
 @router.post("/auth/totp/enable")
-def enable_totp(body: TotpVerifyIn, request: Request, user: dict = Depends(require_admin)):  # noqa: C901
+def enable_totp(body: TotpVerifyIn, request: Request, user: dict = Depends(require_admin)):
     """Verify password + initial TOTP code and enable 2FA on the admin account."""
     require_not_demo_mode("Enabling TOTP 2FA")
     if user.get("is_platform_support"):
         raise HTTPException(status_code=400, detail="Ephemeral platform support accounts do not store TOTP secrets")
 
     client_ip = rate_limit.get_client_ip(request)
-    rl_on = rate_limit.is_rate_limiting_enabled()
-    if rl_on:
-        locked_for = rate_limit.login_tracker.is_locked(user["username"], client_ip)
-        if locked_for > 0:
-            raise HTTPException(
-                status_code=429,
-                detail=f"Too many failed attempts. Try again in {locked_for} seconds.",
-                headers={"Retry-After": str(locked_for)},
+    _refuse_if_locked(user["username"], client_ip, "password")
+    confirmed = _confirm_password(user, body.password, client_ip)
+    try:
+        with pool.connection() as conn, conn.transaction():
+            row = conn.execute(
+                "SELECT totp_secret FROM users WHERE id = %s AND password_hash = %s FOR UPDATE",
+                (user["id"], confirmed),
+            ).fetchone()
+            if not row:
+                raise HTTPException(status_code=401, detail="Invalid password")
+            if not row["totp_secret"]:
+                raise HTTPException(status_code=400, detail="Run TOTP setup before enabling 2FA")
+            matched_step = verify_totp_step(row["totp_secret"], body.code)
+            if matched_step is None:
+                raise _WrongCode(status_code=400, detail="Invalid TOTP verification code")
+            conn.execute(
+                "UPDATE users SET totp_enabled = TRUE, totp_last_step = %s WHERE id = %s",
+                (matched_step, user["id"]),
             )
-    with pool.connection() as conn, conn.transaction():
-        row = conn.execute(
-            "SELECT password_hash, totp_secret FROM users WHERE id = %s FOR UPDATE",
-            (user["id"],),
-        ).fetchone()
-        if not row or not verify_password(body.password, row["password_hash"]):
-            if rl_on:
-                rate_limit.login_tracker.record_failure(user["username"], client_ip)
-            raise HTTPException(status_code=401, detail="Invalid password")
-        if not row["totp_secret"]:
-            raise HTTPException(status_code=400, detail="Run TOTP setup before enabling 2FA")
-        matched_step = verify_totp_step(row["totp_secret"], body.code)
-        if matched_step is None:
-            if rl_on:
-                rate_limit.login_tracker.record_failure(user["username"], client_ip)
-            raise HTTPException(status_code=400, detail="Invalid TOTP verification code")
-        if rl_on:
-            rate_limit.login_tracker.clear(user["username"], client_ip)
-        conn.execute(
-            "UPDATE users SET totp_enabled = TRUE, totp_last_step = %s WHERE id = %s",
-            (matched_step, user["id"]),
-        )
-        cur_tok = request.cookies.get(SESSION_COOKIE) or ""
-        if cur_tok:
-            session_queries.end_other_sessions(conn, user["id"], cur_tok)
-        audit.record_audit(user["username"], "auth.totp_enabled", "users", str(user["id"]), "Enabled TOTP 2FA", conn=conn)
+            cur_tok = request.cookies.get(SESSION_COOKIE) or ""
+            if cur_tok:
+                session_queries.end_other_sessions(conn, user["id"], cur_tok)
+            audit.record_audit(user["username"], "auth.totp_enabled", "users", str(user["id"]), "Enabled TOTP 2FA", conn=conn)
+    except _WrongCode:
+        _count_failure(user["username"], client_ip)
+        raise
+    _forget_failures(user["username"], client_ip)
     return {"totp_enabled": True}
 
 
@@ -530,37 +563,27 @@ def disable_totp(body: TotpVerifyIn, request: Request, user: dict = Depends(requ
         raise HTTPException(status_code=400, detail="Ephemeral platform support accounts do not store TOTP secrets")
 
     client_ip = rate_limit.get_client_ip(request)
-    rl_on = rate_limit.is_rate_limiting_enabled()
-    if rl_on:
-        locked_for = rate_limit.login_tracker.is_locked(user["username"], client_ip)
-        if locked_for > 0:
-            raise HTTPException(
-                status_code=429,
-                detail=f"Too many failed attempts. Try again in {locked_for} seconds.",
-                headers={"Retry-After": str(locked_for)},
+    _refuse_if_locked(user["username"], client_ip, "password")
+    confirmed = _confirm_password(user, body.password, client_ip)
+    try:
+        with pool.connection() as conn, conn.transaction():
+            row = conn.execute(
+                "SELECT totp_enabled, totp_secret, COALESCE(totp_last_step, 0) AS totp_last_step FROM users "
+                "WHERE id = %s AND password_hash = %s FOR UPDATE",
+                (user["id"], confirmed),
+            ).fetchone()
+            if not row:
+                raise HTTPException(status_code=401, detail="Invalid password")
+            _used_code(row, body.code, wrong=400)
+            conn.execute(
+                "UPDATE users SET totp_enabled = FALSE, totp_secret = '', totp_last_step = 0 WHERE id = %s",
+                (user["id"],),
             )
-    with pool.connection() as conn, conn.transaction():
-        row = conn.execute(
-            "SELECT password_hash, totp_enabled, totp_secret, COALESCE(totp_last_step, 0) AS totp_last_step FROM users WHERE id = %s FOR UPDATE",
-            (user["id"],),
-        ).fetchone()
-        if not row or not verify_password(body.password, row["password_hash"]):
-            if rl_on:
-                rate_limit.login_tracker.record_failure(user["username"], client_ip)
-            raise HTTPException(status_code=401, detail="Invalid password")
-        if row["totp_enabled"] and row["totp_secret"]:
-            matched_step = verify_totp_step(row["totp_secret"], body.code, min_step=int(row["totp_last_step"] or 0))
-            if matched_step is None:
-                if rl_on:
-                    rate_limit.login_tracker.record_failure(user["username"], client_ip)
-                raise HTTPException(status_code=400, detail="Invalid TOTP verification code")
-        if rl_on:
-            rate_limit.login_tracker.clear(user["username"], client_ip)
-        conn.execute(
-            "UPDATE users SET totp_enabled = FALSE, totp_secret = '', totp_last_step = 0 WHERE id = %s",
-            (user["id"],),
-        )
-        audit.record_audit(user["username"], "auth.totp_disabled", "users", str(user["id"]), "Disabled TOTP 2FA", conn=conn)
+            audit.record_audit(user["username"], "auth.totp_disabled", "users", str(user["id"]), "Disabled TOTP 2FA", conn=conn)
+    except _WrongCode:
+        _count_failure(user["username"], client_ip)
+        raise
+    _forget_failures(user["username"], client_ip)
     return {"totp_enabled": False}
 
 
@@ -611,42 +634,32 @@ def change_password(body: ChangePasswordIn, request: Request, response: Response
         raise HTTPException(status_code=401, detail="Not authenticated")
 
     client_ip = rate_limit.get_client_ip(request)
-    rl_on = rate_limit.is_rate_limiting_enabled()
-    if rl_on:
-        locked_for = rate_limit.login_tracker.is_locked(user["username"], client_ip)
-        if locked_for > 0:
-            raise HTTPException(
-                status_code=429,
-                detail=f"Too many failed password attempts. Try again in {locked_for} seconds.",
-                headers={"Retry-After": str(locked_for)},
-            )
+    _refuse_if_locked(user["username"], client_ip, "password")
     validate_password_strength(body.new_password, user["username"], role=user.get("role", "applicant"))
     if body.new_password == body.current_password:
         raise HTTPException(
             status_code=400, detail="New password must differ from current password"
         )
 
+    confirmed = _confirm_password(
+        user, body.current_password, client_ip, wrong=400, detail="Current password is incorrect"
+    )
+    password_hash = hash_password(body.new_password)
     with pool.connection() as conn, conn.transaction():
-        row = conn.execute(
-            "SELECT password_hash FROM users WHERE id = %s AND is_active",
-            (user["id"],),
+        changed = conn.execute(
+            "UPDATE users SET password_hash = %s, is_default_password = %s "
+            "WHERE id = %s AND is_active AND password_hash = %s RETURNING id",
+            (password_hash, body.new_password == "admin", user["id"], confirmed),
         ).fetchone()
-        if not (row and verify_password(body.current_password, row[0])):
-            if rl_on:
-                rate_limit.login_tracker.record_failure(user["username"], client_ip)
+        if not changed:
             raise HTTPException(status_code=400, detail="Current password is incorrect")
-        if rl_on:
-            rate_limit.login_tracker.clear(user["username"], client_ip)
-        conn.execute(
-            "UPDATE users SET password_hash = %s, is_default_password = %s WHERE id = %s",
-            (hash_password(body.new_password), body.new_password == "admin", user["id"]),
-        )
         # Rotate session token: revoke all existing sessions and issue a fresh cookie.
         user_queries.end_sessions(conn, user["id"])
         user_queries.drop_reset_tokens(conn, user["id"])
         new_token = session_queries.start_session(conn, user["id"])
 
         audit.record_audit(user["username"], "auth.password_changed", "user", str(user["id"]), "User changed password", conn=conn)
+    _forget_failures(user["username"], client_ip)
 
     response.set_cookie(
         SESSION_COOKIE, new_token,
@@ -772,6 +785,30 @@ def request_password_reset(body: PasswordResetRequestIn, request: Request):
     return generic
 
 
+def _lock_reset_link(conn: Conn, token_hash: str, new_password: str) -> Row:
+    """The account a password reset link is for. Refuses a link that no longer works and a password it may not have."""
+    trow = conn.execute(
+        "SELECT t.user_id, u.username, u.role, COALESCE(t.email, '') AS token_email, COALESCE(u.email, '') AS email "
+        "FROM password_reset_tokens t "
+        "JOIN users u ON u.id = t.user_id "
+        "WHERE t.token_hash = %s AND t.used_at IS NULL AND t.expires_at > now() AND u.is_active = TRUE "
+        "FOR UPDATE OF t",
+        (token_hash,),
+    ).fetchone()
+    if not trow:
+        raise HTTPException(status_code=400, detail="Invalid or expired password reset link")
+    tok_email, cur_email = trow["token_email"].strip(), trow["email"].strip()
+    if tok_email and tok_email.lower() != cur_email.lower():
+        raise HTTPException(
+            status_code=400,
+            detail="The email address on this account has changed since this link was sent. Request a new one.",
+        )
+    if new_password.strip().lower() == trow["username"].lower():
+        raise HTTPException(status_code=400, detail="New password cannot be the same as your username")
+    validate_password_strength(new_password, trow["username"], role=trow["role"] or "applicant")
+    return trow
+
+
 @router.post("/password-reset/confirm", response_model=PasswordResetConfirmOut, response_model_exclude_unset=True)
 def confirm_password_reset(body: PasswordResetConfirmIn):
     """Validate a reset token, update the user's password, and revoke active sessions."""
@@ -784,34 +821,20 @@ def confirm_password_reset(body: PasswordResetConfirmIn):
 
     thash = session_token_hash(raw_token)
     with pool.connection() as conn, conn.transaction():
-        trow = conn.execute(
-            "SELECT t.user_id, u.username, u.role, COALESCE(t.email, '') AS token_email, COALESCE(u.email, '') AS email "
-            "FROM password_reset_tokens t "
-            "JOIN users u ON u.id = t.user_id "
-            "WHERE t.token_hash = %s AND t.used_at IS NULL AND t.expires_at > now() AND u.is_active = TRUE "
-            "FOR UPDATE OF t",
-            (thash,),
-        ).fetchone()
-        if not trow:
-            raise HTTPException(status_code=400, detail="Invalid or expired password reset link")
-        uid, uname, role = trow["user_id"], trow["username"], trow["role"] or "applicant"
-        tok_email, cur_email = (trow["token_email"] or "").strip(), (trow["email"] or "").strip()
-        if tok_email and tok_email.lower() != cur_email.lower():
-            raise HTTPException(
-                status_code=400,
-                detail="The email address on this account has changed since this link was sent. Request a new one.",
-            )
-        if body.new_password.strip().lower() == uname.lower():
-            raise HTTPException(status_code=400, detail="New password cannot be the same as your username")
-        validate_password_strength(body.new_password, uname, role=role)
+        _lock_reset_link(conn, thash, body.new_password)
+    # Slow on purpose, so no database connection or lock is held meanwhile. Then the link is checked again.
+    password_hash = hash_password(body.new_password)
+    with pool.connection() as conn, conn.transaction():
+        trow = _lock_reset_link(conn, thash, body.new_password)
+        uid, uname = trow["user_id"], trow["username"]
         if not session_queries.claim_reset_token(conn, thash):
             raise HTTPException(status_code=400, detail="Invalid or expired password reset link")
-        verified_via_reset = bool(cur_email)
+        verified_via_reset = bool(trow["email"].strip())
         conn.execute(
             "UPDATE users SET password_hash = %s, is_default_password = %s, "
             "email_verified = CASE WHEN %s THEN TRUE ELSE email_verified END "
             "WHERE id = %s",
-            (hash_password(body.new_password), body.new_password == "admin", verified_via_reset, uid),
+            (password_hash, body.new_password == "admin", verified_via_reset, uid),
         )
         if verified_via_reset:
             session_queries.drop_verification_tokens(conn, uid)

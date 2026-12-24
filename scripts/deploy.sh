@@ -170,7 +170,17 @@ create_secret "${CIVICDESK_SECRET_PREFIX}platform_admin_token" "${PLATFORM_ADMIN
 create_secret "${CIVICDESK_SECRET_PREFIX}smtp_password"       "${SMTP_PASSWORD:-$'\n'}"
 create_secret "${CIVICDESK_SECRET_PREFIX}gemini_api_key"      "${GEMINI_API_KEY:-$'\n'}"
 create_secret "${CIVICDESK_SECRET_PREFIX}platform_support_password" "${PLATFORM_SUPPORT_PASSWORD:-$'\n'}"
-create_secret "${CIVICDESK_SECRET_PREFIX}platform_support_totp_secret" "${PLATFORM_SUPPORT_TOTP_SECRET:-$'\n'}"
+SUPPORT_TOTP_SECRET="${CIVICDESK_SECRET_PREFIX}platform_support_totp_secret"
+if [ -z "${PLATFORM_SUPPORT_TOTP_SECRET:-}" ] && [ -n "${PLATFORM_SUPPORT_USERNAME:-}" ] \
+   && ! docker secret inspect "$SUPPORT_TOTP_SECRET" >/dev/null 2>&1; then
+  case "${MANAGED_HOSTING:-false}" in
+    1|true|yes)
+      echo "WARNING: PLATFORM_SUPPORT_TOTP_SECRET is not set, so platform support cannot sign in to this managed site." >&2
+      echo "         See 'Platform support sign-in' in docs/SELF_HOSTING.md for how to set it." >&2
+      ;;
+  esac
+fi
+create_secret "$SUPPORT_TOTP_SECRET" "${PLATFORM_SUPPORT_TOTP_SECRET:-$'\n'}"
 ADMIN_PW_SECRET="${CIVICDESK_SECRET_PREFIX}admin_initial_password"
 if ! docker secret inspect "$ADMIN_PW_SECRET" >/dev/null 2>&1; then
   GENERATED_ADMIN_PW="${ADMIN_INITIAL_PASSWORD:-$(rand)}"

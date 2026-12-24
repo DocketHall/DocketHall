@@ -35,6 +35,7 @@ Find the message you saw and follow the advice. If it is not listed, note what y
 | Admin access required, or Insufficient permissions | Ask an administrator for access |
 | Recent password confirmation required | Enter your password when asked |
 | This setting is managed by your hosting provider | Contact the provider |
+| Platform support sign-in is off on this server | For the hosting provider: set `PLATFORM_SUPPORT_TOTP_SECRET` on the server |
 | A feature is disabled | An administrator can turn it on. See [modules](turn-modules-on-and-off.md) |
 
 ## Permits
