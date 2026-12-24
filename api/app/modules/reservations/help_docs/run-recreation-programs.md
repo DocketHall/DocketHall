@@ -36,7 +36,7 @@ Have the dates, capacity and fee.
 - Cancelling a confirmed person, setting them back to **Waitlisted**, or raising capacity moves people up from the waitlist. They are emailed if they gave an address.
 - Someone set back to **Waitlisted** keeps their turn by the date they registered, so they may get the next place that opens.
 - Staff chosen for **New Program Registration** under [**Calendar & Rental Settings**](/app/preferences-calendar) are told.
-- Status and payment changes save at once.
+- Payment changes save at once. A **Status** change asks first and says what will happen. The person whose status you change is not emailed, so tell them yourself.
 - **Export CSV** downloads the roster. It holds personal and emergency details, so keep it safe.
 
 ## How to undo it

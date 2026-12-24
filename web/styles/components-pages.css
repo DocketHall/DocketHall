@@ -173,3 +173,18 @@ input[type="date"]:focus-within, input[type="time"]:focus-within, input[type="da
 .grant-row.removed { background: var(--cd-red-50); border-color: var(--cd-red-200); }
 .grant-row.removed .grant-label { color: var(--cd-red-800); text-decoration: line-through; }
 .grant-row.removed .badge { background: var(--cd-red-100); color: var(--cd-red-800); }
+
+/* Reserving a facility or joining a program. */
+.facility-terms { padding: .6rem .75rem; border: 1px solid var(--cd-slate-200); border-radius: 6px; background: var(--cd-slate-50); }
+.program-form { margin-top: 1rem; }
+.availability { display: grid; gap: .5rem; }
+.availability-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.availability table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 3px; }
+.availability caption { padding-bottom: .35rem; text-align: left; color: var(--cd-slate-600); }
+.availability th { padding: 0; text-align: center; color: var(--cd-slate-600); font-size: .85rem; }
+.availability td { padding: 0; vertical-align: top; }
+.availability .day { display: grid; gap: .1rem; width: 100%; min-height: 3.25rem; margin: 0; padding: .3rem; border: 1px solid #059669; border-radius: 4px; background: var(--cd-emerald-50); color: #064e3b; font: inherit; font-size: .8rem; line-height: 1.2; text-align: left; overflow-wrap: anywhere; }
+.availability button.day { cursor: pointer; }
+.availability .day.part { border-color: #b45309; background: var(--cd-amber-50); color: #78350f; }
+.availability .day.closed { border-color: var(--cd-slate-300); background: var(--cd-slate-100); color: var(--cd-slate-600); }
+.availability .day[aria-pressed="true"] { outline: 3px solid var(--cd-blue-700); outline-offset: -1px; }

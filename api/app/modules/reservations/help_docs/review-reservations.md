@@ -22,17 +22,17 @@ Staff with the **Manage City Calendar, Events & Reservations** permission. The r
 
 1. Open [**Reservations & Rentals**](/app/calendar-manage/reservations). Use the status list to show **Pending** requests.
 2. Read the facility, date, time, requester and notes.
-3. Select **Approve**, or open the ⋯ menu and select **Decline**.
+3. Select **Approve**, or open the ⋯ menu, select **Decline** and confirm.
 4. When money arrives, set the payment list to **Paid**, or **Waived** if the city does not charge.
 5. To change the fee or add a note, open the menu at the end of the row and select **Edit Notes & Fee**.
-6. To cancel a booking, choose **Cancel Reservation** from the same menu.
+6. To cancel a booking, choose **Cancel Reservation** from the same menu, check the details and confirm. To give a reason, add the note first.
 
 ## What happens next
 
 - When the status changes, the requester is emailed, if email is set up. The email includes your staff notes, so write them for the requester to read.
 - Changing only the payment or the fee sends no email.
 - **Waiting for Email Confirmation** means the requester has not confirmed their email yet. The request does not hold the date.
-- Status and payment changes save at once.
+- **Approve** and payment changes save at once. Declining and cancelling ask first.
 
 ## How to undo it
 

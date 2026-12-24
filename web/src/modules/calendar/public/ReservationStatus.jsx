@@ -18,6 +18,7 @@
 import React from 'react';
 import { formatDateOnly } from '../../../core/api.js';
 import BusyButton from '../../../core/BusyButton.jsx';
+import Field from '../../../core/Field.jsx';
 import StatusBadge from '../../../core/StatusBadge.jsx';
 import { hasPayableFee } from '../../../core/money.js';
 
@@ -27,24 +28,18 @@ export default function ReservationStatus({ lookup, paymentsEnabled, busy }) {
   return (
     <div style={{ marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid var(--cd-slate-200)', maxWidth: 680 }}>
       <h3 style={{ fontSize: '.92rem', margin: '0 0 .4rem' }}>Check Existing Reservation Status</h3>
-      <form
-        className="row"
-        style={{ gap: '.5rem' }}
-        onSubmit={lookUp}
-      >
-        <label className="labelled-field">
-          <span>Reservation number (required)</span>
+      <form className="form-stack" onSubmit={lookUp}>
+        <Field label="Reservation number" required hint="For example: RES-2026-0001.">
           <input
-            aria-label="Reservation number (required)"
-            required
             aria-invalid={Boolean(resLookupErr) || undefined}
             aria-describedby={resLookupErr ? 'res-lookup-err' : undefined}
-            placeholder="Enter Reservation # (e.g. RES-2026-0001)"
             value={resLookupNum}
             onChange={(e) => setResLookupNum(e.target.value)}
           />
-        </label>
-        <BusyButton type="submit" className="btn sm" busy={resLookupBusy}>{resLookupBusy ? 'Checking…' : 'Check Status'}</BusyButton>
+        </Field>
+        <div className="form-actions">
+          <BusyButton type="submit" className="btn" busy={resLookupBusy}>{resLookupBusy ? 'Checking…' : 'Check Status'}</BusyButton>
+        </div>
       </form>
       {resLookupErr && <div id="res-lookup-err" className="error-msg" role="alert" style={{ marginTop: '.4rem' }}>{resLookupErr}</div>}
       {resLookupRes && (

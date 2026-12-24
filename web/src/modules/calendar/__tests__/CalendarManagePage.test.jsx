@@ -71,6 +71,22 @@ describe('events and lists', () => {
     await waitFor(() => expect(calls('DELETE')).toHaveLength(1));
   });
 
+  it.each([['Cancel Reservation', 'Cancel Reservation', 'cancelled'], ['Decline reservation RES-7', 'Decline Reservation', 'declined']])('%s says what will happen, and does nothing until agreed to', async (action, confirm, status) => {
+    reservations = [reservation(7, { requester_name: 'Pat Doe', requester_email: 'pat@example.com', event_date: '2099-05-05' })];
+    show('reservations');
+    fireEvent.click(await findRowAction(action));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('RES-7');
+    expect(dialog).toHaveTextContent(/Hall on .*, for Pat Doe\. .*pat@example.com is emailed/);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Go Back' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(calls('PATCH')).toHaveLength(0);
+    fireEvent.click(await findRowAction(action));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: confirm }));
+    await waitFor(() => expect(calls('PATCH')).toHaveLength(1));
+    expect(JSON.parse(calls('PATCH')[0][1].body)).toEqual({ status });
+  });
+
   it('lists upcoming reservations first, however many old ones there are', async () => {
     reservations = [...Array.from({ length: 520 }, (_, i) => reservation(i + 1)), reservation(900, { event_date: '2099-05-05' })];
     show('reservations');

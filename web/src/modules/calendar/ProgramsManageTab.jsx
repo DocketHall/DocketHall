@@ -215,6 +215,28 @@ export default function ProgramsManageTab({ onCountChange }) {
     }
   }
 
+  // The list keeps showing the saved status until the change is agreed to and saved.
+  async function changeStatus(reg, status) {
+    if (busyRegId) return;
+    const losesPlace = reg.status === 'confirmed' && status !== 'confirmed';
+    const waiting = losesPlace && rosterProg.status !== 'cancelled'
+      ? ' The next person on the waitlist, if there is one, gets the place and is emailed at once.' : '';
+    const what = {
+      confirmed: 'They get a place in the program.',
+      waitlisted: `They move to the waitlist.${waiting}`,
+      cancelled: `Their registration ends.${waiting}`,
+    }[status];
+    const agreed = await confirmAction({
+      title: `Change ${reg.participant_name} to ${status}?`,
+      message: `${reg.registration_number}, ${rosterProg.title}. ${what} ${reg.participant_name} is not emailed about this change.${
+        status === 'cancelled' && reg.payment_status === 'paid' ? ' The fee is marked paid, and this does not refund it.' : ''}`,
+      confirmLabel: 'Change Status',
+      cancelLabel: 'Go Back',
+      danger: losesPlace || status === 'cancelled',
+    });
+    if (agreed) await updateRegistration(reg, { status });
+  }
+
   return (
     <div style={{ display: 'grid', gap: '1rem' }}>
       <div className="card">
@@ -378,7 +400,7 @@ export default function ProgramsManageTab({ onCountChange }) {
             <div>
               <h2 ref={rosterHeadingRef} tabIndex={-1} style={{ margin: 0 }}>Roster: {rosterProg.title}</h2>
               <div className="muted" style={{ fontSize: '.84rem' }}>
-                Status and payment changes save at once. Cancelling a confirmed participant automatically promotes the next waitlisted registrant.
+                Payment changes save at once. Status changes ask first. Cancelling a confirmed participant automatically promotes the next waitlisted registrant.
               </div>
             </div>
             <div style={{ display: 'flex', gap: '.5rem' }}>
@@ -437,7 +459,7 @@ export default function ProgramsManageTab({ onCountChange }) {
                           data-focus-key={`reg-status-${r.id}`}
                           value={r.status}
                           aria-disabled={busyRegId === r.id || undefined}
-                          onChange={(e) => updateRegistration(r, { status: e.target.value })}
+                          onChange={(e) => changeStatus(r, e.target.value)}
                           style={{ width: 'auto' }}
                         >
                           <option value="confirmed">Confirmed</option>
