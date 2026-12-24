@@ -1,0 +1,52 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { apiCalls, serveApi } from '../../../test/api.js';
+import SpotMapsPanel from '../SpotMapsPanel.jsx';
+
+const mockApi = vi.fn();
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/toast.jsx', () => ({ useToast: () => vi.fn() }));
+
+const maps = [{ id: 1, name: 'Marina', permit_type_id: 5, is_active: true, scene_above: '', scene_below: '', group_style: '', groups: [] }];
+const permitTypes = [{ id: 5, name: 'Slip permit' }, { id: 6, name: 'Rack permit' }];
+const show = (props) => render(<SpotMapsPanel maps={maps} permitTypes={permitTypes} onChange={() => Promise.resolve()} {...props} />);
+const choice = () => screen.getByLabelText('Issue this permit with each spot');
+
+beforeEach(() => mockApi.mockReset());
+
+describe('the permit issued with each spot', () => {
+  it('is chosen by staff who manage permits', async () => {
+    serveApi(mockApi, { 'PATCH /api/calendar/spots/maps/1': maps[0] });
+    show({ canChoosePermit: true });
+    fireEvent.change(choice(), { target: { value: '6' } });
+    await waitFor(() => expect(apiCalls(mockApi, 'PATCH', '/api/calendar/spots/maps/1')).toHaveLength(1));
+    expect(apiCalls(mockApi, 'PATCH', '/api/calendar/spots/maps/1')[0][1].body).toEqual({ permit_type_id: 6 });
+    await waitFor(() => expect(choice()).toBeEnabled());
+  });
+
+  it('is shown to other staff, with why they cannot change it', () => {
+    show({ canChoosePermit: false });
+    expect(choice()).toBeDisabled();
+    expect(choice()).toHaveDisplayValue('Slip permit');
+    expect(choice()).toHaveAccessibleDescription(/only staff who manage permits can change it/);
+    expect(screen.getByRole('checkbox', { name: 'Shown to the public' })).toBeEnabled();
+  });
+});

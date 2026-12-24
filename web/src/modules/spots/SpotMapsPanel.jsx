@@ -26,7 +26,7 @@ const SCENE_CHOICES = [['', 'Nothing'], ['lake', 'Lake and beach'], ['road', 'Ro
 const STYLE_CHOICES = [['', 'Plain boxes'], ['rack', 'Storage racks']];
 const EMPTY_GROUP = { label: '', rows: 4, cols: 2, first_number: 1, prefix: '', pos_row: 1, pos_col: 1 };
 
-export default function SpotMapsPanel({ maps, permitTypes, onChange }) {
+export default function SpotMapsPanel({ maps, permitTypes, canChoosePermit = false, onChange }) {
   const showToast = useToast();
   const [mapId, setMapId] = useState('');
   const [name, setName] = useState('');
@@ -103,10 +103,15 @@ export default function SpotMapsPanel({ maps, permitTypes, onChange }) {
             </div>
             <div className="field">
               <label htmlFor="spot-map-permit">Issue this permit with each spot</label>
-              <select id="spot-map-permit" value={current.permit_type_id || ''} disabled={busy} onChange={(e) => run(() => api(`${BASE}/maps/${current.id}`, { method: 'PATCH', body: { permit_type_id: e.target.value ? Number(e.target.value) : null } }), 'Saved')}>
+              <select id="spot-map-permit" value={current.permit_type_id || ''} disabled={busy || !canChoosePermit} aria-describedby={canChoosePermit ? undefined : 'spot-map-permit-note'} onChange={(e) => run(() => api(`${BASE}/maps/${current.id}`, { method: 'PATCH', body: { permit_type_id: e.target.value ? Number(e.target.value) : null } }), 'Saved')}>
                 <option value="">No permit</option>
                 {permitTypes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </select>
+              {!canChoosePermit && (
+                <p id="spot-map-permit-note" className="muted" style={{ margin: '.25rem 0 0' }}>
+                  Each sale issues this permit without a review, so only staff who manage permits can change it. You can still sell spots.
+                </p>
+              )}
             </div>
             {/** @type {[string, string, string[][]][]} */ ([
               ['scene_above', 'Picture above the spots', SCENE_CHOICES],

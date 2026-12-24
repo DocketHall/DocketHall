@@ -80,6 +80,10 @@ expire before the next season starts.
 
 Without a permit type, the booking is the only record.
 
+Choosing, changing or removing a map's permit type needs `permits.manage`, because
+each sale then issues the permit without a review. Staff with only
+`calendar.manage` sell spots on a map whose type was chosen for them.
+
 A permit type named by an active map is sold only through the map. New
 applications, draft submissions, renewals and the assistant refuse it and point
 to the map, and it is left out of upcoming renewals. Permits already issued

@@ -30,6 +30,7 @@ from fastapi.responses import Response
 
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
+from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
 from ...db import pool
 from ...offers import PermitSales
@@ -171,14 +172,14 @@ def list_permit_type_choices(_: dict = Depends(require_permission("calendar.mana
 
 @router.post("/maps", status_code=201)
 def create_map(body: MapIn, user: dict = Depends(require_permission("calendar.manage"))):
-    result = layout.create_map(body)
+    result = layout.create_map(body, may_choose_permit=has_permission(user, "permits.manage"))
     record_audit(user["username"], "spot_map.created", "spot_maps", result["id"], body.name)
     return result
 
 
 @router.patch("/maps/{map_id}")
 def update_map(map_id: int, body: MapPatch, user: dict = Depends(require_permission("calendar.manage"))):
-    result = layout.update_map(map_id, body)
+    result = layout.update_map(map_id, body, may_choose_permit=has_permission(user, "permits.manage"))
     record_audit(user["username"], "spot_map.updated", "spot_maps", map_id, result["name"])
     return result
 

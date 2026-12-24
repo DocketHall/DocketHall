@@ -66,9 +66,20 @@ def _check_permit_type(conn: Conn, permit_type_id: int | None) -> None:
         raise HTTPException(status_code=400, detail="Permit type not found")
 
 
-def create_map(body: MapIn) -> dict:
+def _require_right_to_choose(may_choose: bool) -> None:
+    """Every sale on the map issues this permit without a review, so choosing it is a decision about permits."""
+    if not may_choose:
+        raise HTTPException(
+            status_code=403,
+            detail="Only staff who manage permits can choose or change the permit that comes with a spot",
+        )
+
+
+def create_map(body: MapIn, *, may_choose_permit: bool) -> dict:
     try:
         with pool.connection() as conn, conn.transaction():
+            if body.permit_type_id is not None:
+                _require_right_to_choose(may_choose_permit)
             _check_permit_type(conn, body.permit_type_id)
             map_id = queries.insert_map(conn, {**body.model_dump(), "name": body.name.strip()})
             return load_map(conn, map_id)
@@ -76,11 +87,14 @@ def create_map(body: MapIn) -> dict:
         raise HTTPException(status_code=409, detail="A map with that name already exists") from None
 
 
-def update_map(map_id: int, body: MapPatch) -> dict:
+def update_map(map_id: int, body: MapPatch, *, may_choose_permit: bool) -> dict:
     changes = {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None or k == "permit_type_id"}
     try:
         with pool.connection() as conn, conn.transaction():
-            load_map(conn, map_id)
+            queries.lock_map(conn, map_id)
+            before = load_map(conn, map_id)
+            if changes.get("permit_type_id", before["permit_type_id"]) != before["permit_type_id"]:
+                _require_right_to_choose(may_choose_permit)
             _check_permit_type(conn, changes.get("permit_type_id"))
             queries.update_map(conn, map_id, changes)
             return load_map(conn, map_id)
