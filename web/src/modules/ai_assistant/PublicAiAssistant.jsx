@@ -78,11 +78,11 @@ function AskForm({ inputRef, input, setInput, loading, sendPrompt }) {
         placeholder="Ask about city rules, upcoming meetings, permits, or events..."
         maxLength={2000}
         readOnly={loading}
-        className="u-grow u-m-0 u-p-p45rem-p65rem u-fs-84 u-border-1px-solid-slate-500"
+        className="u-grow u-m-0 u-p-p45rem-p65rem u-fs-85 u-border-1px-solid-slate-500"
       />
       <BusyButton
         type="submit"
-        className="btn primary u-p-p45rem-p8rem u-radius-8px u-fs-84"
+        className="btn primary u-p-p45rem-p8rem u-radius-8px u-fs-85"
         busy={loading}
         unavailable={!input.trim()}
       >
@@ -181,7 +181,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
 
       <AskForm inputRef={inputRef} input={input} setInput={setInput} loading={loading} sendPrompt={sendPrompt} />
       <div
-        className="u-p-p35rem-p75rem-p5rem u-bg-slate-50 u-border-top-1px-solid-slate-100 u-fs-74 u-text-slate-600 u-leading-1p35"
+        className="u-p-p35rem-p75rem-p5rem u-bg-slate-50 u-border-top-1px-solid-slate-100 u-fs-75 u-text-slate-600 u-leading-1p35"
       >
         Responses are AI-generated from published city records for convenience only. Verify official rules, fees, and deadlines in the City Code or with City Hall.
       </div>

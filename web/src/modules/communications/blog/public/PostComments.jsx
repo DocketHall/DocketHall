@@ -32,7 +32,7 @@ export default function PostComments({ detail, commentForm }) {
         <h2 className="u-m-0 u-fs-110">
           Resident Comments ({detail.comments?.length || 0})
         </h2>
-        <span className="muted u-fs-82">
+        <span className="muted u-fs-80">
           {COMMENT_POLICY_LABELS[detail.post.effective_comment_policy] || 'Comments'}
         </span>
       </div>
@@ -49,10 +49,10 @@ export default function PostComments({ detail, commentForm }) {
                   className="u-p-p75rem-p9rem u-bg-slate-50 u-border-1px-solid-slate-200"
                 >
                   <div className="u-display-flex u-justify-space-between u-gap-50 u-mb-25">
-                    <strong className="u-fs-92">{cm.author_name}</strong>
+                    <strong className="u-fs-90">{cm.author_name}</strong>
                     <span className="muted u-fs-80">{formatDate(cm.created_at)}</span>
                   </div>
-                  <div className="u-white-space-pre-wrap u-fs-92 u-leading-1p5">{cm.body}</div>
+                  <div className="u-white-space-pre-wrap u-fs-90 u-leading-1p5">{cm.body}</div>
                 </div>
               ))}
             </div>

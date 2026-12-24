@@ -75,7 +75,7 @@ export default function RepositoryFilters({ filters }) {
             <option key={s} value={s}>{s}</option>
           ))}
         </select>
-        <label className="u-display-flex u-items-center u-gap-6px u-fs-p875rem u-cursor-pointer">
+        <label className="u-display-flex u-items-center u-gap-6px u-fs-90 u-cursor-pointer">
           <input
             type="checkbox"
             className="u-w-auto u-shrink-0"

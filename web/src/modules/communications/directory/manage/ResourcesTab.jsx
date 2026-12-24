@@ -121,11 +121,11 @@ export default function ResourcesTab({ vm }) {
                   <td>
                     <strong>{r.name}</strong>
                     {r.is_featured && <span className="badge neutral u-ml-40">Featured</span>}
-                    {r.description && <div className="muted u-fs-82">{r.description}</div>}
+                    {r.description && <div className="muted u-fs-80">{r.description}</div>}
                     {r.address && <div className="muted u-fs-80">{r.address}</div>}
                   </td>
                   <td><span className="badge neutral">{r.category}</span></td>
-                  <td className="u-fs-84">
+                  <td className="u-fs-85">
                     {r.phone && <div>{r.phone}</div>}
                     {r.email && <div>{r.email}</div>}
                     {safeHttpUrl(r.website_url) && <div><a href={safeHttpUrl(r.website_url)} target="_blank" rel="noreferrer">Website<span className="sr-only"> (opens in new tab)</span></a></div>}

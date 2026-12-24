@@ -23,7 +23,7 @@ export default function CaseMessages({ selected, msgText, setMsgText, msgInterna
   const { sendingMsg, handleSendMessage } = actions;
   return (
     <details open={(selected.messages || []).length > 0} className="u-border-top-1px-solid-gray-200 u-pt-10px">
-      <summary className="u-cursor-pointer u-fw-700 u-fs-p8125rem u-mb-8px">
+      <summary className="u-cursor-pointer u-fw-700 u-fs-80 u-mb-8px">
         Messages &amp; Resident Updates ({(selected.messages || []).length})
       </summary>
       <div className="u-display-grid u-gap-8px">
@@ -40,7 +40,7 @@ export default function CaseMessages({ selected, msgText, setMsgText, msgInterna
         >
           <div className="u-display-flex u-justify-space-between u-mb-2px">
             <strong>{m.sender_username} {m.is_internal ? '(Internal Note)' : ''}</strong>
-            <span className="muted u-fs-p6875rem">{formatDate(m.created_at)}</span>
+            <span className="muted u-fs-75">{formatDate(m.created_at)}</span>
           </div>
           <div className="u-white-space-pre-wrap">{m.body}</div>
         </div>
@@ -60,7 +60,7 @@ export default function CaseMessages({ selected, msgText, setMsgText, msgInterna
           />
         </label>
         <div className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-8px">
-          <label className="u-display-flex u-items-center u-gap-6px u-fs-p8125rem">
+          <label className="u-display-flex u-items-center u-gap-6px u-fs-80">
             <input
               type="checkbox"
               className="u-w-auto"

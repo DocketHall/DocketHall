@@ -47,7 +47,7 @@ export default function UrlCrawlTab({ urls, importBusy }) {
       </div>
 
       <details className="u-mb-75">
-        <summary className="u-cursor-pointer u-fs-86 u-text-primary u-fw-600">
+        <summary className="u-cursor-pointer u-fs-85 u-text-primary u-fw-600">
           Or paste a list of direct PDF URLs (one per line)
         </summary>
         <div className="u-mt-45">

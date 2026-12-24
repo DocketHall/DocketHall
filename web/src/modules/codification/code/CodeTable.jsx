@@ -29,7 +29,7 @@ export function CodeTable({ blk, name, sectionMap, currentSectionId, onSelectSec
       aria-label={`${name} (scrollable)`}
     >
       <table aria-label={name}
-        className="code-lib-table u-w-full u-fs-88-2 u-border-1px-solid-slate-300 u-bg-white"
+        className="code-lib-table u-w-full u-fs-90 u-border-1px-solid-slate-300 u-bg-white"
       >
         <thead>
           <tr className="u-bg-tint">

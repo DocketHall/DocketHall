@@ -141,7 +141,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
       <div className="between u-mb-75 u-wrap-wrap u-gap-50">
         <div>
           <h2 className="u-m-0">My Contractor Registration</h2>
-          <p className="muted u-m-p2rem-0-0 u-fs-86">
+          <p className="muted u-m-p2rem-0-0 u-fs-85">
             {contractor
               ? 'Keep your city contractor registration, license expiration, and Certificate of Insurance up to date.'
               : 'Register your contracting business once so applicants can select you on permits and staff can verify your COI.'}
@@ -155,13 +155,13 @@ export default function ContractorProfileCard({ userEmail = '' }) {
       </div>
 
       {contractor && contractor.status === 'pending' && (
-        <div className="u-mb-85 u-p-p55rem-p75rem u-bg-amber-50 u-border-1px-solid-amber-500 u-fs-86 u-text-amber-800">
+        <div className="u-mb-85 u-p-p55rem-p75rem u-bg-amber-50 u-border-1px-solid-amber-500 u-fs-85 u-text-amber-800">
           Your registration or compliance update is pending staff review.
         </div>
       )}
 
       {contractor && contractor.compliance_issues?.length > 0 && (
-        <div role="alert" className="u-mb-85 u-p-p55rem-p75rem u-bg-red-50 u-border-1px-solid-red-200 u-fs-86 u-text-red-800">
+        <div role="alert" className="u-mb-85 u-p-p55rem-p75rem u-bg-red-50 u-border-1px-solid-red-200 u-fs-85 u-text-red-800">
           <strong>Compliance Notice:</strong> {contractor.compliance_issues.join('; ')}
         </div>
       )}
@@ -329,7 +329,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
       <FormError error={coiError} />
 
       {contractor?.coi_on_file && (
-        <p className="muted u-mt-65 u-mb-0 u-fs-84">
+        <p className="muted u-mt-65 u-mb-0 u-fs-85">
           Current COI on file: <strong>{contractor.coi_filename}</strong>
         </p>
       )}

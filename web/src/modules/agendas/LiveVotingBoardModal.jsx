@@ -136,15 +136,15 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
                 background: board?.live_board_active ? 'var(--cd-green-500)' : 'var(--cd-slate-400)',
               }}
             />
-            <span className="u-fs-78 u-text-transform-uppercase u-tracking-p06em u-text-slate-400">
+            <span className="u-fs-80 u-text-transform-uppercase u-tracking-p06em u-text-slate-400">
               {board?.live_board_active ? 'Live Electronic Voting Board' : 'Meeting Board Preview'}
             </span>
           </div>
-          <h2 id="live-voting-board-title" className="u-m-p15rem-0-0 u-text-white u-fs-135">
+          <h2 id="live-voting-board-title" className="u-m-p15rem-0-0 u-text-white u-fs-125">
             {board?.agenda_title || 'Council Meeting'}
           </h2>
           {(board?.meeting_date || board?.meeting_time) && (
-            <div className="u-text-slate-400 u-fs-86">
+            <div className="u-text-slate-400 u-fs-85">
               {[board.meeting_date, board.meeting_time].filter(Boolean).join(' · ')}
             </div>
           )}
@@ -177,10 +177,10 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
 
       {active && (
         <div className="u-bg-slate-800 u-p-100 u-mb-100 u-border-1px-solid-slate-700">
-          <div className="u-fs-78 u-text-slate-400 u-text-transform-uppercase u-tracking-p05em">
+          <div className="u-fs-80 u-text-slate-400 u-text-transform-uppercase u-tracking-p05em">
             Item {active.position}{active.section ? ` · ${active.section}` : ''}
           </div>
-          <h3 className="u-fs-120 u-fw-700 u-text-white u-m-p2rem-0-0">
+          <h3 className="u-fs-125 u-fw-700 u-text-white u-m-p2rem-0-0">
             {active.title}
           </h3>
           {active.recommended_motion && (
@@ -246,7 +246,7 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
 
       {/* Public Speaker Floor */}
       <div className="u-bg-slate-800 u-p-p85rem-1rem u-border-1px-solid-slate-700">
-        <div className="u-fs-78 u-text-slate-400 u-text-transform-uppercase u-tracking-p05em u-mb-45">
+        <div className="u-fs-80 u-text-slate-400 u-text-transform-uppercase u-tracking-p05em u-mb-45">
           Public Comment Speaker Queue
         </div>
         {board?.active_speaker ? (
@@ -256,10 +256,10 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
             {board.active_speaker.item_title ? ` — ${board.active_speaker.item_title}` : ''}
           </div>
         ) : (
-          <div className="u-text-slate-400 u-fs-86 u-mb-40">No speaker currently at the podium.</div>
+          <div className="u-text-slate-400 u-fs-85 u-mb-40">No speaker currently at the podium.</div>
         )}
         {(board?.waiting_speakers || []).length > 0 && (
-          <div className="u-display-flex u-gap-45 u-wrap-wrap u-fs-82 u-text-slate-300">
+          <div className="u-display-flex u-gap-45 u-wrap-wrap u-fs-80 u-text-slate-300">
             <span className="u-text-slate-400">Up next:</span>
             {board.waiting_speakers.slice(0, 6).map((s, i) => (
               <span key={s.id} className="u-bg-slate-900 u-p-p2rem-p5rem u-border-1px-solid-slate-700">

@@ -34,8 +34,8 @@ export default function ActivityTiles({ parts, data, onNavigate, setTab }) {
       {tiles.map(({ label, value, detail, to, tab }) => (
         <button key={label} type="button" className="card u-mb-0 u-cursor-pointer u-text-align-left u-w-full" onClick={() => (to ? onNavigate(to) : setTab(tab))}>
           <div className="muted u-fs-80">{label}</div>
-          <div className="u-fs-160 u-fw-700">{value ?? 0}</div>
-          <div className="muted u-fs-78">{detail}</div>
+          <div className="u-fs-150 u-fw-700">{value ?? 0}</div>
+          <div className="muted u-fs-80">{detail}</div>
         </button>
       ))}
     </div>

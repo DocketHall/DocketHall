@@ -30,7 +30,7 @@ export default function ExternalUrlsField({ externalUrls, setExternalUrls }) {
           + Add Website
         </button>
       </div>
-      <div className="muted u-fs-82 u-mb-45">
+      <div className="muted u-fs-80 u-mb-45">
         Allow the AI assistant (staff and public portal) to search external municipal websites when information isn&apos;t in DocketHall.
       </div>
       {externalUrls.map((url, idx) => (

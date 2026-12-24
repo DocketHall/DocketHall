@@ -26,7 +26,7 @@ export default function PacketStage({ agenda, me = null }) {
         <div className="between u-gap-75 u-wrap-wrap">
           <div>
             <h2 className="u-m-0-0-p2rem">Packet &amp; Publishing</h2>
-            <p className="muted u-m-0 u-fs-88">
+            <p className="muted u-m-0 u-fs-90">
               Review the packet order, verify PDF accessibility, and switch the agenda category to <strong>Finalized</strong> when ready to publish.
             </p>
           </div>

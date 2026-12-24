@@ -82,7 +82,7 @@ export default function AgendaCommentsPanel({ agendaId }) {
   return (
     <div className="card u-mt-100">
       <div className="between u-mb-65">
-        <h2 className="u-m-0 u-fs-105">Online Public Comments ({comments.length})</h2>
+        <h2 className="u-m-0 u-fs-110">Online Public Comments ({comments.length})</h2>
         <button type="button" className="btn sm" onClick={loadComments}>Refresh</button>
       </div>
       {loading && !comments.length ? (
@@ -99,9 +99,9 @@ export default function AgendaCommentsPanel({ agendaId }) {
                 <div>
                   <strong>{c.author_name || c.author_email || 'Resident'}</strong>
                   {c.author_username && c.author_username !== c.author_name && (
-                    <span className="muted u-ml-50 u-fs-84">Account: {c.author_username}</span>
+                    <span className="muted u-ml-50 u-fs-85">Account: {c.author_username}</span>
                   )}
-                  {c.item_title && <span className="muted u-ml-50 u-fs-84">Re: {c.item_title}</span>}
+                  {c.item_title && <span className="muted u-ml-50 u-fs-85">Re: {c.item_title}</span>}
                   <span className={`badge ${c.status === 'hidden' ? 'draft' : 'final'} u-ml-50`}>
                     {c.status}
                   </span>
@@ -115,7 +115,7 @@ export default function AgendaCommentsPanel({ agendaId }) {
                   <button type="button" className="btn sm" aria-label={`Delete comment by ${c.author_name || c.id}`} data-focus-group="comment-delete" onClick={() => removeComment(c)}>Delete</button>
                 </div>
               </div>
-              <div className="u-white-space-pre-wrap u-fs-92">{c.body}</div>
+              <div className="u-white-space-pre-wrap u-fs-90">{c.body}</div>
             </div>
           ))}
         </div>

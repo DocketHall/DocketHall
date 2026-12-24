@@ -28,7 +28,7 @@ export default function ReservationStatus({ lookup, paymentsEnabled, busy }) {
 
   return (
     <div className="u-mt-100 u-pt-85 u-border-top-1px-solid-slate-200 u-maxw-680px">
-      <h3 className="u-fs-92 u-m-0-0-p4rem">Check Existing Reservation Status</h3>
+      <h3 className="u-fs-90 u-m-0-0-p4rem">Check Existing Reservation Status</h3>
       <form className="form-stack" onSubmit={lookUp}>
         <Field label="Reservation number" required hint="For example: RES-2026-0001.">
           <input
@@ -43,7 +43,7 @@ export default function ReservationStatus({ lookup, paymentsEnabled, busy }) {
         </div>
       </form>
       {resLookupErr && <div id="res-lookup-err" className="error-msg u-mt-40" role="alert">{resLookupErr}</div>}
-      <LiveStatus className="u-mt-50 u-p-60 u-border-1px-solid-slate-300 u-radius-6px u-bg-slate-50 u-fs-88">
+      <LiveStatus className="u-mt-50 u-p-60 u-border-1px-solid-slate-300 u-radius-6px u-bg-slate-50 u-fs-90">
         {resLookupRes && (
           <>
           <strong>{resLookupRes.reservation_number}</strong> — {resLookupRes.facility_name} on {formatDateOnly(resLookupRes.event_date)}{' '}

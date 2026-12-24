@@ -26,7 +26,7 @@ function PolicyFields({ policy, setPolicy, slaDays, setSlaDays }) {
   return (
     <>
       <div>
-        <label htmlFor="pdf-publish-policy" className="muted u-fs-82 u-block u-mb-25">
+        <label htmlFor="pdf-publish-policy" className="muted u-fs-80 u-block u-mb-25">
           Publishing guardrail for untagged PDFs
         </label>
         <select id="pdf-publish-policy" value={policy} onChange={(e) => setPolicy(e.target.value)} className="u-w-full u-minw-0 u-maxw-100pct">
@@ -35,7 +35,7 @@ function PolicyFields({ policy, setPolicy, slaDays, setSlaDays }) {
         </select>
       </div>
       <div>
-        <label htmlFor="pdf-sla-days" className="muted u-fs-82 u-block u-mb-25">
+        <label htmlFor="pdf-sla-days" className="muted u-fs-80 u-block u-mb-25">
           Remediation request turnaround SLA (business days)
         </label>
         <input

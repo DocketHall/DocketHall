@@ -25,7 +25,7 @@ function GoogleSummary({ cfg }) {
   if (!cfg?.has_api_key) return null;
   return (
     <div
-      className="u-bg-slate-50 u-border-1px-solid-slate-200 u-radius-6px u-p-75 u-mb-100 u-fs-88 u-display-grid u-gap-25"
+      className="u-bg-slate-50 u-border-1px-solid-slate-200 u-radius-6px u-p-75 u-mb-100 u-fs-90 u-display-grid u-gap-25"
     >
       <div><strong>Stored API Key:</strong> <code>{cfg.api_key_masked}</code></div>
       {cfg.project_id && <div><strong>Project ID:</strong> {cfg.project_id}</div>}

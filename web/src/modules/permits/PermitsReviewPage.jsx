@@ -221,11 +221,11 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
                     <tr key={iq.id}>
                       <td>
                         <strong>{formatDateOnly(iq.scheduled_date, 'TBD')}</strong>
-                        {iq.requested_window && <div className="muted u-fs-78">{iq.requested_window}</div>}
+                        {iq.requested_window && <div className="muted u-fs-80">{iq.requested_window}</div>}
                       </td>
                       <td>
                         <strong>{iq.permit_number}</strong>
-                        <div className="muted u-fs-82">{iq.property_address || '—'}</div>
+                        <div className="muted u-fs-80">{iq.property_address || '—'}</div>
                       </td>
                       <td>{iq.inspection_type}</td>
                       <td>{iq.inspector || 'Unassigned'}</td>
@@ -432,15 +432,15 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
                     <div>
                       <strong>{p.permit_type_name}</strong>
                       {p.permit_kind === 'annual_license' && (
-                        <> <span className="badge neutral u-fs-72">Annual License</span></>
+                        <> <span className="badge neutral u-fs-75">Annual License</span></>
                       )}
                     </div>
-                    <div className="muted u-fs-82">{p.permit_use_name}</div>
+                    <div className="muted u-fs-80">{p.permit_use_name}</div>
                   </td>
                   <td>{p.applicant_name}</td>
                   <td>
                     <div>{p.property_address}</div>
-                    {p.parcel_id && <div className="muted u-fs-82">Parcel: {p.parcel_id}</div>}
+                    {p.parcel_id && <div className="muted u-fs-80">Parcel: {p.parcel_id}</div>}
                   </td>
                   <td>
                     <StatusBadge status={p.status} />

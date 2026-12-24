@@ -87,12 +87,12 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
                 {pg.pageItems.map((fr) => (
                   <tr key={fr.id} className="u-border-bottom-1px-solid-gray-100">
                     <td className="u-p-6px"><strong>{fr.request_number}</strong></td>
-                    <td className="u-p-6px">{fr.requester_name || 'No name given'}<div className="muted u-fs-p6875rem">{[fr.requester_email, fr.requester_phone].filter(Boolean).join(' · ') || 'No contact details'}</div></td>
-                    <td className="u-p-6px">{fr.subject}{fr.description && <div className="muted u-fs-p6875rem">{fr.description}</div>}</td>
+                    <td className="u-p-6px">{fr.requester_name || 'No name given'}<div className="muted u-fs-75">{[fr.requester_email, fr.requester_phone].filter(Boolean).join(' · ') || 'No contact details'}</div></td>
+                    <td className="u-p-6px">{fr.subject}{fr.description && <div className="muted u-fs-75">{fr.description}</div>}</td>
                     <td className="u-p-6px">{formatDateOnly(fr.due_date, '—')}</td>
                     <td className="u-p-6px">
                       {fr.fulfillment_filename && (
-                        <div className="u-fs-p6875rem u-mb-3px">
+                        <div className="u-fs-75 u-mb-3px">
                           <a href={`/api/records/requests/${fr.id}/fulfillment-file`} target="_blank" rel="noreferrer">{fr.fulfillment_filename}<span className="sr-only"> (opens in new tab)</span></a>
                         </div>
                       )}

@@ -24,7 +24,7 @@ const VALUE = { fontWeight: 700, fontSize: '1.1rem' };
 function Total({ label, color = undefined, children }) {
   return (
     <div style={CARD}>
-      <div className="muted u-fs-78">{label}</div>
+      <div className="muted u-fs-80">{label}</div>
       <div style={color ? { ...VALUE, color } : VALUE}>{children}</div>
     </div>
   );

@@ -34,7 +34,7 @@ export default function SlaRuleForm({ rule: r, error, saving, onChange, onSave }
           <strong>{r.label}</strong>
           <span className="badge u-ml-50">{r.module_id}</span>
         </div>
-        <label className="u-display-inline-flex u-items-center u-gap-35 u-fs-88">
+        <label className="u-display-inline-flex u-items-center u-gap-35 u-fs-90">
           <input
             type="checkbox"
             aria-label={`Enabled for ${r.label}`}

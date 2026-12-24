@@ -87,9 +87,9 @@ export default function SubmissionRow({ sub, agendas, categories = [], onReloadA
     <tr>
       <td>
         <div className="u-fw-600">{sub.title}</div>
-        {meta.length > 0 && <div className="muted u-fs-82">{meta.join(' · ')}</div>}
+        {meta.length > 0 && <div className="muted u-fs-80">{meta.join(' · ')}</div>}
         {subDocs.length > 0 && (
-          <div className="muted u-fs-82">
+          <div className="muted u-fs-80">
             Attachments: {subDocs.map(d => `${d.filename}${d.approval_status === 'pending' ? ' (pending approval)' : ''}`).join(', ')}
           </div>
         )}

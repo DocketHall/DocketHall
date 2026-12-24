@@ -43,7 +43,7 @@ function MenuTools(props) {
       )}
       {collapsibleGroupIds.length >= 2 && !menuFilter.trim() && (
         <div className="u-display-flex u-justify-space-between u-items-center u-m-0-p4rem-p25rem">
-          <span className="u-fs-68 u-fw-700 u-text-transform-uppercase u-tracking-p06em u-text-slate-600">
+          <span className="u-fs-75 u-fw-700 u-text-transform-uppercase u-tracking-p06em u-text-slate-600">
             Modules
           </span>
           <button
@@ -56,7 +56,7 @@ function MenuTools(props) {
                 return next;
               });
             }}
-            className="u-w-auto u-bg-none u-border-none u-p-4px-6px u-minh-24px u-m-0 u-fs-74 u-fw-500 u-text-slate-600 u-cursor-pointer"
+            className="u-w-auto u-bg-none u-border-none u-p-4px-6px u-minh-24px u-m-0 u-fs-75 u-fw-500 u-text-slate-600 u-cursor-pointer"
           >
             {allGroupsOpen ? 'Collapse all' : 'Expand all'}
           </button>

@@ -103,7 +103,7 @@ export default function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved
 
         <div className="u-mb-65 u-p-60 u-border-1px-solid-slate-200 u-radius-6px u-bg-slate-50">
           <div className="between u-mb-40 u-wrap-wrap u-gap-40">
-            <strong className="u-fs-86">Roll-Call Votes</strong>
+            <strong className="u-fs-85">Roll-Call Votes</strong>
             <div className="u-display-flex u-gap-35">
               <label className="labelled-field">
                 <span>Add councilmember</span>
@@ -119,12 +119,12 @@ export default function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved
             </div>
           </div>
           {!rollCall.length ? (
-            <div className="muted u-fs-82">Add councilmembers above to record Aye / Nay / Abstain / Absent votes.</div>
+            <div className="muted u-fs-80">Add councilmembers above to record Aye / Nay / Abstain / Absent votes.</div>
           ) : (
             <div className="u-display-grid u-gap-35">
               {rollCall.map((rc) => (
                 <div key={rc.member} className="u-display-flex u-items-center u-justify-space-between u-gap-50 u-wrap-wrap">
-                  <span className="u-fs-88 u-fw-500">{rc.member}</span>
+                  <span className="u-fs-90 u-fw-500">{rc.member}</span>
                   <div className="u-display-flex u-gap-25">
                     {[
                       ['aye', 'Aye', 'var(--cd-green-700)'],

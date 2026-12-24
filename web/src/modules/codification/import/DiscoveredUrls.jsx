@@ -25,14 +25,14 @@ function DiscoveredToolbar({ urls, importBusy }) {
     <div className="between u-mb-50 u-gap-50 u-wrap-wrap">
       <div>
         <strong>{discoveredUrls.length} PDF Link(s) Discovered</strong>
-        {discoverPageTitle && <span className="muted u-fs-82 u-ml-8px">({discoverPageTitle})</span>}
+        {discoverPageTitle && <span className="muted u-fs-80 u-ml-8px">({discoverPageTitle})</span>}
       </div>
       <div className="actions">
         <input
           type="search"
           aria-label="Filter discovered URLs"
           placeholder="Filter PDFs…"
-          className="u-w-160px u-p-p25rem-p45rem u-fs-82"
+          className="u-w-160px u-p-p25rem-p45rem u-fs-80"
           value={urlFilter}
           onChange={(e) => setUrlFilter(e.target.value)}
         />
@@ -82,7 +82,7 @@ function DiscoveredTable({ urls }) {
               <td><span className="badge active">{it.chapter_prefix}</span></td>
               <td><strong>{it.section_number || '—'}</strong></td>
               <td>{it.title || it.link_text || '—'}</td>
-              <td className="muted u-fs-78">{it.filename}</td>
+              <td className="muted u-fs-80">{it.filename}</td>
             </tr>
           ))}
         </tbody>

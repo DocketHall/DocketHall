@@ -183,7 +183,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
       )}
       {demoMode && mode === 'login' && (
         <div className="u-mb-90 u-pb-85 u-border-bottom-1px-solid-slate-200">
-          <div className="u-fs-82 u-fw-700 u-text-slate-700 u-mb-45">
+          <div className="u-fs-80 u-fw-700 u-text-slate-700 u-mb-45">
             One-Click Demo Sign In
           </div>
           <div className="u-display-grid u-cols-1fr-1fr u-gap-40">
@@ -237,7 +237,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
         <div className="u-mb-85 u-pb-75 u-border-bottom-1px-solid-slate-200">
           <a
             href={`/api/auth/o365/login?next=${encodeURIComponent(safeNext)}`}
-            className="u-display-flex u-items-center u-justify-center u-gap-12px u-w-full u-h-41px u-p-0-12px u-bg-white u-text-ink-gray u-border-1px-solid-paper-muted u-radius-4px u-fs-p9375rem u-fw-600 u-text-decoration-none u-box-sizing-border-box"
+            className="u-display-flex u-items-center u-justify-center u-gap-12px u-w-full u-h-41px u-p-0-12px u-bg-white u-text-ink-gray u-border-1px-solid-paper-muted u-radius-4px u-fs-90 u-fw-600 u-text-decoration-none u-box-sizing-border-box"
           >
             <svg width="21" height="21" viewBox="0 0 21 21" aria-hidden="true">
               <rect x="1" y="1" width="9" height="9" fill="#f25022" />
@@ -406,10 +406,10 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
           </BusyButton>
         </div>
       </form>
-      <div className="u-mt-75 u-fs-82 u-text-slate-600">
+      <div className="u-mt-75 u-fs-80 u-text-slate-600">
         Fields marked with * are required.
       </div>
-      <div className="u-mt-60 u-text-align-center u-fs-88 u-display-flex u-dir-column u-items-center u-gap-35">
+      <div className="u-mt-60 u-text-align-center u-fs-90 u-display-flex u-dir-column u-items-center u-gap-35">
         {mode === 'login' && (
           <button
             type="button"

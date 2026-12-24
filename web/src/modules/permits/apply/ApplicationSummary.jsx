@@ -21,24 +21,24 @@ import { applicationFeeText } from '../permitFees.js';
 export default function ApplicationSummary({ selectedType, selectedUse, queuedDocs }) {
   return (
     <aside className="card permit-summary-card u-bg-slate-50 u-mb-0" aria-label="Application Summary">
-      <h2 className="u-m-0-0-p75rem u-fs-102">Application Summary</h2>
+      <h2 className="u-m-0-0-p75rem u-fs-100">Application Summary</h2>
       <dl className="u-m-0 u-display-grid u-gap-60 u-fs-90">
         <div>
-          <dt className="muted u-fs-78 u-text-transform-uppercase u-tracking-p04em">Permit Category</dt>
+          <dt className="muted u-fs-80 u-text-transform-uppercase u-tracking-p04em">Permit Category</dt>
           <dd className="u-m-p15rem-0-0 u-fw-600">{selectedType?.name || 'Select a permit type'}</dd>
         </div>
         <div>
-          <dt className="muted u-fs-78 u-text-transform-uppercase u-tracking-p04em">Application / Use</dt>
+          <dt className="muted u-fs-80 u-text-transform-uppercase u-tracking-p04em">Application / Use</dt>
           <dd className="u-m-p15rem-0-0 u-fw-600">{selectedUse?.name || 'Select a use'}</dd>
         </div>
         <div>
-          <dt className="muted u-fs-78 u-text-transform-uppercase u-tracking-p04em">Fee Schedule</dt>
+          <dt className="muted u-fs-80 u-text-transform-uppercase u-tracking-p04em">Fee Schedule</dt>
           <dd className="u-m-p15rem-0-0 u-fw-600 u-text-primary">
             {applicationFeeText(selectedType, selectedUse)}
           </dd>
         </div>
         <div>
-          <dt className="muted u-fs-78 u-text-transform-uppercase u-tracking-p04em">Attachments</dt>
+          <dt className="muted u-fs-80 u-text-transform-uppercase u-tracking-p04em">Attachments</dt>
           <dd className="u-m-p2rem-0-0">
             {selectedUse && (selectedUse.requires_plans || selectedUse.requires_coi || selectedUse.requires_survey) ? (
               <ul className="u-m-0 u-pl-115 u-display-grid u-gap-20">
@@ -49,7 +49,7 @@ export default function ApplicationSummary({ selectedType, selectedUse, queuedDo
             ) : (
               <span className="muted">Optional supporting documents</span>
             )}
-            <div className="muted u-fs-82 u-mt-35">
+            <div className="muted u-fs-80 u-mt-35">
               {queuedDocs.length} {queuedDocs.length === 1 ? 'file' : 'files'} attached
             </div>
           </dd>

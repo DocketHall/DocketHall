@@ -26,7 +26,7 @@ const BADGES = { fulfilled: 'active', open: 'disabled' };
 
 function ReplyTo({ r }) {
   return (
-    <div className="muted u-fs-82 u-m-p2rem-0-p45rem">
+    <div className="muted u-fs-80 u-m-p2rem-0-p45rem">
       {r.requester_name || 'Anonymous'}{r.requester_email ? ` (${r.requester_email})` : ''}
       {r.requester_phone ? ` · Phone: ${r.requester_phone}` : ''}
       {!r.requester_email && !r.requester_phone ? ' · No way to reply' : ''} · Answer within {r.sla_target_days} business days
@@ -68,13 +68,13 @@ function Request({ r, reqNoteById, setReqNoteById, updateRequestStatus }) {
       </div>
       <ReplyTo r={r} />
       {r.document_url?.startsWith('/') && safeHttpUrl(r.document_url) && (
-        <p className="u-m-0-0-p45rem u-fs-86">
+        <p className="u-m-0-0-p45rem u-fs-85">
           <a href={safeHttpUrl(r.document_url)} target="_blank" rel="noreferrer">
             Open the document<span className="sr-only"> {r.document_title} (opens in new tab)</span>
           </a>
         </p>
       )}
-      {r.notes && <p className="u-m-0-0-p45rem u-fs-86">{r.notes}</p>}
+      {r.notes && <p className="u-m-0-0-p45rem u-fs-85">{r.notes}</p>}
       <div className="u-display-flex u-gap-40 u-wrap-wrap u-items-center">
         <label className="labelled-field">
           <span>Resolution note</span>
@@ -84,7 +84,7 @@ function Request({ r, reqNoteById, setReqNoteById, updateRequestStatus }) {
             placeholder="Resolution note (optional)"
             value={reqNoteById[r.id] ?? r.resolution_note ?? ''}
             onChange={(e) => { const { value } = e.target; setReqNoteById((prev) => ({ ...prev, [r.id]: value })); }}
-            className="u-flex-1-1-200px u-fs-82"
+            className="u-flex-1-1-200px u-fs-80"
           />
         </label>
         <RequestActions r={r} updateRequestStatus={updateRequestStatus} />
@@ -120,7 +120,7 @@ export default function RequestsTab(props) {
       <div className="between u-mb-75 u-gap-50 u-wrap-wrap">
         <div>
           <h2 ref={requestsHeadingRef} tabIndex={-1} className="u-m-0">Requests for Accessible Versions</h2>
-          <p className="muted u-m-p2rem-0-0 u-fs-86">
+          <p className="muted u-m-p2rem-0-0 u-fs-85">
             Residents asked for these documents in a form they can use.
           </p>
         </div>

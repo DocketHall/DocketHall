@@ -110,10 +110,10 @@ export default function ContactsTab({ vm }) {
                   <td>
                     <strong>{c.name}</strong>
                     {c.is_elected && <span className="badge neutral u-ml-40">Council / Elected</span>}
-                    {c.title_role && <div className="muted u-fs-82">{c.title_role}</div>}
+                    {c.title_role && <div className="muted u-fs-80">{c.title_role}</div>}
                   </td>
                   <td>{c.department || '—'}</td>
-                  <td className="u-fs-84">
+                  <td className="u-fs-85">
                     {c.email && <div>{c.email}</div>}
                     {c.phone && <div>{c.phone}</div>}
                   </td>

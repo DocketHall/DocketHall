@@ -275,7 +275,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
                   <strong>{single ? 'Details' : p.title}</strong>
                   <span className="badge">{p.category}</span>
                 </div>
-                <div className="muted u-fs-82 u-mt-25">
+                <div className="muted u-fs-80 u-mt-25">
                   {formatDateOnly(p.start_date)}{p.end_date ? ` – ${formatDateOnly(p.end_date)}` : ''}
                   {p.schedule_summary ? ` · ${p.schedule_summary}` : ''}
                 </div>
@@ -287,7 +287,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
                 {!single && p.description && <p className="u-fs-85 u-m-p4rem-0-0">{p.description}</p>}
               </div>
               <div className="u-display-flex u-justify-space-between u-items-center u-pt-40 u-border-top-1px-solid-slate-100">
-                <div className="u-fs-82">
+                <div className="u-fs-80">
                   <strong>{p.fee_amount}</strong> · <span className="muted">{spotsText}</span>
                 </div>
                 {p.status === 'open' ? (!(single && selectedProg) && (
@@ -362,7 +362,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
       )}
 
       <div className="u-mt-100 u-pt-85 u-border-top-1px-solid-slate-200 u-maxw-680px">
-        <h3 className="u-fs-92 u-m-0-0-p4rem">Check Program Registration Status</h3>
+        <h3 className="u-fs-90 u-m-0-0-p4rem">Check Program Registration Status</h3>
         <form
           className="form-stack"
           onSubmit={async (e) => {
@@ -391,7 +391,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
           </div>
         </form>
         {lookupErr && <div className="error-msg u-mt-40" role="alert">{lookupErr}</div>}
-        <LiveStatus className="u-mt-50 u-p-60 u-border-1px-solid-slate-300 u-radius-6px u-bg-slate-50 u-fs-88">
+        <LiveStatus className="u-mt-50 u-p-60 u-border-1px-solid-slate-300 u-radius-6px u-bg-slate-50 u-fs-90">
           {lookupRes && (
             <>
             <strong>{lookupRes.registration_number}</strong> — {lookupRes.program_title}{' '}

@@ -53,7 +53,7 @@ function SectionToolbar({ sec, copied, copySectionLink, hasCompanion }) {
 function SectionDates({ sec }) {
   if (!sec.ordinance_ref && !sec.effective_date) return null;
   return (
-    <div className="muted u-fs-84 u-m-p3rem-0-p6rem">
+    <div className="muted u-fs-85 u-m-p3rem-0-p6rem">
       {sec.ordinance_ref && <>Ordinance: <strong>{sec.ordinance_ref}</strong></>}
       {sec.ordinance_ref && sec.effective_date && ' · '}
       {sec.effective_date && <>Effective: <strong>{formatDateOnly(sec.effective_date)}</strong></>}

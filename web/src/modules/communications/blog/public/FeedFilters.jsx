@@ -68,7 +68,7 @@ export default function FeedFilters({
               key={t}
               type="button"
               aria-pressed={selectedTag.toLowerCase() === t.toLowerCase()}
-              className={`category-chip${selectedTag.toLowerCase() === t.toLowerCase() ? ' active' : ''} u-fs-78 u-p-p2rem-p5rem`}
+              className={`category-chip${selectedTag.toLowerCase() === t.toLowerCase() ? ' active' : ''} u-fs-80 u-p-p2rem-p5rem`}
               onClick={() => {
                 setSelectedTag((prev) => (prev.toLowerCase() === t.toLowerCase() ? '' : t));
                 selectPostSlug('');

@@ -119,9 +119,9 @@ export default function BoardsTab({ vm }) {
           <tbody>
             {boards.map((b) => (
               <tr key={b.id}>
-                <td><strong>{b.board_name}</strong><div className="muted u-fs-82">{b.seat_name || 'Member'}</div></td>
+                <td><strong>{b.board_name}</strong><div className="muted u-fs-80">{b.seat_name || 'Member'}</div></td>
                 <td>{b.is_vacant ? <span className="badge draft">Vacant Seat</span> : (b.member_name || '—')}</td>
-                <td className="u-fs-83">{formatDateOnly(b.term_start, '—')} &rarr; {formatDateOnly(b.term_end, '—')}</td>
+                <td className="u-fs-85">{formatDateOnly(b.term_start, '—')} &rarr; {formatDateOnly(b.term_end, '—')}</td>
                 <td>
                   <RowActions label={`More actions for ${b.board_name} seat ${b.seat_name || b.member_name || 'member'}`}>
                     <button type="button" className="btn sm" aria-label={`Edit ${b.board_name} seat ${b.seat_name || b.member_name || 'member'}`} onClick={() => openBoard(b)}>Edit</button>

@@ -9,8 +9,8 @@ export default function PanelHeader({ embedded, hasMessages, onClear, onClose })
       <div className="u-display-flex u-items-center u-gap-50 u-minw-0">
         <SparkleIcon size={17} />
         <div className="u-minw-0">
-          <strong className="u-fs-92 u-block u-leading-1p2">Ask City Hall</strong>
-          <span className="u-fs-74 u-opacity-0p85">Public records &amp; municipal code</span>
+          <strong className="u-fs-90 u-block u-leading-1p2">Ask City Hall</strong>
+          <span className="u-fs-75 u-opacity-0p85">Public records &amp; municipal code</span>
         </div>
       </div>
       <div className="u-display-flex u-items-center u-gap-25">

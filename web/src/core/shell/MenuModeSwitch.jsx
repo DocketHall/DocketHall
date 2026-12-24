@@ -45,7 +45,7 @@ function Mode({ mode, label, uiMode, setUiMode }) {
 export default function MenuModeSwitch({ uiMode, setUiMode }) {
   return (
     <div
-      className="u-display-flex u-items-center u-justify-space-between u-gap-40 u-mb-55 u-p-p25rem-p4rem u-bg-slate-50 u-border-1px-solid-slate-200 u-radius-8px u-fs-76"
+      className="u-display-flex u-items-center u-justify-space-between u-gap-40 u-mb-55 u-p-p25rem-p4rem u-bg-slate-50 u-border-1px-solid-slate-200 u-radius-8px u-fs-75"
     >
       <div role="group" aria-label="Admin menu mode" className="u-display-inline-flex u-gap-20">
         <Mode mode="simple" label="Simple" uiMode={uiMode} setUiMode={setUiMode} />

@@ -21,6 +21,7 @@
  * beats them, which is also what happened to the inline style.
  * Shorthands come before longhands, so that margin-top still overrides margin.
  */
+
 .u-bg-amber-100 { background: var(--cd-amber-100) !important; }
 .u-bg-amber-50 { background: var(--cd-amber-50) !important; }
 .u-bg-amber-900 { background: var(--cd-amber-900) !important; }
@@ -86,6 +87,7 @@
 .u-border-none { border: none !important; }
 .u-bottom-125 { bottom: 1.25rem !important; }
 .u-bottom-4px { bottom: 4px !important; }
+.u-clear-both { clear: both !important; }
 .u-text-amber-200 { color: var(--cd-amber-200) !important; }
 .u-text-amber-300 { color: var(--cd-amber-300) !important; }
 .u-text-amber-700 { color: var(--cd-amber-700) !important; }
@@ -125,7 +127,6 @@
 .u-text-xb91c1c { color: #b91c1c !important; }
 .u-cursor-pointer { cursor: pointer !important; }
 .u-block { display: block !important; }
-.u-clear-both { clear: both !important; }
 .u-display-flex { display: flex !important; }
 .u-display-grid { display: grid !important; }
 .u-display-inline { display: inline !important; }
@@ -221,8 +222,6 @@
 .u-m-0-0-p55rem { margin: 0 0 .55rem !important; }
 .u-m-0-0-p5rem { margin: 0 0 .5rem !important; }
 .u-m-0-0-p65rem { margin: 0 0 .65rem !important; }
-.u-m-p2rem-0-0-1p2rem { margin: .2rem 0 0 1.2rem !important; }
-.u-m-p2rem-0-p5rem-1p2rem { margin: .2rem 0 .5rem 1.2rem !important; }
 .u-m-0-0-p6rem { margin: 0 0 .6rem !important; }
 .u-m-0-0-p75rem { margin: 0 0 .75rem !important; }
 .u-m-0-0-p85rem { margin: 0 0 .85rem !important; }
@@ -256,7 +255,9 @@
 .u-m-p25rem-0-p65rem { margin: .25rem 0 .65rem !important; }
 .u-m-p2rem-0 { margin: .2rem 0 !important; }
 .u-m-p2rem-0-0 { margin: .2rem 0 0 !important; }
+.u-m-p2rem-0-0-1p2rem { margin: .2rem 0 0 1.2rem !important; }
 .u-m-p2rem-0-p45rem { margin: .2rem 0 .45rem !important; }
+.u-m-p2rem-0-p5rem-1p2rem { margin: .2rem 0 .5rem 1.2rem !important; }
 .u-m-p35rem-0 { margin: .35rem 0 !important; }
 .u-m-p35rem-0-0 { margin: .35rem 0 0 !important; }
 .u-m-p35rem-0-0-1p1rem { margin: .35rem 0 0 1.1rem !important; }
@@ -483,58 +484,20 @@
 .u-font-family-monospace { font-family: monospace !important; }
 .u-font-family-system-ui-sans-serif { font-family: system-ui, sans-serif !important; }
 .u-font-family-ui-monospace-monospace { font-family: ui-monospace, monospace !important; }
-.u-fs-0p8em { font-size: 0.8em !important; }
-.u-fs-0p93em { font-size: 0.93em !important; }
-.u-fs-0p98em { font-size: 0.98em !important; }
-.u-fs-0p9em { font-size: 0.9em !important; }
 .u-fs-100 { font-size: 1rem !important; }
-.u-fs-102 { font-size: 1.02rem !important; }
-.u-fs-103 { font-size: 1.03rem !important; }
-.u-fs-104 { font-size: 1.04rem !important; }
-.u-fs-105 { font-size: 1.05rem !important; }
 .u-fs-110 { font-size: 1.1rem !important; }
-.u-fs-112 { font-size: 1.12rem !important; }
-.u-fs-115 { font-size: 1.15rem !important; }
-.u-fs-117 { font-size: 1.17rem !important; }
-.u-fs-120 { font-size: 1.2rem !important; }
-.u-fs-122 { font-size: 1.22rem !important; }
 .u-fs-125 { font-size: 1.25rem !important; }
-.u-fs-130 { font-size: 1.3rem !important; }
-.u-fs-135 { font-size: 1.35rem !important; }
-.u-fs-145 { font-size: 1.45rem !important; }
 .u-fs-150 { font-size: 1.5rem !important; }
-.u-fs-160 { font-size: 1.6rem !important; }
-.u-fs-175 { font-size: 1.75rem !important; }
-.u-fs-1p05em { font-size: 1.05em !important; }
-.u-fs-1p17em { font-size: 1.17em !important; }
+.u-fs-1em { font-size: 1em !important; }
+.u-fs-1p2em { font-size: 1.2em !important; }
 .u-fs-200 { font-size: 2rem !important; }
-.u-fs-68 { font-size: .68rem !important; }
-.u-fs-70 { font-size: .7rem !important; }
-.u-fs-72 { font-size: .72rem !important; }
-.u-fs-74 { font-size: .74rem !important; }
 .u-fs-75 { font-size: .75rem !important; }
-.u-fs-76 { font-size: .76rem !important; }
-.u-fs-78 { font-size: .78rem !important; }
 .u-fs-80 { font-size: .8rem !important; }
-.u-fs-81 { font-size: .81rem !important; }
-.u-fs-82 { font-size: .82rem !important; }
-.u-fs-83 { font-size: .83rem !important; }
-.u-fs-84 { font-size: .84rem !important; }
 .u-fs-85 { font-size: .85rem !important; }
-.u-fs-86 { font-size: .86rem !important; }
-.u-fs-88 { font-size: .88rem !important; }
-.u-fs-88-2 { font-size: 0.88rem !important; }
 .u-fs-90 { font-size: .9rem !important; }
-.u-fs-92 { font-size: .92rem !important; }
-.u-fs-94 { font-size: .94rem !important; }
-.u-fs-95 { font-size: .95rem !important; }
-.u-fs-96 { font-size: .96rem !important; }
-.u-fs-98 { font-size: .98rem !important; }
 .u-fs-inherit { font-size: inherit !important; }
-.u-fs-p6875rem { font-size: .6875rem !important; }
-.u-fs-p8125rem { font-size: .8125rem !important; }
-.u-fs-p875rem { font-size: .875rem !important; }
-.u-fs-p9375rem { font-size: .9375rem !important; }
+.u-fs-p8em { font-size: .8em !important; }
+.u-fs-p9em { font-size: .9em !important; }
 .u-font-style-italic { font-style: italic !important; }
 .u-fw-400 { font-weight: 400 !important; }
 .u-fw-500 { font-weight: 500 !important; }

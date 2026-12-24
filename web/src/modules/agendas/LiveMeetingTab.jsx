@@ -294,7 +294,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
               <>
                 <div className="between u-mb-40 u-wrap-wrap u-gap-40">
                   <span className="badge neutral">{item.section || 'Agenda Item'}</span>
-                  <span className="muted u-fs-84">Item {idx + 1} of {items.length}</span>
+                  <span className="muted u-fs-85">Item {idx + 1} of {items.length}</span>
                 </div>
                 <h2 className="u-m-0-0-p5rem">{item.position}. {item.title}</h2>
                 {item.presenter && <p className="u-m-0-0-p35rem"><strong>Presenter:</strong> {item.presenter}</p>}
@@ -308,7 +308,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
                 {(item.documents || []).length > 0 && (
                   <div className="u-mt-65 u-pt-55 u-border-top-1px-solid-slate-200">
                     <strong className="u-fs-85">Attachments ({item.documents.length}):</strong>
-                    <ul className="u-m-p3rem-0-0 u-pl-115 u-fs-86">
+                    <ul className="u-m-p3rem-0-0 u-pl-115 u-fs-85">
                       {item.documents.map((d) => (
                         <li key={d.id}>{d.title} <span className="muted">[{d.doc_type}]</span></li>
                       ))}
@@ -442,11 +442,11 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
             {rosterErr && <LoadError message={`Council roster: ${rosterErr}`} onRetry={loadRoster} />}
             {rollCall.length > 0 && (
               <div className="u-mb-65">
-                <div className="u-fw-600 u-fs-86 u-mb-35">Roll-Call Vote</div>
+                <div className="u-fw-600 u-fs-85 u-mb-35">Roll-Call Vote</div>
                 <div className="u-display-grid u-gap-35">
                   {rollCall.map((rc) => (
                     <div key={rc.member} className="between u-p-p3rem-p5rem u-border-1px-solid-slate-200 u-radius-6px u-gap-40">
-                      <strong className="u-fs-88">{rc.member}</strong>
+                      <strong className="u-fs-90">{rc.member}</strong>
                       <div className="u-display-flex u-gap-25">
                         {['aye', 'nay', 'abstain', 'absent'].map((vk) => (
                           <button
@@ -454,7 +454,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
                             type="button"
                             aria-pressed={rc.vote === vk}
                             aria-label={`${rc.member}: vote ${vk}`}
-                            className={`btn sm${rc.vote === vk ? ' primary' : ''} u-text-transform-capitalize u-p-p25rem-p5rem u-fs-78 u-minh-24px u-minw-24px`}
+                            className={`btn sm${rc.vote === vk ? ' primary' : ''} u-text-transform-capitalize u-p-p25rem-p5rem u-fs-80 u-minh-24px u-minw-24px`}
                             onClick={() => setValues(voteChange(values, rollCall, rc.member, vk))}
                           >
                             {vk}
@@ -482,7 +482,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
                   Save &amp; Next Item &rarr;
                 </BusyButton>
               )}
-              {Object.keys(changed).length > 0 && <span className="muted u-fs-84">Unsaved changes</span>}
+              {Object.keys(changed).length > 0 && <span className="muted u-fs-85">Unsaved changes</span>}
             </div>
           </div>
         )}

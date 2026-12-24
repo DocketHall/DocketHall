@@ -22,7 +22,7 @@ export default function CaseReinspections({ selected, reinspForm, setReinspForm,
   const { savingReinsp, handleLogReinspection, handleRemoveReinspection } = actions;
   return (
     <details open={(selected.reinspections || []).length > 0} className="u-border-top-1px-solid-gray-200 u-pt-10px">
-      <summary className="u-cursor-pointer u-fw-700 u-fs-p8125rem u-mb-8px">
+      <summary className="u-cursor-pointer u-fw-700 u-fs-80 u-mb-8px">
         Field Inspections &amp; Reinspections ({(selected.reinspections || []).length})
       </summary>
       <div className="u-display-grid u-gap-8px">

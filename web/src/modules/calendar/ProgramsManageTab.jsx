@@ -285,7 +285,7 @@ export default function ProgramsManageTab({ onCountChange }) {
             <div>
               <label htmlFor="programsmanagetab-capacity" className="muted u-fs-80 u-block">Capacity (required unless no limit)</label>
               <input id="programsmanagetab-capacity" className="u-w-full" type="number" min={1} max={10000} required={!form.no_limit} disabled={form.no_limit} value={form.no_limit ? '' : form.capacity} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, capacity: value })); }} />
-              <label className="u-display-inline-flex u-items-center u-gap-35 u-fs-82 u-mt-25">
+              <label className="u-display-inline-flex u-items-center u-gap-35 u-fs-80 u-mt-25">
                 <input type="checkbox" className="u-w-auto" checked={form.no_limit} onChange={(e) => { const { checked } = e.target; setForm((f) => ({ ...f, no_limit: checked })); }} />
                 No limit
               </label>
@@ -307,7 +307,7 @@ export default function ProgramsManageTab({ onCountChange }) {
             <label htmlFor="programsmanagetab-description" className="muted u-fs-80 u-block">Description</label>
             <textarea id="programsmanagetab-description" className="u-w-full" rows={2} value={form.description} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, description: value })); }} placeholder="Details, equipment needed, etc." />
           </div>
-          <label className="u-display-inline-flex u-items-center u-gap-40 u-fs-88">
+          <label className="u-display-inline-flex u-items-center u-gap-40 u-fs-90">
             <input type="checkbox" checked={!!form.is_public} onChange={(e) => { const { checked } = e.target; setForm((f) => ({ ...f, is_public: checked })); }} />
             Visible on public calendar &amp; recreation portal
           </label>
@@ -354,17 +354,17 @@ export default function ProgramsManageTab({ onCountChange }) {
                   <tr key={p.id}>
                     <td>
                       <strong>{p.title}</strong>
-                      <div className="muted u-fs-78">
+                      <div className="muted u-fs-80">
                         {p.category}{p.age_group ? ` · ${p.age_group}` : ''}{p.location ? ` · ${p.location}` : ''}
                       </div>
                     </td>
-                    <td className="u-fs-84">
+                    <td className="u-fs-85">
                       <div>{formatDateOnly(p.start_date)}{p.end_date ? ` → ${formatDateOnly(p.end_date)}` : ''}</div>
-                      {p.schedule_summary && <div className="muted u-fs-78">{p.schedule_summary}</div>}
+                      {p.schedule_summary && <div className="muted u-fs-80">{p.schedule_summary}</div>}
                     </td>
-                    <td className="u-fs-84 u-white-space-nowrap">
+                    <td className="u-fs-85 u-white-space-nowrap">
                       <strong>{p.enrolled_count}</strong> / {p.capacity > 0 ? p.capacity : '∞'}
-                      {p.waitlist_count > 0 && <div className="muted u-fs-76">Waitlist: {p.waitlist_count}</div>}
+                      {p.waitlist_count > 0 && <div className="muted u-fs-75">Waitlist: {p.waitlist_count}</div>}
                     </td>
                     <td className="u-white-space-nowrap u-fs-85">{p.fee_amount}</td>
                     <td><StatusBadge status={p.status} /></td>
@@ -400,7 +400,7 @@ export default function ProgramsManageTab({ onCountChange }) {
           <div className="between u-wrap-wrap u-gap-50 u-mb-75">
             <div>
               <h2 ref={rosterHeadingRef} tabIndex={-1} className="u-m-0">Roster: {rosterProg.title}</h2>
-              <div className="muted u-fs-84">
+              <div className="muted u-fs-85">
                 Payment changes save at once. Status changes ask first. Cancelling a confirmed participant automatically promotes the next waitlisted registrant.
               </div>
             </div>
@@ -445,11 +445,11 @@ export default function ProgramsManageTab({ onCountChange }) {
                       <td className="u-font-family-monospace u-fs-80 u-white-space-nowrap">{r.registration_number}</td>
                       <td>
                         <strong>{r.participant_name}</strong>{r.participant_age ? ` (${r.participant_age})` : ''}
-                        {r.guardian_name && <div className="muted u-fs-78">Guardian: {r.guardian_name}</div>}
-                        {r.emergency_contact && <div className="muted u-fs-76">Emergency: {r.emergency_contact}</div>}
+                        {r.guardian_name && <div className="muted u-fs-80">Guardian: {r.guardian_name}</div>}
+                        {r.emergency_contact && <div className="muted u-fs-75">Emergency: {r.emergency_contact}</div>}
                         {r.notes && <div className="u-fs-80 u-white-space-pre-wrap"><strong>Notes / Allergies:</strong> {r.notes}</div>}
                       </td>
-                      <td className="u-fs-82">
+                      <td className="u-fs-80">
                         {r.contact_email && <div>{r.contact_email}</div>}
                         {r.contact_phone && <div className="muted">{r.contact_phone}</div>}
                       </td>
@@ -468,7 +468,7 @@ export default function ProgramsManageTab({ onCountChange }) {
                           <option value="cancelled">Cancelled</option>
                         </select>
                         {r.hold_expires_at && (
-                          <div className="muted u-fs-78 u-mt-25">
+                          <div className="muted u-fs-80 u-mt-25">
                             Held until {formatDate(r.hold_expires_at)}{' '}
                             <button
                               type="button"

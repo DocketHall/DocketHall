@@ -274,7 +274,7 @@ export default function PagesManagePage({ initialTab = '' }) {
                   <tr key={p.id}>
                     <td>
                       <strong>{p.title}</strong>
-                      {p.summary && <div className="muted u-fs-82">{p.summary}</div>}
+                      {p.summary && <div className="muted u-fs-80">{p.summary}</div>}
                     </td>
                     <td><span className="badge neutral">{p.category}</span></td>
                     <td><span className={`badge ${p.is_public ? 'active' : 'disabled'}`}>{p.is_public ? 'Public' : 'Hidden'}</span></td>
@@ -316,7 +316,7 @@ export default function PagesManagePage({ initialTab = '' }) {
                     <label htmlFor="ql-lbl">Button Label (required)</label>
                     <input id="ql-lbl" required placeholder="e.g. Pay Water Bill, Report Streetlight Outage" value={linkForm.label} onChange={(e) => { const { value } = e.target; setLinkForm((f) => ({ ...f, label: value })); }} />
                     {getLinkTextWarnings(linkForm.label, { isStandaloneLabel: true }).map((w) => (
-                      <div key={w} className="muted u-text-amber-800 u-fs-82 u-mt-25" role="status">{w}</div>
+                      <div key={w} className="muted u-text-amber-800 u-fs-80 u-mt-25" role="status">{w}</div>
                     ))}
                   </div>
                   <div className="field u-flex-2 u-minw-220px">
@@ -362,9 +362,9 @@ export default function PagesManagePage({ initialTab = '' }) {
                   <tr key={l.id}>
                     <td>
                       <strong>{l.label}</strong>
-                      {l.description && <div className="muted u-fs-82">{l.description}</div>}
+                      {l.description && <div className="muted u-fs-80">{l.description}</div>}
                     </td>
-                    <td className="muted u-fs-84">{l.url}</td>
+                    <td className="muted u-fs-85">{l.url}</td>
                     <td><span className={`badge ${l.is_public ? 'active' : 'disabled'}`}>{l.is_public ? 'Public' : 'Hidden'}</span></td>
                     <td>
                       <RowActions label={`More actions for quick link ${l.label}`}>

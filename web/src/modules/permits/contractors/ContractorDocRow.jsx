@@ -43,7 +43,7 @@ export default function ContractorDocRow({ c, d, load, showToast }) {
       <span className="sr-only"> (opens in new tab)</span></a>
       <button
         type="button"
-        className="btn sm u-p-0-p35rem u-fs-72"
+        className="btn sm u-p-0-p35rem u-fs-75"
         aria-label={`${d.is_superseded ? 'Restore' : 'Supersede'} ${d.filename || d.title || 'document'}`}
         onClick={async () => {
           await api(`/api/permits/contractors/${c.id}/documents/${d.id}/supersede`, { method: 'PATCH' });
@@ -54,7 +54,7 @@ export default function ContractorDocRow({ c, d, load, showToast }) {
       </button>
       <button
         type="button"
-        className="btn sm danger u-minw-24px u-minh-24px u-p-p2rem-p45rem u-fs-78"
+        className="btn sm danger u-minw-24px u-minh-24px u-p-p2rem-p45rem u-fs-80"
         aria-label={`Remove document ${d.title || d.filename || ''}`}
         onClick={async () => {
           if (!(await confirmAction({ message: `Remove "${d.filename || d.title || 'this document'}" from ${c.business_name}? The file is deleted permanently.`, confirmLabel: 'Remove', danger: true }))) return;

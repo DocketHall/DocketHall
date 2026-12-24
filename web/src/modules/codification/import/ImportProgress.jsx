@@ -22,7 +22,7 @@ export default function ImportProgress({ progressInfo }) {
   if (!progressInfo) return null;
   return (
     <div className="code-progress-wrap" role="status">
-      <div className="between u-fs-84">
+      <div className="between u-fs-85">
         <strong>{progressInfo.label}</strong>
         <span className="muted">{progressInfo.done} / {progressInfo.total}</span>
       </div>

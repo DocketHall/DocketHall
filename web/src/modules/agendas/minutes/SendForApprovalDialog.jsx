@@ -34,7 +34,7 @@ export default function SendForApprovalDialog({ approval }) {
           <h2 className="u-m-0 u-fs-110">Send Minutes to Agenda for Approval</h2>
           <button type="button" className="btn sm" onClick={() => setSendModalOpen(false)}>Close</button>
         </div>
-        <p className="muted u-mt-0 u-fs-86">
+        <p className="muted u-mt-0 u-fs-85">
           Creates an agenda item on the selected meeting and attaches the current minutes PDF for council/board approval.
         </p>
         <form onSubmit={handleSendForApproval}>

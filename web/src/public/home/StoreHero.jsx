@@ -47,7 +47,7 @@ export default function StoreHero({ branding, canEditHomeText, onEditText, selec
           <RichTextContent text={branding.home_intro_body} />
         </div>
       ) : (
-        <p className="muted u-m-0-0-1p1rem u-maxw-65ch u-fs-102">
+        <p className="muted u-m-0-0-1p1rem u-maxw-65ch u-fs-100">
           Find city services, meeting agendas, City Code, permits, and online payments in one place — no account required for public information.
         </p>
       )}

@@ -181,7 +181,7 @@ export default function CustomFieldsRenderer({
               return (
                 <Question key={key} field={f} helpId={helpId}>
                   <div role="region" aria-label={f.label || 'Custom field table'} tabIndex={0} className="u-scroll-x">
-                    <table aria-label={f.label || 'Custom field table'} aria-describedby={helpId} className="u-fs-82">
+                    <table aria-label={f.label || 'Custom field table'} aria-describedby={helpId} className="u-fs-80">
                       <thead>
                         <tr>
                           <th scope="col">Surface</th>

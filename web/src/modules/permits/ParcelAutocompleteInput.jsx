@@ -163,10 +163,10 @@ export default function ParcelAutocompleteInput({
               <span>
                 <strong className="u-block u-fs-90">{pr.address || pr.parcel_id}</strong>
                 {pr.owner_name && (
-                  <span className="muted u-fs-78">{pr.owner_name}</span>
+                  <span className="muted u-fs-80">{pr.owner_name}</span>
                 )}
               </span>
-              <code className="u-fs-78 u-shrink-0">{pr.parcel_id}</code>
+              <code className="u-fs-80 u-shrink-0">{pr.parcel_id}</code>
             </div>
           ))}
         </div>

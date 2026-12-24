@@ -42,13 +42,13 @@ export default function UploadResult({ uploadResult, downloadRemediated }) {
       {untagged && (
         <div
           role="status"
-          className="u-mb-75 u-p-p55rem-p75rem u-radius-6px u-bg-amber-50 u-border-left-4px-solid-amber-600 u-fs-84"
+          className="u-mb-75 u-p-p55rem-p75rem u-radius-6px u-bg-amber-50 u-border-left-4px-solid-amber-600 u-fs-85"
         >
           <strong>Document is still untagged.</strong> Metadata and OCR updates alone do not add PDF structure tags (<code>/MarkInfo</code> / <code>/StructTreeRoot</code>). Screen readers will not get headings, lists, or table structure — use <strong>Convert to a Web Page</strong>, then correct the result.
         </div>
       )}
       {uploadResult.actions_taken?.length > 0 && (
-        <div className="u-mb-75 u-fs-86">
+        <div className="u-mb-75 u-fs-85">
           <strong>Actions applied:</strong>
           <ul className="u-m-p25rem-0-0-1p2rem">
             {uploadResult.actions_taken.map((a, i) => <li key={i}>{a}</li>)}

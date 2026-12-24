@@ -79,12 +79,12 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
                 {p.is_featured && (
                   <span className="badge neutral">Featured</span>
                 )}
-                <span className="muted u-fs-82">
+                <span className="muted u-fs-80">
                   {formatDate(p.publish_at)}
                   {p.author_name ? ` · By ${p.author_name}` : ''}
                 </span>
               </div>
-              <h3 className="u-m-0-0-p45rem u-fs-122">
+              <h3 className="u-m-0-0-p45rem u-fs-125">
                 <a
                   href={`/blog/${encodeURIComponent(p.slug)}`}
                   onClick={(e) => {
@@ -97,7 +97,7 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
                 </a>
               </h3>
               {p.lead_in && (
-                <p className="muted u-m-0-0-p65rem u-fs-96 u-leading-1p5">{p.lead_in}</p>
+                <p className="muted u-m-0-0-p65rem u-fs-100 u-leading-1p5">{p.lead_in}</p>
               )}
               <RichTextContent text={p.body} />
               <div
@@ -105,10 +105,10 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
               >
                 <div className="u-display-flex u-gap-30 u-wrap-wrap u-items-center">
                   {Array.isArray(p.tags) && p.tags.map((t) => (
-                    <span key={t} className="badge neutral u-fs-74">#{t}</span>
+                    <span key={t} className="badge neutral u-fs-75">#{t}</span>
                   ))}
                   {p.effective_comment_policy !== 'disabled' && (
-                    <span className="muted u-fs-82">
+                    <span className="muted u-fs-80">
                       {p.approved_comment_count} comment{p.approved_comment_count === 1 ? '' : 's'}
                     </span>
                   )}
@@ -143,9 +143,9 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
                 )}
                 <div className="u-display-flex u-gap-35 u-wrap-wrap u-mb-30">
                   <span className="badge neutral">{p.category_name}</span>
-                  <span className="muted u-fs-78">{formatDate(p.publish_at)}</span>
+                  <span className="muted u-fs-80">{formatDate(p.publish_at)}</span>
                 </div>
-                <h3 className="u-m-0-0-p25rem u-fw-600 u-fs-98 u-text-slate-900">
+                <h3 className="u-m-0-0-p25rem u-fw-600 u-fs-100 u-text-slate-900">
                   <button
                     type="button"
                     className="link-btn stretched-card-trigger u-text-inherit u-fw-inherit u-fs-inherit u-text-decoration-none"
@@ -155,10 +155,10 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
                   </button>
                 </h3>
                 {p.lead_in && (
-                  <div className="muted u-fs-84 u-leading-1p4">{p.lead_in}</div>
+                  <div className="muted u-fs-85 u-leading-1p4">{p.lead_in}</div>
                 )}
               </div>
-              <div className="u-fs-84 u-fw-600 u-text-primary" aria-hidden="true">Read Article →</div>
+              <div className="u-fs-85 u-fw-600 u-text-primary" aria-hidden="true">Read Article →</div>
             </article>
           ))}
         </div>

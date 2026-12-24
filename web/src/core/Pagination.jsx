@@ -109,13 +109,13 @@ export default function Pagination({
       </span>
       <div className="actions u-items-center u-gap-45 u-wrap-wrap">
         {onPageSizeChange && (
-          <label className="u-display-inline-flex u-items-center u-gap-35 u-m-0 u-fs-82">
+          <label className="u-display-inline-flex u-items-center u-gap-35 u-m-0 u-fs-80">
             <span className="muted">Rows:</span>
             <select
               aria-label="Rows per page"
               value={pageSize}
               onChange={(e) => onPageSizeChange(Number(e.target.value))}
-              className="u-w-auto u-p-p22rem-p4rem u-fs-82"
+              className="u-w-auto u-p-p22rem-p4rem u-fs-80"
             >
               {pageSizeOptions.map((n) => (
                 <option key={n} value={n}>{n}</option>

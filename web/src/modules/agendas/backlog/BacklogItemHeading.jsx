@@ -52,9 +52,9 @@ export default function BacklogItemHeading({ it, isDone, isDue, loadAll, onAgend
             }}
           />
         </span>
-        {it.target_date && <span className="muted u-fs-84">Due: {formatDateOnly(it.target_date)}</span>}
-        {it.assigned_to && <span className="muted u-fs-84">Assigned: {it.assigned_to}</span>}
-        {it.section && <span className="muted u-fs-84">Section: {it.section}</span>}
+        {it.target_date && <span className="muted u-fs-85">Due: {formatDateOnly(it.target_date)}</span>}
+        {it.assigned_to && <span className="muted u-fs-85">Assigned: {it.assigned_to}</span>}
+        {it.section && <span className="muted u-fs-85">Section: {it.section}</span>}
       </div>
     </div>
   );

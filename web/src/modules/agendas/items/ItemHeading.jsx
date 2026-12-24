@@ -121,7 +121,7 @@ export default function ItemHeading({
             <>{' '}<span className="badge draft">{item.revision_status}</span></>
           )}
           {collapsed && (
-            <span className="muted u-fs-82 u-ml-45">
+            <span className="muted u-fs-80 u-ml-45">
               ({docs.length} {docs.length === 1 ? 'doc' : 'docs'})
             </span>
           )}
@@ -141,7 +141,7 @@ export default function ItemHeading({
               }))}
             />
             {itemMeta.length > 0 && (
-              <div className="muted u-fs-82 u-mt-25">
+              <div className="muted u-fs-80 u-mt-25">
                 {itemMeta.join(' · ')}
               </div>
             )}

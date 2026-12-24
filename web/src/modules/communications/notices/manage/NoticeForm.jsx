@@ -80,7 +80,7 @@ export default function NoticeForm({ vm }) {
             onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, body: value })); }}
           />
           {getLinkTextWarnings(form.body).map((w) => (
-            <div key={w} className="muted u-text-amber-800 u-fs-82 u-mt-25" role="status">{w}</div>
+            <div key={w} className="muted u-text-amber-800 u-fs-80 u-mt-25" role="status">{w}</div>
           ))}
         </div>
 

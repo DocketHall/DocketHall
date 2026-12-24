@@ -119,9 +119,9 @@ export default function ContractorForm({ vm }) {
       </form>
         {editingContractor && (
           <div className="u-mt-100 u-pt-85 u-border-top-1px-solid-slate-200">
-            <h3 className="u-m-0-0-p45rem u-fs-95">Attached Documents &amp; Certificates</h3>
+            <h3 className="u-m-0-0-p45rem u-fs-90">Attached Documents &amp; Certificates</h3>
             {!(editingContractor.documents || []).length && (
-              <p className="muted u-m-0-0-p4rem u-fs-84">No documents uploaded yet.</p>
+              <p className="muted u-m-0-0-p4rem u-fs-85">No documents uploaded yet.</p>
             )}
             <ContractorDocs c={editingContractor} inputPrefix="edit-contractor-doc" vm={vm} />
           </div>

@@ -33,7 +33,7 @@ export default function TransparencySnapshotBar({ onSelectTab }) {
     <div className="card u-mb-0">
       <div className="between card-band u-wrap-wrap u-gap-50">
         <div>
-          <h2 className="u-m-0 u-fs-95 u-display-inline">City Transparency Snapshot</h2>
+          <h2 className="u-m-0 u-fs-90 u-display-inline">City Transparency Snapshot</h2>
           <span className="muted u-fs-80 u-ml-50">Live public counts (YTD &amp; upcoming)</span>
         </div>
         <button type="button" className="btn sm" onClick={() => onSelectTab('transparency')}>
@@ -48,8 +48,8 @@ export default function TransparencySnapshotBar({ onSelectTab }) {
             onClick={() => onSelectTab(m.tab)}
             className="u-text-align-left u-p-p6rem-p75rem u-border-1px-solid-border-interactive u-bg-slate-50 u-cursor-pointer"
           >
-            <div className="u-fs-135 u-fw-700 u-text-primary">{m.value}</div>
-            <div className="muted u-fs-78">{m.label}</div>
+            <div className="u-fs-125 u-fw-700 u-text-primary">{m.value}</div>
+            <div className="muted u-fs-80">{m.label}</div>
           </button>
         ))}
       </div>

@@ -32,7 +32,7 @@ export default function ReconciliationTab({ ledger, rec }) {
         <div className="between u-wrap-wrap u-gap-65">
           <div>
             <h2 className="u-m-0">GL Account Summary &amp; Accounting Export</h2>
-            <p className="muted u-m-p2rem-0-0 u-fs-86">
+            <p className="muted u-m-p2rem-0-0 u-fs-85">
               Reconcile billed vs. collected revenue by General Ledger code and export batch CSVs ({recTotalRows} matching records).
             </p>
           </div>

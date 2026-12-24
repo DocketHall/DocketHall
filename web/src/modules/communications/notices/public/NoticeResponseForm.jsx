@@ -55,7 +55,7 @@ export default function NoticeResponseForm({ n, response }) {
       </label>
       <div className="actions">
         <BusyButton type="submit" className="btn sm primary" busy={responding}>{responding ? 'Submitting…' : 'Submit'}</BusyButton>
-        {respMsg && <span className="muted u-fs-86">{respMsg}</span>}
+        {respMsg && <span className="muted u-fs-85">{respMsg}</span>}
       </div>
       <FormError error={respErr} />
     </form>

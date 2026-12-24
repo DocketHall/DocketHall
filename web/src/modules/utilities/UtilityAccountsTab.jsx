@@ -221,7 +221,7 @@ export default function UtilityAccountsTab() {
                     <td><code>{a.account_number}</code></td>
                     <td>
                       <div>{a.customer_name}</div>
-                      {a.customer_email && <div className="muted u-fs-78">{a.customer_email}</div>}
+                      {a.customer_email && <div className="muted u-fs-80">{a.customer_email}</div>}
                     </td>
                     <td>{a.service_address || '—'}</td>
                     <td>{a.meter_id || '—'}</td>

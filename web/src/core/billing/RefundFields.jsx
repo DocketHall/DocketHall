@@ -27,7 +27,7 @@ export default function RefundFields({ payment }) {
         <input type="checkbox" checked={cancelDebt && isFullRefund} disabled={!isFullRefund} onChange={(e) => setCancelDebt(e.target.checked)} />
         Also cancel this bill (nothing more is owed)
       </label>
-      <p className="muted u-m-p25rem-0-0 u-fs-82">
+      <p className="muted u-m-p25rem-0-0 u-fs-80">
         Otherwise the refunded amount is owed again.
       </p>
     </div>

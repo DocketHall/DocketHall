@@ -22,10 +22,10 @@ import { ProposedAction } from './ProposedAction.jsx';
 /** What became of a change, once it was confirmed or cancelled. */
 function Outcome({ action, onNavigate }) {
   if (action.state === 'cancelled') {
-    return <span className="muted u-fs-74 u-fw-600">✕ Cancelled</span>;
+    return <span className="muted u-fs-75 u-fw-600">✕ Cancelled</span>;
   }
   return (
-    <div className="u-fs-76 u-white-space-pre-wrap u-overflow-wrap-anywhere">
+    <div className="u-fs-75 u-white-space-pre-wrap u-overflow-wrap-anywhere">
       <strong>{action.state === 'confirmed' ? '✓ Confirmed' : 'Not done'}</strong> {action.outcome}
       {action.route && (
         <button type="button" className="btn sm" onClick={() => onNavigate?.(action.route)}>
@@ -56,7 +56,7 @@ export default function PendingActions({ message: m, index: i, busy, handleConfi
       <div className="u-fs-75 u-fw-700 u-text-slate-700 u-mb-25">
         {m.pendingActions.length > 1 ? 'Proposed Changes (confirm each one, from the top):' : 'Proposed Change:'}
       </div>
-      <ul className="u-m-0-0-p2rem-1p05rem u-p-0 u-fs-78 u-text-slate-800">
+      <ul className="u-m-0-0-p2rem-1p05rem u-p-0 u-fs-80 u-text-slate-800">
         {m.pendingActions.map((pa, j) => {
           const name = pa.title || pa.summary;
           return (

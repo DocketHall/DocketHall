@@ -36,18 +36,18 @@ export default function PermitUseCard({ u, type: t, onApply: handleApply }) {
             {t.name}
           </span>
         )}
-        <h3 className="u-m-0-0-p3rem u-fs-102">{u.name}</h3>
+        <h3 className="u-m-0-0-p3rem u-fs-100">{u.name}</h3>
         {u.description && (
-          <p className="muted u-m-0-0-p5rem u-fs-88 u-leading-1p45">
+          <p className="muted u-m-0-0-p5rem u-fs-90 u-leading-1p45">
             {u.description}
           </p>
         )}
-        <p className="u-m-0 u-fs-88">
+        <p className="u-m-0 u-fs-90">
           <strong>Bring:</strong> {reqDocs.length ? reqDocs.join(', ') : 'Application form only'}
         </p>
       </div>
       <div className="u-display-flex u-items-center u-justify-space-between u-gap-50 u-wrap-wrap u-pt-55 u-border-top-1px-solid-slate-100">
-        <span className="u-fs-86 u-fw-600 u-text-slate-800">
+        <span className="u-fs-85 u-fw-600 u-text-slate-800">
           {u.fee_amount || 'Fee assessed on review'}
         </span>
         <button

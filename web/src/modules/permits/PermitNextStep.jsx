@@ -106,7 +106,7 @@ export default function PermitNextStep({ permit, onUpdated, onOpenFees }) {
         </div>
       </div>
       {next.kind === 'waiting' && permit.review_notes && (
-        <div className="u-mt-50 u-white-space-pre-wrap u-fs-88">Requested: {permit.review_notes}</div>
+        <div className="u-mt-50 u-white-space-pre-wrap u-fs-90">Requested: {permit.review_notes}</div>
       )}
       <FormError error={error} />
       {asking && ['review', 'approve'].includes(next.kind) && (

@@ -30,7 +30,7 @@ export default function IdentityTab({ form, setField, timezoneInUse, images }) {
       </p>
       <div className="settings-section-row">
         <div className="settings-section-meta">
-          <h2 className="u-m-0-0-p25rem u-fs-96 u-fw-600 u-text-slate-900">City Title</h2>
+          <h2 className="u-m-0-0-p25rem u-fs-100 u-fw-600 u-text-slate-900">City Title</h2>
           <p>Appears before DocketHall in page headers and browser titles.</p>
         </div>
         <div className="field u-mb-0">
@@ -45,7 +45,7 @@ export default function IdentityTab({ form, setField, timezoneInUse, images }) {
       </div>
       <div className="settings-section-row">
         <div className="settings-section-meta">
-          <h2 className="u-m-0-0-p25rem u-fs-96 u-fw-600 u-text-slate-900">Time Zone</h2>
+          <h2 className="u-m-0-0-p25rem u-fs-100 u-fw-600 u-text-slate-900">Time Zone</h2>
           <p>Decides what counts as &quot;today&quot; for deadlines, due dates, and public postings.</p>
         </div>
         <div className="field u-mb-0">

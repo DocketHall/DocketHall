@@ -30,7 +30,7 @@ export default function RetentionTab({ settings, jobs, formErrors }) {
     <div className="between u-mb-65 u-wrap-wrap u-gap-50">
       <div>
         <h2 className="u-m-0">Record Retention &amp; Auto-Archival Policies</h2>
-        <p className="muted u-m-p2rem-0-0 u-fs-88">
+        <p className="muted u-m-p2rem-0-0 u-fs-90">
           Configure statutory retention windows (0 years = keep indefinitely). Applies only to closed/resolved records.
         </p>
       </div>
@@ -54,7 +54,7 @@ export default function RetentionTab({ settings, jobs, formErrors }) {
           {savingPolicy ? 'Saving…' : 'Save Retention Policies'}
         </BusyButton>
         {policy.last_retention_run_at && (
-          <span className="muted u-fs-84">
+          <span className="muted u-fs-85">
             Last retention run: {formatDate(policy.last_retention_run_at)}
           </span>
         )}

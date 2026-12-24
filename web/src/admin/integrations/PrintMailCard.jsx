@@ -32,7 +32,7 @@ export function PrintMailCard({ showToast }) {
       <div className="between u-mb-65 u-wrap-wrap u-gap-50">
         <div>
           <h2 className="u-m-0">Automated Print &amp; Mail (Utility Bills)</h2>
-          <p className="muted u-m-4px-0-0 u-fs-88">
+          <p className="muted u-m-4px-0-0 u-fs-90">
             Automatically send generated water &amp; utility statement PDFs to a print-and-mail vendor (Lob, PostGrid, or custom webhook).
           </p>
         </div>

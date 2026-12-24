@@ -192,7 +192,7 @@ export default function CalendarPrefsPage() {
               <tr key={fac.id}>
                 <td>
                   <strong>{fac.name}</strong>
-                  {fac.description && <div className="muted u-fs-82">{fac.description}</div>}
+                  {fac.description && <div className="muted u-fs-80">{fac.description}</div>}
                 </td>
                 <td>
                   <input

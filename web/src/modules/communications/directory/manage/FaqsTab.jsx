@@ -85,7 +85,7 @@ export default function FaqsTab({ vm }) {
                 <tr key={fq.id}>
                   <td>
                     <strong>{fq.question}</strong>
-                    {fq.answer && <div className="muted u-fs-82">{fq.answer}</div>}
+                    {fq.answer && <div className="muted u-fs-80">{fq.answer}</div>}
                   </td>
                   <td><span className="badge neutral">{fq.category}</span></td>
                   <td><span className={`badge ${fq.is_public ? 'active' : 'disabled'}`}>{fq.is_public ? 'Public' : 'Hidden'}</span></td>

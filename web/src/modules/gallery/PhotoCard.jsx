@@ -29,12 +29,12 @@ export default function PhotoCard({ p, coverPhotoId, setEditingPhoto, actions })
         className="u-w-full u-h-150px u-object-fit-cover u-radius-6px"
       />
       <div className="between">
-        <strong className="u-fs-92">{p.title}</strong>
+        <strong className="u-fs-90">{p.title}</strong>
         {isCover && <span className="badge">Cover</span>}
       </div>
-      <div className="muted u-fs-78">Alt: {p.alt_text}</div>
-      {p.caption && <div className="u-fs-82">{p.caption}</div>}
-      {p.credit && <div className="muted u-fs-76">Credit: {p.credit}</div>}
+      <div className="muted u-fs-80">Alt: {p.alt_text}</div>
+      {p.caption && <div className="u-fs-80">{p.caption}</div>}
+      {p.credit && <div className="muted u-fs-75">Credit: {p.credit}</div>}
       <div className="muted u-fs-75">
         👍 {p.likes_count || 0} · {photoStatus(p)}
         {p.expires_at ? ` · Stops ${formatDate(p.expires_at)}` : ''}

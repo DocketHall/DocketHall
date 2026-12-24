@@ -102,7 +102,7 @@ export default function AttendanceCard({
                   {' '}
                   <button
                     type="button"
-                    className="link-btn u-fs-84 u-fw-600"
+                    className="link-btn u-fs-85 u-fw-600"
                     onClick={() => {
                       if (onNavigate) onNavigate(`#agendas/${sentTargetInfo.target_agenda_id}`);
                       else window.location.href = `/app#agendas/${sentTargetInfo.target_agenda_id}`;

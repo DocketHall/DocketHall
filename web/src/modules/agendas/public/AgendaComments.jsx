@@ -33,14 +33,14 @@ function CommentList({ comments }) {
         <div className="u-display-grid u-gap-50 u-mb-85">
           {(comments || []).map((c) => (
             <div key={c.id} className="u-p-p6rem-p75rem u-border-1px-solid-slate-200 u-radius-6px u-bg-slate-50">
-              <div className="between u-fs-82 u-mb-25 u-gap-50 u-wrap-wrap">
+              <div className="between u-fs-80 u-mb-25 u-gap-50 u-wrap-wrap">
                 <strong>{c.author_name || 'Resident'}</strong>
                 <span className="muted">
                   {c.item_title ? `Re: ${c.item_title} · ` : ''}
                   {formatDate(c.created_at)}
                 </span>
               </div>
-              <div className="u-white-space-pre-wrap u-fs-92">{c.body}</div>
+              <div className="u-white-space-pre-wrap u-fs-90">{c.body}</div>
             </div>
           ))}
         </div>
@@ -55,7 +55,7 @@ function CommentForm({ items, draft, onSubmit }) {
   return (
     <form onSubmit={onSubmit} className="u-display-grid u-gap-50">
       <div className="u-display-flex u-gap-50 u-wrap-wrap u-items-center">
-        <label htmlFor="public-comment-item" className="muted u-fs-86">Agenda Item:</label>
+        <label htmlFor="public-comment-item" className="muted u-fs-85">Agenda Item:</label>
         <select
           id="public-comment-item"
           value={commentItemId}
@@ -69,7 +69,7 @@ function CommentForm({ items, draft, onSubmit }) {
         </select>
       </div>
       <div>
-        <label htmlFor="public-comment-name" className="u-fs-86">Name shown publicly</label>
+        <label htmlFor="public-comment-name" className="u-fs-85">Name shown publicly</label>
         <input
           id="public-comment-name"
           type="text"
@@ -80,7 +80,7 @@ function CommentForm({ items, draft, onSubmit }) {
           aria-describedby="public-comment-name-help"
           required
         />
-        <div id="public-comment-name-help" className="muted u-fs-82">
+        <div id="public-comment-name-help" className="muted u-fs-80">
           Everyone can see this name beside your comment. Your email address is never shown. City staff can see which account posted it.
         </div>
       </div>
@@ -96,7 +96,7 @@ function CommentForm({ items, draft, onSubmit }) {
         />
       </label>
       <FormError error={commentErr} />
-      {commentMsg && <div className="u-text-green-700 u-fs-86">{commentMsg}</div>}
+      {commentMsg && <div className="u-text-green-700 u-fs-85">{commentMsg}</div>}
       <div>
         <BusyButton type="submit" className="btn sm primary" busy={commentSubmitting} disabled={!commentName.trim()}>
           {commentSubmitting ? 'Submitting…' : 'Submit Public Comment'}

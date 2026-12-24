@@ -384,7 +384,7 @@ export default function CouncilPage({ me = null, onNavigate }) {
                       {s.review_note || (s.accepted_agenda_title ? `Added to ${s.accepted_agenda_title}` : 'Awaiting staff review')}
                     </div>
                     {docs.length > 0 && (
-                      <ul className="u-m-0-0-p4rem u-pl-110 u-fs-84">
+                      <ul className="u-m-0-0-p4rem u-pl-110 u-fs-85">
                         {docs.map(d => (
                           <li key={d.id} className="u-mb-20">
                             <span>{d.title || d.filename}</span>

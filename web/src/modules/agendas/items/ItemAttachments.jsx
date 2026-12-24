@@ -45,7 +45,7 @@ export default function ItemAttachments({ agenda, item, upload, onAgendaUpdated 
           </label>
         </div>
         <div className="field">
-          <label htmlFor={`item-file-${item.id}`} className="u-fs-82">Attachment file (required)</label>
+          <label htmlFor={`item-file-${item.id}`} className="u-fs-80">Attachment file (required)</label>
           <input id={`item-file-${item.id}`} ref={fileInputRef} type="file" aria-label={`Attachment file (required) for ${item.title}`} required onChange={(e) => setPickedImage(IMAGE_DOC_RE.test(e.target.files?.[0]?.name || ''))} />
         </div>
         {pickedImage && (

@@ -208,7 +208,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
               <button type="button" className="btn sm" onClick={() => openAlbum('')}>
                 <span aria-hidden="true">←</span> All Albums
               </button>
-              <h2 ref={albumHeadingRef} tabIndex={-1} className="u-m-0 u-fs-117">{selectedAlbum.title}</h2>
+              <h2 ref={albumHeadingRef} tabIndex={-1} className="u-m-0 u-fs-110">{selectedAlbum.title}</h2>
               <span className="badge">{Math.max(selectedAlbum.photo_count || 0, photos.length)} photo{photos.length === 1 ? '' : 's'}</span>
             </div>
             <div className="actions">
@@ -244,8 +244,8 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
                       className="u-w-full u-h-160px u-object-fit-cover u-radius-6px u-block"
                     />
                   </button>
-                  <strong className="u-fs-92">{p.title}</strong>
-                  {p.caption && <div className="muted u-fs-82">{p.caption}</div>}
+                  <strong className="u-fs-90">{p.title}</strong>
+                  {p.caption && <div className="muted u-fs-80">{p.caption}</div>}
                   {p.credit && <div className="muted u-fs-75">Credit: {p.credit}</div>}
                   <div className="between u-mt-auto u-pt-25">
                     <button type="button" className="btn sm" aria-label={`View photo ${p.title || idx + 1}`} onClick={() => setSlideIdx(idx)}>
@@ -301,10 +301,10 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
                 </div>
               )}
               <div className="between">
-                <h2 className="u-m-0 u-fs-105">{alb.title}</h2>
+                <h2 className="u-m-0 u-fs-110">{alb.title}</h2>
                 <span className="badge">{alb.photo_count} photo{alb.photo_count === 1 ? '' : 's'}</span>
               </div>
-              {alb.description && <p className="muted u-m-0 u-fs-86">{alb.description}</p>}
+              {alb.description && <p className="muted u-m-0 u-fs-85">{alb.description}</p>}
               <button
                 type="button"
                 className="btn sm primary u-mt-auto u-align-self-flex-start"
@@ -343,7 +343,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
               />
             </div>
             {activePhoto.caption && <p className="u-m-0-0-p35rem">{activePhoto.caption}</p>}
-            {activePhoto.credit && <p className="muted u-m-0-0-p5rem u-fs-82">Photo Credit: {activePhoto.credit}</p>}
+            {activePhoto.credit && <p className="muted u-m-0-0-p5rem u-fs-80">Photo Credit: {activePhoto.credit}</p>}
             <div className="between u-wrap-wrap u-gap-50">
               <div className="actions">
                 <button

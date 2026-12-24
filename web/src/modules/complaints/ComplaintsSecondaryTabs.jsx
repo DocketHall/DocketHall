@@ -34,7 +34,7 @@ export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, showToast
   return (
         <div className="card">
           <h2 className="u-mt-0">Public Works &amp; 311 Work Orders ({woList.length})</h2>
-          <p className="muted u-mt-0 u-fs-84">Changing a work order&rsquo;s status saves at once.</p>
+          <p className="muted u-mt-0 u-fs-85">Changing a work order&rsquo;s status saves at once.</p>
           {list.error && <LoadError message={list.error} onRetry={list.reload} />}
           {list.loading && !woList.length ? (
             <LoadingSkeleton variant="table" label="Loading work orders…" />
@@ -55,9 +55,9 @@ export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, showToast
               <tbody>
                 {woList.map((wo) => (
                   <tr key={wo.id} className="u-border-bottom-1px-solid-gray-100">
-                    <td className="u-fs-p6875rem"><strong>{wo.work_order_number}</strong><div className="muted u-fs-p6875rem">{wo.priority}</div></td>
-                    <td className="u-fs-p6875rem">{wo.category}{wo.asset_id && <div className="muted u-fs-p6875rem">Asset: {wo.asset_id}</div>}</td>
-                    <td className="u-fs-p6875rem"><strong>{wo.location || '—'}</strong><div className="muted u-fs-p6875rem">{wo.description}</div></td>
+                    <td className="u-fs-75"><strong>{wo.work_order_number}</strong><div className="muted u-fs-75">{wo.priority}</div></td>
+                    <td className="u-fs-75">{wo.category}{wo.asset_id && <div className="muted u-fs-75">Asset: {wo.asset_id}</div>}</td>
+                    <td className="u-fs-75"><strong>{wo.location || '—'}</strong><div className="muted u-fs-75">{wo.description}</div></td>
                     <td className="u-p-6px">{wo.assigned_crew || 'Unassigned'}</td>
                     <td className="u-p-6px">
                       <select

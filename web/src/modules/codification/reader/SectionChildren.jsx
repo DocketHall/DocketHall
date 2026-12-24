@@ -38,13 +38,13 @@ function ChildItem({ node: chNode, parent: activeSection, openSection }) {
           {formatNodePrefix(chNode)} — {chNode.title}
         </strong>
         {(chNode.children || []).length > 0 && (
-          <span className="muted u-fs-78">
+          <span className="muted u-fs-80">
             {chNode.children.length} items
           </span>
         )}
       </div>
       {(chNode.summary || chNode.body) && (
-        <div className="muted u-fs-84 u-mt-3px">
+        <div className="muted u-fs-85 u-mt-3px">
           {(chNode.summary || chNode.body).replace(/\s+/g, ' ').slice(0, 150)}
           {(chNode.summary || chNode.body).length > 150 ? '…' : ''}
         </div>
@@ -68,7 +68,7 @@ export default function SectionChildren({
   return (
     <div style={{ marginTop: activeSection.body ? '1.15rem' : 0 }}>
       <div className="between u-mb-65">
-        <h2 className="u-m-0 u-fs-105">
+        <h2 className="u-m-0 u-fs-110">
           Subsections in {activeSection.section_number} ({activeSection.children.length})
         </h2>
         <button

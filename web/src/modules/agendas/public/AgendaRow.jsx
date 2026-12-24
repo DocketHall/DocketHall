@@ -50,7 +50,7 @@ function AgendaDocumentLinks({ a, companionKeys, updatingKeys }) {
         <DocumentLink href={`/api/pdf/public/companions/agenda_minutes/${a.id}`} meeting={a.title}>Minutes as Web Page</DocumentLink>
       )}
       {(updatingKeys.has(`agenda_packet:${a.id}`) || updatingKeys.has(`agenda_minutes:${a.id}`)) && (
-        <span className="muted u-fs-82">Accessible version being updated</span>
+        <span className="muted u-fs-80">Accessible version being updated</span>
       )}
     </>
   );

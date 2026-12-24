@@ -35,7 +35,7 @@ export default function RecordPaymentDialog({ payment }) {
     >
       <div className="modal-card sm">
         <ModalHeader id="record-payment-title" onClose={() => { if (!recordingPayment) setPaymentBill(null); }}>{paymentMode === 'refund' ? 'Record Refund' : 'Record Payment'} — {paymentBill.reference_number}</ModalHeader>
-        <p className="muted u-mt-0 u-fs-88">
+        <p className="muted u-mt-0 u-fs-90">
           Amount Due: <strong>{paymentBill.amount_due}</strong>
           {paymentBill.amount_paid ? ` · Paid: ${paymentBill.amount_paid}` : ''}
         </p>

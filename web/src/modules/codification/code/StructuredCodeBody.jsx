@@ -78,7 +78,7 @@ function Figure({ blk }) {
         className="u-maxw-100pct u-maxh-520px u-border-1px-solid-slate-300"
       />
       {blk.caption && (
-        <figcaption className="u-fs-84 u-text-slate-600 u-font-style-italic u-mt-35">
+        <figcaption className="u-fs-85 u-text-slate-600 u-font-style-italic u-mt-35">
           {blk.caption}
         </figcaption>
       )}

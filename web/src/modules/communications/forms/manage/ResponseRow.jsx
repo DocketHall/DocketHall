@@ -25,13 +25,13 @@ const NOT_FORWARDED = {
 export default function ResponseRow({ s, selectedForm, updateSubmission }) {
   return (
     <tr key={s.id}>
-      <td className="muted u-fs-82">{formatDate(s.created_at)}</td>
+      <td className="muted u-fs-80">{formatDate(s.created_at)}</td>
       <td className="u-fs-85">
         <strong>{s.submitter_name || 'Anonymous'}</strong>
         {s.submitter_email && <div className="muted">{s.submitter_email}</div>}
         {NOT_FORWARDED[s.forward_status] && <div><span className="badge">{NOT_FORWARDED[s.forward_status]}</span></div>}
       </td>
-      <td className="u-fs-84">
+      <td className="u-fs-85">
         {Object.entries(s.responses || {}).map(([k, v]) => (
           <div key={k}>
             <strong>{(selectedForm.fields || []).find((f) => f.key === k)?.label || k.replace(/_/g, ' ')}:</strong>{' '}
@@ -43,7 +43,7 @@ export default function ResponseRow({ s, selectedForm, updateSubmission }) {
         <select aria-label={`Status of response #${s.id}`}
           aria-describedby="forms-autosave-hint"
           value={s.status}
-          className="u-w-auto u-fs-82 u-p-2px-6px"
+          className="u-w-auto u-fs-80 u-p-2px-6px"
           onChange={(e) => updateSubmission(s.id, { status: e.target.value })}
         >
           <option value="new">New</option>
@@ -62,7 +62,7 @@ export default function ResponseRow({ s, selectedForm, updateSubmission }) {
           <label className="labelled-field">
             <span>Staff notes</span>
             <input aria-label={`Staff notes for response #${s.id}`}
-              className="u-fs-78 u-p-3px-6px u-w-170px"
+              className="u-fs-80 u-p-3px-6px u-w-170px"
               placeholder="Staff notes…"
               defaultValue={s.staff_notes || ''}
               onBlur={async (e) => {

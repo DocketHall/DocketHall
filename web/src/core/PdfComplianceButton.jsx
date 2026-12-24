@@ -88,10 +88,10 @@ export default function PdfComplianceButton({
                 {result.summary}
               </span>
             </div>
-            <div className="muted u-fs-86 u-mb-85">
+            <div className="muted u-fs-85 u-mb-85">
               <strong>{result.filename || title}</strong> &middot; {result.page_count} page(s)
             </div>
-            <p className="u-fs-84 u-m-0-0-p6rem">
+            <p className="u-fs-85 u-m-0-0-p6rem">
               Automatic checks cannot prove a document is accessible. A person still has to review it.
             </p>
             <div role="region" aria-label="Check results" tabIndex={0} className="u-display-grid u-gap-50 u-maxh-55vh u-overflow-y-auto">
@@ -110,10 +110,10 @@ export default function PdfComplianceButton({
                     }}
                   >
                     <div className="u-display-flex u-justify-space-between u-items-center u-gap-50 u-mb-20">
-                      <strong className="u-fs-88">{c.label}</strong>
+                      <strong className="u-fs-90">{c.label}</strong>
                       {statusBadge(c.status)}
                     </div>
-                    <div className="u-fs-83 u-text-slate-700 u-leading-1p4">{c.detail}</div>
+                    <div className="u-fs-85 u-text-slate-700 u-leading-1p4">{c.detail}</div>
                   </div>
                 );
               })}

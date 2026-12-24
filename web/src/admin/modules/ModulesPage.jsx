@@ -165,8 +165,8 @@ export default function ModulesPage({ onModulesChanged }) {
               >
                 <div>
                   <div className="u-fw-700 u-mb-25">{p.label}</div>
-                  <div className="muted u-fs-84 u-leading-1p4">{p.description}</div>
-                  <div className="muted u-fs-78 u-mt-40">
+                  <div className="muted u-fs-85 u-leading-1p4">{p.description}</div>
+                  <div className="muted u-fs-80 u-mt-40">
                     {p.enabled_modules.length} modules active
                   </div>
                 </div>
@@ -230,7 +230,7 @@ export default function ModulesPage({ onModulesChanged }) {
                           {isOpen ? 'Hide' : 'Configure'} ({onCount}/{feats.length})
                         </button>
                       ) : (
-                        <span className="muted u-fs-82">Standard</span>
+                        <span className="muted u-fs-80">Standard</span>
                       )}
                     </td>
                     <td data-label="Status">
@@ -253,7 +253,7 @@ export default function ModulesPage({ onModulesChanged }) {
                   {isOpen && feats.length > 0 && (
                     <tr>
                       <td colSpan={5} className="u-bg-slate-50 u-p-p75rem-1rem">
-                        <div className="u-fw-600 u-fs-86 u-mb-45">
+                        <div className="u-fw-600 u-fs-85 u-mb-45">
                           {m.name} Capabilities {!m.enabled && <span className="muted">(module currently disabled)</span>}
                         </div>
                         <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-100pct-250px-1fr u-gap-50">
@@ -271,9 +271,9 @@ export default function ModulesPage({ onModulesChanged }) {
                                 className="u-w-auto u-mt-20"
                               />
                               <div>
-                                <div className="u-fw-600 u-fs-86">{f.label}</div>
+                                <div className="u-fw-600 u-fs-85">{f.label}</div>
                                 {f.description && (
-                                  <div className="muted u-fs-78">{f.description}</div>
+                                  <div className="muted u-fs-80">{f.description}</div>
                                 )}
                               </div>
                             </label>
