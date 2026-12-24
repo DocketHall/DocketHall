@@ -140,7 +140,7 @@ def test_plus_addresses_are_one_requester(admin_client, hall):
         ok(ask(admin_client, hall, event_date=day(n + 1), requester_email=email), 201)
     assert ask(admin_client, hall, requester_email="pat+3@example.com").status_code == 429
     made = ok(ask(admin_client, hall, requester_email="sam+3@example.com"), 201)
-    assert made["requester_email"] == "sam+3@example.com"
+    assert sql("SELECT requester_email FROM facility_reservations WHERE id = %s", made["id"]) == ("sam+3@example.com",)
 
 
 def test_one_internet_address_has_only_so_many_requests_waiting(admin_client, anon_client, hall, mail, monkeypatch):
