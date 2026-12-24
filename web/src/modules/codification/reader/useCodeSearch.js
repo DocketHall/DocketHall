@@ -76,7 +76,7 @@ export function useSearchMatches(q, searchResults) {
   useEffect(() => {
     if (!q.trim() || searchResults === null) return;
     // The delay outlasts the search debounce, so typing is not read letter by letter.
-    announce(`${searchMatchCount} matching section${searchMatchCount === 1 ? '' : 's'}`, { delay: 600 });
+    announce(`${searchMatchCount} matching section${searchMatchCount === 1 ? '' : 's'}`, { delay: 600, topic: 'results' });
   }, [q, searchResults, searchMatchCount]);
 
   return { flatSearchHitsByChapter, searchMatchCount };

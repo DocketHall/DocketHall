@@ -282,7 +282,7 @@ export function PublicHeader({
           {branding?.city_title ? (
             <span>{branding.city_title}</span>
           ) : (
-            !branding?.has_city_logo && <span className="sr-only">City Portal Home</span>
+            !branding?.has_city_logo && <span>City Portal Home</span>
           )}
         </a>
         {subtitle && (

@@ -81,9 +81,9 @@ export default function Pagination({
     if (failed) return;
     if (page < totalPages) {
       onPageChange(page + 1);
-      announce(`Page ${page + 1} of ${totalPages}${hasMore ? ' or more' : ''}`);
+      announce(`Page ${page + 1} of ${totalPages}${hasMore ? ' or more' : ''}`, { topic: 'page' });
     } else {
-      announce(hasMore ? 'Nothing more was found. Press Next to keep looking.' : `End of the list. ${totalItems} in all.`);
+      announce(hasMore ? 'Nothing more was found. Press Next to keep looking.' : `End of the list. ${totalItems} in all.`, { topic: 'page' });
     }
   }, [waiting, loadingMore, failed, hasMore, page, totalPages, totalItems, onPageChange]);
 
@@ -93,7 +93,7 @@ export default function Pagination({
 
   const goTo = (next) => {
     onPageChange(next);
-    announce(`Page ${next} of ${totalPages}${hasMore ? ' or more' : ''}`);
+    announce(`Page ${next} of ${totalPages}${hasMore ? ' or more' : ''}`, { topic: 'page' });
   };
   const plus = hasMore ? '+' : '';
   const safePage = Math.min(Math.max(1, page), Math.max(1, totalPages));
