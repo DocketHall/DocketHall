@@ -17,14 +17,16 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import Any, Literal
+from typing import Literal
 
 from fastapi import HTTPException
+from pydantic import ValidationError
 
 from ...db import pool
 from ...rows import Conn, Row
+from .models import ChapterIn, SectionIn
 from .published import section_publicly_visible
-from .services import norm_node_type, validate_optional_source_pdf_url
+from .services import norm_node_type, require_printable, validate_optional_source_pdf_url
 
 
 def resolve_target_chapter(target_chapter_id: int | None) -> dict | None:
@@ -62,30 +64,85 @@ class IncomingSection:
     summary: str
     source_pdf_url: str
     children: list[dict]
-    source_filename: Any
+    source_filename: str
     source_ref: str
     text_incomplete: bool
 
 
-def incoming_section(sec: dict, number: str) -> IncomingSection:
+# A heading read from a PDF can be a whole paragraph, so these are shortened. The section form has the same limits.
+_MAX_TITLE_CHARS = 300
+_MAX_ARTICLE_CHARS = 200
+_MAX_CHAPTER_TITLE_CHARS = 250
+
+
+def _shortened(text: str, limit: int) -> str:
+    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
+def _limit_problem(exc: ValidationError) -> str:
+    error = exc.errors()[0]
+    field = str(error["loc"][0]).replace("_", " ")
+    limit = error.get("ctx", {}).get("max_length")
+    if limit is None:
+        return f"the {field} is not valid"
+    return f"the {field} is {len(error['input']):,} characters long, and at most {limit:,} are allowed"
+
+
+def incoming_chapter(ch: dict) -> tuple[str, str]:
+    """The prefix and title of a new chapter, held to the limits of the chapter form."""
+    prefix = str(ch.get("code_prefix") or "").strip() or "General"
+    title = _shortened(str(ch.get("title") or "").strip() or "City Code", _MAX_CHAPTER_TITLE_CHARS)
+    try:
+        ChapterIn(code_prefix=prefix, title=title, description="")
+    except ValidationError as exc:
+        raise HTTPException(status_code=400, detail=f"Chapter {_shortened(prefix, 64)}: {_limit_problem(exc)}.") from exc
+    return prefix, title
+
+
+def _require_section_limits(section: IncomingSection, number: str) -> None:
+    """Hold an imported section to the limits of the section form, so that staff can edit it afterwards."""
+    name = f"Section {_shortened(number, 64)}"
+    try:
+        SectionIn(
+            chapter_id=0, section_number=number, title=section.title, node_type=section.node_type, article=section.article,
+            summary=section.summary, body=section.body, ordinance_ref=section.ordinance_ref,
+            effective_date=section.effective_date, source_pdf_url=section.source_pdf_url,
+        )
+        require_printable(section.body)
+    except ValidationError as exc:
+        detail = f"{name}: {_limit_problem(exc)}. Shorten it or split the section, then import again."
+        raise HTTPException(status_code=400, detail=detail) from exc
+    except HTTPException as exc:
+        raise HTTPException(status_code=exc.status_code, detail=f"{name}: {exc.detail}") from exc
+
+
+def incoming_section(sec: dict, number: str, warnings: list[str]) -> IncomingSection:
+    """The section with its values cleaned. Refused when it breaks a limit; ``warnings`` names a shortened title."""
     def text(key: str) -> str:
         return str(sec.get(key) or "").strip()
 
     children = sec.get("children")
-    return IncomingSection(
-        title=text("title") or f"Section {number}",
+    title = text("title") or f"Section {number}"
+    if len(title) > _MAX_TITLE_CHARS:
+        warnings.append(
+            f"Section {_shortened(number, 64)}: the title was shortened to {_MAX_TITLE_CHARS} characters. Compare it with the PDF."
+        )
+    section = IncomingSection(
+        title=_shortened(title, _MAX_TITLE_CHARS),
         node_type=norm_node_type(sec.get("node_type") or ("series" if children else "section")),
-        article=text("article"),
+        article=_shortened(text("article"), _MAX_ARTICLE_CHARS),
         body=text("body"),
         ordinance_ref=text("ordinance_ref"),
         effective_date=text("effective_date"),
         summary=text("summary"),
         source_pdf_url=validate_optional_source_pdf_url(str(sec.get("source_pdf_url") or "")),
         children=children if isinstance(children, list) else [],
-        source_filename=sec.get("source_filename", "upload.pdf"),
+        source_filename=_shortened(str(sec.get("source_filename", "upload.pdf")), 255),
         source_ref=str(sec.get("source_ref") or ""),
         text_incomplete=bool(sec.get("text_incomplete")),
     )
+    _require_section_limits(section, number)
+    return section
 
 
 def _section_numbered(conn: Conn, chap_id: int, number: str) -> Row | None:
