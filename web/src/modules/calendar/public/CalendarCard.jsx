@@ -23,12 +23,12 @@ import { kindLabel } from './labels.js';
 
 function CalendarLegend({ showReservations }) {
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.65rem', marginBottom: '.65rem', fontSize: '.78rem', color: 'var(--cd-slate-700)' }} aria-label="Calendar legend">
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', padding: '2px 7px', borderRadius: 4, background: 'var(--cd-blue-50)', color: 'var(--cd-blue-700)', border: '1px solid var(--cd-blue-200)', fontWeight: 600 }}>Mtg: Meeting</span>
+    <div className="u-display-flex u-wrap-wrap u-gap-65 u-mb-65 u-fs-78 u-text-slate-700" aria-label="Calendar legend">
+      <span className="u-display-inline-flex u-items-center u-gap-30 u-p-2px-7px u-bg-blue-50 u-text-blue-700 u-border-1px-solid-blue-200 u-fw-600">Mtg: Meeting</span>
       {showReservations && (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', padding: '2px 7px', borderRadius: 4, background: 'var(--cd-red-50)', color: 'var(--cd-red-800)', border: '1px solid var(--cd-red-200)', fontWeight: 600 }}>Booked: Reservation</span>
+        <span className="u-display-inline-flex u-items-center u-gap-30 u-p-2px-7px u-bg-red-50 u-text-red-800 u-border-1px-solid-red-200 u-fw-600">Booked: Reservation</span>
       )}
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', padding: '2px 7px', borderRadius: 4, background: 'var(--cd-emerald-50)', color: 'var(--cd-emerald-800)', border: '1px solid var(--cd-emerald-200)', fontWeight: 600 }}>Event: City Event</span>
+      <span className="u-display-inline-flex u-items-center u-gap-30 u-p-2px-7px u-bg-emerald-50 u-text-emerald-800 u-border-1px-solid-emerald-200 u-fw-600">Event: City Event</span>
     </div>
   );
 }
@@ -39,14 +39,14 @@ function DayDetails({ calendar }) {
   return (
     <>
       {evDate && evDate.startsWith(month) && (
-        <section aria-labelledby="cal-day-heading" style={{ marginTop: '.85rem' }}>
-          <h2 id="cal-day-heading" style={{ margin: '0 0 .35rem', fontSize: '1rem' }}>
+        <section aria-labelledby="cal-day-heading" className="u-mt-85">
+          <h2 id="cal-day-heading" className="u-m-0-0-p35rem u-fs-100">
             {new Date(`${evDate}T00:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
           </h2>
           {(itemsByDay[evDate] || []).length === 0 ? (
-            <p className="muted" style={{ margin: 0 }}>Nothing is scheduled on this day.</p>
+            <p className="muted u-m-0">Nothing is scheduled on this day.</p>
           ) : (
-            <ul style={{ margin: 0, paddingLeft: '1.2rem' }}>
+            <ul className="u-m-0 u-pl-120">
               {itemsByDay[evDate].map((it) => (
                 <li key={it.uid}>
                   <strong>{kindLabel(it)}:</strong> {it.title}
@@ -66,17 +66,17 @@ function MonthEvents({ items }) {
   return (
     <>
       {(items || []).filter((it) => it.kind === 'meeting' || it.kind === 'event').length > 0 && (
-        <div style={{ marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid var(--cd-slate-200)' }}>
-          <h2 style={{ fontSize: '1rem', margin: '0 0 .45rem' }}>
+        <div className="u-mt-100 u-pt-85 u-border-top-1px-solid-slate-200">
+          <h2 className="u-fs-100 u-m-0-0-p45rem">
             Meetings &amp; City Events This Month
           </h2>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '.35rem' }}>
+          <div className="u-display-flex u-dir-column u-gap-35">
             {(items || [])
               .filter((it) => it.kind === 'meeting' || it.kind === 'event')
               .map((it) => {
                 const rawId = String(it.uid || '').split('-')[1];
                 return (
-                  <div key={it.uid} className="between" style={{ fontSize: '.86rem', padding: '.3rem .5rem', background: 'var(--cd-slate-50)', borderRadius: 6, gap: '.5rem' }}>
+                  <div key={it.uid} className="between u-fs-86 u-p-p3rem-p5rem u-bg-slate-50 u-radius-6px u-gap-50">
                     <div>
                       <strong>{formatDateOnly(it.event_date)}</strong>
                       {it.start_time ? ` · ${formatTime12h(it.start_time)}` : ''} — {it.title}
@@ -105,13 +105,13 @@ export default function CalendarCard({ calendar, features }) {
 
   return (
     <div className="card">
-      <div className="between" style={{ marginBottom: '1rem', flexWrap: 'wrap', gap: '.75rem' }}>
-        <p className="muted" style={{ margin: 0 }}>
+      <div className="between u-mb-100 u-wrap-wrap u-gap-75">
+        <p className="muted u-m-0">
           Public meetings, community events, and facility availability.
         </p>
         <div className="actions">
           <button type="button" className="btn sm" aria-label="Previous month" onClick={() => shiftMonth(-1)}>&larr; Previous</button>
-          <strong style={{ minWidth: 140, textAlign: 'center' }}>{monthLabel}</strong>
+          <strong className="u-minw-140px u-text-align-center">{monthLabel}</strong>
           <button type="button" className="btn sm" aria-label="Next month" onClick={() => shiftMonth(1)}>Next &rarr;</button>
         </div>
       </div>
@@ -119,7 +119,7 @@ export default function CalendarCard({ calendar, features }) {
       {loading ? (
         <LoadingSkeleton variant="table" label="Loading calendar…" />
       ) : loadError ? (
-        <div role="alert" className="error-msg" style={{ margin: 0 }}>
+        <div role="alert" className="error-msg u-m-0">
           The calendar could not be loaded: {loadError}{' '}
           <button type="button" className="btn sm" onClick={loadMonth}>Try Again</button>
         </div>
