@@ -34,7 +34,7 @@ wait_for docker exec "$RUN-db" pg_isready -h 127.0.0.1 -U civicdesk
 docker run -d --name "$RUN-api" --network "$RUN" --network-alias api --memory 1536m --memory-swap 1536m --cpus "${API_CPUS:-2}" \
   --tmpfs /tmp:size=268435456,mode=1777 -e POSTGRES_HOST=db -e POSTGRES_PORT=5432 -e POSTGRES_DB=civicdesk \
   -e POSTGRES_USER=civicdesk -e POSTGRES_PASSWORD=loadtest -e STORAGE_BACKEND=local -e COOKIE_SECURE=false \
-  -e ALLOW_DEFAULT_ADMIN_PASSWORD=true -e APP_BASE_URL=http://web:8080 \
+  -e ALLOW_DEFAULT_ADMIN_PASSWORD=true -e ALLOW_DEV_ENCRYPTION_KEY=true -e APP_BASE_URL=http://web:8080 \
   -e TRUSTED_PROXIES="$SUBNET" -e FORWARDED_ALLOW_IPS="$SUBNET" "$API_IMAGE" >/dev/null
 wait_for docker exec "$RUN-api" python3 -c "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/ready')"
 docker run -d --name "$RUN-web" --network "$RUN" --network-alias web --memory 256m --cpus 0.5 \

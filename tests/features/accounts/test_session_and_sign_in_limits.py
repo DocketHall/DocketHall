@@ -273,17 +273,26 @@ def test_platform_token_with_non_ascii_characters_is_refused(monkeypatch):
     assert exc.value.status_code == 403
 
 
-def test_https_site_without_an_encryption_key_does_not_use_the_development_key(monkeypatch):
+@pytest.mark.parametrize("address", ["https://city.example.gov", "http://localhost:8080", ""])
+def test_the_public_development_key_is_used_only_when_asked_for(monkeypatch, address):
     from app import crypto
+
+    saved = crypto.encrypt_secret("smtp-password")  # by a server that already used that key
 
     for var in ("SECRETS_ENCRYPTION_KEY", "SECRETS_ENCRYPTION_KEY_FILE", "SESSION_SECRET", "SESSION_SECRET_FILE",
                 "CIVICDESK_TEST_PG", "DEMO_MODE", "ENVIRONMENT", "MANAGED_HOSTING", "ALLOW_DEV_ENCRYPTION_KEY"):
         monkeypatch.delenv(var, raising=False)
-    monkeypatch.setenv("APP_BASE_URL", "https://city.example.gov")
-    with pytest.raises(RuntimeError):
-        crypto._get_multi_fernet()
-    monkeypatch.setenv("APP_BASE_URL", "http://localhost:8080")
-    assert crypto._get_multi_fernet()
+    monkeypatch.setenv("APP_BASE_URL", address)
+    for refused in ({}, {"DEMO_MODE": "true"}, {"ALLOW_DEV_ENCRYPTION_KEY": "true", "ENVIRONMENT": "production"},
+                    {"ALLOW_DEV_ENCRYPTION_KEY": "true", "MANAGED_HOSTING": "true"}):
+        with monkeypatch.context() as patch:
+            for name, value in refused.items():
+                patch.setenv(name, value)
+            with pytest.raises(RuntimeError, match="SECRETS_ENCRYPTION_KEY"):
+                crypto.check_key()
+    monkeypatch.setenv("ALLOW_DEV_ENCRYPTION_KEY", "true")
+    crypto.check_key()
+    assert crypto.decrypt_secret(saved) == "smtp-password"
 
 
 # ------------------------------------------------------------- database role

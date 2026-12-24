@@ -156,7 +156,7 @@ class Settings:
     session_ttl_hours = _number(8, "Hours a session lasts without use")
     session_max_hours = _number(24, "Hours after which a session ends however often it is used")
     secrets_encryption_key = _secret("Encrypts saved passwords and API keys")
-    allow_dev_encryption_key = _flag("Allow the built-in encryption key. For development only")
+    allow_dev_encryption_key = _flag("Allow the built-in, public encryption key when no key is set. For development and demonstrations only")
     admin_initial_password = _secret("First password of the `admin` account of the server's first city")
     allow_default_admin_password = _flag("Allow the built-in first password. For development only")
     platform_admin_token = _secret("Token for the platform administration API")
