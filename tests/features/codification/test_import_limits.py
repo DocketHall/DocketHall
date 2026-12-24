@@ -173,3 +173,50 @@ def test_a_stored_pdf_over_the_limit_is_not_read(admin_client, monkeypatch):
     assert (res.status_code, res.json()["detail"]) == (400, "Stored PDF exceeds size limit")
     out = ok(admin_client.post(f"{URL}/sections/bulk-action", json={"section_ids": [section], "action": "reextract"}))
     assert [f["error"] for f in out["failed"]] == ["Stored PDF exceeds size limit"]
+
+
+def import_tree(client, sections, **chapter):
+    return client.post(f"{URL}/import-tree", json={"chapters": [{"code_prefix": "Ch. 9", "title": "Animals", **chapter, "sections": sections}]})
+
+
+@pytest.mark.parametrize(("field", "limit"), [
+    ("section_number", 64), ("summary", 4000), ("body", 500_000), ("ordinance_ref", 120), ("effective_date", 40),
+])
+def test_an_imported_section_has_the_limits_of_the_section_form(admin_client, field, limit):
+    child = {"section_number": "9-1", "title": "Dogs", field: "9" * (limit + 1)}
+    res = import_tree(admin_client, [{"section_number": "9", "title": "Animals", "children": [child]}])
+    assert res.status_code == 400
+    name = "9" * 63 + "…" if field == "section_number" else "9-1"
+    assert res.json()["detail"].startswith(
+        f"Section {name}: the {field.replace('_', ' ')} is {limit + 1:,} characters long, and at most {limit:,} are allowed"
+    )
+    assert sql("SELECT count(*) FROM code_chapters WHERE code_prefix = 'Ch. 9'") == (0,)
+
+    child[field] = "9" * limit
+    assert ok(import_tree(admin_client, [{"section_number": "9", "title": "Animals", "children": [child]}]))["children_created"] == 1
+
+
+def test_a_heading_too_long_for_a_title_is_shortened_and_named(admin_client):
+    out = ok(import_tree(admin_client, [{"section_number": "9-1", "title": "Dogs " * 100, "article": "Pets " * 100}], title="Animals " * 50))
+    title, article = sql("SELECT title, article FROM code_sections WHERE section_number = '9-1'")
+    assert len(title) <= 300 and title.startswith("Dogs Dogs") and title.endswith("…")
+    assert len(article) <= 200
+    assert len(sql("SELECT title FROM code_chapters WHERE code_prefix = 'Ch. 9'")[0]) <= 250
+    assert out["warnings"] == ["Section 9-1: the title was shortened to 300 characters. Compare it with the PDF."]
+
+
+def test_an_import_with_a_table_too_big_to_print_names_the_section(admin_client):
+    wide = "|" + "a|" * 101 + "\n|" + "-|" * 101
+    res = import_tree(admin_client, [{"section_number": "9-1", "title": "Dogs", "body": wide}])
+    assert res.status_code == 400
+    assert res.json()["detail"].startswith("Section 9-1: The table that starts") and "at most 100" in res.json()["detail"]
+
+
+def test_one_section_that_breaks_a_limit_does_not_stop_a_bulk_change(admin_client):
+    chapter = make_chapter(admin_client)
+    bad, good = make_section(admin_client, chapter, "1-1"), make_section(admin_client, chapter, "1-2")
+    sql("UPDATE code_sections SET body = %s WHERE id = %s", "Uses\nallowed\n\n|" + "a|" * 101 + "\n|" + "-|" * 101, bad)
+    sql("UPDATE code_sections SET body = %s WHERE id = %s", "Setbacks\nare measured from the line.", good)
+    out = ok(admin_client.post(f"{URL}/sections/bulk-action", json={"section_ids": [bad, good], "action": "reformat"}))
+    assert out["affected"] == 1
+    assert [f["section_number"] for f in out["failed"]] == ["1-1"] and "at most 100" in out["failed"][0]["error"]

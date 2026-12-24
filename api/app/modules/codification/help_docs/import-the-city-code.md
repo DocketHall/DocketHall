@@ -48,6 +48,9 @@ There is no undo for an import. Select the imported sections on **Code Tree & Ed
 - A list headed "Please check": open the named sections and compare them with the PDF.
 - Garbled or empty text: import again with **OCR fallback**, or use **Import Text from PDF (OCR fallback)** inside the section.
 - Too many files or too large: import in smaller groups.
+- A message that names a section and a limit, such as a text of more than 500,000 characters: nothing in that group was saved. Shorten or split the section in the preview or in the PDF, then import again.
+- "the title was shortened": a paragraph was probably read as a heading. Compare the section with its PDF.
+- "looking up their websites took too long": paste fewer addresses at a time.
 - PDFs fail the accessibility policy: the text is imported without them. Fix the files and attach them to their sections.
 
 ## Related

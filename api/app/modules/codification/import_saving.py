@@ -32,6 +32,7 @@ from .import_matching import (
     IncomingSection,
     chapters_by_prefix,
     find_section,
+    incoming_chapter,
     incoming_section,
     merged_values,
     what_to_do,
@@ -223,7 +224,7 @@ def upsert_section_tree(
         node_counter[0] += 1
         if node_counter[0] > _MAX_TREE_NODES:
             raise HTTPException(status_code=400, detail=f"Section tree exceeds maximum of {_MAX_TREE_NODES} sections")
-        section = incoming_section(sec, number)
+        section = incoming_section(sec, number, stats["warnings"])
         number, existing = find_section(conn, chap_id, number, parent_id)
         if existing is None:
             next_sort += 1
@@ -278,10 +279,11 @@ def commit_chapters_tree(
             chap_id = existing_chaps[ch_key]
         else:
             next_chap_sort += 1
+            prefix, title = incoming_chapter(ch)
             crow = returned_row(conn.execute(
                 "INSERT INTO code_chapters (code_prefix, title, sort_order, is_published) "
                 "VALUES (%s, %s, %s, %s) RETURNING id",
-                (ch.get("code_prefix") or "General", ch.get("title") or "City Code", next_chap_sort, publish_immediately),
+                (prefix, title, next_chap_sort, publish_immediately),
             ))
             chap_id = crow[0]
             existing_chaps[ch_key] = chap_id
