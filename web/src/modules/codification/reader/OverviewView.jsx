@@ -25,7 +25,7 @@ function ChapterCard({ chapter: ch, openChapter, openSection }) {
       <div className="between">
         <button type="button" className="link-btn card-title" onClick={() => openChapter(ch)}>
           <span
-            className="badge active gap-right"
+            className="badge active gap-right nowrap"
             aria-hidden={redundantCodeHidden(ch)}
           >
             {ch.code_prefix}
