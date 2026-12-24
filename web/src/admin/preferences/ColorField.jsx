@@ -28,7 +28,7 @@ export default function ColorField({ colorKey: key, label, form, setForm }) {
   return (
     <div className="field">
       <label htmlFor={`pref-${key}`}>{label}</label>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '.45rem' }}>
+      <div className="u-display-flex u-items-center u-gap-45">
         <input
           type="color"
           aria-label={label}
@@ -38,7 +38,7 @@ export default function ColorField({ colorKey: key, label, form, setForm }) {
             setForm((prev) => ({ ...prev, ...next }));
             applyTheme(next);
           }}
-          style={{ width: 42, height: 34, padding: 2, cursor: 'pointer', flexShrink: 0 }}
+          className="u-w-42px u-h-34px u-p-2px u-cursor-pointer u-shrink-0"
         />
         <input
           id={`pref-${key}`}

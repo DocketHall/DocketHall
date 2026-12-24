@@ -47,7 +47,7 @@ export default function GeminiModelFields({ gemini }) {
           onChange={(e) => setGeminiDailyCap(e.target.value)}
         />
         {geminiCfg && (
-          <div className="muted" style={{ fontSize: '.82rem', marginTop: '.25rem' }}>
+          <div className="muted u-fs-82 u-mt-25">
             Today&apos;s estimated spend: ${(geminiCfg.today_spend_usd || 0).toFixed(4)}
             {Number(geminiCfg.daily_spend_limit_usd) > 0
               ? ` / ${formatMoney(Number(geminiCfg.daily_spend_limit_usd))} (${geminiCfg.today_requests || 0} calls)`

@@ -45,10 +45,10 @@ function ExemptFields({ exemption, setExemption }) {
           onChange={(e) => { const { value } = e.target; setExemption((x) => ({ ...x, document_date: value })); }}
         />
       </div>
-      <fieldset style={{ marginBottom: '.6rem', fontSize: '.86rem' }}>
+      <fieldset className="u-mb-60 u-fs-86">
         <legend>Confirm each condition</legend>
         {EXEMPTION_CONDITIONS[exemption.exemption_type].map(([key, label]) => (
-          <label key={key} style={{ display: 'flex', gap: '.45rem', alignItems: 'start' }}>
+          <label key={key} className="u-display-flex u-gap-45 u-items-start">
             <input
               type="checkbox"
               checked={Boolean(exemption.conditions[key])}
@@ -71,16 +71,16 @@ export default function ExemptDialog({ exemptModal, setExemptModal, exemptReason
       ariaLabelledBy="pdf-exempt-title"
       onClose={() => setExemptModal(null)}
     >
-      <div className="modal-card sm" style={{ maxWidth: 'min(460px, calc(100vw - 1.5rem))' }}>
+      <div className="modal-card sm u-maxw-min-460px-calc-100vw-1p5rem">
         <div className="modal-header">
           <h2 id="pdf-exempt-title">Mark as Exempt (Not Accessible)</h2>
           <button type="button" className="btn sm" aria-label="Close dialog" onClick={() => setExemptModal(null)}><span aria-hidden="true">✕</span></button>
         </div>
-        <p className="muted" style={{ fontSize: '.86rem' }}>
+        <p className="muted u-fs-86">
           An exemption is a legal exception, not accessibility. The city must still provide the information when asked. If this PDF is replaced or edited, the exemption is removed.
         </p>
         <ExemptFields exemption={exemption} setExemption={setExemption} />
-        <label htmlFor="pdf-exempt-reason" className="muted" style={{ fontSize: '.82rem', display: 'block', marginBottom: '.25rem' }}>
+        <label htmlFor="pdf-exempt-reason" className="muted u-fs-82 u-block u-mb-25">
           Justification / attorney note (required, min 8 chars)
         </label>
         <textarea
@@ -89,7 +89,7 @@ export default function ExemptDialog({ exemptModal, setExemptModal, exemptReason
           value={exemptReason}
           onChange={(e) => setExemptReason(e.target.value)}
           placeholder="e.g., Pre-compliance historical report kept unmodified for archival reference."
-          style={{ width: '100%' }}
+          className="u-w-full"
         />
         <div className="modal-footer">
           <button type="button" className="btn" onClick={() => setExemptModal(null)}>Cancel</button>

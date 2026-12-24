@@ -22,11 +22,11 @@ import AlertBannerFields from './AlertBannerFields.jsx';
 export default function HomepageTab({ form, setField }) {
   return (
     <>
-      <h2 style={{ margin: '0 0 .4rem', fontSize: '1.05rem' }}>Public Portal Welcome &amp; Custom Page Text</h2>
-      <p className="muted" style={{ margin: '0 0 .75rem', fontSize: '.88rem' }}>
+      <h2 className="u-m-0-0-p4rem u-fs-105">Public Portal Welcome &amp; Custom Page Text</h2>
+      <p className="muted u-m-0-0-p75rem u-fs-88">
         Customize the welcome heading and rich intro text displayed on the Public Portal overview page. Manage main-page blog feed display under <strong>Blog &amp; Articles → Settings</strong>.
       </p>
-      <div className="field" style={{ marginBottom: '.75rem' }}>
+      <div className="field u-mb-75">
         <label htmlFor="pref-home-heading">Portal Welcome Heading (blank uses default)</label>
         <input
           id="pref-home-heading"
@@ -35,7 +35,7 @@ export default function HomepageTab({ form, setField }) {
           onChange={(e) => setField('home_heading', e.target.value)}
         />
       </div>
-      <div style={{ marginBottom: '1.25rem' }}>
+      <div className="u-mb-125">
         <RichTextEditor
           id="pref-home-intro"
           label="Custom Portal Page Text (blank uses default intro)"

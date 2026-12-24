@@ -121,16 +121,16 @@ export default function StorageFilesPanel() {
   }
 
   return (
-    <div style={{ display: 'grid', gap: '1rem' }}>
+    <div className="u-display-grid u-gap-100">
       <div className="card">
-        <div className="between" style={{ gap: '.75rem', flexWrap: 'wrap', marginBottom: '.75rem' }}>
+        <div className="between u-gap-75 u-wrap-wrap u-mb-75">
           <div>
-            <h2 style={{ margin: 0 }}>Storage &amp; Orphaned Files</h2>
-            <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.88rem' }}>
+            <h2 className="u-m-0">Storage &amp; Orphaned Files</h2>
+            <p className="muted u-m-p2rem-0-0 u-fs-88">
               Inspect all files in object storage, see where each file is referenced, and remove unreferenced orphans.
             </p>
           </div>
-          <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
+          <div className="u-display-flex u-gap-50 u-wrap-wrap">
             <BusyButton type="button" className="btn sm" onClick={loadStorage} busy={loading}>
               {loading ? 'Scanning…' : 'Rescan Storage'}
             </BusyButton>
@@ -147,46 +147,41 @@ export default function StorageFilesPanel() {
 
         {summary && (
           <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
-              gap: '.65rem',
-              marginBottom: '.85rem',
-            }}
+            className="u-display-grid u-cols-repeat-auto-fit-minmax-170px-1fr u-gap-65 u-mb-85"
           >
-            <div style={{ padding: '.65rem .75rem', border: '1px solid var(--cd-slate-200)', borderRadius: '8px' }}>
-              <div className="muted" style={{ fontSize: '.78rem' }}>Total Stored</div>
-              <div style={{ fontWeight: 700, fontSize: '1.05rem' }}>
+            <div className="u-p-p65rem-p75rem u-border-1px-solid-slate-200 u-radius-8px">
+              <div className="muted u-fs-78">Total Stored</div>
+              <div className="u-fw-700 u-fs-105">
                 {summary.total_count} files · {formatBytes(summary.total_bytes)}
               </div>
             </div>
-            <div style={{ padding: '.65rem .75rem', border: '1px solid var(--cd-slate-200)', borderRadius: '8px' }}>
-              <div className="muted" style={{ fontSize: '.78rem' }}>Referenced</div>
-              <div style={{ fontWeight: 700, fontSize: '1.05rem', color: 'var(--cd-green-800)' }}>
+            <div className="u-p-p65rem-p75rem u-border-1px-solid-slate-200 u-radius-8px">
+              <div className="muted u-fs-78">Referenced</div>
+              <div className="u-fw-700 u-fs-105 u-text-green-800">
                 {summary.referenced_count} files · {formatBytes(summary.referenced_bytes)}
               </div>
             </div>
-            <div style={{ padding: '.65rem .75rem', border: '1px solid var(--cd-slate-200)', borderRadius: '8px' }}>
-              <div className="muted" style={{ fontSize: '.78rem' }}>Orphaned</div>
+            <div className="u-p-p65rem-p75rem u-border-1px-solid-slate-200 u-radius-8px">
+              <div className="muted u-fs-78">Orphaned</div>
               <div style={{ fontWeight: 700, fontSize: '1.05rem', color: summary.orphaned_count ? 'var(--cd-red-800)' : 'inherit' }}>
                 {summary.orphaned_count} files · {formatBytes(summary.orphaned_bytes)}
               </div>
             </div>
-            <div style={{ padding: '.65rem .75rem', border: '1px solid var(--cd-slate-200)', borderRadius: '8px' }}>
-              <div className="muted" style={{ fontSize: '.78rem' }}>Recent Unreferenced</div>
-              <div style={{ fontWeight: 700, fontSize: '1.05rem', color: 'var(--cd-blue-800)' }}>
+            <div className="u-p-p65rem-p75rem u-border-1px-solid-slate-200 u-radius-8px">
+              <div className="muted u-fs-78">Recent Unreferenced</div>
+              <div className="u-fw-700 u-fs-105 u-text-blue-800">
                 {summary.recent_count} files · {formatBytes(summary.recent_bytes)}
               </div>
             </div>
           </div>
         )}
 
-        <div style={{ display: 'flex', gap: '.6rem', flexWrap: 'wrap', alignItems: 'center', marginBottom: '.85rem' }}>
+        <div className="u-display-flex u-gap-60 u-wrap-wrap u-items-center u-mb-85">
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             aria-label="Filter by reference status"
-            style={{ width: 'auto' }}
+            className="u-w-auto"
           >
             <option value="all">All files</option>
             <option value="orphaned">Orphaned only</option>
@@ -197,7 +192,7 @@ export default function StorageFilesPanel() {
             value={graceHours}
             onChange={(e) => setGraceHours(Number(e.target.value))}
             aria-label="Orphan grace window"
-            style={{ width: 'auto' }}
+            className="u-w-auto"
           >
             <option value={24}>Grace window: 24 hours</option>
             <option value={1}>Grace window: 1 hour</option>
@@ -208,12 +203,12 @@ export default function StorageFilesPanel() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Filter by key, module, or reference…"
-            style={{ flex: '1 1 220px' }}
+            className="u-flex-1-1-220px"
           />
         </div>
 
         {error && (
-          <div role="alert" style={{ color: 'var(--cd-red-800)', marginBottom: '.75rem', fontSize: '.9rem' }}>
+          <div role="alert" className="u-text-red-800 u-mb-75 u-fs-90">
             {error}
           </div>
         )}
@@ -221,8 +216,8 @@ export default function StorageFilesPanel() {
         {!loading && items.length === 0 ? (
           <div className="empty-state">No storage objects match the current filter.</div>
         ) : (
-          <div role="region" aria-label="Storage files" tabIndex={0} style={{ overflowX: 'auto' }}>
-            <DataTable aria-label="Storage files" className="table" style={{ width: '100%' }}>
+          <div role="region" aria-label="Storage files" tabIndex={0} className="u-scroll-x">
+            <DataTable aria-label="Storage files" className="table u-w-full">
               <thead>
                 <tr>
                   <th scope="col">Object Key</th>
@@ -236,23 +231,23 @@ export default function StorageFilesPanel() {
               <tbody>
                 {items.map((it) => (
                   <tr key={it.key}>
-                    <td style={{ fontFamily: 'monospace', fontSize: '.8rem', wordBreak: 'break-all', maxWidth: '280px' }}>
+                    <td className="u-font-family-monospace u-fs-80 u-word-break-break-all u-maxw-280px">
                       {it.key}
                     </td>
-                    <td style={{ whiteSpace: 'nowrap', fontSize: '.85rem' }}>{it.module}</td>
-                    <td style={{ whiteSpace: 'nowrap', fontSize: '.85rem' }}>{formatBytes(it.size_bytes)}</td>
-                    <td style={{ whiteSpace: 'nowrap', fontSize: '.82rem' }}>
+                    <td className="u-white-space-nowrap u-fs-85">{it.module}</td>
+                    <td className="u-white-space-nowrap u-fs-85">{formatBytes(it.size_bytes)}</td>
+                    <td className="u-white-space-nowrap u-fs-82">
                       {it.last_modified ? formatDate(it.last_modified) : '—'}
                     </td>
-                    <td style={{ fontSize: '.84rem', maxWidth: '280px' }}>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '.25rem', alignItems: 'flex-start' }}>
+                    <td className="u-fs-84 u-maxw-280px">
+                      <div className="u-display-flex u-dir-column u-gap-25 u-items-flex-start">
                         <FileStatus status={it.status} />
                         {it.references?.length > 0 ? (
-                          <span className="muted" style={{ fontSize: '.78rem' }}>
+                          <span className="muted u-fs-78">
                             {it.references.join('; ')}
                           </span>
                         ) : (
-                          <span className="muted" style={{ fontSize: '.78rem' }}>
+                          <span className="muted u-fs-78">
                             {it.status === 'recent'
                               ? 'Unreferenced (within grace window)'
                               : 'No database or markdown references'}
@@ -260,9 +255,9 @@ export default function StorageFilesPanel() {
                         )}
                       </div>
                     </td>
-                    <td style={{ whiteSpace: 'nowrap' }}>
+                    <td className="u-white-space-nowrap">
                       {it.status === 'referenced' ? (
-                        <span className="muted" style={{ fontSize: '.78rem' }} title="Delete from the source record instead">
+                        <span className="muted u-fs-78" title="Delete from the source record instead">
                           In use
                         </span>
                       ) : (

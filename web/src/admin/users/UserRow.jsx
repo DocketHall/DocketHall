@@ -34,7 +34,7 @@ export default function UserRow({ user: u, me, loadUsers, permByKey, openGrantsM
                 <>
                   <div>{fullName}</div>
                   {legacyUsername && (
-                    <div className="muted" style={{ fontSize: '.78rem' }}>{legacyUsername}</div>
+                    <div className="muted u-fs-78">{legacyUsername}</div>
                   )}
                 </>
               );
@@ -89,7 +89,7 @@ export default function UserRow({ user: u, me, loadUsers, permByKey, openGrantsM
             <select
               value={u.role}
               aria-label={`User type for ${u.username}`}
-              style={{ padding: '.25rem .45rem', fontSize: '.85rem' }}
+              className="u-p-p25rem-p45rem u-fs-85"
               onChange={(e) => changeRole(u, e.target.value)}
             >
               <option value="council_member">Council Member</option>
@@ -105,8 +105,8 @@ export default function UserRow({ user: u, me, loadUsers, permByKey, openGrantsM
           <span className={`badge ${u.is_active ? 'active' : 'disabled'}`}>
             {u.is_active ? 'Active' : 'Disabled'}
           </span>
-          {u.totp_enabled && <span className="badge" title="Two-factor sign-in is on" style={{ marginLeft: '.35rem' }}>2FA</span>}
-          <div className="muted" style={{ fontSize: '.8rem', marginTop: '.2rem' }}>{u.last_login_at ? `Last login ${formatDate(u.last_login_at)}` : 'Never signed in'}</div>
+          {u.totp_enabled && <span className="badge u-ml-35" title="Two-factor sign-in is on">2FA</span>}
+          <div className="muted u-fs-80 u-mt-20">{u.last_login_at ? `Last login ${formatDate(u.last_login_at)}` : 'Never signed in'}</div>
         </td>
       <td data-label="Actions">
         <UserActions user={u} isSelf={isSelf} loadUsers={loadUsers} showPassword={showPassword} />

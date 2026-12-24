@@ -31,9 +31,9 @@ const CHECKS = [
 
 function Checklist({ checklist, setChecklist }) {
   return (
-    <div style={{ display: 'grid', gap: '.3rem', fontSize: '.84rem', marginBottom: '.55rem' }}>
+    <div className="u-display-grid u-gap-30 u-fs-84 u-mb-55">
       {CHECKS.map(([key, label]) => (
-        <label key={key} style={{ display: 'flex', gap: '.45rem', alignItems: 'center' }}>
+        <label key={key} className="u-display-flex u-gap-45 u-items-center">
           <input type="checkbox" checked={checklist[key]} onChange={(e) => { const { checked } = e.target; setChecklist((c) => ({ ...c, [key]: checked })); }} />
           {label}
         </label>
@@ -44,10 +44,10 @@ function Checklist({ checklist, setChecklist }) {
 
 function Gaps({ gaps, resolvedGaps, setResolvedGaps }) {
   return (
-    <fieldset style={{ marginBottom: '.55rem', fontSize: '.84rem' }}>
+    <fieldset className="u-mb-55 u-fs-84">
       <legend>Not converted: confirm you handled each item</legend>
       {gaps.map((g) => (
-        <label key={g.id} style={{ display: 'flex', gap: '.45rem', alignItems: 'start' }}>
+        <label key={g.id} className="u-display-flex u-gap-45 u-items-start">
           <input
             type="checkbox"
             checked={resolvedGaps.includes(g.id)}
@@ -62,15 +62,15 @@ function Gaps({ gaps, resolvedGaps, setResolvedGaps }) {
 
 function Publication({ previewTarget, publication, setPublication, keepReason, setKeepReason }) {
   return (
-    <fieldset style={{ marginBottom: '.55rem', fontSize: '.84rem' }}>
+    <fieldset className="u-mb-55 u-fs-84">
       <legend>What residents get</legend>
       {WEB_ONLY_TYPES.includes(previewTarget.source_type) && (
-        <label style={{ display: 'flex', gap: '.45rem', alignItems: 'start' }}>
+        <label className="u-display-flex u-gap-45 u-items-start">
           <input type="radio" name="publication" checked={publication === 'web_only'} onChange={() => setPublication('web_only')} />
           Publish as a web page and retire the PDF (recommended). Staff keep the PDF and give it on request.
         </label>
       )}
-      <label style={{ display: 'flex', gap: '.45rem', alignItems: 'start' }}>
+      <label className="u-display-flex u-gap-45 u-items-start">
         <input type="radio" name="publication" checked={publication === 'alongside'} onChange={() => setPublication('alongside')} />
         Keep both public
       </label>
@@ -91,15 +91,15 @@ export default function SignOff(props) {
     || (companion.gaps || []).some((g) => !resolvedGaps.includes(g.id))
     || (publication === 'alongside' && keepReason.trim().length < 8);
   return (
-    <div style={{ marginTop: '.75rem', padding: '.7rem .85rem', borderRadius: '8px', border: '1px solid var(--cd-slate-200)', background: 'var(--cd-slate-50)' }}>
-      <strong style={{ display: 'block', fontSize: '.88rem', marginBottom: '.4rem' }}>
+    <div className="u-mt-75 u-p-p7rem-p85rem u-border-1px-solid-slate-200 u-bg-slate-50">
+      <strong className="u-block u-fs-88 u-mb-40">
         Human QA Sign-Off Checklist (required before publishing)
       </strong>
       <Checklist checklist={checklist} setChecklist={setChecklist} />
       {companion.gaps?.length > 0 && <Gaps {...props} gaps={companion.gaps} />}
       <Publication {...props} />
       <FormError error={approveError} fields={{ keep_pdf_reason: 'pdf-keep-reason' }} />
-      <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+      <div className="u-display-flex u-gap-50 u-wrap-wrap u-items-center">
         <label className="labelled-field">
           <span>Optional reviewer note</span>
           <input
@@ -108,7 +108,7 @@ export default function SignOff(props) {
             placeholder="Optional reviewer note"
             value={checklist.review_note}
             onChange={(e) => { const { value } = e.target; setChecklist((c) => ({ ...c, review_note: value })); }}
-            style={{ flex: '1 1 220px', fontSize: '.84rem' }}
+            className="u-flex-1-1-220px u-fs-84"
           />
         </label>
         <BusyButton
