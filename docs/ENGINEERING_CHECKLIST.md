@@ -129,17 +129,17 @@ Do this before the large refactors, so that finished work stays finished.
 Move each feature a city can turn off into `api/app/modules/<name>/`, as `modules/spots/` and `modules/gallery/` are. The goal is that deleting the folder leaves an app that still starts. `test_module_folders_stand_alone` then keeps it so. Do them in this order, one pull request each:
 
 - [x] Photo Gallery. Nothing imported it.
-- [x] Utilities. `payments/` stays shared. It changed account balances itself; now it asks the module through `CivicModule.billed_accounts`.
+- [x] Utilities. `payments/` stays shared. It changed account balances itself; now it asks the module through `BillKind.accounts`.
 - [x] Give each module its own assistant tools. `AssistantTool` also holds what `ai_assistant/proposals.py` listed for each tool by name.
-- [x] Give each module its own jobs: `daily_jobs`, `minute_jobs` and `queue_jobs`. `background.py` imports no module.
+- [x] Give each module its own jobs: `jobs.daily`, `jobs.minute` and `jobs.queue`. `background.py` imports no module.
 - [x] Website & Communications: blog, notices, directory, forms and pages, each a package in `modules/communications/`. `subscriptions.py` stays shared, because every module can add alert topics.
 - [x] Calendar, and Reservations & Rentals, a folder each. The calendar asks for what is booked through the `PublicBookings` offer. The rentals and Pick-a-Spot still use the calendar's permission, `calendar.manage`, and its choice of who is emailed.
 - [x] Let one module offer something another may use, and carry on without it: `offers.py` and `registry.find_offer`. Done for agendas adopting into the City Code and archiving to records, permits adding to the agenda backlog, spots issuing permits, complaints citing the City Code and having Citations bill a fine, permits showing code cases, the calendar showing meetings and bookings, records using the department names in the directory, and licensing using the contractors and programs that permits keep.
-- [x] Permits, with Licensing. `payments/`, `stripe_api.py` and `sign_in/` ask the module (`fee_lines`, `payment_page`, `email_verified`). Permits keep the contractors and compliance programs with their routes, because a permit is checked against its contractor's license. Licensing has the menus, permissions, switches and assistant tools, and uses the records through the `LicensingRecords` offer, so its screens need Permits.
+- [x] Permits, with Licensing. `payments/`, `stripe_api.py` and `sign_in/` ask the module (`billing.fee_lines`, `billing.payment_page`, `account.email_verified`). Permits keep the contractors and compliance programs with their routes, because a permit is checked against its contractor's license. Licensing has the menus, permissions, switches and assistant tools, and uses the records through the `LicensingRecords` offer, so its screens need Permits.
 - [x] City Code. Agendas adopt into it, and complaints cite it, through offers.
 - [x] Complaints. They cite the City Code and have Citations bill a fine through offers.
 - [x] Agendas, with the PDFs of packets and minutes (`agenda_pdf/`), and the rest of Public Records. The assistant archives an agenda item through the `RecordsArchive` offer, and saves the usual meeting time and place through `MeetingDefaults`.
-- [x] Citations, with contests. `payments/` keeps every bill, and asks the module about its type through `CivicModule.bill_kinds`.
+- [x] Citations, with contests. `payments/` keeps every bill, and asks the module about its type through `Billing.bill_kinds`.
 
 On the web, each module's public pages are in `web/src/modules/<name>/`, and ESLint keeps other code from importing them. Two pairs still share pages: Licensing uses those of Permits, and Reservations those of Calendar. The City Code reader is one of the three HTML entry points, so the build still needs that module's folder.
 
@@ -158,7 +158,11 @@ Site settings and the starting schema get much harder to change once there is li
 - [ ] Keep the assistant's answers its own: short results, few rows, and text from residents marked as untrusted. The tool handlers are this thin layer over the shared queries. Do not give the assistant a separate API.
 - [ ] Let modules describe their own bills. Payments maps bill types to modules, and the assistant holds the permission for each type. A module could supply both, as Utilities does for account balances.
 - [x] Sort `web/src/core/` (about 19,000 lines, and 8,000 of tests). `core/` keeps what several modules use or the app needs to start, whole admin screens go to `web/src/admin/`, and feature code goes to its module. A lint rule keeps `core/` from importing `admin/`.
-- [ ] Give `CivicModule` fewer, grouped fields. It had 48 on 2026-12-23: nine used by one module and four by none. Group what belongs together, merge pairs, and drop what nothing uses. A new field needs two users, or must be the only way to keep shared code from naming a module.
+- [x] Give `CivicModule` fewer, grouped fields. It had 61; it has 30, six of them groups: `public`, `account`, `alerts`, `billing`, `files` and `jobs`. Pairs that had to agree are one value, such as a list on My Account with its totals. Menus, switches and permissions have types, and the server does not start when modules contradict themselves or each other (`module_checks.py`). A new field needs two users, or must be the only way to keep shared code from naming a module.
+- [ ] Finish that work:
+  - [ ] Move branches that began before it to the new fields. `feat/spot-account-list` sets `account_items`, which is now `account.items` and is given an `AccountPage`.
+  - [ ] Decide whether to keep `public.page`. Only the made-up module in the tests uses it. Look again when a second module is made for one city.
+  - [ ] Check at startup that a module's assistant tools have other names than the shared ones, which `module_checks.py` cannot see.
 - [ ] Rehearse on a real server before a pilot city: install, upgrade, recover from a failed upgrade, and restore onto a new machine, with each step timed. Then upgrade and restore every release candidate automatically, and run `scripts/load-test` on a schedule with limits.
 - [ ] Keep the [two-year upgrade promise](RELEASE_PROCESS.md#how-old-a-version-can-be-upgraded), starting with the first release a real city runs:
   - [ ] In CI, upgrade a saved database from the oldest supported release, and restore a backup from it, on every pull request. Save both, with sample data in every module, when each release is made.
