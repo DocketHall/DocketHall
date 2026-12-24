@@ -22,8 +22,8 @@ export default function SubmitSection({ form, forSomeoneElse, unavailable, onSav
   const { acceptedTerms, setAcceptedTerms, submitting, correcting, err } = form;
   return (
     <>
-      <label style={{ display: 'flex', alignItems: 'center', gap: '.5rem', marginBottom: '1rem', cursor: 'pointer' }}>
-        <input type="checkbox" style={{ width: 'auto' }} checked={acceptedTerms} onChange={(e) => setAcceptedTerms(e.target.checked)} />
+      <label className="u-display-flex u-items-center u-gap-50 u-mb-100 u-cursor-pointer">
+        <input type="checkbox" className="u-w-auto" checked={acceptedTerms} onChange={(e) => setAcceptedTerms(e.target.checked)} />
         <span>
           {forSomeoneElse
             ? 'The applicant has certified that the information and documents provided are accurate and that all contractors hold valid licenses.'
@@ -31,7 +31,7 @@ export default function SubmitSection({ form, forSomeoneElse, unavailable, onSav
         </span>
       </label>
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.6rem' }}>
+      <div className="u-display-flex u-wrap-wrap u-gap-60">
         <BusyButton type="submit" className="btn primary" busy={submitting} unavailable={unavailable}>
           {submitting ? 'Submitting…' : correcting ? 'Send Back to City' : 'Submit Permit Application'}
         </BusyButton>

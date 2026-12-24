@@ -95,11 +95,11 @@ export default function ParcelTileMap({ centerLat, centerLon, zoom, onZoomChange
           );
         })}
       </div>
-      <div style={{ position: 'absolute', top: 10, right: 10, display: 'grid', gap: 4, zIndex: 20 }}>
-        <button type="button" className="btn sm" style={{ background: 'var(--cd-white)', minWidth: 28, padding: '2px 8px' }} onClick={() => onZoomChange(Math.min(18, zoom + 1))} aria-label="Zoom in">+</button>
-        <button type="button" className="btn sm" style={{ background: 'var(--cd-white)', minWidth: 28, padding: '2px 8px' }} onClick={() => onZoomChange(Math.max(11, zoom - 1))} aria-label="Zoom out">&minus;</button>
+      <div className="u-position-absolute u-top-10px u-right-10px u-display-grid u-gap-4px u-z-index-20">
+        <button type="button" className="btn sm u-bg-white u-minw-28px u-p-2px-8px" onClick={() => onZoomChange(Math.min(18, zoom + 1))} aria-label="Zoom in">+</button>
+        <button type="button" className="btn sm u-bg-white u-minw-28px u-p-2px-8px" onClick={() => onZoomChange(Math.max(11, zoom - 1))} aria-label="Zoom out">&minus;</button>
       </div>
-      <div style={{ position: 'absolute', bottom: 4, right: 8, background: 'var(--cd-glass-text)', padding: '1px 6px', borderRadius: 4, fontSize: '.7rem', color: 'var(--cd-slate-700)', zIndex: 20 }}>
+      <div className="u-position-absolute u-bottom-4px u-right-8px u-bg-glass-text u-p-1px-6px u-radius-4px u-fs-70 u-text-slate-700 u-z-index-20">
         &copy; OpenStreetMap contributors
       </div>
     </div>

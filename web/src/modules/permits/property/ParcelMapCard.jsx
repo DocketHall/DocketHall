@@ -44,7 +44,7 @@ export default function ParcelMapCard({ map, mapParcels, mapRegion, setMapRegion
   };
 
   return (
-    <div className="card" style={{ overflow: 'visible' }}>
+    <div className="card u-overflow-visible">
       <MapToolbar
         mapView={mapView}
         setMapView={setMapView}
@@ -81,7 +81,7 @@ export default function ParcelMapCard({ map, mapParcels, mapRegion, setMapRegion
       ) : (
         <GeoJsonMap geojsonFeatures={geojsonFeatures} mapParcels={mapParcels} proj={proj} openParcel={openParcel} />
       )}
-      <div className="muted" style={{ fontSize: '.8rem', marginTop: '.4rem' }}>
+      <div className="muted u-fs-80 u-mt-40">
         Showing: <strong>{mapQuery}</strong>. Click any parcel to focus the map and open its Property &amp; Parcel Profile. Pins: ✓ (green) = clear, P (blue) = active permits, ! (red) = open code enforcement.
         {mapView === 'map' && ' Addresses without saved coordinates are looked up with OpenStreetMap, an outside service, which receives the address.'}
       </div>
