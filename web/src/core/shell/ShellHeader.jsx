@@ -18,7 +18,6 @@
 import React, { Suspense } from 'react';
 import { signOutWithFieldWork } from '../fieldWork.js';
 import CivicAppLauncher from '../CivicAppLauncher.jsx';
-import { DocketHallLogo } from '../PublicChrome.jsx';
 import AccountMenu from '../AccountMenu.jsx';
 import ActionGavel from '../ActionGavel.jsx';
 import { guardNavigation } from '../unsavedChanges.js';
@@ -44,11 +43,11 @@ export default function ShellHeader({
             onError={(e) => { e.currentTarget.hidden = true; }}
           />
         )}
-        {branding.cityTitle && <span id="brand-city-title">{branding.cityTitle}</span>}
-        <span className="brand-product">
-          <DocketHallLogo size={24} />
-          <span>DocketHall</span>
-        </span>
+        {branding.cityTitle ? (
+          <span id="brand-city-title">{branding.cityTitle}</span>
+        ) : (
+          !branding.hasLogo && <span className="sr-only">City Portal Home</span>
+        )}
       </a>
       <div className="user-bar">
         {me && (
