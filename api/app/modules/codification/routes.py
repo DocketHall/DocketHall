@@ -23,6 +23,8 @@ from __future__ import annotations
 
 import logging
 
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse, Response
@@ -96,7 +98,7 @@ def get_section_pdf(section_id: int, request: Request):
 
 # ------------------------------------------------------------------ staff endpoints
 @router.get("/admin")
-def get_admin_code(q: str = "", _: dict = Depends(require_permission("codification.manage"))):
+def get_admin_code(q: Annotated[str, Query(max_length=200)] = "", _: dict = Depends(require_permission("codification.manage"))):
     with pool.connection() as conn:
         return {"chapters": load_tree(conn, published_only=False, q=q)}
 

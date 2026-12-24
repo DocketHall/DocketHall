@@ -1,0 +1,174 @@
+# Which routes each switch inside a module closes. test_every_feature_switch.py turns the switches off and compares.
+# A new switch fails the test until it is listed here, or in HIDES in that file if it closes no route.
+
+[agendas.backlog]
+GET /api/agendas/backlog
+POST /api/agendas/backlog
+GET /api/agendas/backlog/for-agenda/{agenda_id}
+PATCH /api/agendas/backlog/{item_id}
+DELETE /api/agendas/backlog/{item_id}
+POST /api/agendas/backlog/{item_id}/documents
+DELETE /api/agendas/backlog/{item_id}/documents/{doc_id}
+GET /api/agendas/backlog/documents/{doc_id}/download
+POST /api/agendas/backlog/{item_id}/assign
+POST /api/agendas/{agenda_id}/items/{item_id}/move-to-backlog
+
+[agendas.council_submissions]
+GET /api/agendas/council/targets
+GET /api/agendas/council/submissions
+POST /api/agendas/council/submissions
+POST /api/agendas/council/submissions/{sub_id}/documents
+GET /api/agendas/council/submissions/{sub_id}/documents/{doc_id}/download
+DELETE /api/agendas/council/submissions/{sub_id}/documents/{doc_id}
+POST /api/agendas/council/submissions/{sub_id}/documents/{doc_id}/approve
+POST /api/agendas/council/submissions/{sub_id}/documents/{doc_id}/decline
+POST /api/agendas/council/submissions/{sub_id}/accept
+POST /api/agendas/council/submissions/{sub_id}/decline
+PATCH /api/agendas/council/submissions/{sub_id}
+DELETE /api/agendas/council/submissions/{sub_id}
+
+[ai_assistant.public_front_page]
+POST /api/ai/public/command/stream
+
+[citations.online_contest]
+POST /api/payments/public/bills/contest
+
+[communications.blog]
+GET /api/blog/public
+GET /api/blog/public/posts/{slug_or_id}
+POST /api/blog/public/posts/{post_id}/comments
+GET /api/blog/public/categories/{category_id}/image
+GET /api/blog/public/posts/{post_id}/image
+GET /api/blog/rss.xml
+GET /api/blog/categories
+POST /api/blog/categories
+PATCH /api/blog/categories/{category_id}
+DELETE /api/blog/categories/{category_id}
+POST /api/blog/categories/{category_id}/image
+DELETE /api/blog/categories/{category_id}/image
+GET /api/blog/posts
+POST /api/blog/posts
+PATCH /api/blog/posts/{post_id}
+DELETE /api/blog/posts/{post_id}
+POST /api/blog/posts/{post_id}/image
+DELETE /api/blog/posts/{post_id}/image
+GET /api/blog/comments
+PATCH /api/blog/comments/{comment_id}
+DELETE /api/blog/comments/{comment_id}
+
+[communications.resources]
+GET /api/directory/resources
+POST /api/directory/resources
+PATCH /api/directory/resources/{resource_id}
+DELETE /api/directory/resources/{resource_id}
+
+[complaints.nov_enforcement]
+GET /api/complaints/{complaint_id}/nov-pdf
+POST /api/complaints/{complaint_id}/nov
+
+[complaints.work_orders]
+POST /api/complaints/work-orders/public
+GET /api/complaints/work-orders/public-lookup
+GET /api/complaints/work-orders
+POST /api/complaints/work-orders
+PATCH /api/complaints/work-orders/{wo_id}
+DELETE /api/complaints/work-orders/{wo_id}
+
+[licensing.compliance_programs]
+GET /api/permits/compliance-programs
+POST /api/permits/compliance-programs
+PATCH /api/permits/compliance-programs/{prog_id}
+DELETE /api/permits/compliance-programs/{prog_id}
+POST /api/permits/compliance-programs/{prog_id}/record-inspection
+GET /api/permits/compliance-programs/{prog_id}/certificate
+POST /api/permits/compliance-programs/send-reminders
+
+[licensing.contractors]
+GET /api/permits/contractors/import-template.csv
+POST /api/permits/contractors/import-csv
+GET /api/permits/contractors/check
+GET /api/permits/contractors
+POST /api/permits/contractors
+GET /api/permits/contractors/registered
+GET /api/permits/contractors/mine
+POST /api/permits/contractors/mine
+PATCH /api/permits/contractors/mine
+POST /api/permits/contractors/mine/coi
+GET /api/permits/contractors/{contractor_id}/permits
+PATCH /api/permits/contractors/{contractor_id}
+DELETE /api/permits/contractors/{contractor_id}
+POST /api/permits/contractors/{contractor_id}/coi
+DELETE /api/permits/contractors/{contractor_id}/coi
+POST /api/permits/contractors/{contractor_id}/documents
+GET /api/permits/contractors/{contractor_id}/documents/{doc_id}/download
+PATCH /api/permits/contractors/{contractor_id}/documents/{doc_id}/supersede
+DELETE /api/permits/contractors/{contractor_id}/documents/{doc_id}
+GET /api/permits/contractors/{contractor_id}/coi/download
+POST /api/permits/contractors/send-reminders
+
+[permits.inspections]
+GET /api/permits/inspections/queue
+POST /api/permits/{permit_id}/inspections
+PATCH /api/permits/{permit_id}/inspections/{insp_id}
+DELETE /api/permits/{permit_id}/inspections/{insp_id}
+
+[permits.property_360]
+GET /api/permits/parcels/profile
+
+[permits.reports]
+POST /api/permits/reports/send-daily-digest
+GET /api/permits/reports/summary
+GET /api/permits/reports/summary.csv
+GET /api/permits/reports/doli
+PUT /api/permits/reports/doli/config
+GET /api/permits/reports/doli.csv
+GET /api/permits/reports/doli.pdf
+GET /api/permits/reports/assessor
+GET /api/permits/reports/assessor.csv
+GET /api/permits/reports/assessor.pdf
+GET /api/permits/reports/inspector
+GET /api/permits/reports/inspector.csv
+GET /api/permits/reports/inspector.pdf
+
+[records.foia_requests]
+POST /api/records/requests/public
+GET /api/records/requests/public-lookup
+POST /api/records/requests/{req_id}/fulfillment-file
+GET /api/records/requests/{req_id}/fulfillment-file
+GET /api/records/requests/public-download/{request_number}
+GET /api/records/requests
+PATCH /api/records/requests/{req_id}
+DELETE /api/records/requests/{req_id}
+
+[reservations.programs]
+GET /api/calendar/programs/public
+POST /api/calendar/programs/{program_id}/register
+GET /api/calendar/programs/registrations/public-lookup
+GET /api/calendar/programs
+POST /api/calendar/programs
+PATCH /api/calendar/programs/{program_id}
+DELETE /api/calendar/programs/{program_id}
+GET /api/calendar/programs/{program_id}/registrations
+GET /api/calendar/programs/{program_id}/registrations/export
+PATCH /api/calendar/programs/registrations/{reg_id}
+
+[reservations.reservations]
+GET /api/calendar/reservations/public-lookup
+POST /api/calendar/reservations/public
+GET /api/calendar/reservations/public/confirm
+POST /api/calendar/reservations/public/confirm
+GET /api/calendar/facilities/public
+GET /api/calendar/facilities
+POST /api/calendar/facilities
+PATCH /api/calendar/facilities/{fac_id}
+DELETE /api/calendar/facilities/{fac_id}
+GET /api/calendar/reservations
+PATCH /api/calendar/reservations/{res_id}
+DELETE /api/calendar/reservations/{res_id}
+
+[utilities.csv_import]
+GET /api/utilities/csv-template
+POST /api/utilities/import-csv
+
+[utilities.late_fees]
+POST /api/utilities/apply-late-fees

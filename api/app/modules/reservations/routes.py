@@ -19,6 +19,8 @@ Each checks the request and the permission, and records staff changes. The rules
 ``bookings``, ``reservations``, ``reservation_requests`` and ``reservation_rules``, the mail in
 ``reservation_mail``, and the SQL in ``queries``. The recreation programs are in ``program_routes``.
 """
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse
 
@@ -142,7 +144,7 @@ def delete_facility(fac_id: int, user: dict = Depends(require_permission("calend
 @router.get("/reservations")
 def list_reservations(
     response: Response,
-    status: str = "",
+    status: Annotated[str, Query(max_length=64)] = "",
     limit: int = Query(default=200, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     _: dict = Depends(require_permission("calendar.manage")),
