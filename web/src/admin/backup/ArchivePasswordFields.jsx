@@ -28,7 +28,7 @@ export default function ArchivePasswordFields({ policy, setPolicy }) {
           type="checkbox"
           checked={on}
           aria-describedby="bk-encrypt-help"
-          onChange={(e) => { const { checked } = e.target; setPolicy((p) => ({ ...p, encrypt_archives: checked, archive_password: '' })); }}
+          onChange={(e) => { const { checked } = e.target; setPolicy((p) => ({ ...p, encrypt_archives: checked, archive_password: '', archive_password_confirm: '' })); }}
         />
         Encrypt Offsite Backups
       </label>
@@ -38,6 +38,7 @@ export default function ArchivePasswordFields({ policy, setPolicy }) {
           : 'Not encrypted: anyone who can read the bucket can read the backups, including names, addresses and confidential records.'}
       </p>
       {on && (
+        <>
         <div className="field">
           <label htmlFor="bk-archive-pw" className="muted">
             Archive Password (at least 12 characters) {saved ? '(saved)' : ''}
@@ -54,6 +55,19 @@ export default function ArchivePasswordFields({ policy, setPolicy }) {
             onChange={(e) => { const { value } = e.target; setPolicy((p) => ({ ...p, archive_password: value })); }}
           />
         </div>
+        <div className="field">
+          <label htmlFor="bk-archive-pw-confirm" className="muted">Confirm Archive Password</label>
+          <input
+            id="bk-archive-pw-confirm"
+            type="password"
+            autoComplete="new-password"
+            maxLength={256}
+            required={!saved || !!policy.archive_password}
+            value={policy.archive_password_confirm}
+            onChange={(e) => { const { value } = e.target; setPolicy((p) => ({ ...p, archive_password_confirm: value })); }}
+          />
+        </div>
+        </>
       )}
     </div>
   );

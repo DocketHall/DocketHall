@@ -17,6 +17,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../core/api.js';
+import { validationError } from '../../core/http.js';
 import { useToast } from '../../core/toast.jsx';
 import { DEFAULT_POLICY, NUMBER_FIELDS, RETENTION_FIELDS } from './policy.js';
 
@@ -39,7 +40,7 @@ export function useBackupPolicy({ isManagedLocked, setFormError }) {
     if (isManagedLocked) return;
     try {
       const d = await api('/api/backup/policy');
-      const loaded = { ...(d?.policy || {}), s3_secret_key: '', archive_password: '' };
+      const loaded = { ...(d?.policy || {}), s3_secret_key: '', archive_password: '', archive_password_confirm: '' };
       setPolicy((prev) => ({ ...prev, ...loaded }));
       setSavedPolicy(loaded);
       setSnapshots(d?.snapshots || []);
@@ -53,6 +54,13 @@ export function useBackupPolicy({ isManagedLocked, setFormError }) {
 
   async function savePolicy(e, fields) {
     e.preventDefault();
+    const form = fields === RETENTION_FIELDS ? 'retention' : 'offsite';
+    if (form === 'offsite' && policy.archive_password !== policy.archive_password_confirm) {
+      setFormError(form, validationError([
+        { loc: ['body', 'archive_password_confirm'], msg: 'The two archive passwords do not match. Type the same password in both boxes.' },
+      ]));
+      return;
+    }
     const payload = {};
     for (const key of fields) {
       const value = NUMBER_FIELDS.has(key) ? Number(policy[key]) : policy[key];
@@ -63,7 +71,6 @@ export function useBackupPolicy({ isManagedLocked, setFormError }) {
       return;
     }
     setSavingPolicy(true);
-    const form = fields === RETENTION_FIELDS ? 'retention' : 'offsite';
     setFormError(form, null);
     try {
       await api('/api/backup/policy', { method: 'PUT', body: JSON.stringify(payload) });
@@ -72,6 +79,7 @@ export function useBackupPolicy({ isManagedLocked, setFormError }) {
       setPolicy((prev) => ({
         ...prev,
         archive_password: '',
+        archive_password_confirm: '',
         has_archive_password: !!prev.encrypt_archives && (prev.has_archive_password || !!payload.archive_password),
         ...(payload.s3_secret_key ? { has_s3_secret: true, s3_secret_key: '' } : {}),
       }));

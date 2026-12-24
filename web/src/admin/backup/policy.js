@@ -42,6 +42,8 @@ export const DEFAULT_POLICY = {
   s3_secure: true,
   encrypt_archives: false,
   archive_password: '',
+  // Typed twice, because nobody can open a backup made with a mistyped password. Never sent.
+  archive_password_confirm: '',
   retain_backups_count: 30,
   retention_enabled: false,
   retention_complaints_years: 0,
