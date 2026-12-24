@@ -35,7 +35,7 @@ FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 LAYERS = {
     "core": """
         answers audit bounded_types civic_time confirm_pages crypto csv_utils dates db email_addresses env
-        external_search facility_answers field_errors http_client images locks metrics migrations money observability paging render_limits
+        external_search facility_answers field_errors http_client images locks metrics migrations money observability paging performance_groups render_limits
         rows slugs storage tenancy tenant_state tool_call untrusted_text writes
     """,
     "services": """

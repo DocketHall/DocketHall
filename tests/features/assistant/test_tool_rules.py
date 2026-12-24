@@ -30,7 +30,6 @@ from app.ai_assistant import billing_tools
 from app.ai_assistant.catalog import find_tool
 from app.ai_assistant.executor import run_table_tool
 from app.modules.agendas import handlers as agendas_handlers
-from app.modules import codification_handlers, complaints_handlers, licensing_handlers, permits_handlers
 from app.modules.records import handlers as records_handlers
 from app.modules.codification import handlers as codification_handlers
 from app.modules.complaints import handlers as complaints_handlers

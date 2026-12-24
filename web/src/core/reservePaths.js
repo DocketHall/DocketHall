@@ -3,7 +3,7 @@
  * Licensed under the GNU Affero General Public License v3.0+
  */
 
-// Addresses of the public reservation pages. api/app/city_calendar/rental_links.py builds the same ones.
+// Addresses of the public reservation pages. The server builds the same ones for its emails.
 
 // Letters that Unicode decomposition leaves whole.
 const LETTERS = { ß: 'ss', æ: 'ae', œ: 'oe', ø: 'o', ł: 'l', đ: 'd', ð: 'd', þ: 'th', ħ: 'h', ŧ: 't', ı: 'i' };
