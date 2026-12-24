@@ -28,7 +28,7 @@ An API request then passes, in this order (`api/app/main.py`):
 2. **Rate limit, logging and security headers.**
 3. **Origin check** for requests that change something.
 4. **Demo guard**, which refuses infrastructure changes in demo mode.
-5. **Body limits** (`body_guard.py`).
+5. **Body limits** (`body_guard.py`): 1 MiB, more for a file upload by someone signed in. A route whose JSON can be larger is listed there.
 6. **Feature switches** (`feature_gate.py`), then, for a module's routes, a check that the module is on.
 7. **The route**, which states who may call it, usually with `Depends(require_permission(...))`.
 
