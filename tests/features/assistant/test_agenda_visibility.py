@@ -18,7 +18,7 @@
 import pytest
 
 from tests.support.agendas import finalize, get_agenda, make_agenda
-from tests.support.assistant import ADMIN, PUBLIC, done, refused, staff
+from tests.support.assistant import ADMIN, PUBLIC, done, plain, refused, staff
 from tests.support.payments import sql
 
 
@@ -67,17 +67,17 @@ def test_others_list_and_open_the_agendas_on_the_public_page(admin_client, anon_
     assert refused("get_agenda_details", reader, agenda_id=draft) == f"Agenda #{draft} not found"
     assert done("search_agendas", reader, query="Secret land")["agendas"] == []
     told, shown = done("get_agenda_details", reader, agenda_id=newer)["agenda"], anon_client.get(f"/api/agendas/public/{newer}").json()
-    assert [i["title"] for i in told["items"]] == ["Budget"]
+    assert [plain(i["title"]) for i in told["items"]] == ["Budget"]
     for item, public_item in zip(told["items"], shown["items"], strict=True):
-        assert item == {field: public_item[field] for field in item}
+        assert {k: plain(v) if isinstance(v, str) else v for k, v in item.items()} == {field: public_item[field] for field in item}
 
 
 def test_managers_list_and_open_drafts(admin_client):
     draft = make_agenda(admin_client, "Secret land deal", title="Draft", meeting_date="2027-04-01")["id"]
     final = finalize(admin_client, make_agenda(admin_client)["id"])["id"]
     assert [a["id"] for a in done("list_agendas")["agendas"]] == [draft, final]
-    assert [i["title"] for i in done("get_agenda_details", agenda_id=draft)["agenda"]["items"]] == ["Secret land deal"]
-    assert [i["title"] for i in done("search_agendas", query="land deal")["agendas"][0]["matched_items"]] == ["Secret land deal"]
+    assert [plain(i["title"]) for i in done("get_agenda_details", agenda_id=draft)["agenda"]["items"]] == ["Secret land deal"]
+    assert [plain(i["title"]) for i in done("search_agendas", query="land deal")["agendas"][0]["matched_items"]] == ["Secret land deal"]
 
 
 @pytest.mark.parametrize("reader", READERS, ids=["council", "resident"])
@@ -94,7 +94,7 @@ def test_minutes_are_found_by_others_once_approved(admin_client, reader):
     (found,) = done("search_agendas", reader, query="zeppelin")["agendas"]
     assert "zeppelin" in found["minutes_excerpt"] and found["matched_items"] == []
     (found,) = done("search_agendas", reader, query="walrus")["agendas"]
-    assert [i["title"] for i in found["matched_items"]] == ["Budget"] and "walrus" not in str(found)
+    assert [plain(i["title"]) for i in found["matched_items"]] == ["Budget"] and "walrus" not in str(found)
 
 
 @pytest.mark.parametrize("reader", [*READERS, staff()], ids=["council", "resident", "signed in"])
@@ -116,7 +116,7 @@ def test_only_agenda_managers_list_todos_and_items_on_an_agenda_are_not_todos(ad
     done("create_todo", title="Order salt")
     done("create_todo", title="Call the plow driver", notes="Ask about salt")
     done("create_todo", title="Paint the hall")
-    assert [t["title"] for t in done("list_backlog_todos", query="SALT", status="Open")["todos"]] == ["Call the plow driver", "Order salt"]
+    assert [plain(t["title"]) for t in done("list_backlog_todos", query="SALT", status="Open")["todos"]] == ["Call the plow driver", "Order salt"]
     assert done("list_backlog_todos", query="salt", status="done")["todos"] == []
     for reader in (*READERS, staff("agendas.submit")):
         refused("list_backlog_todos", reader)

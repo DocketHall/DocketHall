@@ -30,6 +30,8 @@ import urllib.parse
 import urllib.request
 from html.parser import HTMLParser
 
+from .untrusted_text import wrap_untrusted
+
 logger = logging.getLogger(__name__)
 
 _MAX_SITES = 10
@@ -534,9 +536,9 @@ def search_external_websites(query: str, configured_urls: list[str], site_filter
                     scored_links.sort(key=lambda x: x[0], reverse=True)
                     for _, u in scored_links[:4]:
                         candidate_urls.append(u)
-            except Exception as exc:
+            except Exception:
                 logger.debug("Could not search the site", exc_info=True)
-                errors.append(f"{base_url}: {exc}")
+                errors.append(f"{base_url} could not be read")
 
         # 3. Fetch top candidate pages and extract relevant excerpts
         attempts = 0
@@ -556,7 +558,7 @@ def search_external_websites(query: str, configured_urls: list[str], site_filter
                     results.append({
                         "site": base_url,
                         "url": page_url,
-                        "title": clean_title,
+                        "title": wrap_untrusted(clean_title),
                         "score": score,
                         "excerpt": f"<untrusted_document_content>\n{excerpt}\n</untrusted_document_content>",
                     })

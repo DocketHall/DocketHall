@@ -25,6 +25,10 @@ from ...rows import Conn, returned_row
 PERMIT_STATUSES = ("draft", "submitted", "under_review", "needs_info", "approved", "issued", "denied", "closed")
 PAYMENT_STATUSES = ("unpaid", "paid", "waived")
 WORKFLOW_STATUSES = ("pending", "in_progress", "approved", "revisions_required", "na")
+# What the upload screens offer. A document uploaded before this list was checked can have any other text.
+PERMIT_DOC_CATEGORIES = (
+    "Certificate of Insurance", "Design Plans", "Land Survey / Photos", "As-Built", "Inspection Report", "Inspection Photo", "Other",
+)
 INSPECTION_RESULTS = ("scheduled", "passed", "failed", "partial", "cancelled")
 
 DEFAULT_WORKFLOW_TEMPLATE = [

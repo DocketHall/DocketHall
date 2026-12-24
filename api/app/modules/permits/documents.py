@@ -50,10 +50,14 @@ MAX_PERMIT_DOC_BYTES = env_settings.max_permit_doc_bytes
 MAX_DOCS_PER_PERMIT = env_settings.max_docs_per_permit
 logger = logging.getLogger(__name__)
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
+_CATEGORY_WORDS = (
+    ("survey", "Land Survey / Photos"), ("plan", "Design Plans"), ("insurance", "Certificate of Insurance"), ("photo", "Inspection Photo"),
+)
 from .workflow import as_built_approver_filter
 from . import queries
 from .loading import check_permit_access, get_permit_or_404
 from .notices import notify_permit_staff
+from .schema import PERMIT_DOC_CATEGORIES
 
 router = APIRouter()
 
@@ -81,6 +85,17 @@ def get_permit(
         permit = get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
     check_permit_access(permit, user)
     return permit
+
+
+def document_category(given: str) -> str:
+    """The city's name for the kind of document. Other systems send names of their own, such as "site_plan"."""
+    text = " ".join(given.replace("_", " ").split()).lower()
+    exact = next((c for c in PERMIT_DOC_CATEGORIES if c.lower() == text), None)
+    if exact:
+        return exact
+    if text in ("as built", "as-built drawing", "as built drawing"):
+        return "As-Built"
+    return next((c for word, c in _CATEGORY_WORDS if word in text), "Other")
 
 
 @router.post("/{permit_id}/documents", status_code=201)
@@ -138,7 +153,7 @@ async def upload_permit_document(  # noqa: C901, PLR0915
         obj_key = tenant_object_key(f"permits/{permit_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
         sha = hashlib.sha256(raw).hexdigest()
         clean_title = title.strip() or orig_name
-        clean_cat = doc_category.strip() or "Other"
+        clean_cat = document_category(doc_category)
 
         with staged_object(  # noqa: SIM117
             document_storage(),

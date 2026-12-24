@@ -99,7 +99,7 @@ def get_complaint_details_tool(call: ToolCall) -> ToolResult:
                 "nov_compliance_deadline": case["nov_compliance_deadline"],
                 "final_resolution": case["final_resolution"],
                 "documents": [
-                    {"filename": wrap_untrusted(d["filename"]), "category": d["doc_category"], "title": wrap_untrusted(d["title"]), "content_type": d["content_type"], "size_bytes": d["size_bytes"]}
+                    {"filename": wrap_untrusted(d["filename"]), "category": wrap_untrusted(d["doc_category"]), "title": wrap_untrusted(d["title"]), "content_type": d["content_type"], "size_bytes": d["size_bytes"]}
                     for d in case["documents"]
                 ],
             },

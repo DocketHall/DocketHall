@@ -49,7 +49,7 @@ def list_contractor_licenses_tool(call: ToolCall) -> ToolResult:
         {
             "ok": True,
             "contractors": [
-                {"license_number": r["license_number"], "business_name": wrap_untrusted(r["business_name"]), "license_type": wrap_untrusted(r["license_type"]), "contact_name": wrap_untrusted(r["contact_name"]), "email": r["email"], "phone": wrap_untrusted(r["phone"]), "expires_at": r["license_expires_at"].isoformat() if r["license_expires_at"] else None, "status": r["status"]}
+                {"license_number": wrap_untrusted(r["license_number"]), "business_name": wrap_untrusted(r["business_name"]), "license_type": wrap_untrusted(r["license_type"]), "contact_name": wrap_untrusted(r["contact_name"]), "email": wrap_untrusted(r["email"]), "phone": wrap_untrusted(r["phone"]), "expires_at": r["license_expires_at"].isoformat() if r["license_expires_at"] else None, "status": r["status"]}
                 for r in rows
             ],
         },

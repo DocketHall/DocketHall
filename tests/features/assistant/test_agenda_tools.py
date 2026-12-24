@@ -19,7 +19,7 @@
 import pytest
 
 from tests.support.agendas import finalize, get_agenda, make_agenda
-from tests.support.assistant import ADMIN, done, refused, sql, staff, while_uncommitted
+from tests.support.assistant import ADMIN, done, plain, refused, sql, staff, while_uncommitted
 from tests.support.payments import make_permit
 
 
@@ -91,7 +91,7 @@ def test_todos_accept_only_known_statuses(admin_client):
     assert "Invalid todo_status" in refused("update_todo", todo_id=todo, todo_status="archived")
     done("update_todo", todo_id=todo, todo_status="In_Progress", assigned_to="sam", due_date="2027-01-05")
     listed = done("list_backlog_todos", status="in_progress")["todos"]
-    assert [(t["title"], t["assigned_to"], t["target_date"]) for t in listed] == [("Order salt", "sam", "2027-01-05")]
+    assert [(plain(t["title"]), t["assigned_to"], t["target_date"]) for t in listed] == [("Order salt", "sam", "2027-01-05")]
     assert "No fields" in refused("update_todo", todo_id=todo)
     item = make_agenda(admin_client, "On an agenda")["items"][0]["id"]
     assert "not found" in refused("update_todo", todo_id=item, title="Changed")
