@@ -126,7 +126,7 @@ class DemoModeTests(unittest.TestCase):
             pass
         from app.pdf import check as pdf_check
         from app.pdf_accessibility import remediate as pdf_remediate
-        from app.blog import routes as blog_routes
+        from app.modules.communications.blog import routes as blog_routes
         from fastapi import HTTPException
 
         fake_file = MagicMock()

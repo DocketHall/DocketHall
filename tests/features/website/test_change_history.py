@@ -43,7 +43,7 @@ def test_page_and_quick_link_changes_are_recorded(admin_client):
 
 
 def test_blog_changes_are_recorded(admin_client, anon_client):
-    from app.blog import routes
+    from app.modules.communications.blog import routes
 
     def do(method, path, status=200, **kw):
         return ok(admin_client.request(method, f"/api/blog/{path}", **kw), status)

@@ -22,8 +22,8 @@ from datetime import datetime, timedelta, UTC
 from unittest.mock import MagicMock, patch
 
 import pytest
-from app.blog import helpers as blog_helpers
-from app.blog import posts as blog_posts, routes as blog_routes
+from app.modules.communications.blog import helpers as blog_helpers
+from app.modules.communications.blog import posts as blog_posts, routes as blog_routes
 from fastapi import HTTPException
 from tests.support.rows import row
 
@@ -53,7 +53,7 @@ def _make_due(post_id):
         conn.execute("UPDATE blog_posts SET publish_at = now() - interval '1 minute' WHERE id = %s", (post_id,))
 
 def _run_job():
-    from app import blog
+    from app.modules.communications import blog
     from app.tenancy import tenant_context
 
     with tenant_context("default", "public"):
@@ -105,7 +105,7 @@ def test_dates_are_cleared_only_when_sent(admin_client, cleared):
 
 
 def test_scheduled_post_is_announced_once_when_it_goes_live(admin_client):
-    with patch("app.blog.publishing.notify_topic_subscribers") as subs, patch("app.blog.publishing.send_notification_email") as staff:
+    with patch("app.modules.communications.blog.publishing.notify_topic_subscribers") as subs, patch("app.modules.communications.blog.publishing.send_notification_email") as staff:
         post = _post(admin_client, "Later", publish_at=_in(days=1), notify_subscribers=True)
         assert post["notify_on_publish"] is True
         _run_job()
@@ -118,7 +118,7 @@ def test_scheduled_post_is_announced_once_when_it_goes_live(admin_client):
 
 
 def test_unscheduled_post_is_not_announced_by_the_job(admin_client):
-    with patch("app.blog.publishing.notify_topic_subscribers") as subs, patch("app.blog.publishing.send_notification_email"):
+    with patch("app.modules.communications.blog.publishing.notify_topic_subscribers") as subs, patch("app.modules.communications.blog.publishing.send_notification_email"):
         post = _post(admin_client, "Withdrawn", publish_at=_in(days=1), notify_subscribers=True)
         res = admin_client.patch(f"/api/blog/posts/{post['id']}", json={"is_published": False})
         assert res.status_code == 200, res.text
@@ -128,7 +128,7 @@ def test_unscheduled_post_is_not_announced_by_the_job(admin_client):
 
 
 def test_publishing_a_scheduled_post_early_announces_it_once(admin_client):
-    with patch("app.blog.publishing.notify_topic_subscribers") as subs, patch("app.blog.publishing.send_notification_email"):
+    with patch("app.modules.communications.blog.publishing.notify_topic_subscribers") as subs, patch("app.modules.communications.blog.publishing.send_notification_email"):
         post = _post(admin_client, "Early", publish_at=_in(days=1), notify_subscribers=True)
         out = admin_client.patch(f"/api/blog/posts/{post['id']}", json={"publish_at": _in(minutes=-1)}).json()
         assert out["computed_status"] == "published"

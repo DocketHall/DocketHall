@@ -16,7 +16,7 @@
 
 """An example for a city that has nothing yet."""
 
-from ..rows import Conn, returned_row
+from ....rows import Conn, returned_row
 
 
 def add_sample(conn: Conn, username: str) -> dict[str, int]:

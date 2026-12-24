@@ -20,8 +20,8 @@ from fastapi import HTTPException, Response
 
 from . import queries
 from .rules import COMMENT_STATUSES
-from ..db import pool
-from ..paging import cut_page
+from ....db import pool
+from ....paging import cut_page
 
 
 def page_of(response: Response, *, status: str, post_id: int | None, limit: int, offset: int) -> dict:

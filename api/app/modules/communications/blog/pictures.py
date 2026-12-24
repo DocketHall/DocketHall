@@ -29,11 +29,11 @@ from fastapi.concurrency import run_in_threadpool
 
 from . import queries
 from .helpers import row_to_category, row_to_post
-from ..db import pool
-from ..images import detect_safe_image_type, strip_image_metadata
-from ..rows import Conn, require_row
-from ..storage import document_bucket, document_storage, remove_storage_objects, staged_object
-from ..tenancy import tenant_object_key
+from ....db import pool
+from ....images import detect_safe_image_type, strip_image_metadata
+from ....rows import Conn, require_row
+from ....storage import document_bucket, document_storage, remove_storage_objects, staged_object
+from ....tenancy import tenant_object_key
 
 _MAX_BYTES = 10 * 1024 * 1024
 _SAFE_FILE_RE = re.compile(r"[^A-Za-z0-9._-]+")

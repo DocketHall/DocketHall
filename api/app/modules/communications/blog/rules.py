@@ -21,7 +21,7 @@ from email.utils import format_datetime
 import re
 import xml.etree.ElementTree as ET
 
-from ..email_addresses import validate_optional_email
+from ....email_addresses import validate_optional_email
 
 COMMENT_POLICIES = ("disabled", "moderated", "open")
 COMMENT_STATUSES = ("pending", "approved", "rejected")

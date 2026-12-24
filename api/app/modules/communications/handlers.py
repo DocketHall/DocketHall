@@ -24,9 +24,9 @@ from psycopg import sql
 from ... import audit, directory_queries, form_queries, page_queries
 from ...auth import config as auth_config
 from ...auth.roles import has_permission
-from ...blog import queries as blog_queries
-from ...blog.helpers import PostIn, PostPatch, first_category_id
-from ...blog.routes import add_post, edit_post
+from .blog import queries as blog_queries
+from .blog.helpers import PostIn, PostPatch, first_category_id
+from .blog.routes import add_post, edit_post
 from ...email_addresses import validate_optional_email
 from ...civic_time import city_today
 from ...dates import parse_optional_date

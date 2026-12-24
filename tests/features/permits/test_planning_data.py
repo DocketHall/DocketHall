@@ -72,7 +72,7 @@ class PlanningDataTests(unittest.TestCase):
     def test_bounded_complex_models_reject_oversized_collections(self) -> None:
         from app.agendas.models import AgendaPreferencesIn, ItemPatch, ReorderItemsIn
         from app.ai_assistant.models import AiPendingActionIn
-        from app.blog.helpers import PostIn
+        from app.modules.communications.blog.helpers import PostIn
         from app.forms import FormSubmitIn
         from app.integrations import ModuleNotificationsIn
         from app.modules.permits.models import InspectionIn, PermitCreateIn, PermitTypeIn

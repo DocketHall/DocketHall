@@ -20,8 +20,8 @@ from fastapi import HTTPException
 
 from . import queries
 from .helpers import CategoryIn, CategoryPatch, row_to_category
-from ..db import pool
-from ..storage import remove_storage_objects
+from ....db import pool
+from ....storage import remove_storage_objects
 
 
 def _typed(body: CategoryIn | CategoryPatch) -> dict:

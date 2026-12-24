@@ -27,9 +27,9 @@ from . import categories, comments, pictures, posts
 from .helpers import CategoryIn, CategoryPatch, CommentModerateIn, PostIn, PostPatch
 from .posts import add_post, edit_post
 from .publishing import run_scheduled_publishing
-from ..audit import record_audit
-from ..auth.config import require_not_demo_mode
-from ..auth.sessions import require_permission
+from ....audit import record_audit
+from ....auth.config import require_not_demo_mode
+from ....auth.sessions import require_permission
 
 __all__ = ["add_post", "edit_post", "router", "run_scheduled_publishing"]
 

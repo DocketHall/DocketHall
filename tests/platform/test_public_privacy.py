@@ -166,7 +166,7 @@ def test_performance_page_groups_typed_text_under_known_names(admin_client, anon
 
 
 def test_blog_comments_never_show_an_email_address():
-    from app.blog.helpers import row_to_public_comment
+    from app.modules.communications.blog.helpers import row_to_public_comment
 
     def comment(author_name):
         return row(id=1, post_id=2, author_name=author_name, body="Hi", created_at=None)
