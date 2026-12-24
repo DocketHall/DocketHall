@@ -36,6 +36,15 @@ To save an address, such as your home, a cabin or a rental:
 
 Select **Edit** or **Delete** beside an address to change or remove it. You can save up to 10.
 
+If your city verifies addresses, you can ask it to check where you live. Some services are for residents only.
+
+1. Under **My addresses**, select **Verify this address** beside the address.
+2. Choose what shows that it is your address, such as a utility bill or a lease.
+3. Add the file, or check **I will show it at City Hall instead of sending a file**.
+4. Check **I live at this address**, if you do, and select **Send to the City**.
+
+Select **Withdraw request** to take it back.
+
 To change your password:
 
 1. Select your name at the top of the page.
@@ -47,7 +56,9 @@ To change your password:
 
 Your profile updates. Forms start with your name, email address and phone number. A form that asks for a mailing address starts with yours.
 
-Saved addresses only save you typing. The city has not checked them, and they do not give you access to bills, permits or other records. City staff do not see your saved phone number or addresses until you send a form that has them. Requests you already sent do not change when you edit an address.
+Saved addresses save you typing. They do not give you access to bills, permits or other records. City staff do not see your saved phone number or addresses until you send a form that has them, or ask to have an address verified.
+
+When the city has checked your address, you get an email and My Account shows the answer. The file you sent is then deleted. An approval ends on the date shown, and also when you change or delete the address. You can ask to renew it in the last 60 days. Requests you already sent do not change when you edit an address.
 
 A new email address shows as **Unverified** until you confirm it. Until then, bills, reservations and records requests that use it do not show in your account.
 

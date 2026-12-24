@@ -41,7 +41,8 @@ from . import user_queries
 from .positions import positions_for
 from .registry import all_permissions_catalog, get_all_registered_modules
 from .mail import get_app_base_url
-from . import mail, rate_limit, tenancy
+from .storage import remove_storage_objects
+from . import mail, rate_limit, residency, tenancy
 from .paging import PAGE_SIZE, Limit, Offset, cut_page
 from .rows import Row, require_row, returned_row
 
@@ -393,6 +394,8 @@ def delete_user(user_id: int, admin: dict = Depends(require_admin_recent_reauth)
             raise HTTPException(status_code=404, detail="User not found")
         if target["role"] == "admin":
             raise HTTPException(status_code=400, detail="Cannot delete an administrator account")
+        proofs = residency.proof_files_of(conn, user_id)
         conn.execute("DELETE FROM users WHERE id = %s", (user_id,))
+    remove_storage_objects(proofs)
     record_audit(admin["username"], "user.deleted", "users", user_id, f"Deleted user '{target['username']}'")
     return {"deleted": True, "id": user_id}

@@ -63,7 +63,7 @@ def blamed(res) -> list[str]:
 def test_a_resident_adds_changes_and_deletes_addresses(resident):
     assert saved(resident) == []
     [home] = add(resident)
-    assert home == {**HOME, "id": home["id"], "line2": "", "is_mailing": False}
+    assert home == {**HOME, "id": home["id"], "line2": "", "is_mailing": False, "verification": home["verification"]}
     assert [a["label"] for a in add(resident, CABIN)] == ["Home", "Lake cabin"]
 
     changed = ok(resident.put(f"{ADDRESSES}/{home['id']}", json={**HOME, "line2": " Unit 2 ", "state": "mn", "connection": "renter"}))

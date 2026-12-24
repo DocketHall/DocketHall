@@ -21,7 +21,7 @@ import { span, wallTime } from './saleDates.js';
 import LoadError from '../../core/LoadError.jsx';
 
 /** Which spots are open for a season at a place, as a diagram or a list. */
-export default function SpotPicker({ periods, period, mapId, layout, layoutError, onRetry, picked, canBuy, onPeriod, onMap, onToggle }) {
+export default function SpotPicker({ periods, period, mapId, layout, layoutError, onRetry, picked, canBuy, canPay = canBuy, onPeriod, onMap, onToggle }) {
   const [asList, setAsList] = useState(false);
   const open = (layout?.groups || []).flatMap((g) => g.spots).filter((s) => s.state === 'open');
 
@@ -51,7 +51,7 @@ export default function SpotPicker({ periods, period, mapId, layout, layoutError
             : `Sales open ${wallTime(period.sales_open_at)}.`}</strong>
         </p>
       )}
-      {period.on_sale && !canBuy && <p>Online payment is not available. Please contact city hall to reserve.</p>}
+      {period.on_sale && !canPay && <p>Online payment is not available. Please contact city hall to reserve.</p>}
       {layoutError && <LoadError message={`The spots could not be loaded: ${layoutError}`} onRetry={onRetry} />}
       {!layout && !layoutError && <p className="muted" role="status">Loading diagram…</p>}
       {layout && (

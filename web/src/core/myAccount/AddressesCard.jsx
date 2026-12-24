@@ -23,11 +23,14 @@ import { useToast } from '../toast.jsx';
 import { useKeepFocus } from '../useKeepFocus.js';
 import { useViewFocus } from '../useViewFocus.js';
 import AddressForm from './AddressForm.jsx';
+import AddressStanding from './AddressStanding.jsx';
+import VerifyAddressForm from './VerifyAddressForm.jsx';
+import { canAsk } from './addressChecks.js';
 
 const LIMIT = 10; // MAX_ADDRESSES in api/app/saved_contact.py
 const CONNECTION_LABELS = Object.fromEntries(CONNECTIONS);
 
-function AddressRow({ address, editable, onEdit, onDelete }) {
+function AddressRow({ address, checks, editable, onEdit, onDelete, onVerify, onWithdraw }) {
   return (
     <li>
       <div>
@@ -35,9 +38,16 @@ function AddressRow({ address, editable, onEdit, onDelete }) {
         {address.is_mailing && <>{' '}<span className="badge">Mailing address</span></>}
         <div>{addressText(address)}</div>
         <div className="muted">{CONNECTION_LABELS[address.connection] || address.connection}</div>
+        <AddressStanding verification={address.verification} />
       </div>
       {editable && (
         <div className="address-list-actions">
+          {canAsk(address, checks) && (
+            <button type="button" className="btn sm" data-focus-key={`verify-address-${address.id}`} aria-label={`Verify ${address.label}`} onClick={onVerify}>Verify this address</button>
+          )}
+          {address.verification?.waiting && (
+            <button type="button" className="btn sm" aria-label={`Withdraw the request for ${address.label}`} onClick={onWithdraw}>Withdraw request</button>
+          )}
           <button type="button" className="btn sm" data-focus-key={`edit-address-${address.id}`} aria-label={`Edit ${address.label}`} onClick={onEdit}>Edit</button>
           <button type="button" className="btn sm danger" aria-label={`Delete ${address.label}`} onClick={onDelete}>Delete</button>
         </div>
@@ -47,23 +57,41 @@ function AddressRow({ address, editable, onEdit, onDelete }) {
 }
 
 /** The addresses that forms offer. `onChange` gets the new list after every change the server accepts. */
-export default function AddressesCard({ addresses, onChange }) {
+export default function AddressesCard({ addresses, checks = null, onChange }) {
   const showToast = useToast();
-  // An address id, "new", or "" while no form is open.
+  // An address id, "new", "verify-" and an address id, or "" while no form is open.
   const [editing, setEditing] = useState('');
+  const verifying = addresses.find((a) => `verify-${a.id}` === editing);
   const keepFocus = useKeepFocus();
   const headingRef = useViewFocus(editing);
 
-  const handleSaved = (list) => {
+  const handleSaved = (list, done = 'Address saved') => {
     onChange(list);
     setEditing('');
-    showToast('Address saved', 'success');
+    showToast(done, 'success');
+  };
+
+  const handleWithdraw = async (address) => {
+    const sure = await confirmAction({
+      title: `Withdraw the request for ${address.label}?`,
+      message: 'The city will not check this address, and any file you sent is deleted. You can ask again later.',
+      confirmLabel: 'Withdraw request',
+      danger: true,
+    });
+    if (!sure) return;
+    try {
+      const res = await api(`/api/my-account/addresses/${address.id}/verification`, { method: 'DELETE' });
+      onChange(res.addresses);
+      showToast('Request withdrawn', 'success');
+    } catch (err) {
+      showToast(err.message || 'The request could not be withdrawn', 'error');
+    }
   };
 
   const handleDelete = async (address) => {
     const sure = await confirmAction({
       title: `Delete ${address.label}?`,
-      message: 'Forms will no longer offer this address. Requests you already sent keep their own copy.',
+      message: `Forms will no longer offer this address. Requests you already sent keep their own copy.${address.verification?.state === 'verified' ? ' It will no longer be verified.' : ''}`,
       confirmLabel: 'Delete',
       danger: true,
     });
@@ -81,8 +109,8 @@ export default function AddressesCard({ addresses, onChange }) {
     <div className="card" ref={keepFocus}>
       <h2 className="cor-flush-top">My addresses</h2>
       <p className="muted cor-flush-top">
-        These only save you typing on forms. The city has not checked them, and they do not give you access to bills,
-        permits or other records.
+        These save you typing on forms. They do not give you access to bills, permits or other records.
+        {checks?.enabled ? ' For services that are for residents only, ask the city to verify where you live.' : ' The city has not checked them.'}
       </p>
       {addresses.length > 0 ? (
         <ul className="address-list">
@@ -91,13 +119,25 @@ export default function AddressesCard({ addresses, onChange }) {
               key={address.id}
               address={address}
               editable={!editing}
+              checks={checks}
+              onVerify={() => setEditing(`verify-${address.id}`)}
+              onWithdraw={() => handleWithdraw(address)}
               onEdit={() => setEditing(String(address.id))}
               onDelete={() => handleDelete(address)}
             />
           ))}
         </ul>
       ) : !editing && <p>You have no saved addresses.</p>}
-      {editing ? (
+      {verifying ? (
+        <VerifyAddressForm
+          key={editing}
+          address={verifying}
+          checks={checks}
+          headingRef={headingRef}
+          onSaved={(list) => handleSaved(list, 'Sent. The city will check your address.')}
+          onCancel={() => setEditing('')}
+        />
+      ) : editing ? (
         <AddressForm
           key={editing}
           address={addresses.find((a) => String(a.id) === editing)}

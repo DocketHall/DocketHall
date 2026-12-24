@@ -42,6 +42,7 @@ A blank cell means no.
 | Manage licensing, utilities and citations | Yes | Yes | | | | |
 | Manage every kind of bill, payments and automatic late fees | Yes | Yes | | | | |
 | Change city settings and branding | Yes | Yes | | | | |
+| Verify residents' addresses | Yes | Yes | | | | |
 | Manage users, modules, integrations and the audit log | Yes | | | | | |
 
 ## Positions

@@ -16,9 +16,12 @@
  */
 
 /**
- * The addresses people keep under My Account to fill in forms. Nobody has checked them.
+ * The addresses people keep under My Account to fill in forms. Nobody has checked them unless `verification` says so.
+ * `is_resident` is whether the city counts the person as a resident there today; the server decides, and checks again.
+ * @typedef {{ state: 'none' | 'verified' | 'declined' | 'expired' | 'ended', waiting: boolean, until: string,
+ *   reason: string, is_resident: boolean }} Verification
  * @typedef {{ id: number, label: string, line1: string, line2: string, city: string, state: string,
- *   zip_code: string, connection: string, is_mailing: boolean }} SavedAddress
+ *   zip_code: string, connection: string, is_mailing: boolean, verification?: Verification }} SavedAddress
  */
 
 export const CONNECTIONS = [
@@ -28,6 +31,19 @@ export const CONNECTIONS = [
   ['business', 'My business is there'],
   ['other', 'Other'],
 ];
+
+export const PROOF_KINDS = [
+  ['utility_bill', 'Utility bill'],
+  ['lease', 'Lease'],
+  ['tax_statement', 'Property tax statement'],
+  ['photo_id', 'Driver’s license or state ID'],
+  ['other', 'Something else'],
+];
+
+/** Whether the city counts this person as a resident, as far as this page knows. */
+export function isResident(me) {
+  return (me?.addresses || []).some((a) => a.verification?.is_resident);
+}
 
 /** As one line, the way forms send an address: "12 Oak St, Unit 2, Oakridge, MN 55000". */
 export function addressText(address) {

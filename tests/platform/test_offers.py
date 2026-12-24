@@ -38,6 +38,7 @@ def test_nothing_is_found_once_the_module_is_gone(plot_names, monkeypatch):
 @pytest.mark.usefixtures("api_app")
 def test_each_kind_comes_from_one_module_and_is_in_the_shared_file():
     kinds = [type(offer) for module in registry.get_all_registered_modules() for offer in module.offers]
-    assert len(kinds) == len(set(kinds)), "Two modules offer the same thing, so only the first would be used"
+    alone = [kind for kind in kinds if not kind.from_several]
+    assert len(alone) == len(set(alone)), "Two modules offer the same thing, so only the first would be used"
     shared = {kind for _, kind in inspect.getmembers(offers, inspect.isclass) if issubclass(kind, offers.Offer)}
     assert set(kinds) <= shared

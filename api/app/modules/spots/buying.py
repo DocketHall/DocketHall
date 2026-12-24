@@ -29,7 +29,7 @@ import uuid
 from fastapi import HTTPException, Request
 from psycopg.errors import DeadlockDetected, ExclusionViolation
 
-from ... import stripe_api
+from ... import residency, stripe_api
 from ...auth.sessions import current_user
 from ...civic_time import city_timezone, city_today
 from ...db import pool
@@ -98,7 +98,8 @@ def clean_answers(fields: list[dict], answers: dict, *, asked_for: int, spot_lab
 
 
 def create_held_order(
-    conn: Conn, body: HoldIn, period: Row, *, hold_until: datetime, created_by: str, client_key: str = ""
+    conn: Conn, body: HoldIn, period: Row, *, hold_until: datetime, created_by: str, client_key: str = "",
+    household_key: str = "",
 ) -> tuple[int, str]:
     """Add an order and hold its spots. Returns its id and number. Raises 409 when any spot is already taken."""
     spot_ids = sorted(set(body.spot_ids))
@@ -113,7 +114,7 @@ def create_held_order(
         "order_number": number, "period_id": period["id"], "buyer_name": body.name.strip(),
         "buyer_email": body.email.strip().lower(), "buyer_phone": body.phone.strip(),
         "total_cents": sum(s["price_cents"] for s in spots), "hold_expires_at": hold_until, "created_by": created_by,
-        "client_key": client_key,
+        "client_key": client_key, "household_key": household_key,
     })
     for spot in spots:
         try:
@@ -246,6 +247,34 @@ def _refuse_too_many_for_client(conn: Conn, client_key: str, more: int) -> None:
         )
 
 
+def _household_for(conn: Conn, period: Row, user: dict | None, wanted: int) -> str:
+    """The verified address that a residents-only order counts toward. Refuses anyone who has none, or no room left."""
+    if not user:
+        raise HTTPException(status_code=403, detail="These spots are for residents. Sign in to reserve one.")
+    # A platform support session has no account in the city, and its id may be somebody else's.
+    households = [] if user.get("is_platform_support") else residency.resident_households(conn, user["id"])
+    if not households:
+        raise HTTPException(
+            status_code=403,
+            detail="These spots are for residents. Ask the city to verify your address under My Account, or contact city hall.",
+        )
+    limit = period["household_limit"]
+    if not limit:
+        return households[0]
+    for key in households:
+        queries.lock_household(conn, period["id"], key)
+    expire_holds(conn)
+    left = {key: limit - queries.count_household_spots(conn, period["id"], key) for key in households}
+    best = max(households, key=lambda key: left[key])
+    if left[best] < wanted:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Each household can have {limit} {'spot' if limit == 1 else 'spots'} here, counting everyone at your address. "
+            + (f"You can reserve {left[best]} more." if left[best] > 0 else "Yours has them already."),
+        )
+    return best
+
+
 def hold_spots(body: HoldIn, request: Request) -> dict:
     card_payments = bool(stripe_api.get_active_stripe_secrets())
     email = body.email.strip().lower()
@@ -257,6 +286,7 @@ def hold_spots(body: HoldIn, request: Request) -> dict:
             status_code=400, detail=f"Choose at most {MAX_SPOTS_ONLINE} spots at a time. For a larger group, contact city hall."
         )
     client_key = visitor_key(request)
+    user = current_user(request)
     with pool.connection() as conn, conn.transaction():
         period = get_period(conn, body.period_id)
         now = datetime.now(UTC)
@@ -268,13 +298,14 @@ def hold_spots(body: HoldIn, request: Request) -> dict:
             raise field_error("Enter an email address: paying later depends on a link that we email to you", "email")
         if client_key:
             queries.lock_client(conn, client_key)
+        household_key = _household_for(conn, period, user, wanted) if period["residents_only"] else ""
         expire_holds(conn)
         _refuse_too_many_for_client(conn, client_key, wanted)
         if queries.count_unpaid_orders(conn, email, body.phone) >= MAX_ACTIVE_HOLDS_PER_EMAIL:
             raise HTTPException(status_code=429, detail="Finish or release your other reservations first")
         _, number = create_held_order(
             conn, body, period, hold_until=now + timedelta(minutes=period["hold_minutes"]), created_by="",
-            client_key=client_key,
+            client_key=client_key, household_key=household_key,
         )
         return _order_dict(conn, number)
 

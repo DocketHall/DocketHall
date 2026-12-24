@@ -130,6 +130,8 @@ GET /api/modules
 POST /api/my-account/addresses
 DELETE /api/my-account/addresses/{address_id}
 PUT /api/my-account/addresses/{address_id}
+DELETE /api/my-account/addresses/{address_id}/verification
+POST /api/my-account/addresses/{address_id}/verification
 PUT /api/my-account/profile
 GET /api/my-account/summary
 POST /api/my-account/verify-email/request
@@ -482,8 +484,20 @@ GET /api/pdf/audit/{source_type}/{source_id}/html
 GET /api/pdf/audit/{source_type}/{source_id}/original
 DELETE /api/pdf/companions/{source_type}/{source_id}
 PUT /api/pdf/settings
+PUT /api/residency/settings
 PATCH /api/sla/rules/{rule_key}
 POST /api/sla/run-digest
+
+[any of: residents.verify]
+GET /api/residency/requests
+POST /api/residency/requests/{request_id}/approve
+POST /api/residency/requests/{request_id}/decline
+GET /api/residency/requests/{request_id}/proof
+GET /api/residency/verified
+POST /api/residency/verified/{request_id}/end
+
+[any of: residents.verify, settings.manage]
+GET /api/residency/settings
 
 [any of: agendas.manage, settings.manage]
 POST /api/pdf/accessible-html

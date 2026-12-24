@@ -51,12 +51,12 @@ function homeSectionFor(me, staffModuleMenus) {
 /** The page for the current address, and whether it exists and is switched on. */
 function useResolvedPage({ data, menus, hash, navigate, features, findAdminPage }) {
   const { me, modulesMeta, permissionsCatalog, applyBranding, backupStatus, refreshBackupBanner, reloadModules, frontendMods, setBadge, startup } = data;
-  const { isAdmin, canManageSettings, canCheckPdfs, staffModuleMenus } = menus;
+  const { isAdmin, canManageSettings, canCheckPdfs, canVerifyAddresses, staffModuleMenus } = menus;
   const reminderDays = backupStatus.reminder_days;
   const resolved = useMemo(() => resolveRoute({
-    me, modulesMeta, hash, isAdmin, canManageSettings, canCheckPdfs, permissionsCatalog, applyBranding,
+    me, modulesMeta, hash, isAdmin, canManageSettings, canCheckPdfs, canVerifyAddresses, permissionsCatalog, applyBranding,
     reminderDays, refreshBackupBanner, reloadModules, frontendMods, navigate, setBadge, findAdminPage,
-  }), [me, modulesMeta, hash, isAdmin, canManageSettings, canCheckPdfs, permissionsCatalog, applyBranding, reminderDays, refreshBackupBanner, reloadModules, frontendMods, navigate, setBadge, findAdminPage]);
+  }), [me, modulesMeta, hash, isAdmin, canManageSettings, canCheckPdfs, canVerifyAddresses, permissionsCatalog, applyBranding, reminderDays, refreshBackupBanner, reloadModules, frontendMods, navigate, setBadge, findAdminPage]);
 
   const homeSection = homeSectionFor(me, staffModuleMenus);
   const routePathNow = hash.split('?')[0];
