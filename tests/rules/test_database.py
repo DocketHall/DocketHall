@@ -63,6 +63,8 @@ _ALTER_ADD_COL_RE = re.compile(
     re.IGNORECASE,
 )
 
+_GENERATED_RE = re.compile(r"\s+\w+\s+GENERATED\s+ALWAYS\s+AS\s*\(", re.IGNORECASE)
+
 _ALTER_DROP_COL_RE = re.compile(r"ALTER\s+TABLE\s+([a-z_][a-z0-9_]*)\s+DROP\s+COLUMN\s+([a-z_][a-z0-9_]*)", re.IGNORECASE)
 
 _SQL_KEYWORDS = {"PRIMARY", "UNIQUE", "CHECK", "FOREIGN", "CONSTRAINT"}
@@ -100,6 +102,8 @@ def _extract_schema_columns() -> dict[str, set[str]]:
                     continue
                 cols.add(line.split()[0].lower())
         for m in _ALTER_ADD_COL_RE.finditer(txt):
+            if _GENERATED_RE.match(txt, m.end()):
+                continue  # The database works it out from the row, and refuses a value for it.
             tname = m.group(1).lower()
             col = m.group(2).lower()
             tables.setdefault(tname, set()).add(col)
