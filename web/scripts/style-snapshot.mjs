@@ -10,13 +10,15 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
 
-const PUBLIC = ['/notices', '/blog', '/directory', '/forms', '/pages'];
-const STAFF = [
+// SNAP_PUBLIC and SNAP_STAFF, comma-separated addresses, replace these lists; SNAP_BUTTONS=0 presses nothing.
+const listed = (name, otherwise) => process.env[name]?.split(',') || otherwise;
+const PUBLIC = listed('SNAP_PUBLIC', ['/notices', '/blog', '/directory', '/forms', '/pages']);
+const STAFF = listed('SNAP_STAFF', [
   '/app/blog-manage', '/app/blog-manage/categories', '/app/blog-manage/comments', '/app/blog-manage/settings',
   '/app/notices-manage', '/app/directory-manage', '/app/directory-manage/boards', '/app/directory-manage/faqs',
   '/app/directory-manage/resources', '/app/directory-manage/locations',
   '/app/pages-manage', '/app/forms-manage',
-];
+]);
 const WIDTHS = [1200, 390];
 // Every button is pressed, one at a time from a fresh page, except those that save, send or remove.
 const NEVER = /delete|remove|save|publish|send|submit|sign out|log ?out|archive|approve|reject|seed|import/i;
@@ -107,6 +109,7 @@ async function run(out) {
         for (const path of staff ? STAFF : PUBLIC) {
           await open(path);
           await keep(path);
+          if (process.env.SNAP_BUTTONS === '0') continue;
           const names = (await page.locator(BUTTONS).allInnerTexts()).map((t) => t.trim()).filter((t) => t && !NEVER.test(t));
           for (const name of new Set(names)) {
             await open(path);

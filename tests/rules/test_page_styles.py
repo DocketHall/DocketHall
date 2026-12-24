@@ -41,3 +41,33 @@ def test_text_grows_with_the_readers_browser_setting():
         for found in _PIXEL_TEXT.finditer(file.read_text(encoding="utf-8"))
     ]
     assert fixed == []
+
+
+# The classes that replaced the styles once written inside the pages.
+_SHARED = [WEB / "styles" / name for name in ("utilities-exact.css", "patterns.css", "utilities-late.css")]
+# Lower this when you remove some. Never raise it: use a named class from web/styles/patterns.css.
+MOST_UTILITY_CLASSES = 529
+_FONT_SCALE = {".75rem", ".8rem", ".85rem", ".9rem", "1rem", "1.1rem", "1.25rem", "1.5rem", "2rem",
+               ".8em", ".9em", "1em", "1.2em", "inherit"}
+_SPACE_SCALE = {"0", ".25rem", ".5rem", ".75rem", "1rem", "1.25rem", "1.5rem", "2rem", "-.25rem", "auto",
+                # hairlines, and a few fixed measurements of particular layouts
+                "1px", "2px", "2.15rem", "5rem", "64px", "56.25%"}
+
+
+def _shared_css():
+    return "".join(path.read_text(encoding="utf-8") for path in _SHARED)
+
+
+def test_utility_classes_only_get_fewer():
+    count = len(re.findall(r"^\.u-[\w-]+ \{", _shared_css(), re.MULTILINE))
+    assert count <= MOST_UTILITY_CLASSES, f"{count - MOST_UTILITY_CLASSES} more than before: use a named class"
+
+
+def test_shared_classes_stay_on_the_size_and_spacing_scales():
+    off = []
+    for prop, value in re.findall(r"[{ ]([a-z-]+): ([^;]+?)(?: !important)?;", _shared_css()):
+        if prop == "font-size" and value not in _FONT_SCALE:
+            off.append(f"{prop}: {value}")
+        elif prop.startswith(("margin", "padding", "gap")) and not set(value.split()) <= _SPACE_SCALE:
+            off.append(f"{prop}: {value}")
+    assert off == []
