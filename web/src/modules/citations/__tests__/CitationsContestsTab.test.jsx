@@ -18,6 +18,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 import CitationsContestsTab from '../CitationsContestsTab.jsx';
 
 const mockApi = vi.fn();
@@ -65,6 +66,23 @@ describe('contested citations', () => {
     }));
   });
 
+  it('shows how to reach the person who contested', async () => {
+    mockApi.mockResolvedValue([{ ...CITATION, dispute_contact_email: 'pat@example.com', dispute_contact_phone: '651-555-0100' }]);
+    render(<CitationsContestsTab />);
+    fireEvent.click(await screen.findByRole('button', { name: /Review/ }));
+    expect(screen.getByRole('link', { name: 'pat@example.com' })).toHaveAttribute('href', 'mailto:pat@example.com');
+    expect(screen.getByText(/651-555-0100/)).toBeInTheDocument();
+  });
+
+  it('leaves the citation alone when the dismissal is not confirmed', async () => {
+    render(<><ConfirmDialogHost /><CitationsContestsTab /></>);
+    fireEvent.click(await screen.findByRole('button', { name: /Review/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Dismiss & Waive Citation/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(mockApi).not.toHaveBeenCalledWith('/api/payments/bills/1', expect.anything());
+  });
+
   it('asks the server for the chosen dispute status', async () => {
     render(<CitationsContestsTab />);
     await screen.findByText('CIT-1');
@@ -107,7 +125,7 @@ describe('hearing outcomes', () => {
       return {};
     });
 
-    render(<CitationsContestsTab />);
+    render(<><ConfirmDialogHost /><CitationsContestsTab /></>);
 
     expect(await screen.findByText('CIT-2026-0011')).toBeInTheDocument();
     expect(screen.getByText('Pass fell off mirror.')).toBeInTheDocument();
@@ -136,6 +154,10 @@ describe('hearing outcomes', () => {
     // Also test Dismiss & Waive outcome
     fireEvent.click(screen.getByRole('button', { name: /Review \/ Resolve/i }));
     fireEvent.click(screen.getByRole('button', { name: /Dismiss & Waive Citation/i }));
+    const ask = await screen.findByRole('dialog', { name: 'Dismiss citation CIT-2026-0011?' });
+    expect(ask).toHaveTextContent('The $50.00 still owed will be waived.');
+    expect(mockApi).not.toHaveBeenCalledWith('/api/payments/bills/11', expect.objectContaining({ body: expect.stringContaining('dismissed') }));
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss and waive' }));
     await waitFor(() => {
       expect(mockApi).toHaveBeenCalledWith(
         '/api/payments/bills/11',
@@ -176,6 +198,6 @@ describe('a refused decision', () => {
     const amount = screen.getByLabelText('Adjusted Fine Amount ($)');
     // The field is marked just after the message appears.
     await waitFor(() => expect(amount).toHaveAttribute('aria-invalid', 'true'));
-    expect(amount).toHaveFocus();
+    await waitFor(() => expect(amount).toHaveFocus());
   });
 });

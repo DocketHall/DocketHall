@@ -20,6 +20,7 @@ import { api, formatDateOnly } from '../../core/api.js';
 import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
+import FormError from '../../core/FormError.jsx';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
@@ -62,11 +63,14 @@ export default function RenewalsPage() {
 
   const pendingCount = (data.items || []).filter((it) => !it.bill_exists).length;
 
+  const [generateError, setGenerateError] = useState(null);
+
   async function handleGenerate() {
     if (!(await confirmAction({
       message: `Create ${pendingCount} renewal bill(s)${sendEmails ? ' and email a notice for each one that has an address' : ''}?`,
       confirmLabel: 'Generate Bills',
     }))) return;
+    setGenerateError(null);
     setGenerating(true);
     try {
       const res = await api('/api/permits/renewals/generate', {
@@ -82,7 +86,7 @@ export default function RenewalsPage() {
       toast(`Generated ${res.created_bills} renewal bill(s) and sent ${res.emailed} notice(s)`);
       await load();
     } catch (err) {
-      toast(err.message || 'Failed to generate renewals', 'error');
+      setGenerateError(err);
     } finally {
       setGenerating(false);
     }
@@ -128,6 +132,7 @@ export default function RenewalsPage() {
 
       <div className="card u-mb-100">
         <h2 className="u-mt-0">Renewal Generation Settings</h2>
+        <FormError error={generateError} />
         <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-230px-100pct-1fr u-gap-75 u-items-end">
           <div>
             <label htmlFor="renewalspage-lookahead-window" className="muted u-fs-80 u-block">Lookahead Window</label>
@@ -139,15 +144,15 @@ export default function RenewalsPage() {
           </div>
           <div>
             <label htmlFor="renewalspage-default-license-fee" className="muted u-fs-80 u-block">Default License Fee ($)</label>
-            <input id="renewalspage-default-license-fee" className="input" value={licenseFee} onChange={(e) => setLicenseFee(e.target.value)} />
+            <input id="renewalspage-default-license-fee" name="default_license_fee" className="input" value={licenseFee} onChange={(e) => setLicenseFee(e.target.value)} />
           </div>
           <div>
             <label htmlFor="renewalspage-default-inspection-fee" className="muted u-fs-80 u-block">Default Inspection Fee ($)</label>
-            <input id="renewalspage-default-inspection-fee" className="input" value={complianceFee} onChange={(e) => setComplianceFee(e.target.value)} />
+            <input id="renewalspage-default-inspection-fee" name="default_compliance_fee" className="input" value={complianceFee} onChange={(e) => setComplianceFee(e.target.value)} />
           </div>
           <div>
             <label htmlFor="renewalspage-default-contractor-fee" className="muted u-fs-80 u-block">Default Contractor Fee ($)</label>
-            <input id="renewalspage-default-contractor-fee" className="input" value={contractorFee} onChange={(e) => setContractorFee(e.target.value)} />
+            <input id="renewalspage-default-contractor-fee" name="default_contractor_fee" className="input" value={contractorFee} onChange={(e) => setContractorFee(e.target.value)} />
           </div>
           <label className="u-display-inline-flex u-items-center u-gap-40 u-pb-35">
             <input type="checkbox" checked={sendEmails} onChange={(e) => setSendEmails(e.target.checked)} />

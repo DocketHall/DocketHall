@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import LiveStatus from '../../core/LiveStatus.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import SettingsLoadError from './SettingsLoadError.jsx';
@@ -83,7 +84,7 @@ export function StripePaymentsCard({ showToast }) {
             {busy ? 'Validating…' : 'Save & Validate Stripe'}
           </BusyButton>
         </div>
-        {msg && <div className="ok-msg" role="status">{msg}</div>}
+        <LiveStatus className="ok-msg">{msg}</LiveStatus>
       </form>
     </div>
   );

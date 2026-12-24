@@ -17,7 +17,7 @@
 
 
 import React from 'react';
-import { summaryBadge } from './badges.jsx';
+import { Finding, summaryBadge } from './badges.jsx';
 
 const EDGE = { fail: 'var(--cd-red-600)', warn: 'var(--cd-amber-600)' };
 const TINT = { fail: 'var(--cd-red-50)', warn: 'var(--cd-amber-50)' };
@@ -44,7 +44,7 @@ export default function UploadResult({ uploadResult, downloadRemediated }) {
           role="status"
           className="u-mb-75 u-p-p55rem-p75rem u-radius-6px u-bg-amber-50 u-border-left-4px-solid-amber-600 u-fs-84"
         >
-          <strong>Document is still untagged.</strong> Metadata and OCR updates alone do not add PDF structure tags (<code>/MarkInfo</code> / <code>/StructTreeRoot</code>). Screen readers will not get headings, lists, or table structure — use <strong>Convert to Accessible HTML</strong> for a WCAG-friendly companion (human review required).
+          <strong>Document is still untagged.</strong> Metadata and OCR updates alone do not add PDF structure tags (<code>/MarkInfo</code> / <code>/StructTreeRoot</code>). Screen readers will not get headings, lists, or table structure — use <strong>Convert to a Web Page</strong>, then correct the result.
         </div>
       )}
       {uploadResult.actions_taken?.length > 0 && (
@@ -62,12 +62,12 @@ export default function UploadResult({ uploadResult, downloadRemediated }) {
             style={{
               padding: '.45rem .65rem',
               borderRadius: '6px',
-              borderLeft: `4px solid ${EDGE[c.status] || 'var(--cd-green-600)'}`,
+              borderLeft: `4px solid ${EDGE[c.status] || 'var(--cd-slate-500)'}`,
               background: TINT[c.status] || 'var(--cd-slate-50)',
               fontSize: '.84rem',
             }}
           >
-            <strong>{c.label}:</strong> {c.detail}
+            <Finding check={c} />
           </div>
         ))}
       </div>

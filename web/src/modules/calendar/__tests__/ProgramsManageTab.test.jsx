@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse } from '../../../test/fetch.js';
 import { ToastProvider } from '../../../core/toast.jsx';
@@ -51,6 +51,21 @@ describe('rosters and registration', () => {
   it('shows participant notes on the roster', async () => {
     fireEvent.click(await screen.findByRole('button', { name: /^Roster .*Program 1$/ }));
     expect(await screen.findByText('Carries an inhaler')).toBeInTheDocument();
+  });
+
+  it('changes a status only once it is agreed to, saying who gets the place', async () => {
+    fireEvent.click(await screen.findByRole('button', { name: /^Roster .*Program 1$/ }));
+    const status = await screen.findByLabelText('Status for First participant');
+    fireEvent.change(status, { target: { value: 'cancelled' } });
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent(/REG-5, Program 1\. .*next person on the waitlist/);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Go Back' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(status).toHaveValue('confirmed');
+    expect(patches()).toEqual([]);
+    fireEvent.change(status, { target: { value: 'cancelled' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Change Status' }));
+    await waitFor(() => expect(patches()).toEqual([{ status: 'cancelled' }]));
   });
 
   it('never shows one roster under another program', async () => {

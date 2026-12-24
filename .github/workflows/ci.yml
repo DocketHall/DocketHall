@@ -273,7 +273,7 @@ jobs:
           python scripts/generate_pdf_ua_samples.py /tmp/pdf_ua_samples
       - name: Validate representative PDF/UA-1 tag trees
         run: |
-          python scripts/validate_pdf_ua_tree.py /tmp/pdf_ua_samples/*.pdf --json /tmp/pdf_ua_tree_report.json
+          python scripts/validate_pdf_ua_tree.py --skip-verapdf /tmp/pdf_ua_samples/*.pdf --json /tmp/pdf_ua_tree_report.json
       - name: Validate representative PDF/UA-1 documents with veraPDF
         run: |
           VERAPDF_IMAGE="verapdf/cli:v1.30.4@sha256:63368707c56282f201d51c04b6697e0f25ba80fae48a855955cecb31512f2d88"

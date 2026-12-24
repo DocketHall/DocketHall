@@ -43,7 +43,8 @@ logger = logging.getLogger(__name__)
 
 from .url_discovery import fetch_public_pdf_bytes
 from .import_saving import upsert_section_tree
-from .services import require_printable
+from .published import publicly_visible_ids
+from .services import announce_published_sections, require_printable
 from .pictures import collect_section_image_keys
 from ...rows import Row
 
@@ -341,11 +342,14 @@ def _bulk_section_action_worker(body: BulkSectionActionIn, user: dict) -> dict: 
 
         if action in ("publish", "unpublish"):
             pub_val = action == "publish"
+            visible_before = publicly_visible_ids(conn, target_ids) if pub_val else set()
             res = conn.execute(
                 "UPDATE code_sections SET is_published = %s, updated_at = now() WHERE id = ANY(%s)",
                 (pub_val, target_ids),
             )
             affected = res.rowcount or 0
+            if pub_val:
+                announce_published_sections(conn, publicly_visible_ids(conn, target_ids) - visible_before)
             record_audit(
                 user["username"],
                 f"codification.bulk_{action}",

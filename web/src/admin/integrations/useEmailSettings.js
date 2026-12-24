@@ -18,6 +18,17 @@
 import { useCallback, useState } from 'react';
 import { api } from '../../core/api.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import { useUnsavedChanges } from '../../core/unsavedChanges.js';
+
+function differsFromSaved(cfg, form) {
+  if (!cfg) return false;
+  return form.smtpHost.trim() !== (cfg.smtp_host || 'smtp.gmail.com')
+    || form.smtpPort.trim() !== String(cfg.smtp_port || 587)
+    || form.smtpUsername.trim() !== (cfg.smtp_username || '')
+    || form.senderEmail.trim() !== (cfg.sender_email || '')
+    || Boolean(form.appPassword.trim())
+    || (cfg.has_password && form.emailEnabled !== Boolean(cfg.enabled));
+}
 
 export function useEmailSettings(showToast) {
   const [emailCfg, setEmailCfg] = useState(null);
@@ -45,6 +56,11 @@ export function useEmailSettings(showToast) {
     (smtpHost.trim() || 'smtp.gmail.com').toLowerCase() !== (emailCfg.smtp_host || 'smtp.gmail.com').toLowerCase()
     || (Number(smtpPort) || 587) !== Number(emailCfg.smtp_port || 587)
     || smtpUsername.trim() !== (emailCfg.smtp_username || '')
+  );
+
+  useUnsavedChanges(
+    differsFromSaved(emailCfg, { smtpHost, smtpPort, smtpUsername, senderEmail, appPassword, emailEnabled }),
+    { within: '/app/integrations' },
   );
 
   async function saveEmail(e) {

@@ -106,10 +106,12 @@ export default function ContractorProfileCard({ userEmail = '' }) {
     }
   };
 
+  const [coiError, setCoiError] = useState(null);
   const handleCoiUpload = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file || !contractor) return;
+    setCoiError(null);
     setUploadingCoi(true);
     try {
       const fd = new FormData();
@@ -119,7 +121,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
       setContractor(next);
       showToast('Certificate of Insurance uploaded and sent for staff verification', 'ok');
     } catch (err) {
-      showToast(err.message || 'Failed to upload COI', 'error');
+      setCoiError(err);
     } finally {
       setUploadingCoi(false);
     }
@@ -324,6 +326,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
           )}
         </div>
       </form>
+      <FormError error={coiError} />
 
       {contractor?.coi_on_file && (
         <p className="muted u-mt-65 u-mb-0 u-fs-84">

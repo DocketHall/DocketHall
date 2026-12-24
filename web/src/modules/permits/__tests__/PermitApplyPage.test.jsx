@@ -3,12 +3,21 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
 import { PERMIT_PREFILL_STORAGE_KEY } from '../../../core/api.js';
+import { ApiError } from '../../../core/http.js';
+import { forgetKnownContact } from '../../../core/contactPrefill.js';
 import { ToastProvider } from '../../../core/toast.jsx';
 import PermitApplyPage from '../PermitApplyPage.jsx';
 import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 
 const mockApi = vi.fn();
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+
+const send = () => fireEvent.click(screen.getByRole('button', { name: 'Submit Permit Application' }));
+/** The form, then the page that shows its answers, then send. A submit event skips the browser's own checks. */
+const checkAndSend = () => {
+  fireEvent.submit(document.querySelector('form'));
+  send();
+};
 
 describe('choosing and submitting', () => {
   const fail = (status, message) => Object.assign(new Error(message), { status });
@@ -42,11 +51,12 @@ describe('choosing and submitting', () => {
     const { container } = render(<PermitApplyPage initialTypeId={1} initialUseId={11} onNavigate={onNavigate} />);
     await screen.findByRole('option', { name: 'Building' });
     fireEvent.change(container.querySelector('input[type=file]'), { target: { files: [new File(['x'], 'plan.pdf')] } });
-    fireEvent.submit(container.querySelector('form'));
+    checkAndSend();
     expect(await screen.findByRole('alert')).toHaveTextContent('"plan.pdf" could not be uploaded: Too large');
     expect(callsTo('/api/permits/88/submit', 'POST')).toHaveLength(0);
 
-    fireEvent.submit(container.querySelector('form'));
+    expect(screen.getByRole('heading', { name: 'Check Your Answers' })).toBeInTheDocument();
+    send();
     await waitFor(() => expect(onNavigate).toHaveBeenCalledWith('#my-permits'));
     expect(callsTo('/api/permits', 'POST')).toHaveLength(1);
     expect(callsTo('/api/permits/88/submit', 'POST')).toHaveLength(1);
@@ -109,8 +119,7 @@ describe('applying as a resident', () => {
     const checkbox = screen.getByRole('checkbox');
     if (!checkbox.checked) fireEvent.click(checkbox);
 
-    const form = document.querySelector('form');
-    fireEvent.submit(form);
+    checkAndSend();
 
     await waitFor(() => {
       expect(mockApi).toHaveBeenCalledWith(
@@ -156,7 +165,7 @@ describe('applying as a resident', () => {
 
     const checkbox = screen.getByRole('checkbox');
     if (!checkbox.checked) fireEvent.click(checkbox);
-    fireEvent.submit(document.querySelector('form'));
+    checkAndSend();
 
     await waitFor(() => {
       const postCall = mockApi.mock.calls.find(([p, o]) => p === '/api/permits' && o?.method === 'POST');
@@ -220,7 +229,7 @@ describe('applying as a resident', () => {
     expect(mockApi).not.toHaveBeenCalledWith('/api/permits/mine');
 
     await waitFor(() => expect(screen.getByLabelText(/Permit Application \/ Use/)).toHaveValue('11'));
-    fireEvent.submit(document.querySelector('form'));
+    checkAndSend();
     expect(await screen.findByText(/This application is missing: Design Plans/)).toBeInTheDocument();
     expect(mockApi).not.toHaveBeenCalledWith('/api/permits', expect.anything());
     fireEvent.click(screen.getByRole('button', { name: 'Submit Without Documents' }));
@@ -259,6 +268,7 @@ describe('filling in an application', () => {
   beforeEach(() => {
     mockApi.mockReset();
     onNavigate.mockReset();
+    forgetKnownContact();
     localStorage.clear();
     sessionStorage.clear();
   });
@@ -277,7 +287,8 @@ describe('filling in an application', () => {
     type(/^Prerequisite/, '41');
     type(/^Depth/, '4 ft');
     fireEvent.click(screen.getByRole('checkbox', { name: /^I certify/ }));
-    click('Submit Permit Application');
+    click('Check Your Answers');
+    send();
     await submitWithoutDocuments();
     await message('Permit PRM-88 submitted');
     expect(sent()).toEqual([{
@@ -291,12 +302,85 @@ describe('filling in an application', () => {
     await show({ [`POST ${PERMITS}`]: new Error('You must accept the terms') });
     type(/^Applicant Full Name/, 'Pat');
     type(/^Land Address/, '5 Elm St');
-    fireEvent.submit(screen.getByLabelText(/^Land Address/).closest('form'));
+    checkAndSend();
     await submitWithoutDocuments();
     expect(await screen.findByRole('alert')).toHaveTextContent('You must accept the terms');
+    expect(screen.getByRole('button', { name: 'Submit Permit Application' })).not.toHaveAttribute('aria-disabled');
+    click('Change Property');
     expect(screen.getByLabelText(/^Land Address/)).toHaveValue('5 Elm St');
     expect(onNavigate).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Submit Permit Application' })).not.toHaveAttribute('aria-disabled');
+  });
+
+  describe('checking the answers', () => {
+    const answers = (section) => within(screen.getByRole('region', { name: section })).getAllByRole('definition').map((d) => d.textContent);
+    const start = async (routes, props) => {
+      await show(routes, props);
+      type(/^Applicant Full Name/, 'Pat');
+      type(/^Land Address/, '5 Elm St');
+      type(/^Depth/, '4 ft');
+      fireEvent.change(document.querySelector('input[type=file]'), { target: { files: [new File(['x'], 'coi.pdf')] } });
+      fireEvent.click(screen.getByRole('checkbox', { name: /^I certify/ }));
+      click('Check Your Answers');
+    };
+
+    it('shows every answer and file on a page of its own before anything is sent', async () => {
+      await start();
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Check Your Answers');
+      expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+      expect(screen.getByText('4. Check & Submit').closest('li')).toHaveAttribute('aria-current', 'step');
+      expect(screen.getAllByText('Done')).toHaveLength(3);
+      expect(answers('Permit')).toEqual(['Building', 'Deck']);
+      expect(answers('Applicant')).toEqual(['Pat', 'Not provided', 'Not provided']);
+      expect(answers('Property')).toEqual(['5 Elm St', 'Not provided', 'Not provided', 'Not provided']);
+      expect(answers('Owner and Contractor')).toEqual(['Not provided', 'Performed by Contractor', 'Not provided', 'Not provided']);
+      expect(answers('Project')).toEqual(['Not provided', 'Not provided', 'Not provided', 'Not provided', '4 ft']);
+      expect(answers('Supporting Documents')).toEqual(['coi.pdf']);
+      expect(answers('Certification')).toEqual(['Yes']);
+      expect(screen.queryByRole('textbox')).toBeNull();
+      expect(sent()).toHaveLength(0);
+    });
+
+    it('returns to a section with every answer kept', async () => {
+      await start();
+      click('Change Property');
+      expect(document.activeElement).toHaveTextContent('Property');
+      expect(screen.queryByRole('heading', { name: 'Check Your Answers' })).toBeNull();
+      expect(screen.getByLabelText(/^Applicant Full Name/)).toHaveValue('Pat');
+      expect(screen.getByLabelText(/^Depth/)).toHaveValue('4 ft');
+      expect(screen.getByRole('button', { name: 'Remove coi.pdf' })).toBeInTheDocument();
+      type(/^Land Address/, '7 Elm St');
+      click('Check Your Answers');
+      expect(answers('Property')[0]).toBe('7 Elm St');
+    });
+
+    it('returns to the field the city refused', async () => {
+      const detail = [{ loc: ['body', 'estimated_value'], msg: 'Value error, Enter one amount, such as $15,000, or leave it empty', type: 'value_error' }];
+      await start({ [`POST ${PERMITS}`]: () => { throw new ApiError('Enter one amount', 422, detail); } });
+      send();
+      await submitWithoutDocuments();
+      expect(await screen.findByRole('alert')).toHaveTextContent('Enter one amount');
+      await waitFor(() => expect(screen.getByLabelText(/^Estimated Project Value/)).toHaveFocus());
+      expect(screen.getByLabelText(/^Estimated Project Value/)).toBeInvalid();
+      expect(screen.queryByRole('heading', { name: 'Check Your Answers' })).toBeNull();
+    });
+
+    it('needs an email or a phone from an account without an email', async () => {
+      await start({}, { me: { id: 5, username: 'pat', email: '' } });
+      expect(screen.getByRole('alert')).toHaveTextContent('Enter an email or a phone number');
+      expect(screen.getByLabelText(/^Email/)).toBeInvalid();
+      expect(screen.getByLabelText(/^Phone/)).toBeInvalid();
+      type(/^Phone/, '555-0100');
+      click('Check Your Answers');
+      expect(answers('Applicant')).toEqual(['Pat', 'Not provided', '555-0100']);
+    });
+  });
+
+  it('says in words which steps are done and which is next', async () => {
+    await show();
+    const steps = within(screen.getByRole('list', { name: 'Application progress' })).getAllByRole('listitem');
+    expect(steps.map((li) => li.textContent)).toEqual([
+      '1. Permit TypeDone', '2. Property & DetailsCurrent step', '3. Documents & Certification', '4. Check & Submit']);
+    expect(steps.map((li) => li.getAttribute('aria-current'))).toEqual([null, 'step', null, null]);
   });
 
   it('says why the permit types could not be loaded', async () => {
@@ -325,7 +409,8 @@ describe('filling in an application', () => {
     expect(screen.getByRole('button', { name: 'Owner / Self-Performed' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByLabelText(/^Project Description/)).toHaveValue('New shed');
     type(/^Project Description/, 'Bigger shed');
-    click('Submit Permit Application');
+    click('Check Your Answers');
+    send();
     await submitWithoutDocuments();
     await message('Permit PRM-88 submitted');
     expect(sentBodies(mockApi, 'PATCH', `${PERMITS}/88/draft`)).toEqual([expect.objectContaining({
@@ -390,7 +475,7 @@ describe('filling in an application', () => {
   describe('finding the right permit', () => {
     it('chooses the best match for a description', async () => {
       await show({}, { initialTypeId: null, initialUseId: null });
-      type('Describe your project to find the right permit', 'Put up a shed');
+      type(/^Not sure\? Describe your project/, 'Put up a shed');
       click('Find Right Permit');
       expect(screen.getByRole('status')).toHaveTextContent('Matched permit: Shed');
       expect(screen.getByLabelText(/^Permit Type/)).toHaveValue('1');
@@ -400,7 +485,7 @@ describe('filling in an application', () => {
 
     it('says when nothing matches', async () => {
       await show({}, { initialTypeId: null, initialUseId: null });
-      type('Describe your project to find the right permit', 'zzz');
+      type(/^Not sure\? Describe your project/, 'zzz');
       click('Find Right Permit');
       expect(screen.getByRole('status')).toHaveTextContent('No exact match found');
       expect(screen.getByLabelText(/^Permit Type/)).toHaveValue('');
@@ -423,7 +508,7 @@ describe('filling in an application', () => {
   it('sends applicants to the reservation pages for permits that come with a reservation', async () => {
     await show({}, { initialTypeId: 3, initialUseId: 31 });
     expect(screen.getByRole('link', { name: 'Make a reservation' })).toHaveAttribute('href', '/reserve');
-    for (const name of ['Submit Permit Application', 'Save Draft']) expect(screen.getByRole('button', { name })).toHaveAttribute('aria-disabled', 'true');
+    for (const name of ['Check Your Answers', 'Save Draft']) expect(screen.getByRole('button', { name })).toHaveAttribute('aria-disabled', 'true');
     click('Save Draft');
     await act(async () => {});
     expect(sent()).toHaveLength(0);
@@ -445,7 +530,7 @@ describe('filling in an application', () => {
     expect(screen.getByText('2 files attached')).toBeInTheDocument();
     type(/^Applicant Full Name/, 'Pat');
     type(/^Land Address/, '5 Elm St');
-    fireEvent.submit(screen.getByLabelText(/^Land Address/).closest('form'));
+    checkAndSend();
     await message('Permit PRM-88 submitted');
     expect(sent()[0]).toMatchObject({ save_as_draft: true });
     expect(order).toEqual([{ file: plan, doc_category: 'Design Plans' }, { file: survey, doc_category: 'Land Survey / Photos' }, 'submit']);

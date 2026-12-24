@@ -84,6 +84,8 @@ test.describe('Whole tasks by clicking', () => {
     await button(resident, 'Sign In').first().click();
     await button(resident, /Create an account/).click();
     const dialog = resident.getByRole('dialog');
+    await dialog.getByLabel(/^First Name/).fill('Pat');
+    await dialog.getByLabel(/^Last Name/).fill('Lee');
     await dialog.getByLabel(/^Email Address/).fill(`pat-${id}@example.com`);
     await dialog.getByLabel(/^Password/).fill('A-long-password-1');
     await button(dialog, 'Create Account').click();
@@ -95,6 +97,9 @@ test.describe('Whole tasks by clicking', () => {
     await resident.getByLabel(/^Applicant Full Name/).fill(`Pat ${id}`);
     await resident.getByLabel(/^Land Address/).fill(`9 Oak Ave ${id}`);
     await resident.getByRole('checkbox', { name: /^I certify/ }).check();
+    await button(resident, 'Check Your Answers').click();
+    await expect(resident.getByRole('heading', { name: 'Check Your Answers' })).toBeFocused();
+    await expect(resident.getByRole('region', { name: 'Property' })).toContainText(`9 Oak Ave ${id}`);
     await button(resident, 'Submit Permit Application').click();
     await expect(resident).toHaveURL(/my-permits/);
     const row = resident.getByRole('row', { name: new RegExp(id) });
@@ -190,6 +195,7 @@ test.describe('Whole tasks by clicking', () => {
     await resident.getByLabel(/^Your Name/).fill('Pat');
     await resident.getByLabel(/^Records Subject/).fill(subject);
     await button(resident, 'Submit Request').click();
+    await button(resident, 'Send Request').click();
     const number = (await resident.getByText(/Submitted PRR-/).textContent()).match(/PRR-[\w-]+/)[0];
 
     await staff.goto('/app/records-repo/foia');

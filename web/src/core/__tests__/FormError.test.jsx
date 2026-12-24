@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import FormError from '../FormError.jsx';
@@ -87,5 +87,21 @@ describe('FormError', () => {
     render(<form><FormError error={new ApiError('The server is busy', 503, 'The server is busy')} /></form>);
     expect(screen.getByRole('alert')).toHaveTextContent('The server is busy');
     expect(screen.queryByRole('list')).toBeNull();
+  });
+
+  it('marks the field by the time the message is on screen', () => {
+    const seen = [];
+    function Form() {
+      const form = useRef(null);
+      useLayoutEffect(() => { seen.push(form.current.querySelector('input').getAttribute('aria-invalid')); });
+      return (
+        <form ref={form}>
+          <FormError error={new ApiError('No', 422, [{ loc: ['body', 'email'], msg: 'Not valid' }])} />
+          <label>Email<input name="email" /></label>
+        </form>
+      );
+    }
+    render(<Form />);
+    expect(seen[0]).toBe('true');
   });
 });

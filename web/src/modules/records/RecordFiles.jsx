@@ -20,7 +20,7 @@ import PdfComplianceButton from '../../core/PdfComplianceButton.jsx';
 import { formatDate, formatSize } from '../../core/api.js';
 
 /** Files attached to the open record: drop zone and list. */
-export default function RecordFiles({ selected, canManage, dragOver, setDragOver, uploading, uploadFiles, handleDeleteFile }) {
+export default function RecordFiles({ me, selected, canManage, dragOver, setDragOver, uploading, uploadFiles, handleDeleteFile }) {
   return (
     <div className="u-border-top-1px-solid-gray-200 u-pt-12px">
       <h3 className="u-m-0-0-8px">Attached Files</h3>
@@ -86,7 +86,7 @@ export default function RecordFiles({ selected, canManage, dragOver, setDragOver
               </div>
               <div className="u-display-flex u-items-center u-gap-6px u-shrink-0">
                 {(f.content_type === 'application/pdf' || /\.pdf$/i.test(f.filename || '')) && (
-                  <PdfComplianceButton url={`/api/records/files/${f.id}/compliance`} title={f.filename} label="Check PDF" style={undefined} />
+                  <PdfComplianceButton me={me} url={`/api/records/files/${f.id}/compliance`} title={f.filename} label="Check PDF" style={undefined} />
                 )}
                 {canManage && (
                   <button

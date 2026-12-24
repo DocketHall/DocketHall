@@ -157,6 +157,8 @@ def _build_tesseract_env() -> dict[str, str]:
 # Tesseract language packs by the primary subtag of a document's language
 _TESSERACT_LANGS = {"en": "eng", "es": "spa", "fr": "fra", "de": "deu", "pt": "por", "vi": "vie", "so": "som", "hmn": "hmn"}
 _LOW_CONFIDENCE_PAGE = 70.0
+_UNSURE_WORD_CONFIDENCE = 60.0
+_WORDS_NAMED_IN_WARNING = 8
 _NOISE_WORD_CONFIDENCE = 30.0
 
 
@@ -338,6 +340,7 @@ class _Extraction:
         self.unread_pages: list[int] = []
         self.ocr_words: dict[int, list[dict]] = {}
         self.low_confidence: list[int] = []
+        self.unsure_words: dict[int, list[str]] = {}
 
     def note_unread(self, pages: list[int], reason: str) -> None:
         if pages:
@@ -358,7 +361,8 @@ class _Extraction:
             "unread_pages": sorted(set(self.unread_pages)),
             "warnings": self.warnings,
             "ocr_words": self.ocr_words,
-            "low_confidence_pages": sorted(self.low_confidence),
+            "low_confidence_pages": sorted({*self.low_confidence, *self.unsure_words}),
+            "unsure_words": self.unsure_words,
         }
 
 
@@ -447,13 +451,8 @@ class _PageOcr:
             return ""
         try:
             rem_sec = max(1, min(45, int(self.ocr_deadline - time.monotonic()) + 1))
-            extra: dict = {}
             words: list[dict] = []
-            if self.ocr_lang != "eng":
-                extra["lang"] = self.ocr_lang
-            if self.with_words:
-                extra["words_out"] = words
-            text = _ocr_single_image(img_path, timeout=rem_sec, **extra)
+            text = _ocr_single_image(img_path, timeout=rem_sec, lang=self.ocr_lang, words_out=words)
             if words:
                 self.keep_words(p_idx, words, scale)
             return text
@@ -467,6 +466,11 @@ class _PageOcr:
     def keep_words(self, p_idx: int, words: list[dict], scale: float) -> None:
         if sum(w["conf"] for w in words) / len(words) < _LOW_CONFIDENCE_PAGE:
             self.out.low_confidence.append(p_idx + 1)
+        unsure = [w["text"] for w in words if w["conf"] < _UNSURE_WORD_CONFIDENCE and any(c.isalnum() for c in w["text"])]
+        if unsure:
+            self.out.unsure_words[p_idx + 1] = unsure
+        if not self.with_words:
+            return
         for w in words:
             for key in ("x0", "y0", "x1", "y1"):
                 w[key] /= scale
@@ -489,9 +493,12 @@ def _apply_ocr_results(out: _Extraction, flagged: list[tuple[int, str]], results
     out.note_unread(ocr.undrawn, "too complex or damaged to draw for OCR.")
     out.note_unread(ocr.over_budget, "OCR time budget exceeded.")
     out.note_unread(no_text, "OCR found no readable text.")
-    if out.low_confidence:
+    doubtful = sorted({*out.low_confidence, *out.unsure_words})
+    if doubtful:
+        words = [storable_text(w) for page in sorted(out.unsure_words) for w in out.unsure_words[page]][:_WORDS_NAMED_IN_WARNING]
+        named = f" It may have misread: {', '.join(words)}." if words else ""
         out.warnings.append(
-            f"OCR was not sure of the text on page(s) {format_page_list(out.low_confidence)}. "
+            f"OCR was not sure of the text on page(s) {format_page_list(doubtful)}.{named} "
             "Compare those pages with the original."
         )
 

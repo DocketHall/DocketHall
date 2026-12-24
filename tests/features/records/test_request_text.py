@@ -26,4 +26,23 @@ def test_a_subject_on_two_lines_is_put_on_one(anon_client):
 
 
 def test_a_subject_of_line_breaks_is_no_subject(anon_client):
-    assert anon_client.post("/api/records/requests/public", json={"requester_name": "Pat", "subject": "\r\n"}).status_code == 400
+    res = anon_client.post("/api/records/requests/public", json={"requester_name": "Pat", "subject": "\r\n"})
+    assert (res.status_code, res.json()["detail"][0]["loc"]) == (400, ["body", "subject"])
+
+
+def test_a_request_needs_no_contact_details_and_is_followed_by_its_number(admin_client, anon_client):
+    url = "/api/records/requests"
+    number = ok(anon_client.post(f"{url}/public", json={"subject": "Budget"}), 201)["request_number"]
+    [listed] = ok(admin_client.get(url))
+    assert (listed["requester_name"], listed["requester_email"], listed["requester_phone"]) == ("", "", "")
+    ok(admin_client.post(f"{url}/{listed['id']}/fulfillment-file", files={"file": ("budget.txt", b"The budget", "text/plain")}))
+    ok(admin_client.patch(f"{url}/{listed['id']}", json={"response_notes": "Two pages.", "status": "fulfilled"}))
+    seen = ok(anon_client.get(f"{url}/public-lookup", params={"request_number": number}))
+    assert (seen["status"], seen["response_notes"], seen["fulfillment_filename"]) == ("fulfilled", "Two pages.", "budget.txt")
+    assert anon_client.get(f"{url}/public-download/{number}").content == b"The budget"
+
+
+def test_contact_details_that_are_given_must_work(anon_client):
+    for field, bad in (("requester_email", "pat"), ("requester_phone", "call me")):
+        res = anon_client.post("/api/records/requests/public", json={"subject": "Budget", field: bad})
+        assert (res.status_code, res.json()["detail"][0]["loc"]) == (422, ["body", field])

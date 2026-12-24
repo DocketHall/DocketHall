@@ -22,7 +22,7 @@ export default function ModalHeader({ id, children, onClose, disabled = false })
   return (
     <div className="modal-header">
       <h2 id={id}>{children}</h2>
-      <button type="button" className="btn sm" aria-label="Close dialog" disabled={disabled} onClick={onClose}>
+      <button type="button" className="btn sm" data-dialog-close="" aria-label="Close dialog" disabled={disabled} onClick={onClose}>
         <span aria-hidden="true">✕</span>
       </button>
     </div>

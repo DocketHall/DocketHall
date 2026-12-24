@@ -62,6 +62,7 @@ export default function ProjectFinder({ catalog, form }) {
           <button
             key={b.id}
             type="button"
+            aria-pressed={activeBucket === b.id}
             onClick={() => {
               setActiveBucket(b.id);
               setGoalHint('');
@@ -81,10 +82,11 @@ export default function ProjectFinder({ catalog, form }) {
           </button>
         ))}
       </div>
+      <label htmlFor="perm-goal">Not sure? Describe your project to find the right permit</label>
       <div className="row u-gap-50 u-items-center">
         <input
-          aria-label="Describe your project to find the right permit"
-          placeholder="Not sure? Describe your project (e.g., Put up a 6-foot cedar fence along my back lot line)"
+          id="perm-goal"
+          placeholder="e.g., Put up a 6-foot cedar fence along my back lot line"
           value={projectGoal}
           onChange={(e) => setProjectGoal(e.target.value)}
           className="u-grow u-minw-220px"

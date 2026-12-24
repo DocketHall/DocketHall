@@ -20,8 +20,11 @@ import { api } from '../../../core/api.js';
 import PdfComplianceButton from '../../../core/PdfComplianceButton.jsx';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 
+/** Whether something is in a dialog that a menu entry opened. Closing the menu would close that dialog too. */
+const inDialog = (node) => Boolean(node instanceof Element && node.closest('[role="dialog"]'));
+
 export default function AgendaMoreActions({
-  agenda, activeTab, loadAll, setSaveMsg, runOnce, askConfirm, onNavigate, handleStandalonePdfUpload,
+  me = null, agenda, activeTab, loadAll, setSaveMsg, runOnce, askConfirm, onNavigate, handleStandalonePdfUpload,
 }) {
   const moreBtnRef = useRef(null);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -30,12 +33,12 @@ export default function AgendaMoreActions({
   useEffect(() => {
     if (!moreOpen) return undefined;
     const onDocClick = (e) => {
-      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target)) {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target) && !inDialog(e.target)) {
         setMoreOpen(false);
       }
     };
     const onKey = (e) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !inDialog(e.target)) {
         if (moreMenuRef.current?.contains(document.activeElement)) moreBtnRef.current?.focus();
         setMoreOpen(false);
       }
@@ -57,7 +60,7 @@ export default function AgendaMoreActions({
     <div
       ref={moreMenuRef}
       className="u-position-relative"
-      onBlur={(e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setMoreOpen(false); }}
+      onBlur={(e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget) && !inDialog(e.relatedTarget)) setMoreOpen(false); }}
     >
       <button
         ref={moreBtnRef}
@@ -85,9 +88,9 @@ export default function AgendaMoreActions({
             <a className="btn sm u-justify-flex-start u-text-align-left" href={`/api/agendas/${agenda.id}/minutes.pdf`} target="_blank" rel="noreferrer" onClick={closeMore}>View Minutes PDF<span className="sr-only"> (opens in new tab)</span></a>
           )}
           <a className="btn sm u-justify-flex-start u-text-align-left" href={`/api/agendas/${agenda.id}/minutes.pdf?download=1`} target="_blank" rel="noreferrer" onClick={closeMore}>Download Minutes PDF<span className="sr-only"> (opens in new tab)</span></a>
-          <PdfComplianceButton url={`/api/agendas/${agenda.id}/packet.pdf/compliance`} title="Packet PDF" label="Check Packet Accessibility" className="btn sm u-justify-flex-start u-text-align-left" />
-          <PdfComplianceButton url={`/api/agendas/${agenda.id}/packet.pdf/compliance?summary=1`} title="Summary PDF" label="Check Summary Accessibility" className="btn sm u-justify-flex-start u-text-align-left" />
-          <PdfComplianceButton url={`/api/agendas/${agenda.id}/minutes.pdf/compliance`} title="Minutes PDF" label="Check Minutes Accessibility" className="btn sm u-justify-flex-start u-text-align-left" />
+          <PdfComplianceButton me={me} url={`/api/agendas/${agenda.id}/packet.pdf/compliance`} title="Packet PDF" label="Check Packet Accessibility" className="btn sm u-justify-flex-start u-text-align-left" />
+          <PdfComplianceButton me={me} url={`/api/agendas/${agenda.id}/packet.pdf/compliance?summary=1`} title="Summary PDF" label="Check Summary Accessibility" className="btn sm u-justify-flex-start u-text-align-left" />
+          <PdfComplianceButton me={me} url={`/api/agendas/${agenda.id}/minutes.pdf/compliance`} title="Minutes PDF" label="Check Minutes Accessibility" className="btn sm u-justify-flex-start u-text-align-left" />
           <label className="btn sm u-cursor-pointer u-m-0 u-justify-flex-start u-text-align-left">
             {agenda.has_uploaded_packet ? 'Replace Uploaded Agenda PDF' : 'Upload Existing Agenda PDF'}
             <input

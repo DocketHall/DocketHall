@@ -21,6 +21,7 @@ import EmptyState from '../../../core/EmptyState.jsx';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
+import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
 
 export default function PermitDocumentsTab({ permit, isManager, me = null, onUpdated }) {
   const docs = permit.documents || [];
@@ -62,6 +63,9 @@ export default function PermitDocumentsTab({ permit, isManager, me = null, onUpd
               </span>
               <div className="actions">
                 <a className="btn sm" aria-label={`View ${d.title} (opens in new tab)`} href={`/api/permits/${permit.id}/documents/${d.id}/download`} target="_blank" rel="noreferrer">View<span className="sr-only"> (opens in new tab)</span></a>
+                {!isManager && (
+                  <RequestAccessibleVersionButton documentTitle={`${d.title} (permit ${permit.permit_number})`} documentUrl={`/api/permits/${permit.id}/documents/${d.id}/download`} me={me} />
+                )}
                 {isManager && (
                   <button
                     type="button"
@@ -93,7 +97,8 @@ export default function PermitDocumentsTab({ permit, isManager, me = null, onUpd
         <EmptyState>No documents uploaded yet.</EmptyState>
       )}
       <div className="row upload-row">
-        <select aria-label="Document category" value={docCat} onChange={(e) => setDocCat(e.target.value)} className="inline-select">
+        <label htmlFor={`ws-doc-category-${permit.id}`}>Document category</label>
+        <select id={`ws-doc-category-${permit.id}`} value={docCat} onChange={(e) => setDocCat(e.target.value)} className="inline-select">
           <option value="Certificate of Insurance">Certificate of Insurance</option>
           <option value="Design Plans">Design Plans</option>
           <option value="Land Survey / Photos">Land Survey / Photos</option>
@@ -101,7 +106,8 @@ export default function PermitDocumentsTab({ permit, isManager, me = null, onUpd
           <option value="Inspection Report">Inspection Report</option>
           <option value="Other">Other</option>
         </select>
-        <select value={docRound} onChange={(e) => setDocRound(Number(e.target.value) || 1)} className="inline-select" aria-label="Revision Round">
+        <label htmlFor={`ws-doc-round-${permit.id}`}>Revision Round</label>
+        <select id={`ws-doc-round-${permit.id}`} value={docRound} onChange={(e) => setDocRound(Number(e.target.value) || 1)} className="inline-select">
           <option value={1}>Round 1 (v1)</option>
           <option value={2}>Round 2 (v2)</option>
           <option value={3}>Round 3 (v3)</option>

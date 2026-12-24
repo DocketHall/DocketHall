@@ -16,16 +16,19 @@
  */
 
 import BusyButton from '../../../core/BusyButton.jsx';
+import FormError from '../../../core/FormError.jsx';
 import { DEFAULT_LEDGER_CFG } from './constants.js';
 
-export default function LedgerSettings({ ledgerCfg, editLedgerCfg, savingLedgerCfg, saveLedgerCfg }) {
+export default function LedgerSettings({ ledgerCfg, editLedgerCfg, savingLedgerCfg, saveLedgerCfg, ledgerCfgError }) {
   return (
     <div className="subpanel">
+      <FormError error={ledgerCfgError} />
       <div className="report-settings-fields">
         <label>
           <span>City Fee Split (0–1)</span>
           <input
             type="number"
+            name="city_fee_split"
             step="0.01"
             min="0"
             max="1"
@@ -37,6 +40,7 @@ export default function LedgerSettings({ ledgerCfg, editLedgerCfg, savingLedgerC
           <span>Plan Check Split (0–1)</span>
           <input
             type="number"
+            name="plan_check_split"
             step="0.01"
             min="0"
             max="1"
@@ -48,6 +52,7 @@ export default function LedgerSettings({ ledgerCfg, editLedgerCfg, savingLedgerC
           <span>Default Surcharge Rate</span>
           <input
             type="number"
+            name="surcharge_rate"
             step="0.0001"
             min="0"
             max="0.1"
@@ -59,6 +64,7 @@ export default function LedgerSettings({ ledgerCfg, editLedgerCfg, savingLedgerC
           <span>Minimum Surcharge ($)</span>
           <input
             type="number"
+            name="min_surcharge"
             step="0.25"
             min="0"
             max="500"

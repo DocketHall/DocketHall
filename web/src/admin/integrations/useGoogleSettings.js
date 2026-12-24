@@ -18,6 +18,7 @@
 import { useCallback, useState } from 'react';
 import { api } from '../../core/api.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import { useUnsavedChanges } from '../../core/unsavedChanges.js';
 import { fieldMessage } from './fieldMessage.js';
 
 export function useGoogleSettings(showToast) {
@@ -34,6 +35,12 @@ export function useGoogleSettings(showToast) {
     setProjectId(google.project_id || '');
     setEnabled(google.has_api_key ? Boolean(google.enabled) : true);
   }, []);
+
+  useUnsavedChanges(Boolean(cfg) && (
+    Boolean(apiKey.trim())
+    || projectId.trim() !== (cfg.project_id || '')
+    || (cfg.has_api_key && enabled !== Boolean(cfg.enabled))
+  ), { within: '/app/integrations' });
 
   async function handleSave(e) {
     e.preventDefault();

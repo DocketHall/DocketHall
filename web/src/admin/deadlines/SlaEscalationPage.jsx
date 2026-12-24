@@ -26,6 +26,9 @@ import { useUrlTab } from '../../core/useUrlTab.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { useLoad } from '../../core/useLoad.js';
+import { validationError } from '../../core/http.js';
+import { guardNavigation, useUnsavedChanges } from '../../core/unsavedChanges.js';
+import SlaRuleForm from './SlaRuleForm.jsx';
 
 const SLA_TABS = ['alerts', 'rules'];
 const SLA_EVENTS = [
@@ -36,10 +39,22 @@ const SLA_EVENTS = [
   },
 ];
 
+const RULE_FIELDS = ['target_days', 'warning_days', 'escalation_email', 'auto_escalate', 'enabled'];
+const sameRule = (a, b) => RULE_FIELDS.every((k) => String(a[k] ?? '').trim() === String(b[k] ?? '').trim());
+
+/** `Number('')` is 0, which for the warning window is a value the server accepts. */
+function blankDays(rule) {
+  const blank = [['target_days', 'Enter the target in days.'], ['warning_days', 'Enter how many days before the target to warn. Use 0 for no early warning.']]
+    .filter(([key]) => String(rule[key] ?? '').trim() === '');
+  return blank.length ? validationError(blank.map(([key, msg]) => ({ loc: ['body', key], msg }))) : null;
+}
+
 export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
   const [tab, setTab] = useUrlTab('sla-rules', SLA_TABS, 'alerts', initialTab);
   usePageTitle({ alerts: 'Overdue Alerts', rules: 'SLA Rules' }[tab]);
   const [rules, setRules] = useState([]);
+  const [savedRules, setSavedRules] = useState([]);
+  const [ruleErrors, setRuleErrors] = useState(/** @type {Record<string, any>} */ ({}));
   const [alertsData, setAlertsData] = useState({ summary: { total: 0, overdue: 0, warning: 0, by_rule: {} }, alerts: [] });
   const [filterSeverity, setFilterSeverity] = useState('all');
   const [savingKey, setSavingKey] = useState('');
@@ -52,15 +67,26 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
       api('/api/sla/alerts'),
     ]);
     setRules(rRes.rules || []);
+    setSavedRules(rRes.rules || []);
+    setRuleErrors({});
     setAlertsData(aRes || { summary: { total: 0, overdue: 0, warning: 0, by_rule: {} }, alerts: [] });
   }, []);
   const { loading, loadError, reload: loadAll } = useLoad(fetchAll, 'Failed to load SLA rules');
+
+  // The rules are kept while the Active Alerts tab is shown.
+  useUnsavedChanges(
+    rules.some((r) => !sameRule(r, savedRules.find((s) => s.rule_key === r.rule_key) || {})),
+    { within: '/app/sla-rules', discard: () => setRules(savedRules) },
+  );
 
   function updateLocalRule(ruleKey, patch) {
     setRules((prev) => prev.map((r) => (r.rule_key === ruleKey ? { ...r, ...patch } : r)));
   }
 
   async function saveRule(rule) {
+    const problem = blankDays(rule);
+    setRuleErrors((prev) => ({ ...prev, [rule.rule_key]: problem }));
+    if (problem) return;
     setSavingKey(rule.rule_key);
     try {
       const updated = await api(`/api/sla/rules/${rule.rule_key}`, {
@@ -74,13 +100,18 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
         }),
       });
       updateLocalRule(rule.rule_key, updated);
+      setSavedRules((prev) => prev.map((r) => (r.rule_key === rule.rule_key ? { ...r, ...updated } : r)));
       toast(`Saved ${rule.label}`);
-      const aRes = await api('/api/sla/alerts');
-      setAlertsData(aRes);
     } catch (e) {
-      toast(e.message || 'Save failed', 'error');
+      setRuleErrors((prev) => ({ ...prev, [rule.rule_key]: e }));
+      return;
     } finally {
       setSavingKey('');
+    }
+    try {
+      setAlertsData(await api('/api/sla/alerts'));
+    } catch (e) {
+      toast(`The rule was saved, but the alerts could not be refreshed: ${e.message}`, 'error');
     }
   }
 
@@ -117,7 +148,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
           </p>
         </div>
         <div className="actions">
-          <BusyButton type="button" className="btn sm" onClick={loadAll} busy={loading}>Refresh</BusyButton>
+          <BusyButton type="button" className="btn sm" onClick={() => guardNavigation(loadAll)} busy={loading}>Refresh</BusyButton>
           <BusyButton type="button" className="btn sm primary" onClick={runDigestNow} busy={runningDigest}>
             {runningDigest ? 'Sending…' : 'Send Escalation Digest Now'}
           </BusyButton>
@@ -176,74 +207,14 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
         ) : (
           <div className="u-display-grid u-gap-85">
             {rules.map((r) => (
-              <section key={r.rule_key} aria-label={r.label} className="u-border-1px-solid-slate-200 u-radius-8px u-p-85 u-bg-slate-50">
-                <div className="between u-mb-60 u-wrap-wrap u-gap-50">
-                  <div>
-                    <strong>{r.label}</strong>
-                    <span className="badge u-ml-50">{r.module_id}</span>
-                  </div>
-                  <label className="u-display-inline-flex u-items-center u-gap-35 u-fs-88">
-                    <input
-                      type="checkbox"
-                      aria-label={`Enabled for ${r.label}`}
-                      checked={!!r.enabled}
-                      onChange={(e) => updateLocalRule(r.rule_key, { enabled: e.target.checked })}
-                    />
-                    Enabled
-                  </label>
-                </div>
-                <div className="u-display-grid u-cols-repeat-auto-fit-minmax-180px-1fr u-gap-65 u-items-end">
-                  <div>
-                    <label htmlFor={`sla-target-${r.rule_key}`} className="muted u-fs-80 u-block">Target (Calendar Days)</label>
-                    <input id={`sla-target-${r.rule_key}`}
-                      type="number"
-                      min={1}
-                      max={365}
-                      value={r.target_days}
-                      onChange={(e) => updateLocalRule(r.rule_key, { target_days: e.target.value })}
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor={`sla-warn-${r.rule_key}`} className="muted u-fs-80 u-block">Warning Window (Days Before)</label>
-                    <input id={`sla-warn-${r.rule_key}`}
-                      type="number"
-                      min={0}
-                      max={90}
-                      value={r.warning_days}
-                      onChange={(e) => updateLocalRule(r.rule_key, { warning_days: e.target.value })}
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor={`sla-email-${r.rule_key}`} className="muted u-fs-80 u-block">Manager Escalation Email(s)</label>
-                    <input id={`sla-email-${r.rule_key}`}
-                      type="text"
-                      placeholder="clerk@city.gov, manager@city.gov"
-                      value={r.escalation_email}
-                      onChange={(e) => updateLocalRule(r.rule_key, { escalation_email: e.target.value })}
-                    />
-                  </div>
-                  <div className="u-display-flex u-items-center u-justify-space-between u-gap-50">
-                    <label className="u-display-inline-flex u-items-center u-gap-35 u-fs-85">
-                      <input
-                        type="checkbox"
-                        aria-label={`Auto-escalate ${r.label}`}
-                        checked={!!r.auto_escalate}
-                        onChange={(e) => updateLocalRule(r.rule_key, { auto_escalate: e.target.checked })}
-                      />
-                      Auto-escalate
-                    </label>
-                    <BusyButton
-                      type="button"
-                      className="btn sm primary"
-                      aria-label={`Save ${r.label}`}
-                      busy={savingKey === r.rule_key}
-                      onClick={() => saveRule(r)}
-                    >
-                      {savingKey === r.rule_key ? 'Saving…' : 'Save'}
-                    </BusyButton>
-                  </div>
-                </div>
-              </section>
+              <SlaRuleForm
+                key={r.rule_key}
+                rule={r}
+                error={ruleErrors[r.rule_key]}
+                saving={savingKey === r.rule_key}
+                onChange={(patch) => updateLocalRule(r.rule_key, patch)}
+                onSave={() => saveRule(r)}
+              />
             ))}
           </div>
         )}

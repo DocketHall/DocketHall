@@ -28,7 +28,9 @@ export default function MeetingDetailsForm({
 }) {
   return (
     <form
+      data-no-unsaved // AgendaDetailPage declares these
       className="row u-mb-100 u-items-flex-end"
+     
       onSubmit={async (e) => {
         e.preventDefault();
         if (busy) return;

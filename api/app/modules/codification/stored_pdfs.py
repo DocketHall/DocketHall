@@ -45,6 +45,7 @@ STORED_PDFS = (
             "code_sections", "object_key",
             title_sql="'§' || section_number || ' — ' || title",
             filename_sql="COALESCE(NULLIF(section_number, ''), 'code') || '.pdf'",
+            added_sql="(SELECT min(r.created_at) FROM code_revisions r WHERE r.section_id = code_sections.id)",
         ),
         public_url=lambda _conn, section_id: f"/api/codification/sections/{section_id}/pdf",
         is_public=_is_section_public,

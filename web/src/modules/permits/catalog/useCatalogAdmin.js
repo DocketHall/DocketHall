@@ -73,7 +73,6 @@ export function useCatalogAdmin(initialTab) {
       setMsg({ text: successText, isError: false });
       showToast(successText, 'ok');
     } catch (err) {
-      setMsg({ text: err.message, isError: true });
       setSettingsError(err);
     }
   };

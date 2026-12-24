@@ -93,7 +93,7 @@ export async function checkPdfFileBeforeUpload(file) {
   }
 }
 
-const FOCUSABLE_SELECTOR = [
+export const FOCUSABLE_SELECTOR = [
   'a[href]',
   'button:not([disabled])',
   'input:not([disabled]):not([type="hidden"])',
@@ -101,6 +101,15 @@ const FOCUSABLE_SELECTOR = [
   'textarea:not([disabled])',
   '[tabindex]:not([tabindex="-1"])',
 ].join(', ');
+
+const FIELD_SELECTOR = 'input:not([type="button"]):not([type="submit"]), select, textarea';
+
+/** Where a dialog starts: its first field, else its first control after the close button. */
+function firstStop(focusables) {
+  return focusables.find((el) => el.matches(FIELD_SELECTOR))
+    || focusables.find((el) => !el.hasAttribute('data-dialog-close'))
+    || focusables[0];
+}
 
 /**
  * Attach WCAG 2.1/2.2 modal dialog keyboard behavior (focus entry, Tab trapping,
@@ -124,7 +133,7 @@ export function attachDialogA11y(container, onClose) {
   if (!container.contains(document.activeElement)) {
     const focusables = getFocusable();
     if (focusables.length > 0) {
-      focusables[0].focus();
+      firstStop(focusables).focus();
     } else {
       if (!container.hasAttribute('tabindex')) container.setAttribute('tabindex', '-1');
       container.focus();

@@ -17,10 +17,12 @@
 
 import { useMemo, useState } from 'react';
 import { todayIso } from '../../../core/api.js';
+import { useUnsavedChanges } from '../../../core/unsavedChanges.js';
 import { formValues } from './storage.js';
 
 export function useActiveInspection(state) {
   const { search, me, queue, tab, selectedId, drafts, setChecklist, setResult, setNotes, setSignedBy, setSignatureData, setFormError, setSelectedId } = state;
+  const { checklist, result, notes, signedBy, signatureData } = state;
   const today = todayIso();
   const filteredQueue = useMemo(() => {
     const ql = search.trim().toLowerCase();
@@ -49,6 +51,8 @@ export function useActiveInspection(state) {
   // The form is filled when a different inspection appears, however it was reached:
   // a row, a map stop, its address after a reload, or Back.
   const [shownId, setShownId] = useState(null);
+  // What the form held when it was filled, or last kept as a draft on this device.
+  const [keptForm, setKeptForm] = useState('');
   if ((activeIns?.id ?? null) !== shownId) {
     setShownId(activeIns?.id ?? null);
     if (activeIns) {
@@ -59,7 +63,18 @@ export function useActiveInspection(state) {
       setSignedBy(form.signedBy);
       setSignatureData(form.signatureData);
       setFormError('');
+      setKeptForm(JSON.stringify(form));
     }
+  }
+
+  // The checklist buttons and the signature are not form fields, so the guard has to be told.
+  const formNow = (savedResult = result) => JSON.stringify({ checklist, result: savedResult, notes, signedBy, signatureData });
+  useUnsavedChanges(Boolean(activeIns) && formNow() !== keptForm, { discard: () => setShownId(null) });
+
+  /** The form is now kept on this device with this result, which the form then shows. */
+  function noteDraftKept(savedResult) {
+    setResult(savedResult);
+    setKeptForm(formNow(savedResult));
   }
 
   function openInspection(ins) {
@@ -70,5 +85,5 @@ export function useActiveInspection(state) {
     setChecklist((prev) => prev.map((item, i) => (i === idx ? { ...item, status: nextStatus } : item)));
   }
 
-  return { ...state, today, filteredQueue, activeIns, shownId, setShownId, openInspection, setChecklistStatus };
+  return { ...state, today, filteredQueue, activeIns, shownId, setShownId, openInspection, setChecklistStatus, noteDraftKept };
 }

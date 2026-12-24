@@ -57,6 +57,8 @@ class BillOut(Answer):
     created_by: str | None = None
     updated_at: str | None = None
     dispute_notes: str | None = None
+    dispute_contact_email: str | None = None
+    dispute_contact_phone: str | None = None
 
 
 class BillLineOut(PublicAnswer):

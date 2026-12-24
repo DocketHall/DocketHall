@@ -47,10 +47,10 @@
   /* On html, not body: body would become a scroll container and drop the sticky header. */
   html:has(body.nav-drawer-open) { overflow: hidden; }
   nav > div, .nav-group { display: flex; flex-direction: column; width: 100%; }
-  nav button { width: 100%; padding: .48rem .65rem; font-size: .9rem; }
+  nav button, .nav-link { width: 100%; padding: .48rem .65rem; font-size: .9rem; }
   .nav-submenu { display: flex; flex-direction: column; width: 100%; padding-left: 1rem; margin: .1rem 0 .25rem; gap: .15rem; }
-  .nav-submenu button { width: 100%; }
-  .nav-submenu button > span { white-space: normal; overflow-wrap: anywhere; }
+  .nav-submenu button, .nav-submenu .nav-link { width: 100%; }
+  .nav-submenu button > span, .nav-submenu .nav-link > span { white-space: normal; overflow-wrap: anywhere; }
   main { padding: .85rem .85rem 5rem; max-width: 100%; min-width: 0; width: 100%; }
   main > section { min-width: 0; max-width: 100%; }
   .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; min-width: 0; }

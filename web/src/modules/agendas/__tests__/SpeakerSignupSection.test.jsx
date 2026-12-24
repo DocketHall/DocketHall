@@ -16,9 +16,10 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SpeakerSignupSection from '../SpeakerSignupSection.jsx';
+import { forgetKnownContact } from '../../../core/contactPrefill.js';
 import { reply, serveFetch } from '../../../test/fetch.js';
 
 const URL = '/api/agendas/public/4/speakers';
@@ -28,7 +29,7 @@ const ANN = { id: 1, queue_order: 1, speaker_name: 'Ann Lee', organization: 'Elm
 const type = (name, value) => fireEvent.change(screen.getByRole('textbox', { name }), { target: { value } });
 const signUp = () => fireEvent.click(screen.getByRole('button', { name: 'Sign Up to Speak' }));
 
-beforeEach(() => sessionStorage.clear());
+beforeEach(() => { sessionStorage.clear(); forgetKnownContact(); });
 afterEach(() => vi.unstubAllGlobals());
 
 describe('SpeakerSignupSection', () => {
@@ -43,7 +44,7 @@ describe('SpeakerSignupSection', () => {
   it('says what is shown to the public', () => {
     serveFetch({ [`GET ${URL}`]: () => reply([]) });
     render(<SpeakerSignupSection agendaId={4} items={ITEMS} />);
-    expect(screen.getByText(/Only city staff see your email and topic/)).toBeInTheDocument();
+    expect(screen.getByText(/Only city staff see your email, phone and topic/)).toBeInTheDocument();
   });
 
   it('sends the chosen item and stance and gives the place in the queue', async () => {
@@ -53,6 +54,7 @@ describe('SpeakerSignupSection', () => {
     });
     render(<SpeakerSignupSection agendaId={4} items={ITEMS} />);
     type(/^Your Name/, '  Sam Roe ');
+    type('Phone', '555-0100');
     type(/^Topic \/ Comment summary/, 'Parking');
     fireEvent.change(screen.getByRole('combobox', { name: /^Agenda item/ }), { target: { value: '11' } });
     fireEvent.change(screen.getByRole('combobox', { name: /^Your stance/ }), { target: { value: 'in_favor' } });
@@ -64,6 +66,7 @@ describe('SpeakerSignupSection', () => {
       speaker_name: 'Sam Roe',
       organization: '',
       email: '',
+      phone: '555-0100',
       stance: 'in_favor',
       topic_note: 'Parking',
     });
@@ -77,8 +80,28 @@ describe('SpeakerSignupSection', () => {
     });
     render(<SpeakerSignupSection agendaId={4} />);
     type(/^Your Name/, 'Sam Roe');
+    type('Email', 'sam@example.org');
     signUp();
     expect(await screen.findByRole('alert')).toHaveTextContent('Sign-up is closed');
+    expect(screen.getByRole('textbox', { name: /^Your Name/ })).toHaveValue('Sam Roe');
+  });
+
+  it('asks for an email address or a phone number before sending', async () => {
+    const calls = serveFetch({ [`GET ${URL}`]: () => reply([]) });
+    render(<SpeakerSignupSection agendaId={4} />);
+    type(/^Your Name/, 'Sam Roe');
+    signUp();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Give an email address or a phone number');
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Email' })).toHaveFocus());
+    expect(calls.some((c) => c.key.startsWith('POST'))).toBe(false);
+  });
+
+  it('fills in the details of a person who signs in, and keeps what was typed', () => {
+    serveFetch({ [`GET ${URL}`]: () => reply([]) });
+    const { rerender } = render(<SpeakerSignupSection agendaId={4} />);
+    type(/^Your Name/, 'Sam Roe');
+    rerender(<SpeakerSignupSection agendaId={4} me={{ email: 'pat@example.org', first_name: 'Pat', last_name: 'Doe' }} />);
+    expect(screen.getByRole('textbox', { name: 'Email' })).toHaveValue('pat@example.org');
     expect(screen.getByRole('textbox', { name: /^Your Name/ })).toHaveValue('Sam Roe');
   });
 

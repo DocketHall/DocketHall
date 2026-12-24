@@ -5,6 +5,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import BusyButton from './BusyButton.jsx';
+import { announce } from './announce.js';
 
 /**
  * Client-side pagination state helper.
@@ -48,6 +49,14 @@ export function usePagination(items, defaultPageSize = 25) {
 
 /**
  * Standard accessible Prev / Next pagination bar with range summary and page-size selector.
+ *
+ * `more` is for a list the server cuts off, such as one from usePagedList: Next on the last
+ * page then loads more and goes on to it, so the list needs no "Load more" button as well.
+ * `more.total` is how many the server has, when it says.
+ *
+ * @param {{ page: number, totalPages: number, totalItems: number, pageSize: number,
+ *   onPageChange: (page: number) => void, onPageSizeChange?: (size: number) => void, pageSizeOptions?: number[],
+ *   more?: { hasMore: boolean, loading: boolean, loadMore: () => unknown, error?: string, total?: number } }} props
  */
 export default function Pagination({
   page,
@@ -57,13 +66,38 @@ export default function Pagination({
   onPageChange,
   onPageSizeChange,
   pageSizeOptions = [10, 25, 50, 100],
+  more = undefined,
 }) {
-  if (!totalItems || totalItems <= Math.min(...pageSizeOptions)) {
+  const hasMore = Boolean(more?.hasMore);
+  // Next was pressed on the last page: go on once the answer is here.
+  const [waiting, setWaiting] = useState(false);
+  // The bar stays once Next has loaded the rest, so that the button does not vanish under the focus.
+  const [askedForMore, setAskedForMore] = useState(false);
+  const loadingMore = Boolean(more?.loading);
+  const failed = Boolean(more?.error);
+  useEffect(() => {
+    if (!waiting || loadingMore) return;
+    setWaiting(false);
+    if (failed) return;
+    if (page < totalPages) {
+      onPageChange(page + 1);
+      announce(`Page ${page + 1} of ${totalPages}${hasMore ? ' or more' : ''}`);
+    } else {
+      announce(hasMore ? 'Nothing more was found. Press Next to keep looking.' : `End of the list. ${totalItems} in all.`);
+    }
+  }, [waiting, loadingMore, failed, hasMore, page, totalPages, totalItems, onPageChange]);
+
+  if (!hasMore && !askedForMore && (!totalItems || totalItems <= Math.min(...pageSizeOptions))) {
     return null;
   }
 
+  const goTo = (next) => {
+    onPageChange(next);
+    announce(`Page ${next} of ${totalPages}${hasMore ? ' or more' : ''}`);
+  };
+  const plus = hasMore ? '+' : '';
   const safePage = Math.min(Math.max(1, page), Math.max(1, totalPages));
-  const start = (safePage - 1) * pageSize + 1;
+  const start = Math.min(totalItems, (safePage - 1) * pageSize + 1);
   const end = Math.min(totalItems, safePage * pageSize);
 
   return (
@@ -71,7 +105,7 @@ export default function Pagination({
       className="between u-mt-75 u-pt-60 u-border-top-1px-solid-slate-200 u-wrap-wrap u-gap-50 u-fs-85"
     >
       <span className="muted">
-        Showing {start}–{end} of {totalItems}
+        Showing {start}–{end} of {hasMore && more?.total ? more.total : `${totalItems}${plus}`}
       </span>
       <div className="actions u-items-center u-gap-45 u-wrap-wrap">
         {onPageSizeChange && (
@@ -89,24 +123,28 @@ export default function Pagination({
             </select>
           </label>
         )}
-        {totalPages > 1 && (
+        {(totalPages > 1 || hasMore || askedForMore) && (
           <>
             <BusyButton
               className="btn sm"
               unavailable={safePage <= 1}
-              onClick={() => onPageChange(Math.max(1, safePage - 1))}
+              onClick={() => goTo(Math.max(1, safePage - 1))}
             >
               &laquo; Prev
             </BusyButton>
             <span className="muted u-minw-550 u-text-align-center">
-              Page {safePage} of {totalPages}
+              Page {safePage} of {totalPages}{plus}
             </span>
             <BusyButton
               className="btn sm"
-              unavailable={safePage >= totalPages}
-              onClick={() => onPageChange(Math.min(totalPages, safePage + 1))}
+              busy={waiting}
+              unavailable={safePage >= totalPages && !hasMore}
+              onClick={() => {
+                if (safePage < totalPages) goTo(safePage + 1);
+                else { setWaiting(true); setAskedForMore(true); more?.loadMore(); }
+              }}
             >
-              Next &raquo;
+              {waiting ? 'Loading…' : <>Next &raquo;</>}
             </BusyButton>
           </>
         )}

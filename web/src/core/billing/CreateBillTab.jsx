@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import BusyButton from '../BusyButton.jsx';
 import FormError from '../FormError.jsx';
 import BillPayerFields from './BillPayerFields.jsx';
@@ -23,12 +23,15 @@ import { TYPE_CHOICES } from './constants.js';
 
 export default function CreateBillTab({ fixedBillType, ledger, draft }) {
   const hasTypeChoice = ledger.types.length > 1;
-  const { form, setForm, lineItemsText, setLineItemsText, saving, createError, handleCreate } = draft;
+  const { form, setForm, lineItemsText, setLineItemsText, saving, createError, handleCreate, payerFrom, takeFocus } = draft;
+  const headingRef = useRef(null);
+  useEffect(() => { if (takeFocus()) headingRef.current?.focus(); });
   return (
       <div className="card">
-        <h2 className="u-mt-0">{ledger.create}</h2>
+        <h2 ref={headingRef} tabIndex={-1} className="u-mt-0">{ledger.create}</h2>
+        {payerFrom && <p>The payer&rsquo;s details are copied from {payerFrom}. Check them, then enter the amount.</p>}
         <form onSubmit={handleCreate}>
-          <FormError error={createError} fields={{ bill_type: 'bill-type', reference_number: 'bill-ref', account_number: 'bill-acct', gl_account_code: 'bill-gl', amount_due: 'bill-amt', due_date: 'bill-due', description: 'bill-desc', payer_name: 'bill-name', payer_email: 'bill-email', service_address: 'bill-addr', line_items: 'bill-lines' }} />
+          <FormError error={createError} fields={{ bill_type: 'bill-type', reference_number: 'bill-ref', account_number: 'bill-acct', gl_account_code: 'bill-gl', amount_due: 'bill-amt', due_date: 'bill-due', description: 'bill-desc', payer_name: 'bill-name', payer_email: 'bill-email', service_address: 'bill-addr', line_items: 'bill-lines', label: 'bill-lines', amount: 'bill-lines' }} />
           <div className="row u-mb-75">
             {hasTypeChoice && (
             <div className="field u-grow u-minw-160px">
@@ -67,9 +70,11 @@ export default function CreateBillTab({ fixedBillType, ledger, draft }) {
           </div>
         <BillPayerFields form={form} setForm={setForm} />
           <div className="field u-mb-75">
-            <label htmlFor="bill-lines">Line Items (optional, one per line as <code>Label: $Amount</code>)</label>
+            <label htmlFor="bill-lines">Line Items (optional)</label>
+            <p id="bill-lines-hint" className="field-hint">One per line, as <code>Label: $Amount</code></p>
             <textarea
               id="bill-lines"
+              aria-describedby="bill-lines-hint"
               rows={2}
               placeholder={ledger.lines}
               value={lineItemsText}

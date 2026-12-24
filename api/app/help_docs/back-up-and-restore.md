@@ -25,7 +25,7 @@ An administrator. On managed hosting, the provider looks after some of this.
 2. On the **Manual Backup & Restore** tab, select **Download Full Archive (.zip)**. Enter your password if asked. Store the file safely.
 3. Set **Backup Reminder Interval (days, 0 = off)** and select **Save Reminder**.
 4. On the **Scheduled Offsite (S3)** tab, check **Enable Scheduled Offsite Backups**, choose how often and where, and select **Save Offsite Policy**. Choose storage that is not on the same server.
-   Check **Encrypt Offsite Backups** and enter an **Archive Password**. Without it, anyone who can read the storage can read the backups.
+   Check **Encrypt Offsite Backups** and enter an **Archive Password**, then the same password under **Confirm Archive Password**. Without it, anyone who can read the storage can read the backups.
 5. Select **Run Offsite Backup Now** and check that it appears under **Recent Offsite Snapshots**.
 6. Test a restore. On the test installation, open the same screen, choose your archive under **Restore from Archive (.zip)**, select **Restore Archive**, and confirm **Replace everything**.
 7. Sign in to the test installation and open a few records and files.
@@ -36,7 +36,7 @@ A restore of a full archive replaces all data, including accounts and files, and
 
 Encrypted snapshots end in `.zip.enc`. Keep the archive password in a password manager, not only on this server: without it nobody can open them. To restore one, choose the file and enter the password under **Archive Password (if encrypted)**. After you change the password, older snapshots still need the old one. **Download Full Archive (.zip)** is never encrypted.
 
-Offsite snapshots do not include user accounts. Restoring one keeps the accounts that are on that installation. Keep full archives as well.
+Offsite snapshots do not include user accounts or the addresses people saved under **My Account**. Restoring one keeps the accounts that are on that installation. Keep full archives as well.
 
 Restore uploads are limited to 512 MiB. For a larger city, use the server backup scripts. See [Install, upgrade and back up the server](operate-dockethall.md).
 

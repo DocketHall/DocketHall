@@ -397,7 +397,7 @@ TOOLS: list[AssistantTool] = [
                 "slug": {"type": "STRING", "description": "Form slug if form_id is not known"},
                 "title": {"type": "STRING", "description": "Updated form title"},
                 "description": {"type": "STRING", "description": "Updated form description/instructions"},
-                "fields": {"type": "ARRAY", "description": "Full updated list of form field objects (key, section, label, type, required, options)", "items": {"type": "OBJECT"}},
+                "fields": {"type": "ARRAY", "description": "Full updated list of form field objects (key, section, label, type, required, options). Types name, email, phone and address ask for the sender's own details. A date field may have not_before, the key of the date field it must not be before", "items": {"type": "OBJECT"}},
                 "allow_anonymous": {"type": "BOOLEAN", "description": "Whether anonymous submissions are allowed"},
                 "is_public": {"type": "BOOLEAN", "description": "Public visibility"},
                 "forward_emails": {"type": "STRING", "description": "Comma-separated email addresses to forward submissions to"},

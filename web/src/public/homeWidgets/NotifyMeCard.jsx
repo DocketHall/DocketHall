@@ -15,33 +15,41 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useState } from 'react';
-import { formatApiError } from '../../core/api.js';
+import React, { useEffect, useRef, useState } from 'react';
+import { ApiError, formatApiError } from '../../core/api.js';
+import { validationError } from '../../core/http.js';
 import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
+import LiveStatus from '../../core/LiveStatus.jsx';
 import ServiceIcon from '../../core/ServiceIcon.jsx';
 import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
 import { publicRequest, publicOptionalData } from '../../core/publicRequest.js';
+import RequiredMark from '../../core/RequiredMark.jsx';
 import MissingPart from './MissingPart.jsx';
 
-export default function NotifyMeCard({ t = (k) => k }) {
-  const initialContact = loadKnownContact();
+/** @param {{ t?: (key: string) => string, me?: { email?: string } | null }} props */
+export default function NotifyMeCard({ t = (k) => k, me = null }) {
   const [topics, setTopics] = useState([]);
   const [selected, setSelected] = useState([]);
-  const [email, setEmail] = useState(initialContact.email);
+  const [email, setEmail] = useState(() => loadKnownContact(me).email);
+  const typed = useRef(false);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState({ text: '', isError: false });
-
+  const [done, setDone] = useState('');
+  const [error, setError] = useState(/** @type {any} */ (null));
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     publicOptionalData('/api/subscriptions/topics', { topics: [] })
       .then((d) => {
-        const list = Array.isArray(d.topics) ? d.topics : [];
-        setTopics(list);
-        setSelected(list.map((t) => t.id));
+        setTopics(Array.isArray(d.topics) ? d.topics : []);
       })
       .catch(() => setFailed(true));
   }, []);
+
+  // The card is on screen before the server has said who is signed in. Only typing outranks that.
+  useEffect(() => {
+    if (me?.email && !typed.current) setEmail(me.email);
+  }, [me?.email]);
 
   if (failed) return <MissingPart>Email alert sign-up could not be loaded.</MissingPart>;
 
@@ -53,9 +61,10 @@ export default function NotifyMeCard({ t = (k) => k }) {
 
   async function handleSubscribe(e) {
     e.preventDefault();
-    setMsg({ text: '', isError: false });
+    setDone('');
+    setError(null);
     if (!selected.length) {
-      setMsg({ text: 'Please select at least one alert topic.', isError: true });
+      setError(validationError([{ loc: ['body', 'topics'], msg: 'Please select at least one alert topic.' }]));
       return;
     }
     setBusy(true);
@@ -65,13 +74,16 @@ export default function NotifyMeCard({ t = (k) => k }) {
         json: { email: email.trim(), topics: selected },
       });
       const data = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(formatApiError(data, 'Subscription failed'));
+      if (!r.ok) throw new ApiError(formatApiError(data, 'Subscription failed'), r.status, data?.detail);
       saveKnownContact({ email });
-      const sent = data.email_sent !== false;
-      setMsg({ text: data.message || 'Subscribed to alerts.', isError: !sent });
-      if (sent) setEmail('');
+      if (data.email_sent === false) {
+        setError(data.message || 'The confirmation email could not be sent.');
+      } else {
+        setDone(data.message || 'Subscribed to alerts.');
+        setEmail('');
+      }
     } catch (err) {
-      setMsg({ text: err.message, isError: true });
+      setError(err);
     } finally {
       setBusy(false);
     }
@@ -88,44 +100,42 @@ export default function NotifyMeCard({ t = (k) => k }) {
           <p className="muted u-m-0-0-p75rem u-fs-90">
             {t('Subscribe to receive automatic email alerts whenever new city agendas, code updates, notices, or public records are published.')}
           </p>
-          <fieldset className="u-border-0 u-p-0 u-m-0-0-p75rem">
-            <legend className="sr-only">{t('Alert topics')}</legend>
-            <div className="u-display-flex u-wrap-wrap u-gap-p5rem-1p25rem">
-              {topics.map((tp) => (
-                <label key={tp.id} className="u-display-inline-flex u-items-center u-gap-40 u-minh-24px u-p-2px-0 u-fs-90 u-cursor-pointer">
-                  <input
-                    type="checkbox"
-                    className="u-w-auto"
-                    checked={selected.includes(tp.id)}
-                    onChange={() => toggleTopic(tp.id)}
-                  />
-                  <span>{tp.label}</span>
-                </label>
-              ))}
-            </div>
+          <form onSubmit={handleSubscribe}>
+          <fieldset className="alert-topics">
+            <legend>{t('Alert topics')}<RequiredMark /></legend>
+            {topics.map((tp, i) => (
+              <label key={tp.id} className="check">
+                <input
+                  id={i === 0 ? 'notify-me-topics' : undefined}
+                  type="checkbox"
+                  checked={selected.includes(tp.id)}
+                  onChange={() => toggleTopic(tp.id)}
+                />
+                <span>{tp.label}</span>
+              </label>
+            ))}
           </fieldset>
-          <form onSubmit={handleSubscribe} className="u-display-flex u-wrap-wrap u-gap-50 u-items-flex-end u-maxw-680px">
+          <div className="u-display-flex u-wrap-wrap u-gap-50 u-items-flex-end u-maxw-680px">
             <div className="field u-grow u-minw-min-100pct-200px">
               <label htmlFor="notify-me-email">{t('Email address')} *</label>
               <input
                 id="notify-me-email"
+                name="email"
                 type="email"
                 autoComplete="email"
                 required
                 placeholder={t('Enter your email address…')}
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => { typed.current = true; setEmail(e.target.value); }}
               />
             </div>
             <BusyButton type="submit" className="btn primary" busy={busy}>
               {busy ? t('Subscribing…') : t('Subscribe')}
             </BusyButton>
+          </div>
+          <FormError error={error} fields={{ topics: 'notify-me-topics', email: 'notify-me-email' }} />
           </form>
-          {msg.text && (
-            <div className={`${msg.isError ? 'error-msg' : 'ok-msg'} u-mt-60`} role={msg.isError ? 'alert' : 'status'}>
-              {msg.text}
-            </div>
-          )}
+          <LiveStatus className="ok-msg u-mt-60">{done}</LiveStatus>
         </div>
       </div>
     </div>

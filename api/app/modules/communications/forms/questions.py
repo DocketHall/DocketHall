@@ -15,17 +15,19 @@
 
 """The questions on a form, and whether the answers sent fit them."""
 import json
+from datetime import date
 from typing import Any
 
 from fastapi import HTTPException
 
+from ....contact_answers import CONTACT_KINDS, check_contact_answer
 from ....field_errors import field_error
 from ....rows import Row
 
 MAX_ANSWERS = 100
 _MAX_ANSWERS_BYTES = 64 * 1024
 _MAX_QUESTIONS_BYTES = 64 * 1024
-_KINDS = {"text", "textarea", "number", "date", "select", "radio", "yes_no_explain", "impervious_table"}
+_KINDS = {"text", "textarea", "number", "date", "select", "radio", "yes_no_explain", "impervious_table", *CONTACT_KINDS}
 _CHOICES = ("select", "radio")
 # Answers to every other kind are one value.
 _SHAPES: dict[str, tuple[type, ...]] = {"yes_no_explain": (dict,), "impervious_table": (dict, list)}
@@ -73,7 +75,17 @@ def _clean_field(raw: dict[str, Any], number: int, label: str, taken: set[str]) 
     if kind == "impervious_table":
         rows = raw.get("rows")
         item["rows"] = _texts(rows) if isinstance(rows, list) else []
+    if kind == "date" and _as_key(str(raw.get("not_before") or "")):
+        item["not_before"] = _as_key(str(raw["not_before"]))[:64]
     return item
+
+
+def _drop_broken_date_rules(fields: list[dict[str, Any]]) -> None:
+    """A date can only be held to another date question that is still on the form."""
+    dates = {f["key"] for f in fields if f["type"] == "date"}
+    for field in fields:
+        if "not_before" in field and field["not_before"] not in dates - {field["key"]}:
+            del field["not_before"]
 
 
 def clean_fields(fields: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
@@ -88,6 +100,7 @@ def clean_fields(fields: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
             item = _clean_field(raw, number, label, taken)
             taken.add(item["key"])
             out.append(item)
+    _drop_broken_date_rules(out)
     if len(json.dumps(out).encode("utf-8")) > _MAX_QUESTIONS_BYTES:
         raise HTTPException(status_code=413, detail="Form fields definition exceeds 64 KB limit")
     return out
@@ -113,6 +126,10 @@ def _check_answer(question: dict[str, Any], key: str, answer: Any) -> None:
         chosen = str(answer or "").strip()
         if chosen and options and chosen not in options:
             raise field_error(f"Invalid option for '{question.get('label', key)}'", ("responses", key))
+    try:
+        check_contact_answer(kind, answer)
+    except ValueError as exc:
+        raise field_error(str(exc), ("responses", key)) from exc
 
 
 def known_answers(questions: list[dict[str, Any]], sent: dict[str, Any]) -> dict[str, Any]:
@@ -124,6 +141,31 @@ def known_answers(questions: list[dict[str, Any]], sent: dict[str, Any]) -> dict
             _check_answer(asked[key], key, answer)
             answers[key] = answer
     return answers
+
+
+def _day(question: dict[str, Any], answer: Any) -> date | None:
+    typed = str(answer or "").strip()
+    if not typed:
+        return None
+    try:
+        return date.fromisoformat(typed)
+    except ValueError as exc:
+        raise field_error("Enter a valid date", ("responses", question["key"])) from exc
+
+
+def require_date_order(questions: list[dict[str, Any]], answers: dict[str, Any]) -> None:
+    """Refuse a date that is before the one the form holds it to. A blank date is not compared."""
+    asked = {q["key"]: q for q in questions if isinstance(q, dict) and q.get("key")}
+    for question in asked.values():
+        first = asked.get(question.get("not_before") or "")
+        if not first:
+            continue
+        earliest, day = _day(first, answers.get(first["key"])), _day(question, answers.get(question["key"]))
+        if earliest and day and day < earliest:
+            raise field_error(
+                f"'{question.get('label', question['key'])}' cannot be before '{first.get('label', first['key'])}'",
+                ("responses", question["key"]),
+            )
 
 
 def _is_explained(answer: Any) -> bool:

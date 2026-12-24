@@ -19,6 +19,7 @@
 
 import json
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from fastapi import HTTPException, Request
@@ -27,6 +28,8 @@ from ...env import settings as env_settings
 from ...civic_time import city_today
 from ...auth.roles import has_permission
 from ...db import pool
+from ...email_addresses import validate_optional_email
+from ...field_errors import field_error
 from ...mail import send_direct_email, send_notification_email
 from . import application_queries as queries
 from .sold_permits import refuse_if_sold_by_module
@@ -37,6 +40,7 @@ from .contractors import check_contractor_compliance, resolve_contractor_link
 from .workflow import seed_permit_workflow_steps
 from .models import PermitCreateIn, _REQUIRED_FIELD_LABELS, clean_custom_data, validate_custom_data
 from ... import webhooks
+from ...phone_numbers import validate_optional_phone
 from ...rows import Conn, Row
 
 _MAX_DRAFTS_PER_USER = env_settings.max_permit_drafts_per_user
@@ -48,9 +52,30 @@ _MAX_ACTIVE_PERMITS_PER_USER = env_settings.max_active_permits_per_user
 
 def _require_terms_and_name(accepted_terms: bool, applicant_name: str) -> None:
     if not accepted_terms:
-        raise HTTPException(status_code=400, detail="You must accept the application terms")
+        raise field_error("You must accept the application terms", "accepted_terms")
     if not applicant_name.strip():
-        raise HTTPException(status_code=400, detail="Applicant name is required")
+        raise field_error("Applicant name is required", "applicant_name")
+
+
+def _is_usable(value: str, check: Callable[[str], str]) -> bool:
+    try:
+        return bool(check(value))
+    except ValueError:
+        return False
+
+
+def require_reply_contact(payload: dict, user: dict) -> None:
+    """Refuse an applicant's request the city could not answer. The email of their account is enough.
+
+    Staff may enter an application for somebody who gave neither: a paper form brought to the counter.
+    """
+    if has_permission(user, "permits.manage"):
+        return
+    emails = (payload.get("applicant_email"), user.get("email"))
+    if any(_is_usable(e or "", validate_optional_email) for e in emails):
+        return
+    if not _is_usable(payload.get("applicant_phone") or "", validate_optional_phone):
+        raise field_error("Enter an email or a phone number, so the city can reply to you", "applicant_email", "applicant_phone")
 
 
 def validate_submission_fields(t_row: Row, payload: dict) -> dict:
@@ -61,7 +86,7 @@ def validate_submission_fields(t_row: Row, payload: dict) -> dict:
         val = str(payload.get(fld, "") or "").strip()
         if not val:
             lbl = _REQUIRED_FIELD_LABELS.get(fld, fld)
-            raise HTTPException(status_code=400, detail=f"{lbl} is required for {t_row['name']}")
+            raise field_error(f"{lbl} is required for {t_row['name']}", fld)
     custom_fields = list(t_row["custom_fields"]) if isinstance(t_row["custom_fields"], list) else []
     custom_data = clean_custom_data(payload.get("custom_data"))
     validate_custom_data(custom_fields, custom_data, t_row["name"])
@@ -241,6 +266,7 @@ def _check_application(conn: Conn, body: PermitCreateIn, user: dict, is_mgr: boo
         custom_data = clean_custom_data(body.custom_data)
     else:
         custom_data = validate_submission_fields(ptype, body.model_dump())
+        require_reply_contact(body.model_dump(), user)
     refuse_if_sold_by_module(conn, ptype["id"])
     use = queries.active_use(conn, body.permit_use_id, body.permit_type_id)
     if not use:

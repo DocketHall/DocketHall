@@ -303,7 +303,9 @@ const SECTION_GUIDES = {
   },
 };
 
-export default function GettingStartedCard({ section, onNavigate, userRole = '', setupDone = false }) {
+export default function GettingStartedCard({ section: page, onNavigate, userRole = '', setupDone = false }) {
+  // One guide covers every tab of a page.
+  const section = SECTION_GUIDES[page] ? page : String(page || '').split('/')[0];
   const canUseSetupWizard = userRole === 'admin' && section !== 'my-account' && (!setupDone || section === 'preferences-general');
   const [open, setOpen] = useState(false);
   const bodyId = useId();

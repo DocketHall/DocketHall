@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import LiveStatus from '../../core/LiveStatus.jsx';
 
 export default function EmailPasswordField({ email }) {
   const { emailCfg, smtpNeedsPassword, appPassword, setAppPassword } = email;
@@ -31,18 +32,16 @@ export default function EmailPasswordField({ email }) {
       <input
         id="em-pass"
         type="password"
-        autoComplete="off"
+        autoComplete="new-password"
         required={smtpNeedsPassword}
         aria-describedby={smtpNeedsPassword ? 'em-pass-note' : undefined}
         placeholder={emailCfg?.has_password && !smtpNeedsPassword ? 'Enter new password to replace…' : 'Enter SMTP password or App Password'}
         value={appPassword}
         onChange={(e) => setAppPassword(e.target.value)}
       />
-      {smtpNeedsPassword && (
-        <p id="em-pass-note" role="status" className="u-m-p25rem-0-0 u-fs-85">
-          You changed the SMTP server, port, or username. Enter the SMTP password again so the saved one is not sent to a different server.
-        </p>
-      )}
+      <LiveStatus id="em-pass-note" className="u-m-p25rem-0-0 u-fs-85">
+        {smtpNeedsPassword && 'You changed the SMTP server, port, or username. Enter the SMTP password again so the saved one is not sent to a different server.'}
+      </LiveStatus>
     </div>
   );
 }

@@ -238,8 +238,8 @@ describe('form questions', () => {
     serveCatalog({ types: [{ ...building, custom_fields: [lot] }] });
     await openEditor();
     expect(screen.getByRole('button', { name: 'Edit custom field Lot size' }).closest('div').parentElement).toHaveTextContent('[Lot] Lot size (number, required)');
-    type('Section (e.g. G. City Code)', 'Drainage');
-    type('New question field type', 'yes_no_explain');
+    type('Section', 'Drainage');
+    type('Answer Type', 'yes_no_explain');
     type('Question / Field Label', 'Is there a ditch?');
     check('Required');
     click('+ Add Question');
@@ -256,7 +256,7 @@ describe('form questions', () => {
     fireEvent.change(label, { target: { value: 'Lot area' } });
     // The row being edited comes before the form that adds a question, which has the same labels.
     fireEvent.change(screen.getAllByLabelText('Section')[0], { target: { value: 'Site' } });
-    fireEvent.change(screen.getAllByLabelText('Field type')[0], { target: { value: 'text' } });
+    fireEvent.change(screen.getAllByLabelText('Answer Type')[0], { target: { value: 'text' } });
     fireEvent.click(screen.getAllByRole('checkbox', { name: 'Required' })[0]);
     click('Save');
     expect(await screen.findByText('Lot area')).toBeInTheDocument();
@@ -298,13 +298,13 @@ describe('review workflow template', () => {
 
   it('adds a step at the end', async () => {
     await open([steps[0]]);
-    type('Step (e.g. Zoning Tech Check)', ' Survey ');
-    type('Department (e.g. Zoning)', ' Zoning ');
+    type('Step', ' Survey ');
+    type('Department', ' Zoning ');
     type('Default Assignee (optional)', ' pat ');
     click('+ Add Step');
     expect(await screen.findByText('2. Survey')).toBeInTheDocument();
     expect(sentBodies(mockApi, 'PATCH', TYPE)).toEqual([{ workflow_template: [steps[0], { step_name: 'Survey', department: 'Zoning', assigned_to: 'pat' }] }]);
-    await waitFor(() => expect(screen.getByLabelText('Step (e.g. Zoning Tech Check)')).toHaveValue(''));
+    await waitFor(() => expect(screen.getByLabelText('Step')).toHaveValue(''));
   });
 
   it('moves a step up or down', async () => {
@@ -319,11 +319,28 @@ describe('review workflow template', () => {
     expect(saved()).toEqual([['Intake', 'Sign-off', 'Plan check'], ['Sign-off', 'Intake', 'Plan check']]);
   });
 
-  it('removes a step', async () => {
+  it('removes a step only after confirmation', async () => {
     await open();
     click('Remove workflow step 2');
+    expect(await screen.findByRole('dialog', { name: /^Remove the step "Plan check"\?/ })).toBeInTheDocument();
+    await cancelled();
+    expect(saved()).toEqual([]);
+    click('Remove workflow step 2');
+    await answer('Remove Step');
     expect(await screen.findByText('2. Sign-off')).toBeInTheDocument();
     expect(saved()).toEqual([['Intake', 'Sign-off']]);
+  });
+
+  it('keeps a typed step when it is refused, and asks for a missing name', async () => {
+    await open();
+    click('+ Add Step');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter a name for the step');
+    await waitFor(() => expect(screen.getByLabelText('Step')).toHaveFocus());
+    serveCatalog({ types: [{ ...building, workflow_template: steps }] }, { [`PATCH ${TYPE}`]: new Error('Too many steps') });
+    type('Step', 'Survey');
+    click('+ Add Step');
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Too many steps'));
+    expect(screen.getByLabelText('Step')).toHaveValue('Survey');
   });
 
   it('asks before the default steps replace the others', async () => {
@@ -359,7 +376,7 @@ describe('permit items', () => {
     await act(async () => {});
     expect(callsTo(USES, 'POST')).toHaveLength(0);
     type('New Item Name', ' Shed ');
-    type('Fee (e.g. $75)', ' $40 ');
+    type('Fee', ' $40 ');
     type('GL Code (optional)', ' 100-1 ');
     check('COI');
     check('Survey');
@@ -375,11 +392,11 @@ describe('permit items', () => {
     serveCatalog({}, { [`POST ${USES}`]: new Error('Permit use name is required') });
     await open();
     type('New Item Name', 'Shed');
-    type('Fee (e.g. $75)', '$40');
+    type('Fee', '$40');
     click('Add Item');
     expect(await screen.findByRole('alert')).toHaveTextContent('Permit use name is required');
     expect(screen.getByLabelText('New Item Name')).toHaveValue('Shed');
-    expect(screen.getByLabelText('Fee (e.g. $75)')).toHaveValue('$40');
+    expect(screen.getByLabelText('Fee')).toHaveValue('$40');
   });
 
   it('changes an item in its row', async () => {
@@ -405,8 +422,14 @@ describe('permit items', () => {
     await open();
     click('Edit permit type Deck');
     fireEvent.change(within(rows()[0]).getByLabelText('Fee'), { target: { value: '$80' } });
+    type('Refundable escrow ($)', 'two hundred');
     click('Save permit item Deck');
-    await message('Permit use not found');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter a dollar amount');
+    await waitFor(() => expect(screen.getByLabelText('Refundable escrow ($)')).toHaveFocus());
+    expect(callsTo(`${USES}/7`, 'PATCH')).toHaveLength(0);
+    type('Refundable escrow ($)', '200');
+    click('Save permit item Deck');
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Permit use not found'));
     expect(within(rows()[0]).getByLabelText('Fee')).toHaveValue('$80');
     click('Cancel editing Deck');
     expect(cells(rows()[0])[1]).toBe('$75Charged on submission: $150.00');

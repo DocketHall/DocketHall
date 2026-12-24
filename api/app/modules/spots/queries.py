@@ -16,7 +16,7 @@
 """The SQL behind the spot reservation screens. The rules are in layout, periods, buying and staff_orders."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from psycopg.types.json import Jsonb
 
@@ -37,6 +37,9 @@ _ORDER_COLS = (
 _UNPAID = "status IN ('held', 'awaiting_payment')"
 # A card payment may be reported this long after the hold ran out, and is accepted while the spot is free.
 LATE_PAYMENT_DAYS = 3
+# However often a buyer asks for more time, spots nobody has paid for or promised to pay for go back on sale this long
+# after they were chosen.
+MAX_HOLD = timedelta(hours=2)
 
 
 # ------------------------------------------------------------------ maps, groups and spots
@@ -247,8 +250,14 @@ def taken_spots(conn: Conn, map_id: int, starts_at: datetime, ends_at: datetime)
     return {r["spot_id"] for r in rows}
 
 
-def count_unpaid_orders(conn: Conn, email: str) -> int:
-    """Those of one mailbox: pat+1@example.com and pat@example.com are the same."""
+def count_unpaid_orders(conn: Conn, email: str, phone: str) -> int:
+    """Those of one mailbox: pat+1@example.com and pat@example.com are the same. Without an email, those of one phone number."""
+    if not email:
+        return returned_row(conn.execute(
+            "SELECT COUNT(*) AS n FROM spot_orders WHERE " + _UNPAID + " "
+            "AND regexp_replace(buyer_phone, '[^0-9]', '', 'g') = regexp_replace(%s, '[^0-9]', '', 'g')",
+            (phone,),
+        ))["n"]
     return returned_row(conn.execute(
         "SELECT COUNT(*) AS n FROM spot_orders WHERE " + _UNPAID + " "
         "AND regexp_replace(LOWER(buyer_email), '[+][^@]*@', '@') = regexp_replace(LOWER(%s), '[+][^@]*@', '@')",
@@ -352,13 +361,19 @@ def save_answers(conn: Conn, booking_id: int, answers: dict) -> None:
     conn.execute("UPDATE spot_bookings SET answers = %s WHERE id = %s", (Jsonb(answers), booking_id))
 
 
-def wait_for_link(conn: Conn, order_id: int, token_hash: str, minutes: int) -> None:
-    """Remember the emailed link and leave time to open it, but like a checkout never past two hours from the start."""
+def extend_hold(conn: Conn, order_id: int, minutes: int) -> None:
+    """Leave at least this long from now, but never past MAX_HOLD from the start. A hold is never made shorter."""
     conn.execute(
-        "UPDATE spot_orders SET confirm_token_hash = %s, hold_expires_at = GREATEST(hold_expires_at, "
-        "LEAST(now() + make_interval(mins => %s), created_at + interval '2 hours')) WHERE id = %s",
-        (token_hash, minutes, order_id),
+        "UPDATE spot_orders SET hold_expires_at = GREATEST(hold_expires_at, "
+        "LEAST(now() + make_interval(mins => %s), created_at + %s)) WHERE id = %s",
+        (minutes, MAX_HOLD, order_id),
     )
+
+
+def wait_for_link(conn: Conn, order_id: int, token_hash: str, minutes: int) -> None:
+    """Remember the emailed link and leave time to open it."""
+    conn.execute("UPDATE spot_orders SET confirm_token_hash = %s WHERE id = %s", (token_hash, order_id))
+    extend_hold(conn, order_id, minutes)
 
 
 def await_payment(conn: Conn, order_id: int, due: datetime, *, client_key: str) -> None:

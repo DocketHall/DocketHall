@@ -50,6 +50,35 @@ describe('public agendas', () => {
     expect(screen.queryByRole('link', { name: /Minutes.*April Meeting/ })).not.toBeInTheDocument();
   });
 
+  it('says what each document link opens, how large it is and whether it opens a tab', async () => {
+    routes['/api/agendas/public'] = () => jsonResponse({ items: [row(1, 'March Meeting', { pdf_sizes: { packet: 4404019 } })] });
+    render(<AgendasPublicTab />);
+    const packet = await screen.findByRole('link', { name: /^Full Packet\s*for March Meeting \(PDF, 4\.2 MB\)\s*\(opens in new tab\)$/ });
+    expect(packet).toHaveAttribute('target', '_blank');
+    expect(packet).toHaveTextContent('↗');
+    expect(screen.getByRole('link', { name: /^Summary\s*for March Meeting \(PDF\)/ })).toBeInTheDocument();
+    const download = screen.getByRole('link', { name: /^Download Packet\s*for March Meeting \(PDF, 4\.2 MB\)$/ });
+    expect(download).not.toHaveAttribute('target');
+  });
+
+  it('offers only the public documents of a meeting for an accessible version', async () => {
+    render(<AgendasPublicTab />);
+    const labels = async (title) => {
+      fireEvent.click(await screen.findByRole('button', { name: new RegExp(`accessible version of ${title}`) }));
+      const found = [...screen.getByRole('combobox', { name: /Which document/ }).options].map((o) => o.text);
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      return found;
+    };
+    expect(await labels('March Meeting')).toEqual(['Choose a document', 'Full packet', 'Summary (agenda only)', 'Minutes']);
+    expect(await labels('April Meeting')).toEqual(['Choose a document', 'Full packet', 'Summary (agenda only)']);
+  });
+
+  it('labels a meeting whose stored document is archived', async () => {
+    routes['/api/pdf/public/companions?source_type=agenda_packet,agenda_minutes'] = () => jsonResponse({ items: [], updating: [], archived: [{ source_type: 'agenda_packet', source_id: 2 }] });
+    render(<AgendasPublicTab />);
+    expect((await screen.findByText('Archived')).closest('tr')).toHaveTextContent('April Meeting');
+  });
+
   it('lets the commenter see and change the public name before posting', async () => {
     let sent;
     routes['/api/agendas/public/1'] = () => jsonResponse(row(1, 'March Meeting', { items: [], comments: [] }));

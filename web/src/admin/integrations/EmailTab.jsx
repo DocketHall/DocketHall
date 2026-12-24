@@ -59,6 +59,7 @@ export default function EmailTab({ email, isManagedLocked }) {
       {!isManagedLocked && emailCfg?.has_password && <EmailSummary emailCfg={emailCfg} />}
 
       <form
+        data-no-unsaved
         onSubmit={saveEmail}
         className="u-display-grid u-gap-90 u-maxw-560px"
       >

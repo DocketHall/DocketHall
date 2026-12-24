@@ -15,13 +15,20 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { useState } from 'react';
+import FormError from '../../../core/FormError.jsx';
 import { api } from '../../../core/api.js';
 
 export default function ContractorDocUpload({ c, inputPrefix, docCategory, setDocCategory, load, showToast }) {
+  const [uploadError, setUploadError] = useState(null);
   return (
     <div className="u-display-flex u-items-center u-gap-30 u-wrap-wrap">
+      <FormError error={uploadError} />
+      <label htmlFor={`${inputPrefix}-category-${c.id}`} className="u-fs-78">
+        Document category<span className="sr-only"> for {c.business_name}</span>
+      </label>
       <select
-        aria-label={`Document category for ${c.business_name}`}
+        id={`${inputPrefix}-category-${c.id}`}
         value={docCategory}
         onChange={(e) => setDocCategory(e.target.value)}
         className="u-w-auto u-minh-24px u-p-p2rem-p45rem u-fs-78"
@@ -39,6 +46,7 @@ export default function ContractorDocUpload({ c, inputPrefix, docCategory, setDo
         onChange={async (e) => {
           const file = e.target.files?.[0];
           if (!file) return;
+          setUploadError(null);
           const fd = new FormData();
           fd.append('file', file);
           fd.append('doc_category', docCategory);
@@ -48,7 +56,7 @@ export default function ContractorDocUpload({ c, inputPrefix, docCategory, setDo
             showToast(`${docCategory} uploaded`, 'ok');
             await load();
           } catch (err) {
-            showToast(err.message || 'Document upload failed', 'error');
+            setUploadError(err);
           } finally {
             e.target.value = '';
           }

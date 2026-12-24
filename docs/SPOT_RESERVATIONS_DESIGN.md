@@ -35,8 +35,18 @@ and concert seats. What differs between cities is data, not code.
 2. Select up to 10 spots.
 3. Checkout holds the spots for the period's hold time (default 10 minutes).
 4. Fill in the application fields for each spot, accept the waiver, attach any
-   required document and pay.
+   required document. Then check the spots, dates and total, and pay.
 5. Payment confirms the bookings. An unpaid hold expires and frees the spots.
+
+### Time to finish
+
+The page shows the time left and announces when it is nearly gone. The buyer can ask for more time: each request
+starts the period's hold time again (30 minutes while the emailed link is waiting). However often they ask, a hold
+cannot be extended more than two hours after the spots were chosen (`queries.MAX_HOLD`); only a card checkout started
+before then may finish its 33 minutes. With the default 10 minutes that allows at least ten requests, which WCAG 2.2.1 asks for, and it
+still gives everyone else a turn. Sending the application leaves at least five minutes to check the order. If the time
+does run out, the page keeps what was typed and selects the same spots again if they are free, but they are not
+reserved for that buyer.
 
 ## Paying later
 
@@ -49,17 +59,20 @@ them sooner, one at a time or all of a period at once.
 
 Starting checkout extends the hold to 33 minutes, because a Stripe session
 cannot expire sooner than 30. That way nobody pays for a spot that went back on
-sale. A hold cannot be extended more than two hours after it was made. A payment
-that arrives for a spot that is gone is listed for staff as an unapplied payment.
+sale. A payment that arrives for a spot that is gone is listed for staff as an
+unapplied payment.
 
 Only a buyer who can be reached keeps spots for days. A buyer signed in with that
 confirmed address keeps them at once. Anyone else is emailed a link and has up to
 30 minutes to open it. A city without a mail server cannot ask, so there the spots
 are kept without a link, at most 20 for each internet address.
 
+An online buyer gives an email address or a phone number. An email address is required when the period can be paid for
+later and the city sends mail, because the link depends on it.
+
 An online order holds at most 10 spots, and one mailbox can have three unpaid
-orders at once. Staff may record up to 50 spots in an order. One internet address
-can hold 60 unpaid spots at once. That is high on purpose: many buyers may share an
+orders at once, as can one phone number given without an email address. Staff may
+record up to 50 spots in an order. One internet address can hold 60 unpaid spots at once. That is high on purpose: many buyers may share an
 address when sales open. A spot stops counting once it is paid for, released, or
 kept for a buyer who confirmed their email. Buyers can order again, so there is no
 limit on what they own.

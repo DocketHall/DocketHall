@@ -25,6 +25,8 @@ import SearchStatus from './reader/SearchStatus.jsx';
 import SectionView from './reader/SectionView.jsx';
 import TableOfContents from './reader/TableOfContents.jsx';
 import Toolbar from './reader/Toolbar.jsx';
+import { ArchivedSections } from './reader/ArchivedBadge.jsx';
+import { ReaderAccount } from './reader/readerAccount.js';
 import { useCodeTree, useCompanionIds } from './reader/useCodeData.js';
 import { useCodeNavigation } from './reader/useCodeNavigation.js';
 import { useCodeSearch, useSearchMatches } from './reader/useCodeSearch.js';
@@ -60,8 +62,8 @@ function neighbours(ordered, activeSection) {
   return { prevSection, nextSection };
 }
 
-/** @param {{ branding?: { city_title?: string }, standalone?: boolean, initialSection?: string }} props */
-export default function CodeLibraryViewer({ branding = {}, standalone = false, initialSection = '' }) {
+/** @param {{ branding?: { city_title?: string }, standalone?: boolean, initialSection?: string, me?: { email?: string } | null }} props */
+export default function CodeLibraryViewer({ branding = {}, standalone = false, initialSection = '', me = null }) {
   const ReaderHeading = standalone ? 'h1' : 'h2';
   const [sidebarOpen, setSidebarOpen] = useState(() => (
     typeof window !== 'undefined' ? window.innerWidth >= 860 : true
@@ -69,7 +71,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
   const { q, setQ, qRef, headingRef, setFocusRequest } = useReaderFocus();
   const cityTitle = (branding?.city_title || '').trim();
 
-  const companionIds = useCompanionIds();
+  const { companionIds, archivedIds } = useCompanionIds();
   const {
     fullChapters,
     loading,
@@ -106,6 +108,8 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
   const reading = { allSectionsMap, q, copiedKey, copySectionLink, openSection, companionIds };
 
   return (
+    <ReaderAccount.Provider value={me}>
+    <ArchivedSections.Provider value={archivedIds}>
     <div className="code-lib-shell">
       {/* Top Toolbar */}
       <Toolbar
@@ -203,5 +207,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
         </section>
       </div>
     </div>
+    </ArchivedSections.Provider>
+    </ReaderAccount.Provider>
   );
 }

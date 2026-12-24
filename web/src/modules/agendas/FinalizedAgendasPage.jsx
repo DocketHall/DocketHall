@@ -123,7 +123,7 @@ export default function FinalizedAgendasPage({ onNavigate }) {
                   <RowActions label={`More actions for ${a.title}`}>
                     <a className="btn sm primary" aria-label={`Full Packet for ${a.title} (opens in new tab)`} href={`/api/agendas/${a.id}/packet.pdf`} target="_blank" rel="noreferrer">Full Packet<span className="sr-only"> (opens in new tab)</span></a>
                     <a className="btn sm" aria-label={`Summary for ${a.title} (opens in new tab)`} href={`/api/agendas/${a.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer">Summary<span className="sr-only"> (opens in new tab)</span></a>
-                    <a className="btn sm" aria-label={`Download packet for ${a.title} (opens in new tab)`} href={`/api/agendas/${a.id}/packet.pdf?download=1`} target="_blank" rel="noreferrer">Download<span className="sr-only"> (opens in new tab)</span></a>
+                    <a className="btn sm" aria-label={`Download packet for ${a.title}`} href={`/api/agendas/${a.id}/packet.pdf?download=1`}>Download</a>
                     <a className="btn sm" aria-label={`${a.minutes_status === 'approved' ? 'Minutes' : 'Minutes (Draft)'} for ${a.title} (opens in new tab)`} href={`/api/agendas/${a.id}/minutes.pdf`} target="_blank" rel="noreferrer">
                       {a.minutes_status === 'approved' ? 'Minutes' : 'Minutes (Draft)'}
                     <span className="sr-only"> (opens in new tab)</span></a>

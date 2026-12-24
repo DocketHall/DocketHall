@@ -1,0 +1,48 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React from 'react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { reply, serveFetch } from '../../../../test/fetch.js';
+import NoticeResponseForm from '../public/NoticeResponseForm.jsx';
+import { useNoticeResponse } from '../public/useNoticeResponse.js';
+
+const JOB = { id: 4, category: 'job' };
+const SEND = 'POST /api/notices/public/4/respond';
+
+function Page() {
+  return <NoticeResponseForm n={JOB} response={useNoticeResponse(null)} />;
+}
+
+beforeEach(() => sessionStorage.clear());
+afterEach(() => vi.unstubAllGlobals());
+
+it('asks for an email address or a phone number before it sends an application', async () => {
+  const calls = serveFetch({ [SEND]: () => reply({ id: 1 }, 201) });
+  render(<Page />);
+  fireEvent.change(screen.getByLabelText(/^Full Name/), { target: { value: 'Sam Roe' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Enter an email address or a phone number');
+  expect(screen.getByLabelText('Email')).toBeInvalid();
+  expect(screen.getByLabelText('Phone')).toBeInvalid();
+  expect(calls.filter((c) => c.key === SEND)).toHaveLength(0);
+
+  fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '555-010-0100' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  expect(await screen.findByText('Application submitted!')).toBeInTheDocument();
+});

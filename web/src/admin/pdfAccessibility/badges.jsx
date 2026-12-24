@@ -17,6 +17,7 @@
 
 
 import React from 'react';
+import { TRIAGE_LABELS } from './constants.js';
 
 // Automatic checks can find problems but never prove a document accessible, so no result reads as a pass.
 export function summaryBadge(summary) {
@@ -25,7 +26,17 @@ export function summaryBadge(summary) {
 }
 
 export function triageBadge(status) {
-  if (status === 'archived_exempt') return <span className="badge neutral">Exempt, not accessible</span>;
-  if (status === 'archive_candidate') return <span className="badge neutral">Archive cand.</span>;
-  return <span className="badge active">Active</span>;
+  return <span className={`badge ${status === 'active' ? 'active' : 'neutral'}`}>{TRIAGE_LABELS[status] || status}</span>;
+}
+
+const FINDING = { fail: ['Fail', 'var(--cd-red-800)'], warn: ['Warning', 'var(--cd-amber-800)'] };
+
+/** One result of the automatic checks: its severity in words, what was checked, and what was found. */
+export function Finding({ check }) {
+  const [word, color] = FINDING[check.status] || ['Passed', 'inherit'];
+  return (
+    <>
+      <strong style={{ color }}>{word}: {check.label}.</strong>{check.detail ? ` ${check.detail}` : ''}
+    </>
+  );
 }

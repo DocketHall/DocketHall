@@ -27,10 +27,13 @@ import { focusElement, useViewFocus } from './useViewFocus.js';
 import HelpMarkdown, { guideSections, guideUrl } from './HelpMarkdown.jsx';
 import { pushAppUrl } from './useUrlTab.js';
 import { onLocationChange } from './router.js';
+import { guardNavigation } from './unsavedChanges.js';
 import { guidesForScreen, searchGuides, snippet } from './helpSearch.js';
 import HelpFeedback from './HelpFeedback.jsx';
 import HelpFeedbackSummary from './HelpFeedbackSummary.jsx';
 import { useRecordMiss } from './helpFeedback.js';
+import { usePageTitle } from './pageTitle.js';
+import { countFound, useResultAnnouncement } from './useResultAnnouncement.js';
 
 const AUDIENCE_LABELS = {
   all: 'All Users',
@@ -93,6 +96,7 @@ export default function HelpDocsPage({ me }) {
   }, [docs, forScreen, search, audienceFilter]);
 
   useRecordMiss(search, docs.length ? filtered.length : 1);
+  useResultAnnouncement(`${search}|${audienceFilter}`, docs.length ? countFound(filtered.length, 'guide') : null);
 
   const grouped = useMemo(() => {
     const map = new Map();
@@ -108,6 +112,7 @@ export default function HelpDocsPage({ me }) {
     () => docs.find(d => d.slug === selectedSlug) || filtered[0] || null,
     [docs, filtered, selectedSlug],
   );
+  usePageTitle(editing ? (editingGuide ? `Edit: ${editingGuide.title}` : 'New Guide') : selectedDoc?.title);
   const sections = useMemo(() => guideSections(selectedDoc?.body), [selectedDoc]);
 
   useEffect(() => {
@@ -121,6 +126,9 @@ export default function HelpDocsPage({ me }) {
     setSelectedSlug(slug);
     setOpened({ slug, anchor });
   };
+
+  // A half-written guide is lost when another one opens or the editor closes.
+  const askThenOpen = (slug, anchor) => guardNavigation(() => openGuide(slug, anchor));
 
   const shownSlug = selectedDoc?.slug;
   // A link to a heading, followed or loaded directly: the guide has to render before it can scroll.
@@ -269,7 +277,7 @@ export default function HelpDocsPage({ me }) {
                       key={d.slug}
                       type="button"
                       aria-current={active ? 'page' : undefined}
-                      onClick={() => openGuide(d.slug)}
+                      onClick={() => askThenOpen(d.slug)}
                       style={{
                         textAlign: 'left',
                         border: 0,
@@ -371,7 +379,7 @@ export default function HelpDocsPage({ me }) {
               </label>
               <div className="actions">
                 <BusyButton type="submit" className="btn primary" busy={saving}>{saving ? 'Saving…' : 'Save Guide'}</BusyButton>
-                <button type="button" className="btn" onClick={() => setEditing(false)}>Cancel</button>
+                <button type="button" className="btn" onClick={() => guardNavigation(() => setEditing(false))}>Cancel</button>
               </div>
             </form>
           ) : selectedDoc ? (
@@ -418,7 +426,7 @@ export default function HelpDocsPage({ me }) {
                       <li key={section.id}>
                         <a
                           href={guideUrl(selectedDoc.slug, section.id)}
-                          onClick={(e) => { e.preventDefault(); openGuide(selectedDoc.slug, section.id); }}
+                          onClick={(e) => { e.preventDefault(); askThenOpen(selectedDoc.slug, section.id); }}
                         >
                           {section.title}
                         </a>
@@ -427,7 +435,7 @@ export default function HelpDocsPage({ me }) {
                   </ul>
                 </nav>
               )}
-              <HelpMarkdown body={selectedDoc.body} guides={docs} onOpenGuide={openGuide} />
+              <HelpMarkdown body={selectedDoc.body} guides={docs} onOpenGuide={askThenOpen} />
               <HelpFeedback key={selectedDoc.slug} slug={selectedDoc.slug} />
             </article>
           ) : (

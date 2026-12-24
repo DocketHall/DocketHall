@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import AddressPicker from '../../../core/AddressPicker.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import Field from '../../../core/Field.jsx';
 import FormError from '../../../core/FormError.jsx';
@@ -50,13 +51,14 @@ function ServiceRequestTracker({ service }) {
             <span className="reference">{woLookupRes.work_order_number}</span>: {formatStatusLabel(woLookupRes.status)}
             {' '}({woLookupRes.category}{woLookupRes.assigned_crew ? ` · ${woLookupRes.assigned_crew}` : ''})
           </p>
+          {woLookupRes.completion_notes && <p className="preserve-lines">The city’s answer: {woLookupRes.completion_notes}</p>}
         </div>
       )}
     </form>
   );
 }
 
-export default function ServiceRequestForm({ service }) {
+export default function ServiceRequestForm({ service, me = null }) {
   const { woForm, setWoForm, woDone, woErr, woSubmitting, submitRequest, pinLocation } = service;
   const set = (key) => (e) => { const { value } = e.target; setWoForm((f) => ({ ...f, [key]: value })); };
 
@@ -77,11 +79,17 @@ export default function ServiceRequestForm({ service }) {
           <Field label="Maintenance Issue Description" required hint="What is wrong, and anything that helps a crew find it.">
             <textarea id="pub-311-desc" name="description" rows={4} maxLength={5000} value={woForm.description} onChange={set('description')} />
           </Field>
-          <Field label="Location / Nearest Address" hint="A street address or the nearest corner.">
-            <input id="pub-311-location" name="location" maxLength={300} value={woForm.location} onChange={set('location')} />
-          </Field>
+          <AddressPicker
+            me={me}
+            prefill={false}
+            label="Location / Nearest Address"
+            hint="A street address or the nearest corner. If there is none, add a map location below. Without either, a crew may not be able to find it."
+            name="location"
+            value={woForm.location}
+            onChange={(location) => setWoForm((f) => ({ ...f, location }))}
+          />
           <details className="form-more" open={Boolean(woForm.latitude || woForm.longitude) || undefined}>
-            <summary>Add a map location (optional)</summary>
+            <summary>Add a map location</summary>
             <div className="form-more-body">
               <p className="field-hint">Use this when there is no street address, such as a spot on a trail. Your device will ask before it shares where you are.</p>
               <div className="form-actions">
@@ -100,7 +108,11 @@ export default function ServiceRequestForm({ service }) {
         </fieldset>
         <fieldset className="form-section">
           <legend>About you</legend>
-          <p className="field-hint">Optional. An email lets the city ask you a question about the request.</p>
+          <p className="field-hint">
+            {woForm.reporter_email.trim()
+              ? 'Used only to answer this request or ask you a question about it.'
+              : 'Optional. If you leave the email empty, we cannot reply to you or ask you a question.'}
+          </p>
           <div className="field-row">
             <Field label="Your Name (optional)">
               <input id="pub-311-name" name="reporter_name" autoComplete="name" maxLength={200} value={woForm.reporter_name} onChange={set('reporter_name')} />
@@ -112,7 +124,7 @@ export default function ServiceRequestForm({ service }) {
         </fieldset>
         <FormError
           error={woErr}
-          fields={{ description: 'pub-311-desc', reporter_email: 'pub-311-email', reporter_name: 'pub-311-name', location: 'pub-311-location', latitude: 'pub-311-lat', longitude: 'pub-311-lng' }}
+          fields={{ description: 'pub-311-desc', reporter_email: 'pub-311-email', reporter_name: 'pub-311-name', latitude: 'pub-311-lat', longitude: 'pub-311-lng' }}
         />
         {woDone && (
           <div className="form-success">

@@ -82,11 +82,67 @@ def minimal_env() -> dict[str, str]:
     return {k: os.environ[k] for k in ("PATH", "LD_LIBRARY_PATH", "LANG", "HOME", "XDG_CACHE_HOME") if k in os.environ}
 
 
+def _structure_objects(pdf) -> dict[int, dict]:
+    """The tag tree's elements by object number, from its root down. An element that is in no parent's list is left out."""
+    found: dict[int, dict] = {}
+    waiting = [pdf.catalog["StructTreeRoot"]]
+    while waiting:
+        kid = waiting.pop()
+        if not isinstance(kid, bytes):  # a number: marked content, not an element
+            continue
+        number = int(kid.split()[0])
+        element = pdf.objects[number]
+        if number not in found and isinstance(element, dict):
+            found[number] = element
+            waiting.extend(element.get("K", ()))
+    return found
+
+
+def _add_header_scopes(elements: dict[int, dict]) -> None:
+    """Say on every header cell whether it heads its column or its row. WeasyPrint does not write it."""
+    def parent_of(element: dict) -> dict:
+        return elements.get(int(element["P"].split()[0]), {})
+
+    for element in elements.values():
+        if element.get("S") != "/TH" or "A" not in element:
+            continue
+        row = parent_of(element)
+        cells = [elements[int(k.split()[0])].get("S") for k in row.get("K", ()) if isinstance(k, bytes)]
+        heads_columns = parent_of(row).get("S") == "/THead" or (len(cells) > 1 and set(cells) == {"/TH"})
+        element["A"]["Scope"] = "/Column" if heads_columns else "/Row"
+
+
+def _mark_page_margins_as_decoration(pdf, elements: dict[int, dict]) -> None:
+    """Page numbers are marked as content but are in no part of the tag tree. Mark them as what they are."""
+    # Pairs of a page number and the elements of its marked content, in order; then other pairs for links.
+    numbers = pdf.objects[int(pdf.catalog["StructTreeRoot"].split()[0])]["ParentTree"]
+    pairs = pdf.objects[int(numbers.split()[0])]["Nums"]
+    for page_reference, owners in zip(pdf.page_references, pairs[1::2], strict=False):
+        loose = {i for i, owner in enumerate(owners) if int(owner.split()[0]) not in elements}
+        if not loose:
+            continue
+        page = pdf.objects[int(page_reference.split()[0])]
+        drawing = pdf.objects[int(page["Contents"].split()[0])].stream
+        for at, item in enumerate(drawing):
+            if isinstance(item, dict) and item.get("MCID") in loose:
+                owners[item.pop("MCID")] = "null"
+                drawing[at - 1] = "/Artifact"
+                item["Type"] = "/Pagination"
+
+
+def _finish_tags(_document, pdf) -> None:
+    elements = _structure_objects(pdf)
+    _add_header_scopes(elements)
+    _mark_page_margins_as_decoration(pdf, elements)
+
+
 def _typeset(full_html: str) -> bytes:
     # Imported here: slow to load.
     from weasyprint import HTML
 
-    return HTML(string=full_html, url_fetcher=restricted_weasyprint_url_fetcher).write_pdf(pdf_variant="pdf/ua-1")
+    return HTML(string=full_html, url_fetcher=restricted_weasyprint_url_fetcher).write_pdf(
+        pdf_variant="pdf/ua-1", finisher=_finish_tags
+    )
 
 
 def typeset(full_html: str) -> bytes:

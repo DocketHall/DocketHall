@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import LiveStatus from '../../core/LiveStatus.jsx';
 
 export default function HeroField({ images }) {
   const { hasHero, heroVer, heroLoadErr, setHeroLoadErr, uploadHeroFile, handleRemoveHero } = images;
@@ -32,11 +33,9 @@ export default function HeroField({ images }) {
           className="u-maxh-90px u-maxw-280px u-object-fit-cover u-border-1px-solid-steel-line-strong u-radius-6px"
         />
       )}
-      {hasHero && heroLoadErr && (
-        <span className="muted u-fs-84" role="status">
-          Hero banner image unavailable — upload a replacement or remove.
-        </span>
-      )}
+      <LiveStatus className="muted u-fs-84">
+        {hasHero && heroLoadErr && 'Hero banner image unavailable — upload a replacement or remove.'}
+      </LiveStatus>
       <input
         id="pref-hero-file"
         type="file"

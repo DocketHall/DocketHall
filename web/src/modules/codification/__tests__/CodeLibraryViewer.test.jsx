@@ -29,7 +29,7 @@ beforeEach(() => {
   codeOk = true;
   Element.prototype.scrollIntoView = vi.fn();
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
-    if (String(url).startsWith('/api/pdf/')) return new Response('{"items":[]}');
+    if (String(url).startsWith('/api/pdf/')) return new Response(JSON.stringify({ items: [], archived: [{ source_type: 'codification', source_id: 12 }] }));
     return codeOk ? new Response(JSON.stringify({ chapters })) : new Response('{}', { status: 503 });
   });
 });
@@ -56,7 +56,7 @@ describe('public City Code reader', () => {
     render(<CodeLibraryViewer standalone={standalone} />);
     await sectionHeading('101');
     await goTo(chapterUrl);
-    expect(await screen.findByRole('heading', { name: 'General' })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'General' })).toHaveFocus());
     await goTo(home);
     expect(await screen.findByRole('heading', { name: 'Municipal Code of Ordinances' })).toBeInTheDocument();
     await goTo(sectionUrl);
@@ -68,8 +68,27 @@ describe('public City Code reader', () => {
     render(<CodeLibraryViewer standalone />);
     await sectionHeading('101');
     fireEvent.click(screen.getByRole('button', { name: /Sec\. 102: Penalty/ }));
-    expect(await sectionHeading('102')).toHaveFocus();
+    const opened = await sectionHeading('102');
+    await waitFor(() => expect(opened).toHaveFocus());
     expect(window.location.search).toBe('?sec=102');
+  });
+
+  it('fills in the contact details of someone whose sign-in is found after the page opens', async () => {
+    window.history.replaceState(null, '', '/code?sec=101');
+    const { rerender } = render(<CodeLibraryViewer standalone />);
+    await sectionHeading('101');
+    rerender(<CodeLibraryViewer standalone me={{ email: 'pat@example.org' }} />);
+    fireEvent.click(screen.getByRole('button', { name: /accessible version of City Code Section 101/ }));
+    expect(await screen.findByLabelText(/^Email/)).toHaveValue('pat@example.org');
+  });
+
+  it('labels only a section whose PDF is archived', async () => {
+    window.history.replaceState(null, '', '/code?sec=102');
+    render(<CodeLibraryViewer standalone />);
+    expect(await screen.findByText('Archived')).toHaveTextContent('Archived PDF of Section 102');
+    await goTo('/code?sec=101');
+    await sectionHeading('101');
+    expect(screen.queryByText('Archived')).toBeNull();
   });
 
   it('says the code could not be loaded, and retries', async () => {

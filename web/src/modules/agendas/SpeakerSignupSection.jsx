@@ -18,9 +18,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { formatApiError, ApiError } from '../../core/api.js';
 import BusyButton from '../../core/BusyButton.jsx';
+import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
 import StatusBadge from '../../core/StatusBadge.jsx';
 import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
+import { validationError } from '../../core/http.js';
 import { publicRequest } from '../../core/publicRequest.js';
 
 const STANCE_LABELS = {
@@ -29,18 +31,19 @@ const STANCE_LABELS = {
   neutral: 'Neutral / Info',
 };
 
-export default function SpeakerSignupSection({ agendaId, items = [] }) {
-  const initialContact = loadKnownContact();
+export default function SpeakerSignupSection({ agendaId, items = [], me = null }) {
+  const initialContact = loadKnownContact(me);
   const [speakers, setSpeakers] = useState([]);
   const [speakerName, setSpeakerName] = useState(initialContact.name);
   const [organization, setOrganization] = useState(initialContact.organization);
   const [email, setEmail] = useState(initialContact.email);
+  const [phone, setPhone] = useState(initialContact.phone);
   const [itemId, setItemId] = useState('');
   const [stance, setStance] = useState('neutral');
   const [topicNote, setTopicNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [msg, setMsg] = useState('');
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState(/** @type {string | Error} */ (''));
   const [loadErr, setLoadErr] = useState(false);
 
   const loadSpeakers = useCallback(async () => {
@@ -60,9 +63,25 @@ export default function SpeakerSignupSection({ agendaId, items = [] }) {
     loadSpeakers();
   }, [loadSpeakers]);
 
+  // Who is signed in can be known only after the form is shown. What was typed stays.
+  useEffect(() => {
+    if (!me) return;
+    const known = loadKnownContact(me);
+    setSpeakerName((typed) => typed || known.name);
+    setEmail((typed) => typed || known.email);
+  }, [me]);
+
   async function handleSubmit(e) {
     e.preventDefault();
     if (submitting || !speakerName.trim()) return;
+    if (!email.trim() && !phone.trim()) {
+      setMsg('');
+      setErr(validationError([
+        { loc: ['body', 'email'], msg: 'Give an email address or a phone number, so that the city can reach you.' },
+        { loc: ['body', 'phone'], msg: '' },
+      ]));
+      return;
+    }
     setSubmitting(true);
     setErr('');
     setMsg('');
@@ -74,13 +93,14 @@ export default function SpeakerSignupSection({ agendaId, items = [] }) {
           speaker_name: speakerName.trim(),
           organization: organization.trim(),
           email: email.trim(),
+          phone: phone.trim(),
           stance,
           topic_note: topicNote.trim(),
         },
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new ApiError(formatApiError(d, 'Could not submit speaker sign-up'), r.status, d?.detail);
-      saveKnownContact({ name: speakerName, email, organization });
+      saveKnownContact({ name: speakerName, email, phone, organization });
       setMsg(`Signed up! You are #${d.queue_order} in the speaker queue.`);
       setTopicNote('');
       await loadSpeakers();
@@ -131,77 +151,52 @@ export default function SpeakerSignupSection({ agendaId, items = [] }) {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="u-display-grid u-gap-50">
-        <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-100pct-240px-1fr u-gap-50 u-items-end">
-          <label>
-            <span>Your Name *</span>
-            <input
-              className="input"
-              name="speaker_name"
-              required
-              autoComplete="name"
-              value={speakerName}
-              onChange={(e) => setSpeakerName(e.target.value)}
-            />
-          </label>
-          <label>
-            <span>Organization / Neighborhood (optional)</span>
-            <input
-              className="input"
-              name="organization"
-              autoComplete="organization"
-              value={organization}
-              onChange={(e) => setOrganization(e.target.value)}
-            />
-          </label>
-          <label>
-            <span>Email (optional)</span>
-            <input
-              className="input"
-              name="email"
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </label>
+      <form className="form-stack" onSubmit={handleSubmit}>
+        <div className="field-row">
+          <Field label="Your Name" required>
+            <input name="speaker_name" autoComplete="name" maxLength={140} value={speakerName} onChange={(e) => setSpeakerName(e.target.value)} />
+          </Field>
+          <Field label="Organization / Neighborhood (optional)">
+            <input name="organization" autoComplete="organization" maxLength={160} value={organization} onChange={(e) => setOrganization(e.target.value)} />
+          </Field>
         </div>
-        <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-100pct-240px-1fr u-gap-50 u-items-end">
-          <label>
-            <span>Agenda item</span>
-            <select className="input" name="agenda_item_id" value={itemId} onChange={(e) => setItemId(e.target.value)}>
+        <p className="field-hint">Give an email address or a phone number, or both, so that the city can reach you.</p>
+        <div className="field-row">
+          <Field label="Email">
+            <input name="email" type="email" autoComplete="email" maxLength={200} value={email} onChange={(e) => setEmail(e.target.value)} />
+          </Field>
+          <Field label="Phone">
+            <input name="phone" type="tel" autoComplete="tel" maxLength={60} value={phone} onChange={(e) => setPhone(e.target.value)} />
+          </Field>
+        </div>
+        <div className="field-row">
+          <Field label="Agenda item">
+            <select name="agenda_item_id" value={itemId} onChange={(e) => setItemId(e.target.value)}>
               <option value="">General Public Comment</option>
               {items.map((it) => (
                 <option key={it.id} value={it.id}>{it.position}. {it.title}</option>
               ))}
             </select>
-          </label>
-          <label>
-            <span>Your stance</span>
-            <select className="input" name="stance" value={stance} onChange={(e) => setStance(e.target.value)}>
+          </Field>
+          <Field label="Your stance">
+            <select name="stance" value={stance} onChange={(e) => setStance(e.target.value)}>
               <option value="neutral">Neutral / Informational</option>
               <option value="in_favor">In Favor</option>
               <option value="opposed">Opposed</option>
             </select>
-          </label>
-          <label>
-            <span>Topic / Comment summary (optional)</span>
-            <input
-              className="input"
-              name="topic_note"
-              value={topicNote}
-              onChange={(e) => setTopicNote(e.target.value)}
-            />
-          </label>
+          </Field>
         </div>
-        <p className="muted u-m-0 u-fs-82">
+        <Field label="Topic / Comment summary (optional)">
+          <input name="topic_note" maxLength={500} value={topicNote} onChange={(e) => setTopicNote(e.target.value)} />
+        </Field>
+        <p className="field-hint">
           Your name, agenda item and stance are shown on this page. Your organization is shown once you are called to speak.
-          Only city staff see your email and topic.
+          Only city staff see your email, phone and topic.
         </p>
         <FormError error={err} />
         {msg && <div role="status" className="u-text-green-700 u-fs-85">{msg}</div>}
-        <div>
-          <BusyButton type="submit" className="btn sm primary" busy={submitting}>
+        <div className="form-actions">
+          <BusyButton type="submit" className="btn primary" busy={submitting}>
             {submitting ? 'Submitting…' : 'Sign Up to Speak'}
           </BusyButton>
         </div>

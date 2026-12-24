@@ -17,8 +17,10 @@
 
 import React from 'react';
 import DataTable from '../../core/DataTable.jsx';
+import RequestAccessibleVersionButton from '../../core/RequestAccessibleVersionButton.jsx';
 import { formatDateOnly } from '../../core/api.js';
 import { statusBadge } from '../../core/myAccount/statusBadge.jsx';
+import { responseFileTitle } from './responseFile.js';
 
 export default function AccountCard({ user, items: recordsRequests }) {
   return (
@@ -56,6 +58,7 @@ export default function AccountCard({ user, items: recordsRequests }) {
                   <td>{formatDateOnly(req.due_date, '—')}</td>
                   <td>
                     {req.fulfillment_filename ? (
+                      <div className="actions">
                       <a
                         className="btn sm"
                         href={`/api/records/requests/public-download/${encodeURIComponent(req.request_number)}`}
@@ -64,6 +67,8 @@ export default function AccountCard({ user, items: recordsRequests }) {
                       >
                         Download ({req.fulfillment_filename})
                       <span className="sr-only"> (opens in new tab)</span></a>
+                      <RequestAccessibleVersionButton documentTitle={responseFileTitle(req)} documentUrl="/records" me={user} />
+                      </div>
                     ) : (
                       <span className="muted">—</span>
                     )}

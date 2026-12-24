@@ -17,13 +17,17 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
+import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
 import { formatDateOnly, formatDate } from '../../core/api.js';
 import StatusBadge from '../../core/StatusBadge.jsx';
 import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
 import { hasPayableFee } from '../../core/money.js';
+import { contactMissing } from './public/contactMissing.js';
+import { confirmPayment } from '../../core/billPayments.js';
 import { publicJson, startCheckout } from '../../public/publicJson.js';
 import { replaceUrl } from '../../core/router.js';
+import LiveStatus from '../../core/LiveStatus.jsx';
 
 const EMPTY_REG = {
   participant_name: '',
@@ -79,6 +83,10 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
       setRegForm((f) => (f.contact_email ? f : { ...f, contact_email: me.email.trim() }));
     }
   }, [me?.email]);
+  const setReg = (e) => {
+    const { name, value } = e.target;
+    setRegForm((f) => ({ ...f, [name]: value }));
+  };
   const [submitting, setSubmitting] = useState(false);
   const [regMsg, setRegMsg] = useState(null);
   const [lastReg, setLastReg] = useState(null);
@@ -146,6 +154,11 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
   async function submitRegistration(e) {
     e.preventDefault();
     if (!selectedProg || submitting) return;
+    if (!regForm.contact_email.trim() && !regForm.contact_phone.trim()) {
+      const error = contactMissing('contact_email', 'contact_phone');
+      setRegMsg({ isError: true, text: error.message, field: true, error });
+      return;
+    }
     setSubmitting(true);
     setRegMsg(null);
     setLastReg(null);
@@ -181,6 +194,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
   }
 
   async function startPayment(reg) {
+    if (!(await confirmPayment(`program registration ${reg.registration_number}`, reg.fee_amount))) return;
     setPaying(true);
     try {
       await startCheckout('program_registration', reg.id, reg.registration_number);
@@ -299,52 +313,48 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
       </div>
 
       {selectedProg && (
-        <form
-          onSubmit={submitRegistration}
-          className="u-mt-100 u-p-90 u-border-1px-solid-slate-300 u-radius-8px u-bg-slate-50 u-display-grid u-gap-60 u-maxw-680px"
-        >
+        <form onSubmit={submitRegistration} className="form-stack program-form">
           <div className="between">
-            <h3 id="prog-reg-form-heading" tabIndex={-1} className="u-m-0 u-fs-100">
+            <h3 id="prog-reg-form-heading" tabIndex={-1}>
               {selectedProg.is_full ? 'Join Waitlist' : 'Register'}: {selectedProg.title} ({selectedProg.fee_amount})
             </h3>
             {!single && <button type="button" className="btn sm" onClick={() => setSelectedProg(null)}>Cancel</button>}
           </div>
-          <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-100pct-200px-1fr u-gap-55">
-            <div>
-              <label htmlFor="prog-part-name">Participant Name *</label>
-              <input id="prog-part-name" autoComplete="name" required value={regForm.participant_name} onChange={(e) => { const { value } = e.target; setRegForm((f) => ({ ...f, participant_name: value })); }} />
+          <fieldset className="form-section">
+            <legend>Who is taking part</legend>
+            <div className="field-row">
+              <Field label="Participant Name" required>
+                <input name="participant_name" autoComplete="name" maxLength={160} value={regForm.participant_name} onChange={setReg} />
+              </Field>
+              <Field label="Participant Age (optional)">
+                <input name="participant_age" maxLength={40} value={regForm.participant_age} onChange={setReg} />
+              </Field>
             </div>
-            <div>
-              <label htmlFor="prog-part-age">Participant Age</label>
-              <input id="prog-part-age" value={regForm.participant_age} onChange={(e) => { const { value } = e.target; setRegForm((f) => ({ ...f, participant_age: value })); }} placeholder="Optional" />
+            <Field label="Parent / Guardian (if youth)">
+              <input name="guardian_name" maxLength={160} value={regForm.guardian_name} onChange={setReg} />
+            </Field>
+            <Field label="Emergency Contact (optional)" hint="A name and a phone number.">
+              <input name="emergency_contact" maxLength={200} value={regForm.emergency_contact} onChange={setReg} />
+            </Field>
+            <Field label="Notes / Allergies (optional)">
+              <textarea name="notes" rows={2} maxLength={2000} value={regForm.notes} onChange={setReg} />
+            </Field>
+          </fieldset>
+          <fieldset className="form-section">
+            <legend>How to reach you</legend>
+            <p className="field-hint">Give an email address or a phone number, so staff can answer you.</p>
+            <div className="field-row">
+              <Field label="Contact Email">
+                <input name="contact_email" type="email" autoComplete="email" maxLength={254} value={regForm.contact_email} onChange={setReg} />
+              </Field>
+              <Field label="Contact Phone">
+                <input name="contact_phone" type="tel" autoComplete="tel" maxLength={60} value={regForm.contact_phone} onChange={setReg} />
+              </Field>
             </div>
-            <div>
-              <label htmlFor="prog-guardian">Parent / Guardian (if youth)</label>
-              <input id="prog-guardian" value={regForm.guardian_name} onChange={(e) => { const { value } = e.target; setRegForm((f) => ({ ...f, guardian_name: value })); }} />
-            </div>
-            <div>
-              <label htmlFor="prog-email">Contact Email *</label>
-              <input id="prog-email" type="email" autoComplete="email" required value={regForm.contact_email} onChange={(e) => { const { value } = e.target; setRegForm((f) => ({ ...f, contact_email: value })); }} />
-            </div>
-            <div>
-              <label htmlFor="prog-phone">Contact Phone</label>
-              <input id="prog-phone" type="tel" autoComplete="tel" value={regForm.contact_phone} onChange={(e) => { const { value } = e.target; setRegForm((f) => ({ ...f, contact_phone: value })); }} />
-            </div>
-            <div>
-              <label htmlFor="prog-emerg">Emergency Contact</label>
-              <input id="prog-emerg" value={regForm.emergency_contact} onChange={(e) => { const { value } = e.target; setRegForm((f) => ({ ...f, emergency_contact: value })); }} placeholder="Name & phone" />
-            </div>
-          </div>
-          <div>
-            <label htmlFor="prog-notes">Notes / Allergies</label>
-            <textarea id="prog-notes" rows={2} value={regForm.notes} onChange={(e) => { const { value } = e.target; setRegForm((f) => ({ ...f, notes: value })); }} />
-          </div>
-          <FormError
-            error={regMsg?.field ? (regMsg.error || regMsg.text) : null}
-            fields={{ participant_name: 'prog-part-name', contact_email: 'prog-email', contact_phone: 'prog-phone' }}
-          />
-          <div>
-            <BusyButton type="submit" className="btn sm primary" busy={submitting}>
+          </fieldset>
+          <FormError error={regMsg?.field ? (regMsg.error || regMsg.text) : null} />
+          <div className="form-actions">
+            <BusyButton type="submit" className="btn primary" busy={submitting}>
               {submitting ? 'Submitting…' : (selectedProg.is_full ? 'Submit Waitlist Request' : 'Complete Registration')}
             </BusyButton>
           </div>
@@ -354,7 +364,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
       <div className="u-mt-100 u-pt-85 u-border-top-1px-solid-slate-200 u-maxw-680px">
         <h3 className="u-fs-92 u-m-0-0-p4rem">Check Program Registration Status</h3>
         <form
-          className="row u-gap-50"
+          className="form-stack"
           onSubmit={async (e) => {
             e.preventDefault();
             setLookupErr('');
@@ -373,21 +383,17 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
             }
           }}
         >
-          <label className="labelled-field">
-            <span>Registration number (required)</span>
-            <input
-              aria-label="Registration number (required)"
-              required
-              placeholder="Registration # (required), e.g. REG-2026-0001"
-              value={lookupNum}
-              onChange={(e) => setLookupNum(e.target.value)}
-            />
-          </label>
-          <BusyButton type="submit" className="btn sm" busy={lookupBusy}>{lookupBusy ? 'Checking…' : 'Check Status'}</BusyButton>
+          <Field label="Registration number" required hint="For example: REG-2026-0001.">
+            <input value={lookupNum} onChange={(e) => setLookupNum(e.target.value)} />
+          </Field>
+          <div className="form-actions">
+            <BusyButton type="submit" className="btn" busy={lookupBusy}>{lookupBusy ? 'Checking…' : 'Check Status'}</BusyButton>
+          </div>
         </form>
         {lookupErr && <div className="error-msg u-mt-40" role="alert">{lookupErr}</div>}
-        {lookupRes && (
-          <div role="status" aria-live="polite" className="u-mt-50 u-p-60 u-border-1px-solid-slate-300 u-radius-6px u-bg-slate-50 u-fs-88">
+        <LiveStatus className="u-mt-50 u-p-60 u-border-1px-solid-slate-300 u-radius-6px u-bg-slate-50 u-fs-88">
+          {lookupRes && (
+            <>
             <strong>{lookupRes.registration_number}</strong> — {lookupRes.program_title}{' '}
             <StatusBadge status={lookupRes.status} />{' '}
             <span className="badge">{lookupRes.payment_status} ({lookupRes.fee_amount || '$0'})</span>
@@ -399,8 +405,9 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
                 </button>
               </div>
             )}
-          </div>
-        )}
+            </>
+          )}
+        </LiveStatus>
       </div>
     </div>
   );

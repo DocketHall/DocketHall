@@ -133,6 +133,7 @@ PUBLIC_ROUTES: set[tuple[str, str]] = {
     ("DELETE", "/api/calendar/spots/public/orders/{order_number}"),
     ("POST", "/api/calendar/spots/public/orders/{order_number}/details"),
     ("POST", "/api/calendar/spots/public/orders/{order_number}/pay-later"),
+    ("POST", "/api/calendar/spots/public/orders/{order_number}/extend"),
     ("GET", "/api/calendar/spots/public/confirm"),
     ("POST", "/api/calendar/spots/public/confirm"),
     # Public Codification

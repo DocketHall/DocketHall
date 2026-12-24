@@ -23,7 +23,7 @@ import AgendaMoreActions from './AgendaMoreActions.jsx';
 
 /** Title, category, the PDF link for this stage and the More Actions menu. */
 export default function AgendaDetailHeader({
-  agenda, setAgenda, headingRef, catNames, configuredCategories, postingNoticeHours, defaultMeetingTime,
+  me = null, agenda, setAgenda, headingRef, catNames, configuredCategories, postingNoticeHours, defaultMeetingTime,
   activeTab, loadAll, setSaveMsg, runOnce, askConfirm, onNavigate, handleStandalonePdfUpload,
 }) {
   return (
@@ -74,6 +74,7 @@ export default function AgendaDetailHeader({
           <a className="btn primary" href={`/api/agendas/${agenda.id}/packet.pdf`} target="_blank" rel="noreferrer">View Packet PDF<span className="sr-only"> (opens in new tab)</span></a>
         )}
         <AgendaMoreActions
+          me={me}
           agenda={agenda}
           activeTab={activeTab}
           loadAll={loadAll}

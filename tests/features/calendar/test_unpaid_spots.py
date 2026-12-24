@@ -133,6 +133,144 @@ def test_plus_addresses_are_one_mailbox(anon_client, rack):
     ok(hold(anon_client, period, [spots[3]], "sam+3@example.com"), 201)
 
 
+# ------------------------------------------------------------------ asking for more time
+
+
+def extend(client, order):
+    return client.post(f"{ORDERS}/{order['order_number']}/extend")
+
+
+def minutes_held(order):
+    """From when the spots were chosen to when they go back on sale."""
+    return round(sql("SELECT EXTRACT(EPOCH FROM hold_expires_at - created_at) / 60 FROM spot_orders WHERE id = %s", order["id"])[0])
+
+
+def chosen(order, ago):
+    """Pretend the spots were chosen this long ago and have one minute left."""
+    sql("UPDATE spot_orders SET created_at = now() - %s::interval, hold_expires_at = now() + interval '1 minute' WHERE id = %s", ago, order["id"])
+
+
+def test_a_buyer_may_ask_for_more_time_until_two_hours_after_choosing(anon_client, rack):
+    period, spots = rack
+    order = ok(hold(anon_client, period, [spots[0]]), 201)
+    assert (order["can_extend_hold"], 590 < order["hold_seconds_left"] <= 600) == (True, True)
+    chosen(order, "9 minutes")
+    longer = ok(extend(anon_client, order))
+    assert (minutes_held(order), longer["can_extend_hold"], 590 < longer["hold_seconds_left"] <= 600) == (19, True, True)
+    chosen(order, "115 minutes")
+    last = ok(extend(anon_client, order))
+    assert (minutes_held(order), last["can_extend_hold"]) == (120, False)
+    refused = extend(anon_client, order)
+    assert (refused.status_code, "any longer" in refused.json()["detail"], minutes_held(order)) == (409, True, 120)
+
+
+def test_asking_for_more_time_never_shortens_a_hold(anon_client, rack):
+    period, spots = rack
+    order = ok(hold(anon_client, period, [spots[0]]), 201)
+    sql("UPDATE spot_orders SET hold_expires_at = created_at + interval '33 minutes' WHERE id = %s", order["id"])
+    ok(extend(anon_client, order))
+    assert minutes_held(order) == 33
+
+
+def test_spots_that_ran_out_or_were_released_or_promised_get_no_more_time(anon_client, rack):
+    period, spots = rack
+    ran_out, released, promised = (ready(anon_client, period, [spots[n]]) for n in range(3))
+    run_out(ran_out, "1 minute")
+    ok(anon_client.delete(f"{ORDERS}/{released['order_number']}"))
+    ok(pay_later(anon_client, promised))
+    assert [extend(anon_client, o).status_code for o in (ran_out, released, promised)] == [409, 409, 409]
+    ok(hold(anon_client, period, [spots[0]]), 201)
+
+
+def test_more_time_also_keeps_the_emailed_link_working(anon_client, rack, mail):
+    period, spots = rack
+    order = ready(anon_client, period, [spots[0]])
+    ok(pay_later(anon_client, order))
+    chosen(order, "29 minutes")
+    ok(extend(anon_client, order))
+    assert minutes_held(order) == 59
+    assert anon_client.post(link_in(mail()[-1])).status_code == 200
+    assert order_row(order)[0] == "awaiting_payment"
+
+
+def test_sending_the_application_leaves_time_to_check_the_order(anon_client, rack):
+    period, spots = rack
+    order = ok(hold(anon_client, period, [spots[0]]), 201)
+    chosen(order, "9 minutes")
+    apply(anon_client, order)
+    assert minutes_held(order) == 14
+    chosen(order, "118 minutes")
+    apply(anon_client, order)
+    assert minutes_held(order) == 120
+
+
+# ------------------------------------------------------------------ reaching the buyer
+
+
+def test_a_buyer_can_be_reached_by_email_or_phone(anon_client, rack):
+    period, spots = rack
+    asked = {"period_id": period, "spot_ids": [spots[0]], "name": "Pat"}
+    refused = anon_client.post(ORDERS, json=asked)
+    assert (refused.status_code, [d["loc"][-1] for d in refused.json()["detail"]]) == (400, ["email", "phone"])
+    for wrong in ({"phone": "call me"}, {"email": "pat@example.com", "phone": "x"}):
+        refused = anon_client.post(ORDERS, json={**asked, **wrong})
+        assert (refused.status_code, refused.json()["detail"][0]["loc"][-1]) == (422, "phone")
+    order = ok(anon_client.post(ORDERS, json={**asked, "phone": " 651-555-0100 ext 4 "}), 201)
+    apply(anon_client, order)
+    # This city sends no mail, so there is no link to open.
+    assert ok(pay_later(anon_client, order))["status"] == "awaiting_payment"
+
+
+def test_paying_later_needs_an_email_address_where_a_link_is_emailed(admin_client, anon_client, rack, mail):
+    period, spots = rack
+    asked = {"period_id": period, "spot_ids": [spots[0]], "name": "Pat", "phone": "651-555-0100"}
+
+    def needed():
+        return [p["email_required"] for p in ok(anon_client.get(f"{SPOTS}/public"))["periods"] if p["id"] == period]
+
+    refused = anon_client.post(ORDERS, json=asked)
+    assert (refused.status_code, refused.json()["detail"][0]["loc"][-1], needed()) == (400, "email", [True])
+    sql("UPDATE spot_periods SET pay_later_days = 0 WHERE id = %s", period)
+    order = ok(anon_client.post(ORDERS, json=asked), 201)
+    assert needed() == [False]
+    # Paying later was turned on after the spots were chosen.
+    sql("UPDATE spot_periods SET pay_later_days = 7 WHERE id = %s", period)
+    apply(anon_client, order)
+    refused = pay_later(anon_client, order)
+    assert (refused.status_code, "email address" in refused.json()["detail"]) == (400, True)
+    assert order_row(order)[0] == "held"
+
+
+def test_one_phone_number_has_three_unpaid_orders_at_most(anon_client, rack):
+    period, spots = rack
+
+    def ask(spot, phone):
+        return anon_client.post(ORDERS, json={"period_id": period, "spot_ids": [spot], "name": "Pat", "phone": phone})
+
+    for n, phone in enumerate(("651-555-0100", "(651) 555-0100", "6515550100")):
+        ok(ask(spots[n], phone), 201)
+    assert ask(spots[3], "651 555 0100").status_code == 429
+    ok(ask(spots[3], "651-555-0199"), 201)
+
+
+def test_a_refused_answer_names_its_field(admin_client, anon_client, rack):
+    period, spots = rack
+    sql("UPDATE spot_periods SET fields = %s::jsonb WHERE id = %s", json.dumps(
+        [{"key": "color", "label": "Color", "type": "select", "options": ["Red"], "required": True}]), period)
+    order = ok(hold(anon_client, period, spots[:2]), 201)
+    first, second = (b["id"] for b in order["bookings"])
+
+    def send(answers):
+        return anon_client.post(f"{ORDERS}/{order['order_number']}/details", data={"payload": json.dumps({"answers": answers})})
+
+    blank = send({first: {"color": "Red"}}).json()["detail"][0]
+    assert (blank["loc"][-1], blank["msg"]) == (f"answers.{second}.color", "Color is required for spot 2")
+    assert send({first: {"color": "Pink"}}).json()["detail"][0]["loc"][-1] == f"answers.{first}.color"
+    sale = admin_client.post(f"{SPOTS}/orders", json={
+        "period_id": period, "spot_ids": [spots[5]], "name": "Pat", "payment_method": "cash", "application_received": True})
+    assert (sale.status_code, sale.json()["detail"][0]["loc"][-1]) == (400, f"answers.{spots[5]}.color")
+
+
 # ------------------------------------------------------------------ keeping spots to pay later
 
 

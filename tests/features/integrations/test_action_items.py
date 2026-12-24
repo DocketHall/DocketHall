@@ -93,13 +93,13 @@ def test_notifications_role_based_pending_and_resolve(admin_client, anon_client)
     # Register resident and engineer accounts via /api/register
     r_app = anon_client.post(
         "/api/register",
-        json={"username": "res_notif", "email": "res_notif@example.com", "password": "Password123!"},
+        json={"first_name": "Pat", "username": "res_notif", "email": "res_notif@example.com", "password": "Password123!"},
     )
     assert r_app.status_code == 201, r_app.text
 
     r_eng = anon_client.post(
         "/api/register",
-        json={"username": "eng_notif", "email": "eng_notif@example.com", "password": "Password123!"},
+        json={"first_name": "Pat", "username": "eng_notif", "email": "eng_notif@example.com", "password": "Password123!"},
     )
     assert r_eng.status_code == 201, r_eng.text
 
@@ -181,7 +181,7 @@ def test_all_public_submissions_gavel_and_channel_routing(admin_client, anon_cli
     # Create a staff user with complaints.manage
     r_staff = anon_client.post(
         "/api/register",
-        json={"username": "staff_notif2", "email": "staff_notif2@example.com", "password": "Password123!"},
+        json={"first_name": "Pat", "username": "staff_notif2", "email": "staff_notif2@example.com", "password": "Password123!"},
     )
     assert r_staff.status_code == 201, r_staff.text
 

@@ -35,10 +35,11 @@ from ..auth.sessions import current_user, require_permission
 from ..auth.roles import has_permission
 from ..auth.config import require_not_demo_mode
 from ..email_addresses import validate_email_field
+from ..field_errors import field_error
 from ..db import pool
 from ..lookup_guard import BillGuard
 from ..money import format_cents, parse_fee_cents, read_cents
-from .bill_kinds import bill_kinds, find_bill_kind, public_bill_types
+from .bill_kinds import bill_kinds, find_bill_kind, public_bill_types, types_in_use
 from .bill_queries import BILL_COLS, find_bills, insert_bill, insert_numbered_bill
 from .account_balances import carry_charge_forward, follow_bill, lock_utility_accounts
 from ..paging import cut_page
@@ -59,6 +60,8 @@ _BILL_AMOUNT_RE = re.compile(r"^\$?\s*\d[\d,]*(?:\.\d{1,2})?$")
 
 
 _ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_BAD_DATE = "Enter a valid date, such as 2026-12-31"
+_NO_AMOUNT = "Enter an amount above zero, such as $65.00"
 
 
 class BillLineItemIn(BaseModel):
@@ -186,6 +189,8 @@ def row_to_bill(r, include_private: bool = True) -> dict:
             "created_by": r["created_by"],
             "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
             "dispute_notes": r["dispute_notes"] or "",
+            "dispute_contact_email": r["dispute_contact_email"],
+            "dispute_contact_phone": r["dispute_contact_phone"],
         })
     return out
 
@@ -297,6 +302,11 @@ def _owns_bill(user: dict | None, row: Row) -> bool:
     return bool(email and (user or {}).get("email_verified") and email == (row["payer_email"] or "").strip().lower())
 
 
+def may_open_online(user: dict | None, row: Row, public_types: set[str]) -> bool:
+    """Whether a bill may be shown on the pay page. Its owner sees every type that My Account lists."""
+    return row["bill_type"] in public_types or (_owns_bill(user, row) and row["bill_type"] in types_in_use())
+
+
 def pay_link(reference_number: str) -> str:
     """Pay Bills page with the reference filled in; the customer adds the second detail."""
     return f"/pay?ref={quote(reference_number, safe='')}"
@@ -340,12 +350,12 @@ def public_lookup_bills(
     reference numbers or a recent amount. The signed-in customer named on a bill needs neither.
     """
     open_types = public_bill_types()
-    if not open_types:
+    user = current_user(request)
+    if not open_types and not user:
         raise HTTPException(status_code=404, detail="Public billing lookup is disabled")
     term = q.strip()
     if len(term) < 3:
         raise HTTPException(status_code=400, detail="Enter at least 3 characters")
-    user = current_user(request)
     with pool.connection() as conn:
         ref_rows = conn.execute(
             sql.SQL("SELECT {} FROM municipal_bills WHERE UPPER(reference_number) = UPPER(%s)").format(
@@ -370,7 +380,7 @@ def public_lookup_bills(
             rows = acct_rows
         if not rows and verify.strip():
             _guard.record_wrong_detail(term, request)
-    return [row_to_bill(r, include_private=False) for r in rows if r["bill_type"] in open_types]
+    return [row_to_bill(r, include_private=False) for r in rows if may_open_online(user, r, open_types)]
 
 
 def require_billing_staff(request: Request) -> dict:
@@ -484,26 +494,35 @@ def validate_optional_iso_date(raw: str | None, field_name: str = "due_date") ->
     if not cleaned:
         return ""
     if not _ISO_DATE_RE.match(cleaned):
-        raise HTTPException(status_code=400, detail=f"Invalid {field_name} format; expected YYYY-MM-DD")
+        raise field_error(_BAD_DATE, field_name)
     try:
         date.fromisoformat(cleaned)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=f"Invalid {field_name} date; expected YYYY-MM-DD") from exc
+        raise field_error(_BAD_DATE, field_name) from exc
     return cleaned
 
 
-def validate_bill_amount(raw: str, *, field_name: str, allow_zero: bool = False) -> str:
+def read_bill_amount(raw: str, *, allow_zero: bool = False) -> str:
+    """The amount as "$65.00", or "" for an allowed blank. Raises ValueError saying what to enter instead."""
     cleaned = raw.strip()
     if not cleaned:
         if allow_zero:
             return ""
-        raise HTTPException(status_code=400, detail=f"{field_name} must be a positive dollar amount")
+        raise ValueError(_NO_AMOUNT)
     if not _BILL_AMOUNT_RE.match(cleaned):
-        raise HTTPException(status_code=400, detail=f"Invalid {field_name} format")
+        raise ValueError("Enter a dollar amount, such as $65.00")
     cents = parse_fee_cents(cleaned)
     if cents < 0 or (not allow_zero and cents <= 0):
-        raise HTTPException(status_code=400, detail=f"{field_name} must be a positive dollar amount")
+        raise ValueError(_NO_AMOUNT)
     return f"${cents / 100:.2f}"
+
+
+def validate_bill_amount(raw: str, *, field_name: str, allow_zero: bool = False) -> str:
+    """`read_bill_amount` for a route: refuses with an error that names the field for the form, not in its words."""
+    try:
+        return read_bill_amount(raw, allow_zero=allow_zero)
+    except ValueError as exc:
+        raise field_error(str(exc), field_name) from exc
 
 
 def edit_bill(bill_id: int, body: BillPatchIn, user: dict) -> dict:  # noqa: C901, PLR0912, PLR0915
@@ -516,7 +535,7 @@ def edit_bill(bill_id: int, body: BillPatchIn, user: dict) -> dict:  # noqa: C90
     if body.dispute_status is not None:
         dstat = body.dispute_status.strip().lower()
         if dstat not in _VALID_DISPUTE_STATUSES:
-            raise HTTPException(status_code=400, detail="Invalid dispute_status (must be none, contested, upheld, dismissed, or waived)")
+            raise field_error("Choose none, contested, upheld, dismissed or waived", "dispute_status")
         normalized_dispute = "" if dstat == "none" else dstat
     with pool.connection() as conn, conn.transaction():
         lock_utility_accounts(conn, [body.account_number], bill_id=bill_id)
@@ -537,7 +556,7 @@ def edit_bill(bill_id: int, body: BillPatchIn, user: dict) -> dict:  # noqa: C90
         ):
             raise HTTPException(
                 status_code=409,
-                detail=f"Cannot modify financial or payment status fields on a {cur_status} bill",
+                detail=f"The amount and payment status of a {cur_status.replace('_', ' ')} bill cannot be changed",
             )
         # Money only changes together with a ledger entry, so it can be refunded or voided later.
         prev_paid = existing["amount_paid_cents"] or 0
@@ -704,7 +723,7 @@ def apply_bill_payment(
         return None
     cur_status = (r["payment_status"] or "").strip().lower()
     if cur_status in ("paid", "waived", "refunded", "rolled_over", "certified_to_tax"):
-        raise HTTPException(status_code=409, detail=f"Cannot record payment on a {cur_status} bill")
+        raise HTTPException(status_code=409, detail=f"Cannot record payment on a {cur_status.replace('_', ' ')} bill")
     due_cents = r["amount_due_cents"] or 0
     prev_paid = r["amount_paid_cents"] or 0
     remaining = max(0, due_cents - prev_paid)

@@ -16,15 +16,15 @@ Anyone. No account is needed. The city must offer facility rentals online.
 
 ## Before you start
 
-Choose a date no more than a year ahead. Have an email address.
+Choose a date no more than a year ahead. Have an email address or phone number.
 
 ## Steps
 
 1. Go to [Reservations & Rentals](/reserve).
 2. Select the facility.
-3. Choose the **Event Date**. For hourly rentals, set **Rental Type**, **Start Time** and **End Time**.
+3. Look at the calendar. Select a day marked Open, or type the **Event Date**. For hourly rentals, set **Rental Type**, **Start Time** and **End Time**.
 4. Read the rules and price.
-5. Enter your name, email and phone.
+5. Enter your name, and your email or phone. One of the two is needed.
 6. Select **Submit Reservation Request**.
 7. If we email you a link, open it within 24 hours and confirm. The date is not held until you do.
 8. Write down the reservation number.

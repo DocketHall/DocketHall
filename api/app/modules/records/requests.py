@@ -26,6 +26,7 @@ from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...civic_time import city_today
 from ...db import pool
+from ...field_errors import field_error
 from ...rows import Conn, Row
 from ...sla import get_sla_target_days
 from ...storage import document_bucket, document_storage
@@ -64,8 +65,8 @@ def submit_request(body: FoiaRequestIn) -> Row:
     """Save a resident's request, and tell the staff who answer them."""
     name = body.requester_name.strip()
     subj = body.subject.strip()
-    if not name or not subj:
-        raise HTTPException(status_code=400, detail="Your name and request subject are required")
+    if not subj:
+        raise field_error("Say which records you are asking for", "subject")
     today = city_today()
     due = (today + timedelta(days=get_sla_target_days("foia_deadline", 10))).isoformat()
     with pool.connection() as conn, conn.transaction():
@@ -84,7 +85,7 @@ def submit_request(body: FoiaRequestIn) -> Row:
         mail.send_notification_email(
             "records_foia",
             f"[DocketHall] New FOIA Request {full['request_number']}: {subj}",
-            f"Requester: {name} ({body.requester_email.strip() or 'no email'})\nDue: {due}\n\n{body.description.strip()}",
+            f"Requester: {name or 'No name given'} ({body.requester_email.strip() or body.requester_phone.strip() or 'no contact details'})\nDue: {due}\n\n{body.description.strip()}",
             link_path="/app#records-repo/foia",
             conn=conn,
         )
@@ -98,7 +99,7 @@ def email_requester(row: Row, *, conn: Conn) -> None:
     mail.send_direct_email(
         [row["requester_email"]],
         f"[DocketHall] Public Records Request {row['request_number']} — {row['status'].replace('_', ' ').title()}",
-        f"Hello {row['requester_name']},\n\nYour public records request ({row['request_number']}: {row['subject']}) is now marked '{row['status']}'.\n\n{row['response_notes'] or ''}",
+        f"Hello{' ' + row['requester_name'] if row['requester_name'] else ''},\n\nYour public records request ({row['request_number']}: {row['subject']}) is now marked '{row['status']}'.\n\n{row['response_notes'] or ''}",
         link_path="/#records",
         conn=conn,
     )

@@ -17,6 +17,7 @@
 
 import React from 'react';
 import { formatDateOnly, formatLocalDate } from '../../../../core/api.js';
+import { fileNote } from '../../../../core/fileNote.js';
 import RequestAccessibleVersionButton from '../../../../core/RequestAccessibleVersionButton.jsx';
 import { safeHttpUrl } from '../../../../core/safeUrl.js';
 import NoticeResponseForm from './NoticeResponseForm.jsx';
@@ -51,7 +52,7 @@ function NoticeSummary({ n }) {
   );
 }
 
-function NoticeLinks({ n, hasCompanion, isUpdating }) {
+function NoticeLinks({ n, hasCompanion, isUpdating, isArchived }) {
   return (
     <>
       {n.attachment_url && (
@@ -61,8 +62,12 @@ function NoticeLinks({ n, hasCompanion, isUpdating }) {
           rel="noreferrer"
           className="btn sm u-ml-40"
         >
-          View Attachment / PDF
+          View Attachment {fileNote(n.attachment_filename || n.attachment_url, n.attachment_size_bytes)}
+          <span aria-hidden="true"> ↗</span>
         <span className="sr-only"> for {n.title} (opens in new tab)</span></a>
+      )}
+      {isArchived && (
+        <span className="badge neutral u-ml-40">Archived<span className="sr-only"> document: {n.title}</span></span>
       )}
       {hasCompanion && (
         <a
@@ -71,7 +76,7 @@ function NoticeLinks({ n, hasCompanion, isUpdating }) {
           rel="noreferrer"
           className="btn sm u-ml-40"
         >
-          Accessible HTML
+          Web page
         <span className="sr-only"> for {n.title} (opens in new tab)</span></a>
       )}
       {isUpdating && (
@@ -81,7 +86,7 @@ function NoticeLinks({ n, hasCompanion, isUpdating }) {
   );
 }
 
-export default function NoticeCard({ n, isOpen, onToggle, companionIds, updatingIds, response }) {
+export default function NoticeCard({ n, isOpen, onToggle, companionIds, updatingIds, isArchived, response, me }) {
   const { respondId, toggleResponse } = response;
 
   return (
@@ -105,7 +110,7 @@ export default function NoticeCard({ n, isOpen, onToggle, companionIds, updating
           >
             {isOpen ? 'Hide Details' : 'Read Full Details'}
           </button>
-          <NoticeLinks n={n} hasCompanion={companionIds.has(n.id)} isUpdating={updatingIds.has(n.id)} />
+          <NoticeLinks n={n} hasCompanion={companionIds.has(n.id)} isUpdating={updatingIds.has(n.id)} isArchived={isArchived} />
           {(n.category === 'job' || n.category === 'bid') && (
             <button
               type="button"
@@ -125,6 +130,7 @@ export default function NoticeCard({ n, isOpen, onToggle, companionIds, updating
                 documentUrl={`/notices/${n.id}`}
                 sourceType="notice"
                 sourceId={n.id}
+                me={me}
               />
             </span>
           )}

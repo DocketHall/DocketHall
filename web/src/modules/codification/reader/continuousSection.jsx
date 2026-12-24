@@ -19,9 +19,12 @@ import React from 'react';
 import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
 import { formatDateOnly } from '../../../core/api.js';
 import { StructuredCodeBody } from '../codeHelpers.jsx';
+import ArchivedBadge from './ArchivedBadge.jsx';
+import { useReaderAccount } from './readerAccount.js';
 import { withChapter } from './format.js';
 
 function SectionToolbar({ sec, copied, copySectionLink, hasCompanion }) {
+  const me = useReaderAccount();
   return (
     <div className="actions code-lib-no-print u-wrap-wrap u-minw-0">
       <button type="button" className="btn sm" onClick={() => copySectionLink(sec.section_number)}>
@@ -30,9 +33,10 @@ function SectionToolbar({ sec, copied, copySectionLink, hasCompanion }) {
       <a className="btn sm" href={`/api/codification/sections/${sec.id}/pdf`} target="_blank" rel="noreferrer">
         PDF
       <span className="sr-only"> (opens in new tab)</span></a>
+      <ArchivedBadge sectionId={sec.id} sectionNumber={sec.section_number} />
       {hasCompanion && (
         <a className="btn sm" href={`/api/pdf/public/companions/codification/${sec.id}`} target="_blank" rel="noreferrer">
-          Accessible HTML
+          Web page
         <span className="sr-only"> for Section {sec.section_number} (opens in new tab)</span></a>
       )}
       <RequestAccessibleVersionButton
@@ -40,6 +44,7 @@ function SectionToolbar({ sec, copied, copySectionLink, hasCompanion }) {
         documentUrl={`/code?sec=${encodeURIComponent(sec.section_number)}`}
         sourceType="codification"
         sourceId={sec.id}
+        me={me}
       />
     </div>
   );
@@ -64,7 +69,7 @@ function PdfOnlyNote({ sec, hasCompanion }) {
         Official Section PDF
       <span className="sr-only"> (opens in new tab)</span></a>
       {hasCompanion && (
-        <>{' '}or the{' '}<a href={`/api/pdf/public/companions/codification/${sec.id}`} target="_blank" rel="noreferrer">Accessible HTML Companion<span className="sr-only"> for Section {sec.section_number} (opens in new tab)</span></a></>
+        <>{' '}or the{' '}<a href={`/api/pdf/public/companions/codification/${sec.id}`} target="_blank" rel="noreferrer">web page version<span className="sr-only"> for Section {sec.section_number} (opens in new tab)</span></a></>
       )}.
     </p>
   );

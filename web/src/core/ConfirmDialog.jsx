@@ -75,7 +75,6 @@ function ConfirmDialog({
                 value={value}
                 placeholder={promptPlaceholder}
                 onChange={(e) => setValue(e.target.value)}
-                autoFocus
               />
             </div>
           )}

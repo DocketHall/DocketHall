@@ -16,13 +16,14 @@
  */
 
 import React from 'react';
+import AddressPicker from '../../../core/AddressPicker.jsx';
 import { todayIso } from '../../../core/api.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import Field from '../../../core/Field.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { EVIDENCE_TYPES, EvidencePrivacy } from '../EvidenceUpload.jsx';
 
-function IncidentFields({ filing, presets }) {
+function IncidentFields({ filing, presets, me }) {
   const {
     conduct, setConduct, subjectProperty, setSubjectProperty, subjectPerson, setSubjectPerson,
     ordinance, setOrdinance, dateObserved, setDateObserved,
@@ -34,10 +35,16 @@ function IncidentFields({ filing, presets }) {
       <Field label="Specific Conduct Complained About" required hint="Say what you saw, where, and any contact you have already had about it.">
         <textarea id="pub-complaint-conduct" name="conduct_description" rows={6} maxLength={5000} value={conduct} onChange={(e) => setConduct(e.target.value)} />
       </Field>
+      <AddressPicker
+        me={me}
+        prefill={false}
+        label="Property / Location Involved"
+        hint="A street address or the nearest corner."
+        name="subject_property_address"
+        value={subjectProperty}
+        onChange={setSubjectProperty}
+      />
       <div className="field-row">
-        <Field label="Property / Location Involved" hint="A street address or the nearest corner.">
-          <input className="input" name="subject_property_address" maxLength={300} value={subjectProperty} onChange={(e) => setSubjectProperty(e.target.value)} />
-        </Field>
         <Field label="Date Observed" hint="Today or earlier.">
           <input id="pub-complaint-date" className="input" name="date_observed" type="date" max={todayIso()} value={dateObserved} onChange={(e) => setDateObserved(e.target.value)} />
         </Field>
@@ -82,16 +89,17 @@ function LocationFields({ filing }) {
   );
 }
 
-function ComplainantFields({ filing }) {
+function ComplainantFields({ filing, me }) {
   const {
     isAnonymous, setIsAnonymous, isRealProperty, setIsRealProperty, complainantName, setComplainantName,
     complainantEmail, setComplainantEmail, complainantPhone, setComplainantPhone, complainantAddress, setComplainantAddress,
   } = filing;
+  const noReply = isAnonymous || (!complainantEmail.trim() && !complainantPhone.trim());
 
   return (
     <fieldset className="form-section boxed">
       <legend>About you</legend>
-      <p className="field-hint">Confidential: your details are never shown in the public log. An email or phone number lets staff ask you a question.</p>
+      <p className="field-hint">Confidential: your details are never shown in the public log.</p>
       <label className="check">
         <input type="checkbox" checked={isAnonymous} onChange={(e) => setIsAnonymous(e.target.checked)} />
         <span>File anonymously (accepted at staff discretion)</span>
@@ -114,24 +122,32 @@ function ComplainantFields({ filing }) {
             <Field label="Phone (Private)">
               <input className="input" name="complainant_phone" type="tel" autoComplete="tel" maxLength={40} value={complainantPhone} onChange={(e) => setComplainantPhone(e.target.value)} />
             </Field>
-            <Field label="Your Address (Private)">
-              <input className="input" name="complainant_address" autoComplete="street-address" maxLength={300} value={complainantAddress} onChange={(e) => setComplainantAddress(e.target.value)} />
-            </Field>
           </div>
+          <AddressPicker
+            me={me}
+            use="mailing"
+            question="Your address (private)"
+            label="Your Address (Private)"
+            name="complainant_address"
+            value={complainantAddress}
+            onChange={setComplainantAddress}
+          />
         </>
       )}
+      {noReply && <p className="field-hint">You can send this with no contact details, but then we cannot reply to you or ask you a question.</p>}
     </fieldset>
   );
 }
 
-export default function ComplaintForm({ me, onRequireAuth, filing, presets }) {
+/** `heading` is left out on a page that already has this title. */
+export default function ComplaintForm({ me, onRequireAuth, filing, presets, heading = 'File a Code Complaint' }) {
   const {
     setFiles, filesConfidential, setFilesConfidential, fileInputKey, submitting, formMsg, handleFileComplaint,
   } = filing;
 
   return (
     <form className="card form-stack" onSubmit={handleFileComplaint}>
-      <h2>File a Code Complaint</h2>
+      {heading && <h2>{heading}</h2>}
       <p className="form-intro">
         Only the description is required. Filing is free.
         {!me && (
@@ -144,7 +160,7 @@ export default function ComplaintForm({ me, onRequireAuth, filing, presets }) {
           </>
         )}
       </p>
-      <IncidentFields filing={filing} presets={presets} />
+      <IncidentFields filing={filing} presets={presets} me={me} />
       <fieldset className="form-section">
         <legend>Photos or documents</legend>
         <Field label="Supporting Photos or Documents (optional)">
@@ -152,7 +168,7 @@ export default function ComplaintForm({ me, onRequireAuth, filing, presets }) {
         </Field>
         <EvidencePrivacy id="pub-evidence-notice" confidential={filesConfidential} onChange={setFilesConfidential} />
       </fieldset>
-      <ComplainantFields filing={filing} />
+      <ComplainantFields filing={filing} me={me} />
       <FormError
         error={formMsg.isError ? (formMsg.error || formMsg.text) : null}
         fields={{ conduct_description: 'pub-complaint-conduct', complainant_email: 'pub-complaint-email', date_observed: 'pub-complaint-date', latitude: 'pub-complaint-lat', longitude: 'pub-complaint-lng' }}

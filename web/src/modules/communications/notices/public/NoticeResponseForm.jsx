@@ -28,18 +28,19 @@ export default function NoticeResponseForm({ n, response }) {
       onSubmit={(e) => submitResponse(e, n)}
     >
       <strong>{n.category === 'job' ? 'Online Job Application' : 'Vendor / Plan-Holder Registration'}</strong>
+      <p className="field-hint">Give an email address or a phone number, so the city can reach you.</p>
       <div className="row u-gap-50">
         <label className="u-grow u-minw-min-100pct-180px">
           <span>Full Name *</span>
-          <input name="applicant_name" required autoComplete="name" value={respForm.applicant_name} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, applicant_name: value })); }} />
+          <input name="applicant_name" maxLength={200} required autoComplete="name" value={respForm.applicant_name} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, applicant_name: value })); }} />
         </label>
         <label className="u-grow u-minw-min-100pct-180px">
           <span>Email</span>
-          <input name="applicant_email" type="email" autoComplete="email" value={respForm.applicant_email} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, applicant_email: value })); }} />
+          <input name="applicant_email" type="email" maxLength={254} autoComplete="email" value={respForm.applicant_email} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, applicant_email: value })); }} />
         </label>
         <label className="u-grow u-minw-min-100pct-180px">
           <span>Phone</span>
-          <input name="applicant_phone" type="tel" autoComplete="tel" value={respForm.applicant_phone} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, applicant_phone: value })); }} />
+          <input name="applicant_phone" type="tel" maxLength={40} autoComplete="tel" value={respForm.applicant_phone} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, applicant_phone: value })); }} />
         </label>
       </div>
       {n.category === 'bid' && (

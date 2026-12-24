@@ -42,7 +42,7 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 3
+      "count": 1
     }
   },
   "src/core/HelpDocsPage.jsx": {
@@ -174,11 +174,6 @@
     "complexity": {
       "count": 1
     },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/modules/complaints/ComplaintsFilePage.jsx": {
     "max-lines-per-function": {
       "count": 1
     }

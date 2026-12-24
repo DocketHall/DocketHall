@@ -19,7 +19,7 @@ import React from 'react';
 import AgendaMinutesTab from '../AgendaMinutesTab.jsx';
 import LiveMeetingTab from '../LiveMeetingTab.jsx';
 
-export default function MeetingStage({ agenda, setAgenda, loadAll, onNavigate, activeTab, setTab }) {
+export default function MeetingStage({ me = null, agenda, setAgenda, loadAll, onNavigate, activeTab, setTab }) {
   return (
     <>
       <div className="card u-p-p65rem-1rem u-mb-100">
@@ -54,7 +54,7 @@ export default function MeetingStage({ agenda, setAgenda, loadAll, onNavigate, a
           onSwitchTab={(t) => setTab(t)}
         />
       ) : (
-        <AgendaMinutesTab agenda={agenda} onAgendaUpdated={setAgenda} onReload={loadAll} onNavigate={onNavigate} />
+        <AgendaMinutesTab me={me} agenda={agenda} onAgendaUpdated={setAgenda} onReload={loadAll} onNavigate={onNavigate} />
       )}
     </>
   );

@@ -29,7 +29,7 @@ export default function CsvUploadForm({ vm }) {
         </a>
       </div>
       <div className="u-display-flex u-gap-75 u-items-center u-wrap-wrap">
-        <input aria-label="Upload meter readings CSV file" ref={csvInputRef} type="file" accept=".csv,text/csv" />
+        <input aria-label="Upload meter readings CSV file" name="file" ref={csvInputRef} type="file" accept=".csv,text/csv" />
         <BusyButton type="submit" className="btn primary" busy={uploadingCsv}>
           {uploadingCsv ? 'Generating Statements…' : 'Upload CSV & Generate Bills PDF'}
         </BusyButton>

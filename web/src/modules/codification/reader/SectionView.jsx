@@ -54,7 +54,7 @@ function NoExtractedText({ section: activeSection, companionIds }) {
             target="_blank"
             rel="noreferrer"
           >
-            Open Accessible HTML Companion
+            Open Web Page Version
           <span className="sr-only"> for Section {activeSection.section_number} (opens in new tab)</span></a>
         )}
       </div>

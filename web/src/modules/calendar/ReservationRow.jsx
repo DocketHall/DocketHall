@@ -23,7 +23,25 @@ import { announce } from '../../core/announce.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import { holdFocus } from '../../core/holdFocus.js';
 
+const CONSEQUENCE = {
+  cancelled: 'The date opens to others at once.',
+  declined: 'The request will not hold the date.',
+};
+
 export default function ReservationRow({ r, busyResId, patchReservation, setEditingRes, loadAll }) {
+  // Ending a reservation tells the person who asked for it, so say what is about to end.
+  async function endReservation(status, verb) {
+    const told = r.requester_email ? `${r.requester_email} is emailed about it.` : 'No email address was given, so tell them yourself.';
+    const agreed = await confirmAction({
+      title: `${verb} reservation ${r.reservation_number}?`,
+      message: `${r.facility_name} on ${formatDateOnly(r.event_date)}, for ${r.requester_name}. ${CONSEQUENCE[status]} ${told}${
+        r.payment_status === 'paid' ? ' The fee is marked paid, and this does not refund it.' : ''}`,
+      confirmLabel: `${verb} Reservation`,
+      cancelLabel: 'Go Back',
+    });
+    if (agreed) await patchReservation(r, { status }, `${r.reservation_number} ${status}`);
+  }
+
   return (
     <tr>
       <td><strong>{r.reservation_number}</strong></td>
@@ -94,7 +112,7 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
                 ariaLabel: `Decline reservation ${r.reservation_number}`,
                 hidden: r.status !== 'pending',
                 disabled: busyResId === r.id,
-                onClick: () => patchReservation(r, { status: 'declined' }, `${r.reservation_number} declined`),
+                onClick: () => endReservation('declined', 'Decline'),
               },
               {
                 label: 'Edit Notes & Fee',
@@ -110,7 +128,7 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
                 label: 'Cancel Reservation',
                 hidden: r.status === 'cancelled',
                 disabled: busyResId === r.id,
-                onClick: () => patchReservation(r, { status: 'cancelled' }, `${r.reservation_number} cancelled`),
+                onClick: () => endReservation('cancelled', 'Cancel'),
               },
               {
                 label: 'Delete',

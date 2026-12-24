@@ -39,6 +39,9 @@ from .pictures import collect_section_image_keys, image_alt_warnings
 from .published import section_publicly_visible
 from .schema import _ALLOWED_NODE_TYPES
 
+# A whole code can be published at once, and nobody reads a list that long in an email.
+MAX_ANNOUNCED_SECTIONS = 20
+
 _SECTION_EDITABLE = frozenset(queries.SECTION_COLS) - {"id", "chapter_id", "object_key", "updated_at"}
 _SECTION_TEXT_FIELDS = (
     "section_number", "article", "title", "summary", "body", "ordinance_ref", "effective_date",
@@ -304,6 +307,29 @@ def announce_section_update(section: dict, request: Request | None = None, *, co
         f"{'has been published' if added else 'was updated'}.",
         link_path="/#codification",
         request=request,
+        conn=conn,
+    )
+
+
+def announce_published_sections(conn: Conn, section_ids: set[int]) -> None:
+    """Tell City Code subscribers, in one message, about sections that were published together."""
+    if not section_ids:
+        return
+    rows = conn.execute(
+        "SELECT section_number, title FROM code_sections WHERE id = ANY(%s) ORDER BY chapter_id, sort_order, section_number, id",
+        (sorted(section_ids),),
+    ).fetchall()
+    if len(rows) == 1:
+        announce_section_update({**rows[0], "announce": "added"}, conn=conn)
+        return
+    lines = [f"- § {r['section_number']} — {r['title']}" for r in rows[:MAX_ANNOUNCED_SECTIONS]]
+    if len(rows) > len(lines):
+        lines.append(f"- and {len(rows) - len(lines)} more")
+    notify_topic_subscribers(
+        "codification",
+        f"[DocketHall] City Code Added: {len(rows)} sections",
+        f"{len(rows)} Municipal Code sections have been published:\n\n" + "\n".join(lines),
+        link_path="/#codification",
         conn=conn,
     )
 

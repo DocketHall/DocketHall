@@ -24,7 +24,6 @@ import { api, formatDateOnly } from '../../core/api.js';
 import { downloadCsv } from '../../core/csv.js';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import LoadError from '../../core/LoadError.jsx';
-import { LoadMore } from '../../core/LoadMore.jsx';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import RowActions from '../../core/RowActions.jsx';
@@ -39,8 +38,8 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
     try {
       const all = await fetchAllPages('/api/records/requests', { maxPages: Infinity });
       downloadCsv('foia-requests.csv', [
-        ['Request #', 'Requester', 'Email', 'Subject', 'Assigned To', 'Due Date', 'Status'],
-        ...all.map((f) => [f.request_number, f.requester_name, f.requester_email, f.subject, f.assigned_to, f.due_date, f.status]),
+        ['Request #', 'Requester', 'Email', 'Subject', 'Assigned To', 'Due Date', 'Status', 'Phone'],
+        ...all.map((f) => [f.request_number, f.requester_name, f.requester_email, f.subject, f.assigned_to, f.due_date, f.status, f.requester_phone]),
       ]);
     } catch (err) {
       showToast(err.message || 'The export failed', 'error');
@@ -88,8 +87,8 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
                 {pg.pageItems.map((fr) => (
                   <tr key={fr.id} className="u-border-bottom-1px-solid-gray-100">
                     <td className="u-p-6px"><strong>{fr.request_number}</strong></td>
-                    <td className="u-fs-p6875rem">{fr.requester_name}<div className="muted u-fs-p6875rem">{fr.requester_email || fr.requester_phone}</div></td>
-                    <td className="u-fs-p6875rem">{fr.subject}{fr.description && <div className="muted u-fs-p6875rem">{fr.description}</div>}</td>
+                    <td className="u-p-6px">{fr.requester_name || 'No name given'}<div className="muted u-fs-p6875rem">{[fr.requester_email, fr.requester_phone].filter(Boolean).join(' · ') || 'No contact details'}</div></td>
+                    <td className="u-p-6px">{fr.subject}{fr.description && <div className="muted u-fs-p6875rem">{fr.description}</div>}</td>
                     <td className="u-p-6px">{formatDateOnly(fr.due_date, '—')}</td>
                     <td className="u-p-6px">
                       {fr.fulfillment_filename && (
@@ -129,9 +128,16 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
                         disabled={!canManage}
                         aria-describedby={canManage ? 'foia-autosave-hint' : undefined}
                         onChange={async (e) => {
+                          const status = e.target.value;
+                          if (status === 'denied' && !(fr.response_notes || '').trim() && !(await confirmAction({
+                            title: `Deny ${fr.request_number} without a reason?`,
+                            message: 'The requester sees your Response Notes when they check the request, and there are none yet. To give a reason, go back, select Edit and write it first.',
+                            confirmLabel: 'Deny Without a Reason',
+                            cancelLabel: 'Go Back',
+                          }))) return;
                           const updated = await api(`/api/records/requests/${fr.id}`, {
                             method: 'PATCH',
-                            body: JSON.stringify({ status: e.target.value }),
+                            body: JSON.stringify({ status }),
                           });
                           setFoiaItems((prev) => prev.map((x) => (x.id === fr.id ? updated : x)));
                           showToast('FOIA request updated', 'ok');
@@ -188,8 +194,8 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
               pageSize={pg.pageSize}
               onPageChange={pg.setPage}
               onPageSizeChange={pg.setPageSize}
+              more={list}
             />
-            <LoadMore list={list} noun="requests" />
             </>
           )}
         </div>

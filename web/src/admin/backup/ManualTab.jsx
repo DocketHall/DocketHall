@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import LiveStatus from '../../core/LiveStatus.jsx';
 import { downloadBackupArchive } from '../../core/api.js';
 import FormError from '../../core/FormError.jsx';
 import RequiredMark from '../../core/RequiredMark.jsx';
@@ -47,7 +48,7 @@ export default function ManualTab({ isManagedLocked, archive, formErrors, onRefr
         </div>
       </>
     )}
-    <form id="backup-reminder-form" className="row u-items-flex-end u-mb-85" onSubmit={handleReminderSave}>
+    <form id="backup-reminder-form" data-no-unsaved className="row u-items-flex-end u-mb-85" onSubmit={handleReminderSave}>
       <FormError error={formErrors.reminder} fields={{ reminder_days: 'backup-days' }} />
       <div className="field u-maxw-260px">
         <label htmlFor="backup-days">Backup Reminder Interval (days, 0 = off)<RequiredMark /></label>
@@ -77,7 +78,7 @@ export default function ManualTab({ isManagedLocked, archive, formErrors, onRefr
         <button type="submit" className="btn danger">Restore Archive</button>
       </form>
     )}
-    {msg && <div id="backup-msg" className="ok-msg" role="status">{msg}</div>}
+    <LiveStatus id="backup-msg" className="ok-msg">{msg}</LiveStatus>
   </div>
   );
 }

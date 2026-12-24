@@ -23,15 +23,15 @@ Have your email, any details the city asks for, and any required document (PDF o
 1. Go to [Reservations & Rentals](/reserve) and select the rental under "Spot rentals".
 2. Choose **What to reserve** and **Location**.
 3. Select open spots on the diagram, up to 10 at a time. You can select **Show as a list** instead.
-4. Enter your name and email.
-5. Select the **Hold for** button. It shows how long your spots are held.
-6. Before the time runs out, fill in the details and accept the agreement.
-7. Pay now by card, or choose to pay by check or in person, if the city allows it.
-8. If you pay later and we email you a link, open it within 30 minutes and select **Keep My Spots**.
+4. Enter your name, and an email address or a phone number. If you can pay later, an email address may be required.
+5. Select the **Hold for** button. The page shows how much time is left. Select **Give me more time** if you need it.
+6. Before the time runs out, fill in the details and accept the agreement. For several spots, the **Same answers as** button copies the answers for the spot before. Select **Continue**.
+7. Check the spots, dates and total. Select **Change my details** to go back. Then pay now by card, or choose to pay by check or in person, if the city allows it.
+8. If you pay later and we email you a link, open it within 30 minutes and select **Keep My Spots**. Then come back and select **I opened the link**.
 
 ## What happens next
 
-A card payment confirms your spot. If you pay later, the screen shows the due date and a reference number, and the spot goes back on sale if you do not pay by then. You may also get email.
+A card payment confirms your spot. If you pay later, the screen shows the due date and a reference number, and the spot goes back on sale if you do not pay by then. If you gave an email address, you may also get email. If you gave only a phone number, keep your reference number.
 
 If you have an account with the same email address, and have confirmed it, your reservation also shows under [**My Account**](/app/my-account).
 
@@ -41,6 +41,9 @@ Before you pay, select **Release these spots** or **Cancel this reservation**, i
 
 ## If something goes wrong
 
+- Your time ran out: what you typed is kept while the page stays open. Spots that are still free stay selected, so hold them again.
+- **Give me more time** is unavailable: spots can be held without payment for two hours at most.
+- "Enter an email address: paying later depends on a link that we email to you": add an email address.
 - No email with a link: check your spam folder, or select **Go back to payment** and choose again.
 - "Many unpaid spots are being held from your internet connection": others near you are buying too. Try again in a few minutes.
 - "Choose at most 10 spots at a time": reserve them in parts, or contact City Hall.

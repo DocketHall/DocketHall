@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import LiveStatus from '../../core/LiveStatus.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import ExternalUrlsField from './ExternalUrlsField.jsx';
@@ -61,6 +62,7 @@ export default function GeminiTab({ gemini }) {
       <GeminiSummary geminiCfg={geminiCfg} />
 
       <form
+        data-no-unsaved
         onSubmit={saveGemini}
         className="u-display-grid u-gap-90 u-maxw-560px"
       >
@@ -87,11 +89,7 @@ export default function GeminiTab({ gemini }) {
           )}
         </div>
 
-        {geminiMsg.text && (
-          <p role="status" className="ok-msg u-m-0">
-            {geminiMsg.text}
-          </p>
-        )}
+        <LiveStatus className="ok-msg u-m-0">{geminiMsg.text}</LiveStatus>
       </form>
     </div>
   );

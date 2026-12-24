@@ -31,6 +31,7 @@ import { useViewFocus } from '../../core/useViewFocus.js';
 import { useLoad } from '../../core/useLoad.js';
 import RowActions from '../../core/RowActions.jsx';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
+import { guardNavigation } from '../../core/unsavedChanges.js';
 
 export function permitExpiryInfo(expiresAt) {
   if (!expiresAt) return null;
@@ -100,7 +101,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
           isManager={false}
           inspectionsEnabled={inspectionsEnabled}
           onUpdated={(updated) => setPermits(prev => prev.map(x => (x.id === updated.id ? updated : x)))}
-          onBack={() => openPermit(null)}
+          onBack={() => guardNavigation(() => openPermit(null))}
           onDeleted={undefined}
         />
       </section>

@@ -21,9 +21,9 @@ from datetime import UTC, datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
-from .. import audit, tenancy, user_queries
+from .. import audit, saved_contact, tenancy, user_queries
 from ..auth import session_queries
 from ..email_addresses import validate_optional_email
 from ..crypto import decrypt_secret, encrypt_secret
@@ -86,6 +86,16 @@ class RegisterIn(BaseModel):
     email: str = Field(default="", max_length=254)
     username: str = Field(default="", max_length=254)
     password: str = Field(..., max_length=1024)
+    first_name: str = Field(..., max_length=100)
+    # Some people have one name.
+    last_name: str = Field(default="", max_length=100)
+
+    @field_validator("first_name")
+    @classmethod
+    def _has_a_name(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Enter your name")
+        return value.strip()
 
 
 class ChangePasswordIn(BaseModel):
@@ -397,9 +407,9 @@ def register(body: RegisterIn, response: Response, request: Request = None):  # 
                 if dup:
                     _reject_taken("Email address is already registered")
             row = returned_row(conn.execute(
-                "INSERT INTO users (username, email, password_hash, role, email_verified) "
-                "VALUES (%s, %s, %s, 'applicant', FALSE) RETURNING id",
-                (username, clean_email, password_hash),
+                "INSERT INTO users (username, email, first_name, last_name, password_hash, role, email_verified) "
+                "VALUES (%s, %s, %s, %s, %s, 'applicant', FALSE) RETURNING id",
+                (username, clean_email, body.first_name, body.last_name.strip(), password_hash),
             ))
             token = session_queries.start_session(conn, row[0])
             if clean_email and base_url:
@@ -594,8 +604,10 @@ def me(request: Request):
     user = current_user(request)
     if not user:
         raise HTTPException(status_code=401, detail="Not authenticated")
+    with pool.reading() as conn:
+        contact = saved_contact.contact_details(conn, user["id"])
     return {
-        **user, "managed_hosting": is_managed_hosting(), "can_manage_infra": can_manage_infra(user),
+        **user, **contact, "managed_hosting": is_managed_hosting(), "can_manage_infra": can_manage_infra(user),
         "does_staff_work": does_staff_work(user),
     }
 

@@ -17,6 +17,7 @@
 
 import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
+import FormError from '../../../core/FormError.jsx';
 import { AdoptToCodeForm, ArchiveToRecordsForm, InlineTemplateDocForm, InlineTextDocForm } from '../AgendaItemForms.jsx';
 import { IMAGE_DOC_RE } from './ImageDescription.jsx';
 
@@ -56,12 +57,12 @@ export default function ItemAttachments({ agenda, item, upload, onAgendaUpdated 
         <BusyButton type="submit" className="btn sm" aria-label={`${uploading ? 'Uploading…' : 'Upload Document'}: ${item.title}`} busy={uploading}>
           {uploading ? 'Uploading…' : 'Upload Document'}
         </BusyButton>
+        <FormError error={docErr} />
       </form>
 
       <div className="drop-zone">
         Drag &amp; drop PDF, Word, Excel, PowerPoint, image, or text files onto this item to attach
       </div>
-      {docErr && <div className="error-msg u-mt-40" role="alert">{docErr}</div>}
 
       <details className="u-mt-55">
         <summary className="u-cursor-pointer u-fs-85 u-text-steel-light">

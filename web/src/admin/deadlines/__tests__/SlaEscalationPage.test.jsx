@@ -16,9 +16,10 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { serveApi } from '../../../test/api.js';
+import { sentBodies, serveApi } from '../../../test/api.js';
+import { hasUnsavedChanges } from '../../../core/unsavedChanges.js';
 import SlaEscalationPage from '../SlaEscalationPage.jsx';
 
 const mockApi = vi.fn();
@@ -45,5 +46,54 @@ describe('SlaEscalationPage', () => {
     await waitFor(() => expect(btn).toBeEnabled());
     fireEvent.click(btn);
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith(expect.stringMatching(/No email was sent/), 'error'));
+  });
+});
+
+describe('SLA rules', () => {
+  const rule = (key, label) => ({ rule_key: key, label, description: '', target_days: 10, warning_days: 2, escalation_email: '', auto_escalate: true, enabled: true });
+  const foia = rule('foia', 'Records requests');
+  const permits = rule('permits', 'Permit reviews');
+  const open = async (routes = {}) => {
+    serve({ '/api/sla/rules': { rules: [foia, permits] }, '/api/sla/alerts': { summary: {}, alerts: [] }, ...routes });
+    render(<SlaEscalationPage initialTab="rules" />);
+    return within(await screen.findByRole('form', { name: 'Records requests' }));
+  };
+  const change = (form, label, value) => fireEvent.change(form.getByLabelText(label), { target: { value } });
+  const sent = (key) => sentBodies(mockApi, 'PATCH', `/api/sla/rules/${key}`);
+
+  it('refuses a blank number instead of saving it as zero', async () => {
+    const form = await open({ 'PATCH /api/sla/rules/foia': { ...foia, warning_days: 0 } });
+    change(form, /Warning Window/, '');
+    fireEvent.click(form.getByRole('button', { name: 'Save Records requests' }));
+    expect(await form.findByRole('alert')).toHaveTextContent('how many days before the target');
+    await waitFor(() => expect(form.getByLabelText(/Warning Window/)).toHaveAttribute('aria-invalid', 'true'));
+    expect(sent('foia')).toEqual([]);
+    change(form, /Warning Window/, '0');
+    fireEvent.click(form.getByRole('button', { name: 'Save Records requests' }));
+    await waitFor(() => expect(sent('foia')).toMatchObject([{ target_days: 10, warning_days: 0 }]));
+    expect(form.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('keeps an unsaved edit in another rule when one rule is saved', async () => {
+    const form = await open({ 'PATCH /api/sla/rules/foia': { ...foia, target_days: 5 } });
+    const other = within(screen.getByRole('form', { name: 'Permit reviews' }));
+    expect(hasUnsavedChanges()).toBe(false);
+    change(form, /^Target/, '5');
+    change(other, /^Target/, '30');
+    fireEvent.click(form.getByRole('button', { name: 'Save Records requests' }));
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Saved Records requests'));
+    expect(other.getByLabelText(/^Target/)).toHaveValue(30);
+    expect(hasUnsavedChanges()).toBe(true);
+    expect(hasUnsavedChanges('/app/sla-rules')).toBe(false);
+    change(other, /^Target/, '10');
+    expect(hasUnsavedChanges()).toBe(false);
+  });
+
+  it('shows a refusal by the server inside the rule it is about', async () => {
+    const form = await open({ 'PATCH /api/sla/rules/foia': new Error('target_days must be between 1 and 365') });
+    change(form, /^Target/, '900');
+    fireEvent.click(form.getByRole('button', { name: 'Save Records requests' }));
+    expect(await form.findByRole('alert')).toHaveTextContent('between 1 and 365');
+    expect(form.getByLabelText(/^Target/)).toHaveValue(900);
   });
 });

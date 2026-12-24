@@ -31,12 +31,14 @@ export function useCalendarData({ single, facilityId }) {
   const [facId, setFacId] = useState(facilityId ? String(facilityId) : '');
   const [evDate, setEvDate] = useState('');
 
+  // One facility's answer covers every month, so turning the page there loads nothing.
+  const url = single ? '/api/calendar/facilities/public' : `/api/calendar/public?month=${encodeURIComponent(month)}`;
   const loadSeqRef = useRef(0);
   const loadMonth = useCallback(() => {
     const seq = ++loadSeqRef.current;
     setLoading(true);
     setLoadError('');
-    publicJson(single ? '/api/calendar/facilities/public' : `/api/calendar/public?month=${encodeURIComponent(month)}`)
+    publicJson(url)
       .then((d) => {
         if (seq !== loadSeqRef.current) return;
         const facs = (d.facilities || []).filter((f) => !single || f.id === facilityId);
@@ -52,7 +54,7 @@ export function useCalendarData({ single, facilityId }) {
         setLoadError(err.message);
       })
       .finally(() => { if (seq === loadSeqRef.current) setLoading(false); });
-  }, [month, single, facilityId]);
+  }, [url, single, facilityId]);
 
   useEffect(() => { loadMonth(); }, [loadMonth]);
 

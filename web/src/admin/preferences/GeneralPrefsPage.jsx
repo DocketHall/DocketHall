@@ -54,7 +54,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
               <button type="button" className="btn sm" onClick={loadBranding}>Try again</button>
             </div>
           )}
-          <form onSubmit={handleSave}>
+          <form data-no-unsaved onSubmit={handleSave}>
             {tab === 'identity' && (
               <IdentityTab form={form} setField={setField} timezoneInUse={timezoneInUse} images={images} />
             )}

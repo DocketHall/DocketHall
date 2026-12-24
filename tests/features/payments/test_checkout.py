@@ -68,6 +68,27 @@ def test_checkout_charges_only_what_is_still_owed(admin_client, anon_client, str
     assert form["success_url"].startswith("https://city.example/")
 
 
+def test_the_payer_comes_back_to_the_bill_and_nothing_private_is_in_the_address(admin_client, anon_client, stripe):
+    bill = make_bill(admin_client, reference_number="CIT/1 & 2", payer_email="pat@example.com", account_number="A-77")
+    ok(checkout(anon_client, "bill", bill["id"], bill["reference_number"], verify="Payer"))
+    form = stripe[0]
+    assert form["success_url"] == "https://city.example/?payment=success&session_id={CHECKOUT_SESSION_ID}&ref=CIT%2F1%20%26%202#pay"
+    assert form["cancel_url"] == "https://city.example/?payment=cancelled&ref=CIT%2F1%20%26%202#pay"
+    # The payment page would show the address on the bill to whoever is paying it.
+    assert "customer_email" not in form
+
+
+def test_only_the_verified_owners_email_is_filled_in_at_stripe(admin_client, applicant_client, stripe):
+    me = ok(applicant_client.get("/api/me"))
+    sql("UPDATE users SET email_verified = TRUE WHERE username = %s", me["username"])
+    own = make_bill(admin_client, payer_email=me["email"].upper())
+    other = make_bill(admin_client, payer_email="other@example.com")
+    ok(checkout(applicant_client, "bill", own["id"]))
+    ok(checkout(applicant_client, "bill", other["id"], other["reference_number"], verify="Payer"))
+    ok(checkout(admin_client, "bill", own["id"]))
+    assert [form.get("customer_email") for form in stripe] == [me["email"], None, None]
+
+
 @pytest.mark.parametrize(("status", "words"), [
     ("paid", "already paid"), ("waived", "waived"), ("rolled_over", "rolled over"),
     ("certified_to_tax", "certified to county"), ("refunded", "refunded"),

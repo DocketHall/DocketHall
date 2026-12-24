@@ -26,19 +26,20 @@ export default function ContractorDirectory({ vm }) {
       <div className="between u-mb-75 u-wrap-wrap u-gap-50">
         <h2 className="u-m-0">Registered Contractors &amp; Businesses ({items.length})</h2>
         <div className="u-display-flex u-gap-50 u-wrap-wrap">
-          <input aria-label="Search license #, business, contact"
-            placeholder="Search license #, business, contact…"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            className="u-minw-220px"
-          />
-          <select aria-label="Status Filter" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          <label className="labelled-field">
+            <span>Search license #, business, contact</span>
+            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} className="u-minw-220px" />
+          </label>
+          <label className="labelled-field">
+            <span>Status Filter</span>
+          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
             <option value="">All Statuses</option>
             <option value="active">Active</option>
             <option value="pending">Pending</option>
             <option value="suspended">Suspended</option>
             <option value="expired">Expired</option>
           </select>
+          </label>
         </div>
       </div>
 

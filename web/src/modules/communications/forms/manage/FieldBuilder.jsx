@@ -15,8 +15,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { CONTACT_TYPES, FIELD_TYPES, otherDates } from './constants.js';
+
+const options = (types) => types.map(([value, text]) => <option key={value} value={value}>{text}</option>);
+
 export default function FieldBuilder({ vm }) {
-  const { fSection, setFSection, fType, setFType, fLabel, setFLabel, fOptionList, setFOptionList, fReq, setFReq, editingFieldIdx, resetFieldBuilder, commitDraftField } = vm;
+  const { fSection, setFSection, fType, setFType, fLabel, setFLabel, fOptionList, setFOptionList, fReq, setFReq, fNotBefore, setFNotBefore, formDraft, editingFieldIdx, resetFieldBuilder, commitDraftField } = vm;
+  const dates = otherDates(formDraft.fields, editingFieldIdx);
   return (
     <div className="u-display-grid u-cols-repeat-auto-fit-minmax-160px-1fr u-gap-45 u-mt-45">
       <label className="labelled-field">
@@ -24,13 +29,8 @@ export default function FieldBuilder({ vm }) {
         <input aria-label="Section name" placeholder="Section (e.g. Application Details)" value={fSection} onChange={(e) => setFSection(e.target.value)} />
       </label>
       <select aria-label="Field format" value={fType} onChange={(e) => setFType(e.target.value)}>
-        <option value="text">Short Text</option>
-        <option value="textarea">Long Text</option>
-        <option value="radio">Single Choice / Poll Options (Radio)</option>
-        <option value="select">Dropdown List (Select)</option>
-        <option value="yes_no_explain">Yes / No + Explain</option>
-        <option value="number">Number</option>
-        <option value="date">Date</option>
+        {options(FIELD_TYPES)}
+        <optgroup label="About the person sending the form">{options(CONTACT_TYPES)}</optgroup>
       </select>
       <label className="labelled-field">
         <span>Question / Field Label</span>
@@ -41,6 +41,20 @@ export default function FieldBuilder({ vm }) {
           className="u-grid-column-1-n1"
         />
       </label>
+      {CONTACT_TYPES.some(([value]) => value === fType) && (
+        <p className="field-hint span-all">
+          Starts with what the person has already told the city. For somebody else, such as an emergency contact, use Short Text.
+        </p>
+      )}
+      {fType === 'date' && dates.length > 0 && (
+        <label className="labelled-field">
+          <span>Not before</span>
+          <select value={fNotBefore} onChange={(e) => setFNotBefore(e.target.value)}>
+            <option value="">Any date</option>
+            {dates.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
+          </select>
+        </label>
+      )}
       {(fType === 'select' || fType === 'radio') && (
         <div className="u-grid-column-1-n1 u-display-grid u-gap-40">
           <div className="muted u-fs-82 u-fw-600">Answer Options</div>

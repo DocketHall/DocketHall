@@ -28,6 +28,7 @@ import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { onLocationChange } from '../../core/router.js';
+import { guardNavigation } from '../../core/unsavedChanges.js';
 import { useAddChapterForm } from './admin/AddChapterForm.jsx';
 import { useAddSectionForm } from './admin/AddSectionForm.jsx';
 import CodeTreeTab from './admin/CodeTreeTab.jsx';
@@ -80,6 +81,7 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
     const target = id ? `${CODE_URL}/sections/${id}` : CODE_URL;
     if (location.pathname !== target) pushAppUrl(target);
   };
+  const askThenOpen = (id) => guardNavigation(() => openSection(id), { to: id ? `${CODE_URL}/sections/${id}` : CODE_URL });
 
   const sectionMap = useMemo(() => buildSectionMap(allChapters), [allChapters]);
   const editingSec = useMemo(() => (editingId
@@ -88,8 +90,8 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
 
   const runBulkTableAction = useBulkActions({ selection, allChapters, loadCode, showToast });
   // The forms are held here, so they survive a switch of tab or a visit to the section editor
-  const chapterForm = useAddChapterForm({ allChapters, loadCode, showToast });
-  const sectionForm = useAddSectionForm({ newSecChapId, setNewSecChapId, loadCode, showToast });
+  const chapterForm = useAddChapterForm({ within: CODE_URL, allChapters, loadCode, showToast });
+  const sectionForm = useAddSectionForm({ within: CODE_URL, newSecChapId, setNewSecChapId, loadCode, showToast });
   const edit = useEditChapter({ loadCode, showToast });
 
   // Returns focus to the section's button when the editor closes.
@@ -103,7 +105,7 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
         section={editingSec}
         me={me}
         allSectionsMap={sectionMap}
-        onBack={() => openSection(null)}
+        onBack={() => askThenOpen(null)}
         onSaved={loadCode}
         onReload={async () => {
           await loadCode();
@@ -116,7 +118,7 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
   const view = {
     search,
     loadCode,
-    openSection,
+    openSection: askThenOpen,
     expandedChapters,
     setExpandedChapters,
     expandedAdminRows,
@@ -167,7 +169,7 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
           sectionForm={sectionForm}
           onBulkAction={runBulkTableAction}
           showToast={showToast}
-          setEditingChapter={edit.setEditingChapter}
+          setEditingChapter={edit.openChapter}
         />
       )}
 

@@ -65,7 +65,7 @@ describe('reservation pages', () => {
     show({ slug: 'facility-3-old-name' });
     expect(await screen.findByRole('heading', { level: 1, name: 'Town Hall' })).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Submit Reservation Request' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Facility *')).toHaveValue('3');
+    expect(screen.getByLabelText(/^Facility/)).toHaveValue('3');
     expect(screen.queryByText('Camp')).toBeNull();
   });
 

@@ -186,6 +186,43 @@ def test_the_order_in_which_problems_are_named(admin_client, anon_client):
     assert (res.status_code, res.json()["detail"]) == (429, "Submission limit reached for this form")
 
 
+CONTACT = [{"key": k, "label": k.title(), "type": k} for k in ("name", "email", "phone", "address")]
+
+
+def test_questions_about_the_sender_are_checked(admin_client, anon_client):
+    form = make_form(admin_client, *CONTACT)
+    given = {"name": "Pat", "email": "pat@example.com", "phone": "555-010-0199 x4", "address": "1 Oak St, Unit 2"}
+    for answers in (given, {k: "" for k in given}, {k: None for k in given}):
+        ok(answer(anon_client, form, answers), 201)
+        assert saved()[-1] == answers
+    for key, bad, message in (
+        ("email", "pat", "Please enter a valid email address"),
+        ("phone", "call me", "Enter a phone number, such as 651-555-0100, or leave it empty"),
+        ("name", "x" * 161, "Use 160 characters or fewer"),
+        ("address", "x" * 301, "Use 300 characters or fewer"),
+        ("phone", 5550100, "This value is not valid"),
+        ("name", {"a": 1}, "Invalid value type for 'Name'"),
+    ):
+        refused(anon_client, form, {**given, key: bad}, message, ["responses", key])
+
+
+STAY = [{"key": "from", "label": "Leaving", "type": "date"}, {"key": "to", "label": "Back", "type": "date", "not_before": "from"}]
+
+
+def test_a_date_can_be_held_to_an_earlier_one(admin_client, anon_client):
+    form = make_form(admin_client, *STAY)
+    refused(anon_client, form, {"from": "2030-06-10", "to": "2030-06-09"}, "'Back' cannot be before 'Leaving'", ["responses", "to"])
+    refused(anon_client, form, {"from": "2030-06-10", "to": "June"}, "Enter a valid date", ["responses", "to"])
+    for to in ("2030-06-10", "2030-07-01", "", None):
+        ok(answer(anon_client, form, {"from": "2030-06-10", "to": to}), 201)
+    ok(answer(anon_client, form, {"to": "2030-06-01"}), 201)
+
+
+def test_dates_without_a_rule_are_not_compared(admin_client, anon_client):
+    form = make_form(admin_client, *[{**f, "not_before": ""} for f in STAY])
+    ok(answer(anon_client, form, {"from": "2030-06-10", "to": "2030-06-09"}), 201)
+
+
 # ------------------------------------------------------------------ polls
 
 
@@ -280,6 +317,15 @@ def test_questions_are_tidied_when_a_form_is_saved(admin_client):
         {**base, "key": "field_5", "label": "??", "type": "impervious_table", "rows": ["Roof"]},
         {**base, "key": "none", "label": "None", "type": "radio", "options": []},
     ]
+
+
+def test_a_date_rule_must_name_another_date_on_the_form(admin_client):
+    made = ok(admin_client.post("/api/forms", json={"title": "Stay", "fields": [
+        *STAY, {"key": "self", "label": "Self", "type": "date", "not_before": "self"},
+        {"key": "gone", "label": "Gone", "type": "date", "not_before": "removed"},
+        {"key": "text", "label": "Text", "not_before": "from"}, {"key": "after_text", "label": "After", "type": "date", "not_before": "text"},
+    ]}), 201)
+    assert {f["key"]: f["not_before"] for f in made["fields"] if "not_before" in f} == {"to": "from"}
 
 
 def test_wrong_forms_are_not_saved(admin_client):

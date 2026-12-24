@@ -112,8 +112,13 @@ describe('utility batches', () => {
       'POST /api/utilities/import-csv': { batch_id: 'B2', created_count: 1, errors: [{ row: 4, account_number: 'A-9', error: 'Invalid due_date' }] },
     });
     show(<UtilityBillingWorkspace initialTab="batch" />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Record Payment for bill UTIL-3' }));
+    const record = await screen.findByRole('button', { name: 'Record Payment for bill UTIL-3' });
+    record.focus();
+    fireEvent.click(record);
     expect(screen.getByLabelText(/^Amount \(\$\)/)).toHaveValue('1000.00');
+    await waitFor(() => expect(screen.getByRole('heading', { name: /^Record Payment — UTIL-3/ })).toHaveFocus());
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Record Payment for bill UTIL-3' })).toHaveFocus());
     expect(screen.queryByRole('button', { name: 'Record Payment for bill UTIL-4' })).toBeNull();
 
     const input = screen.getByLabelText('Upload meter readings CSV file');

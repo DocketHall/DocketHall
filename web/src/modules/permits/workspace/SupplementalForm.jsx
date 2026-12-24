@@ -16,13 +16,15 @@
  */
 
 
-import React from 'react';
+import React, { useState } from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
+import FormError from '../../../core/FormError.jsx';
 import { api } from '../../../core/api.js';
 import CustomFieldsRenderer from '../CustomFieldsRenderer.jsx';
 
 export default function SupplementalForm({ permit, isManager, customForm, customFieldDefs, busy, setBusy, onUpdated, showToast }) {
   const { form: customData, setForm: setCustomData } = customForm;
+  const [saveError, setSaveError] = useState(null);
   return (
     <div className="divided-section">
       <div className="between card-heading">
@@ -33,6 +35,7 @@ export default function SupplementalForm({ permit, isManager, customForm, custom
             className="btn sm primary"
             busy={busy}
             onClick={async () => {
+              setSaveError(null);
               setBusy(true);
               try {
                 const updated = await api(`/api/permits/${permit.id}`, {
@@ -43,7 +46,7 @@ export default function SupplementalForm({ permit, isManager, customForm, custom
                 onUpdated?.(updated);
                 showToast('Application form responses saved', 'ok');
               } catch (err) {
-                showToast(err.message, 'error');
+                setSaveError(err);
               } finally {
                 setBusy(false);
               }
@@ -53,6 +56,7 @@ export default function SupplementalForm({ permit, isManager, customForm, custom
           </BusyButton>
         )}
       </div>
+      <FormError error={saveError} />
       <CustomFieldsRenderer
         fields={
           customFieldDefs.length > 0

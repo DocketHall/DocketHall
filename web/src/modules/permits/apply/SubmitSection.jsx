@@ -18,34 +18,17 @@
 import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 
-export default function SubmitSection({ form, forSomeoneElse, unavailable, onSaveDraft }) {
-  const { acceptedTerms, setAcceptedTerms, submitting, correcting, err } = form;
+/** The end of the form. Nothing is sent from here: the next page shows the answers first. */
+export default function SubmitSection({ form, unavailable, onSaveDraft }) {
+  const { submitting, correcting } = form;
   return (
-    <>
-      <label className="u-display-flex u-items-center u-gap-50 u-mb-100 u-cursor-pointer">
-        <input type="checkbox" className="u-w-auto" checked={acceptedTerms} onChange={(e) => setAcceptedTerms(e.target.checked)} />
-        <span>
-          {forSomeoneElse
-            ? 'The applicant has certified that the information and documents provided are accurate and that all contractors hold valid licenses.'
-            : 'I certify that the information and documents provided are accurate and that all contractors hold valid licenses.'}
-        </span>
-      </label>
-
-      <div className="u-display-flex u-wrap-wrap u-gap-60">
-        <BusyButton type="submit" className="btn primary" busy={submitting} unavailable={unavailable}>
-          {submitting ? 'Submitting…' : correcting ? 'Send Back to City' : 'Submit Permit Application'}
-        </BusyButton>
-        <BusyButton
-          type="button"
-          className="btn"
-          busy={submitting}
-          unavailable={unavailable}
-          onClick={onSaveDraft}
-        >
-          {submitting ? 'Saving…' : correcting ? 'Save for Later' : 'Save Draft'}
-        </BusyButton>
-      </div>
-      {err && <div className="error-msg" role="alert">{err}</div>}
-    </>
+    <div className="form-actions">
+      <BusyButton type="submit" className="btn primary" busy={submitting} unavailable={unavailable}>
+        Check Your Answers
+      </BusyButton>
+      <BusyButton type="button" className="btn" busy={submitting} unavailable={unavailable} onClick={onSaveDraft}>
+        {submitting ? 'Saving…' : correcting ? 'Save for Later' : 'Save Draft'}
+      </BusyButton>
+    </div>
   );
 }

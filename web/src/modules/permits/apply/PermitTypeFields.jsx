@@ -16,17 +16,17 @@
  */
 
 import React from 'react';
+import Field from '../../../core/Field.jsx';
 import { upfrontFeeCents } from '../permitFees.js';
 
-export function TypeAndUseSelects({ catalog, form, availableUses, selectedType }) {
+export function TypeAndUseSelects({ catalog, form, labels, availableUses, selectedType }) {
   const { typeId, useId, setTypeId, setUseId } = form;
   return (
-    <div className="row u-mb-85">
-      <div className="field u-grow u-minw-220px">
-        <label htmlFor="permit-type-sel">Permit Type (required)</label>
+    <>
+      <Field label={labels.permit_type_id} required>
         <select
           id="permit-type-sel"
-          required
+          name="permit_type_id"
           value={typeId}
           onChange={(e) => {
             const nextType = e.target.value;
@@ -40,17 +40,16 @@ export function TypeAndUseSelects({ catalog, form, availableUses, selectedType }
             <option key={t.id} value={t.id}>{t.name}</option>
           ))}
         </select>
-      </div>
-      <div className="field u-flex-2 u-minw-260px">
-        <label htmlFor="permit-use-sel">Permit Application / Use (required)</label>
-        <select id="permit-use-sel" required value={useId} disabled={!typeId} onChange={(e) => setUseId(e.target.value)}>
+      </Field>
+      <Field label={labels.permit_use_id} required>
+        <select id="permit-use-sel" name="permit_use_id" value={useId} disabled={!typeId} onChange={(e) => setUseId(e.target.value)}>
           <option value="">{typeId ? 'Choose what the permit is for…' : 'Choose a permit type first'}</option>
           {availableUses.map(u => (
             <option key={u.id} value={u.id}>{u.name}{upfrontFeeCents(selectedType, u) == null && u.fee_amount ? ` (${u.fee_amount})` : ''}</option>
           ))}
         </select>
-      </div>
-    </div>
+      </Field>
+    </>
   );
 }
 
@@ -58,14 +57,14 @@ export function PermitNotices({ selectedType, selectedUse }) {
   return (
     <>
       {selectedType?.comes_with_purchase && (
-        <div role="alert" className="u-mb-85">
+        <div role="alert">
           This permit comes with a reservation, so there is no application here.{' '}
           <a href="/reserve">Make a reservation</a> to get it.
         </div>
       )}
 
       {selectedUse && (selectedUse.requires_coi || selectedUse.requires_plans || selectedUse.requires_survey) && (
-        <div className="muted u-fs-86 u-mb-85">
+        <div className="field-hint">
           <strong>Checklist for this permit:</strong>{' '}
           {[
             selectedUse.requires_coi && 'Certificate of Insurance',

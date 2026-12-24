@@ -18,6 +18,7 @@
 import { useCallback, useState } from 'react';
 import { api } from '../../core/api.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import { useUnsavedChanges } from '../../core/unsavedChanges.js';
 import { fieldMessage } from './fieldMessage.js';
 
 /** What the form lacks before it can be sent, or null. */
@@ -75,6 +76,13 @@ export function useGeminiSettings(showToast) {
     }
     setExternalUrls(Array.isArray(ai.external_search_urls) ? ai.external_search_urls : []);
   }, []);
+
+  useUnsavedChanges(Boolean(geminiCfg) && (
+    Boolean(geminiKey.trim() || metaKey.trim())
+    || geminiModel !== (geminiCfg.model || 'gemini-3.5-flash-lite')
+    || Number.parseFloat(geminiDailyCap) !== Number(geminiCfg.daily_spend_limit_usd ?? 1)
+    || JSON.stringify(externalUrls.map((u) => u.trim()).filter(Boolean)) !== JSON.stringify(geminiCfg.external_search_urls || [])
+  ), { within: '/app/integrations' });
 
   async function saveGemini(e) {
     e.preventDefault();

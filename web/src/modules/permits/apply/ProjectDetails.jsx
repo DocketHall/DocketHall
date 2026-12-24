@@ -16,73 +16,68 @@
  */
 
 import React from 'react';
-import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
+import Field from '../../../core/Field.jsx';
 import CustomFieldsRenderer from '../CustomFieldsRenderer.jsx';
+import { permitName, prerequisiteChoices } from './prerequisites.js';
 
-function PrerequisiteField({ form }) {
-  const { prerequisitePermitId, setPrerequisitePermitId, savedPrerequisite, linkCandidates, draftId } = form;
+function PrerequisiteField({ form, labels }) {
+  const { prerequisitePermitId, setPrerequisitePermitId } = form;
   return (
-    <div className="field u-grow">
-      <label htmlFor="perm-prereq">Prerequisite / Enabling Permit (optional)</label>
+    <Field label={`${labels.prerequisite_permit_id} (optional)`}>
       <select
         id="perm-prereq"
+        name="prerequisite_permit_id"
         value={prerequisitePermitId}
         onChange={(e) => setPrerequisitePermitId(e.target.value)}
       >
         <option value="">None (standalone permit)</option>
-        {[
-          ...(savedPrerequisite && !linkCandidates.some((c) => c.id === savedPrerequisite.permit_id)
-            ? [{ ...savedPrerequisite, id: savedPrerequisite.permit_id }] : []),
-          ...linkCandidates.filter((c) => c.id !== draftId),
-        ].map((c) => (
-          <option key={c.id} value={String(c.id)}>
-            {c.permit_number} — {c.permit_type_name} ({formatStatusLabel(c.status)}){c.project_name ? ` [${c.project_name}]` : ''}
-          </option>
-        ))}
+        {prerequisiteChoices(form).map((c) => <option key={c.id} value={String(c.id)}>{permitName(c)}</option>)}
       </select>
-    </div>
+    </Field>
   );
 }
 
-export default function ProjectDetails({ form, isReq, isAnnualLicense, selectedType }) {
-  const { correcting, projectName, projectDesc, customData, setProjectName, setProjectDesc, setCustomData } = form;
+export default function ProjectDetails({ form, isReq, labels, isAnnualLicense, showValue, selectedType }) {
+  const {
+    correcting, projectName, projectDesc, estValue, customData,
+    setProjectName, setProjectDesc, setEstValue, setCustomData,
+  } = form;
   return (
     <>
-      <div className="row u-mb-85">
-        <div className="field u-grow">
-          <label htmlFor="perm-project-name">Project Name (optional, groups related permits)</label>
-          <input
-            id="perm-project-name"
-            placeholder="e.g. 2026 Smith Lakeside Garage & Variance"
-            value={projectName}
-            onChange={(e) => setProjectName(e.target.value)}
-          />
-        </div>
-        {!correcting && <PrerequisiteField form={form} />}
-      </div>
-
-      <div className="field u-mb-85">
-        <label htmlFor="perm-desc">
-          {isAnnualLicense ? 'Vessel / Item Details (make, color, length, notes)' : 'Project Description / Scope of Work'}{isReq('project_description') ? ' (required)' : ''}
-        </label>
+      <Field label={labels.project_description} required={isReq('project_description')}>
         <textarea
           id="perm-desc"
+          name="project_description"
           rows={3}
-          required={isReq('project_description')}
+          maxLength={20000}
           placeholder={isAnnualLicense ? 'e.g., 12 ft blue rowboat, registration number…' : 'e.g., 183 Wildwood Ave — Replace 12x16 rear cedar deck, 10 ft from back lot line'}
           value={projectDesc}
           onChange={(e) => setProjectDesc(e.target.value)}
         />
-      </div>
+      </Field>
+      {showValue && (
+        <Field label={labels.estimated_value} required={isReq('estimated_value')} hint="One amount in dollars. Your best estimate is fine.">
+          <input id="perm-value" name="estimated_value" inputMode="decimal" maxLength={500} placeholder="e.g. $15,000" value={estValue} onChange={(e) => setEstValue(e.target.value)} />
+        </Field>
+      )}
+      <Field label={`${labels.project_name} (optional, groups related permits)`}>
+        <input
+          id="perm-project-name"
+          name="project_name"
+          maxLength={500}
+          placeholder="e.g. 2026 Smith Lakeside Garage & Variance"
+          value={projectName}
+          onChange={(e) => setProjectName(e.target.value)}
+        />
+      </Field>
+      {!correcting && <PrerequisiteField form={form} labels={labels} />}
 
       {(selectedType?.custom_fields || []).length > 0 && (
-        <div className="u-mb-100">
-          <CustomFieldsRenderer
-            fields={selectedType.custom_fields}
-            value={customData}
-            onChange={setCustomData}
-          />
-        </div>
+        <CustomFieldsRenderer
+          fields={selectedType.custom_fields}
+          value={customData}
+          onChange={setCustomData}
+        />
       )}
     </>
   );

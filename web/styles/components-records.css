@@ -54,3 +54,11 @@ select.inline-select { width: auto; }
 /* A field whose placeholder only gives an example keeps its name on screen above it. */
 .labelled-field { display: flex; flex-direction: column; gap: .2rem; flex: 1 1 min(160px, 100%); min-width: 0; font-size: .78rem; color: #52606d; }
 .labelled-field:has(.span-all) { grid-column: 1 / -1; }
+
+/* The questions of a city's own form or permit type (core/CustomFieldsRenderer.jsx). */
+.custom-fields { display: grid; gap: 1.1rem; }
+.custom-question { display: grid; gap: .5rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.custom-question > legend { padding: 0; margin-bottom: .35rem; font-size: .92rem; font-weight: 600; color: #1f2933; }
+.custom-question-choices { display: grid; gap: .4rem; }
+.custom-question-choices.inline { display: flex; flex-wrap: wrap; gap: 1.25rem; }
+.field-hint.span-all { grid-column: 1 / -1; }

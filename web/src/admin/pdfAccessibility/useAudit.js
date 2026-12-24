@@ -36,17 +36,19 @@ function addSummaries(prev, next) {
 }
 
 /** The stored PDFs that match the filters, and the totals for those checked so far. */
-export function useAudit(setWarnings) {
+export function useAudit(setWarnings, allowed) {
   const [moduleFilter, setModuleFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [triageFilter, setTriageFilter] = useState('all');
-  const [loadingAudit, setLoadingAudit] = useState(true);
+  const [loadingAudit, setLoadingAudit] = useState(allowed);
   const [auditErr, setAuditErr] = useState('');
   const [auditSummary, setAuditSummary] = useState(null);
   const [auditItems, setAuditItems] = useState([]);
+  const [complianceDate, setComplianceDate] = useState('');
 
   const auditSeqRef = useRef(0);
   const loadAudit = useCallback(async (offset = 0) => {
+    if (!allowed) return;
     const seq = ++auditSeqRef.current;
     setLoadingAudit(true);
     setAuditErr('');
@@ -56,6 +58,7 @@ export function useAudit(setWarnings) {
       const res = await api(`/api/pdf/audit?${qs.toString()}`);
       if (seq !== auditSeqRef.current) return;
       setWarnings(res.warnings || []);
+      setComplianceDate(res.compliance_date || '');
       setAuditSummary((prev) => (offset ? addSummaries(prev, res.summary || {}) : (res.summary || null)));
       setAuditItems((prev) => {
         if (!offset) return res.items || [];
@@ -63,11 +66,11 @@ export function useAudit(setWarnings) {
         return [...prev, ...(res.items || []).filter((it) => !seen.has(`${it.source_type}:${it.source_id}`))];
       });
     } catch (err) {
-      if (seq === auditSeqRef.current) setAuditErr(err.message || 'Failed to run PDF accessibility audit');
+      if (seq === auditSeqRef.current) setAuditErr(err.message || 'The stored files could not be checked');
     } finally {
       if (seq === auditSeqRef.current) setLoadingAudit(false);
     }
-  }, [moduleFilter, statusFilter, triageFilter, setWarnings]);
+  }, [moduleFilter, statusFilter, triageFilter, setWarnings, allowed]);
 
   useEffect(() => {
     loadAudit();
@@ -75,6 +78,6 @@ export function useAudit(setWarnings) {
 
   return {
     moduleFilter, setModuleFilter, statusFilter, setStatusFilter, triageFilter, setTriageFilter,
-    loadingAudit, auditErr, auditSummary, auditItems, loadAudit,
+    loadingAudit, auditErr, auditSummary, auditItems, complianceDate, loadAudit,
   };
 }

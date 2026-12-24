@@ -19,7 +19,7 @@ import RecordEditForm from './RecordEditForm.jsx';
 import RecordFiles from './RecordFiles.jsx';
 
 /** Side panel for the open record. */
-export default function RecordDetail({ record, actions, canManage, closeDetail }) {
+export default function RecordDetail({ me, record, actions, canManage, closeDetail }) {
   const { selected, recordHeadingRef, editForm, setEditForm, editError } = record;
   return (
     <div className="card u-display-flex u-dir-column u-gap-14px">
@@ -46,6 +46,7 @@ export default function RecordDetail({ record, actions, canManage, closeDetail }
       />
 
       <RecordFiles
+        me={me}
         selected={selected}
         canManage={canManage}
         dragOver={actions.dragOver}

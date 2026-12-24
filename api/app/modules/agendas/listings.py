@@ -52,7 +52,12 @@ def finalized_list(limit: int, offset: int) -> list[dict]:
     with pool.connection() as conn:
         rows = queries.finalized_agenda_list(conn, limit, offset)
     return [
-        {**_listed(r), "has_transcript": bool(r["has_transcript"]), "has_captions": bool(r["has_captions"])}
+        {
+            **_listed(r),
+            "has_transcript": bool(r["has_transcript"]),
+            "has_captions": bool(r["has_captions"]),
+            "pdf_sizes": r["pdf_sizes"],
+        }
         for r in rows
     ]
 
@@ -71,9 +76,9 @@ def council_roster() -> list[str]:
     """
     with pool.connection() as conn:
         recorded = [*queries.council_usernames(conn), *_voters(queries.recent_roll_calls(conn))]
-        names = member_names.names_by_sign_in(conn)
+        names = {who.lower(): name for who, name in member_names.names_by_sign_in(conn).items() if name}
     roster: dict[str, str] = {}
-    for name in (names.get(who) or who for who in map(str.strip, recorded)):
+    for name in (names.get(who.lower(), who) for who in map(str.strip, recorded)):
         if name:
             roster.setdefault(name.lower(), name)
     return list(roster.values())

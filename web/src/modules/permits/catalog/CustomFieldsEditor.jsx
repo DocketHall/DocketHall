@@ -17,7 +17,18 @@
 
 import { useState } from 'react';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
+import FormError from '../../../core/FormError.jsx';
+import { validationError } from '../../../core/http.js';
 import { VARIANCE_TEMPLATE_FIELDS } from './constants.js';
+
+const CONTACT_OPTIONS = (
+  <optgroup label="About the person applying">
+    <option value="name">Applicant&apos;s Name</option>
+    <option value="email">Applicant&apos;s Email</option>
+    <option value="phone">Applicant&apos;s Phone</option>
+    <option value="address">Applicant&apos;s Address</option>
+  </optgroup>
+);
 
 export default function CustomFieldsEditor({ permitType, onSave }) {
   const fields = Array.isArray(permitType.custom_fields) ? permitType.custom_fields : [];
@@ -28,8 +39,24 @@ export default function CustomFieldsEditor({ permitType, onSave }) {
   const [editIdx, setEditIdx] = useState(null);
   const [editDraft, setEditDraft] = useState(null);
 
+  const [saveError, setSaveError] = useState(null);
+  /** Whether the new list of questions was saved. A refusal is shown with the questions. */
+  const save = async (next) => {
+    setSaveError(null);
+    try {
+      await onSave(next);
+      return true;
+    } catch (err) {
+      setSaveError(err);
+      return false;
+    }
+  };
+
   const addField = async () => {
-    if (!label.trim()) return;
+    if (!label.trim()) {
+      setSaveError(validationError([{ loc: ['body', 'label'], msg: 'Enter the question' }]));
+      return;
+    }
     const next = [
       ...fields,
       {
@@ -41,7 +68,7 @@ export default function CustomFieldsEditor({ permitType, onSave }) {
         help_text: '',
       },
     ];
-    await onSave(next);
+    if (!(await save(next))) return;
     setLabel('');
     setReq(false);
   };
@@ -55,7 +82,7 @@ export default function CustomFieldsEditor({ permitType, onSave }) {
           className="btn sm compact"
           onClick={async () => {
             if (fields.length && !(await confirmAction({ message: `Replace the ${fields.length} question(s) on this form with the variance template?`, confirmLabel: 'Replace Questions', danger: true }))) return;
-            await onSave(VARIANCE_TEMPLATE_FIELDS);
+            await save(VARIANCE_TEMPLATE_FIELDS);
           }}
         >
           Load Variance Template
@@ -69,13 +96,14 @@ export default function CustomFieldsEditor({ permitType, onSave }) {
                 <div className="builder-form">
                   <label className="labelled-field">
                     <span>Section</span>
-                    <input aria-label="Section"
-                      placeholder="Section"
+                    <input
                       value={editDraft.section || ''}
                       onChange={(e) => { const { value } = e.target; setEditDraft(d => ({ ...d, section: value })); }}
                     />
                   </label>
-                  <select aria-label="Field type"
+                  <label className="labelled-field">
+                    <span>Answer Type</span>
+                  <select
                     value={editDraft.type || 'text'}
                     onChange={(e) => { const { value } = e.target; setEditDraft(d => ({ ...d, type: value })); }}
                   >
@@ -85,11 +113,12 @@ export default function CustomFieldsEditor({ permitType, onSave }) {
                     <option value="impervious_table">Impervious Surface Table</option>
                     <option value="number">Number</option>
                     <option value="date">Date</option>
+                    {CONTACT_OPTIONS}
                   </select>
+                  </label>
                   <label className="labelled-field">
                     <span>Question / Field Label</span>
-                    <input aria-label="Question / Field Label"
-                      placeholder="Question / Field Label"
+                    <input
                       value={editDraft.label || ''}
                       onChange={(e) => { const { value } = e.target; setEditDraft(d => ({ ...d, label: value })); }}
                       className="span-all"
@@ -109,7 +138,7 @@ export default function CustomFieldsEditor({ permitType, onSave }) {
                       className="btn sm primary compact"
                       onClick={async () => {
                         const next = fields.map((item, i) => (i === idx ? { ...item, ...editDraft } : item));
-                        await onSave(next);
+                        if (!(await save(next))) return;
                         setEditIdx(null);
                         setEditDraft(null);
                       }}
@@ -147,7 +176,7 @@ export default function CustomFieldsEditor({ permitType, onSave }) {
                       aria-label={`Remove custom question ${f.label || idx + 1}`}
                       onClick={async () => {
                         if (!(await confirmAction({ message: `Remove the question "${f.label}"?`, confirmLabel: 'Remove', danger: true }))) return;
-                        await onSave(fields.filter((_, i) => i !== idx));
+                        await save(fields.filter((_, i) => i !== idx));
                       }}
                     >
                       &times;
@@ -159,27 +188,32 @@ export default function CustomFieldsEditor({ permitType, onSave }) {
           ))}
         </div>
       )}
+      <FormError error={saveError} />
       <div className="builder-form">
         <label className="labelled-field">
           <span>Section</span>
-          <input aria-label="Section (e.g. G. City Code)"
-            placeholder="Section (e.g. G. City Code)"
+          <input
+            placeholder="e.g. G. City Code"
             value={section}
             onChange={(e) => setSection(e.target.value)}
           />
         </label>
-        <select aria-label="New question field type" value={ftype} onChange={(e) => setFtype(e.target.value)}>
+        <label className="labelled-field">
+          <span>Answer Type</span>
+        <select value={ftype} onChange={(e) => setFtype(e.target.value)}>
           <option value="text">Short Text</option>
           <option value="textarea">Long Text</option>
           <option value="yes_no_explain">Yes / No + Explain</option>
           <option value="impervious_table">Impervious Surface Table</option>
           <option value="number">Number</option>
           <option value="date">Date</option>
+          {CONTACT_OPTIONS}
         </select>
+        </label>
         <label className="labelled-field">
           <span>Question / Field Label</span>
-          <input aria-label="Question / Field Label"
-            placeholder="Question / Field Label"
+          <input
+            name="label"
             value={label}
             onChange={(e) => setLabel(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addField(); } }}

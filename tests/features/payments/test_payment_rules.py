@@ -294,7 +294,7 @@ def test_complaint_details_do_not_open_a_citation(admin_client, anon_client):
 def test_contest_and_receipt_need_a_second_detail(admin_client, anon_client):
     ref = _bill(admin_client, bill_type="citation", service_address="9 Pine St")["reference_number"]
     receipt = f"/api/payments/public/bills/{ref}/receipt.pdf"
-    contest = {"reference_number": ref, "reason": "Not my car"}
+    contest = {"reference_number": ref, "reason": "Not my car", "contact_email": "pat@example.com"}
     assert anon_client.get(receipt).status_code == 404
     assert anon_client.post("/api/payments/public/bills/contest", json=contest).status_code == 404
     assert _sql("SELECT dispute_status FROM municipal_bills WHERE reference_number = %s", ref)[0] == ""

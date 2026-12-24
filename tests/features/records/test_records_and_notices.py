@@ -41,7 +41,7 @@ def _viewer(api_app):
 
     name = f"viewer_{uuid.uuid4().hex[:8]}"
     client = TestClient(api_app, headers={"X-Requested-With": "test"})
-    client.post("/api/register", json={"username": name, "email": f"{name}@example.com", "password": "TestPassword123!"})
+    client.post("/api/register", json={"first_name": "Pat", "username": name, "email": f"{name}@example.com", "password": "TestPassword123!"})
     with pool.connection() as conn:
         conn.execute(
             "UPDATE users SET role = 'non_admin_staff', permissions = '[\"records.view\"]'::jsonb WHERE username = %s", (name,)
@@ -252,6 +252,7 @@ def test_deadline_day_follows_the_city_clock(admin_client, anon_client, monkeypa
     due = date.today()
     n = _notice(admin_client, deadline_at=due.isoformat(), expires_at=due.isoformat())
     respond = f"/api/notices/public/{n['id']}/respond"
+    vendor = {"applicant_name": "Vendor", "applicant_phone": "555-010-0100"}
 
     def set_city_day(day):
         monkeypatch.setattr("app.modules.communications.notices.queries.city_today", lambda conn=None: day)
@@ -260,13 +261,13 @@ def test_deadline_day_follows_the_city_clock(admin_client, anon_client, monkeypa
         return n["id"] in [x["id"] for x in anon_client.get("/api/notices/public").json()]
 
     set_city_day(due - timedelta(days=1))
-    assert anon_client.post(respond, json={"applicant_name": "Vendor"}).status_code == 201
+    assert anon_client.post(respond, json=vendor).status_code == 201
     assert listed()
     set_city_day(due + timedelta(days=1))
-    assert anon_client.post(respond, json={"applicant_name": "Vendor"}).status_code == 404
+    assert anon_client.post(respond, json=vendor).status_code == 404
     assert not listed()
     admin_client.patch(f"/api/notices/{n['id']}", json={"expires_at": ""})
-    late = anon_client.post(respond, json={"applicant_name": "Vendor"})
+    late = anon_client.post(respond, json=vendor)
     assert late.status_code == 400
     assert "deadline" in late.json()["detail"]
 
@@ -529,3 +530,14 @@ class RecordsAndNoticesTests(unittest.TestCase):
             with self.assertRaises(HTTPException) as c3:
                 request_routes.update_foia_request(1, models.FoiaRequestPatch(status="in_review"), user)
             self.assertEqual(c3.exception.status_code, 403)
+
+
+def test_a_phone_number_on_a_response_must_be_one(admin_client, anon_client):
+    respond = f"/api/notices/public/{_notice(admin_client)['id']}/respond"
+    refused = anon_client.post(respond, json={"applicant_name": "Vendor", "applicant_phone": "call me"})
+    assert (refused.status_code, refused.json()["detail"][0]["loc"]) == (422, ["body", "applicant_phone"])
+    assert anon_client.post(respond, json={"applicant_name": "Vendor", "applicant_phone": "555-010-0100"}).status_code == 201
+    assert anon_client.post(respond, json={"applicant_name": "Vendor", "applicant_email": "vendor@example.org"}).status_code == 201
+    unreachable = anon_client.post(respond, json={"applicant_name": "Vendor", "applicant_email": " "})
+    assert unreachable.status_code == 400
+    assert [part["loc"][-1] for part in unreachable.json()["detail"]] == ["applicant_email", "applicant_phone"]

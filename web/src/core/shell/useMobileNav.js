@@ -16,6 +16,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
+import { FOCUSABLE_SELECTOR } from '../a11y.js';
 
 /** The menu drawer on phones. */
 export function useMobileNav(headerRef) {
@@ -27,6 +28,17 @@ export function useMobileNav(headerRef) {
   useEffect(() => {
     if (!mobileNavOpen) return undefined;
     const onKeyDown = (e) => {
+      // A question asked over the drawer, such as about unsaved changes, has its own keys.
+      if (document.activeElement?.closest('[role="dialog"]')) return;
+      if (e.key === 'Tab') {
+        // The menu button, which closes the drawer, is outside it, in the header.
+        const stops = [mobileMenuToggleRef.current, ...(navRef.current?.querySelectorAll(FOCUSABLE_SELECTOR) || [])].filter(Boolean);
+        const at = stops.indexOf(document.activeElement);
+        const next = e.shiftKey ? (at <= 0 ? stops.length : at) - 1 : (at + 1) % stops.length;
+        e.preventDefault();
+        stops[next]?.focus();
+        return;
+      }
       if (e.key === 'Escape') {
         setMobileNavOpen(false);
         mobileMenuToggleRef.current?.focus();
@@ -37,7 +49,7 @@ export function useMobileNav(headerRef) {
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('resize', onResize);
     document.body.classList.add('nav-drawer-open');
-    navRef.current?.querySelector('[aria-current="page"], button')?.focus();
+    navRef.current?.querySelector('[aria-current="page"], button, a[href]')?.focus();
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('resize', onResize);

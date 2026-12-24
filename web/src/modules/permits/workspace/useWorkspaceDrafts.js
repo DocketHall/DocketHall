@@ -17,12 +17,13 @@
 
 
 import { useState } from 'react';
+import { useUnsavedChanges } from '../../../core/unsavedChanges.js';
 
 /**
  * What has been typed or chosen but not saved, outside the record forms. It is held by the
- * workspace so that it survives switching tabs.
+ * workspace so that it survives switching tabs, whose addresses are under `within`.
  */
-export function useWorkspaceDrafts() {
+export function useWorkspaceDrafts(within) {
   const [linkError, setLinkError] = useState(null);
   const [reviewError, setReviewError] = useState(null);
   const [detailsError, setDetailsError] = useState(null);
@@ -36,6 +37,8 @@ export function useWorkspaceDrafts() {
   const [sendMsg, setSendMsg] = useState('');
   const [sendBusy, setSendBusy] = useState(false);
   const [asBuiltNote, setAsBuiltNote] = useState('');
+  // The other drafts' fields stay on screen in every tab, where the guard sees them.
+  useUnsavedChanges(Boolean(linkTargetId), { within });
   return {
     linkError, setLinkError, reviewError, setReviewError, detailsError, setDetailsError, sendError, setSendError,
     watchersBusy, setWatchersBusy, linkTargetId, setLinkTargetId, linkRel, setLinkRel,

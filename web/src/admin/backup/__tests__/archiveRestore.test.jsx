@@ -75,6 +75,7 @@ it('says that offsite backups are readable until they are encrypted, and sends t
   const password = screen.getByLabelText(/^Archive Password/);
   expect(password).toBeRequired();
   fireEvent.change(password, { target: { value: 'kept somewhere safe' } });
+  fireEvent.change(screen.getByLabelText('Confirm Archive Password'), { target: { value: 'kept somewhere safe' } });
   fireEvent.submit(password.closest('form'));
   await waitFor(() => expect(puts()).toEqual([{ encrypt_archives: true, archive_password: 'kept somewhere safe' }]));
   await waitFor(() => expect(password).toHaveValue(''));

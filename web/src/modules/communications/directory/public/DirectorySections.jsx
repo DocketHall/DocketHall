@@ -31,8 +31,8 @@ export function ContactSections({ elected, staff }) {
               <li key={c.id} className="u-border-1px-solid-slate-200 u-radius-8px u-p-75 u-bg-slate-50">
                 <h3 className="u-m-0 u-fs-100 u-display-inline">{c.name}</h3>
                 {c.title_role && <div className="muted u-fs-85">{c.title_role}</div>}
-                {c.email && <div className="u-display-inline-flex u-items-center u-minh-24px"><a href={`mailto:${c.email}`} className="u-display-inline-flex u-items-center u-minh-24px">{c.email}</a></div>}
-                {c.phone && <div className="u-display-inline-flex u-items-center u-minh-24px"><a href={`tel:${c.phone}`} className="u-display-inline-flex u-items-center u-minh-24px">{c.phone}</a></div>}
+                {c.email && <div className="u-fs-84 u-mt-4px"><a href={`mailto:${c.email}`} className="tap-link">{c.email}</a></div>}
+                {c.phone && <div className="u-fs-84 u-mt-2px"><a href={`tel:${c.phone}`} className="tap-link">{c.phone}</a></div>}
               </li>
             ))}
           </ul>
@@ -51,8 +51,8 @@ export function ContactSections({ elected, staff }) {
                     {[c.title_role, c.department].filter(Boolean).join(' · ')}
                   </div>
                 )}
-                {c.email && <div className="u-display-inline-flex u-items-center u-minh-24px"><a href={`mailto:${c.email}`} className="u-display-inline-flex u-items-center u-minh-24px">{c.email}</a></div>}
-                {c.phone && <div className="u-display-inline-flex u-items-center u-minh-24px"><a href={`tel:${c.phone}`} className="u-display-inline-flex u-items-center u-minh-24px">{c.phone}</a></div>}
+                {c.email && <div className="u-fs-84 u-mt-4px"><a href={`mailto:${c.email}`} className="tap-link">{c.email}</a></div>}
+                {c.phone && <div className="u-fs-84 u-mt-2px"><a href={`tel:${c.phone}`} className="tap-link">{c.phone}</a></div>}
                 {c.office_hours && <div className="muted u-fs-80 u-mt-2px">Hours: {c.office_hours}</div>}
               </li>
             ))}
@@ -118,9 +118,9 @@ export function ResourceSection({ resources, categories: resourceCategories, res
                   {r.address && <div className="muted u-fs-82">{r.address}</div>}
                   {r.hours && <div className="muted u-fs-80 u-mt-2px">Hours: {r.hours}</div>}
                   <div className="u-display-flex u-gap-65 u-wrap-wrap u-mt-40 u-fs-83">
-                    {r.phone && <a href={`tel:${r.phone}`}>{r.phone}</a>}
-                    {r.email && <a href={`mailto:${r.email}`}>{r.email}</a>}
-                    {safeHttpUrl(r.website_url) && <a href={safeHttpUrl(r.website_url)} target="_blank" rel="noreferrer">Visit Website <span aria-hidden="true">↗</span><span className="sr-only"> for {r.name} (opens in new tab)</span></a>}
+                    {r.phone && <a href={`tel:${r.phone}`} className="tap-link">{r.phone}</a>}
+                    {r.email && <a href={`mailto:${r.email}`} className="tap-link">{r.email}</a>}
+                    {safeHttpUrl(r.website_url) && <a className="tap-link" href={safeHttpUrl(r.website_url)} target="_blank" rel="noreferrer">Visit Website <span aria-hidden="true">↗</span><span className="sr-only"> for {r.name} (opens in new tab)</span></a>}
                   </div>
                 </li>
               ))}
@@ -151,9 +151,9 @@ export function LocationSection({ locations }) {
                 {loc.amenities && <div className="muted u-fs-80 u-mt-4px">Amenities: {loc.amenities}</div>}
                 <div className="u-display-flex u-gap-50 u-wrap-wrap u-items-center u-mt-45 u-fs-82">
                   {loc.ada_accessible && <span className="badge active u-fs-72">ADA Accessible</span>}
-                  {loc.phone && <a href={`tel:${loc.phone}`}>{loc.phone}</a>}
+                  {loc.phone && <a href={`tel:${loc.phone}`} className="tap-link">{loc.phone}</a>}
                   {loc.address && (
-                    <a href={`https://www.openstreetmap.org/search?query=${encodeURIComponent(loc.address)}`} target="_blank" rel="noreferrer">
+                    <a className="tap-link" href={`https://www.openstreetmap.org/search?query=${encodeURIComponent(loc.address)}`} target="_blank" rel="noreferrer">
                       Map <span aria-hidden="true">↗</span>
                     <span className="sr-only"> for {loc.name} (opens in new tab)</span></a>
                   )}

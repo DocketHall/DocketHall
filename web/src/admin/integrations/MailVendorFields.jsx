@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import LiveStatus from '../../core/LiveStatus.jsx';
 
 /** Where statements are sent, and the credentials for it. */
 export default function MailVendorFields({ mail }) {
@@ -53,11 +54,9 @@ export default function MailVendorFields({ mail }) {
             value={apiKey}
             onChange={(e) => setApiKey(e.target.value)}
           />
-          {needsNewKey && (
-            <p id="mail-api-key-note" role="status" className="u-m-p25rem-0-0 u-fs-85">
-              You changed the vendor or the API address. Enter the API key again so the saved one is not sent to a different company.
-            </p>
-          )}
+          <LiveStatus id="mail-api-key-note" className="u-m-p25rem-0-0 u-fs-85">
+            {needsNewKey && 'You changed the vendor or the API address. Enter the API key again so the saved one is not sent to a different company.'}
+          </LiveStatus>
         </div>
         <div className="field u-grow u-minw-180px">
           <label htmlFor="mail-address-placement">Address Placement</label>

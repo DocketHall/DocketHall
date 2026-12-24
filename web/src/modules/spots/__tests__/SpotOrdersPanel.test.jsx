@@ -79,15 +79,15 @@ describe('seeing who has a spot', () => {
   it('opens on the season being sold and says who holds each spot', async () => {
     await openPanel([order(), unpaid]);
     expect(screen.getByLabelText('Season or show')).toHaveValue('8');
-    expect(screen.getByRole('button', { name: 'Spot A1, Dock A, Pat Reed' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Spot A2, Dock A, Sam Lowe' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Spot A3, Dock A, open' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Spot A4, Dock A, blocked' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Spot A1 Pat Reed, Dock A' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Spot A2 Sam Lowe, Dock A' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Spot A3 open, Dock A' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Spot A4 blocked, Dock A' })).toBeDisabled();
   });
 
   it('frees the spot of a cancelled reservation', async () => {
     await openPanel([order({ bookings: [booking({ status: 'cancelled' })] })]);
-    expect(screen.getByRole('button', { name: 'Spot A1, Dock A, open' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Spot A1 open, Dock A' })).toBeEnabled();
     expect(screen.queryByRole('button', { name: /^Cancel/ })).not.toBeInTheDocument();
   });
 
@@ -109,13 +109,13 @@ describe('seeing who has a spot', () => {
 
   it('switches maps and seasons, dropping spots picked for another season', async () => {
     await openPanel([order()], { '/api/calendar/spots/orders?period_id=7': [] });
-    press('Spot A3, Dock A, open');
+    press('Spot A3 open, Dock A');
     type('Map', '2');
-    press('Spot B1, Racks, open');
+    press('Spot B1 open, Racks');
     expect(screen.getByRole('button', { name: 'Record 2 spots' })).toBeInTheDocument();
     type('Season or show', '7');
     expect(await screen.findByText('No reservations yet.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Spot S1, Stalls, open' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Spot S1 open, Stalls' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Record a paper application' })).not.toBeInTheDocument();
   });
 
@@ -125,7 +125,7 @@ describe('seeing who has a spot', () => {
       '/api/calendar/spots/orders?period_id=7': [order({ buyer_name: 'Lee Fox', bookings: [booking({ spot_id: 301, spot_label: 'S1', map_name: 'Market', answers: {} })] })],
     });
     type('Season or show', '7');
-    expect(await screen.findByRole('button', { name: 'Spot S1, Stalls, Lee Fox' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Spot S1 Lee Fox, Stalls' })).toBeInTheDocument();
     await act(async () => { answerFirst([order()]); });
     expect(screen.queryByText('Pat Reed')).not.toBeInTheDocument();
   });
@@ -138,7 +138,7 @@ describe('seeing who has a spot', () => {
     expect(screen.queryByText('No reservations yet.')).not.toBeInTheDocument();
     routes[ORDERS] = [order()];
     press('Try Again');
-    expect(await screen.findByRole('button', { name: 'Spot A1, Dock A, Pat Reed' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'Spot A1 Pat Reed, Dock A' })).toBeDisabled();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
@@ -151,13 +151,13 @@ describe('seeing who has a spot', () => {
 
 describe('recording a paper application', () => {
   const fill = () => {
-    press('Spot A3, Dock A, open');
-    type('Applicant name', 'Lee Fox');
+    press('Spot A3 open, Dock A');
+    type(/^Applicant name/, 'Lee Fox');
     type('Email', 'lee@home.example');
     type('Phone', '555-0101');
     type('Address', '2 Elm St');
-    type('Check number', '3344');
-    fireEvent.change(within(screen.getByRole('group', { name: 'Marina A3' })).getByLabelText('Boat name'), { target: { value: 'Heron' } });
+    type(/^Check number \(/, '3344');
+    fireEvent.change(within(screen.getByRole('group', { name: 'Marina A3' })).getByLabelText(/^Boat name/), { target: { value: 'Heron' } });
   };
   const inHand = () => fireEvent.click(screen.getByLabelText(/signed application and the payment are both in hand/));
 
@@ -174,14 +174,14 @@ describe('recording a paper application', () => {
     expect(writes()).toEqual([]);
     inHand();
     press('Record 1 spot');
-    expect(await screen.findByRole('button', { name: 'Spot A3, Dock A, Lee Fox' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'Spot A3 Lee Fox, Dock A' })).toBeDisabled();
     expect(calls('POST', '/api/calendar/spots/orders')[0][1].body).toEqual({
       name: 'Lee Fox', email: 'lee@home.example', phone: '555-0101', address: '2 Elm St', payment_method: 'check', payment_ref: '3344',
       application_received: true, period_id: 8, spot_ids: [103], answers: { 103: { boat: 'Heron' } },
     });
     // The next applicant starts with an empty form.
-    press('Spot A1, Dock A, open');
-    expect(screen.getByLabelText('Applicant name')).toHaveValue('');
+    press('Spot A1 open, Dock A');
+    expect(screen.getByLabelText(/^Applicant name/)).toHaveValue('');
     expect(screen.getByLabelText(/both in hand/)).not.toBeChecked();
   });
 
@@ -189,7 +189,7 @@ describe('recording a paper application', () => {
     await openPanel([]);
     fill();
     inHand();
-    type('Check number', '');
+    type(/^Check number \(/, '');
     press('Record 1 spot');
     await settle();
     expect(writes()).toEqual([]);
@@ -206,23 +206,23 @@ describe('recording a paper application', () => {
     fill();
     inHand();
     press('Record 1 spot');
-    await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Spot A3 was just taken', expect.anything()));
-    expect(screen.getByLabelText('Applicant name')).toHaveValue('Lee Fox');
-    expect(screen.getByLabelText('Check number')).toHaveValue('3344');
-    expect(screen.getByLabelText('Boat name')).toHaveValue('Heron');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Spot A3 was just taken');
+    expect(screen.getByLabelText(/^Applicant name/)).toHaveValue('Lee Fox');
+    expect(screen.getByLabelText(/^Check number \(/)).toHaveValue('3344');
+    expect(screen.getByLabelText(/^Boat name/)).toHaveValue('Heron');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Record 1 spot' })).toBeEnabled());
   });
 
   it('shows who took a spot meanwhile and goes on with the others', async () => {
     const routes = await openPanel([]);
     routes['POST /api/calendar/spots/orders'] = () => { routes[ORDERS] = [order()]; throw new Error('Spot A1 was just taken'); };
-    press('Spot A1, Dock A, open');
+    press('Spot A1 open, Dock A');
     fill();
-    fireEvent.change(within(screen.getByRole('group', { name: 'Marina A1' })).getByLabelText('Boat name'), { target: { value: 'Heron' } });
+    fireEvent.change(within(screen.getByRole('group', { name: 'Marina A1' })).getByLabelText(/^Boat name/), { target: { value: 'Heron' } });
     inHand();
     press('Record 2 spots');
-    expect(await screen.findByRole('button', { name: 'Spot A1, Dock A, Pat Reed' })).toBeDisabled();
-    expect(mockToast).toHaveBeenCalledWith('Spot A1 was just taken', 'error');
+    expect(await screen.findByRole('button', { name: 'Spot A1 Pat Reed, Dock A' })).toBeDisabled();
+    expect(screen.getByRole('alert')).toHaveTextContent('Spot A1 was just taken');
     routes['POST /api/calendar/spots/orders'] = order();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Record 1 spot' })).toBeEnabled());
     press('Record 1 spot');
@@ -233,10 +233,10 @@ describe('recording a paper application', () => {
 
   it('leaves out a spot that was picked and then dropped', async () => {
     await openPanel([]);
-    press('Spot A1, Dock A, open');
-    press('Spot A3, Dock A, open');
+    press('Spot A1 open, Dock A');
+    press('Spot A3 open, Dock A');
     expect(screen.getByRole('button', { name: 'Record 2 spots' })).toBeInTheDocument();
-    press('Spot A1, Dock A, selected');
+    press('Spot A1 selected, Dock A');
     expect(screen.getByRole('button', { name: 'Record 1 spot' })).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Marina A1' })).not.toBeInTheDocument();
   });
@@ -281,7 +281,7 @@ describe('reservations awaiting payment', () => {
     expect(writes()).toEqual([]);
     routes[`POST ${RELEASE}`] = () => { routes[ORDERS] = []; return { released: true }; };
     press('Release the spots held for Sam Lowe');
-    expect(await screen.findByRole('button', { name: 'Spot A2, Dock A, open' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Spot A2 open, Dock A' })).toBeEnabled();
     expect(calls('POST', RELEASE)).toHaveLength(1);
   });
 
@@ -296,7 +296,7 @@ describe('reservations awaiting payment', () => {
     expect(writes()).toEqual([]);
     routes[`POST ${ALL}`] = () => { routes[ORDERS] = [order()]; return { released: 2 }; };
     press('Release all unpaid');
-    expect(await screen.findByRole('button', { name: 'Spot A2, Dock A, open' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Spot A2 open, Dock A' })).toBeEnabled();
     expect(calls('POST', ALL)).toHaveLength(1);
     expect(screen.queryByRole('button', { name: 'Release all unpaid' })).not.toBeInTheDocument();
   });
@@ -305,45 +305,63 @@ describe('reservations awaiting payment', () => {
 describe('changing a reservation', () => {
   const CANCEL = '/api/calendar/spots/bookings/1001/cancel';
 
-  it('cancels with a refund only after confirming the amount and how it is paid back', async () => {
-    const routes = await openPanel([order()]);
-    type(/^Refund check number/, '9001');
-    mockConfirm.mockResolvedValueOnce(false);
-    press('Cancel and refund spot A1');
-    await settle();
-    expect(mockConfirm).toHaveBeenCalledWith('Cancel spot A1 for Pat Reed and refund $40.50 by check?');
+  it('refunds a check in a dialog that names the reservation and asks for the number', async () => {
+    const routes = await openPanel([order()], { [`POST ${CANCEL}`]: new Error('Enter the refund check number or receipt') });
+    press('Cancel & refund Marina A1');
+    const dialog = () => screen.getByRole('dialog', { name: 'Cancel Marina A1 for Pat Reed and refund $40.50?' });
+    const number = () => within(dialog()).getByLabelText(/^Refund check number/);
+    const send = () => fireEvent.click(within(dialog()).getByRole('button', { name: 'Cancel and refund' }));
+    expect(number()).toBeRequired();
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Keep reservation' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(writes()).toEqual([]);
+
+    press('Cancel & refund Marina A1');
+    fireEvent.change(number(), { target: { value: '9001' } });
+    send();
+    expect(await within(dialog()).findByRole('alert')).toHaveTextContent('Enter the refund check number');
+    expect(number()).toHaveValue('9001');
     routes[`POST ${CANCEL}`] = () => { routes[ORDERS] = [order({ status: 'cancelled', payment_status: 'refunded', bookings: [booking({ status: 'cancelled' })] })]; return {}; };
-    press('Cancel and refund spot A1');
+    send();
     expect(await screen.findByText('refunded')).toBeInTheDocument();
-    expect(calls('POST', CANCEL)[0][1].body).toEqual({ refund: true, refund_ref: '9001' });
-    expect(screen.queryByRole('button', { name: 'Cancel and refund spot A1' })).not.toBeInTheDocument();
+    expect(calls('POST', CANCEL).at(-1)[1].body).toEqual({ refund: true, refund_ref: '9001' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('does not offer the refund number of one reservation to the next', async () => {
+    const cash = order({ id: 505, buyer_name: 'Lee Fox', payment_method: 'cash', bookings: [booking({ id: 1005, spot_id: 103, spot_label: 'A3' })] });
+    await openPanel([order(), cash]);
+    press('Cancel & refund Marina A1');
+    fireEvent.change(screen.getByLabelText(/^Refund check number/), { target: { value: '9001' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Keep reservation' }));
+    press('Cancel & refund Marina A3');
+    expect(screen.getByLabelText(/^Refund receipt number/)).toHaveValue('');
   });
 
   it('says a card payment goes back to the card', async () => {
     mockConfirm.mockResolvedValue(false);
     await openPanel([order({ payment_method: 'stripe' })]);
-    press('Cancel and refund spot A1');
+    press('Cancel & refund Marina A1');
     await settle();
-    expect(mockConfirm).toHaveBeenCalledWith('Cancel spot A1 for Pat Reed and refund $40.50 to the card?');
+    expect(mockConfirm).toHaveBeenCalledWith('Cancel Marina A1 for Pat Reed and refund $40.50 to the card?');
   });
 
   it('cancels without a refund only after confirming, and reports a refusal', async () => {
     await openPanel([order()], { [`POST ${CANCEL}`]: new Error('Only a confirmed reservation can be cancelled') });
     mockConfirm.mockResolvedValueOnce(false);
-    press('Cancel spot A1 without refund');
+    press('Cancel only Marina A1, without a refund');
     await settle();
-    expect(mockConfirm).toHaveBeenCalledWith('Cancel spot A1 for Pat Reed without a refund?');
+    expect(mockConfirm).toHaveBeenCalledWith('Cancel Marina A1 for Pat Reed without a refund?');
     expect(writes()).toEqual([]);
-    press('Cancel spot A1 without refund');
+    press('Cancel only Marina A1, without a refund');
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Only a confirmed reservation can be cancelled', expect.anything()));
     expect(calls('POST', CANCEL)[0][1].body).toMatchObject({ refund: false });
-    expect(screen.getByRole('button', { name: 'Spot A1, Dock A, Pat Reed' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Spot A1 Pat Reed, Dock A' })).toBeInTheDocument();
   });
 
   it('saves a sticker number when leaving the box, but only if it changed', async () => {
     await openPanel([order({ bookings: [booking({ tag_number: '12' })] })]);
-    const box = screen.getByLabelText('Sticker or ticket number for spot A1');
+    const box = screen.getByLabelText('Sticker or ticket number for Marina A1');
     fireEvent.blur(box);
     fireEvent.change(box, { target: { value: ' 12 ' } });
     fireEvent.blur(box);

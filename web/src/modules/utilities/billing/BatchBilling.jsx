@@ -11,9 +11,12 @@ import CsvUploadForm from './CsvUploadForm.jsx';
 import StatementBatches from './StatementBatches.jsx';
 import UtilityBills from './UtilityBills.jsx';
 import RecordPaymentForm from './RecordPaymentForm.jsx';
+import { useViewFocus } from '../../../core/useViewFocus.js';
 
 export default function BatchBilling({ vm }) {
   const { csvImportOn, mailProgress, listsError, loadBatchesAndBills, batches, mailingBatchId, handleMailBatch, paymentBill } = vm;
+  // The form opens below every bill in the list, so go to it, and back to the bill afterwards.
+  const paymentHeadingRef = useViewFocus(paymentBill?.id);
   return (
     <div className="u-display-grid u-cols-minmax-0-1fr u-gap-125">
       <h1 className="u-m-0">Meter Reader &amp; Billing</h1>
@@ -30,7 +33,7 @@ export default function BatchBilling({ vm }) {
             <StatementBatches batches={batches} mailingBatchId={mailingBatchId} handleMailBatch={handleMailBatch} />
           )}
           <UtilityBills vm={vm} />
-          {paymentBill && <RecordPaymentForm vm={vm} />}
+          {paymentBill && <RecordPaymentForm vm={vm} headingRef={paymentHeadingRef} />}
     </div>
   );
 }

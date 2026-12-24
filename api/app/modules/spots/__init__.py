@@ -96,6 +96,7 @@ MODULE = CivicModule(
         # Many buyers may share one address when sales open. The steps after a hold count apart from new holds.
         ("POST", "/api/calendar/spots/public/orders/*/details", 120, 300),
         ("POST", "/api/calendar/spots/public/orders/*/pay-later", 120, 300),
+        ("POST", "/api/calendar/spots/public/orders/*/extend", 120, 300),
         ("POST", "/api/calendar/spots/public/orders", 60, 300),
         ("POST", "/api/calendar/spots/public/confirm", 60, 300),
     ],

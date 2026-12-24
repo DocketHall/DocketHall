@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
+import hashlib
 import io
 import uuid
 
@@ -112,7 +113,8 @@ def _attach_source_pdf(
         return
     new_key = stats["_stage_pdf"](fname, raw)
     conn.execute("UPDATE code_sections SET object_key = %s WHERE id = %s", (new_key, sec_id))
-    mark_companion_stale_if_changed(conn, "codification", sec_id, source_ref)
+    mark_companion_stale_if_changed(conn, "codification", sec_id, hashlib.sha256(raw).hexdigest())
+    stats["_old_keys"] += pdf_companions.forget_originals(conn, "codification", [sec_id])
     if old_key:
         stats["_old_keys"].append(old_key)
 

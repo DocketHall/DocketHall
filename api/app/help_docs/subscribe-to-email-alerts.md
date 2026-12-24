@@ -21,7 +21,7 @@ Have an email address you can open.
 ## Steps
 
 1. Go to the [city home page](/overview) and find **Public Email Alerts**.
-2. Check the topics you want.
+2. Check the topics you want. At least one is needed.
 3. Enter your email address.
 4. Select **Subscribe**.
 5. Open the email we send, open its link within 48 hours, and confirm.

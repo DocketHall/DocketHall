@@ -22,7 +22,7 @@ import { addToSummary, buildUploadBatches, emptySummary, mergePreviewTree, summa
 
 /** The files chosen for upload, and analyzing or importing them batch by batch. */
 export function usePdfImport({ run, uploadForm, showToast, onRefresh }) {
-  const { setImportPreview, setPreviewBatches, setImportBusy, setProgressInfo, setImportSummary } = run;
+  const { setImportPreview, setPreviewBatches, setImportBusy, setImportError, setProgressInfo, setImportSummary } = run;
   const [importFiles, setImportFiles] = useState([]);
   const [isDragging, setIsDragging] = useState(false);
 
@@ -32,13 +32,14 @@ export function usePdfImport({ run, uploadForm, showToast, onRefresh }) {
       return (lower.endsWith('.pdf') || lower.endsWith('.zip')) && !f.name.startsWith('._');
     });
     if (!valid.length) {
-      showToast('No .pdf or .zip files found in selection', 'error');
+      setImportError({ message: 'No .pdf or .zip files were found in what you chose.' });
       return;
     }
+    setImportError(null);
     setImportFiles(valid);
     setImportPreview(null);
     setImportSummary(null);
-  }, [showToast, setImportPreview, setImportSummary]);
+  }, [setImportError, setImportPreview, setImportSummary]);
 
   // Clear the input so choosing the same files again still counts as a change
   const queueFromInput = (e) => {
@@ -51,6 +52,7 @@ export function usePdfImport({ run, uploadForm, showToast, onRefresh }) {
     if (!importFiles.length) return;
     const batches = buildUploadBatches(importFiles);
     setImportBusy(true);
+    setImportError(null);
     setImportSummary(null);
     const previewResponses = [];
     const summary = emptySummary();
@@ -79,7 +81,7 @@ export function usePdfImport({ run, uploadForm, showToast, onRefresh }) {
         showToast(`Imported ${summary.files_processed} PDF(s): ${summaryText(summary)}`, summary.failed.length ? 'error' : 'ok');
       }
     } catch (err) {
-      showToast(err.message || 'Bulk PDF import failed', 'error');
+      setImportError(err);
     } finally {
       if (commit && doneBatches) {
         // Leave only what still has to be imported, so trying again does not repeat finished files

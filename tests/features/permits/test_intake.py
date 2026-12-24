@@ -104,7 +104,7 @@ def test_address_typed_by_an_applicant_never_moves_a_permit(admin_client, applic
     _, email = _resident(applicant_client, db, verified=True)
     other = TestClient(api_app, headers={"X-Requested-With": "test"})
     name = f"other_{uuid.uuid4().hex[:8]}"
-    _ok(other.post("/api/register", json={"username": name, "password": "Correct-Horse-9-Battery", "email": f"{name}@example.com"}))
+    _ok(other.post("/api/register", json={"first_name": "Pat", "username": name, "password": "Correct-Horse-9-Battery", "email": f"{name}@example.com"}))
     permit = _apply(other, admin_client, applicant_email=email)
     assert permit["id"] not in _mine(applicant_client) and permit["id"] in _mine(other)
 

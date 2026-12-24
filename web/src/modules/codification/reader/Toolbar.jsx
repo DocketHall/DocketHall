@@ -18,6 +18,7 @@
 import React from 'react';
 import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
 import ServiceIcon from '../../../core/ServiceIcon.jsx';
+import { useReaderAccount } from './readerAccount.js';
 
 export default function Toolbar({
   sidebarOpen,
@@ -29,6 +30,7 @@ export default function Toolbar({
   setQ,
   standalone,
 }) {
+  const me = useReaderAccount();
   return (
     <div className="code-lib-topbar card">
       <div className="code-lib-topbar-left">
@@ -75,7 +77,7 @@ export default function Toolbar({
         <button type="button" className="btn sm" onClick={() => window.print()}>
           Print
         </button>
-        <RequestAccessibleVersionButton documentTitle="the full City Code" documentUrl="/code" sourceType="codification" />
+        <RequestAccessibleVersionButton documentTitle="the full City Code" documentUrl="/code" sourceType="codification" me={me} />
         {!standalone && (
           <a className="btn sm primary" href="/code" target="_blank" rel="noreferrer">
             Full-Screen Reader

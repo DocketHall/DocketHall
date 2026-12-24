@@ -22,7 +22,7 @@ import { formatDateOnly } from '../api.js';
 import { BILL_STATUS_LABELS, OPEN_BILL_STATUSES } from '../billPayments.js';
 import { BILL_TYPE_LABELS } from './constants.js';
 
-export default function BillRow({ bill: b, onRecordPayment: handleRecordPayment, onSetStatus: handleSetStatus, onReopen: handleReopen, onDelete: handleDelete }) {
+export default function BillRow({ bill: b, onRecordPayment: handleRecordPayment, onSetStatus: handleSetStatus, onReopen: handleReopen, onDelete: handleDelete, onBillAgain }) {
   return (
   <tr>
     <td>
@@ -69,6 +69,7 @@ export default function BillRow({ bill: b, onRecordPayment: handleRecordPayment,
             { label: 'Refund', hidden: !['paid', 'partial'].includes(b.payment_status), onClick: () => handleRecordPayment(b, 'refund') },
             { label: 'Waive', hidden: b.payment_status !== 'unpaid', onClick: () => handleSetStatus(b, 'waived') },
             { label: 'Reopen', hidden: !['paid', 'waived', 'refunded'].includes(b.payment_status), onClick: () => handleReopen(b) },
+            { label: 'New Bill for This Payer', hidden: !onBillAgain, onClick: () => onBillAgain(b) },
             { label: 'Delete', danger: true, hidden: b.payment_status !== 'unpaid' || Boolean(b.amount_paid), onClick: () => handleDelete(b) },
           ]}
         />

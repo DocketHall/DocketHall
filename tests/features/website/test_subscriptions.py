@@ -82,3 +82,8 @@ def test_demo_sites_keep_their_subscribers(admin_client, monkeypatch):
     assert admin_client.delete(url).status_code == 403
     monkeypatch.delenv("DEMO_MODE")
     ok(admin_client.delete(url))
+
+
+def test_signing_up_needs_a_topic(anon_client):
+    res = anon_client.post("/api/subscriptions/subscribe", json={"email": "pat@example.com", "topics": []})
+    assert (res.status_code, res.json()["detail"][0]["loc"]) == (400, ["body", "topics"])

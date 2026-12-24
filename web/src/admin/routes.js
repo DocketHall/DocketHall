@@ -59,7 +59,7 @@ function settingsPage(basePath, subSeg, ctx) {
   }
   if (basePath === 'sla-rules' && canManageSettings) return page(SlaEscalationPage, { onNavigate: navigate, initialTab: subSeg }, 'sla-rules');
   if (basePath === 'preferences-backup' && canManageSettings) return backupPage(subSeg, ctx);
-  if (basePath === 'pdf-accessibility' && canCheckPdfs) return page(PdfAccessibilityPage, {}, 'pdf-accessibility');
+  if (basePath === 'pdf-accessibility' && canCheckPdfs) return page(PdfAccessibilityPage, { canManageSettings }, 'pdf-accessibility');
   return null;
 }
 

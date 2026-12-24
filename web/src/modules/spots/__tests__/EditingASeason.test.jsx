@@ -1,0 +1,82 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { apiCalls, serveApi } from '../../../test/api.js';
+import { rowAction } from '../../../test/rowMenu.js';
+import { ApiError } from '../../../core/http.js';
+import SpotPeriodsPanel from '../SpotPeriodsPanel.jsx';
+
+const mockApi = vi.fn();
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/toast.jsx', () => ({ useToast: () => vi.fn() }));
+
+const season = {
+  id: 8, name: 'Summer docks', sales_open_at: '2031-03-01T08:00', sales_close_at: '', starts_at: '2031-04-01T00:00', ends_at: '2031-10-31T23:59',
+  price_cents: 4000, hold_minutes: 10, fields: [{ key: 'boat', label: 'Boat name', type: 'text', options: [], required: true }], waiver_text: '',
+  address_required: false, attachment_required: false, attachment_label: '', is_active: true, map_ids: [1], pay_later_days: 0, pay_later_instructions: '', link_name: 'docks', on_sale: true,
+};
+const URL = '/api/calendar/spots/periods/8';
+const show = () => render(<SpotPeriodsPanel maps={[{ id: 1, name: 'Marina' }]} periods={[season]} onChange={() => Promise.resolve()} />);
+const press = (name) => fireEvent.click(screen.getByRole('button', { name }));
+
+beforeEach(() => mockApi.mockReset());
+
+describe('editing a season', () => {
+  it('moves to the form, and back to the row after saving', async () => {
+    serveApi(mockApi, { [`PUT ${URL}`]: season });
+    show();
+    fireEvent.click(rowAction('Edit Summer docks'));
+    expect(screen.getByRole('heading', { name: 'Edit Summer docks' })).toHaveFocus();
+    press('Save');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'More actions for Summer docks' })).toHaveFocus());
+    expect(apiCalls(mockApi, 'PUT', URL)).toHaveLength(1);
+  });
+
+  it('marks the date that was refused and keeps what was typed', async () => {
+    const msg = 'Sales must close after they open';
+    serveApi(mockApi, { [`PUT ${URL}`]: new ApiError(msg, 400, [{ loc: ['body', 'sales_close_at'], msg }, { loc: ['body', 'sales_open_at'], msg: '' }]) });
+    show();
+    fireEvent.click(rowAction('Edit Summer docks'));
+    const closes = screen.getByLabelText('Sales close');
+    fireEvent.change(closes, { target: { value: '2031-02-01T08:00' } });
+    press('Save');
+    expect(await screen.findByRole('alert')).toHaveTextContent(msg);
+    await waitFor(() => expect(closes).toHaveFocus());
+    expect(closes).toHaveValue('2031-02-01T08:00');
+    expect(screen.getByLabelText(/^Sales open/)).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('says that a map is needed instead of refusing to save without a word', async () => {
+    show();
+    fireEvent.click(rowAction('Edit Summer docks'));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Marina' }));
+    press('Save');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Choose at least one map');
+    expect(mockApi).not.toHaveBeenCalled();
+  });
+
+  it('keeps the focus on the questions while they are added and removed', () => {
+    show();
+    press('Add a question');
+    expect(screen.getByLabelText(/^Question 1/, { selector: 'input' })).toHaveFocus();
+    press('Remove question 1');
+    expect(screen.getByRole('button', { name: 'Add a question' })).toHaveFocus();
+  });
+});

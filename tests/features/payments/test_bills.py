@@ -69,7 +69,7 @@ def test_account_lookup_proof(name, address, proof, accepted):
 
 def test_my_account_shows_what_is_still_owed(anon_client, admin_client):
     email = f"owner_{_uid().lower()}@example.com"
-    reg = anon_client.post("/api/register", json={"username": f"own_{_uid().lower()}", "email": email, "password": "TestPassword123!"})
+    reg = anon_client.post("/api/register", json={"first_name": "Pat", "username": f"own_{_uid().lower()}", "email": email, "password": "TestPassword123!"})
     assert reg.status_code == 201, reg.text
     with pool.connection() as conn:
         conn.execute("UPDATE users SET email_verified = TRUE WHERE email = %s", (email,))
@@ -116,12 +116,12 @@ def test_public_bill_lookup_redacts_statement_meta_pii_and_citation_contest_no_o
     # First contest succeeds; second contest must not overwrite dispute_notes
     c1 = anon_client.post(
         "/api/payments/public/bills/contest",
-        json={"reference_number": ref, "verify": "100", "reason": "First legitimate dispute"},
+        json={"reference_number": ref, "verify": "100", "reason": "First legitimate dispute", "contact_phone": "651-555-0100"},
     )
     assert c1.status_code == 200, c1.text
     c2 = anon_client.post(
         "/api/payments/public/bills/contest",
-        json={"reference_number": ref, "verify": "100", "reason": "Overwritten malicious text"},
+        json={"reference_number": ref, "verify": "100", "reason": "Overwritten malicious text", "contact_phone": "651-555-0100"},
     )
     assert c2.status_code == 409
 
@@ -133,7 +133,7 @@ def test_the_money_on_a_settled_bill_cannot_be_changed(admin_client, status):
     sql("UPDATE municipal_bills SET payment_status = %s WHERE id = %s", status, bill["id"])
     for change in ({"amount_due": "1"}, {"amount_paid": "1"}, {"payment_status": "unpaid"}, {"line_items": []}, {"bill_type": "misc"}):
         res = admin_client.patch(url, json=change)
-        assert res.status_code == 409 and status in res.json()["detail"], change
+        assert res.status_code == 409 and status.replace("_", " ") in res.json()["detail"], change
     assert admin_client.delete(url).status_code == 409
     ok(admin_client.patch(url, json={"notes": "Called the customer"}))
 
@@ -262,3 +262,16 @@ class BillsTests(unittest.TestCase):
         self.assertEqual(parse_fee_cents("-$50.00"), 0)
         self.assertEqual(parse_fee_cents("-50.00"), 0)
         self.assertEqual(parse_fee_cents("Ages 6+ (12 sessions)"), 0)
+
+
+@pytest.mark.parametrize(("change", "field", "words"), [
+    ({"amount_due": ""}, "amount_due", "Enter an amount above zero, such as $65.00"),
+    ({"amount_due": "0"}, "amount_due", "Enter an amount above zero, such as $65.00"),
+    ({"amount_due": "abc"}, "amount_due", "Enter a dollar amount, such as $65.00"),
+    ({"due_date": "soon"}, "due_date", "Enter a valid date, such as 2026-12-31"),
+    ({"due_date": "2026-02-30"}, "due_date", "Enter a valid date, such as 2026-12-31"),
+])
+def test_a_refused_bill_names_the_field_for_the_form_and_not_in_its_words(admin_client, change, field, words):
+    res = admin_client.post("/api/payments/bills", json={"bill_type": "citation", "amount_due": "$5.00", **change})
+    assert res.status_code == 400
+    assert [(e["loc"], e["msg"]) for e in res.json()["detail"]] == [(["body", field], words)]

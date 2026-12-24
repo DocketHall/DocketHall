@@ -22,7 +22,7 @@ Have the participant's name and an email or phone number. An emergency contact i
 
 1. Go to [Reservations & Rentals](/reserve) and select the program.
 2. Select **Register**. If the program is full, select **Join Waitlist**.
-3. Enter the participant's name and your contact details.
+3. Enter the participant's name, and your email or phone. One of the two is needed.
 4. Select **Complete Registration** or **Submit Waitlist Request**.
 5. Write down the registration number.
 6. If we email you a link, open it within 1 day and select **Confirm My Spot**. This also keeps a turn on the waitlist.
@@ -38,6 +38,7 @@ You cannot cancel a registration online. Contact City Hall.
 
 ## If something goes wrong
 
+- "Enter an email address or a phone number": fill in either one.
 - "This participant is already registered for this program": check your email for the number.
 - An email says the participant already has a registration: you need only one. The other spot is released when its hold ends.
 - "Registration deadline has passed": contact City Hall.

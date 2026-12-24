@@ -19,6 +19,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import CalendarPublicTab from '../../modules/calendar/CalendarPublicTab.jsx';
+import { ConfirmDialogHost } from '../../core/ConfirmDialog.jsx';
 import PayBillsPublicTab from '../PayBillsPublicTab.jsx';
 
 const BILL = { id: 1, bill_type: 'utility', reference_number: 'UTIL-1', account_number: 'A-1', amount_due: '$100.00', amount_paid: '$0.00', payment_status: 'unpaid', due_date: '2099-12-01', dispute_status: '' };
@@ -38,6 +39,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 async function sent() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Continue to payment' }));
   const call = () => fetch.mock.calls.find(([url]) => url === '/api/payments/checkout');
   await waitFor(() => expect(call()).toBeTruthy());
   return JSON.parse(call()[1].body);
@@ -45,7 +47,7 @@ async function sent() {
 
 it('a bill is paid with its reference number', async () => {
   answers['/api/payments/bills/public-lookup'] = [BILL];
-  render(<PayBillsPublicTab />);
+  render(<><ConfirmDialogHost /><PayBillsPublicTab /></>);
   fireEvent.change(screen.getByLabelText(/Account # or Reference/), { target: { value: 'UTIL-1' } });
   fireEvent.click(screen.getByRole('button', { name: 'Look Up Balance' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Pay Online for bill UTIL-1' }));
@@ -54,7 +56,7 @@ it('a bill is paid with its reference number', async () => {
 
 it('a bill found by its number is paid with the second detail that was entered', async () => {
   answers['/api/payments/bills/public-lookup'] = [BILL];
-  render(<PayBillsPublicTab />);
+  render(<><ConfirmDialogHost /><PayBillsPublicTab /></>);
   fireEvent.change(screen.getByLabelText(/Account # or Reference/), { target: { value: 'UTIL-1' } });
   fireEvent.change(screen.getByLabelText('Second detail from your bill'), { target: { value: '100.00' } });
   fireEvent.click(screen.getByRole('button', { name: 'Look Up Balance' }));
@@ -64,7 +66,7 @@ it('a bill found by its number is paid with the second detail that was entered',
 
 it('a bill found by its account is paid with that account', async () => {
   answers['/api/payments/bills/public-lookup'] = [BILL];
-  render(<PayBillsPublicTab />);
+  render(<><ConfirmDialogHost /><PayBillsPublicTab /></>);
   fireEvent.change(screen.getByLabelText(/Account # or Reference/), { target: { value: 'A-1' } });
   fireEvent.change(screen.getByLabelText('Second detail from your bill'), { target: { value: 'UTIL-1' } });
   fireEvent.click(screen.getByRole('button', { name: 'Look Up Balance' }));
@@ -72,9 +74,21 @@ it('a bill found by its account is paid with that account', async () => {
   expect(await sent()).toMatchObject({ reference_number: 'UTIL-1', verify: 'A-1' });
 });
 
+it('nothing is paid until the amount is confirmed', async () => {
+  answers['/api/payments/bills/public-lookup'] = [BILL];
+  render(<><ConfirmDialogHost /><PayBillsPublicTab /></>);
+  fireEvent.change(screen.getByLabelText(/Account # or Reference/), { target: { value: 'UTIL-1' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Look Up Balance' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Pay Online for bill UTIL-1' }));
+  expect(await screen.findByRole('dialog')).toHaveTextContent('pay $100.00 for bill UTIL-1');
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(fetch.mock.calls.some(([url]) => url === '/api/payments/checkout')).toBe(false);
+});
+
 it('a program is paid with its registration number', async () => {
   answers['/api/calendar/programs/registrations/public-lookup'] = { id: 6, registration_number: 'REG-6', program_title: 'Camp', status: 'confirmed', payment_status: 'unpaid', fee_amount: '$20.00' };
-  render(<CalendarPublicTab />);
+  render(<><ConfirmDialogHost /><CalendarPublicTab /></>);
   const input = await screen.findByLabelText('Registration number (required)');
   fireEvent.change(input, { target: { value: 'REG-6' } });
   fireEvent.submit(input.closest('form'));

@@ -25,7 +25,7 @@ Have your fee schedule, the documents you require and your review order ready. U
 3. On the category, select **Edit Category & Form**. Choose **Pricing Mode**: **Quote Required**, **Fixed Instant** or **Base + Review**. Enter **Base Fee ($)** and **State Surcharge ($)** if they apply.
 4. In the same form, check what you need under **Required Standard Fields**. Turn on **Require approved As-Built drawing before closing** if a drawing is needed, and pick the **Approver Role**. Select **Save Category Settings**.
 5. Under **Custom Form Questions**, add your own questions with **+ Add Question**. These save as soon as you add them.
-6. Under **Review Workflow Template**, add the review steps in order with **+ Add Step**. These also save at once.
+6. Under **Review Workflow Template**, add the review steps in order with **+ Add Step**. These also save at once. Removing a step asks first; permits already submitted keep theirs.
 7. Select **Expand** on the category. Add each kind of work with **Add Item**: its name, fee, GL code, and whether it needs **COI**, **Plans** or **Survey**.
 8. To take money at submission or hold a deposit, select **Edit** on an item and fill in **Charged on submission ($)** or **Refundable escrow ($)**.
 9. If you calculate building fees from project value, set up **Building Permit Valuation Fee Brackets** and select **Save Valuation Brackets**.

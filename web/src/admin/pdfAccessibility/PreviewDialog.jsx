@@ -17,6 +17,8 @@
 
 
 import React from 'react';
+import Field from '../../core/Field.jsx';
+import FormError from '../../core/FormError.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import WebVersionEditor from './WebVersionEditor.jsx';
 import PreviewHeader from './PreviewHeader.jsx';
@@ -29,13 +31,20 @@ function PreviewNotices({ htmlPreview, companion, previewTarget, riskTokens }) {
       {previewTarget && (
         <p className="u-m-0-0-p65rem u-fs-84">
           {htmlPreview.saved
-            ? 'This is the saved version. It is what residents see once approved.'
+            ? (companion?.status === 'approved' ? 'This is the published web version.' : 'This is the saved web version. Residents see it once it is approved.')
             : `This is a new conversion and is not saved.${companion ? ' The saved version has not changed.' : ''}`}
         </p>
       )}
       {htmlPreview.saved && companion?.status === 'stale' && (
         <div className="error-msg u-mb-65" role="alert">
-          The PDF changed after this version was saved, so it cannot be approved. Convert the PDF again and review the result.
+          {companion.repaired_source_sha256
+            ? 'The PDF was fixed after this version was saved, but its content is the same. Select Edit, check the text, save it for the new file, then approve it.'
+            : 'The PDF changed after this version was saved, so it cannot be approved. Convert the PDF again and review the result.'}
+        </div>
+      )}
+      {htmlPreview.saved && companion?.status === 'draft' && companion.is_unedited_conversion && (
+        <div className="error-msg u-mb-65" role="note">
+          Nobody has edited this automatic conversion, so it cannot be approved. Select Edit, correct it against the PDF, and save it.
         </div>
       )}
       {htmlPreview.warnings?.length > 0 && (
@@ -61,14 +70,26 @@ function PreviewNotices({ htmlPreview, companion, previewTarget, riskTokens }) {
   );
 }
 
+/** What the conversion left out, while it can still be added. The sign-off asks about each item again. */
+function Unconverted({ gaps }) {
+  if (!gaps?.length) return null;
+  return (
+    <div className="u-mb-65 u-fs-84">
+      <strong>Not converted. Add what matters to the text:</strong>
+      <ul className="u-m-p2rem-0-0-1p2rem">{gaps.map((g) => <li key={g.id}>{g.message}</li>)}</ul>
+    </div>
+  );
+}
+
 export default function PreviewDialog(props) {
-  const { htmlPreview, setHtmlPreview, previewTarget, companion, splitView } = props;
-  const signable = previewTarget && htmlPreview.saved && companion && !['approved', 'stale'].includes(companion.status);
+  const { htmlPreview, setHtmlPreview, previewTarget, companion, splitView, leaveEditor, saveError } = props;
+  const signable = previewTarget && htmlPreview.saved && companion && !['approved', 'stale'].includes(companion.status)
+    && !companion.is_unedited_conversion;
   return (
     <ModalDialog
       className="modal-backdrop"
       ariaLabelledBy="pdf-html-preview-title"
-      onClose={() => setHtmlPreview(null)}
+      onClose={() => leaveEditor(null)}
     >
       <div className="modal-card lg" style={{ maxWidth: splitView ? 'min(1120px, calc(100vw - 1.5rem))' : 'min(780px, calc(100vw - 1.5rem))', maxHeight: 'calc(100vh - 2rem)', overflowY: 'auto' }}>
         {/* The title stays here so the dialog and the id that names it are in one file. */}
@@ -76,8 +97,15 @@ export default function PreviewDialog(props) {
 
         <PreviewNotices {...props} />
 
+        {!htmlPreview.saved && <FormError error={saveError} />}
+        {!signable && <Unconverted gaps={htmlPreview.saved ? companion?.gaps : htmlPreview.gaps} />}
         {previewTarget && !htmlPreview.saved && htmlPreview.html && (
-          <WebVersionEditor value={htmlPreview.html} onChange={(next) => setHtmlPreview((prev) => ({ ...prev, html: next }))} />
+          <>
+            <Field label="Language of the document" hint="For example: en for English, es for Spanish. Screen readers use it to choose a voice." required>
+              <input name="language" type="text" maxLength={24} value={htmlPreview.language || ''} onChange={(e) => { const { value } = e.target; setHtmlPreview((prev) => ({ ...prev, language: value })); }} />
+            </Field>
+            <WebVersionEditor value={htmlPreview.html} onChange={(next) => setHtmlPreview((prev) => ({ ...prev, html: next }))} />
+          </>
         )}
         <PreviewPanes {...props} />
 

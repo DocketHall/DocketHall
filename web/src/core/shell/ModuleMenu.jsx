@@ -18,23 +18,19 @@
 import React from 'react';
 import ServiceIcon from '../ServiceIcon.jsx';
 import { isFeatureOn } from '../features.js';
+import NavLink from './NavLink.jsx';
 
 function SubmenuItem({ it, mod, hash, activeSection, navigate, badges, features }) {
   const cleanHash = hash.split('?')[0];
   const isItemActive = cleanHash === it.section || (activeSection === it.section && !mod.items.some((other) => other.section === cleanHash));
   return (
-    <button
-      type="button"
-      className={`${isItemActive ? 'active' : ''} u-display-flex u-items-center u-gap-40`}
-      aria-current={isItemActive ? 'page' : undefined}
-      onClick={() => navigate(`#${it.section}`)}
-    >
+    <NavLink section={it.section} active={isItemActive} navigate={navigate}>
       {<ServiceIcon id={it.icon || it.section} size={13} />}
       <span className="u-white-space-normal u-overflow-wrap-anywhere">{it.label}</span>
       {badges[it.badge] > 0 && isFeatureOn(features, mod.id, it.badge) && (
         <> <span className="badge draft">{badges[it.badge]}</span></>
       )}
-    </button>
+    </NavLink>
   );
 }
 
@@ -54,7 +50,7 @@ function shownItems(mod, { menuFilter, effectiveNavView, uiMode, activeNavMeta, 
   return { q, modeItems, visibleItems };
 }
 
-/** One module: a single button when it has one page, otherwise a group that opens. */
+/** One module: a single link when it has one page, otherwise a group that opens. */
 export default function ModuleMenu(props) {
   const { mod, hash, activeSection, navigate, effectiveNavView, openSubmenus, setOpenSubmenus } = props;
   const shown = shownItems(mod, props);
@@ -65,18 +61,17 @@ export default function ModuleMenu(props) {
   if (modeItems.length === 1) {
     const it = visibleItems[0];
     return (
-      <button
-        type="button"
-        className={activeSection === it.section || cleanHash === it.section ? 'active' : ''}
-        aria-current={activeSection === it.section || cleanHash === it.section ? 'page' : undefined}
-        onClick={() => navigate(`#${it.section}`)}
+      <NavLink
+        section={it.section}
+        active={activeSection === it.section || cleanHash === it.section}
+        navigate={navigate}
         title={it.label}
       >
         <ServiceIcon id={it.icon || mod.id} size={15} />
         <span className="u-overflow-wrap-anywhere">
           {effectiveNavView === 'member' ? it.label : mod.name}
         </span>
-      </button>
+      </NavLink>
     );
   }
 

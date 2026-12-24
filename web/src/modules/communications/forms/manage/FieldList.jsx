@@ -15,7 +15,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { typeLabel } from './constants.js';
+
 export default function FieldList({ formDraft, startEditField, removeField }) {
+  const labelOf = (key) => formDraft.fields.find((f) => f.key === key)?.label;
   return (
     <>
     {(formDraft.fields || []).length > 0 && (
@@ -25,7 +28,7 @@ export default function FieldList({ formDraft, startEditField, removeField }) {
             <div>
               {f.section && <span className="muted">[{f.section}] </span>}
               <strong id={`frm-question-${idx}`}>{f.label}</strong>{' '}
-              <span className="muted">({f.type}{f.required ? ', required' : ''})</span>
+              <span className="muted">({typeLabel(f.type)}{f.required ? ', required' : ''}{labelOf(f.not_before) ? `, not before ${labelOf(f.not_before)}` : ''})</span>
               {Array.isArray(f.options) && f.options.length > 0 && (
                 <div className="muted u-fs-78">Options: {f.options.join(' · ')}</div>
               )}

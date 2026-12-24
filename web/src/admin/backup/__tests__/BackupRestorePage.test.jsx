@@ -19,6 +19,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
+import { hasUnsavedChanges } from '../../../core/unsavedChanges.js';
 import BackupRestorePage from '../BackupRestorePage.jsx';
 
 const mockApi = vi.fn();
@@ -52,6 +53,18 @@ describe('policies and restore', () => {
     last_backup_warning: 'The archive is over the limit for a restore.',
   };
 
+  it('has nothing unsaved until something is changed', async () => {
+    serve({ '/api/backup/policy': { policy, snapshots: [] } });
+    render(<BackupRestorePage reminderDays={30} />);
+    await screen.findByText(/over the limit for a restore/);
+    fireEvent.click(screen.getByRole('tab', { name: /Retention/ }));
+    const box = (await screen.findAllByRole('checkbox'))[0];
+    expect(hasUnsavedChanges()).toBe(false);
+    fireEvent.click(box);
+    expect(hasUnsavedChanges()).toBe(true);
+    expect(hasUnsavedChanges('/app/preferences-backup')).toBe(false);
+  });
+
   it('each policy form sends only its own changes', async () => {
     serve({ '/api/backup/policy': { policy, snapshots: [] } });
     render(<BackupRestorePage reminderDays={0} />);
@@ -62,6 +75,28 @@ describe('policies and restore', () => {
     fireEvent.submit(box.closest('form'));
     await waitFor(() => expect(calls('PUT', '/api/backup/policy')).toHaveLength(1));
     expect(sentBody('PUT', '/api/backup/policy')).toEqual({ retention_enabled: true });
+  });
+
+  it('saves an archive password only when it is typed the same way twice', async () => {
+    serve({ '/api/backup/policy': { policy, snapshots: [] } });
+    render(<BackupRestorePage reminderDays={0} />);
+    fireEvent.click(screen.getByRole('tab', { name: /Offsite/ }));
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Encrypt Offsite Backups' }));
+    const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    type(/^Archive Password/, 'correct horse battery');
+    type('Confirm Archive Password', 'correct horse batery');
+    const save = () => fireEvent.submit(screen.getByLabelText('Confirm Archive Password').closest('form'));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save Offsite Policy' })).not.toHaveAttribute('aria-disabled'));
+    save();
+    expect(await screen.findByText(/do not match/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Confirm Archive Password')).toHaveAttribute('aria-invalid', 'true');
+    expect(calls('PUT', '/api/backup/policy')).toHaveLength(0);
+
+    type('Confirm Archive Password', 'correct horse battery');
+    save();
+    await waitFor(() => expect(calls('PUT', '/api/backup/policy')).toHaveLength(1));
+    expect(sentBody('PUT', '/api/backup/policy')).toMatchObject({ encrypt_archives: true, archive_password: 'correct horse battery' });
+    expect(sentBody('PUT', '/api/backup/policy')).not.toHaveProperty('archive_password_confirm');
   });
 
   it('blocks saving a policy that could not be loaded', async () => {

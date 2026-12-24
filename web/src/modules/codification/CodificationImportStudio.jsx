@@ -18,6 +18,8 @@
 
 import React from 'react';
 import { useToast } from '../../core/toast.jsx';
+import FormError from '../../core/FormError.jsx';
+import { useUnsavedChanges } from '../../core/unsavedChanges.js';
 import { useUrlTab } from '../../core/useUrlTab.js';
 import ImportOptions from './import/ImportOptions.jsx';
 import ImportPreviewPanel from './import/ImportPreviewPanel.jsx';
@@ -38,23 +40,28 @@ import { useUrlImport } from './import/useUrlImport.js';
 const STUDIO_TABS = ['upload', 'urls', 'sync'];
 export default function CodificationImportStudio({ me, chapters, onRefresh }) {
   const showToast = useToast();
-  const [studioTab, setStudioTab] = useUrlTab('codification-admin/import', STUDIO_TABS, 'upload', '', { guard: false });
+  const [studioTab, setStudioTab] = useUrlTab('codification-admin/import', STUDIO_TABS, 'upload');
   // The tabs unmount when switched, so what they hold is kept here
   const run = useImportRun();
   const options = useImportOptions();
   const upload = usePdfImport({ run, uploadForm: options.uploadForm, showToast, onRefresh });
   const urls = useUrlImport({ run, options, showToast, onRefresh });
   const sync = useLinkedSync({ chapters, run, options, showToast, onRefresh });
+  useUnsavedChanges(Boolean(
+    upload.importFiles.length || run.importPreview || (urls.crawlUrlsText.trim() && !urls.discoveredUrls.length),
+  ), { within: '/app/codification-admin/import' });
   const editing = usePreviewEditing(run.setImportPreview);
   const commitEditedPreview = useCommitPreview({ run, options, setImportFiles: upload.setImportFiles, showToast, onRefresh });
 
   return (
-      <div className="card">
+      <div className="card" data-no-unsaved>
         <h2 className="u-mt-0">Bulk Import &amp; Codify Studio</h2>
 
         <StudioTabs studioTab={studioTab} setStudioTab={setStudioTab} />
 
         <ImportOptions me={me} chapters={chapters} studioTab={studioTab} options={options} />
+
+        <FormError error={run.importError} fields={{ page_url: 'crawl-page-url', urls_text: 'crawl-urls-text' }} />
 
         {/* TAB 1: DRAG-AND-DROP FOLDER / ZIP / PDFs */}
         {studioTab === 'upload' && <UploadTab upload={upload} run={run} />}

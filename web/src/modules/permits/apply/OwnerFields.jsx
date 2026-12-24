@@ -16,35 +16,20 @@
  */
 
 import React from 'react';
+import RequiredMark from '../../../core/RequiredMark.jsx';
 
-export default function OwnerFields({ form, isReq, defaultName }) {
-  const { parcelId, ownerName, estValue, applicantName, setParcelId, setOwnerName, setEstValue } = form;
+export default function OwnerFields({ form, isReq, labels, defaultName }) {
+  const { ownerName, applicantName, setOwnerName } = form;
   const myName = applicantName.trim() || defaultName;
   return (
-    <div className="row u-mb-75">
-      <div className="field u-grow u-minw-160px">
-        <label htmlFor="perm-parcel">Parcel Number{isReq('parcel_id') ? ' (required)' : ''}</label>
-        <input id="perm-parcel" required={isReq('parcel_id')} value={parcelId} onChange={(e) => setParcelId(e.target.value)} />
-      </div>
-      <div className="field u-grow u-minw-180px">
-        <div className="between u-gap-50 u-mb-25">
-          <label htmlFor="perm-owner" className="u-m-0">Owner Name{isReq('owner_name') ? ' (required)' : ''}</label>
-          {myName && ownerName.trim() !== myName && (
-            <button
-              type="button"
-              className="link-btn u-fs-78"
-              onClick={() => setOwnerName(myName)}
-            >
-              Use my name
-            </button>
-          )}
+    <div className="field">
+      <label htmlFor="perm-owner">{labels.owner_name}{isReq('owner_name') && <RequiredMark />}</label>
+      <input id="perm-owner" name="owner_name" maxLength={500} required={isReq('owner_name')} value={ownerName} onChange={(e) => setOwnerName(e.target.value)} />
+      {myName && ownerName.trim() !== myName && (
+        <div>
+          <button type="button" className="link-btn" onClick={() => setOwnerName(myName)}>Use my name</button>
         </div>
-        <input id="perm-owner" autoComplete="name" required={isReq('owner_name')} value={ownerName} onChange={(e) => setOwnerName(e.target.value)} />
-      </div>
-      <div className="field u-grow u-minw-150px">
-        <label htmlFor="perm-value">Estimated Project Value{isReq('estimated_value') ? ' (required)' : ''}</label>
-        <input id="perm-value" required={isReq('estimated_value')} placeholder="e.g. $15,000" value={estValue} onChange={(e) => setEstValue(e.target.value)} />
-      </div>
+      )}
     </div>
   );
 }

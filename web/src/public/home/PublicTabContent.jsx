@@ -17,6 +17,7 @@
 
 import React, { Suspense, lazy } from 'react';
 import ServiceIcon from '../../core/ServiceIcon.jsx';
+import LiveStatus from '../../core/LiveStatus.jsx';
 import ModulePage from './ModulePage.jsx';
 import { findTab } from './tabs.js';
 
@@ -46,7 +47,7 @@ function CurrentPage(props) {
     );
   }
   if (activeTab === 'help') return <HelpPublicTab />;
-  if (activeTab === 'pay') return <PayBillsPublicTab publicFeatures={publicFeatures} />;
+  if (activeTab === 'pay') return <PayBillsPublicTab me={me} publicFeatures={publicFeatures} />;
   if (activeTab === 'transparency') return hiddenCards.has('transparency') ? null : <TransparencyPublicTab />;
   return <ModulePage id={activeTab} {...page} features={publicFeatures[activeTab] || {}} />;
 }
@@ -56,8 +57,8 @@ export default function PublicTabContent(props) {
   const icon = visibleTabs.find((vt) => vt.id === activeTab)?.icon || activeTab;
   return (
     <Suspense fallback={
-      <div className="card" role="status">
-        <span className="sr-only">Loading…</span>
+      <div className="card">
+        <LiveStatus className="sr-only">Loading…</LiveStatus>
         <div className="skeleton u-h-28px u-w-40pct u-mb-75" />
         <div className="skeleton u-h-120px" />
       </div>

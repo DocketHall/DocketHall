@@ -19,6 +19,7 @@ This file must not import the application: it is started for every check, and it
 without access to the server's settings or database.
 """
 import contextlib
+from collections.abc import Iterator
 import io
 import json
 import logging
@@ -53,13 +54,34 @@ NEEDS_REVIEW = "Needs human review"
 _NEEDS_REVIEW_DETAIL = "No problems found by automatic checks, needs human review."
 _MAX_CONTENT_SCAN_BYTES = 40 * 1024 * 1024
 _HEADING_ROLES = frozenset({"H", "H1", "H2", "H3", "H4", "H5", "H6", "Title"})
+# Warnings that the strict publishing policy treats as failures
+_STRICT_WARNINGS = frozenset({"alt_text", "title_match", "tag_content", "headings"})
 _PLACEHOLDER_ALT = frozenset({"alternative text", "alt text", "alt", "image", "picture", "photo", "graphic", "figure", "logo"})
 _PLACEHOLDER_TITLE_RE = re.compile(
     r"^(untitled.*|document\s*\d*|binder\s*\d*|presentation\s*\d*|book\s*\d*|scan(ned)?[\s_-]*\d*|request|"
     r"microsoft (word|excel|powerpoint) - .*|.*\btemplate\b.*|.*\.(pdf|docx?|xlsx?|pptx?|indd|pub))$",
     re.IGNORECASE,
 )
-_TITLE_STOPWORDS = frozenset({"the", "and", "for", "of", "agenda", "packet", "minutes", "meeting", "document", "city"})
+_TITLE_STOPWORDS = frozenset({
+    "the", "and", "for", "of", "agenda", "packet", "minutes", "meeting", "document", "city",
+    "regular", "special", "work", "session", "workshop", "draft", "final", "approved",
+})
+# Different bodies share these words, so one of them in common does not mean the titles agree
+_WEAK_TITLE_WORDS = frozenset({"committee", "commission", "council", "board"})
+_MONTHS = (
+    "january", "february", "march", "april", "may", "june",
+    "july", "august", "september", "october", "november", "december",
+)
+_MONTH = "|".join(f"{m[:3]}(?:{m[3:]})?" if m != "may" else m for m in _MONTHS) + "|sept"
+_TITLE_DATE_RE = re.compile(
+    r"(?<!\d)(?:(?P<y1>(?:19|20)\d\d)[-_./](?P<m1>\d{1,2})[-_./](?P<d1>\d{1,2})"
+    r"|(?P<m2>\d{1,2})[-_./](?P<d2>\d{1,2})[-_./](?P<y2>(?:19|20)\d\d)"
+    r"|(?P<m3>[01]\d)(?P<d3>[0-3]\d)(?P<y3>(?:19|20)\d\d)"
+    rf"|\b(?P<m4>{_MONTH})\.?\s+(?P<d4>\d{{1,2}})(?:st|nd|rd|th)?,?\s+(?P<y4>(?:19|20)\d\d))(?!\d)",
+    re.IGNORECASE,
+)
+_MEETING_PAPER_RE = re.compile(r"\b(?:agenda|packet|minutes|meeting)\b", re.IGNORECASE)
+_PAGE_NUMBER_RE = re.compile(r"(?:page\s+)?\d{1,4}(?:\s*(?:of|/)\s*\d{1,4})?", re.IGNORECASE)
 
 
 def is_placeholder_title(title: str) -> bool:
@@ -75,21 +97,44 @@ def is_placeholder_alt(alt: str) -> bool:
     )
 
 
-def titles_disagree(title: str, expected: str) -> bool:
-    """True when a PDF title shares no meaningful word or number with the record it is filed under."""
-    def words(value: str) -> set[str]:
-        return {w for w in re.findall(r"[a-z0-9]+", (value or "").lower()) if len(w) > 2} - _TITLE_STOPWORDS
+def _title_dates(value: str) -> tuple[set[tuple[int, int, int]], str]:
+    """The full dates in a title, and the title without them."""
+    dates = set()
+    for match in _TITLE_DATE_RE.finditer(value):
+        year, month, day = next(
+            (match[f"y{n}"], match[f"m{n}"], match[f"d{n}"]) for n in "1234" if match[f"y{n}"]
+        )
+        number = int(month) if month.isdigit() else [m[:3] for m in _MONTHS].index(month[:3].lower()) + 1
+        dates.add((int(year), number, int(day)))
+    return dates, _TITLE_DATE_RE.sub(" ", value)
 
-    mine, theirs = words(title), words(expected)
+
+def titles_disagree(title: str, expected: str) -> bool:
+    """True when a PDF title shares no meaningful word or number with the record it is filed under.
+
+    The papers of one meeting also disagree with those of a meeting on another date.
+    """
+    def words(value: str) -> set[str]:
+        return {w for w in re.findall(r"[a-z0-9]+", value.lower()) if len(w) > 2} - _TITLE_STOPWORDS
+
+    my_dates, my_words = _title_dates(title or "")
+    their_dates, their_words = _title_dates(expected or "")
+    if my_dates and their_dates and not my_dates & their_dates and _MEETING_PAPER_RE.search(f"{title} {expected}".replace("_", " ")):
+        return True
+    mine, theirs = words(my_words) - _WEAK_TITLE_WORDS, words(their_words) - _WEAK_TITLE_WORDS
     if not mine or not theirs:
         return False
-    # Two different committees often share the word "committee"; need more than that
-    return not ((mine & theirs) - {"committee", "commission", "council", "board"})
+    return not mine & theirs
 
 
 def analyze_structure(reader: PdfReader) -> dict[str, Any]:  # noqa: C901, PLR0912, PLR0915
-    """Walk the tag tree: tagged content count, headings, figures and tables."""
-    out: dict[str, Any] = {"content_refs": 0, "headings": 0, "figures": [], "tables": []}
+    """Walk the tag tree: tagged content count, headings, figures and tables.
+
+    ``marks`` holds the numbers of the marked content the tree refers to, by page number (0 when the tree names no
+    page) or by the object number of the form they are in. It is None when the tree is too large to read whole.
+    """
+    marks: dict[Any, set[int]] = {}
+    out: dict[str, Any] = {"content_refs": 0, "headings": 0, "figures": [], "tables": [], "marks": marks}
     root = _resolve(reader.trailer.get("/Root")) or {}
     tree = _resolve(root.get("/StructTreeRoot"))
     if not isinstance(tree, dict):
@@ -122,6 +167,7 @@ def analyze_structure(reader: PdfReader) -> dict[str, Any]:  # noqa: C901, PLR09
             continue
         if isinstance(node, int):
             out["content_refs"] += 1
+            marks.setdefault(page, set()).add(int(node))
             continue
         if not isinstance(node, dict):
             continue
@@ -129,11 +175,14 @@ def analyze_structure(reader: PdfReader) -> dict[str, Any]:  # noqa: C901, PLR09
         if marker in seen:
             continue
         seen.add(marker)
-        if node.get("/Type") in ("/MCR", "/OBJR"):
-            out["content_refs"] += 1
-            continue
         pg = node.raw_get("/Pg") if "/Pg" in node and hasattr(node, "raw_get") else None
         page = page_numbers.get(getattr(pg, "idnum", None), page)
+        if node.get("/Type") in ("/MCR", "/OBJR"):
+            out["content_refs"] += 1
+            if isinstance(number := node.get("/MCID"), int):
+                form = getattr(node.raw_get("/Stm"), "idnum", None) if "/Stm" in node and hasattr(node, "raw_get") else None
+                marks.setdefault(page if form is None else ("form", form), set()).add(int(number))
+            continue
         role = standard_role(str(node.get("/S") or ""))
         if role in _HEADING_ROLES:
             out["headings"] += 1
@@ -155,6 +204,8 @@ def analyze_structure(reader: PdfReader) -> dict[str, Any]:  # noqa: C901, PLR09
                 table["headers"] += 1
         if "/K" in node:
             stack.append((node.raw_get("/K") if hasattr(node, "raw_get") else node.get("/K"), table, row, page))
+    if stack:
+        out["marks"] = None
     return out
 
 
@@ -177,69 +228,154 @@ _TOKEN_RE = re.compile(
 )
 
 
-def _has_untagged_content(data: bytes, resources: Any, budget: list[int], depth: int = 0) -> bool:  # noqa: C901, PLR0912
-    """Whether the stream draws text or images outside both a tagged span and an artifact."""
-    budget[0] -= len(data)
-    if budget[0] < 0:
-        return False
+# What the marks around a piece of drawn text or a picture say about it
+TAGGED = "tagged"
+DECORATION = "decoration"
+NOT_IN_TREE = "not in tree"  # numbered like tagged content, but the tag tree does not refer to it
+LOOSE = "loose"
+
+
+def _mark_number(operands: list[bytes], properties: Any) -> int | None:
+    """The number (MCID) that the operands of a BDC give, directly or through a named property list."""
+    if b"/MCID" in operands:
+        number = operands[operands.index(b"/MCID") + 1:][:1]
+        return int(number[0]) if number and number[0].isdigit() else None
+    if len(operands) >= 2 and operands[-1][:1] == b"/":
+        named = _resolve(properties.get(operands[-1].decode("latin-1")))
+        if isinstance(named, dict) and isinstance(named.get("/MCID"), int):
+            return int(named["/MCID"])
+    return None
+
+
+def drawings(  # noqa: C901, PLR0912
+    data: bytes, resources: Any, marks: set[int] | None
+) -> Iterator[tuple[int, int, str, Any]]:
+    """Each piece of text, picture or form a content stream draws.
+
+    Gives where its instruction starts and ends, what its marks say, and the picture or form object if it is one.
+    ``marks`` are the numbers the tag tree refers to on this stream, or None to accept them all.
+    """
     resources = _resolve(resources) or {}
     xobjects = _resolve(resources.get("/XObject")) or {}
     properties = _resolve(resources.get("/Properties")) or {}
-    covered: list[bool] = []
+    around: list[str] = []
     operands: list[bytes] = []
+    start = 0
     for match in _TOKEN_RE.finditer(data):
         token = match.group()
         first = token[:1]
         if first == b"%":
             continue
+        if not operands:
+            start = match.start()
         if first in b"(</[]>+-." or first.isdigit():
             operands.append(token)
             continue
+        state = next((s for s in (DECORATION, TAGGED, NOT_IN_TREE) if s in around), LOOSE)
         if token in (b"BMC", b"BDC"):
             tag = next((t for t in operands if t[:1] == b"/"), b"")
-            is_tagged = tag == b"/Artifact" or b"/MCID" in operands
-            if not is_tagged and token == b"BDC" and len(operands) >= 2 and operands[-1][:1] == b"/":
-                named = _resolve(properties.get(operands[-1].decode("latin-1")))
-                is_tagged = isinstance(named, dict) and "/MCID" in named
-            covered.append(is_tagged)
+            number = _mark_number(operands, properties) if token == b"BDC" else None
+            if tag == b"/Artifact":
+                around.append(DECORATION)
+            elif number is not None:
+                around.append(TAGGED if marks is None or number in marks else NOT_IN_TREE)
+            else:
+                around.append("")
         elif token == b"EMC":
-            if covered:
-                covered.pop()
-        elif not any(covered):
-            if token in (b"Tj", b"TJ", b"'", b'"'):
-                if any(t[:1] in (b"(", b"<") and t.strip(b"()<> \r\n") for t in operands):
-                    return True
-            elif first == b"B" and token.startswith(b"BI") and token.endswith(b"EI"):
-                return True
-            elif token == b"Do" and operands:
-                obj = _resolve(xobjects.get(operands[-1].decode("latin-1")))
-                if obj is not None:
-                    if obj.get("/Subtype") == "/Image":
-                        return True
-                    if obj.get("/Subtype") == "/Form" and depth < 4 and _has_untagged_content(
-                        obj.get_data(), obj.get("/Resources"), budget, depth + 1
-                    ):
-                        return True
+            if around:
+                around.pop()
+        elif token in (b"Tj", b"TJ", b"'", b'"'):
+            if any(t[:1] in (b"(", b"<") and t.strip(b"()<> \r\n") for t in operands):
+                yield start, match.end(), state, None
+        elif first == b"B" and token.startswith(b"BI") and token.endswith(b"EI"):
+            yield start, match.end(), state, None
+        elif token == b"Do" and operands:
+            name = operands[-1].decode("latin-1")
+            if name in xobjects:
+                yield start, match.end(), state, xobjects.raw_get(name) if hasattr(xobjects, "raw_get") else xobjects[name]
         operands = []
-    return False
 
 
-def untagged_pages(reader: PdfReader) -> tuple[list[int], bool]:
+def marks_on(structure: dict[str, Any], place: Any) -> set[int] | None:
+    """The numbers the tag tree refers to on a page, given by its number."""
+    marks = structure["marks"]
+    return None if marks is None else marks.get(place, set()) | marks.get(0, set())
+
+
+def _states_on_stream(
+    data: bytes, resources: Any, marks: set[int] | None, structure: dict[str, Any], budget: list[int], depth: int = 0
+) -> set[str]:
+    """What the marks say about the text and pictures on a stream. Stops at the first one outside every mark."""
+    budget[0] -= len(data)
+    found: set[str] = set()
+    if budget[0] < 0:
+        return found
+    for _, _, state, ref in drawings(data, resources, marks):
+        obj = _resolve(ref)
+        if state == LOOSE and obj is not None and obj.get("/Subtype") != "/Image":
+            if obj.get("/Subtype") == "/Form" and depth < 4:
+                in_form = None if marks is None else marks | structure["marks"].get(("form", getattr(ref, "idnum", None)), set())
+                found |= _states_on_stream(obj.get_data(), obj.get("/Resources"), in_form, structure, budget, depth + 1)
+        else:
+            found.add(state)
+        if LOOSE in found:
+            break
+    return found
+
+
+def redraw(doc: Any, number: int, reader: PdfReader, structure: dict[str, Any], keep: frozenset[str]) -> Any:
+    """The page (from 1) of an open document with only the text and pictures whose marks are in ``keep``."""
+    page = doc[number - 1]
+    data = page.read_contents()
+    kept, at = [], 0
+    for start, end, state, _ in drawings(data, reader.pages[number - 1].get("/Resources"), marks_on(structure, number)):
+        if state not in keep:
+            kept.append(data[at:start])
+            at = end
+    if not kept:
+        return page
+    xref = doc.get_new_xref()
+    doc.update_object(xref, "<<>>")
+    doc.update_stream(xref, b"".join([*kept, data[at:]]))
+    page.set_contents(xref)
+    return doc.reload_page(page)
+
+
+def left_out_of_tree(doc: Any, number: int, reader: PdfReader, structure: dict[str, Any]) -> bool:
+    """Whether the page (from 1) has marked text that the tag tree does not refer to, other than a page number.
+
+    Changes the open document. PDFs made by this app before page numbers were marked as decoration have such text.
+    """
+    text = redraw(doc, number, reader, structure, frozenset({NOT_IN_TREE})).get_text("text").strip()
+    return not _PAGE_NUMBER_RE.fullmatch(" ".join(text.split()))
+
+
+def untagged_pages(reader: PdfReader, structure: dict[str, Any], pdf_bytes: bytes) -> tuple[list[int], bool]:
     """1-based pages with content outside the tags, and whether every page was inspected."""
     budget = [_MAX_CONTENT_SCAN_BYTES]
     found: list[int] = []
     complete = True
-    for number, page in enumerate(reader.pages, 1):
-        try:
-            contents = page.get_contents()
-            if contents is not None and _has_untagged_content(contents.get_data(), page.get("/Resources"), budget):
-                found.append(number)
-        except Exception:
-            logger.debug("Could not inspect the content of page %s", number, exc_info=True)
-            complete = False
-        if budget[0] < 0:
-            return found, False
+    with fitz.open(stream=pdf_bytes, filetype="pdf") as doc:
+        for number, page in enumerate(reader.pages, 1):
+            try:
+                contents = page.get_contents()
+                if contents is not None:
+                    states = _states_on_stream(
+                        contents.get_data(), page.get("/Resources"), marks_on(structure, number), structure, budget
+                    )
+                    if LOOSE in states or (NOT_IN_TREE in states and left_out_of_tree(doc, number, reader, structure)):
+                        found.append(number)
+            except Exception:
+                logger.debug("Could not inspect the content of page %s", number, exc_info=True)
+                complete = False
+            if budget[0] < 0:
+                return found, False
     return found, complete
+
+
+def _is_mostly_picture(page: Any) -> bool:
+    area = abs(page.rect.width * page.rect.height) or 1
+    return sum(abs(fitz.Rect(i["bbox"]).get_area()) for i in page.get_image_info()) / area > 0.4
 
 
 def image_only_pages(pdf_bytes: bytes) -> tuple[list[int], int]:
@@ -248,14 +384,31 @@ def image_only_pages(pdf_bytes: bytes) -> tuple[list[int], int]:
     with_text = 0
     with fitz.open(stream=pdf_bytes, filetype="pdf") as doc:
         for number, page in enumerate(doc, 1):
-            if len((page.get_text("text") or "").strip()) >= 20:
+            text = (page.get_text("text") or "").strip()
+            if text:
                 with_text += 1
-                continue
-            area = abs(page.rect.width * page.rect.height) or 1
-            covered = sum(abs(fitz.Rect(i["bbox"]).get_area()) for i in page.get_image_info())
-            if covered / area > 0.4 or len(page.get_drawings()) > 200:
+            if len(text) < 20 and (_is_mostly_picture(page) or len(page.get_drawings()) > 200):
                 pictures.append(number)
     return pictures, with_text
+
+
+def recognised_pages(pdf_bytes: bytes) -> list[int]:
+    """1-based pages that are pictures whose only text is hidden behind them, as OCR leaves it."""
+    found: list[int] = []
+    with fitz.open(stream=pdf_bytes, filetype="pdf") as doc:
+        for number, page in enumerate(doc, 1):
+            if not page.get_images() or not _is_mostly_picture(page):
+                continue
+            hidden = visible = 0
+            for span in page.get_texttrace():
+                count = sum(1 for char in span["chars"] if not chr(char[0]).isspace())
+                if span["type"] == 3:  # drawn invisibly
+                    hidden += count
+                else:
+                    visible += count
+            if hidden and visible < 20:
+                found.append(number)
+    return found
 
 
 def format_page_list(pages: list[int]) -> str:
@@ -274,7 +427,7 @@ def _check(check_id: str, label: str, status: str, detail: str) -> dict[str, str
 
 
 def _encrypted_report(filename: str) -> dict[str, Any]:
-    return {
+    return _with_strict_result({
         "filename": filename or "document.pdf",
         "page_count": 0,
         "compliant": False,
@@ -288,7 +441,7 @@ def _encrypted_report(filename: str) -> dict[str, Any]:
                 "PDF is encrypted/password-protected and cannot be inspected or read reliably by screen readers.",
             )
         ],
-    }
+    })
 
 
 def _title_checks(root: Any, meta: Any, filename: str, expected_title: str) -> list[dict[str, str]]:
@@ -308,7 +461,8 @@ def _title_checks(root: Any, meta: Any, filename: str, expected_title: str) -> l
         status, detail = "fail", "Missing PDF /Title metadata. Set a descriptive Document Title before exporting."
     checks = [_check("title", "Document Title & Window Title (WCAG 2.4.2)", status, detail)]
 
-    if title and expected_title and titles_disagree(title, expected_title):
+    # A record still called by its file name says nothing about what its title should be
+    if title and expected_title and not is_placeholder_title(expected_title) and titles_disagree(title, expected_title):
         checks.append(_check(
             "title_match",
             "Title Matches the Record (WCAG 2.4.2)",
@@ -352,9 +506,10 @@ def _text_check(pdf_bytes: bytes, page_count: int) -> dict[str, str]:
     label = "Selectable Text / OCR (WCAG 1.4.5)"
     try:
         pictures, with_text = image_only_pages(pdf_bytes)
+        recognised = recognised_pages(pdf_bytes)
     except Exception:
         logger.warning("Unable to read PDF page text", exc_info=True)
-        pictures, with_text = [], -1
+        pictures, with_text, recognised = [], -1, []
     if page_count == 0:
         return _check("text", label, "fail", "PDF contains 0 pages.")
     if with_text < 0:
@@ -363,14 +518,20 @@ def _text_check(pdf_bytes: bytes, page_count: int) -> dict[str, str]:
         return _check("text", label, "fail", f"Page(s) {format_page_list(pictures)} are pictures with no selectable text.")
     if not with_text:
         return _check("text", label, "fail", "No selectable text found on any page.")
+    if recognised:
+        return _check(
+            "text", label, "warn",
+            f"Page(s) {format_page_list(recognised)} are pictures with text added by OCR, which can be wrong. "
+            "Compare names, amounts and dates with the picture.",
+        )
     return _check("text", label, "pass", f"Checked all {page_count} page(s); none is an image without text.")
 
 
-def _tag_tree_checks(reader: PdfReader, page_count: int) -> list[dict[str, str]]:
+def _tag_tree_checks(reader: PdfReader, page_count: int, pdf_bytes: bytes) -> list[dict[str, str]]:
     """Tag tree content, figures, tables and headings."""
     try:
         structure = analyze_structure(reader)
-        loose, complete = untagged_pages(reader)
+        loose, complete = untagged_pages(reader, structure, pdf_bytes)
     except Exception:
         logger.warning("Unable to inspect the tag tree", exc_info=True)
         return [_check("tag_content", "Tagged Content (WCAG 1.3.1)", "fail", "The tag tree is damaged and could not be read.")]
@@ -378,8 +539,11 @@ def _tag_tree_checks(reader: PdfReader, page_count: int) -> list[dict[str, str]]
     checks = [_tag_content_check(structure, loose, complete)]
     checks += _alt_text_checks(structure["figures"])
     checks += _table_header_checks(structure["tables"])
-    if page_count > 4 and not structure["headings"]:
-        checks.append(_check("headings", "Headings (WCAG 1.3.1)", "fail", f"A {page_count}-page document with no tagged headings."))
+    if page_count > 1 and not structure["headings"]:
+        checks.append(_check(
+            "headings", "Headings (WCAG 1.3.1)", "fail" if page_count > 4 else "warn",
+            f"A {page_count}-page document with no tagged headings.",
+        ))
     return checks
 
 
@@ -461,6 +625,15 @@ def _form_label_checks(root: Any) -> list[dict[str, str]]:
     return [_check("forms", label, "fail", f"{missing_tu} PDF form field(s) are missing accessible /TU tooltip labels.")]
 
 
+def _with_strict_result(report: dict[str, Any]) -> dict[str, Any]:
+    """Add what the strict publishing policy decides: these warnings mean a person cannot use part of the file."""
+    blockers = [
+        c["id"] for c in report["checks"]
+        if c["status"] == "fail" or (c["status"] == "warn" and c["id"] in _STRICT_WARNINGS)
+    ]
+    return {**report, "strict_compliant": bool(report["compliant"]) and not blockers, "strict_blockers": blockers}
+
+
 def _score_report(filename: str, page_count: int, is_tagged: bool, checks: list[dict[str, str]]) -> dict[str, Any]:
     total = len(checks)
     points = sum(1.0 if c["status"] == "pass" else (0.5 if c["status"] == "warn" else 0.0) for c in checks)
@@ -469,7 +642,7 @@ def _score_report(filename: str, page_count: int, is_tagged: bool, checks: list[
     warn_count = sum(1 for c in checks if c["status"] == "warn")
     summary = NEEDS_REVIEW if fail_count == 0 and warn_count == 0 else ("Needs Attention" if fail_count == 0 else "Non-Compliant")
 
-    return {
+    return _with_strict_result({
         "filename": filename or "document.pdf",
         "page_count": page_count,
         "is_tagged": is_tagged,
@@ -479,7 +652,7 @@ def _score_report(filename: str, page_count: int, is_tagged: bool, checks: list[
         "needs_human_review": True,
         "score": score,
         "checks": checks,
-    }
+    })
 
 
 def inspect_pdf(
@@ -506,7 +679,7 @@ def inspect_pdf(
     checks.append(_tagged_check(is_marked, has_struct, context_note))
     checks.append(_text_check(pdf_bytes, page_count))
     if is_marked and has_struct:
-        checks += _tag_tree_checks(reader, page_count)
+        checks += _tag_tree_checks(reader, page_count, pdf_bytes)
     checks.append(_bookmarks_check(root, page_count))
     checks += _form_label_checks(root)
     return _score_report(filename, page_count, bool(is_marked and has_struct), checks)
@@ -697,7 +870,7 @@ def check_office_compliance(raw: bytes, filename: str = "") -> dict[str, Any]:
     warns = sum(1 for c in checks if c["status"] == "warn")
     points = sum(1.0 if c["status"] == "pass" else 0.5 if c["status"] == "warn" else 0.0 for c in checks)
     summary = NEEDS_REVIEW if not fails and not warns else ("Needs Attention" if not fails else "Non-Compliant")
-    return {
+    return _with_strict_result({
         "filename": filename,
         "page_count": 0,
         "is_tagged": not fails,
@@ -707,7 +880,7 @@ def check_office_compliance(raw: bytes, filename: str = "") -> dict[str, Any]:
         "needs_human_review": True,
         "score": int(round(points / len(checks) * 100)) if checks else 0,
         "checks": checks,
-    }
+    })
 
 
 def _limit_resources(cpu_seconds: int, memory_bytes: int) -> None:

@@ -17,19 +17,21 @@
 
 import { useState } from 'react';
 import { api } from '../api.js';
+import { confirmPayment } from '../billPayments.js';
 import { saveKnownContact } from '../contactPrefill.js';
-import { changedFields } from '../formFields.js';
+import { changedFields, formPayload } from '../formFields.js';
 import { safeHttpUrl } from '../safeUrl.js';
 import { useToast } from '../toast.jsx';
 
 /** Paying online, saving the profile and asking for a verification email. */
-export function useAccountActions({ data, load, firstNameInput, lastNameInput, emailInput }) {
+export function useAccountActions({ data, load, profile }) {
   const showToast = useToast();
   const [savingProfile, setSavingProfile] = useState(false);
   const [sendingVerify, setSendingVerify] = useState(false);
   const [payingKey, setPayingKey] = useState('');
 
   const handlePayOnline = async (item) => {
+    if (!(await confirmPayment(item.label, item.fee_amount))) return;
     setPayingKey(item.key);
     try {
       const res = await api('/api/payments/checkout', {
@@ -55,13 +57,8 @@ export function useAccountActions({ data, load, firstNameInput, lastNameInput, e
     setProfileError(null);
     setSavingProfile(true);
     try {
-      const cleanFirst = firstNameInput.trim();
-      const cleanLast = lastNameInput.trim();
-      const cleanEmail = emailInput.trim();
-      const changes = changedFields(
-        { first_name: cleanFirst, last_name: cleanLast, email: cleanEmail },
-        { first_name: data?.user?.first_name || '', last_name: data?.user?.last_name || '', email: data?.user?.email || '' },
-      );
+      const clean = formPayload(profile, profile);
+      const changes = changedFields(clean, formPayload(profile, data?.user));
       if (!Object.keys(changes).length) {
         showToast('No changes to save', 'ok');
         return;
@@ -71,12 +68,11 @@ export function useAccountActions({ data, load, firstNameInput, lastNameInput, e
         body: JSON.stringify(changes),
       });
       saveKnownContact({
-        name: [cleanFirst, cleanLast].filter(Boolean).join(' '),
-        email: cleanEmail,
+        name: [clean.first_name, clean.last_name].filter(Boolean).join(' '),
+        email: clean.email,
+        phone: clean.phone,
       });
-      window.dispatchEvent(new CustomEvent('dockethall:me-updated', {
-        detail: { first_name: cleanFirst, last_name: cleanLast, email: cleanEmail },
-      }));
+      window.dispatchEvent(new CustomEvent('dockethall:me-updated', { detail: clean }));
       showToast('Profile updated', 'success');
       await load();
     } catch (err) {

@@ -46,7 +46,7 @@ export default {
       paysBills: true,
       opensAlways: true,
       Page: PayBillsPublicTab,
-      props: ({ publicFeatures }) => ({ billType: 'utility', publicFeatures }),
+      props: ({ me, publicFeatures }) => ({ billType: 'utility', me, publicFeatures }),
     },
   ],
   footer: [

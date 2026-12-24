@@ -18,6 +18,7 @@
 
 import React from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
+import { WEB_VERSION_LABELS } from './constants.js';
 import { savedPreview } from './previewContent.js';
 
 const COMPANION_BADGES = { approved: 'active', stale: 'disabled' };
@@ -27,10 +28,10 @@ function Heading({ htmlPreview, companion, previewTarget, title }) {
     <div>
       {title}
       <div className="muted u-fs-80 u-display-flex u-gap-45 u-items-center u-wrap-wrap">
-        <span>{htmlPreview.page_count} page(s){htmlPreview.used_ocr ? ' · OCR text extracted' : ''}</span>
+        <span>{htmlPreview.page_count} page(s){htmlPreview.used_ocr ? ' · Text recognized from a scan' : ''}</span>
         {companion && (
           <span className={`badge ${COMPANION_BADGES[companion.status] || 'draft'}`}>
-            Companion: {companion.status}
+            Web version: {WEB_VERSION_LABELS[companion.status] || companion.status}
           </span>
         )}
         {previewTarget && companion?.status === 'approved' && (
@@ -48,7 +49,9 @@ function Heading({ htmlPreview, companion, previewTarget, title }) {
 }
 
 /** What can be done with a stored file's preview: edit, convert again or save it. */
-function StoredActions({ htmlPreview, setHtmlPreview, companion, companionBusy, previewTarget, convertStoredPdf, saveCompanionDraft }) {
+function StoredActions({
+  htmlPreview, setHtmlPreview, companion, companionBusy, previewTarget, convertStoredPdf, saveCompanionDraft, unpublishCompanion, leaveEditor,
+}) {
   return (
     <>
       {htmlPreview.saved && (
@@ -56,8 +59,8 @@ function StoredActions({ htmlPreview, setHtmlPreview, companion, companionBusy, 
           type="button"
           className="btn sm"
           onClick={() => setHtmlPreview({
-            ...htmlPreview, saved: false, editing: true,
-            language: companion?.language, source_sha256: companion?.source_sha256, gaps: companion?.gaps,
+            ...htmlPreview, saved: false, editing: true, loaded_html: htmlPreview.html,
+            language: companion?.language, source_sha256: companion?.repaired_source_sha256 || companion?.source_sha256, gaps: companion?.gaps,
           })}
         >
           Edit
@@ -68,15 +71,18 @@ function StoredActions({ htmlPreview, setHtmlPreview, companion, companionBusy, 
           {companionBusy ? 'Working…' : 'Convert the PDF Again'}
         </BusyButton>
       )}
+      {htmlPreview.saved && (companion?.status === 'approved' || companion?.published_at) && (
+        <BusyButton className="btn sm" busy={companionBusy} onClick={unpublishCompanion}>Unpublish</BusyButton>
+      )}
       {!htmlPreview.saved && (
         <>
           {companion && (
-            <BusyButton className="btn sm" busy={companionBusy} onClick={() => setHtmlPreview(savedPreview(companion))}>
+            <BusyButton className="btn sm" busy={companionBusy} onClick={() => leaveEditor(savedPreview(companion))}>
               Back to Saved Version
             </BusyButton>
           )}
           <BusyButton className="btn sm primary" busy={companionBusy} onClick={saveCompanionDraft}>
-            {companion ? 'Replace Saved Version' : 'Save Companion Draft'}
+            {companion ? 'Replace Saved Version' : 'Save as Draft'}
           </BusyButton>
         </>
       )}
@@ -85,7 +91,7 @@ function StoredActions({ htmlPreview, setHtmlPreview, companion, companionBusy, 
 }
 
 export default function PreviewHeader(props) {
-  const { uploadBlobUrl, previewTarget, splitView, setSplitView, sourceUrl, showSource, setHtmlPreview } = props;
+  const { uploadBlobUrl, previewTarget, splitView, setSplitView, sourceUrl, showSource, leaveEditor } = props;
   return (
     <div className="between u-mb-65 u-gap-50 u-wrap-wrap">
       <Heading {...props} />
@@ -99,7 +105,7 @@ export default function PreviewHeader(props) {
           <button type="button" className="btn sm" onClick={() => showSource(previewTarget)}>Show the PDF Beside It</button>
         )}
         {previewTarget && <StoredActions {...props} />}
-          <button type="button" className="btn sm" onClick={() => setHtmlPreview(null)}>Close</button>
+          <button type="button" className="btn sm" onClick={() => leaveEditor(null)}>Close</button>
         </div>
       </div>
   );

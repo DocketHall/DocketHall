@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import LiveStatus from '../../core/LiveStatus.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import O365Fields from './O365Fields.jsx';
@@ -41,6 +42,7 @@ export default function O365Tab({ o365, reload }) {
         </div>
       )}
       <form
+        data-no-unsaved
         onSubmit={saveO365}
         className="u-display-grid u-gap-75 u-maxw-560px"
       >
@@ -62,7 +64,7 @@ export default function O365Tab({ o365, reload }) {
               Remove
             </BusyButton>
           )}
-          {o365Msg.text && <span role="status" className="ok-msg u-m-0">{o365Msg.text}</span>}
+          <LiveStatus className="ok-msg u-m-0">{o365Msg.text}</LiveStatus>
         </div>
       </form>
     </div>

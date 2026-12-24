@@ -18,6 +18,8 @@
 
 import { useState } from 'react';
 import { api } from '../../../core/api.js';
+import { confirmPayment } from '../../../core/billPayments.js';
+import { payableAmount } from '../../../core/paymentUrl.js';
 import { safeHttpUrl } from '../../../core/safeUrl.js';
 
 /** The checkout, AI review and property confirmation actions. `busy` is shared by the page's buttons. */
@@ -27,6 +29,7 @@ export function usePermitActions({ permit, onUpdated, setAiState, setAiError, sh
   const [confirmingParcel, setConfirmingParcel] = useState(false);
 
   async function startPermitCheckout() {
+    if (!(await confirmPayment(`permit ${permit.permit_number}`, payableAmount(permit)))) return;
     setBusy(true);
     try {
       const res = await api('/api/payments/checkout', {

@@ -16,6 +16,7 @@
  */
 
 import { useState } from 'react';
+import { confirmPayment } from '../../../core/billPayments.js';
 import { publicJson, startCheckout } from '../../../public/publicJson.js';
 
 /** Looking up a reservation by number, and paying its fee. `busy` is shared with the request form. */
@@ -44,6 +45,7 @@ export function useReservationLookup(setBusy) {
   }
 
   async function payFee() {
+    if (!(await confirmPayment(`reservation ${resLookupRes.reservation_number}`, resLookupRes.fee_amount))) return;
     setBusy(true);
     setResLookupErr('');
     try {

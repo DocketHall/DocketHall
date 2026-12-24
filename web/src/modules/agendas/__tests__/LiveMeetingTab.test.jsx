@@ -18,6 +18,7 @@
 import React, { useState } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { hasUnsavedChanges } from '../../../core/unsavedChanges.js';
 import LiveMeetingTab from '../LiveMeetingTab.jsx';
 
 const mockApi = vi.fn();
@@ -125,6 +126,16 @@ describe('live clerk console', () => {
     await waitFor(() => expect(sent('PATCH')).toEqual([
       ['/api/agendas/10/items/1', { minutes_roll_call: [{ member: 'Lee', vote: 'aye' }], minutes_vote: '1-0' }],
     ]));
+  });
+
+  it('counts votes made only with buttons as unsaved until they are saved', async () => {
+    render(<Harness>{(props) => <LiveMeetingTab {...props} />}</Harness>);
+    const vote = await screen.findByRole('button', { name: 'Lee: vote aye' });
+    expect(hasUnsavedChanges()).toBe(false);
+    fireEvent.click(vote);
+    expect(hasUnsavedChanges('/app/agendas')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Save Vote & Action' }));
+    await waitFor(() => expect(hasUnsavedChanges()).toBe(false));
   });
 
   it('lists the whole roster when only some votes are recorded', async () => {

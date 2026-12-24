@@ -79,7 +79,8 @@ def test_the_audit_lists_every_kind_in_a_fixed_order(admin_client, documents):
     ]
     titles = {t["source_type"]: t["title"] for t in listed}
     assert titles["agenda_document"]
-    assert titles["agenda_packet"] == "Council — Packet" and titles["agenda_minutes"] == "Council — Minutes"
+    assert titles["agenda_packet"] == "Council — Packet (2027-03-01)"
+    assert titles["agenda_minutes"] == "Council — Minutes (2027-03-01)"
     assert titles["notice"] == "Hearing" and titles["codification"] == "§9.01 — Fences"
     assert titles["record"]
     for target in listed:
@@ -96,7 +97,7 @@ def test_the_audit_can_be_limited_to_one_module(admin_client, name, kinds):
 
 
 @pytest.mark.usefixtures("documents")
-def test_only_the_titles_people_typed_are_compared_with_the_files(admin_client, monkeypatch):
+def test_every_file_is_compared_with_the_name_of_its_record(admin_client, monkeypatch):
     from app.pdf import check as pdf_check
 
     asked, real = {}, pdf_check.check_pdf_compliance
@@ -109,9 +110,9 @@ def test_only_the_titles_people_typed_are_compared_with_the_files(admin_client, 
     for kind in ("agenda_document", "notice"):  # both are called a.pdf
         asked.clear()
         ok(admin_client.get(AUDIT, params={"module": "Agendas" if kind == "agenda_document" else "City Notices"}))
-        assert asked["a.pdf"] == ("" if kind == "agenda_document" else "Hearing")
+        assert asked["a.pdf"] == ("a.pdf" if kind == "agenda_document" else "Hearing")
     ok(admin_client.get(AUDIT))
-    assert asked["packet.pdf"] == asked["minutes.pdf"] == ""
+    assert asked["packet.pdf"] == "Council — Packet (2027-03-01)" and asked["minutes.pdf"] == "Council — Minutes (2027-03-01)"
     assert asked["9.01.pdf"] == "§9.01 — Fences" and asked["lease.pdf"]
 
 
@@ -120,7 +121,7 @@ def test_files_residents_open_themselves_come_first(admin_client, documents):
     extra = {i["source_type"]: i["priority_score"] - max(0, 100 - i["score"]) for i in items}
     assert set(extra) == set(documents)
     lower = {kind for kind, score in extra.items() if score == min(extra.values())}
-    assert lower == {"agenda_document", "agenda_minutes"}
+    assert lower == {"agenda_minutes"}
 
 
 @pytest.mark.parametrize("kind", KINDS)
@@ -171,7 +172,7 @@ def test_the_public_archive_links_to_each_kind_of_file(admin_client, anon_client
     notice, section, record = make_notice(admin_client), make_section(admin_client), make_record(admin_client)
     sql("UPDATE city_notices SET is_published = TRUE, publish_at = now() - interval '1 day' WHERE id = %s", notice)
     links = {
-        ("agenda_document", document): f"/api/agendas/public/{attached['id']}/packet.pdf",
+        ("agenda_document", document): f"/api/agendas/public/{attached['id']}/documents/{document}/file",
         ("agenda_packet", with_packet["id"]): f"/api/agendas/public/{with_packet['id']}/packet.pdf",
         ("agenda_minutes", with_packet["id"]): f"/api/agendas/public/{with_packet['id']}/minutes.pdf",
         ("notice", notice): f"/api/notices/public/{notice}/attachment",

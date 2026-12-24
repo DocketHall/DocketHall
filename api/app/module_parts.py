@@ -138,6 +138,8 @@ class StoredPdfTable:
     listed_sql: str = ""
     # Whether the row also has the file's ``size_bytes`` and ``sha256``.
     has_digest: bool = False
+    # When the row was added, as SQL. NULL when that is not known.
+    added_sql: str = "created_at"
 
     def files(self, conn: Conn) -> list[Row]:
         """``id``, ``object_key``, ``label`` and ``filename`` of each file, newest first."""
@@ -153,6 +155,10 @@ class StoredPdfTable:
             f"SELECT {self.key_column} AS object_key, {self.title_sql} AS label FROM {self.table} WHERE id = %s",
             (source_id,),
         ).fetchone()
+
+    def added_at(self, conn: Conn, source_id: int) -> datetime | None:
+        row = conn.execute(f"SELECT {self.added_sql} AS added_at FROM {self.table} WHERE id = %s", (source_id,)).fetchone()
+        return row["added_at"] if row else None
 
     def key(self, conn: Conn, source_id: int, lock: str = "") -> str:
         """The key of one file, or "". ``lock`` is empty, ``FOR SHARE`` or ``FOR UPDATE``."""

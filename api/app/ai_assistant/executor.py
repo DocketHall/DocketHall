@@ -20,6 +20,7 @@ from fastapi import HTTPException
 
 from .. import audit
 from ..db import pool
+from ..field_errors import error_text
 from ..rows import Conn
 from ..tool_call import ToolCall, ToolResult
 from .catalog import check_tool_access, find_tool
@@ -91,7 +92,7 @@ def execute_tool(name: str, args: dict, user: dict) -> tuple[dict, dict | None]:
     try:
         return _execute_in_transaction(name, args, user)
     except HTTPException as exc:
-        return {"ok": False, "error": str(exc.detail)}, None
+        return {"ok": False, "error": error_text(exc)}, None
 
 
 def _execute_in_transaction(name: str, args: dict, user: dict) -> tuple[dict, dict | None]:

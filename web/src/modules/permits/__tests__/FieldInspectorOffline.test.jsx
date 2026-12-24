@@ -59,11 +59,28 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals());
 
+const submit = (result) => {
+  if (result) fireEvent.change(screen.getByLabelText('Inspection Result'), { target: { value: result } });
+  fireEvent.click(screen.getByRole('button', { name: 'Submit Result' }));
+};
+
 describe('Field Inspector drafts and photos', () => {
+  it('sends the result that was chosen, and asks for one when none was', async () => {
+    await open();
+    submit();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Choose the result before you submit');
+    await waitFor(() => expect(screen.getByLabelText('Inspection Result')).toHaveFocus());
+    expect(sentTo(PATCH)).toHaveLength(0);
+    submit('failed');
+    await waitFor(() => expect(sentTo(PATCH)).toHaveLength(1));
+    expect(JSON.parse(sentTo(PATCH)[0][1].body).result).toBe('failed');
+    await screen.findByRole('button', { name: 'Inspect Framing for 1 Elm' });
+  });
+
   it('names each checklist item and sends only what changed', async () => {
     await open();
     fireEvent.click(screen.getByRole('button', { name: 'Pass: Hurricane ties' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Pass & Complete' }));
+    submit('passed');
     await waitFor(() => expect(sentTo(PATCH)).toHaveLength(1));
     expect(JSON.parse(sentTo(PATCH)[0][1].body)).toEqual({
       result: 'passed', signed_by: 'inspector', checklist: [{ item: 'Hurricane ties', status: 'pass' }],
@@ -74,7 +91,7 @@ describe('Field Inspector drafts and photos', () => {
   it('shows a server rejection instead of saving it as an offline draft', async () => {
     answers[PATCH] = () => { throw rejected; };
     await open();
-    fireEvent.click(screen.getByRole('button', { name: 'Pass & Complete' }));
+    submit('passed');
     expect(await screen.findByRole('alert')).toHaveTextContent('Inspection is locked');
     expect(readDrafts()).toEqual({});
   });
@@ -82,7 +99,7 @@ describe('Field Inspector drafts and photos', () => {
   it('saves a draft when the server cannot be reached', async () => {
     answers[PATCH] = () => { throw offline; };
     await open();
-    fireEvent.click(screen.getByRole('button', { name: 'Pass & Complete' }));
+    submit('passed');
     await waitFor(() => expect(readDrafts()['101']?.result).toBe('passed'));
   });
 

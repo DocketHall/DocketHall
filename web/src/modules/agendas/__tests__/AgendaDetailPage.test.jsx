@@ -511,6 +511,21 @@ describe('running an agenda from its page', () => {
       expect(await screen.findByText(done)).toBeInTheDocument();
     });
 
+    it('keeps the result of a check open while it is read, and the menu under it', async () => {
+      routes[`GET ${PAGE}/packet.pdf/compliance`] = { summary: 'Needs human review', page_count: 2, checks: [{ id: 'title', label: 'Document Title', status: 'pass', detail: 'Set' }] };
+      await open();
+      const check = more('Check Packet Accessibility: Packet PDF');
+      fireEvent.click(check);
+      const dialog = await screen.findByRole('dialog', { name: 'PDF Accessibility Check' });
+      const close = within(dialog).getByRole('button', { name: 'Close' });
+      fireEvent.focusOut(check, { relatedTarget: close });
+      fireEvent.mouseDown(within(dialog).getByText('Document Title'));
+      expect(screen.getByRole('dialog', { name: 'PDF Accessibility Check' })).toBeInTheDocument();
+      fireEvent.click(close);
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.getByRole('region', { name: 'More agenda actions' })).toBeInTheDocument();
+    });
+
     it('closes with Escape and returns to its button', async () => {
       await open();
       const item = more('Clone Agenda');

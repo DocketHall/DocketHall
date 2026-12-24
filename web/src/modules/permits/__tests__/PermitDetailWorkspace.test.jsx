@@ -2,8 +2,10 @@ import React, { useState } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
+import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 import { PERMIT_PREFILL_STORAGE_KEY } from '../../../core/api.js';
 import { ToastProvider } from '../../../core/toast.jsx';
+import { hasUnsavedChanges } from '../../../core/unsavedChanges.js';
 import PermitDetailWorkspace from '../PermitDetailWorkspace.jsx';
 
 const mockApi = vi.fn();
@@ -63,6 +65,18 @@ describe('permit workspace', () => {
     expect(screen.getByLabelText('Payment Status')).toHaveValue('paid');
     rerender(show({ ...permit, id: 43, review_notes: 'Other permit' }));
     expect(screen.getByLabelText('Review Notes (visible to applicant)')).toHaveValue('Other permit');
+    await act(async () => {});
+  });
+
+  it('counts an edit as unsaved wherever it was made, and nothing before that', async () => {
+    window.history.replaceState(null, '', '/app/permits/42');
+    render(show(permit));
+    await act(async () => {});
+    expect(hasUnsavedChanges()).toBe(false);
+    fireEvent.change(screen.getByLabelText('Review Notes (visible to applicant)'), { target: { value: 'Typed' } });
+    expect(hasUnsavedChanges()).toBe(true);
+    fireEvent.click(screen.getByRole('tab', { name: /Fees/ }));
+    expect(hasUnsavedChanges('/app/users')).toBe(true);
     await act(async () => {});
   });
 
@@ -171,10 +185,12 @@ describe('paying the balance due', () => {
       return {};
     });
 
-    render(<PermitDetailWorkspace permit={basePermit} isManager={false} onUpdated={vi.fn()} onBack={vi.fn()} />);
+    render(<><ConfirmDialogHost /><PermitDetailWorkspace permit={basePermit} isManager={false} onUpdated={vi.fn()} onBack={vi.fn()} /></>);
 
     const payBtn = await screen.findByRole('button', { name: /Balance Due:.*Pay Now/i });
     fireEvent.click(payBtn);
+    expect(await screen.findByRole('dialog')).toHaveTextContent('pay $120.00 for permit PRM-2026-0042');
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue to payment' }));
 
     await waitFor(() => {
       expect(mockApi).toHaveBeenCalledWith(
@@ -587,7 +603,7 @@ describe('staff actions', () => {
       await show(answered, { ...catalog, [`PATCH ${PERMIT}`]: fail(400, 'Payload too large') });
       fireEvent.change(screen.getByDisplayValue('4 ft'), { target: { value: '6 ft' } });
       click('Save Form Responses');
-      await message('Payload too large');
+      expect(await screen.findByRole('alert')).toHaveTextContent('Payload too large');
       expect(screen.getByDisplayValue('6 ft')).toBeInTheDocument();
     });
   });

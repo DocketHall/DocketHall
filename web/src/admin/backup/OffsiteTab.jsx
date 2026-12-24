@@ -41,8 +41,8 @@ export default function OffsiteTab({ settings, jobs, formErrors }) {
         {runningOffsite ? 'Uploading…' : 'Run Offsite Backup Now'}
       </BusyButton>
     </div>
-    <form onSubmit={(e) => savePolicy(e, OFFSITE_FIELDS)} className="u-display-grid u-gap-75">
-      <FormError error={formErrors.offsite} fields={{ schedule_frequency: 'bk-sched-freq', target_type: 'bk-target-type', s3_prefix: 'bk-s3-prefix', retain_backups_count: 'bk-retain-cnt', s3_endpoint: 'bk-s3-endpoint', s3_bucket: 'bk-s3-bucket', s3_access_key: 'bk-s3-ak', s3_secret_key: 'bk-s3-sk', archive_password: 'bk-archive-pw' }} />
+    <form data-no-unsaved onSubmit={(e) => savePolicy(e, OFFSITE_FIELDS)} className="u-display-grid u-gap-75">
+      <FormError error={formErrors.offsite} fields={{ schedule_frequency: 'bk-sched-freq', target_type: 'bk-target-type', s3_prefix: 'bk-s3-prefix', retain_backups_count: 'bk-retain-cnt', s3_endpoint: 'bk-s3-endpoint', s3_bucket: 'bk-s3-bucket', s3_access_key: 'bk-s3-ak', s3_secret_key: 'bk-s3-sk', archive_password: 'bk-archive-pw', archive_password_confirm: 'bk-archive-pw-confirm' }} />
       <label className="u-display-inline-flex u-items-center u-gap-40 u-fw-600">
         <input
           type="checkbox"

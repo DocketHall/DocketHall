@@ -57,6 +57,20 @@ describe('PublicAiAssistant answers', () => {
     document.title = '';
   });
 
+  it('puts a question that got no answer back in the box', async () => {
+    stubFetch({
+      '/api/ai/public/status': { enabled: true, configured: true },
+      '/api/ai/public/command/stream': () => ({ ok: false, status: 503, json: async () => ({ detail: 'Busy, try again' }) }),
+    });
+    render(<PublicAiAssistant embedded />);
+    const input = await screen.findByLabelText('Ask a question about city services');
+    fireEvent.change(input, { target: { value: 'When is trash day?' } });
+    fireEvent.submit(input.closest('form'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Busy, try again');
+    expect(input).toHaveValue('When is trash day?');
+    expect(screen.queryByText('When is trash day?')).toBeNull();
+  });
+
   it('keeps focus on the assistant input and reads the finished answer once', async () => {
     const chunks = [
       'event: delta\ndata: {"text":"City Hall is "}\n\n',
@@ -77,7 +91,7 @@ describe('PublicAiAssistant answers', () => {
     fireEvent.submit(input.closest('form'));
     expect(input).not.toBeDisabled();
     await waitFor(() => expect(screen.getByTestId('public-ai-status')).toHaveTextContent('City Hall is open today.'));
-    expect(input).toHaveFocus();
+    await waitFor(() => expect(input).toHaveFocus());
     expect(screen.getByTestId('public-ai-panel').querySelector('[aria-live]')).toBeNull();
   });
 });

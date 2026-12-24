@@ -236,7 +236,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
             </div>
             <div className="field u-grow u-minw-140px">
               <label htmlFor="cp-phone">Agent Phone</label>
-              <input id="cp-phone" value={form.local_agent_phone} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, local_agent_phone: value })); }} />
+              <input id="cp-phone" type="tel" autoComplete="off" maxLength={40} value={form.local_agent_phone} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, local_agent_phone: value })); }} />
             </div>
             <div className="field u-grow u-minw-170px">
               <label htmlFor="cp-email">Agent Email</label>
@@ -307,18 +307,27 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
         <div className="between u-mb-75 u-wrap-wrap u-gap-50">
           <h2 className="u-m-0">Registered Compliance Properties ({items.length})</h2>
           <div className="u-display-flex u-gap-50 u-wrap-wrap">
-            <input aria-label="Search address, owner, agent, cert #" placeholder="Search address, owner, agent, cert #…" value={q} onChange={(e) => setQ(e.target.value)} className="u-w-min-315px-100pct u-maxw-100pct" />
-            <select aria-label="Type Filter" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
-              <option value="">All Program Types</option>
-              {PROGRAM_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-            </select>
-            <select aria-label="Status Filter" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-              <option value="">All Statuses</option>
-              <option value="active">Active</option>
-              <option value="non_compliant">Non-Compliant</option>
-              <option value="suspended">Suspended</option>
-              <option value="inactive">Inactive</option>
-            </select>
+            <label className="labelled-field">
+              <span>Search address, owner, agent, cert #</span>
+              <input type="search" value={q} onChange={(e) => setQ(e.target.value)} />
+            </label>
+            <label className="labelled-field">
+              <span>Type Filter</span>
+              <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
+                <option value="">All Program Types</option>
+                {PROGRAM_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </label>
+            <label className="labelled-field">
+              <span>Status Filter</span>
+              <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+                <option value="">All Statuses</option>
+                <option value="active">Active</option>
+                <option value="non_compliant">Non-Compliant</option>
+                <option value="suspended">Suspended</option>
+                <option value="inactive">Inactive</option>
+              </select>
+            </label>
           </div>
         </div>
 

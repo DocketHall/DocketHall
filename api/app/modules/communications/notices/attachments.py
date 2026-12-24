@@ -98,7 +98,7 @@ def store_attachment(notice_id: int, filename: str | None, raw: bytes, *, alt_te
     key = tenant_object_key(f"notices/{notice_id}/{uuid.uuid4().hex[:12]}-{name}")
     changes = {
         "attachment_key": key, "attachment_filename": name, "attachment_url": uploaded_url(notice_id),
-        "attachment_alt": description,
+        "attachment_alt": description, "attachment_size_bytes": len(data),
     }
     with staged_object(document_storage(), document_bucket(), key, io.BytesIO(data), length=len(data), content_type=media_type):  # noqa: SIM117
         with pool.connection() as conn, conn.transaction():
@@ -108,6 +108,8 @@ def store_attachment(notice_id: int, filename: str | None, raw: bytes, *, alt_te
             old_key = locked["attachment_key"]
             row = require_row(queries.update_notice(conn, notice_id, changes))
             pdf_companions.mark_companion_stale_if_changed(conn, "notice", notice_id, hashlib.sha256(data).hexdigest())
+            originals = pdf_companions.forget_originals(conn, "notice", [notice_id])
+    remove_storage_objects(originals)
     if old_key and old_key != key:
         remove_storage_objects([old_key])
     return shown_notice(row)

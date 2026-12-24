@@ -26,7 +26,7 @@ from ....writes import NOW, insert_row, update_row
 NOTICE_COLS = (
     "id, title, category, summary, body, department, contact_info, attachment_url, "
     "publish_at, expires_at, deadline_at, is_pinned, is_published, created_by, created_at, updated_at, "
-    "attachment_alt, attachment_filename"
+    "attachment_alt, attachment_filename, attachment_size_bytes"
 )
 RESPONSE_COLS = (
     "id, notice_id, response_type, applicant_name, applicant_email, applicant_phone, organization, cover_note, created_at"

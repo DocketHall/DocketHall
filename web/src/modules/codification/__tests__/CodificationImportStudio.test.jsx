@@ -81,7 +81,7 @@ describe('City Code import studio', () => {
     choose(['a.pdf', 'b.pdf', 'c.pdf', 'd.pdf']);
     fireEvent.click(screen.getByRole('button', { name: /Analyze/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Commit Preview/ }));
-    await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Try later', 'error'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Try later');
     await waitFor(() => expect(onRefresh).toHaveBeenCalled());
     expect(screen.getAllByLabelText('Preview section number').map((i) => i.value)).toEqual(['d.pdf']);
   });

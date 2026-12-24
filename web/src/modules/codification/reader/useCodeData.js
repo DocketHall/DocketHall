@@ -19,17 +19,23 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { publicData, publicRequest } from '../../../core/publicRequest.js';
 import { buildSectionMap, extractSubsectionsForToc, flattenTreeSections } from '../codeHelpers.jsx';
 
+/** The sections that have a web version, and those whose PDF is archived. */
 export function useCompanionIds() {
+  const [archivedIds, setArchivedIds] = useState(() => new Set());
   const [companionIds, setCompanionIds] = useState(() => new Set());
 
   useEffect(() => {
     const qs = new URLSearchParams({ source_type: 'codification' }).toString();
     publicData(`/api/pdf/public/companions?${qs}`, { items: [] })
-      .then((d) => setCompanionIds(new Set((d.items || []).map((c) => Number(c.source_id)))))
+      .then((d) => {
+        const ids = (list) => new Set((list || []).map((c) => Number(c.source_id)));
+        setCompanionIds(ids(d.items));
+        setArchivedIds(ids(d.archived));
+      })
       .catch(() => setCompanionIds(new Set()));
   }, []);
 
-  return companionIds;
+  return { companionIds, archivedIds };
 }
 
 /** Flatten recursive tree into lookup maps & linear Prev/Next list */

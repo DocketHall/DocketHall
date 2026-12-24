@@ -29,7 +29,7 @@ export default function AddUserTab({ form, groupedPerms, permissionsCatalog }) {
     customOpen, setCustomOpen, err, choosePosition, toggleNewPerm, handleCreate,
   } = form;
   return (
-    <div className="card">
+    <div className="card" data-no-unsaved>
       <h2>Add User</h2>
       <form id="add-user-form" onSubmit={handleCreate} className="row">
         <FormError error={err} fields={{ email: 'new-email', first_name: 'new-first-name', last_name: 'new-last-name', title: 'new-title', role: 'new-role' }} />

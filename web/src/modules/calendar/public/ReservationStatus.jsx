@@ -18,8 +18,10 @@
 import React from 'react';
 import { formatDateOnly } from '../../../core/api.js';
 import BusyButton from '../../../core/BusyButton.jsx';
+import Field from '../../../core/Field.jsx';
 import StatusBadge from '../../../core/StatusBadge.jsx';
 import { hasPayableFee } from '../../../core/money.js';
+import LiveStatus from '../../../core/LiveStatus.jsx';
 
 export default function ReservationStatus({ lookup, paymentsEnabled, busy }) {
   const { resLookupNum, setResLookupNum, resLookupRes, resLookupErr, resLookupBusy, lookUp, payFee } = lookup;
@@ -27,27 +29,23 @@ export default function ReservationStatus({ lookup, paymentsEnabled, busy }) {
   return (
     <div className="u-mt-100 u-pt-85 u-border-top-1px-solid-slate-200 u-maxw-680px">
       <h3 className="u-fs-92 u-m-0-0-p4rem">Check Existing Reservation Status</h3>
-      <form
-        className="row u-gap-50"
-        onSubmit={lookUp}
-      >
-        <label className="labelled-field">
-          <span>Reservation number (required)</span>
+      <form className="form-stack" onSubmit={lookUp}>
+        <Field label="Reservation number" required hint="For example: RES-2026-0001.">
           <input
-            aria-label="Reservation number (required)"
-            required
             aria-invalid={Boolean(resLookupErr) || undefined}
             aria-describedby={resLookupErr ? 'res-lookup-err' : undefined}
-            placeholder="Enter Reservation # (e.g. RES-2026-0001)"
             value={resLookupNum}
             onChange={(e) => setResLookupNum(e.target.value)}
           />
-        </label>
-        <BusyButton type="submit" className="btn sm" busy={resLookupBusy}>{resLookupBusy ? 'Checking…' : 'Check Status'}</BusyButton>
+        </Field>
+        <div className="form-actions">
+          <BusyButton type="submit" className="btn" busy={resLookupBusy}>{resLookupBusy ? 'Checking…' : 'Check Status'}</BusyButton>
+        </div>
       </form>
       {resLookupErr && <div id="res-lookup-err" className="error-msg u-mt-40" role="alert">{resLookupErr}</div>}
-      {resLookupRes && (
-        <div role="status" aria-live="polite" className="u-mt-50 u-p-60 u-border-1px-solid-slate-300 u-radius-6px u-bg-slate-50 u-fs-88">
+      <LiveStatus className="u-mt-50 u-p-60 u-border-1px-solid-slate-300 u-radius-6px u-bg-slate-50 u-fs-88">
+        {resLookupRes && (
+          <>
           <strong>{resLookupRes.reservation_number}</strong> — {resLookupRes.facility_name} on {formatDateOnly(resLookupRes.event_date)}{' '}
           <StatusBadge status={resLookupRes.status} />{' '}
           <span className="badge">{resLookupRes.payment_status} ({resLookupRes.fee_amount || '$0'})</span>
@@ -64,8 +62,9 @@ export default function ReservationStatus({ lookup, paymentsEnabled, busy }) {
               </BusyButton>
             </div>
           )}
-        </div>
-      )}
+          </>
+        )}
+      </LiveStatus>
     </div>
   );
 }

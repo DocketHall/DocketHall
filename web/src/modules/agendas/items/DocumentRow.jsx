@@ -25,7 +25,7 @@ import BusyButton from '../../../core/BusyButton.jsx';
 import { holdFocus } from '../../../core/holdFocus.js';
 import { ImageDescription, IMAGE_DOC_RE } from './ImageDescription.jsx';
 
-export default function DocumentRow({ agenda, item, d, docs, docOverId, setDocOverId, dragDocRef, onAgendaUpdated }) {
+export default function DocumentRow({ me = null, agenda, item, d, docs, docOverId, setDocOverId, dragDocRef, onAgendaUpdated }) {
   const liId = `doc-li-${d.id}`;
   return (
     <li
@@ -175,7 +175,7 @@ export default function DocumentRow({ agenda, item, d, docs, docOverId, setDocOv
           </select>
         )}
         <a className="btn sm" aria-label={`View PDF: ${d.title} (opens in new tab)`} href={`/api/agendas/${agenda.id}/documents/${d.id}/pdf`} target="_blank" rel="noreferrer">View PDF<span className="sr-only"> (opens in new tab)</span></a>
-        <PdfComplianceButton style={undefined} url={`/api/agendas/${agenda.id}/documents/${d.id}/compliance`} title={d.title || d.filename} label="Check PDF" />
+        <PdfComplianceButton me={me} style={undefined} url={`/api/agendas/${agenda.id}/documents/${d.id}/compliance`} title={d.title || d.filename} label="Check PDF" />
         {d.doc_type !== 'PDF' && (
           <a className="btn sm" aria-label={`Original: ${d.title} (opens in new tab)`} href={`/api/agendas/${agenda.id}/documents/${d.id}/download`} target="_blank" rel="noreferrer">Original<span className="sr-only"> (opens in new tab)</span></a>
         )}

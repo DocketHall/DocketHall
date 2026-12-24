@@ -19,6 +19,7 @@ import { useEffect, useState } from 'react';
 import { formatDateOnly } from '../../../core/api.js';
 import { loadKnownContact, saveKnownContact } from '../../../core/contactPrefill.js';
 import { hasPayableFee } from '../../../core/money.js';
+import { contactMissing } from './contactMissing.js';
 import { publicJson } from '../../../public/publicJson.js';
 
 /** A request for one facility: what was typed, whether the date is taken, and sending it. */
@@ -58,6 +59,11 @@ export function useReservationForm({ me, calendar, busy, setBusy, paymentsEnable
     e.preventDefault();
     if (busy || dateBooked) return;
     setMsg({ text: '', isError: false });
+    if (!reqEmail.trim() && !reqPhone.trim()) {
+      const error = contactMissing('requester_email', 'requester_phone');
+      setMsg({ text: error.message, isError: true, error });
+      return;
+    }
     setBusy(true);
     try {
       const res = await publicJson('/api/calendar/reservations/public', {

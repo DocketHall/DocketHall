@@ -19,10 +19,11 @@ import React, { useState } from 'react';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
-import { api, todayIso } from '../../core/api.js';
+import { todayIso } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import LoadError from '../../core/LoadError.jsx';
-import { warnPdf } from '../../core/warnPdf.js';
+import { usePdfUpload } from '../../core/usePdfUpload.js';
+import { warnUploadCheck } from '../../core/warnPdf.js';
 import { useUrlTab } from '../../core/useUrlTab.js';
 import AddBacklogCard from './backlog/AddBacklogCard.jsx';
 import BacklogFilterBar from './backlog/BacklogFilterBar.jsx';
@@ -36,7 +37,7 @@ export { default as CreateTodoModal } from './backlog/CreateTodoModal.jsx';
 
 const BACKLOG_TABS = ['list', 'add'];
 
-export default function BacklogPage({ onNavigate, onBadge, embedded = false, onAgendasChanged }) {
+export default function BacklogPage({ me = null, onNavigate, onBadge, embedded = false, onAgendasChanged }) {
   const { items, agendas, bodies, sections, loaded, loadErr, setLoadErr, loadAll, loadFirst } = useBacklogData(onBadge);
 
   // The same list is reached from the Agendas tabs and from its own menu entry.
@@ -44,17 +45,17 @@ export default function BacklogPage({ onNavigate, onBadge, embedded = false, onA
   const [tab, setTab] = useUrlTab(base, BACKLOG_TABS, 'list', '', { guard: false });
   const [dragOverId, setDragOverId] = useState(null);
   const showToast = useToast();
+  const { uploadFile, overrideDialog } = usePdfUpload(me);
   const filters = useBacklogFilters(items);
   const { folderOptions, filteredItems } = filters;
   const form = useAddBacklogItem({ showToast, setTab, loadAll });
 
   const uploadDoc = async (itemId, file) => {
-    const fd = new FormData();
-    fd.append('file', file);
-    await api(`/api/agendas/backlog/${itemId}/documents`, { method: 'POST', body: fd });
+    const backlog = await uploadFile(`/api/agendas/backlog/${itemId}/documents`, file);
+    const stored = (Array.isArray(backlog) ? backlog : []).find((it) => it.id === itemId);
     showToast(`Uploaded "${file.name}"`, 'ok');
     await loadAll();
-    await warnPdf(file, showToast);
+    warnUploadCheck(stored?.documents?.find((d) => d.upload_check)?.upload_check, file, showToast);
   };
 
   const today = todayIso();
@@ -112,6 +113,7 @@ export default function BacklogPage({ onNavigate, onBadge, embedded = false, onA
         )}
       </div>
       )}
+      {overrideDialog}
     </Wrapper>
   );
 }

@@ -41,6 +41,8 @@ class PublicNoticeOut(PublicAnswer):
     updated_at: str | None
     attachment_alt: str
     attachment_filename: str
+    # 0 when it is not known: a link to another site, or a file from before sizes were kept.
+    attachment_size_bytes: int
 
 
 class NoticeResponseReceiptOut(PublicAnswer):

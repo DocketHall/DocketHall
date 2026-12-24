@@ -51,7 +51,7 @@ export default function UrlCrawlTab({ urls, importBusy }) {
           Or paste a list of direct PDF URLs (one per line)
         </summary>
         <div className="u-mt-45">
-          <textarea aria-label="Crawl Urls Text"
+          <textarea id="crawl-urls-text" aria-label="Crawl Urls Text"
             rows={4}
             placeholder={'https://example.gov/code/Section-101.pdf\nhttps://example.gov/code/Section-102.pdf'}
             value={crawlUrlsText}

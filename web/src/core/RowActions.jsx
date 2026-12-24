@@ -3,8 +3,9 @@
  * Licensed under the GNU Affero General Public License v3.0+
  */
 
-import React from 'react';
+import React, { useRef } from 'react';
 import ActionMenu from './ActionMenu.jsx';
+import { useRowFocus } from './holdFocus.js';
 import PageLinks, { usePageLinkItems } from './PageLinks.jsx';
 
 /** The elements that are really there, with fragments opened up. */
@@ -32,8 +33,16 @@ function toItem({ key, props }) {
   };
 }
 
+/** Drawn only when the row has actions, so that its element is there when it mounts. */
+function RowBox({ children }) {
+  const ref = useRef(null);
+  useRowFocus(ref, '.row-actions');
+  return <div ref={ref} className="actions row-actions">{children}</div>;
+}
+
 /**
- * The actions of one list row: the first stays a button and the rest go in a menu.
+ * The actions of one list row: the first stays a button and the rest go in a menu. A menu of
+ * one would only hide it, so a second action alone is a button too.
  * Write every action as an ordinary button or link, the main one first.
  *
  * @param {{ label: string, focusGroup?: string, children: React.ReactNode }} props
@@ -44,14 +53,18 @@ export default function RowActions({ label, focusGroup, children }) {
   const pageLinkItems = usePageLinkItems();
   const [first, ...rest] = flatten(children).flatMap((child) => (
     child.type === PageLinks
-      ? pageLinkItems(child.props).map((item) => <a key={item.key} className="btn sm" {...item.props}>{item.label}</a>)
+      ? pageLinkItems(child.props).map(({ key, label: text, props }) => (props.href
+        ? <a key={key} className="btn sm" {...props}>{text}</a>
+        : <button key={key} type="button" className="btn sm" {...props}>{text}</button>))
       : [child]
   ));
   if (!first) return null;
   return (
-    <div className="actions row-actions">
+    <RowBox>
       {first}
-      <ActionMenu label={label} focusGroup={focusGroup} items={rest.map(toItem)} />
-    </div>
+      {rest.length === 1
+        ? React.cloneElement(rest[0], { 'data-focus-group': rest[0].props['data-focus-group'] || focusGroup })
+        : <ActionMenu label={label} focusGroup={focusGroup} items={rest.map(toItem)} />}
+    </RowBox>
   );
 }

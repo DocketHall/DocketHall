@@ -21,9 +21,10 @@ import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
 import AgendaComments from './AgendaComments.jsx';
+import { meetingDocuments } from './meetingDocuments.js';
 
-function AgendaDetailHeader({ detail, headingRef: detailHeadingRef, onBack, onLiveBoard }) {
-  const { agendaDetail, selectedAgendaId } = detail;
+function AgendaDetailHeader({ me, detail, headingRef: detailHeadingRef, onBack, onLiveBoard }) {
+  const { agendaDetail } = detail;
 
   return (
     <div className="between u-mb-85 u-wrap-wrap u-gap-50 u-border-bottom-1px-solid-slate-200 u-pb-75">
@@ -48,9 +49,8 @@ function AgendaDetailHeader({ detail, headingRef: detailHeadingRef, onBack, onLi
         {agendaDetail && (
           <RequestAccessibleVersionButton
             documentTitle={`${agendaDetail.title} meeting documents`}
-            documentUrl={`/agendas/${selectedAgendaId}`}
-            sourceType="agenda_packet"
-            sourceId={selectedAgendaId}
+            documents={meetingDocuments(agendaDetail)}
+            me={me}
           />
         )}
         <button type="button" className="btn sm primary" onClick={onLiveBoard}>
@@ -102,7 +102,7 @@ export default function AgendaDetailView({ me, onRequireAuth, detail, draft, hea
 
   return (
     <div>
-      <AgendaDetailHeader detail={detail} headingRef={detailHeadingRef} onBack={onBack} onLiveBoard={onLiveBoard} />
+      <AgendaDetailHeader me={me} detail={detail} headingRef={detailHeadingRef} onBack={onBack} onLiveBoard={onLiveBoard} />
       {detailLoading ? (
         <LoadingSkeleton variant="table" label="Loading agenda items…" />
       ) : !agendaDetail ? (

@@ -82,22 +82,23 @@ function useRecordState() {
   const [savedPrerequisite, setSavedPrerequisite] = useState(null); // the one already saved with the draft
   const [linkCandidates, setLinkCandidates] = useState([]);
   const [queuedDocs, setQueuedDocs] = useState([]); // { file, category }
-  const [draftDocs, setDraftDocs] = useState([]); // categories already uploaded to the draft
+  const [draftDocs, setDraftDocs] = useState([]); // { category, name } of files already uploaded to the draft
   const [submitting, setSubmitting] = useState(false);
   const [draftId, setDraftId] = useState(null);
   const [draftNumber, setDraftNumber] = useState('');
   const [correcting, setCorrecting] = useState(false); // the city asked for changes to this application
   const [correctingName, setCorrectingName] = useState('');
   const [submittedPermit, setSubmittedPermit] = useState(null);
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState(null);
+  const [checking, setChecking] = useState(false); // the answers are shown before they are sent
   const [setters] = useState(() => ({
     setSavedPrerequisite, setLinkCandidates, setQueuedDocs, setDraftDocs, setSubmitting, setDraftId,
-    setDraftNumber, setCorrecting, setCorrectingName, setSubmittedPermit, setErr,
+    setDraftNumber, setCorrecting, setCorrectingName, setSubmittedPermit, setErr, setChecking,
   }));
   return {
     values: {
       savedPrerequisite, linkCandidates, queuedDocs, draftDocs, submitting, draftId, draftNumber, correcting,
-      correctingName, submittedPermit, err,
+      correctingName, submittedPermit, err, checking,
     },
     setters,
   };

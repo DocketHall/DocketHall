@@ -18,6 +18,6 @@
 import React from 'react';
 import CodeLibraryViewer from './CodeLibraryViewer.jsx';
 
-export default function CodePublicTab({ branding = {}, initialSection = '' }) {
-  return <CodeLibraryViewer branding={branding} standalone={false} initialSection={initialSection} />;
+export default function CodePublicTab({ branding = {}, initialSection = '', me = null }) {
+  return <CodeLibraryViewer branding={branding} standalone={false} initialSection={initialSection} me={me} />;
 }

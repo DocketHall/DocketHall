@@ -32,7 +32,7 @@ from ....dates import parse_optional_date, parse_optional_timestamp
 from ....db import pool
 from .categories import require_notice_category
 from ....pdf.ua import is_placeholder_alt
-from ....pdf_accessibility.companions import mark_companion_stale_if_changed
+from ....pdf_accessibility.companions import forget_originals, mark_companion_stale_if_changed
 from ....rows import Row, require_row
 from ....storage import document_bucket, document_storage, remove_storage_objects
 from ....writes import NOW
@@ -127,7 +127,7 @@ def _require_picture_described(prev: Row, body: NoticePatch, schedule: datetime 
 def _attachment_changes(body: NoticePatch, new_url: str | None, *, drop_file: bool) -> dict:
     changes = {} if new_url is None else {"attachment_url": new_url}
     if drop_file:
-        return {**changes, "attachment_key": "", "attachment_filename": "", "attachment_alt": ""}
+        return {**changes, "attachment_key": "", "attachment_filename": "", "attachment_alt": "", "attachment_size_bytes": 0}
     if body.attachment_alt is not None:
         changes["attachment_alt"] = body.attachment_alt.strip()
     return changes
@@ -154,10 +154,11 @@ def edit_notice(notice_id: int, body: NoticePatch, user: dict, *, request: Reque
         row = require_row(queries.update_notice(conn, notice_id, changes))
         if drop_file:
             mark_companion_stale_if_changed(conn, "notice", notice_id, "removed")
+            originals = forget_originals(conn, "notice", [notice_id])
         if row["is_published"] and not prev["is_published"]:
             announce(conn, row, "A", request)
     if drop_file:
-        remove_storage_objects([prev["attachment_key"]])
+        remove_storage_objects([prev["attachment_key"], *originals])
     record_audit(user["username"], "notice.update", "city_notices", str(notice_id), f"Updated notice #{notice_id}")
     return shown_notice(row)
 
@@ -168,6 +169,8 @@ def remove_notice(notice_id: int) -> str:
         row = queries.delete_notice(conn, notice_id)
         if not row:
             raise HTTPException(status_code=404, detail="Notice not found")
+        originals = forget_originals(conn, "notice", [notice_id])
+    remove_storage_objects(originals)
     if row["attachment_key"]:
         try:
             document_storage().remove_object(document_bucket(), row["attachment_key"])

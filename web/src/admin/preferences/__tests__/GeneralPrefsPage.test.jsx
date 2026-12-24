@@ -19,6 +19,7 @@ import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
+import { hasUnsavedChanges } from '../../../core/unsavedChanges.js';
 import GeneralPrefsPage from '../GeneralPrefsPage.jsx';
 
 const mockApi = vi.fn();
@@ -42,6 +43,15 @@ describe('GeneralPrefsPage', () => {
     fireEvent.submit(title.closest('form'));
     await waitFor(() => expect(calls('PUT', '/api/branding')).toHaveLength(1));
     expect(sentBody('PUT', '/api/branding')).toEqual({ city_title: 'Newtown' });
+  });
+
+  it('has nothing unsaved until something is changed', async () => {
+    serve({ '/api/branding': { city_title: 'Millbrook ', footer_text: 'Keep me' } });
+    render(<GeneralPrefsPage />);
+    const title = await screen.findByDisplayValue('Millbrook');
+    expect(hasUnsavedChanges()).toBe(false);
+    fireEvent.change(title, { target: { value: 'Newtown' } });
+    expect(hasUnsavedChanges()).toBe(true);
   });
 
   it('cannot be saved when the current settings did not load', async () => {
@@ -286,7 +296,7 @@ describe('the logo and banner', () => {
   it.each(kinds)('offers a way out when the saved %s cannot be shown', async (kind, path, flag, label, alt, remove) => {
     await openPage({ [flag]: true });
     fireEvent.error(screen.getByAltText(alt));
-    expect(screen.getByRole('status')).toHaveTextContent(/image unavailable — upload a replacement or remove/);
+    expect(screen.getByText(/image unavailable — upload a replacement or remove/).closest('[role="status"]')).not.toBeNull();
     expect(screen.getByRole('button', { name: remove })).toBeInTheDocument();
   });
 

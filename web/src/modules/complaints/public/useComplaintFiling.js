@@ -24,8 +24,13 @@ import { coordinateErrors } from './coordinates.js';
 import { publicFetch } from '../../../core/publicFetch.js';
 import { uploadEvidence } from '../EvidenceUpload.jsx';
 
-/** A code complaint and its attachments. Kept by the tab, so switching views keeps what was typed. */
-export function useComplaintFiling(me, reload) {
+const sendPublic = (body) => publicFetch('/api/complaints/public', { fallback: 'Failed to submit complaint', body });
+
+/**
+ * A code complaint and its attachments. Kept by the tab, so switching views keeps what was typed.
+ * `onFiled` is told of the complaint once it and its attachments are in; `send` files it.
+ */
+export function useComplaintFiling(me, onFiled, send = sendPublic) {
   const initialContact = loadKnownContact(me);
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [isRealProperty, setIsRealProperty] = useState(true);
@@ -55,6 +60,8 @@ export function useComplaintFiling(me, reload) {
   const [submitting, setSubmitting] = useState(false);
   const [formMsg, setFormMsg] = useState(/** @type {{ text: string, isError: boolean, error?: unknown, number?: string }} */ ({ text: '', isError: false }));
 
+  const clearFormMsg = () => setFormMsg({ text: '', isError: false });
+
   function finishFiling(created) {
     setPending(null);
     setFormMsg({
@@ -73,7 +80,7 @@ export function useComplaintFiling(me, reload) {
     setFiles([]);
     setFilesConfidential(false);
     setFileInputKey((k) => k + 1);
-    reload();
+    onFiled(created);
   }
 
   async function attachFiles(created, list) {
@@ -119,24 +126,21 @@ export function useComplaintFiling(me, reload) {
     }
     setSubmitting(true);
     try {
-      const created = await publicFetch('/api/complaints/public', {
-        fallback: 'Failed to submit complaint',
-        body: {
-          intake_channel: isAnonymous ? 'anonymous' : 'written',
-          is_anonymous: isAnonymous,
-          is_real_property_complaint: isRealProperty,
-          complainant_name: isAnonymous ? '' : complainantName,
-          complainant_email: isAnonymous ? '' : complainantEmail,
-          complainant_phone: isAnonymous ? '' : complainantPhone,
-          complainant_address: isAnonymous ? '' : complainantAddress,
-          subject_property_address: subjectProperty,
-          subject_person_name: subjectPerson,
-          ordinance_section: ordinance,
-          date_observed: dateObserved,
-          conduct_description: conduct,
-          latitude: compLat !== '' ? Number(compLat) : null,
-          longitude: compLng !== '' ? Number(compLng) : null,
-        },
+      const created = await send({
+        intake_channel: isAnonymous ? 'anonymous' : 'written',
+        is_anonymous: isAnonymous,
+        is_real_property_complaint: isRealProperty,
+        complainant_name: isAnonymous ? '' : complainantName,
+        complainant_email: isAnonymous ? '' : complainantEmail,
+        complainant_phone: isAnonymous ? '' : complainantPhone,
+        complainant_address: isAnonymous ? '' : complainantAddress,
+        subject_property_address: subjectProperty,
+        subject_person_name: subjectPerson,
+        ordinance_section: ordinance,
+        date_observed: dateObserved,
+        conduct_description: conduct,
+        latitude: compLat !== '' ? Number(compLat) : null,
+        longitude: compLng !== '' ? Number(compLng) : null,
       });
       await attachFiles(created, files);
     } catch (err) {
@@ -168,6 +172,6 @@ export function useComplaintFiling(me, reload) {
     complainantEmail, setComplainantEmail, complainantPhone, setComplainantPhone, complainantAddress, setComplainantAddress,
     subjectProperty, setSubjectProperty, subjectPerson, setSubjectPerson, ordinance, setOrdinance, dateObserved, setDateObserved,
     conduct, setConduct, compLat, setCompLat, compLng, setCompLng, setFiles, filesConfidential, setFilesConfidential,
-    fileInputKey, pending, setPending, submitting, formMsg, finishFiling, retryAttachments, handleFileComplaint, pinComplaintLocation,
+    fileInputKey, pending, setPending, submitting, formMsg, clearFormMsg, finishFiling, retryAttachments, handleFileComplaint, pinComplaintLocation,
   };
 }

@@ -52,7 +52,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
   const { detail, detailLoading, detailError, settledSlug, loadPostDetail } = useBlogPost({
     activePostSlug, canManage, setCMsg,
   });
-  const commentForm = useCommentForm({ detail, loadPostDetail, cMsg, setCMsg });
+  const commentForm = useCommentForm({ me, detail, loadPostDetail, cMsg, setCMsg });
   const subscribe = useSubscribe();
 
   const { postPending, postHeadingRef } = usePostFocus({

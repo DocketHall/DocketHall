@@ -19,6 +19,7 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
+import { hasUnsavedChanges } from '../../../core/unsavedChanges.js';
 import IntegrationsPage from '../IntegrationsPage.jsx';
 
 const mockApi = vi.fn();
@@ -54,6 +55,18 @@ describe('IntegrationsPage', () => {
     expect(screen.getByRole('tab', { name: /Subscribers.*\(250\)/ })).toBeInTheDocument();
   });
 
+  it('has nothing unsaved until something is changed, and keeps a change when another tab is shown', async () => {
+    serve({ ...base, '/api/integrations/email': { smtp_host: 'mail.oakridge.example', smtp_port: 25, has_password: true, enabled: false } });
+    render(<IntegrationsPage initialTab="o365" />);
+    const tenant = await screen.findByDisplayValue('t');
+    expect(hasUnsavedChanges()).toBe(false);
+    fireEvent.change(tenant, { target: { value: 'other' } });
+    expect(hasUnsavedChanges()).toBe(true);
+    expect(hasUnsavedChanges('/app/integrations/email')).toBe(false);
+    fireEvent.change(tenant, { target: { value: 't' } });
+    expect(hasUnsavedChanges()).toBe(false);
+  });
+
   it('asks before removing Microsoft sign-in', async () => {
     serve(base);
     mockConfirm.mockResolvedValue(false);
@@ -70,7 +83,7 @@ describe('IntegrationsPage', () => {
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Try later', 'error'));
     expect(mockConfirm).toHaveBeenCalledTimes(1);
     expect(screen.getByText('r@x.org')).toBeInTheDocument();
-    expect(screen.getByText(/Showing 1 of 250/)).toBeInTheDocument();
+    expect(screen.getByText('Showing 1–1 of 250')).toBeInTheDocument();
   });
 
   it('hides settings the server would refuse', async () => {
@@ -254,7 +267,7 @@ describe('outgoing email', () => {
     type('Test Email Recipient', ' pat@oakridge.example ');
     press('Send Test Email');
     // The status first says the email is being sent, so wait for the answer.
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Test email sent to pat@oakridge.example.'));
+    await waitFor(() => expect(screen.getAllByRole('status').map((s) => s.textContent)).toContain('Test email sent to pat@oakridge.example.'));
     expect(sentBody('POST', '/api/integrations/email/test')).toEqual({ to_email: 'pat@oakridge.example' });
     expect(screen.getAllByText(/Test email sent/)).toHaveLength(2);
 
@@ -464,16 +477,16 @@ describe('subscribers and bulletins', () => {
     expect(screen.getByText('r26@home.example')).toBeInTheDocument();
     const more = '/api/subscriptions?offset=30';
     routes[more] = new Error('Try later');
-    press('Load more subscribers');
+    press(/Next/);
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Try later', 'error'));
     routes[more] = { topics, counts: {}, subscribers: [subscriber(30), subscriber(31, { is_active: false }), subscriber(32)], total: 32 };
     // The error is shown just before the button changes back from "Loading…".
-    await screen.findByRole('button', { name: 'Load more subscribers' });
-    press('Load more subscribers');
+    await screen.findByRole('button', { name: /Next/ });
+    press(/Next/);
     expect(await screen.findByText('r31@home.example')).toBeInTheDocument();
     expect(screen.getAllByText('r30@home.example')).toHaveLength(1);
     expect(within(screen.getByText('r31@home.example').closest('tr')).getByText('Unsubscribed')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Load more subscribers' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Next/ })).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('removes a subscriber only after confirming', async () => {

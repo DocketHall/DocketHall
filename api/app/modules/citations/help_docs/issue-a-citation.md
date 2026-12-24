@@ -34,6 +34,7 @@ Later, in the ledger, select **Record Payment** to take money. The menu at the e
 - **Refund**: records money you gave back. Choose **Also cancel this bill (nothing more is owed)** for a full refund that should not be owed again.
 - **Waive**: cancels an unpaid balance.
 - **Reopen**: makes a paid, waived or refunded bill owed again. A reason is required.
+- **New Bill for This Payer**: starts a new citation with the same name, email, address and GL code.
 - **Delete**: only for an unpaid bill with no payments.
 
 ## What happens next
@@ -41,7 +42,7 @@ Later, in the ledger, select **Record Payment** to take money. The menu at the e
 - Issuing a citation does not email or mail it. Deliver the notice yourself.
 - It can be paid online if your city has online payments set up, or at city hall.
 - Without a due date, late fees are never added to it.
-- Citations can also be created from code enforcement cases.
+- Citations can also be created from code enforcement cases. The person named on the case becomes the payer.
 
 ## How to undo it
 
@@ -50,7 +51,7 @@ Later, in the ledger, select **Record Payment** to take money. The menu at the e
 ## If something goes wrong
 
 - "Reference number ... already exists": leave the citation number blank or use another.
-- "amount_due must be a positive dollar amount": enter a number above zero.
+- "Enter an amount above zero, such as $65.00": the amount is empty or zero.
 - You cannot change the amount of a citation here. Delete it and issue a new one, or use [a contest review](handle-citation-contests.md) if it was contested.
 
 ## Related

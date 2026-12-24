@@ -28,7 +28,8 @@ BILL_COLS = (
     "id, reference_number, bill_type, account_number, payer_name, payer_email, "
     "service_address, description, amount_due_cents, due_date, payment_status, paid_at, "
     "payment_method, payment_ref, notes, created_by, created_at, updated_at, "
-    "line_items, amount_paid_cents, late_fee_applied, dispute_status, dispute_notes, gl_account_code, statement_meta, "
+    "line_items, amount_paid_cents, late_fee_applied, dispute_status, dispute_notes, dispute_contact_email, dispute_contact_phone, "
+    "gl_account_code, statement_meta, "
     "mail_provider, mail_job_id, mail_status, mailed_at"
 )
 # Where the ledger looks for what staff type.
@@ -139,16 +140,22 @@ def change_charge(
     )
 
 
-def contest_bill(conn: Conn, bill_type: str, reference_number: str, reason: str) -> Row | None:
-    """Mark an unpaid bill as contested. None if there is none of this type and number, or it was contested before."""
+def contest_bill(
+    conn: Conn, bill_type: str, reference_number: str, reason: str, *, contact_email: str, contact_phone: str
+) -> Row | None:
+    """Mark an unpaid bill as contested. None if there is none of this type and number, or it was contested before.
+
+    How to reach the person who contests is kept apart from ``payer_email``, which opens the bill to its owner's account.
+    """
     return conn.execute(
         sql.SQL(
-            "UPDATE municipal_bills SET dispute_status = 'contested', dispute_notes = %s, updated_at = now() "
+            "UPDATE municipal_bills SET dispute_status = 'contested', dispute_notes = %s, "
+            "dispute_contact_email = %s, dispute_contact_phone = %s, updated_at = now() "
             "WHERE UPPER(reference_number) = %s AND bill_type = %s AND payment_status = 'unpaid' "
             "  AND COALESCE(dispute_status, '') = '' "
             "RETURNING {}"
         ).format(sql.SQL(BILL_COLS)),
-        (reason, reference_number, bill_type),
+        (reason, contact_email, contact_phone, reference_number, bill_type),
     ).fetchone()
 
 

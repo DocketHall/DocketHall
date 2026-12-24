@@ -16,9 +16,10 @@
  */
 
 
-import React from 'react';
+import React, { useState } from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
-import { summaryBadge, triageBadge } from './badges.jsx';
+import { Finding, summaryBadge, triageBadge } from './badges.jsx';
+import { TRIAGE_LABELS, WEB_VERSION_LABELS } from './constants.js';
 
 function DocumentCell({ it }) {
   return (
@@ -30,7 +31,7 @@ function DocumentCell({ it }) {
       {it.companion_status && (
         <div className="u-mt-20">
           <span className={`badge ${it.companion_status === 'approved' ? 'active' : (it.companion_status === 'stale' ? 'disabled' : 'draft')}`}>
-            Companion: {it.companion_status}
+            Web version: {WEB_VERSION_LABELS[it.companion_status] || it.companion_status}
           </span>
         </div>
       )}
@@ -38,22 +39,46 @@ function DocumentCell({ it }) {
   );
 }
 
-function TriageCell({ it, rowKey, triageBusyKey, handleTriageSelect }) {
+function SelectCell({ it, rowKey, selected, toggleSelected }) {
+  return (
+    <td data-label="Select">
+      {it.triage_status !== 'archived_exempt' && (
+        <input type="checkbox" aria-label={`Select ${it.title}`} checked={selected.includes(rowKey)} onChange={() => toggleSelected(rowKey)} />
+      )}
+    </td>
+  );
+}
+
+function TriageCell({ it, rowKey, triageBusyKey, saveTriage }) {
+  const stored = it.triage_status || 'active';
+  const [choice, setChoice] = useState(stored);
+  const [shownFor, setShownFor] = useState(stored);
+  if (shownFor !== stored) { // saved, here or by a bulk change
+    setShownFor(stored);
+    setChoice(stored);
+  }
   return (
     <td data-label="Triage" className="u-white-space-nowrap u-fs-82">
       <div className="u-display-grid u-gap-25">
-        {triageBadge(it.triage_status || 'active')}
+        {triageBadge(stored)}
         <select
-          aria-label={`Triage status for ${it.title} (saves when changed)`}
-          value={it.triage_status || 'active'}
-          aria-busy={triageBusyKey === rowKey}
-          onChange={(e) => handleTriageSelect(it, e.target.value)}
+          aria-label={`Triage status for ${it.title} `}
+          value={choice}
+          onChange={(e) => setChoice(e.target.value)}
           className="u-fs-76 u-p-p15rem-p25rem u-w-auto"
         >
-          <option value="active">Active</option>
-          <option value="archive_candidate">Archive cand.</option>
-          <option value="archived_exempt">Exempt (archive)</option>
+          {Object.entries(TRIAGE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
+        {choice !== stored && (
+          <BusyButton
+            className="btn sm"
+            aria-label={`Save triage status for ${it.title}`}
+            busy={triageBusyKey === rowKey}
+            onClick={() => saveTriage(it, choice)}
+          >
+            {triageBusyKey === rowKey ? 'Saving…' : 'Save'}
+          </BusyButton>
+        )}
         {it.exempt_reason && (
           <span className="muted u-fs-72 u-maxw-140px u-white-space-normal">
             {it.exempt_reason}
@@ -71,17 +96,17 @@ function FindingsCells({ it }) {
       <td data-label="Automatic checks" className="u-white-space-nowrap">
         {summaryBadge(it.summary)}
         {it.human_review && (
-          <div className="muted u-fs-76">Reviewed by {it.human_review.reviewed_by}</div>
+          <div className="muted u-fs-76 u-white-space-normal u-maxw-180px">
+            Reviewed by {it.human_review.reviewed_by}{it.human_review.note ? `: ${it.human_review.note}` : ''}
+          </div>
         )}
       </td>
-      <td data-label="Findings" className="u-fs-80 u-maxw-240px">
+      <td data-label="Findings" className="u-fs-80 u-maxw-320px">
         {issues.length === 0 ? (
           <span className="muted">No problems found by automatic checks</span>
         ) : (
           issues.map((c) => (
-            <div key={c.id} style={{ color: c.status === 'fail' ? 'var(--cd-red-800)' : 'var(--cd-amber-800)' }}>
-              • {c.label}
-            </div>
+            <div key={c.id} className="u-mb-25"><Finding check={c} /></div>
           ))
         )}
       </td>
@@ -90,7 +115,7 @@ function FindingsCells({ it }) {
 }
 
 function PdfFixButtons({ it, rowKey, remediatingKey, openStoredHtml, remediateStored }) {
-  let fixLabel = it.is_finalized ? 'Finalized (Immutable)' : 'Fix metadata and OCR';
+  let fixLabel = it.is_finalized ? 'Finalized (locked)' : 'Fix metadata and OCR';
   const fixName = `${fixLabel}: ${it.title}`;
   if (remediatingKey === rowKey) fixLabel = 'Updating…';
   if (it.is_pdf === false) {
@@ -101,15 +126,15 @@ function PdfFixButtons({ it, rowKey, remediatingKey, openStoredHtml, remediateSt
       <button
         type="button"
         className={`btn sm${it.is_tagged === false || it.is_finalized ? ' primary' : ''}`}
-        aria-label={`Accessible HTML: ${it.title}`}
+        aria-label={`Web version: ${it.title}`}
         onClick={() => openStoredHtml(it)}
       >
-        Accessible HTML
+        Web version
       </button>
       <BusyButton
         className="btn sm"
         aria-label={fixName}
-        title={it.is_finalized ? 'Finalized agenda PDF is immutable — use Accessible HTML to publish a web version.' : undefined}
+        title={it.is_finalized ? 'A finalized agenda’s PDF cannot be changed. Publish a web version instead.' : undefined}
         busy={remediatingKey === rowKey}
         unavailable={Boolean(it.is_finalized)}
         onClick={() => remediateStored(it)}
@@ -121,19 +146,25 @@ function PdfFixButtons({ it, rowKey, remediatingKey, openStoredHtml, remediateSt
 }
 
 function ActionsCell(props) {
-  const { it, rowKey, reviewBusyKey, markReviewed } = props;
+  const { it, openReview, undoReview } = props;
+  const failing = (it.checks || []).some((c) => c.status === 'fail');
   return (
     <td data-label="Actions" className="u-white-space-nowrap">
       <div className="u-display-flex u-gap-40 u-wrap-wrap">
         <PdfFixButtons {...props} />
-        <BusyButton
-          className="btn sm"
-          aria-label={`Mark reviewed: ${it.title}`}
-          busy={reviewBusyKey === rowKey}
-          onClick={() => markReviewed(it)}
-        >
-          Mark reviewed
-        </BusyButton>
+        {it.human_review ? (
+          <button type="button" className="btn sm" aria-label={`Undo review: ${it.title}`} onClick={() => undoReview(it)}>Undo review</button>
+        ) : (
+          <BusyButton
+            className="btn sm"
+            aria-label={`Mark reviewed: ${it.title}`}
+            title={failing ? 'Fix the failed checks first.' : undefined}
+            unavailable={failing}
+            onClick={() => openReview(it)}
+          >
+            Mark reviewed
+          </BusyButton>
+        )}
         {it.has_original && (
           <a href={`/api/pdf/audit/${it.source_type}/${it.source_id}/original`} target="_blank" rel="noreferrer">
             Original file<span className="sr-only">: {it.title} (opens in new tab)</span>
@@ -148,6 +179,7 @@ export default function AuditRow(props) {
   const rowKey = `${props.it.source_type}:${props.it.source_id}`;
   return (
     <tr>
+      <SelectCell {...props} rowKey={rowKey} />
       <DocumentCell {...props} />
       <td data-label="Module" className="u-white-space-nowrap u-fs-85">{props.it.module}</td>
       <TriageCell {...props} rowKey={rowKey} />

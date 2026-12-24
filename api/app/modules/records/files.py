@@ -155,8 +155,12 @@ def add_file(doc_id: int, filename: str | None, raw: bytes, *, title: str, overr
     ctype = validate_document_upload(orig_name, raw, allowed_exts=ALLOWED_RECORDS_DOCUMENT_EXTS)
     # A new file has no approval or exemption yet, so no file id is passed
     with pool.connection() as conn:
-        enforce = pdf_companions.enforce_pdf_upload_policy if ctype == "application/pdf" else pdf_companions.enforce_document_upload_policy
-        enforce(conn, user, "record", 0, raw, filename=orig_name, override_reason=override_reason)
+        if ctype == "application/pdf":
+            pdf_companions.enforce_pdf_upload_policy(
+                conn, user, "record", 0, raw, filename=orig_name, override_reason=override_reason, expected_title=title.strip(),
+            )
+        else:
+            pdf_companions.enforce_document_upload_policy(conn, user, "record", 0, raw, filename=orig_name, override_reason=override_reason)
     obj_key = tenancy.tenant_object_key(f"records/{doc_id}/{uuid.uuid4().hex[:12]}_{_safe_name(orig_name, 'document')}")
     with staged_object(document_storage(), document_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):
         return _save_file(doc_id, {

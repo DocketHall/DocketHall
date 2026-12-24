@@ -36,6 +36,7 @@ import PageLinks from '../../core/PageLinks.jsx';
 import { programSlug, reservePath } from '../../core/reservePaths.js';
 import { useLoad } from '../../core/useLoad.js';
 import RowActions from '../../core/RowActions.jsx';
+import LiveStatus from '../../core/LiveStatus.jsx';
 
 const EMPTY_FORM = {
   title: '',
@@ -215,6 +216,28 @@ export default function ProgramsManageTab({ onCountChange }) {
     }
   }
 
+  // The list keeps showing the saved status until the change is agreed to and saved.
+  async function changeStatus(reg, status) {
+    if (busyRegId) return;
+    const losesPlace = reg.status === 'confirmed' && status !== 'confirmed';
+    const waiting = losesPlace && rosterProg.status !== 'cancelled'
+      ? ' The next person on the waitlist, if there is one, gets the place and is emailed at once.' : '';
+    const what = {
+      confirmed: 'They get a place in the program.',
+      waitlisted: `They move to the waitlist.${waiting}`,
+      cancelled: `Their registration ends.${waiting}`,
+    }[status];
+    const agreed = await confirmAction({
+      title: `Change ${reg.participant_name} to ${status}?`,
+      message: `${reg.registration_number}, ${rosterProg.title}. ${what} ${reg.participant_name} is not emailed about this change.${
+        status === 'cancelled' && reg.payment_status === 'paid' ? ' The fee is marked paid, and this does not refund it.' : ''}`,
+      confirmLabel: 'Change Status',
+      cancelLabel: 'Go Back',
+      danger: losesPlace || status === 'cancelled',
+    });
+    if (agreed) await updateRegistration(reg, { status });
+  }
+
   return (
     <div className="u-display-grid u-gap-100">
       <div className="card">
@@ -311,7 +334,7 @@ export default function ProgramsManageTab({ onCountChange }) {
           </div>
         )}
         {!programs.length ? (
-          !loadError && <p className="muted" role="status">{loading ? 'Loading programs…' : 'No programs created yet.'}</p>
+          !loadError && <LiveStatus className="muted">{loading ? 'Loading programs…' : 'No programs created yet.'}</LiveStatus>
         ) : (
           <>
           <div role="region" aria-label="Programs & Activities" tabIndex={0} className="u-scroll-x">
@@ -378,7 +401,7 @@ export default function ProgramsManageTab({ onCountChange }) {
             <div>
               <h2 ref={rosterHeadingRef} tabIndex={-1} className="u-m-0">Roster: {rosterProg.title}</h2>
               <div className="muted u-fs-84">
-                Status and payment changes save at once. Cancelling a confirmed participant automatically promotes the next waitlisted registrant.
+                Payment changes save at once. Status changes ask first. Cancelling a confirmed participant automatically promotes the next waitlisted registrant.
               </div>
             </div>
             <div className="u-display-flex u-gap-50">
@@ -437,7 +460,7 @@ export default function ProgramsManageTab({ onCountChange }) {
                           data-focus-key={`reg-status-${r.id}`}
                           value={r.status}
                           aria-disabled={busyRegId === r.id || undefined}
-                          onChange={(e) => updateRegistration(r, { status: e.target.value })}
+                          onChange={(e) => changeStatus(r, e.target.value)}
                           className="u-w-auto"
                         >
                           <option value="confirmed">Confirmed</option>

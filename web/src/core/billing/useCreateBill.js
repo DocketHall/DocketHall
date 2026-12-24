@@ -15,7 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { confirmAction } from '../ConfirmDialog.jsx';
 import { api } from '../api.js';
 import { useToast } from '../toast.jsx';
 import { EMPTY_FORM } from './constants.js';
@@ -26,6 +27,41 @@ export function useCreateBill({ ledger, setTab, loadBills }) {
   const [form, setForm] = useState({ ...EMPTY_FORM, bill_type: ledger.types[0] });
   const [lineItemsText, setLineItemsText] = useState('');
   const [saving, setSaving] = useState(false);
+
+  const [payerFrom, setPayerFrom] = useState('');
+  const openedFromBill = useRef(false);
+  /** Whether the form was just opened from a bill's menu, which is gone, so the form must take focus. True once. */
+  const takeFocus = () => {
+    const wanted = openedFromBill.current;
+    openedFromBill.current = false;
+    return wanted;
+  };
+
+  /** Start a bill with the payer of an earlier one, asking first if a bill is already half typed. */
+  const billAgain = async (bill) => {
+    const started = lineItemsText.trim() || Object.keys(EMPTY_FORM).some((key) => key !== 'bill_type' && form[key].trim());
+    if (started && !(await confirmAction({
+      title: 'Replace the bill you started?',
+      message: `The new bill you were filling in will be cleared and started again with the payer of ${bill.reference_number}.`,
+      confirmLabel: 'Replace it',
+      danger: true,
+    }))) return;
+    setForm({
+      ...EMPTY_FORM,
+      bill_type: bill.bill_type,
+      // On a citation this is its code case, which must stay tied to that citation alone.
+      account_number: bill.bill_type === 'citation' ? '' : bill.account_number || '',
+      payer_name: bill.payer_name || '',
+      payer_email: bill.payer_email || '',
+      service_address: bill.service_address || '',
+      gl_account_code: bill.gl_account_code || '',
+    });
+    setLineItemsText('');
+    setCreateError(null);
+    setPayerFrom(bill.reference_number);
+    openedFromBill.current = true;
+    setTab('create');
+  };
 
   const [createError, setCreateError] = useState(null);
   const handleCreate = async (e) => {
@@ -51,6 +87,7 @@ export function useCreateBill({ ledger, setTab, loadBills }) {
       showToast(`Created ${created.reference_number}`, 'ok');
       setForm({ ...EMPTY_FORM, bill_type: ledger.types[0] });
       setLineItemsText('');
+      setPayerFrom('');
       setTab('ledger');
       await loadBills();
     } catch (err) {
@@ -60,5 +97,5 @@ export function useCreateBill({ ledger, setTab, loadBills }) {
     }
   };
 
-  return { form, setForm, lineItemsText, setLineItemsText, saving, createError, handleCreate };
+  return { form, setForm, lineItemsText, setLineItemsText, saving, createError, handleCreate, payerFrom, billAgain, takeFocus };
 }

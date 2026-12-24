@@ -42,8 +42,12 @@ function projectValues(permit) {
   };
 }
 
-/** The editable copies of a permit: its review, watchers, applicant details and supplemental answers. */
-export function usePermitForms(permit) {
+/**
+ * The editable copies of a permit: its review, watchers, applicant details and supplemental answers.
+ * They are kept while the workspace moves between its tabs, whose addresses are under `within`.
+ */
+export function usePermitForms(permit, within) {
+  const kept = { within };
   const review = useRecordForm(permit.id, {
     status: permit.status,
     fee_amount: permit.fee_amount || '',
@@ -51,9 +55,9 @@ export function usePermitForms(permit) {
     expires_at: permit.expires_at || '',
     assessment_final_date: permit.assessment_final_date || '',
     review_notes: permit.review_notes || '',
-  });
-  const watchers = useRecordForm(permit.id, { ids: (permit.watchers || []).map((w) => w.user_id) });
-  const detailsForm = useRecordForm(permit.id, { ...applicantValues(permit), ...projectValues(permit) });
-  const customForm = useRecordForm(permit.id, permit.custom_data || {});
+  }, kept);
+  const watchers = useRecordForm(permit.id, { ids: (permit.watchers || []).map((w) => w.user_id) }, kept);
+  const detailsForm = useRecordForm(permit.id, { ...applicantValues(permit), ...projectValues(permit) }, kept);
+  const customForm = useRecordForm(permit.id, permit.custom_data || {}, kept);
   return { review, watchers, detailsForm, customForm };
 }

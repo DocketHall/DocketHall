@@ -50,7 +50,12 @@ SHARED_FEATURES = {"branding", "branding_models", "docs", "docs_models", "paymen
 ANYONE_MAY_READ = {"users", "core_audit_log", "core_modules", "municipal_bills"}
 
 # Of the code in EXEMPT, whose tables _owners() leaves out.
-OF_EXEMPT = {"schema_migrations": "migrations", "payment_reversals": "payments"}
+OF_EXEMPT = {
+    "schema_migrations": "migrations",
+    "payment_reversals": "payments",
+    "user_addresses": "saved_contact",
+    "pdf_conversions": "pdf_accessibility",
+}
 
 TABLE = r"(?:ONLY\s+)?(?:public\.)?(?:\w+|\{\})(?:(?:\s+AS)?\s+\w+)?"
 READ = re.compile(rf"\b(?:FROM|JOIN|USING)\s+({TABLE}(?:\s*,\s*{TABLE})*)")

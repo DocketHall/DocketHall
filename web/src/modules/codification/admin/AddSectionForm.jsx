@@ -19,18 +19,20 @@
 import React, { useState } from 'react';
 import { api } from '../../../core/api.js';
 import FormError from '../../../core/FormError.jsx';
+import { useUnsavedChanges } from '../../../core/unsavedChanges.js';
 import { flattenTreeSections } from '../codeHelpers.jsx';
 
 /**
- * Kept by the page, so what was typed survives a switch of tab. The chosen chapter is passed in
+ * Kept by the page, whose addresses are under `within`, so what was typed survives a switch of tab. The chosen chapter is passed in
  * because loading the code corrects it.
  */
-export function useAddSectionForm({ newSecChapId, setNewSecChapId, loadCode, showToast }) {
+export function useAddSectionForm({ within, newSecChapId, setNewSecChapId, loadCode, showToast }) {
   const [addSectionError, setAddSectionError] = useState(null);
   const [addWarnings, setAddWarnings] = useState([]);
   const [newSecParentId, setNewSecParentId] = useState('');
   const [newSecNum, setNewSecNum] = useState('');
   const [newSecTitle, setNewSecTitle] = useState('');
+  useUnsavedChanges(Boolean(newSecNum.trim() || newSecTitle.trim()), { within });
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -90,6 +92,8 @@ export default function AddSectionForm({ form, allChapters }) {
   return (
     <form
       className="row u-items-flex-end"
+      data-no-unsaved
+     
       onSubmit={handleSubmit}
     >
       <FormError error={addSectionError} />

@@ -46,7 +46,7 @@ describe('administration pages by permission', () => {
     for (const group of screen.queryAllByRole('button', { name: /Site & Access|Compliance & System/ })) {
       if (group.getAttribute('aria-expanded') === 'false') fireEvent.click(group);
     }
-    await waitFor(() => expect(LABELS.filter((l) => screen.queryByRole('button', { name: l })).sort()).toEqual([...expected].sort()));
+    await waitFor(() => expect(LABELS.filter((l) => screen.queryByRole('link', { name: l })).sort()).toEqual([...expected].sort()));
   });
 
   it.each(Object.entries(PAGES).flatMap(([path, text]) => [

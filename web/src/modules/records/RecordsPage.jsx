@@ -22,6 +22,8 @@ import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { pushAppUrl, useUrlTab } from '../../core/useUrlTab.js';
 import { usePageTitle } from '../../core/pageTitle.js';
+import { editedFields } from '../../core/recordForm.js';
+import { guardNavigation, useUnsavedChanges } from '../../core/unsavedChanges.js';
 
 import FoiaRequestsTab from './FoiaRequestsTab.jsx';
 import FoiaEditDialog from './FoiaEditDialog.jsx';
@@ -52,7 +54,10 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
   const [savingNew, setSavingNew] = useState(false);
 
   const record = useSelectedRecord();
-  const { selected, setSelected, setEdit, selectedIdRef, applyRecord } = record;
+  const { selected, setSelected, edit, setEdit, selectedIdRef, applyRecord } = record;
+  useUnsavedChanges(Boolean(edit) && Object.keys(editedFields(edit.base, edit.form)).length > 0, {
+    discard: () => setEdit((prev) => prev && { ...prev, form: prev.base }),
+  });
   const { uploadFile, overrideDialog } = usePdfUpload(me);
   const [editingFoia, setEditingFoia] = useState(null);
   const [savingFoia, setSavingFoia] = useState(false);
@@ -157,12 +162,13 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
 
       {tab === 'repository' && (
         <RepositoryTab
+          me={me}
           lists={lists}
           record={record}
           actions={actions}
           canManage={canManage}
-          openDetail={openDetail}
-          closeDetail={closeDetail}
+          openDetail={(rec) => { if (rec.id !== selected?.id) guardNavigation(() => openDetail(rec)); }}
+          closeDetail={() => guardNavigation(() => closeDetail())}
         />
       )}
 

@@ -23,6 +23,9 @@ from fastapi import HTTPException, Request
 from psycopg import sql
 
 from ...dates import parse_optional_date
+from ...field_errors import field_error
+from ...money import require_fee
+from ...phone_numbers import validate_optional_phone
 from .loading import clean_planning_data, get_permit_or_404, link_counter_applications
 from .notices import (
     build_payment_context,
@@ -34,11 +37,24 @@ from .notices import (
 from .fees import override_assessed_fee
 from .contractors import next_contractor_link
 from .status_changes import notify_permit_status_change
-from .models import PermitPatchIn, clean_custom_data
+from .models import PermitDraftPatchIn, PermitPatchIn, clean_custom_data, validate_estimate
 from .documents import file_permit_surveys
 from ...rows import Conn
 
 
+def check_changed_details(body: PermitDraftPatchIn | PermitPatchIn, cur: dict) -> None:
+    """Refuse a new phone number or estimated value that cannot be used.
+
+    The forms send the whole application back, so what was stored before these checks is left alone.
+    """
+    for field, check in (("applicant_phone", validate_optional_phone), ("estimated_value", validate_estimate)):
+        value = getattr(body, field)
+        if value is None or value.strip() == (cur[field] or "").strip():
+            continue
+        try:
+            check(value)
+        except ValueError as exc:
+            raise field_error(str(exc), field) from None
 
 
 def _expiry_assignment(expires_at: str | None) -> tuple[sql.Composable, tuple]:
@@ -57,6 +73,7 @@ def _expiry_assignment(expires_at: str | None) -> tuple[sql.Composable, tuple]:
 
 def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dict, user: dict) -> None:
     """Write the edited columns. The caller holds the permit's row lock."""
+    check_changed_details(body, cur)
     next_cid, next_cname, next_clicense = next_contractor_link(conn, body, cur, user)
     exp_clause, exp_params = _expiry_assignment(body.expires_at)
     if body.assessment_final_date is not None:
@@ -64,11 +81,10 @@ def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dic
         conn.execute("UPDATE permits SET assessment_final_date = %s WHERE id = %s", (final_date, permit_id))
     # Before the update below, so that a payment status sent with the new fee wins over the recomputed one.
     next_fee = body.fee_amount.strip() if body.fee_amount is not None else None
-    if (
-        next_fee is not None and next_fee != cur["fee_amount"]
-        and override_assessed_fee(conn, permit_id, cur["status"], next_fee, user["username"])
-    ):
-        next_fee = None  # the ledger has set the formatted total
+    if next_fee is not None and next_fee != cur["fee_amount"]:
+        require_fee(next_fee, "fee_amount")
+        if override_assessed_fee(conn, permit_id, cur["status"], next_fee, user["username"]):
+            next_fee = None  # the ledger has set the formatted total
     conn.execute(
         sql.SQL(
             "UPDATE permits SET "

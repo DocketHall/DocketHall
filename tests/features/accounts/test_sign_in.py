@@ -44,26 +44,26 @@ def test_login_logout_and_me_lifecycle(anon_client):
 def test_register_validation_and_duplicate_rejection(anon_client):
     bad_user = anon_client.post(
         "/api/register",
-        json={"username": "bad user!", "email": "x@example.com", "password": "StrongPassword123!"},
+        json={"first_name": "Pat", "username": "bad user!", "email": "x@example.com", "password": "StrongPassword123!"},
     )
     assert bad_user.status_code == 400
 
     short_pw = anon_client.post(
         "/api/register",
-        json={"username": f"user_{uuid.uuid4().hex[:8]}", "email": "x@example.com", "password": "short"},
+        json={"first_name": "Pat", "username": f"user_{uuid.uuid4().hex[:8]}", "email": "x@example.com", "password": "short"},
     )
     assert short_pw.status_code == 400
 
     uname = f"resident_{uuid.uuid4().hex[:8]}"
     created = anon_client.post(
         "/api/register",
-        json={"username": uname, "email": f"{uname}@example.com", "password": "StrongPassword123!"},
+        json={"first_name": "Pat", "username": uname, "email": f"{uname}@example.com", "password": "StrongPassword123!"},
     )
     assert created.status_code == 201
 
     dup = anon_client.post(
         "/api/register",
-        json={"username": uname, "email": f"{uname}@example.com", "password": "StrongPassword123!"},
+        json={"first_name": "Pat", "username": uname, "email": f"{uname}@example.com", "password": "StrongPassword123!"},
     )
     assert dup.status_code in (400, 409)
 
@@ -71,7 +71,7 @@ def test_register_validation_and_duplicate_rejection(anon_client):
     email_only = f"citizen_{uuid.uuid4().hex[:8]}@example.com"
     reg_email = anon_client.post(
         "/api/register",
-        json={"email": email_only, "password": "StrongPassword123!"},
+        json={"first_name": "Pat", "email": email_only, "password": "StrongPassword123!"},
     )
     assert reg_email.status_code == 201
     assert reg_email.json()["username"] == email_only

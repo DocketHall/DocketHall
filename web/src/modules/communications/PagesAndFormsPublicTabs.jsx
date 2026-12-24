@@ -19,12 +19,14 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { announce } from '../../core/announce.js';
 import BusyButton from '../../core/BusyButton.jsx';
+import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
+import { linkedDocument } from '../../core/linkedDocument.js';
 import RequestAccessibleVersionButton from '../../core/RequestAccessibleVersionButton.jsx';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { countFound, useResultAnnouncement } from '../../public/useResultAnnouncement.js';
-import CustomFieldsRenderer from '../../core/CustomFieldsRenderer.jsx';
+import CustomFieldsRenderer, { answersFromContact, contactFromAnswers } from '../../core/CustomFieldsRenderer.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
@@ -32,7 +34,7 @@ import RichTextContent from '../../core/RichTextContent.jsx';
 import { isExternalHttpUrl, safeHttpUrl } from '../../core/safeUrl.js';
 import { publicJson } from '../../public/publicJson.js';
 
-export function PagesPublicTab({ initialItemId = '', onItemChange }) {
+export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }) {
   const [data, setData] = useState({ pages: [], quick_links: [] });
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -154,6 +156,8 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
             <RequestAccessibleVersionButton
               documentTitle="a city document"
               documentUrl="/pages/accessibility-statement"
+              {...linkedDocument(window.location.search)}
+              me={me}
             />
           </p>
         )}
@@ -263,6 +267,14 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
   }, [activeFormId]);
 
   const activeForm = forms.find((f) => f.id === activeFormId) || null;
+  const formFields = activeForm?.fields;
+  const { email: myEmail, first_name: myFirstName, last_name: myLastName } = me || {};
+  // Questions about the sender start with what is known; anything already typed or cleared stays.
+  const fillKnown = useCallback((typed) => ({
+    ...answersFromContact(formFields, loadKnownContact({ email: myEmail, first_name: myFirstName, last_name: myLastName })),
+    ...typed,
+  }), [formFields, myEmail, myFirstName, myLastName]);
+  useEffect(() => { setResponses((typed) => fillKnown(typed)); }, [fillKnown, activeFormId]);
   const needsSignIn = activeForm?.form_kind === 'poll' && !activeForm.allow_anonymous && !me;
   const formHeadingRef = useViewFocus(activeFormId, { ready: Boolean(activeForm) });
   usePageTitle(activeForm?.title);
@@ -285,8 +297,9 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
       const thanks = activeForm.form_kind === 'poll' ? 'Thank you! Your vote has been recorded.' : 'Thank you! Your form has been submitted.';
       setMsg({ text: thanks, isError: false });
       announce(thanks);
+      saveKnownContact(contactFromAnswers(formFields, responses));
       saveKnownContact({ name: subName, email: subEmail });
-      setResponses({});
+      setResponses(fillKnown({}));
       setSubmitted(true);
       if (data.poll_results) {
         setForms((prev) => prev.map((f) => (f.id === activeForm.id ? { ...f, poll_results: data.poll_results } : f)));
@@ -343,9 +356,12 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
                     className={`btn sm ${activeFormId === frm.id ? 'primary' : ''}`}
                     aria-label={`${frm.form_kind === 'poll' ? 'Vote / View Poll' : 'Open Form'}: ${frm.title}`}
                     onClick={() => {
+                      // Pressed again, it takes the person back to the form they are filling in.
+                      if (frm.id === activeFormId) {
+                        formHeadingRef.current?.focus();
+                        return;
+                      }
                       setActiveFormId(frm.id);
-                      setResponses({});
-                      setMsg({ text: '', isError: false });
                       onItemChange?.(String(frm.id));
                     }}
                   >
@@ -377,7 +393,7 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
               )}
             </div>
           ) : (
-          <form onSubmit={handleSubmit} className="u-display-flex u-dir-column u-gap-85">
+          <form className="form-stack" onSubmit={handleSubmit}>
             {activeForm.form_kind === 'poll' && (
               <p className="u-m-0">
                 {activeForm.allow_anonymous
@@ -386,23 +402,21 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
               </p>
             )}
             {activeForm.form_kind !== 'poll' && (
-              <div className="row">
-                <div className="field u-grow-180">
-                  <label htmlFor="pub-frm-name">Your Name{activeForm.allow_anonymous ? ' (optional)' : ' *'}</label>
-                  <input id="pub-frm-name" autoComplete="name" required={!activeForm.allow_anonymous} value={subName} onChange={(e) => setSubName(e.target.value)} />
-                </div>
-                <div className="field u-grow-180">
-                  <label htmlFor="pub-frm-email">Email{activeForm.allow_anonymous ? ' (optional)' : ' *'}</label>
-                  <input id="pub-frm-email" type="email" autoComplete="email" required={!activeForm.allow_anonymous} value={subEmail} onChange={(e) => setSubEmail(e.target.value)} />
-                </div>
+              <div className="field-row">
+                <Field label={activeForm.allow_anonymous ? 'Your Name (optional)' : 'Your Name'} required={!activeForm.allow_anonymous}>
+                  <input name="submitter_name" autoComplete="name" maxLength={160} value={subName} onChange={(e) => setSubName(e.target.value)} />
+                </Field>
+                <Field label={activeForm.allow_anonymous ? 'Email (optional)' : 'Email'} required={!activeForm.allow_anonymous}>
+                  <input name="submitter_email" type="email" autoComplete="email" maxLength={200} value={subEmail} onChange={(e) => setSubEmail(e.target.value)} />
+                </Field>
               </div>
             )}
 
             <CustomFieldsRenderer fields={activeForm.fields || []} value={responses} onChange={setResponses} />
 
-            <FormError error={msg.isError ? msg.error : null} fields={{ submitter_name: 'pub-frm-name', submitter_email: 'pub-frm-email' }} />
+            <FormError error={msg.isError ? msg.error : null} />
 
-            <div>
+            <div className="form-actions">
               <BusyButton type="submit" className="btn primary" busy={busy} disabled={needsSignIn}>
                 {busy ? 'Submitting…' : (activeForm.form_kind === 'poll' ? 'Submit Vote' : 'Submit Form')}
               </BusyButton>

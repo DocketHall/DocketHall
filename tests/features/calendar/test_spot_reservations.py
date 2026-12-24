@@ -260,7 +260,9 @@ def test_sales_must_close_after_they_open(admin_client):
         "starts_at": "2031-04-01T00:00", "ends_at": "2031-10-31T23:59", "price_cents": 4000, "map_ids": [map_id],
     }
     refused = admin_client.post("/api/calendar/spots/periods", json=body)
-    assert (refused.status_code, refused.json()["detail"]) == (400, "Sales must close after they open")
+    first, second = refused.json()["detail"]
+    assert (refused.status_code, first["msg"]) == (400, "Sales must close after they open")
+    assert (first["loc"][-1], second["loc"][-1]) == ("sales_close_at", "sales_open_at")
 
 
 def test_a_hold_made_in_time_can_be_paid_after_sales_close(admin_client, anon_client, stripe_calls):

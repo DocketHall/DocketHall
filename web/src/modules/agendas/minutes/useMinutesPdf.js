@@ -19,22 +19,22 @@ import { useState } from 'react';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api } from '../../../core/api.js';
 import { announce } from '../../../core/announce.js';
-import { warnPdf } from '../../../core/warnPdf.js';
+import { usePdfUpload } from '../../../core/usePdfUpload.js';
+import { warnUploadCheck } from '../../../core/warnPdf.js';
 import { useToast } from '../../../core/toast.jsx';
 
 /** Uploading a pre-made minutes PDF and going back to the generated one. */
-export default function useMinutesPdf({ agenda, onAgendaUpdated, onReload, setMsg }) {
+export default function useMinutesPdf({ me, agenda, onAgendaUpdated, onReload, setMsg }) {
   const [uploadingMinutes, setUploadingMinutes] = useState(false);
   const showToast = useToast();
+  const { uploadFile, overrideDialog } = usePdfUpload(me);
 
   async function handleUploadMinutesPdf(file) {
     if (!file) return;
     setUploadingMinutes(true);
     setMsg({ text: '', isError: false });
-    const fd = new FormData();
-    fd.append('file', file);
     try {
-      const data = await api(`/api/agendas/${agenda.id}/minutes-pdf`, { method: 'POST', body: fd });
+      const { upload_check: check, ...data } = await uploadFile(`/api/agendas/${agenda.id}/minutes-pdf`, file);
       if (onReload) {
         await onReload();
       } else {
@@ -42,7 +42,7 @@ export default function useMinutesPdf({ agenda, onAgendaUpdated, onReload, setMs
       }
       setMsg({ text: `Uploaded pre-made minutes PDF (${file.name}).`, isError: false });
       announce('Minutes PDF uploaded');
-      await warnPdf(file, showToast);
+      warnUploadCheck(check, file, showToast);
     } catch (err) {
       setMsg({ text: err.message || 'Upload failed', isError: true });
     } finally {
@@ -69,5 +69,5 @@ export default function useMinutesPdf({ agenda, onAgendaUpdated, onReload, setMs
     }
   }
 
-  return { uploadingMinutes, handleUploadMinutesPdf, handleRevertMinutesPdf };
+  return { uploadingMinutes, overrideDialog, handleUploadMinutesPdf, handleRevertMinutesPdf };
 }

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import CoreShell from '../CoreShell.jsx';
 import { resolveNavMeta } from '../routeMeta.js';
 import { ToastProvider } from '../toast.jsx';
+import utilitiesModule from '../../modules/utilities/index.jsx';
 
 const mockApi = vi.fn();
 const mockApiFetch = vi.fn();
@@ -62,5 +63,16 @@ describe('route titles', () => {
     await waitFor(() => expect(document.title).toContain('Contractor Registration — Springfield - DocketHall'));
     await waitFor(() => expect(document.getElementById('cd-announcer-polite')).toHaveTextContent('Navigated to Contractor Registration'));
     expect(document.activeElement).toBe(document.getElementById('main-content'));
+  });
+
+  it('uses the page heading for a calendar address that no menu entry names', () => {
+    expect(resolveNavMeta({ routePath: 'calendar-manage', activeSection: 'calendar-manage', menus })?.itemLabel).toBe('Reservations & Events');
+  });
+
+  it('names the tab a page opens on when its address names none', () => {
+    const activeSection = utilitiesModule.menuEntries['utilities-manage'];
+    const utilities = toMenu([['utilities-manage/accounts', 'Accounts & Transfers'], ['utilities-manage/batch', 'Meter Reader & Billing']]);
+    expect(resolveNavMeta({ routePath: 'utilities-manage', activeSection, menus: utilities }).itemLabel).toBe('Meter Reader & Billing');
+    expect(resolveNavMeta({ routePath: 'utilities-manage/accounts', activeSection, menus: utilities }).itemLabel).toBe('Accounts & Transfers');
   });
 });

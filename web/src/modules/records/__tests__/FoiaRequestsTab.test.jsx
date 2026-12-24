@@ -20,6 +20,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import FoiaRequestsTab from '../FoiaRequestsTab.jsx';
 import { api } from '../../../core/api.js';
+import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 import { downloadCsv } from '../../../core/csv.js';
 import { rowAction } from '../../../test/rowMenu.js';
 
@@ -61,6 +62,26 @@ describe('FoiaRequestsTab', () => {
     await waitFor(() => expect(showToast).toHaveBeenCalledWith('FOIA request updated', 'ok'));
     expect(api).toHaveBeenCalledWith('/api/records/requests/3', { method: 'PATCH', body: '{"status":"fulfilled"}' });
     expect(status).toHaveValue('fulfilled');
+  });
+
+  it('asks before a request is denied with no reason written', async () => {
+    vi.mocked(api).mockResolvedValue({ ...REQUEST, status: 'denied' });
+    render(<><Tab /><ConfirmDialogHost /></>);
+    const status = screen.getByRole('combobox', { name: 'Status for FOIA request PRR-3' });
+    fireEvent.change(status, { target: { value: 'denied' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Go Back' }));
+    expect(status).toHaveValue('submitted');
+    expect(api).not.toHaveBeenCalled();
+    fireEvent.change(status, { target: { value: 'denied' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Deny Without a Reason' }));
+    await waitFor(() => expect(status).toHaveValue('denied'));
+  });
+
+  it('denies at once when the reason is written', async () => {
+    vi.mocked(api).mockResolvedValue({ ...REQUEST, status: 'denied' });
+    render(<Tab initial={[{ ...REQUEST, response_notes: 'Not a city record.' }]} />);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Status for FOIA request PRR-3' }), { target: { value: 'denied' } });
+    await waitFor(() => expect(api).toHaveBeenCalled());
   });
 
   it('uploads a fulfillment packet and links to it', async () => {

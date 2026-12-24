@@ -26,8 +26,9 @@
 .spot.unavailable { border-style: dashed; border-color: #475569; background: #f1f5f9; color: #334155; }
 .spot.selected { border-color: #1e40af; background: #1e40af; color: #fff; }
 .spot:disabled { cursor: default; }
+.spot-question { display: grid; gap: .6rem; }
 .spot-group-actions { display: flex; gap: .2rem; margin-top: .35rem; }
-.spot-list-item { display: inline-flex; gap: .35rem; align-items: center; margin: 0 1rem .5rem 0; }
+.spot-list-item { display: inline-flex; min-height: 24px; gap: .35rem; align-items: center; margin: 0 1rem .5rem 0; }
 /* A rack: uprights between the columns, an arm under every spot, and a boat
    hull on each spot that is in use. The posts and arms are only decoration. */
 .spot-group.rack .spot-grid {
@@ -51,6 +52,15 @@
 .spot-road.above { margin: 0 0 1rem; }
 .spot-road { margin-top: 1rem; padding: .25rem .5rem .4rem; border-radius: 8px; text-align: center; font-weight: 700; font-size: .85rem; color: #fff; background: linear-gradient(#e2e8f0, #e2e8f0) 0 3.1rem / 100% 2px no-repeat, #475569; }
 .spot-road svg { display: block; margin: 0 auto .3rem; max-width: 100%; }
+.spot-clock { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .6rem .8rem; border: 1px solid var(--cd-border-interactive); border-radius: 8px; background: var(--cd-slate-50); }
+.spot-clock p { margin: 0; flex: 1 1 14rem; }
+/* Nearly out of time: stay in sight below the page header while the buyer types further down. */
+.spot-clock.soon { position: sticky; top: 4.75rem; z-index: 40; border: 2px solid #b45309; background: #fffbeb; color: #451a03; }
+.spot-application :is(input, select, button) { scroll-margin-block: 11rem 1rem; }
+.spot-note { margin: 0; padding: .6rem .8rem; border-left: 4px solid #1e40af; background: var(--cd-slate-50); }
+.spot-summary { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .4rem 1rem; margin: 0; }
+.spot-summary dt { font-weight: 600; }
+.spot-summary dd { margin: 0; overflow-wrap: anywhere; }
 .spot-waiver { max-height: 10rem; overflow: auto; white-space: pre-wrap; border: 1px solid var(--cd-border); border-radius: 6px; padding: .6rem; margin: .5rem 0; font-size: .88rem; }
 @media (max-width: 640px) {
   .spot-canvas { display: flex; flex-direction: column; }
@@ -58,7 +68,7 @@
 
 /* ------------------------------------------- Workspace page chrome */
 .brand-product { display: inline-flex; align-items: center; gap: .35rem; }
-.page-back-link { font-size: .92rem; font-weight: 500; color: var(--cd-primary); text-decoration: none; }
+.page-back-link { display: inline-flex; align-items: center; min-height: 24px; font-size: .92rem; font-weight: 500; color: var(--cd-primary); text-decoration: none; }
 .page-back-link:hover { text-decoration: underline; }
 .page-topline {
   display: flex; align-items: flex-start; justify-content: space-between;
@@ -155,11 +165,10 @@ input[type="date"]:focus-within, input[type="time"]:focus-within, input[type="da
 .grants-legend { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .65rem; }
 .grants-legend .badge { font-size: .8rem; font-weight: 500; }
 .grants-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: .75rem; }
-.grants-group { border: 1px solid var(--cd-slate-200); border-radius: 6px; padding: .65rem .8rem; background: var(--cd-slate-50); }
-.grants-group-head { gap: .5rem; margin-bottom: .45rem; }
-.grants-group-title { font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--cd-slate-600); }
-.grants-group-count { font-size: .72rem; font-weight: 600; color: var(--cd-slate-600); }
-.grants-list { display: flex; flex-direction: column; gap: .3rem; }
+.grants-group { position: relative; min-width: 0; margin: 0; border: 1px solid var(--cd-slate-200); border-radius: 6px; padding: .65rem .8rem; background: var(--cd-slate-50); }
+.grants-group-title { float: left; width: 100%; margin-bottom: .45rem; padding: 0 2.5rem 0 0; font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--cd-slate-600); }
+.grants-group-count { position: absolute; top: .65rem; right: .8rem; font-size: .72rem; font-weight: 600; color: var(--cd-slate-600); }
+.grants-list { clear: both; display: flex; flex-direction: column; gap: .3rem; }
 .grant-row { display: flex; align-items: flex-start; justify-content: space-between; gap: .4rem; padding: .25rem .4rem; border: 1px solid transparent; border-radius: 5px; line-height: 1.35; }
 .grant-row .grant-label { display: flex; align-items: flex-start; gap: .45rem; flex: 1; min-width: 0; font-size: .86rem; line-height: 1.35; cursor: pointer; }
 .grant-row .grant-label input { width: auto; margin: .18rem 0 0; flex-shrink: 0; }
@@ -173,3 +182,23 @@ input[type="date"]:focus-within, input[type="time"]:focus-within, input[type="da
 .grant-row.removed { background: var(--cd-red-50); border-color: var(--cd-red-200); }
 .grant-row.removed .grant-label { color: var(--cd-red-800); text-decoration: line-through; }
 .grant-row.removed .badge { background: var(--cd-red-100); color: var(--cd-red-800); }
+
+/* Reserving a facility or joining a program. */
+.facility-terms { padding: .6rem .75rem; border: 1px solid var(--cd-slate-200); border-radius: 6px; background: var(--cd-slate-50); }
+.program-form { margin-top: 1rem; }
+.availability { display: grid; gap: .5rem; }
+.availability-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.availability table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 3px; }
+.availability caption { padding-bottom: .35rem; text-align: left; color: var(--cd-slate-600); }
+.availability th { padding: 0; text-align: center; color: var(--cd-slate-600); font-size: .85rem; }
+.availability td { padding: 0; vertical-align: top; }
+.availability .day { display: grid; gap: .1rem; width: 100%; min-height: 3.25rem; margin: 0; padding: .3rem; border: 1px solid #059669; border-radius: 4px; background: var(--cd-emerald-50); color: #064e3b; font: inherit; font-size: .8rem; line-height: 1.2; text-align: left; overflow-wrap: anywhere; }
+.availability button.day { cursor: pointer; }
+.availability .day.part { border-color: #b45309; background: var(--cd-amber-50); color: #78350f; }
+.availability .day.closed { border-color: var(--cd-slate-300); background: var(--cd-slate-100); color: var(--cd-slate-600); }
+.availability .day[aria-pressed="true"] { outline: 3px solid var(--cd-blue-700); outline-offset: -1px; }
+
+/* The saved addresses under My Account. */
+.address-list { display: grid; gap: .75rem; margin: 0 0 1rem; padding: 0; list-style: none; }
+.address-list > li { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .75rem; padding-bottom: .75rem; border-bottom: 1px solid #e2e8f0; overflow-wrap: anywhere; }
+.address-list-actions { display: flex; gap: .5rem; }

@@ -20,6 +20,7 @@ import { api } from '../../core/api.js';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
+import FormError from '../../core/FormError.jsx';
 import LoadError from '../../core/LoadError.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import { holdFocus } from '../../core/holdFocus.js';
@@ -31,6 +32,7 @@ export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onI
   const [srcData, setSrcData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState('');
+  const [moveErr, setMoveErr] = useState(null);
   const [listErr, setListErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [reloads, setReloads] = useState(0);
@@ -58,6 +60,7 @@ export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onI
     let stale = false;
     setSrcData(null);
     setErr('');
+    setMoveErr(null);
     setLoading(true);
     api(`/api/agendas/${sourceId}`)
       .then((data) => { if (!stale) setSrcData(data); })
@@ -73,6 +76,7 @@ export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onI
     if (busy) return;
     const restore = holdFocus();
     setBusy(true);
+    setMoveErr(null);
     try {
       await api(`/api/agendas/${source.id}/${path}`, {
         method: 'POST',
@@ -84,7 +88,7 @@ export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onI
       // The moved row disappears once the source list has reloaded.
       setTimeout(restore, 300);
     } catch (error) {
-      showToast(error.message, 'error');
+      setMoveErr(error);
     } finally {
       setBusy(false);
     }
@@ -183,6 +187,7 @@ export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onI
         ))}
       </div>
 
+      <FormError error={moveErr} />
       <div className="modal-footer">
         <button type="button" className="btn" onClick={onClose}>Close</button>
       </div>

@@ -19,6 +19,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse } from '../../../test/fetch.js';
+import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 import CodificationAdminPage from '../CodificationAdminPage.jsx';
 
 const mockToast = vi.fn();
@@ -106,7 +107,7 @@ describe('City Code admin page', () => {
     fireEvent.click(await screen.findByRole('button', { name: /1XX\s*General/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Edit / Codify section 101' }));
     expect(window.location.pathname).toBe('/app/codification-admin/sections/7');
-    expect(screen.getByRole('heading', { level: 1, name: /Section 101/ })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: /Section 101/ })).toHaveFocus());
     window.history.replaceState(null, '', '/app/codification-admin');
     fireEvent.popState(window);
     expect(await screen.findByRole('heading', { level: 1, name: /City Code Editor/ })).toBeInTheDocument();
@@ -124,6 +125,36 @@ describe('City Code admin page', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('1.9: Failed to fetch or parse PDF');
     expect(callsTo('POST', '/import-linked-pdfs').map((c) => JSON.parse(c.body).offset)).toEqual([0, 50]);
     expect(mockToast).toHaveBeenCalledWith(expect.stringContaining('59 imported'), 'error');
+  });
+
+  it.each([
+    ['Publish selected sections', /^Publish section 101 \(Purpose\)/],
+    ['Set Draft', /^Set section 101 \(Purpose\) to draft/],
+    ['Auto-Split', /^Split section 101 \(Purpose\)/],
+    ['Clean & Format', /^Clean and format section 101 \(Purpose\)/],
+    ['Move selected sections', /^Move section 101 \(Purpose\) to \dXX/],
+    ['Delete selected sections', /^Delete section 101 \(Purpose\)/],
+  ])('asks before "%s", and does nothing when told not to', async (button, title) => {
+    render(<><ConfirmDialogHost /><CodificationAdminPage me={{ role: 'admin' }} /></>);
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Select all sections in 1XX' }));
+    fireEvent.click(within(screen.getByRole('region', { name: 'Bulk City Code actions' })).getByRole('button', { name: button }));
+    const dialog = within(await screen.findByRole('dialog', { name: title }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(callsTo('POST', '/bulk-action')).toEqual([]);
+  });
+
+  it('asks before leaving an edited section, and keeps the edit when told to stay', async () => {
+    window.history.replaceState(null, '', '/app/codification-admin/sections/7');
+    render(<CodificationAdminPage me={{ role: 'admin' }} />);
+    const text = await screen.findByLabelText('Codified Text');
+    fireEvent.change(text, { target: { value: 'Amended text.' } });
+    window.confirm.mockReturnValueOnce(false);
+    fireEvent.click(screen.getByRole('button', { name: /Back/ }));
+    await waitFor(() => expect(window.confirm).toHaveBeenCalledTimes(1));
+    expect(screen.getByLabelText('Codified Text')).toHaveValue('Amended text.');
+    fireEvent.click(screen.getByRole('button', { name: /Back/ }));
+    expect(await screen.findByRole('heading', { level: 1, name: /City Code Editor/ })).toBeInTheDocument();
   });
 
   it('splits a large bulk action into requests the server accepts', async () => {

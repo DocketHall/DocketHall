@@ -16,9 +16,10 @@
  */
 
 import React from 'react';
+import Field from '../../../core/Field.jsx';
 import { api } from '../../../core/api.js';
 
-export default function ManualContractorFields({ form, isReq, seqRef, contractorsOn }) {
+export default function ManualContractorFields({ form, isReq, labels, seqRef, contractorsOn }) {
   const {
     contractorName, contractorLicense, contractorCheck, registeredContractors,
     setContractorId, setContractorName, setContractorLicense, setContractorCheck, setManualContractor,
@@ -35,10 +36,11 @@ export default function ManualContractorFields({ form, isReq, seqRef, contractor
   return (
     <>
       {registeredContractors.length > 0 && (
-        <div className="u-mb-40">
+        <div>
           <button
             type="button"
-            className="link-btn u-fs-82"
+            className="link-btn"
+           
             onClick={() => {
               setManualContractor(false);
               setContractorId('');
@@ -51,16 +53,15 @@ export default function ManualContractorFields({ form, isReq, seqRef, contractor
           </button>
         </div>
       )}
-      <div className="row">
-        <div className="field u-grow u-minw-200px">
-          <label htmlFor="perm-contractor">Contractor Name{isReq('contractor_name') ? ' (required)' : ' (if applicable)'}</label>
-          <input id="perm-contractor" required={isReq('contractor_name')} value={contractorName} onChange={(e) => setContractorName(e.target.value)} />
-        </div>
-        <div className="field u-grow u-minw-180px">
-          <label htmlFor="perm-license">Contractor State License #{isReq('contractor_license') ? ' (required)' : ''}</label>
+      <div className="field-row">
+        <Field label={isReq('contractor_name') ? labels.contractor_name : `${labels.contractor_name} (if applicable)`} required={isReq('contractor_name')}>
+          <input id="perm-contractor" name="contractor_name" maxLength={500} value={contractorName} onChange={(e) => setContractorName(e.target.value)} />
+        </Field>
+        <Field label={labels.contractor_license} required={isReq('contractor_license')}>
           <input
             id="perm-license"
-            required={isReq('contractor_license')}
+            name="contractor_license"
+            maxLength={500}
             placeholder="e.g. MN-GC-40821"
             value={contractorLicense}
             onChange={(e) => {
@@ -70,7 +71,7 @@ export default function ManualContractorFields({ form, isReq, seqRef, contractor
             }}
             onBlur={(e) => checkLicense(e.target.value)}
           />
-        </div>
+        </Field>
       </div>
       {contractorCheck?.matched && !contractorCheck.compliant && (
         <div role="status" className="u-fs-80 u-text-amber-800 u-mt-3px u-fw-600">

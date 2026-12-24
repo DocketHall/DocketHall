@@ -51,7 +51,8 @@ class RecordPatchIn(BaseModel):
 
 
 class FoiaRequestIn(BaseModel):
-    requester_name: str = Field(..., max_length=200)
+    # Every contact detail is optional: a city may not be allowed to ask who wants a record.
+    requester_name: str = Field(default="", max_length=200)
     requester_email: str = Field(default="", max_length=254)
     requester_phone: str = Field(default="", max_length=40)
     subject: str = Field(..., max_length=300)

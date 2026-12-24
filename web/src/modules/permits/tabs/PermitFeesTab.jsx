@@ -24,7 +24,9 @@ import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import TermTip from '../TermTip.jsx';
 import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
+import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
 import FormError from '../../../core/FormError.jsx';
+import { validationError } from '../../../core/http.js';
 import RowActions from '../../../core/RowActions.jsx';
 
 const FEE_CATEGORY_LABELS = {
@@ -37,8 +39,10 @@ const FEE_CATEGORY_LABELS = {
   other: 'Other',
 };
 
-export default function PermitFeesTab({ permit, isManager, onUpdated }) {
+export default function PermitFeesTab({ permit, me = null, isManager, onUpdated }) {
   const [entryError, setEntryError] = useState(null);
+  const [calcError, setCalcError] = useState(null);
+  const [editError, setEditError] = useState(null);
   const [feeType, setFeeType] = useState('fee');
   const [feeCategory, setFeeCategory] = useState('consultant');
   const [feeDesc, setFeeDesc] = useState('');
@@ -62,9 +66,14 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
     <div className="card">
       <div className="between section-heading">
         <h2>Itemized Fee &amp; Escrow Ledger</h2>
-        <a className="btn sm" href={`/api/permits/${permit.id}/receipt`} target="_blank" rel="noreferrer">
-          Download Receipt PDF
-        <span className="sr-only"> (opens in new tab)</span></a>
+        <div className="actions">
+          <a className="btn sm" href={`/api/permits/${permit.id}/receipt`} target="_blank" rel="noreferrer">
+            Download Receipt PDF
+          <span className="sr-only"> (opens in new tab)</span></a>
+          {!isManager && (
+            <RequestAccessibleVersionButton documentTitle={`Receipt for permit ${permit.permit_number}`} documentUrl={`/api/permits/${permit.id}/receipt`} me={me} />
+          )}
+        </div>
       </div>
 
       <div className="ledger-totals">
@@ -93,6 +102,10 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
         <>
           <div className="subpanel fee-calculator">
             <strong className="row-title">Automated Valuation / Sq-Ft Fee Calculator</strong>
+            <FormError
+              error={calcError}
+              fields={{ valuation_dollars: `fee-calc-val-${permit.id}`, square_feet: `fee-calc-sqft-${permit.id}`, plan_review_pct: `fee-calc-pct-${permit.id}` }}
+            />
             <div className="row inline-entry">
               <div className="field field-grow">
                 <label htmlFor={`fee-calc-val-${permit.id}`}>Valuation ($)</label>
@@ -111,6 +124,7 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
                 className="btn sm"
                 busy={busy || (!Number(calcVal) && !Number(calcSqft))}
                 onClick={async () => {
+                  setCalcError(null);
                   setBusy(true);
                   try {
                     const updated = await api(`/api/permits/${permit.id}/fees/calculate`, {
@@ -125,7 +139,7 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
                     onUpdated(updated);
                     showToast('Calculated permit & plan review fees added to ledger', 'ok');
                   } catch (err) {
-                    showToast(err.message, 'error');
+                    setCalcError(err);
                   } finally {
                     setBusy(false);
                   }
@@ -248,8 +262,9 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
                 <td>
                   {editingEntryId === fe.id ? (
                     <div className="row fee-edit">
-                      <input aria-label="Edit fee description" value={editDesc} onChange={(e) => setEditDesc(e.target.value)} />
-                      <input aria-label="Edit fee amount" type="number" step="0.01" min="0.01" value={editAmt} onChange={(e) => setEditAmt(e.target.value)} />
+                      <FormError error={editError} />
+                      <input aria-label="Edit fee description" name="description" value={editDesc} onChange={(e) => setEditDesc(e.target.value)} />
+                      <input aria-label="Edit fee amount" name="amount_dollars" type="number" step="0.01" min="0.01" value={editAmt} onChange={(e) => setEditAmt(e.target.value)} />
                       <BusyButton
                         type="button"
                         className="btn sm primary"
@@ -257,7 +272,12 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
                         busy={busy}
                         onClick={async () => {
                           const parsed = parseFloat(editAmt);
-                          if (!editDesc.trim() || Number.isNaN(parsed) || parsed <= 0) return;
+                          const wrong = [
+                            ...(editDesc.trim() ? [] : [{ loc: ['body', 'description'], msg: 'Enter a description' }]),
+                            ...(parsed > 0 ? [] : [{ loc: ['body', 'amount_dollars'], msg: 'Enter an amount above zero. To charge nothing, waive the fee.' }]),
+                          ];
+                          setEditError(wrong.length ? validationError(wrong) : null);
+                          if (wrong.length) return;
                           setBusy(true);
                           try {
                             const updated = await api(`/api/permits/${permit.id}/fees/${fe.id}`, {
@@ -268,7 +288,7 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
                             onUpdated(updated);
                             showToast('Fee item updated', 'ok');
                           } catch (err) {
-                            showToast(err.message, 'error');
+                            setEditError(err);
                           } finally {
                             setBusy(false);
                           }
@@ -302,6 +322,7 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
                             aria-label={`Adjust fee ${fe.description}`}
                             onClick={() => {
                               setEditingEntryId(fe.id);
+                              setEditError(null);
                               setEditDesc(fe.description);
                               setEditAmt((fe.amount_cents / 100).toFixed(2));
                             }}

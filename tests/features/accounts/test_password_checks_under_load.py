@@ -66,7 +66,7 @@ def test_no_connection_is_held_while_a_password_is_hashed(api_client, while_hash
     path, body, status = {
         "sign in": ("/api/login", {"username": user["username"], "password": PASSWORD}, 200),
         "unknown name": ("/api/login", {"username": "nobody", "password": PASSWORD}, 401),
-        "register": ("/api/register", {"username": "new_person", "password": PASSWORD}, 201),
+        "register": ("/api/register", {"first_name": "Pat", "username": "new_person", "password": PASSWORD}, 201),
         "confirm": ("/api/reauth", {"password": PASSWORD}, 200),
         "change": ("/api/change-password", {"current_password": PASSWORD, "new_password": NEW}, 200),
         "reset": ("/api/password-reset/confirm", {"token": token, "new_password": NEW}, 200),

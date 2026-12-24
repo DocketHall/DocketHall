@@ -26,6 +26,7 @@ from ...registry import is_module_enabled
 from ...rows import Conn
 from .links import spot_order_page
 from .orders import confirm_order, send_confirmation
+from .queries import MAX_HOLD
 
 
 
@@ -56,8 +57,8 @@ def _spot_order_charge(conn: Conn, item_id: int, reference_number: str, _user: d
         "SELECT order_number, total_cents, details_completed_at FROM spot_orders "
         "WHERE id = %s AND status = 'held' AND payment_status = 'unpaid' AND hold_expires_at >= now() "
         # Starting checkout again extends the hold, so it cannot go on forever.
-        "AND created_at > now() - interval '2 hours'",
-        (item_id,),
+        "AND created_at > now() - %s",
+        (item_id, MAX_HOLD),
     ).fetchone()
     provided_ref = reference_number.strip().upper()
     if not row or not provided_ref or not hmac.compare_digest(provided_ref, row["order_number"]):

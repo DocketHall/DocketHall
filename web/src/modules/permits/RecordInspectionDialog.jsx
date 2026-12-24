@@ -19,6 +19,7 @@ import { useState } from 'react';
 import ModalHeader from '../../core/ModalHeader.jsx';
 import { api, todayIso } from '../../core/api.js';
 import ModalDialog from '../../core/ModalDialog.jsx';
+import FormError from '../../core/FormError.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 
 const RESULT_EFFECTS = {
@@ -30,7 +31,7 @@ const RESULT_EFFECTS = {
 export default function RecordInspectionDialog({ program, onClose, onSaved }) {
   const [form, setForm] = useState({ result: '', inspected_date: todayIso(), inspector: program.inspector || '', notes: '' });
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(null);
   const set = (key) => (e) => {
     const { value } = e.target;
     setForm((f) => ({ ...f, [key]: value }));
@@ -39,14 +40,14 @@ export default function RecordInspectionDialog({ program, onClose, onSaved }) {
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true);
-    setError('');
+    setError(null);
     try {
       await api(`/api/permits/compliance-programs/${program.id}/record-inspection`, {
         method: 'POST',
         body: JSON.stringify(form),
       });
     } catch (err) {
-      setError(err.message);
+      setError(err);
       setBusy(false);
       return;
     }
@@ -64,7 +65,7 @@ export default function RecordInspectionDialog({ program, onClose, onSaved }) {
         <p className="muted u-mt-0">{program.program_type} — {program.property_address}</p>
         <div className="field u-mb-65">
           <label htmlFor="record-inspection-result">Result (required)</label>
-          <select id="record-inspection-result" required value={form.result} onChange={set('result')}>
+          <select id="record-inspection-result" name="result" required value={form.result} onChange={set('result')}>
             <option value="">Choose a result…</option>
             <option value="passed">Passed</option>
             <option value="conditional">Conditional</option>
@@ -75,18 +76,18 @@ export default function RecordInspectionDialog({ program, onClose, onSaved }) {
         <div className="row u-mb-65">
           <div className="field u-grow u-minw-150px">
             <label htmlFor="record-inspection-date">Inspection Date (required)</label>
-            <input id="record-inspection-date" type="date" required max={todayIso()} value={form.inspected_date} onChange={set('inspected_date')} />
+            <input id="record-inspection-date" name="inspected_date" type="date" required max={todayIso()} value={form.inspected_date} onChange={set('inspected_date')} />
           </div>
           <div className="field u-grow u-minw-150px">
             <label htmlFor="record-inspection-inspector">Inspector</label>
-            <input id="record-inspection-inspector" value={form.inspector} onChange={set('inspector')} />
+            <input id="record-inspection-inspector" name="inspector" value={form.inspector} onChange={set('inspector')} />
           </div>
         </div>
         <div className="field u-mb-85">
           <label htmlFor="record-inspection-notes">Notes (replaces the program&rsquo;s notes when filled in)</label>
-          <textarea id="record-inspection-notes" rows={3} value={form.notes} onChange={set('notes')} />
+          <textarea id="record-inspection-notes" name="notes" rows={3} value={form.notes} onChange={set('notes')} />
         </div>
-        {error && <div className="error-msg" role="alert">{error}</div>}
+        <FormError error={error} />
         <div className="actions u-justify-flex-end">
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
           <BusyButton type="submit" className="btn primary" busy={busy}>{busy ? 'Saving…' : 'Save Result'}</BusyButton>

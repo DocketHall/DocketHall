@@ -49,6 +49,7 @@ POST /api/calendar/spots/public/orders
 DELETE /api/calendar/spots/public/orders/{order_number}
 GET /api/calendar/spots/public/orders/{order_number}
 POST /api/calendar/spots/public/orders/{order_number}/details
+POST /api/calendar/spots/public/orders/{order_number}/extend
 POST /api/calendar/spots/public/orders/{order_number}/pay-later
 GET /api/calendar/spots/public/periods/{period_id}/maps/{map_id}
 GET /api/codification/images/{section_id}/{filename}
@@ -126,6 +127,9 @@ GET /api/docs
 POST /api/email-verification/confirm
 GET /api/me
 GET /api/modules
+POST /api/my-account/addresses
+DELETE /api/my-account/addresses/{address_id}
+PUT /api/my-account/addresses/{address_id}
 PUT /api/my-account/profile
 GET /api/my-account/summary
 POST /api/my-account/verify-email/request
@@ -611,6 +615,8 @@ GET /api/sla/rules
 GET /api/pdf/companions/{source_type}/{source_id}
 PUT /api/pdf/companions/{source_type}/{source_id}
 POST /api/pdf/companions/{source_type}/{source_id}/approve
+POST /api/pdf/companions/{source_type}/{source_id}/unpublish
+DELETE /api/pdf/reviews/{source_type}/{source_id}
 POST /api/pdf/reviews/{source_type}/{source_id}
 PUT /api/pdf/triage/{source_type}/{source_id}
 

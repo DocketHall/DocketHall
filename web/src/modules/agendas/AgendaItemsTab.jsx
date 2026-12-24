@@ -21,6 +21,7 @@ import AddItemCard from './items/AddItemCard.jsx';
 import SectionGroup from './items/SectionGroup.jsx';
 
 export default function AgendaItemsTab({
+  me = null,
   agenda,
   agendasList,
   configuredBodies,
@@ -112,6 +113,7 @@ export default function AgendaItemsTab({
         <div className="card muted">No agenda items yet. Add the first item above.</div>
       ) : groups.map((group, gIdx) => (
         <SectionGroup
+          me={me}
           key={`${group.section || '__ungrouped__'}-${gIdx}`}
           agenda={agenda}
           group={group}

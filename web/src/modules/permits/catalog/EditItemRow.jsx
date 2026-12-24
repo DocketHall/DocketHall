@@ -16,15 +16,22 @@
  */
 
 import { api } from '../../../core/api.js';
+import { useState } from 'react';
+import FormError from '../../../core/FormError.jsx';
+import { validationError } from '../../../core/http.js';
 import { centsFromInput } from '../permitFees.js';
 
 export default function EditItemRow({ u, vm }) {
   const { useDraft, setUseDraft, showToast, setEditingUseId, onReload } = vm;
+  const [saveError, setSaveError] = useState(null);
+  const fieldId = (field) => `permit-item-${u.id}-${field}`;
+  const fields = Object.fromEntries(['name', 'fee_amount', 'gl_account_code', 'upfront_fee_cents', 'escrow_cents'].map((f) => [f, fieldId(f)]));
   return (
     <tr key={`u-${u.id}`} className="permit-item-editing">
       <td>
         <input
           aria-label="Item name"
+          id={fieldId('name')}
           value={useDraft.name}
           onChange={(e) => { const { value } = e.target; setUseDraft(d => ({ ...d, name: value })); }}
         />
@@ -32,6 +39,7 @@ export default function EditItemRow({ u, vm }) {
       <td>
         <input
           aria-label="Fee"
+          id={fieldId('fee_amount')}
           placeholder="$75"
           value={useDraft.fee_amount}
           onChange={(e) => { const { value } = e.target; setUseDraft(d => ({ ...d, fee_amount: value })); }}
@@ -41,6 +49,7 @@ export default function EditItemRow({ u, vm }) {
           Charged on submission ($)
           <input
             inputMode="decimal"
+            id={fieldId('upfront_fee_cents')}
             placeholder="Category fee"
             value={useDraft.upfront_fee}
             onChange={(e) => { const { value } = e.target; setUseDraft(d => ({ ...d, upfront_fee: value })); }}
@@ -51,6 +60,7 @@ export default function EditItemRow({ u, vm }) {
           Refundable escrow ($)
           <input
             inputMode="decimal"
+            id={fieldId('escrow_cents')}
             placeholder="None"
             value={useDraft.escrow}
             onChange={(e) => { const { value } = e.target; setUseDraft(d => ({ ...d, escrow: value })); }}
@@ -61,6 +71,7 @@ export default function EditItemRow({ u, vm }) {
       <td>
         <input
           aria-label="GL Code"
+          id={fieldId('gl_account_code')}
           placeholder="100-32100"
           value={useDraft.gl_account_code || ''}
           onChange={(e) => { const { value } = e.target; setUseDraft(d => ({ ...d, gl_account_code: value })); }}
@@ -86,17 +97,24 @@ export default function EditItemRow({ u, vm }) {
         </div>
       </td>
       <td>
+        <FormError error={saveError} fields={fields} />
         <div className="actions">
           <button
             type="button"
             className="btn sm primary"
             aria-label={`Save permit item ${u.name}`}
             onClick={async () => {
-              if (!useDraft.name.trim()) return;
+              setSaveError(null);
               const upfront = centsFromInput(useDraft.upfront_fee);
               const escrow = centsFromInput(useDraft.escrow);
-              if (Number.isNaN(upfront) || Number.isNaN(escrow)) {
-                showToast('Enter the submission charge and escrow as dollar amounts, such as 200 or 200.00', 'error');
+              const wrong = [
+                ...(useDraft.name.trim() ? [] : [{ loc: ['body', 'name'], msg: 'Enter a name for the item' }]),
+                ...[['upfront_fee_cents', upfront], ['escrow_cents', escrow]]
+                  .filter(([, cents]) => Number.isNaN(cents))
+                  .map(([field]) => ({ loc: ['body', String(field)], msg: 'Enter a dollar amount, such as 200 or 200.00' })),
+              ];
+              if (wrong.length) {
+                setSaveError(validationError(wrong));
                 return;
               }
               try {
@@ -118,7 +136,7 @@ export default function EditItemRow({ u, vm }) {
                 await onReload();
                 showToast('Permit item updated', 'ok');
               } catch (err) {
-                showToast(err.message, 'error');
+                setSaveError(err);
               }
             }}
           >

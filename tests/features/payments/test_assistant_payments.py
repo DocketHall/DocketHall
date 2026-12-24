@@ -44,7 +44,7 @@ def test_a_settled_bill_takes_no_payment(admin_client, run, status):
     bill = make_bill(admin_client)
     sql("UPDATE municipal_bills SET payment_status = %s WHERE id = %s", status, bill["id"])
     refused = run("record_bill_payment", bill, amount_paid="10")
-    assert refused["ok"] is False and status in refused["error"]
+    assert refused["ok"] is False and status.replace("_", " ") in refused["error"]
     assert admin_client.post(f"/api/payments/bills/{bill['id']}/record-payment", json={"payment_amount": "10"}).status_code == 409
     assert ok(admin_client.get(f"/api/payments/bills/{bill['id']}/transactions")) == []
 

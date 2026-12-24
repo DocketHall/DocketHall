@@ -21,7 +21,7 @@ import { addToSummary, chaptersFromBatch, emptySummary, summaryText } from './im
 
 /** Saves the reviewed preview tree into the City Code. */
 export function useCommitPreview({ run, options, setImportFiles, showToast, onRefresh }) {
-  const { importPreview, previewBatches, setImportPreview, setImportBusy, setProgressInfo, setImportSummary } = run;
+  const { importPreview, previewBatches, setImportPreview, setImportBusy, setImportError, setProgressInfo, setImportSummary } = run;
   const { importTargetChapId, importOverwrite, importPublishImmediately, uploadForm } = options;
 
   /** Send each batch's files with its part of the reviewed tree, so every PDF stays with its sections. */
@@ -41,6 +41,7 @@ export function useCommitPreview({ run, options, setImportFiles, showToast, onRe
   const commitEditedPreview = async () => {
     if (!importPreview?.chapters?.length) return;
     setImportBusy(true);
+    setImportError(null);
     setImportSummary(null);
     const summary = emptySummary();
     let remaining = importPreview.chapters;
@@ -69,7 +70,7 @@ export function useCommitPreview({ run, options, setImportFiles, showToast, onRe
       remaining = [];
       showToast(`Committed: ${summaryText(summary)}`, 'ok');
     } catch (err) {
-      showToast(err.message || 'Failed to commit preview tree', 'error');
+      setImportError(err);
     } finally {
       if (committed) {
         summary.ocr_files = importPreview.ocr_files || 0;

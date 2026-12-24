@@ -25,7 +25,7 @@ import FieldPhotos from './FieldPhotos.jsx';
 export default function InspectionDetail({ vm }) {
   const { setSelectedId, headingRef, activeIns, checklist, setChecklistStatus, busy, handlePhotoCapture, activePhotos, removePhoto, notes, setNotes, signedBy, setSignedBy, signatureData, setSignatureData, formError, result, setResult, saveOfflineDraft, submitInspection } = vm;
   return (
-    <div className="card u-display-grid u-cols-minmax-0-1fr u-gap-100">
+    <div className="card u-display-grid u-cols-minmax-0-1fr u-gap-100" data-no-unsaved>
       <div className="between u-wrap-wrap u-gap-50">
         <div>
           <button type="button" className="btn sm u-mb-40" onClick={() => setSelectedId(null)}>
@@ -73,27 +73,28 @@ export default function InspectionDetail({ vm }) {
       </div>
 
       <FormError error={formError} />
-      <div className="u-display-flex u-gap-50 u-wrap-wrap u-items-center u-border-top-1px-solid-slate-200 u-pt-85">
-        <select
-          aria-label="Inspection result"
-          value={result}
-          onChange={(e) => setResult(e.target.value)}
-          className="u-w-auto u-minh-40px"
-        >
-          <option value="scheduled">Scheduled (In Progress)</option>
-          <option value="passed">Passed</option>
-          <option value="partial">Partial Pass</option>
-          <option value="failed">Failed</option>
-        </select>
+      <div className="u-display-flex u-gap-50 u-wrap-wrap u-items-flex-end u-border-top-1px-solid-slate-200 u-pt-85">
+        <div>
+          <label htmlFor="field-result" className="u-fw-600 u-block u-mb-30">Inspection Result</label>
+          <select
+            id="field-result"
+            name="result"
+            value={result}
+            onChange={(e) => setResult(e.target.value)}
+            className="u-w-auto u-minh-40px"
+          >
+            <option value="scheduled">Not finished yet</option>
+            <option value="passed">Passed</option>
+            <option value="partial">Partial Pass</option>
+            <option value="failed">Failed</option>
+          </select>
+        </div>
+        <BusyButton type="button" className="btn primary" busy={busy} onClick={() => submitInspection()}>
+          Submit Result
+        </BusyButton>
         <button type="button" className="btn" onClick={() => saveOfflineDraft(result)}>
           Save Offline Draft
         </button>
-        <BusyButton type="button" className="btn primary" busy={busy} onClick={() => submitInspection('passed')}>
-          Pass &amp; Complete
-        </BusyButton>
-        <BusyButton type="button" className="btn" busy={busy} onClick={() => submitInspection(result)}>
-          Submit Result
-        </BusyButton>
       </div>
     </div>
   );

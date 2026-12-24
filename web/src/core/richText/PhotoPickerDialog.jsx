@@ -19,6 +19,7 @@ import React from 'react';
 import ModalDialog from '../ModalDialog.jsx';
 import GalleryGrid from './GalleryGrid.jsx';
 import QuickUploadForm from './QuickUploadForm.jsx';
+import LiveStatus from '../LiveStatus.jsx';
 
 export default function PhotoPickerDialog({ fieldId, picker, insertImageMarkdown, onUseUrl }) {
   const {
@@ -59,7 +60,7 @@ export default function PhotoPickerDialog({ fieldId, picker, insertImageMarkdown
             </div>
 
             {pickerLoading ? (
-              <p className="muted" role="status">Loading gallery photos…</p>
+              <LiveStatus className="muted">Loading gallery photos…</LiveStatus>
             ) : (
               <GalleryGrid
                 photos={galleryPhotos}

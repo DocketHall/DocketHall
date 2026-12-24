@@ -42,10 +42,11 @@ def permits():
     return sql("SELECT count(*) FROM permits")[0]
 
 
-def refused(client, body, status, detail):
-    """The application is refused with these words, and nothing is saved."""
+def refused(client, body, status, words, *path):
+    """The application is refused with these words, which may blame a field, and nothing is saved."""
     before = permits()
     res = client.post(URL, json=body)
+    detail = [{"loc": ["body", *path], "msg": words, "type": "value_error"}] if path else words
     assert (res.status_code, res.json()["detail"]) == (status, detail)
     assert permits() == before
 
@@ -84,10 +85,16 @@ def test_visitors_must_sign_in(admin_client, anon_client):
     assert permits() == 0
 
 
+@pytest.mark.parametrize(("over", "words", "field"), [
+    ({"accepted_terms": False}, "You must accept the application terms", "accepted_terms"),
+    ({"applicant_name": "  "}, "Applicant name is required", "applicant_name"),
+    ({"accepted_terms": False, "applicant_name": "", "permit_type_id": 999999}, "You must accept the application terms", "accepted_terms"),
+])
+def test_an_application_without_the_terms_or_a_name_says_what_is_missing(admin_client, applicant_client, over, words, field):
+    refused(applicant_client, {**application(choice(admin_client)), **over}, 400, words, field)
+
+
 @pytest.mark.parametrize(("over", "detail"), [
-    ({"accepted_terms": False}, "You must accept the application terms"),
-    ({"applicant_name": "  "}, "Applicant name is required"),
-    ({"accepted_terms": False, "applicant_name": "", "permit_type_id": 999999}, "You must accept the application terms"),
     ({"permit_type_id": 999999}, "Selected permit type not found"),
     ({"permit_use_id": 999999}, "Selected permit use not found"),
     ({"contractor_id": 999999}, "Selected contractor registration not found"),
@@ -121,8 +128,8 @@ def test_a_permit_that_comes_with_a_purchase_is_refused(admin_client, applicant_
 
 def test_the_fields_a_type_requires_are_checked(admin_client, applicant_client):
     chosen = choice(admin_client, name="Fence", required_fields=["parcel_id", "owner_name"])
-    refused(applicant_client, application(chosen), 400, "Parcel Number is required for Fence")
-    refused(applicant_client, application(chosen, parcel_id="P-1", owner_name=" "), 400, "Owner Name is required for Fence")
+    refused(applicant_client, application(chosen), 400, "Parcel Number is required for Fence", "parcel_id")
+    refused(applicant_client, application(chosen, parcel_id="P-1", owner_name=" "), 400, "Owner Name is required for Fence", "owner_name")
     ok(applicant_client.post(URL, json=application(chosen, parcel_id="P-1", owner_name="Pat", property_address="")), 201)
 
 
@@ -137,8 +144,16 @@ def test_the_questions_a_type_requires_are_checked(admin_client, applicant_clien
     chosen = choice(admin_client, name="Fence", custom_fields=[
         {"key": "q", "label": "Question", "type": kind, "required": True}, {"key": "extra", "label": "Extra", "type": kind}])
     for answer in bad:
-        refused(applicant_client, application(chosen, custom_data={"q": answer}), 400, f"'Question' {problem} for Fence")
+        refused(applicant_client, application(chosen, custom_data={"q": answer}), 400, f"'Question' {problem} for Fence", "custom_data", "q")
     assert ok(applicant_client.post(URL, json=application(chosen, custom_data={"q": good})), 201)["custom_data"] == {"q": good}
+
+
+def test_questions_about_the_applicant_are_checked_even_when_optional(admin_client, applicant_client):
+    chosen = choice(admin_client, name="Fence", custom_fields=[{"key": "cell", "label": "Cell", "type": "phone"}])
+    res = applicant_client.post(URL, json=application(chosen, custom_data={"cell": "call me"}))
+    assert (res.status_code, res.json()["detail"][0]["loc"]) == (400, ["body", "custom_data", "cell"])
+    for cell in ("555-010-0199", ""):
+        assert ok(applicant_client.post(URL, json=application(chosen, custom_data={"cell": cell})), 201)["custom_data"] == {"cell": cell}
 
 
 def test_applicants_cannot_name_another_persons_permit(admin_client, applicant_client, api_app):

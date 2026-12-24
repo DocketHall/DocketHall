@@ -356,6 +356,7 @@ async def upload_backlog_document(
     digest = hashlib.sha256(data).hexdigest()
 
     def _store() -> list[dict]:
+        check = None
         with pool.connection() as conn:
             if not conn.execute(
                 "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id IS NULL",
@@ -363,8 +364,8 @@ async def upload_backlog_document(
             ).fetchone():
                 raise HTTPException(status_code=404, detail="Backlog item not found")
             if content_type == "application/pdf":
-                pdf_companions.enforce_pdf_upload_policy(
-                    conn, user, "agenda_document", item_id, data,
+                check = pdf_companions.enforce_pdf_upload_policy(
+                    conn, user, "agenda_document", 0, data,
                     filename=safe_name, override_reason=override_reason,
                 )
 
@@ -387,13 +388,17 @@ async def upload_backlog_document(
                     "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_documents WHERE agenda_item_id = %s",
                     (item_id,),
                 ))[0]
-                conn.execute(
+                doc_id = returned_row(conn.execute(
                     "INSERT INTO agenda_documents "
                     "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
                     (item_id, next_pos, doc_title, safe_name, content_type, len(data), digest, object_key, user["id"]),
-                )
-                return _load_backlog(conn)
+                ))["id"]
+                backlog = _load_backlog(conn)
+                for doc in (d for it in backlog if it["id"] == item_id for d in it["documents"]):
+                    if doc["id"] == doc_id:
+                        doc["upload_check"] = check
+                return backlog
 
     return await run_in_threadpool(_store)
 

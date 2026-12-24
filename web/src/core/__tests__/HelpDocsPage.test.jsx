@@ -20,6 +20,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import HelpDocsPage from '../HelpDocsPage.jsx';
 import { ToastProvider } from '../toast.jsx';
+import { watchUnsavedChanges } from '../unsavedChanges.js';
 
 const mockApi = vi.fn();
 vi.mock('../api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
@@ -74,6 +75,23 @@ describe('HelpDocsPage guides', () => {
     mockApi.mockReset();
     mockApi.mockImplementation(async (path, opts) => (opts?.method ? null : [first, second]));
     window.history.replaceState(null, '', '/app/help');
+  });
+
+  it('asks before another guide replaces an edited one, and keeps the edit when told to stay', async () => {
+    const stop = watchUnsavedChanges();
+    render(<ToastProvider><main><HelpDocsPage me={admin} /></main></ToastProvider>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const title = screen.getByDisplayValue('First guide');
+    fireEvent.focusIn(title);
+    fireEvent.change(title, { target: { value: 'Half-typed' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Second guide/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep editing' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByDisplayValue('Half-typed')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Second guide/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
+    expect(await screen.findByRole('heading', { level: 2, name: 'Second guide' })).toBeInTheDocument();
+    stop();
   });
 
   it('opens a linked guide at its own address and renders tables, not raw HTML', async () => {

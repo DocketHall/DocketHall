@@ -21,6 +21,7 @@ import { api, hasPermission } from '../../core/api.js';
 import SpotMapsPanel from './SpotMapsPanel.jsx';
 import SpotOrdersPanel from './SpotOrdersPanel.jsx';
 import SpotPeriodsPanel from './SpotPeriodsPanel.jsx';
+import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { useLoad } from '../../core/useLoad.js';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { useUrlTab } from '../../core/useUrlTab.js';
@@ -32,6 +33,7 @@ const VIEW_IDS = VIEWS.map(([id]) => id);
 export default function SpotsManagePage({ me = null, initialTab = '' }) {
   const [view, setView] = useUrlTab('spots', VIEW_IDS, 'orders', initialTab);
   usePageTitle(VIEWS.find(([id]) => id === view)?.[1]);
+  const keepRef = useKeepFocus();
   const [maps, setMaps] = useState([]);
   const [periods, setPeriods] = useState([]);
   const [permitTypes, setPermitTypes] = useState([]);
@@ -45,7 +47,7 @@ export default function SpotsManagePage({ me = null, initialTab = '' }) {
   const { loading, loadError: error, reload } = useLoad(fetchAll, 'Spot sales could not be loaded.', { quiet: true });
 
   return (
-    <section id="section-spots">
+    <section id="section-spots" ref={keepRef}>
       <h1>Pick-a-Spot</h1>
       <div className="row u-mb-100" role="group" aria-label="Spot reservation views">
         {VIEWS.map(([id, label]) => (
