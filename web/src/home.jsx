@@ -200,7 +200,7 @@ function HomeHeader({ branding, activeTab, me, setMe, searchOpen, setSearchOpen,
       >
         {me && <ActionGavel me={me} />}
       </PublicHeader>
-      {signOutError && <div className="error-msg" role="alert" style={{ margin: '.75rem 1rem' }}>{signOutError}</div>}
+      {signOutError && <div className="error-msg u-m-p75rem-1rem" role="alert">{signOutError}</div>}
       <HeaderSearchOverlay
         open={searchOpen}
         onClose={() => setSearchOpen(false)}
@@ -262,7 +262,7 @@ function PublicHomePage() {
   const showHero = enabledModules !== null && visibleTabs.length > 0 && activeTab === 'overview' && !notFound && branding.has_hero_image;
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+    <div className="u-minh-100vh u-display-flex u-dir-column">
       <a className="skip-link" href="#main-content" onClick={(e) => { const el = document.getElementById('main-content'); if (el) { e.preventDefault(); el.focus(); el.scrollIntoView?.(); } }}>Skip to main content</a>
       <DemoBanner demoMode={Boolean(branding.demo_mode)} />
       <UrgentAlertBanner branding={branding} />
@@ -287,12 +287,11 @@ function PublicHomePage() {
           <HeroBanner branding={branding} canEditHomeText={canEditHomeText} onEditText={editor.openHomeEditor} selectTab={selectTab} />
         )}
 
-        <div style={{ maxWidth: 'var(--cd-container-max, 1200px)', margin: '0 auto', padding: '1.25rem 1.25rem 5rem' }}>
+        <div className="u-maxw-var-cd-container-max-1200px u-m-0-auto u-p-1p25rem-1p25rem-5rem">
         {me?.is_default_password && (
           <div
-            className="banner show"
+            className="banner show u-bg-red-50 u-border-color-red-400 u-text-red-800 u-mb-100"
             role="alert"
-            style={{ background: 'var(--cd-red-50)', borderColor: 'var(--cd-red-400)', color: 'var(--cd-red-800)', marginBottom: '1rem' }}
           >
             <span>
               <strong>Security Warning:</strong> This account still has its first password. Please choose your own.

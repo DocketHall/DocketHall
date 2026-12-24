@@ -36,7 +36,7 @@ export default function TransparencyPublicTab() {
   const foia = s.foia || {};
 
   return (
-    <div style={{ display: 'grid', gap: '1rem' }}>
+    <div className="u-display-grid u-gap-100">
       <TransparencySummary summary={s} foia={foia} />
       <ResponseTimeTable rows={data.complaints_by_category || []} />
       <PermitTurnaroundTable rows={data.permits_by_type || []} />

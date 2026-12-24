@@ -23,12 +23,12 @@ export function ResponseTimeTable({ rows: compList }) {
   const maxCompDays = Math.max(1, ...compList.map((c) => Number(c.avg_resolution_days || 0)));
 
   return (
-    <div className="card" style={{ marginBottom: 0 }}>
-      <h2 style={{ marginTop: 0 }}>311 &amp; Code Response Time by Category</h2>
+    <div className="card u-mb-0">
+      <h2 className="u-mt-0">311 &amp; Code Response Time by Category</h2>
       {!compList.length ? (
         <EmptyState>No resolved 311/code cases recorded yet.</EmptyState>
       ) : (
-        <div role="region" tabIndex={0} aria-label="311 & Code Response Time by Category" style={{ overflowX: 'auto' }}>
+        <div role="region" tabIndex={0} aria-label="311 & Code Response Time by Category" className="u-scroll-x">
         <DataTable aria-label="311 & Code Response Time by Category">
           <thead>
             <tr><th scope="col">Category</th><th scope="col">Total Cases</th><th scope="col">Resolved</th><th scope="col">Avg Resolution Time</th></tr>
@@ -39,13 +39,13 @@ export function ResponseTimeTable({ rows: compList }) {
                 <td><strong>{c.category}</strong></td>
                 <td>{c.total_cases}</td>
                 <td>{c.resolved_cases}</td>
-                <td style={{ minWidth: 180 }}>
+                <td className="u-minw-180px">
                   {c.avg_resolution_days != null ? (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem' }}>
-                      <div style={{ flex: 1, height: 8, background: 'var(--cd-slate-200)', borderRadius: 4, overflow: 'hidden' }}>
+                    <div className="u-display-flex u-items-center u-gap-50">
+                      <div className="u-grow u-h-8px u-bg-slate-200 u-radius-4px u-overflow-hidden">
                         <div style={{ width: `${Math.min(100, (c.avg_resolution_days / maxCompDays) * 100)}%`, height: '100%', background: 'var(--cd-primary)' }} />
                       </div>
-                      <span style={{ fontSize: '.85rem', fontWeight: 600 }}>{c.avg_resolution_days}d</span>
+                      <span className="u-fs-85 u-fw-600">{c.avg_resolution_days}d</span>
                     </div>
                   ) : '—'}
                 </td>
@@ -63,12 +63,12 @@ export function PermitTurnaroundTable({ rows: permList }) {
   const maxPermDays = Math.max(1, ...permList.map((p) => Number(p.avg_turnaround_days || 0)));
 
   return (
-    <div className="card" style={{ marginBottom: 0 }}>
-      <h2 style={{ marginTop: 0 }}>Permit Turnaround Times by Type</h2>
+    <div className="card u-mb-0">
+      <h2 className="u-mt-0">Permit Turnaround Times by Type</h2>
       {!permList.length ? (
         <EmptyState>No permit applications recorded yet.</EmptyState>
       ) : (
-        <div role="region" tabIndex={0} aria-label="Permit Turnaround Times by Type" style={{ overflowX: 'auto' }}>
+        <div role="region" tabIndex={0} aria-label="Permit Turnaround Times by Type" className="u-scroll-x">
         <DataTable aria-label="Permit Turnaround Times by Type">
           <thead>
             <tr><th scope="col">Permit Type</th><th scope="col">Applications</th><th scope="col">Approved / Issued</th><th scope="col">Avg Turnaround</th></tr>
@@ -79,13 +79,13 @@ export function PermitTurnaroundTable({ rows: permList }) {
                 <td><strong>{p.permit_type}</strong></td>
                 <td>{p.total_applications}</td>
                 <td>{p.issued_count}</td>
-                <td style={{ minWidth: 180 }}>
+                <td className="u-minw-180px">
                   {p.avg_turnaround_days != null ? (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem' }}>
-                      <div style={{ flex: 1, height: 8, background: 'var(--cd-slate-200)', borderRadius: 4, overflow: 'hidden' }}>
+                    <div className="u-display-flex u-items-center u-gap-50">
+                      <div className="u-grow u-h-8px u-bg-slate-200 u-radius-4px u-overflow-hidden">
                         <div style={{ width: `${Math.min(100, (p.avg_turnaround_days / maxPermDays) * 100)}%`, height: '100%', background: 'var(--cd-primary)' }} />
                       </div>
-                      <span style={{ fontSize: '.85rem', fontWeight: 600 }}>{p.avg_turnaround_days}d</span>
+                      <span className="u-fs-85 u-fw-600">{p.avg_turnaround_days}d</span>
                     </div>
                   ) : '—'}
                 </td>
@@ -101,12 +101,12 @@ export function PermitTurnaroundTable({ rows: permList }) {
 
 export function FoiaComplianceTable({ rows: foiaList }) {
   return (
-    <div className="card" style={{ marginBottom: 0 }}>
-      <h2 style={{ marginTop: 0 }}>FOIA Fulfillment Compliance by Department</h2>
+    <div className="card u-mb-0">
+      <h2 className="u-mt-0">FOIA Fulfillment Compliance by Department</h2>
       {!foiaList.length ? (
         <EmptyState>No FOIA requests recorded yet.</EmptyState>
       ) : (
-        <div role="region" tabIndex={0} aria-label="FOIA Fulfillment Compliance by Department" style={{ overflowX: 'auto' }}>
+        <div role="region" tabIndex={0} aria-label="FOIA Fulfillment Compliance by Department" className="u-scroll-x">
         <DataTable aria-label="FOIA Fulfillment Compliance by Department">
           <thead>
             <tr><th scope="col">Department</th><th scope="col">Total Requests</th><th scope="col">Fulfilled</th><th scope="col">On-Time Rate</th><th scope="col">Avg Days</th></tr>

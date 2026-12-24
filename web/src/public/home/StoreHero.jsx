@@ -28,8 +28,8 @@ const BUTTONS = [
 export default function StoreHero({ branding, canEditHomeText, onEditText, selectTab, visibleTabs }) {
   return (
     <div className="store-hero">
-      <div className="between" style={{ gap: '.5rem', marginBottom: '.5rem' }}>
-        <h1 style={{ margin: 0 }}>
+      <div className="between u-gap-50 u-mb-50">
+        <h1 className="u-m-0">
           {branding.home_heading || (branding.city_title?.trim() ? `Welcome to ${branding.city_title.trim()}` : 'City Services & Community Hub')}
         </h1>
         {canEditHomeText && (
@@ -43,15 +43,15 @@ export default function StoreHero({ branding, canEditHomeText, onEditText, selec
         )}
       </div>
       {branding.home_intro_body ? (
-        <div style={{ maxWidth: '65ch', marginBottom: '1.1rem' }}>
+        <div className="u-maxw-65ch u-mb-110">
           <RichTextContent text={branding.home_intro_body} />
         </div>
       ) : (
-        <p className="muted" style={{ margin: '0 0 1.1rem', maxWidth: '65ch', fontSize: '1.02rem' }}>
+        <p className="muted u-m-0-0-1p1rem u-maxw-65ch u-fs-102">
           Find city services, meeting agendas, City Code, permits, and online payments in one place — no account required for public information.
         </p>
       )}
-      <div style={{ maxWidth: 640, marginBottom: '1rem' }}>
+      <div className="u-maxw-640px u-mb-100">
         <GlobalSearchBar onSelectTab={selectTab} />
       </div>
       <div className="actions" role="group" aria-label="Popular resident actions">

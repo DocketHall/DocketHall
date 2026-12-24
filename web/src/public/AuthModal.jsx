@@ -170,14 +170,14 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
         <button type="button" className="btn sm" aria-label="Close dialog" onClick={onClose}><span aria-hidden="true">✕</span></button>
       </div>
       {reason && mode === 'login' && (
-        <p className="muted" style={{ marginTop: 0, fontSize: '.9rem' }}>{reason}</p>
+        <p className="muted u-mt-0 u-fs-90">{reason}</p>
       )}
       {demoMode && mode === 'login' && (
-        <div style={{ marginBottom: '.9rem', paddingBottom: '.85rem', borderBottom: '1px solid var(--cd-slate-200)' }}>
-          <div style={{ fontSize: '.82rem', fontWeight: 700, color: 'var(--cd-slate-700)', marginBottom: '.45rem' }}>
+        <div className="u-mb-90 u-pb-85 u-border-bottom-1px-solid-slate-200">
+          <div className="u-fs-82 u-fw-700 u-text-slate-700 u-mb-45">
             One-Click Demo Sign In
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '.4rem' }}>
+          <div className="u-display-grid u-cols-1fr-1fr u-gap-40">
             {[
               ['clerk', 'Try as City Clerk'],
               ['inspector', 'Try as Inspector'],
@@ -225,26 +225,10 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
         </div>
       )}
       {o365Enabled && mode === 'login' && (
-        <div style={{ marginBottom: '.85rem', paddingBottom: '.75rem', borderBottom: '1px solid var(--cd-slate-200)' }}>
+        <div className="u-mb-85 u-pb-75 u-border-bottom-1px-solid-slate-200">
           <a
             href={`/api/auth/o365/login?next=${encodeURIComponent(safeNext)}`}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '12px',
-              width: '100%',
-              height: '41px',
-              padding: '0 12px',
-              background: 'var(--cd-white)',
-              color: 'var(--cd-ink-gray)',
-              border: '1px solid var(--cd-paper-muted)',
-              borderRadius: '4px',
-              fontSize: '.9375rem',
-              fontWeight: 600,
-              textDecoration: 'none',
-              boxSizing: 'border-box',
-            }}
+            className="u-display-flex u-items-center u-justify-center u-gap-12px u-w-full u-h-41px u-p-0-12px u-bg-white u-text-ink-gray u-border-1px-solid-paper-muted u-radius-4px u-fs-p9375rem u-fw-600 u-text-decoration-none u-box-sizing-border-box"
           >
             <svg width="21" height="21" viewBox="0 0 21 21" aria-hidden="true">
               <rect x="1" y="1" width="9" height="9" fill="#f25022" />
@@ -369,7 +353,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
           }}
         />
         {info && <div className="ok-msg" role="status">{info}</div>}
-        <div className="dialog-actions" style={{ marginTop: '.75rem' }}>
+        <div className="dialog-actions u-mt-75">
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
           <BusyButton type="submit" className="btn primary" busy={busy}>
             {busy
@@ -384,10 +368,10 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
           </BusyButton>
         </div>
       </form>
-      <div style={{ marginTop: '.75rem', fontSize: '.82rem', color: 'var(--cd-slate-600)' }}>
+      <div className="u-mt-75 u-fs-82 u-text-slate-600">
         Fields marked with * are required.
       </div>
-      <div style={{ marginTop: '.6rem', textAlign: 'center', fontSize: '.88rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '.35rem' }}>
+      <div className="u-mt-60 u-text-align-center u-fs-88 u-display-flex u-dir-column u-items-center u-gap-35">
         {mode === 'login' && (
           <button
             type="button"
