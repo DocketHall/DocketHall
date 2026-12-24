@@ -20,16 +20,21 @@ import ModalDialog from '../../core/ModalDialog.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import { api } from '../../core/api.js';
 import { editedFields } from '../../core/recordForm.js';
+import { guardNavigation, useUnsavedChanges } from '../../core/unsavedChanges.js';
 
 export default function FoiaEditDialog({ editingFoia, setEditingFoia, savingFoia, setSavingFoia, foiaItems, setFoiaItems, showToast }) {
+  const { id: requestId, request_number: _shown, ...typed } = editingFoia;
+  const saved = foiaItems.find((x) => x.id === requestId) || {};
+  useUnsavedChanges(Object.keys(typed).some((k) => typed[k] !== (saved[k] || '')));
+  const close = () => { if (!savingFoia) guardNavigation(() => setEditingFoia(null)); };
   return (
     <ModalDialog
       ariaLabelledBy="edit-foia-title"
-      onClose={() => { if (!savingFoia) setEditingFoia(null); }}
+      onClose={close}
       className="modal-backdrop"
     >
       <div className="modal-card md">
-        <ModalHeader id="edit-foia-title" onClose={() => { if (!savingFoia) setEditingFoia(null); }}>Edit FOIA Request — {editingFoia.request_number}</ModalHeader>
+        <ModalHeader id="edit-foia-title" onClose={close}>Edit FOIA Request — {editingFoia.request_number}</ModalHeader>
         <form
           onSubmit={async (e) => {
             e.preventDefault();
@@ -72,7 +77,7 @@ export default function FoiaEditDialog({ editingFoia, setEditingFoia, savingFoia
             <textarea id="foia-edit-notes" rows={3} value={editingFoia.response_notes} onChange={(e) => { const { value } = e.target; setEditingFoia((f) => ({ ...f, response_notes: value })); }} />
           </div>
           <div className="actions" style={{ justifyContent: 'flex-end' }}>
-            <BusyButton type="button" className="btn" busy={savingFoia} onClick={() => setEditingFoia(null)}>Cancel</BusyButton>
+            <BusyButton type="button" className="btn" busy={savingFoia} onClick={close}>Cancel</BusyButton>
             <BusyButton type="submit" className="btn primary" busy={savingFoia}>{savingFoia ? 'Saving…' : 'Save Details'}</BusyButton>
           </div>
         </form>

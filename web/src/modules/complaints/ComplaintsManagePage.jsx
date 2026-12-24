@@ -21,6 +21,8 @@ import { useToast } from '../../core/toast.jsx';
 import { pushAppUrl, useUrlTab } from '../../core/useUrlTab.js';
 import { useFeature } from '../../core/features.js';
 import { usePageTitle } from '../../core/pageTitle.js';
+import { editedFields } from '../../core/recordForm.js';
+import { guardNavigation, useUnsavedChanges } from '../../core/unsavedChanges.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import AssetsManageTab from './AssetsManageTab.jsx';
 import { OralIntakeTab, ReinspectionQueueTab, WorkOrdersTab } from './ComplaintsSecondaryTabs.jsx';
@@ -57,6 +59,14 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
   const { selected, editForm, selectedIdRef, applyCase } = selection;
   const drafts = useCaseDrafts(me);
   const { errors, setError, resetCaseDrafts } = drafts;
+  const { edit, setEdit } = selection;
+  // The open case and its drafts stay in the page while another tab is shown.
+  useUnsavedChanges(Boolean(edit) && (Object.keys(editedFields(edit.base, edit.form)).length > 0 || drafts.hasDrafts), {
+    discard: () => {
+      setEdit((prev) => prev && { ...prev, form: prev.base });
+      resetCaseDrafts();
+    },
+  });
   const [editingWo, setEditingWo] = useState(null);
   const [savingWo, setSavingWo] = useState(false);
   const detailHeadingRef = useViewFocus(selected?.id);
@@ -96,7 +106,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
         <AssetsManageTab />
       )}
       {tab === 'reinspection' && (
-        <ReinspectionQueueTab list={reinspections} onOpen={openById} />
+        <ReinspectionQueueTab list={reinspections} onOpen={(id) => guardNavigation(() => openById(id))} />
       )}
       {tab === 'intake' && (
         <OralIntakeTab oralForm={oral.oralForm} setOralForm={oral.setOralForm} handleLogOral={oral.handleLogOral} saving={oral.savingOral} error={errors.oral} />
@@ -109,7 +119,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
           <QueueFilters q={q} setQ={setQ} statusFilter={statusFilter} setStatusFilter={setStatusFilter} />
 
           <div className={`complaints-split-layout${selected ? '' : ' single'}`}>
-            <QueueList queue={queue} pg={pg} selected={selected} openCase={openCase} />
+            <QueueList queue={queue} pg={pg} selected={selected} openCase={(c) => { if (c.id !== selected?.id) guardNavigation(() => openCase(c)); }} />
 
             {selected && editForm && (
               <CaseDetail
@@ -124,7 +134,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                 workOrdersOn={workOrdersOn}
                 canViewPrivate={canViewPrivate}
                 headingRef={detailHeadingRef}
-                onClose={closeCase}
+                onClose={() => guardNavigation(() => closeCase())}
               />
             )}
           </div>

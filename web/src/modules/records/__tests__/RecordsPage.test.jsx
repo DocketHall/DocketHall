@@ -69,6 +69,37 @@ describe('editing and listing records', () => {
     expect(window.location.pathname).toBe('/app/records-repo');
   });
 
+  it('asks before another record replaces an edited one, and keeps the edit when told to stay', async () => {
+    handlers['GET /api/records'] = () => ({ items: [record, { ...record, id: 5, title: 'Lease' }] });
+    window.confirm = vi.fn(() => false);
+    render(<RecordsPage me={admin} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Paving contract' }));
+    fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'Half-typed' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lease' }));
+    await waitFor(() => expect(window.confirm).toHaveBeenCalledTimes(1));
+    expect(screen.getByLabelText('Notes')).toHaveValue('Half-typed');
+    window.confirm.mockReturnValue(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Lease' }));
+    expect(await screen.findByRole('heading', { name: 'Lease' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Notes')).toHaveValue('Keep me');
+  });
+
+  it('asks before an edited FOIA dialog closes', async () => {
+    handlers['GET /api/records/requests'] = () => [{ id: 7, request_number: 'PRR-2026-0007', requester_name: 'Alex', status: 'in_review' }];
+    window.confirm = vi.fn(() => false);
+    render(<RecordsPage me={admin} />);
+    fireEvent.click(screen.getByRole('tab', { name: /FOIA/ }));
+    const open = async () => fireEvent.click(await screen.findByRole('button', { name: 'Edit FOIA request PRR-2026-0007' }));
+    await open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(window.confirm).not.toHaveBeenCalled();
+    await open();
+    fireEvent.change(await screen.findByLabelText('Assigned To'), { target: { value: 'Lee' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(window.confirm).toHaveBeenCalledTimes(1));
+    expect(screen.getByLabelText('Assigned To')).toHaveValue('Lee');
+  });
+
   it('says when the list is cut off and loads the next page', async () => {
     const page = Array.from({ length: 200 }, (_, i) => ({ ...record, id: i + 1, title: `Record ${i + 1}` }));
     handlers['GET /api/records'] = () => ({ items: page });
