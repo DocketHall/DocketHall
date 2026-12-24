@@ -43,7 +43,8 @@ CREATE TABLE accessible_html_companions (
     reviewed_at       TIMESTAMPTZ,
     published_at      TIMESTAMPTZ,
     created_by        TEXT NOT NULL DEFAULT '',
-    publication       TEXT NOT NULL DEFAULT 'alongside',
+    publication       TEXT NOT NULL DEFAULT 'alongside'
+        CONSTRAINT accessible_html_companions_publication_allowed CHECK (publication IN ('alongside', 'web_only')),
     keep_pdf_reason   TEXT NOT NULL DEFAULT '',
     gaps              JSONB NOT NULL DEFAULT '[]'::jsonb,
     created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -64,7 +65,8 @@ CREATE TABLE pdf_triage_status (
     exempt_reason  TEXT NOT NULL DEFAULT '',
     source_sha256  TEXT NOT NULL DEFAULT '',
     updated_by     TEXT NOT NULL DEFAULT '',
-    exemption_type TEXT NOT NULL DEFAULT '',
+    exemption_type TEXT NOT NULL DEFAULT ''
+        CONSTRAINT pdf_triage_status_exemption_type_allowed CHECK (exemption_type IN ('', 'archived_web', 'preexisting_document')),
     document_date  DATE,
     conditions     JSONB NOT NULL DEFAULT '{}'::jsonb,
     updated_at     TIMESTAMPTZ NOT NULL DEFAULT now(),

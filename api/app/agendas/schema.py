@@ -69,7 +69,8 @@ CREATE TABLE agendas (
     minutes_attendance       TEXT NOT NULL DEFAULT '',
     minutes_notes            TEXT NOT NULL DEFAULT '',
     media_url                TEXT NOT NULL DEFAULT '',
-    media_type               TEXT NOT NULL DEFAULT '',
+    media_type               TEXT NOT NULL DEFAULT ''
+        CONSTRAINT agendas_media_type_allowed CHECK (media_type IN ('', 'video', 'audio')),
     -- Text alternatives for the meeting recording. "confirmed" means staff checked them for this recording.
     media_transcript         TEXT NOT NULL DEFAULT '',
     media_captions_vtt       TEXT NOT NULL DEFAULT '',

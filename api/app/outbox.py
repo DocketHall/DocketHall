@@ -63,7 +63,8 @@ _BATCH_PER_WORKER = 25
 TABLES = """
 CREATE TABLE core_outbox (
     id              BIGSERIAL PRIMARY KEY,
-    kind            TEXT NOT NULL,
+    kind            TEXT NOT NULL
+        CONSTRAINT core_outbox_kind_allowed CHECK (kind IN ('email', 'sms', 'webhook')),
     label           TEXT NOT NULL DEFAULT '',
     module_id       TEXT NOT NULL DEFAULT '',
     recipient       TEXT NOT NULL DEFAULT '',

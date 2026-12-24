@@ -27,7 +27,8 @@ CREATE TABLE spot_maps (
     sort_order     INTEGER NOT NULL DEFAULT 0,
     scene_above    TEXT NOT NULL DEFAULT '',
     scene_below    TEXT NOT NULL DEFAULT '',
-    group_style    TEXT NOT NULL DEFAULT '',
+    group_style    TEXT NOT NULL DEFAULT ''
+        CONSTRAINT spot_maps_group_style_allowed CHECK (group_style IN ('', 'rack')),
     created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 

@@ -28,7 +28,8 @@ CREATE TABLE site_settings (
     backup_reminder_days     INTEGER NOT NULL DEFAULT 0,
     last_backup_at           TIMESTAMPTZ,
     alert_enabled            BOOLEAN NOT NULL DEFAULT FALSE,
-    alert_level              TEXT NOT NULL DEFAULT 'danger',
+    alert_level              TEXT NOT NULL DEFAULT 'danger'
+        CONSTRAINT site_settings_alert_level_allowed CHECK (alert_level IN ('danger', 'warning', 'info')),
     alert_title              TEXT NOT NULL DEFAULT '',
     alert_message            TEXT NOT NULL DEFAULT '',
     alert_link_url           TEXT NOT NULL DEFAULT '',
@@ -51,8 +52,10 @@ CREATE TABLE site_settings (
     home_intro_body          TEXT NOT NULL DEFAULT '',
     home_blog_enabled        BOOLEAN NOT NULL DEFAULT TRUE,
     home_blog_count          INTEGER NOT NULL DEFAULT 3,
-    home_blog_style          TEXT NOT NULL DEFAULT 'cards',
-    home_blog_position       TEXT NOT NULL DEFAULT 'below_services',
+    home_blog_style          TEXT NOT NULL DEFAULT 'cards'
+        CONSTRAINT site_settings_home_blog_style_allowed CHECK (home_blog_style IN ('cards', 'full')),
+    home_blog_position       TEXT NOT NULL DEFAULT 'below_services'
+        CONSTRAINT site_settings_home_blog_position_allowed CHECK (home_blog_position IN ('above_services', 'below_services')),
     home_blog_heading        TEXT NOT NULL DEFAULT '',
     home_hidden_cards        JSONB NOT NULL DEFAULT '[]'::jsonb,
     updated_at               TIMESTAMPTZ NOT NULL DEFAULT now()

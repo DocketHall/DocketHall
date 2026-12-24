@@ -44,7 +44,8 @@ CREATE INDEX city_notices_cat_idx ON city_notices (category, is_published, publi
 CREATE TABLE city_notice_responses (
     id              BIGSERIAL PRIMARY KEY,
     notice_id       BIGINT NOT NULL REFERENCES city_notices(id) ON DELETE CASCADE,
-    response_type   TEXT NOT NULL DEFAULT 'job_application',
+    response_type   TEXT NOT NULL DEFAULT 'job_application'
+        CONSTRAINT city_notice_responses_response_type_allowed CHECK (response_type IN ('job_application', 'bid_planholder')),
     applicant_name  TEXT NOT NULL,
     applicant_email TEXT NOT NULL DEFAULT '',
     applicant_phone TEXT NOT NULL DEFAULT '',
