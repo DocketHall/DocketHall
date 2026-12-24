@@ -1,0 +1,2 @@
+backup -> agenda_preferences  # not a query: restoring takes the site settings from an older archive's agenda settings
+site_settings -> agenda_preferences  # upgrading an older city copies its site settings from there, if that table exists

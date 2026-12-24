@@ -1,7 +1,7 @@
 """Only the feature that owns a table writes to it.
 
 The owner is the module or package whose code creates the table. Others call one of the owner's functions and pass
-their own connection, so that everything is saved together. Reading another feature's table is allowed.
+their own connection, so that everything is saved together. ``test_table_reads.py`` has the rule for reading.
 ``table_writes.txt`` beside this file lists the writes that still break the rule. Delete a line when you fix it;
 never add one.
 
