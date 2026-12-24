@@ -46,7 +46,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
   const [loadError, setLoadError] = useState('');
   const [busy, setBusy] = useState(false);
   const parcelSeqRef = useRef(0);
-  const [selectedId, setSelectedId] = /** @type {[number | null, (nextId: number | null, options?: { skipUrl?: boolean }) => void]} */ (useUrlItemId('permits-review', initialId));
+  const [selectedId, setSelectedId] = /** @type {[number | null, (nextId: number | null, options?: { skipUrl?: boolean, guard?: boolean }) => void]} */ (useUrlItemId('permits-review', initialId));
   const [statusFilter, setStatusFilter] = useState('needs_action');
   const [search, setSearch] = useState('');
   const [showParcels, setShowParcels] = useState(false);
@@ -162,7 +162,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
           inspectionsEnabled={inspectionsEnabled}
           onUpdated={(updated) => setPermits(prev => prev.map(x => (x.id === updated.id ? updated : x)))}
           onDeleted={(gone) => {
-            setSelectedId(null);
+            setSelectedId(null, { guard: false });
             setPermits(prev => prev.filter(x => x.id !== gone.id));
           }}
           onBack={() => setSelectedId(null)}

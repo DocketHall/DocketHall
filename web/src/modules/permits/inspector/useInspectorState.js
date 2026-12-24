@@ -30,9 +30,8 @@ export function useInspectorState({ me, initialTab, initialInspectionId }) {
   const [online, setOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
   const [tab, setTab] = useUrlTab('field-inspector', FIELD_TABS, 'today', initialTab);
   const [search, setSearch] = useState('');
-  // Unsynced edits are saved as drafts, and leaving the page still warns.
   const [selectedId, setSelectedId] = useUrlItemId(`field-inspector/${tab}`, initialInspectionId, {
-    within: 'field-inspector', closed: tab === 'today' ? 'field-inspector' : `field-inspector/${tab}`, guard: false,
+    within: 'field-inspector', closed: tab === 'today' ? 'field-inspector' : `field-inspector/${tab}`,
   });
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);

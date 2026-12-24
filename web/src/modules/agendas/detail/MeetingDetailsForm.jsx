@@ -28,6 +28,7 @@ export default function MeetingDetailsForm({
 }) {
   return (
     <form
+      data-no-unsaved // AgendaDetailPage declares these
       className="row"
       style={{ marginBottom: '1rem', alignItems: 'flex-end' }}
       onSubmit={async (e) => {

@@ -25,6 +25,8 @@ import LoadError from '../../core/LoadError.jsx';
 import SpeakerQueuePanel from './SpeakerQueuePanel.jsx';
 import { itemMinutes, rollCallRows, trimmed, voteChange } from './rollCall.js';
 import { useRecordEdits } from '../../core/recordForm.js';
+import { discardUnsavedChanges } from '../../core/unsavedChanges.js';
+import FormError from '../../core/FormError.jsx';
 import { announce } from '../../core/announce.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import { holdFocus } from '../../core/holdFocus.js';
@@ -58,6 +60,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
   const values = /** @type {typeof saved} */ (edits.values);
   const rollCall = rollCallRows(values.minutes_roll_call, roster);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(null);
   const [working, setWorking] = useState(false);
   const [boardErr, setBoardErr] = useState(null);
   const [boardOpen, setBoardOpen] = useState(false);
@@ -82,6 +85,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
   }, [agenda.id, onAgendaUpdated]);
 
   const activeItemId = item?.id ?? null;
+  useEffect(() => { setSaveError(null); }, [activeItemId]);
   const announcedItemRef = useRef(activeItemId);
   useEffect(() => {
     if (announcedItemRef.current === activeItemId) return;
@@ -141,6 +145,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
     }
     // "Save & Next Item" is removed on the last item.
     const restore = holdFocus();
+    setSaveError(null);
     setSaving(true);
     try {
       const updated = await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
@@ -153,7 +158,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
       next();
       restore();
     } catch (err) {
-      showToast(err.message || 'Save failed', 'error');
+      setSaveError(err);
     } finally {
       setSaving(false);
     }
@@ -199,6 +204,8 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
       const updated = await api(`/api/agendas/${agenda.id}/generate-minutes-draft`, { method: 'POST' });
       onAgendaUpdated?.(updated);
       showToast('Generated draft minutes from live votes', 'ok');
+      // The question above already covered the unsaved items.
+      if (unsaved.length) discardUnsavedChanges(`/app/agendas/${agenda.id}/minutes`);
       onSwitchTab?.('minutes');
       restore();
     } catch (err) {
@@ -349,7 +356,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
               </span>
               <label className="labelled-field">
                 <span>Speaker name (optional)</span>
-                <input aria-label="Speaker name (optional)"
+                <input aria-label="Speaker name (optional)" data-no-unsaved
                   placeholder="Speaker name (optional)"
                   value={speakerName}
                   onChange={(e) => setSpeakerName(e.target.value)}
@@ -396,22 +403,22 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
 
         {/* Right: Live Motion, Second & Roll-Call Vote */}
         {item && (
-          <div className="card" style={{ marginBottom: 0 }}>
+          <div className="card" style={{ marginBottom: 0 }} data-no-unsaved>
             <h3 style={{ marginTop: 0 }}>Live Motion &amp; Roll-Call Vote</h3>
             <div className="row" style={{ marginBottom: '.6rem' }}>
               <div className="field" style={{ flex: 1, minWidth: 150 }}>
                 <label htmlFor="livemeetingtab-action-outcome">Action / Outcome</label>
-                <input id="livemeetingtab-action-outcome" list="live-action-datalist" placeholder="e.g. Approved" value={values.minutes_action} onChange={(e) => setValues({ minutes_action: e.target.value })} />
+                <input id="livemeetingtab-action-outcome" name="minutes_action" list="live-action-datalist" placeholder="e.g. Approved" value={values.minutes_action} onChange={(e) => setValues({ minutes_action: e.target.value })} />
               </div>
               <div className="field" style={{ flex: 1, minWidth: 140 }}>
                 <label htmlFor="livemeetingtab-vote-tally">Vote Tally</label>
-                <input id="livemeetingtab-vote-tally" placeholder="e.g. 5-0" value={values.minutes_vote} onChange={(e) => setValues({ minutes_vote: e.target.value })} />
+                <input id="livemeetingtab-vote-tally" name="minutes_vote" placeholder="e.g. 5-0" value={values.minutes_vote} onChange={(e) => setValues({ minutes_vote: e.target.value })} />
               </div>
             </div>
             <div className="row" style={{ marginBottom: '.6rem' }}>
               <div className="field" style={{ flex: 1, minWidth: 150 }}>
                 <label htmlFor="livemeetingtab-motion-by">Motion By</label>
-                <input id="livemeetingtab-motion-by"
+                <input id="livemeetingtab-motion-by" name="minutes_motion_by"
                   list="live-roster-datalist"
                   placeholder="Councilmember…"
                   value={values.minutes_motion_by}
@@ -420,7 +427,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
               </div>
               <div className="field" style={{ flex: 1, minWidth: 150 }}>
                 <label htmlFor="livemeetingtab-second-by">Second By</label>
-                <input id="livemeetingtab-second-by"
+                <input id="livemeetingtab-second-by" name="minutes_second_by"
                   list="live-roster-datalist"
                   placeholder="Councilmember…"
                   value={values.minutes_second_by}
@@ -463,9 +470,10 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
 
             <div className="field" style={{ marginBottom: '.7rem' }}>
               <label htmlFor="livemeetingtab-item-discussion-minutes-note">Item Discussion / Minutes Notes</label>
-              <textarea id="livemeetingtab-item-discussion-minutes-note" rows={2} value={values.minutes_notes} onChange={(e) => setValues({ minutes_notes: e.target.value })} placeholder="Notes for this item…" />
+              <textarea id="livemeetingtab-item-discussion-minutes-note" name="minutes_notes" rows={2} value={values.minutes_notes} onChange={(e) => setValues({ minutes_notes: e.target.value })} placeholder="Notes for this item…" />
             </div>
 
+            <FormError error={saveError} />
             <div className="actions">
               <BusyButton type="button" className="btn primary" busy={saving} onClick={() => saveCurrentItem(false)}>
                 {saving ? 'Saving…' : 'Save Vote & Action'}

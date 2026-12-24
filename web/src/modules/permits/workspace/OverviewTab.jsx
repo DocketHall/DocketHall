@@ -73,7 +73,7 @@ export default function OverviewTab(props) {
   const { isManager, aiState, customForm, customFieldDefs } = props;
   const showAi = isManager && aiState.enabled && (aiState.checks?.completeness !== false || aiState.checks?.code_check !== false || aiState.reviews.length > 0);
   return (
-    <div className="card">
+    <div className="card" data-no-unsaved>{/* the workspace declares these */}
       <div className="row overview-columns">
         <ApplicantDetails {...props} />
         <ReviewStatus {...props} />
