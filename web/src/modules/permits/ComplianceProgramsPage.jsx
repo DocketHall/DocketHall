@@ -16,7 +16,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import { confirmAction, useConfirmDialog } from '../../core/ConfirmDialog.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
@@ -62,7 +62,12 @@ const EMPTY_FORM = {
   notes: '',
 };
 
-export default function ComplianceProgramsPage({ initialTab = '' }) {
+/** A property that has not passed gets a certificate only from an administrator. */
+const hasPassed = (p) => p.last_result === 'passed' && p.status !== 'non_compliant';
+
+const canIssueAnyway = (p, me) => me?.role === 'admin' && !hasPassed(p) && !p.certificate_override_at;
+
+export default function ComplianceProgramsPage({ initialTab = '', me = null }) {
   const keepRef = useKeepFocus();
   const [items, setItems] = useState([]);
   const [tab, setTab] = useUrlTab('compliance-programs', COMPLIANCE_TABS, 'directory', initialTab);
@@ -79,6 +84,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
   const [busy, setBusy] = useState(false);
   const [recording, setRecording] = useState(null);
   const showToast = useToast();
+  const { askConfirm, confirmDialog } = useConfirmDialog();
 
   const loadSeqRef = useRef(0);
   const load = useCallback(async () => {
@@ -152,6 +158,28 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
       setSaveError(err);
     } finally {
       setBusy(false);
+    }
+  };
+
+  const issueAnyway = async (p) => {
+    const reason = await askConfirm({
+      title: 'Issue the certificate anyway?',
+      message: `${p.property_address} has not passed its latest inspection. The certificate will say so, and your name and reason are kept in the audit log.`,
+      promptLabel: 'Reason for issuing it',
+      confirmLabel: 'Issue Certificate',
+      danger: true,
+    });
+    if (typeof reason !== 'string') return;
+    if (!reason.trim()) {
+      showToast('Enter a reason to issue the certificate.', 'error');
+      return;
+    }
+    try {
+      await api(`/api/permits/compliance-programs/${p.id}/certificate`, { method: 'POST', body: JSON.stringify({ reason: reason.trim() }) });
+      showToast('Certificate issued. Open it from the list.', 'ok');
+      await load();
+    } catch (err) {
+      showToast(err.message, 'error');
     }
   };
 
@@ -375,9 +403,9 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
                   </td>
                   <td className="small-text">
                     <div>{p.last_result} {p.last_inspected_date ? `(${formatDateOnly(p.last_inspected_date)})` : ''}</div>
-                    {p.certificate_number && (
+                    {(hasPassed(p) || p.certificate_override_at) && (
                       <a href={`/api/permits/compliance-programs/${p.id}/certificate`} target="_blank" rel="noreferrer">
-                        Cert {p.certificate_number} PDF
+                        Cert {p.certificate_number || `PROG-${p.id}`} PDF
                       <span className="sr-only"> (opens in new tab)</span></a>
                     )}
                   </td>
@@ -399,6 +427,16 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
                       >
                         Edit
                       </button>
+                      {canIssueAnyway(p, me) && (
+                        <button
+                          type="button"
+                          className="btn sm"
+                          aria-label={`Issue certificate anyway for ${p.property_address}`}
+                          onClick={() => issueAnyway(p)}
+                        >
+                          Issue Certificate Anyway
+                        </button>
+                      )}
                       <button
                         type="button"
                         className="btn sm danger"
@@ -422,6 +460,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
       </div>
       )}
 
+      {confirmDialog}
       {recording && (
         <RecordInspectionDialog
           program={recording}

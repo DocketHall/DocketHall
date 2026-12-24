@@ -46,4 +46,14 @@ MIGRATIONS = (
         ALTER TABLE permit_documents ADD COLUMN checklist_item TEXT NOT NULL DEFAULT '';
         """,
     ),
+    Migration(
+        "0003",
+        "compliance_certificate_override",
+        # A certificate of compliance that an administrator issued although the property had not passed.
+        """
+        ALTER TABLE recurring_compliance_programs ADD COLUMN certificate_override_reason TEXT NOT NULL DEFAULT '';
+        ALTER TABLE recurring_compliance_programs ADD COLUMN certificate_override_by TEXT NOT NULL DEFAULT '';
+        ALTER TABLE recurring_compliance_programs ADD COLUMN certificate_override_at TIMESTAMPTZ;
+        """,
+    ),
 )

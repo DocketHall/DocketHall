@@ -101,10 +101,11 @@ def test_compliance_programs(admin_client):
     url = "/api/permits/compliance-programs"
     program = ok(admin_client.post(url, json={"property_address": "1 Main St"}), 201)["id"]
     ok(admin_client.patch(f"{url}/{program}", json={"notes": "Call first"}))
+    ok(admin_client.post(f"{url}/{program}/certificate", json={"reason": "Agreed"}))
     ok(admin_client.post(f"{url}/{program}/record-inspection", json={"result": "passed"}))
     ok(admin_client.delete(f"{url}/{program}"))
     target = "recurring_compliance_programs"
-    assert_logged(target, program, *(f"permits.compliance_{a}" for a in ("create", "update", "inspect", "delete")))
+    assert_logged(target, program, *(f"permits.compliance_{a}" for a in ("create", "update", "certificate_override", "inspect", "delete")))
     ok(admin_client.post(f"{url}/send-reminders", json={}))
     assert_logged(target, "bulk", "permits.compliance_reminders")
     ok(admin_client.post("/api/permits/contractors/send-reminders", json={}))

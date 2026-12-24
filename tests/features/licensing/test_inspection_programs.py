@@ -88,3 +88,49 @@ def test_only_permit_staff_manage_programs(admin_client, applicant_client, anon_
             assert client.request(method, path, json=body).status_code == answer, (method, path)
     assert sql("SELECT status, last_result, (SELECT count(*) FROM recurring_compliance_programs) FROM recurring_compliance_programs") == ("active", "pending", 1)
     assert inspect(clerk("permits.manage"), made, "passed")["last_result"] == "passed"
+
+
+@pytest.mark.parametrize("result", ["", "failed", "conditional"])
+def test_a_property_that_has_not_passed_gets_a_certificate_only_from_an_administrator(admin_client, result):
+    made = program(admin_client)
+    if result:
+        inspect(admin_client, made, result)
+    url = f"{URL}/{made['id']}/certificate"
+    manager = clerk("permits.manage")
+    for client in (admin_client, manager):
+        refused = client.get(url)
+        assert refused.status_code == 400 and "must pass its inspection" in refused.text
+    assert manager.post(url, json={"reason": "Let me"}).status_code == 403
+    assert admin_client.post(url, json={"reason": "  "}).status_code == 422
+    assert admin_client.get(url).status_code == 400
+    ok(admin_client.post(url, json={"reason": "Repairs agreed"}))
+    text = pdf_text(manager.get(url).content)
+    assert "doesnothaveapassingresult" in text and "Repairsagreed" not in text
+    assert "Repairs agreed" in sql("SELECT summary FROM core_audit_log WHERE action = 'permits.compliance_certificate_override'")[0]
+
+
+def test_a_new_result_ends_the_administrators_decision(admin_client):
+    made = program(admin_client)
+    url = f"{URL}/{made['id']}/certificate"
+    ok(admin_client.post(url, json={"reason": "Repairs agreed"}))
+    ok(admin_client.patch(f"{URL}/{made['id']}", json={"notes": "Call first"}))
+    assert admin_client.get(url).status_code == 200
+    ok(admin_client.patch(f"{URL}/{made['id']}", json={"last_result": "failed"}))
+    assert admin_client.get(url).status_code == 400
+    ok(admin_client.post(url, json={"reason": "Repairs agreed"}))
+    inspect(admin_client, made, "passed")
+    assert "doesnothaveapassingresult" not in pdf_text(admin_client.get(url).content)
+    assert admin_client.post(url, json={"reason": "Again"}).status_code == 409
+    inspect(admin_client, made, "failed")
+    assert admin_client.get(url).status_code == 400
+
+
+def test_a_property_that_failed_is_reminded_of_its_reinspection(admin_client, monkeypatch):
+    made = program(admin_client, local_agent_email="agent@example.com")
+    program(admin_client, status="suspended", next_inspection_date="2028-02-10", local_agent_email="other@example.com")
+    inspect(admin_client, made, "failed")
+    set_clock(monkeypatch, "2028-02-01T18:00:00+00:00")
+    mail = catch_mail(monkeypatch)
+    assert ok(admin_client.post(f"{URL}/send-reminders"))["recipients"] == ["agent@example.com"]
+    (_, subject, body), = mail
+    assert "Reinspection Due" in subject and "reinspection for 12 Elm St is due soon" in body and "2028-03-01" in body

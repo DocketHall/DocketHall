@@ -64,7 +64,7 @@ def test_uploaded_permit_files_download_privately(admin_client, applicant_client
 
 
 def test_compliance_certificates_download_privately(admin_client):
-    program = ok(admin_client.post("/api/permits/compliance-programs", json={"property_address": "1 Main St"}), 201)
+    program = ok(admin_client.post("/api/permits/compliance-programs", json={"property_address": "1 Main St", "last_result": "passed"}), 201)
     assert_private(admin_client.get(f"/api/permits/compliance-programs/{program['id']}/certificate"))
 
 
@@ -75,7 +75,7 @@ def test_papers_point_to_the_citys_own_site(admin_client, applicant_client, monk
     monkeypatch.setenv("APP_BASE_URL", "https://platform.example.com")
     for module in (tenancy, documents):
         monkeypatch.setattr(module, "resolve_tenant_base_url", lambda: "https://oakridge.example.com")
-    program = ok(admin_client.post("/api/permits/compliance-programs", json={"property_address": "1 Main St"}), 201)
+    program = ok(admin_client.post("/api/permits/compliance-programs", json={"property_address": "1 Main St", "last_result": "passed"}), 201)
     permit = make_permit(admin_client, applicant_client)
     for path in (f"compliance-programs/{program['id']}/certificate", f"{permit['id']}/pdf"):
         text = pdf_text(admin_client.get(f"/api/permits/{path}").content)
