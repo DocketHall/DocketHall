@@ -120,6 +120,8 @@ class PublicSpotOrderOut(PublicAnswer):
     details_complete: bool
     buyer_name: str
     pay_by: str
+    # The city's online payment page, while a payment is still owed. "" when it has none.
+    payment_url: str
     # Paying later waits for the buyer to open the link sent to their email address.
     needs_email_confirmation: bool
     period: SpotPeriodOut
