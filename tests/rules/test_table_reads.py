@@ -54,6 +54,8 @@ OF_EXEMPT = {
     "schema_migrations": "migrations",
     "payment_reversals": "payments",
     "user_addresses": "saved_contact",
+    "address_verifications": "residency",
+    "residency_settings": "residency",
     "pdf_conversions": "pdf_accessibility",
 }
 

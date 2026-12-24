@@ -26,14 +26,15 @@ Staff with the **Manage Utility Accounts & Billing Statements** permission. The 
 2. Select **Download CSV Template** and fill it in. Delete the sample rows.
 3. Each row needs `account_number` and `customer_name`. Usage is `cur_read` minus `prev_read`, unless you fill in `total_consumption`. Dates can be written 2026-12-31 or 12/31/2026.
 4. Decide about `previous_balance`. Leave it blank to carry over what the account still owes. If you leave it blank, leave `payments` blank too, or recorded payments are taken off twice. If you type a balance, it replaces what DocketHall has.
-5. Choose the file and select **Upload CSV & Generate Bills PDF**.
-6. Read the result and fix any rows that were not billed. Upload only the fixed rows. Uploading the whole file again bills everyone twice.
-7. Select **Download Combined Statements PDF** and check several statements.
-8. To mail them, select **Send via Mail Service**, read the count and confirm.
+5. Leave `outside_city` blank to keep what each account says. Enter `yes` or `no` only to change it. A new account is inside the city unless you enter `yes`.
+6. Choose the file and select **Upload CSV & Generate Bills PDF**.
+7. Read the result and fix any rows that were not billed. Upload only the fixed rows. Uploading the whole file again bills everyone twice.
+8. Select **Download Combined Statements PDF** and check several statements.
+9. To mail them, select **Send via Mail Service**, read the count and confirm.
 
 ## What happens next
 
-- Each row creates an unpaid bill. An account that does not exist yet is created, and existing account details are updated from the file.
+- Each row creates an unpaid bill, at the regular rates or, for an account outside the city, at the outside rates. A statement at the outside rates says "Rates Applied: Outside the city". An account that does not exist yet is created, and existing account details are updated from the file.
 - Earlier unpaid bills for the account are marked **Rolled over to next statement**, so the amount is owed once, on the new bill.
 - The upload does not email anyone.
 - Mailing skips accounts marked paperless, accounts without a complete mailing address and statements already mailed.
@@ -48,6 +49,7 @@ A batch cannot be undone as a whole. An unpaid bill with no payments can be dele
 
 - "Missing account_number or customer_name": fill in both on that row.
 - "Calculated total due cannot be negative": check the payments, adjustments and balance.
+- "No rates are entered for accounts outside the city": [enter them](set-utility-rates.md), then upload those rows again.
 - "Print & Mail is not configured": ask an administrator to set it up.
 - The statements PDF holds at most 200 statements. For a larger batch, split your CSV into files of 200 rows or fewer.
 

@@ -116,7 +116,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
 
       <ProfileCard account={account} actions={actions} />
 
-      <AddressesCard addresses={user.addresses || []} onChange={account.setAddresses} />
+      <AddressesCard addresses={user.addresses || []} checks={data?.address_checks} onChange={account.setAddresses} />
 
       {unpaidItems.length > 0 && (
         <UnpaidFeesCard

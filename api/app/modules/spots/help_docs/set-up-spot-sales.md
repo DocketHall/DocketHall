@@ -28,13 +28,14 @@ Staff with the **Manage City Calendar, Events & Reservations** permission. The *
 5. Choose **Shown to the public**. If each spot needs a permit, choose it under **Issue this permit with each spot**. Only staff who also have the **Review Permits & Manage Permit Catalog** permission can choose or change it, because every sale then issues that permit without a review. Other staff can sell spots on the map.
 6. Select **Seasons & Sales**. Fill in **Name**, **Sales open**, **Sales close**, **Starts**, **Ends** and **Price per spot ($)**.
 7. Set **Hold while filling in (minutes)**. Buyers can ask for the same time again, up to two hours in all. Set **Days to pay by check or in person** above 0 to allow paying later.
-8. Check the maps on sale, add any questions and agreement text, check **Turned on** and select **Save**.
-9. In the sale's ⋯ menu, select **View page** or **Copy link** to check or share the sale page.
+8. To sell only to residents, check **Residents only**. Online buyers then sign in and need an address that the city has verified. [Turn that on first](verify-resident-addresses.md). To share spots out, set **Most spots for one household**. It counts everyone at the same address.
+9. Check the maps on sale, add any questions and agreement text, check **Turned on** and select **Save**.
+10. In the sale's ⋯ menu, select **View page** or **Copy link** to check or share the sale page.
 
 ## What happens next
 
 - Residents can choose spots on the public page from **Sales open** until **Sales close**, in the city's time. Leave **Sales close** blank to keep selling until the season ends.
-- Staff can record sales before sales open and after they close.
+- Staff can record sales before sales open and after they close, and can sell to anyone. Those sales do not count toward a household's limit.
 - A resident who is holding spots when sales close can still finish.
 - Seasons with the same **Link name** share one page.
 - **Copy to next year**, in the ⋯ menu, makes a copy to review before you turn it on.

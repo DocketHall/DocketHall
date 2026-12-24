@@ -18,6 +18,7 @@
 // The name of the open section, for the document title and the route announcement.
 const FALLBACK = {
   users: ['Administration', 'Manage Users'],
+  'resident-addresses': ['Administration', 'Resident Addresses'],
   modules: ['Administration', 'Manage Modules'],
   'preferences-general': ['Administration', 'General & Branding'],
   integrations: ['Administration', 'Email & Integrations'],

@@ -26,7 +26,7 @@ from ...writes import NOW, insert_row, update_row
 _PERIOD_COLS = (
     "id, name, sales_open_at, starts_at, ends_at, price_cents, hold_minutes, fields, waiver_text, "
     "address_required, attachment_required, attachment_label, is_active, pay_later_days, pay_later_instructions, "
-    "link_name, sales_close_at"
+    "link_name, sales_close_at, residents_only, household_limit"
 )
 _ORDER_COLS = (
     "id, order_number, period_id, buyer_name, buyer_email, buyer_phone, buyer_address, total_cents, status, "
@@ -276,6 +276,20 @@ def count_client_spots(conn: Conn, client_key: str, *, promised_only: bool = Fal
         "SELECT COUNT(*) AS n FROM spot_orders o JOIN spot_bookings b ON b.order_id = o.id AND b.status = 'held' "
         "WHERE o.client_key = %s AND (o.status = 'awaiting_payment' OR (o.status = 'held' AND NOT %s))",
         (client_key, promised_only),
+    ))["n"]
+
+
+def lock_household(conn: Conn, period_id: int, household_key: str) -> None:
+    """Make other orders of the same household wait, as ``lock_client`` does."""
+    conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"spot_household:{period_id}:{household_key}",))
+
+
+def count_household_spots(conn: Conn, period_id: int, household_key: str) -> int:
+    """Spots that a household has now, paid for or not. Not those that staff sold at the counter."""
+    return returned_row(conn.execute(
+        "SELECT COUNT(*) AS n FROM spot_orders o JOIN spot_bookings b ON b.order_id = o.id AND b.status IN ('held', 'confirmed') "
+        "WHERE o.period_id = %s AND o.household_key = %s",
+        (period_id, household_key),
     ))["n"]
 
 

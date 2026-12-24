@@ -19,6 +19,7 @@ from ...payments.sample import add_sample
 from ...module_parts import BackupTable, Billing, PublicCard, PublicSite
 from ...registry import CivicModule
 from . import balances, routes, schema, tools
+from .address_records import ADDRESS_RECORDS
 
 BACKUP_TABLES: list[BackupTable] = [
     (
@@ -31,9 +32,9 @@ BACKUP_TABLES: list[BackupTable] = [
             "tax_cert_min_balance", "tax_cert_cutoff_month", "tax_cert_admin_fee", "tax_cert_county_name",
             "water_rate_per_unit", "water_unit_divisor", "water_min_charge", "water_tiers",
             "sewer_rate_per_unit", "sewer_unit_divisor", "sewer_min_charge", "fixed_charges",
-            "gl_account_code", "updated_at",
+            "gl_account_code", "updated_at", "outside_rates",
         ],
-        {"water_tiers", "fixed_charges"},
+        {"water_tiers", "fixed_charges", "outside_rates"},
         False,
     ),
     (
@@ -47,6 +48,7 @@ BACKUP_TABLES: list[BackupTable] = [
             "previous_balance", "gl_account_code", "notes",
             "status", "parcel_id", "opened_at", "closed_at", "transferred_from_account_id",
             "tax_certified_year", "tax_certified_at", "created_at", "updated_at", "applicant_user_id",
+            "outside_city",
         ],
         set(),
         True,
@@ -119,6 +121,7 @@ MODULE = CivicModule(
             ),
         ),
     ),
+    offers=(ADDRESS_RECORDS,),
     add_samples=add_sample,
     assistant_tools=tools.TOOLS,
 )

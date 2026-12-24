@@ -118,10 +118,10 @@ def _strip_secret_config_keys(obj):
 # Core table definitions in foreign-key dependency order.
 # (table_name, columns, jsonb_columns, has_serial_id)
 # Tables added by a migration, so a restore accepts an archive without them.
-_OPTIONAL_CORE_TABLES: set[str] = {"user_addresses"}
+_OPTIONAL_CORE_TABLES: set[str] = {"user_addresses", "address_verifications", "residency_settings"}
 
 # Left out of an archive without accounts, and kept as they are when one is restored.
-_ACCOUNT_TABLES = {"users", "user_addresses"}
+_ACCOUNT_TABLES = {"users", "user_addresses", "address_verifications"}
 
 # agenda_packet_queue is left out: a packet that is missing is made when somebody opens it.
 # agenda_pdf_sizes is left out: a size that is missing is noted when somebody opens the PDF.
@@ -142,6 +142,21 @@ _CORE_TABLES: list[BackupTable] = [
         ],
         set(),
         True,
+    ),
+    (
+        "address_verifications",
+        [
+            "id", "user_id", "address_id", "address_text", "household_key", "connection", "lives_there", "status",
+            "proof_kind", "proof_file_key", "proof_file_name", "reason", "requested_at", "decided_by", "decided_at", "expires_on",
+        ],
+        set(),
+        True,
+    ),
+    (
+        "residency_settings",
+        ["id", "enabled", "connections", "must_live_there", "owner_years", "renter_years", "updated_at"],
+        set(),
+        False,
     ),
     (
         "site_settings",
@@ -456,6 +471,7 @@ _SLUG_RE = re.compile(r"[^A-Za-z0-9._-]+")
 # Columns that hold the key of a stored file, in tables no module owns.
 _OBJECT_KEY_COLUMNS: dict[str, tuple[str, ...]] = {
     "site_settings": ("city_logo_key", "hero_image_key"),
+    "address_verifications": ("proof_file_key",),
     "accessible_html_companions": ("source_object_key",),
     "pdf_original_versions": ("object_key",),
 }

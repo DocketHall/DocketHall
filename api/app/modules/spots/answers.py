@@ -58,6 +58,8 @@ class SpotPeriodOut(PublicAnswer):
     link_name: str
     on_sale: bool
     sales_closed: bool
+    residents_only: bool
+    household_limit: int
     maps: list[SpotSaleMapOut] | None = None
     # A phone number alone is not enough, because paying later depends on an emailed link.
     email_required: bool | None = None

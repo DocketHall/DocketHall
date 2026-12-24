@@ -37,4 +37,17 @@ MIGRATIONS = (
         ALTER TABLE spot_periods ADD CONSTRAINT spot_periods_sales_close_at_after_open CHECK (sales_close_at > sales_open_at);
         """,
     ),
+    Migration(
+        "0003",
+        "residents_only",
+        # household_key: the verified address (residency.py) a residents-only order was made for. The limit counts by it.
+        # household_limit: 0 is no limit.
+        """
+        ALTER TABLE spot_periods ADD COLUMN residents_only BOOLEAN NOT NULL DEFAULT FALSE;
+        ALTER TABLE spot_periods ADD COLUMN household_limit INTEGER NOT NULL DEFAULT 0
+            CONSTRAINT spot_periods_household_limit_not_negative CHECK (household_limit >= 0);
+        ALTER TABLE spot_orders ADD COLUMN household_key TEXT NOT NULL DEFAULT '';
+        CREATE INDEX spot_orders_household_idx ON spot_orders (period_id, household_key) WHERE household_key <> '';
+        """,
+    ),
 )

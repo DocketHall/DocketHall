@@ -12,7 +12,7 @@ Reserve a numbered spot, such as a rack or slip, for a season.
 
 ## Who can do this
 
-Anyone. No account is needed. The city must offer spot rentals, and sales must be open.
+Anyone. No account is needed, unless the page says that the spots are for residents only. Then sign in, and [have the city verify your address](update-your-details.md) first. The city must offer spot rentals, and sales must be open.
 
 ## Before you start
 
@@ -47,6 +47,8 @@ Before you pay, select **Release these spots** or **Cancel this reservation**, i
 - No email with a link: check your spam folder, or select **Go back to payment** and choose again.
 - "Many unpaid spots are being held from your internet connection": others near you are buying too. Try again in a few minutes.
 - "Choose at most 10 spots at a time": reserve them in parts, or contact City Hall.
+- "These spots are for residents": sign in, or ask the city to verify your address under [**My Account**](/app/my-account).
+- "Each household can have" a number of spots: spots of everyone at your address count. Contact City Hall if that is wrong.
 - "Sales open" with a date: come back then, and reload the page.
 - "Sales closed" with a date: contact city hall.
 - A spot you picked is taken: choose another.

@@ -202,6 +202,50 @@ MIGRATIONS: tuple[Migration, ...] = (
         ALTER TABLE municipal_bills ADD COLUMN dispute_contact_phone TEXT NOT NULL DEFAULT '';
         """,
     ),
+    Migration(
+        "0007",
+        "verified_addresses",
+        # Which addresses staff have checked, and whom the city counts as a resident (residency.py). A request outlives
+        # its address, without the proof, so that the city can tell who decided what.
+        """
+        CREATE TABLE residency_settings (
+            id              INTEGER PRIMARY KEY DEFAULT 1
+                CONSTRAINT residency_settings_id_single_row CHECK (id = 1),
+            enabled         BOOLEAN NOT NULL DEFAULT FALSE,
+            connections     TEXT[] NOT NULL DEFAULT '{owner,renter}',
+            must_live_there BOOLEAN NOT NULL DEFAULT TRUE,
+            owner_years     INTEGER NOT NULL DEFAULT 3
+                CONSTRAINT residency_settings_owner_years_allowed CHECK (owner_years BETWEEN 1 AND 10),
+            renter_years    INTEGER NOT NULL DEFAULT 1
+                CONSTRAINT residency_settings_renter_years_allowed CHECK (renter_years BETWEEN 1 AND 10),
+            updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+        );
+        CREATE TABLE address_verifications (
+            id              BIGSERIAL PRIMARY KEY,
+            user_id         BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            address_id      BIGINT REFERENCES user_addresses(id) ON DELETE SET NULL,
+            address_text    TEXT NOT NULL,
+            household_key   TEXT NOT NULL,
+            connection      TEXT NOT NULL,
+            lives_there     BOOLEAN NOT NULL DEFAULT FALSE,
+            status          TEXT NOT NULL DEFAULT 'waiting'
+                CONSTRAINT address_verifications_status_allowed
+                CHECK (status IN ('waiting', 'approved', 'declined', 'ended', 'cancelled')),
+            proof_kind      TEXT NOT NULL,
+            proof_file_key  TEXT NOT NULL DEFAULT '',
+            proof_file_name TEXT NOT NULL DEFAULT '',
+            reason          TEXT NOT NULL DEFAULT '',
+            requested_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+            decided_by      TEXT NOT NULL DEFAULT '',
+            decided_at      TIMESTAMPTZ,
+            expires_on      DATE
+        );
+        CREATE INDEX address_verifications_user_idx ON address_verifications (user_id);
+        CREATE INDEX address_verifications_household_idx ON address_verifications (household_key) WHERE status = 'approved';
+        CREATE UNIQUE INDEX address_verifications_one_waiting_uniq ON address_verifications (address_id) WHERE status = 'waiting';
+        CREATE UNIQUE INDEX address_verifications_one_approved_uniq ON address_verifications (address_id) WHERE status = 'approved';
+        """,
+    ),
 )
 
 

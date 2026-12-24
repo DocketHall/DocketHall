@@ -24,10 +24,10 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from .auth import sessions as auth_sessions, roles as auth_roles
-from . import mail
+from . import mail, residency
 from .db import pool
 from .module_answers import answer_of
-from .notification_items import Bell, table_exists
+from .notification_items import Bell, snippet, table_exists
 from .payments.notifications import payment_reversal_items, unapplied_payment_items
 from .pdf_accessibility.companions import remediation_request_items, stale_companion_items
 from .registry import get_all_registered_modules, get_enabled_modules
@@ -79,6 +79,25 @@ def _accessibility_items(bell: Bell) -> list[dict]:
     return items
 
 
+def _residency_items(bell: Bell) -> list[dict]:
+    """Residents waiting for their address to be verified."""
+    if not auth_roles.has_permission(bell.user, "residents.verify"):
+        return []
+    return [
+        {
+            "key": f"residency-{row['id']}",
+            "category": "residency",
+            "badge": "Address to verify",
+            "severity": "normal",
+            "title": snippet(row["address_text"], 64),
+            "detail": "A resident asked the city to verify this address.",
+            "route": "#resident-addresses",
+            "created_at": row["requested_at"].isoformat(),
+        }
+        for row in residency.requests_waiting(bell.cur.connection, 25, 0)
+    ]
+
+
 @router.get("/pending")
 def list_pending_notifications(request: Request):
     """Return unresolved action items tailored to the signed-in user's role & permissions."""
@@ -105,7 +124,7 @@ def list_pending_notifications(request: Request):
                 return mail.should_show_gavel_event(routing, event, uid, auth_roles.has_permission(user, permission))
 
             bell = Bell(cur, user, user_title, is_resident, shows)
-            items = _payment_items(bell) + _accessibility_items(bell)
+            items = _payment_items(bell) + _accessibility_items(bell) + _residency_items(bell)
             for module in get_enabled_modules():
                 if module.alerts.bell:
                     items += answer_of(conn, module.id, "action items", partial(module.alerts.bell.waiting, bell), [])
@@ -120,7 +139,7 @@ def list_pending_notifications(request: Request):
 
 _MAX_USER_RESOLUTIONS = 1000
 # Of the items above. Each module adds its own.
-_SHARED_KEYS = ("pdf-stale-", "pdf-req-")
+_SHARED_KEYS = ("pdf-stale-", "pdf-req-", "residency-")
 _NOTIFICATION_KEY_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,120}$")
 
 
