@@ -16,7 +16,7 @@
 
 """What the assistant can do with this module. The work is in ``calendar_handlers.py``."""
 
-from ..module_parts import AssistantTool, RecordToChange
+from ..module_parts import AssistantTool, PublicSection, RecordToChange
 from . import calendar_handlers as handlers
 
 TOOLS: list[AssistantTool] = [
@@ -54,7 +54,7 @@ TOOLS: list[AssistantTool] = [
         },
         changes_data=False,
         public=True,
-        public_card="calendar",
+        public_section=PublicSection("calendar", staff=("calendar.manage",)),
     ),
     AssistantTool(
         name="update_calendar_event",

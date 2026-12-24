@@ -34,6 +34,7 @@ from ..db import pool
 from ..directory import ContactIn, ContactPatch, FaqIn, FaqPatch
 from ..email_addresses import normalize_forward_emails
 from ..forms import FormPatch, clean_fields
+from ..module_parts import PublicSection
 from ..notice_categories import off_notice_categories
 from ..notices import NoticeIn, NoticePatch, add_notice, edit_notice
 from ..pages import PageIn, PagePatch
@@ -49,9 +50,16 @@ from ..tool_helpers import (
     require_new_title,
     require_screen_limits,
     require_text,
+    section_is_open,
     text_arg,
 )
 from ..untrusted_text import wrap_untrusted
+
+BLOG = PublicSection("blog", staff=("blog.manage",))
+DIRECTORY = PublicSection("directory", staff=("directory.manage",))
+FORMS = PublicSection("forms", staff=("forms.manage",))
+NOTICES = PublicSection("notices", staff=("notices.manage",))
+PAGES = PublicSection("pages", staff=("pages.manage",))
 
 
 def format_blog_body(body_txt: str) -> str:
@@ -176,11 +184,10 @@ def search_portal_info_tool(call: ToolCall) -> ToolResult:
     conn, args, user = call.conn, call.args, call.user
     q = str(args.get("query") or "").strip()
     terms = extract_search_terms(q) or [q]
-    is_public_user = user.get("role") == "public"
     like_clauses_pages = sql.SQL(" OR ").join(sql.SQL("(title ILIKE %s OR summary ILIKE %s OR body ILIKE %s)") for _ in terms)
     p_params = [f"%{t}%" for t in terms for _ in range(3)]
     pages_pub = sql.SQL("") if has_permission(user, "pages.manage") else sql.SQL(" AND is_public = TRUE")
-    if is_public_user and not is_public_card_enabled("pages"):
+    if not section_is_open(PAGES, user):
         pages = []
     else:
         pages = conn.execute(
@@ -192,7 +199,7 @@ def search_portal_info_tool(call: ToolCall) -> ToolResult:
     like_clauses_faqs = sql.SQL(" OR ").join(sql.SQL("(question ILIKE %s OR answer ILIKE %s)") for _ in terms)
     f_params = [f"%{t}%" for t in terms for _ in range(2)]
     faqs_pub = sql.SQL("") if has_permission(user, "directory.manage") else sql.SQL(" AND is_public = TRUE")
-    if is_public_user and not is_public_card_enabled("directory"):
+    if not section_is_open(DIRECTORY, user):
         faqs = []
     else:
         faqs = conn.execute(
@@ -207,7 +214,7 @@ def search_portal_info_tool(call: ToolCall) -> ToolResult:
         if has_permission(user, "notices.manage")
         else sql.SQL(f" AND is_published = TRUE AND publish_at <= now() AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL})")
     )
-    if is_public_user and not is_public_card_enabled("notices"):
+    if not section_is_open(NOTICES, user):
         notices = []
     else:
         notices = conn.execute(
@@ -222,7 +229,7 @@ def search_portal_info_tool(call: ToolCall) -> ToolResult:
         if has_permission(user, "blog.manage")
         else sql.SQL(f" AND is_published = TRUE AND publish_at <= now() AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL}) AND category_id IN (SELECT id FROM blog_categories WHERE is_public = TRUE)")
     )
-    if not is_feature_enabled("communications", "blog") or (is_public_user and not is_public_card_enabled("blog")):
+    if not is_feature_enabled("communications", "blog") or not section_is_open(BLOG, user):
         posts = []
     else:
         posts = conn.execute(

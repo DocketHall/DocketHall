@@ -39,13 +39,13 @@ class PublicAssistantTests(unittest.TestCase):
         from app.ai_assistant.catalog import check_tool_access
 
         public_user = {"username": "public", "role": "public"}
-        with mock.patch("app.ai_assistant.catalog.is_public_card_enabled", return_value=False):
+        with mock.patch("app.tool_helpers.is_public_card_enabled", return_value=False):
             err = check_tool_access("list_notices", public_user)
             self.assertIsNotNone(err)
             assert err is not None
             self.assertIn("hidden on the public portal", err)
 
-        with mock.patch("app.ai_assistant.catalog.is_public_card_enabled", return_value=True):
+        with mock.patch("app.tool_helpers.is_public_card_enabled", return_value=True):
             self.assertIsNone(check_tool_access("list_notices", public_user))
 
     def test_public_ai_command_does_not_write_audit_log(self):

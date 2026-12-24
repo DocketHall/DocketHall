@@ -16,7 +16,7 @@
 
 """What the assistant can do with this module. The work is in ``reservations_handlers.py``."""
 
-from ..module_parts import AssistantTool
+from ..module_parts import AssistantTool, PublicSection
 from ..tool_helpers import rest_action
 from . import reservations_handlers as handlers
 
@@ -51,7 +51,7 @@ TOOLS: list[AssistantTool] = [
         changes_data=False,
         features=("reservations",),
         public=True,
-        public_card="reservations",
+        public_section=PublicSection("reservations", staff=("calendar.manage",)),
     ),
     AssistantTool(
         name="create_facility",

@@ -24,8 +24,8 @@ from ..registry import (
     get_all_registered_modules,
     is_feature_enabled,
     is_module_enabled,
-    is_public_card_enabled,
 )
+from ..tool_helpers import section_is_open
 from .providers import load_external_search_urls
 from .shared_tools import SHARED_TOOLS
 
@@ -62,15 +62,15 @@ def _switched_off(module_id: str, tool: AssistantTool) -> str | None:
     return None
 
 
-def _not_for_residents(tool: AssistantTool) -> str | None:
-    if not tool.public:
-        return "This tool is not available on the public portal."
-    if tool.public_card and not is_public_card_enabled(tool.public_card):
-        return f"The '{tool.public_card}' section is currently hidden on the public portal."
+def _hidden(tool: AssistantTool, user: dict) -> str | None:
+    if tool.public_section and not section_is_open(tool.public_section, user):
+        return f"The '{tool.public_section.card}' section is currently hidden on the public portal."
     return None
 
 
 def _lacks_permission(tool: AssistantTool, user: dict) -> str | None:
+    if user.get("role") == "public":
+        return None if tool.public else "This tool is not available on the public portal."
     if tool.admin_only and user.get("role") != "admin":
         return "Administrator access is required for this action."
     if tool.permissions and not any(has_permission(user, p) for p in tool.permissions):
@@ -94,7 +94,7 @@ def check_tool_access(name: str, user: dict) -> str | None:
         return f"'{name}' is disabled in Demo Mode."
     if off := _switched_off(module_id, tool):
         return off
-    return _not_for_residents(tool) if user.get("role") == "public" else _lacks_permission(tool, user)
+    return _lacks_permission(tool, user) or _hidden(tool, user)
 
 
 def allowed_tools_for_user(user: dict) -> list[dict]:

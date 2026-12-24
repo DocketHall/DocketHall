@@ -32,7 +32,7 @@ An administrator. On managed hosting, your hosting provider holds the key.
 
 ## What happens next
 
-Staff see **Open Staff Assistant**. It can use only what their permissions allow. A change is made only after the person selects **Confirm**.
+Staff see **Open Staff Assistant**. It can use only what their permissions allow. A section you hide from the public website is also left out of its answers, except for staff who work with that section. A change is made only after the person selects **Confirm**.
 
 What is sent to Google or Meta: the question and recent messages, the city name and date, the current screen, and the records the assistant looks up to answer. Those records can hold personal information, such as permit or complaint details. A complainant's name is left out for staff without permission to see it. Attachment text is sent only if you turn that on. Check the provider's terms and your city's records and privacy rules.
 

@@ -70,8 +70,11 @@ def test_the_portal_search_follows_publishing_and_hidden_sections(dated_content,
     dated = key in ("notices", "blog_posts")
     assert names(PUBLIC) == ({"live"} if dated else {"shown"})
     assert names(ADMIN) > names(PUBLIC)
+    others = staff(*{f"{c}.manage" for c in ("notices", "blog", "pages", "directory")} - {f"{card}.manage"})
+    assert names(others) == names(PUBLIC)
     sql("UPDATE site_settings SET home_hidden_cards = %s::jsonb WHERE id = 1", f'["{card}"]')
-    assert names(PUBLIC) == set()
+    assert names(PUBLIC) == names(others) == set()
+    assert names(staff(f"{card}.manage")) == names(ADMIN) != set()
 
 
 @pytest.fixture()
