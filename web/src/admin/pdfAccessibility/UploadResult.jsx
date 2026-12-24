@@ -50,7 +50,7 @@ export default function UploadResult({ uploadResult, downloadRemediated }) {
       {uploadResult.actions_taken?.length > 0 && (
         <div className="u-mb-75 u-fs-85">
           <strong>Actions applied:</strong>
-          <ul className="u-m-p25rem-0-0-1p25rem">
+          <ul className="note-list">
             {uploadResult.actions_taken.map((a, i) => <li key={i}>{a}</li>)}
           </ul>
         </div>
