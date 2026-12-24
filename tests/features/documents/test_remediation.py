@@ -306,29 +306,6 @@ def test_accessible_version_needs_a_stored_pdf(admin_client):
     assert save(admin_client, 99999999).status_code == 404
 
 
-def test_startup_confirms_or_retires_versions_without_a_hash(admin_client, notice):
-    digest = save(admin_client, notice).json()["source_sha256"]
-    approve(admin_client, notice)
-
-    def reset(key_sql):
-        with pool.connection() as conn:
-            conn.execute(
-                f"UPDATE accessible_html_companions SET source_sha256 = '', status = 'approved', source_object_key = {key_sql} "
-                "WHERE source_type = 'notice' AND source_id = %s",
-                (notice,),
-            )
-
-    reset("source_object_key")
-    pdf_companions.bootstrap()
-    assert companion(notice)[:2] == ("approved", digest)
-
-    reset("'notices/older-file.pdf'")
-    pdf_companions.bootstrap()
-    assert companion(notice)[:2] == ("stale", "")
-    pdf_companions.bootstrap()
-    assert companion(notice)[:2] == ("stale", "")
-
-
 # ------------------------------------------------------------------ audit list and requests
 def test_audit_pages_reach_every_document(admin_client, notice):
     extra = []

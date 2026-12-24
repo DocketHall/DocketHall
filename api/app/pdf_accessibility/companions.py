@@ -29,7 +29,6 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse
 from psycopg import sql
-from psycopg.errors import UndefinedTable
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
@@ -211,7 +210,6 @@ def bootstrap() -> None:
             "INSERT INTO pdf_accessibility_settings (id, publish_policy, remediation_sla_days) "
             "VALUES (1, 'strict', 5) ON CONFLICT (id) DO NOTHING"
         )
-    _confirm_unhashed_companions()
 
 
 def _stored_source_key(conn: Conn, source_type: str, source_id: int, lock: bool = False) -> str:
@@ -223,45 +221,6 @@ def _stored_source_key(conn: Conn, source_type: str, source_id: int, lock: bool 
 
 def _hash_stored_pdf(object_key: str) -> str:
     return hashlib.sha256(pdf_remediate.read_bounded_storage_pdf(document_bucket(), object_key)).hexdigest()
-
-
-def _confirm_unhashed_companions() -> None:
-    """Give companions saved without a source hash one, or mark them stale if that cannot be done safely.
-
-    Every upload gets a new object key, so a companion whose recorded key is still the current one
-    describes the current file. Otherwise the file may have been replaced since. Safe to repeat: each
-    companion ends up hashed or stale. When a table or the storage service is not ready yet, the
-    companion is left for the next start.
-    """
-    with pool.connection() as conn:
-        rows = conn.execute(
-            "SELECT id, source_type, source_id, source_object_key FROM accessible_html_companions "
-            "WHERE source_sha256 = '' AND status IN ('approved', 'draft') ORDER BY id"
-        ).fetchall()
-        for r in rows:
-            comp_id, source_type = r["id"], r["source_type"]
-            source_id, recorded_key = r["source_id"], r["source_object_key"]
-            if not find_stored_pdf_kind(source_type):
-                continue  # its module is no longer part of the app
-            digest = ""
-            try:
-                with conn.transaction():
-                    current_key = _stored_source_key(conn, source_type, source_id)
-                if current_key and current_key == (recorded_key or "").lstrip("/"):
-                    digest = _hash_stored_pdf(current_key)
-            except UndefinedTable:
-                continue
-            except HTTPException:
-                digest = ""  # the stored file is missing or unusable
-            except Exception:
-                logger.warning("Could not check the source PDF of accessible companion %s", comp_id, exc_info=True)
-                continue
-            conn.execute(
-                "UPDATE accessible_html_companions SET source_sha256 = %s, "
-                "status = CASE WHEN %s = '' THEN 'stale' ELSE status END, updated_at = now() "
-                "WHERE id = %s AND source_sha256 = ''",
-                (digest, digest, comp_id),
-            )
 
 
 def _current_source(source_type: str, source_id: int) -> tuple[str, str]:

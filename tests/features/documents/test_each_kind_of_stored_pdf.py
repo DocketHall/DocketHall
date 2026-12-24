@@ -193,7 +193,6 @@ def test_an_unknown_kind_is_refused(admin_client):
 
 def test_nothing_is_left_of_a_kind_whose_module_was_removed(admin_client, anon_client, documents, monkeypatch):
     from app import registry
-    from app.pdf_accessibility import companions
 
     for table, columns in (("accessible_html_companions", "html_content, status, published_at"),
                            ("pdf_triage_status", "exempt_reason, triage_status, updated_at")):
@@ -201,8 +200,6 @@ def test_nothing_is_left_of_a_kind_whose_module_was_removed(admin_client, anon_c
         sql(f"INSERT INTO {table} (source_type, source_id, {columns}) VALUES ('record', %s, 'x', %s, now())", documents["record"], state)
     rest = {mid: mod for mid, mod in registry._REGISTERED.items() if mid != "records"}
     monkeypatch.setattr(registry, "_REGISTERED", rest)
-    companions.bootstrap()  # leaves the saved web version for when the module is back
-    assert sql("SELECT status, source_sha256 FROM accessible_html_companions") == ("approved", "")
     assert "record" not in {i["source_type"] for i in ok(admin_client.get(AUDIT))["items"]}
     assert admin_client.get(f"{AUDIT}/record/{documents['record']}/file").status_code == 400
     assert ok(anon_client.get("/api/pdf/public/companions"))["items"] == []

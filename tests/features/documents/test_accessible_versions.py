@@ -372,7 +372,7 @@ def test_request_emails_confirmation_and_result(admin_client, anon_client, monke
 
 
 # ------------------------------------------------------------------ DOC-22
-def test_statement_is_honest_and_only_unedited_text_is_replaced(admin_client, anon_client):
+def test_statement_is_honest_and_replaced_only_when_asked(admin_client, anon_client):
     old = "# Accessibility Statement\n\nThis public portal **fully conforms to WCAG 2.1 Level AA**."
     template = statement.statement_template()["body"]
     assert "fully conforms" not in template and "partially conforms" in template
@@ -384,8 +384,6 @@ def test_statement_is_honest_and_only_unedited_text_is_replaced(admin_client, an
             (old,),
         )
     try:
-        with pool.connection() as conn:
-            assert statement.upgrade_generated_statement(conn) is False  # edited text stays
         warnings = admin_client.get("/api/pdf/settings").json()["warnings"]
         assert any("full conformance" in w for w in warnings)
 

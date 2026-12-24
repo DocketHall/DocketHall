@@ -14,8 +14,6 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """The legal pages a city can start from, and keeping its accessibility statement true."""
-import hashlib
-
 from fastapi import HTTPException
 from psycopg.errors import UndefinedTable
 
@@ -91,15 +89,6 @@ LEGAL_TEMPLATES: list[dict[str, str]] = [
 ]
 
 
-# SHA-256 of the accessibility statement text earlier versions generated. A stored page that still matches
-# one of them was never edited by staff, so it can be brought up to date; any other text is left alone.
-_OLD_STATEMENT_HASHES = frozenset({
-    "221d9bbba9d68fd063d2eab89f89e14cc77c230a87873ad071dd9b1438a476c9",
-    "a299d496dbe1eaf0ab16fcf9a8f015dee6781fb711ddc584acde8541d86b4739",
-    "a7520ccc9a04bfad93a714410dffe8f358c96ddea82670e16c80f829d014fcb0",
-})
-
-
 def statement_template() -> dict[str, str]:
     return next(t for t in LEGAL_TEMPLATES if t["slug"] == STATEMENT_SLUG)
 
@@ -107,18 +96,6 @@ def statement_template() -> dict[str, str]:
 def _replace_statement(conn: Conn, page_id: int, username: str) -> None:
     template = statement_template()
     queries.update_page(conn, page_id, {"body": template["body"], "summary": template["summary"]}, username, "id")
-
-
-def upgrade_generated_statement(conn: Conn) -> bool:
-    row = queries.lock_page_by_slug(conn, STATEMENT_SLUG)
-    if not row or hashlib.sha256((row["body"] or "").strip().encode()).hexdigest() not in _OLD_STATEMENT_HASHES:
-        return False
-    _replace_statement(conn, row["id"], "system:statement-update")
-    record_audit(
-        "system", "pages.statement_updated", "city_pages", str(row["id"]),
-        "Replaced the unedited generated accessibility statement, which overstated conformance", conn=conn,
-    )
-    return True
 
 
 def fill_statement_tokens(conn: Conn, pages: list[dict]) -> None:
