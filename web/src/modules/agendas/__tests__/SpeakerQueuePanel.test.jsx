@@ -34,4 +34,12 @@ describe('SpeakerQueuePanel', () => {
       expect(JSON.parse(patchCall[1].body)).toEqual({ status: 'speaking' });
     });
   });
+
+  it('shows staff what the speaker wrote', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => jsonResponse([
+      { id: 5, queue_order: 1, speaker_name: 'Ann Lee', status: 'waiting', organization: 'Elm Street', topic_note: 'Parking' },
+    ]));
+    render(<SpeakerQueuePanel agendaId={1} />);
+    expect(await screen.findByText('Elm Street · Parking')).toBeInTheDocument();
+  });
 });

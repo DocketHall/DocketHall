@@ -25,6 +25,7 @@ from .helpers import (
     load_agenda,
 )
 from .answers import PublicAgendaOut
+from .member_names import with_public_names
 
 router = APIRouter()
 
@@ -41,6 +42,7 @@ def get_public_agenda_detail(agenda_id: int, response: Response):
         agenda = load_agenda(conn, agenda_id)
         if not agenda:
             raise HTTPException(status_code=404, detail="Agenda not found")
+        items = with_public_names(conn, agenda["items"])
         c_rows = conn.execute(
             "SELECT c.id, c.agenda_item_id, i.position, i.title, c.author_name, c.body, c.created_at "
             "FROM agenda_public_comments c "
@@ -75,7 +77,7 @@ def get_public_agenda_detail(agenda_id: int, response: Response):
                 "recommended_motion": it["recommended_motion"],
                 "video_timestamp": it.get("video_timestamp", ""),
             }
-            for it in agenda["items"]
+            for it in items
         ],
         "public_comments": [
             {

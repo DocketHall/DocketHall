@@ -97,7 +97,7 @@ class SubmittedCommentOut(PublicAnswer):
 
 
 class PublicSpeakerOut(PublicAnswer):
-    """A speaker as the public sees one: no email or phone."""
+    """A speaker as the public sees one: no email, phone or note. The organization is empty until the clerk calls them up."""
 
     id: int
     agenda_id: int
@@ -105,7 +105,6 @@ class PublicSpeakerOut(PublicAnswer):
     speaker_name: str
     organization: str
     stance: str
-    topic_note: str
     queue_order: int
     status: str
     speaking_seconds: int

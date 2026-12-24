@@ -14,7 +14,10 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Changes to the module's tables since they were first released."""
+from psycopg.types.json import Jsonb
+
 from ...migrations import Migration
+from ...rows import Conn
 
 # What the public may find: approved minutes only. PostgreSQL works it out again whenever a row changes, also when only
 # the status of the minutes does. Whether the agenda itself is public is for each query to check.
@@ -29,6 +32,35 @@ ALTER TABLE agendas ADD COLUMN public_search tsvector GENERATED ALWAYS AS (
 CREATE INDEX agendas_public_search_idx ON agendas USING GIN (public_search);
 """
 
+_ROLL_CALL = "CASE WHEN jsonb_typeof(i.minutes_roll_call) = 'array' THEN i.minutes_roll_call ELSE '[]'::jsonb END"
+
+
+def _use_names_of_members(conn: Conn) -> None:
+    """Put people's names where agendas recorded their sign-in names. Approved minutes stay as they were approved."""
+    accounts = conn.execute(
+        "SELECT username AS sign_in_name, trim(first_name || ' ' || last_name) AS name FROM users WHERE role = 'council_member' "
+        "UNION SELECT s.submitted_username, trim(u.first_name || ' ' || u.last_name) "
+        "FROM council_submissions s JOIN users u ON u.id = s.submitted_by WHERE s.submitted_username <> ''"
+    ).fetchall()
+    names = {r["sign_in_name"]: r["name"] for r in accounts if r["name"] and "@" not in r["name"]}
+    if not names:
+        return
+    conn.execute(
+        "UPDATE agenda_items i SET "
+        "  presenter = COALESCE(%(names)s->>trim(i.presenter), i.presenter), "
+        "  minutes_motion_by = COALESCE(%(names)s->>trim(i.minutes_motion_by), i.minutes_motion_by), "
+        "  minutes_second_by = COALESCE(%(names)s->>trim(i.minutes_second_by), i.minutes_second_by), "
+        "  minutes_roll_call = COALESCE(("
+        "    SELECT jsonb_agg(CASE WHEN %(names)s ? trim(vote->>'member') "
+        "      THEN vote || jsonb_build_object('member', %(names)s->>trim(vote->>'member')) ELSE vote END ORDER BY place) "
+        f"    FROM jsonb_array_elements({_ROLL_CALL}) WITH ORDINALITY AS votes (vote, place)"
+        "  ), '[]'::jsonb) "
+        "WHERE NOT EXISTS (SELECT 1 FROM agendas a WHERE a.id = i.agenda_id AND a.minutes_status = 'approved') "
+        "  AND (%(names)s ?| ARRAY[trim(i.presenter), trim(i.minutes_motion_by), trim(i.minutes_second_by)] "
+        f"    OR EXISTS (SELECT 1 FROM jsonb_array_elements({_ROLL_CALL}) AS votes (vote) WHERE %(names)s ? trim(vote->>'member')))",
+        {"names": Jsonb(names)},
+    )
+
 
 MIGRATIONS = (
     Migration(
@@ -36,4 +68,5 @@ MIGRATIONS = (
         "ALTER TABLE agenda_public_comments ADD COLUMN client_key TEXT NOT NULL DEFAULT ''",
     ),
     Migration("0002", "public_search", _PUBLIC_SEARCH),
+    Migration("0003", "names_of_members", _use_names_of_members, repeat_on_restore=True),
 )

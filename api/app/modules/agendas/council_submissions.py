@@ -36,7 +36,8 @@ from ...mail import send_direct_email, send_notification_email
 from ...storage import document_bucket, document_storage, read_upload_limited, remove_storage_objects, staged_object
 from ...tenancy import tenant_object_key
 from ...rows import Conn, returned_row
-from .queries import insert_submission, own_submissions, submissions_to_review, update_submission
+from .member_names import account_name
+from .queries import insert_submission, own_submissions, submissions_to_review, submitter_name, update_submission
 from .helpers import (
     final_category_names,
     load_preferences,
@@ -548,7 +549,7 @@ def accept_submission(  # noqa: C901, PLR0912, PLR0915
         with pool.connection() as conn, conn.transaction():
             sub = conn.execute(
                 "SELECT id, title, description, section, recommended_motion, fiscal_impact, "
-                "       target_date, submitted_username, status, submitted_by "
+                "       target_date, status, submitted_by "
                 "FROM council_submissions WHERE id = %s FOR UPDATE",
                 (sub_id,),
             ).fetchone()
@@ -586,11 +587,13 @@ def accept_submission(  # noqa: C901, PLR0912, PLR0915
                 require_minutes_editable(conn, agenda_id, user)
 
             pos = next_item_position(conn, agenda_id, sub["section"])
+            submitter = submitter_name(conn, sub["submitted_by"])
+            presenter = account_name(submitter["first_name"], submitter["last_name"]) if submitter else ""
             irow = returned_row(conn.execute(
                 "INSERT INTO agenda_items "
                 "(agenda_id, position, title, description, section, presenter, recommended_motion, fiscal_impact) "
                 "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
-                (agenda_id, pos, sub["title"], sub["description"], sub["section"], sub["submitted_username"], sub["recommended_motion"], sub["fiscal_impact"]),
+                (agenda_id, pos, sub["title"], sub["description"], sub["section"], presenter, sub["recommended_motion"], sub["fiscal_impact"]),
             ))
             item_id = irow["id"]
             sub_docs = conn.execute(

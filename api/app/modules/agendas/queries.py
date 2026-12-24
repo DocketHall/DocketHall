@@ -137,6 +137,19 @@ def council_usernames(conn: Conn) -> list[str]:
     return [r["username"] for r in rows]
 
 
+def member_accounts(conn: Conn) -> list[Row]:
+    """Council accounts and everyone who has proposed an item, under the sign-in name they had."""
+    return conn.execute(
+        "SELECT username AS sign_in_name, first_name, last_name FROM users WHERE role = 'council_member' "
+        "UNION SELECT s.submitted_username, COALESCE(u.first_name, ''), COALESCE(u.last_name, '') "
+        "FROM council_submissions s LEFT JOIN users u ON u.id = s.submitted_by WHERE s.submitted_username <> ''"
+    ).fetchall()
+
+
+def submitter_name(conn: Conn, user_id: int | None) -> Row | None:
+    return conn.execute("SELECT first_name, last_name FROM users WHERE id = %s", (user_id,)).fetchone()
+
+
 def recent_roll_calls(conn: Conn) -> list:
     rows = conn.execute(
         "SELECT minutes_roll_call FROM agenda_items WHERE jsonb_array_length(minutes_roll_call) > 0 ORDER BY id DESC LIMIT 50"

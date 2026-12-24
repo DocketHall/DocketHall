@@ -120,6 +120,11 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
                 <span className={`badge ${s.status === 'speaking' ? 'active' : 'draft'}`} style={{ marginLeft: '.35rem' }}>
                   {s.status}
                 </span>
+                {(s.organization || s.topic_note) && (
+                  <div className="muted" style={{ overflowWrap: 'anywhere' }}>
+                    {[s.organization, s.topic_note].filter(Boolean).join(' · ')}
+                  </div>
+                )}
               </div>
               <div style={{ display: 'flex', gap: '.25rem', flexShrink: 0 }}>
                 {s.status === 'waiting' && (

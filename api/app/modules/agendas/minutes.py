@@ -36,6 +36,7 @@ from .helpers import (
     require_minutes_editable,
     get_staff_user,
 )
+from .member_names import with_public_names
 from .schema import _SAFE_NAME_RE
 from .packets import get_or_render_minutes_bytes
 
@@ -75,7 +76,7 @@ def generate_minutes_draft(  # noqa: C901
         if ag.get("minutes_attendance"):
             lines.append(f"Attendance: {ag['minutes_attendance']}")
         lines.append("")
-        for it in ag.get("items") or []:
+        for it in with_public_names(conn, ag.get("items") or []):
             ord_tag = f" [{it['ordinance_number']}]" if it.get("ordinance_number") else ""
             lines.append(f"{it['position']}. {it['title']}{ord_tag}")
             if it.get("minutes_motion_by") or it.get("minutes_second_by"):
