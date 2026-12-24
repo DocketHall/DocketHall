@@ -22,7 +22,7 @@ import unittest
 
 class DirectoryTests(unittest.TestCase):
     def test_directory_clean_optional_url(self):
-        from app.directory.entries import clean_optional_url
+        from app.modules.communications.directory.entries import clean_optional_url
         from fastapi import HTTPException
 
         self.assertEqual(clean_optional_url(""), "")
@@ -38,7 +38,7 @@ class DirectoryTests(unittest.TestCase):
                 clean_optional_url(bad)
 
     def test_directory_email_validation(self):
-        from app import directory
+        from app.modules.communications import directory
 
         with self.assertRaises(ValueError):
             directory.ContactIn(name="Test", email="not-an-email")

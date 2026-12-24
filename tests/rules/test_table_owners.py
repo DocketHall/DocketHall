@@ -22,7 +22,6 @@ LISTED = REPO / "tests" / "rules" / "table_writes.txt"
 PART_OF = {
     "auth": "auth",
     "user_queries": "auth",
-    "directory_queries": "directory",
     "form_queries": "forms",
     "integration_queries": "integrations",
     "module_queries": "registry",

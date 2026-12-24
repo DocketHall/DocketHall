@@ -21,7 +21,8 @@ from typing import Literal
 
 from psycopg import sql
 
-from ... import audit, directory_queries, form_queries, page_queries
+from ... import audit, form_queries, page_queries
+from .directory import queries as directory_queries
 from ...auth import config as auth_config
 from ...auth.roles import has_permission
 from .blog import queries as blog_queries
@@ -31,7 +32,7 @@ from ...email_addresses import validate_optional_email
 from ...civic_time import city_today
 from ...dates import parse_optional_date
 from ...db import pool
-from ...directory import ContactIn, ContactPatch, FaqIn, FaqPatch
+from .directory import ContactIn, ContactPatch, FaqIn, FaqPatch
 from ...email_addresses import normalize_forward_emails
 from ...forms import FormPatch, clean_fields
 from ...module_parts import PublicSection

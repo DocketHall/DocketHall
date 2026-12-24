@@ -15,7 +15,7 @@
 
 """Directory tables, and example entries for a demo."""
 
-from ..rows import Conn, returned_row
+from ....rows import Conn, returned_row
 
 TABLES = """
 CREATE TABLE city_directory_entries (

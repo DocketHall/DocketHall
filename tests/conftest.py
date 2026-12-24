@@ -147,7 +147,7 @@ def _isolated_database(request):
 def sample_city(api_client):
     """Adds the permit types, uses and locations that a demo site starts with."""
     from app.db import pool
-    from app.directory import schema as directory
+    from app.modules.communications.directory import schema as directory
     from app.modules.permits import schema as permits
 
     with pool.connection() as conn:

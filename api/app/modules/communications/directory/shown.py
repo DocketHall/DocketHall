@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """How each kind of directory entry is shown."""
-from ..rows import Row
+from ....rows import Row
 
 
 def contact(r: Row) -> dict:
