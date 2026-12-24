@@ -17,55 +17,55 @@
 
 import React from 'react';
 import BusyButton from '../BusyButton.jsx';
+import Field from '../Field.jsx';
 import FormError from '../FormError.jsx';
 
 export default function ProfileCard({ account, actions }) {
-  const { firstNameInput, setFirstNameInput, lastNameInput, setLastNameInput, emailInput, setEmailInput } = account;
+  const { profile, setProfile } = account;
   const { handleSaveProfile, profileError, savingProfile } = actions;
+  const field = (name) => ({
+    name,
+    value: profile[name],
+    onChange: (e) => {
+      const { value } = e.target;
+      setProfile((p) => ({ ...p, [name]: value }));
+    },
+  });
   return (
     <div className="card">
       <h2 style={{ marginTop: 0 }}>Profile</h2>
-        <form onSubmit={handleSaveProfile} className="row" style={{ gap: '.5rem', alignItems: 'flex-end', flexWrap: 'wrap' }}>
-          <FormError error={profileError} fields={{ first_name: 'my-account-first-name', last_name: 'my-account-last-name', email: 'my-account-email' }} />
-          <div className="field" style={{ flex: 1, minWidth: 160, marginBottom: 0 }}>
-            <label htmlFor="my-account-first-name">First Name</label>
-            <input
-              id="my-account-first-name"
-              type="text"
-              autoComplete="given-name"
-              maxLength={100}
-              value={firstNameInput}
-              onChange={e => setFirstNameInput(e.target.value)}
-              placeholder="Jane"
-            />
-          </div>
-          <div className="field" style={{ flex: 1, minWidth: 160, marginBottom: 0 }}>
-            <label htmlFor="my-account-last-name">Last Name</label>
-            <input
-              id="my-account-last-name"
-              type="text"
-              autoComplete="family-name"
-              maxLength={100}
-              value={lastNameInput}
-              onChange={e => setLastNameInput(e.target.value)}
-              placeholder="Doe"
-            />
-          </div>
-          <div className="field" style={{ flex: 1, minWidth: 240, marginBottom: 0 }}>
-            <label htmlFor="my-account-email">Email address</label>
-            <input
-              id="my-account-email"
-              type="email"
-              autoComplete="email"
-              value={emailInput}
-              onChange={e => setEmailInput(e.target.value)}
-              placeholder="you@example.com"
-            />
-          </div>
+      <form onSubmit={handleSaveProfile} className="form-stack">
+        <div className="field-row">
+          <Field label="First Name">
+            <input {...field('first_name')} autoComplete="given-name" maxLength={100} />
+          </Field>
+          <Field label="Last Name">
+            <input {...field('last_name')} autoComplete="family-name" maxLength={100} />
+          </Field>
+        </div>
+        <div className="field-row">
+          <Field label="Email address">
+            <input {...field('email')} type="email" autoComplete="email" maxLength={254} />
+          </Field>
+          <Field label="Phone (optional)" hint="Fills in the phone number on forms.">
+            <input {...field('phone')} type="tel" autoComplete="tel" maxLength={40} />
+          </Field>
+        </div>
+        <Field label="Best way to reach you" hint="Only you see this for now. It does not change the emails the city already sends you.">
+          <select {...field('preferred_contact')}>
+            <option value="">No preference</option>
+            <option value="email">Email</option>
+            <option value="phone">Phone call</option>
+            <option value="text">Text message</option>
+          </select>
+        </Field>
+        <FormError error={profileError} />
+        <div className="form-actions">
           <BusyButton type="submit" className="btn primary" busy={savingProfile}>
             {savingProfile ? 'Saving…' : 'Save Profile'}
           </BusyButton>
-        </form>
-      </div>
+        </div>
+      </form>
+    </div>
   );
 }

@@ -15,6 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { mailingAddressText } from './savedAddresses.js';
+
 // Kept only in this page's memory, and only for a while, so the next person at a shared
 // computer does not find them.
 const KEEP_MS = 10 * 60 * 1000;
@@ -29,7 +31,8 @@ export function forgetKnownContact() {
 /**
  * Load the contact details typed into earlier forms on this page and merge with authenticated
  * user metadata (WCAG 2.2 SC 3.3.7 Redundant Entry).
- * @param {{ email?: string, first_name?: string, last_name?: string } | null} [me]
+ * @param {{ email?: string, first_name?: string, last_name?: string, phone?: string,
+ *   addresses?: import('./savedAddresses.js').SavedAddress[] } | null} [me]
  * @returns {{ name: string, email: string, phone: string, address: string, organization: string }}
  */
 export function loadKnownContact(me = null) {
@@ -42,8 +45,8 @@ export function loadKnownContact(me = null) {
   return {
     name: fullName || str(stored.name),
     email: str(me?.email) || str(stored.email),
-    phone: str(stored.phone),
-    address: str(stored.address),
+    phone: str(me?.phone) || str(stored.phone),
+    address: mailingAddressText(me) || str(stored.address),
     organization: str(stored.organization),
   };
 }

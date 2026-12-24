@@ -173,3 +173,8 @@ input[type="date"]:focus-within, input[type="time"]:focus-within, input[type="da
 .grant-row.removed { background: var(--cd-red-50); border-color: var(--cd-red-200); }
 .grant-row.removed .grant-label { color: var(--cd-red-800); text-decoration: line-through; }
 .grant-row.removed .badge { background: var(--cd-red-100); color: var(--cd-red-800); }
+
+/* The saved addresses under My Account. */
+.address-list { display: grid; gap: .75rem; margin: 0 0 1rem; padding: 0; list-style: none; }
+.address-list > li { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .75rem; padding-bottom: .75rem; border-bottom: 1px solid #e2e8f0; overflow-wrap: anywhere; }
+.address-list-actions { display: flex; gap: .5rem; }

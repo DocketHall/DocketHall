@@ -18,23 +18,22 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { saveKnownContact } from '../contactPrefill.js';
+import { formPayload } from '../formFields.js';
 import { useLoad } from '../useLoad.js';
+
+const NO_PROFILE = { first_name: '', last_name: '', email: '', phone: '', preferred_contact: '' };
 
 /** The account's activity, and the profile fields it fills in. */
 export function useAccountSummary() {
   const [data, setData] = useState(null);
-  const [firstNameInput, setFirstNameInput] = useState('');
-  const [lastNameInput, setLastNameInput] = useState('');
-  const [emailInput, setEmailInput] = useState('');
+  const [profile, setProfile] = useState(/** @type {Record<string, any>} */ (NO_PROFILE));
 
   const fetchSummary = useCallback(async () => {
     const res = await api('/api/my-account/summary');
     setData(res);
-    setFirstNameInput(res?.user?.first_name || '');
-    setLastNameInput(res?.user?.last_name || '');
-    setEmailInput(res?.user?.email || '');
+    setProfile(formPayload(NO_PROFILE, res?.user));
     const full = [res?.user?.first_name, res?.user?.last_name].filter(Boolean).join(' ');
-    saveKnownContact({ name: full, email: res?.user?.email || '' });
+    saveKnownContact({ name: full, email: res?.user?.email || '', phone: res?.user?.phone || '' });
   }, []);
   const { loading, loadError, reload: load } = useLoad(fetchSummary, 'Failed to load account summary');
 
@@ -43,8 +42,11 @@ export function useAccountSummary() {
     return () => window.removeEventListener('dockethall:payment-verified', load);
   }, [load]);
 
-  return {
-    data, loading, loadError, load, firstNameInput, setFirstNameInput, lastNameInput, setLastNameInput,
-    emailInput, setEmailInput,
-  };
+  // Without loading the page again, which would undo an unsaved change to the profile.
+  const setAddresses = useCallback((addresses) => {
+    setData((d) => ({ ...d, user: { ...d.user, addresses } }));
+    window.dispatchEvent(new CustomEvent('dockethall:me-updated', { detail: { addresses } }));
+  }, []);
+
+  return { data, loading, loadError, load, profile, setProfile, setAddresses };
 }
