@@ -61,7 +61,7 @@ MODULE = CivicModule(
 )
 ```
 
-mypy finds a misspelt field or key. The server does not start when a module contradicts itself or another (`module_checks.py`): a menu item for a switch that does not exist, a stored file that no backup has, or two modules with the same permission.
+mypy finds a misspelt field or key. The server does not start when a module contradicts itself or another (`module_checks.py`): a menu item for a switch that does not exist, a stored file that no backup has, or two modules with the same permission. A module's assistant tool may not have the name of a shared one either (`ai_assistant/catalog.py`).
 
 `modules/__init__.py` finds them by looking in `api/app/modules/`, so nothing else lists them:
 

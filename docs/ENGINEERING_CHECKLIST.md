@@ -162,7 +162,7 @@ Site settings and the starting schema get much harder to change once there is li
 - [ ] Finish that work:
   - [x] Move branches that began before it to the new fields. A resident's spot reservations are on My Account through `account.items`.
   - [ ] Decide whether to keep `public.page`. Only the made-up module in the tests uses it. Look again when a second module is made for one city.
-  - [ ] Check at startup that a module's assistant tools have other names than the shared ones, which `module_checks.py` cannot see.
+  - [x] Check at startup that a module's assistant tools have other names than the shared ones, which `module_checks.py` cannot see. `startup.py` asks `ai_assistant/catalog.py`.
 - [ ] Rehearse on a real server before a pilot city: install, upgrade, recover from a failed upgrade, and restore onto a new machine, with each step timed. Then upgrade and restore every release candidate automatically, and run `scripts/load-test` on a schedule with limits.
 - [ ] Keep the [two-year upgrade promise](RELEASE_PROCESS.md#how-old-a-version-can-be-upgraded), starting with the first release a real city runs:
   - [ ] In CI, upgrade a saved database from the oldest supported release, and restore a backup from it, on every pull request. Save both, with sample data in every module, when each release is made.
