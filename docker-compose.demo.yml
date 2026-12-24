@@ -10,7 +10,7 @@ services:
       - "127.0.0.1:8080:8080"
     volumes:
       - ./web/nginx.demo.conf:/etc/nginx/conf.d/default.conf:ro
-      - ./web/security_headers.demo.conf:/etc/nginx/security_headers.conf:ro
+      - ./web/security_headers.demo.conf:/etc/nginx/page_headers.conf:ro
       - ./web/nginx_rate_limits.conf:/etc/nginx/nginx_rate_limits.conf:ro
       - ./web/nginx_http_common.conf:/etc/nginx/nginx_http_common.conf:ro
       - ./web/nginx_server_common.conf:/etc/nginx/nginx_server_common.conf:ro

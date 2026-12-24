@@ -29,6 +29,8 @@ RUN sed -i 's/worker_connections  1024;/worker_connections  8192;/; 1i worker_rl
  && grep -q 'worker_connections  8192;' /etc/nginx/nginx.conf
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY security_headers.conf /etc/nginx/security_headers.conf
+# The public pages' own copy, which the demo replaces to allow analytics.
+COPY security_headers.conf /etc/nginx/page_headers.conf
 COPY nginx_rate_limits.conf /etc/nginx/nginx_rate_limits.conf
 COPY nginx_http_common.conf /etc/nginx/nginx_http_common.conf
 COPY nginx_server_common.conf /etc/nginx/nginx_server_common.conf
