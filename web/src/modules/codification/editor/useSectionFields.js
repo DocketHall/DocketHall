@@ -51,6 +51,22 @@ export function useSectionFields(section) {
     setSaved((prev) => ({ fields: { ...prev.fields, ...fields }, updatedAt: updatedAt || prev.updatedAt }));
   };
 
+  /** The form as it would be saved. */
+  const current = {
+    section_number: secNum.trim(),
+    article: article.trim(),
+    title: title.trim(),
+    ordinance_ref: ordinance.trim(),
+    effective_date: effDate.trim(),
+    summary: summary.trim(),
+    body,
+    source_pdf_url: sourceUrl.trim(),
+    is_published: published,
+  };
+  // Stray spaces in the stored copy are not something the user changed.
+  const stored = (key) => (key === 'body' || typeof saved.fields[key] !== 'string' ? saved.fields[key] : saved.fields[key].trim());
+  const dirty = Object.keys(current).some((key) => current[key] !== stored(key));
+
   const fillBlankMetadata = (res) => {
     if (!ordinance.trim() && res.ordinance_ref) setOrdinance(res.ordinance_ref);
     if (!effDate.trim() && res.effective_date) setEffDate(res.effective_date);
@@ -59,6 +75,6 @@ export function useSectionFields(section) {
   return {
     saved, secNum, setSecNum, article, setArticle, title, setTitle, ordinance, setOrdinance,
     effDate, setEffDate, summary, setSummary, body, setBody, sourceUrl, setSourceUrl,
-    published, setPublished, noteSaved, fillBlankMetadata,
+    published, setPublished, current, dirty, noteSaved, fillBlankMetadata,
   };
 }

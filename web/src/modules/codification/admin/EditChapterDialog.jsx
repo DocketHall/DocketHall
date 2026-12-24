@@ -22,11 +22,22 @@ import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import ModalDialog from '../../../core/ModalDialog.jsx';
 import ModalHeader from '../../../core/ModalHeader.jsx';
+import { guardNavigation, useUnsavedChanges } from '../../../core/unsavedChanges.js';
 
 export function useEditChapter({ loadCode, showToast }) {
   const [chapterError, setChapterError] = useState(null);
   const [editingChapter, setEditingChapter] = useState(null);
   const [savingChapter, setSavingChapter] = useState(false);
+  const [saved, setSaved] = useState(null);
+  useUnsavedChanges(Boolean(editingChapter)
+    && (editingChapter.code_prefix !== saved.code_prefix || editingChapter.title !== saved.title));
+
+  const openChapter = (chapter) => {
+    setChapterError(null);
+    setSaved(chapter);
+    setEditingChapter(chapter);
+  };
+  const close = () => { if (!savingChapter) guardNavigation(() => setEditingChapter(null), { to: '/app/codification-admin' }); };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -50,20 +61,20 @@ export function useEditChapter({ loadCode, showToast }) {
     }
   };
 
-  return { chapterError, editingChapter, setEditingChapter, savingChapter, handleSubmit };
+  return { openChapter, close, chapterError, editingChapter, setEditingChapter, savingChapter, handleSubmit };
 }
 
 export default function EditChapterDialog({ edit }) {
-  const { chapterError, editingChapter, setEditingChapter, savingChapter, handleSubmit } = edit;
+  const { close, chapterError, editingChapter, setEditingChapter, savingChapter, handleSubmit } = edit;
   if (!editingChapter) return null;
   return (
     <ModalDialog
       ariaLabelledBy="edit-chapter-title"
-      onClose={() => { if (!savingChapter) setEditingChapter(null); }}
+      onClose={close}
       className="modal-backdrop"
     >
       <div className="modal-card sm">
-        <ModalHeader id="edit-chapter-title" onClose={() => { if (!savingChapter) setEditingChapter(null); }}>Edit Code Chapter</ModalHeader>
+        <ModalHeader id="edit-chapter-title" onClose={close}>Edit Code Chapter</ModalHeader>
         <form
           onSubmit={handleSubmit}
           style={{ display: 'grid', gap: '.75rem' }}
@@ -78,7 +89,7 @@ export default function EditChapterDialog({ edit }) {
             <input id="chap-edit-title" required value={editingChapter.title} onChange={(e) => { const { value } = e.target; setEditingChapter((f) => ({ ...f, title: value })); }} />
           </div>
           <div className="actions" style={{ justifyContent: 'flex-end' }}>
-            <BusyButton type="button" className="btn" busy={savingChapter} onClick={() => setEditingChapter(null)}>Cancel</BusyButton>
+            <BusyButton type="button" className="btn" busy={savingChapter} onClick={close}>Cancel</BusyButton>
             <BusyButton type="submit" className="btn primary" busy={savingChapter}>{savingChapter ? 'Saving…' : 'Save Chapter'}</BusyButton>
           </div>
         </form>

@@ -21,7 +21,7 @@ import { emptySyncResult, syncLinkedPdfs } from '../linkedPdfSync.js';
 
 /** Importing the PDFs that sections already link to. */
 export function useLinkedSync({ chapters, run, options, showToast, onRefresh }) {
-  const { setImportBusy, setProgressInfo } = run;
+  const { setImportBusy, setImportError, setProgressInfo } = run;
   const { importSplitChildren, importEnableOcr } = options;
   // Linked-PDF sync state
   const [bulkOnlyEmpty, setBulkOnlyEmpty] = useState(true);
@@ -32,6 +32,7 @@ export function useLinkedSync({ chapters, run, options, showToast, onRefresh }) 
     const targets = onlyChapter ? [onlyChapter] : chapters;
     if (!targets.length) return;
     setImportBusy(true);
+    setImportError(null);
     setBulkResult(null);
     const agg = emptySyncResult();
     try {
@@ -55,7 +56,7 @@ export function useLinkedSync({ chapters, run, options, showToast, onRefresh }) 
       const failNote = agg.failed.length ? `, ${agg.failed.length} failed` : '';
       showToast(`Imported ${agg.imported}, created ${agg.children_created} sub-sections (OCR on ${agg.ocr_used_count} files)${failNote}`, agg.failed.length ? 'error' : 'ok');
     } catch (err) {
-      showToast(err.message || 'Linked PDF sync failed', 'error');
+      setImportError(err);
     } finally {
       setBulkResult(agg);
       await onRefresh();

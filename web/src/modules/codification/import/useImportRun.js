@@ -26,6 +26,7 @@ export function useImportRun() {
   const [importBusy, setImportBusy] = useState(false);
   const [progressInfo, setProgressInfo] = useState(null); // { label, done, total }
   const [importSummary, setImportSummary] = useState(null);
+  const [importError, setImportError] = useState(null);
   return {
     importPreview,
     setImportPreview,
@@ -37,5 +38,7 @@ export function useImportRun() {
     setProgressInfo,
     importSummary,
     setImportSummary,
+    importError,
+    setImportError,
   };
 }

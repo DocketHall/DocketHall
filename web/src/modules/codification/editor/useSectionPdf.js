@@ -23,7 +23,7 @@ import { warnPdf } from '../../../core/warnPdf.js';
 /** Reading the section's text from its PDF, and attaching a new one. */
 export function useSectionPdf({ section, form, status, uploadFile, refreshAfterSave, showToast }) {
   const { saved, body, setBody, noteSaved, fillBlankMetadata } = form;
-  const { changeSummary, setChangeSummary, setBusy, setSaveErr, setNotices, showFailure } = status;
+  const { changeSummary, setChangeSummary, setBusy, setSaveErr, setFieldError, setNotices, showFailure } = status;
 
   const handleExtract = async () => {
     if (body.trim() && !(await confirmAction({
@@ -33,6 +33,7 @@ export function useSectionPdf({ section, form, status, uploadFile, refreshAfterS
       danger: true,
     }))) return;
     setBusy(true);
+    setFieldError(null);
     setNotices([]);
     try {
       const res = await api(`/api/codification/sections/${section.id}/extract-pdf`, { method: 'POST' });
@@ -46,7 +47,7 @@ export function useSectionPdf({ section, form, status, uploadFile, refreshAfterS
         showToast('No extractable text found in PDF', 'error');
       }
     } catch (err) {
-      showToast(err.message, 'error');
+      showFailure(err);
     } finally {
       setBusy(false);
     }

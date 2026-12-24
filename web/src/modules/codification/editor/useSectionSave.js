@@ -22,8 +22,7 @@ import { api } from '../../../core/api.js';
 /** Saving, reloading, splitting and reformatting the section. */
 export function useSectionSave({ section, form, status, loadRevisions, onSaved, onReload, showToast }) {
   const {
-    saved, secNum, article, title, ordinance, effDate, summary, body, setBody, sourceUrl, published,
-    noteSaved, fillBlankMetadata,
+    saved, current, body, setBody, noteSaved, fillBlankMetadata,
   } = form;
   const {
     changeSummary, setChangeSummary, setBusy, setSaveErr, setFieldError, setNotices, setSaveWarnings, showFailure,
@@ -38,17 +37,6 @@ export function useSectionSave({ section, form, status, loadRevisions, onSaved, 
     e.preventDefault();
     setSaveErr(null);
     setFieldError(null);
-    const current = {
-      section_number: secNum.trim(),
-      article: article.trim(),
-      title: title.trim(),
-      ordinance_ref: ordinance.trim(),
-      effective_date: effDate.trim(),
-      summary: summary.trim(),
-      body,
-      source_pdf_url: sourceUrl.trim(),
-      is_published: published,
-    };
     const changes = Object.fromEntries(Object.entries(current).filter(([k, v]) => v !== saved.fields[k]));
     if (changeSummary.trim()) changes.change_summary = changeSummary.trim();
     if (!Object.keys(changes).length) {
@@ -111,6 +99,7 @@ export function useSectionSave({ section, form, status, loadRevisions, onSaved, 
 
   const handleReformat = async () => {
     setBusy(true);
+    setFieldError(null);
     try {
       const res = await api(`/api/codification/sections/${section.id}/reformat`, {
         method: 'POST',
@@ -123,7 +112,7 @@ export function useSectionSave({ section, form, status, loadRevisions, onSaved, 
         showToast(`Formatted (${res.subsection_count} subsections detected) — review and Save Section`, 'ok');
       }
     } catch (err) {
-      showToast(err.message, 'error');
+      showFailure(err);
     } finally {
       setBusy(false);
     }

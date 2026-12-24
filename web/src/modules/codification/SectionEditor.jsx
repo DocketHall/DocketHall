@@ -18,6 +18,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useToast } from '../../core/toast.jsx';
+import { useUnsavedChanges } from '../../core/unsavedChanges.js';
 import { usePdfUpload } from '../../core/usePdfUpload.js';
 import CodifiedText from './editor/CodifiedText.jsx';
 import ImageDialog from './editor/ImageDialog.jsx';
@@ -49,6 +50,8 @@ export { PreviewTreeNode } from './editor/PreviewTreeNode.jsx';
 export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, onReload }) {
   const form = useSectionFields(section);
   const status = useSaveStatus();
+  // Reading a PDF, cleaning up the text and inserting an image all change it without typing.
+  useUnsavedChanges(form.dirty || Boolean(status.changeSummary.trim()));
   const [previewMode, setPreviewMode] = useState(false);
   const taRef = useRef(null);
   const headingRef = useRef(null);
@@ -78,7 +81,7 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
       <SectionTitleBar section={section} saved={form.saved} headingRef={headingRef} onBack={onBack} />
 
       <div className="card">
-        <form onSubmit={handleSave}>
+        <form data-no-unsaved onSubmit={handleSave}>
           <SectionFields form={form} />
 
           <CodifiedText

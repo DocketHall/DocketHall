@@ -19,12 +19,14 @@
 import React, { useState } from 'react';
 import { api } from '../../../core/api.js';
 import FormError from '../../../core/FormError.jsx';
+import { useUnsavedChanges } from '../../../core/unsavedChanges.js';
 
-/** Kept by the page, so what was typed survives a switch of tab. */
-export function useAddChapterForm({ allChapters, loadCode, showToast }) {
+/** Kept by the page, whose addresses are under `within`, so what was typed survives a switch of tab. */
+export function useAddChapterForm({ within, allChapters, loadCode, showToast }) {
   const [addChapterError, setAddChapterError] = useState(null);
   const [newPrefix, setNewPrefix] = useState('');
   const [newChapTitle, setNewChapTitle] = useState('');
+  useUnsavedChanges(Boolean(newPrefix.trim() || newChapTitle.trim()), { within });
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -50,6 +52,7 @@ export default function AddChapterForm({ form }) {
   return (
     <form
       className="row"
+      data-no-unsaved
       style={{ marginBottom: '.75rem', alignItems: 'flex-end' }}
       onSubmit={handleSubmit}
     >
