@@ -16,44 +16,43 @@
  */
 
 /*
- * One name for each look that several screens share. Use these before reaching for a utility class.
- * !important for the same reason as utilities-exact.css, which they replace.
+ * One name for each look that several screens share. Use these before adding one to a screen's stylesheet.
  */
 
-.box-error { background: var(--cd-red-50) !important; border: 1px solid var(--cd-red-200) !important; }
-.box-info { background: var(--cd-blue-50) !important; border: 1px solid var(--cd-blue-200) !important; }
-.box-success { background: var(--cd-green-50) !important; border: 1px solid var(--cd-green-200) !important; }
-.box-warn { background: var(--cd-amber-50) !important; border: 1px solid var(--cd-amber-300) !important; }
-.panel { background: var(--cd-white) !important; border: 1px solid var(--cd-slate-200) !important; }
-.surface { background: var(--cd-slate-50) !important; border: 1px solid var(--cd-slate-200) !important; }
-.tone-error { background: var(--cd-red-100) !important; color: var(--cd-red-800) !important; }
-.tone-info { background: var(--cd-blue-100) !important; color: var(--cd-blue-800) !important; }
-.tone-neutral { background: var(--cd-slate-100) !important; color: var(--cd-slate-600) !important; }
-.tone-warn { background: var(--cd-amber-100) !important; color: var(--cd-amber-800) !important; }
-.check-option { display: inline-flex !important; align-items: center !important; gap: .5rem !important; cursor: pointer !important; font-size: .9rem !important; }
-.cluster { display: flex !important; flex-wrap: wrap !important; gap: .5rem !important; }
-.cluster-between { display: flex !important; flex-wrap: wrap !important; gap: .5rem !important; align-items: center !important; justify-content: space-between !important; }
-.cluster-center { display: flex !important; flex-wrap: wrap !important; gap: .5rem !important; align-items: center !important; }
-.cluster-section { display: flex !important; flex-wrap: wrap !important; gap: 1.25rem !important; margin-bottom: .75rem !important; }
-.cluster-tight { display: flex !important; flex-wrap: wrap !important; gap: .75rem !important; align-items: center !important; }
-.hint-label { display: block !important; font-size: .8rem !important; }
-.icon-label { display: inline-flex !important; align-items: center !important; gap: .25rem !important; }
-.icon-row { display: flex !important; align-items: center !important; gap: .5rem !important; }
-.stack { display: flex !important; flex-direction: column !important; gap: .75rem !important; }
-.stack-lg { display: flex !important; flex-direction: column !important; gap: 1rem !important; }
-.stack-md { display: flex !important; flex-direction: column !important; gap: .5rem !important; }
-.stack-sm { display: flex !important; flex-direction: column !important; gap: .25rem !important; }
-.field-lg { flex: 1 !important; min-width: 220px !important; }
-.field-main { flex: 2 !important; min-width: 220px !important; }
-.field-md { flex: 1 !important; min-width: 180px !important; }
-.field-sm { flex: 1 !important; min-width: 150px !important; }
-.card-title { margin: 0 !important; font-size: 1.1rem !important; }
-.panel-title { margin: 0 0 .5rem !important; font-size: 1rem !important; }
-.subtitle { margin: .25rem 0 0 !important; font-size: .85rem !important; }
-.keep-size { width: auto !important; flex-shrink: 0 !important; }
-.row-end { align-items: flex-end !important; margin-bottom: .75rem !important; }
-.wraps { flex-wrap: wrap !important; gap: .5rem !important; }
-.wraps-head { flex-wrap: wrap !important; gap: .5rem !important; margin-bottom: .75rem !important; }
-.wraps-row { flex-wrap: wrap !important; gap: .5rem !important; margin-bottom: .5rem !important; }
-.help-text { font-size: .8rem !important; margin-top: .25rem !important; }
-.align-start { justify-content: flex-start !important; text-align: left !important; }
+.box-error { background: var(--ui-error-bg); border: 1px solid var(--ui-error-line); }
+.box-info { background: var(--ui-info-bg); border: 1px solid var(--ui-info-line); }
+.box-success { background: var(--ui-success-bg); border: 1px solid var(--ui-success-line); }
+.box-warn { background: var(--ui-warn-bg); border: 1px solid var(--ui-warn-line); }
+.panel { background: var(--ui-bg); border: 1px solid var(--ui-line); }
+.surface { background: var(--ui-bg-muted); border: 1px solid var(--ui-line); }
+.tone-error, .banner.tone-error { background: var(--ui-error-tint); color: var(--ui-error-text); }
+.tone-info, .banner.tone-info { background: var(--ui-info-tint); color: var(--ui-info-text); }
+.tone-neutral, .banner.tone-neutral { background: var(--ui-bg-strong); color: var(--ui-text-muted); }
+.tone-warn, .banner.tone-warn { background: var(--ui-warn-tint); color: var(--ui-warn-text); }
+.check-option { display: inline-flex; align-items: center; gap: .5rem; cursor: pointer; font-size: .9rem; }
+.cluster { display: flex; flex-wrap: wrap; gap: .5rem; }
+.cluster-between { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: space-between; }
+.cluster-center { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.cluster-section { display: flex; flex-wrap: wrap; gap: 1.25rem; margin-bottom: .75rem; }
+.cluster-tight { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
+.hint-label { display: block; font-size: .8rem; }
+.icon-label, button.icon-label { display: inline-flex; align-items: center; gap: .25rem; }
+.icon-row { display: flex; align-items: center; gap: .5rem; }
+.stack { display: flex; flex-direction: column; gap: .75rem; }
+.stack-lg { display: flex; flex-direction: column; gap: 1rem; }
+.stack-md { display: flex; flex-direction: column; gap: .5rem; }
+.stack-sm { display: flex; flex-direction: column; gap: .25rem; }
+.field-lg { flex: 1; min-width: 220px; }
+.field-main { flex: 2; min-width: 220px; }
+.field-md { flex: 1; min-width: 180px; }
+.field-sm { flex: 1; min-width: 150px; }
+.card-title, h2.card-title, h3.card-title { margin: 0; font-size: 1.1rem; }
+.panel-title, h2.panel-title, h3.panel-title { margin: 0 0 .5rem; font-size: 1rem; }
+.subtitle { margin: .25rem 0 0; font-size: .85rem; }
+.keep-size, select.keep-size { width: auto; flex-shrink: 0; }
+.row-end { align-items: flex-end; margin-bottom: .75rem; }
+.wraps { flex-wrap: wrap; gap: .5rem; }
+.wraps-head { flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; }
+.wraps-row { flex-wrap: wrap; gap: .5rem; margin-bottom: .5rem; }
+.help-text { font-size: .8rem; margin-top: .25rem; }
+.align-start { justify-content: flex-start; text-align: left; }
