@@ -37,6 +37,11 @@ def _starting_tables() -> dict[str, str]:
 
 
 def test_the_starting_tables_have_not_changed():
+    """Only folding old migrations changes them, in the commit that lists those as folded (docs/RELEASE_PROCESS.md).
+
+    That commit also changes the hash. tests/platform/test_release_upgrades.py then compares a new city's tables with
+    those of cities upgraded from each supported release, so a mistake in folding is found there.
+    """
     recorded = dict(line.split(" ") for line in RECORDED.read_text(encoding="utf-8").splitlines())
     found = _starting_tables()
     changed = sorted(name for name in recorded if found.get(name) != recorded[name])
