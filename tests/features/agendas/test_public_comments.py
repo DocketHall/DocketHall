@@ -55,8 +55,8 @@ def test_public_agenda_comment_prevents_spoofing_and_caps_length(admin_client, a
 
 class PublicCommentsTests(unittest.TestCase):
     def test_public_comment_and_minutes_models_enforce_bounds(self) -> None:
-        from app.agendas.comments import PublicCommentIn
-        from app.agendas.minutes import SendMinutesForApprovalIn
+        from app.modules.agendas.comments import PublicCommentIn
+        from app.modules.agendas.minutes import SendMinutesForApprovalIn
 
         with self.assertRaises(ValidationError):
             PublicCommentIn(author_name="a" * 201, body="Valid comment")

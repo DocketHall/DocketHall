@@ -21,7 +21,7 @@ import sys
 import unittest
 from unittest.mock import MagicMock, patch
 
-from app.agendas import live_meeting
+from app.modules.agendas import live_meeting
 
 from tests.support.rows import row
 from tests.support.paths import REPO
@@ -171,7 +171,7 @@ class LiveMeetingTests(unittest.TestCase):
     def test_add_staff_speaker_rejects_foreign_agenda_item_and_allows_owned_item(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app.agendas import live_meeting as sb
+        from app.modules.agendas import live_meeting as sb
         from fastapi import HTTPException
 
         class _ForeignItemConn(_FakeConnBase):

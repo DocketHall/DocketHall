@@ -17,7 +17,7 @@
 
 from __future__ import annotations
 
-from app.agenda_pdf.packet_and_minutes import build_agenda_packet_pdf
+from app.modules.agendas.agenda_pdf.packet_and_minutes import build_agenda_packet_pdf
 from app.pdf.check import check_pdf_compliance
 from app.pdf_accessibility.remediate import remediate_pdf_bytes
 from app.pdf.ua import data_table_html
@@ -180,7 +180,7 @@ class TaggingTests(unittest.TestCase):
         self.assertEqual([r for r, _ in _nodes(pdf)].count("TH"), 8 + 7)
 
     def test_picture_without_a_description_says_so(self):
-        from app.agenda_pdf import render_single_document_pdf
+        from app.modules.agendas.agenda_pdf import render_single_document_pdf
 
         doc = {"position": 1, "title": "Site plan", "filename": "p.png", "doc_type": "PNG"}
         pdf = render_single_document_pdf({"position": 1}, doc, self.fixtures.png_bytes())
@@ -226,7 +226,7 @@ class TaggingTests(unittest.TestCase):
         self.assertEqual(len(image_alt_warnings(body)), 1)
 
     def test_renderer_version_rerenders_packets_but_not_approved_minutes(self):
-        from app.agendas import packets as packets
+        from app.modules.agendas import packets
 
         agenda, _ = self.fixtures.sample_agenda()
         draft = {**agenda, "minutes_status": "draft"}

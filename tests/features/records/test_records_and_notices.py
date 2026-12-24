@@ -131,8 +131,8 @@ def test_foia_created_at_and_whitespace_fulfilled(admin_client):
 
 def test_scheduled_notice_and_agenda_auto_publishing(admin_client):
     """Scheduled notices and agendas with past publish timestamps auto-publish when runner runs."""
-    from app import agendas
     from app.modules.communications import notices
+    from app.modules.agendas import publishing
 
     past_iso = (datetime.now(UTC) - timedelta(minutes=5)).isoformat()
 
@@ -166,7 +166,7 @@ def test_scheduled_notice_and_agenda_auto_publishing(admin_client):
     upd = admin_client.patch(f"/api/agendas/{aid}", json={"scheduled_publish_at": past_iso})
     assert upd.status_code == 200
 
-    pub_a = agendas.run_scheduled_publishing()
+    pub_a = publishing.run_scheduled_publishing()
     assert pub_a >= 1
     loaded = admin_client.get(f"/api/agendas/{aid}").json()
     assert loaded["finalized_at"] is not None

@@ -35,7 +35,7 @@ from tests.support.paths import REPO
 @pytest.fixture()
 def notices(monkeypatch):
     from app import webhooks
-    from app.agendas import publishing
+    from app.modules.agendas import publishing
 
     sent = []
     monkeypatch.setattr(publishing, "notify_topic_subscribers", lambda topic, *a, **k: sent.append(topic))
@@ -86,7 +86,7 @@ def adopt(client, agenda, chapter_id, **fields):
     )
 
 def packet_text(rows):
-    from app.agenda_pdf import build_agenda_packet_pdf
+    from app.modules.agendas.agenda_pdf import build_agenda_packet_pdf
     from pypdf import PdfReader
 
     data = "\n".join(["Account,Amount"] + [f"Row{i},{i}" for i in range(rows)]).encode()
@@ -127,7 +127,7 @@ def test_finalizing_through_rest_notifies_once(admin_client, notices):
 
 
 def test_finalize_service_matches_rest(admin_client, notices):
-    from app.agendas.publishing import finalize_agenda, notify_agenda_finalized
+    from app.modules.agendas.publishing import finalize_agenda, notify_agenda_finalized
     from app.db import pool
 
     user = {"username": "clerk", "role": "admin"}
@@ -270,7 +270,7 @@ def test_moved_items_do_not_keep_their_recorded_outcome(admin_client, how):
 
 
 def test_assigning_a_todo_through_the_service_keeps_recurring_ones(admin_client):
-    from app.agendas.backlog import assign_backlog_item_to_agenda
+    from app.modules.agendas.backlog import assign_backlog_item_to_agenda
     from app.db import pool
 
     user = {"username": "clerk", "role": "admin", "id": None}
@@ -294,7 +294,7 @@ def test_assigning_a_todo_through_the_service_keeps_recurring_ones(admin_client)
 
 
 def test_completing_a_recurring_todo_uses_the_city_date(admin_client, monkeypatch):
-    from app.agendas import backlog
+    from app.modules.agendas import backlog
 
     monkeypatch.setattr(backlog, "city_today", lambda conn=None: dt.date(2027, 1, 31))
     todo = add_todo(admin_client, f"Undated {uuid.uuid4().hex[:6]}", recurrence="monthly")
@@ -405,7 +405,7 @@ def test_packets_include_long_csv_attachments_and_say_when_rows_are_cut():
 
 
 def test_scheduled_publishing_finalizes_like_staff_do(admin_client, notices):
-    from app.agendas.publishing import run_scheduled_publishing
+    from app.modules.agendas.publishing import run_scheduled_publishing
     from app.db import pool
 
     agenda = make_agenda(admin_client, "Budget")
@@ -471,8 +471,8 @@ class EditingAndApprovalTests(unittest.TestCase):
     def test_warn_on_leave_custom_category_blocks_mutations_and_ai_tools(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app.agendas import helpers as ag_helpers
-        from app.agendas import items as ag_items
+        from app.modules.agendas import helpers as ag_helpers
+        from app.modules.agendas import items as ag_items
         from app.ai_assistant.executor import run_table_tool
         from fastapi import HTTPException
 

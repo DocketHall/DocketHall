@@ -29,7 +29,8 @@ from app import registry
 from app.ai_assistant import billing_tools
 from app.ai_assistant.catalog import find_tool
 from app.ai_assistant.executor import run_table_tool
-from app.modules import agendas_handlers, codification_handlers, complaints_handlers, licensing_handlers, permits_handlers
+from app.modules.agendas import handlers as agendas_handlers
+from app.modules import codification_handlers, complaints_handlers, licensing_handlers, permits_handlers
 from app.modules.records import handlers as records_handlers
 from app.modules.codification import handlers as codification_handlers
 from app.modules.complaints import handlers as complaints_handlers
@@ -533,7 +534,7 @@ class ToolRulesTests(unittest.TestCase):
 
     def test_decide_council_submission_rejects_unrecognized_decision(self):
         user = {"id": 1, "username": "clerk", "role": "staff"}
-        with patch("app.modules.agendas_handlers.pool") as fake_pool:
+        with patch("app.modules.agendas.handlers.pool") as fake_pool:
             for bad in ("reject", "deny", "hold", ""):
                 res, audit = act(
                     "decide_council_submission", {"submission_id": 5, "decision": bad, "agenda_id": 1}, user
@@ -639,9 +640,9 @@ class ToolRulesTests(unittest.TestCase):
         with (
             patch("app.auth.config.is_demo_mode", return_value=False),
             patch("app.db.pool", fake_pool),
-            patch("app.modules.agendas_handlers.check_agenda_mutable", return_value=None),
-            patch("app.agendas.helpers.renumber_items"),
-            patch("app.agendas.helpers.touch_agenda"),
+            patch("app.modules.agendas.handlers.check_agenda_mutable", return_value=None),
+            patch("app.modules.agendas.helpers.renumber_items"),
+            patch("app.modules.agendas.helpers.touch_agenda"),
             patch("app.audit.record_audit"),
             patch("app.storage.remove_storage_objects", side_effect=removed.extend),
         ):

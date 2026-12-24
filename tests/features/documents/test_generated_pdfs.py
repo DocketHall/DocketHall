@@ -26,7 +26,7 @@ import zipfile
 from unittest import mock
 from unittest.mock import MagicMock, patch
 
-from app.agenda_pdf import build_minutes_pdf
+from app.modules.agendas.agenda_pdf import build_minutes_pdf
 from PIL import Image as PILImage
 from pypdf import PdfReader
 from tests.support.agendas import finalize
@@ -533,7 +533,7 @@ def test_agenda_pdf_preserves_item_description_line_breaks(admin_client):
 
 def test_finalized_agenda_pdf_caching_and_invalidation(admin_client, anon_client, monkeypatch):
     import fitz
-    from app.agendas import packets
+    from app.modules.agendas import packets
 
     ag = admin_client.post(
         "/api/agendas",
@@ -601,7 +601,7 @@ def test_finalized_agenda_pdf_caching_and_invalidation(admin_client, anon_client
 class GeneratedPdfsTests(unittest.TestCase):
     def test_zip_budget_and_weasyprint_url_fetcher_guards(self):
         from app.pdf.typesetting import restricted_weasyprint_url_fetcher
-        from app.agenda_pdf.doc_renderers import (
+        from app.modules.agendas.agenda_pdf.doc_renderers import (
             _read_zip_xml,
             _validate_zip_archive_budget,
         )
@@ -618,7 +618,7 @@ class GeneratedPdfsTests(unittest.TestCase):
         _validate_zip_archive_budget(raw_zip, max_member_bytes=4096, max_total_bytes=4096)
 
         with zipfile.ZipFile(io.BytesIO(raw_zip), "r") as zf:
-            with mock.patch("app.agenda_pdf.doc_renderers._MAX_XML_MEMBER_BYTES", 1024):
+            with mock.patch("app.modules.agendas.agenda_pdf.doc_renderers._MAX_XML_MEMBER_BYTES", 1024):
                 with self.assertRaises(ValueError):
                     _read_zip_xml(zf, "xl/sheet1.xml")
 
@@ -633,7 +633,7 @@ class GeneratedPdfsTests(unittest.TestCase):
 
     def test_pdf_renderer_truncation_and_error_sanitization(self):
         try:
-            from app.agenda_pdf import doc_renderers
+            from app.modules.agendas.agenda_pdf import doc_renderers
             from pypdf import PdfReader
         except ImportError:
             self.skipTest("PDF dependencies not installed in local python environment")
@@ -690,7 +690,7 @@ class GeneratedPdfsTests(unittest.TestCase):
             doc_renderers._MAX_TABLE_ROWS = orig_rows
 
     def test_esc_escapes_quotes_preventing_html_attribute_breakout(self):
-        from app.agenda_pdf.doc_renderers import escape_html
+        from app.modules.agendas.agenda_pdf.doc_renderers import escape_html
 
         payload = 'photo" style="position:fixed" data-x=\'1\''
         escaped = escape_html(payload)
@@ -700,7 +700,7 @@ class GeneratedPdfsTests(unittest.TestCase):
         self.assertIn("&#x27;", escaped)
 
     def test_image_pixel_cap_and_downsampling(self):
-        from app.agenda_pdf import doc_renderers
+        from app.modules.agendas.agenda_pdf import doc_renderers
 
         self.assertLessEqual(PILImage.MAX_IMAGE_PIXELS, 40_000_000)
 
@@ -714,7 +714,7 @@ class GeneratedPdfsTests(unittest.TestCase):
             self.assertLessEqual(out_im.height, 2000)
 
     def test_minutes_qr_url_resolves_tenant_domain_in_multitenant_mode(self):
-        from app.agenda_pdf.packet_and_minutes import resolve_minutes_base_url
+        from app.modules.agendas.agenda_pdf.packet_and_minutes import resolve_minutes_base_url
         from app.tenancy import tenant_context
 
         env = {
