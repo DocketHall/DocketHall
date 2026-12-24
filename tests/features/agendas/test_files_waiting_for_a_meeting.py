@@ -16,6 +16,8 @@
 """Requests that need a utility account and its bills take the account first, so they cannot block each other forever."""
 """Files on backlog items and on proposals from council members."""
 
+import io
+
 import pytest
 
 from tests.support.agendas import get_agenda, make_agenda
@@ -57,6 +59,82 @@ def test_deleting_a_backlog_file_keeps_what_another_item_still_uses(admin_client
     kept = stored()
     ok(admin_client.delete(f"{BACKLOG}/{item}/documents/{file}"))
     assert stored() == kept
+
+
+def _keep_original(kind, number, name):
+    """What a repair leaves behind: the file as it was received."""
+    from app.storage import document_bucket, document_storage
+
+    document_storage().put_object(document_bucket(), name, io.BytesIO(PDF), len(PDF))
+    sql("INSERT INTO pdf_original_versions (source_type, source_id, object_key, sha256, size_bytes) VALUES (%s, %s, %s, '', 1)",
+        kind, number, name)
+
+
+def _meeting_file(admin):
+    agenda = make_agenda(admin, "Paving")["id"]
+    item = get_agenda(admin, agenda)["items"][0]["id"]
+    assert admin.post(f"/api/agendas/{agenda}/items/{item}/documents", **_file()).status_code in (200, 201)
+    return f"/api/agendas/{agenda}/items/{item}", sql("SELECT max(id) FROM agenda_documents")[0]
+
+
+@pytest.mark.parametrize("whole_item", [False, True])
+@pytest.mark.parametrize("place", ["backlog", "meeting"])
+def test_the_original_of_a_repaired_file_goes_with_the_file(admin_client, place, whole_item):
+    before = stored()
+    if place == "backlog":
+        item, file = _backlog_file(admin_client)
+        url = f"{BACKLOG}/{item}"
+    else:
+        url, file = _meeting_file(admin_client)
+    _keep_original("agenda_document", file, "agendas/original.pdf")
+    ok(admin_client.delete(url if whole_item else f"{url}/documents/{file}"))
+    assert stored() == before
+    assert sql("SELECT count(*) FROM pdf_original_versions")[0] == 0
+
+
+@pytest.mark.parametrize("whole_item", [False, True])
+def test_a_file_that_is_the_original_of_another_is_kept(admin_client, whole_item):
+    url, file = _meeting_file(admin_client)
+    other_url, other = _meeting_file(admin_client)
+    key = sql("SELECT object_key FROM agenda_documents WHERE id = %s", file)[0]
+    sql("INSERT INTO pdf_original_versions (source_type, source_id, object_key, sha256, size_bytes) "
+        "VALUES ('agenda_document', %s, %s, '', 1)", other, key)
+    ok(admin_client.delete(url if whole_item else f"{url}/documents/{file}"))
+    assert key in stored()
+    ok(admin_client.delete(f"{other_url}/documents/{other}"))
+    assert key not in stored()
+
+
+def test_the_assistant_removes_an_items_files_but_not_a_shared_one(admin_client):
+    from app.modules.agendas.handlers import delete_agenda_item_tool
+
+    url, file = _meeting_file(admin_client)
+    assert admin_client.post(f"{url}/documents", **_file("Plan B.pdf")).status_code in (200, 201)
+    shared = sql("SELECT object_key FROM agenda_documents WHERE id = %s", file)[0]
+    own = sql("SELECT object_key FROM agenda_documents ORDER BY id DESC LIMIT 1")[0]
+    _, other = _backlog_file(admin_client)
+    sql("UPDATE agenda_documents SET object_key = %s WHERE id = %s", shared, other)
+    agenda, item = url.split("/")[3], url.split("/")[5]
+    result, _ = delete_agenda_item_tool({"agenda_id": agenda, "item_id": item}, {"id": 1, "username": "admin", "role": "admin"})
+    assert result["ok"], result
+    assert shared in stored() and own not in stored()
+
+
+def test_deleting_a_backlog_item_keeps_a_file_another_item_uses(admin_client):
+    first, file = _backlog_file(admin_client)
+    second, other = _backlog_file(admin_client)
+    key = sql("SELECT object_key FROM agenda_documents WHERE id = %s", file)[0]
+    sql("UPDATE agenda_documents SET object_key = %s WHERE id = %s", key, other)
+    ok(admin_client.delete(f"{BACKLOG}/{first}"))
+    assert key in stored()
+
+
+@pytest.mark.parametrize("kind", ["agenda_packet", "agenda_minutes"])
+def test_the_originals_of_a_deleted_meetings_papers_are_removed(admin_client, kind):
+    agenda = make_agenda(admin_client, "Paving")["id"]
+    _keep_original(kind, agenda, "agendas/original.pdf")
+    ok(admin_client.delete(f"/api/agendas/{agenda}"))
+    assert "agendas/original.pdf" not in stored()
 
 
 @pytest.fixture()

@@ -352,10 +352,6 @@ def delete_agenda_item_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
         if not removed:
             return {"ok": False, "error": f"Item #{item_id} not found on agenda #{ag_id}"}, None
         deleted_title, keys = removed
-        keys = [k for k in keys if k]
-        if keys:
-            still_referenced = queries.object_keys_in_use(conn, keys)
-            keys = [k for k in keys if k not in still_referenced]
         audit.record_audit(
             user["username"],
             "agenda.item_deleted",

@@ -21,7 +21,8 @@ from __future__ import annotations
 
 from fastapi import HTTPException
 
-from ...rows import Conn
+from ...pdf_accessibility import companions as pdf_companions
+from ...rows import Conn, Row
 from . import helpers, queries
 
 
@@ -37,13 +38,24 @@ def add_backlog_item(conn: Conn, values: dict) -> int:
 
 def remove_item(conn: Conn, agenda_id: int, item_id: int) -> tuple[str, list[str]] | None:
     """Delete an item. Return its title and the stored files to remove after commit, or None."""
-    keys = queries.lock_item_object_keys(conn, item_id)
+    documents = queries.lock_item_documents(conn, item_id)
     row = queries.delete_item(conn, item_id, agenda_id)
     if not row:
         return None
     helpers.renumber_items(conn, agenda_id)
     helpers.touch_agenda(conn, agenda_id)
-    return row["title"], keys
+    return row["title"], unused_files(conn, documents)
+
+
+def unused_files(conn: Conn, documents: list[Row]) -> list[str]:
+    """The stored files of deleted documents, and the originals kept for them, that nothing else uses.
+
+    Call it after the rows are deleted, and remove the files after commit.
+    """
+    keys = [d["object_key"] for d in documents if d["object_key"]]
+    keys += pdf_companions.forget_originals(conn, "agenda_document", [d["id"] for d in documents])
+    in_use = queries.object_keys_in_use(conn, keys) | pdf_companions.kept_as_originals(conn, keys)
+    return [key for key in dict.fromkeys(keys) if key not in in_use]
 
 
 def loaded_agenda(conn: Conn, agenda_id: int) -> dict:

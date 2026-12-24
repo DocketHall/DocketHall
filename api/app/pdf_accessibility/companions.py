@@ -1729,3 +1729,9 @@ def forget_originals(conn: Conn, source_type: str, source_ids: list[int]) -> lis
         (source_type, source_ids),
     ).fetchall()
     return [r["object_key"] for r in rows]
+
+
+def kept_as_originals(conn: Conn, object_keys: list[str]) -> set[str]:
+    """Which of these stored files are kept as the earlier version of a repaired one."""
+    rows = conn.execute("SELECT object_key FROM pdf_original_versions WHERE object_key = ANY(%s)", (object_keys,)).fetchall()
+    return {r["object_key"] for r in rows}

@@ -44,8 +44,9 @@ from ...storage import (
 )
 from ...tenancy import tenant_object_key
 from ...writes import NOW
+from . import queries
 from .queries import update_item
-from .services import add_backlog_item
+from .services import add_backlog_item, unused_files
 from .items import copy_sources_in_storage, fetch_copy_sources, insert_copied_item
 from .helpers import (
     advance_due_date,
@@ -313,13 +314,7 @@ def update_backlog_item(item_id: int, body: BacklogItemPatch, _: dict = Depends(
 def delete_backlog_item(item_id: int, user: dict = Depends(get_staff_user)):
     require_not_demo_mode("Deleting backlog items")
     with pool.connection() as conn:
-        keys = [
-            r["object_key"]
-            for r in conn.execute(
-                "SELECT object_key FROM agenda_documents WHERE agenda_item_id = %s",
-                (item_id,),
-            ).fetchall()
-        ]
+        documents = queries.lock_item_documents(conn, item_id)
         row = conn.execute(
             "DELETE FROM agenda_items WHERE id = %s AND agenda_id IS NULL RETURNING id, title",
             (item_id,),
@@ -334,6 +329,7 @@ def delete_backlog_item(item_id: int, user: dict = Depends(get_staff_user)):
             f"Deleted backlog item '{row['title']}'",
             conn=conn,
         )
+        keys = unused_files(conn, documents)
         items = _load_backlog(conn)
     remove_storage_objects(keys)
     return items
@@ -410,7 +406,7 @@ def delete_backlog_document(item_id: int, doc_id: int, user: dict = Depends(get_
         row = conn.execute(
             "DELETE FROM agenda_documents d USING agenda_items i "
             "WHERE d.id = %s AND d.agenda_item_id = i.id AND i.id = %s AND i.agenda_id IS NULL "
-            "RETURNING d.object_key, d.title, d.filename",
+            "RETURNING d.id, d.object_key, d.title, d.filename",
             (doc_id, item_id),
         ).fetchone()
         if not row:
@@ -425,11 +421,8 @@ def delete_backlog_document(item_id: int, doc_id: int, user: dict = Depends(get_
             conn=conn,
         )
         items = _load_backlog(conn)
-        still_referenced = bool(
-            row["object_key"] and conn.execute("SELECT 1 FROM agenda_documents WHERE object_key = %s LIMIT 1", (row["object_key"],)).fetchone()
-        )
-    if not still_referenced:
-        remove_storage_objects([row["object_key"]])
+        unused = unused_files(conn, [row])
+    remove_storage_objects(unused)
     return items
 
 

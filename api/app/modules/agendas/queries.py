@@ -322,11 +322,10 @@ def _add_offered_meeting_item(conn: Conn, agenda_id: int, item: MeetingItem, use
 MEETING_ITEMS = MeetingItems(add=_add_offered_meeting_item)
 
 
-def lock_item_object_keys(conn: Conn, item_id: int) -> list[str]:
-    rows = conn.execute(
-        "SELECT object_key FROM agenda_documents WHERE agenda_item_id = %s FOR UPDATE", (item_id,)
+def lock_item_documents(conn: Conn, item_id: int) -> list[Row]:
+    return conn.execute(
+        "SELECT id, object_key FROM agenda_documents WHERE agenda_item_id = %s FOR UPDATE", (item_id,)
     ).fetchall()
-    return [r["object_key"] for r in rows]
 
 
 def object_keys_in_use(conn: Conn, object_keys: list[str]) -> set[str]:
