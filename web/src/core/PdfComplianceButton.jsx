@@ -81,19 +81,19 @@ export default function PdfComplianceButton({
           onClose={() => setResult(null)}
         >
           <div className="modal-card md">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '.75rem', marginBottom: '.75rem' }}>
-              <h2 id={titleId} style={{ margin: 0 }}>PDF Accessibility Check</h2>
+            <div className="u-display-flex u-justify-space-between u-items-center u-gap-75 u-mb-75">
+              <h2 id={titleId} className="u-m-0">PDF Accessibility Check</h2>
               <span className={`badge ${result.summary === 'Non-Compliant' ? 'disabled' : 'draft'}`}>
                 {result.summary}
               </span>
             </div>
-            <div className="muted" style={{ fontSize: '.86rem', marginBottom: '.85rem' }}>
+            <div className="muted u-fs-86 u-mb-85">
               <strong>{result.filename || title}</strong> &middot; {result.page_count} page(s)
             </div>
-            <p style={{ fontSize: '.84rem', margin: '0 0 .6rem' }}>
+            <p className="u-fs-84 u-m-0-0-p6rem">
               Automatic checks cannot prove a document is accessible. A person still has to review it.
             </p>
-            <div role="region" aria-label="Check results" tabIndex={0} style={{ display: 'grid', gap: '.5rem', maxHeight: '55vh', overflowY: 'auto' }}>
+            <div role="region" aria-label="Check results" tabIndex={0} className="u-display-grid u-gap-50 u-maxh-55vh u-overflow-y-auto">
               {(result.checks || []).map((c) => {
                 const borderLeft = c.status === 'fail' ? '4px solid var(--cd-red-600)' : (c.status === 'warn' ? '4px solid var(--cd-amber-600)' : '4px solid var(--cd-green-600)');
                 const bg = c.status === 'fail' ? 'var(--cd-red-50)' : (c.status === 'warn' ? 'var(--cd-amber-50)' : 'var(--cd-slate-50)');
@@ -108,19 +108,19 @@ export default function PdfComplianceButton({
                       background: bg,
                     }}
                   >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '.5rem', marginBottom: '.2rem' }}>
-                      <strong style={{ fontSize: '.88rem' }}>{c.label}</strong>
+                    <div className="u-display-flex u-justify-space-between u-items-center u-gap-50 u-mb-20">
+                      <strong className="u-fs-88">{c.label}</strong>
                       {statusBadge(c.status)}
                     </div>
-                    <div style={{ fontSize: '.83rem', color: 'var(--cd-slate-700)', lineHeight: 1.4 }}>{c.detail}</div>
+                    <div className="u-fs-83 u-text-slate-700 u-leading-1p4">{c.detail}</div>
                   </div>
                 );
               })}
             </div>
-            <div style={{ marginTop: '.75rem' }}>
+            <div className="u-mt-75">
               <PdfExportChecklist />
             </div>
-            <div className="modal-footer" style={{ justifyContent: 'space-between' }}>
+            <div className="modal-footer u-justify-space-between">
               <RequestAccessibleVersionButton documentTitle={result.filename || title} documentUrl={documentUrlFor(url)} />
               <button type="button" className="btn primary" onClick={() => setResult(null)}>
                 Close

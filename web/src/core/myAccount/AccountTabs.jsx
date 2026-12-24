@@ -21,9 +21,9 @@ import { handleTabListKeyDown, tabAttrs } from '../a11y.js';
 export default function AccountTabs({ tab, setTab, parts, data }) {
   const countOf = (list) => (data[list] || []).length;
   return (
-    <div className="card" style={{ padding: '.6rem .8rem' }}>
-      <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div className="tabs" style={{ marginBottom: 0 }} role="tablist" aria-label="Account settings sections" onKeyDown={handleTabListKeyDown}>
+    <div className="card u-p-p6rem-p8rem">
+      <div className="u-display-flex u-gap-40 u-wrap-wrap u-items-center u-justify-space-between">
+        <div className="tabs u-mb-0" role="tablist" aria-label="Account settings sections" onKeyDown={handleTabListKeyDown}>
           {[
             ['all', 'All Activity'],
             ...parts.flatMap(({ tab: own }) => (own ? [[own.id, `${own.label} (${countOf(own.list)})`]] : [])),
@@ -40,7 +40,7 @@ export default function AccountTabs({ tab, setTab, parts, data }) {
             </button>
           ))}
         </div>
-        <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap' }}>
+        <div className="u-display-flex u-gap-40 u-wrap-wrap">
           {parts.map(({ moduleId, shortcut }) => shortcut && <a key={moduleId} className="btn sm" href={shortcut.href}>{shortcut.label}</a>)}
         </div>
       </div>

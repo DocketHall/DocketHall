@@ -64,10 +64,10 @@ export default function BillingManagePage({ fixedBillType = 'utility', pageTitle
   }, [loadBills, loadReconciliation, tab]);
 
   return (
-    <section id={`section-${sectionKey}`} style={{ minWidth: 0 }}>
-      <div style={{ marginBottom: '.85rem' }}>
-        <h1 style={{ margin: 0 }}>{pageTitle}</h1>
-        <p className="muted" style={{ margin: '.25rem 0 0' }}>
+    <section id={`section-${sectionKey}`} className="u-minw-0">
+      <div className="u-mb-85">
+        <h1 className="u-m-0">{pageTitle}</h1>
+        <p className="muted u-m-p25rem-0-0">
           {pageSubtitle}
         </p>
       </div>

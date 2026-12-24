@@ -61,9 +61,9 @@ export default function RichTextEditor({
 
   return (
     <div className="field">
-      <div className="between" style={{ gap: '.5rem', marginBottom: '.2rem' }}>
+      <div className="between u-gap-50 u-mb-20">
         {label ? <label htmlFor={fieldId}>{label}{required ? ' *' : ''}</label> : <span />}
-        <div className="actions" style={{ gap: '.3rem' }}>
+        <div className="actions u-gap-30">
           <button
             type="button"
             className={`btn sm${mode === 'write' ? ' primary' : ''}`}
@@ -106,19 +106,19 @@ export default function RichTextEditor({
             placeholder={placeholder}
             value={current}
             onChange={(e) => onChange(e.target.value)}
-            style={{ borderTopLeftRadius: 0, borderTopRightRadius: 0 }}
+            className="u-border-top-left-radius-0 u-border-top-right-radius-0"
           />
         </>
       ) : (
         <div className="rte-preview">
           {current.trim()
             ? <RichTextContent text={current} />
-            : <p className="muted" style={{ margin: 0 }}>Nothing to preview yet.</p>}
+            : <p className="muted u-m-0">Nothing to preview yet.</p>}
         </div>
       )}
 
       {helpText && (
-        <div className="muted" style={{ fontSize: '.78rem', marginTop: '.2rem' }}>{helpText}</div>
+        <div className="muted u-fs-78 u-mt-20">{helpText}</div>
       )}
       <AccessibilityIssues issues={issues} />
 

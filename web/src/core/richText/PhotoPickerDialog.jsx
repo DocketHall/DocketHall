@@ -26,9 +26,9 @@ export default function PhotoPickerDialog({ fieldId, picker, insertImageMarkdown
   } = picker;
   return (
     <ModalDialog className="modal-backdrop" ariaLabel="Insert Photo from Gallery" onClose={() => setPickerOpen(false)}>
-      <div className="modal-card" style={{ maxWidth: 680, width: '94vw', maxHeight: '85vh', overflowY: 'auto' }}>
-        <div className="between" style={{ marginBottom: '.65rem' }}>
-          <h2 style={{ margin: 0, fontSize: '1.17rem' }}>Insert Picture</h2>
+      <div className="modal-card u-maxw-680px u-w-94vw u-maxh-85vh u-overflow-y-auto">
+        <div className="between u-mb-65">
+          <h2 className="u-m-0 u-fs-117">Insert Picture</h2>
           <button type="button" className="btn sm" onClick={() => setPickerOpen(false)}>Close</button>
         </div>
 
@@ -48,7 +48,7 @@ export default function PhotoPickerDialog({ fieldId, picker, insertImageMarkdown
           </div>
         ) : (
           <>
-            <div className="field" style={{ marginBottom: '.65rem' }}>
+            <div className="field u-mb-65">
               <label htmlFor={`${fieldId}-gal-search`}>Search Photo Gallery</label>
               <input
                 id={`${fieldId}-gal-search`}

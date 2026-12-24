@@ -174,27 +174,18 @@ export default function ActionItemsPage({ me, onNavigate }) {
       <div className="card">
       {items.length > 0 && (
         <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '.65rem',
-            padding: '.75rem',
-            background: 'var(--cd-slate-50)',
-            border: '1px solid var(--cd-slate-200)',
-            borderRadius: '8px',
-            marginBottom: '1rem',
-          }}
+          className="u-display-flex u-dir-column u-gap-65 u-p-75 u-bg-slate-50 u-border-1px-solid-slate-200 u-radius-8px u-mb-100"
         >
-          <div className="between" style={{ gap: '.65rem', flexWrap: 'wrap' }}>
+          <div className="between u-gap-65 u-wrap-wrap">
             <input
               type="search"
               aria-label="Filter action items"
               placeholder="Search action items…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              style={{ flex: '1 1 240px', maxWidth: 380 }}
+              className="u-flex-1-1-240px u-maxw-380px"
             />
-            <div className="actions" style={{ gap: '.35rem' }}>
+            <div className="actions u-gap-35">
               {[
                 { id: 'all', label: 'All Severities' },
                 { id: 'urgent', label: `Urgent (${urgentCount})` },
@@ -213,7 +204,7 @@ export default function ActionItemsPage({ me, onNavigate }) {
           </div>
 
           {categories.length > 1 && (
-            <div className="actions" style={{ gap: '.35rem', flexWrap: 'wrap' }}>
+            <div className="actions u-gap-35 u-wrap-wrap">
               <button
                 type="button"
                 className={`category-chip${categoryFilter === 'all' ? ' active' : ''}`} aria-pressed={categoryFilter === 'all'}
@@ -259,7 +250,7 @@ export default function ActionItemsPage({ me, onNavigate }) {
           )}
         />
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '.65rem' }}>
+        <div className="u-display-flex u-dir-column u-gap-65">
           {visibleItems.map((it) => (
             <div
               key={it.key}
@@ -271,8 +262,8 @@ export default function ActionItemsPage({ me, onNavigate }) {
                 background: 'var(--cd-white)',
               }}
             >
-              <div className="between" style={{ gap: '.5rem', flexWrap: 'wrap', marginBottom: '.35rem' }}>
-                <div className="actions" style={{ gap: '.4rem', flexWrap: 'wrap' }}>
+              <div className="between u-gap-50 u-wrap-wrap u-mb-35">
+                <div className="actions u-gap-40 u-wrap-wrap">
                   <span
                     className="badge"
                     style={
@@ -284,26 +275,26 @@ export default function ActionItemsPage({ me, onNavigate }) {
                     {it.badge}
                   </span>
                   {it.category && (
-                    <span className="badge" style={{ background: 'var(--cd-slate-100)', color: 'var(--cd-slate-600)' }}>
+                    <span className="badge u-bg-slate-100 u-text-slate-600">
                       {CATEGORY_LABELS[it.category] || it.category}
                     </span>
                   )}
                 </div>
                 {it.created_at && (
-                  <span className="muted" style={{ fontSize: '.8rem' }} title={it.created_at}>
+                  <span className="muted u-fs-80" title={it.created_at}>
                     {formatRelativeTime(it.created_at)}
                   </span>
                 )}
               </div>
 
-              <div style={{ fontWeight: 600, fontSize: '1rem', color: 'var(--cd-slate-900)' }}>{readableDates(it.title)}</div>
+              <div className="u-fw-600 u-fs-100 u-text-slate-900">{readableDates(it.title)}</div>
               {it.detail && (
-                <div className="muted" style={{ fontSize: '.9rem', margin: '.25rem 0 .65rem' }}>
+                <div className="muted u-fs-90 u-m-p25rem-0-p65rem">
                   {readableDates(it.detail)}
                 </div>
               )}
 
-              <div className="actions" style={{ gap: '.5rem', marginTop: '.5rem' }}>
+              <div className="actions u-gap-50 u-mt-50">
                 <button
                   type="button"
                   className="btn sm primary"

@@ -22,14 +22,14 @@ const LISTED = new Intl.ListFormat('en', { type: 'conjunction' });
 /** Buttons to the pages where people follow what they have applied for or reported. */
 export default function ServicesCard({ parts, data, onNavigate }) {
   return (
-    <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.75rem' }}>
+    <div className="card u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-75">
       <div>
-        <h2 style={{ margin: 0, fontSize: '1.05rem' }}>Applications &amp; Requests</h2>
-        <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.88rem' }}>
+        <h2 className="u-m-0 u-fs-105">Applications &amp; Requests</h2>
+        <p className="muted u-m-p2rem-0-0 u-fs-88">
           Manage {LISTED.format(parts.map((part) => part.manages))} on their own pages.
         </p>
       </div>
-      <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
+      <div className="u-display-flex u-gap-50 u-wrap-wrap">
         {parts.flatMap((part) => part.links(data)).map((link) => (
           <button key={link.to} type="button" className="btn sm" onClick={() => onNavigate(link.to)}>{link.label}</button>
         ))}

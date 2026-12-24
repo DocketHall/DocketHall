@@ -9,7 +9,7 @@ import React from 'react';
 export default function FeatureOff({ isAdmin = false, onNavigate }) {
   return (
     <div className="card">
-      <h1 style={{ marginTop: 0 }}>This feature is turned off</h1>
+      <h1 className="u-mt-0">This feature is turned off</h1>
       <p>An administrator can turn it on under Manage Modules.</p>
       {isAdmin && (
         <button type="button" className="btn primary" onClick={() => onNavigate('#modules')}>
