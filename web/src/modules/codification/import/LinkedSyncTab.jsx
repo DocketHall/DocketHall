@@ -22,7 +22,7 @@ import BusyButton from '../../../core/BusyButton.jsx';
 export default function LinkedSyncTab({ sync, importBusy, chapters }) {
   const { bulkOnlyEmpty, setBulkOnlyEmpty, bulkReformat, setBulkReformat, runBulkLinkedImport } = sync;
   return (
-    <div className="cod-option-bar">
+    <div className="cluster-between pad-below">
       <div className="cluster-tight small-text">
         <label className="icon-label">
           <input type="checkbox" className="fit-width" checked={bulkOnlyEmpty} onChange={(e) => setBulkOnlyEmpty(e.target.checked)} />

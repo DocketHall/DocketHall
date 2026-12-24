@@ -114,7 +114,7 @@
 .option-title { display: block; margin-bottom: .5rem; font-size: .9rem; }
 .pad-below { padding-bottom: .25rem; }
 .plain-list { padding: 0; margin: 0; display: grid; gap: .25rem; list-style: none; }
-.remove-button { padding: 0; display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; border: 0; background: transparent; font-weight: 700; line-height: 1; cursor: pointer; }
+.icon-button { padding: 0; display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; border: 0; background: transparent; font-weight: 700; line-height: 1; cursor: pointer; }
 .row-fixed { display: flex; flex-shrink: 0; align-items: center; gap: .5rem; }
 .row-full { grid-column: 1 / -1; }
 .ruled { padding-bottom: .75rem; border-bottom: 1px solid var(--ui-line); }
@@ -134,3 +134,11 @@
 .text-success { color: var(--ui-success-text); }
 .text-warn, h2.text-warn { color: var(--ui-warn-text); }
 .wrap-anywhere { overflow-wrap: anywhere; }
+
+/* Standard layouts. A list of boxes, buttons in a column, a box that scrolls, and an indented branch. */
+.item { display: block; width: 100%; padding: .75rem 1rem; border-radius: 6px; color: var(--ui-text); font: inherit; text-align: left; }
+button.item { cursor: pointer; }
+button.item:hover { border-color: var(--ui-link); }
+.link-list { display: flex; flex-direction: column; gap: .25rem; align-items: flex-start; }
+.scroll-y { max-height: 320px; overflow-y: auto; }
+.indent-rule { padding-left: 1rem; border-left: 2px solid var(--ui-line); }

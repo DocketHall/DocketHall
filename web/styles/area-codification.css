@@ -15,13 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/* Styles for the codification screens. */
-
 /* Page frames */
 .cod-shell { display: flex; flex-direction: column; min-height: 100vh; }
-.cod-reader-shell { background: var(--ui-bg-muted); }
 .cod-shell-alert { margin: .75rem 1rem; }
-.cod-reader-main { box-sizing: border-box; width: 100%; max-width: var(--cd-reader-max, 1440px); margin: 0 auto; padding: 1rem 1.25rem; }
 .cod-home-main { max-width: var(--cd-container-max, 1200px); margin: 0 auto; padding: 1.25rem 1.25rem 2rem; }
 .banner.cod-signout-banner { margin-bottom: 1rem; border-color: var(--ui-error-line); }
 
@@ -36,64 +32,6 @@ h1.cod-first, h2.cod-first, p.cod-first { margin-top: 0; }
 
 /* Boxes */
 .cod-inset { padding: 1rem 1.25rem; border-radius: 6px; }
-.cod-pad-sm { padding: .5rem; }
-
-/* Rows and lists */
-.cod-align-center { align-items: center; }
-.cod-align-end { align-items: flex-end; }
-.cod-center-actions { justify-content: center; }
-.cod-toolbar { flex-wrap: wrap; min-width: 0; }
-.cod-toolbar-title { margin: 0; overflow: hidden; font-size: 1rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-.cod-heading-row { flex-wrap: wrap; align-items: flex-start; gap: .5rem; }
-.cod-rule { margin-bottom: .75rem; padding-bottom: .75rem; border-bottom: 2px solid var(--ui-line); }
-.cod-rule.cod-block-lg { margin-bottom: 1rem; }
-.cod-status-bar { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin-bottom: .75rem; padding: .5rem .75rem; border-radius: 6px; }
-.cod-option-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; padding: .5rem 0; }
-.cod-scroll-list { max-height: 260px; overflow-y: auto; }
-
-/* Code reader */
-.cod-eyebrow { text-transform: uppercase; letter-spacing: .04em; }
-.cod-reader-title { margin: .25rem 0 0; font-size: 1.25rem; }
-.cod-reader-title.cod-first { margin-top: 0; }
-.cod-section-list { display: grid; gap: 2rem; margin-top: 1.25rem; }
-.cod-child-list { display: grid; gap: 1.25rem; margin-top: .75rem; }
-.cod-entry-head { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; }
-.cod-inline-link { color: inherit; font-size: inherit; }
-.cod-section-link { font-size: .85rem; font-weight: 400; }
-.cod-text-link { display: inline; padding: 0; font: inherit; font-weight: 600; }
-.cod-code-badge { flex-shrink: 0; margin-right: .5rem; white-space: nowrap; }
-
-/* Code text */
-.cod-code-table { width: 100%; font-size: .9rem; }
-.cod-table-head { background: var(--ui-bg-strong); }
-.code-lib-table th.cod-head-cell, .code-lib-table td.cod-cell { padding: .5rem .75rem; border: 1px solid var(--ui-line); color: var(--ui-text); }
-.code-lib-table th.cod-head-cell { text-align: left; font-weight: 700; vertical-align: bottom; }
-.code-lib-table td.cod-cell { vertical-align: top; }
-.cod-highlight { padding: 0; border-radius: 6px; background: var(--ui-warn-line); }
-h3.cod-runin-title { display: inline; margin: 0; font-size: inherit; }
-.cod-figure { margin: .75rem 0; text-align: center; }
-.cod-figure-image, .cod-body-image { max-width: 100%; border: 1px solid var(--ui-line); }
-.cod-figure-image { max-height: 520px; }
-.cod-body-image { display: block; max-height: 480px; margin: .5rem 0; }
-.cod-caption { margin-top: .25rem; color: var(--ui-text-muted); font-size: .85rem; font-style: italic; }
-
-/* Editor and import forms */
-.cod-field-grow { flex: 1; }
-.cod-field-wide { flex: 2; }
-.cod-file-input { flex: 1; width: auto; }
-/* The select forms beat the full-width selects that cards use on phones. */
-.cod-compact-control, select.cod-compact-control { width: auto; padding: .25rem .5rem; font-size: .8rem; }
-.cod-level, select.cod-level { width: 92px; padding: .25rem; font-weight: 600; }
-.cod-row-link { margin-right: .5rem; }
-.cod-row-link, .cod-row-link:hover { text-decoration: none; }
-.cod-count-note { font-weight: 400; }
-.cod-disclosure { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0; padding: .25rem 0; border: none; background: none; color: inherit; font: inherit; font-size: 1rem; font-weight: 700; text-align: left; cursor: pointer; }
-.cod-chevron { display: inline-block; width: 1rem; }
-.cod-preview-scroll { max-height: 260px; overflow-y: auto; border-radius: 6px; }
-.cod-preview-list { display: grid; gap: .75rem; max-height: 400px; overflow-y: auto; }
-.cod-snapshot { max-height: 180px; overflow-y: auto; margin-top: .25rem; padding: .5rem; border-radius: 6px; background: var(--ui-bg-muted); white-space: pre-wrap; }
-.cod-node-text { max-height: 110px; margin: .25rem 0; padding: .25rem .5rem; font-family: inherit; font-size: .8rem; }
-.cod-text-preview { min-height: 220px; padding: 1rem 1.25rem; border-radius: 6px; }
 
 /* Sign-in dialog */
 .cod-auth-label { margin-bottom: .5rem; color: var(--ui-text-muted); font-size: .8rem; font-weight: 700; }

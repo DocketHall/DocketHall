@@ -39,7 +39,7 @@ export default function ImportOptions({ me, chapters, studioTab, options }) {
     {/* Shared Parsing & Publishing Options */}
     <div className="row row-end">
       {studioTab !== 'sync' && (
-        <div className="field cod-field-grow min-lg">
+        <div className="field field-lg">
           <label htmlFor="codification-import-target">Target Chapter</label>
           <select id="codification-import-target" value={importTargetChapId} onChange={(e) => setImportTargetChapId(e.target.value)}>
             <option value="">Auto-detect chapters from PDFs / filenames</option>
@@ -79,7 +79,7 @@ export default function ImportOptions({ me, chapters, studioTab, options }) {
     )}
 
     {studioTab === 'upload' && me?.role === 'admin' && (
-      <div className="field cod-block">
+      <div className="field gap-below">
         <label htmlFor="codification-override-reason">Reason for attaching PDFs that fail the accessibility policy (optional, kept in the audit log)</label>
         <input
           id="codification-override-reason"

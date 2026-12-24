@@ -110,7 +110,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
   return (
     <ReaderAccount.Provider value={me}>
     <ArchivedSections.Provider value={archivedIds}>
-    <div className="code-lib-shell">
+    <div className="stack">
       {/* Top Toolbar */}
       <Toolbar
         sidebarOpen={sidebarOpen}
@@ -138,7 +138,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
         )}
 
         {/* Reading Pane */}
-        <section id="code-lib-reader-top" className="code-lib-reader card" aria-label="City Code Reader">
+        <section id="code-lib-reader-top" className="card flush shrinkable" aria-label="City Code Reader">
           {/* Breadcrumbs */}
           <Breadcrumbs
             viewMode={viewMode}

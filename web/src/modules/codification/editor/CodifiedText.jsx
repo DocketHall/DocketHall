@@ -71,7 +71,7 @@ function TextTools({ previewMode, setPreviewMode, busy, body, onInsertImage, onR
 export default function CodifiedText({ section, allSectionsMap, form, busy, previewMode, setPreviewMode, taRef, onInsertImage, onReformat, onSplit }) {
   const { body, setBody } = form;
   return (
-    <div className="field cod-block">
+    <div className="field gap-below">
       <div className="between gap-below-sm">
         <label htmlFor="sectioneditor-codified-text" className="flush">Codified Text</label>
         <TextTools
@@ -85,7 +85,7 @@ export default function CodifiedText({ section, allSectionsMap, form, busy, prev
         />
       </div>
       {previewMode ? (
-        <div className="panel cod-text-preview">
+        <div className="panel box-pad">
           {body.trim() ? (
             <StructuredCodeBody
               text={body}

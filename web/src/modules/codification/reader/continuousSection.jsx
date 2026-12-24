@@ -26,7 +26,7 @@ import { withChapter } from './format.js';
 function SectionToolbar({ sec, copied, copySectionLink, hasCompanion }) {
   const me = useReaderAccount();
   return (
-    <div className="actions code-lib-no-print cod-toolbar">
+    <div className="actions code-lib-no-print">
       <button type="button" className="btn sm" onClick={() => copySectionLink(sec.section_number)}>
         {copied ? 'Copied!' : 'Share'}
       </button>
@@ -81,13 +81,13 @@ export function renderContinuousSection(sec, chapter, allSectionsMap, q, copiedK
   const hasChildren = children.length > 0;
   const hasCompanion = companionIds?.has(sec.id);
   return (
-    <article key={sec.id} className={`code-lib-section-article${depth > 0 ? ' code-lib-section-nested' : ''}`}>
-      {sec.article && depth === 0 && <div className="code-lib-section-kicker">{sec.article}</div>}
-      <div className="between cod-heading-row">
-        <h2 style={{ margin: 0, fontSize: depth === 0 ? '1.18rem' : '1.04rem' }}>
+    <article key={sec.id} className={`ruled${depth > 0 ? ' indent-rule' : ''}`}>
+      {sec.article && depth === 0 && <div className="kicker">{sec.article}</div>}
+      <div className="between">
+        <h2 className={depth === 0 ? 'card-title' : 'panel-title flush'}>
           <button
             type="button"
-            className="link-btn cod-inline-link"
+            className="link-btn"
             onClick={() => openSection(withChapter(sec, chapter))}
           >
             {sec.node_type === 'article' || sec.node_type === 'division'
@@ -99,7 +99,7 @@ export function renderContinuousSection(sec, chapter, allSectionsMap, q, copiedK
       </div>
       <SectionDates sec={sec} />
       {sec.summary && (
-        <div className="code-lib-summary"><strong>In Plain English:</strong> {sec.summary}</div>
+        <div className="box-pad box-info gap-below"><strong>In Plain English:</strong> {sec.summary}</div>
       )}
       {sec.body ? (
         <StructuredCodeBody
@@ -116,7 +116,7 @@ export function renderContinuousSection(sec, chapter, allSectionsMap, q, copiedK
       ) : null}
 
       {hasChildren && (
-        <div className="code-lib-nested-children">
+        <div className="stack-lg gap-above">
           {children.map((chNode) =>
             renderContinuousSection(chNode, chapter, allSectionsMap, q, copiedKey, copySectionLink, openSection, companionIds, depth + 1),
           )}

@@ -21,13 +21,13 @@ import { handleTabListKeyDown } from '../../../core/a11y.js';
 
 export default function StudioTabs({ studioTab, setStudioTab }) {
   return (
-    <div className="code-import-tabs" role="tablist" aria-label="Bulk import methods" onKeyDown={handleTabListKeyDown}>
+    <div className="tabs" role="tablist" aria-label="Bulk import methods" onKeyDown={handleTabListKeyDown}>
       <button
         type="button"
         role="tab"
         aria-selected={studioTab === 'upload'}
         tabIndex={studioTab === 'upload' ? 0 : -1}
-        className={`btn sm${studioTab === 'upload' ? ' primary' : ''}`}
+        className={`btn sm${studioTab === 'upload' ? ' active' : ''}`}
         onClick={() => setStudioTab('upload')}
       >
         Upload PDFs / Folder / .zip
@@ -37,7 +37,7 @@ export default function StudioTabs({ studioTab, setStudioTab }) {
         role="tab"
         aria-selected={studioTab === 'urls'}
         tabIndex={studioTab === 'urls' ? 0 : -1}
-        className={`btn sm${studioTab === 'urls' ? ' primary' : ''}`}
+        className={`btn sm${studioTab === 'urls' ? ' active' : ''}`}
         onClick={() => setStudioTab('urls')}
       >
         Crawl Website / Bulk URLs
@@ -47,7 +47,7 @@ export default function StudioTabs({ studioTab, setStudioTab }) {
         role="tab"
         aria-selected={studioTab === 'sync'}
         tabIndex={studioTab === 'sync' ? 0 : -1}
-        className={`btn sm${studioTab === 'sync' ? ' primary' : ''}`}
+        className={`btn sm${studioTab === 'sync' ? ' active' : ''}`}
         onClick={() => setStudioTab('sync')}
       >
         Sync Existing Linked PDFs

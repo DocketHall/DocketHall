@@ -20,12 +20,12 @@ import { formatNodePrefix } from './format.js';
 
 function TocSubsections({ subs, section: enriched, isSecActive, activeAnchorId, onSelectSection }) {
   return (
-    <div className="code-lib-toc-subs">
+    <div className="indent-rule stack-sm">
       {subs.map((sub) => (
         <button
           key={sub.id}
           type="button"
-          className={`code-lib-toc-sub-btn${isSecActive && activeAnchorId === sub.id ? ' active' : ''}`}
+          className={`code-toc-link${isSecActive && activeAnchorId === sub.id ? ' active' : ''}`}
           aria-current={isSecActive && activeAnchorId === sub.id ? 'true' : undefined}
           onClick={() => onSelectSection(enriched, sub.id)}
         >
@@ -63,12 +63,12 @@ export default function TocNode({
   };
 
   return (
-    <div className="code-lib-toc-sec-wrap">
-      <div className="code-lib-toc-row">
+    <div>
+      <div className="inline-group align-top">
         {isExpandable ? (
           <button
             type="button"
-            className="code-lib-toc-caret sm"
+            className="code-toc-caret"
             aria-label={isOpen ? `Collapse ${sec.section_number}` : `Expand ${sec.section_number}`}
             aria-expanded={isOpen}
             onClick={() => onToggleExpand(sec.id, !isOpen)}
@@ -76,11 +76,11 @@ export default function TocNode({
             <span aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
           </button>
         ) : (
-          <span className="code-lib-toc-spacer" />
+          <span className="code-toc-caret" />
         )}
         <button
           type="button"
-          className={`code-lib-toc-sec-btn${isSecActive ? ' active' : ''}`}
+          className={`code-toc-link${isSecActive ? ' active' : ''}`}
           aria-current={isSecActive && !activeAnchorId ? 'true' : undefined}
           onClick={() => {
             if (hasChildren) {
@@ -90,12 +90,12 @@ export default function TocNode({
           }}
         >
           <strong>{formatNodePrefix(sec)}</strong> {sec.title}
-          {hasChildren && <span className="code-lib-node-count">({children.length})</span>}
+          {hasChildren && <span className="muted gap-left">({children.length})</span>}
         </button>
       </div>
 
       {isOpen && hasChildren && (
-        <div className="code-lib-toc-children code-lib-toc-nested">
+        <div className="indent-rule">
           {children.map((child) => (
             <TocNode
               key={child.id}

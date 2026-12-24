@@ -129,7 +129,7 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
 
   return (
     <section ref={keepRef} id="section-codification-admin">
-      <div className="between cod-block-lg">
+      <div className="between gap-below">
         <h1 className="flush">City Code Editor</h1>
         <a href="/code" target="_blank" rel="noreferrer" className="btn sm">Open Public Code Reader<span className="sr-only"> (opens in new tab)</span></a>
       </div>
@@ -144,13 +144,13 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
       </div>
 
       {loadErr && (
-        <div className="error-msg cod-block-lg" role="alert">
+        <div className="error-msg gap-below" role="alert">
           The City Code could not be loaded. {loadErr}{' '}
           <button type="button" className="btn sm" onClick={loadCode}>Try again</button>
         </div>
       )}
       {editingId && !loading && !loadErr && (
-        <div className="error-msg cod-block-lg" role="alert">
+        <div className="error-msg gap-below" role="alert">
           That section no longer exists. It may have been deleted.
         </div>
       )}

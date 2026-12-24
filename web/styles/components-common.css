@@ -294,3 +294,5 @@ dialog .dialog-actions { display: flex; justify-content: flex-end; gap: .5rem; m
 .needs-attention-form { display: grid; gap: .65rem; margin-top: .85rem; max-width: 520px; }
 .needs-attention-form h3 { margin: 0; }
 td.break-anywhere { word-break: break-all; }
+
+.page-breadcrumb button { width: auto; padding: .2rem 0; color: var(--cd-primary); }

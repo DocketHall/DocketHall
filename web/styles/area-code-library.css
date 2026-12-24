@@ -1,0 +1,57 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/*
+ * Only what the code library does that no other screen does: the contents tree beside the
+ * reader, the text of the law, and the import drop zone. Everything else is a standard
+ * layout from patterns.css.
+ */
+
+/* The reader's own page and its two columns */
+.code-lib-page { box-sizing: border-box; width: 100%; max-width: var(--cd-reader-max, 1440px); margin: 0 auto; padding: 1rem 1.25rem; }
+.code-lib-layout { display: grid; grid-template-columns: 310px minmax(0, 1fr); gap: 1rem; align-items: start; }
+.code-lib-layout.toc-collapsed { grid-template-columns: minmax(0, 1fr); }
+.code-lib-toc { position: sticky; top: .75rem; max-height: calc(100vh - 2rem); overflow-y: auto; }
+
+/* The contents tree */
+.code-toc-link { flex: 1; min-height: 24px; padding: .25rem .5rem; border: 0; border-radius: 6px; background: transparent; color: var(--ui-text); font: inherit; font-size: .85rem; text-align: left; cursor: pointer; }
+.code-toc-link:hover, .code-toc-link.active { background: var(--ui-bg-strong); }
+.code-toc-link.active { font-weight: 600; }
+.code-toc-caret { flex-shrink: 0; width: 1.5rem; min-height: 24px; padding: 0; border: 0; background: transparent; color: var(--ui-text-muted); cursor: pointer; }
+
+/* The text of the law */
+.code-lib-body { line-height: 1.6; }
+.code-lib-body h3 { margin: 0; font-size: inherit; }
+.code-lib-body img { max-width: 100%; height: auto; }
+.code-lib-body th, .code-lib-body td { border: 1px solid var(--ui-line); vertical-align: top; }
+.code-lib-body th { white-space: normal; text-transform: none; }
+.code-lib-subsection { border-radius: 6px; scroll-margin-top: 1rem; }
+.code-lib-subsection.code-lib-flash { background: var(--ui-warn-tint); }
+.code-lib-clause-l1 { padding-left: 1.5rem; }
+.code-lib-clause-l2 { padding-left: 2rem; }
+.code-lib-clause-l3 { padding-left: 5rem; }
+
+/* Editor and import */
+.code-lib-bulk-bar { position: sticky; top: 4.75rem; /* clears the sticky workspace header */ z-index: 40; }
+.code-dropzone { border: 2px dashed var(--ui-line-strong); }
+.code-dropzone.dragging { border-color: var(--ui-link); }
+.code-progress { width: 100%; }
+
+@media (max-width: 860px) {
+  .code-lib-layout { grid-template-columns: minmax(0, 1fr); }
+  .code-lib-toc { position: static; max-height: 360px; }
+}

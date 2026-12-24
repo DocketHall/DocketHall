@@ -28,7 +28,7 @@ function DropZone({ upload, importBusy }) {
   const { isDragging, setIsDragging, queueFiles, queueFromInput } = upload;
   return (
     <div
-      className={`code-dropzone${isDragging ? ' dragging' : ''}`}
+      className={`code-dropzone surface box-pad stack-md gap-below${isDragging ? ' dragging' : ''}`}
       onDragOver={(e) => {
         e.preventDefault();
         setIsDragging(true);
@@ -46,10 +46,10 @@ function DropZone({ upload, importBusy }) {
         }
       }}
     >
-      <div className="strong gap-below-sm">
+      <div className="strong">
         Drag &amp; drop a folder of PDFs, a <code>.zip</code> archive, or an entire Code Book PDF here
       </div>
-      <div className="muted small-text cod-block">
+      <div className="muted small-text">
         Processes in streamed batches with live progress — ideal for migrating an entire municipality at once.
       </div>
       <input
@@ -68,7 +68,7 @@ function DropZone({ upload, importBusy }) {
         hidden
         onChange={queueFromInput}
       />
-      <div className="actions cod-center-actions">
+      <div className="actions">
         <BusyButton type="button" className="btn sm" busy={importBusy} onClick={() => document.getElementById('codification-bulk-files')?.click()}>
           Select PDF / .zip Files
         </BusyButton>
@@ -89,7 +89,7 @@ export default function UploadTab({ upload, run }) {
       <ImportProblems warnings={skippedFiles.map((name) => `${name}: skipped (only PDF files can be imported)`)} />
 
       {importFiles.length > 0 && (
-        <div className="between cod-status-bar surface">
+        <div className="between box-pad-sm surface gap-below">
           <span className="small-text">
             Ready: <strong>{importFiles.length}</strong> file(s) ({totalSelectedMb} MB)
             {importFiles.slice(0, 3).map((f) => ` · ${f.name}`).join('')}

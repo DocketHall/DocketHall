@@ -22,7 +22,6 @@
 @import './styles/components-common.css';
 @import './styles/components-forms.css';
 @import './styles/layout-responsive.css';
-@import './styles/components-code-library.css';
 @import './styles/components-content.css';
 @import './styles/utilities.css';
 @import './styles/components-public.css';
@@ -37,6 +36,7 @@
 @import './styles/shared-ui.css';
 @import './styles/area-admin.css';
 @import './styles/area-agendas.css';
+@import './styles/area-code-library.css';
 @import './styles/area-communications.css';
 @import './styles/area-core.css';
 @import './styles/area-permits.css';

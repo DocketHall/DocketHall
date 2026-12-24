@@ -57,3 +57,36 @@ nav button.active, nav .nav-link.active { background: var(--cd-tint); color: #1e
 main { flex: 1; min-width: 0; padding: 1.75rem 2rem 5rem; max-width: 1200px; }
 main.portal-main-flush { max-width: none; width: 100%; padding: 0; }
 h1 { margin: 0 0 1.25rem; font-size: clamp(1.35rem, 2.2vw, 1.75rem); font-weight: 700; letter-spacing: -.015em; }
+
+/* A list beside its detail; one column on a narrow screen. */
+.split-detail-layout,
+.complaints-split-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+.split-detail-layout.single,
+.complaints-split-layout.single {
+  grid-template-columns: minmax(0, 1fr);
+}
+.help-split-layout {
+  display: grid;
+  grid-template-columns: minmax(230px, 280px) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+.parcel-map-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr);
+  gap: .75rem;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .split-detail-layout,
+  .complaints-split-layout,
+  .help-split-layout,
+  .parcel-map-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

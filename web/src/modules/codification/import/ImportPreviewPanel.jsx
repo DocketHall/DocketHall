@@ -27,9 +27,9 @@ const CLASH_ID = 'import-preview-clashes';
 /** Sections with the same number, which would replace each other. */
 function ClashList({ clashes }) {
   return (
-    <div id={CLASH_ID} role="alert" className="error-msg cod-spaced cod-block">
+    <div id={CLASH_ID} role="alert" className="error-msg gap-below">
       <strong>These sections have the same number, and one would replace the other. Renumber or remove all but one of each before you save:</strong>
-      <ul className="cod-sublist">
+      <ul className="sublist">
         {clashes.map(({ number, files, paths }) => (
           <li key={paths[0]}>{number}: {paths.length} times{files.length ? ` (${files.join(', ')})` : ''}</li>
         ))}
@@ -61,11 +61,11 @@ export default function ImportPreviewPanel({ run, editing, oneChapter, onCommit 
       </div>
       <ImportProblems failed={importPreview.failed} warnings={importPreview.warnings} />
       {clashes.length > 0 && <ClashList clashes={clashes} />}
-      <div className="cod-preview-list">
+      <div className="stack scroll-y">
         {importPreview.chapters.map((ch, cIdx) => (
           <div key={cIdx} className="panel box-pad">
             <div className="strong gap-below-sm">
-              <span className="badge active cod-code-badge">{ch.code_prefix}</span>
+              <span className="badge active gap-right">{ch.code_prefix}</span>
               {ch.title}
             </div>
             <div className="stack-md">
