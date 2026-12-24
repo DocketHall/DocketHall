@@ -28,11 +28,11 @@ export default function FacilityReservationCard({ single, calendar, request, loo
     <div className="card">
       {single && !selectedFac ? null : (
       <>
-      <h2 style={{ marginTop: 0 }}>{single ? 'Request this facility' : 'Reserve a City Facility'}</h2>
+      <h2 className="u-mt-0">{single ? 'Request this facility' : 'Reserve a City Facility'}</h2>
       {!single && (
       <>
       <FacilityComparison facilities={data.facilities} facId={facId} onSelect={setFacId} />
-      <p className="muted" style={{ marginTop: 0 }}>
+      <p className="muted u-mt-0">
         Click a date on the calendar above or choose a date below to request a reservation.
       </p>
       </>
