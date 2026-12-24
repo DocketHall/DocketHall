@@ -21,7 +21,6 @@ import EmptyState from '../../core/EmptyState.jsx';
 import LoadError from '../../core/LoadError.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import { useResultAnnouncement, countFound } from '../../public/useResultAnnouncement.js';
-import { LoadMore } from '../../core/LoadMore.jsx';
 import RecordFilters from './public/RecordFilters.jsx';
 import FoiaPanel from './public/FoiaPanel.jsx';
 import RecordCard from './public/RecordCard.jsx';
@@ -61,21 +60,19 @@ export default function RecordsPublicTab({ me = null, features = /** @type {Reco
       ) : !visibleItems.length ? !list.error && (
         <EmptyState role="status">No public repository documents match your search.</EmptyState>
       ) : (
-        <>
         <div className="card-grid-auto" role="region" aria-label="Public contracts, resolutions, and records">
           {pg.pageItems.map((r) => <RecordCard key={r.id} r={r} updatingIds={updatingIds} />)}
         </div>
-        <Pagination
-          page={pg.page}
-          totalPages={pg.totalPages}
-          totalItems={pg.totalItems}
-          pageSize={pg.pageSize}
-          onPageChange={pg.setPage}
-          onPageSizeChange={pg.setPageSize}
-        />
-        </>
       )}
-      <LoadMore list={list} noun="records" />
+      <Pagination
+        page={pg.page}
+        totalPages={pg.totalPages}
+        totalItems={pg.totalItems}
+        pageSize={pg.pageSize}
+        onPageChange={pg.setPage}
+        onPageSizeChange={pg.setPageSize}
+        more={list}
+      />
     </div>
   );
 }

@@ -21,7 +21,6 @@ import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import { formatStatusLabel } from '../../core/StatusBadge.jsx';
 import { useToast } from '../../core/toast.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
-import BusyButton from '../../core/BusyButton.jsx';
 
 // Categories whose stored name would not mean much to staff.
 const CATEGORY_LABELS = {
@@ -174,15 +173,8 @@ export default function AuditLogPage() {
             pageSize={pg.pageSize}
             onPageChange={pg.setPage}
             onPageSizeChange={pg.setPageSize}
+            more={{ hasMore, loading: loadingMore, loadMore: loadOlder }}
           />
-          {hasMore && (
-            <div className="actions" style={{ marginTop: '.6rem' }}>
-              <BusyButton type="button" className="btn sm" busy={loadingMore} onClick={loadOlder}>
-                {loadingMore ? 'Loading…' : 'Load older events'}
-              </BusyButton>
-              <span className="muted" style={{ fontSize: '.85rem' }}>Showing the newest {items.length}. Older events are not listed yet.</span>
-            </div>
-          )}
           </>
         )}
       </div>

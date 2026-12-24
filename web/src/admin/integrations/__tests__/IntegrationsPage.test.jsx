@@ -70,7 +70,7 @@ describe('IntegrationsPage', () => {
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Try later', 'error'));
     expect(mockConfirm).toHaveBeenCalledTimes(1);
     expect(screen.getByText('r@x.org')).toBeInTheDocument();
-    expect(screen.getByText(/Showing 1 of 250/)).toBeInTheDocument();
+    expect(screen.getByText('Showing 1–1 of 250')).toBeInTheDocument();
   });
 
   it('hides settings the server would refuse', async () => {
@@ -254,7 +254,7 @@ describe('outgoing email', () => {
     type('Test Email Recipient', ' pat@oakridge.example ');
     press('Send Test Email');
     // The status first says the email is being sent, so wait for the answer.
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Test email sent to pat@oakridge.example.'));
+    await waitFor(() => expect(screen.getAllByRole('status').map((s) => s.textContent)).toContain('Test email sent to pat@oakridge.example.'));
     expect(sentBody('POST', '/api/integrations/email/test')).toEqual({ to_email: 'pat@oakridge.example' });
     expect(screen.getAllByText(/Test email sent/)).toHaveLength(2);
 
@@ -464,16 +464,16 @@ describe('subscribers and bulletins', () => {
     expect(screen.getByText('r26@home.example')).toBeInTheDocument();
     const more = '/api/subscriptions?offset=30';
     routes[more] = new Error('Try later');
-    press('Load more subscribers');
+    press(/Next/);
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Try later', 'error'));
     routes[more] = { topics, counts: {}, subscribers: [subscriber(30), subscriber(31, { is_active: false }), subscriber(32)], total: 32 };
     // The error is shown just before the button changes back from "Loading…".
-    await screen.findByRole('button', { name: 'Load more subscribers' });
-    press('Load more subscribers');
+    await screen.findByRole('button', { name: /Next/ });
+    press(/Next/);
     expect(await screen.findByText('r31@home.example')).toBeInTheDocument();
     expect(screen.getAllByText('r30@home.example')).toHaveLength(1);
     expect(within(screen.getByText('r31@home.example').closest('tr')).getByText('Unsubscribed')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Load more subscribers' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Next/ })).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('removes a subscriber only after confirming', async () => {

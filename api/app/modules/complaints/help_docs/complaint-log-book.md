@@ -39,7 +39,7 @@ You can edit the report and resolution or make a document confidential. You cann
 
 ## If something goes wrong
 
-- A complaint is missing: clear the search and status filter, then select the option to load more if it is offered.
+- A complaint is missing: clear the search and status filter, then select **Next** under the list. On the last page it loads more.
 - Private information is showing: make the file confidential or edit the text at once, and tell whoever handles records and privacy.
 
 ## Related

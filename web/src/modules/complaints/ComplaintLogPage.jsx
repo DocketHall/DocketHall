@@ -25,7 +25,6 @@ import { useToast } from '../../core/toast.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import { pushAppUrl } from '../../core/useUrlTab.js';
 import LoadError from '../../core/LoadError.jsx';
-import { LoadMore } from '../../core/LoadMore.jsx';
 import { useDetailFromUrl } from '../../core/useDetailFromUrl.js';
 import { usePagedList } from '../../core/usePagedList.js';
 import { COMPLAINT_STATUSES, ComplaintStatusBadge } from './constants.jsx';
@@ -179,8 +178,8 @@ export default function ComplaintLogPage({ initialId = null }) {
               pageSize={pg.pageSize}
               onPageChange={pg.setPage}
               onPageSizeChange={pg.setPageSize}
+              more={log}
             />
-            <LoadMore list={log} noun="complaints" />
             </>
           )}
         </div>

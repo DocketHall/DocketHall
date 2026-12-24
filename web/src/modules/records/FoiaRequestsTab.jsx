@@ -24,7 +24,6 @@ import { api, formatDateOnly } from '../../core/api.js';
 import { downloadCsv } from '../../core/csv.js';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import LoadError from '../../core/LoadError.jsx';
-import { LoadMore } from '../../core/LoadMore.jsx';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import RowActions from '../../core/RowActions.jsx';
@@ -189,8 +188,8 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
               pageSize={pg.pageSize}
               onPageChange={pg.setPage}
               onPageSizeChange={pg.setPageSize}
+              more={list}
             />
-            <LoadMore list={list} noun="requests" />
             </>
           )}
         </div>
