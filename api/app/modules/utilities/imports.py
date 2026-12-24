@@ -37,8 +37,9 @@ from ...payments import _BILL_COLS, row_to_bill
 from ...payments.bill_queries import insert_bill, roll_over_earlier_statements
 from ...payments.schema import normalize_date
 from .balances import lock_utility_accounts
-from .common import _BAD_EMAIL, _SETTINGS_COLS, require_utilities_staff, row_to_settings
-from .rates import late_fee_label, calculate_utility_charges
+from .common import INSIDE, OUTSIDE, _BAD_EMAIL, _SETTINGS_COLS, require_utilities_staff, row_to_settings
+from .queries import is_outside_city
+from .rates import OutsideRatesMissing, late_fee_label, calculate_utility_charges, rates_note
 from ...money import read_cents
 from ...rows import Conn
 
@@ -66,6 +67,7 @@ _CSV_HEADERS = [
     "prev_read",
     "cur_read",
     "total_consumption",
+    "outside_city",
 ]
 
 
@@ -77,12 +79,12 @@ def download_utility_csv_template(_: dict = Depends(require_utilities_staff)):
     writer.writerow([
         "1001-01", "JANE DOE", "jane.doe@example.com", "123 MAPLE AVE", "OAKDALE, MN 55000",
         "123 MAPLE AVE", "1", "2026-11-19", "2027-01-05", "2026-08-16", "2026-11-16",
-        "185.00", "185.00", "0.00", "10000001", "2026-08-16", "2026-11-16", "100000", "105400", "5400",
+        "185.00", "185.00", "0.00", "10000001", "2026-08-16", "2026-11-16", "100000", "105400", "5400", "",
     ])
     writer.writerow([
         "1001-02", "JOHN SMITH", "john.smith@example.com", "456 OAK ST", "OAKDALE, MN 55000",
         "456 OAK ST", "1", "2026-11-19", "2027-01-05", "2026-08-16", "2026-11-16",
-        "0.00", "0.00", "0.00", "10000002", "2026-08-16", "2026-11-16", "50200", "54100", "",
+        "0.00", "0.00", "0.00", "10000002", "2026-08-16", "2026-11-16", "50200", "54100", "", "",
     ])
     return Response(
         content=buf.getvalue(),
@@ -128,6 +130,20 @@ def _read_utility_csv(raw_bytes: bytes) -> tuple[csv.DictReader, list]:
     return reader, account_numbers
 
 
+_YES = {"yes", "y", "true", "1", OUTSIDE.lower(), "outside"}
+_NO = {"no", "n", "false", "0", INSIDE.lower(), "inside"}
+
+
+def _imported_side(row: dict, stored: bool) -> bool:
+    """Whether the file says the account is outside the city, or else what the account says."""
+    typed = row.get("outside_city", "").lower()
+    if not typed:
+        return stored
+    if typed not in _YES | _NO:
+        raise _RowProblem("Invalid outside_city; expected yes, no or blank")
+    return typed in _YES
+
+
 def _imported_previous_balance(conn: Conn, row: dict, account_number: str) -> float:
     """The balance in the file, or else the one on the account."""
     prev_bal_raw = str(row.get("previous_balance", "") or "").strip()
@@ -158,6 +174,7 @@ class _ImportRow(NamedTuple):
     meter_cons: float
     total_cons: float
     calc: dict
+    moved: bool  # to the other side of the city limits, or added outside them
 
 
 def _check_utility_row(conn: Conn, row: dict, settings: dict) -> _ImportRow:
@@ -187,17 +204,24 @@ def _check_utility_row(conn: Conn, row: dict, settings: dict) -> _ImportRow:
     except ValueError as exc:
         raise _RowProblem(str(exc)) from None
 
-    calc = calculate_utility_charges(
-        settings,
-        water_consumption=total_cons,
-        previous_balance=prev_bal,
-        payments=pmt,
-        adjustments=adj,
-    )
+    stored = is_outside_city(conn, account_number)
+    outside_city = _imported_side(row, stored)
+    try:
+        calc = calculate_utility_charges(
+            settings,
+            outside_city=outside_city,
+            water_consumption=total_cons,
+            previous_balance=prev_bal,
+            payments=pmt,
+            adjustments=adj,
+        )
+    except OutsideRatesMissing as exc:
+        raise _RowProblem(str(exc)) from None
     if not math.isfinite(calc["total_due"]) or calc["total_due"] < 0:
         raise _RowProblem("Calculated total due cannot be negative")
     return _ImportRow(
-        account_number, customer_name, customer_email, due_date, prev_read, cur_read, meter_cons, total_cons, calc
+        account_number, customer_name, customer_email, due_date, prev_read, cur_read, meter_cons, total_cons, calc,
+        moved=outside_city != stored,
     )
 
 
@@ -261,6 +285,7 @@ def _imported_statement_meta(row: dict, checked: _ImportRow, settings: dict, bat
         "meter_readings": _imported_meter_rows(row, checked),
         "total_consumption_display": total_cons_display,
         "after_due_date_amount": calc["after_due_date_amount"],
+        **rates_note(calc),
     }
 
 
@@ -311,8 +336,8 @@ def _save_imported_account(conn: Conn, row: dict, checked: _ImportRow, settings:
     conn.execute(
         "INSERT INTO utility_accounts "
         "(account_number, customer_name, customer_email, mailing_address_line1, mailing_address_line2, "
-        "service_address, billing_cycle, meter_id, last_read_date, last_read_value, previous_balance, gl_account_code) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
+        "service_address, billing_cycle, meter_id, last_read_date, last_read_value, previous_balance, gl_account_code, outside_city) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
         "ON CONFLICT (UPPER(account_number)) DO UPDATE SET "
         "customer_name=EXCLUDED.customer_name, "
         "customer_email=COALESCE(NULLIF(EXCLUDED.customer_email, ''), utility_accounts.customer_email), "
@@ -321,7 +346,7 @@ def _save_imported_account(conn: Conn, row: dict, checked: _ImportRow, settings:
         "service_address=COALESCE(NULLIF(EXCLUDED.service_address, ''), utility_accounts.service_address), "
         "meter_id=COALESCE(NULLIF(EXCLUDED.meter_id, ''), utility_accounts.meter_id), "
         "last_read_date=EXCLUDED.last_read_date, last_read_value=EXCLUDED.last_read_value, "
-        "previous_balance=EXCLUDED.previous_balance, updated_at=now()",
+        "previous_balance=EXCLUDED.previous_balance, outside_city=EXCLUDED.outside_city, updated_at=now()",
         (
             account_number,
             customer_name,
@@ -335,6 +360,7 @@ def _save_imported_account(conn: Conn, row: dict, checked: _ImportRow, settings:
             cur_read,
             calc["total_due"],
             settings["gl_account_code"],
+            calc["outside_city"],
         ),
     )
 
@@ -367,6 +393,12 @@ def _save_utility_import(raw_bytes: bytes, username: str) -> dict:
                     continue
                 created_bills.append(_save_imported_bill(conn, row, checked, settings, batch_id, username))
                 _save_imported_account(conn, row, checked, settings)
+                if checked.moved:
+                    side = (OUTSIDE if checked.calc["outside_city"] else INSIDE).lower()
+                    record_audit(
+                        username, "utilities.update_account", "utility_account", checked.account_number,
+                        f"Import {batch_id}: utility account {checked.account_number} is now {side}", conn=conn,
+                    )
 
     return {
         "batch_id": batch_id,

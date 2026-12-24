@@ -33,7 +33,7 @@ from ...rows import Conn, Row
 from . import queries
 from .common import _BAD_EMAIL, to_decimal, row_to_account, row_to_settings
 from .models import GenerateBillIn, MeterReadingIn
-from .rates import LineItemOverrideIn, late_fee_label, late_fee_on, calculate_utility_charges
+from .rates import LineItemOverrideIn, late_fee_label, late_fee_on, OutsideRatesMissing, calculate_utility_charges, rates_note
 
 
 # ------------------------------------------------------------------ one statement
@@ -140,17 +140,22 @@ def _refuse_less_than_nothing(total_due: Decimal) -> None:
         raise HTTPException(status_code=400, detail="Calculated total due cannot be negative")
 
 
-def _charges(body: GenerateBillIn, account: dict | None, settings: dict, consumption: float) -> _Charges:
+def _charges(body: GenerateBillIn, account: dict | None, settings: dict, consumption: float, *, outside_city: bool) -> _Charges:
     """What is owed, from the rate schedule or from the line items typed in its place."""
     previous_balance = _balance_brought_forward(body, account)
-    calculated = calculate_utility_charges(
-        settings,
-        water_consumption=consumption,
-        sewer_consumption=body.sewer_consumption,
-        previous_balance=previous_balance,
-        payments=body.payments,
-        adjustments=body.adjustments,
-    )
+    try:
+        calculated = calculate_utility_charges(
+            settings,
+            # Typed charges use no rates, so they do not need the outside ones to be entered.
+            outside_city=outside_city and body.line_items_override is None,
+            water_consumption=consumption,
+            sewer_consumption=body.sewer_consumption,
+            previous_balance=previous_balance,
+            payments=body.payments,
+            adjustments=body.adjustments,
+        )
+    except OutsideRatesMissing as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
     if body.line_items_override is not None:
         carried = to_decimal(previous_balance) - to_decimal(body.payments) + to_decimal(body.adjustments)
         return _typed_charges(body.line_items_override, carried, settings, calculated)
@@ -247,7 +252,9 @@ def generate_statement(body: GenerateBillIn, username: str) -> dict:
         account = _load_account(conn, body.account_id)
         customer = _customer(body, account, settings)
         usage = _usage(body)
-        charges = _charges(body, account, settings, usage.total)
+        # A statement can also name an account by its number alone.
+        outside_city = account["outside_city"] if account else queries.is_outside_city(conn, customer.account_number)
+        charges = _charges(body, account, settings, usage.total, outside_city=outside_city)
         statement_meta = {
             **_city_details(settings),
             **_customer_details(customer, account),
@@ -258,6 +265,7 @@ def generate_statement(body: GenerateBillIn, username: str) -> dict:
             "meter_readings": usage.meter_rows,
             "total_consumption_display": _shown(usage.total),
             "after_due_date_amount": charges.after_due_date,
+            **rates_note(charges.calculated),
         }
         bill = _insert_statement(conn, customer, charges, statement_meta, username)
         if account:

@@ -74,6 +74,7 @@ def _utility_statement_section_html(bill: dict, *, page_break: bool = False) -> 
             ("Billing Cycle", str(meta.get("billing_cycle") or "")),
             ("Service Address", bill.get("service_address") or meta.get("service_address") or ""),
             ("Service Period", meta.get("service_period") or ""),
+            ("Rates Applied", meta.get("rates_applied") or ""),
         ) if v
     ]
     bal_rows = [

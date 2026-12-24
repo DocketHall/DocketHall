@@ -18,7 +18,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { serveApi } from '../../../test/api.js';
+import { sentBodies, serveApi } from '../../../test/api.js';
 import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 import { ApiError } from '../../../core/api.js';
 import UtilityAccountsTab from '../UtilityAccountsTab.jsx';
@@ -143,5 +143,44 @@ describe('accounts and meters', () => {
         expect.objectContaining({ method: 'POST' }),
       );
     });
+  });
+});
+
+describe('inside or outside the city', () => {
+  const inside = { id: 1, account_number: 'U-1', customer_name: 'Ann', service_address: '1 Oak St', status: 'active', outside_city: false };
+  const outside = { id: 2, account_number: 'U-2', customer_name: 'Bo', service_address: '2 Rural Rd', status: 'active', outside_city: true };
+
+  beforeEach(() => {
+    mockApi.mockReset();
+    mockToast.mockReset();
+    serveApi(mockApi, {
+      'GET /api/utilities/accounts': [inside, outside],
+      'POST /api/utilities/accounts': {},
+      'PATCH /api/utilities/accounts/1': { ...inside, outside_city: true },
+    }, { fallback: [], anyQuery: true });
+  });
+
+  it('is chosen when an account is created, and is inside unless staff say so', async () => {
+    render(<UtilityAccountsTab />);
+    fireEvent.click(screen.getByRole('button', { name: '+ New Utility Account' }));
+    expect(screen.getByLabelText('Service Location')).toHaveValue('false');
+    fireEvent.change(screen.getByLabelText('Service Location'), { target: { value: 'true' } });
+    fireEvent.submit(screen.getByRole('button', { name: 'Create Account' }).closest('form'));
+    await waitFor(() => expect(sentBodies(mockApi, 'POST', '/api/utilities/accounts')).toEqual([expect.objectContaining({ outside_city: true })]));
+  });
+
+  it('is shown, filtered, and changed after a confirmation', async () => {
+    render(<><ConfirmDialogHost /><UtilityAccountsTab outsideRatesMissing /></>);
+    expect(within((await screen.findByText('U-2')).closest('tr')).getByText('Outside the city')).toBeInTheDocument();
+    expect(screen.getByText(/no outside rates are entered/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Location Filter'), { target: { value: 'inside' } });
+    expect(screen.queryByText('U-2')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Mark outside the city: utility account U-1' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Mark U-1 outside the city?' });
+    expect(confirm).toHaveTextContent('cannot be billed from meter readings');
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Mark outside the city' }));
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith('U-1 is now outside the city', 'ok'));
+    expect(sentBodies(mockApi, 'PATCH', '/api/utilities/accounts/1')).toEqual([{ outside_city: true }]);
+    expect(screen.queryByText('U-1')).toBeNull(); // no longer inside
   });
 });
