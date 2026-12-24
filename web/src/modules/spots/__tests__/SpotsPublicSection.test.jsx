@@ -237,7 +237,7 @@ describe('reserving spots, step by step', () => {
     });
     render(<SpotsPublicSection stripeEnabled />);
     const spot = await screen.findByRole('button', { name: 'Spot 1 open, North' });
-    expect(document.body).toHaveFocus();
+    await waitFor(() => expect(document.body).toHaveFocus());
     fireEvent.click(spot);
     press('Spot 3 open, North');
     fireEvent.change(screen.getByLabelText(/^Your name/), { target: { value: 'Pat' } });
@@ -271,7 +271,7 @@ describe('reserving spots, step by step', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Spot 1 open, North' }));
     press('Hold for 10 minutes');
     expect(await screen.findByRole('alert')).toHaveTextContent('Enter an email address or a phone number');
-    expect(screen.getByLabelText('Email')).toHaveFocus();
+    await waitFor(() => expect(screen.getByLabelText('Email')).toHaveFocus());
     expect(screen.getByLabelText('Phone')).toHaveAttribute('aria-invalid', 'true');
     table['POST /orders'] = heldOrder();
     press('Hold for 10 minutes');
@@ -280,7 +280,7 @@ describe('reserving spots, step by step', () => {
     // Past the browser's own check, which the blank field would not pass.
     fireEvent.submit(screen.getByRole('form', { name: 'Finish your reservation' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Boat name is required for spot 3');
-    expect(within(screen.getByRole('group', { name: /spot 3/ })).getByLabelText(/^Boat name/)).toHaveFocus();
+    await waitFor(() => expect(within(screen.getByRole('group', { name: /spot 3/ })).getByLabelText(/^Boat name/)).toHaveFocus());
   });
 
   it('drops a spot that somebody else took meanwhile', async () => {

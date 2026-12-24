@@ -57,7 +57,7 @@ describe('a control that removes itself', () => {
     const button = screen.getByRole('button', { name: 'Load more notices' });
     button.focus();
     fireEvent.click(button);
-    expect(await screen.findByText('All 3 notices are loaded.')).toHaveFocus();
+    await waitFor(() => expect(screen.getByText('All 3 notices are loaded.')).toHaveFocus());
   });
 
   it('moves from Try again to the heading above', async () => {

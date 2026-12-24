@@ -72,7 +72,7 @@ describe('inspection focus and signature', () => {
     const open = await screen.findByRole('button', { name: 'Inspect Framing for 123 Maple St' });
     open.focus();
     fireEvent.click(open);
-    expect(screen.getByRole('heading', { name: 'Framing' })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Framing' })).toHaveFocus());
 
     expect(screen.getByRole('img', { name: 'Signature: empty' })).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Type full name to sign'), { target: { value: 'Sam Lee' } });

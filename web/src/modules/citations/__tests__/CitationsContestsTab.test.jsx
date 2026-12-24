@@ -198,6 +198,6 @@ describe('a refused decision', () => {
     const amount = screen.getByLabelText('Adjusted Fine Amount ($)');
     // The field is marked just after the message appears.
     await waitFor(() => expect(amount).toHaveAttribute('aria-invalid', 'true'));
-    expect(amount).toHaveFocus();
+    await waitFor(() => expect(amount).toHaveFocus());
   });
 });

@@ -47,7 +47,7 @@ it('focuses and titles a guide when it opens, and returns to its link with Back'
   const link = await screen.findByRole('link', { name: 'Contact' });
   link.focus();
   fireEvent.click(link);
-  expect(await screen.findByRole('heading', { name: 'Contact' })).toHaveFocus();
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Contact' })).toHaveFocus());
   expect(document.title).toBe('Contact — Help — Springfield');
 
   act(() => {

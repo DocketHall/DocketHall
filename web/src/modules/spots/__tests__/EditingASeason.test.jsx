@@ -58,7 +58,7 @@ describe('editing a season', () => {
     fireEvent.change(closes, { target: { value: '2031-02-01T08:00' } });
     press('Save');
     expect(await screen.findByRole('alert')).toHaveTextContent(msg);
-    expect(closes).toHaveFocus();
+    await waitFor(() => expect(closes).toHaveFocus());
     expect(closes).toHaveValue('2031-02-01T08:00');
     expect(screen.getByLabelText(/^Sales open/)).toHaveAttribute('aria-invalid', 'true');
   });

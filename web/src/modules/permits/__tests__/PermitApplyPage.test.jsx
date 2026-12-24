@@ -359,7 +359,7 @@ describe('filling in an application', () => {
       send();
       await submitWithoutDocuments();
       expect(await screen.findByRole('alert')).toHaveTextContent('Enter one amount');
-      expect(screen.getByLabelText(/^Estimated Project Value/)).toHaveFocus();
+      await waitFor(() => expect(screen.getByLabelText(/^Estimated Project Value/)).toHaveFocus());
       expect(screen.getByLabelText(/^Estimated Project Value/)).toBeInvalid();
       expect(screen.queryByRole('heading', { name: 'Check Your Answers' })).toBeNull();
     });

@@ -91,7 +91,7 @@ describe('laying out a map', () => {
     fireEvent.change(name, { target: { value: 'Marina' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add map' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('A map with that name already exists');
-    expect(name).toHaveFocus();
+    await waitFor(() => expect(name).toHaveFocus());
     expect(name).toHaveValue('Marina');
   });
 });

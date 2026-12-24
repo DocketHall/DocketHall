@@ -72,7 +72,7 @@ it('adds an address, tells the rest of the app, and returns to the button', asyn
   const { id: _, ...sent } = HOME;
   expect(writes()).toEqual([['POST', '/api/my-account/addresses', sent]]);
   expect(told.mock.calls[0][0].detail).toEqual({ addresses: [HOME] });
-  expect(button('Add an address')).toHaveFocus();
+  await waitFor(() => expect(button('Add an address')).toHaveFocus());
   expect(screen.getByLabelText('Phone (optional)')).toHaveValue('651-555-0142');
 });
 
@@ -92,7 +92,7 @@ it('changes an address and says which field was refused', async () => {
   fireEvent.click(button('Save Address'));
   expect(await screen.findByText('4 Shore Rd, Oakridge, MN 54000')).toBeInTheDocument();
   expect(writes().at(-1).slice(0, 2)).toEqual(['PUT', '/api/my-account/addresses/8']);
-  expect(button('Edit Lake cabin')).toHaveFocus();
+  await waitFor(() => expect(button('Edit Lake cabin')).toHaveFocus());
 });
 
 it('asks before it deletes, and keeps focus on the page', async () => {

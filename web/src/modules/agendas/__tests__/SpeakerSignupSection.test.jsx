@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SpeakerSignupSection from '../SpeakerSignupSection.jsx';
 import { forgetKnownContact } from '../../../core/contactPrefill.js';
@@ -92,7 +92,7 @@ describe('SpeakerSignupSection', () => {
     type(/^Your Name/, 'Sam Roe');
     signUp();
     expect(await screen.findByRole('alert')).toHaveTextContent('Give an email address or a phone number');
-    expect(screen.getByRole('textbox', { name: 'Email' })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Email' })).toHaveFocus());
     expect(calls.some((c) => c.key.startsWith('POST'))).toBe(false);
   });
 

@@ -224,7 +224,7 @@ describe('contesting a citation', () => {
 
     fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '651-555-0100' } });
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    expect(await screen.findByRole('heading', { name: 'Check your answers' })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Check your answers' })).toHaveFocus());
     expect(screen.getByText('$35.00')).toBeInTheDocument();
     expect(contests()).toEqual([]);
 

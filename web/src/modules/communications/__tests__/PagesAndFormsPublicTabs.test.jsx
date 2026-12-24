@@ -142,7 +142,7 @@ describe('rejected answers', () => {
     const away = await screen.findByLabelText(/^Dates away/);
     fireEvent.submit(away.closest('form'));
     await waitFor(() => expect(away).toHaveAttribute('aria-invalid', 'true'));
-    expect(away).toHaveFocus();
+    await waitFor(() => expect(away).toHaveFocus());
     expect(screen.getByLabelText(/^Your Name/)).not.toHaveAttribute('aria-invalid');
     expect(screen.getByLabelText(/^Email/)).not.toHaveAttribute('aria-invalid');
     expect(document.title).toContain('House watch');

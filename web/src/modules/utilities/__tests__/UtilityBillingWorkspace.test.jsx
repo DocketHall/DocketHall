@@ -116,9 +116,9 @@ describe('utility batches', () => {
     record.focus();
     fireEvent.click(record);
     expect(screen.getByLabelText(/^Amount \(\$\)/)).toHaveValue('1000.00');
-    expect(screen.getByRole('heading', { name: /^Record Payment — UTIL-3/ })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('heading', { name: /^Record Payment — UTIL-3/ })).toHaveFocus());
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(screen.getByRole('button', { name: 'Record Payment for bill UTIL-3' })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Record Payment for bill UTIL-3' })).toHaveFocus());
     expect(screen.queryByRole('button', { name: 'Record Payment for bill UTIL-4' })).toBeNull();
 
     const input = screen.getByLabelText('Upload meter readings CSV file');

@@ -91,7 +91,7 @@ describe('PublicAiAssistant answers', () => {
     fireEvent.submit(input.closest('form'));
     expect(input).not.toBeDisabled();
     await waitFor(() => expect(screen.getByTestId('public-ai-status')).toHaveTextContent('City Hall is open today.'));
-    expect(input).toHaveFocus();
+    await waitFor(() => expect(input).toHaveFocus());
     expect(screen.getByTestId('public-ai-panel').querySelector('[aria-live]')).toBeNull();
   });
 });

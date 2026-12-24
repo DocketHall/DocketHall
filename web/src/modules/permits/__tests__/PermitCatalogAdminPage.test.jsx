@@ -335,7 +335,7 @@ describe('review workflow template', () => {
     await open();
     click('+ Add Step');
     expect(await screen.findByRole('alert')).toHaveTextContent('Enter a name for the step');
-    expect(screen.getByLabelText('Step')).toHaveFocus();
+    await waitFor(() => expect(screen.getByLabelText('Step')).toHaveFocus());
     serveCatalog({ types: [{ ...building, workflow_template: steps }] }, { [`PATCH ${TYPE}`]: new Error('Too many steps') });
     type('Step', 'Survey');
     click('+ Add Step');
@@ -425,7 +425,7 @@ describe('permit items', () => {
     type('Refundable escrow ($)', 'two hundred');
     click('Save permit item Deck');
     expect(await screen.findByRole('alert')).toHaveTextContent('Enter a dollar amount');
-    expect(screen.getByLabelText('Refundable escrow ($)')).toHaveFocus();
+    await waitFor(() => expect(screen.getByLabelText('Refundable escrow ($)')).toHaveFocus());
     expect(callsTo(`${USES}/7`, 'PATCH')).toHaveLength(0);
     type('Refundable escrow ($)', '200');
     click('Save permit item Deck');

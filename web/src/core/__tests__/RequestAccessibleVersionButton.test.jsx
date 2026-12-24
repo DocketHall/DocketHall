@@ -65,7 +65,7 @@ describe('what a request must say', () => {
     const sent = show({});
     submit();
     expect(await screen.findByRole('alert')).toHaveTextContent('Give an email address or a phone number');
-    expect(screen.getByLabelText('Email')).toHaveFocus();
+    await waitFor(() => expect(screen.getByLabelText('Email')).toHaveFocus());
     expect(screen.getByLabelText('Phone')).toHaveAttribute('aria-invalid', 'true');
     expect(sent()).toEqual([]);
     fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '555-0100' } });

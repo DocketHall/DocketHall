@@ -107,7 +107,7 @@ describe('City Code admin page', () => {
     fireEvent.click(await screen.findByRole('button', { name: /1XX\s*General/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Edit / Codify section 101' }));
     expect(window.location.pathname).toBe('/app/codification-admin/sections/7');
-    expect(screen.getByRole('heading', { level: 1, name: /Section 101/ })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: /Section 101/ })).toHaveFocus());
     window.history.replaceState(null, '', '/app/codification-admin');
     fireEvent.popState(window);
     expect(await screen.findByRole('heading', { level: 1, name: /City Code Editor/ })).toBeInTheDocument();

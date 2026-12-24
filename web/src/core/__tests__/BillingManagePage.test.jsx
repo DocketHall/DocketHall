@@ -126,7 +126,7 @@ describe('BillingManagePage', () => {
     renderBilling({ fixedBillType: 'license' });
     await more('New Bill for This Payer', 'LIC-1');
     expect(await screen.findByLabelText('Payer Name')).toHaveValue('Pat');
-    expect(screen.getByRole('heading', { name: 'Create License Bill or Fee' })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Create License Bill or Fee' })).toHaveFocus());
     expect(screen.getByLabelText('Total Amount Due *')).toHaveValue('');
     fireEvent.change(screen.getByLabelText('Total Amount Due *'), { target: { value: '75' } });
     fireEvent.click(within(screen.getByRole('tabpanel')).getByRole('button', { name: 'Create License Bill or Fee' }));
@@ -148,7 +148,7 @@ describe('BillingManagePage', () => {
     const createTab = screen.getByRole('tab', { name: /Issue Citation/ });
     createTab.focus();
     fireEvent.click(createTab);
-    expect(createTab).toHaveFocus();
+    await waitFor(() => expect(createTab).toHaveFocus());
     fireEvent.click(screen.getByRole('tab', { name: /Bills & Ledger/ }));
     await more('New Bill for This Payer', 'CIT-1');
     expect(await dialog('Replace the bill you started?')).toBeInTheDocument();

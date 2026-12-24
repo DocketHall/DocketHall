@@ -49,7 +49,7 @@ describe('NotifyMeCard and search failures', () => {
     expect(topic).not.toBeChecked();
     fireEvent.submit(email.closest('form'));
     expect(await screen.findByRole('alert')).toHaveTextContent('Please select at least one alert topic');
-    expect(topic).toHaveFocus();
+    await waitFor(() => expect(topic).toHaveFocus());
     expect(fetch.mock.calls.some(([url]) => url.includes('/subscribe'))).toBe(false);
     fireEvent.click(topic);
     fireEvent.submit(email.closest('form'));
@@ -78,12 +78,12 @@ describe('NotifyMeCard and search failures', () => {
     fireEvent.change(email, { target: { value: 'pat@example' } });
     fireEvent.submit(email.closest('form'));
     await waitFor(() => expect(email).toHaveAttribute('aria-invalid', 'true'));
-    expect(email).toHaveFocus();
+    await waitFor(() => expect(email).toHaveFocus());
 
     fireEvent.click(topic);
     fireEvent.submit(email.closest('form'));
     expect(await screen.findByText('Please select at least one alert topic.')).toBeInTheDocument();
-    expect(topic).toHaveFocus();
+    await waitFor(() => expect(topic).toHaveFocus());
   });
 
   it('says when search is not available', async () => {

@@ -56,7 +56,7 @@ describe('public City Code reader', () => {
     render(<CodeLibraryViewer standalone={standalone} />);
     await sectionHeading('101');
     await goTo(chapterUrl);
-    expect(await screen.findByRole('heading', { name: 'General' })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'General' })).toHaveFocus());
     await goTo(home);
     expect(await screen.findByRole('heading', { name: 'Municipal Code of Ordinances' })).toBeInTheDocument();
     await goTo(sectionUrl);
@@ -68,7 +68,8 @@ describe('public City Code reader', () => {
     render(<CodeLibraryViewer standalone />);
     await sectionHeading('101');
     fireEvent.click(screen.getByRole('button', { name: /Sec\. 102: Penalty/ }));
-    expect(await sectionHeading('102')).toHaveFocus();
+    const opened = await sectionHeading('102');
+    await waitFor(() => expect(opened).toHaveFocus());
     expect(window.location.search).toBe('?sec=102');
   });
 

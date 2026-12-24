@@ -69,7 +69,7 @@ describe('Field Inspector drafts and photos', () => {
     await open();
     submit();
     expect(await screen.findByRole('alert')).toHaveTextContent('Choose the result before you submit');
-    expect(screen.getByLabelText('Inspection Result')).toHaveFocus();
+    await waitFor(() => expect(screen.getByLabelText('Inspection Result')).toHaveFocus());
     expect(sentTo(PATCH)).toHaveLength(0);
     submit('failed');
     await waitFor(() => expect(sentTo(PATCH)).toHaveLength(1));

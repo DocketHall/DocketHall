@@ -771,7 +771,7 @@ describe('PDF accessibility staff actions', () => {
       expect(screen.getByText('Request #5 is now: Declined. An email was sent to pat@home.example.')).toBeInTheDocument();
       expect(screen.getByLabelText('Resolution note for request 5')).toHaveValue('Mailed a copy (edited by Lee)');
       expect(sent('PATCH', `${LIST}/5`)).toEqual({ status: 'declined', resolution_note: 'Mailed a copy' });
-      expect(screen.getByRole('heading', { name: 'Requests for Accessible Versions' })).toHaveFocus();
+      await waitFor(() => expect(screen.getByRole('heading', { name: 'Requests for Accessible Versions' })).toHaveFocus());
       await settle();
     });
 
