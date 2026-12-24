@@ -12,36 +12,52 @@
 #
 # You should have received a copy of the GNU Affero General Public License
 
-"""The startup SQL is frozen: a city that has recorded the baseline never runs it again."""
+"""The tables a city starts with are frozen: every city has recorded them as version 0000 and never makes them again."""
 
 import ast
 import hashlib
 
 from tests.support.paths import REPO
 
-# Kept in the public schema for the whole server, so it is not part of a city's baseline.
-SHARED = {"SHARED_SCHEMA", "PLATFORM_REVOCATION_SCHEMA"}
+APP = REPO / "api" / "app"
 RECORDED = REPO / "tests" / "rules" / "schema_baseline.txt"
 
 
-def _baseline() -> list[str]:
-    found = []
-    for path in sorted((REPO / "api" / "app").rglob("*.py")):
-        name_in_app = path.relative_to(REPO / "api" / "app").as_posix()
-        if name_in_app == "tenancy.py":
-            continue
+def _starting_tables() -> dict[str, str]:
+    """A hash of the ``TABLES`` of each file."""
+    found = {}
+    for path in APP.rglob("*.py"):
         for node in ast.parse(path.read_text(encoding="utf-8")).body:
             if not (isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant)):
                 continue
-            for target in node.targets:
-                name = getattr(target, "id", "")
-                if name.endswith("SCHEMA") and name not in SHARED and isinstance(node.value.value, str):
-                    digest = hashlib.sha256(node.value.value.encode("utf-8")).hexdigest()
-                    found.append(f"{name_in_app}:{name} {digest}")
+            if any(getattr(target, "id", "") == "TABLES" for target in node.targets):
+                digest = hashlib.sha256(node.value.value.encode("utf-8")).hexdigest()
+                found[path.relative_to(APP).as_posix()] = digest
     return found
 
 
-def test_the_startup_sql_has_not_changed():
-    assert _baseline() == RECORDED.read_text(encoding="utf-8").split("\n")[:-1], (
-        "Change the schema with a new migration (see docs/ARCHITECTURE.md), not the startup SQL."
+def test_the_starting_tables_have_not_changed():
+    recorded = dict(line.split(" ") for line in RECORDED.read_text(encoding="utf-8").splitlines())
+    found = _starting_tables()
+    changed = sorted(name for name in recorded if found.get(name) != recorded[name])
+    assert not changed, (
+        f"Cities already have the tables of {', '.join(changed)}, so a change there never reaches them. "
+        "Put TABLES back as it was, and add a migration (see docs/ARCHITECTURE.md)."
     )
+    new = sorted(found.keys() - recorded.keys())
+    assert not new, (
+        f"For a new module, add to tests/rules/schema_baseline.txt: {[f'{name} {found[name]}' for name in new]}. "
+        "For a new table of an existing feature, add a migration instead."
+    )
+
+
+def test_every_table_is_in_the_starting_tables_or_a_migration():
+    """``CREATE TABLE`` anywhere else would be missing from the cities that do not run that code."""
+    # Kept in the public schema for the whole server, and made at each start.
+    whole_server = {"tenancy.py", "rate_limit.py", "auth/platform_support.py"}
+    found = set()
+    for path in APP.rglob("*.py"):
+        if "CREATE TABLE" in path.read_text(encoding="utf-8"):
+            found.add(path.relative_to(APP).as_posix())
+    allowed = _starting_tables().keys() | whole_server | {"migrations.py"}
+    assert {name for name in found - allowed if not name.endswith("/migrations.py")} == set()
