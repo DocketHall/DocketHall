@@ -55,7 +55,7 @@ export default function SpotOrdersPanel({ maps, periods }) {
 
   useEffect(() => { setLoaded(null); setLoadError(''); setPicked(new Set()); load(); }, [load]);
 
-  if (!period) return <div className="card"><p className="muted" style={{ margin: 0 }}>Add a map, then a season or show, to start taking reservations.</p></div>;
+  if (!period) return <div className="card"><p className="muted u-m-0">Add a map, then a season or show, to start taking reservations.</p></div>;
 
   const orders = loaded || [];
   const holders = new Map();
@@ -233,7 +233,7 @@ export default function SpotOrdersPanel({ maps, periods }) {
           </div>
           <ul>
             {awaiting.map((o) => (
-              <li key={o.id} style={{ marginBottom: '.5rem' }}>
+              <li key={o.id} className="u-mb-50">
                 <strong>{o.buyer_name}</strong>: {o.bookings.map((b) => `${b.map_name} ${b.spot_label}`).join(', ')} · {formatCents(o.total_cents)} due {o.pay_by}{' '}
                 <button type="button" className="btn sm primary" disabled={busy} aria-label={`Record payment from ${o.buyer_name}`} onClick={async () => {
                   if (await run(() => api(`${BASE}/orders/${o.id}/payment`, { method: 'POST', body: received }), 'Payment recorded')) setReceived({ ...received, payment_ref: '' });
@@ -254,7 +254,7 @@ export default function SpotOrdersPanel({ maps, periods }) {
           <input id="spot-refund-ref" maxLength={128} value={refundRef} onChange={(e) => setRefundRef(e.target.value)} />
         </div>
         {!rows.length ? <p className="muted">{loaded ? 'No reservations yet.' : 'Reservations are not loaded.'}</p> : (
-          <div role="region" aria-label="Spot reservations" tabIndex={0} style={{ overflowX: 'auto' }}>
+          <div role="region" aria-label="Spot reservations" tabIndex={0} className="u-scroll-x">
             <DataTable aria-label="Spot reservations">
               <thead><tr><th scope="col">Spot</th><th scope="col">Holder</th><th scope="col">Details</th><th scope="col">Payment</th><th scope="col">Sticker / ticket #</th><th scope="col">Actions</th></tr></thead>
               <tbody>
@@ -268,7 +268,7 @@ export default function SpotOrdersPanel({ maps, periods }) {
                     </td>
                     <td>{o.payment_status}<div className="muted">{o.payment_method} {o.payment_method === 'stripe' ? '' : o.payment_ref}</div></td>
                     <td>
-                      <input aria-label={`Sticker or ticket number for spot ${b.spot_label}`} defaultValue={b.tag_number} maxLength={128} style={{ width: '7rem' }} onBlur={(e) => { if (e.target.value.trim() !== b.tag_number) run(() => api(`${BASE}/bookings/${b.id}`, { method: 'PATCH', body: { tag_number: e.target.value } }), 'Number saved'); }} />
+                      <input aria-label={`Sticker or ticket number for spot ${b.spot_label}`} defaultValue={b.tag_number} maxLength={128} className="u-w-700" onBlur={(e) => { if (e.target.value.trim() !== b.tag_number) run(() => api(`${BASE}/bookings/${b.id}`, { method: 'PATCH', body: { tag_number: e.target.value } }), 'Number saved'); }} />
                     </td>
                     <td>
                       {b.status === 'confirmed' && (
