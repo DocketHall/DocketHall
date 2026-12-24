@@ -15,7 +15,7 @@
 
 
 """What the calendar adds to the public search."""
-from ..rows import Conn
+from ...rows import Conn
 
 
 def search(conn: Conn, like: str) -> list[dict]:

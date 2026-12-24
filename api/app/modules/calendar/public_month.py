@@ -20,13 +20,13 @@ from datetime import date
 
 from fastapi import HTTPException
 
-from ..civic_time import city_today
-from ..db import pool
-from ..offers import Bookings, PublicBookings, PublicMeeting
-from ..registry import find_offer
-from ..rows import Conn, Row
-from . import events
-from .event_times import parse_clock
+from ...civic_time import city_today
+from ...db import pool
+from ...offers import Bookings, PublicBookings, PublicMeeting
+from ...registry import find_offer
+from ...rows import Conn, Row
+from . import queries
+from .times import parse_clock
 from .meetings import published_meetings
 
 
@@ -85,7 +85,7 @@ def _bookings(conn: Conn, start: date, end: date) -> Bookings:
 def public_month(typed: str) -> dict:
     start, end = _read_month(typed)
     with pool.connection() as conn:
-        event_rows = events.public_events(conn, start, end)
+        event_rows = queries.public_events(conn, start, end)
         bookings = _bookings(conn, start, end)
         meeting_rows = published_meetings(conn, start, end)
     items = [

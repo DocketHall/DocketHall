@@ -14,16 +14,16 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-"""What the assistant's tools for this module do. ``calendar_tools.py`` says who may use each."""
+"""What the assistant's tools for this module do. ``tools.py`` says who may use each."""
 from __future__ import annotations
 
 from datetime import date
 
-from .. import audit
-from ..auth import config as auth_config
-from ..auth.roles import has_permission
-from ..city_calendar.events import delete_event, insert_event, search_events, update_event
-from ..tool_call import ToolCall, ToolResult
+from ... import audit
+from ...auth import config as auth_config
+from ...auth.roles import has_permission
+from ...tool_call import ToolCall, ToolResult
+from .queries import delete_event, insert_event, search_events, update_event
 
 
 def create_calendar_event_tool(call: ToolCall) -> ToolResult:

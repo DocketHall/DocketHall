@@ -206,7 +206,7 @@ def test_the_staff_list_comes_in_pages(admin_client):
 
 
 def test_searching_events_hides_private_ones_from_residents(admin_client):
-    from app.city_calendar.events import search_events
+    from app.modules.calendar.queries import search_events
     from app.db import pool
 
     hidden = add_event(admin_client, title="Staff picnic", is_public=False, event_date="2030-01-01")["id"]

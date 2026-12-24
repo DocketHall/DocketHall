@@ -14,10 +14,10 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-"""What the assistant can do with this module. The work is in ``calendar_handlers.py``."""
+"""What the assistant can do with this module. The work is in ``handlers.py``."""
 
-from ..module_parts import AssistantTool, PublicSection, RecordToChange
-from . import calendar_handlers as handlers
+from ...module_parts import AssistantTool, PublicSection, RecordToChange
+from . import handlers
 
 TOOLS: list[AssistantTool] = [
     AssistantTool(

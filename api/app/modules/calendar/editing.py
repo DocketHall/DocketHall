@@ -18,12 +18,12 @@ from __future__ import annotations
 
 from fastapi import HTTPException
 
-from ..audit import record_audit
-from ..dates import parse_date
-from ..db import pool
-from ..rows import Row
-from . import events
-from .event_models import CalendarEventIn, CalendarEventPatch
+from ...audit import record_audit
+from ...dates import parse_date
+from ...db import pool
+from ...rows import Row
+from . import queries
+from .models import CalendarEventIn, CalendarEventPatch
 
 EVENT_CATEGORIES = ("Community Event", "Holiday / Closure", "Public Works", "Public Hearing", "Other")
 _TEXTS = {"title", "start_time", "end_time", "location", "category", "description"}
@@ -52,7 +52,7 @@ def _known_category(typed: str) -> str:
 
 def list_events(limit: int, offset: int) -> list[dict]:
     with pool.connection() as conn:
-        return [_event_dict(r) for r in events.all_events(conn, limit, offset)]
+        return [_event_dict(r) for r in queries.all_events(conn, limit, offset)]
 
 
 def create_event(body: CalendarEventIn, username: str) -> dict:
@@ -66,7 +66,7 @@ def create_event(body: CalendarEventIn, username: str) -> dict:
         "created_by": username,
     }
     with pool.connection() as conn:
-        row = events.insert_event(conn, values)
+        row = queries.insert_event(conn, values)
         record_audit(username, "calendar.event_created", "calendar_events", row["id"], f"Created event '{row['title']}'", conn=conn)
     return _event_dict(row)
 
@@ -89,7 +89,7 @@ def _read_changes(body: CalendarEventPatch) -> dict:
 def update_event(event_id: int, body: CalendarEventPatch, username: str) -> dict:
     changes = _read_changes(body)
     with pool.connection() as conn:
-        row = events.update_event(conn, event_id, changes)
+        row = queries.update_event(conn, event_id, changes)
         if not row:
             raise HTTPException(status_code=404, detail="Event not found")
         record_audit(username, "calendar.event_updated", "calendar_events", event_id, f"Updated event '{row['title']}'", conn=conn)
@@ -98,7 +98,7 @@ def update_event(event_id: int, body: CalendarEventPatch, username: str) -> dict
 
 def delete_event(event_id: int, username: str) -> None:
     with pool.connection() as conn:
-        title = events.delete_event(conn, event_id)
+        title = queries.delete_event(conn, event_id)
         if title is None:
             raise HTTPException(status_code=404, detail="Event not found")
         record_audit(username, "calendar.event_deleted", "calendar_events", event_id, f"Deleted event '{title}'", conn=conn)

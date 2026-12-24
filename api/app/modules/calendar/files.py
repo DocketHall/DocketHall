@@ -23,11 +23,11 @@ from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
 
-from ..civic_time import city_timezone
-from ..db import pool
-from ..rows import Conn
-from . import events
-from .event_times import parse_clock
+from ...civic_time import city_timezone
+from ...db import pool
+from ...rows import Conn
+from . import queries
+from .times import parse_clock
 from .meetings import meetings_are_public, published_meeting
 
 EventKind = Literal["meeting", "event"]
@@ -49,7 +49,7 @@ def _find(conn: Conn, kind: EventKind, item_id: int) -> _Entry:
         if not meeting:
             raise HTTPException(status_code=404, detail="Meeting not found")
         return _Entry(meeting.title, meeting.meeting_date, meeting.meeting_time, "", "City Hall", meeting.body)
-    r = events.public_event(conn, item_id)
+    r = queries.public_event(conn, item_id)
     if not r:
         raise HTTPException(status_code=404, detail="Event not found")
     return _Entry(
