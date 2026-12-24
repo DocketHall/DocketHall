@@ -121,6 +121,15 @@ def test_the_citation_stage_and_its_fine_can_be_saved_together(admin_client, cas
     assert (again["citation_amount"], again["citation_issued_at"]) == ("$175.00", cited["citation_issued_at"])
 
 
+@pytest.mark.parametrize("fine", ["lots", "-5", "$1,000,000.01"])
+def test_a_fine_that_is_not_an_amount_is_refused_in_plain_words(admin_client, case, fine):
+    refused = admin_client.patch(case, json={"citation_amount": fine})
+    assert refused.status_code == 400
+    [problem] = refused.json()["detail"]
+    assert problem["loc"][-1] == "citation_amount"
+    assert problem["msg"] == "Enter an amount such as $150.00, up to $1,000,000"
+
+
 @pytest.mark.parametrize(("visit", "status", "stage"), [
     ({"outcome": "scheduled"}, "submitted", "reinspection"),
     ({"outcome": "non_compliant"}, "submitted", "reinspection"),
