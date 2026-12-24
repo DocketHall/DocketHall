@@ -57,7 +57,7 @@ BACKUP_TABLES: list[BackupTable] = [
             "requires_plans", "requires_coi", "requires_survey", "extra_documents", "sort_order", "is_active", "gl_account_code",
             "upfront_fee_cents", "escrow_cents",
         ],
-        set(),
+        {"extra_documents"},
         True,
     ),
     (

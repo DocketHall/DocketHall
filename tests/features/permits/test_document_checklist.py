@@ -46,3 +46,15 @@ def test_a_document_cannot_be_listed_twice(admin_client):
     for names in (["Drainage Plan", "drainage  plan"], ["Design Plans"], [" "]):
         res = _use(admin_client, extra_documents=[{"name": n} for n in names])
         assert res.status_code == 422, (names, res.text)
+
+
+def test_a_checklist_survives_a_backup_and_restore(admin_client):
+    use = _use(admin_client, extra_documents=[{"name": "Drainage Plan"}]).json()
+    bare = _use(admin_client).json()
+    archive = admin_client.get("/api/backup/export")
+    assert archive.status_code == 200, archive.text
+    res = admin_client.post("/api/backup/import", files={"file": ("backup.zip", archive.content, "application/zip")})
+    assert res.status_code == 200, res.text
+    listed = {u["id"]: u["extra_documents"] for u in admin_client.get("/api/permits/public/catalog").json()["uses"]}
+    assert listed[use["id"]] == [{"name": "Drainage Plan", "required": True, "note": ""}]
+    assert listed[bare["id"]] == []

@@ -212,7 +212,7 @@ async def upload_permit_document(  # noqa: C901, PLR0915
                     ).fetchone()
                     if not insp_ok:
                         raise HTTPException(status_code=400, detail="Selected inspection does not belong to this permit")
-                item_name = _checklist_name(conn, permit["permit_use_id"], checklist_item)
+                item_name = _checklist_name(conn, permit.get("permit_use_id"), checklist_item)
                 conn.execute(
                     "INSERT INTO permit_documents "
                     "(permit_id, doc_category, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by, inspection_id, revision_round, checklist_item) "
