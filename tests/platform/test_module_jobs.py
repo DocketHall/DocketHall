@@ -22,11 +22,13 @@ import pytest
 from app import background, registry
 
 PERMITS_DAILY = ["compliance_digest", "recurring_renewals"]
+SPOTS_DAILY = ["abandoned_attachments"]
+MODULES_DAILY = [*PERMITS_DAILY, *SPOTS_DAILY]
 EVERY_MINUTE = ["scheduled_agendas", "scheduled_notices", "scheduled_blog_posts", "waiting_form_answers"]
 SHARED_BEFORE = ["sla_escalation_digest", "late_fees_and_delinquency"]
 SHARED_AFTER = ["scheduled_offsite_backup", "retention_policies"]
 # What each daily run is recorded as.
-LABELS = [*SHARED_BEFORE, *(f"permits.{name}" for name in PERMITS_DAILY), *SHARED_AFTER]
+LABELS = [*SHARED_BEFORE, *(f"permits.{name}" for name in PERMITS_DAILY), *(f"spots.{name}" for name in SPOTS_DAILY), *SHARED_AFTER]
 
 
 class Jobs:
@@ -81,7 +83,7 @@ def jobs(monkeypatch):
 
 def test_late_fees_come_before_renewals_and_the_backup_after_them(jobs):
     background.run_daily_jobs_for_all_tenants()
-    assert jobs.ran == [*SHARED_BEFORE, *PERMITS_DAILY, *SHARED_AFTER]
+    assert jobs.ran == [*SHARED_BEFORE, *MODULES_DAILY, *SHARED_AFTER]
     # The labels are in every city's database: another one would run the job again on the day of an upgrade.
     assert jobs.claimed == LABELS
 
@@ -94,13 +96,13 @@ def test_a_label_is_used_by_one_job(jobs):
 def test_a_module_switched_on_does_not_start_its_daily_jobs_at_once(jobs):
     jobs.on.remove("permits")
     background.run_daily_jobs_for_all_tenants()
-    assert jobs.take() == [*SHARED_BEFORE, *SHARED_AFTER]
+    assert jobs.take() == [*SHARED_BEFORE, *SPOTS_DAILY, *SHARED_AFTER]
     jobs.on.append("permits")
     background.run_daily_jobs_for_all_tenants()
     assert jobs.take() == []
     jobs.claimed.clear()
     background.run_daily_jobs_for_all_tenants()
-    assert jobs.ran == [*SHARED_BEFORE, *PERMITS_DAILY, *SHARED_AFTER]
+    assert jobs.ran == [*SHARED_BEFORE, *MODULES_DAILY, *SHARED_AFTER]
 
 
 def test_the_jobs_of_a_module_that_is_off_do_not_run(jobs):
@@ -123,7 +125,7 @@ def test_a_demo_only_works_on_the_queues(jobs, monkeypatch):
 def test_the_others_run_when_one_fails(jobs):
     jobs.broken = {"late_fees_and_delinquency", "compliance_digest", "scheduled_agendas"}
     background.run_daily_jobs_for_all_tenants()
-    assert jobs.take() == [*SHARED_BEFORE, *PERMITS_DAILY, *SHARED_AFTER]
+    assert jobs.take() == [*SHARED_BEFORE, *MODULES_DAILY, *SHARED_AFTER]
     assert jobs.failed == ["late_fees_and_delinquency", "permits.compliance_digest"]
     background.run_minute_jobs_for_all_tenants()
     assert jobs.ran == EVERY_MINUTE
@@ -139,7 +141,7 @@ def test_the_shared_jobs_run_when_the_modules_cannot_be_read(jobs):
     # Not claimed, so they run once the modules can be read.
     jobs.on = on
     background.run_daily_jobs_for_all_tenants()
-    assert jobs.ran == PERMITS_DAILY
+    assert jobs.ran == MODULES_DAILY
 
 
 def test_one_city_failing_does_not_stop_the_queues_of_the_next(jobs, monkeypatch):
@@ -156,7 +158,7 @@ def test_a_city_that_cannot_be_opened_does_not_stop_the_next(jobs, monkeypatch, 
     background.run_queue_jobs_for_all_tenants()
     assert jobs.take() == ["waiting_packets"]
     background.run_daily_jobs_for_all_tenants()
-    assert jobs.ran == [*SHARED_BEFORE, *PERMITS_DAILY, *SHARED_AFTER]
+    assert jobs.ran == [*SHARED_BEFORE, *MODULES_DAILY, *SHARED_AFTER]
     assert jobs.claimed == LABELS
     assert [r.getMessage() for r in caplog.records] == ["Background jobs could not be run for tenant elm"] * 3
 
