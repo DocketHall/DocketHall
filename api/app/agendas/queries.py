@@ -20,10 +20,12 @@ from datetime import date
 
 from psycopg.types.json import Jsonb
 
-from ..offers import AgendaBacklog, BacklogItem, PublicMeeting, PublicMeetings
+from ..offers import AgendaBacklog, BacklogItem, MeetingItem, MeetingItems, PublicMeeting, PublicMeetings
+from ..tool_helpers import require_screen_limits
 from ..writes import NOW, insert_row, update_row, upsert_row
 from ..rows import Conn, Row, returned_row
-from .helpers import AGENDA_IS_FINALIZED
+from .helpers import AGENDA_IS_FINALIZED, require_agenda_not_finalized, require_minutes_editable, touch_agenda
+from .models import ItemIn
 
 _ANY_AGENDA = object()
 
@@ -289,6 +291,20 @@ def _add_offered_item(conn: Conn, item: BacklogItem) -> int:
 
 
 AGENDA_BACKLOG = AgendaBacklog(add=_add_offered_item)
+
+
+def _add_offered_meeting_item(conn: Conn, agenda_id: int, item: MeetingItem, user: dict) -> int:
+    require_agenda_not_finalized(conn, agenda_id, f"Agenda #{agenda_id} not found")
+    require_minutes_editable(conn, agenda_id, user)
+    values = item._asdict()
+    require_screen_limits(ItemIn, **values)
+    position = last_item_position(conn, agenda_id) + 1
+    item_id = insert_item(conn, {"agenda_id": agenda_id, "position": position, **values})
+    touch_agenda(conn, agenda_id)
+    return item_id
+
+
+MEETING_ITEMS = MeetingItems(add=_add_offered_meeting_item)
 
 
 def lock_item_object_keys(conn: Conn, item_id: int) -> list[str]:
