@@ -16,6 +16,7 @@
 """Bulk import, step 2: which chapter and section of the code each one that was read belongs to."""
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from typing import Literal
 
@@ -143,6 +144,43 @@ def incoming_section(sec: dict, number: str, warnings: list[str]) -> IncomingSec
     )
     _require_section_limits(section, number)
     return section
+
+
+def _numbered(nodes: list[dict], parent_number: str = "", source: str = "") -> Iterator[tuple[str, str]]:
+    """Every section number the import would save, at any level, with the file it comes from."""
+    for node in nodes:
+        number = str(node.get("section_number") or "").strip()
+        if not number:
+            continue
+        if number.lower() == parent_number.lower():
+            number = f"{number}-sub"  # as in find_section
+        file = str(node.get("source_filename") or source)
+        yield number, file
+        children = node.get("children")
+        yield from _numbered(children if isinstance(children, list) else [], number, file)
+
+
+def require_distinct_numbers(chapters: list[dict], *, one_chapter: bool) -> None:
+    """Refuse an import where two sections of a chapter have the same number, because the second would replace the first."""
+    seen: dict[tuple[str, str], list[tuple[str, str]]] = {}
+    for ch in chapters:
+        chapter = "" if one_chapter else str(ch.get("code_prefix") or "General").strip().lower()
+        for number, file in _numbered(ch.get("sections") or []):
+            seen.setdefault((chapter, number.lower()), []).append((number, file))
+    clashes = [found for found in seen.values() if len(found) > 1]
+    if not clashes:
+        return
+    names = [
+        f"{_shortened(found[0][0], 64)} is there {len(found)} times"
+        + (f" ({', '.join(files)})" if (files := list(dict.fromkeys(file for _, file in found if file))) else "")
+        for found in clashes[:10]
+    ]
+    more = f"; and {len(clashes) - 10} more" if len(clashes) > 10 else ""
+    raise HTTPException(
+        status_code=409,
+        detail=f"Nothing was saved, because sections have the same number: {'; '.join(names)}{more}. "
+        "In the preview, renumber or remove all but one of each.",
+    )
 
 
 def _section_numbered(conn: Conn, chap_id: int, number: str) -> Row | None:

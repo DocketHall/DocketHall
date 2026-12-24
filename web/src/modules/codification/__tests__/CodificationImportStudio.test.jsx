@@ -140,4 +140,85 @@ describe('City Code import studio', () => {
     expect(setValue).toHaveBeenCalledWith('');
     expect(screen.getByText(/Ready:/)).toHaveTextContent('a.pdf');
   });
+
+  describe('when two files have the same section number', () => {
+    const analyzed = ({ body, files }) => jsonResponse(body.get('commit') === 'true'
+      ? { sections_created: files.length, files_processed: files.length }
+      : {
+        files_processed: files.length,
+        chapters: [{ code_prefix: '3XX', title: 'Land', sections: files.map((f) => node(f === 'd.pdf' ? 'a.pdf' : f, { source_filename: f })) }],
+      });
+    const numbers = () => screen.getAllByLabelText('Preview section number');
+    const saves = () => imports.filter((c) => c.body.get('commit') === 'true');
+
+    it.each([
+      ['renumbered', () => fireEvent.change(numbers()[3], { target: { value: '306' } })],
+      ['removed', () => fireEvent.click(screen.getAllByRole('button', { name: 'Remove a.pdf Title a.pdf' })[1])],
+    ])('saves the preview only after one is %s', async (_, correct) => {
+      respond = analyzed;
+      const { choose } = renderStudio();
+      choose(['a.pdf', 'b.pdf', 'c.pdf', 'd.pdf']);
+      fireEvent.click(screen.getByRole('button', { name: /Analyze/ }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('a.pdf: 2 times (a.pdf, d.pdf)');
+      expect(numbers().map((i) => i.getAttribute('aria-invalid'))).toEqual(['true', null, null, 'true']);
+      const commit = screen.getByRole('button', { name: /Commit Preview/ });
+      expect(commit).toHaveAttribute('aria-disabled', 'true');
+      fireEvent.click(commit);
+      expect(saves()).toHaveLength(0);
+      correct();
+      expect(screen.queryByRole('alert')).toBeNull();
+      fireEvent.click(commit);
+      await waitFor(() => expect(saves().length).toBeGreaterThan(0));
+    });
+
+    it('imports nothing without a preview, and shows the preview instead', async () => {
+      respond = analyzed;
+      const { choose } = renderStudio();
+      choose(['a.pdf', 'b.pdf', 'c.pdf', 'd.pdf']);
+      fireEvent.click(screen.getByRole('button', { name: /Bulk Import & Codify Now/ }));
+      expect(await screen.findByText(/Nothing was imported/)).toBeInTheDocument();
+      expect(numbers()).toHaveLength(4);
+      expect(saves()).toHaveLength(0);
+    });
+  });
+
+  it('imports several batches without a preview when no number is used twice', async () => {
+    respond = ({ body, files }) => jsonResponse(body.get('commit') === 'true'
+      ? { sections_created: files.length, files_processed: files.length, warnings: ['note'] }
+      : { files_processed: files.length, warnings: ['note'], chapters: [{ code_prefix: '3XX', title: 'Land', sections: files.map((f) => node(f)) }] });
+    const { choose } = renderStudio();
+    choose(['a.pdf', 'b.pdf', 'c.pdf', 'd.pdf']);
+    fireEvent.click(screen.getByRole('button', { name: /Bulk Import & Codify Now/ }));
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith(expect.stringContaining('Imported 4 PDF(s): 0 chapter(s), 4 created'), 'ok'));
+    expect(imports.map((c) => c.body.get('commit'))).toEqual(['false', 'false', 'true', 'true']);
+    expect(screen.getAllByText('note')).toHaveLength(1);
+  });
+
+  it('compares every web address before it imports any', async () => {
+    const url = (n) => `https://city.example/${n}.pdf`;
+    respond = ({ url: path, body }) => {
+      if (path.includes('discover')) return jsonResponse({ items: [1, 2, 3, 4].map((n) => ({ url: url(n), title: `File ${n}` })) });
+      const { items } = JSON.parse(body);
+      return jsonResponse({
+        files_processed: items.length,
+        chapters: [{ code_prefix: '3XX', title: 'Land', sections: items.map((it) => node(it.url === url(4) ? '1' : it.url.at(-5), { source_filename: it.url })) }],
+      });
+    };
+    renderStudio();
+    fireEvent.click(screen.getByText(/Crawl Website/));
+    fireEvent.change(document.querySelector('#crawl-page-url'), { target: { value: 'https://city.example' } });
+    fireEvent.click(screen.getByRole('button', { name: /Scan Webpage/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Import & Codify Selected/ }));
+    expect(await screen.findByText(/1: 2 times/)).toBeInTheDocument();
+    expect(imports.slice(1).map((c) => JSON.parse(c.body).commit)).toEqual([false, false]);
+  });
+
+  it('names chosen files that are not PDFs', () => {
+    respond = () => jsonResponse({});
+    const { choose } = renderStudio();
+    choose(['a.pdf', 'notes.docx', '.DS_Store']);
+    expect(screen.getByRole('alert')).toHaveTextContent('notes.docx: skipped (only PDF files can be imported)');
+    expect(screen.getByRole('alert')).not.toHaveTextContent('DS_Store');
+    expect(screen.getByText(/Ready:/)).toHaveTextContent('1 file(s)');
+  });
 });

@@ -36,6 +36,7 @@ from .import_matching import (
     incoming_chapter,
     incoming_section,
     merged_values,
+    require_distinct_numbers,
     what_to_do,
     without_text,
 )
@@ -96,32 +97,62 @@ def _attach_source_pdf(
     old_key: str,
     user: dict,
     stats: dict,
-) -> None:
-    """Attach the uploaded PDF a section was parsed from, applying the same policy as a direct PDF upload."""
+) -> str:
+    """Attach the uploaded PDF a section was parsed from, applying the same policy as a direct PDF upload.
 
+    Answers with why it was not attached, or nothing when it was.
+    """
     pdf = (stats.get("_pdf_by_ref") or {}).get(source_ref)
     if pdf is None:
-        stats["warnings"].append(f"Section {sec_num}: imported without its original PDF because the file was not included.")
-        return
+        return f"Section {sec_num}: imported without its original PDF because the file was not included."
     fname, raw = pdf
     try:
         pdf_companions.enforce_pdf_upload_policy(
             conn, user, "codification", sec_id, raw, filename=fname, override_reason=stats.get("_override_reason", "")
         )
     except HTTPException as exc:
-        stats["warnings"].append(f"Section {sec_num}: text imported, but {fname} was not attached. {exc.detail}")
-        return
+        return f"Section {sec_num}: text imported, but {fname} was not attached. {exc.detail}"
     new_key = stats["_stage_pdf"](fname, raw)
     conn.execute("UPDATE code_sections SET object_key = %s WHERE id = %s", (new_key, sec_id))
     mark_companion_stale_if_changed(conn, "codification", sec_id, hashlib.sha256(raw).hexdigest())
     stats["_old_keys"] += pdf_companions.forget_originals(conn, "codification", [sec_id])
     if old_key:
         stats["_old_keys"].append(old_key)
+    return ""
+
+
+def _drop_outdated_pdf(conn: Conn, sec_id: int, old_key: str, stats: dict) -> None:
+    """Stop offering a PDF with the text from before the import. Its file goes once the import is saved."""
+    conn.execute("UPDATE code_sections SET object_key = '' WHERE id = %s", (sec_id,))
+    mark_companion_stale_if_changed(conn, "codification", sec_id, "removed")
+    stats["_old_keys"] += [old_key, *pdf_companions.forget_originals(conn, "codification", [sec_id])]
+
+
+def _settle_pdf(
+    conn: Conn, sec_id: int, number: str, source_ref: str, old_key: str, text_changed: bool, user: dict, stats: dict
+) -> None:
+    """Give an imported section its new PDF. Without one, the PDF it had stays only if the text is still the same."""
+    problem = ""
+    if source_ref:
+        problem = _attach_source_pdf(conn, sec_id, number, source_ref, old_key, user, stats)
+        if not problem:
+            return
+    # Only an import has a place for the files to delete; other callers replace the PDF themselves
+    if old_key and "_old_keys" in stats:
+        if text_changed:
+            _drop_outdated_pdf(conn, sec_id, old_key, stats)
+            kept = "Its earlier PDF was removed because the text changed. Downloads now use a PDF made from the new text."
+            problem = f"{problem} {kept}" if problem else f"Section {number}: {kept}"
+        elif problem:
+            problem += " It keeps its earlier PDF because the text did not change."
+    if problem:
+        stats["warnings"].append(problem)
 
 
 def _update_section(
     conn: Conn, chap_id: int, parent_id: int | None, section: IncomingSection, existing: Row, is_published: bool, user: dict
-) -> None:
+) -> bool:
+    """Save the new values. Answers whether the text is different."""
     sec_id = existing["id"]
     validate_parent_ref(conn, chap_id, sec_id, parent_id)
     values = merged_values(section, existing)
@@ -145,6 +176,7 @@ def _update_section(
                 existing["body"], values["body"], user["username"],
             ),
         )
+    return values["body"].split() != (existing["body"] or "").split()
 
 
 def _insert_section(
@@ -173,24 +205,27 @@ def _insert_section(
 def _save_over(
     conn: Conn, chap_id: int, parent_id: int | None, number: str, section: IncomingSection, existing: Row,
     overwrite_existing: bool, is_published: bool, user: dict, stats: dict,
-) -> tuple[IncomingSection, bool]:
-    """Update a section the code already has, if it may be. Returns what is left to import of it, and whether it was updated."""
+) -> tuple[IncomingSection, bool, bool]:
+    """Update a section the code already has, if it may be.
+
+    Returns what is left to import of it, whether it was updated, and whether its text is different now.
+    """
     action = what_to_do(conn, existing, overwrite_existing, is_published)
     if action == "skip":
         stats["sections_skipped"] += 1
-        return section, False
+        return section, False, False
     if action == "keep_public":
         stats.setdefault("_published_kept", []).append(number)
         stats["published_skipped"] = stats.get("published_skipped", 0) + 1
-        return section, False
+        return section, False, False
     if section.text_incomplete and (existing["body"] or "").strip():
         stats["warnings"].append(
             f"Section {number}: kept the existing text because some pages of the PDF could not be read."
         )
         section = without_text(section, existing)
-    _update_section(conn, chap_id, parent_id, section, existing, is_published, user)
+    text_changed = _update_section(conn, chap_id, parent_id, section, existing, is_published, user)
     stats["sections_updated" if parent_id is None else "children_updated"] += 1
-    return section, True
+    return section, True, text_changed
 
 
 def upsert_section_tree(
@@ -206,7 +241,8 @@ def upsert_section_tree(
     is_published: bool = True,
     depth: int = 0,
     node_counter: list[int] | None = None,
-) -> None:
+) -> bool:
+    """Save sections with everything under them. Answers whether any of their text is new or different."""
     if depth > _MAX_TREE_DEPTH:
         raise HTTPException(status_code=400, detail=f"Section tree exceeds maximum nesting depth of {_MAX_TREE_DEPTH}")
     if node_counter is None:
@@ -219,6 +255,7 @@ def upsert_section_tree(
         or [0]
     )[0]
 
+    any_changed = False
     for sec in nodes:
         number = str(sec.get("section_number") or "").strip()
         if not number:
@@ -232,18 +269,14 @@ def upsert_section_tree(
             next_sort += 1
             sec_id = _insert_section(conn, chap_id, parent_id, number, section, next_sort, is_published, user)
             stats["sections_created" if parent_id is None else "children_created"] += 1
-            saved = True
+            saved = text_changed = True
         else:
             sec_id = existing["id"]
-            section, saved = _save_over(
+            section, saved, text_changed = _save_over(
                 conn, chap_id, parent_id, number, section, existing, overwrite_existing, is_published, user, stats
             )
-        if section.source_ref and saved:
-            old_key = existing["object_key"] if existing else ""
-            _attach_source_pdf(conn, sec_id, number, section.source_ref, old_key, user, stats)
-
         if section.children:
-            upsert_section_tree(
+            text_changed |= upsert_section_tree(
                 conn,
                 chap_id,
                 section.children,
@@ -257,6 +290,12 @@ def upsert_section_tree(
                 depth=depth + 1,
                 node_counter=node_counter,
             )
+        if saved:
+            # After the sections under it, because its PDF holds their text too
+            old_key = (existing["object_key"] or "") if existing else ""
+            _settle_pdf(conn, sec_id, number, section.source_ref, old_key, text_changed, user, stats)
+        any_changed |= text_changed
+    return any_changed
 
 
 def commit_chapters_tree(
@@ -269,6 +308,7 @@ def commit_chapters_tree(
     stats: dict,
     raw_by_key: dict,
 ) -> None:
+    require_distinct_numbers(merged_chapters, one_chapter=target_chap_info is not None)
     existing_chaps = chapters_by_prefix(conn)
     next_chap_sort = (conn.execute("SELECT COALESCE(MAX(sort_order), 0) FROM code_chapters").fetchone() or [0])[0]
 

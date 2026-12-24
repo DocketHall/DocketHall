@@ -18,6 +18,7 @@
 
 import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
+import ImportProblems from '../ImportProblems.jsx';
 import { collectDroppedFiles } from './importHelpers.js';
 
 // Lets the folder button pick a whole folder; React's types do not list `directory`
@@ -80,11 +81,12 @@ function DropZone({ upload, importBusy }) {
 }
 
 export default function UploadTab({ upload, run }) {
-  const { importFiles, setImportFiles, totalSelectedMb, runBatchedPdfImport } = upload;
+  const { importFiles, setImportFiles, skippedFiles, totalSelectedMb, runBatchedPdfImport } = upload;
   const { importBusy, setImportPreview } = run;
   return (
     <div>
       <DropZone upload={upload} importBusy={importBusy} />
+      <ImportProblems warnings={skippedFiles.map((name) => `${name}: skipped (only PDF files can be imported)`)} />
 
       {importFiles.length > 0 && (
         <div className="between cod-status-bar surface">

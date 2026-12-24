@@ -17,29 +17,15 @@
 
 
 import { api } from '../../../core/api.js';
-import { addToSummary, chaptersFromBatch, emptySummary, summaryText } from './importHelpers.js';
+import { addToSummary, emptySummary, saveByBatch, sectionClashes, summaryText } from './importHelpers.js';
 
 /** Saves the reviewed preview tree into the City Code. */
 export function useCommitPreview({ run, options, setImportFiles, showToast, onRefresh }) {
   const { importPreview, previewBatches, setImportPreview, setImportBusy, setImportError, setProgressInfo, setImportSummary } = run;
   const { importTargetChapId, importOverwrite, importPublishImmediately, uploadForm } = options;
 
-  /** Send each batch's files with its part of the reviewed tree, so every PDF stays with its sections. */
-  const commitByBatch = async (summary, onBatchSaved) => {
-    for (const [i, files] of previewBatches.entries()) {
-      const part = chaptersFromBatch(importPreview.chapters, i);
-      if (!part.length) continue;
-      setProgressInfo({ label: `Saving batch ${i + 1}/${previewBatches.length}…`, done: i, total: previewBatches.length });
-      const fd = uploadForm(files, true);
-      fd.append('override_tree', new Blob([JSON.stringify(part)], { type: 'application/json' }), 'tree.json');
-      addToSummary(summary, await api('/api/codification/import-pdfs', { method: 'POST', body: fd }));
-      onBatchSaved(i);
-    }
-    setImportFiles([]);
-  };
-
   const commitEditedPreview = async () => {
-    if (!importPreview?.chapters?.length) return;
+    if (!importPreview?.chapters?.length || sectionClashes(importPreview.chapters, Boolean(importTargetChapId)).length) return;
     setImportBusy(true);
     setImportError(null);
     setImportSummary(null);
@@ -48,12 +34,20 @@ export function useCommitPreview({ run, options, setImportFiles, showToast, onRe
     let committed = false;
     try {
       if (previewBatches) {
-        await commitByBatch(summary, (i) => {
-          committed = true;
-          remaining = remaining
-            .map((ch) => ({ ...ch, sections: ch.sections.filter((s) => s._batch !== i) }))
-            .filter((ch) => ch.sections.length > 0);
+        await saveByBatch({
+          batches: previewBatches,
+          chapters: importPreview.chapters,
+          uploadForm,
+          onStart: (i) => setProgressInfo({ label: `Saving batch ${i + 1}/${previewBatches.length}…`, done: i, total: previewBatches.length }),
+          onSaved: (i, res) => {
+            addToSummary(summary, res);
+            committed = true;
+            remaining = remaining
+              .map((ch) => ({ ...ch, sections: ch.sections.filter((s) => s._batch !== i) }))
+              .filter((ch) => ch.sections.length > 0);
+          },
         });
+        setImportFiles([]);
       } else {
         addToSummary(summary, await api('/api/codification/import-tree', {
           method: 'POST',

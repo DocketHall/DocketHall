@@ -45,11 +45,15 @@ export function usePreviewEditing(setImportPreview) {
     });
   };
 
-  const removePreviewChild = (path) => {
-    if (path.length < 3) return;
+  const removePreviewNode = (path) => {
     setImportPreview((prev) => {
       if (!prev) return prev;
       const next = structuredClone(prev);
+      if (path.length === 2) {
+        next.chapters[path[0]].sections.splice(path[1], 1);
+        next.chapters = next.chapters.filter((ch) => ch.sections.length > 0);
+        return next.chapters.length ? next : null;
+      }
       let parent = next.chapters[path[0]].sections[path[1]];
       for (let i = 2; i < path.length - 1; i += 1) parent = parent.children[path[i]];
       parent.children.splice(path[path.length - 1], 1);
@@ -57,5 +61,5 @@ export function usePreviewEditing(setImportPreview) {
     });
   };
 
-  return { updatePreviewNodeField, flattenPreviewNode, removePreviewChild };
+  return { updatePreviewNodeField, flattenPreviewNode, removePreviewNode };
 }

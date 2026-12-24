@@ -97,7 +97,14 @@ class ReadDocuments:
                 bucket_chap["sections"].append(sec_copy)
 
 
-def _unusable(raw: bytes) -> str:
+def _is_zip(label: str, raw: bytes) -> bool:
+    """A Word or Excel file is a zip inside too, so contents count only when the name has no ending."""
+    return label.lower().endswith(".zip") or ("." not in label and raw.startswith(b"PK\x03\x04"))
+
+
+def _unusable(label: str, raw: bytes) -> str:
+    if not raw.startswith(b"%PDF-") and not label.lower().endswith(".pdf"):
+        return "only PDF files can be imported"
     if len(raw) > MAX_CODE_PDF_BYTES:
         return "exceeds 50 MB limit"
     return "" if raw.startswith(b"%PDF-") else "not a valid PDF"
@@ -116,15 +123,15 @@ def unpacked_pdfs(uploads: Iterable[PdfFile], warnings: list[str]) -> list[PdfFi
         return ""
 
     for label, safe_fname, raw in uploads:
-        if label.lower().endswith(".zip") or raw[:4] == b"PK\x03\x04":
+        if _is_zip(label, raw):
             for inner_name, inner_bytes in unpack_pdf_zip(raw, label, warnings):
                 if problem := over_limit(len(inner_bytes)):
                     warnings.append(f"{inner_name}: skipped ({problem})")
-                    break
+                    continue
                 total_bytes += len(inner_bytes)
                 pdfs.append((inner_name, _SAFE_FILENAME_RE.sub("_", inner_name) or "section.pdf", inner_bytes))
             continue
-        if problem := _unusable(raw) or over_limit(len(raw)):
+        if problem := _unusable(label, raw) or over_limit(len(raw)):
             warnings.append(f"{label}: skipped ({problem})")
             continue
         total_bytes += len(raw)
@@ -199,7 +206,7 @@ def _preview_nodes(nodes: list[dict]) -> tuple[list[dict], int]:
             "source_filename": s.get("source_filename", ""),
             "children": kids,
         }
-        for key in ("source_pdf_url", "source_ref"):
+        for key in ("source_pdf_url", "source_ref", "text_incomplete"):
             if s.get(key):
                 item[key] = s[key]
         out.append(item)

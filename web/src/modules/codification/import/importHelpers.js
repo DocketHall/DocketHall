@@ -16,6 +16,8 @@
  */
 
 
+import { api } from '../../../core/api.js';
+
 // A batch is one request, and the web server refuses bodies over 100 MB
 const MAX_BATCH_FILES = 3;
 const MAX_BATCH_BYTES = 90 * 1024 * 1024;
@@ -65,6 +67,45 @@ export function chaptersFromBatch(chapters, batchIndex) {
       sections: ch.sections.filter((s) => s._batch === batchIndex).map(({ _batch, ...sec }) => sec),
     }))
     .filter((ch) => ch.sections.length > 0);
+}
+
+/** Save a reviewed tree, sending each batch's files with its part, so every PDF stays with its sections. */
+export async function saveByBatch({ batches, chapters, uploadForm, onStart, onSaved }) {
+  for (const [i, files] of batches.entries()) {
+    const part = chaptersFromBatch(chapters, i);
+    if (!part.length) continue;
+    onStart(i);
+    const fd = uploadForm(files, true);
+    fd.append('override_tree', new Blob([JSON.stringify(part)], { type: 'application/json' }), 'tree.json');
+    onSaved(i, await api('/api/codification/import-pdfs', { method: 'POST', body: fd }));
+  }
+}
+
+/**
+ * The section numbers used more than once in a chapter, where one section would replace the other.
+ * @param {any[]} chapters
+ * @param {boolean} oneChapter true when everything goes into one chosen chapter
+ * @returns {{ number: string, files: string[], paths: string[] }[]}
+ */
+export function sectionClashes(chapters, oneChapter) {
+  const found = new Map();
+  const visit = (nodes, chapter, path, parentNumber, parentFile) => nodes.forEach((node, i) => {
+    let number = String(node.section_number || '').trim();
+    if (!number) return;
+    // The server saves a part with the number of its own section as "…-sub"
+    if (number.toLowerCase() === parentNumber.toLowerCase()) number = `${number}-sub`;
+    const key = JSON.stringify([chapter, number.toLowerCase()]);
+    const file = node.source_filename || parentFile;
+    const entry = found.get(key) || { number, files: [], paths: [] };
+    if (file && !entry.files.includes(file)) entry.files.push(file);
+    entry.paths.push([...path, i].join('.'));
+    found.set(key, entry);
+    visit(node.children || [], chapter, [...path, i], number, file);
+  });
+  chapters.forEach((ch, i) => {
+    visit(ch.sections || [], oneChapter ? '' : String(ch.code_prefix || 'General').trim().toLowerCase(), [i], '', '');
+  });
+  return [...found.values()].filter((entry) => entry.paths.length > 1);
 }
 
 /** A section's text followed by all of its sub-sections, at every level. */
@@ -142,6 +183,14 @@ export async function collectDroppedFiles(entry) {
     return nested.flat();
   }
   return [];
+}
+
+const canImport = (file) => /\.(pdf|zip)$/i.test(file.name || '');
+
+/** The files that can be imported and the names of the others. Hidden system files count as neither. */
+export function sortChosenFiles(files) {
+  const chosen = files.filter((f) => !(f.name || '').startsWith('.'));
+  return { valid: chosen.filter(canImport), skipped: chosen.filter((f) => !canImport(f)).map((f) => f.name) };
 }
 
 export function buildUploadBatches(files) {

@@ -142,7 +142,7 @@ def import_code_tree(
     target_chap_info = resolve_target_chapter(body.target_chapter_id)
     cleaned_chaps = chapters_with_sections(body.chapters)
     stats = new_stats([])
-    with pool.connection() as conn:
+    with source_pdfs(stats, {}, ""), pool.connection() as conn:
         commit_chapters_tree(
             conn, cleaned_chaps, target_chap_info, body.overwrite_existing, body.publish_immediately, user, stats, {}
         )
@@ -183,7 +183,7 @@ def _import_urls_worker(body: ImportUrlsIn, user: dict) -> dict:
         return preview(read)
 
     stats = new_stats(read.warnings)
-    with pool.connection() as conn:
+    with source_pdfs(stats, {}, ""), pool.connection() as conn:
         commit_chapters_tree(
             conn, read.chapters, read.target, body.overwrite_existing, body.publish_immediately, user, stats, {}
         )
