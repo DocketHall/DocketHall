@@ -28,7 +28,7 @@ import pytest
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
-from tests.support.accounts import browser, make_user, sign_in, user_field, while_changing
+from tests.support.accounts import PASSWORD, browser, make_user, sign_in, user_field, while_changing
 from tests.support.payments import ok, sql
 
 TENANT = "11111111-2222-3333-4444-555555555555"
@@ -243,10 +243,30 @@ def test_new_usernames_are_plain_and_do_not_collide(creating):
     assert names == ["pat_o_neil_1", "pat_o_neil_2", "user"]
 
 
-def test_an_address_another_account_uses_is_not_taken_over(creating, anon_client):
-    user = make_user()  # its email was never confirmed
+@pytest.mark.parametrize("account", [
+    {"role": "admin_staff"}, {"email_verified": True, "sso_subject": "someone-else"}, {"sso_subject": "someone-else"},
+])
+def test_an_address_another_account_uses_is_not_taken_over(creating, anon_client, account):
+    user = make_user(**account)
     sent_away(anon_client, creating.sign_in(anon_client, email=user["email"].upper()), "email_conflict")
     assert sql("SELECT count(*) FROM users WHERE LOWER(email) = %s", user["email"])[0] == 1
+
+
+def test_a_registration_nobody_confirmed_does_not_keep_the_owner_of_the_address_out(creating, anon_client, sent_emails):
+    stranger = browser()
+    ok(stranger.post("/api/register", json={"email": "pat@example.com", "password": PASSWORD}), 201)
+    holder = ok(stranger.get("/api/me"))
+    creating.sign_in(anon_client, email="pat@example.com")
+
+    me = ok(anon_client.get("/api/me"))
+    assert (me["email"], me["role"]) == ("pat@example.com", "non_admin_staff")
+    assert me["id"] != holder["id"]
+    # The other account goes on without the address, and cannot be mistaken for the new one.
+    left = ok(stranger.get("/api/me"))
+    assert (left["id"], left["email"], left["role"]) == (holder["id"], "", "applicant")
+    assert left["username"] != "pat@example.com"
+    assert sql("SELECT count(*) FROM email_verification_tokens WHERE user_id = %s", holder["id"])[0] == 0
+    assert sql("SELECT count(*) FROM core_audit_log WHERE action = 'user.email_released'")[0] == 1
 
 
 def test_an_address_registered_a_moment_earlier_is_not_taken_over(creating, anon_client):
