@@ -48,6 +48,20 @@ def ancestors_published(conn: Conn, section_id: int) -> bool:
     return bool(row and row[0])
 
 
+def publicly_visible_ids(conn: Conn, section_ids: list[int]) -> set[int]:
+    """Which of these sections residents can see: published, with everything above them."""
+    rows = conn.execute(
+        "WITH RECURSIVE anc AS ("
+        "  SELECT id AS section_id, parent_id, is_published, chapter_id FROM code_sections WHERE id = ANY(%s) "
+        "  UNION ALL "
+        "  SELECT anc.section_id, cs.parent_id, cs.is_published, anc.chapter_id FROM code_sections cs JOIN anc ON cs.id = anc.parent_id"
+        ") SELECT anc.section_id FROM anc JOIN code_chapters c ON c.id = anc.chapter_id "
+        "GROUP BY anc.section_id HAVING bool_and(anc.is_published AND c.is_published)",
+        (section_ids,),
+    ).fetchall()
+    return {r["section_id"] for r in rows}
+
+
 def section_publicly_visible(conn: Conn, section_id: int) -> bool:
     """True when the section, every section above it, and its chapter are all published."""
     row = conn.execute(

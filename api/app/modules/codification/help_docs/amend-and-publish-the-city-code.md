@@ -32,7 +32,7 @@ To publish several drafts, check their boxes on **Code Tree & Editor** and selec
 ## What happens next
 
 - Published text appears on the public [city code](/code).
-- People subscribed to city code alerts are emailed when a section becomes public or its public text changes. Email must be set up.
+- People subscribed to city code alerts are emailed when a section becomes public or its public text changes. Sections published together with **Publish** are listed in one email. Email must be set up.
 - The change is listed under **City Code Revision History** with your name.
 - The **Effective Date** is recorded. It does not hold the text back until that date.
 
