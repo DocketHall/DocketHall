@@ -39,7 +39,7 @@ from ...site_settings.queries import load_city_title
 from ...storage import StoredFile, document_bucket, document_storage, open_stored_file
 from ...tenancy import get_current_tenant_slug, resolve_tenant_base_url
 from . import queries
-from .body_html import code_body_html
+from .body_html import PrintedSize, code_body_html
 from .published import section_publicly_visible
 from .schema import MAX_CODE_PDF_BYTES
 from .tree import descendants_in_reading_order, load_tree
@@ -79,6 +79,7 @@ def _append_pdf_toc_and_html(
     sec_keys: dict[int, str],
     base_url: str,
     read_pdf: Callable[[str], bytes | None],
+    size: PrintedSize,
 ) -> None:
     htag = f"h{min(6, depth + 2)}"
     toc_parts.append("<ul>")
@@ -99,7 +100,7 @@ def _append_pdf_toc_and_html(
         obj_key = sec_keys.get(sec["id"], "")
         has_children = bool(sec.get("children"))
         if body_txt:
-            body_parts.extend(code_body_html(body_txt))
+            body_parts.extend(code_body_html(body_txt, size))
         elif obj_key:
             body_parts.append(_attached_pdf_html(sec["id"], label, read_pdf(obj_key), base_url))
         elif not has_children:
@@ -107,7 +108,7 @@ def _append_pdf_toc_and_html(
 
         if has_children:
             _append_pdf_toc_and_html(
-                sec["children"], depth + 1, toc_parts, body_parts, sec_keys, base_url, read_pdf
+                sec["children"], depth + 1, toc_parts, body_parts, sec_keys, base_url, read_pdf, size
             )
         toc_parts.append("</li>")
     toc_parts.append("</ul>")
@@ -124,6 +125,7 @@ def build_full_code_pdf(
     heading_title = f"{city_title} — Municipal City Code" if city_title else "Municipal City Code"
     toc_parts: list[str] = [f"<h1>{esc(heading_title)}</h1>", "<h2>Table of Contents</h2>"]
     body_parts: list[str] = []
+    size = PrintedSize()
 
     if not chapters:
         toc_parts.append("<p>No published code chapters are currently available.</p>")
@@ -137,7 +139,7 @@ def build_full_code_pdf(
                 body_parts.append(f"<p>{esc(ch['description'])}</p>")
             if ch.get("sections"):
                 _append_pdf_toc_and_html(
-                    ch["sections"], 0, toc_parts, body_parts, sec_keys, base_url, read_pdf
+                    ch["sections"], 0, toc_parts, body_parts, sec_keys, base_url, read_pdf, size
                 )
             body_parts.append("</section>")
             toc_parts.append("</li>")
@@ -251,6 +253,7 @@ def trusted_link(section: SectionText, request: Request) -> str | None:
 
 def _build_section_pdf(section: SectionText) -> bytes:
     row = section.row
+    size = PrintedSize()
     parts = [
         f'<p class="meta">{esc(row["code_prefix"] or "")} {esc(row["chapter_title"] or "")}</p>',
         f"<h1>Section {esc(row['section_number'] or '')} — {esc(row['title'] or '')}</h1>",
@@ -258,7 +261,7 @@ def _build_section_pdf(section: SectionText) -> bytes:
     if row["ordinance_ref"] or row["effective_date"]:
         parts.append(f'<p class="meta">Ordinance: {esc(row["ordinance_ref"] or "—")} | Effective: {esc(row["effective_date"] or "—")}</p>')
     if (row["body"] or "").strip():
-        parts.extend(code_body_html(row["body"]))
+        parts.extend(code_body_html(row["body"], size))
     elif not section.below:
         parts.append("<p>Full text available in the official City Code PDF.</p>")
 
@@ -268,7 +271,7 @@ def _build_section_pdf(section: SectionText) -> bytes:
         if c_ord or c_eff:
             parts.append(f'<p class="meta"><em>Ordinance: {esc(c_ord or "—")} | Effective: {esc(c_eff or "—")}</em></p>')
         if (c_body or "").strip():
-            parts.extend(code_body_html(c_body))
+            parts.extend(code_body_html(c_body, size))
 
     return render_pdf_ua(f"Section {row['section_number'] or ''} — {row['title'] or ''}", "".join(parts))
 

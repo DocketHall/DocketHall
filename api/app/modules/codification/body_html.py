@@ -16,11 +16,24 @@
 """The text of a code section as HTML for a PDF: outline paragraphs, Markdown tables and pictures."""
 from __future__ import annotations
 
+import logging
 import re
+import time
 
 from ...pdf.lists import NestedLists
 from ...pdf.ua import NO_DESCRIPTION_ALT, esc, is_placeholder_alt
+from ...render_limits import RenderFailed
 from .pictures import picture_html
+
+logger = logging.getLogger(__name__)
+
+# Far above real tables: a large zoning use table has about 40 columns and a few hundred rows.
+MAX_TABLE_COLUMNS = 100
+MAX_TABLE_CELLS = 100_000  # in all the tables of one section
+# For one PDF, however many sections are in it. Pictures count towards its size too.
+MAX_DOCUMENT_CHARS = 100_000_000
+MAX_DOCUMENT_PICTURES = 1000
+MAX_PICTURE_SECONDS = 120
 
 _MD_IMAGE_LINE_RE = re.compile(r"^!\[([^\]]*)\]\(([^)\s]+)\)$")
 _MD_TABLE_SEP_RE = re.compile(r"^\|?[\s:-]+\|[\s|:-]*$")
@@ -102,6 +115,75 @@ def _starts_table(lines: list[str], i: int) -> bool:
     return "|" in lines[i] and i + 1 < len(lines) and bool(_MD_TABLE_SEP_RE.match(lines[i + 1].strip()))
 
 
+def table_problem(body: str | None) -> str | None:
+    """Why the tables in this text are too big to print, in words for the person who wrote it."""
+    lines = (body or "").splitlines()
+    cells = 0
+    i = 0
+    while i < len(lines):
+        if not _starts_table(lines, i):
+            i += 1
+            continue
+        heading = lines[i].strip()
+        columns = len(_split_md_table_row(heading))
+        if columns > MAX_TABLE_COLUMNS:
+            return f'The table that starts "{heading[:60]}" has {columns:,} columns. A table can have at most {MAX_TABLE_COLUMNS}.'
+        i += 2
+        rows = 1
+        while i < len(lines) and "|" in lines[i]:
+            rows += 1
+            i += 1
+        cells += columns * rows
+    if cells > MAX_TABLE_CELLS:
+        return f"The tables have {cells:,} cells in all. One section can have at most {MAX_TABLE_CELLS:,}."
+    return None
+
+
+class PrintedSize:
+    """How much the sections of one PDF have added up to. Raises ``RenderFailed`` when it is too much."""
+
+    def __init__(self) -> None:
+        self._chars = 0
+        self._pictures = 0
+        self._picture_seconds = 0.0
+        self._drawn: dict[tuple[str, str], str] = {}
+
+    def add(self, chars: int) -> None:
+        self._chars += chars
+        if self._chars > MAX_DOCUMENT_CHARS:
+            raise _too_big(f"its text and pictures come to more than {MAX_DOCUMENT_CHARS:,} characters")
+
+    def figure(self, url: str, alt: str) -> str:
+        """The picture as HTML. One that is used again is not read again."""
+        self._pictures += 1
+        if self._pictures > MAX_DOCUMENT_PICTURES:
+            raise _too_big(f"it has more than {MAX_DOCUMENT_PICTURES:,} pictures")
+        if self._picture_seconds > MAX_PICTURE_SECONDS:
+            raise _too_big(f"its pictures took over {MAX_PICTURE_SECONDS} seconds to prepare")
+        if (url, alt) not in self._drawn:
+            started = time.monotonic()
+            self._drawn[(url, alt)] = _figure_html(url, alt)
+            self._picture_seconds += time.monotonic() - started
+        return self._drawn[(url, alt)]
+
+
+class _Pieces(list[str]):
+    """HTML being put together. Each piece counts towards the size of the PDF as it is added."""
+
+    def __init__(self, size: PrintedSize) -> None:
+        super().__init__()
+        self._size = size
+
+    def append(self, html: str) -> None:
+        self._size.add(len(html))
+        super().append(html)
+
+
+def _too_big(why: str) -> RenderFailed:
+    logger.warning("City Code PDF not made: %s", why)
+    return RenderFailed(f"The document is too big to print: {why}")
+
+
 def _table_html(lines: list[str], i: int) -> tuple[str, int]:
     """The table whose heading row is line ``i``, and the line after it. Rows are as wide as the heading."""
     headers = _split_md_table_row(lines[i])
@@ -124,8 +206,12 @@ def _figure_html(url: str, alt: str) -> str:
     return f"<p><em>[Figure: {esc(NO_DESCRIPTION_ALT if is_placeholder_alt(alt) else alt)}]</em></p>"
 
 
-def code_body_html(body: str | None) -> list[str]:
-    out: list[str] = []
+def code_body_html(body: str | None, size: PrintedSize | None = None) -> list[str]:
+    """The text as HTML. Pass the same ``size`` for every section of one PDF."""
+    if problem := table_problem(body):  # saved before there was a limit
+        raise _too_big(problem)
+    size = size or PrintedSize()
+    out = _Pieces(size)
     lists = NestedLists(out)  # outline paragraphs; the legal numbering stays as typed
     state: dict[str, str | int] = {"last_level": 0, "last_alpha": ""}
     lines = (body or "").splitlines()
@@ -143,7 +229,7 @@ def code_body_html(body: str | None) -> list[str]:
         i += 1
         if image := _MD_IMAGE_LINE_RE.match(line):
             lists.close()
-            out.append(_figure_html(image.group(2).strip(), image.group(1).strip()))
+            out.append(size.figure(image.group(2).strip(), image.group(1).strip()))
             continue
         level = _code_paragraph_indent_level(line, state)
         if any(rx.match(line) for rx in _CODE_MARKER_RES):

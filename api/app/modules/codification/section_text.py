@@ -44,11 +44,17 @@ from .parser import (
     split_section_body_into_children,
 )
 from .schema import MAX_CODE_PDF_BYTES, _SAFE_FILENAME_RE
-from .services import require_unchanged
+from .services import require_printable, require_unchanged
 from .url_discovery import fetch_public_pdf_bytes
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
+
+
+def _attached_without_text(exc: Exception) -> str:
+    if isinstance(exc, HTTPException):
+        return f"The PDF was attached, but its text was not used. {exc.detail}"
+    return "The PDF was attached, but its text could not be extracted."
 
 
 @router.post("/sections/{section_id}/pdf")
@@ -124,11 +130,12 @@ async def upload_section_pdf(  # noqa: C901, PLR0915
                         meta = extract_ordinance_metadata(parsed_body, orig_name)
                         parsed_ord = meta["ordinance_ref"]
                         parsed_eff = meta["effective_date"]
-                except Exception:
+                    require_printable(parsed_body)
+                except Exception as exc:
                     logger.warning("Could not extract text from PDF uploaded to section %s", section_id, exc_info=True)
                     parsed_body = ""
                     parsed_children = []
-                    warnings = ["The PDF was attached, but its text could not be extracted."]
+                    warnings = [_attached_without_text(exc)]
 
             children_created = 0
             with pool.connection() as conn:
@@ -333,6 +340,7 @@ def reformat_section_body(
         next_ord = cur_ord or meta["ordinance_ref"]
         next_eff = cur_eff or meta["effective_date"]
         if apply and (cleaned != cur_body or next_ord != cur_ord or next_eff != cur_eff):
+            require_printable(cleaned)
             updated_at = returned_row(conn.execute(
                 "UPDATE code_sections SET body = %s, ordinance_ref = %s, effective_date = %s, updated_at = now() WHERE id = %s RETURNING updated_at",
                 (cleaned, next_ord, next_eff, section_id),
@@ -393,6 +401,7 @@ def split_section_into_children_endpoint(
         next_ord = cur_ord or meta["ordinance_ref"]
         next_eff = cur_eff or meta["effective_date"]
         if apply and len(children) >= 2:
+            require_printable(preamble)
             updated_at = returned_row(conn.execute(
                 "UPDATE code_sections SET node_type = 'series', body = %s, ordinance_ref = %s, effective_date = %s, updated_at = now() WHERE id = %s RETURNING updated_at",
                 (preamble, next_ord, next_eff, section_id),
