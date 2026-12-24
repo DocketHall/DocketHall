@@ -14,11 +14,11 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-"""What the assistant can do with this module. The work is in ``communications_handlers.py``."""
+"""What the assistant can do with this module. The work is in ``handlers.py``."""
 
-from ..module_parts import AssistantTool, NewTitle, RecordToChange
-from ..tool_helpers import rest_action
-from . import communications_handlers as handlers
+from ...module_parts import AssistantTool, NewTitle, RecordToChange
+from ...tool_helpers import rest_action
+from . import handlers
 
 
 def _update_notice_title(a: dict) -> str:

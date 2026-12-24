@@ -13,7 +13,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""What the assistant's tools for this module do. ``communications_tools.py`` says who may use each."""
+"""What the assistant's tools for this module do. ``tools.py`` says who may use each."""
 from __future__ import annotations
 
 import json
@@ -21,29 +21,29 @@ from typing import Literal
 
 from psycopg import sql
 
-from .. import audit, directory_queries, form_queries, page_queries
-from ..auth import config as auth_config
-from ..auth.roles import has_permission
-from ..blog import queries as blog_queries
-from ..blog.helpers import PostIn, PostPatch, first_category_id
-from ..blog.routes import add_post, edit_post
-from ..email_addresses import validate_optional_email
-from ..civic_time import city_today
-from ..dates import parse_optional_date
-from ..db import pool
-from ..directory import ContactIn, ContactPatch, FaqIn, FaqPatch
-from ..email_addresses import normalize_forward_emails
-from ..forms import FormPatch, clean_fields
-from ..module_parts import PublicSection
-from ..notices import NoticeIn, NoticePatch, add_notice, edit_notice
-from ..notices import queries as notice_queries
-from ..pages import PageIn, PagePatch
-from ..registry import get_enabled_modules, is_feature_enabled, is_public_card_enabled
-from ..site_settings.models import GeneralPreferencesIn
-from ..site_settings.queries import save_preference_columns
-from ..slugs import slugify
-from ..tool_call import ToolCall, ToolResult
-from ..tool_helpers import (
+from ... import audit, directory_queries, form_queries, page_queries
+from ...auth import config as auth_config
+from ...auth.roles import has_permission
+from ...blog import queries as blog_queries
+from ...blog.helpers import PostIn, PostPatch, first_category_id
+from ...blog.routes import add_post, edit_post
+from ...email_addresses import validate_optional_email
+from ...civic_time import city_today
+from ...dates import parse_optional_date
+from ...db import pool
+from ...directory import ContactIn, ContactPatch, FaqIn, FaqPatch
+from ...email_addresses import normalize_forward_emails
+from ...forms import FormPatch, clean_fields
+from ...module_parts import PublicSection
+from ...notices import NoticeIn, NoticePatch, add_notice, edit_notice
+from ...notices import queries as notice_queries
+from ...pages import PageIn, PagePatch
+from ...registry import get_enabled_modules, is_feature_enabled, is_public_card_enabled
+from ...site_settings.models import GeneralPreferencesIn
+from ...site_settings.queries import save_preference_columns
+from ...slugs import slugify
+from ...tool_call import ToolCall, ToolResult
+from ...tool_helpers import (
     extract_search_terms,
     find_cms_record,
     require_cms_record,
@@ -53,7 +53,7 @@ from ..tool_helpers import (
     section_is_open,
     text_arg,
 )
-from ..untrusted_text import wrap_untrusted
+from ...untrusted_text import wrap_untrusted
 
 BLOG = PublicSection("blog", staff=("blog.manage",))
 DIRECTORY = PublicSection("directory", staff=("directory.manage",))

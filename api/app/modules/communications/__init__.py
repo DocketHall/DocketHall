@@ -14,20 +14,20 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Website & Communications module (Blog, Notices/Bids/Jobs, Directory/FAQs, City Pages, Forms/Polls)."""
-from .. import blog, directory, forms, notices, pages
-from ..directory_queries import CITY_DEPARTMENTS, official_names
-from ..module_parts import AlertTopic, StoredFiles, StoredPdfTable
-from ..blog import schema as blog_schema
-from ..blog.sample import add_sample
-from ..directory import schema as directory_schema
-from ..forms import schema as forms_schema
-from ..notices import schema as notices_schema
-from ..pages import schema as pages_schema
-from ..registry import CivicModule, StoredPdfKind
-from ..rows import Conn
-from . import communications_parts as parts, communications_tools
+from ... import blog, directory, forms, notices, pages
+from ...directory_queries import CITY_DEPARTMENTS, official_names
+from ...module_parts import AlertTopic, StoredFiles, StoredPdfTable
+from ...blog import schema as blog_schema
+from ...blog.sample import add_sample
+from ...directory import schema as directory_schema
+from ...forms import schema as forms_schema
+from ...notices import schema as notices_schema
+from ...pages import schema as pages_schema
+from ...registry import CivicModule, StoredPdfKind
+from ...rows import Conn
+from . import parts, tools
 
-COMMUNICATIONS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
+BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
         "city_notices",
         [
@@ -213,7 +213,7 @@ MODULE = CivicModule(
             ],
         },
     ],
-    backup_tables=COMMUNICATIONS_BACKUP_TABLES,
+    backup_tables=BACKUP_TABLES,
     offers=(CITY_DEPARTMENTS,),
     official_names=official_names,
     search=parts.search,
@@ -247,5 +247,5 @@ MODULE = CivicModule(
         "scheduled_notices": notices.run_scheduled_publishing,
         "scheduled_blog_posts": blog.run_scheduled_publishing,
     },
-    assistant_tools=communications_tools.TOOLS,
+    assistant_tools=tools.TOOLS,
 )
