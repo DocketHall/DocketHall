@@ -40,7 +40,7 @@ Select **Clear** to empty the conversation on screen.
 ## If something goes wrong
 
 - "Ask City Hall is not currently enabled on this portal.": your city does not offer it.
-- "Unable to reach the assistant right now.": try later or contact City Hall.
+- "Unable to reach the assistant right now." or "The assistant is not available right now.": try later or contact City Hall.
 
 ## Related
 

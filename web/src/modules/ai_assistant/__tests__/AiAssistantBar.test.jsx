@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import AiAssistantBar, { ProposedAction } from '../AiAssistantBar.jsx';
 import { ToastProvider } from '../../../core/toast.jsx';
@@ -57,6 +57,76 @@ describe('AiAssistantBar', () => {
   });
 });
 
+describe('proposed changes', () => {
+  afterEach(() => {
+    mockApi.mockReset();
+    mockApiFetch.mockReset();
+  });
+
+  const page = (title) => ({
+    tool: 'create_page', title: `Create page "${title}"`, args: { title }, confirm_token: `token-${title}`,
+    details: [{ label: 'Title', value: title }],
+  });
+
+  /** Ask for something, and be shown these changes. */
+  async function propose(...actions) {
+    const confirmed = [];
+    mockApi.mockImplementation(async (path, options) => {
+      if (path !== '/api/ai/confirm') return { configured: true };
+      const sent = JSON.parse(options.body).pending_actions;
+      confirmed.push(sent.map((a) => a.args.title));
+      if (sent[0].args.title === 'Late') throw new Error('Expired');
+      return { reply: `Done: ${sent[0].args.title}`, actions: [{ summary: 'Created', route: `/app/${sent[0].args.title}` }] };
+    });
+    const answer = `event: done\ndata: ${JSON.stringify({ reply: 'Please confirm.', pending_actions: actions })}\n\n`;
+    mockApiFetch.mockImplementation(async () => new Response(answer));
+    const onNavigate = vi.fn();
+    render(<ToastProvider><AiAssistantBar onNavigate={onNavigate} /></ToastProvider>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Staff Assistant' }));
+    await ask('make the pages');
+    await screen.findByRole('group', { name: 'Proposed changes' });
+    return { confirmed, onNavigate };
+  }
+
+  async function ask(text) {
+    const input = screen.getByRole('textbox', { name: 'AI Admin Command' });
+    fireEvent.change(input, { target: { value: text } });
+    await act(async () => { fireEvent.submit(input.closest('form')); });
+  }
+
+  const press = async (name) => act(async () => { fireEvent.click(screen.getByRole('button', { name })); });
+
+  it('confirms each change on its own, and opens a screen only after the last', async () => {
+    const { confirmed, onNavigate } = await propose(page('Parks'), page('Trails'), page('Pools'));
+    await press('Confirm: Create page "Trails"');
+    expect(confirmed).toEqual([['Trails']]);
+    expect(screen.getByText('Done: Trails')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Confirm: Create page "Trails"' })).toBeNull();
+    await press('Cancel: Create page "Parks"');
+    expect(onNavigate).not.toHaveBeenCalled();
+    await press('Confirm: Create page "Pools"');
+    expect(confirmed).toEqual([['Trails'], ['Pools']]);
+    expect(onNavigate).toHaveBeenCalledWith('/app/Pools');
+    expect(screen.queryByRole('button', { name: /^Confirm/ })).toBeNull();
+  });
+
+  it('keeps a change that could not be sent, and says why', async () => {
+    await propose(page('Late'));
+    await press('Confirm: Create page "Late"');
+    expect(within(screen.getByRole('group', { name: 'Proposed changes' })).getByRole('alert')).toHaveTextContent('Expired');
+    expect(screen.getByRole('button', { name: 'Confirm: Create page "Late"' })).toBeInTheDocument();
+  });
+
+  it('tells the assistant which changes were made without repeating their titles', async () => {
+    await propose(page('Parks'), page('Trails'));
+    await press('Confirm: Create page "Parks"');
+    await press('Cancel: Create page "Trails"');
+    await ask('and now?');
+    const { history: told } = JSON.parse(mockApiFetch.mock.calls[1][1].body);
+    expect(told.at(-1).text).toBe('Please confirm.\n(create page: confirmed)\n(create page: cancelled)');
+  });
+});
+
 describe('ProposedAction', () => {
   afterEach(() => mockApi.mockReset());
 
@@ -70,7 +140,7 @@ describe('ProposedAction', () => {
     }} />);
     expect(screen.getByText('Create page "Parks"')).toBeInTheDocument();
     expect(screen.getByText(/^Not public/)).toBeInTheDocument();
-    expect(screen.getByText('Show all details').closest('details')).toHaveTextContent('Last words.');
+    expect(screen.getByText(/Last words\.$/)).toBeVisible();
   });
 
   it('falls back to the summary', () => {

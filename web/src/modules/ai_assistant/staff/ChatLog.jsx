@@ -18,7 +18,7 @@
 import React from 'react';
 import ChatMessage from './ChatMessage.jsx';
 
-export default function ChatLog({ listRef, chatEndRef, messages, busy, handleConfirm, handleCancel, onNavigate }) {
+export default function ChatLog({ listRef, chatEndRef, messages, busy, thinking, handleConfirm, handleCancel, onNavigate }) {
   return (
   <div
     ref={listRef}
@@ -56,7 +56,7 @@ export default function ChatLog({ listRef, chatEndRef, messages, busy, handleCon
           />
         ))
     )}
-    {busy && (
+    {thinking && (
       <div className="ai-thinking-bubble">
         <span className="ai-thinking-dots" aria-hidden="true">
           <span />

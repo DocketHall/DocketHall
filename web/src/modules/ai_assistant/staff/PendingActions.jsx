@@ -15,13 +15,42 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
+import React, { useRef } from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import { ProposedAction } from './ProposedAction.jsx';
 
-export default function PendingActions({ message: m, index: i, busy, handleConfirm, handleCancel }) {
+/** What became of a change, once it was confirmed or cancelled. */
+function Outcome({ action, onNavigate }) {
+  if (action.state === 'cancelled') {
+    return <span className="muted" style={{ fontSize: '.74rem', fontWeight: 600 }}>✕ Cancelled</span>;
+  }
+  return (
+    <div style={{ fontSize: '.76rem', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+      <strong>{action.state === 'confirmed' ? '✓ Confirmed' : 'Not done'}</strong> {action.outcome}
+      {action.route && (
+        <button type="button" className="btn sm" onClick={() => onNavigate?.(action.route)}>
+          Open &rarr;
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** The changes a reply proposes. Each is confirmed or cancelled on its own. */
+export default function PendingActions({ message: m, index: i, busy, handleConfirm, handleCancel, onNavigate }) {
+  const boxRef = useRef(null);
+  const waiting = m.pendingActions.filter((pa) => !pa.state).length;
+  const decide = (decision, j) => {
+    // The buttons are replaced by a status line. While others wait, stay beside them.
+    if (waiting > 1) boxRef.current?.focus();
+    decision(i, j, waiting > 1);
+  };
   return (
     <div
+      ref={boxRef}
+      role="group"
+      aria-label="Proposed changes"
+      tabIndex={-1}
       style={{
         marginTop: '.45rem',
         padding: '.45rem .55rem',
@@ -31,41 +60,41 @@ export default function PendingActions({ message: m, index: i, busy, handleConfi
       }}
     >
       <div style={{ fontSize: '.75rem', fontWeight: 700, color: 'var(--cd-slate-700)', marginBottom: '.25rem' }}>
-        Proposed Changes:
+        {m.pendingActions.length > 1 ? 'Proposed Changes (confirm each one, from the top):' : 'Proposed Change:'}
       </div>
-      <ul style={{ margin: '0 0 .45rem 1.05rem', padding: 0, fontSize: '.78rem', color: 'var(--cd-slate-800)' }}>
-        {m.pendingActions.map((pa, j) => (
-          <li key={j} style={{ marginBottom: '.35rem' }}>
-            <ProposedAction action={pa} />
-          </li>
-        ))}
+      <ul style={{ margin: '0 0 .2rem 1.05rem', padding: 0, fontSize: '.78rem', color: 'var(--cd-slate-800)' }}>
+        {m.pendingActions.map((pa, j) => {
+          const name = pa.title || pa.summary;
+          return (
+            <li key={j} style={{ marginBottom: '.5rem' }}>
+              <ProposedAction action={pa} />
+              {pa.error && <div role="alert" style={{ color: 'var(--cd-red-800)' }}>{pa.error}</div>}
+              {pa.state ? <Outcome action={pa} onNavigate={onNavigate} /> : (
+                <div className="flex gap-xs">
+                  <BusyButton
+                    type="button"
+                    className="btn sm primary"
+                    aria-label={`Confirm: ${name}`}
+                    busy={busy}
+                    onClick={() => decide(handleConfirm, j)}
+                  >
+                    Confirm
+                  </BusyButton>
+                  <BusyButton
+                    type="button"
+                    className="btn sm"
+                    aria-label={`Cancel: ${name}`}
+                    busy={busy}
+                    onClick={() => decide(handleCancel, j)}
+                  >
+                    Cancel
+                  </BusyButton>
+                </div>
+              )}
+            </li>
+          );
+        })}
       </ul>
-      {!m.resolvedState ? (
-        <div style={{ display: 'flex', gap: '.4rem' }}>
-          <BusyButton
-            type="button"
-            className="btn sm primary"
-            busy={busy}
-            onClick={() => handleConfirm(i, m.pendingActions)}
-            style={{ fontSize: '.75rem' }}
-          >
-            Confirm
-          </BusyButton>
-          <BusyButton
-            type="button"
-            className="btn sm"
-            busy={busy}
-            onClick={() => handleCancel(i)}
-            style={{ fontSize: '.75rem' }}
-          >
-            Cancel
-          </BusyButton>
-        </div>
-      ) : (
-        <span className="muted" style={{ fontSize: '.74rem', fontWeight: 600 }}>
-          {m.resolvedState === 'confirmed' ? '✓ Confirmed' : '✕ Cancelled'}
-        </span>
-      )}
     </div>
   );
 }

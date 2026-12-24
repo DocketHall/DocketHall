@@ -58,6 +58,7 @@ export function useAssistantChat({ onNavigate, currentRoute, inputRef }) {
   useEffect(() => () => streamAbortRef.current?.abort(), []);
   const [prompt, setPrompt] = useState('');
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [messages, setMessages] = useState([]);
   const showToast = useToast();
   const messagesRef = useRef([]);
@@ -65,8 +66,8 @@ export function useAssistantChat({ onNavigate, currentRoute, inputRef }) {
 
   useEffect(() => {
     messagesRef.current = messages;
-    busyRef.current = busy;
-  }, [messages, busy]);
+    busyRef.current = busy || confirming;
+  }, [messages, busy, confirming]);
 
   async function runPrompt(rawText) {
     const text = String(rawText || '').trim();
@@ -125,47 +126,48 @@ export function useAssistantChat({ onNavigate, currentRoute, inputRef }) {
     }
   }
 
-  async function handleConfirm(msgIndex, pendingActions) {
-    if (busy || !Array.isArray(pendingActions) || pendingActions.length === 0) return;
-    setBusy(true);
+  const updateAction = (msgIndex, actionIndex, change) => {
+    setMessages((prev) => prev.map((m, i) => (i !== msgIndex ? m : {
+      ...m, pendingActions: m.pendingActions.map((pa, j) => (j === actionIndex ? { ...pa, ...change } : pa)),
+    })));
+  };
+
+  async function handleConfirm(msgIndex, actionIndex, othersWait) {
+    const proposed = messages[msgIndex]?.pendingActions?.[actionIndex];
+    if (busy || confirming || !proposed || proposed.state) return;
+    setConfirming(true);
     // Confirm and Cancel are replaced by a status line, so focus moves to the input.
-    inputRef.current?.focus();
+    if (!othersWait) inputRef.current?.focus();
     try {
       const res = await api('/api/ai/confirm', {
         method: 'POST',
         body: JSON.stringify({
-          pending_actions: pendingActions.map((p) => ({
-            tool: p.tool,
-            args: p.args || {},
-            confirm_token: p.confirm_token || '',
-          })),
+          pending_actions: [{ tool: proposed.tool, args: proposed.args || {}, confirm_token: proposed.confirm_token || '' }],
         }),
       });
       const actions = Array.isArray(res?.actions) ? res.actions : [];
-      setMessages((prev) => [
-        ...prev.map((m, idx) => (idx === msgIndex ? { ...m, resolvedState: 'confirmed' } : m)),
-        { role: 'assistant', text: res?.reply || 'Done.', actions },
-      ]);
-      announce(`Assistant said: ${res?.reply || 'Done.'}`);
-      reportActions(actions, { showToast, onNavigate });
+      const outcome = res?.reply || 'Done.';
+      updateAction(msgIndex, actionIndex, {
+        state: actions.length ? 'confirmed' : 'failed', outcome, route: actions[0]?.route, error: '',
+      });
+      announce(`Assistant said: ${outcome}`);
+      // Opening the changed screen waits until nothing is left to confirm.
+      reportActions(actions, { showToast, onNavigate: othersWait ? undefined : onNavigate });
     } catch (err) {
       const msg = err.message || 'Failed to apply proposed changes';
-      setMessages((prev) => [...prev, { role: 'assistant', text: `Error: ${msg}`, isError: true }]);
+      updateAction(msgIndex, actionIndex, { error: `Error: ${msg}` });
       showToast(msg, 'error');
     } finally {
-      setBusy(false);
+      setConfirming(false);
     }
   }
 
-  function handleCancel(msgIndex) {
-    if (busy) return;
-    inputRef.current?.focus();
+  function handleCancel(msgIndex, actionIndex, othersWait) {
+    if (busy || confirming) return;
+    if (!othersWait) inputRef.current?.focus();
     announce('Cancelled. No changes were made.');
-    setMessages((prev) => [
-      ...prev.map((m, idx) => (idx === msgIndex ? { ...m, resolvedState: 'cancelled' } : m)),
-      { role: 'assistant', text: 'Cancelled — no changes were made.' },
-    ]);
+    updateAction(msgIndex, actionIndex, { state: 'cancelled', error: '' });
   }
 
-  return { prompt, setPrompt, busy, messages, setMessages, runPrompt, handleConfirm, handleCancel };
+  return { prompt, setPrompt, busy: busy || confirming, thinking: busy, messages, setMessages, runPrompt, handleConfirm, handleCancel };
 }

@@ -19,10 +19,21 @@
 const MAX_MESSAGES = 20;
 const MAX_CHARS = 2000;
 
+/** What became of the changes a message proposed. It names no records, because residents write some of their titles. */
+const outcomes = (m) => (m.pendingActions || [])
+  .filter((pa) => pa.state)
+  .map((pa) => `\n(${String(pa.tool).replaceAll('_', ' ')}: ${pa.state})`)
+  .join('');
+
+const historyText = (m) => {
+  const added = outcomes(m).slice(0, MAX_CHARS / 2);
+  return String(m.text).slice(0, MAX_CHARS - added.length) + added;
+};
+
 /** Recent chat turns in the shape and size the assistant API accepts. */
 export function aiHistoryPayload(messages) {
   return messages
     .filter((m) => !m.isError && String(m.text || '').trim())
     .slice(-MAX_MESSAGES)
-    .map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', text: String(m.text).slice(0, MAX_CHARS) }));
+    .map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', text: historyText(m) }));
 }

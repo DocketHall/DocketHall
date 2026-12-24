@@ -43,7 +43,7 @@ export default function ChatMessage({ message: m, index: i, busy, handleConfirm,
         <MarkdownMessage text={m.text} allowStaffLinks />
       )}
       {Array.isArray(m.pendingActions) && m.pendingActions.length > 0 && (
-        <PendingActions message={m} index={i} busy={busy} handleConfirm={handleConfirm} handleCancel={handleCancel} />
+        <PendingActions message={m} index={i} busy={busy} handleConfirm={handleConfirm} handleCancel={handleCancel} onNavigate={onNavigate} />
       )}
       {Array.isArray(m.actions) && m.actions.length > 0 && (
         <div style={{ display: 'flex', gap: '.35rem', flexWrap: 'wrap', marginTop: '.4rem' }}>
