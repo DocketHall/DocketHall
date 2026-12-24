@@ -116,8 +116,11 @@ describe('confirming an email address before paying later', () => {
     expect(await screen.findByText('Check your email to keep your spots.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Pay/ })).not.toBeInTheDocument();
     change({ status: 'awaiting_payment', needs_email_confirmation: false, pay_by: '2031-03-08' });
-    fireEvent.focus(window);
-    expect(await screen.findByText(/Pay \$40\.00 by March 8, 2031/)).toBeInTheDocument();
+    // More than once: the page may start to listen a moment after it shows the text.
+    await waitFor(() => {
+      fireEvent.focus(window);
+      expect(screen.getByText(/Pay \$40\.00 by March 8, 2031/)).toBeInTheDocument();
+    });
   });
 
   it('lets the buyer go back and pay by card', async () => {
