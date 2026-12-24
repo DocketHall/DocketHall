@@ -24,18 +24,18 @@ export default function EventForm({ form, saveEvent, closeEvent }) {
   return (
     <form
       onSubmit={saveEvent}
-      style={{ marginBottom: '1rem', display: 'grid', gap: '.65rem' }}
+      className="u-mb-100 u-display-grid u-gap-65"
     >
       <div className="row">
-        <div className="field" style={{ flex: 2, minWidth: 200 }}>
+        <div className="field u-flex-2 u-minw-200px">
           <label htmlFor="calendarmanagepage-event-title">Event Title (required)</label>
           <input id="calendarmanagepage-event-title" required placeholder="e.g. City Hall Closed — Thanksgiving" value={evForm.title} onChange={(e) => { const { value } = e.target; setEvForm(f => ({ ...f, title: value })); }} />
         </div>
-        <div className="field" style={{ minWidth: 150 }}>
+        <div className="field u-minw-150px">
           <label htmlFor="calendarmanagepage-date">Date (required)</label>
           <input id="calendarmanagepage-date" type="date" required value={evForm.event_date} onChange={(e) => { const { value } = e.target; setEvForm(f => ({ ...f, event_date: value })); }} />
         </div>
-        <div className="field" style={{ minWidth: 160 }}>
+        <div className="field u-minw-160px">
           <label htmlFor="calendarmanagepage-category">Category</label>
           <select id="calendarmanagepage-category" value={evForm.category} onChange={(e) => { const { value } = e.target; setEvForm(f => ({ ...f, category: value })); }}>
             <option value="Community Event">Community Event</option>
@@ -49,18 +49,18 @@ export default function EventForm({ form, saveEvent, closeEvent }) {
       <div className="row">
         <EventTimeField id="calendarmanagepage-start-time" label="Start Time" value={evForm.start_time} onChange={(v) => setEvForm(f => ({ ...f, start_time: v }))} />
         <EventTimeField id="calendarmanagepage-end-time" label="End Time" value={evForm.end_time} onChange={(v) => setEvForm(f => ({ ...f, end_time: v }))} />
-        <div className="field" style={{ flex: 1, minWidth: 160 }}>
+        <div className="field u-grow u-minw-160px">
           <label htmlFor="calendarmanagepage-location">Location</label>
           <input id="calendarmanagepage-location" placeholder="e.g. Community Center" value={evForm.location} onChange={(e) => { const { value } = e.target; setEvForm(f => ({ ...f, location: value })); }} />
         </div>
-        <div className="field" style={{ flex: 2, minWidth: 200 }}>
+        <div className="field u-flex-2 u-minw-200px">
           <label htmlFor="calendarmanagepage-notes-description">Notes / Description</label>
           <input id="calendarmanagepage-notes-description" value={evForm.description} onChange={(e) => { const { value } = e.target; setEvForm(f => ({ ...f, description: value })); }} />
         </div>
       </div>
       <FormError error={evErr} fields={{ title: 'calendarmanagepage-event-title', event_date: 'calendarmanagepage-date', category: 'calendarmanagepage-category', start_time: 'calendarmanagepage-start-time', end_time: 'calendarmanagepage-end-time', location: 'calendarmanagepage-location', description: 'calendarmanagepage-notes-description' }} />
-      <div className="actions" style={{ alignItems: 'center' }}>
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', marginRight: '.5rem' }}>
+      <div className="actions u-items-center">
+        <label className="u-display-inline-flex u-items-center u-gap-35 u-mr-50">
           <input type="checkbox" checked={!!evForm.is_public} onChange={(e) => { const { checked } = e.target; setEvForm(f => ({ ...f, is_public: checked })); }} />
           Public Event
         </label>

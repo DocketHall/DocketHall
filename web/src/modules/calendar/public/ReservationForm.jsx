@@ -26,7 +26,7 @@ function WhenFields({ calendar, request }) {
   return (
     <>
       <div className="row">
-        <div className="field" style={{ flex: 2, minWidth: 'min(100%, 220px)' }}>
+        <div className="field u-flex-2 u-minw-min-100pct-220px">
           <label htmlFor="res-facility">Facility *</label>
           <select aria-required="true" id="res-facility" value={facId} onChange={(e) => setFacId(e.target.value)}>
             {data.facilities.map((f) => (
@@ -36,12 +36,12 @@ function WhenFields({ calendar, request }) {
             ))}
           </select>
         </div>
-        <div className="field" style={{ flex: 1, minWidth: 'min(100%, 160px)' }}>
+        <div className="field u-grow u-minw-min-100pct-160px">
           <label htmlFor="res-date">Event Date *</label>
           <input id="res-date" type="date" required aria-invalid={dateBooked || undefined} aria-describedby={dateBooked ? 'res-date-booked-err' : undefined} value={evDate} onChange={(e) => setEvDate(e.target.value)} />
         </div>
         {hasHourly && (
-          <div className="field" style={{ flex: 1, minWidth: 'min(100%, 220px)' }}>
+          <div className="field u-grow u-minw-min-100pct-220px">
             <label htmlFor="res-mode">Rental Type</label>
             <select id="res-mode" value={effectiveMode} onChange={(e) => setRentalMode(e.target.value)}>
               <option value="full_day">Full Day / 24hrs ({selectedFac.daily_fee})</option>
@@ -52,11 +52,11 @@ function WhenFields({ calendar, request }) {
       </div>
       {effectiveMode === 'hourly' && (
         <div className="row">
-          <div className="field" style={{ minWidth: 'min(100%, 150px)' }}>
+          <div className="field u-minw-min-100pct-150px">
             <label htmlFor="res-start">Start Time *</label>
             <input id="res-start" type="time" required value={startTime} onChange={(e) => setStartTime(e.target.value)} />
           </div>
-          <div className="field" style={{ minWidth: 'min(100%, 150px)' }}>
+          <div className="field u-minw-min-100pct-150px">
             <label htmlFor="res-end">End Time *</label>
             <input id="res-end" type="time" required value={endTime} onChange={(e) => setEndTime(e.target.value)} />
           </div>
@@ -70,7 +70,7 @@ function FacilityTerms({ facility: selectedFac, single }) {
   return (
     <>
       {selectedFac && (selectedFac.description || selectedFac.rules || selectedFac.capacity || selectedFac.hourly_fee || selectedFac.deposit_amount) && (
-        <div style={{ background: 'var(--cd-slate-50)', border: '1px solid var(--cd-slate-200)', borderRadius: 6, padding: '.6rem .75rem', fontSize: '.86rem' }}>
+        <div className="u-bg-slate-50 u-border-1px-solid-slate-200 u-radius-6px u-p-p6rem-p75rem u-fs-86">
           <div>
             <strong>{selectedFac.name}</strong> — {selectedFac.daily_fee}/24hrs
             {selectedFac.hourly_fee ? ` or ${selectedFac.hourly_fee}/hr` : ''}
@@ -78,7 +78,7 @@ function FacilityTerms({ facility: selectedFac, single }) {
             {selectedFac.capacity ? ` · Capacity: ${selectedFac.capacity}` : ''}
           </div>
           {!single && selectedFac.description && <div className="muted">{selectedFac.description}</div>}
-          {selectedFac.rules && <div className="muted" style={{ marginTop: 2 }}>Rules: {selectedFac.rules}</div>}
+          {selectedFac.rules && <div className="muted u-mt-2px">Rules: {selectedFac.rules}</div>}
         </div>
       )}
     </>
@@ -91,25 +91,25 @@ function ContactFields({ request }) {
   return (
     <>
       <div className="row">
-        <div className="field" style={{ flex: 1, minWidth: 'min(100%, 180px)' }}>
+        <div className="field u-grow u-minw-min-100pct-180px">
           <label htmlFor="res-name">Your Name *</label>
           <input id="res-name" autoComplete="name" required value={reqName} onChange={(e) => setReqName(e.target.value)} />
         </div>
-        <div className="field" style={{ flex: 1, minWidth: 'min(100%, 180px)' }}>
+        <div className="field u-grow u-minw-min-100pct-180px">
           <label htmlFor="res-email">Email</label>
           <input id="res-email" type="email" autoComplete="email" value={reqEmail} onChange={(e) => setReqEmail(e.target.value)} />
         </div>
-        <div className="field" style={{ flex: 1, minWidth: 'min(100%, 160px)' }}>
+        <div className="field u-grow u-minw-min-100pct-160px">
           <label htmlFor="res-phone">Phone</label>
           <input id="res-phone" type="tel" autoComplete="tel" value={reqPhone} onChange={(e) => setReqPhone(e.target.value)} />
         </div>
       </div>
       <div className="row">
-        <div className="field" style={{ flex: 1, minWidth: 'min(100%, 200px)' }}>
+        <div className="field u-grow u-minw-min-100pct-200px">
           <label htmlFor="res-title">Event Type / Title (optional)</label>
           <input id="res-title" placeholder="e.g. Family Reunion, Birthday Party" value={evTitle} onChange={(e) => setEvTitle(e.target.value)} />
         </div>
-        <div className="field" style={{ flex: 1, minWidth: 'min(100%, 220px)' }}>
+        <div className="field u-grow u-minw-min-100pct-220px">
           <label htmlFor="res-notes">Notes (optional)</label>
           <input id="res-notes" value={reqNotes} onChange={(e) => setReqNotes(e.target.value)} />
         </div>
@@ -123,7 +123,7 @@ export default function ReservationForm({ calendar, request, single, busy }) {
   const { selectedFac, dateBooked, msg, handleReserve } = request;
 
   return (
-    <form onSubmit={handleReserve} style={{ display: 'grid', gap: '.75rem' }}>
+    <form onSubmit={handleReserve} className="u-display-grid u-gap-75">
       <WhenFields calendar={calendar} request={request} />
       <FacilityTerms facility={selectedFac} single={single} />
       {dateBooked && (
