@@ -21,7 +21,7 @@ import RecordEditFields from './RecordEditFields.jsx';
 
 export default function RecordEditForm({ selected, editForm, setEditForm, canManage, editError, savingEdit, onSubmit, onDelete }) {
   return (
-    <form onSubmit={onSubmit} className="u-display-grid u-gap-75">
+    <form onSubmit={onSubmit} className="stack">
       <FormError error={editError} />
       <RecordEditFields editForm={editForm} setEditForm={setEditForm} canManage={canManage} />
 

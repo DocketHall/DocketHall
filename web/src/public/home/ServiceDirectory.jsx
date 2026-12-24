@@ -27,7 +27,7 @@ function ServiceTile({ t, selectTab }) {
       <div>
         <div className="u-display-flex u-items-center u-gap-75 u-mb-50">
           <ServiceIcon id={t.icon || t.id} size={20} badge />
-          <h3 className="u-m-0 u-fs-110">
+          <h3 className="card-title">
             <button
               type="button"
               className="link-btn stretched-card-trigger u-text-inherit u-fw-inherit u-fs-inherit u-text-decoration-none"
@@ -51,8 +51,8 @@ function ServiceTile({ t, selectTab }) {
 export default function ServiceDirectory({ visibleTabs, serviceCategory, setServiceCategory, selectTab }) {
   return (
     <>
-      <div className="between section-band u-gap-50 u-wrap-wrap">
-        <h2 className="u-m-0 u-fs-110">City Services</h2>
+      <div className="between section-band wraps">
+        <h2 className="card-title">City Services</h2>
         <div className="category-chip-bar u-mb-0" role="group" aria-label="Filter city services by category">
           {SERVICE_CATEGORIES.map((cat) => (
             <button

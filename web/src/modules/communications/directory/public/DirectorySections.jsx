@@ -68,7 +68,7 @@ export function ResourceSection({ resources, categories: resourceCategories, res
     <>
       {(resources.length > 0 || resourceCat) && (
         <div>
-          <div className="between u-mb-50 u-wrap-wrap u-gap-50">
+          <div className="between wraps-row">
             <h2 className="u-m-0 u-fs-100">Local Business &amp; Community Resource Directory</h2>
             {(resourceCategories.length > 1 || resourceCat) && (
               <div className="u-display-flex u-gap-25 u-wrap-wrap">
@@ -137,7 +137,7 @@ export function LocationSection({ locations }) {
     <>
       {locations.length > 0 && (
         <div>
-          <h2 className="u-m-0-0-p5rem u-fs-100">City Locations, Parks &amp; Trails</h2>
+          <h2 className="panel-title">City Locations, Parks &amp; Trails</h2>
           <ul className="u-list-style-none u-m-0 u-p-0 u-display-grid u-cols-repeat-auto-fill-minmax-min-100pct-260px-1fr u-gap-75">
             {locations.map((loc) => (
               <li key={loc.id} className="u-border-1px-solid-slate-200 u-radius-8px u-p-75 u-bg-white">
@@ -148,7 +148,7 @@ export function LocationSection({ locations }) {
                 {loc.description && <p className="u-m-p25rem-0-p5rem u-fs-85 u-text-steel">{loc.description}</p>}
                 {loc.address && <div className="muted u-fs-80">{loc.address}</div>}
                 {loc.hours && <div className="muted u-fs-80 u-mt-2px">Hours: {loc.hours}</div>}
-                {loc.amenities && <div className="muted u-fs-80 u-mt-25">Amenities: {loc.amenities}</div>}
+                {loc.amenities && <div className="muted help-text">Amenities: {loc.amenities}</div>}
                 <div className="u-display-flex u-gap-50 u-wrap-wrap u-items-center u-mt-50 u-fs-80">
                   {loc.ada_accessible && <span className="badge active u-fs-75">ADA Accessible</span>}
                   {loc.phone && <a href={`tel:${loc.phone}`} className="tap-link">{loc.phone}</a>}
@@ -172,7 +172,7 @@ export function BoardSection({ boards }) {
     <>
       {boards.length > 0 && (
         <div>
-          <h2 className="u-m-0-0-p5rem u-fs-100">Boards &amp; Commissions</h2>
+          <h2 className="panel-title">Boards &amp; Commissions</h2>
           <ul className="u-list-style-none u-m-0 u-p-0 u-display-grid u-cols-repeat-auto-fill-minmax-min-100pct-240px-1fr u-gap-75">
             {boards.map((b) => (
               <li key={b.id} style={{ border: '1px solid var(--cd-slate-200)', borderRadius: 8, padding: '.75rem', background: b.is_vacant ? 'var(--cd-amber-50)' : 'var(--cd-white)' }}>
@@ -199,8 +199,8 @@ export function FaqSection({ groups: faqGroups }) {
     <>
       {faqGroups.length > 0 && (
         <div>
-          <h2 className="u-m-0-0-p5rem u-fs-100">Frequently Asked Questions</h2>
-          <div className="u-display-flex u-dir-column u-gap-75">
+          <h2 className="panel-title">Frequently Asked Questions</h2>
+          <div className="stack">
             {faqGroups.map((grp) => (
               <div key={grp.category} className="u-border-1px-solid-slate-200 u-radius-8px u-p-75 u-bg-white">
                 <h3 className="u-m-0-0-p5rem u-fs-80 u-fw-700 u-text-transform-uppercase u-text-slate-600">

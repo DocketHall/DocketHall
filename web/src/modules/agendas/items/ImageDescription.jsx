@@ -49,7 +49,7 @@ export function ImageDescription({ doc, url, onSaved }) {
       }}
     >
       <FormError error={error} fields={{ alt_text: id }} />
-      <div className="field u-grow u-minw-180px">
+      <div className="field field-md">
         <label htmlFor={id}>Image description<span className="sr-only"> for {doc.title}</span></label>
         <input id={id} value={draft} maxLength={2000} onChange={(e) => setDraft(e.target.value)} />
         {!doc.alt_text && <span className="muted u-fs-80">Needed before this agenda can be published.</span>}

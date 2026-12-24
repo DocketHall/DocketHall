@@ -147,7 +147,7 @@ export default function UtilityAccountsTab() {
   };
 
   return (
-    <div className="u-display-grid u-gap-100">
+    <div className="stack-lg">
       <PageHeader
         headingRef={undefined}
         title="Accounts & Transfers"
@@ -179,7 +179,7 @@ export default function UtilityAccountsTab() {
 
         <div className="row u-mb-75 u-gap-50 u-items-center">
           <input aria-label="Search account #, customer, meter ID, parcel, or address"
-            className="u-grow u-minw-220px"
+            className="field-lg"
             placeholder="Search account #, customer, meter ID, parcel, or address…"
             value={q}
             onChange={(e) => setQ(e.target.value)}

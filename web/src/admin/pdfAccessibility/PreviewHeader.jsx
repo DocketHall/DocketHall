@@ -93,9 +93,9 @@ function StoredActions({
 export default function PreviewHeader(props) {
   const { uploadBlobUrl, previewTarget, splitView, setSplitView, sourceUrl, showSource, leaveEditor } = props;
   return (
-    <div className="between u-mb-75 u-gap-50 u-wrap-wrap">
+    <div className="between wraps-head">
       <Heading {...props} />
-      <div className="u-display-flex u-gap-50 u-wrap-wrap">
+      <div className="cluster">
         {uploadBlobUrl && !previewTarget && (
           <button type="button" className="btn sm" onClick={() => setSplitView((v) => !v)}>
             {splitView ? 'Single View' : 'Side-by-Side PDF'}

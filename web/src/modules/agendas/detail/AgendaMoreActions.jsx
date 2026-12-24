@@ -82,15 +82,15 @@ export default function AgendaMoreActions({
           <div className="u-fs-75 u-fw-700 u-text-transform-uppercase u-tracking-p05em u-text-slate-600 u-p-p25rem-p5rem-0">
             PDFs &amp; Accessibility
           </div>
-          <a className="btn sm u-justify-flex-start u-text-align-left" href={`/api/agendas/${agenda.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer" onClick={closeMore}>View Summary PDF<span className="sr-only"> (opens in new tab)</span></a>
-          <a className="btn sm u-justify-flex-start u-text-align-left" href={`/api/agendas/${agenda.id}/packet.pdf?download=1`} target="_blank" rel="noreferrer" onClick={closeMore}>Download Packet PDF<span className="sr-only"> (opens in new tab)</span></a>
+          <a className="btn sm align-start" href={`/api/agendas/${agenda.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer" onClick={closeMore}>View Summary PDF<span className="sr-only"> (opens in new tab)</span></a>
+          <a className="btn sm align-start" href={`/api/agendas/${agenda.id}/packet.pdf?download=1`} target="_blank" rel="noreferrer" onClick={closeMore}>Download Packet PDF<span className="sr-only"> (opens in new tab)</span></a>
           {activeTab !== 'minutes' && (
-            <a className="btn sm u-justify-flex-start u-text-align-left" href={`/api/agendas/${agenda.id}/minutes.pdf`} target="_blank" rel="noreferrer" onClick={closeMore}>View Minutes PDF<span className="sr-only"> (opens in new tab)</span></a>
+            <a className="btn sm align-start" href={`/api/agendas/${agenda.id}/minutes.pdf`} target="_blank" rel="noreferrer" onClick={closeMore}>View Minutes PDF<span className="sr-only"> (opens in new tab)</span></a>
           )}
-          <a className="btn sm u-justify-flex-start u-text-align-left" href={`/api/agendas/${agenda.id}/minutes.pdf?download=1`} target="_blank" rel="noreferrer" onClick={closeMore}>Download Minutes PDF<span className="sr-only"> (opens in new tab)</span></a>
-          <PdfComplianceButton me={me} url={`/api/agendas/${agenda.id}/packet.pdf/compliance`} title="Packet PDF" label="Check Packet Accessibility" className="btn sm u-justify-flex-start u-text-align-left" />
-          <PdfComplianceButton me={me} url={`/api/agendas/${agenda.id}/packet.pdf/compliance?summary=1`} title="Summary PDF" label="Check Summary Accessibility" className="btn sm u-justify-flex-start u-text-align-left" />
-          <PdfComplianceButton me={me} url={`/api/agendas/${agenda.id}/minutes.pdf/compliance`} title="Minutes PDF" label="Check Minutes Accessibility" className="btn sm u-justify-flex-start u-text-align-left" />
+          <a className="btn sm align-start" href={`/api/agendas/${agenda.id}/minutes.pdf?download=1`} target="_blank" rel="noreferrer" onClick={closeMore}>Download Minutes PDF<span className="sr-only"> (opens in new tab)</span></a>
+          <PdfComplianceButton me={me} url={`/api/agendas/${agenda.id}/packet.pdf/compliance`} title="Packet PDF" label="Check Packet Accessibility" className="btn sm align-start" />
+          <PdfComplianceButton me={me} url={`/api/agendas/${agenda.id}/packet.pdf/compliance?summary=1`} title="Summary PDF" label="Check Summary Accessibility" className="btn sm align-start" />
+          <PdfComplianceButton me={me} url={`/api/agendas/${agenda.id}/minutes.pdf/compliance`} title="Minutes PDF" label="Check Minutes Accessibility" className="btn sm align-start" />
           <label className="btn sm u-cursor-pointer u-m-0 u-justify-flex-start u-text-align-left">
             {agenda.has_uploaded_packet ? 'Replace Uploaded Agenda PDF' : 'Upload Existing Agenda PDF'}
             <input
@@ -108,7 +108,7 @@ export default function AgendaMoreActions({
           {agenda.has_uploaded_packet && (
             <button
               type="button"
-              className="btn sm danger u-justify-flex-start u-text-align-left"
+              className="btn sm danger align-start"
               onClick={async () => {
                 closeMore();
                 if (!(await confirmAction('Remove the uploaded agenda PDF and revert to assembled packet generation?'))) return;
@@ -137,7 +137,7 @@ export default function AgendaMoreActions({
           {agenda.has_uploaded_minutes && (
             <button
               type="button"
-              className="btn sm danger u-justify-flex-start u-text-align-left"
+              className="btn sm danger align-start"
               onClick={async () => {
                 closeMore();
                 if (!(await confirmAction('Remove the uploaded minutes PDF and revert to generated minutes?'))) return;
@@ -155,7 +155,7 @@ export default function AgendaMoreActions({
           </div>
           <button
             type="button"
-            className="btn sm u-justify-flex-start u-text-align-left"
+            className="btn sm align-start"
             onClick={() => runOnce(async () => {
               closeMore();
               const cloned = await api(`/api/agendas/${agenda.id}/clone`, { method: 'POST' });
@@ -166,7 +166,7 @@ export default function AgendaMoreActions({
           </button>
           <button
             type="button"
-            className="btn sm u-justify-flex-start u-text-align-left"
+            className="btn sm align-start"
             onClick={async () => {
               closeMore();
               const name = await askConfirm({

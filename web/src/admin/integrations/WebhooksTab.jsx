@@ -134,7 +134,7 @@ export default function WebhooksTab() {
   }
 
   return (
-    <div className="u-display-grid u-gap-100">
+    <div className="stack-lg">
       <div className="card">
         <h2 className="u-mt-0">Outbound Webhooks &amp; Integration Hub</h2>
         <p className="muted u-fs-90">
@@ -158,16 +158,16 @@ export default function WebhooksTab() {
           <FormError error={createError} fields={{ name: 'webhook-name', target_url: 'webhook-url', secret: 'webhook-secret' }} />
           <div className="u-display-grid u-cols-repeat-auto-fit-minmax-220px-1fr u-gap-50">
             <div>
-              <label htmlFor="webhook-name" className="muted u-fs-80 u-block">Endpoint Name *</label>
+              <label htmlFor="webhook-name" className="muted hint-label">Endpoint Name *</label>
               <input id="webhook-name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Accounting / Zapier Sync" />
             </div>
             <div>
-              <label htmlFor="webhook-url" className="muted u-fs-80 u-block">Target URL *</label>
+              <label htmlFor="webhook-url" className="muted hint-label">Target URL *</label>
               <input id="webhook-url" required type="url" value={targetUrl} onChange={(e) => setTargetUrl(e.target.value)} placeholder="https://hooks.example.com/dockethall" />
             </div>
           </div>
           <div>
-            <label htmlFor="webhook-secret" className="muted u-fs-80 u-block">Signing Secret (optional, auto-generated if blank)</label>
+            <label htmlFor="webhook-secret" className="muted hint-label">Signing Secret (optional, auto-generated if blank)</label>
             <input id="webhook-secret" value={secret} onChange={(e) => setSecret(e.target.value)} placeholder="whsec_…" />
           </div>
           <div>

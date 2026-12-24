@@ -22,7 +22,7 @@ import ReadinessCard from './ReadinessCard.jsx';
 export default function OnboardingTab({ checklist }) {
   const { readiness, readinessErr, seedingDemo, seedDemo } = checklist;
   return (
-  <div className="u-display-grid u-gap-100">
+  <div className="stack-lg">
       <ReadinessCard readiness={readiness} readinessErr={readinessErr} />
 
 <div className="card u-mb-0">

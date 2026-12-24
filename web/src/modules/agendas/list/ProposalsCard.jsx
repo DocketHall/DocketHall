@@ -24,8 +24,8 @@ import SubmissionRow from './SubmissionRow.jsx';
 export default function ProposalsCard({ submissions, subsErr, agendas, categories, loadAll, loadSubs, onNavigate }) {
   return (
     <div className="card">
-      <div className="between u-mb-75 u-wrap-wrap u-gap-50">
-        <div className="u-display-flex u-items-center u-gap-50">
+      <div className="between wraps-head">
+        <div className="icon-row">
           <h2 className="u-m-0">Council &amp; Staff Proposals</h2>
           <span className="badge draft">{submissions.length} pending</span>
         </div>

@@ -20,15 +20,15 @@ import React from 'react';
 export default function BillPayerFields({ form, setForm }) {
   return (
     <div className="row u-mb-75">
-      <div className="field u-grow u-minw-160px">
+      <div className="field field-sm">
         <label htmlFor="bill-name">Payer Name</label>
         <input id="bill-name" value={form.payer_name} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, payer_name: value })); }} />
       </div>
-      <div className="field u-grow u-minw-180px">
+      <div className="field field-md">
         <label htmlFor="bill-email">Payer Email (links to My Account)</label>
         <input id="bill-email" type="email" autoComplete="email" value={form.payer_email} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, payer_email: value })); }} />
       </div>
-      <div className="field u-grow u-minw-180px">
+      <div className="field field-md">
         <label htmlFor="bill-addr">Service / Property Address</label>
         <input id="bill-addr" value={form.service_address} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, service_address: value })); }} />
       </div>

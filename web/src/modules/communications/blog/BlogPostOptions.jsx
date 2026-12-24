@@ -18,29 +18,29 @@
 /** Publishing, featuring, feed and notification switches of a post. */
 export default function BlogPostOptions({ postForm, setPostForm, selectedCategory }) {
   return (
-    <div className="u-display-flex u-gap-125 u-wrap-wrap u-mb-75">
-      <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
+    <div className="cluster-section">
+      <label className="check-option">
         <input
           type="checkbox"
-          className="u-w-auto u-shrink-0"
+          className="keep-size"
           checked={postForm.is_published}
           onChange={(e) => { const { checked } = e.target; setPostForm((f) => ({ ...f, is_published: checked })); }}
         />
         <span>Published on Public Portal</span>
       </label>
-      <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
+      <label className="check-option">
         <input
           type="checkbox"
-          className="u-w-auto u-shrink-0"
+          className="keep-size"
           checked={postForm.is_featured}
           onChange={(e) => { const { checked } = e.target; setPostForm((f) => ({ ...f, is_featured: checked })); }}
         />
         <span>Pin / Feature Post</span>
       </label>
-      <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
+      <label className="check-option">
         <input
           type="checkbox"
-          className="u-w-auto u-shrink-0"
+          className="keep-size"
           disabled={selectedCategory?.rss_policy === 'include' || selectedCategory?.rss_policy === 'exclude'}
           checked={
             selectedCategory?.rss_policy === 'include'
@@ -56,10 +56,10 @@ export default function BlogPostOptions({ postForm, setPostForm, selectedCategor
         </span>
       </label>
       {selectedCategory?.allow_subscriptions !== false && (
-        <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
+        <label className="check-option">
           <input
             type="checkbox"
-            className="u-w-auto u-shrink-0"
+            className="keep-size"
             disabled={!postForm.is_published}
             checked={postForm.notify_subscribers && postForm.is_published}
             onChange={(e) => { const { checked } = e.target; setPostForm((f) => ({ ...f, notify_subscribers: checked })); }}

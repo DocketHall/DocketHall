@@ -39,7 +39,7 @@ export default function PostModal({
         <ModalHeader id="blog-post-modal-title" onClose={() => setPostModal(null)}>{postModal.id ? 'Live Edit: Blog Post' : 'Live Edit: New Blog Post'}</ModalHeader>
         <form onSubmit={savePostModal}>
           <div className="row u-mb-75">
-            <div className="field u-flex-2 u-minw-220px">
+            <div className="field field-main">
               <label htmlFor="live-post-title">Post Title *</label>
               <input
                 id="live-post-title"
@@ -98,7 +98,7 @@ export default function PostModal({
             />
           </div>
           <div className="u-display-flex u-gap-100 u-wrap-wrap u-mb-75">
-            <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
+            <label className="check-option">
               <input
                 type="checkbox"
                 className="u-w-auto"
@@ -107,7 +107,7 @@ export default function PostModal({
               />
               <span>{postModal.goLiveLabel || 'Publish Immediately'}</span>
             </label>
-            <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
+            <label className="check-option">
               <input
                 type="checkbox"
                 className="u-w-auto"
@@ -116,7 +116,7 @@ export default function PostModal({
               />
               <span>Featured</span>
             </label>
-            <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
+            <label className="check-option">
               <input
                 type="checkbox"
                 className="u-w-auto"
@@ -125,7 +125,7 @@ export default function PostModal({
               />
               <span>Include in RSS</span>
             </label>
-            <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
+            <label className="check-option">
               <input
                 type="checkbox"
                 className="u-w-auto"

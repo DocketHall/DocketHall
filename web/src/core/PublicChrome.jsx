@@ -264,7 +264,7 @@ export function PublicHeader({
 }) {
   return (
     <header className="global-header">
-      <div className="brand u-display-flex u-items-center u-gap-50">
+      <div className="brand icon-row">
         <a
           href={brandHref}
           className="u-display-inline-flex u-items-center u-gap-50 u-text-decoration-none u-text-inherit"
@@ -387,7 +387,7 @@ export function HeaderSearchOverlay({ open, onClose, onSelectResult }) {
   return (
     <div ref={panelRef} className="header-search-overlay" role="dialog" aria-modal="true" aria-label="Search city services">
       <div className="header-search-inner">
-        <form role="search" onSubmit={runSearch} className="u-display-flex u-gap-50 u-items-center">
+        <form role="search" onSubmit={runSearch} className="icon-row">
           <label htmlFor="header-omnibox-input" className="sr-only">Search permits, agendas, code, bills, and records</label>
           <input
             ref={inputRef}

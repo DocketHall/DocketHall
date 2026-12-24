@@ -1,0 +1,48 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/*
+ * One name for each look that several screens share. Use these before reaching for a utility class.
+ * !important for the same reason as utilities-exact.css, which they replace.
+ */
+.align-start { justify-content: flex-start !important; text-align: left !important; }
+.card-title { margin: 0 !important; font-size: 1.1rem !important; }
+.check-option { display: inline-flex !important; align-items: center !important; gap: .5rem !important; cursor: pointer !important; font-size: .9rem !important; }
+.cluster { display: flex !important; flex-wrap: wrap !important; gap: .5rem !important; }
+.cluster-between { display: flex !important; flex-wrap: wrap !important; gap: .5rem !important; align-items: center !important; justify-content: space-between !important; }
+.cluster-center { display: flex !important; flex-wrap: wrap !important; gap: .5rem !important; align-items: center !important; }
+.cluster-section { display: flex !important; flex-wrap: wrap !important; gap: 1.25rem !important; margin-bottom: .75rem !important; }
+.cluster-tight { display: flex !important; flex-wrap: wrap !important; gap: .75rem !important; align-items: center !important; }
+.field-lg { flex: 1 !important; min-width: 220px !important; }
+.field-main { flex: 2 !important; min-width: 220px !important; }
+.field-md { flex: 1 !important; min-width: 180px !important; }
+.field-sm { flex: 1 !important; min-width: 150px !important; }
+.help-text { font-size: .8rem !important; margin-top: .25rem !important; }
+.hint-label { display: block !important; font-size: .8rem !important; }
+.icon-label { display: inline-flex !important; align-items: center !important; gap: .25rem !important; }
+.icon-row { display: flex !important; align-items: center !important; gap: .5rem !important; }
+.keep-size { width: auto !important; flex-shrink: 0 !important; }
+.panel-title { margin: 0 0 .5rem !important; font-size: 1rem !important; }
+.row-end { align-items: flex-end !important; margin-bottom: .75rem !important; }
+.stack { display: flex !important; flex-direction: column !important; gap: .75rem !important; }
+.stack-lg { display: flex !important; flex-direction: column !important; gap: 1rem !important; }
+.stack-md { display: flex !important; flex-direction: column !important; gap: .5rem !important; }
+.stack-sm { display: flex !important; flex-direction: column !important; gap: .25rem !important; }
+.subtitle { margin: .25rem 0 0 !important; font-size: .85rem !important; }
+.wraps { flex-wrap: wrap !important; gap: .5rem !important; }
+.wraps-head { flex-wrap: wrap !important; gap: .5rem !important; margin-bottom: .75rem !important; }
+.wraps-row { flex-wrap: wrap !important; gap: .5rem !important; margin-bottom: .5rem !important; }

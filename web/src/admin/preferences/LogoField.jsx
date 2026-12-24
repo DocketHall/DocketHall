@@ -29,7 +29,7 @@ export default function LogoField({ images }) {
     </div>
     <div className="field u-mb-0">
       <label htmlFor="pref-logo-file">City Logo (prints on first page &amp; page header)</label>
-    <div className="u-display-flex u-items-center u-gap-75 u-wrap-wrap">
+    <div className="cluster-tight">
       {hasLogo && !logoLoadErr && (
         <img
           id="pref-logo-preview"

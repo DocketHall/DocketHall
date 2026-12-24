@@ -94,12 +94,12 @@ export default function BoardsTab({ vm }) {
                 <input id="directorymanagepage-order" type="number" value={boardForm.sort_order} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, sort_order: value })); }} />
               </div>
             </div>
-            <div className="u-display-flex u-gap-125 u-mb-75 u-wrap-wrap">
-              <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
+            <div className="cluster-section">
+              <label className="check-option">
                 <input type="checkbox" className="u-w-auto" checked={boardForm.is_vacant} onChange={(e) => { const { checked } = e.target; setBoardForm((f) => ({ ...f, is_vacant: checked })); }} />
                 <span>Vacant Seat (Seeking Applicants)</span>
               </label>
-              <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
+              <label className="check-option">
                 <input type="checkbox" className="u-w-auto" checked={boardForm.is_public} onChange={(e) => { const { checked } = e.target; setBoardForm((f) => ({ ...f, is_public: checked })); }} />
                 <span>Visible on Public Portal</span>
               </label>

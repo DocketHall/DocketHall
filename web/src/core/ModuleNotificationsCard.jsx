@@ -123,7 +123,7 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
       <div className="between u-mb-50">
         <div>
           <h2 className="u-m-0">{title}</h2>
-          <p className="muted u-m-p25rem-0-0 u-fs-90">
+          <p className="muted subtitle">
             Choose whether each event triggers an in-app Gavel notification, an Email, both, or neither,
             and select which DocketHall users (or leave unchecked for all staff with module permission in Gavel)
             and additional email addresses receive it. Outgoing email is set up under Site &amp; Access → Email &amp; Integrations.
@@ -138,7 +138,7 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
           {loadError} <button type="button" className="btn sm" onClick={load}>Try again</button>
         </div>
       ) : (
-        <form onSubmit={handleSave} className="u-display-grid u-gap-100">
+        <form onSubmit={handleSave} className="stack-lg">
           <FormError error={saveError} />
           {events.map((ev) => {
             const rule = rules[ev.key] || { user_ids: [], extra_emails: '', email_enabled: true, gavel_enabled: true };
@@ -158,7 +158,7 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
                 aria-labelledby={`notif-ev-${moduleId}-${ev.key}`}
                 className="u-border-1px-solid-slate-200 u-radius-6px u-p-75 u-bg-slate-50 u-display-grid u-gap-75"
               >
-                <div className="between u-gap-50 u-wrap-wrap">
+                <div className="between wraps">
                   <div>
                     <strong id={`notif-ev-${moduleId}-${ev.key}`} className="u-fs-90">{ev.label}</strong>
                     {ev.description && (

@@ -25,7 +25,7 @@ export default function UrlCrawlTab({ urls, importBusy }) {
   const { crawlPageUrl, setCrawlPageUrl, crawlUrlsText, setCrawlUrlsText, discoverWarnings, runDiscoverUrls } = urls;
   return (
     <div>
-      <div className="row u-items-flex-end u-mb-75">
+      <div className="row row-end">
         <div className="field u-flex-2 u-minw-240px">
           <label htmlFor="crawl-page-url">Existing City Code Webpage URL</label>
           <input

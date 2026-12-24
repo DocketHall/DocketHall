@@ -49,7 +49,7 @@ export default function ApplicationSummary({ selectedType, selectedUse, queuedDo
             ) : (
               <span className="muted">Optional supporting documents</span>
             )}
-            <div className="muted u-fs-80 u-mt-25">
+            <div className="muted help-text">
               {queuedDocs.length} {queuedDocs.length === 1 ? 'file' : 'files'} attached
             </div>
           </dd>

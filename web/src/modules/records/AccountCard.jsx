@@ -25,7 +25,7 @@ import { responseFileTitle } from './responseFile.js';
 export default function AccountCard({ user, items: recordsRequests }) {
   return (
     <div className="card">
-      <div className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-50">
+      <div className="cluster-between">
         <h2 className="u-mt-0">My FOIA / Public Records Requests ({recordsRequests.length})</h2>
         <a className="btn sm" href="/records">Submit New Request →</a>
       </div>

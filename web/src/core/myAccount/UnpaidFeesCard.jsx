@@ -24,7 +24,7 @@ export default function UnpaidFeesCard({ unpaidItems, data, user, displayName, p
       <div className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-50 u-mb-50">
         <h2 className="u-m-0 u-text-amber-800">Action Required: Unpaid Fees ({unpaidItems.length})</h2>
       </div>
-      <div className="u-display-grid u-gap-50">
+      <div className="stack-md">
         {unpaidItems.map(item => (
           <UnpaidItemRow
             key={item.key}

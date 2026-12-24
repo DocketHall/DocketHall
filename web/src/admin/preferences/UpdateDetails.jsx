@@ -68,7 +68,7 @@ export default function UpdateDetails({ info }) {
       )}
 
       {!info.upgrade_supported && (
-        <div className="muted u-fs-80 u-mt-25">
+        <div className="muted help-text">
           In-app 1-click upgrade activates automatically on VPS deployments installed via <code>scripts/install-vps.sh</code>.
         </div>
       )}

@@ -141,7 +141,7 @@ export default function ItemHeading({
               }))}
             />
             {itemMeta.length > 0 && (
-              <div className="muted u-fs-80 u-mt-25">
+              <div className="muted help-text">
                 {itemMeta.join(' · ')}
               </div>
             )}
@@ -163,7 +163,7 @@ export default function ItemHeading({
                 listId="agenda-sections-datalist"
                 placeholder="+ Add section"
                 title={`Add section for ${item.title}`}
-                className="muted u-fs-80 u-mt-25"
+                className="muted help-text"
                 onSave={async (next) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
                   method: 'PATCH', body: JSON.stringify({ section: next }),
                 }))}

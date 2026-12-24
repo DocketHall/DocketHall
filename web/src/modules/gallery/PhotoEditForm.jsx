@@ -23,7 +23,7 @@ export default function PhotoEditForm({ editor, busy, savePhotoEdit }) {
   return (
     <form onSubmit={savePhotoEdit} className="u-p-75 u-bg-blue-50 u-border-1px-solid-primary u-mb-100">
       <FormError error={photoError} fields={{ title: 'edit-photo-title', credit: 'edit-photo-credit', alt_text: 'edit-photo-alt', caption: 'edit-photo-caption', publish_at: 'edit-photo-start', expires_at: 'edit-photo-stop' }} />
-      <h3 ref={photoHeadingRef} tabIndex={-1} className="u-m-0-0-p5rem u-fs-100">Edit Photo: {editingPhoto.title}</h3>
+      <h3 ref={photoHeadingRef} tabIndex={-1} className="panel-title">Edit Photo: {editingPhoto.title}</h3>
       <div className="row">
         <div className="field u-grow">
           <label htmlFor="edit-photo-title">Photo Name</label>

@@ -28,7 +28,7 @@ export default function AgendaDetailHeader({
 }) {
   return (
     <div className="between u-mb-75">
-      <div className="u-display-flex u-items-center u-gap-75 u-wrap-wrap">
+      <div className="cluster-tight">
         <button type="button" className="btn sm" onClick={() => onNavigate('#agendas')}><span aria-hidden="true">←</span> Back to Agendas</button>
         <h1 ref={headingRef} tabIndex={-1} className="u-m-0">
           <InlineEditable

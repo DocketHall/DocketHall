@@ -34,7 +34,7 @@ export default function UnpaidItemRow({ item, data, user, displayName, payingKey
   <div>
     <strong>{item.label}</strong> &middot; <span className="muted">{item.detail}</span>
   </div>
-      <div className="u-display-flex u-items-center u-gap-50 u-wrap-wrap">
+      <div className="cluster-center">
         <strong>{item.fee_amount}</strong>
         <PayItemControl
           item={item}

@@ -15,7 +15,7 @@ import RateSettings from './RateSettings.jsx';
 export default function RatesForm({ vm }) {
   const { handleSaveSettings, settingsSaveError, settings, setSettings, savingSettings, savedSettings } = vm;
   return (
-    <form onSubmit={handleSaveSettings} className="page-narrow u-display-grid u-gap-100">
+    <form onSubmit={handleSaveSettings} className="page-narrow stack-lg">
       <FormError error={settingsSaveError} />
       <h1 className="u-m-0">Rates &amp; City Rules</h1>
       <div className="card u-p-100 u-display-grid u-gap-75">

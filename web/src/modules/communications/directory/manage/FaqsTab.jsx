@@ -35,7 +35,7 @@ export default function FaqsTab({ vm }) {
           <form onSubmit={saveFaq}>
             <FormError error={faqError} fields={{ question: 'faq-q', category: 'faq-cat', sort_order: 'faq-sort', answer: 'faq-a' }} />
             <div className="row u-mb-75">
-              <div className="field u-flex-2 u-minw-220px">
+              <div className="field field-main">
                 <label htmlFor="faq-q">Question (required)</label>
                 <input id="faq-q" required placeholder="e.g. When is brush pickup or garbage day?" value={faqForm.question} onChange={(e) => { const { value } = e.target; setFaqForm((f) => ({ ...f, question: value })); }} />
               </div>
@@ -53,7 +53,7 @@ export default function FaqsTab({ vm }) {
               <textarea id="faq-a" rows={3} placeholder="Clear answer for residents..." value={faqForm.answer} onChange={(e) => { const { value } = e.target; setFaqForm((f) => ({ ...f, answer: value })); }} />
             </div>
             <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90 u-mb-75">
-              <input type="checkbox" className="u-w-auto u-shrink-0" checked={faqForm.is_public} onChange={(e) => { const { checked } = e.target; setFaqForm((f) => ({ ...f, is_public: checked })); }} />
+              <input type="checkbox" className="keep-size" checked={faqForm.is_public} onChange={(e) => { const { checked } = e.target; setFaqForm((f) => ({ ...f, is_public: checked })); }} />
               <span>Visible on Public Portal</span>
             </label>
             <div className="actions">

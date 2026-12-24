@@ -26,8 +26,8 @@ export default function UploadResult({ uploadResult, downloadRemediated }) {
   const untagged = uploadResult.remediation_scope === 'metadata_ocr_only' && !uploadResult.is_tagged;
   return (
     <div className="u-mt-100 u-pt-100 u-border-top-1px-solid-slate-200">
-      <div className="between u-wrap-wrap u-gap-50 u-mb-75">
-        <div className="u-display-flex u-gap-50 u-items-center u-wrap-wrap">
+      <div className="between wraps-head">
+        <div className="cluster-center">
           <strong>Before:</strong> {summaryBadge(uploadResult.before?.summary)}
           <span>→</span>
           <strong>After:</strong> {summaryBadge(uploadResult.after?.summary)}
@@ -55,7 +55,7 @@ export default function UploadResult({ uploadResult, downloadRemediated }) {
           </ul>
         </div>
       )}
-      <div className="u-display-grid u-gap-50">
+      <div className="stack-md">
         {(uploadResult.after?.checks || []).map((c) => (
           <div
             key={c.id}

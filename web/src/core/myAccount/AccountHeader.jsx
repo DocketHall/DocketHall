@@ -61,7 +61,7 @@ export default function AccountHeader({ user, displayName, parts, loading, load,
           </div>
         )}
       </div>
-      <div className="u-display-flex u-gap-50 u-wrap-wrap u-items-center">
+      <div className="cluster-center">
         {Boolean(user.email) && !user.email_verified && (
           <BusyButton
             type="button"

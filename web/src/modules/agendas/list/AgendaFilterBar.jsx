@@ -47,7 +47,7 @@ export default function AgendaFilterBar({ filters, agendas, categories }) {
         </button>
       </div>
       <div className="row u-mb-100 u-items-flex-end">
-        <div className="field u-grow u-minw-180px">
+        <div className="field field-md">
           <label htmlFor="filter-agenda-search">Search</label>
           <input id="filter-agenda-search" type="search" placeholder="Filter by title…" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>

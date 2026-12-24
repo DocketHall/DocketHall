@@ -126,7 +126,7 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
       <div className="sr-only" role="status" data-testid="board-announcement">{announcement}</div>
       <div className="u-display-flex u-justify-space-between u-items-center u-gap-75 u-mb-100 u-wrap-wrap">
         <div>
-          <div className="u-display-flex u-items-center u-gap-50">
+          <div className="icon-row">
             <span
               style={{
                 display: 'inline-block',
@@ -149,7 +149,7 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
             </div>
           )}
         </div>
-        <div className="u-display-flex u-gap-50 u-wrap-wrap">
+        <div className="cluster">
           <button
             type="button"
             className="btn sm"

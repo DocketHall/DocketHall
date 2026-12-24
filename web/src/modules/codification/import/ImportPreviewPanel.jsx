@@ -28,7 +28,7 @@ export default function ImportPreviewPanel({ run, editing, onCommit }) {
   if (!importPreview) return null;
   return (
     <div className="u-border-1px-solid-slate-300 u-radius-8px u-p-75 u-bg-slate-50 u-mt-75">
-      <div className="between u-mb-50 u-wrap-wrap u-gap-50">
+      <div className="between wraps-row">
         <strong>
           Interactive Tree Preview: {importPreview.files_processed} PDF(s), {importPreview.total_nodes || importPreview.total_sections} node(s)
           {importPreview.ocr_files ? ` · OCR used on ${importPreview.ocr_files} PDF(s) (${importPreview.ocr_pages} pages)` : ''}
@@ -48,7 +48,7 @@ export default function ImportPreviewPanel({ run, editing, onCommit }) {
               <span className="badge active u-mr-50">{ch.code_prefix}</span>
               {ch.title}
             </div>
-            <div className="u-display-grid u-gap-50">
+            <div className="stack-md">
               {ch.sections.map((sec, sIdx) => (
                 <PreviewTreeNode
                   key={sIdx}

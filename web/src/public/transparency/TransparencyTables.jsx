@@ -41,7 +41,7 @@ export function ResponseTimeTable({ rows: compList }) {
                 <td>{c.resolved_cases}</td>
                 <td className="u-minw-180px">
                   {c.avg_resolution_days != null ? (
-                    <div className="u-display-flex u-items-center u-gap-50">
+                    <div className="icon-row">
                       <div className="u-grow u-h-8px u-bg-slate-200 u-radius-4px u-overflow-hidden">
                         <div style={{ width: `${Math.min(100, (c.avg_resolution_days / maxCompDays) * 100)}%`, height: '100%', background: 'var(--cd-primary)' }} />
                       </div>
@@ -81,7 +81,7 @@ export function PermitTurnaroundTable({ rows: permList }) {
                 <td>{p.issued_count}</td>
                 <td className="u-minw-180px">
                   {p.avg_turnaround_days != null ? (
-                    <div className="u-display-flex u-items-center u-gap-50">
+                    <div className="icon-row">
                       <div className="u-grow u-h-8px u-bg-slate-200 u-radius-4px u-overflow-hidden">
                         <div style={{ width: `${Math.min(100, (p.avg_turnaround_days / maxPermDays) * 100)}%`, height: '100%', background: 'var(--cd-primary)' }} />
                       </div>

@@ -29,7 +29,7 @@ export default function LinkedPermitsRow({ c, permitsByCid }) {
         ) : permitsByCid[c.id].length === 0 ? (
           <span className="muted u-fs-80">No permits linked to this contractor registration yet.</span>
         ) : (
-          <div className="u-display-flex u-wrap-wrap u-gap-50">
+          <div className="cluster">
             {permitsByCid[c.id].map(p => (
               <a
                 key={p.id}

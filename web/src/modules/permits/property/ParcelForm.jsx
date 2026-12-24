@@ -28,7 +28,7 @@ export default function ParcelForm({ editingParcel, setEditingParcel, headingRef
         <button type="button" className="btn sm" onClick={onCancel}>Cancel</button>
       </div>
       <div className="row u-mb-50">
-        <div className="field u-grow u-minw-160px">
+        <div className="field field-sm">
           <label htmlFor="propertyprofilepage-parcel-id">Parcel ID (required)</label>
           <input id="propertyprofilepage-parcel-id"
             required
@@ -37,7 +37,7 @@ export default function ParcelForm({ editingParcel, setEditingParcel, headingRef
             placeholder="e.g. 1903021330001"
           />
         </div>
-        <div className="field u-flex-2 u-minw-220px">
+        <div className="field field-main">
           <label htmlFor="propertyprofilepage-street-address">Street Address</label>
           <input id="propertyprofilepage-street-address"
             value={editingParcel.address}
@@ -45,7 +45,7 @@ export default function ParcelForm({ editingParcel, setEditingParcel, headingRef
             placeholder="e.g. 127 WILDWOOD AVE"
           />
         </div>
-        <div className="field u-grow u-minw-180px">
+        <div className="field field-md">
           <label htmlFor="propertyprofilepage-owner-name">Owner Name</label>
           <input id="propertyprofilepage-owner-name"
             value={editingParcel.owner_name}

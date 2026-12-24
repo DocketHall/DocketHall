@@ -150,7 +150,7 @@ function ActionsCell(props) {
   const failing = (it.checks || []).some((c) => c.status === 'fail');
   return (
     <td data-label="Actions" className="u-white-space-nowrap">
-      <div className="u-display-flex u-gap-50 u-wrap-wrap">
+      <div className="cluster">
         <PdfFixButtons {...props} />
         {it.human_review ? (
           <button type="button" className="btn sm" aria-label={`Undo review: ${it.title}`} onClick={() => undoReview(it)}>Undo review</button>

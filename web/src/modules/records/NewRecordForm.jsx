@@ -21,7 +21,7 @@ import NewRecordFields from './NewRecordFields.jsx';
 
 export default function NewRecordForm({ newForm, setNewForm, onSubmit, createError, savingNew, onCancel }) {
   return (
-    <form className="card u-display-grid u-gap-75" onSubmit={onSubmit}>
+    <form className="card stack" onSubmit={onSubmit}>
       <FormError error={createError} />
       <h2 className="u-m-0">New Repository Record</h2>
       <NewRecordFields newForm={newForm} setNewForm={setNewForm} />
@@ -38,7 +38,7 @@ export default function NewRecordForm({ newForm, setNewForm, onSubmit, createErr
       <label className="u-display-flex u-items-center u-gap-50 u-cursor-pointer">
         <input
           type="checkbox"
-          className="u-w-auto u-shrink-0"
+          className="keep-size"
           name="is_public"
           checked={newForm.is_public}
           onChange={(e) => setNewForm({ ...newForm, is_public: e.target.checked })}
@@ -48,7 +48,7 @@ export default function NewRecordForm({ newForm, setNewForm, onSubmit, createErr
       <label className="u-display-flex u-items-center u-gap-50 u-cursor-pointer">
         <input
           type="checkbox"
-          className="u-w-auto u-shrink-0"
+          className="keep-size"
           name="auto_unpublish_on_expire"
           checked={newForm.auto_unpublish_on_expire}
           onChange={(e) => setNewForm({ ...newForm, auto_unpublish_on_expire: e.target.checked })}

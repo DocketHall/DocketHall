@@ -33,8 +33,8 @@ export default function ChapterCard({ chapter: c, view, selection, showToast, se
   const panelId = `chapter-panel-${c.id}`;
   return (
     <div className="card">
-      <div className="u-display-flex u-items-center u-justify-space-between u-gap-50 u-wrap-wrap">
-        <div className="u-display-flex u-items-center u-gap-50 u-wrap-wrap">
+      <div className="cluster-between">
+        <div className="cluster-center">
           <input
             type="checkbox"
             className="u-w-auto"

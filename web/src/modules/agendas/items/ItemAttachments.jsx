@@ -38,7 +38,7 @@ export default function ItemAttachments({ agenda, item, upload, onAgendaUpdated 
           await handleUploadFiles([f], docTitle.trim(), pickedImage ? docAlt.trim() : '');
         }}
       >
-        <div className="field u-grow u-minw-180px">
+        <div className="field field-md">
           <label className="labelled-field">
             <span>Document title (optional)</span>
             <input aria-label={`Document title (optional) for ${item.title}`} placeholder="Document title (optional — defaults to filename)" value={docTitle} onChange={(e) => setDocTitle(e.target.value)} />

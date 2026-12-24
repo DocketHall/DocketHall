@@ -21,7 +21,7 @@ import React from 'react';
 export default function IntegrationsHeader({ user, isManagedLocked }) {
   return (
     <>
-      <div className="between u-wrap-wrap u-gap-50 u-mb-50">
+      <div className="between wraps-row">
         <h1 className="u-m-0">Email &amp; Integrations</h1>
         {user?.is_platform_support && (
           <span className="badge active">Platform Support Access</span>

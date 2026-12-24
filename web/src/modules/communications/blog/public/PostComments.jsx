@@ -29,7 +29,7 @@ export default function PostComments({ detail, commentForm }) {
   return (
     <div className="u-mt-150 u-pt-100 u-border-top-1px-solid-slate-200">
       <div className="between u-mb-75">
-        <h2 className="u-m-0 u-fs-110">
+        <h2 className="card-title">
           Resident Comments ({detail.comments?.length || 0})
         </h2>
         <span className="muted u-fs-80">

@@ -22,7 +22,7 @@ import BusyButton from '../../../core/BusyButton.jsx';
 function DiscoveredToolbar({ urls, importBusy }) {
   const { discoveredUrls, discoverPageTitle, urlFilter, setUrlFilter, selectedUrls, setSelectedUrls, runBatchedUrlImport } = urls;
   return (
-    <div className="between u-mb-50 u-gap-50 u-wrap-wrap">
+    <div className="between wraps-row">
       <div>
         <strong>{discoveredUrls.length} PDF Link(s) Discovered</strong>
         {discoverPageTitle && <span className="muted u-fs-80 u-ml-50">({discoverPageTitle})</span>}

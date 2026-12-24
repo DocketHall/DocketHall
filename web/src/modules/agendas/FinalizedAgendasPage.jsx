@@ -66,7 +66,7 @@ export default function FinalizedAgendasPage({ onNavigate }) {
 
   return (
     <section id="section-finalized-agendas">
-      <div className="between u-mb-75 u-wrap-wrap u-gap-50">
+      <div className="between wraps-head">
         <h1 className="u-m-0">Finalized Agendas</h1>
         {onNavigate && (
           <button type="button" className="btn sm primary" onClick={() => onNavigate('#council')}>
@@ -76,8 +76,8 @@ export default function FinalizedAgendasPage({ onNavigate }) {
       </div>
 
       <div className="card">
-        <div className="row u-mb-75 u-items-flex-end">
-          <div className="field u-grow u-minw-180px">
+        <div className="row row-end">
+          <div className="field field-md">
             <label htmlFor="finalized-search">Search</label>
             <input
               id="finalized-search"

@@ -110,8 +110,8 @@ export default function AuditLogPage() {
       </div>
 
       <div className="card">
-        <div className="row u-mb-75 u-items-flex-end">
-          <div className="field u-flex-2 u-minw-220px">
+        <div className="row row-end">
+          <div className="field field-main">
             <label htmlFor="audit-search">Search Actor, Action, or Summary</label>
             <input
               id="audit-search"

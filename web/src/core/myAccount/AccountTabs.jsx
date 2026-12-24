@@ -22,7 +22,7 @@ export default function AccountTabs({ tab, setTab, parts, data }) {
   const countOf = (list) => (data[list] || []).length;
   return (
     <div className="card u-p-p5rem-p75rem">
-      <div className="u-display-flex u-gap-50 u-wrap-wrap u-items-center u-justify-space-between">
+      <div className="cluster-between">
         <div className="tabs u-mb-0" role="tablist" aria-label="Account settings sections" onKeyDown={handleTabListKeyDown}>
           {[
             ['all', 'All Activity'],
@@ -40,7 +40,7 @@ export default function AccountTabs({ tab, setTab, parts, data }) {
             </button>
           ))}
         </div>
-        <div className="u-display-flex u-gap-50 u-wrap-wrap">
+        <div className="cluster">
           {parts.map(({ moduleId, shortcut }) => shortcut && <a key={moduleId} className="btn sm" href={shortcut.href}>{shortcut.label}</a>)}
         </div>
       </div>

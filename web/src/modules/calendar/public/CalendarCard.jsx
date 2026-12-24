@@ -67,10 +67,10 @@ function MonthEvents({ items }) {
     <>
       {(items || []).filter((it) => it.kind === 'meeting' || it.kind === 'event').length > 0 && (
         <div className="u-mt-100 u-pt-75 u-border-top-1px-solid-slate-200">
-          <h2 className="u-fs-100 u-m-0-0-p5rem">
+          <h2 className="panel-title">
             Meetings &amp; City Events This Month
           </h2>
-          <div className="u-display-flex u-dir-column u-gap-25">
+          <div className="stack-sm">
             {(items || [])
               .filter((it) => it.kind === 'meeting' || it.kind === 'event')
               .map((it) => {

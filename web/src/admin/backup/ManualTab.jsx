@@ -48,7 +48,7 @@ export default function ManualTab({ isManagedLocked, archive, formErrors, onRefr
         </div>
       </>
     )}
-    <form id="backup-reminder-form" data-no-unsaved className="row u-items-flex-end u-mb-75" onSubmit={handleReminderSave}>
+    <form id="backup-reminder-form" data-no-unsaved className="row row-end" onSubmit={handleReminderSave}>
       <FormError error={formErrors.reminder} fields={{ reminder_days: 'backup-days' }} />
       <div className="field u-maxw-260px">
         <label htmlFor="backup-days">Backup Reminder Interval (days, 0 = off)<RequiredMark /></label>
@@ -67,7 +67,7 @@ export default function ManualTab({ isManagedLocked, archive, formErrors, onRefr
     {!isManagedLocked && (
       <form id="backup-restore-form" className="row u-items-flex-end" onSubmit={handleRestore}>
         <FormError error={formErrors.restore} fields={{ file: 'backup-import-file', archive_password: 'backup-import-password' }} />
-        <div className="field u-grow u-minw-220px">
+        <div className="field field-lg">
           <label htmlFor="backup-import-file">Restore from Archive (.zip)<RequiredMark /></label>
           <input id="backup-import-file" ref={fileRef} type="file" accept=".zip,.enc" required />
         </div>

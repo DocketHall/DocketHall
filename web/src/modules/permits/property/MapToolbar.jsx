@@ -22,8 +22,8 @@ import { useToast } from '../../../core/toast.jsx';
 export default function MapToolbar({ mapView, setMapView, mapRegion, setMapRegion, googleOpenUrl, setGeojsonFeatures }) {
   const showToast = useToast();
   return (
-    <div className="between u-mb-75 u-wrap-wrap u-gap-50">
-      <div className="u-display-flex u-items-center u-gap-50 u-wrap-wrap">
+    <div className="between wraps-head">
+      <div className="cluster-center">
         <h2 className="u-m-0">Interactive Parcel &amp; GIS Map</h2>
         <div className="tabs u-m-0" role="tablist" aria-label="Property profile sections" onKeyDown={handleTabListKeyDown}>
           <button role="tab" aria-selected={mapView === 'map'} tabIndex={mapView === 'map' ? 0 : -1} type="button" className={`btn sm${mapView === 'map' ? ' active' : ''}`} onClick={() => setMapView('map')}>

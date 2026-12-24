@@ -23,7 +23,7 @@ export default function HeroField({ images }) {
   return (
   <div className="field u-mb-100">
     <label htmlFor="pref-hero-file">Public Portal Hero Banner Image (full-bleed welcome banner)</label>
-    <div className="u-display-flex u-items-center u-gap-75 u-wrap-wrap">
+    <div className="cluster-tight">
       {hasHero && !heroLoadErr && (
         <img
           id="pref-hero-preview"
@@ -53,7 +53,7 @@ export default function HeroField({ images }) {
         </button>
       )}
     </div>
-    <div className="muted u-fs-80 u-mt-25">
+    <div className="muted help-text">
       Recommended: wide landscape image (1600×500px or larger, WebP/JPEG/PNG, up to 10 MB).
     </div>
   </div>

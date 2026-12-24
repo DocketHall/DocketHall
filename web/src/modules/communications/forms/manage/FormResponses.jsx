@@ -26,7 +26,7 @@ export default function FormResponses({ vm, loadSubmissions }) {
   const { responsesHeadingRef, selectedForm, submissions, setSelectedForm, subsError, subsLoading, subPg, updateSubmission } = vm;
   return (
     <div className="card">
-      <div className="between u-mb-75 u-wrap-wrap u-gap-50">
+      <div className="between wraps-head">
         <h2 ref={responsesHeadingRef} tabIndex={-1} className="u-m-0">Responses: {selectedForm.title} ({submissions.length})</h2>
         <div className="actions">
           <a className="btn sm" href={`/api/forms/${selectedForm.id}/submissions.csv`} target="_blank" rel="noreferrer">Export CSV<span className="sr-only"> (opens in new tab)</span></a>

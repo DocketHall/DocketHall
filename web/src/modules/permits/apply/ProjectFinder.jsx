@@ -89,7 +89,7 @@ export default function ProjectFinder({ catalog, form }) {
           placeholder="e.g., Put up a 6-foot cedar fence along my back lot line"
           value={projectGoal}
           onChange={(e) => setProjectGoal(e.target.value)}
-          className="u-grow u-minw-220px"
+          className="field-lg"
         />
         <button
           type="button"
@@ -119,7 +119,7 @@ export default function ProjectFinder({ catalog, form }) {
         </div>
       )}
       {goalHint && (
-        <div className="muted u-fs-80 u-mt-25" role="status">
+        <div className="muted help-text" role="status">
           {goalHint}
         </div>
       )}

@@ -29,7 +29,7 @@ export default function AlbumForm({ editor, savedCount, busy, saveAlbum }) {
         <form onSubmit={saveAlbum}>
           <FormError error={albumError} fields={{ title: 'gal-album-title', sort_order: 'gal-album-sort', description: 'gal-album-desc' }} />
           <div className="row">
-            <div className="field u-flex-2 u-minw-220px">
+            <div className="field field-main">
               <label htmlFor="gal-album-title">Album Title (required)</label>
               <input
                 id="gal-album-title"
@@ -58,8 +58,8 @@ export default function AlbumForm({ editor, savedCount, busy, saveAlbum }) {
               onChange={(e) => { const { value } = e.target; setAlbumForm((f) => ({ ...f, description: value })); }}
             />
           </div>
-          <div className="u-display-flex u-gap-125 u-wrap-wrap u-mb-75">
-            <label className="u-display-inline-flex u-items-center u-gap-25">
+          <div className="cluster-section">
+            <label className="icon-label">
               <input
                 type="checkbox"
                 className="u-w-auto"
@@ -68,7 +68,7 @@ export default function AlbumForm({ editor, savedCount, busy, saveAlbum }) {
               />
               Show on Public Gallery
             </label>
-            <label className="u-display-inline-flex u-items-center u-gap-25">
+            <label className="icon-label">
               <input
                 type="checkbox"
                 className="u-w-auto"

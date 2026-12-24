@@ -28,11 +28,11 @@ export default function FormEditor({ vm }) {
       <form onSubmit={saveForm}>
         <FormError error={saveError} fields={{ title: 'frm-title', form_kind: 'frm-kind', closes_at: 'frm-closes', description: 'frm-desc', forward_emails: 'frm-forward' }} />
         <div className="row u-mb-75">
-          <div className="field u-flex-2 u-minw-220px">
+          <div className="field field-main">
             <label htmlFor="frm-title">Title (required)</label>
             <input id="frm-title" required value={formDraft.title} onChange={(e) => { const { value } = e.target; setFormDraft((d) => ({ ...d, title: value })); }} />
           </div>
-          <div className="field u-grow u-minw-150px">
+          <div className="field field-sm">
             <label htmlFor="frm-kind">Type</label>
             <select id="frm-kind" value={formDraft.form_kind} onChange={(e) => { const { value } = e.target; setFormDraft((d) => ({ ...d, form_kind: value })); }}>
               <option value="form">Custom Form / Application</option>
@@ -60,18 +60,18 @@ export default function FormEditor({ vm }) {
           />
         </div>
 
-        <div className="u-display-flex u-gap-125 u-wrap-wrap u-mb-75">
-          <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
-            <input type="checkbox" className="u-w-auto u-shrink-0" checked={formDraft.is_public} onChange={(e) => { const { checked } = e.target; setFormDraft((d) => ({ ...d, is_public: checked })); }} />
+        <div className="cluster-section">
+          <label className="check-option">
+            <input type="checkbox" className="keep-size" checked={formDraft.is_public} onChange={(e) => { const { checked } = e.target; setFormDraft((d) => ({ ...d, is_public: checked })); }} />
             <span>Published on Public Portal</span>
           </label>
-          <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
-            <input type="checkbox" className="u-w-auto u-shrink-0" checked={formDraft.allow_anonymous} onChange={(e) => { const { checked } = e.target; setFormDraft((d) => ({ ...d, allow_anonymous: checked })); }} />
+          <label className="check-option">
+            <input type="checkbox" className="keep-size" checked={formDraft.allow_anonymous} onChange={(e) => { const { checked } = e.target; setFormDraft((d) => ({ ...d, allow_anonymous: checked })); }} />
             <span>{formDraft.form_kind === 'poll' ? 'Informal poll: anyone can vote without signing in, and may vote more than once' : 'Allow anonymous submissions'}</span>
           </label>
           {formDraft.form_kind === 'poll' && (
-            <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90">
-              <input type="checkbox" className="u-w-auto u-shrink-0" checked={formDraft.show_poll_results} onChange={(e) => { const { checked } = e.target; setFormDraft((d) => ({ ...d, show_poll_results: checked })); }} />
+            <label className="check-option">
+              <input type="checkbox" className="keep-size" checked={formDraft.show_poll_results} onChange={(e) => { const { checked } = e.target; setFormDraft((d) => ({ ...d, show_poll_results: checked })); }} />
               <span>Show live poll results to residents</span>
             </label>
           )}

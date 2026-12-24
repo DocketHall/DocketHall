@@ -114,7 +114,7 @@ export default function ComplaintPrefsPage() {
         {edit && (
         <form onSubmit={handleSaveSettings}>
           <div className="row u-mb-75">
-            <div className="field u-grow u-minw-200px">
+            <div className="field field-md">
               <label htmlFor="cp-code-citation">Local Code Citation (optional)</label>
               <input
                 id="cp-code-citation"
@@ -123,7 +123,7 @@ export default function ComplaintPrefsPage() {
                 onChange={setField('code_citation')}
               />
             </div>
-            <div className="field u-grow u-minw-200px">
+            <div className="field field-md">
               <label htmlFor="cp-privacy-statute">Public-Records Privacy Citation (optional)</label>
               <input
                 id="cp-privacy-statute"

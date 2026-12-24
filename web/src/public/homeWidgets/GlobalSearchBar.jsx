@@ -91,7 +91,7 @@ export default function GlobalSearchBar({ onSelectTab, heroMode = false }) {
             className="u-w-full u-pl-215"
           />
         </div>
-        <BusyButton type="submit" className="btn primary u-display-inline-flex u-items-center u-gap-25" busy={busy}>
+        <BusyButton type="submit" className="btn primary icon-label" busy={busy}>
           <svg
             aria-hidden="true"
             viewBox="0 0 24 24"

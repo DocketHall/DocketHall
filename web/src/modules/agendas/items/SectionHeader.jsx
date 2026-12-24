@@ -63,7 +63,7 @@ export default function SectionHeader({
         }));
       }}
     >
-      <div className="u-display-flex u-items-center u-gap-50">
+      <div className="icon-row">
         <span
           className="drag-handle"
           aria-hidden="true"

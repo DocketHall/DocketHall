@@ -101,7 +101,7 @@ export default function UploadTab(props) {
         {uploadCheck && <UploadCheck uploadCheck={uploadCheck} />}
 
         <UploadOptions {...props} />
-          <div className="u-display-flex u-gap-50 u-wrap-wrap">
+          <div className="cluster">
             <BusyButton type="submit" className="btn sm primary" busy={uploadBusy}>
               Convert to a Web Page
             </BusyButton>

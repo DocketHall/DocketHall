@@ -138,10 +138,10 @@ export default function ContractorProfileCard({ userEmail = '' }) {
 
   return (
     <div className="card">
-      <div className="between u-mb-75 u-wrap-wrap u-gap-50">
+      <div className="between wraps-head">
         <div>
           <h2 className="u-m-0">My Contractor Registration</h2>
-          <p className="muted u-m-p25rem-0-0 u-fs-85">
+          <p className="muted subtitle">
             {contractor
               ? 'Keep your city contractor registration, license expiration, and Certificate of Insurance up to date.'
               : 'Register your contracting business once so applicants can select you on permits and staff can verify your COI.'}
@@ -169,7 +169,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
       <form onSubmit={handleSave}>
         <FormError error={saveError} fields={{ business_name: 'self-ctr-biz', license_number: 'self-ctr-lic', license_type: 'self-ctr-type', contact_name: 'self-ctr-contact', email: 'self-ctr-email', phone: 'self-ctr-phone', address: 'self-ctr-addr', license_expires_at: 'self-ctr-lic-exp', insurance_carrier: 'self-ctr-ins-carrier', insurance_policy_no: 'self-ctr-ins-pol', insurance_expires_at: 'self-ctr-ins-exp', bond_amount: 'self-ctr-bond', bond_expires_at: 'self-ctr-bond-exp' }} />
         <div className="row u-mb-75">
-          <div className="field u-grow u-minw-200px">
+          <div className="field field-md">
             <label htmlFor="self-ctr-biz">Business Name (required)</label>
             <input
               id="self-ctr-biz"
@@ -178,7 +178,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
               onChange={(e) => setForm({ ...form, business_name: e.target.value })}
             />
           </div>
-          <div className="field u-grow u-minw-180px">
+          <div className="field field-md">
             <label htmlFor="self-ctr-lic">State License # (required)</label>
             <input
               id="self-ctr-lic"
@@ -187,7 +187,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
               onChange={(e) => setForm({ ...form, license_number: e.target.value })}
             />
           </div>
-          <div className="field u-grow u-minw-180px">
+          <div className="field field-md">
             <label htmlFor="self-ctr-type">Trade / License Type</label>
             <select
               id="self-ctr-type"
@@ -202,7 +202,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
         </div>
 
         <div className="row u-mb-75">
-          <div className="field u-grow u-minw-180px">
+          <div className="field field-md">
             <label htmlFor="self-ctr-contact">Contact Name</label>
             <input
               id="self-ctr-contact"
@@ -211,7 +211,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
               onChange={(e) => setForm({ ...form, contact_name: e.target.value })}
             />
           </div>
-          <div className="field u-grow u-minw-180px">
+          <div className="field field-md">
             <label htmlFor="self-ctr-email">Business Email</label>
             <input
               id="self-ctr-email"
@@ -228,7 +228,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
               <button type="button" className="btn sm" onClick={() => setForm({ ...form, email: userEmail })}>Use {userEmail}</button>
             )}
           </div>
-          <div className="field u-grow u-minw-150px">
+          <div className="field field-sm">
             <label htmlFor="self-ctr-phone">Phone</label>
             <input
               id="self-ctr-phone"
@@ -251,7 +251,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
         </div>
 
         <div className="row u-mb-75">
-          <div className="field u-grow u-minw-160px">
+          <div className="field field-sm">
             <label htmlFor="self-ctr-lic-exp">License Expires</label>
             <input
               id="self-ctr-lic-exp"
@@ -260,7 +260,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
               onChange={(e) => setForm({ ...form, license_expires_at: e.target.value })}
             />
           </div>
-          <div className="field u-grow u-minw-180px">
+          <div className="field field-md">
             <label htmlFor="self-ctr-ins-carrier">Insurance Carrier</label>
             <input
               id="self-ctr-ins-carrier"
@@ -268,7 +268,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
               onChange={(e) => setForm({ ...form, insurance_carrier: e.target.value })}
             />
           </div>
-          <div className="field u-grow u-minw-160px">
+          <div className="field field-sm">
             <label htmlFor="self-ctr-ins-pol">Policy #</label>
             <input
               id="self-ctr-ins-pol"
@@ -276,7 +276,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
               onChange={(e) => setForm({ ...form, insurance_policy_no: e.target.value })}
             />
           </div>
-          <div className="field u-grow u-minw-160px">
+          <div className="field field-sm">
             <label htmlFor="self-ctr-ins-exp">Insurance (COI) Expires</label>
             <input
               id="self-ctr-ins-exp"
@@ -288,7 +288,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
         </div>
 
         <div className="row u-mb-75">
-          <div className="field u-grow u-minw-160px">
+          <div className="field field-sm">
             <label htmlFor="self-ctr-bond">Bond Amount</label>
             <input
               id="self-ctr-bond"
@@ -297,7 +297,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
               onChange={(e) => setForm({ ...form, bond_amount: e.target.value })}
             />
           </div>
-          <div className="field u-grow u-minw-160px">
+          <div className="field field-sm">
             <label htmlFor="self-ctr-bond-exp">Bond Expires</label>
             <input
               id="self-ctr-bond-exp"

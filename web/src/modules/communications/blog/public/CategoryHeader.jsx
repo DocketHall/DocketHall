@@ -26,7 +26,7 @@ export default function CategoryHeader({ activeCategoryObj, canEdit, onEdit }) {
   return (
     <div className="card u-mb-0 u-border-left-4px-solid-primary">
       <div className="between u-mb-50">
-        <h2 className="u-m-0 u-fs-110">{activeCategoryObj.name}</h2>
+        <h2 className="card-title">{activeCategoryObj.name}</h2>
         {canEdit && (
           <button
             type="button"

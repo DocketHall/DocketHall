@@ -24,7 +24,7 @@ export default function BacklogFilterBar({ filters, bodies }) {
   } = filters;
   return (
     <div className="row u-mb-100 u-items-flex-end">
-      <div className="field u-grow u-minw-180px">
+      <div className="field field-md">
         <label htmlFor="backlog-search">Search</label>
         <input id="backlog-search" type="search" placeholder="Filter todos &amp; backlog…" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>

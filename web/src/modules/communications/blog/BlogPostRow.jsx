@@ -25,7 +25,7 @@ export default function BlogPostRow({ p, startEditPost, loadPosts, loadCategorie
   return (
     <tr>
       <td>
-        <div className="u-display-flex u-items-center u-gap-50">
+        <div className="icon-row">
           {p.has_image && (
             <img
               src={`${p.image_url}?v=${p.updated_at || ''}`}

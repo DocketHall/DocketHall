@@ -197,7 +197,7 @@ export default function CouncilPage({ me = null, onNavigate }) {
 
   return (
     <section id="section-council">
-      <div className="between u-mb-75 u-wrap-wrap u-gap-50">
+      <div className="between wraps-head">
         <h1 className="u-m-0">Propose Agenda Item</h1>
         <div className="actions">
           {onNavigate && (
@@ -220,17 +220,17 @@ export default function CouncilPage({ me = null, onNavigate }) {
         </p>
         <form id="council-submit-form" onSubmit={handleSubmit}>
           <div className="row u-mb-75">
-            <div className="field u-flex-2 u-minw-220px">
+            <div className="field field-main">
               <label htmlFor="cs-title">Item Title (required)</label>
               <input id="cs-title" required placeholder="e.g. Resolution Supporting Park Trail Grant" value={title} onChange={(e) => setTitle(e.target.value)} />
             </div>
-            <div className="field u-grow u-minw-160px">
+            <div className="field field-sm">
               <label htmlFor="cs-section">Suggested Section (optional)</label>
               <input id="cs-section" placeholder="e.g. New Business" value={section} onChange={(e) => setSection(e.target.value)} />
             </div>
           </div>
           <div className="row u-mb-75">
-            <div className="field u-grow u-minw-200px">
+            <div className="field field-md">
               <label htmlFor="cs-target-agenda">Requested Agenda (optional)</label>
               <select id="cs-target-agenda" value={targetAgendaId} onChange={(e) => setTargetAgendaId(e.target.value)}>
                 <option value="">Any upcoming agenda</option>
@@ -246,17 +246,17 @@ export default function CouncilPage({ me = null, onNavigate }) {
               <label htmlFor="cs-target-date">Requested Meeting Date (optional)</label>
               <input id="cs-target-date" type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />
             </div>
-            <div className="field u-grow u-minw-180px">
+            <div className="field field-md">
               <label htmlFor="cs-target-note">Timing Note (optional)</label>
               <input id="cs-target-note" placeholder="e.g. Next City Council meeting" value={targetNote} onChange={(e) => setTargetNote(e.target.value)} />
             </div>
           </div>
           <div className="row u-mb-75">
-            <div className="field u-grow u-minw-200px">
+            <div className="field field-md">
               <label htmlFor="cs-motion">Recommended Motion (optional)</label>
               <input id="cs-motion" placeholder="e.g. Move to approve..." value={motion} onChange={(e) => setMotion(e.target.value)} />
             </div>
-            <div className="field u-grow u-minw-180px">
+            <div className="field field-md">
               <label htmlFor="cs-fiscal">Fiscal Impact (optional)</label>
               <input id="cs-fiscal" placeholder="e.g. None / $5,000" value={fiscal} onChange={(e) => setFiscal(e.target.value)} />
             </div>
@@ -302,7 +302,7 @@ export default function CouncilPage({ me = null, onNavigate }) {
             {queuedFiles.length > 0 && (
               <div id="cs-file-list" className="u-display-flex u-wrap-wrap u-gap-50 u-mt-50">
                 {queuedFiles.map((f, idx) => (
-                  <span key={`${f.name}-${idx}`} className="badge neutral u-display-inline-flex u-items-center u-gap-25">
+                  <span key={`${f.name}-${idx}`} className="badge neutral icon-label">
                     <span>{f.name} ({formatSize(f.size)})</span>
                     <button
                       type="button"

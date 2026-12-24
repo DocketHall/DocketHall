@@ -80,7 +80,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
   };
 
   return (
-    <div className="u-display-flex u-dir-column u-gap-100">
+    <div className="stack-lg">
       {canManage && <LiveEditBar liveEdit={liveEdit} setLiveEdit={setLiveEdit} onNewPost={openNewPostModal} />}
 
       <FeedToolbar

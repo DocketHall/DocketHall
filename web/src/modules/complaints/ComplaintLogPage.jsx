@@ -78,7 +78,7 @@ export default function ComplaintLogPage({ initialId = null }) {
   });
 
   return (
-    <div className="u-display-flex u-dir-column u-gap-100">
+    <div className="stack-lg">
       <div>
         <h1 className="u-m-0">Complaint Log Book</h1>
         <p className="muted u-m-p25rem-0-0">
@@ -183,7 +183,7 @@ export default function ComplaintLogPage({ initialId = null }) {
         </div>
 
         {selected && (
-          <div className="card u-display-flex u-dir-column u-gap-75">
+          <div className="card stack">
             <div className="u-display-flex u-justify-space-between u-items-center">
               <h2 ref={detailHeadingRef} tabIndex={-1} className="u-m-0">{selected.complaint_number}</h2>
               <button type="button" className="btn sm" onClick={() => selectCase(null)}>

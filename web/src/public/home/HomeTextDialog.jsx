@@ -53,7 +53,7 @@ function HomeBlogSettings({ editor }) {
               onChange={(e) => setHomeBlogCountDraft(e.target.value)}
             />
           </div>
-          <div className="field u-grow u-minw-160px">
+          <div className="field field-sm">
             <label htmlFor="home-edit-blog-style">Display Style</label>
             <select
               id="home-edit-blog-style"
@@ -64,7 +64,7 @@ function HomeBlogSettings({ editor }) {
               <option value="full">Full Blog Entries</option>
             </select>
           </div>
-          <div className="field u-grow u-minw-160px">
+          <div className="field field-sm">
             <label htmlFor="home-edit-blog-pos">Placement</label>
             <select
               id="home-edit-blog-pos"
@@ -75,7 +75,7 @@ function HomeBlogSettings({ editor }) {
               <option value="above_services">Above Services</option>
             </select>
           </div>
-          <div className="field u-grow u-minw-180px">
+          <div className="field field-md">
             <label htmlFor="home-edit-blog-heading">Section Heading</label>
             <input
               id="home-edit-blog-heading"

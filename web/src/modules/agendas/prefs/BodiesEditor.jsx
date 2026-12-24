@@ -23,7 +23,7 @@ export default function BodiesEditor({ prefs }) {
   const { bodies, setBodies, newBody, setNewBody } = prefs;
   return (
     <>
-      <h2 className="u-m-0-0-p5rem u-fs-100">Governing Bodies</h2>
+      <h2 className="panel-title">Governing Bodies</h2>
       <p className="muted u-m-0-0-p5rem">
         Bodies available when creating or editing an agenda (e.g. City Council, Parks Committee).
       </p>

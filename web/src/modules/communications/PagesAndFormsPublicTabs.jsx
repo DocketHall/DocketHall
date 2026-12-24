@@ -102,7 +102,7 @@ export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }) 
   }, [initialItemId, data.pages]);
 
   return (
-    <div className="u-display-flex u-dir-column u-gap-100">
+    <div className="stack-lg">
       {data.quick_links.length > 0 && (
         <div className="card">
           <h2 className="u-m-0-0-p75rem">Quick Links</h2>
@@ -129,7 +129,7 @@ export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }) 
       )}
 
       <div className="card">
-        <div className="between u-mb-75 u-wrap-wrap u-gap-50">
+        <div className="between wraps-head">
           <p className="muted u-m-0">
             Browse city guides, resident information, and community resources.
           </p>
@@ -174,7 +174,7 @@ export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }) 
             {q.trim() ? 'No city information pages match your search.' : 'No city information pages published yet.'}
           </p>
         ) : (
-          <div className="u-display-flex u-dir-column u-gap-75">
+          <div className="stack">
             {data.pages.map((p) => {
               const isOpen = openId === p.id;
               return (
@@ -184,7 +184,7 @@ export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }) 
                   tabIndex={isOpen ? -1 : undefined}
                   className="u-border-1px-solid-slate-200 u-radius-8px u-p-p75rem-1rem u-bg-white u-scroll-margin-top-100"
                 >
-                  <div className="between u-gap-50 u-wrap-wrap">
+                  <div className="between wraps">
                     <div>
                       <span className="badge neutral u-mr-50">{p.category}</span>
                       <h2 className="u-display-inline u-m-0 u-fs-100">{p.title}</h2>
@@ -203,7 +203,7 @@ export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }) 
                       {isOpen ? 'Collapse' : 'Read Page'}
                     </button>
                   </div>
-                  {p.summary && <p className="muted u-m-p25rem-0-0 u-fs-90">{p.summary}</p>}
+                  {p.summary && <p className="muted subtitle">{p.summary}</p>}
                   {isOpen && p.body && (
                     <div className="u-mt-75 u-pt-75 u-border-top-1px-solid-slate-200">
                       <RichTextContent text={p.body} />
@@ -313,7 +313,7 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
   };
 
   return (
-    <div className="u-display-flex u-dir-column u-gap-100">
+    <div className="stack-lg">
       <div className="card">
         <p className="muted u-m-0-0-p75rem">
           Submit city applications, data requests, and vote in community polls.
@@ -426,7 +426,7 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
 
           {activeForm.form_kind === 'poll' && activeForm.show_poll_results && activeForm.poll_results && (
             <div className="u-mt-100 u-pt-75 u-border-top-1px-solid-slate-200">
-              <h3 className="u-m-0-0-p5rem u-fs-100">
+              <h3 className="panel-title">
                 Current Poll Results ({activeForm.poll_results.total_votes} {activeForm.poll_results.total_votes === 1 ? 'vote' : 'votes'})
               </h3>
               {Object.entries(activeForm.poll_results.tallies || {}).map(([key, counts]) => (

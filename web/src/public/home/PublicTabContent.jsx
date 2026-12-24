@@ -63,7 +63,7 @@ export default function PublicTabContent(props) {
         <div className="skeleton u-h-120px" />
       </div>
     }>
-    <div className="u-display-flex u-dir-column u-gap-100">
+    <div className="stack-lg">
       <div>
         <a
           href="/"

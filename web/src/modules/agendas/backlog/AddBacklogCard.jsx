@@ -31,15 +31,15 @@ export default function AddBacklogCard({ form, bodies }) {
       <h2>Add Todo or Backlog Item</h2>
       <form onSubmit={handleCreate}>
         <div className="row u-mb-75">
-          <div className="field u-flex-2 u-minw-220px">
+          <div className="field field-main">
             <label htmlFor="backlog-title">Title (required)</label>
             <input id="backlog-title" required placeholder="e.g. Review Water Rates Ordinance" value={title} onChange={(e) => setTitle(e.target.value)} />
           </div>
-          <div className="field u-grow u-minw-150px">
+          <div className="field field-sm">
             <label htmlFor="backlog-assigned">Assigned To (optional)</label>
             <input id="backlog-assigned" placeholder="e.g. City Engineer" value={assignedTo} onChange={(e) => setAssignedTo(e.target.value)} />
           </div>
-          <div className="field u-grow u-minw-160px">
+          <div className="field field-sm">
             <label htmlFor="backlog-target-body">Target Body</label>
             <select id="backlog-target-body" value={targetBody} onChange={(e) => setTargetBody(e.target.value)}>
               <option value="">Any Body</option>
@@ -71,25 +71,25 @@ export default function AddBacklogCard({ form, bodies }) {
               </select>
             </div>
           )}
-          <div className="field u-grow u-minw-150px">
+          <div className="field field-sm">
             <label htmlFor="backlog-section">Suggested Section</label>
             <input id="backlog-section" list="backlog-sections-datalist" placeholder="e.g. New Business" value={section} onChange={(e) => setSection(e.target.value)} />
           </div>
-          <div className="field u-grow u-minw-150px">
+          <div className="field field-sm">
             <label htmlFor="backlog-presenter">Presenter</label>
             <input id="backlog-presenter" placeholder="e.g. Public Works" value={presenter} onChange={(e) => setPresenter(e.target.value)} />
           </div>
-          <div className="field u-grow u-minw-150px">
+          <div className="field field-sm">
             <label htmlFor="backlog-folder">Folder (optional)</label>
             <input id="backlog-folder" list="backlog-folders-datalist" placeholder="e.g. Capital Projects" value={folder} onChange={(e) => setFolder(e.target.value)} />
           </div>
         </div>
         <div className="row u-mb-75">
-          <div className="field u-grow u-minw-200px">
+          <div className="field field-md">
             <label htmlFor="backlog-motion">Recommended Motion</label>
             <input id="backlog-motion" placeholder="e.g. Move to approve..." value={motion} onChange={(e) => setMotion(e.target.value)} />
           </div>
-          <div className="field u-grow u-minw-180px">
+          <div className="field field-md">
             <label htmlFor="backlog-fiscal">Fiscal Impact</label>
             <input id="backlog-fiscal" placeholder="e.g. $12,000 Water Fund" value={fiscal} onChange={(e) => setFiscal(e.target.value)} />
           </div>

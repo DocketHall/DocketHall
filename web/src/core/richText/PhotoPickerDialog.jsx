@@ -29,7 +29,7 @@ export default function PhotoPickerDialog({ fieldId, picker, insertImageMarkdown
     <ModalDialog className="modal-backdrop" ariaLabel="Insert Photo from Gallery" onClose={() => setPickerOpen(false)}>
       <div className="modal-card u-maxw-680px u-w-94vw u-maxh-85vh u-overflow-y-auto">
         <div className="between u-mb-75">
-          <h2 className="u-m-0 u-fs-110">Insert Picture</h2>
+          <h2 className="card-title">Insert Picture</h2>
           <button type="button" className="btn sm" onClick={() => setPickerOpen(false)}>Close</button>
         </div>
 

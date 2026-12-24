@@ -33,7 +33,7 @@ function NoticeSummary({ n }) {
   return (
     <>
       <div className="between u-gap-50 u-wrap-wrap u-mb-25">
-        <div className="u-display-flex u-items-center u-gap-50 u-wrap-wrap">
+        <div className="cluster-center">
           <span className="badge neutral">{CATEGORY_LABELS[n.category] || n.category}</span>
           {n.is_pinned && <span className="badge u-bg-amber-100 u-text-amber-800">Pinned</span>}
           {n.department && <span className="muted u-fs-80">{n.department}</span>}

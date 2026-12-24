@@ -36,7 +36,7 @@ export default function MyComplaintsPage({ onNavigate }) {
   const [replyErr, setReplyErr] = useState({});
 
   return (
-    <div className="u-display-flex u-dir-column u-gap-100">
+    <div className="stack-lg">
       <div className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-75">
         <div>
           <h1 className="u-m-0">My Reports</h1>
@@ -56,7 +56,7 @@ export default function MyComplaintsPage({ onNavigate }) {
         ) : items.length === 0 ? !mine.error && (
           <EmptyState>You have not filed any code complaints yet.</EmptyState>
         ) : (
-          <div className="u-display-grid u-gap-75">
+          <div className="stack">
             {items.map((c) => (
               <div
                 key={c.id}
@@ -112,7 +112,7 @@ export default function MyComplaintsPage({ onNavigate }) {
                         setSendingId(null);
                       }
                     }}
-                    className="u-display-flex u-gap-50 u-wrap-wrap"
+                    className="cluster"
                   >
                     <label className="labelled-field">
                       <span>Reply to city staff</span>

@@ -61,7 +61,7 @@ export default function SearchResultsView({
       {!flatSearchHitsByChapter.length ? (
         <EmptyState>No code sections match “{q.trim()}”.</EmptyState>
       ) : (
-        <div className="u-display-grid u-gap-100">
+        <div className="stack-lg">
           {flatSearchHitsByChapter.map(({ chapter: ch, hits }) => (
             <div key={ch.id} className="code-lib-search-group">
               <div className="code-lib-search-chap">

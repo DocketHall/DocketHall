@@ -60,7 +60,7 @@ export default function WebVersionEditor({ value, onChange }) {
   return (
     <div className="u-display-grid u-gap-50 u-align-content-start u-minw-0">
       <label htmlFor={id} className="u-fw-600 u-fs-85">Web page content (HTML)</label>
-      <div className="u-display-flex u-gap-50 u-wrap-wrap">
+      <div className="cluster">
         {SNIPPETS.map(([label, snippet]) => (
           <button key={label} type="button" className="btn sm" onClick={() => insert(snippet)}>{label}</button>
         ))}

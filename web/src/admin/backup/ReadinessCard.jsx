@@ -31,10 +31,10 @@ export default function ReadinessCard({ readiness, readinessErr }) {
       ) : !readiness ? (
         <LoadingSkeleton variant="table" label="Loading readiness checks…" />
       ) : (
-        <div className="u-display-grid u-gap-50">
+        <div className="stack-md">
           {(readiness.checks || []).map((chk) => (
             <div key={chk.id} className="between u-p-p5rem-p75rem u-border-1px-solid-slate-200 u-radius-6px u-gap-50">
-              <div className="u-display-flex u-items-center u-gap-50">
+              <div className="icon-row">
                 <span className={`badge ${chk.done ? 'active' : 'draft'}`}>{chk.done ? 'Done' : 'Pending'}</span>
                 <strong>{chk.label}</strong>
               </div>

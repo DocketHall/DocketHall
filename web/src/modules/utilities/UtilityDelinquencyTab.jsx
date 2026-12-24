@@ -96,14 +96,14 @@ export default function UtilityDelinquencyTab({ settings }) {
   };
 
   return (
-    <div className="u-display-grid u-gap-100">
+    <div className="stack-lg">
       <h1 className="u-m-0">{lateFeesOn ? 'Late Fees & Tax Roll' : 'Tax Roll'}</h1>
       {lateFeesOn && (
         <div className="card u-p-100">
           <div className="between u-wrap-wrap u-gap-75">
             <div>
               <h2 className="u-m-0">Late-Fee Aging</h2>
-              <p className="muted u-m-p25rem-0-0 u-fs-85">
+              <p className="muted subtitle">
                 City Rule: {settings ? lateFeeRule(settings) : '—'}
                 {Number(settings?.late_fee_grace_days || 0) > 0 ? ` (${settings.late_fee_grace_days}-day grace period)` : ''}.
               </p>
@@ -119,7 +119,7 @@ export default function UtilityDelinquencyTab({ settings }) {
         <div className="between u-mb-75 u-wrap-wrap u-gap-75">
           <div>
             <h2 className="u-m-0">Year-End Delinquent Utility Roll (Certify to Property Taxes)</h2>
-            <p className="muted u-m-p25rem-0-0 u-fs-85">
+            <p className="muted subtitle">
               Unpaid utility balances over {settings ? `${formatMoney(Number(settings.tax_cert_min_balance || 0))}` : 'the minimum set by the city'}
               {settings?.tax_cert_county_name ? ` for ${settings.tax_cert_county_name}` : ''}.
               {Number(settings?.tax_cert_admin_fee || 0) > 0 ? ` Includes ${formatMoney(Number(settings.tax_cert_admin_fee))} admin fee per account.` : ''}

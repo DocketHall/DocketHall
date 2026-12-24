@@ -67,7 +67,7 @@ function VideoPlayer({ media: activeMedia, startSec: mediaStartSec }) {
 export default function MeetingRecording({ media: activeMedia, startSec: mediaStartSec, headingRef: mediaHeadingRef, onClose }) {
   return (
     <div className="u-mt-100 u-p-75 u-border-1px-solid-slate-300 u-radius-8px u-bg-slate-50">
-      <div className="between u-mb-50 u-wrap-wrap u-gap-50">
+      <div className="between wraps-row">
         <h2 ref={mediaHeadingRef} tabIndex={-1} className="u-m-0 u-fs-100">{activeMedia.title} — Meeting Recording</h2>
         <div className="actions">
           <a className="btn sm" href={safeHttpUrl(activeMedia.media_url) || '#'} target="_blank" rel="noreferrer">Open in New Tab<span className="sr-only"> (opens in new tab)</span></a>

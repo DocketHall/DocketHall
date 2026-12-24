@@ -37,8 +37,8 @@ export default function CaseDocuments({ selected, docCategory, setDocCategory, d
       <summary className="u-cursor-pointer u-fw-700 u-fs-80 u-mb-50">
         Attachments ({(selected.documents || []).length})
       </summary>
-      <div className="u-display-grid u-gap-50">
-      <div className="u-display-flex u-gap-50 u-wrap-wrap u-items-center">
+      <div className="stack-md">
+      <div className="cluster-center">
         <select aria-label="Document category"
           className="input u-w-auto"
           value={docCategory}
@@ -53,7 +53,7 @@ export default function CaseDocuments({ selected, docCategory, setDocCategory, d
         <label className="u-display-flex u-items-center u-gap-50 u-fs-80 u-cursor-pointer">
           <input
             type="checkbox"
-            className="u-w-auto u-shrink-0"
+            className="keep-size"
             checked={docConfidential}
             onChange={(e) => setDocConfidential(e.target.checked)}
           />

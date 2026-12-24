@@ -24,7 +24,7 @@ import { statusBadge } from './statusBadge.jsx';
 export default function AccountBillsCard({ user, bills }) {
   return (
     <div className="card">
-      <div className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-50">
+      <div className="cluster-between">
         <h2 className="u-mt-0">My Utility Bills, Citations &amp; Fees ({bills.length})</h2>
         <a className="btn sm" href="/pay">Look Up by Account / Citation # →</a>
       </div>

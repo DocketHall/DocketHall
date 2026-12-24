@@ -26,7 +26,7 @@ export default function SaveArea({ form, status, onReload, reloadSection }) {
   return (
     <>
       <div className="row u-mb-75 u-items-center">
-        <div className="field u-flex-2 u-minw-220px">
+        <div className="field field-main">
           <label htmlFor="sectioneditor-amendment-change-summary-for">Amendment / Change Summary (for revision log)</label>
           <input id="sectioneditor-amendment-change-summary-for" placeholder="e.g. Updated setback table per Ord. 2026-01" name="change_summary" value={changeSummary} onChange={(e) => setChangeSummary(e.target.value)} />
         </div>

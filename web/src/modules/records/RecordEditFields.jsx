@@ -145,7 +145,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
       <label className="u-display-flex u-items-center u-gap-50 u-cursor-pointer">
         <input
           type="checkbox"
-          className="u-w-auto u-shrink-0"
+          className="keep-size"
           disabled={!canManage}
           name="is_public"
           checked={editForm.is_public}
@@ -156,7 +156,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }) {
       <label className="u-display-flex u-items-center u-gap-50 u-cursor-pointer">
         <input
           type="checkbox"
-          className="u-w-auto u-shrink-0"
+          className="keep-size"
           disabled={!canManage}
           name="auto_unpublish_on_expire"
           checked={editForm.auto_unpublish_on_expire}

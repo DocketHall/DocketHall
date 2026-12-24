@@ -39,7 +39,7 @@ export default function RecordPaymentDialog({ payment }) {
           Amount Due: <strong>{paymentBill.amount_due}</strong>
           {paymentBill.amount_paid ? ` · Paid: ${paymentBill.amount_paid}` : ''}
         </p>
-        <form onSubmit={submitRecordPayment} className="u-display-grid u-gap-75">
+        <form onSubmit={submitRecordPayment} className="stack">
           <FormError error={paymentError} fields={{ payment_amount: 'pay-modal-amount', refund_amount: 'pay-modal-amount', payment_method: 'pay-modal-method', payment_ref: 'pay-modal-ref', reason: 'pay-modal-reason' }} />
           <div className="field">
             <label htmlFor="pay-modal-amount">{paymentMode === 'refund' ? 'Refund Amount *' : 'Payment Amount *'}</label>

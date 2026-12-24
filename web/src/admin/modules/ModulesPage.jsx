@@ -209,7 +209,7 @@ export default function ModulesPage({ onModulesChanged }) {
                 <React.Fragment key={m.id}>
                   <tr>
                     <td data-label="Module">
-                      <div className="u-display-flex u-items-center u-gap-50">
+                      <div className="icon-row">
                         <ServiceIcon id={m.id} size={18} badge />
                         <div>
                           <strong>{m.name}</strong>

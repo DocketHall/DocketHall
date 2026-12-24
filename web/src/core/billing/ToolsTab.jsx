@@ -23,7 +23,7 @@ import LateFeeForm from './LateFeeForm.jsx';
 export default function ToolsTab({ fixedBillType, ledger, tools }) {
   const { csvRef, sendImportEmails, setSendImportEmails, importing, importError, handleImportCsv, importErrors } = tools;
   return (
-      <div className="card u-display-grid u-gap-100">
+      <div className="card stack-lg">
       {fixedBillType !== 'utility' && (
         <ImportBillsForm
           ledger={ledger}

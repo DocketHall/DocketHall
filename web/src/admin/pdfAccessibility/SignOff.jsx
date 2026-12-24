@@ -34,7 +34,7 @@ function Checklist({ checklist, setChecklist }) {
     <fieldset className="u-display-grid u-gap-25 u-fs-85 u-mb-50">
       <legend>What you checked (the first three are required)</legend>
       {CHECKS.map(([key, label]) => (
-        <label key={key} className="u-display-flex u-gap-50 u-items-center">
+        <label key={key} className="icon-row">
           <input type="checkbox" checked={checklist[key]} onChange={(e) => { const { checked } = e.target; setChecklist((c) => ({ ...c, [key]: checked })); }} />
           {label}
         </label>
@@ -100,7 +100,7 @@ export default function SignOff(props) {
       {companion.gaps?.length > 0 && <Gaps {...props} gaps={companion.gaps} />}
       <Publication {...props} />
       <FormError error={approveError} fields={{ keep_pdf_reason: 'pdf-keep-reason' }} />
-      <div className="u-display-flex u-gap-50 u-wrap-wrap u-items-center">
+      <div className="cluster-center">
         <label className="labelled-field">
           <span>Optional reviewer note</span>
           <input

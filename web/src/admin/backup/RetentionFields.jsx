@@ -21,7 +21,7 @@ export default function RetentionFields({ policy, setPolicy }) {
   return (
     <div className="u-display-grid u-cols-repeat-auto-fit-minmax-200px-1fr u-gap-75">
       <div>
-        <label htmlFor="backuprestorepage-closed-311-complaints-years" className="muted u-fs-80 u-block">Closed 311 / Complaints (Years)</label>
+        <label htmlFor="backuprestorepage-closed-311-complaints-years" className="muted hint-label">Closed 311 / Complaints (Years)</label>
         <input id="backuprestorepage-closed-311-complaints-years"
           type="number"
           min={0}
@@ -31,7 +31,7 @@ export default function RetentionFields({ policy, setPolicy }) {
         />
       </div>
       <div>
-        <label htmlFor="backuprestorepage-fulfilled-foia-requests-year" className="muted u-fs-80 u-block">Fulfilled FOIA Requests (Years)</label>
+        <label htmlFor="backuprestorepage-fulfilled-foia-requests-year" className="muted hint-label">Fulfilled FOIA Requests (Years)</label>
         <input id="backuprestorepage-fulfilled-foia-requests-year"
           type="number"
           min={0}
@@ -41,7 +41,7 @@ export default function RetentionFields({ policy, setPolicy }) {
         />
       </div>
       <div>
-        <label htmlFor="backuprestorepage-audit-log-entries-years" className="muted u-fs-80 u-block">Audit Log Entries (Years)</label>
+        <label htmlFor="backuprestorepage-audit-log-entries-years" className="muted hint-label">Audit Log Entries (Years)</label>
         <input id="backuprestorepage-audit-log-entries-years"
           type="number"
           min={0}

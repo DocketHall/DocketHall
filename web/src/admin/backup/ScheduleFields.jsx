@@ -21,7 +21,7 @@ export default function ScheduleFields({ policy, setPolicy }) {
   return (
     <div className="u-display-grid u-cols-repeat-auto-fit-minmax-180px-1fr u-gap-75">
       <div>
-        <label htmlFor="bk-sched-freq" className="muted u-fs-80 u-block">Schedule Frequency</label>
+        <label htmlFor="bk-sched-freq" className="muted hint-label">Schedule Frequency</label>
         <select
           id="bk-sched-freq"
           value={policy.schedule_frequency}
@@ -32,7 +32,7 @@ export default function ScheduleFields({ policy, setPolicy }) {
         </select>
       </div>
       <div>
-        <label htmlFor="bk-target-type" className="muted u-fs-80 u-block">Destination</label>
+        <label htmlFor="bk-target-type" className="muted hint-label">Destination</label>
         <select
           id="bk-target-type"
           value={policy.target_type}
@@ -43,7 +43,7 @@ export default function ScheduleFields({ policy, setPolicy }) {
         </select>
       </div>
       <div>
-        <label htmlFor="bk-s3-prefix" className="muted u-fs-80 u-block">Object Prefix</label>
+        <label htmlFor="bk-s3-prefix" className="muted hint-label">Object Prefix</label>
         <input
           id="bk-s3-prefix"
           value={policy.s3_prefix}
@@ -51,7 +51,7 @@ export default function ScheduleFields({ policy, setPolicy }) {
         />
       </div>
       <div>
-        <label htmlFor="bk-retain-cnt" className="muted u-fs-80 u-block">Snapshots to Retain</label>
+        <label htmlFor="bk-retain-cnt" className="muted hint-label">Snapshots to Retain</label>
         <input
           id="bk-retain-cnt"
           type="number"

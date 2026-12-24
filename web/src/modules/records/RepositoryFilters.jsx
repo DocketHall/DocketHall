@@ -44,7 +44,7 @@ export default function RepositoryFilters({ filters }) {
       )}
 
       <div
-        className="card u-display-flex u-wrap-wrap u-gap-75 u-items-center"
+        className="card cluster-tight"
       >
         <input
           className="input u-flex-1-1-220px"
@@ -78,7 +78,7 @@ export default function RepositoryFilters({ filters }) {
         <label className="u-display-flex u-items-center u-gap-50 u-fs-90 u-cursor-pointer">
           <input
             type="checkbox"
-            className="u-w-auto u-shrink-0"
+            className="keep-size"
             checked={expiringOnly}
             onChange={(e) => setExpiringOnly(e.target.checked)}
           />

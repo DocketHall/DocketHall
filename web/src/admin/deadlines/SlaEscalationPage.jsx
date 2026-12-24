@@ -205,7 +205,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
         {loading ? (
           <LoadingSkeleton variant="table" label="Loading SLA rules…" />
         ) : (
-          <div className="u-display-grid u-gap-75">
+          <div className="stack">
             {rules.map((r) => (
               <SlaRuleForm
                 key={r.rule_key}
@@ -227,7 +227,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
 
       {tab === 'alerts' && (
       <div className="card">
-        <div className="between u-mb-75 u-wrap-wrap u-gap-50">
+        <div className="between wraps-head">
           <h2 className="u-m-0">Active Overdue &amp; Approaching Items ({filteredAlerts.length})</h2>
           <select
             aria-label="Filter SLA alerts"

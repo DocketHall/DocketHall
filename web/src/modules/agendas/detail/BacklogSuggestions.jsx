@@ -30,7 +30,7 @@ export default function BacklogSuggestions({ backlogMatches, busy, setPopupDismi
         </strong>
         <button type="button" className="btn sm" aria-label="Dismiss backlog suggestions" onClick={(e) => { const restore = holdFocus(e.currentTarget); setPopupDismissed(true); restore(); }}>Dismiss</button>
       </div>
-      <div className="u-display-flex u-dir-column u-gap-50">
+      <div className="stack-md">
         {backlogMatches.map(it => {
           const isRec = it.recurrence && it.recurrence !== 'none';
           const docCnt = (it.documents || []).length;

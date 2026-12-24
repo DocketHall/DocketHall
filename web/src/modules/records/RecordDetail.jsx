@@ -22,7 +22,7 @@ import RecordFiles from './RecordFiles.jsx';
 export default function RecordDetail({ me, record, actions, canManage, closeDetail }) {
   const { selected, recordHeadingRef, editForm, setEditForm, editError } = record;
   return (
-    <div className="card u-display-flex u-dir-column u-gap-100">
+    <div className="card stack-lg">
       <div className="u-display-flex u-justify-space-between u-items-flex-start u-gap-75">
         <h2 ref={recordHeadingRef} tabIndex={-1} className="u-m-0 u-minw-0 u-overflow-wrap-anywhere">{selected.title}</h2>
         <button

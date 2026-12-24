@@ -217,7 +217,7 @@ export default function PagesManagePage({ initialTab = '' }) {
               <form onSubmit={savePage}>
                 <FormError error={pageError} fields={{ title: 'pg-title', category: 'pg-cat', sort_order: 'pg-sort', summary: 'pg-sum', body: 'pg-body' }} />
                 <div className="row u-mb-75">
-                  <div className="field u-flex-2 u-minw-220px">
+                  <div className="field field-main">
                     <label htmlFor="pg-title">Page Title (required)</label>
                     <input id="pg-title" required placeholder="e.g. Trash & Recycling, Water Billing" value={pageForm.title} onChange={(e) => { const { value } = e.target; setPageForm((f) => ({ ...f, title: value })); }} />
                   </div>
@@ -245,7 +245,7 @@ export default function PagesManagePage({ initialTab = '' }) {
                   />
                 </div>
                 <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90 u-mb-75">
-                  <input type="checkbox" className="u-w-auto u-shrink-0" checked={pageForm.is_public} onChange={(e) => { const { checked } = e.target; setPageForm((f) => ({ ...f, is_public: checked })); }} />
+                  <input type="checkbox" className="keep-size" checked={pageForm.is_public} onChange={(e) => { const { checked } = e.target; setPageForm((f) => ({ ...f, is_public: checked })); }} />
                   <span>Published on Public Portal</span>
                 </label>
                 <div className="actions">
@@ -319,7 +319,7 @@ export default function PagesManagePage({ initialTab = '' }) {
                       <div key={w} className="muted u-text-amber-800 u-fs-80 u-mt-25" role="status">{w}</div>
                     ))}
                   </div>
-                  <div className="field u-flex-2 u-minw-220px">
+                  <div className="field field-main">
                     <label htmlFor="ql-url">Target URL or Portal Path (required)</label>
                     <input id="ql-url" required placeholder="e.g. /permits or https://..." value={linkForm.url} onChange={(e) => { const { value } = e.target; setLinkForm((f) => ({ ...f, url: value })); }} />
                   </div>
@@ -333,7 +333,7 @@ export default function PagesManagePage({ initialTab = '' }) {
                   <input id="ql-desc" value={linkForm.description} onChange={(e) => { const { value } = e.target; setLinkForm((f) => ({ ...f, description: value })); }} />
                 </div>
                 <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer u-fs-90 u-mb-75">
-                  <input type="checkbox" className="u-w-auto u-shrink-0" checked={linkForm.is_public} onChange={(e) => { const { checked } = e.target; setLinkForm((f) => ({ ...f, is_public: checked })); }} />
+                  <input type="checkbox" className="keep-size" checked={linkForm.is_public} onChange={(e) => { const { checked } = e.target; setLinkForm((f) => ({ ...f, is_public: checked })); }} />
                   <span>Visible on Public Portal</span>
                 </label>
                 <div className="actions">

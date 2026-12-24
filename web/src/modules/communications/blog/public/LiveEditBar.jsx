@@ -29,7 +29,7 @@ export default function LiveEditBar({ liveEdit, setLiveEdit, onNewPost }) {
       }}
     >
       <div className="between u-gap-75">
-        <div className="u-display-flex u-items-center u-gap-75 u-wrap-wrap">
+        <div className="cluster-tight">
           <button
             type="button"
             aria-pressed={liveEdit}

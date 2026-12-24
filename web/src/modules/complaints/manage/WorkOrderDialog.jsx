@@ -59,10 +59,10 @@ export default function WorkOrderDialog({
         <ModalHeader id="edit-wo-title" onClose={closeUnlessSaving}>Edit Work Order — {editingWo.work_order_number}</ModalHeader>
         <form
           onSubmit={handleSave}
-          className="u-display-grid u-gap-75"
+          className="stack"
         >
           <div className="row">
-            <div className="field u-grow u-minw-160px">
+            <div className="field field-sm">
               <label htmlFor="wo-edit-crew">Assigned Crew</label>
               <input id="wo-edit-crew" value={editingWo.assigned_crew} onChange={(e) => { const { value } = e.target; setEditingWo((f) => ({ ...f, assigned_crew: value })); }} />
             </div>
@@ -77,11 +77,11 @@ export default function WorkOrderDialog({
             </div>
           </div>
           <div className="row">
-            <div className="field u-grow u-minw-160px">
+            <div className="field field-sm">
               <label htmlFor="wo-edit-asset">Asset ID (optional)</label>
               <input id="wo-edit-asset" value={editingWo.asset_id} onChange={(e) => { const { value } = e.target; setEditingWo((f) => ({ ...f, asset_id: value })); }} />
             </div>
-            <div className="field u-grow u-minw-160px">
+            <div className="field field-sm">
               <label htmlFor="wo-edit-cost">Estimated Cost (optional)</label>
               <input id="wo-edit-cost" value={editingWo.estimated_cost} onChange={(e) => { const { value } = e.target; setEditingWo((f) => ({ ...f, estimated_cost: value })); }} />
             </div>

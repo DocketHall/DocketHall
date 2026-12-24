@@ -28,11 +28,11 @@ export default function ReconciliationTab({ ledger, rec }) {
     recFrom, setRecFrom, recTo, setRecTo, recType, setRecType, recStatus, setRecStatus, recTotalRows, recParams,
   } = rec;
   return (
-      <div className="card u-display-grid u-gap-75">
+      <div className="card stack">
         <div className="between u-wrap-wrap u-gap-75">
           <div>
             <h2 className="u-m-0">GL Account Summary &amp; Accounting Export</h2>
-            <p className="muted u-m-p25rem-0-0 u-fs-85">
+            <p className="muted subtitle">
               Reconcile billed vs. collected revenue by General Ledger code and export batch CSVs ({recTotalRows} matching records).
             </p>
           </div>

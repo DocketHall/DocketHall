@@ -32,7 +32,7 @@ export default function LedgerTab({ ledger, ledgerState, pg, rowActions }) {
           placeholder="Search reference #, account #, payer, address…"
           value={q}
           onChange={e => setQ(e.target.value)}
-          className="u-flex-2 u-minw-220px"
+          className="field-main"
         />
         {hasTypeChoice && (
           <select aria-label="Filter by bill type" value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className="u-w-auto">

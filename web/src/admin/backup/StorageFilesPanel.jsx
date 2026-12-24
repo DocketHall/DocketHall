@@ -121,16 +121,16 @@ export default function StorageFilesPanel() {
   }
 
   return (
-    <div className="u-display-grid u-gap-100">
+    <div className="stack-lg">
       <div className="card">
         <div className="between u-gap-75 u-wrap-wrap u-mb-75">
           <div>
             <h2 className="u-m-0">Storage &amp; Orphaned Files</h2>
-            <p className="muted u-m-p25rem-0-0 u-fs-90">
+            <p className="muted subtitle">
               Inspect all files in object storage, see where each file is referenced, and remove unreferenced orphans.
             </p>
           </div>
-          <div className="u-display-flex u-gap-50 u-wrap-wrap">
+          <div className="cluster">
             <BusyButton type="button" className="btn sm" onClick={loadStorage} busy={loading}>
               {loading ? 'Scanning…' : 'Rescan Storage'}
             </BusyButton>

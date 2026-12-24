@@ -250,7 +250,7 @@ export default function ActionItemsPage({ me, onNavigate }) {
           )}
         />
       ) : (
-        <div className="u-display-flex u-dir-column u-gap-75">
+        <div className="stack">
           {visibleItems.map((it) => (
             <div
               key={it.key}
@@ -263,7 +263,7 @@ export default function ActionItemsPage({ me, onNavigate }) {
               }}
             >
               <div className="between u-gap-50 u-wrap-wrap u-mb-25">
-                <div className="actions u-gap-50 u-wrap-wrap">
+                <div className="actions wraps">
                   <span
                     className="badge"
                     style={

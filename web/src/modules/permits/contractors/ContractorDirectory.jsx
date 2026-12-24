@@ -23,9 +23,9 @@ export default function ContractorDirectory({ vm }) {
   const { items, q, setQ, statusFilter, setStatusFilter, loadError, load, setLoadError, loaded } = vm;
   return (
     <div className="card">
-      <div className="between u-mb-75 u-wrap-wrap u-gap-50">
+      <div className="between wraps-head">
         <h2 className="u-m-0">Registered Contractors &amp; Businesses ({items.length})</h2>
-        <div className="u-display-flex u-gap-50 u-wrap-wrap">
+        <div className="cluster">
           <label className="labelled-field">
             <span>Search license #, business, contact</span>
             <input type="search" value={q} onChange={(e) => setQ(e.target.value)} className="u-minw-220px" />

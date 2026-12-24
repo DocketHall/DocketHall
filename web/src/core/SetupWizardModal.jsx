@@ -30,7 +30,7 @@ const EMAIL_STATUS_LABELS = {
 /** The city's name, welcome heading and time zone. */
 function IdentityStep({ form, setField, timezoneInUse, ready, saving, loadError, loadBranding, saveError, onSave }) {
   return (
-    <form onSubmit={onSave} className="u-display-grid u-gap-75">
+    <form onSubmit={onSave} className="stack">
       <FormError error={saveError} fields={{ city_title: 'wiz-city-title', home_heading: 'wiz-home-heading', city_timezone: 'wiz-timezone' }} />
       <div className="field">
         <label htmlFor="wiz-city-title">Municipality / Organization Name</label>
@@ -188,7 +188,7 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
         )}
 
         {step === 1 && (
-          <div className="u-display-grid u-gap-75">
+          <div className="stack">
             <p className="muted u-m-0">
               Enable only the modules your municipality uses (Agendas, Permits, Code Enforcement, Records, Calendar, Utilities, Forms, Codification).
             </p>
@@ -202,7 +202,7 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
         )}
 
         {step === 2 && (
-          <div className="u-display-grid u-gap-75">
+          <div className="stack">
             <p className="muted u-m-0">
               SMTP Email Status:{' '}
               <span className={`badge ${emailStatus === 'configured' ? 'active' : 'draft'}`}>
@@ -219,7 +219,7 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
         )}
 
         {step === 3 && (
-          <div className="u-display-grid u-gap-75">
+          <div className="stack">
             <p className="muted u-m-0">
               Publish standard Accessibility Statement (WCAG 2.1 AA), Privacy Policy, and Portal Terms of Use pages in one click.
             </p>
@@ -233,7 +233,7 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
         )}
 
         {step === 4 && (
-          <div className="u-display-grid u-gap-75">
+          <div className="stack">
             <p className="muted u-m-0">
               Invite staff &amp; council members, or import existing parcels, contractors, and historical permits via CSV.
             </p>

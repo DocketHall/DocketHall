@@ -70,7 +70,7 @@ export function BulletinComposer({ topics, showToast }) {
       <form onSubmit={handleSend} className="grid-gap-sm mt-md">
         <FormError error={error} fields={{ topic: 'bul-topic', subject: 'bul-subj', body: 'bul-body', link_path: 'bul-link' }} />
         <div className="row">
-          <div className="field u-grow u-minw-180px">
+          <div className="field field-md">
             <label htmlFor="bul-topic">Audience</label>
             <select id="bul-topic" value={topic} onChange={(e) => setTopic(e.target.value)}>
               <option value="all">All Active Subscribers</option>
@@ -79,7 +79,7 @@ export function BulletinComposer({ topics, showToast }) {
               ))}
             </select>
           </div>
-          <div className="field u-flex-2 u-minw-220px">
+          <div className="field field-main">
             <label htmlFor="bul-subj">Subject<RequiredMark /></label>
             <input id="bul-subj" required placeholder="e.g. November City Newsletter & Snow Plow Reminder" value={subject} onChange={(e) => setSubject(e.target.value)} />
           </div>

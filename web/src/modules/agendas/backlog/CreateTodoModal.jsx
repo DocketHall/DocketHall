@@ -96,11 +96,11 @@ export default function CreateTodoModal({ context, bodies = [], onClose, onCreat
           <input id="backlogpage-todo-title" required value={title} onChange={(e) => setTitle(e.target.value)} />
         </div>
         <div className="row u-mb-75">
-          <div className="field u-grow u-minw-140px">
+          <div className="field field-sm">
             <label htmlFor="backlogpage-assigned-to-optional">Assigned To (optional)</label>
             <input id="backlogpage-assigned-to-optional" placeholder="e.g. City Clerk" value={assignedTo} onChange={(e) => setAssignedTo(e.target.value)} />
           </div>
-          <div className="field u-grow u-minw-140px">
+          <div className="field field-sm">
             <label htmlFor="backlogpage-target-body">Target Body</label>
             <select id="backlogpage-target-body" value={targetBody} onChange={(e) => setTargetBody(e.target.value)}>
               <option value="">Any Body</option>
@@ -109,11 +109,11 @@ export default function CreateTodoModal({ context, bodies = [], onClose, onCreat
           </div>
         </div>
         <div className="row u-mb-75">
-          <div className="field u-grow u-minw-140px">
+          <div className="field field-sm">
             <label htmlFor="backlogpage-due-pop-up-date">Due / Pop-Up Date</label>
             <input id="backlogpage-due-pop-up-date" type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />
           </div>
-          <div className="field u-grow u-minw-140px">
+          <div className="field field-sm">
             <label htmlFor="backlogpage-recurrence">Recurrence</label>
             <select id="backlogpage-recurrence" value={recurrence} onChange={(e) => setRecurrence(e.target.value)}>
               <option value="none">One-time</option>

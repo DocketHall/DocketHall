@@ -41,9 +41,9 @@ export default function DirectoryPublicTab({ features = /** @type {Record<string
   const entryCount = data.contacts.length + data.faqs.length + data.resources.length + data.boards.length + data.locations.length;
   useResultAnnouncement(`${q}|${resourceCat}`, directory.loading ? null : countFound(entryCount, 'directory entry', 'directory entries'));
   return (
-    <div className="u-display-flex u-dir-column u-gap-100">
+    <div className="stack-lg">
       <div className="card">
-        <div className="between u-mb-75 u-wrap-wrap u-gap-50">
+        <div className="between wraps-head">
           <p className="muted u-m-0">
             Find City Council &amp; staff contacts{features.resources !== false ? ', local businesses, community resources,' : ''} and FAQs.
           </p>

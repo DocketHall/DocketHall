@@ -43,13 +43,13 @@ export default function NoticesPublicTab({ me = null, features = /** @type {Reco
   }
 
   return (
-    <div className="u-display-flex u-dir-column u-gap-100">
+    <div className="stack-lg">
       <div className="card">
-        <div className="between u-mb-75 u-wrap-wrap u-gap-50">
+        <div className="between wraps-head">
           <p className="muted u-m-0">
             Read city news flashes, public hearing notices{features.bids !== false ? ', open RFPs/bids' : ''}{features.jobs !== false ? ', and job postings' : ''}.
           </p>
-          <div className="u-display-flex u-gap-50 u-wrap-wrap">
+          <div className="cluster">
             <select aria-label="Filter notices by category" value={cat} onChange={(e) => setCat(e.target.value)} className="u-w-auto">
               <option value="">All Categories</option>
               <option value="news">City News</option>
@@ -73,7 +73,7 @@ export default function NoticesPublicTab({ me = null, features = /** @type {Reco
         ) : items.length === 0 ? !list.error && (
           <EmptyState>No active notices, news, bids, or job postings right now.</EmptyState>
         ) : (
-          <div className="u-display-flex u-dir-column u-gap-75">
+          <div className="stack">
             {items.map((n) => (
               <NoticeCard
                 key={n.id}
