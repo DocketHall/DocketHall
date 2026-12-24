@@ -29,13 +29,13 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
       <td><strong>{r.reservation_number}</strong></td>
       <td>
         <div><strong>{r.facility_name}</strong></div>
-        {r.event_title && <div className="muted" style={{ fontSize: '.82rem' }}>{r.event_title}</div>}
-        {r.notes && <div className="muted" style={{ fontSize: '.78rem' }}>Note: {r.notes}</div>}
-        {r.staff_notes && <div style={{ fontSize: '.78rem', color: 'var(--cd-sky-700)' }}>Staff: {r.staff_notes}</div>}
+        {r.event_title && <div className="muted u-fs-82">{r.event_title}</div>}
+        {r.notes && <div className="muted u-fs-78">Note: {r.notes}</div>}
+        {r.staff_notes && <div className="u-fs-78 u-text-sky-700">Staff: {r.staff_notes}</div>}
       </td>
       <td>
         <div>{formatDateOnly(r.event_date)}</div>
-        <div className="muted" style={{ fontSize: '.8rem' }}>
+        <div className="muted u-fs-80">
           {r.rental_mode === 'hourly' && r.start_time && r.end_time
             ? `${formatTime12h(r.start_time)}–${formatTime12h(r.end_time)} (Hourly)`
             : 'Full Day (24hrs)'}
@@ -43,11 +43,11 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
       </td>
       <td>
         <div>{r.requester_name}</div>
-        <div className="muted" style={{ fontSize: '.82rem' }}>
+        <div className="muted u-fs-82">
           {[r.requester_email, r.requester_phone].filter(Boolean).join(' · ') || '—'}
         </div>
         {r.contact_verified === false && (
-          <div style={{ fontSize: '.78rem', fontWeight: 600 }}>
+          <div className="u-fs-78 u-fw-600">
             Contact not verified. {r.status === 'pending' ? 'This request does not hold the date.' : ''}
           </div>
         )}
@@ -59,7 +59,7 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
           title="Saves when changed"
           data-focus-key={`res-pay-${r.id}`}
           value={r.payment_status}
-          style={{ width: 'auto', fontSize: '.78rem', padding: '2px 5px', marginTop: 2 }}
+          className="u-w-auto u-fs-78 u-p-2px-5px u-mt-2px"
           aria-disabled={busyResId === r.id || undefined}
           onChange={(e) => patchReservation(r, { payment_status: e.target.value }, 'Payment status updated')}
         >
