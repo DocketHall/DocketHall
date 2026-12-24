@@ -174,7 +174,7 @@ def test_the_servers_own_secret_is_not_shared_between_cities(mail_on, anon_clien
 def test_an_oversized_report_is_refused(mail_on, anon_client, sized):
     parts = [b"x" * 1024] * 1025
     res = anon_client.post(WEBHOOK, content=b"".join(parts) if sized else iter(parts))
-    assert (res.status_code, res.json()["detail"]) == (413, "Webhook payload too large")
+    assert (res.status_code, res.json()["detail"]) == (413, "The request is too large")
 
 
 @pytest.mark.parametrize(("vendor", "url", "words"), [
