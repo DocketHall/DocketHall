@@ -952,6 +952,10 @@ def _must_stay_off(tname: str, row: dict) -> bool:
     )
 
 
+# ``_must_stay_off`` and ``_restored_value`` decide these.
+_ALWAYS_WRITTEN = {"enabled", "token"}
+
+
 def _restored_value(tname: str, c: str, v, jsonb_cols):
     """Make a new token for a subscriber, as archives leave it out, and wrap JSON columns."""
     if tname == "public_subscriptions" and c == "token" and not v:
@@ -1037,6 +1041,8 @@ def _restore_database(
             rows = table_rows.get(tname)
             if not rows:
                 continue
+            # A column added since the archive was made takes its default, except where a check must fill it.
+            cols = [c for c in cols if c in _ALWAYS_WRITTEN or any(c in row for row in rows)]
             _restore_table(conn, tname, cols, jsonb_cols, has_serial, rows, has_users, user_id_map)
         made_with = {row.get("version") for row in table_rows["schema_migrations"]}
         for migration in (*MIGRATIONS, *module_migrations()):

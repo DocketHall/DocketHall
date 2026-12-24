@@ -18,7 +18,7 @@ import pytest
 from app import migrations, new_city, registry, startup, tenancy, upgrade_check
 from app.db import pool
 from app.migrations import Migration
-from tests.support.backup import download_archive, restore
+from tests.support.backup import download_archive, rebuild, restore, rows
 from tests.support.catalog import read_catalog
 from tests.support.payments import ok, sql
 
@@ -194,6 +194,14 @@ def test_a_migration_of_data_runs_again_on_an_older_backup(admin_client, monkeyp
     ))
     ok(restore(admin_client, archive))
     assert sql("SELECT city_title FROM site_settings") == ("Changed by the migration" if repeats else "",)
+
+
+def test_a_column_added_since_a_backup_takes_its_default(admin_client):
+    sql("INSERT INTO city_notices (title, is_pinned) VALUES ('Kept', TRUE)")
+    archive = download_archive(admin_client)
+    older = [{column: value for column, value in row.items() if column != "is_pinned"} for row in rows(archive, "city_notices")]
+    ok(restore(admin_client, rebuild(archive, tables={"city_notices": older})))
+    assert sql("SELECT title, is_pinned FROM city_notices") == ("Kept", False)
 
 
 def test_a_module_the_backup_does_not_know_starts_as_in_a_new_city(admin_client, monkeypatch):
