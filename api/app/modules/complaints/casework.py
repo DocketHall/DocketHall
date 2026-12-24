@@ -209,13 +209,18 @@ def edit_complaint(
     return result
 
 
-def delete_case(complaint_id: int) -> str:
+def delete_case(complaint_id: int, user: dict) -> str:
     """Delete the case with its files, and return its number."""
     with pool.connection() as conn, conn.transaction():
         number = queries.lock_case_number(conn, complaint_id)
         if number is None:
             raise HTTPException(status_code=404, detail="Complaint not found")
-        files = queries.stored_files(conn, complaint_id)
+        files = queries.lock_files(conn, complaint_id)
+        if any(f["is_confidential"] for f in files) and not has_permission(user, "complaints.view_private"):
+            raise HTTPException(
+                status_code=403,
+                detail="This complaint has confidential attachments. Ask someone who may view confidential complainant data to delete it.",
+            )
         queries.delete_case(conn, complaint_id)
-    remove_storage_objects(files)
+    remove_storage_objects([f["object_key"] for f in files])
     return number

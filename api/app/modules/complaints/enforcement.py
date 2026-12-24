@@ -120,6 +120,6 @@ def post_complaint_message(
 @router.delete("/{complaint_id}")
 def delete_complaint(complaint_id: int, user: dict = Depends(require_permission("complaints.manage"))):
     require_not_demo_mode("Deleting complaints")
-    number = casework.delete_case(complaint_id)
+    number = casework.delete_case(complaint_id, user)
     record_audit(user["username"], "complaint.deleted", "complaints", number, f"Deleted complaint {number}")
     return {"deleted": True, "id": complaint_id}
