@@ -24,7 +24,7 @@ def test_names_with_markup_are_printed_as_they_were_typed(admin_client):
 
     names = {"customer": "<b>Pat</b> & Sons", "city": "<i>Oakridge</i> Water", "county": "Elm <u>County</u>"}
     ok(admin_client.post("/api/utilities/accounts", json={
-        "account_number": "A-1", "customer_name": names["customer"], "service_address": "1 Elm St"}), 201)
+        "account_number": "A-1", "customer_name": names["customer"], "service_address": "1 Elm St", "parcel_id": "PAR-1"}), 201)
     sql("UPDATE utility_accounts SET previous_balance = 900")
     sql("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT DO NOTHING")
     sql("UPDATE utility_billing_settings SET utility_name = %s, tax_cert_county_name = %s", names["city"], names["county"])

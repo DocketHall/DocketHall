@@ -34,13 +34,15 @@ To certify to property taxes:
 
 1. Under **Year-End Delinquent Utility Roll (Certify to Property Taxes)**, set **Tax Year**.
 2. Check every account listed. Use **Export CSV** or **Generate Tax Roll PDF** to review it.
-3. Select the **Certify** button, which shows the number of accounts.
-4. Read the message and select **Certify accounts**.
+3. Look under **Left Out: No Parcel ID**. The county needs a parcel ID, so these accounts are not certified or exported. To include one, enter its **Parcel ID** and select **Save**.
+4. Select the **Certify** button, which shows the number of accounts.
+5. Read the message and select **Certify accounts**.
 
 ## What happens next
 
 - A bill gets at most one late fee. Bills past the due date and grace period qualify. Customers with an email address on the bill are emailed.
 - Certifying sets those balances to zero and marks their open bills **Certified to property tax**. Customers are not emailed.
+- Accounts without a parcel ID keep their balances and their open bills. The message at the end lists them.
 - Download **Certified roll CSV** or **Certified roll PDF** and send it to the county. DocketHall does not send it.
 
 ## How to undo it
@@ -51,7 +53,7 @@ Certification cannot be undone. A late fee cannot be removed with a single butto
 
 - "No overdue utility bills need a late fee": nothing is past due, or the fee was already added.
 - The roll is empty: no account is over **Tax Cert Minimum Balance ($)**, or they are already certified for that year.
-- An account is missing or wrong: fix payments first, then reload the page.
+- An account is missing or wrong: check that it has a parcel ID, fix payments, then reload the page.
 
 ## Related
 

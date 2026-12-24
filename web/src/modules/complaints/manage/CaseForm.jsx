@@ -23,6 +23,8 @@ export default function CaseForm({
   selected, editForm, setEditForm, codeSections, codeSectionsFailed, error, novOn, workOrdersOn, showNov, setShowNov, actions,
 }) {
   const { saving, creatingWo, handleSaveCase, handleCreateWorkOrder, handleDeleteCase } = actions;
+  // A notice issued before staff had to describe the violation cannot be printed until they do.
+  const needsObserved = novOn && Boolean(selected.nov_issued_at) && !selected.nov_observed_violation;
   return (
     <form onSubmit={handleSaveCase} className="stack">
       <CaseFields editForm={editForm} setEditForm={setEditForm} codeSections={codeSections} codeSectionsFailed={codeSectionsFailed} />
@@ -72,6 +74,27 @@ export default function CaseForm({
         />
       </label>
 
+      {needsObserved && (
+        <>
+          <label>
+            <div className="muted small-text">Observed Violation (printed on the notice)</div>
+            <textarea
+              className="input"
+              rows={3}
+              maxLength={5000}
+              aria-describedby="case-observed-hint"
+              data-field="nov_observed_violation"
+              value={editForm.nov_observed_violation}
+              onChange={(e) => setEditForm({ ...editForm, nov_observed_violation: e.target.value })}
+            />
+          </label>
+          <p id="case-observed-hint" className="muted small-text flush">
+            This notice does not say what the city saw. Add it in your own words and save the case, and then you can print the notice.
+            Do not copy the complaint: its words can reveal who complained.
+          </p>
+        </>
+      )}
+
       <FormError error={error} />
       <div className="cluster-between">
         <div className="cluster">
@@ -88,14 +111,16 @@ export default function CaseForm({
               >
                 Issue Notice of Violation
               </button>
-              <a
-                className="btn"
-                href={`/api/complaints/${selected.id}/nov-pdf`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                NOV / Citation PDF
-              <span className="sr-only"> (opens in new tab)</span></a>
+              {selected.nov_issued_at && selected.nov_observed_violation && (
+                <a
+                  className="btn"
+                  href={`/api/complaints/${selected.id}/nov-pdf`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  NOV / Citation PDF
+                <span className="sr-only"> (opens in new tab)</span></a>
+              )}
             </>
           )}
           {workOrdersOn && (

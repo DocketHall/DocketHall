@@ -19,7 +19,7 @@ from __future__ import annotations
 from ...db import pool
 from . import queries
 from .models import ComplaintSettingsIn
-from .schema import DEFAULT_ORDINANCE_PRESETS, load_complaint_settings
+from .schema import DEFAULT_HEARING_BODY, DEFAULT_ORDINANCE_PRESETS, load_complaint_settings
 
 
 def save_settings(body: ComplaintSettingsIn) -> dict:
@@ -32,6 +32,9 @@ def save_settings(body: ComplaintSettingsIn) -> dict:
             code_citation=merged["code_citation"].strip(),
             privacy_statute=merged["privacy_statute"].strip(),
             max_compliance_days=max(0, min(3650, int(merged["max_compliance_days"]))),
+            hearing_body=merged["hearing_body"].strip() or DEFAULT_HEARING_BODY,
+            hearing_request_days=merged["hearing_request_days"],
+            hearing_instructions=merged["hearing_instructions"].strip(),
             presets=presets or list(DEFAULT_ORDINANCE_PRESETS),
         )
         return load_complaint_settings(conn)

@@ -38,7 +38,8 @@ _CASE_COLS = (
     "nov_required_action, nov_compliance_deadline, hearing_requested_at, "
     "council_meeting_date, final_resolution, resolved_at, "
     "created_at, updated_at, "
-    "code_section_id, enforcement_stage, reinspection_date, citation_amount_cents, citation_issued_at"
+    "code_section_id, enforcement_stage, reinspection_date, citation_amount_cents, citation_issued_at, "
+    "nov_observed_violation, nov_hearing_days"
 )
 
 
@@ -50,13 +51,19 @@ def now_unless_set(column: str) -> sql.Composable:
 # ------------------------------------------------------------------ settings
 
 
-def save_settings(conn: Conn, *, code_citation: str, privacy_statute: str, max_compliance_days: int, presets: list[str]) -> None:
+def save_settings(
+    conn: Conn, *, code_citation: str, privacy_statute: str, max_compliance_days: int, presets: list[str],
+    hearing_body: str, hearing_request_days: int, hearing_instructions: str,
+) -> None:
     upsert_row(conn, "complaint_settings", "id", {
         "id": 1,
         "code_citation": code_citation,
         "privacy_statute": privacy_statute,
         "max_compliance_days": max_compliance_days,
         "ordinance_presets": Jsonb(presets),
+        "hearing_body": hearing_body,
+        "hearing_request_days": hearing_request_days,
+        "hearing_instructions": hearing_instructions,
         "updated_at": NOW,
     })
 
@@ -135,7 +142,8 @@ def set_case_number(conn: Conn, complaint_id: int, number: str) -> Row:
 def lock_before_change(conn: Conn, complaint_id: int) -> Row | None:
     """What an edit is compared with, locked until the transaction ends."""
     return conn.execute(
-        "SELECT status, citation_amount_cents, final_resolution, investigation_report FROM complaints WHERE id = %s FOR UPDATE",
+        "SELECT status, citation_amount_cents, final_resolution, investigation_report, nov_issued_at, nov_observed_violation "
+        "FROM complaints WHERE id = %s FOR UPDATE",
         (complaint_id,),
     ).fetchone()
 
@@ -156,15 +164,20 @@ def update_case(conn: Conn, complaint_id: int, changes: list[tuple[str, Any]]) -
     ))
 
 
-def record_notice(conn: Conn, complaint_id: int, *, official: str, happened: str, action: str, deadline: str) -> Row | None:
+def record_notice(
+    conn: Conn, complaint_id: int, *,
+    official: str, happened: str, observed: str, action: str, deadline: str, hearing_days: int,
+) -> Row | None:
     return update_row(conn, "complaints", {
         "status": "notice_of_violation",
         "enforcement_stage": "formal_nov",
         "nov_issued_at": NOW,
         "nov_issuing_official": official,
         "nov_violation_datetime": happened,
+        "nov_observed_violation": observed,
         "nov_required_action": action,
         "nov_compliance_deadline": deadline,
+        "nov_hearing_days": hearing_days,
         "updated_at": NOW,
     }, {"id": complaint_id}, _CASE_COLS)
 

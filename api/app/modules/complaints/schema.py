@@ -256,6 +256,10 @@ DEFAULT_ORDINANCE_PRESETS = [
     "Other / Unknown",
 ]
 
+# Who hears an appeal of a Notice of Violation, and how many days there are to ask, until the city says otherwise.
+DEFAULT_HEARING_BODY = "City Council"
+DEFAULT_HEARING_DAYS = 10
+
 
 def check_finite_coord(v: float | None) -> float | None:
     if v is not None and not math.isfinite(v):
@@ -265,7 +269,8 @@ def check_finite_coord(v: float | None) -> float | None:
 
 def load_complaint_settings(conn: Conn) -> dict:
     row = conn.execute(
-        "SELECT code_citation, privacy_statute, max_compliance_days, ordinance_presets "
+        "SELECT code_citation, privacy_statute, max_compliance_days, ordinance_presets, "
+        "hearing_body, hearing_request_days, hearing_instructions "
         "FROM complaint_settings WHERE id = 1"
     ).fetchone()
     if not row:
@@ -274,6 +279,9 @@ def load_complaint_settings(conn: Conn) -> dict:
             "privacy_statute": "",
             "max_compliance_days": 60,
             "ordinance_presets": list(DEFAULT_ORDINANCE_PRESETS),
+            "hearing_body": DEFAULT_HEARING_BODY,
+            "hearing_request_days": DEFAULT_HEARING_DAYS,
+            "hearing_instructions": "",
         }
     presets = [str(p).strip() for p in (row["ordinance_presets"] or []) if str(p).strip()]
     return {
@@ -281,6 +289,9 @@ def load_complaint_settings(conn: Conn) -> dict:
         "privacy_statute": row["privacy_statute"] or "",
         "max_compliance_days": int(row["max_compliance_days"]) if row["max_compliance_days"] is not None else 60,
         "ordinance_presets": presets or list(DEFAULT_ORDINANCE_PRESETS),
+        "hearing_body": row["hearing_body"] or DEFAULT_HEARING_BODY,
+        "hearing_request_days": row["hearing_request_days"],
+        "hearing_instructions": row["hearing_instructions"],
     }
 
 

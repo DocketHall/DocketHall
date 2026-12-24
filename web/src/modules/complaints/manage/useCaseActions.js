@@ -66,6 +66,7 @@ export function useCaseActions({ me, selection, drafts, closeCase, loadAll, setT
         body: JSON.stringify({
           issuing_official: novForm.issuing_official,
           violation_datetime: [novForm.violation_date, novForm.violation_time].filter(Boolean).join('T'),
+          observed_violation: novForm.observed_violation,
           required_action: novForm.required_action,
           compliance_deadline: novForm.compliance_deadline,
         }),

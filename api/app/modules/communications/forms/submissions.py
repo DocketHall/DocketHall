@@ -16,11 +16,14 @@
 """The answers people sent, for staff: reading, marking and exporting them."""
 import io
 import json
+from datetime import datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException, Response
 
 from . import queries
+from ....civic_time import city_timezone
 from ....csv_utils import safe_csv_writer
 from ....db import pool
 from ....paging import cut_page
@@ -84,16 +87,24 @@ def as_csv(form_id: int) -> tuple[bytes, str, int]:
 
 def _printed(answer: Any) -> str:
     if not isinstance(answer, dict):
-        return str(answer or "—")
+        # Only a missing answer is a dash: 0 is an answer.
+        return "—" if answer is None or answer == "" else str(answer)
     if "answer" in answer:
         return f"{str(answer.get('answer') or '—').upper()} — {answer.get('explanation') or ''}".strip(" —")
     return json.dumps(answer)
+
+
+def _in_words(when: datetime, zone: ZoneInfo) -> str:
+    """January 5, 2026 at 2:30 PM, by the clocks in the city."""
+    local = when.astimezone(zone)
+    return f"{local:%B} {local.day}, {local.year} at {local.hour % 12 or 12}:{local:%M %p}"
 
 
 def as_pdf(sub_id: int) -> tuple[bytes, str]:
     """One answer to print, and the title of its form."""
     with pool.connection() as conn:
         row = queries.submission_with_form(conn, sub_id)
+        zone = city_timezone(conn)
     if not row:
         raise HTTPException(status_code=404, detail="Submission not found")
     answers = _answers_in(row)
@@ -101,7 +112,7 @@ def as_pdf(sub_id: int) -> tuple[bytes, str]:
     meta_rows = [
         ("Submitter", row["submitter_name"] or "Anonymous"),
         ("Email", row["submitter_email"] or "—"),
-        ("Submitted At", row["created_at"].isoformat() if row["created_at"] else "—"),
+        ("Submitted", _in_words(row["created_at"], zone) if row["created_at"] else "—"),
     ]
     # Questions in the order of the form, then answers to those it no longer has.
     ordered_keys = [k for k in labels if k in answers] + [k for k in answers if k not in labels]
@@ -113,7 +124,8 @@ def as_pdf(sub_id: int) -> tuple[bytes, str]:
         "<h2>Submitted Responses</h2>"
         f"{kv_table_html(response_rows) if response_rows else '<p>No responses recorded.</p>'}"
     )
-    return render_pdf_ua(f"{row['title']} — Submission #{sub_id}", body), row["title"]
+    pdf = render_pdf_ua(f"{row['title']} — Submission #{sub_id}", body, extra_css="td { white-space: pre-line; }")
+    return pdf, row["title"]
 
 
 def form_submission_items(cur: Cursor) -> list[dict]:

@@ -31,6 +31,7 @@ export const emptyNov = (me) => ({
   issuing_official: me?.username || '',
   violation_date: '',
   violation_time: '',
+  observed_violation: '',
   required_action: '',
   compliance_deadline: '',
 });
@@ -58,6 +59,7 @@ export const caseToForm = (c) => ({
   enforcement_stage: c.enforcement_stage || 'intake',
   reinspection_date: c.reinspection_date || '',
   citation_amount: c.citation_amount || '',
+  nov_observed_violation: c.nov_observed_violation || '',
 });
 
 export const workOrderToForm = (wo) => ({

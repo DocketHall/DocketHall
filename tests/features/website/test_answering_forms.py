@@ -120,6 +120,22 @@ def test_staff_read_the_answers_in_the_pdf_and_spreadsheet(admin_client, anon_cl
         assert part in text
 
 
+def test_the_pdf_keeps_zeros_and_line_breaks_and_gives_the_time_in_the_city(admin_client, anon_client):
+    import io
+
+    from pypdf import PdfReader
+
+    ok(admin_client.put("/api/branding", json={"city_timezone": "America/Chicago"}))
+    form = make_form(admin_client, *FIELDS)
+    made = ok(answer(anon_client, form, {"count": 0, "story": "Long\nago", "name": ""}), 201)
+    sql("UPDATE city_form_submissions SET created_at = '2026-02-11T03:05:00+00:00'")
+    pages = PdfReader(io.BytesIO(admin_client.get(f"/api/forms/submissions/{made['id']}/pdf").content)).pages
+    text = "\n".join(page.extract_text() for page in pages)
+    assert "Submitted February 10, 2026 at 9:05 PM" in text
+    assert "Count 0" in text and "Name —" in text
+    assert "Long\nago" in text
+
+
 # ------------------------------------------------------------------ what is refused
 
 

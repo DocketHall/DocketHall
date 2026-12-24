@@ -298,7 +298,7 @@ def test_extending_a_deadline_moves_it(admin_client, anon_client):
     none_set = admin_client.post(f"{url}/reinspections", json={"outcome": "extended", "inspect_date": day(20)})
     assert none_set.status_code == 400
     nov = admin_client.post(
-        f"{url}/nov", json={"issuing_official": "A", "required_action": "Mow", "compliance_deadline": day(10), "violation_datetime": "2026-01-05"}
+        f"{url}/nov", json={"issuing_official": "A", "required_action": "Mow", "observed_violation": "Grass over 12 inches", "compliance_deadline": day(10), "violation_datetime": "2026-01-05"}
     )
     assert nov.status_code == 200, nov.text
     for bad in ("", "soon", day(9)):
@@ -351,6 +351,9 @@ def test_settings_left_out_of_a_save_are_kept(admin_client):
             "ordinance_presets": ["Signs"],
             "max_compliance_days": 30,
             "privacy_statute": "State law",
+            "hearing_body": "City Council",
+            "hearing_request_days": 10,
+            "hearing_instructions": "",
         }
     finally:
         admin_client.put(url, json=before)
@@ -559,7 +562,7 @@ def test_issuing_a_notice_of_violation_advances_the_enforcement_stage(admin_clie
     deadline = (date.today() + timedelta(days=14)).isoformat()
 
     res = admin_client.post(f"/api/complaints/{filed.json()['id']}/nov", json={
-        "issuing_official": "Code Officer", "required_action": "Remove debris", "compliance_deadline": deadline,
+        "issuing_official": "Code Officer", "required_action": "Remove debris", "observed_violation": "Debris by the curb", "compliance_deadline": deadline,
         "violation_datetime": "2026-01-05",
     })
 

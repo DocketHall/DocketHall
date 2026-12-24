@@ -49,4 +49,17 @@ describe('ComplaintPrefsPage', () => {
     await waitFor(() => expect(sent('PUT /api/complaints/settings')).toHaveLength(1));
     expect(JSON.parse(sent('PUT /api/complaints/settings')[0].body)).toEqual({ max_compliance_days: 45 });
   });
+
+  it('saves the hearing terms printed on a notice', async () => {
+    routes['PUT /api/complaints/settings'] = () => reply({});
+    render(<ComplaintPrefsPage />);
+    fireEvent.change(await screen.findByLabelText('Who Hears Appeals of a Notice'), { target: { value: 'Board of Appeals' } });
+    fireEvent.change(screen.getByLabelText('Days to Ask for a Hearing'), { target: { value: '21' } });
+    fireEvent.change(screen.getByLabelText(/^How to Ask for a Hearing/), { target: { value: 'Write to the clerk.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Complaint Settings' }));
+    await waitFor(() => expect(sent('PUT /api/complaints/settings')).toHaveLength(1));
+    expect(JSON.parse(sent('PUT /api/complaints/settings')[0].body)).toEqual({
+      hearing_body: 'Board of Appeals', hearing_request_days: 21, hearing_instructions: 'Write to the clerk.',
+    });
+  });
 });

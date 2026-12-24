@@ -22,13 +22,16 @@ from pydantic import BaseModel, Field, field_validator
 
 from ...email_addresses import validate_email_field
 from ...phone_numbers import validate_phone_field
-from .schema import DEFAULT_ORDINANCE_PRESETS, check_finite_coord
+from .schema import DEFAULT_HEARING_BODY, DEFAULT_HEARING_DAYS, DEFAULT_ORDINANCE_PRESETS, check_finite_coord
 
 
 class ComplaintSettingsIn(BaseModel):
     code_citation: str = Field(default="", max_length=200)
     privacy_statute: str = Field(default="", max_length=200)
     max_compliance_days: int = 60
+    hearing_body: str = Field(default=DEFAULT_HEARING_BODY, max_length=200)
+    hearing_request_days: int = Field(default=DEFAULT_HEARING_DAYS, ge=1, le=365)
+    hearing_instructions: str = Field(default="", max_length=2000)
     ordinance_presets: list[Annotated[str, Field(max_length=500)]] = Field(default_factory=lambda: list(DEFAULT_ORDINANCE_PRESETS), max_length=200)
 
 
@@ -70,6 +73,8 @@ class ComplaintPatchIn(BaseModel):
     enforcement_stage: str | None = Field(default=None, max_length=64)
     reinspection_date: str | None = Field(default=None, max_length=64)
     citation_amount: str | None = Field(default=None, max_length=64)
+    # Only for a notice issued without one.
+    nov_observed_violation: str | None = Field(default=None, max_length=5000)
 
 
 class ReinspectionIn(BaseModel):
@@ -87,6 +92,7 @@ class ComplaintDocumentPatch(BaseModel):
 class NoticeOfViolationIn(BaseModel):
     issuing_official: str = Field(..., max_length=200)
     violation_datetime: str = Field(..., max_length=64)  # YYYY-MM-DD, or YYYY-MM-DDTHH:MM when the time is known
+    observed_violation: str = Field(..., max_length=5000)  # what the city found, never the words of the complainant
     required_action: str = Field(..., max_length=5000)
     compliance_deadline: str = Field(..., max_length=64)  # YYYY-MM-DD, <= 60 days from today per Section 618.040
 

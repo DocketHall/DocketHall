@@ -44,7 +44,7 @@ ACTIONS = {
     "message": lambda c, case, url: say(c, case),
     "add a file": lambda c, case, url: attach(c, case),
     "notice of violation": lambda c, case, url: c.post(
-        f"{url}/nov", json={"issuing_official": "Clerk", "required_action": "Mow", "compliance_deadline": SOON, "violation_datetime": "2026-01-05"}),
+        f"{url}/nov", json={"issuing_official": "Clerk", "required_action": "Mow", "observed_violation": "Grass over 12 inches", "compliance_deadline": SOON, "violation_datetime": "2026-01-05"}),
     "reinspection": lambda c, case, url: c.post(f"{url}/reinspections", json={"outcome": "scheduled", "inspect_date": SOON}),
     "delete a reinspection": lambda c, case, url: c.delete(f"{url}/reinspections/999999"),
 }

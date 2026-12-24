@@ -71,6 +71,22 @@ export default function NovForm({ novForm, setNovForm, onSubmit, busy, error }) 
         </label>
       </div>
       <label>
+        <div className="muted small-text">Observed Violation (required)</div>
+        <textarea
+          className="input"
+          rows={3}
+          maxLength={5000}
+          required
+          aria-describedby="nov-observed-hint"
+          data-field="observed_violation"
+          value={novForm.observed_violation}
+          onChange={(e) => setNovForm({ ...novForm, observed_violation: e.target.value })}
+        />
+      </label>
+      <p id="nov-observed-hint" className="muted small-text flush">
+        Printed on the notice. Say what the city saw, in your own words. Do not copy the complaint: its words can reveal who complained.
+      </p>
+      <label>
         <div className="muted small-text">Required Compliance Action (required)</div>
         <textarea
           className="input"

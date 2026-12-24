@@ -58,6 +58,7 @@ def test_a_case_can_be_linked_to_a_section_of_the_city_code(admin_client, case):
         "id": number, "section_number": "91.04", "title": "Tall grass", "summary": "Mow it.",
         "chapter_number": "N91", "chapter_title": "Nuisances"}
     assert ok(admin_client.get(URL))["items"][0]["linked_code_section"] == linked["linked_code_section"]
+    sql("UPDATE complaints SET nov_issued_at = now(), nov_observed_violation = 'Tall grass'")
     pages = PdfReader(io.BytesIO(admin_client.get(f"{case}/nov-pdf").content)).pages
     notice = " ".join(" ".join(p.extract_text() for p in pages).split())
     assert "91.04 Tall grass" in notice and "Mow it." in notice
@@ -77,6 +78,7 @@ def test_a_case_keeps_its_section_while_the_city_code_is_off_or_gone(admin_clien
     read = ok(admin_client.get(case))
     assert (read["code_section_id"], read["linked_code_section"]) == (number, shown)
     assert ok(admin_client.get(URL))["items"][0]["linked_code_section"] == shown
+    sql("UPDATE complaints SET nov_issued_at = now(), nov_observed_violation = 'Tall grass'")
     assert admin_client.get(f"{case}/nov-pdf").status_code == 200
 
     linked = admin_client.patch(case, json={"code_section_id": number})

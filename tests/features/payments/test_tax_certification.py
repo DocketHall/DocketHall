@@ -26,7 +26,7 @@ def certified(made):
 
 
 def test_certifying_moves_the_debt_to_the_tax_roll_once(admin_client):
-    made = make_account(admin_client)
+    made = make_account(admin_client, parcel_id="PAR-1")
     bill = make_bill(admin_client, bill_type="utility", account_number=made["account_number"])
     ok(admin_client.post(f"{CERTIFY}?year=2030"))
     assert certified(made) == (10000,)
@@ -38,7 +38,7 @@ def test_certifying_moves_the_debt_to_the_tax_roll_once(admin_client):
 
 
 def test_a_balance_paid_at_the_same_moment_is_not_certified(admin_client):
-    made = make_account(admin_client, previous_balance=80)
+    made = make_account(admin_client, parcel_id="PAR-1", previous_balance=80)
     ok(meanwhile("UPDATE utility_accounts SET previous_balance = 0 WHERE id = %s", (made["id"],),
                  lambda: admin_client.post(f"{CERTIFY}?year=2030")))
     assert certified(made) is None
@@ -46,7 +46,7 @@ def test_a_balance_paid_at_the_same_moment_is_not_certified(admin_client):
 
 
 def test_demo_sites_certify_nothing(admin_client, monkeypatch):
-    made = make_account(admin_client, previous_balance=80)
+    made = make_account(admin_client, parcel_id="PAR-1", previous_balance=80)
     monkeypatch.setenv("DEMO_MODE", "true")
     assert admin_client.post(CERTIFY).status_code == 403
     assert account(made["id"])["previous_balance"] == 80
@@ -56,3 +56,19 @@ def test_demo_sites_certify_nothing(admin_client, monkeypatch):
 @pytest.mark.parametrize(("method", "path"), [("GET", ""), ("GET", ".csv"), ("GET", ".pdf"), ("POST", "/certify")])
 def test_an_impossible_tax_year_is_refused(admin_client, method, path, year):
     assert admin_client.request(method, f"/api/utilities/tax-certification{path}?year={year}").status_code == 422
+
+
+def test_an_account_without_a_parcel_id_is_left_out_and_keeps_its_balance(admin_client):
+    listed = make_account(admin_client, parcel_id="PAR-1", previous_balance=80)
+    missing = [make_account(admin_client, parcel_id=parcel, previous_balance=70) for parcel in ("", "  ")]
+    numbers = {a["account_number"] for a in missing}
+    roll = ok(admin_client.get("/api/utilities/tax-certification?year=2030"))
+    assert [i["account_number"] for i in roll["items"]] == [listed["account_number"]]
+    assert ({i["account_number"] for i in roll["no_parcel"]}, roll["count"]) == (numbers, 1)
+    exported = admin_client.get("/api/utilities/tax-certification.csv?year=2030").text
+    assert listed["account_number"] in exported and not any(n in exported for n in numbers)
+    done = ok(admin_client.post(f"{CERTIFY}?year=2030"))
+    assert (done["certified_count"], set(done["no_parcel"])) == (1, numbers)
+    for left in missing:
+        stored = account(left["id"])
+        assert (stored["previous_balance"], stored["tax_certified_year"], certified(left)) == (70, None, None)
