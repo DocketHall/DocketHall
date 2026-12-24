@@ -18,6 +18,7 @@
 import React from 'react';
 import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
 import ArchivedBadge from './ArchivedBadge.jsx';
+import { useReaderAccount } from './readerAccount.js';
 
 function SourceLinks({ parentId, companionIds }) {
   return (
@@ -47,6 +48,7 @@ function SourceLinks({ parentId, companionIds }) {
 }
 
 function SectionActions({ section: activeSection, copiedKey, copySectionLink, companionIds }) {
+  const me = useReaderAccount();
   return (
     <div className="actions code-lib-no-print u-wrap-wrap u-minw-0">
       <button
@@ -73,6 +75,7 @@ function SectionActions({ section: activeSection, copiedKey, copySectionLink, co
         documentUrl={`/code?sec=${encodeURIComponent(activeSection.section_number)}`}
         sourceType="codification"
         sourceId={activeSection.id}
+        me={me}
       />
       {companionIds.has(activeSection.id) && (
         <a

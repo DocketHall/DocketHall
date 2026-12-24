@@ -162,6 +162,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
 
       {tab === 'repository' && (
         <RepositoryTab
+          me={me}
           lists={lists}
           record={record}
           actions={actions}

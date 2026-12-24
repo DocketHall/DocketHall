@@ -80,7 +80,7 @@ function PublicCityCode() {
 
       <main id="code-main" tabIndex={-1} className="u-m-0-auto u-w-full u-maxw-var-cd-reader-max-1440px u-p-1rem-1p25rem u-box-sizing-border-box">
         <p className="u-m-0-0-p75rem"><a className="page-back-link" href="/"><span aria-hidden="true">←</span> All Public Services</a></p>
-        <CodeLibraryViewer branding={branding} standalone />
+        <CodeLibraryViewer branding={branding} standalone me={me} />
       </main>
       <PublicFooter branding={branding} />
       <AuthModal

@@ -72,6 +72,15 @@ describe('public City Code reader', () => {
     expect(window.location.search).toBe('?sec=102');
   });
 
+  it('fills in the contact details of someone whose sign-in is found after the page opens', async () => {
+    window.history.replaceState(null, '', '/code?sec=101');
+    const { rerender } = render(<CodeLibraryViewer standalone />);
+    await sectionHeading('101');
+    rerender(<CodeLibraryViewer standalone me={{ email: 'pat@example.org' }} />);
+    fireEvent.click(screen.getByRole('button', { name: /accessible version of City Code Section 101/ }));
+    expect(await screen.findByLabelText(/^Email/)).toHaveValue('pat@example.org');
+  });
+
   it('labels only a section whose PDF is archived', async () => {
     window.history.replaceState(null, '', '/code?sec=102');
     render(<CodeLibraryViewer standalone />);

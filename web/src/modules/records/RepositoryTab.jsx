@@ -19,7 +19,7 @@ import RepositoryFilters from './RepositoryFilters.jsx';
 import RecordsList from './RecordsList.jsx';
 import RecordDetail from './RecordDetail.jsx';
 
-export default function RepositoryTab({ lists, record, actions, canManage, openDetail, closeDetail }) {
+export default function RepositoryTab({ me, lists, record, actions, canManage, openDetail, closeDetail }) {
   const { selected, editForm } = record;
   return (
     <>
@@ -29,7 +29,7 @@ export default function RepositoryTab({ lists, record, actions, canManage, openD
         <RecordsList list={lists.list} pg={lists.pg} selected={selected} openDetail={openDetail} />
 
         {selected && editForm && (
-          <RecordDetail record={record} actions={actions} canManage={canManage} closeDetail={closeDetail} />
+          <RecordDetail me={me} record={record} actions={actions} canManage={canManage} closeDetail={closeDetail} />
         )}
       </div>
     </>

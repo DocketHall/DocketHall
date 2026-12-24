@@ -20,9 +20,11 @@ import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersi
 import { formatDateOnly } from '../../../core/api.js';
 import { StructuredCodeBody } from '../codeHelpers.jsx';
 import ArchivedBadge from './ArchivedBadge.jsx';
+import { useReaderAccount } from './readerAccount.js';
 import { withChapter } from './format.js';
 
 function SectionToolbar({ sec, copied, copySectionLink, hasCompanion }) {
+  const me = useReaderAccount();
   return (
     <div className="actions code-lib-no-print u-wrap-wrap u-minw-0">
       <button type="button" className="btn sm" onClick={() => copySectionLink(sec.section_number)}>
@@ -42,6 +44,7 @@ function SectionToolbar({ sec, copied, copySectionLink, hasCompanion }) {
         documentUrl={`/code?sec=${encodeURIComponent(sec.section_number)}`}
         sourceType="codification"
         sourceId={sec.id}
+        me={me}
       />
     </div>
   );

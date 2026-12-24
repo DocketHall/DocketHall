@@ -44,7 +44,7 @@ export default {
       launcher: { order: 40, label: 'City Code', href: '/code' },
       hero: { order: 50, label: 'City Code' },
       Page: CodePublicTab,
-      props: ({ branding, slug }) => ({ branding, initialSection: slug }),
+      props: ({ branding, slug, me }) => ({ branding, initialSection: slug, me }),
     },
   ],
   footer: [
