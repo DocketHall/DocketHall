@@ -296,6 +296,10 @@ def read_only_connection() -> Iterator[Conn]:
         yield conn
 
 
+class RestrictedLoginError(RuntimeError):
+    """The app's own database login cannot be prepared."""
+
+
 def open_pool(timeout_s: int = 60) -> None:
     """Open the pool, waiting for Postgres to come up."""
     deadline = time.monotonic() + timeout_s
@@ -305,11 +309,17 @@ def open_pool(timeout_s: int = 60) -> None:
                 _prepare_app_role()
             except psycopg.OperationalError:
                 raise  # not up yet
-            except psycopg.Error:
-                # Keep the site running on the configured login, as before this role existed.
-                logger.exception("Could not prepare the restricted database login; using the configured one")
+            except psycopg.Error as exc:
+                # Going on with the configured login would quietly run the site with full rights over the database server.
+                raise RestrictedLoginError(
+                    f"The restricted database login {APP_ROLE} could not be prepared: {exc.diag.message_primary or exc}. DocketHall did not start. "
+                    "Fix the cause in the database. To run with the configured administrator login instead, set "
+                    "POSTGRES_USE_APP_ROLE=false and start again."
+                ) from exc
             _raw_pool.open(wait=True, timeout=5)
             return
+        except RestrictedLoginError:
+            raise
         except Exception:
             if time.monotonic() > deadline:
                 raise

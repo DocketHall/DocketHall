@@ -229,7 +229,7 @@ as a file instead, by naming it in the same variable with `_FILE` added.
 | `POSTGRES_DB` | `civicdesk` | Database name |
 | `POSTGRES_USER` | `civicdesk` | Database administrator login |
 | `POSTGRES_PASSWORD` | *(empty)* | Password of that login. Or `POSTGRES_PASSWORD_FILE` |
-| `POSTGRES_USE_APP_ROLE` | `true` | Work as the restricted `dockethall_app` login |
+| `POSTGRES_USE_APP_ROLE` | `true` | Work as the restricted `dockethall_app` login. `false` uses the administrator login for everything |
 | `DB_POOL_MIN_SIZE` | `1` | Fewest database connections kept open |
 | `DB_POOL_MAX_SIZE` | `10` | Most database connections open at once |
 | `DB_POOL_TIMEOUT` | `10` | Seconds to wait for a free connection |

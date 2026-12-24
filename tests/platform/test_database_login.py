@@ -19,6 +19,7 @@
 import threading
 
 import psycopg
+import pytest
 
 from tests.support.waiting import wait_until
 
@@ -31,7 +32,7 @@ def test_the_login_is_prepared_even_if_another_site_does_it_at_the_same_time(api
     def prepare():
         try:
             db._prepare_app_role()
-        except Exception as exc:  # the app would go on with full database rights
+        except Exception as exc:  # the app would not start
             failed.append(exc)
 
     with psycopg.connect(db.conninfo()) as other_site, psycopg.connect(db.conninfo(), autocommit=True) as watcher:
@@ -45,3 +46,26 @@ def test_the_login_is_prepared_even_if_another_site_does_it_at_the_same_time(api
         other_site.commit()
         start.join(timeout=30)
     assert failed == []
+
+
+def test_the_app_stops_rather_than_run_with_full_rights(monkeypatch):
+    from app import db
+
+    def refused():
+        raise psycopg.errors.InsufficientPrivilege("permission denied to alter role")
+
+    opened = []
+    monkeypatch.setattr(db, "_prepare_app_role_once", refused)
+    monkeypatch.setattr(db._raw_pool, "open", lambda **_: opened.append(True))
+    with pytest.raises(RuntimeError, match="permission denied.*POSTGRES_USE_APP_ROLE=false"):
+        db.open_pool()
+    assert not opened
+
+
+def test_the_administrator_login_can_still_be_chosen(monkeypatch):
+    from app import db
+
+    monkeypatch.setenv("POSTGRES_USE_APP_ROLE", "false")
+    monkeypatch.setattr(db, "_use_app_role", True)
+    db._prepare_app_role()
+    assert "dockethall_app" not in db._pool_conninfo()

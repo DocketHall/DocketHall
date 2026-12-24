@@ -171,7 +171,7 @@ class Settings:
     postgres_user = _text("civicdesk", "Database administrator login")
     postgres_password = _secret("Password of that login")
     postgres_use_app_role = Setting(
-        "true", "Work as the restricted `dockethall_app` login",
+        "true", "Work as the restricted `dockethall_app` login. `false` uses the administrator login for everything",
         lambda raw: (raw or "").strip().lower() not in _NO, _FLAG,
     )
     db_pool_min_size = _number(1, "Fewest database connections kept open")
