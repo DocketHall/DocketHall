@@ -22,7 +22,7 @@ const STEPS = ['Permit Type', 'Property & Details', 'Documents & Certification',
 /** Which steps are done and where the applicant is, in words as well as colour. */
 export function ApplySteps({ form, isAnnualLicense }) {
   const { typeId, useId, propertyAddress, projectDesc, acceptedTerms, checking } = form;
-  const done = [
+  const done = checking ? [true, true, true] : [
     Boolean(typeId && useId),
     Boolean((propertyAddress.trim() || isAnnualLicense) && projectDesc.trim()),
     acceptedTerms,

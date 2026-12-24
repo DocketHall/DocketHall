@@ -328,6 +328,7 @@ describe('filling in an application', () => {
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Check Your Answers');
       expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
       expect(screen.getByText('4. Check & Submit').closest('li')).toHaveAttribute('aria-current', 'step');
+      expect(screen.getAllByText('Done')).toHaveLength(3);
       expect(answers('Permit')).toEqual(['Building', 'Deck']);
       expect(answers('Applicant')).toEqual(['Pat', 'Not provided', 'Not provided']);
       expect(answers('Property')).toEqual(['5 Elm St', 'Not provided', 'Not provided', 'Not provided']);
