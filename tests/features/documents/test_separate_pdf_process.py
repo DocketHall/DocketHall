@@ -159,10 +159,12 @@ def test_the_repair_job_sets_details_once():
     about, _ = repair_worker.describe(text_pdf())
     assert about == {"encrypted": False, "pages": 1, "language": ""}
     done, pdf = repair_worker.update_details(text_pdf("One", "Two"), title=" Rates ", language="es", add_bookmarks=True)
-    assert done["title"] == "Rates" and len(done["actions"]) == 4
+    assert done["title"] == "Rates" and len(done["actions"]) == 3
+    assert not pymupdf.open(stream=pdf, filetype="pdf").get_toc()  # a bookmark for every page number helps nobody
     assert repair_worker.describe(pdf)[0]["language"] == "es"
-    again, _ = repair_worker.update_details(pdf, title="", language="", add_bookmarks=True)
-    assert again == {"title": "Rates", "actions": []}
+    for title in ("", "Rates"):
+        again, _ = repair_worker.update_details(pdf, title=title, language="", add_bookmarks=True)
+        assert again == {"title": "Rates", "actions": []}
 
 
 def test_recognised_text_is_placed_on_pages_that_have_none():

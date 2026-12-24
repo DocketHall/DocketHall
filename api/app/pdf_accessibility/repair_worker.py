@@ -28,7 +28,20 @@ import pymupdf as fitz
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import BooleanObject, DictionaryObject, NameObject, TextStringObject
 
-from ..pdf.check_worker import analyze_structure, image_only_pages, is_placeholder_alt, table_needs_headers
+from ..pdf.check_worker import (
+    LOOSE,
+    NOT_IN_TREE,
+    TAGGED,
+    analyze_structure,
+    drawings,
+    image_only_pages,
+    is_placeholder_alt,
+    left_out_of_tree,
+    marks_on,
+    recognised_pages,
+    redraw,
+    table_needs_headers,
+)
 from ..pdf.document_worker import serve
 
 logger = logging.getLogger("pdf_repair_worker")
@@ -38,7 +51,6 @@ _MAX_EMBEDDED_IMAGE_BYTES = 600_000  # base64; leaves room for the text within t
 _MAX_WEB_VERSION_PAGES = 500
 _MAX_IMAGE_SIDE = 900
 _MAX_TABLE_SCAN_PAGES = 60
-_MAX_BOOKMARKS = 200
 
 
 def describe(data: bytes) -> tuple[dict[str, Any], bytes]:
@@ -116,13 +128,14 @@ def add_text_layer(data: bytes, pages_text: list[str], words: dict[str, list[dic
 def _set_title(reader: PdfReader, writer: PdfWriter, title: str) -> tuple[str, list[str]]:
     existing_meta: dict = reader.metadata or {}
     clean_title = title.strip() or str(existing_meta.get("/Title") or "").strip() or "Municipal Document"
+    current_title = str(existing_meta.get("/Title") or "").strip()
     meta_updates: dict[str, str] = {"/Title": clean_title}
     for key in ("/Author", "/Subject", "/Creator"):
         val = str(existing_meta.get(key) or "").strip()
         if val:
             meta_updates[key] = val
     writer.add_metadata(meta_updates)
-    if not str(existing_meta.get("/Title") or "").strip() or title.strip():
+    if clean_title != current_title:
         return clean_title, [f'Set document /Title to "{clean_title}"']
     return clean_title, []
 
@@ -133,9 +146,6 @@ def _set_language(root_obj: DictionaryObject, language: str) -> list[str]:
     if clean_lang and clean_lang != existing_lang:
         root_obj[NameObject("/Lang")] = TextStringObject(clean_lang)
         return [f'Set document language /Lang to "{clean_lang}"']
-    if not clean_lang and not existing_lang:
-        root_obj[NameObject("/Lang")] = TextStringObject("en-US")
-        return ['Set document language /Lang to "en-US" because the PDF did not state one. Choose a language and run this again if that is wrong.']
     return []
 
 
@@ -151,29 +161,20 @@ def _show_title_in_window(root_obj: DictionaryObject) -> list[str]:
     return ["Enabled DisplayDocTitle window preference"]
 
 
-def _has_outlines(reader: PdfReader) -> bool:
-    raw_root = reader.trailer.get("/Root")
-    try:
-        resolved_root = raw_root.get_object() if raw_root is not None and hasattr(raw_root, "get_object") else raw_root
-        return isinstance(resolved_root, dict) and ("/Outlines" in resolved_root)
-    except Exception:
-        logger.debug("Could not read the document outline", exc_info=True)
-        return False
+def update_details(
+    data: bytes, title: str, language: str, add_bookmarks: bool = False  # noqa: ARG001
+) -> tuple[dict[str, Any], bytes]:
+    """Set the title, window preference and, when given, the language. Answers with the title and what was done.
 
-
-def update_details(data: bytes, title: str, language: str, add_bookmarks: bool) -> tuple[dict[str, Any], bytes]:
-    """Set the title, language and window preference, and add bookmarks. Answers with the title and what was done."""
+    A language is never guessed, and ``add_bookmarks`` does nothing: a bookmark for every page number raised the score
+    and helped nobody find anything. ``actions`` is empty when nothing in the file had to change.
+    """
     reader = PdfReader(io.BytesIO(data))
     # Clone the whole document: append() copies pages only and would drop its tags and language
     writer = PdfWriter(clone_from=reader)
     clean_title, actions = _set_title(reader, writer, title)
     actions += _set_language(writer._root_object, language)
     actions += _show_title_in_window(writer._root_object)
-    if add_bookmarks and len(reader.pages) > 1 and not _has_outlines(reader):
-        cap = min(len(reader.pages), _MAX_BOOKMARKS)
-        for idx in range(cap):
-            writer.add_outline_item(title=f"Page {idx + 1}", page_number=idx)
-        actions.append(f"Added {cap} page navigation bookmark(s)")
     out_buf = io.BytesIO()
     writer.write(out_buf)
     return {"title": clean_title, "actions": actions}, out_buf.getvalue()
@@ -201,6 +202,19 @@ def _figures_by_page(figures: list[dict]) -> dict[int, list[dict]]:
     return grouped
 
 
+def _drops_text(pdf_bytes: bytes, reader: PdfReader, structure: dict[str, Any], number: int) -> bool:
+    """Whether the conversion leaves out marked text of this page because the tag tree does not refer to it."""
+    page = reader.pages[number - 1]
+    contents = page.get_contents()
+    if contents is None:
+        return False
+    states = {state for _, _, state, _ in drawings(contents.get_data(), page.get("/Resources"), marks_on(structure, number))}
+    if NOT_IN_TREE not in states:
+        return False
+    with fitz.open(stream=pdf_bytes, filetype="pdf") as doc:  # opened again: looking changes it
+        return left_out_of_tree(doc, number, reader, structure)
+
+
 def source_gaps(pdf_bytes: bytes) -> list[dict[str, str]]:  # noqa: C901, PLR0912
     """What a web version cannot be trusted to carry over, for a person to handle one by one.
 
@@ -222,7 +236,8 @@ def source_gaps(pdf_bytes: bytes) -> list[dict[str, str]]:  # noqa: C901, PLR091
     tagged = "/StructTreeRoot" in root
     structure: dict[str, Any] = analyze_structure(reader) if tagged else {"content_refs": 0, "figures": [], "tables": []}
     tagged = tagged and bool(structure["content_refs"])
-    pictures = set(image_only_pages(pdf_bytes)[0])
+    # A picture stays one after a repair hid recognised text behind it
+    pictures = {*image_only_pages(pdf_bytes)[0], *recognised_pages(pdf_bytes)}
     for number in sorted(pictures):
         add(f"page-{number}", f"Page {number} is a picture. Check that all of its text and images are in the web version.")
     by_page = _figures_by_page(structure["figures"]) if tagged else {}
@@ -232,6 +247,8 @@ def source_gaps(pdf_bytes: bytes) -> list[dict[str, str]]:  # noqa: C901, PLR091
                 continue
             images = _meaningful_images(page)
             if tagged:
+                if _drops_text(pdf_bytes, reader, structure, number):
+                    add(f"untagged-{number}", f"Page {number}: some text is not in the document's tags and was left out. Add it if it matters.")
                 figures = by_page.get(number, [])
                 described = [f for f in figures if f["alt"] and not is_placeholder_alt(f["alt"])]
                 if len(figures) > len(described):
@@ -294,6 +311,23 @@ def _plain_of(block: dict) -> str:
     return " ".join(t for t in (_plain_of(b) for b in block.get("blocks", [])) if t)
 
 
+def _text_boxes(block: dict) -> list[tuple[float, float, float, float]]:
+    if block.get("type") == 0:
+        return [line["bbox"] for line in block.get("lines", [])]
+    return [box for child in block.get("blocks", []) for box in _text_boxes(child)]
+
+
+def _link_address(block: dict, links: list[tuple[Any, str]]) -> str:
+    """Where a Link element leads: the web or email address of the link that covers most of its text."""
+    covered: dict[str, float] = {}
+    for box in _text_boxes(block):
+        for area, address in links:
+            overlap = fitz.Rect(box) & area
+            if not overlap.is_empty:
+                covered[address] = covered.get(address, 0.0) + overlap.get_area()
+    return max(covered, key=lambda address: covered[address]) if covered else ""
+
+
 def _std_role(block: dict) -> str:
     return str(block.get("std") or block.get("raw") or "")
 
@@ -310,6 +344,12 @@ def _tagged_block_html(block: dict, ctx: dict) -> str:  # noqa: C901, PLR0912, P
     def inner() -> str:
         return " ".join(part for part in (_tagged_block_html(c, ctx) for c in children) if part).strip()
 
+    if role == "Link" and not ctx["in_link"]:
+        address = _link_address(block, ctx["links"])
+        ctx["in_link"] = bool(address)
+        body = inner()
+        ctx["in_link"] = False
+        return f'<a href="{html.escape(address, quote=True)}">{body}</a>' if address and body else body
     if role == "Figure":
         alts = ctx["alts"]
         alt = alts.pop(0) if alts else ""
@@ -388,13 +428,20 @@ def _tagged_body_html(pdf_bytes: bytes) -> str:
     parts: list[str] = []
     flags = fitz.TEXTFLAGS_DICT | fitz.TEXT_COLLECT_STRUCTURE
     with fitz.open(stream=pdf_bytes, filetype="pdf") as doc:
-        for number, page in enumerate(doc, 1):
+        for number in range(1, len(doc) + 1):
+            # Running headers and footers, and text that the tags do not refer to, are not part of the document's text
+            page = redraw(doc, number, reader, structure, frozenset({TAGGED, LOOSE}))
             blocks = page.get_text("dict", flags=flags).get("blocks", [])
-            ctx = {
+            ctx: dict[str, Any] = {
                 "alts": [(f["alt"] or "").strip() for f in by_page.get(number, [])],
                 "images": [b for b in page.get_text("dict").get("blocks", []) if b.get("type") == 1],
                 "scope": "col",
                 "budget": budget,
+                "in_link": False,
+                "links": [
+                    (link["from"], link["uri"]) for link in page.get_links()
+                    if re.match(r"(?:https?://|mailto:)", link.get("uri") or "", re.IGNORECASE)
+                ],
             }
             # Text outside every tag is kept as a paragraph rather than lost
             for block in blocks:

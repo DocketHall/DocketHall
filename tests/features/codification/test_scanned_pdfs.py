@@ -70,7 +70,7 @@ def test_ocr_workers_run_as_the_requesting_tenant(monkeypatch):
     monkeypatch.setattr(ocr, "_tesseract_available", lambda: True)
     seen = []
 
-    def fake_ocr(_path, timeout=45):
+    def fake_ocr(_path, timeout=45, **_):
         from app.tenancy import get_current_tenant_slug
 
         seen.append(get_current_tenant_slug())
@@ -86,7 +86,7 @@ def test_unread_pages_are_named(monkeypatch):
     monkeypatch.setattr(ocr, "_tesseract_available", lambda: True)
     pdf = scanned_pdf("One", "Two", "Three", "Four")
     monkeypatch.setattr(ocr, "MAX_OCR_PAGES", 2)
-    monkeypatch.setattr(ocr, "_ocr_single_image", lambda path, timeout=45: "" if "page_1" in path else "Words")
+    monkeypatch.setattr(ocr, "_ocr_single_image", lambda path, timeout=45, **_: "" if "page_1" in path else "Words")
     out = extract_pdf_document(pdf)
     assert out["ocr_pages"] == [1]
     assert out["unread_pages"] == [2, 3, 4]
@@ -106,17 +106,31 @@ def test_a_page_that_cannot_be_drawn_is_named_and_the_others_are_read(monkeypatc
 
     monkeypatch.setattr(ocr, "_tesseract_available", lambda: True)
     monkeypatch.setattr(ocr, "run_job", run_job)
-    monkeypatch.setattr(ocr, "_ocr_single_image", lambda path, timeout=45: "Words")
+    monkeypatch.setattr(ocr, "_ocr_single_image", lambda path, timeout=45, **_: "Words")
     out = extract_pdf_document(scanned_pdf("One", "Two", "Three"))
     assert (out["ocr_pages"], out["unread_pages"]) == ([1, 3], [2])
     assert out["warnings"] == ["Page 2 could not be read: too complex or damaged to draw for OCR."]
+
+
+def test_words_ocr_is_not_sure_of_are_named(monkeypatch):
+    def fake_ocr(path, words_out, **_):
+        box = {"x0": 0, "y0": 0, "x1": 10, "y1": 10}
+        words_out += [{"text": "Fee", "conf": 96.0, **box}, {"text": "s100", "conf": 41.0 if "page_1" in path else 95.0, **box}]
+        return "Fee s100"
+
+    monkeypatch.setattr(ocr, "_tesseract_available", lambda: True)
+    monkeypatch.setattr(ocr, "_ocr_single_image", fake_ocr)
+    out = extract_pdf_document(scanned_pdf("One", "Two"))
+    assert out["low_confidence_pages"] == [2] and out["unsure_words"] == {2: ["s100"]} and out["ocr_words"] == {}
+    [warning] = out["warnings"]
+    assert "page(s) 2." in warning and "s100" in warning
 
 
 def test_busy_ocr_service_is_reported_and_slot_is_returned(monkeypatch):
     monkeypatch.setattr(ocr, "_tesseract_available", lambda: True)
     pdf = scanned_pdf("One", "Two")
     monkeypatch.setattr(ocr, "OCR_SLOT_WAIT_SECONDS", 0.0)
-    monkeypatch.setattr(ocr, "_ocr_single_image", lambda path, timeout=45: "Words")
+    monkeypatch.setattr(ocr, "_ocr_single_image", lambda path, timeout=45, **_: "Words")
     assert pdf_remediate._TENANT_OCR_LIMITER.acquire("default")
     try:
         out = extract_pdf_document(pdf)
@@ -233,7 +247,7 @@ class ScannedPdfsTests(unittest.TestCase):
         drawn: list[str] = []
         clock = [0.0]
 
-        def _fake_ocr(path, timeout=45):
+        def _fake_ocr(path, timeout=45, **_):
             with Image.open(path) as image:
                 self.assertEqual(image.mode, "L")
             drawn.append(path)

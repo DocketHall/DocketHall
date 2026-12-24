@@ -22,7 +22,7 @@ import sys
 import threading
 from typing import Any
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
 from .access import require_pdf_tools
@@ -118,7 +118,9 @@ def check_office_compliance(raw: bytes, filename: str = "") -> dict[str, Any]:
 async def check_uploaded_pdf(
     file: UploadFile = File(...),
     _: dict = Depends(require_pdf_tools),
+    expected_title: str = Form("", max_length=500),
 ):
+    """Check a file. ``expected_title`` is the name of the record it is meant for, to notice a file that belongs to another."""
     data = await file.read(_MAX_CHECK_BYTES + 1)
     # audit-exempt: stateless uploaded-PDF compliance check
     if len(data) > _MAX_CHECK_BYTES:
@@ -130,7 +132,7 @@ async def check_uploaded_pdf(
         if not _PDF_CHECK_SEMAPHORE.acquire(blocking=False):
             raise HTTPException(status_code=429, detail="Too many concurrent PDF compliance checks. Please retry shortly.")
         try:
-            return await run_in_threadpool(check_pdf_compliance, data, file.filename or "uploaded.pdf")
+            return await run_in_threadpool(check_pdf_compliance, data, file.filename or "uploaded.pdf", expected_title=expected_title)
         finally:
             _PDF_CHECK_SEMAPHORE.release()
     finally:
