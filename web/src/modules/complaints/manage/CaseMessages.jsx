@@ -22,11 +22,11 @@ import { formatDate } from '../../../core/api.js';
 export default function CaseMessages({ selected, msgText, setMsgText, msgInternal, setMsgInternal, error, actions }) {
   const { sendingMsg, handleSendMessage } = actions;
   return (
-    <details open={(selected.messages || []).length > 0} style={{ borderTop: '1px solid var(--cd-gray-200)', paddingTop: 10 }}>
-      <summary style={{ cursor: 'pointer', fontWeight: 700, fontSize: '.8125rem', marginBottom: 8 }}>
+    <details open={(selected.messages || []).length > 0} className="u-border-top-1px-solid-gray-200 u-pt-10px">
+      <summary className="u-cursor-pointer u-fw-700 u-fs-p8125rem u-mb-8px">
         Messages &amp; Resident Updates ({(selected.messages || []).length})
       </summary>
-      <div style={{ display: 'grid', gap: 8 }}>
+      <div className="u-display-grid u-gap-8px">
       {(selected.messages || []).map((m) => (
         <div
           key={m.id}
@@ -38,16 +38,16 @@ export default function CaseMessages({ selected, msgText, setMsgText, msgInterna
             fontSize: '.8125rem',
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 2 }}>
+          <div className="u-display-flex u-justify-space-between u-mb-2px">
             <strong>{m.sender_username} {m.is_internal ? '(Internal Note)' : ''}</strong>
-            <span className="muted" style={{ fontSize: '.6875rem' }}>{formatDate(m.created_at)}</span>
+            <span className="muted u-fs-p6875rem">{formatDate(m.created_at)}</span>
           </div>
-          <div style={{ whiteSpace: 'pre-wrap' }}>{m.body}</div>
+          <div className="u-white-space-pre-wrap">{m.body}</div>
         </div>
       ))}
       <form
         onSubmit={handleSendMessage}
-        style={{ display: 'grid', gap: 6 }}
+        className="u-display-grid u-gap-6px"
       >
         <label className="labelled-field">
           <span>Write an update</span>
@@ -59,11 +59,11 @@ export default function CaseMessages({ selected, msgText, setMsgText, msgInterna
             onChange={(e) => setMsgText(e.target.value)}
           />
         </label>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '.8125rem' }}>
+        <div className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-8px">
+          <label className="u-display-flex u-items-center u-gap-6px u-fs-p8125rem">
             <input
               type="checkbox"
-              style={{ width: 'auto' }}
+              className="u-w-auto"
               checked={msgInternal}
               onChange={(e) => setMsgInternal(e.target.checked)}
             />

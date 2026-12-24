@@ -35,12 +35,11 @@ export default function ComplaintCard({ c, isSel, onOpen }) {
       }}
     >
       <div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.4rem', marginBottom: '.35rem' }}>
+        <div className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-40 u-mb-35">
           <button
             type="button"
             data-focus-key={`complaint-${c.id}`}
-            className="link-btn"
-            style={{ fontWeight: 700, fontSize: '.95rem', padding: 0 }}
+            className="link-btn u-fw-700 u-fs-95 u-p-0"
             aria-pressed={isSel}
             onClick={() => onOpen(c)}
           >
@@ -48,15 +47,15 @@ export default function ComplaintCard({ c, isSel, onOpen }) {
           </button>
           <ComplaintStatusBadge status={c.status} />
         </div>
-        <div style={{ fontWeight: 600, fontSize: '.94rem', marginBottom: '.25rem', overflowWrap: 'anywhere' }}>
+        <div className="u-fw-600 u-fs-94 u-mb-25 u-overflow-wrap-anywhere">
           {c.subject_property_address || c.subject_person_name || '—'}
         </div>
-        <div className="muted" style={{ fontSize: '.82rem', display: 'flex', flexWrap: 'wrap', gap: '.4rem' }}>
+        <div className="muted u-fs-82 u-display-flex u-wrap-wrap u-gap-40">
           <span>Received {formatDate(c.created_at)}</span>
           {c.ordinance_section && <span>· {c.ordinance_section}</span>}
         </div>
       </div>
-      <div style={{ fontSize: '.85rem', paddingTop: '.45rem', borderTop: '1px solid var(--cd-slate-100)', overflowWrap: 'anywhere' }}>
+      <div className="u-fs-85 u-pt-45 u-border-top-1px-solid-slate-100 u-overflow-wrap-anywhere">
         {c.final_resolution
           ? `${c.final_resolution.slice(0, 90)}${c.final_resolution.length > 90 ? '…' : ''}`
           : <span className="muted">Pending resolution</span>}

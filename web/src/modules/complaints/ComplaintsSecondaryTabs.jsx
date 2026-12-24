@@ -33,38 +33,37 @@ import RowActions from '../../core/RowActions.jsx';
 export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, showToast }) {
   return (
         <div className="card">
-          <h2 style={{ marginTop: 0 }}>Public Works &amp; 311 Work Orders ({woList.length})</h2>
-          <p className="muted" style={{ marginTop: 0, fontSize: '.84rem' }}>Changing a work order&rsquo;s status saves at once.</p>
+          <h2 className="u-mt-0">Public Works &amp; 311 Work Orders ({woList.length})</h2>
+          <p className="muted u-mt-0 u-fs-84">Changing a work order&rsquo;s status saves at once.</p>
           {list.error && <LoadError message={list.error} onRetry={list.reload} />}
           {list.loading && !woList.length ? (
             <LoadingSkeleton variant="table" label="Loading work orders…" />
           ) : !woList.length ? !list.error && (
             <EmptyState>No Public Works work orders yet.</EmptyState>
           ) : (
-            <div role="region" tabIndex={0} aria-label="Public Works & 311 Work Orders" style={{ overflowX: 'auto' }}>
-            <DataTable aria-label="Public Works & 311 Work Orders" style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <div role="region" tabIndex={0} aria-label="Public Works & 311 Work Orders" className="u-scroll-x">
+            <DataTable aria-label="Public Works & 311 Work Orders" className="u-w-full u-border-collapse-collapse">
               <thead>
-                <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--cd-gray-200)' }}>
-                  <th scope="col" style={{ padding: 6 }}>WO #</th>
-                  <th scope="col" style={{ padding: 6 }}>Category &amp; Asset</th>
-                  <th scope="col" style={{ padding: 6 }}>Location &amp; Description</th>
-                  <th scope="col" style={{ padding: 6 }}>Crew</th>
-                  <th scope="col" style={{ padding: 6 }}>Status</th>
+                <tr className="u-text-align-left u-border-bottom-1px-solid-gray-200">
+                  <th scope="col" className="u-p-6px">WO #</th>
+                  <th scope="col" className="u-p-6px">Category &amp; Asset</th>
+                  <th scope="col" className="u-p-6px">Location &amp; Description</th>
+                  <th scope="col" className="u-p-6px">Crew</th>
+                  <th scope="col" className="u-p-6px">Status</th>
                 </tr>
               </thead>
               <tbody>
                 {woList.map((wo) => (
-                  <tr key={wo.id} style={{ borderBottom: '1px solid var(--cd-gray-100)' }}>
-                    <td style={{ padding: 6 }}><strong>{wo.work_order_number}</strong><div className="muted" style={{ fontSize: '.6875rem' }}>{wo.priority}</div></td>
-                    <td style={{ padding: 6 }}>{wo.category}{wo.asset_id && <div className="muted" style={{ fontSize: '.6875rem' }}>Asset: {wo.asset_id}</div>}</td>
-                    <td style={{ padding: 6 }}><strong>{wo.location || '—'}</strong><div className="muted" style={{ fontSize: '.6875rem' }}>{wo.description}</div></td>
-                    <td style={{ padding: 6 }}>{wo.assigned_crew || 'Unassigned'}</td>
-                    <td style={{ padding: 6 }}>
+                  <tr key={wo.id} className="u-border-bottom-1px-solid-gray-100">
+                    <td className="u-fs-p6875rem"><strong>{wo.work_order_number}</strong><div className="muted u-fs-p6875rem">{wo.priority}</div></td>
+                    <td className="u-fs-p6875rem">{wo.category}{wo.asset_id && <div className="muted u-fs-p6875rem">Asset: {wo.asset_id}</div>}</td>
+                    <td className="u-fs-p6875rem"><strong>{wo.location || '—'}</strong><div className="muted u-fs-p6875rem">{wo.description}</div></td>
+                    <td className="u-p-6px">{wo.assigned_crew || 'Unassigned'}</td>
+                    <td className="u-p-6px">
                       <select
-                        className="input"
+                        className="input u-w-auto"
                         aria-label={`Status for work order ${wo.work_order_number}`}
                         title="Saves when changed"
-                        style={{ width: 'auto' }}
                         value={wo.status}
                         onChange={async (e) => {
                           const updated = await api(`/api/complaints/work-orders/${wo.id}`, {
@@ -130,37 +129,37 @@ export function ReinspectionQueueTab({ list, onOpen }) {
   const reinspQueue = list.items;
   return (
         <div className="card">
-          <h2 style={{ marginTop: 0 }}>Reinspection &amp; NOV Compliance Queue</h2>
+          <h2 className="u-mt-0">Reinspection &amp; NOV Compliance Queue</h2>
           {list.error && <LoadError message={list.error} onRetry={list.reload} />}
           {list.loading && !reinspQueue.length ? (
             <LoadingSkeleton variant="table" label="Loading the reinspection queue…" />
           ) : reinspQueue.length === 0 ? !list.error && (
             <EmptyState>No open cases with scheduled reinspections or NOV deadlines.</EmptyState>
           ) : (
-            <div role="region" tabIndex={0} aria-label="Reinspection & NOV Compliance Queue" style={{ overflowX: 'auto' }}>
-            <DataTable aria-label="Reinspection & NOV Compliance Queue" style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <div role="region" tabIndex={0} aria-label="Reinspection & NOV Compliance Queue" className="u-scroll-x">
+            <DataTable aria-label="Reinspection & NOV Compliance Queue" className="u-w-full u-border-collapse-collapse">
               <thead>
-                <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--cd-gray-200)' }}>
-                  <th scope="col" style={{ padding: '6px' }}>Case #</th>
-                  <th scope="col" style={{ padding: '6px' }}>Property</th>
-                  <th scope="col" style={{ padding: '6px' }}>Stage</th>
-                  <th scope="col" style={{ padding: '6px' }}>Reinspection</th>
-                  <th scope="col" style={{ padding: '6px' }}>NOV Deadline</th>
-                  <th scope="col" style={{ padding: '6px' }}>Open</th>
+                <tr className="u-text-align-left u-border-bottom-1px-solid-gray-200">
+                  <th scope="col" className="u-p-6px">Case #</th>
+                  <th scope="col" className="u-p-6px">Property</th>
+                  <th scope="col" className="u-p-6px">Stage</th>
+                  <th scope="col" className="u-p-6px">Reinspection</th>
+                  <th scope="col" className="u-p-6px">NOV Deadline</th>
+                  <th scope="col" className="u-p-6px">Open</th>
                 </tr>
               </thead>
               <tbody>
                 {reinspQueue.map((rq) => (
                   <tr key={rq.id} style={{ borderBottom: '1px solid var(--cd-gray-100)', background: rq.is_overdue ? 'var(--cd-red-50)' : 'transparent' }}>
-                    <td style={{ padding: '6px' }}>
+                    <td className="u-p-6px">
                       <strong>{rq.complaint_number}</strong>
-                      {rq.is_overdue && <span className="badge disabled" style={{ marginLeft: 6 }}>Overdue</span>}
+                      {rq.is_overdue && <span className="badge disabled u-ml-6px">Overdue</span>}
                     </td>
-                    <td style={{ padding: '6px' }}>{rq.subject_property_address || '—'}</td>
-                    <td style={{ padding: '6px' }}><span className="badge neutral">{formatStatusLabel(rq.enforcement_stage)}</span></td>
-                    <td style={{ padding: '6px' }}>{formatDateOnly(rq.reinspection_date, '—')}</td>
-                    <td style={{ padding: '6px' }}>{formatDateOnly(rq.nov_compliance_deadline, '—')}</td>
-                    <td style={{ padding: '6px' }}>
+                    <td className="u-p-6px">{rq.subject_property_address || '—'}</td>
+                    <td className="u-p-6px"><span className="badge neutral">{formatStatusLabel(rq.enforcement_stage)}</span></td>
+                    <td className="u-p-6px">{formatDateOnly(rq.reinspection_date, '—')}</td>
+                    <td className="u-p-6px">{formatDateOnly(rq.nov_compliance_deadline, '—')}</td>
+                    <td className="u-p-6px">
                       <button
                         type="button"
                         className="btn sm"
@@ -183,11 +182,11 @@ export function ReinspectionQueueTab({ list, onOpen }) {
 export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, error }) {
   const presets = useOrdinancePresets();
   return (
-        <form className="card" onSubmit={handleLogOral} style={{ display: 'grid', gap: 10 }}>
-          <h2 style={{ margin: 0 }}>Log Oral, Anonymous, or Written Complaint</h2>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: 10 }}>
+        <form className="card u-display-grid u-gap-10px" onSubmit={handleLogOral}>
+          <h2 className="u-m-0">Log Oral, Anonymous, or Written Complaint</h2>
+          <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-200px-100pct-1fr u-gap-10px">
             <label>
-              <div className="muted" style={{ fontSize: '.75rem' }}>Intake Channel</div>
+              <div className="muted u-fs-75">Intake Channel</div>
               <select
                 className="input"
                 data-field="intake_channel"
@@ -200,7 +199,7 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, er
               </select>
             </label>
             <label>
-              <div className="muted" style={{ fontSize: '.75rem' }}>Complainant Name (Confidential)</div>
+              <div className="muted u-fs-75">Complainant Name (Confidential)</div>
               <input
                 className="input"
                 data-field="complainant_name"
@@ -209,7 +208,7 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, er
               />
             </label>
             <label>
-              <div className="muted" style={{ fontSize: '.75rem' }}>Complainant Phone (Confidential)</div>
+              <div className="muted u-fs-75">Complainant Phone (Confidential)</div>
               <input
                 className="input"
                 data-field="complainant_phone"
@@ -218,7 +217,7 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, er
               />
             </label>
             <label>
-              <div className="muted" style={{ fontSize: '.75rem' }}>Property / Location</div>
+              <div className="muted u-fs-75">Property / Location</div>
               <input
                 className="input"
                 data-field="subject_property_address"
@@ -227,7 +226,7 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, er
               />
             </label>
             <label>
-              <div className="muted" style={{ fontSize: '.75rem' }}>Ordinance Section</div>
+              <div className="muted u-fs-75">Ordinance Section</div>
               <input
                 className="input"
                 list="staff-ordinance-presets"
@@ -241,7 +240,7 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, er
             </label>
           </div>
           <label>
-            <div className="muted" style={{ fontSize: '.75rem' }}>Conduct Description (required)</div>
+            <div className="muted u-fs-75">Conduct Description (required)</div>
             <textarea
               className="input"
               rows={3}
@@ -252,7 +251,7 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, er
             />
           </label>
           <FormError error={error} />
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div className="u-display-flex u-gap-8px">
             <BusyButton type="submit" className="btn primary" busy={saving}>{saving ? 'Saving…' : 'Save Complaint'}</BusyButton>
           </div>
         </form>
