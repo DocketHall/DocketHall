@@ -52,7 +52,7 @@ export default function ViewTabs({ effectiveNavView, setNavView, activeSection, 
           /** @type {HTMLElement | undefined} */ (buttons[nextView === 'staff' ? 0 : 1])?.focus();
         }
       }}
-      className="u-display-grid u-cols-1fr-1fr u-gap-25 u-p-25 u-bg-slate-100 u-radius-8px u-mb-50"
+      className="u-display-grid u-cols-1fr-1fr u-gap-25 u-p-25 u-bg-slate-100 u-radius-6px u-mb-50"
     >
       <button
         type="button"

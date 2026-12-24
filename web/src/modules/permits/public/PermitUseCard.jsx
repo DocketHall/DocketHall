@@ -28,7 +28,7 @@ export default function PermitUseCard({ u, type: t, onApply: handleApply }) {
 
   return (
     <article
-      className="u-border-1px-solid-border-interactive u-radius-16px u-p-1p25rem-1p25rem u-bg-white u-display-flex u-dir-column u-justify-space-between u-gap-75"
+      className="u-border-1px-solid-border-interactive u-radius-12px u-p-1p25rem-1p25rem u-bg-white u-display-flex u-dir-column u-justify-space-between u-gap-75"
     >
       <div>
         {t?.name && (
@@ -46,8 +46,8 @@ export default function PermitUseCard({ u, type: t, onApply: handleApply }) {
           <strong>Bring:</strong> {reqDocs.length ? reqDocs.join(', ') : 'Application form only'}
         </p>
       </div>
-      <div className="u-display-flex u-items-center u-justify-space-between u-gap-50 u-wrap-wrap u-pt-50 u-border-top-1px-solid-slate-100">
-        <span className="u-fs-85 u-fw-600 u-text-slate-800">
+      <div className="u-display-flex u-items-center u-justify-space-between u-gap-50 u-wrap-wrap u-pt-50 u-border-top-1px-solid-slate-200">
+        <span className="u-fs-85 u-fw-600 u-text-slate-900">
           {u.fee_amount || 'Fee assessed on review'}
         </span>
         <button

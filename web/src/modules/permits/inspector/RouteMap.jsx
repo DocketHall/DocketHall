@@ -56,7 +56,7 @@ export default function RouteMap({ parcels, queue, openInspection }) {
         <p id="route-map-summary" className="sr-only">
           Map showing {pts.length} scheduled inspection stop{pts.length === 1 ? '' : 's'}. Use the list below for keyboard selection.
         </p>
-        <svg role="group" aria-label="Scheduled inspections route map" aria-describedby="route-map-summary" viewBox="0 0 600 300" className="u-w-full u-maxh-320px u-bg-slate-50 u-border-1px-solid-slate-500 u-radius-8px">
+        <svg role="group" aria-label="Scheduled inspections route map" aria-describedby="route-map-summary" viewBox="0 0 600 300" className="u-w-full u-maxh-320px surface u-radius-6px">
           <title>Scheduled inspections route map ({pts.length} stop{pts.length === 1 ? '' : 's'})</title>
           <line aria-hidden="true" x1="20" y1="150" x2="580" y2="150" stroke="var(--cd-slate-200)" strokeDasharray="4 4" />
           <line aria-hidden="true" x1="300" y1="20" x2="300" y2="280" stroke="var(--cd-slate-200)" strokeDasharray="4 4" />

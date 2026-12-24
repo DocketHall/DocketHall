@@ -145,7 +145,7 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }) {
   return (
     <>
     <form
-      className="u-mt-50 u-p-50 u-bg-slate-50 u-border-1px-solid-slate-300"
+      className="u-mt-50 u-p-50 surface"
       onFocus={ensureTemplates}
       onSubmit={async (e) => {
         e.preventDefault();
@@ -261,7 +261,7 @@ export function AdoptToCodeForm({ agenda, item, onCodified }) {
 
   return (
     <form
-      className="u-mt-50 u-p-50 u-bg-green-50 u-border-1px-solid-green-200"
+      className="u-mt-50 u-p-50 box-success"
       onFocus={ensureChapters}
       onSubmit={async (e) => {
         e.preventDefault();
@@ -347,7 +347,7 @@ export function ArchiveToRecordsForm({ agenda, item, onArchived }) {
 
   return (
     <form
-      className="u-mt-50 u-p-50 u-bg-blue-50 u-border-1px-solid-blue-200"
+      className="u-mt-50 u-p-50 box-info"
       onSubmit={async (e) => {
         e.preventDefault();
         setErr('');

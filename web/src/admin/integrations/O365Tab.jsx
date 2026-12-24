@@ -37,7 +37,7 @@ export default function O365Tab({ o365, reload }) {
         </span>
       </div>
       {o365Cfg?.redirect_uri && (
-        <div className="u-bg-slate-50 u-border-1px-solid-slate-200 u-radius-6px u-p-75 u-mb-100 u-fs-85">
+        <div className="surface u-radius-6px u-p-75 u-mb-100 u-fs-85">
           <strong>Azure Redirect URI:</strong> <code>{o365Cfg.redirect_uri}</code>
         </div>
       )}

@@ -59,7 +59,7 @@ function RequestActions({ r, updateRequestStatus }) {
 
 function Request({ r, reqNoteById, setReqNoteById, updateRequestStatus }) {
   return (
-    <div className="u-p-p75rem-p75rem u-border-1px-solid-slate-200 u-radius-8px">
+    <div className="u-p-p75rem-p75rem u-border-1px-solid-slate-200 u-radius-6px">
       <div className="between wraps">
         <strong>{r.document_title}</strong>
         <span className={`badge ${BADGES[r.status] || 'draft'}`}>

@@ -37,7 +37,7 @@ export default function QueueList({ queue, pg, selected, openCase }) {
         <div role="region" aria-label="Complaints and code enforcement cases (scrollable)" tabIndex={0} className="u-scroll-x">
         <DataTable aria-label="Complaints and code enforcement cases" className="u-w-full u-border-collapse-collapse">
           <thead>
-            <tr className="u-text-align-left u-border-bottom-1px-solid-gray-200">
+            <tr className="u-text-align-left u-border-bottom-1px-solid-slate-200">
               <th scope="col" className="u-p-p5rem-p5rem">#</th>
               {!selected && <th scope="col" className="u-p-p5rem-p5rem">Received</th>}
               <th scope="col" className="u-p-p5rem-p5rem">Property</th>

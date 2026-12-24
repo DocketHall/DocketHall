@@ -40,7 +40,7 @@ export default function GalleryGrid({ photos, query, onPick }) {
           <img
             src={p.image_url}
             alt={p.alt_text}
-            className="u-w-full u-h-90px u-object-fit-cover u-radius-4px"
+            className="u-w-full u-h-90px u-object-fit-cover u-radius-6px"
           />
           <div className="u-fw-600 u-fs-80 u-mt-25">{p.title}</div>
           <div className="muted u-fs-75">{p.album_title}</div>

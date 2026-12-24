@@ -26,7 +26,7 @@ export default function SlaRuleForm({ rule: r, error, saving, onChange, onSave }
       data-no-unsaved // the page declares its unsaved rules
       noValidate // so a blank or out-of-range number is explained in the form
       onSubmit={(e) => { e.preventDefault(); onSave(); }}
-      className="u-border-1px-solid-slate-200 u-radius-8px u-p-75 u-bg-slate-50"
+      className="surface u-radius-6px u-p-75"
     >
       <FormError error={error} />
       <div className="between wraps-row">

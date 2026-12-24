@@ -74,7 +74,7 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
             <div role="region" tabIndex={0} aria-label="Public Records / FOIA Requests" className="u-scroll-x">
             <DataTable aria-label="Public Records / FOIA Requests" className="border-collapse">
               <thead>
-                <tr className="u-text-align-left u-border-bottom-1px-solid-gray-200">
+                <tr className="u-text-align-left u-border-bottom-1px-solid-slate-200">
                   <th scope="col" className="u-p-50">Request #</th>
                   <th scope="col" className="u-p-50">Requester</th>
                   <th scope="col" className="u-p-50">Subject</th>
@@ -85,7 +85,7 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
               </thead>
               <tbody>
                 {pg.pageItems.map((fr) => (
-                  <tr key={fr.id} className="u-border-bottom-1px-solid-gray-100">
+                  <tr key={fr.id} className="u-border-bottom-1px-solid-slate-200">
                     <td className="u-p-50"><strong>{fr.request_number}</strong></td>
                     <td className="u-p-50">{fr.requester_name || 'No name given'}<div className="muted u-fs-75">{[fr.requester_email, fr.requester_phone].filter(Boolean).join(' · ') || 'No contact details'}</div></td>
                     <td className="u-p-50">{fr.subject}{fr.description && <div className="muted u-fs-75">{fr.description}</div>}</td>

@@ -35,7 +35,7 @@ function NoticeSummary({ n }) {
       <div className="between u-gap-50 u-wrap-wrap u-mb-25">
         <div className="cluster-center">
           <span className="badge neutral">{CATEGORY_LABELS[n.category] || n.category}</span>
-          {n.is_pinned && <span className="badge u-bg-amber-100 u-text-amber-800">Pinned</span>}
+          {n.is_pinned && <span className="badge tone-warn">Pinned</span>}
           {n.department && <span className="muted u-fs-80">{n.department}</span>}
         </div>
         <span className="muted u-fs-80">
@@ -44,7 +44,7 @@ function NoticeSummary({ n }) {
         </span>
       </div>
       <h2 className="u-m-0-0-p25rem u-fs-110">{n.title}</h2>
-      {n.summary && <p className="u-m-0-0-p5rem u-text-steel u-fs-90">{n.summary}</p>}
+      {n.summary && <p className="u-m-0-0-p5rem u-text-slate-600 u-fs-90">{n.summary}</p>}
       {n.attachment_url && n.attachment_alt && (
         <p className="muted u-m-0-0-p5rem u-fs-85">Attached picture: {n.attachment_alt}</p>
       )}

@@ -257,7 +257,7 @@ export default function ActionGavel({ me, onNavigate }) {
 
           {categories.length > 1 && (
             <div
-              className="actions u-p-p5rem-p75rem u-border-bottom-1px-solid-slate-100 u-gap-25 u-wrap-wrap"
+              className="actions u-p-p5rem-p75rem u-border-bottom-1px-solid-slate-200 u-gap-25 u-wrap-wrap"
             >
               <button type="button" className={`category-chip${filter === 'all' ? ' active' : ''}`} aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>
                 All ({items.length})

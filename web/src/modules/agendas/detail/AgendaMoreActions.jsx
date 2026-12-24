@@ -77,7 +77,7 @@ export default function AgendaMoreActions({
           id="agenda-more-actions-menu"
           role="region"
           aria-label="More agenda actions"
-          className="u-position-absolute u-right-0 u-top-calc-100pct-4px u-minw-230px u-bg-white u-border-1px-solid-slate-300 u-radius-8px u-box-shadow-0-10px-25px-shade u-p-25 u-z-index-40 u-display-grid u-gap-25"
+          className="u-position-absolute u-right-0 u-top-calc-100pct-4px u-minw-230px panel u-radius-6px u-box-shadow-0-10px-25px-shade u-p-25 u-z-index-40 u-display-grid u-gap-25"
         >
           <div className="u-fs-75 u-fw-700 u-text-transform-uppercase u-tracking-p05em u-text-slate-600 u-p-p25rem-p5rem-0">
             PDFs &amp; Accessibility

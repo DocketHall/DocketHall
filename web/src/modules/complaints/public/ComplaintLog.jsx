@@ -46,7 +46,7 @@ function ComplaintLookup({ log, onItemChange }) {
     <>
       <form
         onSubmit={lookUp}
-        className="u-display-flex u-gap-50 u-wrap-wrap u-items-center u-mb-75 u-pb-75 u-border-bottom-1px-solid-gray-200"
+        className="u-display-flex u-gap-50 u-wrap-wrap u-items-center u-mb-75 u-pb-75 u-border-bottom-1px-solid-slate-200"
       >
         <label htmlFor="pub-track-num" className="u-fs-90 u-fw-700 u-m-0">Track complaint by number</label>
         <input id="pub-track-num" name="trackNum" aria-invalid={Boolean(trackErr) || undefined} aria-describedby={trackErr ? 'pub-track-err' : undefined} placeholder="e.g. CMP-2026-0001-1A2B3C4D" className="u-maxw-200px" />

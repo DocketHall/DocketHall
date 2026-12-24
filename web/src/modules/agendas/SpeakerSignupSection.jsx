@@ -115,7 +115,7 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null }
     <div className="u-mt-100 u-pt-75 u-border-top-1px-solid-slate-200">
       <h3 className="panel-title">Public Speaker Sign-Up ({speakers.length})</h3>
       {loadErr && (
-        <p role="alert" className="u-text-red-700 u-fs-85 u-m-0-0-p5rem">
+        <p role="alert" className="u-text-red-800 u-fs-85 u-m-0-0-p5rem">
           The speaker list could not be loaded.{' '}
           <button type="button" className="btn sm" onClick={loadSpeakers}>Try Again</button>
         </p>
@@ -194,7 +194,7 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null }
           Only city staff see your email, phone and topic.
         </p>
         <FormError error={err} />
-        {msg && <div role="status" className="u-text-green-700 u-fs-85">{msg}</div>}
+        {msg && <div role="status" className="u-text-green-800 u-fs-85">{msg}</div>}
         <div className="form-actions">
           <BusyButton type="submit" className="btn primary" busy={submitting}>
             {submitting ? 'Submitting…' : 'Sign Up to Speak'}

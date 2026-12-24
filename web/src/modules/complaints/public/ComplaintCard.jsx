@@ -55,7 +55,7 @@ export default function ComplaintCard({ c, isSel, onOpen }) {
           {c.ordinance_section && <span>· {c.ordinance_section}</span>}
         </div>
       </div>
-      <div className="u-fs-85 u-pt-50 u-border-top-1px-solid-slate-100 u-overflow-wrap-anywhere">
+      <div className="u-fs-85 u-pt-50 u-border-top-1px-solid-slate-200 u-overflow-wrap-anywhere">
         {c.final_resolution
           ? `${c.final_resolution.slice(0, 90)}${c.final_resolution.length > 90 ? '…' : ''}`
           : <span className="muted">Pending resolution</span>}

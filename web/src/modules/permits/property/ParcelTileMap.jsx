@@ -99,7 +99,7 @@ export default function ParcelTileMap({ centerLat, centerLon, zoom, onZoomChange
         <button type="button" className="btn sm u-bg-white u-minw-28px u-p-2px-p5rem" onClick={() => onZoomChange(Math.min(18, zoom + 1))} aria-label="Zoom in">+</button>
         <button type="button" className="btn sm u-bg-white u-minw-28px u-p-2px-p5rem" onClick={() => onZoomChange(Math.max(11, zoom - 1))} aria-label="Zoom out">&minus;</button>
       </div>
-      <div className="u-position-absolute u-bottom-4px u-right-8px u-bg-glass-text u-p-1px-p5rem u-radius-4px u-fs-75 u-text-slate-700 u-z-index-20">
+      <div className="u-position-absolute u-bottom-4px u-right-8px u-bg-glass-text u-p-1px-p5rem u-radius-6px u-fs-75 u-text-slate-600 u-z-index-20">
         &copy; OpenStreetMap contributors
       </div>
     </div>

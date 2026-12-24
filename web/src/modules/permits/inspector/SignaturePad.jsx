@@ -130,7 +130,7 @@ export default function SignaturePad({ value, onChange }) {
         onPointerMove={handleMove}
         onPointerUp={handleUp}
         onPointerCancel={handleUp}
-        className="u-w-full u-maxw-480px u-h-130px u-border-1px-solid-slate-500 u-radius-6px u-bg-white u-touch-action-none u-block"
+        className="u-w-full u-maxw-480px u-h-130px panel u-radius-6px u-touch-action-none u-block"
       />
       <label htmlFor="field-typed-signature" className="u-block u-mt-50 u-fs-80">Type full name to sign</label>
       <div className="u-display-flex u-gap-50 u-wrap-wrap u-maxw-480px">

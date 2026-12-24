@@ -174,7 +174,7 @@ export default function ActionItemsPage({ me, onNavigate }) {
       <div className="card">
       {items.length > 0 && (
         <div
-          className="u-display-flex u-dir-column u-gap-75 u-p-75 u-bg-slate-50 u-border-1px-solid-slate-200 u-radius-8px u-mb-100"
+          className="u-display-flex u-dir-column u-gap-75 u-p-75 surface u-radius-6px u-mb-100"
         >
           <div className="between u-gap-75 u-wrap-wrap">
             <input
@@ -275,7 +275,7 @@ export default function ActionItemsPage({ me, onNavigate }) {
                     {it.badge}
                   </span>
                   {it.category && (
-                    <span className="badge u-bg-slate-100 u-text-slate-600">
+                    <span className="badge tone-neutral">
                       {CATEGORY_LABELS[it.category] || it.category}
                     </span>
                   )}

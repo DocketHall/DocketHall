@@ -27,7 +27,7 @@ export default function RepositoryFilters({ filters }) {
     <>
       {expiringCount > 0 && (
         <div
-          className="card u-bg-amber-50 u-border-1px-solid-amber-300 u-display-flex u-justify-space-between u-items-center u-gap-75"
+          className="card box-warn u-display-flex u-justify-space-between u-items-center u-gap-75"
         >
           <div>
             <strong>Renewal / Expiration Alert:</strong> {expiringCount} record

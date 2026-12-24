@@ -21,7 +21,7 @@ import { ComplaintStatusBadge } from '../constants.jsx';
 
 export default function ComplaintDetail({ complaint: selected, headingRef: detailHeadingRef, onClose }) {
   return (
-    <div className="u-border-1px-solid-gray-200 u-radius-8px u-p-75 u-display-grid u-gap-50">
+    <div className="u-border-1px-solid-slate-200 u-radius-6px u-p-75 u-display-grid u-gap-50">
       <div className="u-display-flex u-justify-space-between u-items-center">
         <h2 ref={detailHeadingRef} tabIndex={-1} className="card-title">{selected.complaint_number}</h2>
         <button type="button" className="btn sm" onClick={onClose}>Close</button>

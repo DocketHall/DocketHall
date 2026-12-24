@@ -290,7 +290,7 @@ function PublicHomePage() {
         <div className="u-maxw-var-cd-container-max-1200px u-m-0-auto u-p-1p25rem-1p25rem-5rem">
         {me?.is_default_password && (
           <div
-            className="banner show u-bg-red-50 u-border-color-red-400 u-text-red-800 u-mb-100"
+            className="banner show tone-error u-border-color-red-400 u-mb-100"
             role="alert"
           >
             <span>

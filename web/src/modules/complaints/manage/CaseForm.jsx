@@ -27,7 +27,7 @@ export default function CaseForm({
     <form onSubmit={handleSaveCase} className="stack">
       <CaseFields editForm={editForm} setEditForm={setEditForm} codeSections={codeSections} codeSectionsFailed={codeSectionsFailed} />
       {selected.linked_code_section && (
-        <div className="u-bg-slate-50 u-border-1px-solid-slate-200 u-radius-6px u-p-50 u-fs-75">
+        <div className="surface u-radius-6px u-p-50 u-fs-75">
           <strong>Cited Code § {selected.linked_code_section.section_number} ({selected.linked_code_section.title}):</strong>{' '}
           <span className="muted">{selected.linked_code_section.summary || 'See Municipal Code.'}</span>
         </div>

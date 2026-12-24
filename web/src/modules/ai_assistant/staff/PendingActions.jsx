@@ -51,12 +51,12 @@ export default function PendingActions({ message: m, index: i, busy, handleConfi
       role="group"
       aria-label="Proposed changes"
       tabIndex={-1}
-      className="u-mt-50 u-p-p5rem-p5rem u-bg-slate-50 u-border-1px-solid-slate-300 u-radius-6px"
+      className="u-mt-50 u-p-p5rem-p5rem surface u-radius-6px"
     >
-      <div className="u-fs-75 u-fw-700 u-text-slate-700 u-mb-25">
+      <div className="u-fs-75 u-fw-700 u-text-slate-600 u-mb-25">
         {m.pendingActions.length > 1 ? 'Proposed Changes (confirm each one, from the top):' : 'Proposed Change:'}
       </div>
-      <ul className="u-m-0-0-p25rem-1rem u-p-0 u-fs-80 u-text-slate-800">
+      <ul className="u-m-0-0-p25rem-1rem u-p-0 u-fs-80 u-text-slate-900">
         {m.pendingActions.map((pa, j) => {
           const name = pa.title || pa.summary;
           return (

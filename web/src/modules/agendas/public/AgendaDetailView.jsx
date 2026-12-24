@@ -107,7 +107,7 @@ export default function AgendaDetailView({ me, onRequireAuth, detail, draft, hea
         <LoadingSkeleton variant="table" label="Loading agenda items…" />
       ) : !agendaDetail ? (
         <div role="alert">
-          <p className="u-text-red-700 u-m-0-0-p5rem">{detailErr || 'Unable to load agenda.'}</p>
+          <p className="u-text-red-800 u-m-0-0-p5rem">{detailErr || 'Unable to load agenda.'}</p>
           <button type="button" className="btn sm" onClick={() => openAgendaDetail(selectedAgendaId)}>Try Again</button>
         </div>
       ) : (

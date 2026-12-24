@@ -161,7 +161,7 @@ export default function ModulesPage({ onModulesChanged }) {
             {presets.map(p => (
               <div
                 key={p.id}
-                className="u-border-1px-solid-slate-200 u-radius-8px u-p-75 u-display-flex u-dir-column u-justify-space-between u-gap-50"
+                className="u-border-1px-solid-slate-200 u-radius-6px u-p-75 u-display-flex u-dir-column u-justify-space-between u-gap-50"
               >
                 <div>
                   <div className="u-fw-700 u-mb-25">{p.label}</div>
@@ -260,7 +260,7 @@ export default function ModulesPage({ onModulesChanged }) {
                           {feats.map(f => (
                             <label
                               key={f.key}
-                              className="u-display-flex u-items-flex-start u-gap-50 u-bg-white u-border-1px-solid-slate-200 u-radius-6px u-p-p5rem-p75rem u-cursor-pointer"
+                              className="u-display-flex u-items-flex-start u-gap-50 panel u-radius-6px u-p-p5rem-p75rem u-cursor-pointer"
                             >
                               <input
                                 type="checkbox"

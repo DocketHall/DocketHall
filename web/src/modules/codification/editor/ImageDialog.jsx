@@ -51,7 +51,7 @@ export default function ImageDialog({ image }) {
             onChange={(e) => setImgCaption(e.target.value)}
           />
         </div>
-        <div className="u-p-75 u-bg-slate-50 u-border-1px-solid-slate-200 u-mb-75">
+        <div className="u-p-75 surface u-mb-75">
           <strong className="u-block u-mb-50 u-fs-90">Upload Image File (PNG, JPEG, GIF, WEBP)</strong>
           <div className="row u-items-center">
             <input
@@ -66,7 +66,7 @@ export default function ImageDialog({ image }) {
             </BusyButton>
           </div>
         </div>
-        <div className="u-p-75 u-bg-slate-50 u-border-1px-solid-slate-200">
+        <div className="u-p-75 surface">
           <strong className="u-block u-mb-50 u-fs-90">Or Use an Image Already on This Site</strong>
           <div className="row u-items-center">
             <label className="labelled-field">

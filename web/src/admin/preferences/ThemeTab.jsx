@@ -61,7 +61,7 @@ function ContrastWarnings({ warnings }) {
   if (!warnings.length) return null;
   return (
   <div
-    className="banner show u-bg-amber-50 u-border-color-amber-500 u-text-amber-800 u-dir-column u-items-flex-start u-gap-25 u-mb-100"
+    className="banner show tone-warn u-border-color-amber-500 u-dir-column u-items-flex-start u-gap-25 u-mb-100"
     role="alert"
   >
     <strong>WCAG 2.1 AA Contrast Warning:</strong>

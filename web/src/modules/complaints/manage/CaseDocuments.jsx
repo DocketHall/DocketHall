@@ -33,7 +33,7 @@ function DocStatusBadges({ doc }) {
 export default function CaseDocuments({ selected, docCategory, setDocCategory, docConfidential, setDocConfidential, actions }) {
   const { uploading, handleUploadDoc, handleDocVisibility, handleDeleteDoc } = actions;
   return (
-    <details open={(selected.documents || []).length > 0} className="u-border-top-1px-solid-gray-200 u-pt-75">
+    <details open={(selected.documents || []).length > 0} className="u-border-top-1px-solid-slate-200 u-pt-75">
       <summary className="u-cursor-pointer u-fw-700 u-fs-80 u-mb-50">
         Attachments ({(selected.documents || []).length})
       </summary>

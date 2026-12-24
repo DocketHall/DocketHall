@@ -35,19 +35,19 @@ export default function TransparencySummary({ summary: s, foia }) {
       </div>
 
       <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-100pct-190px-1fr u-gap-75">
-        <div className="u-p-75 u-border-1px-solid-slate-200 u-radius-8px u-bg-slate-50">
+        <div className="u-p-75 surface u-radius-6px">
           <div className="muted u-fs-80">311 / Code Avg Resolution</div>
           <div className="u-fs-150 u-fw-700 u-text-primary">
             {s.complaints_avg_resolution_days != null ? `${s.complaints_avg_resolution_days} days` : '—'}
           </div>
         </div>
-        <div className="u-p-75 u-border-1px-solid-slate-200 u-radius-8px u-bg-slate-50">
+        <div className="u-p-75 surface u-radius-6px">
           <div className="muted u-fs-80">Permit Avg Turnaround</div>
           <div className="u-fs-150 u-fw-700 u-text-primary">
             {s.permits_avg_turnaround_days != null ? `${s.permits_avg_turnaround_days} days` : '—'}
           </div>
         </div>
-        <div className="u-p-75 u-border-1px-solid-slate-200 u-radius-8px u-bg-slate-50">
+        <div className="u-p-75 surface u-radius-6px">
           <div className="muted u-fs-80">FOIA On-Time Compliance</div>
           <div className="u-fs-150 u-fw-700 u-text-primary">
             {foia.compliance_rate_pct != null ? `${foia.compliance_rate_pct}%` : '—'}
@@ -56,7 +56,7 @@ export default function TransparencySummary({ summary: s, foia }) {
             {foia.on_time_count || 0} of {foia.fulfilled_count || 0} fulfilled on time
           </div>
         </div>
-        <div className="u-p-75 u-border-1px-solid-slate-200 u-radius-8px u-bg-slate-50">
+        <div className="u-p-75 surface u-radius-6px">
           <div className="muted u-fs-80">FOIA Avg Fulfillment</div>
           <div className="u-fs-150 u-fw-700 u-text-primary">
             {foia.avg_fulfillment_days != null ? `${foia.avg_fulfillment_days} days` : '—'}

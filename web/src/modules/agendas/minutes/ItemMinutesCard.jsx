@@ -101,7 +101,7 @@ export default function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved
           </div>
         </div>
 
-        <div className="u-mb-75 u-p-50 u-border-1px-solid-slate-200 u-radius-6px u-bg-slate-50">
+        <div className="u-mb-75 u-p-50 surface u-radius-6px">
           <div className="between wraps-row">
             <strong className="u-fs-85">Roll-Call Votes</strong>
             <div className="u-display-flex u-gap-25">

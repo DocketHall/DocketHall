@@ -22,7 +22,7 @@ import { formatDate } from '../../../core/api.js';
 export default function CaseMessages({ selected, msgText, setMsgText, msgInternal, setMsgInternal, error, actions }) {
   const { sendingMsg, handleSendMessage } = actions;
   return (
-    <details open={(selected.messages || []).length > 0} className="u-border-top-1px-solid-gray-200 u-pt-75">
+    <details open={(selected.messages || []).length > 0} className="u-border-top-1px-solid-slate-200 u-pt-75">
       <summary className="u-cursor-pointer u-fw-700 u-fs-80 u-mb-50">
         Messages &amp; Resident Updates ({(selected.messages || []).length})
       </summary>

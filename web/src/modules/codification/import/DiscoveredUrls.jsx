@@ -56,7 +56,7 @@ function DiscoveredToolbar({ urls, importBusy }) {
 function DiscoveredTable({ urls }) {
   const { filteredUrls, selectedUrls, setSelectedUrls } = urls;
   return (
-    <div role="region" tabIndex={0} aria-label="City Code import preview" className="u-maxh-260px u-overflow-y-auto u-scroll-x u-bg-white u-border-1px-solid-slate-200 u-radius-6px">
+    <div role="region" tabIndex={0} aria-label="City Code import preview" className="u-maxh-260px u-overflow-y-auto u-scroll-x panel u-radius-6px">
       <table aria-label="City Code import preview">
         <thead>
           <tr><th scope="col" className="u-w-32px"><span className="sr-only">Select</span></th><th scope="col">Ch.</th><th scope="col">Sec.</th><th scope="col">Title / Link Label</th><th scope="col">Filename</th></tr>
@@ -94,7 +94,7 @@ function DiscoveredTable({ urls }) {
 export default function DiscoveredUrls({ urls, importBusy }) {
   if (!urls.discoveredUrls.length) return null;
   return (
-    <div className="u-border-1px-solid-slate-300 u-radius-8px u-p-75 u-bg-slate-50 u-mb-75">
+    <div className="surface u-radius-6px u-p-75 u-mb-75">
       <DiscoveredToolbar urls={urls} importBusy={importBusy} />
       <DiscoveredTable urls={urls} />
     </div>

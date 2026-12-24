@@ -136,7 +136,7 @@ export default function AgendasListPage({ me = null, onNavigate, onBadge, initia
         >
             <span>{queueLabel}</span>
           {(submissions.length + dueBacklogCount) > 0 && (
-            <span className="badge u-bg-amber-100 u-text-amber-800">
+            <span className="badge tone-warn">
               {submissions.length + dueBacklogCount}
             </span>
           )}

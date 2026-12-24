@@ -164,7 +164,7 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
       </div>
 
       {error && (
-        <div role="alert" className="u-p-p5rem-p75rem u-bg-red-950 u-text-red-200 u-radius-8px u-mb-75">
+        <div role="alert" className="u-p-p5rem-p75rem u-bg-red-950 u-text-red-200 u-radius-6px u-mb-75">
           {error}
         </div>
       )}
@@ -250,7 +250,7 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
           Public Comment Speaker Queue
         </div>
         {board?.active_speaker ? (
-          <div className="u-p-p5rem-p75rem u-bg-blue-700 u-radius-8px u-text-white u-mb-50">
+          <div className="u-p-p5rem-p75rem u-bg-blue-700 u-radius-6px u-text-white u-mb-50">
             <strong>Speaking Now:</strong> {board.active_speaker.speaker_name}
             {board.active_speaker.organization ? ` (${board.active_speaker.organization})` : ''}
             {board.active_speaker.item_title ? ` — ${board.active_speaker.item_title}` : ''}

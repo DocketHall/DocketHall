@@ -61,7 +61,7 @@ export default function AgendaList({ list, pg, view, headingRef }) {
         <LoadingSkeleton variant="table" label="Loading agendas…" />
       ) : loadErr ? (
         <div role="alert">
-          <p className="u-text-red-700 u-m-0-0-p5rem">{loadErr}</p>
+          <p className="u-text-red-800 u-m-0-0-p5rem">{loadErr}</p>
           <button type="button" className="btn sm" onClick={loadAgendas}>Try Again</button>
         </div>
       ) : !filtered.length ? (

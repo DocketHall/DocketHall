@@ -26,7 +26,7 @@ export default function ChecklistItems({ checklist, setChecklistStatus }) {
           {checklist.map((item, idx) => (
             <div
               key={idx}
-              className="u-p-p75rem-p75rem u-border-1px-solid-slate-200 u-radius-8px u-bg-slate-50 u-display-flex u-justify-space-between u-items-center u-gap-50 u-wrap-wrap"
+              className="u-p-p75rem-p75rem surface u-radius-6px u-display-flex u-justify-space-between u-items-center u-gap-50 u-wrap-wrap"
             >
               <span className="u-fw-500 u-flex-1-1-220px">{item.item || item.label}</span>
               <div className="u-display-flex u-gap-25">

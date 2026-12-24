@@ -43,7 +43,7 @@ export default function RecordCard({ me = null, r, updatingIds }) {
         )}
       </div>
       {(r.files || []).length > 0 && (
-        <div className="u-display-flex u-dir-column u-gap-25 u-pt-50 u-border-top-1px-solid-slate-100">
+        <div className="u-display-flex u-dir-column u-gap-25 u-pt-50 u-border-top-1px-solid-slate-200">
           {r.files.map((f) => (
             <div key={f.id} className="cluster-center">
               {f.web_page_url && (

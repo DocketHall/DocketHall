@@ -36,7 +36,7 @@ export default function CommentForm({
   return (
     <form
       onSubmit={handleCommentSubmit}
-      className="u-bg-slate-50 u-border-1px-solid-slate-300 u-radius-8px u-p-1rem-1rem"
+      className="surface u-radius-6px u-p-1rem-1rem"
     >
       <h3 className="u-m-0-0-p75rem u-fs-100">Leave a Comment</h3>
       <div className="row u-mb-75">

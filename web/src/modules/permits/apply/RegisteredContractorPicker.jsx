@@ -29,13 +29,13 @@ function SelectedContractor({ id, name, license, check }) {
         <strong>{name}</strong> &middot; License <code>{license}</code>
       </div>
       {check?.matched && check.compliant && (
-        <div className="u-fs-80 u-text-green-700 u-mt-25">
+        <div className="u-fs-80 u-text-green-800 u-mt-25">
           Verified Active (COI Exp: {formatDateOnly(check.contractor?.insurance_expires_at, 'On file')}
           {check.contractor?.coi_on_file ? ' · COI Document Linked' : ''})
         </div>
       )}
       {check?.matched && !check.compliant && (
-        <div className="u-fs-80 u-text-amber-700 u-mt-25 u-fw-600">
+        <div className="u-fs-80 u-text-amber-800 u-mt-25 u-fw-600">
           Compliance Warning (must be resolved before permit issuance): {check.issues.join('; ')}
         </div>
       )}

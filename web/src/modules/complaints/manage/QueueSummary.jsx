@@ -26,7 +26,7 @@ export function QueueStats({ stats }) {
       </div>
       <div className="card u-m-0 u-p-p75rem-1rem">
         <div className="muted u-fs-75">Open Cases</div>
-        <div className="u-fs-125 u-fw-700 u-text-blue-600">{stats.open_count}</div>
+        <div className="u-fs-125 u-fw-700 u-text-blue-800">{stats.open_count}</div>
       </div>
       <div className="card" style={{ margin: 0, padding: '.75rem 1rem', borderColor: stats.overdue_nov_count > 0 ? 'var(--cd-red-300)' : undefined }}>
         <div className="muted u-fs-75">Overdue NOV Deadlines</div>
