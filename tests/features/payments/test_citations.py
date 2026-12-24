@@ -280,3 +280,13 @@ def test_a_fine_on_a_code_case_is_billed_to_the_person_named_on_it(admin_client)
     ok(admin_client.patch(f"/api/complaints/{case['id']}", json={"citation_amount": "50"}))
     bill = sql("SELECT payer_name, service_address FROM municipal_bills WHERE account_number = %s", case["complaint_number"])
     assert tuple(bill) == ("Vi Olator", "12 Elm St")
+
+
+def test_a_long_decision_is_saved_whole_under_the_residents_reason(admin_client):
+    citation = admin_client.post("/api/payments/bills", json={
+        "bill_type": "citation", "reference_number": "CIT-LONG-1", "payer_name": "Sam Roe", "amount_due": "50.00"}).json()
+    record = f"Resident: {'r' * 2000}\nDecision: ".ljust(5000, "d")
+    url = f"/api/payments/bills/{citation['id']}"
+    saved = admin_client.patch(url, json={"dispute_status": "upheld", "dispute_notes": record})
+    assert (saved.status_code, saved.json()["dispute_notes"]) == (200, record)
+    assert admin_client.patch(url, json={"dispute_notes": record + "d"}).status_code == 422

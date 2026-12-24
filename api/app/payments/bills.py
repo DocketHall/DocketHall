@@ -124,7 +124,8 @@ class BillPatchIn(BaseModel):
     notes: str | None = Field(default=None, max_length=2000)
     amount_paid: str | None = Field(default=None, max_length=32)
     dispute_status: str | None = Field(default=None, max_length=32)
-    dispute_notes: str | None = Field(default=None, max_length=2000)
+    # Holds the resident's reason (up to 2,000 characters) and the decision under it.
+    dispute_notes: str | None = Field(default=None, max_length=5000)
     gl_account_code: str | None = Field(default=None, max_length=64)
     line_items: list[BillLineItemIn] | None = Field(default=None, max_length=100)
 
