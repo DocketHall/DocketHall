@@ -30,10 +30,8 @@ export default function ApplicantFields({ form, isReq, labels, forSomeoneElse, n
       </Field>
       {needsContact && <p className="field-hint">Enter an email or a phone number, so the city can reply to you.</p>}
       <div className="field-row">
-        <Field
-          label={labels.applicant_email}
-          required={isReq('applicant_email')}
-          hint={forSomeoneElse ? 'Updates about this permit are sent to this address.' : <>Email updates go to your account&rsquo;s verified address.</>}
+        <Field label={labels.applicant_email} required={isReq('applicant_email')}
+          hint={forSomeoneElse ? 'Updates about this permit are sent to this address.' : 'Email updates go to your account’s verified address.'}
         >
           <input id="perm-app-email" name="applicant_email" type="email" autoComplete="email" maxLength={254} value={applicantEmail} onChange={(e) => setApplicantEmail(e.target.value)} />
         </Field>
