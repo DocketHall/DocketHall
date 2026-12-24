@@ -96,10 +96,10 @@ def test_the_citation_stage_records_when_it_was_issued(admin_client, case):
 
 def test_the_citation_stage_and_its_fine_can_be_saved_together(admin_client, case):
     cited = change(admin_client, case, enforcement_stage="citation", citation_amount="$150.00")
-    assert (cited["enforcement_stage"], cited["citation_amount_cents"]) == ("citation", 15000)
+    assert (cited["enforcement_stage"], cited["citation_amount"]) == ("citation", "$150.00")
     assert cited["citation_issued_at"]
     again = change(admin_client, case, enforcement_stage="citation", citation_amount="$175.00")
-    assert (again["citation_amount_cents"], again["citation_issued_at"]) == (17500, cited["citation_issued_at"])
+    assert (again["citation_amount"], again["citation_issued_at"]) == ("$175.00", cited["citation_issued_at"])
 
 
 @pytest.mark.parametrize(("visit", "status", "stage"), [
