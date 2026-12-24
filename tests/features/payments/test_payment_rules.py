@@ -274,6 +274,8 @@ def test_account_lookup_needs_a_reference_or_recent_amount(admin_client, anon_cl
     bill = _bill(admin_client, account_number=acct, service_address="412 Oak Ave, Millbrook, MN 55001")
     for weak in ("", "55001", "412", "doe", "84", "$84.18"):
         assert _ok(_lookup(anon_client, acct, weak)) == [], weak
+    # Five non-empty weak guesses lock this address out of the account; reset before testing valid proofs.
+    lookup_guard.forget_wrong_guesses()
     for proof in (bill["reference_number"], "84.17", "$84.17"):
         assert [b["id"] for b in _ok(_lookup(anon_client, acct, proof))] == [bill["id"]], proof
 
