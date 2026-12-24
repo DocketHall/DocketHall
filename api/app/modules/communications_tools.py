@@ -78,7 +78,7 @@ TOOLS: list[AssistantTool] = [
         },
         changes_data=False,
         public=True,
-        public_card="notices",
+        public_section=handlers.NOTICES,
     ),
     AssistantTool(
         name="update_notice",
@@ -136,7 +136,7 @@ TOOLS: list[AssistantTool] = [
         changes_data=False,
         features=("blog",),
         public=True,
-        public_card="blog",
+        public_section=handlers.BLOG,
     ),
     AssistantTool(
         name="update_blog_post",
@@ -263,7 +263,7 @@ TOOLS: list[AssistantTool] = [
         },
         changes_data=False,
         public=True,
-        public_card="pages",
+        public_section=handlers.PAGES,
     ),
     AssistantTool(
         name="update_page",
@@ -297,7 +297,7 @@ TOOLS: list[AssistantTool] = [
         },
         changes_data=False,
         public=True,
-        public_card="directory",
+        public_section=handlers.DIRECTORY,
     ),
     AssistantTool(
         name="list_forms",
@@ -312,7 +312,7 @@ TOOLS: list[AssistantTool] = [
         },
         changes_data=False,
         public=True,
-        public_card="forms",
+        public_section=handlers.FORMS,
     ),
     AssistantTool(
         name="update_directory_entry",
@@ -349,7 +349,7 @@ TOOLS: list[AssistantTool] = [
         },
         changes_data=False,
         public=True,
-        public_card="directory",
+        public_section=handlers.DIRECTORY,
     ),
     AssistantTool(
         name="update_faq",

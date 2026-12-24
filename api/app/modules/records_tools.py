@@ -16,7 +16,7 @@
 
 """What the assistant can do with this module. The work is in ``records_handlers.py``."""
 
-from ..module_parts import AssistantTool, RecordToChange
+from ..module_parts import AssistantTool, PublicSection, RecordToChange
 from ..tool_helpers import rest_action
 from . import records_handlers as handlers
 
@@ -55,7 +55,7 @@ TOOLS: list[AssistantTool] = [
         },
         changes_data=False,
         public=True,
-        public_card="records",
+        public_section=PublicSection("records", staff=("records.manage", "records.view")),
     ),
     AssistantTool(
         name="read_record_file",

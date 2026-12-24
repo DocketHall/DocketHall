@@ -16,7 +16,7 @@
 
 """What the assistant can do with this module. The work is in ``agendas_handlers.py``."""
 
-from ..module_parts import AssistantTool
+from ..module_parts import AssistantTool, PublicSection
 from ..tool_helpers import rest_action
 from . import agendas_handlers as handlers
 
@@ -25,6 +25,8 @@ def _create_todo_title(a: dict) -> str:
     due = f" (due {a['due_date']})" if a.get("due_date") else ""
     return f"Add backlog todo '{a.get('title', '')}'{due}"
 
+
+SECTION = PublicSection("agendas", staff=("agendas.manage", "agendas.view"))
 
 TOOLS: list[AssistantTool] = [
     AssistantTool(
@@ -135,7 +137,7 @@ TOOLS: list[AssistantTool] = [
         },
         changes_data=False,
         public=True,
-        public_card="agendas",
+        public_section=SECTION,
     ),
     AssistantTool(
         name="search_agendas",
@@ -153,7 +155,7 @@ TOOLS: list[AssistantTool] = [
         },
         changes_data=False,
         public=True,
-        public_card="agendas",
+        public_section=SECTION,
     ),
     AssistantTool(
         name="finalize_agenda",
@@ -185,7 +187,7 @@ TOOLS: list[AssistantTool] = [
         },
         changes_data=False,
         public=True,
-        public_card="agendas",
+        public_section=SECTION,
     ),
     AssistantTool(
         name="list_backlog_todos",

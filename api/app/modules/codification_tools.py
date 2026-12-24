@@ -16,9 +16,11 @@
 
 """What the assistant can do with this module. The work is in ``codification_handlers.py``."""
 
-from ..module_parts import AssistantTool, RecordToChange
+from ..module_parts import AssistantTool, PublicSection, RecordToChange
 from ..tool_helpers import rest_action
 from . import codification_handlers as handlers
+
+SECTION = PublicSection("codification", staff=("codification.manage",))
 
 TOOLS: list[AssistantTool] = [
     AssistantTool(
@@ -35,7 +37,7 @@ TOOLS: list[AssistantTool] = [
         },
         changes_data=False,
         public=True,
-        public_card="codification",
+        public_section=SECTION,
     ),
     AssistantTool(
         name="get_city_code_section",
@@ -51,7 +53,7 @@ TOOLS: list[AssistantTool] = [
         },
         changes_data=False,
         public=True,
-        public_card="codification",
+        public_section=SECTION,
     ),
     AssistantTool(
         name="create_code_chapter",

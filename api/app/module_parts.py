@@ -252,6 +252,15 @@ class DeadlineRule:
 
 
 @dataclass(frozen=True)
+class PublicSection:
+    """A section of the public site that a city can hide."""
+
+    card: str
+    # Who still sees what is in it on the staff screens while it is hidden. Anyone with one of these does.
+    staff: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class AssistantTool:
     """Something the AI assistant can do. A tool that changes data is always confirmed by a person first."""
 
@@ -269,9 +278,10 @@ class AssistantTool:
     # Another module that must be on, and a permission the person needs in it as well.
     also_needs: tuple[str, str] | None = None
     admin_only: bool = False
-    # Whether residents can use it on the public site, and the section of the home page that hides it.
+    # Whether residents can use it on the public site.
     public: bool = False
-    public_card: str = ""
+    # Where the public site shows what it reads. While that is hidden, only the staff it names can use the tool.
+    public_section: PublicSection | None = None
     # On a demo site: by default, only a tool that changes nothing.
     open_in_demo: bool | None = None
     # Why it cannot be used now, or None.

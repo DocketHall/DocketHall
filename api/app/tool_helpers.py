@@ -26,10 +26,18 @@ from psycopg import sql
 from pydantic import BaseModel, ValidationError
 
 from .audit import record_audit
+from .auth.roles import has_permission
 from .db import pool
+from .module_parts import PublicSection
+from .registry import is_public_card_enabled
 from .rows import Conn, Row
 from .slugs import slugify
 from .tool_call import ToolAction, ToolResult
+
+
+def section_is_open(section: PublicSection, user: dict) -> bool:
+    """Whether the screens show this person a section: the public site does, or a staff screen does while it is hidden."""
+    return any(has_permission(user, p) for p in section.staff) or is_public_card_enabled(section.card)
 
 
 def require_screen_limits(model: type[BaseModel], **values) -> None:
