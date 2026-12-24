@@ -226,7 +226,7 @@ def list_parcels_tool(call: ToolCall) -> ToolResult:
     q = str(args.get("search") or "").strip()
     rows = queries.search_parcels(conn, q, limit=lim)
     return (
-        {"ok": True, "parcels": [{"id": r["id"], "parcel_id": r["parcel_id"], "address": r["address"], "owner_name": r["owner_name"], "zoning_district": r["zoning_district"]} for r in rows]},
+        {"ok": True, "parcels": [{"id": r["id"], "parcel_id": wrap_untrusted(r["parcel_id"]), "address": wrap_untrusted(r["address"]), "owner_name": wrap_untrusted(r["owner_name"]), "zoning_district": r["zoning_district"]} for r in rows]},
         None,
     )
 
