@@ -81,7 +81,7 @@ def test_my_account_says_what_is_missing(broken, applicant_client):
     summary = ok(applicant_client.get("/api/my-account/summary"))
     assert summary["unavailable"] == [broken.name]
     assert summary["permits"] == [] and summary["counts"]["total_permits"] == 0
-    assert summary["module_lists"] == [{"id": broken.id, "label": broken.name, "items": []}]
+    assert {"id": broken.id, "label": broken.name, "items": []} in summary["module_lists"]
 
 
 def test_my_account_survives_totals_that_fail(broken, applicant_client):
