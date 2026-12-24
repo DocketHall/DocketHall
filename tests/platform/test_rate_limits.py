@@ -359,11 +359,11 @@ class RateLimitsTests(unittest.TestCase):
 
         self.assertEqual(
             match_rate_limit_rule("POST", "/api/complaints/42/documents"),
-            ("/api/complaints/documents", 15, 60),
+            ("/api/complaints/*/documents", 15, 60),
         )
         self.assertEqual(
             match_rate_limit_rule("GET", "/api/complaints/documents/99/download"),
-            ("/api/complaints/documents/download", 30, 60),
+            ("/api/complaints/documents/*/download", 30, 60),
         )
         self.assertEqual(
             match_rate_limit_rule("POST", "/api/permits/contractors/mine/coi"),

@@ -18,10 +18,10 @@ from __future__ import annotations
 
 from fastapi import HTTPException
 
-from ..auth.roles import has_permission
-from ..civic_time import city_today
-from ..db import pool
-from ..rows import Conn, Row
+from ...auth.roles import has_permission
+from ...civic_time import city_today
+from ...db import pool
+from ...rows import Conn, Row
 from . import queries
 from .case_view import (
     batch_fetch_activity,

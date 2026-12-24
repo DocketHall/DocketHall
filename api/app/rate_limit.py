@@ -96,11 +96,6 @@ _RULES: list[tuple[str, str, int, int]] = [
     ("POST", "/api/payments/webhook", 60, 60),
     ("GET", "/api/payments/public/bill", 60, 60),
     ("GET", "/api/payments/bills/public-lookup", 60, 60),
-    ("POST", "/api/complaints/public", 30, 60),
-    ("GET", "/api/complaints/public-log", 30, 60),
-    ("GET", "/api/complaints/public-lookup", 60, 60),
-    ("POST", "/api/complaints/work-orders/public", 30, 60),
-    ("GET", "/api/complaints/work-orders/public-lookup", 60, 60),
     ("GET", "/api/notices/public", 60, 60),
     ("GET", "/api/forms/public", 60, 60),
     ("GET", "/api/calendar/public", 60, 60),
@@ -215,8 +210,6 @@ def match_rate_limit_rule(method: str, path: str) -> tuple[str, int, int] | None
     if m == "GET":
         if path.startswith("/api/payments/public/bills/") and path.endswith("/receipt.pdf"):
             return "/api/payments/public/bills/receipt.pdf", 30, 60
-        if path.startswith("/api/complaints/documents/") and path.endswith("/download"):
-            return "/api/complaints/documents/download", 30, 60
         if path.startswith("/api/agendas/public/") and (
             path.endswith("/packet.pdf") or path.endswith("/minutes.pdf")
         ):
@@ -258,10 +251,6 @@ def match_rate_limit_rule(method: str, path: str) -> tuple[str, int, int] | None
             return "/api/calendar/programs/register", 20, 60
         if path == "/api/complaints":
             return "/api/complaints", 30, 60
-        if path.startswith("/api/complaints/") and path.endswith("/messages"):
-            return "/api/complaints/messages", 20, 60
-        if path.startswith("/api/complaints/") and path.endswith("/documents"):
-            return "/api/complaints/documents", 15, 60
         if path == "/api/permits/contractors/mine/coi":
             return "/api/permits/contractors/mine/coi", 5, 600
     if m == "PATCH" and path == "/api/permits/contractors/mine":

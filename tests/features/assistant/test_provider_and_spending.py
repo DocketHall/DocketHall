@@ -82,7 +82,7 @@ class ProviderAndSpendingTests(unittest.TestCase):
     def test_ai_history_and_intake_model_validation(self):
         from app.ai_assistant.models import AiHistoryMsg
         from app.ai_assistant.prompts import _SAFE_PAGE_ROUTE_RE
-        from app.complaints.models import PublicWorkOrderIn
+        from app.modules.complaints.models import PublicWorkOrderIn
         from app.modules.communications.notices import NoticeResponseIn
         from app.modules.citations.routes import ContestCitationIn
         from app.payments.bills import validate_bill_amount

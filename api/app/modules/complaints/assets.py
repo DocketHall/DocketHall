@@ -17,9 +17,9 @@
 
 from fastapi import APIRouter, Depends, Query
 
-from ..audit import record_audit
-from ..auth.config import require_not_demo_mode
-from ..auth.sessions import require_permission
+from ...audit import record_audit
+from ...auth.config import require_not_demo_mode
+from ...auth.sessions import require_permission
 from . import asset_inventory
 from .models import AssetIn, AssetPatch
 

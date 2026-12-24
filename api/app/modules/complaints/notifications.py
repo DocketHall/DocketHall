@@ -16,8 +16,8 @@
 """Action items about complaints and work orders for the notification bell."""
 from __future__ import annotations
 
-from ..notification_items import snippet
-from ..rows import Cursor
+from ...notification_items import snippet
+from ...rows import Cursor
 
 
 def complaint_items(cur: Cursor, can_view_private_complaints: bool) -> list[dict]:

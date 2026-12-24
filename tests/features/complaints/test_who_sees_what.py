@@ -81,7 +81,7 @@ def test_the_assistant_tells_only_case_staff_who_is_assigned(case):
 
 
 def test_the_assistant_finds_only_what_a_person_may_see(admin_client, anon_client, api_app, case):
-    from app.complaints import listings
+    from app.modules.complaints import listings
     from app.db import pool
 
     resident, made = case

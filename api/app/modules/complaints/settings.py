@@ -16,7 +16,7 @@
 """Saving the settings of the complaints screens. ``load_complaint_settings`` in ``schema`` reads them."""
 from __future__ import annotations
 
-from ..db import pool
+from ...db import pool
 from . import queries
 from .models import ComplaintSettingsIn
 from .schema import DEFAULT_ORDINANCE_PRESETS, load_complaint_settings

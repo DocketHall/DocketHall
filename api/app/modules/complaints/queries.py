@@ -23,9 +23,9 @@ from typing import Any
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
-from ..offers import CaseTotals, CodeCase, CodeCases
-from ..rows import Conn, Row, returned_row
-from ..writes import NOW, insert_row, update_row, upsert_row
+from ...offers import CaseTotals, CodeCase, CodeCases
+from ...rows import Conn, Row, returned_row
+from ...writes import NOW, insert_row, update_row, upsert_row
 
 _CASE_COLS = (
     "id, complaint_number, intake_channel, is_anonymous, is_real_property_complaint, "
