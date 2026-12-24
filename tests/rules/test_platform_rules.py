@@ -110,7 +110,7 @@ def test_staff_program_files_are_served_only_after_signing_in(name):
 @pytest.mark.parametrize("name", WEB)
 def test_the_sign_in_check_asks_the_right_city(name):
     check = _block(_nginx(name), "location = /_auth {")
-    assert re.search(r"proxy_set_header Host\s+\$http_host;", check)
+    assert re.search(r"proxy_set_header Host\s+\$api_host;", check)
     assert re.search(r'proxy_set_header X-Tenant-Slug\s+"";', check)
 
 

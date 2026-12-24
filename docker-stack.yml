@@ -37,18 +37,22 @@ services:
     cap_drop: [ALL]
     read_only: true
     volumes:
+      # These count toward the memory limit below.
       - type: tmpfs
         target: /tmp
         tmpfs:
           mode: 01777
+          size: 67108864
       - type: tmpfs
         target: /var/cache/nginx
         tmpfs:
           mode: 01777
+          size: 8388608
       - type: tmpfs
         target: /var/run
         tmpfs:
           mode: 01777
+          size: 1048576
     networks: [frontend]
     stop_grace_period: 60s
     healthcheck:
