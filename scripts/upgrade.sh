@@ -13,6 +13,10 @@ STATUS_FILE="${UPGRADE_DIR}/status.json"
 LOG_DIR="${LOG_DIR:-/var/log/civicdesk}"
 LOG_FILE="${LOG_DIR}/upgrade.log"
 REQUEST_FILE="${UPGRADE_DIR}/request.json"
+# Set by the version before, when this run goes on from a release that had to be installed first: that release.
+# Every later version must understand it, so never rename it.
+CONTINUED_FROM="${CIVICDESK_UPGRADE_CONTINUED_FROM:-}"
+unset CIVICDESK_UPGRADE_CONTINUED_FROM
 
 write_status() {
   local state="$1"
@@ -55,7 +59,7 @@ finalise_status() {
   local code=$?
   [ "$STATUS_FINAL" = "true" ] && return 0
   write_status "failed" \
-    "Upgrade failed. ${FAIL_REASON:+${FAIL_REASON} }Check /var/log/civicdesk/upgrade.log for details." \
+    "Upgrade failed. ${CONTINUED_FROM:+${CONTINUED_FROM} was installed first, but the next step failed. }${FAIL_REASON:+${FAIL_REASON} }Check /var/log/civicdesk/upgrade.log for details." \
     "$(git -C "$INSTALL_DIR" rev-parse --short HEAD 2>/dev/null || true)" || true
   exit "$((code == 0 ? 1 : code))"
 }
@@ -86,7 +90,7 @@ fi
 rm -f "$REQUEST_FILE"
 
 umask 077
-: > "$LOG_FILE"
+[ -n "$CONTINUED_FROM" ] || : > "$LOG_FILE"
 chmod 600 "$LOG_FILE"
 exec >> "$LOG_FILE" 2>&1
 
@@ -122,9 +126,41 @@ else
   echo "WARNING: CIVICDESK_VERIFY_GIT_SIG=${CIVICDESK_VERIFY_GIT_SIG}: installing origin/${UPGRADE_BRANCH} without checking who signed it. Remove the setting from ${ENV_FILE} to install signed releases only."
 fi
 
+# The checkout, and what each stack last ran: a step that failed leaves a stack behind the checkout.
+installed_commits() {
+  local envf commit
+  git rev-parse HEAD
+  for envf in "$ENV_FILE" "$STACKS_DIR"/*.env; do
+    [ -r "$envf" ] || continue
+    commit="$(sed -n 's/^CIVICDESK_TAG=sha-\([0-9a-f]\{40\}\)$/\1/p' "$envf" | tail -n 1)"
+    if [ -n "$commit" ] && git cat-file -e "${commit}^{commit}" 2>/dev/null; then echo "$commit"; fi
+  done
+}
+
+# When the new version cannot update what is installed, go to a release that can, and on from there.
+# shellcheck source=scripts/upgrade-path.sh
+. "${SCRIPT_DIR}/upgrade-path.sh"
+STOP=""
+INSTALLED=()
+while read -r commit; do INSTALLED+=("$commit"); done < <(installed_commits)
+if ! accepts_upgrade_from "$REMOTE_REF" "${INSTALLED[@]}"; then
+  use_installed_release_key \
+    || fail "The release signing key ${RELEASE_KEY_FINGERPRINT} could not be loaded from the installed version."
+  STOP="$(release_on_the_way "$REMOTE_REF" "${INSTALLED[@]}")" \
+    || fail "The newest version cannot update this one directly, and no signed release leads from here to it. This step changed nothing."
+  REMOTE_REF="refs/tags/${STOP}"
+  # Each step moves the checkout forward, so there is an end to them.
+  if [ -n "$CONTINUED_FROM" ] && [ "$(git rev-parse "${REMOTE_REF}^{commit}")" = "$(git rev-parse HEAD)" ]; then
+    fail "${STOP} is installed, but a stack is not recorded as running it."
+  fi
+  echo "==> The newest version cannot update this one directly; installing ${STOP} first"
+fi
+
 # As the nightly job does, and before anything changes. Servers without backup settings have no job to repeat.
 BACKUP_ENV="${BACKUP_ENV:-/etc/civicdesk/backup.env}"
-if [ "${CIVICDESK_BACKUP_BEFORE_UPGRADE:-true}" != "true" ]; then
+if [ -n "$CONTINUED_FROM" ]; then
+  echo "==> The backup from before ${CONTINUED_FROM} was installed is kept; no other is made"
+elif [ "${CIVICDESK_BACKUP_BEFORE_UPGRADE:-true}" != "true" ]; then
   echo "WARNING: Upgrading without a backup, because CIVICDESK_BACKUP_BEFORE_UPGRADE is not true."
 elif [ -r "$BACKUP_ENV" ]; then
   echo "==> Backing up every city before the upgrade"
@@ -262,6 +298,13 @@ if [ -w "$CRON_FILE" ]; then
 fi
 
 [ -z "$FAILED_STACKS" ] || fail "${PRIMARY_STACK} was upgraded to ${NEW_COMMIT}, but these stacks were not:${FAILED_STACKS}."
+
+if [ -n "$STOP" ]; then
+  write_status "running" "Installed ${STOP}. Going on to the newest version..." "$NEW_COMMIT"
+  echo "==> Going on with the updater of ${STOP}"
+  export CIVICDESK_UPGRADE_CONTINUED_FROM="$STOP"
+  exec bash "${INSTALL_DIR}/scripts/upgrade.sh"
+fi
 
 write_status "succeeded" "Upgraded to ${NEW_COMMIT}." "$NEW_COMMIT"
 STATUS_FINAL=true

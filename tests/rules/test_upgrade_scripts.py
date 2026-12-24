@@ -87,7 +87,7 @@ class HostCheckoutTestCase(unittest.TestCase):
             self.bin / "docker",
             DOCKER_STUB.replace("@STATE@", str(self.state)).replace("@INSTALL@", str(self.install)),
         )
-        for name in ("upgrade.sh", "release-tag.sh", "demo-reset.sh", "upgrade-demo.sh"):
+        for name in ("upgrade.sh", "upgrade-path.sh", "release-tag.sh", "demo-reset.sh", "upgrade-demo.sh"):
             shutil.copy(SCRIPTS / name, self.origin / "scripts" / name)
         # The real settings loader of deploy.sh, then a record of what it would deploy.
         loader = (SCRIPTS / "deploy.sh").read_text(encoding="utf-8").split("# 1. Swarm mode", 1)[0]
@@ -282,7 +282,9 @@ class UpgradeScriptsTests(HostCheckoutTestCase):
 
 
 @unittest.skipUnless(HAS_GPG, "Requires git and gpg")
-class UpgradeScripts2Tests(HostCheckoutTestCase):
+class SignedReleasesTestCase(HostCheckoutTestCase):
+    """The same, with a release key and a server that still trusts only GitHub's."""
+
     def setUp(self) -> None:
         super().setUp()
         self.addCleanup(run, ["gpgconf", "--kill", "gpg-agent"], env=dict(self.env))
@@ -323,6 +325,8 @@ class UpgradeScripts2Tests(HostCheckoutTestCase):
     def server_keys(self) -> set[str]:
         return set(re.findall(r"^fpr:+([0-9A-F]{40}):", self.server_gpg("--list-keys", "--with-colons"), re.M))
 
+
+class UpgradeScripts2Tests(SignedReleasesTestCase):
     def test_old_keyring_is_migrated(self) -> None:
         self.assertEqual(self.server_keys(), {self.github_key})
         tip = self.commit("two", "-S")
@@ -424,6 +428,183 @@ class UpgradeScripts2Tests(HostCheckoutTestCase):
         self.assertIn("Demo reset complete", proc.stdout)
         self.assertEqual(self.installed(), before)
         self.assertIn("DROP SCHEMA public", (self.state / "calls").read_text(encoding="utf-8"))
+
+
+@unittest.skipUnless(HAS_GPG, "Requires git and gpg")
+class ReleasesOnTheWayTests(SignedReleasesTestCase):
+    """A server older than the newest version accepts installs the releases between them in turn."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        # Notes each deployment: the stack and the commit.
+        deploy = self.origin / "scripts" / "deploy.sh"
+        note = f'echo "$STACK_NAME $(git rev-parse HEAD)" >> "{self.state}/deployed"\n'
+        write_exec(deploy, deploy.read_text(encoding="utf-8").replace("\nenv > ", f"\n{note}env > ", 1))
+        backup = self.origin / "scripts" / "backup-all.sh"
+        write_exec(backup, backup.read_text(encoding="utf-8") + f'echo made >> "{self.state}/backups"\n')
+        Path(self.env["BACKUP_ENV"]).write_text("", encoding="utf-8")
+        self.releases = {"v1.0.0": self.release("v1.0.0")}
+        run(["git", "pull", "-q", "--tags"], cwd=self.install, env=self.env)
+        Path(self.env["ENV_FILE"]).write_text(f"CIVICDESK_TAG=sha-{self.installed()}\n", encoding="utf-8")
+
+    def release(self, version: str, oldest: str | None = None, sign: str = "-s") -> str:
+        (self.origin / "scripts" / "supported-releases.json").write_text(json.dumps({"oldest_direct": oldest}), encoding="utf-8")
+        commit = self.commit(version)
+        self.git("tag", sign, version, "-m", version)
+        return commit
+
+    def deployments(self) -> list[tuple[str, str]]:
+        """(stack, version) in the order in which they were deployed."""
+        path = self.state / "deployed"
+        lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+        names = {self.git("rev-parse", f"{tag}^{{commit}}"): tag for tag in self.git("tag").split()}
+        return [(stack, names.get(commit, commit)) for stack, commit in (line.split() for line in lines)]
+
+    def test_each_release_is_installed_in_turn_after_one_backup(self) -> None:
+        self.release("v1.1.0")
+        self.release("v1.2.0")
+        self.release("v2.0.0", oldest="v1.1.0")
+        self.release("v2.1.0", oldest="v1.1.0")
+        newest = self.release("v3.0.0", oldest="v2.0.0")
+        (self.stacks / "northfield.env").write_text("CIVICDESK_PORT=8081\n", encoding="utf-8")
+        code, status = self.upgrade()
+        self.assertEqual((code, status["state"]), (0, "succeeded"), self.log)
+        self.assertEqual(self.installed(), newest)
+        self.assertEqual(self.deployments(), [
+            (stack, version) for version in ("v1.2.0", "v2.1.0", "v3.0.0") for stack in ("civicdesk", "northfield")
+        ])
+        self.assertEqual((self.state / "backups").read_text(encoding="utf-8"), "made\n")
+        for part in ("Starting CivicDesk upgrade", "installing v1.2.0 first", "installing v2.1.0 first"):
+            self.assertIn(part, self.log)
+
+    def test_no_stop_is_made_where_none_is_needed(self) -> None:
+        self.release("v1.1.0")
+        newest = self.release("v2.0.0", oldest="v1.0.0")
+        self.assertEqual(self.upgrade()[0], 0, self.log)
+        self.assertEqual(self.installed(), newest)
+        self.assertEqual(self.deployments(), [("civicdesk", "v2.0.0")])
+
+    def test_the_rest_runs_with_the_updater_that_was_installed(self) -> None:
+        script = self.origin / "scripts" / "upgrade.sh"
+        write_exec(script, script.read_text(encoding="utf-8").replace('cd "$INSTALL_DIR"\n', 'cd "$INSTALL_DIR"\necho "newer updater"\n', 1))
+        self.release("v1.1.0")
+        self.release("v2.0.0", oldest="v1.1.0")
+        self.assertEqual(self.upgrade()[0], 0, self.log)
+        self.assertEqual(self.log.count("newer updater"), 1)
+
+    def test_an_unsigned_release_is_never_a_stop(self) -> None:
+        before = self.installed()
+        self.release("v1.1.0", sign="-a")
+        self.release("v2.0.0", oldest="v1.1.0")
+        for checked in ("true", "false"):
+            code, status = self.upgrade(CIVICDESK_VERIFY_GIT_SIG=checked)
+            self.assertNotEqual(code, 0)
+            self.assertEqual(status["state"], "failed")
+            self.assertIn("no signed release leads from here", status["message"])
+            self.assertEqual(self.installed(), before)
+        self.assertEqual(self.deployments(), [])
+        self.assertFalse((self.state / "backups").exists())
+
+    def test_a_limit_that_cannot_be_read_stops_the_upgrade(self) -> None:
+        before = self.installed()
+        for text in ("{", '{"oldest_direct": "--all"}', '{"oldest_direct": "v1.5.0"}'):
+            (self.origin / "scripts" / "supported-releases.json").write_text(text, encoding="utf-8")
+            self.commit(text, "-S")
+            code, status = self.upgrade()
+            self.assertNotEqual(code, 0, text)
+            self.assertEqual((status["state"], self.installed()), ("failed", before), text)
+
+    def test_a_failed_step_ends_the_upgrade_and_the_next_try_goes_on(self) -> None:
+        self.release("v1.1.0")
+        newest = self.release("v2.0.0", oldest="v1.1.0")
+        before = self.installed()
+        for slug in ("birch", "northfield"):
+            (self.stacks / f"{slug}.env").write_text(f"CIVICDESK_TAG=sha-{before}\n", encoding="utf-8")
+        (self.state / "state.birch_api").write_text("rollback_completed", encoding="utf-8")
+        code, status = self.upgrade()
+        self.assertNotEqual(code, 0)
+        self.assertIn("birch", status["message"])
+        self.assertEqual({version for _, version in self.deployments()}, {"v1.1.0"})
+        # The checkout is at v1.1.0 now, but this city still has the older tables.
+        (self.state / "state.birch_api").unlink()
+        (self.state / "deployed").unlink()
+        code, status = self.upgrade()
+        self.assertEqual((code, status["state"]), (0, "succeeded"), self.log)
+        self.assertEqual(self.installed(), newest)
+        self.assertEqual([v for stack, v in self.deployments() if stack == "birch"], ["v1.1.0", "v2.0.0"])
+
+    def test_a_failure_after_a_stop_says_what_is_installed(self) -> None:
+        self.release("v1.1.0")
+        deploy = self.origin / "scripts" / "deploy.sh"
+        write_exec(deploy, deploy.read_text(encoding="utf-8") + "\nexit 3\n")
+        self.release("v2.0.0", oldest="v1.1.0")
+        code, status = self.upgrade()
+        self.assertNotEqual(code, 0)
+        self.assertEqual(status["state"], "failed")
+        self.assertIn("v1.1.0 was installed first", status["message"])
+        self.assertIn("cannot use the stored data", status["message"])
+
+    def test_a_stack_that_never_records_its_version_does_not_repeat_a_step(self) -> None:
+        self.release("v1.1.0")
+        self.release("v2.0.0", oldest="v1.1.0")
+        script = self.origin / "scripts" / "upgrade.sh"
+        text = script.read_text(encoding="utf-8").replace('update_persisted_tag "$ENV_FILE" "sha-${FULL_COMMIT}"\n', "")
+        write_exec(self.install / "scripts" / "upgrade.sh", text)
+        run(["git", "update-index", "--assume-unchanged", "scripts/upgrade.sh"], cwd=self.install, env=self.env)
+        code, status = self.upgrade()
+        self.assertNotEqual(code, 0)
+        self.assertIn("is not recorded as running it", status["message"])
+        self.assertEqual(self.deployments(), [("civicdesk", "v1.1.0")])
+
+    def test_the_demo_goes_one_step_at_a_time(self) -> None:
+        stop = self.release("v1.1.0")
+        newest = self.release("v2.0.0", oldest="v1.1.0")
+        for commit, says in ((stop, "run this script once more"), (newest, "Demo containers")):
+            proc = run(["bash", self.install / "scripts" / "upgrade-demo.sh"], env=self.env)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(self.installed(), commit)
+            self.assertIn(says, proc.stdout)
+
+    def test_the_installer_does_not_skip_a_stop(self) -> None:
+        installer = (SCRIPTS / "install-vps.sh").read_text(encoding="utf-8")
+        step = "sync_repository() {" + installer.split("sync_repository() {", 1)[1].split("\n}\n", 1)[0] + "\n}\n"
+        script = f"set -euo pipefail\nselect_install_ref() {{ git fetch -q --tags origin && echo refs/tags/$WANTED; }}\n{step}sync_repository\n"
+        before = self.installed()
+        stop = self.release("v1.1.0")
+        self.release("v2.0.0", oldest="v1.1.0")
+        for wanted, installed in (("v2.0.0", before), ("v1.1.0", stop)):
+            proc = run(["bash", "-c", script], env={**self.env, "WANTED": wanted})
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(self.installed(), installed)
+            self.assertEqual("keeping the installed version" in proc.stderr, wanted == "v2.0.0")
+
+
+@unittest.skipUnless(HAS_GIT, "Requires git")
+class DemoUpgradeTests(HostCheckoutTestCase):
+    def upgrade_demo(self, check: int) -> tuple[subprocess.CompletedProcess, list[str]]:
+        calls = self.state / "calls"
+        calls.unlink(missing_ok=True)
+        write_exec(self.bin / "docker", f'#!/usr/bin/env bash\necho "$*" >> "{calls}"\ncase "$*" in *upgrade_check*) exit {check} ;; esac\n')
+        proc = run(["bash", self.install / "scripts" / "upgrade-demo.sh"], env={**self.env, "CIVICDESK_VERIFY_GIT_SIG": "false"})
+        return proc, [line.split("docker-compose.demo.yml ", 1)[1] for line in calls.read_text(encoding="utf-8").splitlines()]
+
+    def test_the_new_version_is_asked_before_the_old_one_stops(self) -> None:
+        proc, calls = self.upgrade_demo(check=0)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual([call.split()[0] for call in calls], ["build", "run", "up", "ps"])
+        self.assertIn("--no-deps", calls[1])
+
+    def test_a_database_it_cannot_use_leaves_the_demo_running(self) -> None:
+        proc, calls = self.upgrade_demo(check=3)
+        self.assertEqual(proc.returncode, 3)
+        self.assertIn("cannot use this database", proc.stderr)
+        self.assertEqual([call.split()[0] for call in calls], ["build", "run"])
+
+    def test_a_check_that_cannot_run_does_not_stop_it(self) -> None:
+        proc, calls = self.upgrade_demo(check=1)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("could not be checked", proc.stderr)
+        self.assertIn("up -d api web", calls)
 
 
 CHECK_DOCKER_STUB = """#!/usr/bin/env bash
