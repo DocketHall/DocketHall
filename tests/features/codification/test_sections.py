@@ -28,7 +28,16 @@ from unittest.mock import MagicMock, patch
 import pymupdf
 import pytest
 from app import webhook_delivery
-from app.modules.codification import bulk_import, bulk_workers, code_pdfs, services, url_discovery
+from app.modules.codification import (
+    bulk_import,
+    bulk_workers,
+    code_pdfs,
+    import_reading,
+    import_saving,
+    section_text,
+    services,
+    url_discovery,
+)
 from app.modules.codification import routes as codif_routes
 from app.db import pool
 from fastapi import HTTPException
@@ -97,7 +106,7 @@ def db_chapter_sections(chapter):
     return {r[0]: {"body": r[1], "object_key": r[2], "id": r[3]} for r in rows}
 
 def stored_bytes(key):
-    obj = bulk_import.document_storage().get_object(bulk_import.document_bucket(), key)
+    obj = import_saving.document_storage().get_object(import_saving.document_bucket(), key)
     try:
         return obj.read()
     finally:
@@ -347,12 +356,12 @@ def test_pdf_upload_keeps_typed_text_unless_asked_to_replace_it(admin_client, ch
 
 def test_partly_read_pdf_never_replaces_section_text(admin_client, chapter, monkeypatch):
     sec = add_section(admin_client, chapter, "1-1", body="Complete text.")
-    real = bulk_import.parse_code_pdf
+    real = section_text.parse_code_pdf
 
     def partial(*args, **kwargs):
         return {**real(*args, **kwargs), "unread_pages": [2], "warnings": ["Page 2 could not be read"]}
 
-    monkeypatch.setattr(bulk_import, "parse_code_pdf", partial)
+    monkeypatch.setattr(section_text, "parse_code_pdf", partial)
     out = upload(admin_client, sec["id"], section_pdf("noise"), replace_text=True)
     assert out["text_kept"] is True
     assert any("Page 2" in w for w in out["warnings"])
@@ -444,7 +453,7 @@ def test_renumbered_sections_keep_their_own_pdfs(admin_client, chapter, monkeypa
     def must_not_parse(*args, **kwargs):
         raise AssertionError("files were parsed again although a reviewed tree was supplied")
 
-    monkeypatch.setattr(bulk_import, "parse_code_pdf", must_not_parse)
+    monkeypatch.setattr(import_reading, "parse_code_pdf", must_not_parse)
     do_import(admin_client, chapter, files, tree=tree)
     saved = db_chapter_sections(chapter)
     assert stored_bytes(saved["102"]["object_key"]) == first
@@ -536,10 +545,10 @@ def test_import_without_publishing_leaves_public_text_alone(admin_client, anon_c
 def test_clean_and_split_previews_follow_demo_mode_and_a_rate_limit(admin_client, chapter, monkeypatch):
     sec = add_section(admin_client, chapter, "1-1", body="Text.")
     urls = [f"/api/codification/sections/{sec['id']}/{action}" for action in ("reformat", "split")]
-    monkeypatch.setattr(bulk_import, "is_rate_limiting_enabled", lambda: True)
+    monkeypatch.setattr(section_text, "is_rate_limiting_enabled", lambda: True)
     codes = [admin_client.post(urls[n % 2], json={"body": "Text."}).status_code for n in range(31)]
     assert codes == [200] * 30 + [429]
-    monkeypatch.setattr(bulk_import, "is_rate_limiting_enabled", lambda: False)
+    monkeypatch.setattr(section_text, "is_rate_limiting_enabled", lambda: False)
     monkeypatch.setattr("app.auth.config.is_demo_mode", lambda: True)
     assert [admin_client.post(u, json={"body": "Text."}).status_code for u in urls] == [403, 403]
 
@@ -638,16 +647,16 @@ class SectionsTests(unittest.TestCase):
         conn = _FakeConn_2([])
         stats = {"sections_created": 0, "sections_updated": 0, "sections_skipped": 0, "children_created": 0, "children_updated": 0, "warnings": []}
         with self.assertRaises(HTTPException) as ctx_depth:
-            bulk_import.upsert_section_tree(
+            import_saving.upsert_section_tree(
                 conn, 1, [{"section_number": "1.01"}], None, True, {"username": "admin"}, stats, {}, "ch1",
-                depth=bulk_import._MAX_TREE_DEPTH + 1,
+                depth=import_saving._MAX_TREE_DEPTH + 1,
             )
         self.assertEqual(ctx_depth.exception.status_code, 400)
 
         with self.assertRaises(HTTPException) as ctx_nodes:
-            bulk_import.upsert_section_tree(
+            import_saving.upsert_section_tree(
                 conn, 1, [{"section_number": "1.01"}], None, True, {"username": "admin"}, stats, {}, "ch1",
-                node_counter=[bulk_import._MAX_TREE_NODES],
+                node_counter=[import_saving._MAX_TREE_NODES],
             )
         self.assertEqual(ctx_nodes.exception.status_code, 400)
 
@@ -660,11 +669,11 @@ class SectionsTests(unittest.TestCase):
             )],
         ])
         with (
-            patch.object(bulk_import, "validate_parent_ref") as val_mock,
+            patch.object(import_saving, "validate_parent_ref") as val_mock,
             self.assertRaises(HTTPException) as ctx_cyc,
         ):
             val_mock.side_effect = HTTPException(status_code=400, detail="cycle")
-            bulk_import.upsert_section_tree(
+            import_saving.upsert_section_tree(
                 conn_ovr, 1, [{"section_number": "1.01", "title": "New"}], 99, True, {"username": "admin"}, stats, {}, "ch1"
             )
         self.assertEqual(ctx_cyc.exception.status_code, 400)
