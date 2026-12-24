@@ -21,6 +21,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field, field_validator
 
 from ...email_addresses import validate_email_field
+from ...phone_numbers import validate_phone_field
 from .schema import DEFAULT_ORDINANCE_PRESETS, check_finite_coord
 
 
@@ -48,6 +49,7 @@ class ComplaintCreateIn(BaseModel):
     longitude: float | None = Field(default=None, ge=-180.0, le=180.0, allow_inf_nan=False)
 
     _validate_email = field_validator("complainant_email")(validate_email_field)
+    _validate_phone = field_validator("complainant_phone")(validate_phone_field)
 
     _check_finite_coord = field_validator("latitude", "longitude")(check_finite_coord)
 

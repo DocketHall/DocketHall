@@ -17,6 +17,7 @@
 from pydantic import BaseModel, Field, field_validator
 
 from ...email_addresses import validate_email_field
+from ...phone_numbers import validate_phone_field
 
 
 class RecordCreateIn(BaseModel):
@@ -58,6 +59,7 @@ class FoiaRequestIn(BaseModel):
     department: str = Field(default="City Clerk", max_length=120)
 
     _validate_email = field_validator("requester_email")(validate_email_field)
+    _validate_phone = field_validator("requester_phone")(validate_phone_field)
 
     @field_validator("requester_name", "subject", "department")
     @classmethod
