@@ -52,7 +52,8 @@ def test_an_application_that_was_not_sent_is_off_the_staff_list_and_public_looku
     add_permit("PRM-2")
     assert screen(admin_client, "", "permit_number") == ["PRM-2"]
     assert screen(anon_client, "/public/lookup", "permit_number", q="Elm") == ["PRM-2"]
-    assert numbers(status="draft") == ["PRM-1"]
+    assert numbers() == numbers(query="Elm") == ["PRM-2"] and numbers(query="PRM-1") == []
+    assert numbers(status="draft") == numbers(query="Elm", status="Draft") == ["PRM-1"]
 
 
 def test_a_permit_is_found_by_its_number_in_any_case():
