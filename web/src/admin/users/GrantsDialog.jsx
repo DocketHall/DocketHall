@@ -28,6 +28,15 @@ export default function GrantsDialog({ grants, positions, groupedPerms, typePerm
     grantsUser, setGrantsUser, grantsRole, grantsPosition, setGrantsPosition, grantsDraft,
     setGrantsDraft, savingGrants, grantsError, chooseGrantsPosition, toggleDraftPerm, handleSaveGrants,
   } = grants;
+  const rolePerms = new Set(typePermissions[grantsRole] || []);
+  const originalPerms = new Set([
+    ...(typePermissions[grantsUser.role] || []),
+    ...(Array.isArray(grantsUser.permissions) ? grantsUser.permissions : []),
+  ]);
+  const roleLabel = ROLE_LABELS[grantsRole] || grantsRole;
+  const roleCount = permissionsCatalog.filter(p => rolePerms.has(p.key)).length;
+  const extraCount = permissionsCatalog.filter(p => !rolePerms.has(p.key) && grantsDraft.includes(p.key)).length;
+  const removedCount = permissionsCatalog.filter(p => originalPerms.has(p.key) && !rolePerms.has(p.key) && !grantsDraft.includes(p.key)).length;
   return (
     <ModalDialog
       ariaLabelledBy="grants-modal-title"
@@ -44,7 +53,7 @@ export default function GrantsDialog({ grants, positions, groupedPerms, typePerm
           </span>
         </div>
         <p className="muted" style={{ fontSize: '.86rem', marginTop: 0, marginBottom: '.85rem' }}>
-          Select any additional module permissions to grant beyond this user&apos;s default role preset.
+          Permissions included in this user&apos;s role are already checked. Select any additional module permissions to grant beyond the role preset.
         </p>
         <FormError error={grantsError} />
         {positions.length > 0 && (
@@ -58,11 +67,24 @@ export default function GrantsDialog({ grants, positions, groupedPerms, typePerm
         )}
         {grantsRole !== grantsUser.role && (
           <p role="status" style={{ fontSize: '.86rem' }}>
-            Saving changes the user type from {ROLE_LABELS[grantsUser.role] || grantsUser.role} to {ROLE_LABELS[grantsRole] || grantsRole}.
+            Saving changes the user type from {ROLE_LABELS[grantsUser.role] || grantsUser.role} to {roleLabel}.
           </p>
         )}
         <AccessSummary role={grantsRole} extra={grantsDraft} typePermissions={typePermissions} catalog={permissionsCatalog} />
-            <GrantsPermissions groupedPerms={groupedPerms} grantsDraft={grantsDraft} toggleDraftPerm={toggleDraftPerm} />
+        <GrantsLegend
+          roleLabel={roleLabel}
+          roleCount={roleCount}
+          extraCount={extraCount}
+          removedCount={removedCount}
+        />
+        <GrantsPermissions
+          groupedPerms={groupedPerms}
+          rolePerms={rolePerms}
+          originalPerms={originalPerms}
+          roleLabel={roleLabel}
+          grantsDraft={grantsDraft}
+          toggleDraftPerm={toggleDraftPerm}
+        />
         <div className="between" style={{ marginTop: '1rem', paddingTop: '.75rem', borderTop: '1px solid var(--cd-slate-200)' }}>
           <BusyButton
             type="button"
@@ -86,29 +108,58 @@ export default function GrantsDialog({ grants, positions, groupedPerms, typePerm
   );
 }
 
-function GrantsPermissions({ groupedPerms, grantsDraft, toggleDraftPerm }) {
+function GrantsLegend({ roleLabel, roleCount, extraCount, removedCount }) {
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 290px), 1fr))', gap: '.75rem' }}>
-      {groupedPerms.map(grp => (
-        <div key={grp.id} style={{ border: '1px solid var(--cd-slate-200)', borderRadius: '6px', padding: '.65rem .8rem', background: 'var(--cd-slate-50)' }}>
-          <div style={{ fontSize: '.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em', color: 'var(--cd-slate-600)', marginBottom: '.45rem' }}>
-            {grp.title}
+    <div className="grants-legend">
+      <span className="badge neutral">Role ({roleLabel}): {roleCount}</span>
+      <span className="badge info">Extra added: {extraCount}</span>
+      {removedCount > 0 && <span className="badge danger">Will remove: {removedCount}</span>}
+    </div>
+  );
+}
+
+function GrantsPermissions({ groupedPerms, rolePerms, originalPerms, roleLabel, grantsDraft, toggleDraftPerm }) {
+  return (
+    <div className="grants-grid">
+      {groupedPerms.map(grp => {
+        const activeCount = grp.items.filter(p => rolePerms.has(p.key) || grantsDraft.includes(p.key)).length;
+        return (
+          <div key={grp.id} className="grants-group">
+            <div className="between grants-group-head">
+              <div className="grants-group-title">{grp.title}</div>
+              {activeCount > 0 && (
+                <span className="grants-group-count">{activeCount}/{grp.items.length}</span>
+              )}
+            </div>
+            <div className="grants-list">
+              {grp.items.map(p => {
+                const included = rolePerms.has(p.key);
+                const isExtra = !included && grantsDraft.includes(p.key);
+                const checked = included || isExtra;
+                const isRemoved = !checked && originalPerms.has(p.key);
+                const state = included ? 'role' : isExtra ? 'extra' : isRemoved ? 'removed' : '';
+                const title = included ? `Included in ${roleLabel}` : isRemoved ? 'Will be removed on save' : undefined;
+                return (
+                  <div key={p.key} className={`grant-row ${state}`}>
+                    <label className="grant-label" title={title}>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        disabled={included}
+                        onChange={() => toggleDraftPerm(p.key)}
+                      />
+                      <span>{p.label}</span>
+                    </label>
+                    {included && <span className="badge">Role</span>}
+                    {isExtra && <span className="badge">Extra</span>}
+                    {isRemoved && <span className="badge">Removed</span>}
+                  </div>
+                );
+              })}
+            </div>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '.4rem' }}>
-            {grp.items.map(p => (
-              <label key={p.key} style={{ display: 'flex', alignItems: 'flex-start', gap: '.45rem', fontSize: '.86rem', cursor: 'pointer', lineHeight: 1.35 }}>
-                <input
-                  type="checkbox"
-                  style={{ width: 'auto', margin: '0.18rem 0 0', flexShrink: 0 }}
-                  checked={grantsDraft.includes(p.key)}
-                  onChange={() => toggleDraftPerm(p.key)}
-                />
-                <span>{p.label}</span>
-              </label>
-            ))}
-          </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

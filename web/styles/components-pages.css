@@ -148,3 +148,26 @@ input[type="date"]:focus-within, input[type="time"]:focus-within, input[type="da
   .cal-grid .cal-weekday { display: inline; }
   .cal-grid li { font-size: .85rem; }
 }
+
+/* Module Grants: each permission shows whether the role, an extra grant, or a removal applies. */
+.grants-legend { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .65rem; }
+.grants-legend .badge { font-size: .8rem; font-weight: 500; }
+.grants-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: .75rem; }
+.grants-group { border: 1px solid var(--cd-slate-200); border-radius: 6px; padding: .65rem .8rem; background: var(--cd-slate-50); }
+.grants-group-head { gap: .5rem; margin-bottom: .45rem; }
+.grants-group-title { font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--cd-slate-600); }
+.grants-group-count { font-size: .72rem; font-weight: 600; color: var(--cd-slate-600); }
+.grants-list { display: flex; flex-direction: column; gap: .3rem; }
+.grant-row { display: flex; align-items: flex-start; justify-content: space-between; gap: .4rem; padding: .25rem .4rem; border: 1px solid transparent; border-radius: 5px; line-height: 1.35; }
+.grant-row .grant-label { display: flex; align-items: flex-start; gap: .45rem; flex: 1; min-width: 0; font-size: .86rem; line-height: 1.35; cursor: pointer; }
+.grant-row .grant-label input { width: auto; margin: .18rem 0 0; flex-shrink: 0; }
+.grant-row .badge { font-size: .68rem; padding: .1rem .4rem; flex-shrink: 0; }
+.grant-row.role { background: var(--cd-slate-100); border-color: var(--cd-slate-200); }
+.grant-row.role .grant-label { color: var(--cd-slate-700); cursor: default; }
+.grant-row.role .badge { background: var(--cd-slate-200); color: var(--cd-slate-700); }
+.grant-row.extra { background: var(--cd-blue-50); border-color: var(--cd-blue-200); }
+.grant-row.extra .grant-label { color: var(--cd-blue-900); }
+.grant-row.extra .badge { background: var(--cd-blue-100); color: var(--cd-blue-800); }
+.grant-row.removed { background: var(--cd-red-50); border-color: var(--cd-red-200); }
+.grant-row.removed .grant-label { color: var(--cd-red-800); text-decoration: line-through; }
+.grant-row.removed .badge { background: var(--cd-red-100); color: var(--cd-red-800); }
