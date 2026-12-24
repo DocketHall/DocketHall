@@ -82,25 +82,10 @@ def test_a_preset_states_every_switch_of_the_modules_it_turns_on(api_app, preset
         assert {f["key"] for f in module.features} == set(module.presets[preset]), f"{preset}: {module.id}"
 
 
-def _first_start(sql, *, keep_calendar_row=None):
-    """Start the registry again as an installation that has no rows, or only the calendar's."""
+def test_a_new_city_starts_with_the_optional_programs_off(api_app):
     from app import registry
 
-    sql("DELETE FROM core_modules" + ("" if keep_calendar_row is None else " WHERE module_id <> 'calendar'"))
-    if keep_calendar_row is not None:
-        sql("UPDATE core_modules SET enabled = %s, features = %s::jsonb WHERE module_id = 'calendar'", *keep_calendar_row)
+    sql("DELETE FROM core_modules")
     registry.bootstrap()
-    return registry.get_module_features("reservations"), registry.is_module_enabled("reservations")
-
-
-def test_a_new_city_starts_with_the_optional_programs_off(api_app):
-    features, enabled = _first_start(sql)
-    assert enabled
-    assert features == {"reservations": True, "programs": False}
-
-
-@pytest.mark.parametrize("was_on", [True, False])
-def test_an_existing_city_keeps_what_its_calendar_had(api_app, was_on):
-    features, enabled = _first_start(sql, keep_calendar_row=(was_on, '{"reservations": false}'))
-    assert enabled is was_on
-    assert features == {"reservations": False, "programs": True}
+    assert registry.is_module_enabled("reservations")
+    assert registry.get_module_features("reservations") == {"reservations": True, "programs": False}

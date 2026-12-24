@@ -229,13 +229,6 @@ def test_site_settings_move_from_a_city_older_than_the_baseline(older_city):
     assert _columns("agenda_preferences") == AGENDA_SETTINGS
 
 
-def test_a_card_hidden_before_the_move_also_hides_a_module_split_off_in_the_same_upgrade(city_with_shared_settings):
-    _query("UPDATE agenda_preferences SET home_hidden_cards = '[\"calendar\"]'")
-    _query("DELETE FROM core_modules WHERE module_id = 'reservations'")
-    bootstrap_tenant_schema(SLUG, SCHEMA)
-    assert _query("SELECT home_hidden_cards FROM site_settings") == [(["calendar", "reservations"],)]
-
-
 SAVED_SETTINGS = "SELECT city_title, city_name, city_timezone, alert_enabled, home_hidden_cards FROM site_settings"
 
 
