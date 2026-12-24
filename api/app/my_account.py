@@ -41,7 +41,7 @@ from .module_answers import answer_of
 from .module_parts import AccountItem, AccountPage
 from .money import parse_fee_cents
 from .payments.my_bills import bills_for_email
-from .rows import Conn, Row, require_row, returned_row
+from .rows import Row, require_row, returned_row
 from .stripe_api import get_external_payment_url
 from .registry import get_all_registered_modules, get_enabled_module_ids, get_enabled_modules, modules_shown
 from .mail import get_app_base_url
@@ -176,11 +176,6 @@ def update_my_profile(body: ProfileUpdateIn, request: Request, user: dict = Depe
     }
 
 
-def _record_address_change(conn: Conn, user: dict, done: str) -> None:
-    # Staff read the audit log, so it does not say which address.
-    record_audit(user["username"], "user.addresses_changed", "users", user["id"], f"{done} a saved address", conn=conn)
-
-
 @router.post("/addresses", status_code=201)
 def add_my_address(body: AddressIn, user: dict = Depends(require_authenticated)):
     """Each change answers with every address of the account, as making one the mailing address changes another."""
@@ -194,7 +189,8 @@ def add_my_address(body: AddressIn, user: dict = Depends(require_authenticated))
                 detail=f"You can save up to {saved_contact.MAX_ADDRESSES} addresses. Delete one to add another.",
             )
         saved_contact.add_address(conn, user_id, body.model_dump())
-        _record_address_change(conn, user, "Added")
+        # Staff read the audit log, so it does not say which address.
+        record_audit(user["username"], "user.address_added", "users", user_id, "Added a saved address", conn=conn)
         return {"addresses": saved_contact.addresses_of(conn, user_id)}
 
 
@@ -206,7 +202,7 @@ def change_my_address(address_id: int, body: AddressIn, user: dict = Depends(req
         saved_contact.lock_account(conn, user_id)
         if not saved_contact.change_address(conn, user_id, address_id, body.model_dump()):
             raise HTTPException(status_code=404, detail="Address not found")
-        _record_address_change(conn, user, "Changed")
+        record_audit(user["username"], "user.address_changed", "users", user_id, "Changed a saved address", conn=conn)
         return {"addresses": saved_contact.addresses_of(conn, user_id)}
 
 
@@ -218,7 +214,7 @@ def delete_my_address(address_id: int, user: dict = Depends(require_authenticate
         saved_contact.lock_account(conn, user_id)
         if not saved_contact.delete_address(conn, user_id, address_id):
             raise HTTPException(status_code=404, detail="Address not found")
-        _record_address_change(conn, user, "Deleted")
+        record_audit(user["username"], "user.address_deleted", "users", user_id, "Deleted a saved address", conn=conn)
         return {"addresses": saved_contact.addresses_of(conn, user_id)}
 
 

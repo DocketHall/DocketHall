@@ -212,8 +212,8 @@ def test_cities_that_share_a_server_keep_their_addresses_apart(resident, monkeyp
 
     [home] = add(resident)
     with another_city(monkeypatch) as (slug, schema):
-        there = browser()
-        there.headers["X-Tenant-Slug"] = slug
+        resident.headers["X-Tenant-Slug"] = "default"
+        there = browser(**{"X-Tenant-Slug": slug})
         body = {"email": resident.user["email"], "password": "Correct-Horse-Battery-9", "first_name": "Pat"}
         ok(there.post("/api/register", json=body), 201)
         assert saved(there) == []
