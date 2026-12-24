@@ -25,39 +25,39 @@ export default function SaveArea({ form, status, onReload, reloadSection }) {
   const { changeSummary, setChangeSummary, notices, saveWarnings, fieldError, saveErr } = status;
   return (
     <>
-      <div className="row u-mb-75 u-items-center">
+      <div className="row cod-align-center cod-block">
         <div className="field field-main">
           <label htmlFor="sectioneditor-amendment-change-summary-for">Amendment / Change Summary (for revision log)</label>
           <input id="sectioneditor-amendment-change-summary-for" placeholder="e.g. Updated setback table per Ord. 2026-01" name="change_summary" value={changeSummary} onChange={(e) => setChangeSummary(e.target.value)} />
         </div>
-        <label className="u-display-inline-flex u-items-center u-gap-50 u-cursor-pointer">
-          <input type="checkbox" className="u-w-auto" checked={published} onChange={(e) => setPublished(e.target.checked)} />
+        <label className="check-option">
+          <input type="checkbox" className="cod-check" checked={published} onChange={(e) => setPublished(e.target.checked)} />
           <span>Published in Public City Code</span>
         </label>
       </div>
 
       {notices.length > 0 && (
-        <div role="status" className="code-lib-notice u-mb-75">
+        <div role="status" className="code-lib-notice cod-block">
           <strong>Check the text against the PDF:</strong>
-          <ul className="u-m-p25rem-0-0 u-pl-125">
+          <ul className="cod-sublist">
             {notices.map((n, i) => <li key={i}>{n}</li>)}
           </ul>
         </div>
       )}
       {saveWarnings.length > 0 && (
-        <div role="status" className="code-lib-notice u-mb-75">
+        <div role="status" className="code-lib-notice cod-block">
           <strong>Saved, but check these:</strong>
-          <ul className="u-m-p25rem-0-0 u-pl-125">
+          <ul className="cod-sublist">
             {saveWarnings.map((w) => <li key={w}>{w}</li>)}
           </ul>
         </div>
       )}
       <FormError error={fieldError} />
       {saveErr && (
-        <div className="error-msg u-mb-75" role="alert">
+        <div className="error-msg cod-block" role="alert">
           {saveErr.message}
           {saveErr.stale && onReload && (
-            <div className="u-mt-50">
+            <div className="cod-follow">
               <button type="button" className="btn sm" onClick={reloadSection}>Reload Section</button>
             </div>
           )}

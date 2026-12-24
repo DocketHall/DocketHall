@@ -25,14 +25,14 @@ function DiscoveredToolbar({ urls, importBusy }) {
     <div className="between wraps-row">
       <div>
         <strong>{discoveredUrls.length} PDF Link(s) Discovered</strong>
-        {discoverPageTitle && <span className="muted u-fs-80 u-ml-50">({discoverPageTitle})</span>}
+        {discoverPageTitle && <span className="muted cod-meta cod-page-name">({discoverPageTitle})</span>}
       </div>
       <div className="actions">
         <input
           type="search"
           aria-label="Filter discovered URLs"
           placeholder="Filter PDFs…"
-          className="u-w-160px u-p-p25rem-p5rem u-fs-80"
+          className="cod-compact-control cod-filter"
           value={urlFilter}
           onChange={(e) => setUrlFilter(e.target.value)}
         />
@@ -56,10 +56,10 @@ function DiscoveredToolbar({ urls, importBusy }) {
 function DiscoveredTable({ urls }) {
   const { filteredUrls, selectedUrls, setSelectedUrls } = urls;
   return (
-    <div role="region" tabIndex={0} aria-label="City Code import preview" className="u-maxh-260px u-overflow-y-auto u-scroll-x panel u-radius-6px">
+    <div role="region" tabIndex={0} aria-label="City Code import preview" className="cod-preview-scroll scroll-x panel">
       <table aria-label="City Code import preview">
         <thead>
-          <tr><th scope="col" className="u-w-32px"><span className="sr-only">Select</span></th><th scope="col">Ch.</th><th scope="col">Sec.</th><th scope="col">Title / Link Label</th><th scope="col">Filename</th></tr>
+          <tr><th scope="col" className="cod-select-col"><span className="sr-only">Select</span></th><th scope="col">Ch.</th><th scope="col">Sec.</th><th scope="col">Title / Link Label</th><th scope="col">Filename</th></tr>
         </thead>
         <tbody>
           {filteredUrls.map((it) => (
@@ -67,7 +67,7 @@ function DiscoveredTable({ urls }) {
               <td>
                 <input aria-label="Select city code import option"
                   type="checkbox"
-                  className="u-w-auto"
+                  className="cod-check"
                   checked={selectedUrls.has(it.url)}
                   onChange={() => {
                     setSelectedUrls((prev) => {
@@ -82,7 +82,7 @@ function DiscoveredTable({ urls }) {
               <td><span className="badge active">{it.chapter_prefix}</span></td>
               <td><strong>{it.section_number || '—'}</strong></td>
               <td>{it.title || it.link_text || '—'}</td>
-              <td className="muted u-fs-80">{it.filename}</td>
+              <td className="muted cod-meta">{it.filename}</td>
             </tr>
           ))}
         </tbody>
@@ -94,7 +94,7 @@ function DiscoveredTable({ urls }) {
 export default function DiscoveredUrls({ urls, importBusy }) {
   if (!urls.discoveredUrls.length) return null;
   return (
-    <div className="surface u-radius-6px u-p-75 u-mb-75">
+    <div className="surface cod-inset-sm cod-block">
       <DiscoveredToolbar urls={urls} importBusy={importBusy} />
       <DiscoveredTable urls={urls} />
     </div>

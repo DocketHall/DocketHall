@@ -22,14 +22,14 @@ import BusyButton from '../../../core/BusyButton.jsx';
 export default function LinkedSyncTab({ sync, importBusy, chapters }) {
   const { bulkOnlyEmpty, setBulkOnlyEmpty, bulkReformat, setBulkReformat, runBulkLinkedImport } = sync;
   return (
-    <div className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-50 u-p-p5rem-0">
-      <div className="u-display-flex u-gap-100 u-wrap-wrap u-items-center u-fs-85">
+    <div className="cod-option-bar">
+      <div className="cluster-tight cod-note">
         <label className="icon-label">
-          <input type="checkbox" className="u-w-auto" checked={bulkOnlyEmpty} onChange={(e) => setBulkOnlyEmpty(e.target.checked)} />
+          <input type="checkbox" className="cod-check" checked={bulkOnlyEmpty} onChange={(e) => setBulkOnlyEmpty(e.target.checked)} />
           <span>Only import sections missing body text</span>
         </label>
         <label className="icon-label">
-          <input type="checkbox" className="u-w-auto" checked={bulkReformat} onChange={(e) => setBulkReformat(e.target.checked)} />
+          <input type="checkbox" className="cod-check" checked={bulkReformat} onChange={(e) => setBulkReformat(e.target.checked)} />
           <span>Split &amp; reformat existing sections</span>
         </label>
       </div>

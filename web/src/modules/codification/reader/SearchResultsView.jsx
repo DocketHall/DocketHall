@@ -29,13 +29,13 @@ function SearchHit({ sec, q, openSection }) {
       onClick={() => openSection(sec)}
     >
       {pathPrefix && (
-        <div className="muted u-fs-75 u-mb-2px">{pathPrefix}</div>
+        <div className="muted cod-tag">{pathPrefix}</div>
       )}
-      <div className="u-fw-600">
+      <div className="cod-strong">
         Sec. <HighlightText text={sec.section_number} query={q} /> — <HighlightText text={sec.title} query={q} />
       </div>
       {snippet && (
-        <div className="muted u-fs-85 u-mt-25">
+        <div className="muted cod-note cod-subline">
           <HighlightText text={snippet} query={q} />
         </div>
       )}
@@ -55,7 +55,7 @@ export default function SearchResultsView({
 }) {
   return (
     <div>
-      <ReaderHeading ref={headingRef} tabIndex={-1} className="u-mt-0 u-fs-125">
+      <ReaderHeading ref={headingRef} tabIndex={-1} className="cod-reader-title cod-first">
         Search Results ({searchMatchCount} {searchMatchCount === 1 ? 'section' : 'sections'})
       </ReaderHeading>
       {!flatSearchHitsByChapter.length ? (
@@ -69,7 +69,7 @@ export default function SearchResultsView({
                   {ch.code_prefix} — {ch.title}
                 </button>
               </div>
-              <div className="u-display-grid u-gap-50 u-mt-50">
+              <div className="cod-result-list">
                 {hits.map((sec) => (
                   <SearchHit key={sec.id} sec={sec} q={q} openSection={openSection} />
                 ))}

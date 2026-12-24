@@ -25,14 +25,14 @@ export default function EmailVerificationBanners({ verification, me, setAuthModa
       {verifyToken && me !== undefined && (
         <section
           aria-label="Confirm your email address"
-          className="u-maxw-1180px u-m-1rem-auto-0 u-p-p75rem-1rem u-display-flex u-wrap-wrap u-justify-space-between u-items-center u-gap-75 u-bg-blue-50 u-text-blue-800 u-border-1px-solid-blue-300"
+          className="cod-verify-banner"
         >
           <span>
             {me
               ? <>Confirm {me.email ? <strong>{me.email}</strong> : 'your email address'} for the account <strong>{me.username}</strong>? Only confirm if this is your account.</>
               : 'To confirm your email address, sign in to the account you created. If you did not create one, you can ignore the email.'}
           </span>
-          <span className="u-display-flex u-gap-50">
+          <span className="cod-verify-text">
             {me ? (
               <button type="button" className="btn sm primary" disabled={verifyBusy} onClick={confirmEmail}>
                 {verifyBusy ? 'Confirming…' : 'Confirm email address'}

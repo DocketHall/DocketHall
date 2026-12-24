@@ -32,7 +32,7 @@ export default function RevisionHistory({ revisions, revisionsErr, loadRevisions
       ) : !revisions.length ? (
         <p className="muted">No revisions recorded yet.</p>
       ) : (
-        <div role="region" tabIndex={0} aria-label="City Code Revision History" className="u-scroll-x">
+        <div role="region" tabIndex={0} aria-label="City Code Revision History" className="scroll-x">
         <DataTable aria-label="City Code Revision History">
           <thead>
             <tr><th scope="col">Date</th><th scope="col">Ordinance</th><th scope="col">Effective</th><th scope="col">Summary</th><th scope="col">Edited By</th></tr>
@@ -47,8 +47,8 @@ export default function RevisionHistory({ revisions, revisionsErr, loadRevisions
                   <div>{r.change_summary}</div>
                   {(r.previous_body || r.new_body) && (
                     <details className="help-text">
-                      <summary className="u-cursor-pointer u-text-blue-800">View Snapshot</summary>
-                      <div className="u-white-space-pre-wrap u-bg-slate-50 u-p-50 u-radius-6px u-mt-25 u-maxh-180px u-overflow-y-auto">
+                      <summary className="cod-snapshot-toggle">View Snapshot</summary>
+                      <div className="cod-snapshot">
                         {r.new_body || r.previous_body}
                       </div>
                     </details>

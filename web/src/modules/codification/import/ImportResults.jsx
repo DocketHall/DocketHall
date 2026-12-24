@@ -24,7 +24,7 @@ export default function ImportResults({ importSummary, bulkResult }) {
   return (
     <>
       {importSummary && (
-        <div className="ok-msg u-mt-75" role="status">
+        <div className="ok-msg cod-spaced" role="status">
           Bulk import completed: <strong>{importSummary.files_processed}</strong> PDF(s) processed,{' '}
           <strong>{importSummary.chapters_created}</strong> chapter(s) created,{' '}
           <strong>{importSummary.sections_created + (importSummary.children_created || 0)}</strong> section/sub-section(s) created,{' '}
@@ -37,7 +37,7 @@ export default function ImportResults({ importSummary, bulkResult }) {
       )}
       {importSummary && <ImportProblems failed={importSummary.failed} warnings={importSummary.warnings} />}
       {bulkResult && (
-        <div className="ok-msg u-mt-75" role="status">
+        <div className="ok-msg cod-spaced" role="status">
           Linked PDF sync finished: <strong>{bulkResult.imported}</strong> imported,{' '}
           <strong>{bulkResult.children_created}</strong> child sub-sections created,{' '}
           <strong>{bulkResult.ocr_used_count}</strong> OCR-recovered,{' '}

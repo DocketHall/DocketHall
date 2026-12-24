@@ -34,8 +34,8 @@ function SectionMeta({ section: activeSection }) {
 
 function NoExtractedText({ section: activeSection, companionIds }) {
   return (
-    <div className="u-p-100 surface u-radius-6px">
-      <p className="u-mt-0">
+    <div className="cod-inset surface">
+      <p className="cod-first">
         Full codified text has not been extracted into HTML yet for Section {activeSection.section_number}.
       </p>
       <div className="actions">

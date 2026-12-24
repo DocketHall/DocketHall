@@ -34,7 +34,7 @@ export function HighlightText({ text, query }) {
     <>
       {parts.map((part, idx) =>
         part.toLowerCase() === ql ? (
-          <mark key={idx} className="u-bg-yellow-200 u-p-0-2px u-radius-6px">
+          <mark key={idx} className="cod-highlight">
             {part}
           </mark>
         ) : (

@@ -30,11 +30,11 @@ function HomeBlogSettings({ editor }) {
     homeBlogHeadingDraft, setHomeBlogHeadingDraft,
   } = editor;
   return (
-    <div className="u-p-p75rem-1rem surface u-radius-6px u-mb-75">
+    <div className="cod-inset-sm surface cod-block">
       <label style={{ display: 'flex', alignItems: 'center', gap: '.5rem', marginBottom: homeBlogEnabledDraft ? '.65rem' : 0, cursor: 'pointer', fontWeight: 600 }}>
         <input
           type="checkbox"
-          className="u-w-auto"
+          className="cod-check"
           checked={homeBlogEnabledDraft}
           onChange={(e) => setHomeBlogEnabledDraft(e.target.checked)}
         />
@@ -42,7 +42,7 @@ function HomeBlogSettings({ editor }) {
       </label>
       {homeBlogEnabledDraft && (
         <div className="row">
-          <div className="field u-w-130px">
+          <div className="field cod-icon-field">
             <label htmlFor="home-edit-blog-count">Entries (1–20)</label>
             <input
               id="home-edit-blog-count"
@@ -104,7 +104,7 @@ export default function HomeTextDialog({ editor, branding }) {
       <div className="modal-card md">
         <ModalHeader id="home-edit-modal-title" onClose={() => setHomeEditOpen(false)}>Edit Public Portal Custom Page Text</ModalHeader>
         <form onSubmit={saveHomeText}>
-          <div className="field u-mb-75">
+          <div className="field cod-block">
             <label htmlFor="home-edit-heading">Portal Welcome Heading (blank uses default)</label>
             <input
               id="home-edit-heading"
@@ -113,7 +113,7 @@ export default function HomeTextDialog({ editor, branding }) {
               onChange={(e) => setHomeHeadingDraft(e.target.value)}
             />
           </div>
-          <div className="u-mb-75">
+          <div className="cod-block">
             <Suspense fallback={<LoadingSkeleton variant="table" label="Loading editor…" />}>
               <RichTextEditor
                 id="home-edit-intro"
@@ -126,7 +126,7 @@ export default function HomeTextDialog({ editor, branding }) {
             </Suspense>
           </div>
           <HomeBlogSettings editor={editor} />
-          {homeEditErr && <div className="error-msg u-mb-75" role="alert">{homeEditErr}</div>}
+          {homeEditErr && <div className="error-msg cod-block" role="alert">{homeEditErr}</div>}
           <div className="actions">
             <BusyButton type="submit" className="btn primary" busy={homeEditBusy}>
               {homeEditBusy ? 'Saving…' : 'Save'}

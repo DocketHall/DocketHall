@@ -59,9 +59,9 @@ export default function GlobalSearchBar({ onSelectTab, heroMode = false }) {
   };
 
   return (
-    <div className={`${heroMode ? '' : 'card'} u-mb-0`}>
+    <div className={`${heroMode ? '' : 'card'} cod-flush-bottom`}>
       <form onSubmit={runSearch} className={heroMode ? 'hero-search' : 'row'} style={heroMode ? undefined : { alignItems: 'center', gap: '.5rem' }}>
-        <div className="u-position-relative u-flex-1-1-180px u-minw-min-200px-100pct u-maxw-100pct u-display-flex u-items-center">
+        <div className="cod-search-field">
           <svg
             aria-hidden="true"
             viewBox="0 0 24 24"
@@ -72,7 +72,7 @@ export default function GlobalSearchBar({ onSelectTab, heroMode = false }) {
             strokeWidth="2.2"
             strokeLinecap="round"
             strokeLinejoin="round"
-            className="u-position-absolute u-left-70 u-pointer-events-none"
+            className="cod-search-icon"
           >
             <circle cx="11" cy="11" r="7" />
             <path d="M21 21l-4.35-4.35" />
@@ -88,7 +88,7 @@ export default function GlobalSearchBar({ onSelectTab, heroMode = false }) {
               if (hint) setHint('');
               if (!e.target.value.trim()) setResults(null);
             }}
-            className="u-w-full u-pl-215"
+            className="cod-search-input"
           />
         </div>
         <BusyButton type="submit" className="btn primary icon-label" busy={busy}>
@@ -135,9 +135,9 @@ export default function GlobalSearchBar({ onSelectTab, heroMode = false }) {
           }}
         >
           {results.length === 0 ? (
-            <p className="muted u-m-0">No matching public items found for &ldquo;{searched}&rdquo;.</p>
+            <p className="muted cod-flush">No matching public items found for &ldquo;{searched}&rdquo;.</p>
           ) : (
-            <div className="u-display-flex u-dir-column u-gap-50 u-maxh-340px u-overflow-y-auto">
+            <div className="cod-hit-list">
               {results.map((item, idx) => (
                 <button
                   key={`${item.module_id}-${idx}`}
@@ -149,16 +149,16 @@ export default function GlobalSearchBar({ onSelectTab, heroMode = false }) {
                       onSelectTab(item.tab, item.slug || '');
                     }
                   }}
-                  className="u-display-flex u-items-center u-justify-space-between u-gap-75 u-w-full u-text-align-left u-p-p5rem-p75rem u-border-1px-solid-border-interactive u-bg-slate-50 u-cursor-pointer"
+                  className="cod-pick cod-hit"
                 >
-                  <div className="u-display-flex u-items-center u-gap-50 u-minw-0">
+                  <div className="cod-hit-main">
                     <ServiceIcon id={item.module_id} size={16} badge />
-                    <div className="u-minw-0">
-                      <div className="u-fw-600 u-fs-90 u-text-slate-900">{item.title}</div>
-                      {item.subtitle && <div className="muted u-fs-80 u-overflow-hidden u-text-overflow-ellipsis u-white-space-nowrap">{item.subtitle}</div>}
+                    <div className="cod-shrink">
+                      <div className="cod-hit-title">{item.title}</div>
+                      {item.subtitle && <div className="muted cod-meta cod-truncate">{item.subtitle}</div>}
                     </div>
                   </div>
-                  <span className="badge neutral u-shrink-0">{item.module_label}</span>
+                  <span className="badge neutral cod-keep">{item.module_label}</span>
                 </button>
               ))}
             </div>

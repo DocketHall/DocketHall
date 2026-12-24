@@ -22,27 +22,27 @@ import { redundantCodeHidden, withChapter } from './format.js';
 function ChapterCard({ chapter: ch, openChapter, openSection }) {
   return (
     <div className="code-lib-chapter-card">
-      <div className="u-display-flex u-justify-space-between u-items-baseline u-gap-50">
-        <button type="button" className="link-btn u-fs-100" onClick={() => openChapter(ch)}>
+      <div className="cod-entry-head">
+        <button type="button" className="link-btn cod-chapter-link" onClick={() => openChapter(ch)}>
           <span
-            className="badge active u-mr-50 u-white-space-nowrap u-shrink-0"
+            className="badge active cod-code-badge"
             aria-hidden={redundantCodeHidden(ch)}
           >
             {ch.code_prefix}
           </span>
           {ch.title}
         </button>
-        <span className="muted u-fs-80 u-white-space-nowrap">
+        <span className="muted cod-meta cod-nowrap">
           {(ch.sections || []).length} series
         </span>
       </div>
-      {ch.description && <p className="muted u-fs-85 u-m-p25rem-0">{ch.description}</p>}
+      {ch.description && <p className="muted cod-note cod-summary">{ch.description}</p>}
       <div className="code-lib-chap-quick-secs">
         {(ch.sections || []).slice(0, 6).map((sec) => (
           <button
             key={sec.id}
             type="button"
-            className="link-btn u-fs-85 u-fw-400"
+            className="link-btn cod-section-link"
             onClick={() => openSection(withChapter(sec, ch))}
           >
             § {sec.section_number} {sec.title}
@@ -52,7 +52,7 @@ function ChapterCard({ chapter: ch, openChapter, openSection }) {
         {(ch.sections || []).length > 6 && (
           <button
             type="button"
-            className="link-btn u-fs-80"
+            className="link-btn cod-more-link"
             aria-label={`View all ${(ch.sections || []).length} sections in ${ch.title}`}
             onClick={() => openChapter(ch)}
           >
@@ -78,10 +78,10 @@ export default function OverviewView({
   return (
     <div>
       <div className="code-lib-cover">
-        <ReaderHeading ref={headingRef} tabIndex={-1} className="u-m-0-0-p25rem">
+        <ReaderHeading ref={headingRef} tabIndex={-1} className="cod-overview-title">
           {cityTitle ? `Code of Ordinances — ${cityTitle}` : 'Municipal Code of Ordinances'}
         </ReaderHeading>
-        <p className="muted u-m-0">
+        <p className="muted cod-flush">
           Expand any chapter or section series with the pull-down arrows in the Table of Contents to browse individual provisions, cross-references, print copies, or the compiled City Code PDF.
         </p>
       </div>

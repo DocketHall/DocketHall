@@ -48,9 +48,9 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
   const sectionTitle = (heading || '').trim() || 'Latest from the Blog';
 
   return (
-    <div className="card u-mb-0">
+    <div className="card cod-flush-bottom">
       <div className="between card-band">
-        <h2 className="u-m-0 u-display-flex u-items-center u-gap-75">
+        <h2 className="cod-news-heading">
           <ServiceIcon id="blog" size={18} badge />
           <span>{sectionTitle}</span>
         </h2>
@@ -64,7 +64,7 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
           {posts.map((p) => (
             <article
               key={p.id}
-              className="surface u-radius-6px u-p-1rem-1p25rem"
+              className="surface cod-inset"
             >
               {p.has_image && (
                 <img
@@ -74,41 +74,41 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
                   className="blog-cover-img"
                 />
               )}
-              <div className="u-display-flex u-gap-50 u-wrap-wrap u-items-center u-mb-25">
+              <div className="cod-news-meta">
                 <span className="badge neutral">{p.category_name}</span>
                 {p.is_featured && (
                   <span className="badge neutral">Featured</span>
                 )}
-                <span className="muted u-fs-80">
+                <span className="muted cod-meta">
                   {formatDate(p.publish_at)}
                   {p.author_name ? ` · By ${p.author_name}` : ''}
                 </span>
               </div>
-              <h3 className="u-m-0-0-p5rem u-fs-125">
+              <h3 className="cod-feature-title">
                 <a
                   href={`/blog/${encodeURIComponent(p.slug)}`}
                   onClick={(e) => {
                     e.preventDefault();
                     onOpenPost(p.slug);
                   }}
-                  className="u-text-slate-900 u-text-decoration-none"
+                  className="cod-title-link"
                 >
                   {p.title}
                 </a>
               </h3>
               {p.lead_in && (
-                <p className="muted u-m-0-0-p75rem u-fs-100 u-leading-1p5">{p.lead_in}</p>
+                <p className="muted cod-feature-lead">{p.lead_in}</p>
               )}
               <RichTextContent text={p.body} />
               <div
-                className="between u-mt-75 u-pt-50 u-border-top-1px-solid-slate-200 u-gap-50"
+                className="between cod-news-foot"
               >
-                <div className="u-display-flex u-gap-25 u-wrap-wrap u-items-center">
+                <div className="cod-tag-list">
                   {Array.isArray(p.tags) && p.tags.map((t) => (
-                    <span key={t} className="badge neutral u-fs-75">#{t}</span>
+                    <span key={t} className="badge neutral cod-tag">#{t}</span>
                   ))}
                   {p.effective_comment_policy !== 'disabled' && (
-                    <span className="muted u-fs-80">
+                    <span className="muted cod-meta">
                       {p.approved_comment_count} comment{p.approved_comment_count === 1 ? '' : 's'}
                     </span>
                   )}
@@ -126,11 +126,11 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
           ))}
         </div>
       ) : (
-        <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-100pct-240px-1fr u-gap-75">
+        <div className="cod-news-grid">
           {posts.map((p) => (
             <article
               key={p.id}
-              className="u-position-relative surface u-radius-6px u-p-p75rem-1rem u-cursor-pointer u-display-flex u-dir-column u-justify-space-between u-gap-50"
+              className="cod-news-tile surface"
             >
               <div>
                 {p.has_image && (
@@ -138,27 +138,27 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
                     src={`${p.image_url}?v=${p.updated_at || ''}`}
                     alt={p.image_alt || ''}
                     aria-hidden={p.image_alt ? undefined : 'true'}
-                    className="u-w-full u-h-130px u-object-fit-cover u-radius-6px u-mb-50"
+                    className="cod-news-image"
                   />
                 )}
-                <div className="u-display-flex u-gap-25 u-wrap-wrap u-mb-25">
+                <div className="cod-news-tags">
                   <span className="badge neutral">{p.category_name}</span>
-                  <span className="muted u-fs-80">{formatDate(p.publish_at)}</span>
+                  <span className="muted cod-meta">{formatDate(p.publish_at)}</span>
                 </div>
-                <h3 className="u-m-0-0-p25rem u-fw-600 u-fs-100 u-text-slate-900">
+                <h3 className="cod-news-title">
                   <button
                     type="button"
-                    className="link-btn stretched-card-trigger u-text-inherit u-fw-inherit u-fs-inherit u-text-decoration-none"
+                    className="link-btn stretched-card-trigger cod-cover-link"
                     onClick={() => onOpenPost(p.slug)}
                   >
                     {p.title}
                   </button>
                 </h3>
                 {p.lead_in && (
-                  <div className="muted u-fs-85 u-leading-1p4">{p.lead_in}</div>
+                  <div className="muted cod-news-lead">{p.lead_in}</div>
                 )}
               </div>
-              <div className="u-fs-85 u-fw-600 u-text-primary" aria-hidden="true">Read Article →</div>
+              <div className="cod-tile-cta" aria-hidden="true">Read Article →</div>
             </article>
           ))}
         </div>

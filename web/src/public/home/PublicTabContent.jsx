@@ -59,8 +59,8 @@ export default function PublicTabContent(props) {
     <Suspense fallback={
       <div className="card">
         <LiveStatus className="sr-only">Loading…</LiveStatus>
-        <div className="skeleton u-h-28px u-w-40pct u-mb-75" />
-        <div className="skeleton u-h-120px" />
+        <div className="skeleton cod-skeleton-title" />
+        <div className="skeleton cod-skeleton-block" />
       </div>
     }>
     <div className="stack-lg">
@@ -77,9 +77,9 @@ export default function PublicTabContent(props) {
         </a>
       </div>
       {activeTabHeading && !(findTab(activeTab)?.headsOwnItems && activeItemSlug) && (
-        <div className="u-display-flex u-items-center u-gap-75">
+        <div className="icon-row">
           <ServiceIcon id={icon} size={22} badge />
-          <h1 className="u-m-0 u-fs-200">{activeTabHeading}</h1>
+          <h1 className="cod-tab-title">{activeTabHeading}</h1>
         </div>
       )}
         <CurrentPage {...props} />

@@ -19,9 +19,9 @@ import React from 'react';
 
 export default function TransparencySummary({ summary: s, foia }) {
   return (
-    <div className="card u-mb-0">
-      <div className="between u-wrap-wrap u-gap-75 u-mb-100">
-        <p className="muted u-m-0">
+    <div className="card cod-flush-bottom">
+      <div className="between cod-block-lg">
+        <p className="muted cod-flush">
           Anonymized municipal response times, permitting turnaround, and FOIA fulfillment compliance.
         </p>
         <div className="actions">
@@ -34,31 +34,31 @@ export default function TransparencySummary({ summary: s, foia }) {
         </div>
       </div>
 
-      <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-100pct-190px-1fr u-gap-75">
-        <div className="u-p-75 surface u-radius-6px">
-          <div className="muted u-fs-80">311 / Code Avg Resolution</div>
-          <div className="u-fs-150 u-fw-700 u-text-primary">
+      <div className="cod-figure-grid">
+        <div className="cod-inset-sm surface">
+          <div className="muted cod-meta">311 / Code Avg Resolution</div>
+          <div className="cod-figure-value">
             {s.complaints_avg_resolution_days != null ? `${s.complaints_avg_resolution_days} days` : '—'}
           </div>
         </div>
-        <div className="u-p-75 surface u-radius-6px">
-          <div className="muted u-fs-80">Permit Avg Turnaround</div>
-          <div className="u-fs-150 u-fw-700 u-text-primary">
+        <div className="cod-inset-sm surface">
+          <div className="muted cod-meta">Permit Avg Turnaround</div>
+          <div className="cod-figure-value">
             {s.permits_avg_turnaround_days != null ? `${s.permits_avg_turnaround_days} days` : '—'}
           </div>
         </div>
-        <div className="u-p-75 surface u-radius-6px">
-          <div className="muted u-fs-80">FOIA On-Time Compliance</div>
-          <div className="u-fs-150 u-fw-700 u-text-primary">
+        <div className="cod-inset-sm surface">
+          <div className="muted cod-meta">FOIA On-Time Compliance</div>
+          <div className="cod-figure-value">
             {foia.compliance_rate_pct != null ? `${foia.compliance_rate_pct}%` : '—'}
           </div>
-          <div className="muted u-fs-80">
+          <div className="muted cod-meta">
             {foia.on_time_count || 0} of {foia.fulfilled_count || 0} fulfilled on time
           </div>
         </div>
-        <div className="u-p-75 surface u-radius-6px">
-          <div className="muted u-fs-80">FOIA Avg Fulfillment</div>
-          <div className="u-fs-150 u-fw-700 u-text-primary">
+        <div className="cod-inset-sm surface">
+          <div className="muted cod-meta">FOIA Avg Fulfillment</div>
+          <div className="cod-figure-value">
             {foia.avg_fulfillment_days != null ? `${foia.avg_fulfillment_days} days` : '—'}
           </div>
         </div>

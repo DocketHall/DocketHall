@@ -41,10 +41,10 @@ export default function HeroBanner({ branding, canEditHomeText, onEditText, sele
         </div>
         <GlobalSearchBar heroMode onSelectTab={selectTab} />
         {canEditHomeText && (
-          <div className="u-mt-75">
+          <div className="cod-spaced">
             <button
               type="button"
-              className="btn sm u-bg-glass-solid u-text-slate-900"
+              className="btn sm cod-hero-btn"
               onClick={onEditText}
             >
               Edit Page Text

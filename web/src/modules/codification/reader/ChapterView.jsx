@@ -32,13 +32,13 @@ export default function ChapterView({
 }) {
   return (
     <div>
-      <div className="between u-items-flex-start u-border-bottom-2px-solid-slate-300 u-pb-75 u-mb-100">
+      <div className="between cod-heading-row cod-rule cod-block-lg">
         <div>
-          <div className="muted u-fs-85 u-text-transform-uppercase u-tracking-p04em">
+          <div className="muted cod-note cod-eyebrow">
             Chapter {activeChapter.code_prefix}
           </div>
-          <ReaderHeading ref={headingRef} tabIndex={-1} className="u-m-p25rem-0-0 u-fs-125">{activeChapter.title}</ReaderHeading>
-          {activeChapter.description && <p className="muted u-m-p25rem-0-0">{activeChapter.description}</p>}
+          <ReaderHeading ref={headingRef} tabIndex={-1} className="cod-reader-title">{activeChapter.title}</ReaderHeading>
+          {activeChapter.description && <p className="muted cod-subline">{activeChapter.description}</p>}
         </div>
         <button type="button" className="btn sm" onClick={() => window.print()}>Print Chapter</button>
       </div>
@@ -51,7 +51,7 @@ export default function ChapterView({
               <button
                 key={s.id}
                 type="button"
-                className="link-btn u-fs-90 u-fw-500"
+                className="link-btn cod-jump-link"
                 onClick={() => openSection(withChapter(s, activeChapter))}
               >
                 Sec. {s.section_number}. {s.title}
@@ -62,7 +62,7 @@ export default function ChapterView({
         </div>
       )}
 
-      <div className="u-display-grid u-gap-200 u-mt-125">
+      <div className="cod-section-list">
         {(activeChapter.sections || []).map((sec) =>
           renderContinuousSection(sec, activeChapter, allSectionsMap, q, copiedKey, copySectionLink, openSection, companionIds, 0),
         )}

@@ -30,26 +30,26 @@ export default function TransparencySnapshotBar({ onSelectTab }) {
   if (failed) return <MissingPart>City statistics could not be loaded.</MissingPart>;
   if (!metrics.length) return null;
   return (
-    <div className="card u-mb-0">
+    <div className="card cod-flush-bottom">
       <div className="between card-band wraps">
         <div>
-          <h2 className="u-m-0 u-fs-90 u-display-inline">City Transparency Snapshot</h2>
-          <span className="muted u-fs-80 u-ml-50">Live public counts (YTD &amp; upcoming)</span>
+          <h2 className="cod-snapshot-heading">City Transparency Snapshot</h2>
+          <span className="muted cod-meta cod-page-name">Live public counts (YTD &amp; upcoming)</span>
         </div>
         <button type="button" className="btn sm" onClick={() => onSelectTab('transparency')}>
           Full Performance Dashboard <span aria-hidden="true">→</span>
         </button>
       </div>
-      <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-100pct-150px-1fr u-gap-50">
+      <div className="cod-stat-grid">
         {metrics.map((m) => (
           <button
             key={m.label}
             type="button"
             onClick={() => onSelectTab(m.tab)}
-            className="u-text-align-left u-p-p5rem-p75rem u-border-1px-solid-border-interactive u-bg-slate-50 u-cursor-pointer"
+            className="cod-pick"
           >
-            <div className="u-fs-125 u-fw-700 u-text-primary">{m.value}</div>
-            <div className="muted u-fs-80">{m.label}</div>
+            <div className="cod-stat-value">{m.value}</div>
+            <div className="muted cod-meta">{m.label}</div>
           </button>
         ))}
       </div>

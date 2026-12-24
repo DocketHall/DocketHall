@@ -57,7 +57,7 @@ function PublicCityCode() {
   };
 
   return (
-    <div className="u-minh-100vh u-display-flex u-dir-column u-bg-steel-bg">
+    <div className="cod-shell cod-reader-shell">
       <a className="skip-link" href="#code-main" onClick={(e) => { const el = document.getElementById('code-main'); if (el) { e.preventDefault(); el.focus(); el.scrollIntoView?.(); } }}>Skip to main content</a>
       <DemoBanner demoMode={Boolean(branding.demo_mode)} />
       <UrgentAlertBanner branding={branding} />
@@ -76,10 +76,10 @@ function PublicCityCode() {
         {me && <ActionGavel me={me} />}
       </PublicHeader>
       <HeaderSearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />
-      {signOutError && <div className="error-msg u-m-p75rem-1rem" role="alert">{signOutError}</div>}
+      {signOutError && <div className="error-msg cod-shell-alert" role="alert">{signOutError}</div>}
 
-      <main id="code-main" tabIndex={-1} className="u-m-0-auto u-w-full u-maxw-var-cd-reader-max-1440px u-p-1rem-1p25rem u-box-sizing-border-box">
-        <p className="u-m-0-0-p75rem"><a className="page-back-link" href="/"><span aria-hidden="true">←</span> All Public Services</a></p>
+      <main id="code-main" tabIndex={-1} className="cod-reader-main">
+        <p className="cod-block"><a className="page-back-link" href="/"><span aria-hidden="true">←</span> All Public Services</a></p>
         <CodeLibraryViewer branding={branding} standalone me={me} />
       </main>
       <PublicFooter branding={branding} />

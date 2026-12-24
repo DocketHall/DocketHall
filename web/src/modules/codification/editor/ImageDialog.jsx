@@ -28,12 +28,12 @@ export default function ImageDialog({ image }) {
   if (!imgModalOpen) return null;
   return (
     <ModalDialog className="modal-backdrop" ariaLabel="Insert Image into City Code" onClose={() => setImgModalOpen(false)}>
-      <div className="modal-card u-maxw-520px u-w-94vw">
-        <div className="between u-mb-75">
-          <h2 className="u-m-0">Insert Image / Diagram</h2>
+      <div className="modal-card cod-image-dialog">
+        <div className="between cod-block">
+          <h2 className="cod-title">Insert Image / Diagram</h2>
           <button type="button" className="btn sm" onClick={() => setImgModalOpen(false)}>Close</button>
         </div>
-        <div className="field u-mb-75">
+        <div className="field cod-block">
           <label htmlFor="code-img-alt">Alternative (Alt) Text (required)</label>
           <input aria-required="true"
             id="code-img-alt"
@@ -42,7 +42,7 @@ export default function ImageDialog({ image }) {
             onChange={(e) => setImgAlt(e.target.value)}
           />
         </div>
-        <div className="field u-mb-75">
+        <div className="field cod-block">
           <label htmlFor="code-img-caption">Caption (optional)</label>
           <input
             id="code-img-caption"
@@ -51,14 +51,14 @@ export default function ImageDialog({ image }) {
             onChange={(e) => setImgCaption(e.target.value)}
           />
         </div>
-        <div className="u-p-75 surface u-mb-75">
-          <strong className="u-block u-mb-50 u-fs-90">Upload Image File (PNG, JPEG, GIF, WEBP)</strong>
-          <div className="row u-items-center">
+        <div className="cod-inset-sm surface cod-block">
+          <strong className="cod-option-title">Upload Image File (PNG, JPEG, GIF, WEBP)</strong>
+          <div className="row cod-align-center">
             <input
               aria-label="Upload image file"
               type="file"
               accept="image/png,image/jpeg,image/gif,image/webp"
-              className="u-grow u-w-auto"
+              className="cod-file-input"
               onChange={(e) => setImgFile(e.target.files?.[0] || null)}
             />
             <BusyButton type="button" className="btn sm primary" busy={imgBusy} onClick={handleUploadImage}>
@@ -66,9 +66,9 @@ export default function ImageDialog({ image }) {
             </BusyButton>
           </div>
         </div>
-        <div className="u-p-75 surface">
-          <strong className="u-block u-mb-50 u-fs-90">Or Use an Image Already on This Site</strong>
-          <div className="row u-items-center">
+        <div className="cod-inset-sm surface">
+          <strong className="cod-option-title">Or Use an Image Already on This Site</strong>
+          <div className="row cod-align-center">
             <label className="labelled-field">
               <span>Image URL</span>
               <input
@@ -87,7 +87,7 @@ export default function ImageDialog({ image }) {
             </button>
           </div>
         </div>
-        {imgErr && <div className="error-msg u-mt-50" role="alert">{imgErr}</div>}
+        {imgErr && <div className="error-msg cod-follow" role="alert">{imgErr}</div>}
       </div>
     </ModalDialog>
   );

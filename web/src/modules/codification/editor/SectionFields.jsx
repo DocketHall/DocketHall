@@ -26,20 +26,20 @@ export default function SectionFields({ form }) {
   } = form;
   return (
     <>
-      <div className="row u-mb-75">
-        <div className="field u-minw-110px">
+      <div className="row cod-block">
+        <div className="field cod-field-xs">
           <label htmlFor="sectioneditor-section">Section # (required)</label>
           <input id="sectioneditor-section" required name="section_number" value={secNum} onChange={(e) => setSecNum(e.target.value)} />
         </div>
-        <div className="field u-flex-2 u-minw-210px">
+        <div className="field cod-field-wide cod-field-md">
           <label htmlFor="sectioneditor-section-title">Section Title (required)</label>
           <input id="sectioneditor-section-title" required name="title" value={title} onChange={(e) => setTitle(e.target.value)} />
         </div>
-        <div className="field u-grow u-minw-210px">
+        <div className="field cod-field-grow cod-field-md">
           <label htmlFor="sectioneditor-article-division-optional">Article / Division (optional)</label>
           <input id="sectioneditor-article-division-optional" placeholder="e.g. Article I — In General" name="article" value={article} onChange={(e) => setArticle(e.target.value)} />
         </div>
-        <div className="field u-minw-130px">
+        <div className="field cod-field-sm">
           <label htmlFor="sectioneditor-ordinance-ref">Ordinance Ref</label>
           <input id="sectioneditor-ordinance-ref" placeholder="e.g. Ord. 2024-03" name="ordinance_ref" value={ordinance} onChange={(e) => setOrdinance(e.target.value)} />
         </div>
@@ -49,12 +49,12 @@ export default function SectionFields({ form }) {
         </div>
       </div>
 
-      <div className="field u-mb-75">
+      <div className="field cod-block">
         <label htmlFor="sectioneditor-official-pdf-url-external-or">Official PDF URL (external or fallback)</label>
         <input id="sectioneditor-official-pdf-url-external-or" placeholder="https://..." name="source_pdf_url" value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} />
       </div>
 
-      <div className="field u-mb-75">
+      <div className="field cod-block">
         <label htmlFor="sectioneditor-in-plain-english-optional-re">In Plain English (optional resident summary)</label>
         <input id="sectioneditor-in-plain-english-optional-re" placeholder="e.g., Sheds under 144 sq ft need a Zoning Permit and must sit back from lot lines." name="summary" value={summary} onChange={(e) => setSummary(e.target.value)} />
       </div>

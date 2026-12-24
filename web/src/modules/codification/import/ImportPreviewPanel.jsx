@@ -27,7 +27,7 @@ export default function ImportPreviewPanel({ run, editing, onCommit }) {
   const { updatePreviewNodeField, flattenPreviewNode, removePreviewChild } = editing;
   if (!importPreview) return null;
   return (
-    <div className="surface u-radius-6px u-p-75 u-mt-75">
+    <div className="surface cod-inset-sm cod-spaced">
       <div className="between wraps-row">
         <strong>
           Interactive Tree Preview: {importPreview.files_processed} PDF(s), {importPreview.total_nodes || importPreview.total_sections} node(s)
@@ -41,11 +41,11 @@ export default function ImportPreviewPanel({ run, editing, onCommit }) {
         </div>
       </div>
       <ImportProblems failed={importPreview.failed} warnings={importPreview.warnings} />
-      <div className="u-display-grid u-gap-75 u-maxh-400px u-overflow-y-auto">
+      <div className="cod-preview-list">
         {importPreview.chapters.map((ch, cIdx) => (
-          <div key={cIdx} className="panel u-radius-6px u-p-p75rem-p75rem">
-            <div className="u-fw-700 u-mb-50">
-              <span className="badge active u-mr-50">{ch.code_prefix}</span>
+          <div key={cIdx} className="panel cod-preview-card">
+            <div className="cod-preview-title">
+              <span className="badge active cod-code-badge">{ch.code_prefix}</span>
               {ch.title}
             </div>
             <div className="stack-md">
