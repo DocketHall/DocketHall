@@ -130,9 +130,6 @@ class BillKind:
     # Switches in the module's ``features`` that also turn off late fees and CSV imports.
     late_fee_feature: str = ""
     import_feature: str = ""
-    # Bills a fine set by another module, or corrects its bill. Called through ``payments.upsert_citation_bill``, which
-    # lists the arguments.
-    bill_fine: Callable[..., None] | None = None
 
 
 def is_verified_owner(user: dict | None, record_email: str | None) -> bool:

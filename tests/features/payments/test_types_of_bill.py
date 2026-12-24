@@ -25,7 +25,7 @@ from app.modules.citations.queries import search_citations
 from app.modules.utilities.queries import search_statements
 from app.payments import bill_checkout
 from app.payments.bill_kinds import bill_kinds, find_bill_kind, public_bill_types
-from app.payments.bills import ALL_BILL_TYPES, bill_ledger_route, bill_types_allowed_for, lookup_hint, upsert_citation_bill
+from app.payments.bills import ALL_BILL_TYPES, bill_ledger_route, bill_types_allowed_for, lookup_hint
 from tests.support.payments import make_bill, ok, turn_off
 from tests.support.rows import row
 
@@ -61,10 +61,6 @@ def test_bills_of_a_module_that_is_not_installed_are_left_to_administrators(with
     with pytest.raises(HTTPException) as refused:
         bill_checkout._require_bill_payer(None, bill, "CIT-1")
     assert refused.value.status_code == 404
-
-
-def test_a_fine_is_not_billed_when_nothing_issues_citations(without_citations):
-    upsert_citation_bill(None, complaint_number="CMP-1", property_address="", ordinance_section="", fine_cents=5000)
 
 
 @pytest.mark.parametrize(("permission", "types"), [

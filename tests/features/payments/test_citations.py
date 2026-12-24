@@ -21,8 +21,8 @@ import uuid
 from datetime import date, timedelta
 
 import pytest
-from app import payments
 from app.db import pool
+from app.modules.citations.bills import bill_fine
 
 from tests.support.payments import make_bill, ok, sql, turn_off
 
@@ -40,7 +40,7 @@ def _get_bill(client, bill_id: int) -> dict:
 
 def _save_fine(complaint: str, cents: int) -> None:
     with pool.connection() as conn, conn.transaction():
-        payments.upsert_citation_bill(
+        bill_fine(
             conn, complaint_number=complaint, property_address="1 Elm St", ordinance_section="4-2", fine_cents=cents
         )
 

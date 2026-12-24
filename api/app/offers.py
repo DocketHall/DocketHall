@@ -166,6 +166,21 @@ class AgendaBacklog(Offer):
     add: Callable[[Conn, BacklogItem], int]
 
 
+class BillFine(Protocol):
+    def __call__(
+        self, conn: Conn, *, complaint_number: str, property_address: str, ordinance_section: str, fine_cents: int,
+        due_date: str = "", actor_username: str = "system",
+    ) -> None: ...
+
+
+@dataclass(frozen=True)
+class FineBilling(Offer):
+    """Billing a fine set on a code case."""
+
+    # Adds the bill, or corrects it when the fine has changed.
+    bill: BillFine
+
+
 class PublicMeeting(NamedTuple):
     id: int
     title: str

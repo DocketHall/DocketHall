@@ -18,6 +18,7 @@ import json
 import secrets
 
 from ...money import parse_fee_cents
+from ...offers import FineBilling
 from ...payments.bill_queries import change_charge, insert_bill
 from ...payments.schema import normalize_date
 from ...rows import Conn
@@ -80,3 +81,6 @@ def bill_fine(
         "line_items": json.dumps(line_items),
         "statement_meta": json.dumps({"citation_fine_cents": fine_cents}),
     })
+
+
+FINE_BILLING = FineBilling(bill=bill_fine)

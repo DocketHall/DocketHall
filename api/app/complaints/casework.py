@@ -26,7 +26,8 @@ from ..audit import record_audit
 from ..auth.roles import has_permission
 from ..db import pool
 from ..money import read_cents
-from ..payments import upsert_citation_bill
+from ..offers import FineBilling
+from ..registry import find_offer
 from ..rows import Conn, Row
 from ..storage import remove_storage_objects
 from . import queries
@@ -122,9 +123,13 @@ def _hearing_changes(body: ComplaintPatchIn) -> Changes:
 
 
 def _bill_fine(conn: Conn, row: Row, fine_cents: int, actor: str) -> None:
+    """Bill the fine, even while citations are off. In an app without them, the case still keeps the fine."""
+    fines = find_offer(FineBilling, even_if_off=True)
+    if not fines:
+        return
     try:
         with conn.transaction():
-            upsert_citation_bill(
+            fines.bill(
                 conn,
                 complaint_number=row["complaint_number"],
                 property_address=row["subject_property_address"] or "",

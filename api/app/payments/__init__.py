@@ -24,7 +24,6 @@ from .bills import (
     row_to_bill,
     payment_router,
     router as bills_router,
-    upsert_citation_bill,
 )
 from .late_fees import router as late_fees_router, run_daily_late_fees_and_delinquency
 from .bill_pdfs import (
@@ -56,5 +55,4 @@ __all__ = [
     "bootstrap",
     "router",
     "run_daily_late_fees_and_delinquency",
-    "upsert_citation_bill",
 ]
