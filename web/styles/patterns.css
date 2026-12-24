@@ -25,10 +25,10 @@
 .box-warn { background: var(--ui-warn-bg); border: 1px solid var(--ui-warn-line); }
 .panel { background: var(--ui-bg); border: 1px solid var(--ui-line); }
 .surface { background: var(--ui-bg-muted); border: 1px solid var(--ui-line); }
-.tone-error { background: var(--ui-error-tint); color: var(--ui-error-text); }
-.tone-info { background: var(--ui-info-tint); color: var(--ui-info-text); }
-.tone-neutral { background: var(--ui-bg-strong); color: var(--ui-text-muted); }
-.tone-warn { background: var(--ui-warn-tint); color: var(--ui-warn-text); }
+.tone-error, .banner.tone-error { background: var(--ui-error-tint); color: var(--ui-error-text); }
+.tone-info, .banner.tone-info { background: var(--ui-info-tint); color: var(--ui-info-text); }
+.tone-neutral, .banner.tone-neutral { background: var(--ui-bg-strong); color: var(--ui-text-muted); }
+.tone-warn, .banner.tone-warn { background: var(--ui-warn-tint); color: var(--ui-warn-text); }
 .check-option { display: inline-flex; align-items: center; gap: .5rem; cursor: pointer; font-size: .9rem; }
 .cluster { display: flex; flex-wrap: wrap; gap: .5rem; }
 .cluster-between { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: space-between; }
@@ -36,7 +36,7 @@
 .cluster-section { display: flex; flex-wrap: wrap; gap: 1.25rem; margin-bottom: .75rem; }
 .cluster-tight { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
 .hint-label { display: block; font-size: .8rem; }
-.icon-label { display: inline-flex; align-items: center; gap: .25rem; }
+.icon-label, button.icon-label { display: inline-flex; align-items: center; gap: .25rem; }
 .icon-row { display: flex; align-items: center; gap: .5rem; }
 .stack { display: flex; flex-direction: column; gap: .75rem; }
 .stack-lg { display: flex; flex-direction: column; gap: 1rem; }
@@ -46,8 +46,8 @@
 .field-main { flex: 2; min-width: 220px; }
 .field-md { flex: 1; min-width: 180px; }
 .field-sm { flex: 1; min-width: 150px; }
-.card-title { margin: 0; font-size: 1.1rem; }
-.panel-title { margin: 0 0 .5rem; font-size: 1rem; }
+.card-title, h2.card-title, h3.card-title { margin: 0; font-size: 1.1rem; }
+.panel-title, h2.panel-title, h3.panel-title { margin: 0 0 .5rem; font-size: 1rem; }
 .subtitle { margin: .25rem 0 0; font-size: .85rem; }
 .keep-size { width: auto; flex-shrink: 0; }
 .row-end { align-items: flex-end; margin-bottom: .75rem; }
