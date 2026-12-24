@@ -329,7 +329,7 @@ def _verify_rs256_id_token(id_token: str, cfg: dict, expected_nonce: str) -> dic
 # Where a sign-in may return to: the same rule as safeAppRedirectPath in web/src/core/safeUrl.js.
 _RETURN_PATH_RE = re.compile(r"/(?:app|permits|code)(?:/.*)?")
 _REWRITTEN_PATH_RE = re.compile(r"//|/\.{1,2}(?:/|$)|%2e|%2f", re.IGNORECASE)
-_CONFIRM_EMAIL_RE = re.compile(r"/\?verify_email=[A-Za-z0-9_-]{16,256}")
+_CONFIRM_EMAIL_URL = "/?confirm_email=1"
 
 
 def _sanitize_next_url(raw: str | None) -> str:
@@ -344,7 +344,7 @@ def _sanitize_next_url(raw: str | None) -> str:
     parsed = urlsplit(candidate)
     if parsed.scheme or parsed.netloc:
         return "/app"
-    if _CONFIRM_EMAIL_RE.fullmatch(candidate):
+    if candidate == _CONFIRM_EMAIL_URL:
         return candidate
     if not _RETURN_PATH_RE.fullmatch(parsed.path) or _REWRITTEN_PATH_RE.search(parsed.path):
         return "/app"
