@@ -71,7 +71,7 @@ describe('item names, order and errors', () => {
     fireEvent.submit(field.closest('form'));
     expect((await screen.findByRole('alert')).textContent).toBe('Title is too long');
     await waitFor(() => expect(field.getAttribute('aria-invalid')).toBe('true'));
-    expect(document.activeElement).toBe(field);
+    await waitFor(() => expect(document.activeElement).toBe(field));
   });
 });
 

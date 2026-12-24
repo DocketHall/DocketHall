@@ -25,8 +25,16 @@ describe('FormError', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     const input = screen.getByRole('textbox');
     await waitFor(() => expect(input).toHaveAttribute('aria-invalid', 'true'));
-    expect(document.activeElement).toBe(input);
+    await waitFor(() => expect(document.activeElement).toBe(input));
     expect(within(input.closest('form')).getByRole('alert')).toHaveTextContent('Email is not valid');
+  });
+
+  it('leaves the focus with somebody who has already moved on', async () => {
+    const { rerender } = render(<form><FormError error={null} /><input aria-label="Email" name="email" /><input aria-label="Phone" /></form>);
+    rerender(<form><FormError error={new ApiError('Email is not valid', 400, [{ loc: ['body', 'email'], msg: 'not valid' }])} /><input aria-label="Email" name="email" /><input aria-label="Phone" /></form>);
+    screen.getByLabelText('Phone').focus();
+    await new Promise((resolve) => { setTimeout(resolve, 200); });
+    expect(document.activeElement).toBe(screen.getByLabelText('Phone'));
   });
 
   it('gives each blamed field its own line, in plain words, as that field\'s description', async () => {
@@ -53,7 +61,7 @@ describe('FormError', () => {
     const email = screen.getByLabelText('Email (optional)');
     const longitude = screen.getByLabelText(/Longitude/);
     await waitFor(() => expect(longitude).toHaveAttribute('aria-invalid', 'true'));
-    expect(document.activeElement).toBe(email);
+    await waitFor(() => expect(document.activeElement).toBe(email));
     const lines = within(screen.getByRole('alert')).getAllByRole('listitem').map((li) => li.textContent);
     expect(lines).toEqual([
       'Email: Please enter a valid email address',

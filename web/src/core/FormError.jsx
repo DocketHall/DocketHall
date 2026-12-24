@@ -18,6 +18,8 @@
 import React, { useEffect, useId, useLayoutEffect, useRef } from 'react';
 import { fieldNameFromLoc, formatApiError, plainValidationMessage } from './http.js';
 
+const FOCUS_DELAY = 150;  // ms
+
 /** Field names the server blamed, from a FastAPI `detail[].loc` list. */
 export function errorFields(error) {
   const detail = error?.detail;
@@ -105,7 +107,14 @@ export default function FormError({ error, fields }) {
     };
   }, [error, id]);
   useEffect(() => {
-    if (error && ref.current) focusRef.current?.focus();
+    if (!error || !ref.current) return undefined;
+    // When the message and the focus come together, VoiceOver sometimes drops the message.
+    const before = document.activeElement;
+    const timer = setTimeout(() => {
+      // Somebody who has already moved on stays there. The button they pressed may be gone.
+      if (document.activeElement === before || document.activeElement === document.body) focusRef.current?.focus();
+    }, FOCUS_DELAY);
+    return () => clearTimeout(timer);
   }, [error, id]);
 
   if (!message) return null;
