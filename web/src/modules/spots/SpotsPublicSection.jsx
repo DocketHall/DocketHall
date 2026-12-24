@@ -20,6 +20,7 @@ import SpotDiagram, { formatCents } from './SpotDiagram.jsx';
 import { periodToShow } from './periodToShow.js';
 import { ApiError, formatApiError } from '../../core/api.js';
 import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
+import { confirmPayment } from '../../core/billPayments.js';
 import { publicJson, startCheckout } from '../../public/publicJson.js';
 import { publicRequest } from '../../core/publicRequest.js';
 
@@ -230,6 +231,8 @@ export default function SpotsPublicSection({ me = null, stripeEnabled = false, p
           method: 'POST', headers: { 'X-Requested-With': 'fetch' },
         }));
         setChanging(false);
+        setBusy(false);
+      } else if (!(await confirmPayment(`spot order ${order.order_number}`, formatCents(order.total_cents)))) {
         setBusy(false);
       } else {
         await startCheckout('spot_order', order.id, order.order_number);

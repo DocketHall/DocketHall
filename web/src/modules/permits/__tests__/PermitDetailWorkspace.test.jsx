@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
+import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 import { PERMIT_PREFILL_STORAGE_KEY } from '../../../core/api.js';
 import { ToastProvider } from '../../../core/toast.jsx';
 import PermitDetailWorkspace from '../PermitDetailWorkspace.jsx';
@@ -171,10 +172,12 @@ describe('paying the balance due', () => {
       return {};
     });
 
-    render(<PermitDetailWorkspace permit={basePermit} isManager={false} onUpdated={vi.fn()} onBack={vi.fn()} />);
+    render(<><ConfirmDialogHost /><PermitDetailWorkspace permit={basePermit} isManager={false} onUpdated={vi.fn()} onBack={vi.fn()} /></>);
 
     const payBtn = await screen.findByRole('button', { name: /Balance Due:.*Pay Now/i });
     fireEvent.click(payBtn);
+    expect(await screen.findByRole('dialog')).toHaveTextContent('pay $120.00 for permit PRM-2026-0042');
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue to payment' }));
 
     await waitFor(() => {
       expect(mockApi).toHaveBeenCalledWith(

@@ -18,6 +18,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 import ProgramsPublicSection from '../ProgramsPublicSection.jsx';
 import { reply, serveFetch } from '../../../test/fetch.js';
 
@@ -68,9 +69,11 @@ describe('ProgramsPublicSection', () => {
       [REGISTER]: () => reply(DONE, 201),
       [CHECKOUT]: () => reply({ checkout_url: 'javascript:alert(1)' }),
     });
-    render(<ProgramsPublicSection stripeEnabled />);
+    render(<><ConfirmDialogHost /><ProgramsPublicSection stripeEnabled /></>);
     await register();
     fireEvent.click(await screen.findByRole('button', { name: 'Pay Registration Fee ($25.00)' }));
+    expect(await screen.findByRole('dialog')).toHaveTextContent('pay $25.00 for program registration REG-2030-0001');
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue to payment' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not start checkout');
     expect(JSON.parse(calls.find((c) => c.key === CHECKOUT).body)).toEqual({
       item_type: 'program_registration', item_id: 31, reference_number: 'REG-2030-0001',
