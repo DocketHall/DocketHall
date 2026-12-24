@@ -214,6 +214,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
             <input
               id="self-ctr-email"
               type="email"
+              autoComplete="email"
               readOnly
               aria-describedby="self-ctr-email-hint"
               value={form.email}
