@@ -33,7 +33,7 @@ def word():
     return f"zebra{uid()}"
 
 
-def _found(search, *args, **options):
+def _found(search, /, *args, **options):
     with pool.connection() as conn:
         return search(conn, *args, **options)
 
