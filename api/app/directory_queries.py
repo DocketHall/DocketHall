@@ -220,6 +220,12 @@ def delete_location(conn: Conn, location_id: int) -> Row | None:
 # ------------------------------------------------------------------ what other modules use
 
 
+def official_names(conn: Conn) -> list[str]:
+    """Everyone in the directory or on a board, whether or not the public sees them."""
+    rows = conn.execute("SELECT name FROM city_directory_entries UNION ALL SELECT member_name FROM city_board_members").fetchall()
+    return [r[0] for r in rows]
+
+
 def published_departments(conn: Conn) -> list[str]:
     """The departments in the public staff directory."""
     if not returned_row(conn.execute("SELECT to_regclass('city_directory_entries')"))[0]:

@@ -97,6 +97,7 @@ A module can also add to these shared screens and jobs, each through a field of 
 | Fees charged without a bill, in the reconciliation report | `fee_lines` |
 | A page elsewhere where people pay | `payment_page`. The city's own, in the Stripe settings, comes first |
 | Something to do when a person verifies their email address | `email_verified`, in the same transaction |
+| Names that nobody else may comment under | `official_names` |
 | Permits that come with a purchase | `sold_permit_types`, `sold_permits`, with the `PermitSales` offer |
 | Something other modules may use | `offers`; see [When one module uses another](#when-one-module-uses-another) |
 | Help guides | `help_docs/` in the module's folder. Only cities that have the module see them |
