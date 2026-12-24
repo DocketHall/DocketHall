@@ -27,6 +27,7 @@ from tests.support.platform import (
     browser,
     fail_writes_to,
     picture,
+    read_stored,
     store,
     stored,
     unstore,
@@ -149,7 +150,8 @@ def test_only_a_file_that_is_what_it_claims_opens_in_the_browser(kind, admin_cli
     url, key = kind.read(parent, kind.newest("id")), kind.newest(kind.key)
 
     shown = admin_client.get(url)
-    assert shown.content == PDF
+    # Evidence is stored without its private details, so not as it was sent.
+    assert shown.content == (read_stored(key) if kind is KINDS["complaint"] else PDF)
     if kind is not KINDS["records request"]:  # always a download
         assert shown.headers["content-type"] == "application/pdf"
         assert shown.headers["content-disposition"].startswith("inline")

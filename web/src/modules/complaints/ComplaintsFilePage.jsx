@@ -19,7 +19,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../../core/api.js';
 import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
 import { useToast } from '../../core/toast.jsx';
-import { AttachmentRetry, EvidencePrivacy, uploadEvidence } from './EvidenceUpload.jsx';
+import { AttachmentRetry, EVIDENCE_TYPES, EvidencePrivacy, uploadEvidence } from './EvidenceUpload.jsx';
 import { useOrdinancePresets } from './useOrdinancePresets.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
@@ -362,6 +362,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
             key={fileInputKey}
             type="file"
             multiple
+            accept={EVIDENCE_TYPES}
             aria-describedby="complaint-evidence-notice"
             onChange={(e) => setFiles(Array.from(e.target.files || []))}
           />

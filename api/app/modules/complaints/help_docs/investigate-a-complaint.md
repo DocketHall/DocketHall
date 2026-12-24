@@ -25,7 +25,7 @@ Some fields are public. Keep anything that identifies the person who complained 
 3. On **Complaint Queue**, select a complaint number.
 4. Fill in **Assigned Staff**, **Assisting Agency** and **Status**, such as **Investigating**. Keep private remarks in **Internal Staff Notes**. Select **Save Case**.
 5. Add files under **Attachments**. Check **Confidential (exclude from public log)** before choosing a private file. Without it, the file is public as soon as it uploads.
-6. For files a resident sent, choose **Make Public** or **Make Confidential**.
+6. For files a resident sent, open the file, then choose **Make Public** or **Make Confidential**.
 7. Under **Messages & Resident Updates**, write to the person, or check **Internal note (hidden from resident & public)**, and select **Send Message**.
 8. To record a visit, open **Field Inspections & Reinspections**, pick the date and outcome, and select **Log**.
 9. To finish, write the **Final Resolution**, set **Status** to **Resolved** or **Dismissed / No Violation** and select **Save Case**.
@@ -33,6 +33,8 @@ Some fields are public. Keep anything that identifies the person who complained 
 ## What happens next
 
 - If the complaint has an email address, the person is emailed when the status changes, with the final resolution if there is one, and when you send a message that is not internal.
+- The place and camera saved in a photo are removed when it is added. So is the author's name saved in a PDF, .docx or .xlsx file that a resident sends, or that you add as **Evidence / Photo**. Files you add under another category keep theirs.
+- Files added before this was introduced were not changed. Before you make an old PDF, Office file or HEIC photo public, check its properties for a name or place.
 - **Reinspection & Deadlines** lists open cases with a date coming or passed.
 - The case shows in the public log book once its status is no longer **Submitted**.
 - The phone and counter form takes no email address, so tell those people yourself.
@@ -45,7 +47,8 @@ Change the fields and save again; set an earlier status to reopen. Sent email ca
 
 - **Restricted** instead of the person's name: you lack the confidential data permission.
 - "Failed to upload document" or a size message: files are limited to 25 MB.
-- "Confidential document requires complaints.view_private": ask someone with that access.
+- "Confidential document requires complaints.view_private" or "This complaint has confidential attachments": ask someone with that access to do it.
+- A HEIC photo is refused: send it as a JPEG. Evidence in the older .doc and .xls formats must be saved as a PDF, .docx or .xlsx.
 
 ## Related
 
