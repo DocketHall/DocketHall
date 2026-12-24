@@ -101,3 +101,18 @@ def test_orders_are_found_by_what_they_say(admin_client):
         assert [o["id"] for o in find_orders(conn, "", 15, text=" oak ")] == [second["id"], first["id"]]
         assert [o["id"] for o in find_orders(conn, "ASSIGNED", 15, text="oak")] == [first["id"]]
         assert find_orders(conn, "", 15, text="elm") == []
+
+
+@pytest.mark.parametrize("status", ["in_progress", "completed"])
+def test_the_email_to_a_reporter_repeats_nothing_they_typed(admin_client, anon_client, monkeypatch, status):
+    """Anyone can enter someone else's address, so the city must not pass on their words."""
+    told = []
+    monkeypatch.setattr("app.mail.send_direct_email", lambda to, subject, body, **_: told.append((to, subject, body)))
+    typed = {key: f"Visit {key}.evil.example" for key in ("reporter_name", "location", "description", "category")}
+    order = ok(anon_client.post(f"{URL}/public", json={**typed, "reporter_email": "pat@example.com"}), 201)
+    ok(admin_client.patch(f"{URL}/{order['id']}", json={"status": status, "completion_notes": "Crew is booked"}))
+    [(to, subject, body)] = told
+    assert to == ["pat@example.com"]
+    assert "evil.example" not in subject + body
+    assert order["work_order_number"] in subject and order["work_order_number"] in body
+    assert status.replace("_", " ") in body and "Crew is booked" in body

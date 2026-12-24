@@ -178,10 +178,12 @@ def _order_changes(body: WorkOrderPatch) -> dict:
 
 
 def _tell_reporter(conn: Conn, row: Row) -> None:
+    """Say how the request stands. Anyone can type someone else's address, so this repeats nothing the reporter typed."""
     mail.send_direct_email(
         [row["reporter_email"]],
         f"[DocketHall] 311 Request {row['work_order_number']} — {row['status'].replace('_', ' ').title()}",
-        f"Hello {row['reporter_name'] or 'Resident'},\n\nYour 311 service request ({row['work_order_number']} at {row['location']}) is now '{row['status']}'.\n\n{row['completion_notes'] or ''}",
+        f"Hello,\n\n311 service request {row['work_order_number']} is now {row['status'].replace('_', ' ')}. "
+        f"To see its details, enter that number under Track 311 Work Order # on the city's website.\n\n{row['completion_notes'] or ''}".strip(),
         link_path="/#complaints",
         conn=conn,
     )
