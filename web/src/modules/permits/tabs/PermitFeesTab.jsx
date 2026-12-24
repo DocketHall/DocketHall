@@ -24,6 +24,7 @@ import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import TermTip from '../TermTip.jsx';
 import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
+import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import RowActions from '../../../core/RowActions.jsx';
 
@@ -37,7 +38,7 @@ const FEE_CATEGORY_LABELS = {
   other: 'Other',
 };
 
-export default function PermitFeesTab({ permit, isManager, onUpdated }) {
+export default function PermitFeesTab({ permit, me = null, isManager, onUpdated }) {
   const [entryError, setEntryError] = useState(null);
   const [feeType, setFeeType] = useState('fee');
   const [feeCategory, setFeeCategory] = useState('consultant');
@@ -62,9 +63,14 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
     <div className="card">
       <div className="between section-heading">
         <h2>Itemized Fee &amp; Escrow Ledger</h2>
-        <a className="btn sm" href={`/api/permits/${permit.id}/receipt`} target="_blank" rel="noreferrer">
-          Download Receipt PDF
-        <span className="sr-only"> (opens in new tab)</span></a>
+        <div className="actions">
+          <a className="btn sm" href={`/api/permits/${permit.id}/receipt`} target="_blank" rel="noreferrer">
+            Download Receipt PDF
+          <span className="sr-only"> (opens in new tab)</span></a>
+          {!isManager && (
+            <RequestAccessibleVersionButton documentTitle={`Receipt for permit ${permit.permit_number}`} documentUrl={`/api/permits/${permit.id}/receipt`} me={me} />
+          )}
+        </div>
       </div>
 
       <div className="ledger-totals">

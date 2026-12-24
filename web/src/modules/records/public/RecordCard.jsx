@@ -22,7 +22,7 @@ import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersi
 /** @type {import('react').CSSProperties} */
 const FILE_LINK_STYLE = { display: 'inline-block', padding: '2px 0', fontSize: '.88rem', overflowWrap: 'anywhere', wordBreak: 'break-word' };
 
-export default function RecordCard({ r, updatingIds }) {
+export default function RecordCard({ me = null, r, updatingIds }) {
   return (
     <article
       style={{
@@ -84,6 +84,7 @@ export default function RecordCard({ r, updatingIds }) {
                 documentUrl={`/api/records/public/files/${f.id}/download`}
                 sourceType="record"
                 sourceId={f.id}
+                me={me}
               />
             </div>
           ))}

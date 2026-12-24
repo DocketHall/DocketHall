@@ -20,7 +20,9 @@ import { formatDateOnly } from '../../../core/api.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import Field from '../../../core/Field.jsx';
 import FormError from '../../../core/FormError.jsx';
+import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
 import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
+import { responseFileTitle } from '../responseFile.js';
 
 function FoiaRequestForm({ foia }) {
   const { foiaForm, setFoiaForm, foiaErr, foiaSubmitting, foiaResult, submitFoia } = foia;
@@ -79,7 +81,7 @@ function FoiaRequestForm({ foia }) {
 }
 
 /** Its own form, so that Enter in the number box checks the status. */
-function FoiaStatusLookup({ foia }) {
+function FoiaStatusLookup({ foia, me }) {
   const { foiaLookupNum, setFoiaLookupNum, foiaLookupRes, foiaLookupErr, foiaLookupBusy, lookUpFoia } = foia;
   const ready = foiaLookupRes?.fulfillment_filename && (foiaLookupRes.status === 'ready' || foiaLookupRes.status === 'fulfilled');
 
@@ -102,7 +104,8 @@ function FoiaStatusLookup({ foia }) {
             <p>
               <a href={`/api/records/requests/public-download/${encodeURIComponent(foiaLookupRes.request_number)}`} target="_blank" rel="noreferrer">
                 Download {foiaLookupRes.fulfillment_filename}<span className="sr-only"> (opens in new tab)</span>
-              </a>
+              </a>{' '}
+              <RequestAccessibleVersionButton documentTitle={responseFileTitle(foiaLookupRes)} documentUrl="/records" me={me} />
             </p>
           )}
         </div>
@@ -111,11 +114,11 @@ function FoiaStatusLookup({ foia }) {
   );
 }
 
-export default function FoiaPanel({ foia }) {
+export default function FoiaPanel({ foia, me = null }) {
   return (
     <div className="foia-panel">
       <FoiaRequestForm foia={foia} />
-      <FoiaStatusLookup foia={foia} />
+      <FoiaStatusLookup foia={foia} me={me} />
     </div>
   );
 }
