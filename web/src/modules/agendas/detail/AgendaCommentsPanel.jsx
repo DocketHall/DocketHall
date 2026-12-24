@@ -80,9 +80,9 @@ export default function AgendaCommentsPanel({ agendaId }) {
   }
 
   return (
-    <div className="card" style={{ marginTop: '1rem' }}>
-      <div className="between" style={{ marginBottom: '.65rem' }}>
-        <h2 style={{ margin: 0, fontSize: '1.05rem' }}>Online Public Comments ({comments.length})</h2>
+    <div className="card u-mt-100">
+      <div className="between u-mb-65">
+        <h2 className="u-m-0 u-fs-105">Online Public Comments ({comments.length})</h2>
         <button type="button" className="btn sm" onClick={loadComments}>Refresh</button>
       </div>
       {loading && !comments.length ? (
@@ -92,17 +92,17 @@ export default function AgendaCommentsPanel({ agendaId }) {
       ) : !comments.length ? (
         <EmptyState>No online public comments have been submitted for this meeting.</EmptyState>
       ) : (
-        <div style={{ display: 'grid', gap: '.5rem' }}>
+        <div className="u-display-grid u-gap-50">
           {comments.map((c) => (
-            <div key={c.id} style={{ padding: '.65rem .75rem', border: '1px solid var(--cd-slate-200)', borderRadius: 6 }}>
-              <div className="between" style={{ gap: '.5rem', flexWrap: 'wrap', marginBottom: '.25rem' }}>
+            <div key={c.id} className="u-p-p65rem-p75rem u-border-1px-solid-slate-200 u-radius-6px">
+              <div className="between u-gap-50 u-wrap-wrap u-mb-25">
                 <div>
                   <strong>{c.author_name || c.author_email || 'Resident'}</strong>
                   {c.author_username && c.author_username !== c.author_name && (
-                    <span className="muted" style={{ marginLeft: '.5rem', fontSize: '.84rem' }}>Account: {c.author_username}</span>
+                    <span className="muted u-ml-50 u-fs-84">Account: {c.author_username}</span>
                   )}
-                  {c.item_title && <span className="muted" style={{ marginLeft: '.5rem', fontSize: '.84rem' }}>Re: {c.item_title}</span>}
-                  <span className={`badge ${c.status === 'hidden' ? 'draft' : 'final'}`} style={{ marginLeft: '.5rem' }}>
+                  {c.item_title && <span className="muted u-ml-50 u-fs-84">Re: {c.item_title}</span>}
+                  <span className={`badge ${c.status === 'hidden' ? 'draft' : 'final'} u-ml-50`}>
                     {c.status}
                   </span>
                 </div>
@@ -115,7 +115,7 @@ export default function AgendaCommentsPanel({ agendaId }) {
                   <button type="button" className="btn sm" aria-label={`Delete comment by ${c.author_name || c.id}`} data-focus-group="comment-delete" onClick={() => removeComment(c)}>Delete</button>
                 </div>
               </div>
-              <div style={{ whiteSpace: 'pre-wrap', fontSize: '.92rem' }}>{c.body}</div>
+              <div className="u-white-space-pre-wrap u-fs-92">{c.body}</div>
             </div>
           ))}
         </div>

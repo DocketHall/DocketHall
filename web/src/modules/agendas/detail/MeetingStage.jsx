@@ -22,8 +22,8 @@ import LiveMeetingTab from '../LiveMeetingTab.jsx';
 export default function MeetingStage({ agenda, setAgenda, loadAll, onNavigate, activeTab, setTab }) {
   return (
     <>
-      <div className="card" style={{ padding: '.65rem 1rem', marginBottom: '1rem' }}>
-        <div className="between" style={{ gap: '.75rem', flexWrap: 'wrap' }}>
+      <div className="card u-p-p65rem-1rem u-mb-100">
+        <div className="between u-gap-75 u-wrap-wrap">
           <div className="actions" role="group" aria-label="Meeting and minutes mode">
             <button
               type="button"
@@ -42,7 +42,7 @@ export default function MeetingStage({ agenda, setAgenda, loadAll, onNavigate, a
               Full Minutes &amp; PDF
             </button>
           </div>
-          <span className="muted" style={{ fontSize: '.84rem' }}>
+          <span className="muted u-fs-84">
             Motions, seconds, and roll-call votes captured in Live Console save directly to the meeting minutes.
           </span>
         </div>

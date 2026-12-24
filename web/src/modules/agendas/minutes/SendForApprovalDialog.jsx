@@ -29,19 +29,19 @@ export default function SendForApprovalDialog({ approval }) {
   } = approval;
   return (
     <ModalDialog className="modal-backdrop" ariaLabel="Send Minutes to Agenda for Approval" onClose={() => setSendModalOpen(false)}>
-      <div className="modal-card" style={{ maxWidth: 520, width: '94vw' }}>
-        <div className="between" style={{ marginBottom: '.65rem' }}>
-          <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Send Minutes to Agenda for Approval</h2>
+      <div className="modal-card u-maxw-520px u-w-94vw">
+        <div className="between u-mb-65">
+          <h2 className="u-m-0 u-fs-110">Send Minutes to Agenda for Approval</h2>
           <button type="button" className="btn sm" onClick={() => setSendModalOpen(false)}>Close</button>
         </div>
-        <p className="muted" style={{ marginTop: 0, fontSize: '.86rem' }}>
+        <p className="muted u-mt-0 u-fs-86">
           Creates an agenda item on the selected meeting and attaches the current minutes PDF for council/board approval.
         </p>
         <form onSubmit={handleSendForApproval}>
-          <div className="field" style={{ marginBottom: '.65rem' }}>
+          <div className="field u-mb-65">
             <label htmlFor="send-minutes-target">Target Agenda (required)</label>
             {targetAgendas.length === 0 ? (
-              <p className="muted" style={{ margin: '.25rem 0', fontSize: '.85rem' }}>
+              <p className="muted u-m-p25rem-0 u-fs-85">
                 No other agendas found. Create a subsequent agenda first.
               </p>
             ) : (
@@ -59,7 +59,7 @@ export default function SendForApprovalDialog({ approval }) {
               </select>
             )}
           </div>
-          <div className="field" style={{ marginBottom: '.65rem' }}>
+          <div className="field u-mb-65">
             <label htmlFor="send-minutes-section">Agenda Section</label>
             <input
               id="send-minutes-section"
@@ -73,7 +73,7 @@ export default function SendForApprovalDialog({ approval }) {
               </datalist>
             )}
           </div>
-          <div className="field" style={{ marginBottom: '.65rem' }}>
+          <div className="field u-mb-65">
             <label htmlFor="send-minutes-title">Agenda Item Title (required)</label>
             <input
               id="send-minutes-title"
@@ -82,7 +82,7 @@ export default function SendForApprovalDialog({ approval }) {
               onChange={(e) => setSendTitle(e.target.value)}
             />
           </div>
-          <div className="field" style={{ marginBottom: '.75rem' }}>
+          <div className="field u-mb-75">
             <label htmlFor="send-minutes-motion">Recommended Motion</label>
             <input
               id="send-minutes-motion"

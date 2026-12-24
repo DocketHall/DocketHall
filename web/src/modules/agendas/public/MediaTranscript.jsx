@@ -33,11 +33,11 @@ export default function MediaTranscript({ media }) {
   }, [media.id, media.media_transcript]);
 
   return (
-    <details style={{ marginTop: '.6rem' }}>
-      <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Read transcript</summary>
+    <details className="u-mt-60">
+      <summary className="u-cursor-pointer u-fw-600">Read transcript</summary>
       {error
         ? <p role="alert" className="muted">{error}</p>
-        : <div style={{ whiteSpace: 'pre-wrap', maxHeight: 360, overflow: 'auto', marginTop: '.4rem' }} tabIndex={0} role="region" aria-label={`Transcript of ${media.title}`}>{text || <span role="status">Loading transcript…</span>}</div>}
+        : <div className="u-white-space-pre-wrap u-maxh-360px u-overflow-auto u-mt-40" tabIndex={0} role="region" aria-label={`Transcript of ${media.title}`}>{text || <span role="status">Loading transcript…</span>}</div>}
     </details>
   );
 }

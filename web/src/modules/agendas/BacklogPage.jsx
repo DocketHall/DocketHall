@@ -93,7 +93,7 @@ export default function BacklogPage({ onNavigate, onBadge, embedded = false, onA
         ) : !filteredItems.length ? (
           <EmptyState>No matching todos or backlog items.</EmptyState>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '.75rem' }}>
+          <div className="u-display-flex u-dir-column u-gap-75">
             {filteredItems.map(it => (
               <BacklogItemCard
                 key={it.id}
