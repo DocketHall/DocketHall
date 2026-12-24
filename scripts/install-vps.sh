@@ -381,6 +381,12 @@ sync_repository() {
   if [ -d "${INSTALL_DIR}/.git" ]; then
     cd "$INSTALL_DIR"
     if ref="$(select_install_ref HEAD)"; then
+      # shellcheck source=scripts/upgrade-path.sh
+      if [ -r scripts/upgrade-path.sh ] && . scripts/upgrade-path.sh && ! accepts_upgrade_from "$ref" HEAD; then
+        echo "WARNING: The newest version cannot update this one directly; keeping the installed version." >&2
+        echo "         Upgrade on the System Updates tab of General & Branding instead: that installs the releases between them in turn." >&2
+        return
+      fi
       git merge --ff-only "$ref"
     else
       echo "WARNING: No newer signed release could be fetched; keeping the installed version." >&2
