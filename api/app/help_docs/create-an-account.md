@@ -22,11 +22,12 @@ Have an email address that you can open.
 
 1. Go to the [city home page](/overview).
 2. Select **Create Account** at the top of the page.
-3. Enter your **Email Address**. You will sign in with it.
-4. Enter a password of at least 8 characters.
-5. Select **Create Account**.
-6. Open the email the city sends you. Open its link within 24 hours.
-7. If you are asked, select **Sign in**. Then select **Confirm email address**.
+3. Enter your **First Name** and **Last Name**. If you use one name, leave **Last Name** empty.
+4. Enter your **Email Address**. You will sign in with it.
+5. Enter a password of at least 8 characters.
+6. Select **Create Account**.
+7. Open the email the city sends you. Open its link within 24 hours.
+8. If you are asked, select **Sign in**. Then select **Confirm email address**.
 
 ## What happens next
 
@@ -34,7 +35,7 @@ You are signed in. Once your email address is confirmed, records that use the sa
 
 ## How to undo it
 
-You cannot delete your account yourself. Contact City Hall.
+You cannot delete your account yourself. Contact City Hall. Your saved addresses are deleted with it.
 
 ## If something goes wrong
 

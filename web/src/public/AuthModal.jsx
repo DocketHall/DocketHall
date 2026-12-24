@@ -33,6 +33,8 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
   const [mode, setMode] = useState(initialResetToken ? 'reset' : (initialRegister ? 'register' : 'login'));
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [identifier, setIdentifier] = useState('');
@@ -124,7 +126,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
         method: 'POST',
         credentials: 'same-origin',
         json: registerMode
-          ? { email: email.trim(), password }
+          ? { first_name: firstName.trim(), last_name: lastName.trim(), email: email.trim(), password }
           : { username: username.trim(), password, ...(needsCode ? { totp_code: totpCode.trim() } : {}) },
       });
       if (r.ok) {
@@ -298,6 +300,33 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
           </>
         ) : (
           <>
+            {mode === 'register' && (
+              <>
+                <div className="field">
+                  <label htmlFor="auth-first-name">First Name{MARK}</label>
+                  <input
+                    id="auth-first-name"
+                    required
+                    maxLength={100}
+                    autoComplete="given-name"
+                    value={firstName}
+                    onChange={(e) => setFirstName(e.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="auth-last-name">Last Name</label>
+                  <input
+                    id="auth-last-name"
+                    maxLength={100}
+                    autoComplete="family-name"
+                    aria-describedby="auth-last-name-hint"
+                    value={lastName}
+                    onChange={(e) => setLastName(e.target.value)}
+                  />
+                  <p className="field-hint" id="auth-last-name-hint">Leave this empty if you use one name.</p>
+                </div>
+              </>
+            )}
             {mode === 'register' ? (
               <div className="field">
                 <label htmlFor="auth-email">Email Address{MARK}</label>
@@ -361,6 +390,8 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
           fields={{
             username: 'auth-username',
             identifier: 'auth-ident',
+            first_name: 'auth-first-name',
+            last_name: 'auth-last-name',
             email: 'auth-email',
             password: 'auth-password',
             new_password: 'auth-new-pw',
