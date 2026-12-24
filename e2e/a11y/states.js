@@ -1,0 +1,30 @@
+/**
+ * Every page and state the WCAG checks open. `18-wcag-checks.spec.js` fails when the site's own menus
+ * lead to a page that is not here. `open` brings up a tab or dialog after the page has loaded.
+ */
+const pages = (as, addresses) => addresses.map((url) => ({ id: url, url, as }));
+const dialog = (page) => page.getByRole('dialog').waitFor();
+
+export const STATES = [
+  ...pages('public', [
+    '/', '/code', '/blog', '/calendar', '/directory', '/agendas', '/permits', '/records', '/complaints', '/notices',
+    '/forms', '/pages', '/gallery', '/pay', '/utilities', '/citations', '/transparency', '/assistant', '/help', '/reserve',
+    '/pages/accessibility-statement',
+  ]),
+  {
+    id: 'sign-in', url: '/', as: 'public',
+    open: async (page) => { await page.getByRole('button', { name: 'Sign In' }).first().click(); await dialog(page); },
+  },
+  ...pages('staff', [
+    '/app/users', '/app/modules', '/app/integrations', '/app/audit', '/app/preferences-general', '/app/sla-rules',
+    '/app/preferences-backup', '/app/pdf-accessibility', '/app/action-items', '/app/help', '/app/my-account',
+    '/app/license-fees', '/app/agendas', '/app/agendas/queue', '/app/council', '/app/finalized-agendas',
+    '/app/preferences-agenda', '/app/codification-admin', '/app/permits-review', '/app/permits-apply',
+    '/app/my-permits', '/app/properties', '/app/field-inspector', '/app/permits-reports', '/app/preferences-permits',
+    '/app/complaints-manage', '/app/complaints-file', '/app/my-complaints', '/app/complaints-log',
+    '/app/preferences-complaints', '/app/records-repo', '/app/calendar-manage', '/app/calendar-manage/reservations', '/app/preferences-calendar',
+    '/app/blog-manage', '/app/notices-manage', '/app/directory-manage', '/app/pages-manage', '/app/forms-manage',
+    '/app/contractors', '/app/compliance-programs', '/app/renewals', '/app/citations-manage', '/app/utilities-manage',
+    '/app/gallery-manage',
+  ]),
+];

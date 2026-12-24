@@ -172,7 +172,7 @@ export async function readLiveRegionEvents(page) {
  * Run a real composited foreground-vs-background WCAG contrast audit over
  * visible text elements on the current page.
  */
-export async function auditCompositedContrast(page, label = 'page', { maxElements = 400 } = {}) {
+export async function auditCompositedContrast(page, label = 'page', { maxElements = Infinity } = {}) {
   return page.evaluate(({ lbl, limit }) => {
     const parseColor = (str) => {
       if (!str || str === 'transparent') return null;
@@ -190,7 +190,7 @@ export async function auditCompositedContrast(page, label = 'page', { maxElement
         a,
       };
     };
-    const extractGradientColor = (bgImg) => {
+    const gradientStops = (bgImg) => {
       if (!bgImg || bgImg === 'none' || !bgImg.includes('gradient')) return null;
       const matches = bgImg.match(/rgba?\(\s*[\d.]+[,\s]+[\d.]+[,\s]+[\d.]+(?:[,/\s]+[\d.]+)?\s*\)|#[0-9a-fA-F]{3,8}/g);
       if (!matches || matches.length === 0) return null;
@@ -212,11 +212,10 @@ export async function auditCompositedContrast(page, label = 'page', { maxElement
         return parseColor(tok);
       }).filter(Boolean);
       if (parsed.length === 0) return null;
-      // Average opaque gradient stops for conservative backdrop estimate
-      const avg = parsed.reduce((acc, c) => ({ r: acc.r + c.r, g: acc.g + c.g, b: acc.b + c.b, a: acc.a + c.a }), { r: 0, g: 0, b: 0, a: 0 });
-      return { r: avg.r / parsed.length, g: avg.g / parsed.length, b: avg.b / parsed.length, a: Math.min(1, avg.a / parsed.length) };
+      return parsed;
     };
-    const effectiveBg = (el) => {
+    // Text can lie over any part of a gradient, so measure it on the darkest and on the lightest stop.
+    const effectiveBg = (el, pick) => {
       const layers = [];
       let cur = el;
       while (cur && cur.nodeType === 1) {
@@ -226,7 +225,7 @@ export async function auditCompositedContrast(page, label = 'page', { maxElement
           layers.push(bg);
           if (bg.a >= 0.99) break;
         }
-        const grad = extractGradientColor(cs.backgroundImage);
+        const grad = gradientStops(cs.backgroundImage)?.reduce((x, y) => (pick(luminance(x), luminance(y)) === luminance(x) ? x : y));
         if (grad && grad.a > 0) {
           layers.push(grad);
           if (grad.a >= 0.95) break;
@@ -275,9 +274,11 @@ export async function auditCompositedContrast(page, label = 'page', { maxElement
 
       const fg = parseColor(st.color);
       if (!fg || fg.a < 0.1) continue;
-      const bg = effectiveBg(el);
-      const effFg = fg.a < 0.99 ? blend(fg, bg) : fg;
-      const ratio = contrastRatio(effFg, bg);
+      const [{ bg, effFg, ratio }] = [Math.min, Math.max].map((pick) => {
+        const under = effectiveBg(el, pick);
+        const over = fg.a < 0.99 ? blend(fg, under) : fg;
+        return { bg: under, effFg: over, ratio: contrastRatio(over, under) };
+      }).sort((x, y) => x.ratio - y.ratio);
 
       const fontSize = parseFloat(st.fontSize) || 16;
       const fontWeight = parseInt(st.fontWeight, 10) || 400;
