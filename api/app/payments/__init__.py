@@ -34,12 +34,13 @@ from .bill_pdfs import (
 )
 from .reconciliation import router as reconciliation_router
 from .refunds import router as refunds_router
+from .reversals import router as reversals_router
 from .stripe_routes import router as stripe_router
 
 router = APIRouter()
 router.include_router(stripe_router, prefix="/api/payments", tags=["payments"])
 # The order here is the order the bill routes are registered in.
-for _part in (bills_router, bill_imports_router, late_fees_router, payment_router, refunds_router):
+for _part in (bills_router, bill_imports_router, late_fees_router, payment_router, refunds_router, reversals_router):
     router.include_router(_part, prefix="/api/payments", tags=["payments"])
 router.include_router(pdf_router, prefix="/api/payments", tags=["payments"])
 router.include_router(reconciliation_router, prefix="/api/payments", tags=["payments"])

@@ -34,6 +34,12 @@ Have the bill reference number, account number, name or address.
 
 If a yellow box titled **Online Payments Needing Attention** appears, select **Resolve** on each payment. Apply it to a bill, or refund it in Stripe and record that here.
 
+If a box titled **Disputed and Refunded Payments** appears, the payer disputed a charge with their card company, or someone refunded a payment in Stripe. The bill is not changed:
+
+1. Answer a dispute in Stripe. If the money went back, use **Refund** on the bill to record it.
+2. For a permit or reservation, decide whether it still stands.
+3. Select **Mark Handled** and write what you did.
+
 ## What happens next
 
 - The status and the account balance update at once.

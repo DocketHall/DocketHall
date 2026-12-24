@@ -37,18 +37,18 @@ from ..crypto import decrypt_secret, encrypt_secret
 from ..db import pool
 from ..integration_queries import save_provider
 from ..writes import NOW
-from ..registry import find_payable_kind
 from ..mail import get_app_base_url
 from ..tenancy import get_current_tenant_slug, is_multi_tenant, resolve_active_tenant_by_slug, tenant_context
 
 
 from .. import stripe_api
 from ..stripe_api import get_external_payment_url, load_stripe_row
-from ..payable import PayableItem, PayableKind
+from ..payable import PayableItem
 from .. import mail, webhooks
 from .bills import bill_ledger_route
 from .models import CheckoutOut, PaymentConfigOut, StripeSettingsOut, VerifySessionOut, WebhookOut
-from .bill_checkout import BILL_PAYMENTS
+from .bill_checkout import payable_kind
+from .reversals import is_for_this_city, record_reversals
 
 
 logger = logging.getLogger(__name__)
@@ -180,10 +180,6 @@ def _claim_stripe_session(conn: Conn, session_id: str, item_type: str, item_id: 
         raise HTTPException(status_code=409, detail="Checkout session has already been redeemed")
 
 
-def _payable_kind(item_type: str | None) -> PayableKind | None:
-    return BILL_PAYMENTS if item_type == "bill" else find_payable_kind(item_type or "")
-
-
 def _mark_item_paid(
     conn: Conn, item_type: str, item_id: int, session_id: str, *, paid_amount_cents: int | None = None
 ) -> int | None:
@@ -191,7 +187,7 @@ def _mark_item_paid(
 
     Call inside a transaction of its own: a session that was recorded before raises 409, which must undo the credit.
     """
-    kind = _payable_kind(item_type)
+    kind = payable_kind(item_type)
     credited_id = kind.record_payment(conn, item_id, session_id, paid_amount_cents) if kind else None
     if credited_id is not None:
         _claim_stripe_session(conn, session_id, item_type, credited_id)
@@ -202,7 +198,7 @@ def _hold_unapplied_payment(
     conn: Conn, item_type: str, item_id: int, session_id: str, amount_cents: int, currency: str, reason: str
 ) -> tuple[str, str, str]:
     """Keep a captured payment that could not be credited. Returns (reference, reason, bill type)."""
-    kind = _payable_kind(item_type)
+    kind = payable_kind(item_type)
     item = (kind.describe(conn, item_id) if kind else None) or PayableItem("", "no longer on file")
     reference = item.reference
     reason = reason or item.problem or f"{item_type.replace('_', ' ')} is {item.status}"
@@ -296,7 +292,7 @@ def create_checkout_session(
     request: Request,
 ):
     require_not_demo_mode("Online payments")
-    kind = _payable_kind(body.item_type)
+    kind = payable_kind(body.item_type)
     if not kind:
         raise HTTPException(status_code=422, detail="Unknown kind of payment")
     user = current_user(request)
@@ -351,13 +347,11 @@ def verify_checkout_session(body: VerifySessionIn):
     session = stripe_api.stripe_request("GET", f"/v1/checkout/sessions/{urllib.parse.quote(sid, safe='')}", secret_key)
     paid = session.get("payment_status") == "paid"
     meta = session.get("metadata") or {}
-    current_tenant = get_current_tenant_slug() or "default"
-    meta_tenant = (meta.get("tenant_slug") or "").strip()
-    if (meta_tenant and meta_tenant != current_tenant) or (not meta_tenant and current_tenant != "default"):
+    if not is_for_this_city(meta):
         raise HTTPException(status_code=403, detail="Checkout session does not belong to this tenant")
     item_type = str(meta.get("item_type") or "")
     item_id = int(meta["item_id"]) if str(meta.get("item_id") or "").isdigit() else 0
-    is_ours = _payable_kind(item_type) is not None and item_id > 0
+    is_ours = payable_kind(item_type) is not None and item_id > 0
     if paid and is_ours:
         raw_total = session.get("amount_total")
         if raw_total is None or int(raw_total) <= 0:
@@ -426,7 +420,7 @@ async def stripe_webhook(request: Request):  # noqa: C901
             secrets = stripe_api.get_active_stripe_secrets()
             if not secrets:
                 raise HTTPException(status_code=400, detail="Invalid Stripe webhook request")
-            _, wh_secret, expected_currency = secrets
+            secret_key, wh_secret, expected_currency = secrets
             if not wh_secret:
                 raise HTTPException(status_code=400, detail="Invalid Stripe webhook request")
             sig = request.headers.get("stripe-signature", "")
@@ -441,7 +435,7 @@ async def stripe_webhook(request: Request):  # noqa: C901
             if is_settled_checkout:
                 item_type = str(meta.get("item_type") or "")
                 item_id = int(meta["item_id"]) if str(meta.get("item_id") or "").isdigit() else 0
-                if _payable_kind(item_type) is not None and item_id > 0:
+                if payable_kind(item_type) is not None and item_id > 0:
                     raw_total = obj.get("amount_total")
                     if raw_total is None or int(raw_total) <= 0:
                         raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
@@ -454,6 +448,8 @@ async def stripe_webhook(request: Request):  # noqa: C901
                         expected_currency,
                         source="via webhook",
                     )
+            else:
+                record_reversals(event_type, obj, secret_key)
         return {"received": True}
 
     return await run_in_threadpool(_process_stripe_webhook)

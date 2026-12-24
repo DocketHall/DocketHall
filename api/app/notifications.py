@@ -28,7 +28,7 @@ from . import mail
 from .db import pool
 from .module_answers import answer_of
 from .notification_items import Bell, table_exists
-from .payments.notifications import unapplied_payment_items
+from .payments.notifications import payment_reversal_items, unapplied_payment_items
 from .pdf_accessibility.companions import remediation_request_items, stale_companion_items
 from .registry import get_all_registered_modules, get_enabled_modules
 from .rows import Cursor
@@ -61,10 +61,10 @@ def _require_user(request: Request) -> dict:
 
 
 def _payment_items(bell: Bell) -> list[dict]:
-    """Payments that could not be credited."""
+    """Payments that could not be credited, were disputed, or were refunded in Stripe."""
     if bell.is_resident or not table_exists(bell.cur, "unapplied_payments"):
         return []
-    return unapplied_payment_items(bell.cur, bell.user)
+    return [*unapplied_payment_items(bell.cur, bell.user), *payment_reversal_items(bell.cur, bell.user)]
 
 
 def _accessibility_items(bell: Bell) -> list[dict]:

@@ -170,7 +170,8 @@ def reopen_bill(bill_id: int, body: ReopenIn, user: dict = Depends(require_billi
     return row_to_bill(row, include_private=True)
 
 
-def _can_see_unapplied(user: dict, item_type: str, bill_type: str) -> bool:
+def can_see_payment(user: dict, item_type: str, bill_type: str) -> bool:
+    """Whether this user handles online payments for an item of this kind that need attention."""
     if has_permission(user, "billing.manage"):
         return True
     return item_type == "bill" and bill_type in bill_types_allowed_for(user)
@@ -199,7 +200,7 @@ def list_unapplied_payments(user: dict = Depends(require_billing_staff)):
             "created_at": r["created_at"].isoformat() if r["created_at"] else None,
         }
         for r in rows
-        if _can_see_unapplied(user, r["item_type"], r["bill_type"])
+        if can_see_payment(user, r["item_type"], r["bill_type"])
     ]
 
 
@@ -223,7 +224,7 @@ def resolve_unapplied_payment(
             "SELECT status, item_type, bill_type, amount_cents, session_id, currency FROM unapplied_payments WHERE id = %s FOR UPDATE",
             (payment_id,),
         ).fetchone()
-        if not held or not _can_see_unapplied(user, held["item_type"], held["bill_type"]):
+        if not held or not can_see_payment(user, held["item_type"], held["bill_type"]):
             raise HTTPException(status_code=404, detail="Payment not found")
         if held["status"] != "open":
             raise HTTPException(status_code=409, detail="This payment has already been handled")

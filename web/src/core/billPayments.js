@@ -30,6 +30,19 @@ export const BILL_STATUS_LABELS = {
   certified_to_tax: 'Certified to property tax',
 };
 
+const ITEM_LABELS = {
+  bill: 'Bill',
+  permit: 'Permit',
+  reservation: 'Facility reservation',
+  program_registration: 'Program registration',
+};
+
+/** What an online payment was for, such as "Bill UTIL-1", or "Garden plot #3" for something a module sells. */
+export function paidItemLabel({ item_type: type, item_id: id, reference_number: reference }) {
+  const label = ITEM_LABELS[type] || type.charAt(0).toUpperCase() + type.slice(1).replace(/_/g, ' ');
+  return `${label} ${reference || `#${id}`}`;
+}
+
 /** Read a stored amount such as "$1,234.50" as whole cents. */
 export function amountToCents(value) {
   const m = String(value ?? '').replace(/,/g, '').match(/(\d+)(?:\.(\d{1,2}))?/);

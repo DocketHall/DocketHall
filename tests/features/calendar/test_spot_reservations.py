@@ -288,7 +288,7 @@ def test_card_refund_goes_to_stripe_once(admin_client, anon_client, stripe_calls
     assert (done.json()["status"], done.json()["payment_status"]) == ("confirmed", "partial_refund")
     refunds = [c for c in stripe_calls if c[1] == "/v1/refunds"]
     assert len(refunds) == 1
-    assert refunds[0][2] == {"payment_intent": "pi_test_1", "amount": "4000"}
+    assert refunds[0][2] == {"payment_intent": "pi_test_1", "amount": "4000", "metadata[started_in]": "dockethall"}
     assert refunds[0][3].endswith(f"-{booking['id']}")
 
 

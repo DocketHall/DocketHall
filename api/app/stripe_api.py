@@ -34,6 +34,9 @@ logger = logging.getLogger(__name__)
 _MAX_STRIPE_RESP_BYTES = 2 * 1024 * 1024
 _MAX_STRIPE_ERR_BYTES = 65536
 
+# Kept by Stripe with a refund the app starts, so that its webhook is not taken for one made in Stripe.
+APP_REFUND_METADATA = ("started_in", "dockethall")
+
 
 def get_external_payment_url(conn: Conn) -> str:
     row = conn.execute(

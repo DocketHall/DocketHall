@@ -595,6 +595,8 @@ POST /api/payments/bills/{bill_id}/reopen
 GET /api/payments/bills/{bill_id}/transactions
 GET /api/payments/reconciliation
 GET /api/payments/reconciliation.csv
+GET /api/payments/reversals
+POST /api/payments/reversals/{reversal_id}/resolve
 GET /api/payments/unapplied
 POST /api/payments/unapplied/{payment_id}/resolve
 

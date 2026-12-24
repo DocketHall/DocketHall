@@ -126,6 +126,20 @@ class UnappliedPaymentOut(Answer):
     created_at: str | None
 
 
+class PaymentReversalOut(Answer):
+    id: int
+    stripe_id: str
+    kind: str
+    item_type: str
+    item_id: int
+    bill_type: str
+    reference_number: str
+    amount: str
+    currency: str
+    reason: str
+    created_at: str
+
+
 class LateFeesOut(Answer):
     """A preview has ``dry_run``, ``fee_total_cents`` and ``emails``; a real run has ``emailed``."""
 
