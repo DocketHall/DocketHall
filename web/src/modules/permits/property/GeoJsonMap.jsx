@@ -24,7 +24,7 @@ export default function GeoJsonMap({ geojsonFeatures, mapParcels, proj, openParc
     <p id="parcel-map-summary" className="sr-only">
       GeoJSON parcel map displaying {geojsonFeatures.length} parcel feature{geojsonFeatures.length === 1 ? '' : 's'}.
     </p>
-    <svg role="group" aria-label="GeoJSON parcel map" aria-describedby="parcel-map-summary" viewBox="0 0 600 300" style={{ width: '100%', maxHeight: 320, background: 'var(--cd-slate-50)', border: '1px solid var(--cd-slate-500)', borderRadius: 8 }}>
+    <svg role="group" aria-label="GeoJSON parcel map" aria-describedby="parcel-map-summary" viewBox="0 0 600 300" className="u-w-full u-maxh-320px u-bg-slate-50 u-border-1px-solid-slate-500 u-radius-8px">
       <title>GeoJSON parcel map ({geojsonFeatures.length} parcel{geojsonFeatures.length === 1 ? '' : 's'})</title>
       {geojsonFeatures.map((f, idx) => {
         const rings = f.geometry?.type === 'Polygon' ? f.geometry.coordinates : (f.geometry?.type === 'MultiPolygon' ? f.geometry.coordinates.flat() : []);
@@ -48,7 +48,7 @@ export default function GeoJsonMap({ geojsonFeatures, mapParcels, proj, openParc
               fill="var(--cd-blue-100)"
               stroke="var(--cd-blue-700)"
               strokeWidth="1.2"
-              style={{ cursor: 'pointer' }}
+              className="u-cursor-pointer"
               onClick={selectFeature}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
@@ -74,7 +74,7 @@ export default function GeoJsonMap({ geojsonFeatures, mapParcels, proj, openParc
             role="button"
             tabIndex={0}
             aria-label={`Open parcel ${mp.parcel_id || ''} ${mp.address || ''} (${parcelStatus(mp).label})`}
-            style={{ cursor: 'pointer' }}
+            className="u-cursor-pointer"
             onClick={selectParcel}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {

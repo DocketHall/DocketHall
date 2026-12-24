@@ -18,28 +18,18 @@
 export default function ChecklistItems({ checklist, setChecklistStatus }) {
   return (
     <div>
-      <h3 style={{ margin: '0 0 .5rem', fontSize: '1rem' }}>Checklist Items</h3>
+      <h3 className="u-m-0-0-p5rem u-fs-100">Checklist Items</h3>
       {!checklist.length ? (
-        <p className="muted" style={{ margin: 0 }}>No checklist items configured for this inspection.</p>
+        <p className="muted u-m-0">No checklist items configured for this inspection.</p>
       ) : (
-        <div style={{ display: 'grid', gap: '.55rem' }}>
+        <div className="u-display-grid u-gap-55">
           {checklist.map((item, idx) => (
             <div
               key={idx}
-              style={{
-                padding: '.65rem .75rem',
-                border: '1px solid var(--cd-slate-200)',
-                borderRadius: 8,
-                background: 'var(--cd-slate-50)',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: '.6rem',
-                flexWrap: 'wrap',
-              }}
+              className="u-p-p65rem-p75rem u-border-1px-solid-slate-200 u-radius-8px u-bg-slate-50 u-display-flex u-justify-space-between u-items-center u-gap-60 u-wrap-wrap"
             >
-              <span style={{ fontWeight: 500, flex: '1 1 220px' }}>{item.item || item.label}</span>
-              <div style={{ display: 'flex', gap: '.35rem' }}>
+              <span className="u-fw-500 u-flex-1-1-220px">{item.item || item.label}</span>
+              <div className="u-display-flex u-gap-35">
                 {[
                   ['pass', 'Pass', 'var(--cd-green-700)'],
                   ['fail', 'Fail', 'var(--cd-red-700)'],

@@ -83,7 +83,7 @@ export default function ParcelAutocompleteInput({
     : undefined;
 
   return (
-    <div style={{ position: 'relative', width: '100%' }}>
+    <div className="u-position-relative u-w-full">
       <input
         id={id}
         type={type}
@@ -95,7 +95,7 @@ export default function ParcelAutocompleteInput({
         aria-autocomplete="list"
         placeholder={placeholder}
         value={value}
-        style={{ width: '100%' }}
+        className="u-w-full"
         onFocus={() => {
           if (q.length >= minChars) setOpen(true);
         }}
@@ -132,20 +132,7 @@ export default function ParcelAutocompleteInput({
           id={listboxId}
           role="listbox"
           aria-label={listboxLabel}
-          style={{
-            position: 'absolute',
-            top: '100%',
-            left: 0,
-            right: 0,
-            zIndex: 30,
-            marginTop: 4,
-            maxHeight: 260,
-            overflowY: 'auto',
-            background: 'var(--cd-surface)',
-            border: '1px solid var(--cd-slate-300)',
-            borderRadius: 8,
-            boxShadow: '0 8px 24px var(--cd-shade-soft)',
-          }}
+          className="u-position-absolute u-top-100pct u-left-0 u-right-0 u-z-index-30 u-mt-4px u-maxh-260px u-overflow-y-auto u-bg-surface u-border-1px-solid-slate-300 u-radius-8px u-box-shadow-0-8px-24px-shade-soft"
         >
           {matches.map((pr, idx) => (
             <div
@@ -174,12 +161,12 @@ export default function ParcelAutocompleteInput({
               }}
             >
               <span>
-                <strong style={{ display: 'block', fontSize: '.9rem' }}>{pr.address || pr.parcel_id}</strong>
+                <strong className="u-block u-fs-90">{pr.address || pr.parcel_id}</strong>
                 {pr.owner_name && (
-                  <span className="muted" style={{ fontSize: '.78rem' }}>{pr.owner_name}</span>
+                  <span className="muted u-fs-78">{pr.owner_name}</span>
                 )}
               </span>
-              <code style={{ fontSize: '.78rem', flexShrink: 0 }}>{pr.parcel_id}</code>
+              <code className="u-fs-78 u-shrink-0">{pr.parcel_id}</code>
             </div>
           ))}
         </div>

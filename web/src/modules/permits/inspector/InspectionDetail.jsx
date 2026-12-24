@@ -25,14 +25,14 @@ import FieldPhotos from './FieldPhotos.jsx';
 export default function InspectionDetail({ vm }) {
   const { setSelectedId, headingRef, activeIns, checklist, setChecklistStatus, busy, handlePhotoCapture, activePhotos, removePhoto, notes, setNotes, signedBy, setSignedBy, signatureData, setSignatureData, formError, result, setResult, saveOfflineDraft, submitInspection } = vm;
   return (
-    <div className="card" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '1rem' }}>
-      <div className="between" style={{ flexWrap: 'wrap', gap: '.5rem' }}>
+    <div className="card u-display-grid u-cols-minmax-0-1fr u-gap-100">
+      <div className="between u-wrap-wrap u-gap-50">
         <div>
-          <button type="button" className="btn sm" onClick={() => setSelectedId(null)} style={{ marginBottom: '.4rem' }}>
+          <button type="button" className="btn sm u-mb-40" onClick={() => setSelectedId(null)}>
             <span aria-hidden="true">←</span> Back to Queue
           </button>
-          <h2 ref={headingRef} tabIndex={-1} style={{ margin: 0 }}>{activeIns.inspection_type}</h2>
-          <div className="muted" style={{ fontSize: '.88rem' }}>
+          <h2 ref={headingRef} tabIndex={-1} className="u-m-0">{activeIns.inspection_type}</h2>
+          <div className="muted u-fs-88">
             {activeIns.property_address} · Permit {activeIns.permit_number} · {formatDateOnly(activeIns.scheduled_date, 'Unscheduled')}
           </div>
         </div>
@@ -44,7 +44,7 @@ export default function InspectionDetail({ vm }) {
           <FieldPhotos busy={busy} handlePhotoCapture={handlePhotoCapture} activePhotos={activePhotos} removePhoto={removePhoto} />
 
       <div>
-        <label htmlFor="field-notes" style={{ fontWeight: 600, display: 'block', marginBottom: '.3rem' }}>
+        <label htmlFor="field-notes" className="u-fw-600 u-block u-mb-30">
           Field Notes &amp; Corrections
         </label>
         <textarea
@@ -56,9 +56,9 @@ export default function InspectionDetail({ vm }) {
         />
       </div>
 
-      <div style={{ display: 'grid', gap: '.5rem' }}>
+      <div className="u-display-grid u-gap-50">
         <div>
-          <label htmlFor="field-signed-by" className="muted" style={{ fontSize: '.82rem', display: 'block' }}>
+          <label htmlFor="field-signed-by" className="muted u-fs-82 u-block">
             Signed By (Inspector / Representative)
           </label>
           <input
@@ -66,19 +66,19 @@ export default function InspectionDetail({ vm }) {
             type="text"
             value={signedBy}
             onChange={(e) => setSignedBy(e.target.value)}
-            style={{ maxWidth: 320 }}
+            className="u-maxw-320px"
           />
         </div>
         <SignaturePad value={signatureData} onChange={setSignatureData} />
       </div>
 
       <FormError error={formError} />
-      <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center', borderTop: '1px solid var(--cd-slate-200)', paddingTop: '.85rem' }}>
+      <div className="u-display-flex u-gap-50 u-wrap-wrap u-items-center u-border-top-1px-solid-slate-200 u-pt-85">
         <select
           aria-label="Inspection result"
           value={result}
           onChange={(e) => setResult(e.target.value)}
-          style={{ width: 'auto', minHeight: 40 }}
+          className="u-w-auto u-minh-40px"
         >
           <option value="scheduled">Scheduled (In Progress)</option>
           <option value="passed">Passed</option>

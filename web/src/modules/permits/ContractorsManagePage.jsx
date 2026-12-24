@@ -32,14 +32,14 @@ export default function ContractorsManagePage({ initialTab = '' }) {
 
   return (
     <section ref={keepRef} id="section-contractors">
-      <div className="between" style={{ marginBottom: '1rem', flexWrap: 'wrap', gap: '.5rem' }}>
+      <div className="between u-mb-100 u-wrap-wrap u-gap-50">
         <div>
-          <h1 style={{ margin: 0 }}>Contractors &amp; Licenses</h1>
-          <p className="muted" style={{ margin: '.2rem 0 0' }}>
+          <h1 className="u-m-0">Contractors &amp; Licenses</h1>
+          <p className="muted u-m-p2rem-0-0">
             Track contractor licenses, liability insurance, and surety bonds. A permit naming a non-compliant license is flagged when submitted and cannot be issued unless staff override the check.
           </p>
         </div>
-        <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+        <div className="u-display-flex u-gap-50 u-wrap-wrap u-items-center">
           <span className="badge active">Compliant: {compliantCount}</span>
           {expiringCount > 0 && <span className="badge draft">Expiring &le; 30d: {expiringCount}</span>}
           {nonCompliantCount > 0 && <span className="badge disabled">Blocked / Non-Compliant: {nonCompliantCount}</span>}

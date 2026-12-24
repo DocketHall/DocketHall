@@ -83,10 +83,10 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
 
   return (
     <section ref={keepRef} id="section-properties">
-      <div className="between" style={{ marginBottom: '1rem', flexWrap: 'wrap', gap: '.5rem' }}>
+      <div className="between u-mb-100 u-wrap-wrap u-gap-50">
         <div>
-          <h1 style={{ margin: 0 }}>Property &amp; Parcel Profile</h1>
-          <p className="muted" style={{ margin: '.2rem 0 0' }}>
+          <h1 className="u-m-0">Property &amp; Parcel Profile</h1>
+          <p className="muted u-m-p2rem-0-0">
             Unified property history linking Permits, Field Inspections, Recurring Compliance Programs, and Code Enforcement cases.
           </p>
         </div>

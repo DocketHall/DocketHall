@@ -19,12 +19,12 @@ import { api } from '../../../core/api.js';
 
 export default function ContractorDocUpload({ c, inputPrefix, docCategory, setDocCategory, load, showToast }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: '.3rem', flexWrap: 'wrap' }}>
+    <div className="u-display-flex u-items-center u-gap-30 u-wrap-wrap">
       <select
         aria-label={`Document category for ${c.business_name}`}
         value={docCategory}
         onChange={(e) => setDocCategory(e.target.value)}
-        style={{ width: 'auto', minHeight: 24, padding: '.2rem .45rem', fontSize: '.78rem' }}
+        className="u-w-auto u-minh-24px u-p-p2rem-p45rem u-fs-78"
       >
         <option value="Certificate of Insurance">Certificate of Insurance</option>
         <option value="State License">State License</option>
@@ -56,9 +56,8 @@ export default function ContractorDocUpload({ c, inputPrefix, docCategory, setDo
       />
       <button
         type="button"
-        className="btn sm"
+        className="btn sm u-p-p15rem-p45rem u-fs-74"
         aria-label={`+ Upload / Replace Doc for ${c.business_name}`}
-        style={{ padding: '.15rem .45rem', fontSize: '.74rem' }}
         onClick={() => document.getElementById(`${inputPrefix}-${c.id}`)?.click()}
       >
         + Upload / Replace Doc

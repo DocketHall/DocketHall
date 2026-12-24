@@ -61,8 +61,8 @@ export default function RecordInspectionDialog({ program, onClose, onSaved }) {
     >
       <form className="modal-card md" onSubmit={submit}>
         <ModalHeader id="record-inspection-title" onClose={onClose}>Record Inspection</ModalHeader>
-        <p className="muted" style={{ marginTop: 0 }}>{program.program_type} — {program.property_address}</p>
-        <div className="field" style={{ marginBottom: '.65rem' }}>
+        <p className="muted u-mt-0">{program.program_type} — {program.property_address}</p>
+        <div className="field u-mb-65">
           <label htmlFor="record-inspection-result">Result (required)</label>
           <select id="record-inspection-result" required value={form.result} onChange={set('result')}>
             <option value="">Choose a result…</option>
@@ -72,22 +72,22 @@ export default function RecordInspectionDialog({ program, onClose, onSaved }) {
           </select>
           {form.result && <small className="muted">{RESULT_EFFECTS[form.result]}</small>}
         </div>
-        <div className="row" style={{ marginBottom: '.65rem' }}>
-          <div className="field" style={{ flex: 1, minWidth: 150 }}>
+        <div className="row u-mb-65">
+          <div className="field u-grow u-minw-150px">
             <label htmlFor="record-inspection-date">Inspection Date (required)</label>
             <input id="record-inspection-date" type="date" required max={todayIso()} value={form.inspected_date} onChange={set('inspected_date')} />
           </div>
-          <div className="field" style={{ flex: 1, minWidth: 150 }}>
+          <div className="field u-grow u-minw-150px">
             <label htmlFor="record-inspection-inspector">Inspector</label>
             <input id="record-inspection-inspector" value={form.inspector} onChange={set('inspector')} />
           </div>
         </div>
-        <div className="field" style={{ marginBottom: '.85rem' }}>
+        <div className="field u-mb-85">
           <label htmlFor="record-inspection-notes">Notes (replaces the program&rsquo;s notes when filled in)</label>
           <textarea id="record-inspection-notes" rows={3} value={form.notes} onChange={set('notes')} />
         </div>
         {error && <div className="error-msg" role="alert">{error}</div>}
-        <div className="actions" style={{ justifyContent: 'flex-end' }}>
+        <div className="actions u-justify-flex-end">
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
           <BusyButton type="submit" className="btn primary" busy={busy}>{busy ? 'Saving…' : 'Save Result'}</BusyButton>
         </div>

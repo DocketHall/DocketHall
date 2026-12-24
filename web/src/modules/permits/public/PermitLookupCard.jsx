@@ -67,12 +67,12 @@ export default function PermitLookupCard() {
 
   return (
     <div className="card" id="permit-status">
-      <h2 style={{ marginTop: 0 }}>Check Permit Status</h2>
-      <p className="muted" style={{ marginTop: 0, fontSize: '.88rem' }}>
+      <h2 className="u-mt-0">Check Permit Status</h2>
+      <p className="muted u-mt-0 u-fs-88">
         Look up public permit status by Permit # (e.g. <code>PRM-2026-0001</code>) or street address.
       </p>
-      <form onSubmit={searchPermits} className="row" style={{ alignItems: 'flex-end', marginBottom: '.75rem' }}>
-        <div className="field" style={{ flex: 2, minWidth: 'min(100%, 220px)' }}>
+      <form onSubmit={searchPermits} className="row u-items-flex-end u-mb-75">
+        <div className="field u-flex-2 u-minw-min-100pct-220px">
           <label htmlFor="permit-lookup-q">Permit # or Property Address</label>
           <input
             id="permit-lookup-q"
@@ -89,14 +89,14 @@ export default function PermitLookupCard() {
         </BusyButton>
       </form>
       <div role="status">
-        {hint && <div id="permit-lookup-hint" className="error-msg" style={{ marginBottom: '.65rem' }}>{hint}</div>}
+        {hint && <div id="permit-lookup-hint" className="error-msg u-mb-65">{hint}</div>}
       </div>
       <div role="status" aria-live="polite">
       {Array.isArray(rows) && (
         rows.length === 0 ? (
           <EmptyState>No matching permits found.</EmptyState>
         ) : (
-          <div role="region" tabIndex={0} aria-label="Check Permit Status" style={{ overflowX: 'auto' }}>
+          <div role="region" tabIndex={0} aria-label="Check Permit Status" className="u-scroll-x">
           <DataTable aria-label="Check Permit Status">
             <thead>
               <tr><th scope="col">Permit #</th><th scope="col">Type / Use</th><th scope="col">Property Address</th><th scope="col">Status</th></tr>

@@ -22,7 +22,7 @@ import CustomFieldsRenderer from '../CustomFieldsRenderer.jsx';
 function PrerequisiteField({ form }) {
   const { prerequisitePermitId, setPrerequisitePermitId, savedPrerequisite, linkCandidates, draftId } = form;
   return (
-    <div className="field" style={{ flex: 1 }}>
+    <div className="field u-grow">
       <label htmlFor="perm-prereq">Prerequisite / Enabling Permit (optional)</label>
       <select
         id="perm-prereq"
@@ -48,8 +48,8 @@ export default function ProjectDetails({ form, isReq, isAnnualLicense, selectedT
   const { correcting, projectName, projectDesc, customData, setProjectName, setProjectDesc, setCustomData } = form;
   return (
     <>
-      <div className="row" style={{ marginBottom: '.85rem' }}>
-        <div className="field" style={{ flex: 1 }}>
+      <div className="row u-mb-85">
+        <div className="field u-grow">
           <label htmlFor="perm-project-name">Project Name (optional, groups related permits)</label>
           <input
             id="perm-project-name"
@@ -61,7 +61,7 @@ export default function ProjectDetails({ form, isReq, isAnnualLicense, selectedT
         {!correcting && <PrerequisiteField form={form} />}
       </div>
 
-      <div className="field" style={{ marginBottom: '.85rem' }}>
+      <div className="field u-mb-85">
         <label htmlFor="perm-desc">
           {isAnnualLicense ? 'Vessel / Item Details (make, color, length, notes)' : 'Project Description / Scope of Work'}{isReq('project_description') ? ' (required)' : ''}
         </label>
@@ -76,7 +76,7 @@ export default function ProjectDetails({ form, isReq, isAnnualLicense, selectedT
       </div>
 
       {(selectedType?.custom_fields || []).length > 0 && (
-        <div style={{ marginBottom: '1rem' }}>
+        <div className="u-mb-100">
           <CustomFieldsRenderer
             fields={selectedType.custom_fields}
             value={customData}
