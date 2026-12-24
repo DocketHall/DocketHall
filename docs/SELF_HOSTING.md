@@ -127,7 +127,7 @@ Stop and remove the stack **and** delete all volumes, secrets, and configs:
 | `CIVICDESK_COSIGN_KEY` | *(empty)* | Check signatures against this cosign public key, for images you sign yourself |
 | `CIVICDESK_COSIGN_IDENTITY_REGEXP`, `CIVICDESK_COSIGN_OIDC_ISSUER` | *(DocketHall release workflow)* | Accept keyless signatures by another workflow, for a fork |
 | `POSTGRES_PASSWORD` | *(random)* | Initial password for `postgres_password` Swarm secret |
-| `PLATFORM_SUPPORT_TOTP_SECRET` | *(empty)* | Base32 authenticator key. When set, the platform-support account needs a code to sign in |
+| `PLATFORM_SUPPORT_TOTP_SECRET` | *(empty)* | Base32 authenticator key for the platform-support account. Required with `MANAGED_HOSTING=true`; see [Platform support sign-in](#platform-support-sign-in) |
 | `STORAGE_BACKEND` | `s3` | Object storage backend (`s3` for SeaweedFS or `local` for `/data/records`) |
 | `S3_REPLICAS` | `1` | SeaweedFS service replicas (`0` when using `STORAGE_BACKEND=local`) |
 | `WORKER_REPLICAS` | `0` | `1` runs a [worker](#running-a-worker) |
@@ -135,6 +135,32 @@ Stop and remove the stack **and** delete all volumes, secrets, and configs:
 | `APP_BASE_URL` | *(from request)* | Optional override for base URL used in notification emails and PDF verification links |
 
 Secrets are created once and are never overwritten by subsequent `./scripts/deploy.sh` runs.
+
+### Platform support sign-in
+
+`PLATFORM_SUPPORT_USERNAME` and `PLATFORM_SUPPORT_PASSWORD` give a hosting provider one account that can sign in to every city on the server. With `PLATFORM_SUPPORT_TOTP_SECRET` it also needs a code from an authenticator app. With `MANAGED_HOSTING=true` that key is required: without it this account cannot sign in, and the API log says so at startup. The rest of the site is not affected.
+
+For a new server, make a key, keep it in your password manager and authenticator app, and give it to the first deploy:
+
+```bash
+KEY="$(python3 -c 'import base64, secrets; print(base64.b32encode(secrets.token_bytes(20)).decode())')"
+echo "$KEY"
+PLATFORM_SUPPORT_TOTP_SECRET="$KEY" ./scripts/deploy.sh
+```
+
+A server that is already running has an empty secret, which has to be replaced. This restarts the site:
+
+```bash
+STACK=civicdesk                       # or the STACK_NAME of another city
+NAME=platform_support_totp_secret     # for another city: <STACK_NAME>_platform_support_totp_secret
+for service in api worker; do docker service update --secret-rm "$NAME" "${STACK}_${service}"; done
+docker secret rm "$NAME"
+STACK_NAME="$STACK" PLATFORM_SUPPORT_TOTP_SECRET="$KEY" ./scripts/deploy.sh
+```
+
+### Adding a city to a shared server
+
+With `MULTI_TENANT=true`, `POST /api/platform/tenants` with the `X-Platform-Token` header adds a city. The answer holds `initial_admin_password`, the first password of that city's `admin` account. It is shown only this once and is not logged, so pass it on safely. The city's administrator must replace it at the first sign-in. `ADMIN_INITIAL_PASSWORD` is only for the server's first city.
 
 ### Running a worker
 
@@ -197,7 +223,7 @@ as a file instead, by naming it in the same variable with `_FILE` added.
 | `PLATFORM_ADMIN_TOKEN` | *(empty)* | Token for the platform administration API. Or `PLATFORM_ADMIN_TOKEN_FILE` |
 | `PLATFORM_SUPPORT_USERNAME` | *(empty)* | Name of the platform-support account. Or `PLATFORM_SUPPORT_USERNAME_FILE` |
 | `PLATFORM_SUPPORT_PASSWORD` | *(empty)* | Password of the platform-support account. Or `PLATFORM_SUPPORT_PASSWORD_FILE` |
-| `PLATFORM_SUPPORT_TOTP_SECRET` | *(empty)* | Base32 authenticator key for platform support. Or `PLATFORM_SUPPORT_TOTP_SECRET_FILE` |
+| `PLATFORM_SUPPORT_TOTP_SECRET` | *(empty)* | Base32 authenticator key for platform support. Required with `MANAGED_HOSTING`. Or `PLATFORM_SUPPORT_TOTP_SECRET_FILE` |
 | `POSTGRES_HOST` | `db` | Database server |
 | `POSTGRES_PORT` | `5432` | Database port |
 | `POSTGRES_DB` | `civicdesk` | Database name |

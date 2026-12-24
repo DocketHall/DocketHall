@@ -27,6 +27,11 @@ nested: list[str] = []
 _mine = threading.local()
 
 
+def holds_a_connection() -> bool:
+    """Whether the code that asks, in this thread, is inside a ``with pool.connection()``."""
+    return bool(_mine.__dict__.get("lines"))
+
+
 def _app_line() -> str:
     """The line of the app that asked, or '' when a test did."""
     frame = sys._getframe(2)

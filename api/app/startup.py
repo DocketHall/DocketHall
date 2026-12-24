@@ -75,6 +75,7 @@ def _one_process_at_a_time() -> Iterator[None]:
 def prepare() -> None:
     """Check the settings, open the database and bring every city's tables up to date."""
     env_settings.validate()
+    platform_support.log_missing_second_factor()
     body_guard.configure_upload_spool()
     wait_for_database()
     # Before the pool opens, which takes over the tables for the app's own login.

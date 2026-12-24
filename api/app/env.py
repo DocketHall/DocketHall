@@ -162,7 +162,7 @@ class Settings:
     platform_admin_token = _secret("Token for the platform administration API")
     platform_support_username = _secret("Name of the platform-support account")
     platform_support_password = _secret("Password of the platform-support account")
-    platform_support_totp_secret = _secret("Base32 authenticator key for platform support")
+    platform_support_totp_secret = _secret("Base32 authenticator key for platform support. Required with `MANAGED_HOSTING`")
 
     # Database
     postgres_host = _text("db", "Database server")
