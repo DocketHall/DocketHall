@@ -277,12 +277,13 @@ def test_platform_token_with_non_ascii_characters_is_refused(monkeypatch):
 def test_the_public_development_key_is_used_only_when_asked_for(monkeypatch, address):
     from app import crypto
 
-    saved = crypto.encrypt_secret("smtp-password")  # by a server that already used that key
-
     for var in ("SECRETS_ENCRYPTION_KEY", "SECRETS_ENCRYPTION_KEY_FILE", "SESSION_SECRET", "SESSION_SECRET_FILE",
                 "CIVICDESK_TEST_PG", "DEMO_MODE", "ENVIRONMENT", "MANAGED_HOSTING", "ALLOW_DEV_ENCRYPTION_KEY"):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("APP_BASE_URL", address)
+    with monkeypatch.context() as patch:
+        patch.setenv("ALLOW_DEV_ENCRYPTION_KEY", "true")
+        saved = crypto.encrypt_secret("smtp-password")  # by a server that already used that key
     for refused in ({}, {"DEMO_MODE": "true"}, {"ALLOW_DEV_ENCRYPTION_KEY": "true", "ENVIRONMENT": "production"},
                     {"ALLOW_DEV_ENCRYPTION_KEY": "true", "MANAGED_HOSTING": "true"}):
         with monkeypatch.context() as patch:
