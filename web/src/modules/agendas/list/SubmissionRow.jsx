@@ -16,7 +16,7 @@
  */
 
 import React, { useState } from 'react';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
+import { useConfirmDialog } from '../../../core/ConfirmDialog.jsx';
 import { api, formatDateOnly } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
@@ -24,6 +24,7 @@ import FormError from '../../../core/FormError.jsx';
 import { holdFocus } from '../../../core/holdFocus.js';
 import RowActions from '../../../core/RowActions.jsx';
 import { isAgendaFinalized } from '../backlog/agendaRules.js';
+import SubmissionFileLink from './SubmissionFileLink.jsx';
 
 /** The agenda a proposal is offered first: the requested one, else one on the requested date. */
 function defaultAssignment(sub, targetOptions) {
@@ -43,8 +44,16 @@ function requestedText(sub) {
   return wishes.length ? `Some future agenda · ${wishes.join(' · ')}` : 'Some future agenda';
 }
 
+/** Where an accepted proposal went. */
+function acceptedText(sub) {
+  if (sub.item_removed) return 'The agenda item was removed. Decline the files that wait for approval.';
+  if (!sub.accepted_agenda_title) return 'Already on agenda';
+  return `On ${sub.accepted_agenda_title}${sub.accepted_agenda_date ? ` (${formatDateOnly(sub.accepted_agenda_date)})` : ''}`;
+}
+
 export default function SubmissionRow({ sub, agendas, categories = [], onReloadAll, onReloadSubs }) {
   const showToast = useToast();
+  const { askConfirm, confirmDialog } = useConfirmDialog();
   const editableAgendas = agendas.filter(a => !isAgendaFinalized(a, categories));
   const councilAgendas = editableAgendas.filter(a => (a.body || '').toLowerCase().includes('council'));
   const targetOptions = councilAgendas.length ? councilAgendas : editableAgendas;
@@ -89,9 +98,14 @@ export default function SubmissionRow({ sub, agendas, categories = [], onReloadA
         <div className="strong">{sub.title}</div>
         {meta.length > 0 && <div className="muted small-text">{meta.join(' · ')}</div>}
         {subDocs.length > 0 && (
-          <div className="muted small-text">
-            Attachments: {subDocs.map(d => `${d.filename}${d.approval_status === 'pending' ? ' (pending approval)' : ''}`).join(', ')}
-          </div>
+          <ul className="agd-list" aria-label={`Attachments for ${sub.title}`}>
+            {subDocs.map(d => (
+              <li key={d.id}>
+                <SubmissionFileLink submissionId={sub.id} file={d} />
+                {d.approval_status === 'pending' && ' (pending approval)'}
+              </li>
+            ))}
+          </ul>
         )}
       </td>
       <td className="muted">{sub.submitted_username || '—'}</td>
@@ -99,9 +113,7 @@ export default function SubmissionRow({ sub, agendas, categories = [], onReloadA
       <td>
         {sub.status === 'accepted' ? (
           <span className="muted">
-            {sub.accepted_agenda_title
-              ? `On ${sub.accepted_agenda_title}${sub.accepted_agenda_date ? ` (${formatDateOnly(sub.accepted_agenda_date)})` : ''}`
-              : 'Already on agenda'}
+            {acceptedText(sub)}
           </span>
         ) : (
           <>
@@ -129,26 +141,28 @@ export default function SubmissionRow({ sub, agendas, categories = [], onReloadA
           {sub.status === 'accepted' ? (
             subDocs.filter(d => d.approval_status === 'pending').map(d => (
               <React.Fragment key={d.id}>
-                <BusyButton
-                  type="button"
-                  className="btn sm primary"
-                  busy={busy}
-                  data-focus-group="submission-action"
-                  onClick={() => runSubmission(async () => {
-                    await api(`/api/agendas/council/submissions/${sub.id}/documents/${d.id}/approve`, { method: 'POST' });
-                    showToast(`Approved "${d.filename}"`, 'ok');
-                    await onReloadAll();
-                  })}
-                >
-                  Approve {d.filename}
-                </BusyButton>
+                {!sub.item_removed && (
+                  <BusyButton
+                    type="button"
+                    className="btn sm primary"
+                    busy={busy}
+                    data-focus-group="submission-action"
+                    onClick={() => runSubmission(async () => {
+                      await api(`/api/agendas/council/submissions/${sub.id}/documents/${d.id}/approve`, { method: 'POST' });
+                      showToast(`Approved "${d.filename}"`, 'ok');
+                      await onReloadAll();
+                    })}
+                  >
+                    Approve {d.filename}
+                  </BusyButton>
+                )}
                 <BusyButton
                   type="button"
                   className="btn sm danger"
                   busy={busy}
                   data-focus-group="submission-decline"
                   onClick={() => runSubmission(async () => {
-                    if (!(await confirmAction({ message: `Decline the attachment "${d.filename}"?`, confirmLabel: 'Decline', danger: true }))) return;
+                    if (!(await askConfirm({ title: `Decline the attachment "${d.filename}"?`, confirmLabel: 'Decline', danger: true }))) return;
                     await api(`/api/agendas/council/submissions/${sub.id}/documents/${d.id}/decline`, { method: 'POST' });
                     showToast(`Declined "${d.filename}"`, 'ok');
                     await onReloadSubs();
@@ -187,10 +201,16 @@ export default function SubmissionRow({ sub, agendas, categories = [], onReloadA
                 busy={busy}
                 data-focus-group="submission-decline"
                 onClick={() => runSubmission(async () => {
-                  if (!(await confirmAction({ message: `Decline the proposal "${sub.title}"?`, confirmLabel: 'Decline', danger: true }))) return;
+                  const reason = await askConfirm({
+                    title: `Decline the proposal "${sub.title}"?`,
+                    promptLabel: 'Reason (optional, sent to the person who proposed it)',
+                    confirmLabel: 'Decline',
+                    danger: true,
+                  });
+                  if (reason === null) return;
                   await api(`/api/agendas/council/submissions/${sub.id}/decline`, {
                     method: 'POST',
-                    body: JSON.stringify({ review_note: '' }),
+                    body: JSON.stringify({ review_note: reason.trim() }),
                   });
                   showToast(`Declined "${sub.title}"`, 'ok');
                   await onReloadSubs();
@@ -201,6 +221,7 @@ export default function SubmissionRow({ sub, agendas, categories = [], onReloadA
             </>
           )}
         </RowActions>
+        {confirmDialog}
       </td>
     </tr>
   );

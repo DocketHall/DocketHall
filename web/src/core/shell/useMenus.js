@@ -18,6 +18,9 @@
 import { useMemo } from 'react';
 import { hasPermission } from '../api.js';
 
+// The staff whose uploads are checked (each module's `StoredPdfKind` on the server)
+const PDF_PERMISSIONS = ['agendas.manage', 'codification.manage', 'notices.manage', 'records.manage'];
+
 /** The menus this person sees, and which of the two is showing. */
 export function useMenus({ me, modulesMeta, navView, openSubmenus }) {
   const { staffModuleMenus, memberModuleMenus } = useMemo(() => {
@@ -40,7 +43,7 @@ export function useMenus({ me, modulesMeta, navView, openSubmenus }) {
 
   const isAdmin = me?.role === 'admin';
   const canManageSettings = hasPermission(me, 'settings.manage');
-  const canCheckPdfs = canManageSettings || hasPermission(me, 'agendas.manage');
+  const canCheckPdfs = canManageSettings || PDF_PERMISSIONS.some((p) => hasPermission(me, p));
   const canVerifyAddresses = hasPermission(me, 'residents.verify');
   const canManageBlog = hasPermission(me, 'blog.manage');
   const hasAdminMenu = isAdmin || canCheckPdfs || canVerifyAddresses;

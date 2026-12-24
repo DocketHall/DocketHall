@@ -39,7 +39,7 @@ describe('administration pages by permission', () => {
   });
 
   it.each([
-    ['agendas.manage', ['PDF Accessibility']],
+    ...['agendas.manage', 'codification.manage', 'notices.manage', 'records.manage'].map((permission) => [permission, ['PDF Accessibility']]),
     ['settings.manage', LABELS],
   ])('%s shows only its own pages in the menu', async (permission, expected) => {
     await open(permission, 'my-account');
@@ -51,6 +51,7 @@ describe('administration pages by permission', () => {
 
   it.each(Object.entries(PAGES).flatMap(([path, text]) => [
     ['agendas.manage', path, text, path === 'pdf-accessibility'],
+    ['records.manage', path, text, path === 'pdf-accessibility'],
     ['settings.manage', path, text, true],
   ]))('%s opening %s by its address', async (permission, path, text, allowed) => {
     await open(permission, path);

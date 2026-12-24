@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { api } from '../core/api.js';
+import { api, hasPermission } from '../core/api.js';
 import { page } from '../core/shell/resolveRoute.js';
 
 const UsersPage = React.lazy(() => import('./users/UsersPage.jsx'));
@@ -63,7 +63,10 @@ function settingsPage(basePath, subSeg, ctx) {
     return page(ResidentAddressesPage, { canVerifyAddresses, canManageSettings, initialTab: subSeg }, 'resident-addresses');
   }
   if (basePath === 'preferences-backup' && canManageSettings) return backupPage(subSeg, ctx);
-  if (basePath === 'pdf-accessibility' && canCheckPdfs) return page(PdfAccessibilityPage, { canManageSettings }, 'pdf-accessibility');
+  if (basePath === 'pdf-accessibility' && canCheckPdfs) {
+    const canAnswerRequests = canManageSettings || hasPermission(me, 'agendas.manage');
+    return page(PdfAccessibilityPage, { canManageSettings, canAnswerRequests }, 'pdf-accessibility');
+  }
   return null;
 }
 

@@ -24,6 +24,7 @@ from datetime import date
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, Response
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from ...paging import Limit, Offset, cut_page
@@ -33,11 +34,27 @@ from ...auth.config import require_not_demo_mode
 from ...db import pool
 from ...pdf_accessibility import companions as pdf_companions
 from ...mail import send_direct_email, send_notification_email
-from ...storage import document_bucket, document_storage, read_upload_limited, remove_storage_objects, staged_object
+from ...storage import (
+    document_bucket,
+    document_storage,
+    read_upload_limited,
+    remove_storage_objects,
+    safe_inline_media_type,
+    staged_object,
+)
 from ...tenancy import tenant_object_key
-from ...rows import Conn, returned_row
+from ...rows import Conn, Row, returned_row
 from .member_names import account_name
-from .queries import insert_submission, own_submissions, submissions_to_review, submitter_name, update_submission
+from .queries import (
+    delete_submission_document,
+    insert_submission,
+    lock_submission,
+    own_submissions,
+    submission_document,
+    submissions_to_review,
+    submitter_name,
+    update_submission,
+)
 from .helpers import (
     final_category_names,
     load_preferences,
@@ -50,7 +67,7 @@ from .helpers import (
     get_council_or_staff_user,
     get_staff_user,
 )
-from .schema import CopySource, MAX_DOC_BYTES
+from .schema import CopySource, MAX_DOC_BYTES, _SAFE_NAME_RE
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -121,6 +138,26 @@ def _lock_accepted_item(conn: Conn, item_id: int | None) -> int | None:
     return row["agenda_id"]
 
 
+def _require_open_for_files(sub: Row) -> None:
+    """Refuse a new file for a proposal that was declined, or whose agenda item was removed since."""
+    if sub["status"] == "declined":
+        raise HTTPException(status_code=400, detail="Cannot attach files to a declined submission")
+    if sub["status"] == "accepted" and sub["accepted_item_id"] is None:
+        raise HTTPException(
+            status_code=400,
+            detail="The agenda item made from this proposal was removed, so it cannot take more files. Submit a new proposal.",
+        )
+
+
+def _email_submitter(
+    conn: Conn, submitted_by: int | None, subject: str, body: str, *, link_path: str, request: Request | None
+) -> None:
+    """Tell the person who made a proposal, if their account still exists and has an address."""
+    row = conn.execute("SELECT email FROM users WHERE id = %s", (submitted_by,)).fetchone()
+    if row and (row["email"] or "").strip():
+        send_direct_email([row["email"]], subject, body, link_path=link_path, request=request, conn=conn)
+
+
 @router.get("/council/targets")
 def list_council_target_agendas(_: dict = Depends(get_council_or_staff_user)):
     """Return minimal info (id, title, meeting_date) for open council agendas as submission targets."""
@@ -188,6 +225,7 @@ def list_council_submissions(
             "target_note": r["target_note"],
             "status": r["status"],
             "accepted_agenda_id": r["accepted_agenda_id"],
+            "item_removed": r["status"] == "accepted" and r["accepted_item_id"] is None,
             "accepted_agenda_title": r["accepted_agenda_title"],
             "accepted_agenda_date": r["accepted_agenda_date"].isoformat() if r["accepted_agenda_date"] else None,
             "reviewed_username": r["reviewed_username"],
@@ -318,6 +356,7 @@ def _attach_submission_doc_to_item(
 @router.post("/council/submissions/{sub_id}/documents", status_code=201)
 async def upload_council_submission_document(  # noqa: C901, PLR0915
     sub_id: int,
+    request: Request,
     file: UploadFile = File(...),
     title: str = Form("", max_length=300),
     override_reason: str = Form("", max_length=500),
@@ -333,27 +372,23 @@ async def upload_council_submission_document(  # noqa: C901, PLR0915
     sha = hashlib.sha256(data).hexdigest()
 
     def _store() -> dict:  # noqa: C901, PLR0912
-        check = None
         with pool.connection() as conn:
             sub = conn.execute(
-                "SELECT submitted_by, status, accepted_agenda_id, accepted_item_id FROM council_submissions WHERE id = %s",
+                "SELECT submitted_by, status, accepted_item_id FROM council_submissions WHERE id = %s",
                 (sub_id,),
             ).fetchone()
             if not sub:
                 raise HTTPException(status_code=404, detail="Submission not found")
             if not has_permission(user, "agendas.manage") and sub["submitted_by"] != user["id"]:
                 raise HTTPException(status_code=403, detail="You may only attach files to your own submissions")
-            if sub["status"] == "declined":
-                raise HTTPException(status_code=400, detail="Cannot attach files to a declined submission")
+            _require_open_for_files(sub)
             approval_status = "pending" if (sub["status"] == "accepted" and not has_permission(user, "agendas.manage")) else "approved"
             attach_now = sub["status"] == "accepted" and approval_status == "approved" and bool(sub["accepted_item_id"])
             if attach_now:
                 _lock_accepted_item(conn, sub["accepted_item_id"])
-            if content_type == "application/pdf":
-                check = pdf_companions.enforce_pdf_upload_policy(
-                    conn, user, "agenda_document", 0, data,
-                    filename=safe_name, override_reason=override_reason,
-                )
+            is_pdf = content_type == "application/pdf"
+            enforce = pdf_companions.enforce_pdf_upload_policy if is_pdf else pdf_companions.enforce_document_upload_policy
+            check = enforce(conn, user, "agenda_document", 0, data, filename=safe_name, override_reason=override_reason)
 
         obj_key = tenant_object_key(f"submissions/{sub_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
         with staged_object(
@@ -364,15 +399,10 @@ async def upload_council_submission_document(  # noqa: C901, PLR0915
                 copied_dst_key = _copy_submission_doc_object(obj_key, f"agendas/submissions/{sub_id}", safe_name)
             try:
                 with pool.connection() as conn, conn.transaction():
-                    sub_locked = conn.execute(
-                        "SELECT submitted_by, status, accepted_agenda_id, accepted_item_id "
-                        "FROM council_submissions WHERE id = %s FOR UPDATE",
-                        (sub_id,),
-                    ).fetchone()
+                    sub_locked = lock_submission(conn, sub_id)
                     if not sub_locked:
                         raise HTTPException(status_code=404, detail="Submission not found")
-                    if sub_locked["status"] == "declined":
-                        raise HTTPException(status_code=400, detail="Cannot attach files to a declined submission")
+                    _require_open_for_files(sub_locked)
                     doc_cnt = returned_row(conn.execute(
                         "SELECT COUNT(*) FROM council_submission_documents WHERE submission_id = %s",
                         (sub_id,),
@@ -401,6 +431,16 @@ async def upload_council_submission_document(  # noqa: C901, PLR0915
                         )
                         if current_agenda_id is not None:
                             touch_agenda(conn, current_agenda_id)
+                    if approval_status == "pending":
+                        send_notification_email(
+                            "agendas_council_submission",
+                            f"[DocketHall] File Waiting for Approval: {sub_locked['title']}",
+                            f"{user['username']} added the file '{safe_name}' to the accepted proposal '{sub_locked['title']}'. "
+                            "It is not on the agenda until staff approve it.",
+                            link_path="/app#agendas/queue",
+                            request=request,
+                            conn=conn,
+                        )
 
                     return {
                         "id": row["id"],
@@ -420,9 +460,74 @@ async def upload_council_submission_document(  # noqa: C901, PLR0915
     return await run_in_threadpool(_store)
 
 
+@router.get("/council/submissions/{sub_id}/documents/{doc_id}/download")
+def download_council_submission_document(sub_id: int, doc_id: int, user: dict = Depends(get_council_or_staff_user)):
+    """The stored file, for agenda staff and the member who made the proposal."""
+    with pool.connection() as conn:
+        row = submission_document(conn, sub_id, doc_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="Document not found")
+    if not has_permission(user, "agendas.manage") and row["submitted_by"] != user["id"]:
+        raise HTTPException(status_code=403, detail="You may only open files on your own submissions")
+    try:
+        obj = document_storage().get_object(document_bucket(), row["object_key"])
+    except Exception as exc:
+        raise HTTPException(status_code=404, detail="Document file not found") from exc
+
+    head = obj.read(4096)
+    declared = "text/plain" if row["content_type"].lower().startswith("text/markdown") else row["content_type"]
+    media_type, disposition = safe_inline_media_type(head, declared)
+
+    def stream():
+        try:
+            yield head
+            yield from obj.stream(65536)
+        finally:
+            obj.close()
+            obj.release_conn()
+
+    safe_name = _SAFE_NAME_RE.sub("_", os.path.basename(row["filename"])).strip("._") or "document"
+    return StreamingResponse(
+        stream(),
+        media_type=media_type,
+        headers={
+            "Content-Disposition": f'{disposition}; filename="{safe_name}"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
+    )
+
+
+@router.delete("/council/submissions/{sub_id}/documents/{doc_id}")
+def remove_council_submission_document(sub_id: int, doc_id: int, user: dict = Depends(get_council_or_staff_user)):
+    """Take one file off a proposal that staff have not decided on yet."""
+    require_not_demo_mode("Removing council submission documents")
+    with pool.connection() as conn, conn.transaction():
+        sub = lock_submission(conn, sub_id)
+        if not sub:
+            raise HTTPException(status_code=404, detail="Submission not found")
+        if not has_permission(user, "agendas.manage") and sub["submitted_by"] != user["id"]:
+            raise HTTPException(status_code=403, detail="You may only remove files from your own submissions")
+        if sub["status"] != "pending":
+            raise HTTPException(status_code=400, detail="Files can only be removed before staff decide on the proposal")
+        removed = delete_submission_document(conn, sub_id, doc_id)
+        if not removed:
+            raise HTTPException(status_code=404, detail="Document not found")
+        record_audit(
+            user["username"],
+            "council_submission.document_removed",
+            "council_submission_documents",
+            doc_id,
+            f"Removed '{removed['filename']}' from council submission #{sub_id}",
+            conn=conn,
+        )
+    remove_storage_objects([removed["object_key"]])
+    return {"status": "deleted"}
+
+
 @router.post("/council/submissions/{sub_id}/documents/{doc_id}/approve")
 def approve_council_submission_document(
-    sub_id: int, doc_id: int, user: dict = Depends(get_staff_user)
+    sub_id: int, doc_id: int, request: Request, user: dict = Depends(get_staff_user)
 ):
     """Approve a pending post-acceptance attachment and add it to the agenda item."""
     with pool.connection() as conn:
@@ -447,7 +552,7 @@ def approve_council_submission_document(
             locked = conn.execute(
                 "SELECT sd.id, sd.title, sd.filename, sd.content_type, sd.size_bytes, sd.sha256, "
                 "       sd.object_key, sd.uploaded_by, sd.approval_status, "
-                "       s.accepted_item_id "
+                "       s.accepted_item_id, s.submitted_by, s.title AS proposal "
                 "FROM council_submission_documents sd "
                 "JOIN council_submissions s ON s.id = sd.submission_id "
                 "WHERE sd.id = %s AND sd.submission_id = %s FOR UPDATE OF sd",
@@ -479,6 +584,12 @@ def approve_council_submission_document(
                 f"Approved submission document #{doc_id} onto {destination}",
                 conn=conn,
             )
+            _email_submitter(
+                conn, locked["submitted_by"],
+                f"[DocketHall] File Approved: {locked['proposal']}",
+                f"The file '{locked['filename']}' was approved and added to your agenda item '{locked['proposal']}'.",
+                link_path="/app#council", request=request,
+            )
     except Exception:
         remove_storage_objects([dst_key])
         raise
@@ -487,13 +598,14 @@ def approve_council_submission_document(
 
 @router.post("/council/submissions/{sub_id}/documents/{doc_id}/decline")
 def decline_council_submission_document(
-    sub_id: int, doc_id: int, user: dict = Depends(get_staff_user)
+    sub_id: int, doc_id: int, request: Request, user: dict = Depends(get_staff_user)
 ):
     """Decline a pending post-acceptance attachment on a council submission."""
     with pool.connection() as conn, conn.transaction():
         row = conn.execute(
-            "SELECT approval_status FROM council_submission_documents "
-            "WHERE id = %s AND submission_id = %s FOR UPDATE",
+            "SELECT sd.approval_status, sd.filename, s.submitted_by, s.title AS proposal "
+            "FROM council_submission_documents sd JOIN council_submissions s ON s.id = sd.submission_id "
+            "WHERE sd.id = %s AND sd.submission_id = %s FOR UPDATE OF sd",
             (doc_id, sub_id),
         ).fetchone()
         if not row:
@@ -513,6 +625,12 @@ def decline_council_submission_document(
             doc_id,
             f"Declined submission document #{doc_id} (submission #{sub_id})",
             conn=conn,
+        )
+        _email_submitter(
+            conn, row["submitted_by"],
+            f"[DocketHall] File Declined: {row['proposal']}",
+            f"The file '{row['filename']}' was not added to your agenda item '{row['proposal']}'. Ask the clerk if you need to know why.",
+            link_path="/app#council", request=request,
         )
     return {"status": "declined"}
 
@@ -634,23 +752,18 @@ def accept_submission(  # noqa: C901, PLR0912, PLR0915
                 f"Accepted submission '{sub['title']}' onto agenda #{agenda_id} (item #{item_id})",
                 conn=conn,
             )
-            proposer_email = ""
-            if sub["submitted_by"]:
-                erow = conn.execute("SELECT email FROM users WHERE id = %s", (sub["submitted_by"],)).fetchone()
-                proposer_email = (erow["email"] or "").strip() if erow else ""
-            if proposer_email:
-                send_direct_email(
-                    [proposer_email],
-                    f"[DocketHall] Agenda Item Proposal Accepted: {sub['title']}",
-                    f"Your proposed agenda item '{sub['title']}' has been accepted onto an agenda by {user['username']}.",
-                    link_path=f"/app#agendas/{agenda_id}",
-                    request=request,
-                    conn=conn,
-                )
+            _email_submitter(
+                conn, sub["submitted_by"],
+                f"[DocketHall] Agenda Item Proposal Accepted: {sub['title']}",
+                f"Your proposed agenda item '{sub['title']}' has been accepted onto an agenda by {user['username']}.",
+                link_path=f"/app#agendas/{agenda_id}", request=request,
+            )
     except Exception:
         if copied_keys:
             remove_storage_objects(list(copied_keys.values()))
         raise
+    # A file that its owner removed while the copies were made
+    remove_storage_objects([key for doc_id, key in copied_keys.items() if doc_id not in {sd["id"] for sd in sub_docs}])
     return {"status": "accepted", "agenda_id": agenda_id, "item_id": item_id}
 
 
@@ -688,22 +801,13 @@ def decline_submission(sub_id: int, body: DeclineSubmissionIn, user: dict, *, re
             f"Declined submission '{sub['title']}'",
             conn=conn,
         )
-        proposer_email = ""
-        if sub["submitted_by"]:
-            erow = conn.execute("SELECT email FROM users WHERE id = %s", (sub["submitted_by"],)).fetchone()
-            proposer_email = (erow["email"] or "").strip() if erow else ""
-        if proposer_email:
-            msg = f"Your proposed agenda item '{sub['title']}' was declined by {user['username']}."
-            if note:
-                msg += f"\n\nReview note: {note}"
-            send_direct_email(
-                [proposer_email],
-                f"[DocketHall] Agenda Item Proposal Declined: {sub['title']}",
-                msg,
-                link_path="/app#council",
-                request=request,
-                conn=conn,
-            )
+        msg = f"Your proposed agenda item '{sub['title']}' was declined by {user['username']}."
+        if note:
+            msg += f"\n\nReview note: {note}"
+        _email_submitter(
+            conn, sub["submitted_by"], f"[DocketHall] Agenda Item Proposal Declined: {sub['title']}", msg,
+            link_path="/app#council", request=request,
+        )
     return {"status": "declined"}
 
 

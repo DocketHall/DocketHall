@@ -50,6 +50,33 @@ def council_proposal_items(cur: Cursor) -> list[dict]:
     return items
 
 
+def proposal_file_items(cur: Cursor) -> list[dict]:
+    """Files added to a proposal after it was accepted, waiting for staff to approve them."""
+    cur.execute(
+        """
+        SELECT sd.id, sd.filename, sd.uploaded_username, sd.created_at, s.title
+        FROM council_submission_documents sd
+        JOIN council_submissions s ON s.id = sd.submission_id
+        WHERE sd.approval_status = 'pending'
+        ORDER BY sd.created_at DESC
+        LIMIT 20
+        """
+    )
+    return [
+        {
+            "key": f"agenda-proposal-file-{r['id']}",
+            "category": "agendas",
+            "badge": "Proposal File",
+            "severity": "action",
+            "title": r["title"],
+            "detail": f"@{r['uploaded_username']} added {r['filename']} — awaiting approval.",
+            "route": "#agendas/queue",
+            "created_at": r["created_at"].isoformat(),
+        }
+        for r in cur.fetchall()
+    ]
+
+
 def missing_packet_items(cur: Cursor) -> list[dict]:
     """Published agendas whose packet could not be made after several tries."""
     cur.execute(

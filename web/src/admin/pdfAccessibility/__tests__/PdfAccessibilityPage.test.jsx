@@ -237,6 +237,18 @@ describe('fixing a stored PDF', () => {
   });
 });
 
+describe('PDF accessibility tabs by permission', () => {
+  it.each([
+    [{ canManageSettings: true }, ['Stored Files', 'Check a File', 'Accessibility Requests', 'Policy & SLA']],
+    [{ canAnswerRequests: true }, ['Accessibility Requests', 'Check a File']],
+    [{}, ['Check a File']],
+  ])('%o', async (props, names) => {
+    window.history.replaceState(null, '', '/app/pdf-accessibility');
+    render(<PdfAccessibilityPage {...props} />);
+    await waitFor(() => expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(names));
+  });
+});
+
 /* Answers by "METHOD address". A test may change them after the page has opened. */
 describe('PDF accessibility staff actions', () => {
   let answers;
@@ -786,7 +798,7 @@ describe('PDF accessibility staff actions', () => {
     it('offers agenda staff only what they may use', async () => {
       window.history.replaceState(null, '', '/app/pdf-accessibility');
       routes.push(['GET', LIST, () => jsonResponse({ items: [ask({ status: 'in_progress' })] })]);
-      render(<PdfAccessibilityPage />);
+      render(<PdfAccessibilityPage canAnswerRequests />);
       expect(await screen.findByText('In progress')).toBeInTheDocument();
       expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Accessibility Requests', 'Check a File']);
       expect(screen.getByRole('tabpanel')).toHaveAccessibleName('Accessibility Requests');

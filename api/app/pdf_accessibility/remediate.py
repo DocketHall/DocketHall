@@ -45,7 +45,7 @@ from ..storage import document_bucket, document_storage, staged_object
 from ..tenancy import get_current_tenant_slug, strip_tenant_prefix, tenant_object_key
 from .. import storage
 from ..pdf import check as pdf_check
-from ..pdf.access import require_pdf_tools
+from ..pdf.access import require_document_staff
 from ..pdf.check import (
     NEEDS_REVIEW,
     _TENANT_CHECK_LIMITER,
@@ -376,7 +376,7 @@ async def remediate_uploaded_pdf(
     title: str = Form("", max_length=240),
     language: str = Form("", max_length=24),
     run_ocr: bool = Form(True),
-    _: dict = Depends(require_pdf_tools),
+    _: dict = Depends(require_document_staff),
 ):
     """Remediate an uploaded PDF and return before/after compliance reports + remediated PDF."""
     # audit-exempt: stateless uploaded-PDF remediation
@@ -420,7 +420,7 @@ async def remediate_uploaded_pdf(
 async def convert_uploaded_pdf_to_html(
     file: UploadFile = File(...),
     title: str = Form("", max_length=240),
-    _: dict = Depends(require_pdf_tools),
+    _: dict = Depends(require_document_staff),
 ):
     """Convert an uploaded PDF (with OCR fallback) into clean semantic HTML."""
     # audit-exempt: stateless uploaded-PDF HTML conversion
