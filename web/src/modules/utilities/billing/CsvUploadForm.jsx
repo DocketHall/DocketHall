@@ -21,7 +21,7 @@ export default function CsvUploadForm({ vm }) {
         <div>
           <h2 className="card-title">Upload CSV to Generate Utility Bills</h2>
           <p className="muted subtitle">
-            Upload a CSV of customer meter readings. Charges are calculated from your saved Water & Sewer Rates, saved as payable bills, and compiled into a combined multi-page PDF.
+            Upload a CSV of customer meter readings. Charges are calculated from your saved Water & Sewer Rates (or the outside rates, for accounts outside the city), saved as payable bills, and compiled into a combined multi-page PDF.
           </p>
         </div>
         <a className="btn sm" href="/api/utilities/csv-template" download>

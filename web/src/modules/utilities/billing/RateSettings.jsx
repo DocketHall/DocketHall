@@ -7,18 +7,24 @@
  * License, or (at your option) any later version.
  */
 
-export default function RateSettings({ settings, setSettings }) {
+import { useEffect, useId, useRef } from 'react';
+import { blankOutsideRates } from './constants.js';
+
+/** One whole set of rates. `prefix` keeps the field names of the two sets apart. */
+function RateCard({ title, intro = null, prefix = '', rates, onChange, headingRef = undefined, children = null }) {
+  const titleId = useId();
   return (
-    <div className="card stack">
-      <h2 className="card-title">Water & Sewer Rates</h2>
+    <div className="card stack" role="group" aria-labelledby={titleId}>
+      <h2 id={titleId} ref={headingRef} tabIndex={headingRef && -1} className="card-title">{title}</h2>
+      {intro}
       <div className="svc-field-grid">
-        <label className="field"><span>Water Rate ($ per divisor)</span><input name="water_rate_per_unit" type="number" step="0.0001" value={settings.water_rate_per_unit} onChange={(e) => setSettings({ ...settings, water_rate_per_unit: e.target.value })} /></label>
-        <label className="field"><span>Water Unit Divisor</span><input name="water_unit_divisor" type="number" step="1" value={settings.water_unit_divisor} onChange={(e) => setSettings({ ...settings, water_unit_divisor: e.target.value })} /></label>
-        <label className="field"><span>Water Minimum Charge ($)</span><input name="water_min_charge" type="number" step="0.01" value={settings.water_min_charge} onChange={(e) => setSettings({ ...settings, water_min_charge: e.target.value })} /></label>
-        <label className="field"><span>Sewer Rate ($ per divisor)</span><input name="sewer_rate_per_unit" type="number" step="0.0001" value={settings.sewer_rate_per_unit} onChange={(e) => setSettings({ ...settings, sewer_rate_per_unit: e.target.value })} /></label>
-        <label className="field"><span>Sewer Unit Divisor</span><input name="sewer_unit_divisor" type="number" step="1" value={settings.sewer_unit_divisor} onChange={(e) => setSettings({ ...settings, sewer_unit_divisor: e.target.value })} /></label>
-        <label className="field"><span>Sewer Min Charge ($)</span><input name="sewer_min_charge" type="number" step="0.01" value={settings.sewer_min_charge} onChange={(e) => setSettings({ ...settings, sewer_min_charge: e.target.value })} /></label>
-        <label className="field"><span>Default GL Account</span><input name="gl_account_code" value={settings.gl_account_code} onChange={(e) => setSettings({ ...settings, gl_account_code: e.target.value })} /></label>
+        <label className="field"><span>Water Rate ($ per divisor)</span><input name={`${prefix}water_rate_per_unit`} type="number" step="0.0001" value={rates.water_rate_per_unit} onChange={(e) => onChange({ ...rates, water_rate_per_unit: e.target.value })} /></label>
+        <label className="field"><span>Water Unit Divisor</span><input name={`${prefix}water_unit_divisor`} type="number" step="1" value={rates.water_unit_divisor} onChange={(e) => onChange({ ...rates, water_unit_divisor: e.target.value })} /></label>
+        <label className="field"><span>Water Minimum Charge ($)</span><input name={`${prefix}water_min_charge`} type="number" step="0.01" value={rates.water_min_charge} onChange={(e) => onChange({ ...rates, water_min_charge: e.target.value })} /></label>
+        <label className="field"><span>Sewer Rate ($ per divisor)</span><input name={`${prefix}sewer_rate_per_unit`} type="number" step="0.0001" value={rates.sewer_rate_per_unit} onChange={(e) => onChange({ ...rates, sewer_rate_per_unit: e.target.value })} /></label>
+        <label className="field"><span>Sewer Unit Divisor</span><input name={`${prefix}sewer_unit_divisor`} type="number" step="1" value={rates.sewer_unit_divisor} onChange={(e) => onChange({ ...rates, sewer_unit_divisor: e.target.value })} /></label>
+        <label className="field"><span>Sewer Min Charge ($)</span><input name={`${prefix}sewer_min_charge`} type="number" step="0.01" value={rates.sewer_min_charge} onChange={(e) => onChange({ ...rates, sewer_min_charge: e.target.value })} /></label>
+        {children}
       </div>
 
       <div>
@@ -27,12 +33,12 @@ export default function RateSettings({ settings, setSettings }) {
           <button
             type="button"
             className="btn sm"
-            onClick={() => setSettings({ ...settings, fixed_charges: [...(settings.fixed_charges || []), { label: '', amount: 0 }] })}
+            onClick={() => onChange({ ...rates, fixed_charges: [...(rates.fixed_charges || []), { label: '', amount: 0 }] })}
           >
             + Add Charge
           </button>
         </div>
-        {(settings.fixed_charges || []).map((fc, idx) => (
+        {(rates.fixed_charges || []).map((fc, idx) => (
           <div key={idx} className="actions svc-row-gap">
             <label className="labelled-field svc-charge-name">
               <span>Charge Description</span>
@@ -40,9 +46,9 @@ export default function RateSettings({ settings, setSettings }) {
                 placeholder="Charge Description (e.g. STATE SURCHARGE)"
                 value={fc.label}
                 onChange={(e) => {
-                  const next = [...settings.fixed_charges];
+                  const next = [...rates.fixed_charges];
                   next[idx] = { ...next[idx], label: e.target.value };
-                  setSettings({ ...settings, fixed_charges: next });
+                  onChange({ ...rates, fixed_charges: next });
                 }}
               />
             </label>
@@ -54,9 +60,9 @@ export default function RateSettings({ settings, setSettings }) {
                 placeholder="Amount"
                 value={fc.amount}
                 onChange={(e) => {
-                  const next = [...settings.fixed_charges];
+                  const next = [...rates.fixed_charges];
                   next[idx] = { ...next[idx], amount: e.target.value };
-                  setSettings({ ...settings, fixed_charges: next });
+                  onChange({ ...rates, fixed_charges: next });
                 }}
               />
             </label>
@@ -64,7 +70,7 @@ export default function RateSettings({ settings, setSettings }) {
               type="button"
               className="btn sm"
               aria-label={`Remove fixed charge ${fc.label || idx + 1}`}
-              onClick={() => setSettings({ ...settings, fixed_charges: settings.fixed_charges.filter((_, i) => i !== idx) })}
+              onClick={() => onChange({ ...rates, fixed_charges: rates.fixed_charges.filter((_, i) => i !== idx) })}
             >
               Remove
             </button>
@@ -72,5 +78,59 @@ export default function RateSettings({ settings, setSettings }) {
         ))}
       </div>
     </div>
+  );
+}
+
+function OutsideRates({ settings, setSettings }) {
+  const headingRef = useRef(/** @type {HTMLHeadingElement | null} */ (null));
+  const switched = useRef(false);
+  const entered = Boolean(settings.outside_rates);
+  const change = (rates) => setSettings({ ...settings, outside_rates: rates });
+  const switchTo = (rates) => {
+    switched.current = true;
+    change(rates);
+  };
+  // The button that was pressed is gone, so focus goes to the card's heading.
+  useEffect(() => {
+    if (switched.current) headingRef.current?.focus();
+    switched.current = false;
+  }, [entered]);
+  if (!entered) {
+    return (
+      <div className="card">
+        <h2 ref={headingRef} tabIndex={-1}>Rates Outside the City</h2>
+        <p>
+          No separate rates are entered. Until they are, accounts marked <strong>Outside the city</strong> cannot
+          be billed from meter readings. They are never billed at the regular rates instead.
+        </p>
+        <button type="button" className="btn" onClick={() => switchTo(blankOutsideRates(settings))}>+ Enter Outside Rates</button>
+      </div>
+    );
+  }
+  return (
+    <RateCard
+      title="Rates Outside the City"
+      intro={(
+        <div className="between">
+          <p className="muted">Accounts marked Outside the city are charged only these rates. Fill in every one that applies, including fixed charges.</p>
+          <button type="button" className="btn sm" onClick={() => switchTo(null)}>Remove Outside Rates</button>
+        </div>
+      )}
+      prefix="outside_"
+      headingRef={headingRef}
+      rates={settings.outside_rates}
+      onChange={change}
+    />
+  );
+}
+
+export default function RateSettings({ settings, setSettings }) {
+  return (
+    <>
+      <RateCard title="Water & Sewer Rates" rates={settings} onChange={setSettings}>
+        <label className="field"><span>Default GL Account</span><input name="gl_account_code" value={settings.gl_account_code} onChange={(e) => setSettings({ ...settings, gl_account_code: e.target.value })} /></label>
+      </RateCard>
+      <OutsideRates settings={settings} setSettings={setSettings} />
+    </>
   );
 }

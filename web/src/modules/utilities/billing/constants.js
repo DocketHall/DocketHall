@@ -38,6 +38,7 @@ export const EMPTY_SETTINGS = {
   sewer_min_charge: /** @type {number | string} */ (0),
   fixed_charges: /** @type {Array<{ label: string, amount: number | string }>} */ ([]),
   gl_account_code: '4000-UTIL',
+  outside_rates: /** @type {Record<string, any> | null} */ (null), // null until the city enters them
 };
 
 export const NUMERIC_SETTINGS = Object.keys(EMPTY_SETTINGS).filter((k) => typeof EMPTY_SETTINGS[k] === 'number');
@@ -49,8 +50,40 @@ export function settingsPayload(settings) {
   for (const key of NUMERIC_SETTINGS) {
     payload[key] = Number(settings[key] || (key.endsWith('_divisor') ? EMPTY_SETTINGS[key] : 0));
   }
-  payload.fixed_charges = (settings.fixed_charges || [])
+  payload.fixed_charges = chargesPayload(settings.fixed_charges);
+  payload.outside_rates = settings.outside_rates && outsidePayload(settings.outside_rates);
+  return payload;
+}
+
+function chargesPayload(charges) {
+  return (charges || [])
     .filter((fc) => String(fc.label || '').trim())
     .map((fc) => ({ label: String(fc.label).trim(), amount: Number(fc.amount || 0) }));
-  return payload;
+}
+
+const RATE_NUMBERS = NUMERIC_SETTINGS.filter((k) => /^(water|sewer)_(rate_per_unit|unit_divisor|min_charge)$/.test(k));
+
+function outsidePayload(rates) {
+  return {
+    ...Object.fromEntries(RATE_NUMBERS.map((k) => [k, Number(rates[k] || (k.endsWith('_divisor') ? EMPTY_SETTINGS[k] : 0))])),
+    water_tiers: rates.water_tiers || [],
+    fixed_charges: chargesPayload(rates.fixed_charges),
+  };
+}
+
+/** A second set of rates to fill in: no amounts, measured in the same units as the first. */
+export function blankOutsideRates(settings) {
+  return {
+    ...outsidePayload({}),
+    water_unit_divisor: settings.water_unit_divisor,
+    sewer_unit_divisor: settings.sewer_unit_divisor,
+  };
+}
+
+/** The server's complaints about the outside rates, renamed to match that card's field names. */
+export function outsideRateErrors(detail) {
+  return detail.map((item) => {
+    const [where, field, key = 'water_rate_per_unit', ...rest] = item.loc || [];
+    return field === 'outside_rates' ? { ...item, loc: [where, `outside_${key}`, ...rest] } : item;
+  });
 }

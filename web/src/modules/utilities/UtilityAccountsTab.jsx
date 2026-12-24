@@ -16,6 +16,7 @@ import EmptyState from '../../core/EmptyState.jsx';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
+import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
 import { useLoad } from '../../core/useLoad.js';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
@@ -32,12 +33,16 @@ const EMPTY_ACCT = {
   mailing_state: '',
   mailing_zip: '',
   last_read_value: '0',
+  outside_city: false,
 };
 
-export default function UtilityAccountsTab() {
+const sideOf = (outside) => (outside ? 'outside the city' : 'inside the city');
+
+export default function UtilityAccountsTab({ outsideRatesMissing = false }) {
   const showToast = useToast();
   const [accounts, setAccounts] = useState([]);
   const [statusFilter, setStatusFilter] = useState('all');
+  const [sideFilter, setSideFilter] = useState('all');
   const [q, setQ] = useState('');
   const [showNew, setShowNew] = useState(false);
   const [form, setForm] = useState(EMPTY_ACCT);
@@ -64,11 +69,12 @@ export default function UtilityAccountsTab() {
     const ql = q.trim().toLowerCase();
     return accounts.filter((a) => {
       if (statusFilter !== 'all' && (a.status || 'active') !== statusFilter) return false;
+      if (sideFilter !== 'all' && Boolean(a.outside_city) !== (sideFilter === 'outside')) return false;
       if (!ql) return true;
       const hay = `${a.account_number} ${a.customer_name} ${a.service_address} ${a.parcel_id} ${a.meter_id}`.toLowerCase();
       return hay.includes(ql);
     });
-  }, [accounts, statusFilter, q]);
+  }, [accounts, statusFilter, sideFilter, q]);
 
   const [createError, setCreateError] = useState(null);
   const handleCreate = async (e) => {
@@ -115,6 +121,24 @@ export default function UtilityAccountsTab() {
       await load();
     } catch (err) {
       showToast(err.message || 'Failed to approve application', 'error');
+    }
+  };
+
+  const handleSide = async (acct) => {
+    const outside = !acct.outside_city;
+    const ok = await confirmAction({
+      title: `Mark ${acct.account_number} ${sideOf(outside)}?`,
+      message: `Its next statement will use the ${outside ? 'rates for outside the city' : 'regular rates'}. Statements already made do not change.${
+        outside && outsideRatesMissing ? ' No outside rates are entered yet, so it cannot be billed from meter readings until they are.' : ''}`,
+      confirmLabel: `Mark ${sideOf(outside)}`,
+    });
+    if (!ok) return;
+    try {
+      const saved = await api(`/api/utilities/accounts/${acct.id}`, { method: 'PATCH', body: JSON.stringify({ outside_city: outside }) });
+      setAccounts((list) => list.map((a) => (a.id === acct.id ? saved : a)));
+      showToast(`${acct.account_number} is now ${sideOf(outside)}`, 'ok');
+    } catch (err) {
+      showToast(err.message || 'Failed to change the account', 'error');
     }
   };
 
@@ -173,6 +197,12 @@ export default function UtilityAccountsTab() {
               <label className="field field-grow"><span>Parcel ID</span><input name="parcel_id" value={form.parcel_id} onChange={(e) => setForm({ ...form, parcel_id: e.target.value })} /></label>
               <label className="field field-grow"><span>Starting Meter Read</span><input name="last_read_value" type="number" step="0.01" value={form.last_read_value} onChange={(e) => setForm({ ...form, last_read_value: e.target.value })} /></label>
             </div>
+            <Field label="Service Location" className="form-block" hint="Accounts outside the city are billed at the outside rates.">
+              <select name="outside_city" value={String(form.outside_city)} onChange={(e) => setForm({ ...form, outside_city: e.target.value === 'true' })}>
+                <option value="false">Inside the city</option>
+                <option value="true">Outside the city</option>
+              </select>
+            </Field>
             <BusyButton type="submit" className="btn primary" busy={saving}>{saving ? 'Creating…' : 'Create Account'}</BusyButton>
           </form>
         )}
@@ -190,7 +220,19 @@ export default function UtilityAccountsTab() {
             <option value="pending">Pending Applications</option>
             <option value="closed">Closed / Transferred</option>
           </select>
+          <select aria-label="Location Filter" value={sideFilter} onChange={(e) => setSideFilter(e.target.value)} className="inline-select">
+            <option value="all">Inside and Outside</option>
+            <option value="inside">Inside the city</option>
+            <option value="outside">Outside the city</option>
+          </select>
         </div>
+
+        {outsideRatesMissing && accounts.some((a) => a.outside_city && a.status !== 'closed') && (
+          <p className="notice warning">
+            Some accounts are outside the city, but no outside rates are entered. Those accounts cannot be billed from meter
+            readings until you enter the rates under Rates &amp; City Rules.
+          </p>
+        )}
 
         {loading ? (
           <LoadingSkeleton variant="table" label="Loading accounts…" />
@@ -223,7 +265,10 @@ export default function UtilityAccountsTab() {
                       <div>{a.customer_name}</div>
                       {a.customer_email && <div className="muted svc-meta">{a.customer_email}</div>}
                     </td>
-                    <td>{a.service_address || '—'}</td>
+                    <td>
+                      {a.service_address || '—'}
+                      {a.outside_city && <> <span className="badge neutral">Outside the city</span></>}
+                    </td>
                     <td>{a.meter_id || '—'}</td>
                     <td>{a.parcel_id || '—'}</td>
                     <td>
@@ -259,6 +304,9 @@ export default function UtilityAccountsTab() {
                             Transfer
                           </button>
                         )}
+                        <button type="button" className="btn sm" aria-label={`Mark ${sideOf(!a.outside_city)}: utility account ${a.account_number}`} onClick={() => handleSide(a)}>
+                          {a.outside_city ? 'Mark inside the city' : 'Mark outside the city'}
+                        </button>
                       </div>
                     </td>
                   </tr>

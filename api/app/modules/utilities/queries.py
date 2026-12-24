@@ -40,6 +40,12 @@ def locked_account(conn: Conn, account_id: int) -> Row | None:
     ).fetchone()
 
 
+def is_outside_city(conn: Conn, account_number: str) -> bool:
+    """Where the account with this number is. False when there is none."""
+    row = conn.execute("SELECT outside_city FROM utility_accounts WHERE UPPER(account_number) = UPPER(%s)", (account_number,)).fetchone()
+    return bool(row and row["outside_city"])
+
+
 def update_account(conn: Conn, account_id: int, changes: dict) -> None:
     update_row(conn, "utility_accounts", {**changes, "updated_at": NOW}, {"id": account_id})
 

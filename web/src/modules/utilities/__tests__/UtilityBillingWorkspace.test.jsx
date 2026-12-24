@@ -18,8 +18,9 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { serveApi } from '../../../test/api.js';
+import { sentBodies, serveApi } from '../../../test/api.js';
 import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
+import { ApiError } from '../../../core/api.js';
 import UtilityBillingWorkspace from '../UtilityBillingWorkspace.jsx';
 
 const mockApi = vi.fn();
@@ -66,6 +67,54 @@ describe('utility rates', () => {
     await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/api/utilities/settings', {
       method: 'PUT', body: JSON.stringify({ late_fee_mode: 'both', late_fee_flat: 20 }),
     }));
+  });
+});
+
+describe('rates outside the city', () => {
+  const SETTINGS = { water_rate_per_unit: 4, water_unit_divisor: 748, late_fee_mode: 'percent' };
+  const outside = () => within(screen.getByRole('group', { name: 'Rates Outside the City' }));
+
+  it('are a second set, saved whole', async () => {
+    serve({ 'GET /api/utilities/settings': SETTINGS, 'PUT /api/utilities/settings': (o) => ({ ...SETTINGS, ...JSON.parse(o.body) }) });
+    show(<UtilityBillingWorkspace initialTab="rates" />);
+    await screen.findByDisplayValue('4');
+    expect(screen.getByText(/cannot be billed from meter readings/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '+ Enter Outside Rates' }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Rates Outside the City' })).toHaveFocus());
+    expect(outside().getByLabelText('Water Rate ($ per divisor)')).toHaveValue(0);
+    expect(outside().getByLabelText('Water Unit Divisor')).toHaveValue(748);
+    fireEvent.change(outside().getByLabelText('Water Rate ($ per divisor)'), { target: { value: '9.5' } });
+    fireEvent.click(outside().getByRole('button', { name: '+ Add Charge' }));
+    fireEvent.change(outside().getByLabelText(/Charge Description/), { target: { value: 'Access' } });
+    fireEvent.change(outside().getByLabelText('Amount'), { target: { value: '12' } });
+    fireEvent.click(screen.getByRole('button', { name: /Save Rates/ }));
+    await waitFor(() => expect(sentBodies(mockApi, 'PUT', '/api/utilities/settings')).toEqual([{ outside_rates: {
+      water_rate_per_unit: 9.5, water_unit_divisor: 748, water_min_charge: 0, sewer_rate_per_unit: 0, sewer_unit_divisor: 1000,
+      sewer_min_charge: 0, water_tiers: [], fixed_charges: [{ label: 'Access', amount: 12 }],
+    } }]));
+  });
+
+  it('marks the outside field when one is refused', async () => {
+    serve({
+      'GET /api/utilities/settings': { ...SETTINGS, outside_rates: { water_rate_per_unit: 9 } },
+      'PUT /api/utilities/settings': () => {
+        throw new ApiError('refused', 422, [{ loc: ['body', 'outside_rates', 'water_min_charge'], msg: 'Too small' }]);
+      },
+    });
+    show(<UtilityBillingWorkspace initialTab="rates" />);
+    await screen.findByDisplayValue('9');
+    fireEvent.change(outside().getByLabelText('Water Minimum Charge ($)'), { target: { value: '-1' } });
+    fireEvent.submit(screen.getByRole('button', { name: /Save Rates/ }).closest('form'));
+    await waitFor(() => expect(outside().getByLabelText('Water Minimum Charge ($)')).toHaveFocus());
+    expect(outside().getByLabelText('Water Minimum Charge ($)')).toBeInvalid();
+  });
+
+  it('can be removed', async () => {
+    serve({ 'GET /api/utilities/settings': { ...SETTINGS, outside_rates: { water_rate_per_unit: 9 } }, 'PUT /api/utilities/settings': SETTINGS });
+    show(<UtilityBillingWorkspace initialTab="rates" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove Outside Rates' }));
+    fireEvent.click(screen.getByRole('button', { name: /Save Rates/ }));
+    await waitFor(() => expect(sentBodies(mockApi, 'PUT', '/api/utilities/settings')).toEqual([{ outside_rates: null }]));
   });
 });
 
