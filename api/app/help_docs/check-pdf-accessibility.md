@@ -29,12 +29,15 @@ Staff who manage agendas, but not city settings, see two tabs: **Accessibility R
 2. On the **Stored Files** tab, select **Rescan PDFs**.
 3. Read the findings. Select **Check More PDFs** to go further.
 4. Select **Fix metadata and OCR** to set the title and add text to scanned pages. This does not add headings or table structure. A message shows what changed and what is still wrong.
+   - A fix does not guess the document's language, and it does not make headings or bookmarks.
+   - Text read from a scanned page can be wrong. Check names, amounts and dates.
+   - A title that does not match the record can mean that the wrong file was attached.
 5. When you have checked a file yourself, select **Mark reviewed** and write what you checked. You cannot do this while a check fails.
 
 ### Publish a web version
 
 1. Select **Web version** beside the file. The PDF is converted, and nothing is published yet.
-2. Compare the text with the PDF and correct it. Automatic conversion makes mistakes, so an unchanged conversion cannot be approved.
+2. Compare the text with the PDF and correct it. Automatic conversion makes mistakes, so an unchanged conversion cannot be approved. Add anything listed as not converted, and check the language.
 3. Select **Save as Draft**.
 4. Under **What you checked**, select each check you made, and confirm each item that did not convert.
 5. Under **What residents get**, choose one:

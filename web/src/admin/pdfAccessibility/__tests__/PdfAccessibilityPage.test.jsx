@@ -600,6 +600,21 @@ describe('PDF accessibility staff actions', () => {
       await settle();
     });
 
+    it('lists what did not convert, and asks for a language the PDF does not state', async () => {
+      const gaps = [{ id: 'untagged-2', message: 'Page 2: some text is not in the tags and was left out.' }];
+      await openPage({ 'GET /api/pdf/audit/record/1/html': { ...CONVERSION, language: '', gaps }, [`PUT ${SAVED}`]: saved({ gaps }) });
+      await open();
+      expect(screen.getByText(/was left out/)).toBeInTheDocument();
+      press('Save as Draft');
+      await waitFor(() => expect(screen.getByLabelText(/^Language of the document/)).toHaveAttribute('aria-invalid', 'true'));
+      expect(changes()).toEqual([]);
+      type(/^Language of the document/, 'so');
+      press('Save as Draft');
+      expect(await screen.findByLabelText(/was left out/)).not.toBeChecked();
+      expect(sent('PUT', SAVED).language).toBe('so');
+      await settle();
+    });
+
     it('needs a reason to keep the PDF public, and shows why approval was refused', async () => {
       await openPage({ [`GET ${SAVED}`]: saved(), [`POST ${SAVED}/approve`]: refuse('1 table(s) in the web version have no header cells.') });
       await open();

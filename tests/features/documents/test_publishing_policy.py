@@ -34,6 +34,7 @@ from app.pdf_accessibility.companions import (
     enforce_pdf_upload_policy,
     mark_companion_stale_if_changed,
 )
+from app.pdf.ua import render_pdf_ua
 from fastapi import HTTPException
 
 from tests.support.rows import row
@@ -147,6 +148,54 @@ def test_a_refused_pdf_says_what_is_wrong_and_what_to_do(admin_client, role, nex
     assert refused.value.status_code == 422 and next_step in text
     assert "no tags" in text and "which language" in text and "See page 2." in text
     assert OVERRIDABLE.search(text) and not JARGON.search(text)
+
+
+PIXEL = (
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpIqAAAAABJRU5ErkJggg=="
+)
+
+
+@pytest.fixture
+def policy(admin_client):
+    def use(name):
+        assert admin_client.put("/api/pdf/settings", json={"publish_policy": name, "remediation_sla_days": 5}).status_code == 200
+
+    yield use
+    use("strict")
+
+
+def _enforce(raw, **more):
+    with pool.connection() as conn:
+        return enforce_pdf_upload_policy(conn, {"role": "clerk", "username": "clerk"}, "record", 0, raw, filename="a.pdf", **more)
+
+
+@pytest.mark.parametrize("alt, title, words", [
+    ("image", "", "no useful description"),
+    ("Map of the plow routes", "Fence permit", "does not match the item"),
+])
+def test_strict_refuses_a_tagged_file_that_hides_content_and_advisory_accepts_it(policy, alt, title, words):
+    raw = render_pdf_ua("Snow removal", f'<h1>Snow</h1><p>Enough words to count as text on this page.</p><p><img alt="{alt}" src="{PIXEL}" style="width:200px;height:200px"/></p>')
+    policy("strict")
+    with pytest.raises(HTTPException) as refused:
+        _enforce(raw, expected_title=title)
+    assert refused.value.status_code == 422 and words in refused.value.detail and OVERRIDABLE.search(refused.value.detail)
+    policy("advisory")
+    assert _enforce(raw, expected_title=title)["compliant"]
+
+
+def test_a_report_without_the_strict_result_never_passes(policy, monkeypatch):
+    policy("strict")
+    monkeypatch.setattr("app.pdf.check.check_pdf_compliance", lambda *_, **__: {"compliant": True, "checks": [], "score": 100})
+    with pytest.raises(HTTPException):
+        _enforce(b"%PDF")
+
+
+def test_a_file_for_a_saved_notice_is_compared_with_its_title(admin_client, policy):
+    policy("strict")
+    notice = admin_client.post("/api/notices", json={"title": "Fence permit hearing", "body": "Text"}).json()["id"]
+    raw = render_pdf_ua("Snow removal contract", "<h1>Snow</h1><p>Enough words to count as text on this page.</p>")
+    refused = admin_client.post(f"/api/notices/{notice}/attachment", files={"file": ("a.pdf", raw, "application/pdf")})
+    assert refused.status_code == 422 and "does not match the item" in refused.json()["detail"]
 
 
 def test_an_old_file_type_is_refused_without_offering_an_override(admin_client):

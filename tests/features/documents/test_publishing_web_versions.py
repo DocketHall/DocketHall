@@ -9,6 +9,7 @@ import pytest
 
 from app.civic_time import is_business_day, is_federal_holiday
 from app.pdf.ua import render_pdf_ua
+from app.pdf_accessibility import remediate
 from tests.support.payments import ok, sql
 
 CHECKLIST = {"numbers_dates_checked": True, "headings_tables_order_checked": True, "alt_text_checked": True}
@@ -188,6 +189,14 @@ def test_a_repaired_scan_is_still_treated_as_a_scan(admin_client, notice):
     # A caller that says nothing about OCR does not hide it
     saved = ok(admin_client.put(web_version(notice), json={"title": "Water rates", "html_content": "<p>Rates.</p>", "used_ocr": False}))
     assert saved["used_ocr"] and [gap["id"] for gap in saved["gaps"]] == ["page-1"]
+
+
+def test_every_word_ocr_was_unsure_of_is_named(monkeypatch):
+    words = [f"word{n}" for n in range(12)]
+    found = {"pages_text": ["Rates"], "warnings": ["OCR was not sure"], "used_ocr": True, "unsure_words": {1: [*words, "word0"]}}
+    monkeypatch.setattr(remediate, "extract_pdf_document", lambda *_, **__: found)
+    warning = next(w for w in remediate.pdf_to_accessible_html(plain_pdf())["warnings"] if w.startswith("Page 1:"))
+    assert warning.endswith(f"{', '.join(words)}.")
 
 
 def test_replacing_a_file_forgets_the_kept_original(admin_client, notice):

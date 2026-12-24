@@ -95,7 +95,7 @@ export function useUploadActions(upload, { preview, showToast }) {
       const res = await api('/api/pdf/remediate', { method: 'POST', body: fd });
       setUploadResult(res);
       const left = res.remaining_problems?.length || 0;
-      showToast(`Set title and language. ${left ? `${left} problem(s) remain.` : 'It still needs human review.'}`, 'info');
+      showToast(left ? `The updated file is ready. ${left} problem(s) remain.` : 'The updated file is ready. It still needs human review.', 'info');
     } catch (err) {
       setUploadError(err);
     } finally {

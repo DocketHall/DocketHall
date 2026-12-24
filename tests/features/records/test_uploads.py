@@ -33,14 +33,14 @@ def attach(request, admin_client):
         url, files={"file": (name, raw, "application/octet-stream")}, data={"override_reason": "Stand-in file for this test"})
 
 
-@pytest.mark.parametrize(("ext", "genuine"), [("xls", {200, 201}), ("doc", {422})])  # .doc is known, then sent back for conversion
-def test_an_office_file_must_really_be_one(attach, ext, genuine):
+@pytest.mark.parametrize("ext", ["xls", "doc"])  # known, then sent back for conversion
+def test_an_office_file_must_really_be_one(attach, ext):
     before = stored()
     fake = attach(f"plan.{ext}", b"<html><script>alert(1)</script></html>")
     assert fake.status_code == 400
     assert "not a valid" in fake.json()["detail"]
     assert stored() == before
-    assert attach(f"plan.{ext}", OLE2).status_code in genuine
+    assert attach(f"plan.{ext}", OLE2).status_code == 422
 
 
 @pytest.fixture()

@@ -188,18 +188,23 @@ _PROBLEMS = {
               "Export it again as a tagged PDF.",
     "tag_content": "Some of its text or pictures are outside the tags, so a screen reader skips them. Export it again as a tagged PDF.",
     "text": "One or more pages have no text that can be read. They may be scans. Use the original document instead.",
-    "alt_text": "Some pictures have no description. Add alternative text to each one.",
+    "alt_text": "Some pictures have no useful description. Add alternative text to each one that says what it shows.",
     "table_headers": "Some tables have no header row. Mark the first row of each table as a header row.",
     "headings": "It has no headings, or a slide has no title. Use heading styles in a document and a title on each slide.",
     "forms": "Some form fields have no label. Add a label to each field.",
+    "title_match": "Its title does not match the item you are adding it to. Make sure that it is the right file, and then correct its title.",
     "read": "It could not be opened. Save it again in the original program.",
 }
+
+
+# The same for a warning that the strict policy treats as a failure, where the words above would be wrong
+_WARNINGS = {"tag_content": "It is too large to check every page. Split it into smaller files."}
 
 
 def _problem(check: dict[str, str]) -> str:
     """One failed check in plain words, with the page numbers its detail gives."""
     pages = re.search(r"page\(s\) (\d[\d, -]*)", check["detail"], re.I)
-    text = _PROBLEMS.get(check["id"]) or check["detail"]
+    text = (_WARNINGS.get(check["id"]) if check["status"] == "warn" else None) or _PROBLEMS.get(check["id"]) or check["detail"]
     return f"{text} See page {pages.group(1).strip()}." if pages else text
 
 
@@ -209,7 +214,8 @@ def _upload_refusal(report: dict[str, Any], user: dict) -> str:
     An administrator may accept the file anyway. The upload screens recognize that by the words "accessibility checks"
     (web/src/core/usePdfUpload.js), so a refusal that nobody may override must not use them.
     """
-    problems = [_problem(c) for c in report["checks"] if c["status"] == "fail"]
+    blockers = report.get("strict_blockers", [])
+    problems = [_problem(c) for c in report["checks"] if c["status"] == "fail" or c["id"] in blockers]
     return " ".join([
         "This file was not accepted, because it did not pass the accessibility checks and some residents could not read it.",
         *dict.fromkeys(problems),
@@ -228,17 +234,24 @@ def enforce_pdf_upload_policy(
     *,
     filename: str = "",
     override_reason: str = "",
+    expected_title: str = "",
 ) -> dict[str, Any]:
-    """Run PDF accessibility checks and enforce tenant strict/advisory policy on upload."""
+    """Run PDF accessibility checks and enforce tenant strict/advisory policy on upload.
 
-    report = pdf_check.check_pdf_compliance(pdf_bytes, filename=filename)
-    passing = bool(report.get("compliant"))
+    A file for a saved item is compared with that item's name. Pass ``expected_title`` when it is not saved yet.
+    """
+
+    kind = find_stored_pdf_kind(source_type)
+    if not expected_title and kind and source_id > 0:
+        saved = kind[1].stored_in.find(conn, source_id)
+        expected_title = (saved["label"] or "") if saved else ""
+    report = pdf_check.check_pdf_compliance(pdf_bytes, filename=filename, expected_title=expected_title)
     res = check_pdf_publish_policy(
         conn,
         user,
         source_type,
         source_id,
-        is_tagged=passing,
+        is_tagged=bool(report.get("strict_compliant")),  # a report without it never passes
         override_reason=override_reason,
         source_sha256=hashlib.sha256(pdf_bytes).hexdigest(),
     )
@@ -253,7 +266,7 @@ def enforce_pdf_upload_policy(
             f"Admin override uploading non-compliant PDF '{filename}': {res['override_reason']}",
             conn=conn,
         )
-    return {"policy": res["policy"], "reason": res["reason"], "compliant": passing, "score": report.get("score", 0)}
+    return {"policy": res["policy"], "reason": res["reason"], "compliant": bool(report.get("compliant")), "score": report.get("score", 0)}
 
 
 def enforce_document_upload_policy(
@@ -498,6 +511,8 @@ def upsert_companion_draft(
     require_not_demo_mode("Saving web versions")
     st = _validate_source_type(source_type)
     require_source_permission(user, st)
+    if not body.language.strip():
+        raise field_error("Enter the language of the document, for example en or es.", "language")
     method = body.generation_method if body.generation_method in _VALID_METHODS else "manual"
     safe_html = sanitize_accessible_html(body.html_content)
     if not safe_html:
@@ -542,7 +557,7 @@ def upsert_companion_draft(
             f"RETURNING {_COMPANION_COLS}",
             (
                 st, source_id, source_key, source_hash,
-                int(body.source_page_count), body.title.strip(), (body.language or "en-US").strip(),
+                int(body.source_page_count), body.title.strip(), body.language.strip(),
                 safe_html, plain, method, bool(body.used_ocr or converted_with_ocr), body.ai_model.strip(),
                 Jsonb(notes), user["username"], Jsonb(gaps),
             ),

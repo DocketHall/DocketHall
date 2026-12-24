@@ -364,7 +364,7 @@ async def upload_backlog_document(
                 raise HTTPException(status_code=404, detail="Backlog item not found")
             if content_type == "application/pdf":
                 pdf_companions.enforce_pdf_upload_policy(
-                    conn, user, "agenda_document", item_id, data,
+                    conn, user, "agenda_document", 0, data,
                     filename=safe_name, override_reason=override_reason,
                 )
 

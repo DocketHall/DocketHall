@@ -65,6 +65,7 @@ from .status import (
     what_a_change_withdraws,
 )
 from ..rows import Conn, Row
+from ..untrusted_text import storable_text
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -135,11 +136,10 @@ def remediate_pdf_bytes(
     title: str = "",
     language: str = "",
     run_ocr: bool = True,
-    add_bookmarks: bool = True,
 ) -> tuple[bytes, dict[str, Any], dict[str, Any], list[str]]:
-    """Remediate PDF accessibility metadata, optional OCR text layer, and page bookmarks.
+    """Remediate PDF accessibility metadata, and optionally add an OCR text layer.
 
-    An empty ``language`` keeps the language the document already declares. The bytes come back as they were when
+    An empty ``language`` keeps what the document declares, and is never guessed. The bytes come back as they were when
     there was nothing to change.
     """
     about = _described(pdf_bytes, "remediated")
@@ -149,7 +149,7 @@ def remediate_pdf_bytes(
     text_added = False
 
     text_check = next((c for c in before.get("checks", []) if c.get("id") == "text"), None)
-    if run_ocr and text_check and text_check.get("status") in ("fail", "warn"):
+    if run_ocr and text_check and text_check.get("status") == "fail":
         try:
             declared = (language or "").strip() or about["language"]
             ocr_warnings: list[str] = []
@@ -169,11 +169,7 @@ def remediate_pdf_bytes(
             logger.warning("OCR text-layer remediation failed", exc_info=True)
             actions.append("OCR could not be completed, so scanned pages still have no searchable text")
 
-    # Asked without a title first, which tells the one the file has: setting the same one again is not a change
-    details = {"language": language or "", "add_bookmarks": add_bookmarks}
-    done, remediated_bytes = _run_repair_job("update_details", working_bytes, title="", **details)
-    if title.strip() not in ("", done["title"]):
-        done, remediated_bytes = _run_repair_job("update_details", working_bytes, title=title, **details)
+    done, remediated_bytes = _run_repair_job("update_details", working_bytes, title=title or "", language=language or "")
     if not text_added and not done["actions"]:
         return pdf_bytes, before, before, actions
     actions.extend(done["actions"])
@@ -184,6 +180,19 @@ def remediate_pdf_bytes(
             "Metadata and OCR only — document is not tagged (/MarkInfo /StructTreeRoot absent). Screen readers still lack headings, lists, and table structure.",
         )
     return remediated_bytes, before, after, actions
+
+
+_MAX_UNSURE_WORDS_PER_PAGE = 40
+
+
+def _unsure_word_warnings(unsure: dict[int, list[str]]) -> list[str]:
+    """Every word that OCR may have misread, page by page. The general OCR warning names only the first few."""
+    lines = []
+    for page, words in sorted(unsure.items()):
+        named = list(dict.fromkeys(storable_text(w) for w in words))
+        more = f" and {len(named) - _MAX_UNSURE_WORDS_PER_PAGE} more" if len(named) > _MAX_UNSURE_WORDS_PER_PAGE else ""
+        lines.append(f"Page {page}: check these words against the PDF: {', '.join(named[:_MAX_UNSURE_WORDS_PER_PAGE])}{more}.")
+    return lines
 
 
 def pdf_to_accessible_html(pdf_bytes: bytes, title: str = "", original: bytes | None = None) -> dict[str, Any]:
@@ -219,7 +228,7 @@ def pdf_to_accessible_html(pdf_bytes: bytes, title: str = "", original: bytes | 
         structured_pages.append({"page": pnum, "paragraphs": raw_paras})
         sections.append(f'<section aria-label="Page {pnum}">\n  <h2>Page {pnum}</h2>\n  {body_html}\n</section>')
 
-    warnings = list(extracted.get("warnings") or [])
+    warnings = list(extracted.get("warnings") or []) + _unsure_word_warnings(extracted.get("unsure_words") or {})
     tagged_body = ""
     gaps: list[dict[str, str]] = []
     try:

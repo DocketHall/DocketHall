@@ -17,6 +17,7 @@
 
 
 import React from 'react';
+import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import WebVersionEditor from './WebVersionEditor.jsx';
@@ -69,6 +70,17 @@ function PreviewNotices({ htmlPreview, companion, previewTarget, riskTokens }) {
   );
 }
 
+/** What the conversion left out, while it can still be added. The sign-off asks about each item again. */
+function Unconverted({ gaps }) {
+  if (!gaps?.length) return null;
+  return (
+    <div style={{ marginBottom: '.65rem', fontSize: '.84rem' }}>
+      <strong>Not converted. Add what matters to the text:</strong>
+      <ul style={{ margin: '.2rem 0 0 1.2rem' }}>{gaps.map((g) => <li key={g.id}>{g.message}</li>)}</ul>
+    </div>
+  );
+}
+
 export default function PreviewDialog(props) {
   const { htmlPreview, setHtmlPreview, previewTarget, companion, splitView, leaveEditor, saveError } = props;
   const signable = previewTarget && htmlPreview.saved && companion && !['approved', 'stale'].includes(companion.status)
@@ -86,8 +98,14 @@ export default function PreviewDialog(props) {
         <PreviewNotices {...props} />
 
         {!htmlPreview.saved && <FormError error={saveError} />}
+        {!signable && <Unconverted gaps={htmlPreview.saved ? companion?.gaps : htmlPreview.gaps} />}
         {previewTarget && !htmlPreview.saved && htmlPreview.html && (
-          <WebVersionEditor value={htmlPreview.html} onChange={(next) => setHtmlPreview((prev) => ({ ...prev, html: next }))} />
+          <>
+            <Field label="Language of the document" hint="For example: en for English, es for Spanish. Screen readers use it to choose a voice." required>
+              <input name="language" type="text" maxLength={24} value={htmlPreview.language || ''} onChange={(e) => { const { value } = e.target; setHtmlPreview((prev) => ({ ...prev, language: value })); }} />
+            </Field>
+            <WebVersionEditor value={htmlPreview.html} onChange={(next) => setHtmlPreview((prev) => ({ ...prev, html: next }))} />
+          </>
         )}
         <PreviewPanes {...props} />
 

@@ -19,6 +19,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../../core/api.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import { validationError } from '../../core/http.js';
 import { EMPTY_CHECKLIST, WEB_ONLY_TYPES } from './constants.js';
 import { isEdited, riskTokensOf, savedPreview } from './previewContent.js';
 
@@ -128,6 +129,10 @@ export function useCompanionReview(preview, { loadAudit, showToast }) {
 
   async function saveCompanionDraft() {
     if (!previewTarget || !htmlPreview?.html) return;
+    if (!htmlPreview.language?.trim()) {
+      setSaveError(validationError([{ loc: ['body', 'language'], msg: 'Enter the language of the document, for example en or es.' }]));
+      return;
+    }
     if (companion?.status === 'approved' && !(await confirmAction({
       title: 'Replace the published web version?',
       message: 'Saving this replaces the published web version. Residents cannot open it again until the new version is reviewed and approved.',
@@ -141,7 +146,7 @@ export function useCompanionReview(preview, { loadAudit, showToast }) {
         method: 'PUT',
         body: JSON.stringify({
           title: htmlPreview.title || previewTarget.title || '',
-          language: htmlPreview.language || 'en-US',
+          language: htmlPreview.language.trim(),
           html_content: htmlPreview.html,
           source_sha256: htmlPreview.source_sha256 || '',
           source_page_count: htmlPreview.page_count || 0,
