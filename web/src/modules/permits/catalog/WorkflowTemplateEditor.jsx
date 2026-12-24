@@ -19,6 +19,8 @@ import { useEffect, useRef, useState } from 'react';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api } from '../../../core/api.js';
 import BusyButton from '../../../core/BusyButton.jsx';
+import FormError from '../../../core/FormError.jsx';
+import { validationError } from '../../../core/http.js';
 import { announce } from '../../../core/announce.js';
 import { DEFAULT_WORKFLOW_STEPS } from './constants.js';
 
@@ -35,13 +37,29 @@ export default function WorkflowTemplateEditor({ permitType, onSave }) {
       .catch((e) => setStaffError(e.message || 'Request failed.'));
   }, []);
 
+  const [saveError, setSaveError] = useState(null);
+  /** Whether the new list of steps was saved. A refusal is shown with the steps. */
+  const save = async (next) => {
+    setSaveError(null);
+    try {
+      await onSave(next);
+      return true;
+    } catch (err) {
+      setSaveError(err);
+      return false;
+    }
+  };
+
   const addStep = async () => {
-    if (!stepName.trim()) return;
+    if (!stepName.trim()) {
+      setSaveError(validationError([{ loc: ['body', 'step_name'], msg: 'Enter a name for the step' }]));
+      return;
+    }
     const next = [
       ...steps,
       { step_name: stepName.trim(), department: dept.trim(), assigned_to: assignee.trim() },
     ];
-    await onSave(next);
+    if (!(await save(next))) return;
     setStepName('');
     setDept('');
     setAssignee('');
@@ -63,7 +81,10 @@ export default function WorkflowTemplateEditor({ permitType, onSave }) {
     const next = [...steps];
     [next[idx], next[target]] = [next[target], next[idx]];
     movedRef.current = { name: steps[idx].step_name, at: target, dir };
-    await onSave(next);
+    if (!(await save(next))) {
+      movedRef.current = null;
+      return;
+    }
     announce(`${steps[idx].step_name} moved to position ${target + 1} of ${steps.length}`);
   };
 
@@ -76,7 +97,7 @@ export default function WorkflowTemplateEditor({ permitType, onSave }) {
           className="btn sm compact"
           onClick={async () => {
             if (steps.length && !(await confirmAction({ message: `Replace the ${steps.length} step(s) in this workflow with the default steps?`, confirmLabel: 'Replace Steps', danger: true }))) return;
-            await onSave(DEFAULT_WORKFLOW_STEPS);
+            await save(DEFAULT_WORKFLOW_STEPS);
           }}
         >
           Reset to Default
@@ -119,7 +140,14 @@ export default function WorkflowTemplateEditor({ permitType, onSave }) {
                   type="button"
                   className="btn sm danger compact"
                   aria-label={`Remove workflow step ${idx + 1}`}
-                  onClick={() => onSave(steps.filter((_, i) => i !== idx))}
+                  onClick={async () => {
+                    if (!(await confirmAction({
+                      message: `Remove the step "${s.step_name}"? New applications of this type will not get it. Permits already submitted keep theirs.`,
+                      confirmLabel: 'Remove Step',
+                      danger: true,
+                    }))) return;
+                    await save(steps.filter((_, i) => i !== idx));
+                  }}
                 >
                   &times;
                 </button>
@@ -128,27 +156,29 @@ export default function WorkflowTemplateEditor({ permitType, onSave }) {
           ))}
         </div>
       )}
+      <FormError error={saveError} />
       <div className="builder-form">
         <label className="labelled-field">
           <span>Step</span>
-          <input aria-label="Step (e.g. Zoning Tech Check)"
-            placeholder="Step (e.g. Zoning Tech Check)"
+          <input
+            name="step_name"
+            placeholder="e.g. Zoning Tech Check"
             value={stepName}
             onChange={(e) => setStepName(e.target.value)}
           />
         </label>
         <label className="labelled-field">
           <span>Department</span>
-          <input aria-label="Department (e.g. Zoning)"
-            placeholder="Department (e.g. Zoning)"
+          <input
+            placeholder="e.g. Zoning"
             value={dept}
             onChange={(e) => setDept(e.target.value)}
           />
         </label>
         <label className="labelled-field">
           <span>Default Assignee (optional)</span>
-          <input aria-label="Default Assignee (optional)"
-            placeholder="Default Assignee (optional)"
+          <input
+            placeholder="Username"
             list={`workflow-staff-${permitType.id}`}
             value={assignee}
             onChange={(e) => setAssignee(e.target.value)}

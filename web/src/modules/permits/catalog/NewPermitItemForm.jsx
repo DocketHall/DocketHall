@@ -53,24 +53,25 @@ export default function NewPermitItemForm({ vm }) {
       <FormError error={itemError} />
       <label className="labelled-field">
         <span>New Item Name</span>
-        <input aria-label="New Item Name"
-          placeholder={`+ Add item under ${permitType.name}...`}
+        <input
+          placeholder="e.g. Deck or porch"
           name="name" value={newItemName}
           onChange={(e) => setNewItemName(e.target.value)}
         />
       </label>
       <label className="labelled-field">
         <span>Fee</span>
-        <input aria-label="Fee (e.g. $75)"
-          placeholder="Fee (e.g. $75)"
+        <input
+          name="fee_amount"
+          placeholder="e.g. $75"
           value={newItemFee}
           onChange={(e) => setNewItemFee(e.target.value)}
         />
       </label>
       <label className="labelled-field">
         <span>GL Code (optional)</span>
-        <input aria-label="GL Code (optional)"
-          placeholder="GL Code (optional)"
+        <input
+          name="gl_account_code"
           value={newItemGl}
           onChange={(e) => setNewItemGl(e.target.value)}
         />
