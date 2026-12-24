@@ -166,7 +166,7 @@ class LinksAndRenewalsTests(unittest.TestCase):
             with self.assertRaises(HTTPException) as ctx:
                 wf.renew_permit(10, MagicMock(), user)
             self.assertEqual(ctx.exception.status_code, 400)
-            self.assertIn("terms", ctx.exception.detail.lower())
+            self.assertIn("terms", ctx.exception.detail[0]["msg"])
 
         # Valid issued permit succeeds, calls finalize_permit_submission, and notifies reviewer
         finalized = MagicMock(return_value=[("reviewer@city.gov", "Building")])
