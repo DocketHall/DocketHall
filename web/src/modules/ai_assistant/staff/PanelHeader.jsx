@@ -35,31 +35,29 @@ export default function PanelHeader({ position, inputRef, minimizeBtnRef, hasMes
     touchAction: 'none',
   }}
 >
-  <div style={{ minWidth: 0 }}>
-    <strong style={{ fontSize: '.9rem', display: 'block' }}>Staff Assistant</strong>
+  <div className="u-minw-0">
+    <strong className="u-fs-90 u-block">Staff Assistant</strong>
   </div>
-  <div style={{ display: 'flex', alignItems: 'center', gap: '.3rem', flexShrink: 0 }}>
+  <div className="u-display-flex u-items-center u-gap-30 u-shrink-0">
     <button
       type="button"
-      className="btn sm"
+      className="btn sm u-fs-74"
       onClick={() => {
         setPos(null);
         setDockSide((s) => (s === 'right' ? 'left' : 'right'));
       }}
       title={dockSide === 'right' ? 'Dock window on left' : 'Dock window on right'}
       aria-label={dockSide === 'right' ? 'Dock Left: Staff Assistant' : 'Dock Right: Staff Assistant'}
-      style={{ fontSize: '.74rem' }}
     >
       {dockSide === 'right' ? 'Dock Left' : 'Dock Right'}
     </button>
     {pos && (
       <button
         type="button"
-        className="btn sm"
+        className="btn sm u-fs-74"
         onClick={() => { setPos(null); inputRef.current?.focus(); }}
         title="Reset window position"
         aria-label="Reset Staff Assistant window position"
-        style={{ fontSize: '.74rem' }}
       >
         Reset
       </button>
@@ -67,10 +65,9 @@ export default function PanelHeader({ position, inputRef, minimizeBtnRef, hasMes
     {hasMessages && (
       <button
         type="button"
-        className="btn sm"
+        className="btn sm u-fs-74"
         onClick={() => { onClear(); inputRef.current?.focus(); }}
         title="Clear chat"
-        style={{ fontSize: '.74rem' }}
       >
         Clear
       </button>
@@ -78,11 +75,10 @@ export default function PanelHeader({ position, inputRef, minimizeBtnRef, hasMes
     <button
       ref={minimizeBtnRef}
       type="button"
-      className="btn sm"
+      className="btn sm u-fs-78 u-fw-700"
       onClick={onMinimize}
       aria-label="Minimize Staff Assistant window"
       title="Minimize"
-      style={{ fontSize: '.78rem', fontWeight: 700 }}
     >
       &minus;
     </button>

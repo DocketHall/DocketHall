@@ -20,26 +20,14 @@ import React from 'react';
 export default function SetupNotice({ canConfigure, onNavigate }) {
   return (
     <div
-      style={{
-        padding: '.6rem .75rem',
-        background: 'var(--cd-amber-50)',
-        borderBottom: '1px solid var(--cd-amber-200)',
-        fontSize: '.8rem',
-        color: 'var(--cd-amber-800)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: '.5rem',
-        flexWrap: 'wrap',
-      }}
+      className="u-p-p6rem-p75rem u-bg-amber-50 u-border-bottom-1px-solid-amber-200 u-fs-80 u-text-amber-800 u-display-flex u-items-center u-justify-space-between u-gap-50 u-wrap-wrap"
     >
       <span>AI API key is not configured.</span>
       {canConfigure && (
         <button
           type="button"
-          className="btn sm"
+          className="btn sm u-fs-74"
           onClick={() => onNavigate?.('/app/integrations')}
-          style={{ fontSize: '.74rem' }}
         >
           Email &amp; Integrations &rarr;
         </button>
