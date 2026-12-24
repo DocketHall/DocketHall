@@ -39,7 +39,7 @@ export default function UserRow({ user: u, me, loadUsers, permByKey, openGrantsM
                 </>
               );
             }
-            return legacyUsername ? <span>{legacyUsername}</span> : <span className="muted">—</span>;
+            return legacyUsername ? <div>{legacyUsername}</div> : <div className="muted">—</div>;
           })()}
           <InlineEditable
             value={u.title || ''}
