@@ -27,6 +27,9 @@ def _search_help(args: dict, user: dict) -> ToolResult:
     return {"ok": True, "guides": search_guides(user, str(args.get("query") or ""))}, None
 
 
+# Who handles at least one type of bill. Each tool then checks the type.
+_ANY_BILL = ("billing.manage", "utilities.manage", "citations.manage", "licensing.manage")
+
 SHARED_TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="search_help",
@@ -81,9 +84,9 @@ SHARED_TOOLS: list[AssistantTool] = [
     ),
     AssistantTool(
         name="record_bill_payment",
-        description="Record an offline/check/cash/card payment on a utility bill or citation.",
+        description="Record an offline/check/cash/card payment on a utility bill, citation, license fee or other bill.",
         handler=billing_tools.TOOLS["record_bill_payment"],
-        permissions=("utilities.manage", "citations.manage"),
+        permissions=_ANY_BILL,
         parameters={
             "type": "OBJECT",
             "properties": {
@@ -102,9 +105,9 @@ SHARED_TOOLS: list[AssistantTool] = [
     ),
     AssistantTool(
         name="update_bill",
-        description="Update a utility bill or citation (amount_due, due_date, dispute_status, notes).",
+        description="Update a utility bill, citation, license fee or other bill (amount_due, due_date, dispute_status, notes).",
         action=rest_action("update_bill", billing_tools.update_bill),
-        permissions=("utilities.manage", "citations.manage"),
+        permissions=_ANY_BILL,
         parameters={
             "type": "OBJECT",
             "properties": {

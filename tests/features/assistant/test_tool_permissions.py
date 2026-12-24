@@ -69,7 +69,7 @@ RULES = [
     ([("reservations", EVERYONE)], "list_facilities"),
     ([("utilities", ["utilities.manage"])], "create_utility_bill list_utility_bills"),
     ([("citations", ["citations.manage"])], "create_citation list_citations"),
-    ([(None, ["utilities.manage", "citations.manage"])], "record_bill_payment update_bill"),
+    ([(None, ["billing.manage", "utilities.manage", "citations.manage", "licensing.manage"])], "record_bill_payment update_bill"),
     ([("ai_assistant", EVERYONE)], "search_external_website"),
     ([(None, EVERYONE)], "search_help"),
 ]
