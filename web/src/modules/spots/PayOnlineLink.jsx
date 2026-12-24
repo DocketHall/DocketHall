@@ -18,7 +18,7 @@
 
 import React from 'react';
 import { formatCents } from './SpotDiagram.jsx';
-import { safeHttpUrl } from '../../core/paymentUrl.js';
+import { safeHttpUrl } from '../../core/safeUrl.js';
 
 /** How to pay online, on the city's payment page with this order already filled in. */
 export default function PayOnlineLink({ order }) {
