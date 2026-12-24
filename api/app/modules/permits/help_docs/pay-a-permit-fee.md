@@ -22,7 +22,7 @@ A fee must have been set on your permit.
 
 1. Open [**My Permits**](/app/my-permits) and select **Open** on the permit.
 2. Look at **Balance Due** near the top.
-3. Select it. If your city takes cards online, it says **Pay Now** and takes you to a payment page. If the city uses another payment site, it says **Pay Online** and opens in a new tab.
+3. Select it. If your city takes cards online, it says **Pay Now**: check the permit and the amount, and select **Continue to payment**. If the city uses another payment site, it says **Pay Online** and opens in a new tab.
 4. Finish the payment.
 
 You can also select **Pay Online** beside the permit on [**My Account**](/app/my-account).

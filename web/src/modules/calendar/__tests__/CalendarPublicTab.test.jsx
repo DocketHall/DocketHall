@@ -19,6 +19,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reply, stubFetch } from '../../../test/fetch.js';
+import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 import CalendarPublicTab from '../CalendarPublicTab.jsx';
 
 describe('reservations and programs', () => {
@@ -41,7 +42,7 @@ describe('reservations and programs', () => {
 
   const reservationLookup = async (over) => {
     routes['/api/calendar/reservations/public-lookup'] = reply({ id: 9, reservation_number: 'RES-9', facility_name: 'Hall', event_date: '2099-02-03', status: 'approved', payment_status: 'unpaid', fee_amount: '$50.00', ...over });
-    render(<CalendarPublicTab />);
+    render(<><ConfirmDialogHost /><CalendarPublicTab /></>);
     fireEvent.change(await screen.findByLabelText('Reservation number (required)'), { target: { value: 'RES-9' } });
     fireEvent.click(screen.getByRole('button', { name: 'Check Status' }));
     await screen.findByText('RES-9');
@@ -51,6 +52,8 @@ describe('reservations and programs', () => {
     await reservationLookup({});
     routes['/api/payments/checkout'] = reply({ detail: 'Payments are paused' }, 503);
     fireEvent.click(await screen.findByRole('button', { name: 'Pay Rental Fee Online ($50.00)' }));
+    expect(await screen.findByRole('dialog')).toHaveTextContent('pay $50.00 for reservation RES-9');
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue to payment' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Payments are paused');
     expect(JSON.parse(requests('/api/payments/checkout')[0][1].body)).toEqual({ item_type: 'reservation', item_id: 9, reference_number: 'RES-9' });
   });

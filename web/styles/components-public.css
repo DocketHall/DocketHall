@@ -374,3 +374,9 @@
 .alert-topics { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin: 0 0 .75rem; padding: 0; border: 0; }
 .alert-topics > legend { padding: 0; margin-bottom: .35rem; font-weight: 600; }
 .alert-topics .check > input { width: 1.5rem; height: 1.5rem; margin: 0; }
+/* What was answered, before a citation contest is sent. */
+.contest-answers { margin: 0; }
+.contest-answer { display: grid; grid-template-columns: minmax(6rem, 10rem) 1fr auto; gap: .5rem 1rem; align-items: start; padding: .7rem 0; border-bottom: 1px solid #e2e8f0; }
+.contest-answer dt { font-weight: 600; }
+.contest-answer dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+@media (max-width: 480px) { .contest-answer { grid-template-columns: 1fr; gap: .25rem; } }

@@ -32,6 +32,13 @@ def field_error(message: str, *fields: str | tuple[str, ...], status_code: int =
     return HTTPException(status_code=status_code, detail=detail)
 
 
+def error_text(exc: HTTPException) -> str:
+    """A refusal in one line, for the assistant and logs. An error about a field starts with the field's key."""
+    if not isinstance(exc.detail, list):
+        return str(exc.detail)
+    return "; ".join(f"{item['loc'][-1]}: {item['msg']}" for item in exc.detail if item.get("msg"))
+
+
 def is_unstorable_text(exc: BaseException) -> bool:
     """Whether a query failed because of a NUL in what was sent: the one character PostgreSQL cannot hold."""
     return isinstance(exc, DataError) and ("NUL" in str(exc) or "\\u0000" in str(exc))

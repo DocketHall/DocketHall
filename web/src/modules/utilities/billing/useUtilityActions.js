@@ -10,7 +10,8 @@
 import { useState } from 'react';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api } from '../../../core/api.js';
-import { postPayment } from '../../../core/billPayments.js';
+import { centsToAmount, confirmPayment, postPayment, remainingCents } from '../../../core/billPayments.js';
+import { validationError } from '../../../core/http.js';
 import { changedFields } from '../../../core/formFields.js';
 import { safeHttpUrl } from '../../../core/safeUrl.js';
 import { EMPTY_SETTINGS, settingsPayload } from './constants.js';
@@ -44,7 +45,7 @@ export function useUtilityActions(data) {
     setUploadError(null);
     const file = csvInputRef.current?.files?.[0];
     if (!file) {
-      showToast('Please select a CSV file to upload', 'error');
+      setUploadError(validationError([{ loc: ['body', 'file'], msg: 'Choose a CSV file to upload' }]));
       return;
     }
     setUploadingCsv(true);
@@ -146,6 +147,7 @@ export function useUtilityActions(data) {
   };
 
   const handlePayOnline = async (bill) => {
+    if (!(await confirmPayment(`bill ${bill.reference_number}`, `$${centsToAmount(remainingCents(bill))}`))) return;
     try {
       const res = await api('/api/payments/checkout', {
         method: 'POST',

@@ -47,7 +47,7 @@ function CurrentPage(props) {
     );
   }
   if (activeTab === 'help') return <HelpPublicTab />;
-  if (activeTab === 'pay') return <PayBillsPublicTab publicFeatures={publicFeatures} />;
+  if (activeTab === 'pay') return <PayBillsPublicTab me={me} publicFeatures={publicFeatures} />;
   if (activeTab === 'transparency') return hiddenCards.has('transparency') ? null : <TransparencyPublicTab />;
   return <ModulePage id={activeTab} {...page} features={publicFeatures[activeTab] || {}} />;
 }

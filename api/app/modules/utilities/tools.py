@@ -24,6 +24,7 @@ from fastapi import HTTPException
 
 from ...tool_helpers import require_screen_limits
 from ...civic_time import city_today
+from ...field_errors import error_text
 from ...module_parts import AssistantTool
 from ...money import format_cents, read_cents
 from ...payments.bill_queries import insert_numbered_bill
@@ -50,7 +51,7 @@ def _create_utility_bill(call: ToolCall) -> ToolResult:
     try:
         due = validate_optional_iso_date(str(args.get("due_date") or ""))
     except HTTPException as exc:
-        return {"ok": False, "error": str(exc.detail)}, None
+        return {"ok": False, "error": error_text(exc)}, None
     desc = str(args.get("description") or "Quarterly Utility Bill").strip()
     require_screen_limits(BillIn, account_number=acct, payer_name=pname, service_address=addr, description=desc)
     year = city_today(conn).year

@@ -33,7 +33,7 @@ A complaint exists. Have the date of the violation, what must be done and a dead
 
 - The case becomes **Notice of Violation**. Staff chosen for this notice type are emailed. The person who complained is not told by this step, but is emailed about later status changes made with **Save Case**.
 - The notice details and required action appear in the public log book.
-- Saving a fine creates or updates a citation bill, found under [citation billing](/app/citations-manage). Check that it is there.
+- Saving a fine creates or updates a citation bill, found under [citation billing](/app/citations-manage). A new bill is made out to the person named on the case. Check that it is there.
 - The printed notice says a public hearing may be requested within 10 days. That wording is fixed in the app, so confirm it matches your rules.
 
 ## How to undo it

@@ -135,6 +135,7 @@ def _bill_fine(conn: Conn, row: Row, fine_cents: int, actor: str) -> None:
                 property_address=row["subject_property_address"] or "",
                 ordinance_section=row["ordinance_section"] or "",
                 fine_cents=fine_cents,
+                violator_name=row["subject_person_name"] or "",
                 due_date=row["nov_compliance_deadline"] or "",
                 actor_username=actor,
             )

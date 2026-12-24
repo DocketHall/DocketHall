@@ -103,6 +103,7 @@ export default function BillingManagePage({ fixedBillType = 'utility', pageTitle
             onSetStatus: handleSetStatus,
             onReopen: handleReopen,
             onDelete: handleDelete,
+            onBillAgain: fixedBillType === 'utility' ? undefined : draft.billAgain,
           }}
         />
       )}

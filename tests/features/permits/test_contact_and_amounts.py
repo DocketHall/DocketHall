@@ -114,4 +114,4 @@ def test_the_assistant_repeats_a_refusal_in_words(admin_client):
     use = make_permit(admin_client, admin_client)
     args = {"permit_type_name": use["permit_type_name"], "permit_use_name": use["permit_use_name"], "accepted_terms": True}
     me = admin_client.get("/api/me").json()
-    assert rest_action("create_permit", create_permit_tool)(args, me)[0] == {"ok": False, "error": "Applicant name is required"}
+    assert rest_action("create_permit", create_permit_tool)(args, me)[0] == {"ok": False, "error": "applicant_name: Applicant name is required"}

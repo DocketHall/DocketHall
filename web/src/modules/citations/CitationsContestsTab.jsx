@@ -20,9 +20,10 @@ import { api } from '../../core/api.js';
 import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
-import { amountToCents, centsToAmount } from '../../core/billPayments.js';
+import { amountToCents, centsToAmount, remainingCents } from '../../core/billPayments.js';
 import { useToast } from '../../core/toast.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
 import FormError from '../../core/FormError.jsx';
@@ -94,6 +95,12 @@ export default function CitationsContestsTab() {
 
   async function resolveContest(outcome) {
     if (!reviewing) return;
+    if (outcome === 'dismissed' && !(await confirmAction({
+      title: `Dismiss citation ${reviewing.reference_number}?`,
+      message: `The $${centsToAmount(remainingCents(reviewing))} still owed will be waived. The resident is not emailed.`,
+      confirmLabel: 'Dismiss and waive',
+      danger: true,
+    }))) return;
     setSaving(true);
     setResolveError(null);
     try {
@@ -236,6 +243,14 @@ export default function CitationsContestsTab() {
           {reviewing.dispute_status === 'contested' && reviewing.dispute_notes && (
             <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>
               <strong>Resident&rsquo;s reason:</strong> {reviewing.dispute_notes}
+            </p>
+          )}
+          {(reviewing.dispute_contact_email || reviewing.dispute_contact_phone) && (
+            <p style={{ margin: 0 }}>
+              <strong>Reply to:</strong>{' '}
+              {reviewing.dispute_contact_email && <a href={`mailto:${reviewing.dispute_contact_email}`}>{reviewing.dispute_contact_email}</a>}
+              {reviewing.dispute_contact_email && reviewing.dispute_contact_phone && ' or '}
+              {reviewing.dispute_contact_phone}
             </p>
           )}
           <label>

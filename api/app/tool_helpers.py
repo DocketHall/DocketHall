@@ -28,6 +28,7 @@ from pydantic import BaseModel, ValidationError
 from .audit import record_audit
 from .auth.roles import has_permission
 from .db import pool
+from .field_errors import error_text
 from .module_parts import PublicSection
 from .pdf.separate_process import WORKER, run_job
 from .registry import is_public_card_enabled
@@ -209,13 +210,6 @@ def require_cms_record(table: str, rec_id, title: str, kind: str, list_tool: str
     return found["id"]
 
 
-def _refusal_text(detail: object) -> str:
-    """The words of a refusal, which may be a list that names the form fields at fault."""
-    if isinstance(detail, list):
-        return "; ".join(part["msg"] for part in detail if part.get("msg"))
-    return str(detail)
-
-
 def rest_action(name: str, work: ToolAction) -> ToolAction:
     """For ``AssistantTool.action``: do what a screen's request does, and report a refusal as a plain error message.
 
@@ -227,7 +221,7 @@ def rest_action(name: str, work: ToolAction) -> ToolAction:
         try:
             result, card = work(args, user)
         except HTTPException as exc:
-            return {"ok": False, "error": _refusal_text(exc.detail)}, None
+            return {"ok": False, "error": error_text(exc)}, None
         except ValidationError as exc:
             first = exc.errors()[0]
             field = ".".join(str(p) for p in first.get("loc", ()))

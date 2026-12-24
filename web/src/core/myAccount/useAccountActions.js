@@ -17,6 +17,7 @@
 
 import { useState } from 'react';
 import { api } from '../api.js';
+import { confirmPayment } from '../billPayments.js';
 import { saveKnownContact } from '../contactPrefill.js';
 import { changedFields } from '../formFields.js';
 import { safeHttpUrl } from '../safeUrl.js';
@@ -30,6 +31,7 @@ export function useAccountActions({ data, load, firstNameInput, lastNameInput, e
   const [payingKey, setPayingKey] = useState('');
 
   const handlePayOnline = async (item) => {
+    if (!(await confirmPayment(item.label, item.fee_amount))) return;
     setPayingKey(item.key);
     try {
       const res = await api('/api/payments/checkout', {

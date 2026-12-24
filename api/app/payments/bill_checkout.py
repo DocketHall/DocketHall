@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 import hmac
+from urllib.parse import quote
 
 from fastapi import HTTPException, Request
 
@@ -140,9 +141,13 @@ def _bill_charge(conn: Conn, item_id: int, reference_number: str, user: dict | N
     if cents <= 0:
         raise HTTPException(status_code=400, detail="No payable dollar amount is set on this bill")
     desc = f"{row['bill_type'].title()} {row['reference_number']}" + (f" — {row['description']}" if row["description"] else "")
-    success_url = f"{base}/?payment=success&session_id={{CHECKOUT_SESSION_ID}}#pay"
-    cancel_url = f"{base}/?payment=cancelled#pay"
-    return Charge(cents, desc, success_url, cancel_url)
+    # The pay page shows this bill again on return, to whoever could open it before. The number alone opens nothing.
+    ref = quote(row["reference_number"], safe="")
+    success_url = f"{base}/?payment=success&session_id={{CHECKOUT_SESSION_ID}}&ref={ref}#pay"
+    cancel_url = f"{base}/?payment=cancelled&ref={ref}#pay"
+    # Stripe shows this address and does not let it be changed, so it is only ever the payer's own.
+    known = {"customer_email": user["email"].strip()} if user and is_verified_owner(user, row["payer_email"]) else None
+    return Charge(cents, desc, success_url, cancel_url, known)
 
 
 def _record_payment(conn: Conn, bill_id: int, session_id: str, paid_amount_cents: int | None) -> int | None:

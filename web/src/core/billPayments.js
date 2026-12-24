@@ -60,6 +60,20 @@ export function remainingCents(bill) {
 }
 
 /**
+ * Ask before leaving for the online payment page. Resolves false if the payer decides not to go.
+ * @param {string} item What is being paid for, such as "Citation CIT-1"
+ * @param {string} amount Such as "$60.00"
+ */
+export function confirmPayment(item, amount) {
+  return confirmAction({
+    title: 'Go to the payment page?',
+    message: `You are about to pay ${amount} for ${item}. You enter your card on the next page.`,
+    confirmLabel: 'Continue to payment',
+    danger: false,
+  });
+}
+
+/**
  * POST a payment, asking first when the server says it is more than the bill needs.
  * Resolves false if staff decide not to record the overpayment.
  */

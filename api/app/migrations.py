@@ -146,6 +146,15 @@ MIGRATIONS: tuple[Migration, ...] = (
         """,
     ),
     Migration("0003", "encrypt_stored_secrets", _encrypt_stored_secrets, repeat_on_restore=True),
+    Migration(
+        "0006",
+        "bill_dispute_contact",
+        # How to reach the person who contested a citation, as they typed it. Never a proof of who owns the bill.
+        """
+        ALTER TABLE municipal_bills ADD COLUMN dispute_contact_email TEXT NOT NULL DEFAULT '';
+        ALTER TABLE municipal_bills ADD COLUMN dispute_contact_phone TEXT NOT NULL DEFAULT '';
+        """,
+    ),
 )
 
 
