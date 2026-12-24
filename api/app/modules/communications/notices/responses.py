@@ -24,11 +24,15 @@ from .models import NoticeResponseIn
 from ....db import pool
 from ....mail import send_notification_email
 from .categories import require_notice_category
+from ....public_limits import client_key
+from ....rate_limit import get_client_ip
 from ....paging import cut_page
 from ....rows import Cursor, Row
 from ....tenancy import get_current_tenant_slug
 
 _MAX_RESPONSES_PER_NOTICE = 500
+# People at a library or a job center share one address, so this is far more than one person needs.
+_MAX_RESPONSES_PER_CLIENT = 40
 _NOTIFY_COOLDOWN_SECONDS = 300.0
 _NOTIFY_LAST: dict[tuple[str, int], float] = {}
 _NOTIFY_LOCK = threading.Lock()
@@ -64,6 +68,12 @@ def submit(notice_id: int, body: NoticeResponseIn, *, request: Request) -> dict:
         posting = _require_open(queries.lock_posting(conn, notice_id))
         if queries.count_responses(conn, notice_id) >= _MAX_RESPONSES_PER_NOTICE:
             raise HTTPException(status_code=409, detail="Response limit reached for this posting")
+        client = client_key(get_client_ip(request), f"notice-response:{notice_id}")
+        if queries.count_responses(conn, notice_id, client) >= _MAX_RESPONSES_PER_CLIENT:
+            raise HTTPException(
+                status_code=429,
+                detail="Too many responses to this posting have come from this connection. Please contact the city to respond.",
+            )
         is_job = posting["category"] == "job"
         row = queries.insert_response(conn, {
             "notice_id": notice_id,
@@ -73,6 +83,7 @@ def submit(notice_id: int, body: NoticeResponseIn, *, request: Request) -> dict:
             "applicant_phone": phone,
             "organization": body.organization.strip(),
             "cover_note": body.cover_note.strip(),
+            "client_key": client,
         })
         if _should_notify(notice_id):
             send_notification_email(

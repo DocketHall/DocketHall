@@ -1,0 +1,59 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""One connection cannot use up every place for comments on an agenda or responses to a posting."""
+
+from tests.support.agendas import finalize, make_agenda
+from tests.support.payments import ok, sql
+
+
+def test_comments_from_one_connection_leave_room_for_others(admin_client, applicant_client, monkeypatch):
+    from app.modules.agendas import comments
+
+    monkeypatch.setattr(comments, "_MAX_PUBLIC_COMMENTS_PER_CLIENT_PER_AGENDA", 2)
+    monkeypatch.setattr(comments, "get_client_ip", lambda request: "198.51.100.7")
+    first, second = (finalize(admin_client, make_agenda(admin_client)["id"])["id"] for _ in range(2))
+
+    def comment(agenda, client=applicant_client):
+        return client.post(f"/api/agendas/public/{agenda}/comments", json={"body": "Please fix the road."})
+
+    sent = ok(comment(first), 201)["id"]
+    ok(comment(first, admin_client), 201)  # Another account at the same address.
+    refused = comment(first)
+    assert (refused.status_code, "from this connection" in refused.json()["detail"]) == (429, True)
+    ok(comment(second), 201)
+    ok(admin_client.patch(f"/api/agendas/{first}/comments/{sent}", json={"status": "hidden"}))
+    ok(comment(first), 201)
+    monkeypatch.setattr(comments, "get_client_ip", lambda request: "198.51.100.8")
+    ok(comment(first), 201)
+    assert sql("SELECT count(*) FROM agenda_public_comments WHERE client_key = '' OR client_key LIKE '%%198.51%%'") == (0,)
+
+
+def test_responses_from_one_connection_leave_room_for_others(anon_client, admin_client, monkeypatch):
+    from app.modules.communications.notices import responses
+
+    monkeypatch.setattr(responses, "_MAX_RESPONSES_PER_CLIENT", 2)
+    monkeypatch.setattr(responses, "get_client_ip", lambda request: "198.51.100.7")
+    first, second = (sql("INSERT INTO city_notices (title, category) VALUES ('Clerk', 'job') RETURNING id")[0] for _ in range(2))
+
+    def respond(notice):
+        return anon_client.post(f"/api/notices/public/{notice}/respond", json={"applicant_name": "Sam Roe"})
+
+    assert [respond(first).status_code for _ in range(3)] == [201, 201, 429]
+    ok(respond(second), 201)
+    monkeypatch.setattr(responses, "get_client_ip", lambda request: "198.51.100.8")
+    ok(respond(first), 201)
+    listed = ok(admin_client.get(f"/api/notices/{first}/responses"))["items"]
+    assert len(listed) == 3 and "client_key" not in listed[0]

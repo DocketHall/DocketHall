@@ -14,10 +14,17 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Per-visitor request limits for public actions that need a tighter rule than the path-based ones."""
+import hashlib
+import hmac
+import secrets
+
 from fastapi import HTTPException
 
-from .rate_limit import get_client_ip, is_rate_limiting_enabled, rate_limiter
+from .db import read_secret
+from .rate_limit import client_rate_key, get_client_ip, is_rate_limiting_enabled, rate_limiter
 from . import tenancy
+
+_FALLBACK_CLIENT_KEY_SECRET = secrets.token_hex(32)
 
 
 def within_limit(rule: str, who: str, limit: int, window_sec: int) -> bool:
@@ -36,3 +43,14 @@ def within_limit(rule: str, who: str, limit: int, window_sec: int) -> bool:
 def enforce_visitor_limit(request, rule: str, limit: int, window_sec: int) -> None:
     if not within_limit(rule, get_client_ip(request), limit, window_sec):
         raise HTTPException(status_code=429, detail="Too many requests. Please wait a while and try again.")
+
+
+def client_key(address: str, purpose: str) -> str:
+    """One-way code for a visitor's network address, to count what one connection sends without storing the address."""
+    secret = (
+        read_secret("SESSION_SECRET_FILE", "SESSION_SECRET")
+        or read_secret("SECRETS_ENCRYPTION_KEY_FILE", "SECRETS_ENCRYPTION_KEY")
+        or _FALLBACK_CLIENT_KEY_SECRET
+    )
+    message = f"{purpose}:{tenancy.get_current_tenant_slug() or 'default'}:{client_rate_key(address)}"
+    return hmac.new(secret.encode("utf-8"), message.encode("utf-8"), hashlib.sha256).hexdigest()[:32]

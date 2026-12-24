@@ -23,4 +23,8 @@ MIGRATIONS = (
             CONSTRAINT city_form_submissions_forward_status_allowed CHECK (forward_status IN ('', 'waiting', 'sent', 'not_sent'));
         CREATE INDEX city_form_subs_waiting_idx ON city_form_submissions (form_id, id) WHERE forward_status = 'waiting';
     """),
+    Migration(
+        "0002", "notice_response_client_key",
+        "ALTER TABLE city_notice_responses ADD COLUMN client_key TEXT NOT NULL DEFAULT ''",
+    ),
 )

@@ -47,7 +47,7 @@ BACKUP_TABLES: list[BackupTable] = [
         "city_notice_responses",
         [
             "id", "notice_id", "response_type", "applicant_name", "applicant_email",
-            "applicant_phone", "organization", "cover_note", "created_at",
+            "applicant_phone", "organization", "cover_note", "created_at", "client_key",
         ],
         set(),
         True,
