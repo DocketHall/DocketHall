@@ -28,7 +28,7 @@ export default function AlbumPhotos({ selectedAlbum, selection, photoList, edito
   const { editingPhoto, setEditingPhoto } = editor;
   return (
     <div className="card">
-      <h2 ref={photosHeadingRef} tabIndex={-1} style={{ marginTop: 0 }}>Photos in &ldquo;{selectedAlbum.title}&rdquo;</h2>
+      <h2 ref={photosHeadingRef} tabIndex={-1} className="u-mt-0">Photos in &ldquo;{selectedAlbum.title}&rdquo;</h2>
       <PhotoUploadForm editor={editor} uploadError={uploadError} busy={busy} uploadPhoto={actions.uploadPhoto} />
 
       {editingPhoto && (
@@ -43,7 +43,7 @@ export default function AlbumPhotos({ selectedAlbum, selection, photoList, edito
       ) : photos.length === 0 ? (
         <EmptyState>No photos in this album yet.</EmptyState>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: '.75rem' }}>
+        <div className="u-display-grid u-cols-repeat-auto-fill-minmax-230px-1fr u-gap-75">
           {photosPg.pageItems.map((p) => (
             <PhotoCard key={p.id} p={p} coverPhotoId={selectedAlbum.cover_photo_id} setEditingPhoto={setEditingPhoto} actions={actions} />
           ))}

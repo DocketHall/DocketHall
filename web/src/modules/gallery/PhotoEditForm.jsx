@@ -21,11 +21,11 @@ import FormError from '../../core/FormError.jsx';
 export default function PhotoEditForm({ editor, busy, savePhotoEdit }) {
   const { editingPhoto, setEditingPhoto, photoHeadingRef, photoError } = editor;
   return (
-    <form onSubmit={savePhotoEdit} style={{ padding: '.85rem', background: 'var(--cd-blue-50)', borderRadius: 8, border: '1px solid var(--cd-primary)', marginBottom: '1rem' }}>
+    <form onSubmit={savePhotoEdit} className="u-p-85 u-bg-blue-50 u-border-1px-solid-primary u-mb-100">
       <FormError error={photoError} fields={{ title: 'edit-photo-title', credit: 'edit-photo-credit', alt_text: 'edit-photo-alt', caption: 'edit-photo-caption', publish_at: 'edit-photo-start', expires_at: 'edit-photo-stop' }} />
-      <h3 ref={photoHeadingRef} tabIndex={-1} style={{ margin: '0 0 .5rem', fontSize: '1rem' }}>Edit Photo: {editingPhoto.title}</h3>
+      <h3 ref={photoHeadingRef} tabIndex={-1} className="u-m-0-0-p5rem u-fs-100">Edit Photo: {editingPhoto.title}</h3>
       <div className="row">
-        <div className="field" style={{ flex: 1 }}>
+        <div className="field u-grow">
           <label htmlFor="edit-photo-title">Photo Name</label>
           <input
             id="edit-photo-title"
@@ -33,7 +33,7 @@ export default function PhotoEditForm({ editor, busy, savePhotoEdit }) {
             onChange={(e) => { const { value } = e.target; setEditingPhoto((p) => ({ ...p, title: value })); }}
           />
         </div>
-        <div className="field" style={{ flex: 1 }}>
+        <div className="field u-grow">
           <label htmlFor="edit-photo-credit">Credit</label>
           <input
             id="edit-photo-credit"
@@ -52,7 +52,7 @@ export default function PhotoEditForm({ editor, busy, savePhotoEdit }) {
         />
       </div>
       <div className="row">
-        <div className="field" style={{ flex: 2 }}>
+        <div className="field u-flex-2">
           <label htmlFor="edit-photo-caption">Caption</label>
           <input
             id="edit-photo-caption"
@@ -79,10 +79,10 @@ export default function PhotoEditForm({ editor, busy, savePhotoEdit }) {
           />
         </div>
       </div>
-      <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', marginBottom: '.75rem' }}>
+      <label className="u-display-inline-flex u-items-center u-gap-35 u-mb-75">
         <input
           type="checkbox"
-          style={{ width: 'auto' }}
+          className="u-w-auto"
           checked={editingPhoto.is_published}
           onChange={(e) => { const { checked } = e.target; setEditingPhoto((p) => ({ ...p, is_published: checked })); }}
         />

@@ -21,11 +21,11 @@ import FormError from '../../core/FormError.jsx';
 export default function PhotoUploadForm({ editor, uploadError, busy, uploadPhoto }) {
   const { setPhotoFile, photoInputKey, photoForm, setPhotoForm } = editor;
   return (
-    <form onSubmit={uploadPhoto} style={{ padding: '.85rem', background: 'var(--cd-slate-50)', borderRadius: 8, border: '1px solid var(--cd-slate-200)', marginBottom: '1rem' }}>
+    <form onSubmit={uploadPhoto} className="u-p-85 u-bg-slate-50 u-border-1px-solid-slate-200 u-mb-100">
       <FormError error={uploadError} fields={{ title: 'gal-photo-title', alt_text: 'gal-photo-alt', caption: 'gal-photo-caption', credit: 'gal-photo-credit', publish_at: 'gal-photo-start', expires_at: 'gal-photo-stop', file: 'gal-photo-file' }} />
-      <h3 style={{ margin: '0 0 .55rem', fontSize: '1rem' }}>Upload Picture</h3>
+      <h3 className="u-m-0-0-p55rem u-fs-100">Upload Picture</h3>
       <div className="row">
-        <div className="field" style={{ flex: 1, minWidth: 220 }}>
+        <div className="field u-grow u-minw-220px">
           <label htmlFor="gal-photo-file">Image File (PNG, JPEG, GIF, WebP) *</label>
           <input aria-required="true"
             key={photoInputKey}
@@ -35,7 +35,7 @@ export default function PhotoUploadForm({ editor, uploadError, busy, uploadPhoto
             onChange={(e) => setPhotoFile(e.target.files?.[0] || null)}
           />
         </div>
-        <div className="field" style={{ flex: 1, minWidth: 200 }}>
+        <div className="field u-grow u-minw-200px">
           <label htmlFor="gal-photo-title">Photo Name / Title</label>
           <input
             id="gal-photo-title"
@@ -56,7 +56,7 @@ export default function PhotoUploadForm({ editor, uploadError, busy, uploadPhoto
         />
       </div>
       <div className="row">
-        <div className="field" style={{ flex: 2, minWidth: 220 }}>
+        <div className="field u-flex-2 u-minw-220px">
           <label htmlFor="gal-photo-caption">Caption (optional)</label>
           <input
             id="gal-photo-caption"
@@ -65,7 +65,7 @@ export default function PhotoUploadForm({ editor, uploadError, busy, uploadPhoto
             onChange={(e) => { const { value } = e.target; setPhotoForm((f) => ({ ...f, caption: value })); }}
           />
         </div>
-        <div className="field" style={{ flex: 1, minWidth: 160 }}>
+        <div className="field u-grow u-minw-160px">
           <label htmlFor="gal-photo-credit">Photographer Credit (optional)</label>
           <input
             id="gal-photo-credit"
@@ -76,7 +76,7 @@ export default function PhotoUploadForm({ editor, uploadError, busy, uploadPhoto
         </div>
       </div>
       <div className="row">
-        <div className="field" style={{ minWidth: 190 }}>
+        <div className="field u-minw-190px">
           <label htmlFor="gal-photo-start">Start Display Date/Time</label>
           <input
             id="gal-photo-start"
@@ -85,7 +85,7 @@ export default function PhotoUploadForm({ editor, uploadError, busy, uploadPhoto
             onChange={(e) => { const { value } = e.target; setPhotoForm((f) => ({ ...f, publish_at: value })); }}
           />
         </div>
-        <div className="field" style={{ minWidth: 170 }}>
+        <div className="field u-minw-170px">
           <label htmlFor="gal-photo-stop">Stop Display Date (optional)</label>
           <input
             id="gal-photo-stop"
@@ -95,20 +95,20 @@ export default function PhotoUploadForm({ editor, uploadError, busy, uploadPhoto
           />
         </div>
       </div>
-      <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', marginBottom: '.75rem' }}>
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
+      <div className="u-display-flex u-gap-125 u-wrap-wrap u-mb-75">
+        <label className="u-display-inline-flex u-items-center u-gap-35">
           <input
             type="checkbox"
-            style={{ width: 'auto' }}
+            className="u-w-auto"
             checked={photoForm.is_published}
             onChange={(e) => { const { checked } = e.target; setPhotoForm((f) => ({ ...f, is_published: checked })); }}
           />
           Published
         </label>
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
+        <label className="u-display-inline-flex u-items-center u-gap-35">
           <input
             type="checkbox"
-            style={{ width: 'auto' }}
+            className="u-w-auto"
             checked={photoForm.set_as_cover}
             onChange={(e) => { const { checked } = e.target; setPhotoForm((f) => ({ ...f, set_as_cover: checked })); }}
           />
