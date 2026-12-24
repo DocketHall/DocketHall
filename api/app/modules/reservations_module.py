@@ -15,6 +15,7 @@
 
 """Reservations & Rentals module definition: facilities and programs."""
 from ..city_calendar import rental_routes, rental_schema
+from ..city_calendar.bookings import PUBLIC_BOOKINGS
 from ..city_calendar.online_payments import CALENDAR_PAYMENTS
 from ..registry import CivicModule
 from . import reservations_parts as parts, reservations_tools
@@ -91,6 +92,7 @@ MODULE = CivicModule(
     ],
     backup_tables=RESERVATIONS_BACKUP_TABLES,
     payables=CALENDAR_PAYMENTS,
+    offers=(PUBLIC_BOOKINGS,),
     account_lists={"reservations": parts.account_reservations},
     account_counts=parts.account_counts,
     webhook_events={"program.registered": "Parks & Rec Program Registration"},

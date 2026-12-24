@@ -22,10 +22,10 @@ from fastapi import HTTPException
 
 from ..civic_time import city_today
 from ..db import pool
-from ..offers import PublicMeeting
-from ..rows import Row
+from ..offers import Bookings, PublicBookings, PublicMeeting
+from ..registry import find_offer
+from ..rows import Conn, Row
 from . import events
-from .bookings import public_bookings
 from .event_times import parse_clock
 from .meetings import published_meetings
 
@@ -77,11 +77,16 @@ def _when(item: dict) -> tuple:
     return item["event_date"], parse_clock(item["start_time"]) or (-1, 0), item["start_time"]
 
 
+def _bookings(conn: Conn, start: date, end: date) -> Bookings:
+    rentals = find_offer(PublicBookings)
+    return rentals.between(conn, start, end) if rentals else Bookings()
+
+
 def public_month(typed: str) -> dict:
     start, end = _read_month(typed)
     with pool.connection() as conn:
         event_rows = events.public_events(conn, start, end)
-        bookings = public_bookings(conn, start, end)
+        bookings = _bookings(conn, start, end)
         meeting_rows = published_meetings(conn, start, end)
     items = [
         *(_meeting_item(r) for r in meeting_rows),

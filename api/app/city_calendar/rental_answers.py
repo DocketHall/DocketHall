@@ -21,30 +21,7 @@ Only the fields listed here are sent; see ``app.answers``.
 from __future__ import annotations
 
 from ..answers import PublicAnswer
-
-
-class FacilityOut(PublicAnswer):
-    id: int
-    name: str
-    description: str
-    daily_fee: str
-    hourly_fee: str
-    deposit_amount: str
-    capacity: str
-    rules: str
-    is_active: bool
-    sort_order: int
-
-
-class BookedSlotOut(PublicAnswer):
-    """``facility_name`` is only in the public calendar."""
-
-    facility_id: int
-    facility_name: str | None = None
-    event_date: str
-    rental_mode: str
-    start_time: str
-    end_time: str
+from ..facility_answers import BookedSlotOut, FacilityOut
 
 
 class PublicFacilitiesOut(PublicAnswer):
