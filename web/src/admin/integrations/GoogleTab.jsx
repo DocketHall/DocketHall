@@ -63,7 +63,7 @@ export default function GoogleTab({ google }) {
 
       <GoogleSummary cfg={cfg} />
 
-      <form onSubmit={handleSave} style={{ display: 'grid', gap: '.9rem', maxWidth: 560 }}>
+      <form data-no-unsaved onSubmit={handleSave} style={{ display: 'grid', gap: '.9rem', maxWidth: 560 }}>
         <FormError error={googleError} fields={{ api_key: 'gc-api-key', project_id: 'gc-project-id' }} />
         <div className="field">
           <label htmlFor="gc-api-key">
@@ -72,7 +72,7 @@ export default function GoogleTab({ google }) {
           <input
             id="gc-api-key"
             type="password"
-            autoComplete="off"
+            autoComplete="new-password"
             placeholder={cfg?.has_api_key ? 'Enter new key to replace existing…' : 'AIza…'}
             value={apiKey}
             onChange={(e) => setApiKey(e.target.value)}

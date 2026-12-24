@@ -18,6 +18,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../core/api.js';
 import { applyTheme } from '../../core/theme.js';
+import { useUnsavedChanges } from '../../core/unsavedChanges.js';
 import { BLANK_FORM, changedSettings, formFromBranding, themeOf } from './settings.js';
 import { useBrandingImages } from './useBrandingImages.js';
 
@@ -30,6 +31,9 @@ export function useBrandingForm(onBrandingChange) {
   const [saving, setSaving] = useState(false);
   const latest = useRef({ saved: null, form: BLANK_FORM });
   useEffect(() => { latest.current = { saved, form }; }, [saved, form]);
+  // Compared with an untouched form, as trimming alone can make stored text look changed.
+  const unsavedIn = (values) => JSON.stringify(changedSettings(saved, values));
+  useUnsavedChanges(Boolean(saved) && unsavedIn(form) !== unsavedIn(saved), { within: '/app/preferences-general' });
   const setField = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
   const [timezoneInUse, setTimezoneInUse] = useState('');
   const [msg, setMsg] = useState({ text: '', isError: false });

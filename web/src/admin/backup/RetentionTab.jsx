@@ -38,7 +38,7 @@ export default function RetentionTab({ settings, jobs, formErrors }) {
         {runningRetention ? 'Running…' : 'Run Retention Cleanup Now'}
       </BusyButton>
     </div>
-    <form onSubmit={(e) => savePolicy(e, RETENTION_FIELDS)} style={{ display: 'grid', gap: '.75rem' }}>
+    <form data-no-unsaved onSubmit={(e) => savePolicy(e, RETENTION_FIELDS)} style={{ display: 'grid', gap: '.75rem' }}>
       <FormError error={formErrors.retention} fields={{ retention_complaints_years: 'backuprestorepage-closed-311-complaints-years', retention_foia_years: 'backuprestorepage-fulfilled-foia-requests-year', retention_audit_years: 'backuprestorepage-audit-log-entries-years' }} />
       <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', fontWeight: 600 }}>
         <input

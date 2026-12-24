@@ -70,6 +70,7 @@ export default function GeminiTab({ gemini }) {
       <GeminiSummary geminiCfg={geminiCfg} />
 
       <form
+        data-no-unsaved
         onSubmit={saveGemini}
         style={{ display: 'grid', gap: '.9rem', maxWidth: 560 }}
       >

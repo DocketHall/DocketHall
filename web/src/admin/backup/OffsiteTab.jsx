@@ -41,7 +41,7 @@ export default function OffsiteTab({ settings, jobs, formErrors }) {
         {runningOffsite ? 'Uploading…' : 'Run Offsite Backup Now'}
       </BusyButton>
     </div>
-    <form onSubmit={(e) => savePolicy(e, OFFSITE_FIELDS)} style={{ display: 'grid', gap: '.75rem' }}>
+    <form data-no-unsaved onSubmit={(e) => savePolicy(e, OFFSITE_FIELDS)} style={{ display: 'grid', gap: '.75rem' }}>
       <FormError error={formErrors.offsite} fields={{ schedule_frequency: 'bk-sched-freq', target_type: 'bk-target-type', s3_prefix: 'bk-s3-prefix', retain_backups_count: 'bk-retain-cnt', s3_endpoint: 'bk-s3-endpoint', s3_bucket: 'bk-s3-bucket', s3_access_key: 'bk-s3-ak', s3_secret_key: 'bk-s3-sk', archive_password: 'bk-archive-pw' }} />
       <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', fontWeight: 600 }}>
         <input

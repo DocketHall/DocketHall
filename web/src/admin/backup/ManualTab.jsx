@@ -47,7 +47,7 @@ export default function ManualTab({ isManagedLocked, archive, formErrors, onRefr
         </div>
       </>
     )}
-    <form id="backup-reminder-form" className="row" style={{ alignItems: 'flex-end', marginBottom: '.85rem' }} onSubmit={handleReminderSave}>
+    <form id="backup-reminder-form" data-no-unsaved className="row" style={{ alignItems: 'flex-end', marginBottom: '.85rem' }} onSubmit={handleReminderSave}>
       <FormError error={formErrors.reminder} fields={{ reminder_days: 'backup-days' }} />
       <div className="field" style={{ maxWidth: '260px' }}>
         <label htmlFor="backup-days">Backup Reminder Interval (days, 0 = off)<RequiredMark /></label>
