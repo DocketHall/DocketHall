@@ -25,6 +25,7 @@ export async function loginAsAdmin(page) {
   }
 
   const res = await page.request.post('/api/login', {
+    headers: API_CSRF_HEADERS,
     data: { username: ADMIN_USER, password: ADMIN_PASS },
   });
   expect(res.status(), 'Admin /api/login should succeed').toBe(200);

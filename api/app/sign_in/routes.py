@@ -61,6 +61,7 @@ from ..auth.sessions import (
     require_admin,
     require_authenticated,
 )
+from ..auth.roles import does_staff_work
 from ..auth.two_factor import qr_svg, build_otpauth_uri, verify_totp_step
 from ..registry import get_all_registered_modules
 from .. import mail
@@ -593,7 +594,10 @@ def me(request: Request):
     user = current_user(request)
     if not user:
         raise HTTPException(status_code=401, detail="Not authenticated")
-    return {**user, "managed_hosting": is_managed_hosting(), "can_manage_infra": can_manage_infra(user)}
+    return {
+        **user, "managed_hosting": is_managed_hosting(), "can_manage_infra": can_manage_infra(user),
+        "does_staff_work": does_staff_work(user),
+    }
 
 
 @router.post("/session/extend")

@@ -69,7 +69,9 @@ async def upload_complaint_document(
 
 @router.get("/documents/{doc_id}/download")
 def download_complaint_document(doc_id: int, request: Request, complaint_number: str = Query("", max_length=64)):
-    stored, media_type, disposition, safe_name = documents.open_document(doc_id, current_user(request), complaint_number)
+    stored, media_type, disposition, safe_name = documents.open_document(
+        doc_id, current_user(request), complaint_number, request
+    )
     return StoredFileResponse(
         stored,
         media_type=media_type,

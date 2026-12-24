@@ -19,6 +19,7 @@ Notice of Violation (<=60-day deadline), Council referral, and final resolution.
 """
 import math
 import re
+import secrets
 
 
 from ...civic_time import city_today
@@ -287,8 +288,8 @@ def add_demo_data(conn: Conn) -> None:
     if returned_row(conn.execute("SELECT COUNT(*) FROM public_works_orders"))[0] == 0:
         yr = city_today(conn).year
         for _idx, wo in enumerate((
-            (f"WO-{yr}-0001", "Pothole / Street", "STR-MAIN-200", "200 Block Main Street", "Large pothole near storm drain inlet; patch crew scheduled.", "high", "assigned", "Streets Crew A"),
-            (f"WO-{yr}-0002", "Streetlight", "LT-OAK-04", "Corner of Oak Ave & 4th St", "LED streetlamp flickering at dusk; inspect photocell.", "normal", "open", "Public Works"),
+            (f"WO-{yr}-0001-{secrets.token_hex(4).upper()}", "Pothole / Street", "STR-MAIN-200", "200 Block Main Street", "Large pothole near storm drain inlet; patch crew scheduled.", "high", "assigned", "Streets Crew A"),
+            (f"WO-{yr}-0002-{secrets.token_hex(4).upper()}", "Streetlight", "LT-OAK-04", "Corner of Oak Ave & 4th St", "LED streetlamp flickering at dusk; inspect photocell.", "normal", "open", "Public Works"),
         ), start=1):
             conn.execute(
                 "INSERT INTO public_works_orders "

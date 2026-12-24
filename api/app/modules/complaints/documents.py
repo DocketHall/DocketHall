@@ -23,7 +23,7 @@ import os
 import secrets
 from typing import NamedTuple
 
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 
 from ...audit import record_audit
 from ...auth.roles import has_permission
@@ -46,6 +46,7 @@ from . import queries
 from .answers import FiledComplaintOut, PublicComplaintOut
 from .case_view import fetch_activity, fetch_docs, load_staff_case, serialize_private, serialize_public
 from .filing import hash_upload_token
+from .numbers import CASE_NUMBERS
 from .schema import _SAFE_FILENAME_RE, MAX_COMPLAINT_DOC_BYTES, VALID_DOC_CATEGORIES
 
 MAX_PUBLIC_COMPLAINT_DOCS = 10
@@ -190,7 +191,7 @@ def add_document(
         return _record(complaint_id, sender, document)
 
 
-def _check_reader(doc: Row, user: dict | None, complaint_number: str) -> None:
+def _check_reader(doc: Row, user: dict | None, complaint_number: str, request: Request) -> None:
     """Refuse someone who may not open this file."""
     private = bool(user and has_permission(user, "complaints.view_private"))
     is_staff = bool(user and (private or has_permission(user, "complaints.manage")))
@@ -198,8 +199,8 @@ def _check_reader(doc: Row, user: dict | None, complaint_number: str) -> None:
     if not (is_staff or is_owner):
         if not is_public_card_enabled("complaints"):
             raise HTTPException(status_code=404, detail='Public feature "complaints" is disabled')
-        given = complaint_number.strip().upper()
-        if not given or not hmac.compare_digest(given, (doc["complaint_number"] or "").upper()):
+        expected = (doc["complaint_number"] or "").upper()
+        if not CASE_NUMBERS.find(complaint_number, request, lambda given: hmac.compare_digest(given, expected) or None):
             raise HTTPException(status_code=403, detail="Complaint number or authorization required")
         if doc["pending_review"]:
             raise HTTPException(status_code=404, detail="Document not found")
@@ -207,13 +208,13 @@ def _check_reader(doc: Row, user: dict | None, complaint_number: str) -> None:
         raise HTTPException(status_code=403, detail="Confidential document requires complaints.view_private")
 
 
-def open_document(doc_id: int, user: dict | None, complaint_number: str) -> tuple[StoredFile, str, str, str]:
+def open_document(doc_id: int, user: dict | None, complaint_number: str, request: Request) -> tuple[StoredFile, str, str, str]:
     """The file, its media type, how a browser may show it, and its name."""
     with pool.connection() as conn:
         doc = queries.document_to_download(conn, doc_id)
     if not doc:
         raise HTTPException(status_code=404, detail="Document not found")
-    _check_reader(doc, user, complaint_number)
+    _check_reader(doc, user, complaint_number, request)
 
     stored = open_stored_file(
         doc["object_key"], MAX_COMPLAINT_DOC_BYTES,

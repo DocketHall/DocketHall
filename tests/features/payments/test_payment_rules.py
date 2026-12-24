@@ -27,8 +27,7 @@ import pytest
 from app import stripe_api
 from app.db import pool
 from app.modules.citations.bills import bill_fine
-from app.payments import bills as bills_mod
-from app.payments.lookup_guard import LookupGuard
+from app import lookup_guard
 
 WEBHOOK_SECRET = "whsec_test_rules"
 
@@ -313,11 +312,10 @@ def test_signed_in_customer_needs_no_second_detail_once_verified(admin_client, a
 
 @pytest.fixture()
 def look_up_from(anon_client, monkeypatch):
-    """Look up a bill or account from a chosen address, with the limits on."""
+    """Look up a bill or account from a chosen address. The limits hold even with rate limiting off."""
     came_from = []
-    monkeypatch.setattr(bills_mod, "is_rate_limiting_enabled", lambda: True)
-    monkeypatch.setattr(bills_mod, "_lookup_guard", LookupGuard())
-    monkeypatch.setattr(bills_mod, "get_client_ip", lambda _request: came_from[-1])
+    monkeypatch.setenv("RATE_LIMIT_ENABLED", "false")
+    monkeypatch.setattr(lookup_guard, "get_client_ip", lambda _request: came_from[-1])
 
     def look_up(address, term, verify, client=anon_client):
         came_from.append(address)

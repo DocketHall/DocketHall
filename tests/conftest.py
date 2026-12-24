@@ -131,7 +131,10 @@ _started = None
 @pytest.fixture(autouse=True)
 def _isolated_database(request):
     """Every test starts from a freshly installed city, whatever ran before it."""
+    from app.lookup_guard import forget_wrong_guesses
+
     global _started
+    forget_wrong_guesses()
     if "api_app" in request.fixturenames:
         _started = request.getfixturevalue("_baseline")
     # Also before tests that do not ask for the database: some code they call reads settings from it.

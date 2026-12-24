@@ -71,7 +71,7 @@ def test_changes_by_a_signed_in_browser_must_come_from_this_site(api_app, admin_
 def test_other_cookies_do_not_count_as_signed_in(anon_client):
     del anon_client.headers["X-Requested-With"]
     anon_client.cookies.set("session", "from-another-app")
-    assert anon_client.post("/api/login", json={"username": "admin", "password": "wrong"}).status_code == 401
+    assert anon_client.post("/api/complaints/public", json={}).status_code == 422
 
 
 def test_only_the_server_itself_and_signed_in_people_see_whether_it_is_ready(anon_client, admin_client, applicant_client):

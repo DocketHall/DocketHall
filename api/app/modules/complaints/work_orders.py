@@ -32,6 +32,7 @@ from ...writes import NOW
 from . import work_order_queries as queries
 from .case_view import iso_or_empty
 from .models import PublicWorkOrderIn, WorkOrderIn, WorkOrderPatch
+from .numbers import ORDER_NUMBERS
 from .queries import now_unless_set
 
 WO_PRIORITIES = ("low", "normal", "high", "emergency")
@@ -123,12 +124,15 @@ def add_public_request(body: PublicWorkOrderIn, request: Request) -> dict:
     return wo
 
 
-def look_up(work_order_number: str) -> dict:
-    number = work_order_number.strip().upper()
-    if not number:
-        raise HTTPException(status_code=400, detail="Work order number is required")
+def _read_order(number: str) -> Row | None:
     with pool.connection() as conn:
-        row = queries.order_by_number(conn, number)
+        return queries.order_by_number(conn, number)
+
+
+def look_up(work_order_number: str, request: Request) -> dict:
+    if not work_order_number.strip():
+        raise HTTPException(status_code=400, detail="Work order number is required")
+    row = ORDER_NUMBERS.find(work_order_number, request, _read_order)
     if not row:
         raise HTTPException(status_code=404, detail="Work order not found")
     return {

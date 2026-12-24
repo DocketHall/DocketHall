@@ -25,6 +25,14 @@ from ..auth import config as auth_config
 from ..env import settings as env_settings
 
 
+def _starts_a_session(path: str) -> bool:
+    """Signing in, registering and resetting a password, which another site could do in a visitor's browser.
+
+    Nobody is signed in yet, so there is no session cookie to go by.
+    """
+    return path in ("/api/login", "/api/demo-login", "/api/register") or path.startswith("/api/password-reset/")
+
+
 async def origin_csrf_middleware(request: Request, call_next):  # noqa: C901, PLR0912
     if request.method in ("POST", "PUT", "PATCH", "DELETE") and request.scope["path"] not in ("/api/payments/webhook", "/api/utilities/mail-webhook"):
         req_host = (request.headers.get("host") or "").lower()
@@ -59,7 +67,7 @@ async def origin_csrf_middleware(request: Request, call_next):  # noqa: C901, PL
                 ref_scheme = (parsed_ref.scheme or "").lower()
                 if not ref_host or not allowed or ref_host not in allowed or (require_https and ref_scheme != "https"):
                     return JSONResponse(status_code=403, content={"detail": "Cross-origin state-changing request rejected"})
-            elif auth_config.SESSION_COOKIE in request.cookies:
+            elif auth_config.SESSION_COOKIE in request.cookies or _starts_a_session(request.scope["path"]):
                 has_custom_hdr = bool((request.headers.get("x-requested-with") or "").strip())
                 if sec_fetch_site != "same-origin" and not has_custom_hdr:
                     return JSONResponse(status_code=403, content={"detail": "Missing Origin or CSRF header"})
