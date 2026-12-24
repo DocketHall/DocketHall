@@ -34,7 +34,7 @@ CREATE TABLE utility_billing_settings (
     promo_notice           TEXT NOT NULL DEFAULT '',
     late_fee_mode          TEXT NOT NULL DEFAULT 'percent'
         CONSTRAINT utility_billing_settings_late_fee_mode_allowed CHECK (late_fee_mode IN (
-            'percent', 'flat', 'both', '', 'pct'
+            'percent', 'flat', 'both'
         )),
     late_penalty_pct       NUMERIC(6, 2) NOT NULL DEFAULT 5.00,
     late_fee_flat          NUMERIC(12, 2) NOT NULL DEFAULT 0,
