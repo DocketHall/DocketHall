@@ -101,8 +101,8 @@ def sent(monkeypatch):
         mails.append({"to": to_emails, "subject": subject, "body": body, **kwargs})
         return len(to_emails)
 
-    for mod in ("permits.applications", "permits.routes", "permits.notices", "permits.status_changes", "modules.reservations.program_mail"):
-        monkeypatch.setattr(f"app.{mod}.send_direct_email", capture)
+    for mod in ("permits.applications", "permits.routes", "permits.notices", "permits.status_changes", "reservations.program_mail"):
+        monkeypatch.setattr(f"app.modules.{mod}.send_direct_email", capture)
     return mails
 
 def _me(client) -> dict:
