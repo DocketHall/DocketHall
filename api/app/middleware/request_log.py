@@ -45,7 +45,7 @@ async def observability_and_rate_limit_middleware(request: Request, call_next): 
     t0 = time.monotonic()
 
     if rate_limit.is_rate_limiting_enabled():
-        rule = rate_limit.match_rate_limit_rule(request.method, request.url.path)
+        rule = rate_limit.match_rate_limit_rule(request.method, request.scope["path"])
         if rule:
             rule_key, limit, window = rule
             tenant_slug = tenancy.get_current_tenant_slug() or "default"
@@ -80,7 +80,7 @@ async def observability_and_rate_limit_middleware(request: Request, call_next): 
                 "request_id": req_id,
                 "tenant": tenancy.get_current_tenant_slug(),
                 "method": request.method,
-                "path": request.url.path,
+                "path": request.scope["path"],
                 "status_code": 500,
                 "duration_ms": dur_ms,
             },
@@ -89,7 +89,7 @@ async def observability_and_rate_limit_middleware(request: Request, call_next): 
         await run_in_threadpool(
             observability.send_error_alert,
             type(exc).__name__,
-            request.url.path,
+            request.scope["path"],
             req_id,
         )
         raise
@@ -111,7 +111,7 @@ async def observability_and_rate_limit_middleware(request: Request, call_next): 
         or (request.headers.get("x-platform-admin-token") or "").strip()
     )
     if request.method == "GET" and response.status_code == 200 and "cache-control" not in response.headers:
-        p = request.url.path
+        p = request.scope["path"]
         if p in ("/api/branding/logo", "/api/branding/hero"):
             response.headers["Cache-Control"] = "public, max-age=300, stale-while-revalidate=600"
             response.headers["Vary"] = "Host"
@@ -147,7 +147,7 @@ async def observability_and_rate_limit_middleware(request: Request, call_next): 
         await run_in_threadpool(
             observability.send_error_alert,
             f"HTTP_{response.status_code}",
-            request.url.path,
+            request.scope["path"],
             req_id,
         )
     logger.info(
@@ -156,7 +156,7 @@ async def observability_and_rate_limit_middleware(request: Request, call_next): 
             "request_id": req_id,
             "tenant": tenancy.get_current_tenant_slug(),
             "method": request.method,
-            "path": request.url.path,
+            "path": request.scope["path"],
             "status_code": response.status_code,
             "duration_ms": dur_ms,
         },

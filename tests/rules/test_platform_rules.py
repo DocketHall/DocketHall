@@ -69,6 +69,17 @@ def test_links_in_messages_never_use_an_address_the_visitor_chose():
     assert loose == []
 
 
+def test_the_request_path_never_comes_from_the_host_header():
+    """``request.url`` is put together from the Host header, so a malformed one can change its path."""
+    from_url = [
+        f"{path.relative_to(APP)}:{node.lineno}"
+        for path in sorted(APP.rglob("*.py")) for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        if isinstance(node, ast.Attribute) and node.attr == "path"
+        and isinstance(node.value, ast.Attribute) and node.value.attr == "url"
+    ]
+    assert from_url == [], 'use request.scope["path"]'
+
+
 def test_names_imported_inside_functions_exist():
     """These imports run only when the function does, so a wrong name would first be noticed by a visitor."""
     missing = []

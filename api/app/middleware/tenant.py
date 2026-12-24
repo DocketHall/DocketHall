@@ -23,7 +23,7 @@ from .. import tenancy
 
 
 async def tenant_middleware(request: Request, call_next):
-    path = request.url.path
+    path = request.scope["path"]
     if path == "/api/health" or path.startswith("/api/platform/"):
         return await call_next(request)
     resolved = await run_in_threadpool(

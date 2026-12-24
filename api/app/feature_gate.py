@@ -34,7 +34,7 @@ def _pattern(text: str) -> re.Pattern[str]:
 
 
 def enforce_feature_switches(request: Request) -> None:
-    path = request.url.path
+    path = request.scope["path"]
     for module, feature, pattern in feature_routes():
         if _pattern(pattern).search(path) and not is_feature_enabled(module, feature):
             raise HTTPException(status_code=404, detail=f'Feature "{feature}" in "{module}" is disabled')

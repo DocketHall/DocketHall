@@ -26,7 +26,7 @@ from ..env import settings as env_settings
 
 
 async def origin_csrf_middleware(request: Request, call_next):  # noqa: C901, PLR0912
-    if request.method in ("POST", "PUT", "PATCH", "DELETE") and request.url.path not in ("/api/payments/webhook", "/api/utilities/mail-webhook"):
+    if request.method in ("POST", "PUT", "PATCH", "DELETE") and request.scope["path"] not in ("/api/payments/webhook", "/api/utilities/mail-webhook"):
         req_host = (request.headers.get("host") or "").lower()
         app_url = env_settings.app_base_url.strip()
         parsed_app = urlparse(app_url) if app_url else None
