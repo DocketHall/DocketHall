@@ -138,6 +138,8 @@ def edit_notice(notice_id: int, body: NoticePatch, user: dict, *, request: Reque
     require_not_demo_mode("Updating notices")
     if body.category is not None:
         require_notice_category(body.category)
+    if body.title is not None and not body.title.strip():
+        raise HTTPException(status_code=400, detail="Title is required")
     changes = _sent_changes(body)
     with pool.connection() as conn, conn.transaction():
         prev = queries.lock_notice(conn, notice_id)
