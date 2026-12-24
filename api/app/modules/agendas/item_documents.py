@@ -44,7 +44,7 @@ from ...storage import (
 )
 from ...tenancy import tenant_object_key
 from ... import registry, storage as storage_mod
-from ...rows import returned_row
+from ...rows import Conn, returned_row
 from .agenda_pdf import render_legislative_document_pdf, render_single_document_pdf
 from .helpers import (
     load_agenda,
@@ -446,6 +446,13 @@ class ArchiveToRecordsIn(BaseModel):
     notes: str = Field(default="", max_length=20000)
 
 
+def _archive_numbered(conn: Conn, records: RecordsArchive, record: ArchivedRecord, username: str) -> tuple[int, str]:
+    """Archive under the record's own number, or the next one when it has none. Returns the ID and the number."""
+    if record.doc_number:
+        return records.archive(conn, record, created_by=username), record.doc_number
+    return records.archive_with_number(conn, record, created_by=username)
+
+
 @router.post("/{agenda_id}/items/{item_id}/archive-to-records", status_code=201)
 def archive_agenda_item_to_records(
     agenda_id: int,
@@ -518,7 +525,7 @@ def archive_agenda_item_to_records(
 
         copied = len(copied_files)
         with pool.connection() as conn:
-            rec_id = records.archive(conn, ArchivedRecord(
+            rec_id, rec_doc_num = _archive_numbered(conn, records, ArchivedRecord(
                 doc_number=rec_doc_num,
                 category=rec_cat,
                 title=rec_title,
@@ -528,7 +535,7 @@ def archive_agenda_item_to_records(
                 notes=notes,
                 is_public=is_public,
                 files=copied_files,
-            ), created_by=user["username"])
+            ), user["username"])
 
             log_agenda_event(
                 conn,

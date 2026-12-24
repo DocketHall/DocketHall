@@ -14,6 +14,8 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
+import re
+
 import pytest
 
 from tests.support.agendas import make_agenda
@@ -45,3 +47,14 @@ def test_nothing_is_archived_into_records_that_are_off_or_gone(admin_client, mon
     assert sql("SELECT count(*) FROM repository_documents") == before
     sql("UPDATE core_modules SET enabled = TRUE WHERE module_id = 'records'")
     assert ok(admin_client.post(url, json={"category": "Contract"}), 201)["category"] == "Contract"
+
+
+@pytest.mark.parametrize(("item_number", "typed", "saved"), [("", " R-7 ", "R-7"), ("2027-04", "", "2027-04"), ("2027-04", "R-7", "R-7"), ("", " ", None)])
+def test_an_archived_item_keeps_its_number_or_gets_the_next_one(admin_client, item_number, typed, saved):
+    agenda = make_agenda(admin_client, "Paving contract")
+    item = agenda["items"][0]["id"]
+    sql("UPDATE agenda_items SET ordinance_number = %s WHERE id = %s", item_number, item)
+    made = ok(admin_client.post(f"/api/agendas/{agenda['id']}/items/{item}/archive-to-records", json={"doc_number": typed}), 201)
+    number, = sql("SELECT doc_number FROM repository_documents WHERE id = %s", made["record_id"])
+    assert made["doc_number"] == number
+    assert number == saved if saved else re.fullmatch(rf"REC-\d{{4}}-{made['record_id']:04d}", number)
