@@ -220,11 +220,12 @@ def test_staff_release_everyone_who_has_not_paid(admin_client, anon_client, rack
     paid = waiting.pop()
     ok(admin_client.post(f"{SPOTS}/orders/{paid['id']}/payment", json={"payment_ref": "9"}))
     checking_out = ok(hold(anon_client, period, [spots[5]]), 201)
+    elsewhere = staff("permits.manage")
     sent = len(mail())
 
     url = f"{SPOTS}/periods/{period}/release-unpaid"
     assert anon_client.post(url).status_code == 401
-    assert staff("permits.manage").post(url).status_code == 403
+    assert elsewhere.post(url).status_code == 403
     assert ok(admin_client.post(url)) == {"released": 2}
     assert [order_row(o)[0] for o in (*waiting, paid, checking_out)] == ["cancelled", "cancelled", "confirmed", "held"]
     assert [entry[3] for entry in audits("spot_order.released")] == [str(o["id"]) for o in waiting]

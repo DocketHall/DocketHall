@@ -43,6 +43,8 @@ GET /api/calendar/reservations/public-lookup
 GET /api/calendar/reservations/public/confirm
 POST /api/calendar/reservations/public/confirm
 GET /api/calendar/spots/public
+GET /api/calendar/spots/public/confirm
+POST /api/calendar/spots/public/confirm
 POST /api/calendar/spots/public/orders
 DELETE /api/calendar/spots/public/orders/{order_number}
 GET /api/calendar/spots/public/orders/{order_number}
@@ -256,6 +258,7 @@ POST /api/calendar/spots/periods
 DELETE /api/calendar/spots/periods/{period_id}
 PUT /api/calendar/spots/periods/{period_id}
 POST /api/calendar/spots/periods/{period_id}/copy
+POST /api/calendar/spots/periods/{period_id}/release-unpaid
 GET /api/calendar/spots/permit-types
 PATCH /api/calendar/spots/spots/{spot_id}
 
