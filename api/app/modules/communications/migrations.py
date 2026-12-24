@@ -27,4 +27,8 @@ MIGRATIONS = (
         "0002", "notice_response_client_key",
         "ALTER TABLE city_notice_responses ADD COLUMN client_key TEXT NOT NULL DEFAULT ''",
     ),
+    Migration(
+        "0003", "notice_attachment_size",
+        "ALTER TABLE city_notices ADD COLUMN attachment_size_bytes BIGINT NOT NULL DEFAULT 0",
+    ),
 )

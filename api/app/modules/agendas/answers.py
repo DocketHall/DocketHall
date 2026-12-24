@@ -43,6 +43,8 @@ class PublicAgendaSummaryOut(PublicAnswer):
     doc_count: int
     has_transcript: bool
     has_captions: bool
+    # Bytes of "summary", "packet" and "minutes", for those that are known.
+    pdf_sizes: dict[str, int]
 
 
 class PublicAgendaListOut(PublicAnswer):

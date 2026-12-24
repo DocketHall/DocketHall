@@ -68,6 +68,7 @@ export default function AgendaList({ list, pg, view, headingRef }) {
         <EmptyState role="status">No finalized agendas are currently published.</EmptyState>
       ) : (
         <>
+          <p className="field-hint" aria-hidden="true">Links marked ↗ open in a new tab.</p>
           <div role="region" tabIndex={0} aria-label="Published meeting agendas and minutes" style={{ overflowX: 'auto' }}>
             <DataTable>
               <caption className="sr-only">Published meeting agendas and minutes</caption>

@@ -43,6 +43,7 @@ def shown_notice(r: Row, public_only: bool = False) -> dict:
         "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
         "attachment_alt": r["attachment_alt"],
         "attachment_filename": r["attachment_filename"],
+        "attachment_size_bytes": r["attachment_size_bytes"],
     }
     if not public_only:
         out["created_by"] = r["created_by"]

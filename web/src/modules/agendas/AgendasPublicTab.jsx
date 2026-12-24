@@ -53,7 +53,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
 
   const view = {
     companionKeys, updatingKeys, activeMedia, setActiveMedia, setMediaStartSec,
-    selectedAgendaId, setSelectedAgendaId, openAgendaDetail, onItemChange,
+    selectedAgendaId, setSelectedAgendaId, openAgendaDetail, onItemChange, me,
   };
 
   return (

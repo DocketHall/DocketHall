@@ -57,6 +57,7 @@ describe('PdfComplianceButton', () => {
     render(<PdfComplianceButton url={checkUrl} title="Budget" />);
     fireEvent.click(screen.getByRole('button', { name: 'Check PDF: Budget' }));
     fireEvent.click(await screen.findByRole('button', { name: /Request an accessible version/i }));
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'pat@example.org' } });
     fireEvent.submit(document.querySelector('form'));
     await screen.findByText('Sent');
     expect(bodyOf('POST', '/remediation-requests').document_url).toBe(documentUrl);

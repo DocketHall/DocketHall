@@ -43,6 +43,7 @@ export default function PdfComplianceButton({
   label = 'Check PDF',
   className = 'btn sm',
   style,
+  me = null,
 }) {
   const showToast = useToast();
   const [busy, setBusy] = useState(false);
@@ -121,7 +122,7 @@ export default function PdfComplianceButton({
               <PdfExportChecklist />
             </div>
             <div className="modal-footer" style={{ justifyContent: 'space-between' }}>
-              <RequestAccessibleVersionButton documentTitle={result.filename || title} documentUrl={documentUrlFor(url)} />
+              <RequestAccessibleVersionButton documentTitle={result.filename || title} documentUrl={documentUrlFor(url)} me={me} />
               <button type="button" className="btn primary" onClick={() => setResult(null)}>
                 Close
               </button>

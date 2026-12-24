@@ -27,7 +27,7 @@ def agenda(admin_client):
 
 
 def _sign_up(client, agenda, name="Pat Doe", **fields):
-    return client.post(f"/api/agendas/public/{agenda}/speakers", json={"speaker_name": name, **fields})
+    return client.post(f"/api/agendas/public/{agenda}/speakers", json={"speaker_name": name, "phone": "555-0100", **fields})
 
 
 @pytest.mark.parametrize("name", ["Mayor Smith", "City Council", "Jo Rivera", "pat@example.com", "Visit example.com/x", "P\u0430t Smith"])

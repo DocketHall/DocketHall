@@ -21,7 +21,7 @@ import ItemCard from './ItemCard.jsx';
 import SectionHeader from './SectionHeader.jsx';
 
 export default function SectionGroup({
-  agenda, group, groups, gIdx, otherAgendas, onAgendaUpdated, onNavigate, onOpenTodoModal,
+  me = null, agenda, group, groups, gIdx, otherAgendas, onAgendaUpdated, onNavigate, onOpenTodoModal,
   collapsedItems, setCollapsedItems, collapsedSections, setCollapsedSections,
   secOverIdx, setSecOverIdx, secHeaderDropIdx, setSecHeaderDropIdx,
   dragItemRef, dragDocRef, dragSectionRef,
@@ -97,6 +97,7 @@ export default function SectionGroup({
 
       {!isSecCollapsed && group.items.map(item => (
         <ItemCard
+          me={me}
           key={item.id}
           agenda={agenda}
           item={item}

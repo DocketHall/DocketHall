@@ -53,7 +53,7 @@ export default function RecordsPublicTab({ me = null, features = /** @type {Reco
         setShowFoia={setShowFoia}
       />
 
-      {features.foia_requests !== false && showFoia && <FoiaPanel foia={foia} />}
+      {features.foia_requests !== false && showFoia && <FoiaPanel me={me} foia={foia} />}
 
       {list.error && <LoadError message={list.error} onRetry={list.reload} />}
       {list.loading && !items.length ? (
@@ -63,7 +63,7 @@ export default function RecordsPublicTab({ me = null, features = /** @type {Reco
       ) : (
         <>
         <div className="card-grid-auto" role="region" aria-label="Public contracts, resolutions, and records">
-          {pg.pageItems.map((r) => <RecordCard key={r.id} r={r} updatingIds={updatingIds} />)}
+          {pg.pageItems.map((r) => <RecordCard key={r.id} me={me} r={r} updatingIds={updatingIds} />)}
         </div>
         <Pagination
           page={pg.page}

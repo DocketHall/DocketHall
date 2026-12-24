@@ -46,7 +46,7 @@ def test_one_notice_per_agenda_in_five_minutes(admin_client, anon_client, clock,
     first, second = (finalize(admin_client, make_agenda(admin_client)["id"])["id"] for _ in range(2))
 
     def sign_up(agenda, name):
-        ok(anon_client.post(f"/api/agendas/public/{agenda}/speakers", json={"speaker_name": name}), 201)
+        ok(anon_client.post(f"/api/agendas/public/{agenda}/speakers", json={"speaker_name": name, "phone": "555-0100"}), 201)
 
     sign_up(first, "Ann")
     sign_up(first, "Bo")

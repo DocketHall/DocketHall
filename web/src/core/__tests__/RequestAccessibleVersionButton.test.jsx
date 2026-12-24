@@ -2,10 +2,12 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { reply, stubFetch } from '../../test/fetch.js';
+import { forgetKnownContact } from '../contactPrefill.js';
 import RequestAccessibleVersionButton from '../RequestAccessibleVersionButton.jsx';
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  forgetKnownContact();
   sessionStorage.clear();
   document.title = '';
 });
@@ -19,7 +21,7 @@ describe('RequestAccessibleVersionButton', () => {
     render(<RequestAccessibleVersionButton documentTitle="Budget.pdf" sourceType="record" sourceId={7} />);
     fireEvent.click(screen.getByRole('button', { name: 'Request an accessible version of Budget.pdf' }));
     expect(await screen.findByRole('link', { name: '555-0100' })).toHaveAttribute('href', 'tel:5550100');
-    fireEvent.change(screen.getByLabelText('Phone (optional)'), { target: { value: '555-0123' } });
+    fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '555-0123' } });
     fireEvent.click(screen.getByRole('button', { name: 'Submit Request' }));
     const done = await screen.findByText('Accessibility request #4 received.', { selector: 'p' });
     await waitFor(() => expect(done).toHaveFocus());
@@ -39,8 +41,60 @@ describe('accessible version requests without email', () => {
       '/api/pdf/public/remediation-requests': () => reply({ detail: 'Enter a valid email address.' }, 400),
     });
     open();
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'pat@example.org' } });
     fireEvent.click(screen.getByRole('button', { name: 'Submit Request' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Enter a valid email address.');
-    expect(screen.getByLabelText('Phone (optional)')).toBeInTheDocument();
+    expect(screen.getByLabelText('Phone')).toBeInTheDocument();
+  });
+});
+
+describe('what a request must say', () => {
+  const PACKET = { label: 'Full packet', title: 'May meeting: Full packet', url: '/packet.pdf', sourceType: 'agenda_packet', sourceId: 3 };
+  const MINUTES = { label: 'Minutes', title: 'May meeting: Minutes', url: '/minutes.pdf', sourceType: 'agenda_minutes', sourceId: 3 };
+  const ME = { email: 'pat@example.org', first_name: 'Pat', last_name: 'Doe' };
+  const DONE = 'Accessibility request #4 received.';
+  const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Submit Request' }));
+  const show = (props) => {
+    const fetchMock = stubFetch({ '/api/pdf/public/remediation-requests': { message: DONE } });
+    render(<RequestAccessibleVersionButton documentTitle="May meeting" {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: /Request an accessible version/ }));
+    return () => fetchMock.mock.calls.filter(([u]) => String(u).includes('remediation')).map(([, init]) => JSON.parse(init.body));
+  };
+
+  it('asks for a way to reply before sending, and does not need a name', async () => {
+    const sent = show({});
+    submit();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Give an email address or a phone number');
+    expect(screen.getByLabelText('Email')).toHaveFocus();
+    expect(screen.getByLabelText('Phone')).toHaveAttribute('aria-invalid', 'true');
+    expect(sent()).toEqual([]);
+    fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '555-0100' } });
+    submit();
+    await screen.findByText(DONE, { selector: 'p' });
+    expect(sent()[0]).toMatchObject({ requester_name: '', requester_phone: '555-0100' });
+  });
+
+  it('starts with the details of the person who is signed in', () => {
+    show({ me: ME });
+    expect(screen.getByLabelText('Your name (optional)')).toHaveValue('Pat Doe');
+    expect(screen.getByLabelText('Email')).toHaveValue('pat@example.org');
+  });
+
+  it('asks which document is meant and sends that one', async () => {
+    const sent = show({ me: ME, documents: [PACKET, MINUTES] });
+    const which = screen.getByRole('combobox', { name: /Which document/ });
+    expect(which).toBeRequired();
+    fireEvent.change(which, { target: { value: '1' } });
+    submit();
+    await screen.findByText(DONE, { selector: 'p' });
+    expect(sent()[0]).toMatchObject({ source_type: 'agenda_minutes', source_id: 3, document_title: 'May meeting: Minutes', document_url: '/minutes.pdf' });
+  });
+
+  it('keeps the request number on the page after the dialog is closed', async () => {
+    show({ me: ME });
+    submit();
+    fireEvent.click(await screen.findByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText(DONE, { selector: '.field-hint' })).toBeInTheDocument();
   });
 });

@@ -121,6 +121,7 @@ def _strip_secret_config_keys(obj):
 _OPTIONAL_CORE_TABLES: set[str] = set()
 
 # agenda_packet_queue is left out: a packet that is missing is made when somebody opens it.
+# agenda_pdf_sizes is left out: a size that is missing is noted when somebody opens the PDF.
 # core_outbox is deliberately left out: its rows are waiting messages (bodies may hold one-time links)
 # that would be sent again after a restore.
 _CORE_TABLES: list[BackupTable] = [

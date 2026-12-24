@@ -83,6 +83,7 @@ export default function NoticesPublicTab({ me = null, features = /** @type {Reco
                 companionIds={companionIds}
                 updatingIds={updatingIds}
                 response={response}
+                me={me}
               />
             ))}
           </div>

@@ -20,6 +20,7 @@ import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api, formatDateOnly } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
+import FormError from '../../../core/FormError.jsx';
 import { holdFocus } from '../../../core/holdFocus.js';
 import RowActions from '../../../core/RowActions.jsx';
 import { isAgendaFinalized } from '../backlog/agendaRules.js';
@@ -55,15 +56,17 @@ export default function SubmissionRow({ sub, agendas, categories = [], onReloadA
   const [newTitle, setNewTitle] = useState('Regular Meeting');
   const [newDate, setNewDate] = useState(sub.target_date || '');
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
 
   /** Accept or decline removes the pressed button (often the whole row). */
   const runSubmission = async (action) => {
     const restore = holdFocus();
     setBusy(true);
+    setError(null);
     try {
       await action();
     } catch (err) {
-      showToast(err.message, 'error');
+      setError(err);
     } finally {
       setBusy(false);
       restore();
@@ -112,13 +115,14 @@ export default function SubmissionRow({ sub, agendas, categories = [], onReloadA
               <div style={{ marginTop: '.4rem', display: 'flex', gap: '.35rem' }}>
                 <label className="labelled-field">
                   <span>New agenda title</span>
-                  <input aria-label={`New agenda title for ${sub.title}`} placeholder="New agenda title" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
+                  <input name="new_agenda_title" aria-label={`New agenda title for ${sub.title}`} placeholder="New agenda title" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
                 </label>
-                <input aria-label={`New agenda date for ${sub.title}`} type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} />
+                <input name="new_agenda_date" aria-label={`New agenda date for ${sub.title}`} type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} />
               </div>
             )}
           </>
         )}
+        <FormError error={error} />
       </td>
       <td>
         <RowActions label={`More actions for proposal ${sub.title}`} focusGroup="submission-action">

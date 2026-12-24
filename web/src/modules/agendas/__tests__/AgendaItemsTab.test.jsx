@@ -369,6 +369,34 @@ describe('working on the items of an agenda', () => {
       await waitFor(() => expect(screen.getByLabelText('Document title (optional) for Minutes')).toHaveValue(''));
     });
 
+    it('sends the file once and warns from the check that came back with it', async () => {
+      const files = vi.spyOn(globalThis, 'fetch');
+      routes[`POST ${DOCS}`] = () => ({ ...start, upload_check: { compliant: false, reason: '' } });
+      render(<Page />);
+      upload(choose('plan.pdf'));
+      expect(await screen.findByText(/"plan.pdf" was uploaded, but did not pass/)).toBeInTheDocument();
+      expect(uploads()).toHaveLength(1);
+      expect(files).not.toHaveBeenCalled();
+      files.mockRestore();
+    });
+
+    it('lets an administrator attach a refused file with a reason', async () => {
+      props.me = { role: 'admin' };
+      routes[`POST ${DOCS}`] = ({ body }) => {
+        if (!body.get('override_reason')) throw Object.assign(new Error('Strict PDF accessibility policy blocks publishing. Failed checks: Document Title (WCAG 2.4.2).'), { status: 422 });
+        return start;
+      };
+      render(<Page />);
+      upload(choose('plan.pdf'));
+      const dialog = await screen.findByRole('dialog');
+      expect(dialog).toHaveTextContent('The file has no title in its properties.');
+      fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Needed tonight' } });
+      await answer('Publish anyway');
+      await waitFor(() => expect(apiCalls(mockApi, 'POST', DOCS)).toHaveLength(2));
+      expect(apiCalls(mockApi, 'POST', DOCS)[1][1].body.get('override_reason')).toBe('Needed tonight');
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
     it('keeps the typed title when the upload is refused', async () => {
       routes[`POST ${DOCS}`] = new ApiError(FINAL, 400);
       render(<Page />);

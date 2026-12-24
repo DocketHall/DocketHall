@@ -19,7 +19,7 @@ import React from 'react';
 import PdfComplianceButton from '../../../core/PdfComplianceButton.jsx';
 import AgendaContentsTab from '../AgendaContentsTab.jsx';
 
-export default function PacketStage({ agenda }) {
+export default function PacketStage({ agenda, me = null }) {
   return (
     <>
       <div className="card" style={{ marginBottom: '1rem' }}>
@@ -34,7 +34,7 @@ export default function PacketStage({ agenda }) {
             <a className="btn sm" href={`/api/agendas/${agenda.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer">Summary PDF<span className="sr-only"> (opens in new tab)</span></a>
             <a className="btn sm primary" href={`/api/agendas/${agenda.id}/packet.pdf`} target="_blank" rel="noreferrer">Full Packet PDF<span className="sr-only"> (opens in new tab)</span></a>
             <a className="btn sm" href={`/api/agendas/${agenda.id}/packet.pdf?download=1`} target="_blank" rel="noreferrer">Download Packet<span className="sr-only"> (opens in new tab)</span></a>
-            <PdfComplianceButton style={undefined} url={`/api/agendas/${agenda.id}/packet.pdf/compliance`} title="Packet PDF" label="Check Accessibility" className="btn sm" />
+            <PdfComplianceButton me={me} style={undefined} url={`/api/agendas/${agenda.id}/packet.pdf/compliance`} title="Packet PDF" label="Check Accessibility" className="btn sm" />
           </div>
         </div>
       </div>

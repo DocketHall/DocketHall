@@ -21,6 +21,7 @@ import { announce } from '../../core/announce.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
+import { linkedDocument } from '../../core/linkedDocument.js';
 import RequestAccessibleVersionButton from '../../core/RequestAccessibleVersionButton.jsx';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { countFound, useResultAnnouncement } from '../../public/useResultAnnouncement.js';
@@ -32,7 +33,7 @@ import RichTextContent from '../../core/RichTextContent.jsx';
 import { isExternalHttpUrl, safeHttpUrl } from '../../core/safeUrl.js';
 import { publicJson } from '../../public/publicJson.js';
 
-export function PagesPublicTab({ initialItemId = '', onItemChange }) {
+export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }) {
   const [data, setData] = useState({ pages: [], quick_links: [] });
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -162,6 +163,8 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
             <RequestAccessibleVersionButton
               documentTitle="a city document"
               documentUrl="/pages/accessibility-statement"
+              {...linkedDocument(window.location.search)}
+              me={me}
             />
           </p>
         )}

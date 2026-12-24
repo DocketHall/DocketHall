@@ -51,6 +51,8 @@ EPHEMERAL_TABLES = {"core_help_feedback",
     "core_outbox",
     # Packets waiting to be made: a missing one is made when somebody opens it.
     "agenda_packet_queue",
+    # Sizes of agenda PDFs: a missing one is noted again when somebody opens the PDF.
+    "agenda_pdf_sizes",
 }
 
 _CREATE_TABLE_RE = re.compile(

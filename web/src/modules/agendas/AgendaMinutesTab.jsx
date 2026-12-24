@@ -29,7 +29,7 @@ import useMinutesPdf from './minutes/useMinutesPdf.js';
 import useOrdinanceHistory from './minutes/useOrdinanceHistory.js';
 import useSendForApproval from './minutes/useSendForApproval.js';
 
-export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, onNavigate }) {
+export default function AgendaMinutesTab({ me = null, agenda, onAgendaUpdated, onReload, onNavigate }) {
   const saved = {
     minutes_attendance: agenda.minutes_attendance || '',
     minutes_notes: agenda.minutes_notes || '',
@@ -45,7 +45,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
   const [msg, setMsg] = useState(/** @type {import('./types.js').FormMessage} */ ({ text: '', isError: false }));
   const history = useOrdinanceHistory();
   const approval = useSendForApproval({ agenda, setMsg });
-  const pdf = useMinutesPdf({ agenda, onAgendaUpdated, onReload, setMsg });
+  const pdf = useMinutesPdf({ me, agenda, onAgendaUpdated, onReload, setMsg });
 
   const loadRoster = useCallback(() => {
     setRosterErr('');
@@ -75,7 +75,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
       setMsg({ text: 'Auto-generated draft minutes from motions and roll-call votes.', isError: false });
       announce('Draft minutes generated');
     } catch (err) {
-      setMsg({ text: err.message, isError: true });
+      setMsg({ text: err.message, isError: true, error: err });
     } finally {
       setGenerating(false);
     }
@@ -130,6 +130,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
         onNavigate={onNavigate}
       />
 
+      {pdf.overrideDialog}
       {approval.sendModalOpen && <SendForApprovalDialog approval={approval} />}
 
       {history.showOrdinances && (

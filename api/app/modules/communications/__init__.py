@@ -38,7 +38,7 @@ BACKUP_TABLES: list[BackupTable] = [
             "contact_info", "attachment_url", "attachment_key", "attachment_filename",
             "publish_at", "scheduled_publish_at", "expires_at",
             "deadline_at", "is_pinned", "is_published", "created_by",
-            "created_at", "updated_at", "attachment_alt",
+            "created_at", "updated_at", "attachment_alt", "attachment_size_bytes",
         ],
         set(),
         True,

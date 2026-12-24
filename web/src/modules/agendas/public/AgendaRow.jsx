@@ -17,22 +17,37 @@
 
 import React from 'react';
 import { formatDate, formatDateOnly, formatTime12h } from '../../../core/api.js';
+import { fileNote } from '../../../core/fileNote.js';
 import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
+import { meetingDocuments } from './meetingDocuments.js';
+
+/** A document that opens in a new tab, which the link shows as well as says. `note` is its type and size. */
+function DocumentLink({ href, meeting, note = '', className = 'btn sm', children }) {
+  return (
+    <a className={className} href={href} target="_blank" rel="noreferrer">
+      {children}<span className="sr-only"> for {meeting}</span>{note && ` ${note}`}
+      <span aria-hidden="true"> ↗</span><span className="sr-only"> (opens in new tab)</span>
+    </a>
+  );
+}
 
 function AgendaDocumentLinks({ a, companionKeys, updatingKeys }) {
+  const sizes = a.pdf_sizes || {};
+  const packet = `/api/agendas/public/${a.id}/packet.pdf`;
   return (
     <>
-      <a className="btn sm" href={`/api/agendas/public/${a.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer">Summary<span className="sr-only"> for {a.title} (opens in new tab)</span></a>
-      <a className="btn sm primary" href={`/api/agendas/public/${a.id}/packet.pdf`} target="_blank" rel="noreferrer">Full Packet<span className="sr-only"> for {a.title} (opens in new tab)</span></a>
+      <DocumentLink href={`${packet}?summary=1`} meeting={a.title} note={fileNote('.pdf', sizes.summary)}>Summary</DocumentLink>
+      <DocumentLink className="btn sm primary" href={packet} meeting={a.title} note={fileNote('.pdf', sizes.packet)}>Full Packet</DocumentLink>
       {companionKeys.has(`agenda_packet:${a.id}`) && (
-        <a className="btn sm" href={`/api/pdf/public/companions/agenda_packet/${a.id}`} target="_blank" rel="noreferrer">Accessible HTML<span className="sr-only"> packet for {a.title} (opens in new tab)</span></a>
+        <DocumentLink href={`/api/pdf/public/companions/agenda_packet/${a.id}`} meeting={a.title}>Packet as Web Page</DocumentLink>
       )}
-      <a className="btn sm" href={`/api/agendas/public/${a.id}/packet.pdf?download=1`} target="_blank" rel="noreferrer">Download<span className="sr-only"> packet for {a.title} (opens in new tab)</span></a>
+      {/* The server sends this as a file to save, so no tab is needed. */}
+      <a className="btn sm" href={`${packet}?download=1`}>Download Packet<span className="sr-only"> for {a.title}</span> {fileNote('.pdf', sizes.packet)}</a>
       {a.minutes_status === 'approved' && (
-        <a className="btn sm" href={`/api/agendas/public/${a.id}/minutes.pdf`} target="_blank" rel="noreferrer">Minutes<span className="sr-only"> for {a.title} (opens in new tab)</span></a>
+        <DocumentLink href={`/api/agendas/public/${a.id}/minutes.pdf`} meeting={a.title} note={fileNote('.pdf', sizes.minutes)}>Minutes</DocumentLink>
       )}
       {companionKeys.has(`agenda_minutes:${a.id}`) && (
-        <a className="btn sm" href={`/api/pdf/public/companions/agenda_minutes/${a.id}`} target="_blank" rel="noreferrer">Accessible HTML (Minutes)<span className="sr-only"> for {a.title} (opens in new tab)</span></a>
+        <DocumentLink href={`/api/pdf/public/companions/agenda_minutes/${a.id}`} meeting={a.title}>Minutes as Web Page</DocumentLink>
       )}
       {(updatingKeys.has(`agenda_packet:${a.id}`) || updatingKeys.has(`agenda_minutes:${a.id}`)) && (
         <span className="muted" style={{ fontSize: '.82rem' }}>Accessible version being updated</span>
@@ -42,7 +57,7 @@ function AgendaDocumentLinks({ a, companionKeys, updatingKeys }) {
 }
 
 function AgendaRowActions({ a, view }) {
-  const { activeMedia, setActiveMedia, setMediaStartSec, selectedAgendaId, setSelectedAgendaId, openAgendaDetail, onItemChange } = view;
+  const { activeMedia, setActiveMedia, setMediaStartSec, selectedAgendaId, setSelectedAgendaId, openAgendaDetail, onItemChange, me } = view;
 
   return (
     <>
@@ -62,9 +77,8 @@ function AgendaRowActions({ a, view }) {
       )}
       <RequestAccessibleVersionButton
         documentTitle={`${a.title}${a.meeting_date ? ` (${a.meeting_date})` : ''} meeting documents`}
-        documentUrl={`/agendas/${a.id}`}
-        sourceType="agenda_packet"
-        sourceId={a.id}
+        documents={meetingDocuments(a)}
+        me={me}
       />
       <button
         type="button"

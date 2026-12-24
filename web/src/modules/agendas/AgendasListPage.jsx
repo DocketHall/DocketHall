@@ -42,7 +42,7 @@ import useNewAgenda from './list/useNewAgenda.js';
 
 const AGENDA_LIST_TABS = ['agendas', 'queue', 'create'];
 
-export default function AgendasListPage({ onNavigate, onBadge, initialTab = 'agendas' }) {
+export default function AgendasListPage({ me = null, onNavigate, onBadge, initialTab = 'agendas' }) {
   const [guideOpen, setGuideOpen] = useState(false);
   const [statusErr, setStatusErr] = useState(null);
 
@@ -167,7 +167,7 @@ export default function AgendasListPage({ onNavigate, onBadge, initialTab = 'age
               onNavigate={onNavigate}
             />
           )}
-          {backlogOn && <BacklogPage embedded onNavigate={onNavigate} onBadge={onBadge} onAgendasChanged={loadAll} />}
+          {backlogOn && <BacklogPage me={me} embedded onNavigate={onNavigate} onBadge={onBadge} onAgendasChanged={loadAll} />}
         </>
       )}
 

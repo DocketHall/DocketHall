@@ -124,7 +124,7 @@ export default function AgendaComments({ me, onRequireAuth, agendaId: selectedAg
       ) : (
         <CommentForm items={agendaDetail.items || []} draft={draft} onSubmit={onSubmit} />
       )}
-      <SpeakerSignupSection agendaId={selectedAgendaId} items={agendaDetail.items || []} />
+      <SpeakerSignupSection me={me} agendaId={selectedAgendaId} items={agendaDetail.items || []} />
     </div>
   );
 }

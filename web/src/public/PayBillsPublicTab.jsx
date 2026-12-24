@@ -19,6 +19,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { announce } from '../core/announce.js';
 import BusyButton from '../core/BusyButton.jsx';
+import RequestAccessibleVersionButton from '../core/RequestAccessibleVersionButton.jsx';
 import FormError from '../core/FormError.jsx';
 import { countFound } from './useResultAnnouncement.js';
 import ModalDialog from '../core/ModalDialog.jsx';
@@ -232,6 +233,7 @@ export default function PayBillsPublicTab({ billType = '', publicFeatures = /** 
                         <a className="btn sm" aria-label={`PDF receipt for bill ${b.reference_number} (opens in new tab)`} href={`/api/payments/public/bills/${encodeURIComponent(b.reference_number)}/receipt.pdf${proofQuery(b)}`} target="_blank" rel="noreferrer">
                           PDF
                         <span className="sr-only"> (opens in new tab)</span></a>
+                        <RequestAccessibleVersionButton documentTitle={`Receipt for bill ${b.reference_number}`} documentUrl={`/api/payments/bills/${b.id}/receipt.pdf`} />
                         {OPEN_BILL_STATUSES.includes(b.payment_status) && (
                           <>
                             {paymentsEnabled ? (

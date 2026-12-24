@@ -29,7 +29,8 @@ import { usePageTitle } from '../../core/pageTitle.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { holdFocus } from '../../core/holdFocus.js';
 import { agendaReturn } from './agendaReturn.js';
-import { warnPdf } from '../../core/warnPdf.js';
+import { usePdfUpload } from '../../core/usePdfUpload.js';
+import { warnUploadCheck } from '../../core/warnPdf.js';
 import AgendaCommentsPanel from './detail/AgendaCommentsPanel.jsx';
 import AgendaDetailHeader from './detail/AgendaDetailHeader.jsx';
 import AgendaStatusSummary from './detail/AgendaStatusSummary.jsx';
@@ -45,7 +46,7 @@ export default function AgendaDetailPage(props) {
   return <AgendaDetail key={props.agendaId} {...props} />;
 }
 
-function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBadge }) {
+function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate, onBadge }) {
   const {
     agenda, setAgenda, loadErr, setLoadErr, agendasList, configuredBodies, configuredSections,
     configuredCategories, defaultMeetingTime, postingNoticeHours, backlogMatches,
@@ -84,6 +85,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBadge }) {
   const [importOpen, setImportOpen] = useState(false);
   const showToast = useToast();
   const { askConfirm, confirmDialog } = useConfirmDialog();
+  const { uploadFile, overrideDialog } = usePdfUpload(me);
 
   if (!agenda) {
     return (
@@ -126,14 +128,12 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBadge }) {
     const isMinutes = kind === 'minutes';
     const endpoint = isMinutes ? `/api/agendas/${agenda.id}/minutes-pdf` : `/api/agendas/${agenda.id}/packet-pdf`;
     const label = isMinutes ? 'minutes' : 'agenda';
-    const fd = new FormData();
-    fd.append('file', file);
     try {
-      await api(endpoint, { method: 'POST', body: fd });
+      const stored = await uploadFile(endpoint, file);
       setSaveMsg({ text: `Uploaded standalone ${label} PDF (${file.name}).`, isError: false });
       announce(`Uploaded standalone ${label} PDF`);
       await loadAll();
-      await warnPdf(file, showToast);
+      warnUploadCheck(stored?.upload_check, file, showToast);
     } catch (err) {
       setSaveMsg({ text: err.message || 'Upload failed', isError: true, error: err });
     }
@@ -159,6 +159,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBadge }) {
   return (
     <section id="section-agendas">
       <AgendaDetailHeader
+        me={me}
         agenda={agenda}
         setAgenda={setAgenda}
         headingRef={headingRef}
@@ -214,6 +215,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBadge }) {
 
       {activeTab === 'edit' && (
         <AgendaItemsTab
+          me={me}
           agenda={agenda}
           agendasList={agendasList}
           configuredBodies={configuredBodies}
@@ -224,9 +226,10 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBadge }) {
           onRefreshAgenda={loadAll}
         />
       )}
-      {activeTab === 'contents' && <PacketStage agenda={agenda} />}
+      {activeTab === 'contents' && <PacketStage agenda={agenda} me={me} />}
       {isMeetingStage && (
         <MeetingStage
+          me={me}
           agenda={agenda}
           setAgenda={setAgenda}
           loadAll={loadAll}
@@ -245,6 +248,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBadge }) {
         onImported={loadAll}
       />
       {confirmDialog}
+      {overrideDialog}
     </section>
   );
 }

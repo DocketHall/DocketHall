@@ -29,3 +29,15 @@ export async function warnPdf(file, showToast) {
     'error',
   );
 }
+
+/**
+ * The same warning from the check the server ran while it stored the file (`upload_check` in its answer), so that a
+ * large file is not sent a second time. A file accepted for a stated reason was already discussed.
+ */
+export function warnUploadCheck(check, file, showToast) {
+  if (!check || check.compliant || check.reason) return;
+  showToast(
+    `"${file.name}" was uploaded, but did not pass the automatic accessibility checks. Some residents may not be able to read it. Use Check PDF to see why.`,
+    'error',
+  );
+}

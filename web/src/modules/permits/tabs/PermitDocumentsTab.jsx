@@ -21,6 +21,7 @@ import EmptyState from '../../../core/EmptyState.jsx';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
+import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
 
 export default function PermitDocumentsTab({ permit, isManager, me = null, onUpdated }) {
   const docs = permit.documents || [];
@@ -62,6 +63,9 @@ export default function PermitDocumentsTab({ permit, isManager, me = null, onUpd
               </span>
               <div className="actions">
                 <a className="btn sm" aria-label={`View ${d.title} (opens in new tab)`} href={`/api/permits/${permit.id}/documents/${d.id}/download`} target="_blank" rel="noreferrer">View<span className="sr-only"> (opens in new tab)</span></a>
+                {!isManager && (
+                  <RequestAccessibleVersionButton documentTitle={`${d.title} (permit ${permit.permit_number})`} documentUrl={`/api/permits/${permit.id}/documents/${d.id}/download`} me={me} />
+                )}
                 {isManager && (
                   <button
                     type="button"
