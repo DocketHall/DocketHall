@@ -23,7 +23,7 @@ from ...civic_time import city_today
 from ...mail import send_direct_email
 from .contractors import check_contractor_compliance
 from .loading import get_permit_or_404
-from .notices import resolve_applicant_email
+from .notices import applicant_notice_allowed, resolve_applicant_email
 from .schema import PERMIT_STATUSES
 from .workflow import maybe_trigger_as_built_pending
 from ... import webhooks
@@ -204,6 +204,8 @@ def notify_permit_status_change(change: dict, *, request: Request | None = None,
 
 def _auto_issue_blocker(conn: Conn, permit: dict, type_template: Any) -> str:
     """Why a paid permit still needs a person before it is issued, or ""."""
+    if permit["missing_documents"]:
+        return f"Missing documents: {', '.join(permit['missing_documents'])}"
     try:
         _enforce_status_gates(conn, permit, "issued")
     except HTTPException as exc:
@@ -223,6 +225,23 @@ def _auto_issue_blocker(conn: Conn, permit: dict, type_template: Any) -> str:
     ):
         return "The contractor is not in the city's contractor registry."
     return ""
+
+
+def _tell_applicant_about_missing_documents(conn: Conn, permit: dict) -> None:
+    """Say why a permit that is normally issued on payment was not."""
+    email = resolve_applicant_email(conn, permit)
+    if not email or not applicant_notice_allowed(email):
+        return
+    number = permit["permit_number"]
+    send_direct_email(
+        [email],
+        f"[DocketHall] Permit {number}: documents needed before it is issued",
+        f"We received your payment for permit {number}, but the permit has not been issued yet.\n\n"
+        f"Still needed: {', '.join(permit['missing_documents'])}.\n\n"
+        "Add these on the permit's Documents tab. City staff will then review them and issue the permit.",
+        link_path=f"/app#my-permits/{permit['id']}",
+        conn=conn,
+    )
 
 
 def maybe_auto_issue_permit(conn: Conn, permit_id: int, actor_username: str) -> bool:
@@ -246,8 +265,14 @@ def maybe_auto_issue_permit(conn: Conn, permit_id: int, actor_username: str) -> 
         and pay_status == "paid"
         and cur_status in ("submitted", "under_review", "in_review", "approved")
     ):
-        blocker = _auto_issue_blocker(conn, get_permit_or_404(conn, permit_id), type_template)
+        permit = get_permit_or_404(conn, permit_id)
+        blocker = _auto_issue_blocker(conn, permit, type_template)
         if blocker:
+            held_before = conn.execute(
+                "SELECT 1 FROM permit_activity_log WHERE permit_id = %s AND action = 'Auto-Issue Held' LIMIT 1", (permit_id,)
+            ).fetchone()
+            if permit["missing_documents"] and not held_before:
+                _tell_applicant_about_missing_documents(conn, permit)
             conn.execute(
                 "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
                 "VALUES (%s, 'Auto-Issue Held', %s, %s)",

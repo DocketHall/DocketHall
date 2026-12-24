@@ -4,6 +4,8 @@ import uuid
 
 import pytest
 
+from tests.support.payments import sql
+
 
 @pytest.fixture()
 def sent(monkeypatch, applicant_client):
@@ -145,6 +147,20 @@ def test_payment_does_not_skip_a_review_the_city_set_up(admin_client, applicant_
     assert (reason in held[0]) if reason else not held
     if status == "issued":
         assert {s["status"] for s in paid["workflow_steps"]} == {"na"}
+
+
+def test_payment_alone_does_not_issue_a_permit_with_missing_documents(admin_client, applicant_client, sent):
+    permit = _apply(applicant_client, admin_client, type_fields=AUTO)
+    sql("UPDATE permit_uses SET requires_plans = TRUE WHERE id = %s", permit["permit_use_id"])
+    sent.clear()
+    pay = {"entry_type": "payment", "description": "Check", "amount_dollars": 40}
+    paid = _ok(admin_client.post(f"/api/permits/{permit['id']}/fees", json=pay))
+    assert (paid["status"], paid["payment_status"]) == ("submitted", "paid")
+    [missing] = paid["missing_documents"]
+    assert [missing in e["note"] for e in paid["activity_log"] if e["action"] == "Auto-Issue Held"] == [True]
+    _ok(admin_client.post(f"/api/permits/{permit['id']}/fees", json={**pay, "amount_dollars": 1}))
+    [mail] = [m for m in sent if "documents needed" in m["subject"]]
+    assert mail["to"] == ["pat@example.com"] and missing in mail["body"]
 
 
 def test_export_of_permits_needing_city_action(admin_client):
