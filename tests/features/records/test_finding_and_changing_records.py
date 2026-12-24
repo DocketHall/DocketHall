@@ -127,7 +127,7 @@ def test_a_deleted_request_takes_its_packet_with_it(admin_client, anon_client):
 
 def search(*terms, internal=False):
     from app.db import pool
-    from app.records.documents import search_records
+    from app.modules.records.documents import search_records
 
     with pool.connection() as conn:
         return search_records(conn, list(terms), include_internal=internal)
@@ -158,7 +158,7 @@ def test_the_assistant_searches_what_the_reader_may_see(admin_client):
 ])
 def test_a_file_is_readable_while_its_record_is(admin_client, over, public):
     from app.db import pool
-    from app.records.documents import readable_file
+    from app.modules.records.documents import readable_file
 
     record = make(admin_client, "Lease", **over)
     number = ok(admin_client.post(f"/api/records/{record}/files", files={"file": ("p.txt", b"text", "text/plain")}), 201)["files"][0]["id"]

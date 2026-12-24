@@ -164,7 +164,7 @@ class RequestHandlingTests(unittest.TestCase):
             WorkOrderIn,
         )
         from app.modules.communications.notices import NoticeIn
-        from app.records import RecordCreateIn
+        from app.modules.records.models import RecordCreateIn
 
         with self.assertRaises(ValidationError):
             CommentIn(author_name="A", body="Hello", website="x" * 201)

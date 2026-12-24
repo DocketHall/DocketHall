@@ -16,10 +16,10 @@
 """Keeping a document from elsewhere, such as an agenda item, in the city's records."""
 from ...civic_time import city_today
 from ...offers import ArchivedRecord, RecordsArchive
-from ...record_queries import insert_record, insert_record_file, number_record
-from ...records.models import RecordCreateIn
 from ...rows import Conn
 from ...tool_helpers import require_screen_limits
+from .queries import insert_record, insert_record_file, number_record
+from .models import RecordCreateIn
 
 
 def archive_record(conn: Conn, record: ArchivedRecord, *, created_by: str) -> int:

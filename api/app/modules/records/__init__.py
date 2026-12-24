@@ -15,11 +15,10 @@
 
 """Contracts, Resolutions & Document Repository module definition."""
 from ...module_parts import AlertTopic, RetentionRule, StoredFiles, StoredPdfTable
-from ...record_queries import delete_old_requests
-from ...records.documents import is_file_public
 from ...registry import CivicModule, StoredPdfKind
-from .. import records_tools
-from . import archive, deadlines, document_routes, pages, performance, request_routes, schema
+from .queries import delete_old_requests
+from .documents import is_file_public
+from . import archive, deadlines, document_routes, pages, performance, request_routes, schema, tools
 
 BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
@@ -125,5 +124,5 @@ MODULE = CivicModule(
         ("GET", "/api/records/requests/public-lookup", 60, 60),
         ("GET", "/api/records/requests/public-download", 30, 60),
     ],
-    assistant_tools=records_tools.TOOLS,
+    assistant_tools=tools.TOOLS,
 )

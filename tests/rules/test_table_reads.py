@@ -47,8 +47,6 @@ from tests.rules.test_table_owners import APP, CREATE, EXEMPT, _feature, _owners
 # The parts of each module that are not yet in a folder of its own.
 MADE_OF = {
     "agendas": "agendas agenda_pdf",
-    # Its folder also has code here, which the assistant and agendas use.
-    "records": "records record_queries",
 }
 MODULE_OF = {part: module for module, parts in MADE_OF.items() for part in parts.split()}
 SHARED_FEATURES = {"branding", "branding_models", "docs", "docs_models", "payments", "pdf_accessibility", "sla"}

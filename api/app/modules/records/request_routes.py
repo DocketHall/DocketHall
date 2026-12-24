@@ -21,12 +21,12 @@ from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...db import pool
 from ...paging import cut_page
-from ...record_queries import find_request, find_request_by_number, matching_requests
 from ...registry import require_public_card_enabled
+from .queries import find_request, find_request_by_number, matching_requests
 from .answers import RecordsRequestReceiptOut, RecordsRequestStatusOut
 from .files import MAX_REPO_FILE_BYTES, send_request_file, store_request_file
-from ...records.models import FoiaRequestIn, FoiaRequestPatch
-from ...records.requests import edit_foia_request, remove_request, request_answer, submit_request
+from .models import FoiaRequestIn, FoiaRequestPatch
+from .requests import edit_foia_request, remove_request, request_answer, submit_request
 
 router = APIRouter(prefix="/api/records", tags=["records"])
 

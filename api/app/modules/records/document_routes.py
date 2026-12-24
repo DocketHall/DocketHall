@@ -23,11 +23,10 @@ from ...auth.sessions import require_permission
 from ...db import pool
 from ...paging import cut_page
 from ...registry import require_public_card_enabled
-from ...records import documents
-from . import files
+from . import documents, files
 from .answers import RecordOut
 from .files import MAX_REPO_FILE_BYTES
-from ...records.models import RecordCreateIn, RecordPatchIn
+from .models import RecordCreateIn, RecordPatchIn
 
 router = APIRouter(prefix="/api/records", tags=["records"])
 

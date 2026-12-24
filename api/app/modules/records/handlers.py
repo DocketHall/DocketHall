@@ -14,34 +14,27 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-"""What the assistant's tools for this module do. ``records_tools.py`` says who may use each."""
+"""What the assistant's tools for this module do. ``tools.py`` says who may use each."""
 from __future__ import annotations
 
 import logging
 
-from .. import db, storage
-from ..auth.roles import has_permission
-from ..db import pool
-from ..record_queries import find_request_by_number, matching_requests
-from ..records import (
-    FOIA_STATUSES,
-    FoiaRequestPatch,
-    RecordCreateIn,
-    RecordPatchIn,
-    add_record,
-    edit_foia_request,
-    edit_record,
-)
-from ..records.documents import readable_file, search_records
-from ..tool_call import ToolCall, ToolResult
-from ..tool_helpers import (
+from ... import db, storage
+from ...auth.roles import has_permission
+from ...db import pool
+from ...tool_call import ToolCall, ToolResult
+from ...tool_helpers import (
     extract_document_text,
     extract_search_terms,
     read_storage_object_limited,
     sent_args,
     text_arg,
 )
-from ..untrusted_text import wrap_untrusted
+from ...untrusted_text import wrap_untrusted
+from .queries import find_request_by_number, matching_requests
+from .requests import FOIA_STATUSES, edit_foia_request
+from .models import FoiaRequestPatch, RecordCreateIn, RecordPatchIn
+from .documents import add_record, edit_record, readable_file, search_records
 
 logger = logging.getLogger(__name__)
 

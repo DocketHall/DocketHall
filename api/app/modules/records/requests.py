@@ -21,15 +21,15 @@ import uuid
 
 from fastapi import HTTPException
 
-from .. import mail
-from ..audit import record_audit
-from ..auth.config import require_not_demo_mode
-from ..civic_time import city_today
-from ..db import pool
-from ..record_queries import change_request, delete_request_row, insert_request, lock_request, number_request
-from ..rows import Conn, Row
-from ..sla import get_sla_target_days
-from ..storage import document_bucket, document_storage
+from ... import mail
+from ...audit import record_audit
+from ...auth.config import require_not_demo_mode
+from ...civic_time import city_today
+from ...db import pool
+from ...rows import Conn, Row
+from ...sla import get_sla_target_days
+from ...storage import document_bucket, document_storage
+from .queries import change_request, delete_request_row, insert_request, lock_request, number_request
 from .documents import optional_iso_date
 from .models import FoiaRequestIn, FoiaRequestPatch
 

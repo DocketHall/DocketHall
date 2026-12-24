@@ -13,16 +13,16 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""The SQL behind public records and requests for them. The rules are in records/."""
+"""The SQL behind public records and requests for them. The rules are in documents.py and requests.py."""
 from __future__ import annotations
 
 from datetime import date
 
 from psycopg import sql
 
-from .civic_time import CITY_TIMEZONE_SQL
-from .rows import Conn, Row, require_row, returned_row
-from .writes import NOW, insert_row, update_row
+from ...civic_time import CITY_TIMEZONE_SQL
+from ...rows import Conn, Row, require_row, returned_row
+from ...writes import NOW, insert_row, update_row
 
 _RECORD_COLS = (
     "id, doc_number, category, title, counterparty, effective_date, expiration_date, "

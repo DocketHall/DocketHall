@@ -27,7 +27,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from app.modules.records import document_routes, files, request_routes
-from app.records import documents, models, requests
+from app.modules.records import documents, models, requests
 from fastapi import HTTPException
 from pydantic import ValidationError
 
@@ -326,7 +326,7 @@ def test_record_expiry_follows_the_city_clock(admin_client, anon_client, monkeyp
     download = f"/api/records/public/files/{up.json()['files'][0]['id']}/download"
 
     def view(city_day):
-        monkeypatch.setattr("app.records.documents.city_today", lambda conn=None: city_day)
+        monkeypatch.setattr("app.modules.records.documents.city_today", lambda conn=None: city_day)
         expiring = admin_client.get("/api/records", params={"q": title, "expiring_only": True}).json()["items"]
         return (
             title in anon_client.get("/api/records/public", params={"q": title}).text,
