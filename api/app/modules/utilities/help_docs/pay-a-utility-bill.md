@@ -27,14 +27,14 @@ Have your bill. You need the **Account # or Reference / Citation #** and one mor
 2. Enter your number under **Account # or Reference / Citation #**.
 3. Enter the **Second detail from your bill**.
 4. Select **Look Up Balance**.
-5. Find the bill and select **Pay Online**.
+5. Find the bill and select **Pay Online**. Check the bill and the amount, then select **Continue to payment**.
 6. Finish on the payment page.
 
 If you are signed in with a verified email that is on the bill, you do not need the second detail. Your bills are also listed under **Bills & Citations** on [**My Account**](/app/my-account).
 
 ## What happens next
 
-A card payment made through this site is confirmed on screen. A payment made on another site shows after the city records it.
+A card payment made through this site is confirmed on screen, and the bill is shown again with its receipt. If it is not, look it up again. A payment made on another site shows after the city records it.
 
 ## How to undo it
 

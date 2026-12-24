@@ -32,6 +32,7 @@ def bill_fine(
     property_address: str,
     ordinance_section: str,
     fine_cents: int,
+    violator_name: str = "",
     due_date: str = "",
     actor_username: str = "system",
 ) -> None:
@@ -73,6 +74,7 @@ def bill_fine(
         "reference_number": f"CIT-{complaint_number.strip().upper()}-{secrets.token_hex(4).upper()}",
         "bill_type": "citation",
         "account_number": complaint_number,
+        "payer_name": violator_name.strip()[:160],
         "service_address": property_address or "",
         "description": desc,
         "amount_due_cents": fine_cents,

@@ -24,12 +24,12 @@ Have the citation number and one more detail from it, such as your street number
 2. Enter the number under **Account # or Reference / Citation #**.
 3. Enter the **Second detail from your bill**.
 4. Select **Look Up Balance**.
-5. Select **Pay Online**.
+5. Select **Pay Online**, check the citation and the amount, and select **Continue to payment**.
 6. Finish on the payment page.
 
 ## What happens next
 
-A card payment made through this site is confirmed on screen. A payment made on another site shows after the city records it.
+A card payment made through this site is confirmed on screen, and the citation is shown again with its receipt. If it is not, look it up again. A payment made on another site shows after the city records it.
 
 ## How to undo it
 

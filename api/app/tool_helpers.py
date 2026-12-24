@@ -28,6 +28,7 @@ from pydantic import BaseModel, ValidationError
 from .audit import record_audit
 from .auth.roles import has_permission
 from .db import pool
+from .field_errors import error_text
 from .module_parts import PublicSection
 from .pdf.separate_process import WORKER, run_job
 from .registry import is_public_card_enabled
@@ -220,7 +221,7 @@ def rest_action(name: str, work: ToolAction) -> ToolAction:
         try:
             result, card = work(args, user)
         except HTTPException as exc:
-            return {"ok": False, "error": str(exc.detail)}, None
+            return {"ok": False, "error": error_text(exc)}, None
         except ValidationError as exc:
             first = exc.errors()[0]
             field = ".".join(str(p) for p in first.get("loc", ()))

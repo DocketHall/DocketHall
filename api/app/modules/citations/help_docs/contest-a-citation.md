@@ -16,7 +16,7 @@ Anyone who can look up the citation. No account is needed. The city must allow o
 
 ## Before you start
 
-The citation must be unpaid and not already contested. Have its number and one more detail from it. Check the citation or the [city code](/code) for any deadline.
+The citation must be unpaid and not already contested. Have its number and one more detail from it, and an email address or phone number where the city can reach you. Check the citation or the [city code](/code) for any deadline.
 
 ## Steps
 
@@ -25,11 +25,13 @@ The citation must be unpaid and not already contested. Have its number and one m
 3. Select **Look Up Balance**.
 4. Select **Contest**.
 5. Explain why under **Reason for Contest / Hearing Request**.
-6. Select **Submit Request**.
+6. Enter your **Email** or **Phone**, then select **Continue**.
+7. Read **Check your answers**. Select **Change** beside anything that is wrong.
+8. Select **Send Request**.
 
 ## What happens next
 
-The citation is marked **Hearing Requested**. City staff can see your reason. Late fees are not added while it is contested. The site does not email you a decision, so watch for the city to contact you, or ask City Hall.
+The citation is marked **Hearing Requested**. City staff can see your reason and how to reach you. Late fees are not added while it is contested. The site does not email you a decision, so watch for the city to contact you, or ask City Hall.
 
 ## How to undo it
 
@@ -38,6 +40,7 @@ You cannot withdraw a contest online. Contact City Hall.
 ## If something goes wrong
 
 - There is no **Contest** button: the citation may be paid, already contested, or your city takes disputes another way. Contact City Hall.
+- "Enter an email address or a phone number, so the city can reply": fill in at least one of them.
 - "Citation has already been contested": the city already has your request.
 
 ## Related

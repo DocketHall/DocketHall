@@ -12,7 +12,7 @@ Get a PDF that shows what you were charged and paid.
 
 ## Who can do this
 
-Permit receipts: the person who applied, signed in. Utility and citation receipts: anyone who can look up the bill.
+Permit receipts: the person who applied, signed in. Utility and citation receipts: anyone who can look up the bill. License and other fee receipts: the person whose verified email is on the bill, signed in.
 
 ## Before you start
 
@@ -33,6 +33,10 @@ For a utility bill or citation:
 3. Select **Look Up Balance**.
 4. Select **PDF** beside the bill.
 
+After you pay online, the bill and its **PDF** are shown when you come back.
+
+For a license or other fee, sign in, open **My Account** and select **View / Pay** beside the bill.
+
 ## What happens next
 
 The PDF opens in a new tab. Save or print it from your browser.
@@ -44,7 +48,7 @@ Nothing to undo.
 ## If something goes wrong
 
 - A payment is missing: payments made at City Hall or on another site show after staff record them. Contact City Hall.
-- You need a receipt for a license bill, reservation, program or spot: the site does not offer one. Ask City Hall.
+- You need a receipt for a reservation, program or spot: the site does not offer one. Ask City Hall.
 
 ## Related
 

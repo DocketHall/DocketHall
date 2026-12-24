@@ -20,6 +20,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from psycopg import sql
 from fastapi.responses import Response
 
+from ..auth.sessions import current_user
 from ..db import pool
 from .bill_kinds import public_bill_types
 from .bills import (
@@ -28,6 +29,7 @@ from .bills import (
     require_billing_staff,
     row_to_bill,
     load_verified_public_bill,
+    may_open_online,
 )
 from ..pdf.ua import data_table_html, esc, kv_table_html, render_pdf_ua
 
@@ -217,9 +219,10 @@ def download_staff_bill_pdf(bill_id: int, user: dict = Depends(require_billing_s
 @router.get("/public/bills/{reference_number}/receipt.pdf")
 def download_public_bill_pdf(reference_number: str, request: Request, verify: str = Query("", max_length=64)):
     with pool.connection() as conn:
-        bill = row_to_bill(load_verified_public_bill(conn, reference_number, verify, request), include_private=False)
-    if bill["bill_type"] not in public_bill_types():
+        row = load_verified_public_bill(conn, reference_number, verify, request)
+    if not may_open_online(current_user(request), row, public_bill_types()):
         raise HTTPException(status_code=404, detail="Bill not found")
+    bill = row_to_bill(row, include_private=False)
     pdf = render_bill_pdf(bill)
     safe_ref = re.sub(r"[^A-Za-z0-9._-]+", "_", str(bill.get("reference_number") or "receipt")).strip("_") or "receipt"
     return Response(

@@ -22,10 +22,10 @@ Staff with the **Issue & Manage Municipal Citations** permission. The citations 
 ## Steps
 
 1. Open [**Contested & Hearings**](/app/citations-manage/contests). The list starts on **Pending Hearing / Contested**.
-2. Select **Review / Resolve** and read the **Resident’s reason:**.
+2. Select **Review / Resolve** and read the **Resident’s reason:**. **Reply to:** shows the email or phone the resident gave.
 3. To reduce the fine, change **Adjusted Fine Amount ($)**.
 4. Write the outcome in **Hearing Decision & Notes**.
-5. Select **Uphold Citation** or **Dismiss & Waive Citation**.
+5. Select **Uphold Citation** or **Dismiss & Waive Citation**. To dismiss, read the amount to be waived and select **Dismiss and waive**.
 
 To be told about new contests, set up **Citation Contested / Hearing Requested** under **Citation Notifications** at the bottom of the screen, then save.
 

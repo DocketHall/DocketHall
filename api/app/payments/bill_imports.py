@@ -36,7 +36,7 @@ from .bill_kinds import find_bill_kind
 from .bill_queries import (
     bill_by_reference, insert_numbered_bill, open_utility_cents, upsert_open_bill, utility_accounts_billed,
 )
-from .bills import ALL_BILL_TYPES, _TERMINAL_BILL_STATUSES, lookup_hint, pay_link, require_bill_type_permission, validate_bill_amount
+from .bills import ALL_BILL_TYPES, _TERMINAL_BILL_STATUSES, lookup_hint, pay_link, read_bill_amount, require_bill_type_permission
 from .schema import normalize_date
 
 
@@ -88,9 +88,9 @@ def _permitted_bill_type(row: dict, user: dict) -> str:
 
 def _check_row(row: dict, bill_type: str) -> _ImportRow:
     try:
-        amount_due = validate_bill_amount(row.get("amount_due") or "", field_name="amount_due", allow_zero=False)
-    except HTTPException as exc:
-        raise _RowProblem(str(exc.detail)) from None
+        amount_due = read_bill_amount(row.get("amount_due") or "")
+    except ValueError as exc:
+        raise _RowProblem(f"Invalid amount_due: {exc}") from None
     try:
         payer_email = validate_optional_email(row.get("payer_email") or "")
     except ValueError:

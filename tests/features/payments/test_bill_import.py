@@ -143,10 +143,10 @@ def test_an_import_of_exactly_the_row_limit_is_saved(admin_client, monkeypatch):
 
 
 @pytest.mark.parametrize(("amount", "problem"), [
-    ("", "amount_due must be a positive dollar amount"),
-    ("0.00", "amount_due must be a positive dollar amount"),
-    ("-5.00", "Invalid amount_due format"),
-    ("12.345", "Invalid amount_due format"),
+    ("", "Invalid amount_due: Enter an amount above zero, such as $65.00"),
+    ("0.00", "Invalid amount_due: Enter an amount above zero, such as $65.00"),
+    ("-5.00", "Invalid amount_due: Enter a dollar amount, such as $65.00"),
+    ("12.345", "Invalid amount_due: Enter a dollar amount, such as $65.00"),
 ])
 def test_an_amount_that_cannot_be_billed_is_reported(admin_client, amount, problem):
     data = ok(upload(admin_client, URL, f"{COLUMNS}imp-1,misc,,Pat,bad address,{amount},someday\n"))
@@ -163,7 +163,7 @@ def test_amounts_are_saved_as_exact_cents(admin_client, amount, cents):
 def test_a_rejected_row_without_a_reference_is_named_by_its_account_or_payer(admin_client):
     data = ok(upload(admin_client, URL, f"{COLUMNS},misc, A-1 ,Pat,,x,\n,misc,,Pat,not-an-address,5,\n,misc,,,,5,13/45/2026\n"))
     assert [tuple(e.values()) for e in data["errors"]] == [
-        (2, "A-1", "Invalid amount_due format"),
+        (2, "A-1", "Invalid amount_due: Enter a dollar amount, such as $65.00"),
         (3, "Pat", "Invalid payer_email"),
         (4, "", "Invalid due_date; expected YYYY-MM-DD or MM/DD/YYYY"),
     ]

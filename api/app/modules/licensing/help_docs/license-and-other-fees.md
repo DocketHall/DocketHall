@@ -23,7 +23,7 @@ Have the payer's name and email, the amount and the due date.
 1. Open [**License & Other Fees**](/app/license-fees).
 2. To bill someone, select **Create License Bill or Fee**, fill in the form and submit it.
 3. On **Bills & Ledger**, search for a bill. Select **Record Payment**, choose the method, enter the check number and confirm.
-4. In the actions menu on a bill, choose **Mark Paid**, **Refund**, **Waive**, **Reopen** or **Delete** as needed.
+4. In the actions menu on a bill, choose **Mark Paid**, **Refund**, **Waive**, **Reopen** or **Delete** as needed. **New Bill for This Payer** starts another bill with the same payer details.
 5. To bill many at once or add late fees, open **CSV Import & Late Fees**, if your city has it.
 6. For accounting, open **GL & Reconciliation** and select **Export Reconciliation CSV**.
 

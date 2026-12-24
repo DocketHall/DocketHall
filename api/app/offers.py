@@ -206,7 +206,7 @@ class MeetingDefaults(Offer):
 class BillFine(Protocol):
     def __call__(
         self, conn: Conn, *, complaint_number: str, property_address: str, ordinance_section: str, fine_cents: int,
-        due_date: str = "", actor_username: str = "system",
+        violator_name: str = "", due_date: str = "", actor_username: str = "system",
     ) -> None: ...
 
 

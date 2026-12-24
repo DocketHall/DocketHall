@@ -18,7 +18,7 @@
 The module that issues a type supplies it (``Billing.bill_kinds``). The types here belong to none of them alone.
 """
 from ..payable import BillKind
-from ..registry import is_public_card_enabled, module_bill_kinds
+from ..registry import is_module_enabled, is_public_card_enabled, module_bill_kinds
 
 # Licensing and permits both charge these.
 GENERAL_KINDS = (
@@ -45,3 +45,8 @@ def find_bill_kind(bill_type: str | None) -> BillKind | None:
 def public_bill_types() -> set[str]:
     """The types residents may look up now without signing in."""
     return {kind.bill_type for kind in bill_kinds() if kind.public_card and is_public_card_enabled(kind.public_card)}
+
+
+def types_in_use() -> set[str]:
+    """The types whose module is on, or that belong to no module."""
+    return {kind.bill_type for kind in bill_kinds() if not kind.module or is_module_enabled(kind.module)}

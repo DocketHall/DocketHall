@@ -18,7 +18,7 @@ import re
 
 import pytest
 
-from tests.support.payments import import_batch, make_bill, ok, sql
+from tests.support.payments import import_batch, make_bill, ok, sql, turn_off
 
 LOOKUP = "/api/payments/bills/public-lookup"
 
@@ -82,3 +82,39 @@ def test_billing_downloads_are_never_kept_by_browsers_or_proxies(admin_client, a
     res = client.get(url.format(reference=bill["reference_number"], id=bill["id"], batch=batch))
     assert res.status_code == 200, res.text
     assert (res.headers["cache-control"], res.headers["x-content-type-options"]) == ("private, no-store", "nosniff")
+
+
+@pytest.fixture()
+def owner(applicant_client):
+    """A signed-in resident with a verified email address, and that address."""
+    me = ok(applicant_client.get("/api/me"))
+    sql("UPDATE users SET email_verified = TRUE WHERE username = %s", me["username"])
+    return applicant_client, me["email"]
+
+
+@pytest.mark.parametrize("bill_type", ["utility", "citation", "license", "misc"])
+def test_the_number_alone_opens_a_bill_only_for_its_owner(admin_client, anon_client, owner, bill_type):
+    client, email = owner
+    bill = make_bill(admin_client, bill_type=bill_type, payer_email=email)
+    assert [b["id"] for b in lookup(client, bill, verify="")] == [bill["id"]]
+    assert receipt(client, bill, verify="").status_code == 200
+    assert lookup(anon_client, bill, verify="") == []
+    assert receipt(anon_client, bill, verify="").status_code == 404
+    other = make_bill(admin_client, bill_type=bill_type, payer_email="other@example.com")
+    assert lookup(client, other, verify="") == []
+    assert receipt(client, other, verify="").status_code == 404
+
+
+def test_an_unverified_email_opens_nothing(admin_client, applicant_client):
+    email = ok(applicant_client.get("/api/me"))["email"]
+    sql("UPDATE users SET email_verified = FALSE WHERE email = %s", email)
+    bill = make_bill(admin_client, payer_email=email)
+    assert lookup(applicant_client, bill, verify="") == []
+
+
+def test_an_owner_does_not_see_bills_of_a_module_that_is_off(admin_client, owner):
+    client, email = owner
+    bill = make_bill(admin_client, bill_type="license", payer_email=email)
+    turn_off("licensing")
+    assert lookup(client, bill, verify="") == []
+    assert receipt(client, bill, verify="").status_code == 404

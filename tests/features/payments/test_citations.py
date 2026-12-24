@@ -90,6 +90,7 @@ def test_citation_contest_uphold_and_dismiss_workflow(admin_client, anon_client)
             "reference_number": "CIT-TEST-101",
             "verify": "driver",
             "reason": "Temporary permit was displayed on dashboard.",
+            "contact_email": " jordan@example.com ",
         },
     )
     assert contest.status_code == 200, contest.text
@@ -193,7 +194,9 @@ CONTEST = "/api/payments/public/bills/contest"
 
 def test_only_an_unpaid_citation_can_be_contested_and_only_with_a_reason(admin_client, anon_client):
     def contest(bill, reason="Not my car"):
-        return anon_client.post(CONTEST, json={"reference_number": bill["reference_number"], "verify": "payer", "reason": reason})
+        return anon_client.post(CONTEST, json={
+            "reference_number": bill["reference_number"], "verify": "payer", "reason": reason, "contact_phone": "651-555-0100",
+        })
 
     citation = make_bill(admin_client)
     assert contest(citation, "  ").status_code == 400
@@ -204,15 +207,46 @@ def test_only_an_unpaid_citation_can_be_contested_and_only_with_a_reason(admin_c
         assert (res.status_code, res.json()["detail"]) == (404, "Unpaid citation not found")
     answer = ok(contest(citation))
     assert answer["dispute_status"] == "contested"
-    assert "dispute_notes" not in answer
+    assert not {"dispute_notes", "dispute_contact_email", "dispute_contact_phone"} & set(answer)
+
+
+@pytest.mark.parametrize(("contact", "status", "fields"), [
+    ({}, 400, ["contact_email", "contact_phone"]),
+    ({"contact_email": "  ", "contact_phone": " "}, 400, ["contact_email", "contact_phone"]),
+    ({"contact_email": "not an address"}, 422, ["contact_email"]),
+    ({"contact_phone": "call me"}, 422, ["contact_phone"]),
+])
+def test_a_contest_needs_a_way_to_reply(admin_client, anon_client, contact, status, fields):
+    bill = make_bill(admin_client)
+    body = {"reference_number": bill["reference_number"], "verify": "payer", "reason": "Not my car", **contact}
+    res = anon_client.post(CONTEST, json=body)
+    assert res.status_code == status, res.text
+    assert [e["loc"] for e in res.json()["detail"]] == [["body", f] for f in fields]
+    assert _get_bill(admin_client, bill["id"])["dispute_status"] == ""
+
+
+def test_the_contact_of_a_contest_is_for_staff_and_opens_nothing(admin_client, anon_client, applicant_client):
+    me = ok(applicant_client.get("/api/me"))
+    sql("UPDATE users SET email_verified = TRUE WHERE username = %s", me["username"])
+    bill = make_bill(admin_client)
+    ref = bill["reference_number"]
+    ok(anon_client.post(CONTEST, json={
+        "reference_number": ref, "verify": "payer", "reason": "Not my car", "contact_email": me["email"], "contact_phone": "651-555-0100",
+    }))
+    seen = _get_bill(admin_client, bill["id"])
+    assert (seen["dispute_contact_email"], seen["dispute_contact_phone"], seen["payer_email"]) == (me["email"], "651-555-0100", "")
+    # Whoever typed an address on a contest does not own the bill.
+    assert ok(applicant_client.get("/api/payments/bills/public-lookup", params={"q": ref})) == []
 
 
 def test_staff_are_emailed_about_a_contest(admin_client, anon_client, monkeypatch):
     sent = []
     monkeypatch.setattr("app.mail.send_notification_email", lambda *a, **k: sent.append((a, k["link_path"], k["conn"] is not None)))
     ref = make_bill(admin_client)["reference_number"]
-    ok(anon_client.post(CONTEST, json={"reference_number": ref, "verify": "payer", "reason": "Not my car"}))
-    message = ("citations_contested", f"[DocketHall] Citation Contested: {ref}", f"Citation {ref} was contested online.\nReason: Not my car")
+    ok(anon_client.post(CONTEST, json={
+        "reference_number": ref, "verify": "payer", "reason": "Not my car", "contact_email": "pat@example.com", "contact_phone": "651-555-0100",
+    }))
+    message = ("citations_contested", f"[DocketHall] Citation Contested: {ref}", f"Citation {ref} was contested online.\nReason: Not my car\nReply to: pat@example.com, 651-555-0100")
     assert sent == [(message, "/app#citations-manage", True)]
 
 
@@ -236,3 +270,13 @@ def test_a_fine_is_billed_even_while_citations_are_turned_off(admin_client):
     assert (bill["service_address"], bill["description"], bill["created_by"]) == ("1 Elm St", "Code Enforcement Citation (4-2)", "system")
     assert bill["line_items"] == [{"label": "Code Enforcement Citation (4-2)", "amount": "$50.00"}]
     assert bill["statement_meta"] == {"citation_fine_cents": 5000}
+
+
+def test_a_fine_on_a_code_case_is_billed_to_the_person_named_on_it(admin_client):
+    case = ok(admin_client.post("/api/complaints", json={
+        "subject_property_address": "12 Elm St", "subject_person_name": "Vi Olator", "conduct_description": "Tall grass",
+        "complainant_name": "Pat Neighbor",
+    }))
+    ok(admin_client.patch(f"/api/complaints/{case['id']}", json={"citation_amount": "50"}))
+    bill = sql("SELECT payer_name, service_address FROM municipal_bills WHERE account_number = %s", case["complaint_number"])
+    assert tuple(bill) == ("Vi Olator", "12 Elm St")
