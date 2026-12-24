@@ -97,8 +97,7 @@ describe('paying later', () => {
     render(<SpotsPublicSection stripeEnabled={false} />);
     expect(await screen.findByText(/Pay \$40\.00 by March 8, 2031/)).toBeInTheDocument();
     expect(screen.getByText('Use the drop box.')).toBeInTheDocument();
-    const pay = new URL(screen.getByRole('link', { name: /^Pay Online/ }).href);
-    expect([pay.searchParams.get('Comments'), pay.searchParams.get('Amount')]).toEqual(['SPT-2', '40.00']);
+    expect(screen.getByRole('link', { name: /^Pay \$40\.00 Online/ })).toHaveAttribute('href', order.payment_url);
     fireEvent.click(screen.getByRole('button', { name: 'Reserve another spot' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Spot 1 open, North' })).toBeEnabled());
   });
