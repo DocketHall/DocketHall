@@ -33,6 +33,7 @@ from ...rows import Conn, Row
 from ...storage import remove_storage_objects
 from ...subscriptions import notify_topic_subscribers
 from . import queries
+from .body_html import table_problem
 from .models import ChapterIn, ChapterPatch, SectionIn, SectionPatch
 from .pictures import collect_section_image_keys, image_alt_warnings
 from .published import section_publicly_visible
@@ -62,6 +63,13 @@ def validate_optional_source_pdf_url(raw: str) -> str:
     if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
         raise HTTPException(status_code=400, detail="Source PDF URL must use http:// or https://")
     return val
+
+
+def require_printable(body: str) -> str:
+    """The text itself, refused when a table in it is too big to print, so that the city code's PDFs can be made."""
+    if problem := table_problem(body):
+        raise HTTPException(status_code=400, detail=problem)
+    return body
 
 
 def norm_node_type(val: str | None) -> str:
@@ -185,6 +193,7 @@ def add_section(body: SectionIn, user: dict, *, request: Request | None = None) 
         "source_pdf_url": validate_optional_source_pdf_url(body.source_pdf_url),
         "sort_order": body.sort_order, "is_published": body.is_published,
     }
+    require_printable(body.body)
     with pool.connection() as conn, conn.transaction():
         validate_parent_ref(conn, body.chapter_id, None, body.parent_id)
         try:
@@ -222,6 +231,8 @@ def _changed_values(current: dict, changes: dict) -> dict:
             raise HTTPException(status_code=400, detail="Section number and title are required")
         if val != current[key]:
             updates[key] = val
+    if "body" in updates:
+        require_printable(updates["body"])
     return updates
 
 

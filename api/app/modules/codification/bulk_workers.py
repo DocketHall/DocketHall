@@ -43,6 +43,7 @@ logger = logging.getLogger(__name__)
 
 from .url_discovery import fetch_public_pdf_bytes
 from .import_saving import upsert_section_tree
+from .services import require_printable
 from .pictures import collect_section_image_keys
 from ...rows import Row
 
@@ -89,7 +90,7 @@ def _reextract_single_section(
 
     if len(all_secs) == 1:
         sec_data = all_secs[0]
-        next_body = (sec_data.get("body") or "").strip()
+        next_body = require_printable((sec_data.get("body") or "").strip())
         next_kids = list(sec_data.get("children") or [])
         if not next_body and not next_kids:
             return (False, used_ocr)
@@ -149,6 +150,7 @@ def _split_or_reformat_row(
     if allow_split and not has_children:
         preamble, split_kids, scheme = split_section_body_into_children(cleaned, parent_number=sec_num)
         if len(split_kids) >= 2:
+            require_printable(preamble)
             meta = extract_ordinance_metadata(cleaned, src_url)
             next_ord = cur_ord or meta["ordinance_ref"]
             next_eff = cur_eff or meta["effective_date"]
@@ -169,6 +171,7 @@ def _split_or_reformat_row(
         next_ord = cur_ord or meta["ordinance_ref"]
         next_eff = cur_eff or meta["effective_date"]
         if cleaned != cur_body or next_ord != cur_ord or next_eff != cur_eff:
+            require_printable(cleaned)
             with pool.connection() as conn:
                 conn.execute(
                     "UPDATE code_sections SET body = %s, ordinance_ref = %s, effective_date = %s, updated_at = now() WHERE id = %s",
@@ -234,24 +237,30 @@ def _run_bulk_linked_worker(body: BulkImportLinkedIn, user: dict) -> dict:
                     skipped += 1
             except ValueError as exc:
                 failed.append({"id": sec_id, "section_number": sec_num, "error": str(exc)})
+            except HTTPException as exc:
+                failed.append({"id": sec_id, "section_number": sec_num, "error": str(exc.detail)})
             except Exception:
                 logger.warning("Failed bulk linked PDF import for section %s", sec_id, exc_info=True)
                 failed.append({"id": sec_id, "section_number": sec_num, "error": "Failed to fetch or parse PDF"})
         else:
-            outcome = _split_or_reformat_row(
-                sec_id,
-                chap_id,
-                sec_num,
-                cur_body or "",
-                cur_ord or "",
-                cur_eff or "",
-                src,
-                has_children,
-                allow_split=(body.split_children and body.split_existing_monoliths),
-                allow_reformat=body.reformat_existing,
-                user=user,
-                tree_stats=tree_stats,
-            )
+            try:
+                outcome = _split_or_reformat_row(
+                    sec_id,
+                    chap_id,
+                    sec_num,
+                    cur_body or "",
+                    cur_ord or "",
+                    cur_eff or "",
+                    src,
+                    has_children,
+                    allow_split=(body.split_children and body.split_existing_monoliths),
+                    allow_reformat=body.reformat_existing,
+                    user=user,
+                    tree_stats=tree_stats,
+                )
+            except HTTPException as exc:
+                failed.append({"id": sec_id, "section_number": sec_num, "error": str(exc.detail)})
+                continue
             if outcome in ("split", "reformatted"):
                 reformatted += 1
             else:
@@ -476,24 +485,30 @@ def _bulk_section_action_worker(body: BulkSectionActionIn, user: dict) -> dict: 
                     skipped += 1
             except ValueError as exc:
                 failed.append({"id": sec_id, "section_number": sec_num, "error": str(exc)})
+            except HTTPException as exc:
+                failed.append({"id": sec_id, "section_number": sec_num, "error": str(exc.detail)})
             except Exception:
                 logger.warning("Failed bulk reextract for section %s", sec_id, exc_info=True)
                 failed.append({"id": sec_id, "section_number": sec_num, "error": "Failed to re-extract PDF"})
         else:
-            outcome = _split_or_reformat_row(
-                sec_id,
-                chap_id,
-                sec_num,
-                cur_body or "",
-                cur_ord or "",
-                cur_eff or "",
-                src,
-                has_children,
-                allow_split=(action == "split"),
-                allow_reformat=(action == "reformat"),
-                user=user,
-                tree_stats=tree_stats,
-            )
+            try:
+                outcome = _split_or_reformat_row(
+                    sec_id,
+                    chap_id,
+                    sec_num,
+                    cur_body or "",
+                    cur_ord or "",
+                    cur_eff or "",
+                    src,
+                    has_children,
+                    allow_split=(action == "split"),
+                    allow_reformat=(action == "reformat"),
+                    user=user,
+                    tree_stats=tree_stats,
+                )
+            except HTTPException as exc:
+                failed.append({"id": sec_id, "section_number": sec_num, "error": str(exc.detail)})
+                continue
             if outcome == action or (action == "split" and outcome == "split") or (action == "reformat" and outcome == "reformatted"):
                 affected += 1
             else:
