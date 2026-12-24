@@ -164,7 +164,7 @@ class UntrustedTextTests(unittest.TestCase):
         self.assertIn("[/untrusted_document_content]", rec_out["text"])
 
     def test_citizen_submitted_fields_wrapped_across_read_tools(self):
-        user = {"id": 1, "username": "staff1", "role": "staff", "permissions": ["complaints.view_private"]}
+        user = {"id": 1, "username": "staff1", "role": "staff", "permissions": ["complaints.view_private", "agendas.manage"]}
 
         # get_permit_details
         conn_permit = _FakeConn([
