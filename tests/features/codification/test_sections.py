@@ -467,11 +467,12 @@ def test_reviewed_zip_import_keeps_pdfs_and_large_trees(admin_client, chapter):
         zf.writestr("Section_301_Trees.pdf", pdf)
     files = [("code.zip", buf.getvalue())]
     tree = do_import(admin_client, chapter, files, commit=False)["chapters"]
-    tree[0]["sections"][0]["body"] = "x" * 1_500_000
+    section = tree[0]["sections"][0]
+    tree[0]["sections"] = [{**section, "section_number": number, "body": "x" * 500_000} for number in ("301", "302", "303")]
     do_import(admin_client, chapter, files, tree=tree)
-    sec = db_chapter_sections(chapter)["301"]
-    assert len(sec["body"]) == 1_500_000
-    assert stored_bytes(sec["object_key"]) == pdf
+    saved = db_chapter_sections(chapter)
+    assert [len(saved[number]["body"]) for number in ("301", "302", "303")] == [500_000] * 3
+    assert stored_bytes(saved["301"]["object_key"]) == pdf
 
 
 def test_one_damaged_pdf_does_not_stop_the_batch(admin_client, chapter):
