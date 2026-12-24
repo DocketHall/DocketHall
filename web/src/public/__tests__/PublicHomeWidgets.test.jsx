@@ -44,8 +44,15 @@ describe('NotifyMeCard and search failures', () => {
     const email = await screen.findByRole('textbox');
     expect(screen.queryByText(/SMS|text message/i)).toBeNull();
     fireEvent.change(email, { target: { value: 'resident@example.com' } });
+    const topic = screen.getByRole('checkbox', { name: 'Agendas' });
+    expect(topic).not.toBeChecked();
     fireEvent.submit(email.closest('form'));
-    expect(await screen.findByRole('alert')).toHaveTextContent('could not be sent');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Please select at least one alert topic');
+    expect(topic).toHaveFocus();
+    expect(fetch.mock.calls.some(([url]) => url.includes('/subscribe'))).toBe(false);
+    fireEvent.click(topic);
+    fireEvent.submit(email.closest('form'));
+    expect(await screen.findByText(/could not be sent/)).toHaveAttribute('role', 'alert');
     expect(email).toHaveValue('resident@example.com');
   });
 

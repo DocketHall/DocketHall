@@ -16,11 +16,14 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { formatApiError } from '../../core/api.js';
+import { ApiError, formatApiError } from '../../core/api.js';
+import { validationError } from '../../core/http.js';
+import FormError from '../../core/FormError.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import ServiceIcon from '../../core/ServiceIcon.jsx';
 import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
 import { publicRequest, publicOptionalData } from '../../core/publicRequest.js';
+import RequiredMark from '../../core/RequiredMark.jsx';
 import MissingPart from './MissingPart.jsx';
 
 export default function NotifyMeCard({ t = (k) => k }) {
@@ -30,15 +33,14 @@ export default function NotifyMeCard({ t = (k) => k }) {
   const [email, setEmail] = useState(initialContact.email);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState({ text: '', isError: false });
+  const [error, setError] = useState(null);
 
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     publicOptionalData('/api/subscriptions/topics', { topics: [] })
       .then((d) => {
-        const list = Array.isArray(d.topics) ? d.topics : [];
-        setTopics(list);
-        setSelected(list.map((t) => t.id));
+        setTopics(Array.isArray(d.topics) ? d.topics : []);
       })
       .catch(() => setFailed(true));
   }, []);
@@ -54,8 +56,9 @@ export default function NotifyMeCard({ t = (k) => k }) {
   async function handleSubscribe(e) {
     e.preventDefault();
     setMsg({ text: '', isError: false });
+    setError(null);
     if (!selected.length) {
-      setMsg({ text: 'Please select at least one alert topic.', isError: true });
+      setError(validationError([{ loc: ['body', 'topics'], msg: 'Please select at least one alert topic.' }]));
       return;
     }
     setBusy(true);
@@ -65,13 +68,13 @@ export default function NotifyMeCard({ t = (k) => k }) {
         json: { email: email.trim(), topics: selected },
       });
       const data = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(formatApiError(data, 'Subscription failed'));
+      if (!r.ok) throw new ApiError(formatApiError(data, 'Subscription failed'), r.status, data?.detail);
       saveKnownContact({ email });
       const sent = data.email_sent !== false;
       setMsg({ text: data.message || 'Subscribed to alerts.', isError: !sent });
       if (sent) setEmail('');
     } catch (err) {
-      setMsg({ text: err.message, isError: true });
+      setError(err);
     } finally {
       setBusy(false);
     }
@@ -88,23 +91,22 @@ export default function NotifyMeCard({ t = (k) => k }) {
           <p className="muted" style={{ margin: '0 0 .75rem', fontSize: '.9rem' }}>
             {t('Subscribe to receive automatic email alerts whenever new city agendas, code updates, notices, or public records are published.')}
           </p>
-          <fieldset style={{ border: 0, padding: 0, margin: '0 0 .75rem' }}>
-            <legend className="sr-only">{t('Alert topics')}</legend>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.5rem 1.25rem' }}>
-              {topics.map((tp) => (
-                <label key={tp.id} style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', minHeight: 24, padding: '2px 0', fontSize: '.9rem', cursor: 'pointer' }}>
-                  <input
-                    type="checkbox"
-                    style={{ width: 'auto' }}
-                    checked={selected.includes(tp.id)}
-                    onChange={() => toggleTopic(tp.id)}
-                  />
-                  <span>{tp.label}</span>
-                </label>
-              ))}
-            </div>
+          <form onSubmit={handleSubscribe}>
+          <fieldset className="alert-topics">
+            <legend>{t('Alert topics')}<RequiredMark /></legend>
+            {topics.map((tp, i) => (
+              <label key={tp.id} className="check">
+                <input
+                  id={i === 0 ? 'notify-me-topics' : undefined}
+                  type="checkbox"
+                  checked={selected.includes(tp.id)}
+                  onChange={() => toggleTopic(tp.id)}
+                />
+                <span>{tp.label}</span>
+              </label>
+            ))}
           </fieldset>
-          <form onSubmit={handleSubscribe} style={{ display: 'flex', flexWrap: 'wrap', gap: '.5rem', alignItems: 'flex-end', maxWidth: 680 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.5rem', alignItems: 'flex-end', maxWidth: 680 }}>
             <div className="field" style={{ flex: 1, minWidth: 'min(100%, 200px)' }}>
               <label htmlFor="notify-me-email">{t('Email address')} *</label>
               <input
@@ -120,6 +122,8 @@ export default function NotifyMeCard({ t = (k) => k }) {
             <BusyButton type="submit" className="btn primary" busy={busy}>
               {busy ? t('Subscribing…') : t('Subscribe')}
             </BusyButton>
+          </div>
+          <FormError error={error} fields={{ topics: 'notify-me-topics', email: 'notify-me-email' }} />
           </form>
           {msg.text && (
             <div className={msg.isError ? 'error-msg' : 'ok-msg'} style={{ marginTop: '.6rem' }} role={msg.isError ? 'alert' : 'status'}>

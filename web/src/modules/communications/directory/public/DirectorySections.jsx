@@ -31,8 +31,8 @@ export function ContactSections({ elected, staff }) {
               <li key={c.id} style={{ border: '1px solid var(--cd-slate-200)', borderRadius: 8, padding: '.75rem', background: 'var(--cd-slate-50)' }}>
                 <h3 style={{ margin: 0, fontSize: '1rem', display: 'inline' }}>{c.name}</h3>
                 {c.title_role && <div className="muted" style={{ fontSize: '.85rem' }}>{c.title_role}</div>}
-                {c.email && <div style={{ fontSize: '.84rem', marginTop: 4 }}><a href={`mailto:${c.email}`} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 24 }}>{c.email}</a></div>}
-                {c.phone && <div style={{ fontSize: '.84rem', marginTop: 2 }}><a href={`tel:${c.phone}`} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 24 }}>{c.phone}</a></div>}
+                {c.email && <div style={{ fontSize: '.84rem', marginTop: 4 }}><a href={`mailto:${c.email}`} className="tap-link">{c.email}</a></div>}
+                {c.phone && <div style={{ fontSize: '.84rem', marginTop: 2 }}><a href={`tel:${c.phone}`} className="tap-link">{c.phone}</a></div>}
               </li>
             ))}
           </ul>
@@ -51,8 +51,8 @@ export function ContactSections({ elected, staff }) {
                     {[c.title_role, c.department].filter(Boolean).join(' · ')}
                   </div>
                 )}
-                {c.email && <div style={{ fontSize: '.84rem', marginTop: 4 }}><a href={`mailto:${c.email}`} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 24 }}>{c.email}</a></div>}
-                {c.phone && <div style={{ fontSize: '.84rem', marginTop: 2 }}><a href={`tel:${c.phone}`} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 24 }}>{c.phone}</a></div>}
+                {c.email && <div style={{ fontSize: '.84rem', marginTop: 4 }}><a href={`mailto:${c.email}`} className="tap-link">{c.email}</a></div>}
+                {c.phone && <div style={{ fontSize: '.84rem', marginTop: 2 }}><a href={`tel:${c.phone}`} className="tap-link">{c.phone}</a></div>}
                 {c.office_hours && <div className="muted" style={{ fontSize: '.8rem', marginTop: 2 }}>Hours: {c.office_hours}</div>}
               </li>
             ))}
@@ -118,9 +118,9 @@ export function ResourceSection({ resources, categories: resourceCategories, res
                   {r.address && <div className="muted" style={{ fontSize: '.82rem' }}>{r.address}</div>}
                   {r.hours && <div className="muted" style={{ fontSize: '.8rem', marginTop: 2 }}>Hours: {r.hours}</div>}
                   <div style={{ display: 'flex', gap: '.65rem', flexWrap: 'wrap', marginTop: '.4rem', fontSize: '.83rem' }}>
-                    {r.phone && <a href={`tel:${r.phone}`}>{r.phone}</a>}
-                    {r.email && <a href={`mailto:${r.email}`}>{r.email}</a>}
-                    {safeHttpUrl(r.website_url) && <a href={safeHttpUrl(r.website_url)} target="_blank" rel="noreferrer">Visit Website <span aria-hidden="true">↗</span><span className="sr-only"> for {r.name} (opens in new tab)</span></a>}
+                    {r.phone && <a href={`tel:${r.phone}`} className="tap-link">{r.phone}</a>}
+                    {r.email && <a href={`mailto:${r.email}`} className="tap-link">{r.email}</a>}
+                    {safeHttpUrl(r.website_url) && <a className="tap-link" href={safeHttpUrl(r.website_url)} target="_blank" rel="noreferrer">Visit Website <span aria-hidden="true">↗</span><span className="sr-only"> for {r.name} (opens in new tab)</span></a>}
                   </div>
                 </li>
               ))}
@@ -151,9 +151,9 @@ export function LocationSection({ locations }) {
                 {loc.amenities && <div className="muted" style={{ fontSize: '.8rem', marginTop: 4 }}>Amenities: {loc.amenities}</div>}
                 <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center', marginTop: '.45rem', fontSize: '.82rem' }}>
                   {loc.ada_accessible && <span className="badge active" style={{ fontSize: '.72rem' }}>ADA Accessible</span>}
-                  {loc.phone && <a href={`tel:${loc.phone}`}>{loc.phone}</a>}
+                  {loc.phone && <a href={`tel:${loc.phone}`} className="tap-link">{loc.phone}</a>}
                   {loc.address && (
-                    <a href={`https://www.openstreetmap.org/search?query=${encodeURIComponent(loc.address)}`} target="_blank" rel="noreferrer">
+                    <a className="tap-link" href={`https://www.openstreetmap.org/search?query=${encodeURIComponent(loc.address)}`} target="_blank" rel="noreferrer">
                       Map <span aria-hidden="true">↗</span>
                     <span className="sr-only"> for {loc.name} (opens in new tab)</span></a>
                   )}

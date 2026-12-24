@@ -108,12 +108,14 @@ export function useAskChat({ activeTab, embedded, inputRef }) {
       if (err?.name === 'AbortError' || streamAbortRef.current?.signal?.aborted) return;
       setMessages((prev) => {
         const last = prev[prev.length - 1];
+        // Nothing was answered: the question goes back to the box below, to send again.
         if (last?.role === 'assistant' && !last.text) {
-          return prev.slice(0, -1);
+          return prev.slice(0, -2);
         }
         return prev.map((m, i) => (i === prev.length - 1 ? { ...m, streaming: false, statusText: '' } : m));
       });
       setSpoken('');
+      setInput((typed) => typed || text);
       setError(err.message || UNREACHABLE);
     } finally {
       setLoading(false);

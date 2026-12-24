@@ -19,6 +19,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
 from ....email_addresses import validate_email_field
+from ....phone_numbers import validate_phone_field
 
 
 class NoticeIn(BaseModel):
@@ -61,3 +62,4 @@ class NoticeResponseIn(BaseModel):
     cover_note: str = Field(default="", max_length=5000)
 
     _validate_email = field_validator("applicant_email")(validate_email_field)
+    _validate_phone = field_validator("applicant_phone")(validate_phone_field)
