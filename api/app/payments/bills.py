@@ -660,30 +660,6 @@ def delete_bill(bill_id: int, user: dict = Depends(require_billing_staff)):
     return {"deleted": True}
 
 
-def upsert_citation_bill(
-    conn: Conn,
-    *,
-    complaint_number: str,
-    property_address: str,
-    ordinance_section: str,
-    fine_cents: int,
-    due_date: str = "",
-    actor_username: str = "system",
-) -> None:
-    """Bill the fine set on a complaint, or correct its bill. Without the module that issues citations there is none."""
-    kind = find_bill_kind("citation")
-    if kind and kind.bill_fine:
-        kind.bill_fine(
-            conn,
-            complaint_number=complaint_number,
-            property_address=property_address,
-            ordinance_section=ordinance_section,
-            fine_cents=fine_cents,
-            due_date=due_date,
-            actor_username=actor_username,
-        )
-
-
 class RecordPaymentIn(BaseModel):
     payment_amount: str = Field(..., max_length=32)
     payment_method: str = Field(default="check", max_length=64)

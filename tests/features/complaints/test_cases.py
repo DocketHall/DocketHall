@@ -29,6 +29,8 @@ from unittest.mock import MagicMock, patch
 import pytest
 from pydantic import ValidationError
 from tests.support.complaints import start_work
+from tests.support.modules import leave_out, switch_off
+from tests.support.payments import sql
 from tests.support.rows import row
 
 SECRET = "Private sentence from the complainant"
@@ -146,6 +148,15 @@ def test_resaving_the_same_fine_keeps_the_late_fee_on_the_bill(admin_client, ano
     assert amount() == 6000
     assert admin_client.patch(url, json={"citation_amount": "75.00"}).status_code == 200
     assert amount() == 7500
+
+
+@pytest.mark.parametrize(("take_away", "bills"), [(switch_off, 1), (leave_out, 0)])
+def test_a_fine_is_saved_while_citations_are_off_or_gone(admin_client, anon_client, monkeypatch, take_away, bills):
+    c = _file(anon_client)
+    take_away(monkeypatch, "citations")
+    saved = admin_client.patch(f"/api/complaints/{c['id']}", json={"citation_amount": "50.00"})
+    assert (saved.status_code, saved.json()["citation_amount"]) == (200, "$50.00")
+    assert sql("SELECT count(*) FROM municipal_bills WHERE account_number = %s", c["complaint_number"]) == (bills,)
 
 
 def test_a_fine_is_kept_to_the_cent_and_can_be_cleared(admin_client, anon_client):

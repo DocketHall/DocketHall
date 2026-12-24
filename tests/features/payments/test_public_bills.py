@@ -56,11 +56,11 @@ def test_the_public_sees_only_listed_statement_details(admin_client, anon_client
 
 def test_a_citation_number_cannot_be_worked_out_from_the_complaint(api_client):
     from app.db import pool
-    from app.payments.bills import upsert_citation_bill
+    from app.modules.citations.bills import bill_fine
 
     for number in ("CMP-1", "CMP-2"):
         with pool.connection() as conn:
-            upsert_citation_bill(conn, complaint_number=number, property_address="7 Elm St", ordinance_section="4-2", fine_cents=5000)
+            bill_fine(conn, complaint_number=number, property_address="7 Elm St", ordinance_section="4-2", fine_cents=5000)
         reference = sql("SELECT reference_number FROM municipal_bills WHERE account_number = %s", number)[0]
         assert re.fullmatch(f"CIT-{number}-[0-9A-F]{{8}}", reference)
 
