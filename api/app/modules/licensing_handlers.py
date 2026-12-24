@@ -68,11 +68,11 @@ def list_compliance_programs_tool(call: ToolCall) -> ToolResult:
                 {
                     "id": r["id"],
                     "program_type": r["program_type"],
-                    "property_address": r["property_address"],
-                    "parcel_id": r["parcel_id"],
+                    "property_address": wrap_untrusted(r["property_address"]),
+                    "parcel_id": wrap_untrusted(r["parcel_id"]),
                     "unit_count": r["unit_count"],
-                    "owner_name": r["owner_name"],
-                    "local_agent_name": r["local_agent_name"],
+                    "owner_name": wrap_untrusted(r["owner_name"]),
+                    "local_agent_name": wrap_untrusted(r["local_agent_name"]),
                     "cycle_months": r["cycle_months"],
                     "last_inspected_date": r["last_inspected_date"].isoformat() if r["last_inspected_date"] else None,
                     "next_inspection_date": r["next_inspection_date"].isoformat() if r["next_inspection_date"] else None,
@@ -80,7 +80,7 @@ def list_compliance_programs_tool(call: ToolCall) -> ToolResult:
                     "inspector": r["inspector"],
                     "certificate_number": r["certificate_number"],
                     "status": r["status"],
-                    "notes": (r["notes"] or "")[:300],
+                    "notes": wrap_untrusted((r["notes"] or "")[:300]),
                 }
                 for r in rows
             ],

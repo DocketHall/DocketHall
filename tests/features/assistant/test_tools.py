@@ -273,7 +273,7 @@ def test_ai_full_tool_coverage_and_extended_tools(admin_client):
     p_res, _ = ai_assistant.execute_tool("create_parcel", {"parcel_id": "APN-100", "address": "100 Main St", "zoning_district": "C-1"}, user)
     assert p_res["ok"] is True, p_res
     p_list, _ = ai_assistant.execute_tool("list_parcels", {"search": "APN-100"}, user)
-    assert any(p["parcel_id"] == "APN-100" for p in p_list["parcels"])
+    assert any("APN-100" in p["parcel_id"] for p in p_list["parcels"])
 
     u_list, _ = ai_assistant.execute_tool("list_users", {}, user)
     assert u_list["ok"] is True and len(u_list["users"]) >= 1

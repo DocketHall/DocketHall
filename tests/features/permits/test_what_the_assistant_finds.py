@@ -20,7 +20,7 @@ import io
 
 import pytest
 
-from tests.support.assistant import done, refused, sql, staff
+from tests.support.assistant import MARK, done, refused, sql, staff
 from tests.support.payments import ok
 
 pytestmark = pytest.mark.usefixtures("api_client")
@@ -31,8 +31,13 @@ def add_permit(number, kind="Fence", address="1 Elm St", applicant="Pat", status
                "VALUES (%s, %s, %s, %s, %s) RETURNING id", number, kind, address, applicant, status)[0][0]
 
 
+def plain(text):
+    """Text without the marks around what a resident may have written."""
+    return text.removeprefix(f"{MARK}\n").removesuffix("\n</untrusted_document_content>")
+
+
 def numbers(key="permits", field="permit_number", tool="list_permits", **args):
-    return [r[field] for r in done(tool, **args)[key]]
+    return [plain(r[field]) for r in done(tool, **args)[key]]
 
 
 def screen(client, path, field, **params):
@@ -179,7 +184,7 @@ def test_compliance_programs_are_found_by_each_word(admin_client):
     assert found() == ["3 Oak St", "2 Oak St", "1 Elm St"]
     assert found(query="oak pat") == found(status="Suspended") == found(program_type="fire") == ["2 Oak St"]
     assert found(query="rental", status="active") == ["3 Oak St", "1 Elm St"]
-    assert [len(p["notes"]) for p in done("list_compliance_programs", query="elm")["compliance_programs"]] == [300]
+    assert [len(plain(p["notes"])) for p in done("list_compliance_programs", query="elm")["compliance_programs"]] == [300]
     path = "/compliance-programs"
     assert screen(admin_client, path, "property_address") == ["3 Oak St", "2 Oak St", "1 Elm St"]
     assert screen(admin_client, path, "property_address", q="kim") == ["1 Elm St"]
