@@ -22,7 +22,13 @@ from ...notification_items import Bell, table_exists
 from ...registry import is_feature_enabled
 from ...rows import Conn, returned_row
 from .helpers import AGENDA_IS_FINALIZED, MINUTES_ARE_APPROVED
-from .notifications import council_proposal_items, missing_packet_items, public_comment_items, speaker_items
+from .notifications import (
+    council_proposal_items,
+    missing_packet_items,
+    proposal_file_items,
+    public_comment_items,
+    speaker_items,
+)
 from .text_search import text_matches, word_starts
 
 
@@ -94,7 +100,7 @@ def action_items(bell: Bell) -> list[dict]:
         and is_feature_enabled("agendas", "council_submissions")
         and bell.shows("agendas_council_submission", "agendas.manage")
     ):
-        items += council_proposal_items(bell.cur)
+        items += council_proposal_items(bell.cur) + proposal_file_items(bell.cur)
     if table_exists(bell.cur, "agenda_public_comments") and bell.shows("agendas_public_comment", "agendas.manage"):
         items += public_comment_items(bell.cur)
     if table_exists(bell.cur, "agenda_speakers") and bell.shows("agendas_speaker_signup", "agendas.manage"):

@@ -1,0 +1,126 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+
+"""Files on a council member's proposal: who opens them, who is told about them, and when they can be added or removed."""
+
+import io
+
+import pytest
+from openpyxl import Workbook
+
+from tests.support.agendas import get_agenda, make_agenda
+from tests.support.complaints import staff
+from tests.support.payments import ok, sql
+from tests.support.website import audits, outgoing_mail, stored
+
+URL = "/api/agendas/council/submissions"
+
+
+@pytest.fixture()
+def member(api_app):
+    return staff(api_app, "agendas.submit", role="council_member")
+
+
+@pytest.fixture()
+def proposal(member):
+    return ok(member.post(URL, json={"title": "Crosswalk"}), 201)["id"]
+
+
+def attach(client, proposal, name="map.txt", raw=b"Map"):
+    return client.post(f"{URL}/{proposal}/documents", files={"file": (name, raw)})
+
+
+def accept(admin, proposal):
+    agenda = make_agenda(admin)
+    ok(admin.post(f"{URL}/{proposal}/accept", json={"agenda_id": agenda["id"]}))
+    return get_agenda(admin, agenda["id"])
+
+
+def file_url(proposal, document):
+    return f"{URL}/{proposal}/documents/{document}"
+
+
+def address_of(client):
+    return ok(client.get("/api/me"))["email"]
+
+
+def test_staff_and_the_member_open_a_file_and_nobody_else(api_app, admin_client, anon_client, member, proposal):
+    page = f"{file_url(proposal, ok(attach(member, proposal, 'page.txt', b'<script>alert(1)</script>'), 201)['id'])}/download"
+    for reader in (admin_client, staff(api_app, "agendas.manage"), member):
+        res = reader.get(page)
+        assert (res.status_code, res.content) == (200, b"<script>alert(1)</script>")
+        assert res.headers["content-disposition"] == 'attachment; filename="page.txt"'
+        assert res.headers["x-content-type-options"] == "nosniff"
+        assert res.headers["cache-control"] == "private, no-store"
+    another = staff(api_app, "agendas.submit", role="council_member")
+    assert [c.get(page).status_code for c in (another, staff(api_app, "records.manage"), anon_client)] == [403, 403, 401]
+
+
+def test_a_file_is_only_found_on_its_own_proposal(member, proposal):
+    document = ok(attach(member, proposal), 201)["id"]
+    other = ok(member.post(URL, json={"title": "Bench"}), 201)["id"]
+    assert member.get(f"{file_url(other, document)}/download").status_code == 404
+    assert member.delete(file_url(other, document)).status_code == 404
+
+
+def test_an_office_file_is_checked_like_a_pdf(admin_client, member, proposal):
+    ok(admin_client.put("/api/pdf/settings", json={"publish_policy": "strict"}))
+    raw = io.BytesIO()
+    Workbook().save(raw)
+    refused = attach(member, proposal, "costs.xlsx", raw.getvalue())
+    assert refused.status_code == 422 and "send it to the clerk" in refused.json()["detail"]
+    assert sql("SELECT count(*) FROM council_submission_documents") == (0,)
+
+
+def test_a_member_removes_one_file_while_the_proposal_waits(api_app, admin_client, member, proposal):
+    before = stored()
+    wrong, right = (ok(attach(member, proposal, name), 201)["id"] for name in ("wrong.txt", "right.txt"))
+    another = staff(api_app, "agendas.submit", role="council_member")
+    assert another.delete(file_url(proposal, wrong)).status_code == 403
+    ok(member.delete(file_url(proposal, wrong)))
+    assert sql("SELECT filename FROM council_submission_documents") == ("right.txt",)
+    assert len(stored() - before) == 1
+    assert [a[1] for a in audits("council_submission.document_removed")] == ["council_submission.document_removed"]
+    accept(admin_client, proposal)
+    assert member.delete(file_url(proposal, right)).status_code == 400
+
+
+@pytest.mark.parametrize("decision, word", [("approve", "approved"), ("decline", "not added")])
+def test_staff_hear_about_a_late_file_and_the_member_about_the_decision(admin_client, member, proposal, monkeypatch, decision, word):
+    ok(admin_client.put("/api/integrations/notifications/agendas", json={"rules": {"agendas_council_submission": {"extra_emails": "desk@example.com"}}}))
+    accept(admin_client, proposal)
+    mail = outgoing_mail(monkeypatch)
+    late = ok(attach(member, proposal), 201)["id"]
+    (told,) = mail
+    assert "desk@example.com" in told["to"] and "map.txt" in told["body"]
+    bell = ok(admin_client.get("/api/notifications/pending"))["items"]
+    assert [(i["title"], i["route"]) for i in bell if i["badge"] == "Proposal File"] == [("Crosswalk", "#agendas/queue")]
+
+    ok(admin_client.post(f"{file_url(proposal, late)}/{decision}"))
+    assert address_of(member) in mail[-1]["to"] and "map.txt" in mail[-1]["body"] and word in mail[-1]["body"]
+    bell = ok(admin_client.get("/api/notifications/pending"))["items"]
+    assert not [i for i in bell if i["badge"] == "Proposal File"]
+
+
+def test_a_proposal_whose_item_was_removed_says_so_and_takes_no_files(admin_client, member, proposal):
+    agenda = accept(admin_client, proposal)
+    ok(attach(member, proposal), 201)
+    assert ok(member.get(URL))[0]["item_removed"] is False
+    ok(admin_client.delete(f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}"))
+    assert ok(member.get(URL))[0]["item_removed"] is True
+    for client in (member, admin_client):
+        refused = attach(client, proposal)
+        assert refused.status_code == 400 and "was removed" in refused.json()["detail"]

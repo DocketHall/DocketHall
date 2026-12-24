@@ -4,9 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { reply, serveFetch } from '../../test/fetch.js';
 import { usePdfUpload } from '../usePdfUpload.js';
 
-const PDF_REFUSAL = 'Strict PDF accessibility policy blocks publishing untagged or failing PDFs. You can also provide an admin override_reason. '
-  + 'Failed checks: Document Language (WCAG 3.1.1), Tagged Content (WCAG 1.3.1, 1.3.2), Colour Contrast (WCAG 1.4.3).';
-const WORD_REFUSAL = 'This document does not pass the accessibility checks: No title is set. Fix it in the original program and upload it again.';
+const REFUSAL = 'This file was not accepted, because it did not pass the accessibility checks and some residents could not read it. No title is set.';
 const file = new File(['x'], 'plan.pdf');
 
 function Upload({ me }) {
@@ -32,19 +30,16 @@ const upload = (role) => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('usePdfUpload', () => {
-  it('tells a clerk in plain words what is wrong and who can help', async () => {
-    refuse(PDF_REFUSAL);
-    upload('clerk');
+  it.each(['clerk', 'council_member'])('shows a %s the refusal as the server words it, and asks for no reason', async (role) => {
+    refuse(REFUSAL);
+    upload(role);
     await waitFor(() => expect(screen.getByTestId('said')).not.toBeEmptyDOMElement());
-    const said = screen.getByTestId('said').textContent;
-    expect(said).toContain('The file does not say which language it is in. Some text or pictures are outside the tags');
-    expect(said).toContain('Colour Contrast (WCAG 1.4.3).');
-    expect(said).toContain('ask an administrator');
-    expect(said).not.toMatch(/override_reason|1\.3\.2/);
+    expect(screen.getByTestId('said').textContent).toBe(REFUSAL);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it.each([['a PDF', PDF_REFUSAL], ['a Word file', WORD_REFUSAL]])('lets an administrator give a reason for %s', async (_kind, detail) => {
-    const calls = refuse(detail);
+  it('lets an administrator give a reason', async () => {
+    const calls = refuse(REFUSAL);
     upload('admin');
     fireEvent.change(await screen.findByRole('textbox', { name: /Reason for publishing/ }), { target: { value: 'Needed tonight' } });
     fireEvent.click(screen.getByRole('button', { name: 'Publish anyway' }));

@@ -22,11 +22,11 @@ from ..registry import stored_pdf_kinds
 
 
 def require_pdf_tools(request: Request) -> dict:
-    """For checking any file, the settings of the tools and requests from residents."""
+    """For requests from residents and the settings of the tools."""
     opened_by = {kind.permission for _, kind in stored_pdf_kinds() if kind.opens_pdf_tools}
     return require_permission(*opened_by, "settings.manage")(request)
 
 
 def require_document_staff(request: Request) -> dict:
-    """For one stored file. The route then checks the permission for its kind."""
+    """For checking a file before it is uploaded, or for one stored file. The route then checks the permission for its kind."""
     return require_permission(*{kind.permission for _, kind in stored_pdf_kinds()}, "settings.manage")(request)

@@ -24,14 +24,19 @@ from tests.support.platform import PDF, sign_up
 
 
 @pytest.mark.parametrize("path", ["check", "verapdf", "remediate", "accessible-html"])
-def test_only_agenda_staff_and_administrators_check_files(applicant_client, anon_client, path):
+def test_everyone_whose_uploads_are_checked_can_check_a_file_first(applicant_client, anon_client, path):
     def send(client):
         return client.post(f"/api/pdf/{path}", files={"file": ("a.pdf", PDF, "application/pdf")}).status_code
 
     assert (send(anon_client), send(applicant_client)) == (401, 403)
     assert send(sign_up("non_admin_staff", "permits.manage")) == 403
-    assert send(sign_up("non_admin_staff", "agendas.manage")) not in (401, 403)
-    assert send(sign_up("non_admin_staff", "settings.manage")) not in (401, 403)
+    for permission in ("agendas.manage", "codification.manage", "notices.manage", "records.manage", "settings.manage"):
+        assert send(sign_up("non_admin_staff", permission)) not in (401, 403), permission
+
+
+@pytest.mark.parametrize("permission", ["codification.manage", "notices.manage", "records.manage"])
+def test_checking_files_does_not_open_the_requests_from_residents(permission):
+    assert sign_up("non_admin_staff", permission).get("/api/pdf/remediation-requests").status_code == 403
 
 
 def test_help_pages_need_a_signed_in_reader(anon_client, applicant_client):

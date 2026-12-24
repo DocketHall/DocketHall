@@ -16,6 +16,8 @@ Staff with permission to manage city settings can use every tab. The list shows 
 
 Staff who manage agendas, but not city settings, see two tabs: **Accessibility Requests** and **Check a File**.
 
+Staff who manage notices, city code or records see **Check a File**.
+
 ## Before you start
 
 - Keep the original files, such as the word-processor document. Fixing the original is usually best.

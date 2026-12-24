@@ -18,7 +18,6 @@
 import { useCallback } from 'react';
 import { api } from './api.js';
 import { useConfirmDialog } from './ConfirmDialog.jsx';
-import { plainUploadRefusal } from './uploadRefusal.js';
 
 // The refusals an administrator may override: a PDF, or a Word, Excel or PowerPoint file, that fails the checks.
 const POLICY_BLOCK = /accessibility (policy|checks)|\boverride\b/i;
@@ -43,7 +42,6 @@ export function usePdfUpload(me) {
       return await send({});
     } catch (err) {
       if (err?.status !== 422 || !POLICY_BLOCK.test(err.message)) throw err;
-      err.message = plainUploadRefusal(err.message, { canOverride });
       if (!canOverride) throw err;
       const reason = await askConfirm({
         title: 'This file is hard for some residents to read',

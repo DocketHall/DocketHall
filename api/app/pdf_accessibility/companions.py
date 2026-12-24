@@ -36,6 +36,7 @@ from ..paging import PAGE_SIZE, Limit, Offset, cut_page
 from ..rows import Conn, Cursor, Row, returned_row
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
+from ..auth.roles import has_permission
 from ..auth.sessions import require_permission
 from ..civic_time import city_timezone, city_today, is_business_day
 from ..db import pool
@@ -76,7 +77,7 @@ from .models import (
     PublicCompanionsOut,
     RemediationRequestReceiptOut,
 )
-from ..registry import find_stored_pdf_kind, is_public_card_enabled
+from ..registry import find_stored_pdf_kind, is_public_card_enabled, stored_pdf_kinds
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/pdf", tags=["pdf"])
@@ -208,6 +209,16 @@ def _problem(check: dict[str, str]) -> str:
     return f"{text} See page {pages.group(1).strip()}." if pages else text
 
 
+def _publishes_files(user: dict) -> bool:
+    """Whether this person is staff who can put content on the website, unlike a council member with a proposal."""
+    return any(has_permission(user, kind.permission) for _, kind in stored_pdf_kinds())
+
+
+def _other_way_out(user: dict) -> str:
+    """What to do with a file that its owner cannot correct."""
+    return "or publish the content as a web page" if _publishes_files(user) else "or send it to the clerk, who can help"
+
+
 def _upload_refusal(report: dict[str, Any], user: dict) -> str:
     """Why a file was not accepted and what to do next, for the person who uploaded it.
 
@@ -216,12 +227,16 @@ def _upload_refusal(report: dict[str, Any], user: dict) -> str:
     """
     blockers = report.get("strict_blockers", [])
     problems = [_problem(c) for c in report["checks"] if c["status"] == "fail" or c["id"] in blockers]
+    last_resort = []
+    if user.get("role") == "admin":
+        last_resort = ["If it must go out as it is, give a reason of at least 5 characters. The reason is kept in the audit log."]
+    elif _publishes_files(user):
+        last_resort = ["If it must go out as it is, ask an administrator to upload it."]
     return " ".join([
         "This file was not accepted, because it did not pass the accessibility checks and some residents could not read it.",
         *dict.fromkeys(problems),
-        "Correct it in the program that made it and upload it again, or publish the content as a web page.",
-        "If it must go out as it is, give a reason of at least 5 characters. The reason is kept in the audit log."
-        if user.get("role") == "admin" else "If it must go out as it is, ask an administrator to upload it.",
+        f"Correct it in the program that made it and upload it again, {_other_way_out(user)}.",
+        *last_resort,
     ])
 
 
@@ -285,7 +300,7 @@ def enforce_document_upload_policy(
     if ext in (".doc", ".xls", ".ppt"):
         raise HTTPException(
             status_code=422,
-            detail=f"This is an old type of file ({ext}), which cannot be checked. Save it as {ext}x and upload it again, or publish the content as a web page.",
+            detail=f"This is an old type of file ({ext}), which cannot be checked. Save it as {ext}x and upload it again, {_other_way_out(user)}.",
         )
     if ext not in OFFICE_EXTENSIONS:
         return None

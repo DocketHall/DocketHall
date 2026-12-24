@@ -350,7 +350,7 @@ def move_item_documents(conn: Conn, from_item_id: int, to_item_id: int) -> None:
 _SUBMISSION_LIST = (
     "SELECT s.id, s.submitted_username, s.title, s.description, s.section, "
     "       s.recommended_motion, s.fiscal_impact, s.target_date, s.target_note, "
-    "       s.status, s.accepted_agenda_id, a.title AS accepted_agenda_title, "
+    "       s.status, s.accepted_agenda_id, s.accepted_item_id, a.title AS accepted_agenda_title, "
     "       a.meeting_date AS accepted_agenda_date, s.reviewed_username, "
     "       s.review_note, s.created_at, s.reviewed_at, "
     "       s.target_agenda_id, ta.title AS target_agenda_title, "
@@ -404,12 +404,30 @@ def pending_submission_titled(conn: Conn, user_id: int, title: str) -> Row | Non
 
 def lock_submission(conn: Conn, submission_id: int) -> Row | None:
     return conn.execute(
-        "SELECT id, submitted_by, status, title FROM council_submissions WHERE id = %s FOR UPDATE", (submission_id,)
+        "SELECT id, submitted_by, status, title, accepted_item_id FROM council_submissions WHERE id = %s FOR UPDATE",
+        (submission_id,),
     ).fetchone()
 
 
 def update_submission(conn: Conn, submission_id: int, changes: dict) -> None:
     update_row(conn, "council_submissions", changes, {"id": submission_id})
+
+
+def submission_document(conn: Conn, submission_id: int, document_id: int) -> Row | None:
+    """One file of a proposal, with the person who made the proposal."""
+    return conn.execute(
+        "SELECT sd.filename, sd.content_type, sd.object_key, s.submitted_by "
+        "FROM council_submission_documents sd JOIN council_submissions s ON s.id = sd.submission_id "
+        "WHERE sd.id = %s AND sd.submission_id = %s",
+        (document_id, submission_id),
+    ).fetchone()
+
+
+def delete_submission_document(conn: Conn, submission_id: int, document_id: int) -> Row | None:
+    return conn.execute(
+        "DELETE FROM council_submission_documents WHERE id = %s AND submission_id = %s RETURNING filename, object_key",
+        (document_id, submission_id),
+    ).fetchone()
 
 
 # ------------------------------------------------------------------ for other modules

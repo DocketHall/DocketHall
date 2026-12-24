@@ -25,7 +25,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
-from .access import require_pdf_tools
+from .access import require_document_staff
 # The checks that other modules also use on their own; see check_worker.py.
 from .check_worker import (  # noqa: F401
     NEEDS_REVIEW,
@@ -117,7 +117,7 @@ def check_office_compliance(raw: bytes, filename: str = "") -> dict[str, Any]:
 @router.post("/check")
 async def check_uploaded_pdf(
     file: UploadFile = File(...),
-    _: dict = Depends(require_pdf_tools),
+    _: dict = Depends(require_document_staff),
     expected_title: str = Form("", max_length=500),
 ):
     """Check a file. ``expected_title`` is the name of the record it is meant for, to notice a file that belongs to another."""
@@ -145,7 +145,7 @@ from .verapdf import validate_pdf_with_verapdf  # noqa: E402
 @router.post("/verapdf")
 async def validate_uploaded_pdf_verapdf(
     file: UploadFile = File(...),
-    _: dict = Depends(require_pdf_tools),
+    _: dict = Depends(require_document_staff),
 ):
     """Run deep PDF/UA-1 structural validation via veraPDF when installed."""
     # audit-exempt: stateless uploaded-PDF veraPDF validation

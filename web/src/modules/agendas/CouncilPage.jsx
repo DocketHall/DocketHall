@@ -33,6 +33,7 @@ import { holdFocus } from '../../core/holdFocus.js';
 import { usePdfUpload } from '../../core/usePdfUpload.js';
 import { warnUploadCheck } from '../../core/warnPdf.js';
 import RowActions from '../../core/RowActions.jsx';
+import SubmissionFileLink from './list/SubmissionFileLink.jsx';
 
 async function uploadFiles(uploadFile, subId, files, onStored) {
   const failed = [];
@@ -48,6 +49,14 @@ async function uploadFiles(uploadFile, subId, files, onStored) {
 }
 
 const describeFailures = (failed) => failed.map((f) => `"${f.file.name}" (${f.message})`).join(', ');
+
+/** Staff may have declined the proposal, or removed the agenda item made from it. */
+const takesFiles = (s) => s.status !== 'declined' && !s.item_removed;
+
+function decisionText(s) {
+  if (s.item_removed) return 'Staff removed the agenda item made from this proposal. To bring it back, ask the clerk or submit a new proposal.';
+  return s.review_note || (s.accepted_agenda_title ? `Added to ${s.accepted_agenda_title}` : 'Awaiting staff review');
+}
 
 /** A submission's fields in the form they are sent. */
 function toPayload(s) {
@@ -135,6 +144,18 @@ export default function CouncilPage({ me = null, onNavigate }) {
     if (failed.length < list.length) showToast(`Uploaded ${list.length - failed.length} attachment(s)`, 'ok');
     if (failed.length) showToast(`Not uploaded: ${describeFailures(failed)}`, 'error');
     await loadData();
+  };
+
+  const removeFile = async (submission, doc, restore) => {
+    if (!(await confirmAction(`Remove "${doc.filename}" from "${submission.title}"?`))) return;
+    try {
+      await api(`/api/agendas/council/submissions/${submission.id}/documents/${doc.id}`, { method: 'DELETE' });
+      showToast(`Removed "${doc.filename}"`, 'ok');
+      await loadData();
+      restore();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
   };
 
   const resetForm = () => {
@@ -358,14 +379,14 @@ export default function CouncilPage({ me = null, onNavigate }) {
                   key={s.id}
                   style={dragRowId === s.id ? { background: 'var(--cd-blue-50)' } : undefined}
                   onDragOver={(e) => {
-                    if (s.status !== 'declined' && Array.from(e.dataTransfer?.types || []).includes('Files')) {
+                    if (takesFiles(s) && Array.from(e.dataTransfer?.types || []).includes('Files')) {
                       e.preventDefault();
                       setDragRowId(s.id);
                     }
                   }}
                   onDragLeave={() => { if (dragRowId === s.id) setDragRowId(null); }}
                   onDrop={async (e) => {
-                    if (s.status !== 'declined' && e.dataTransfer?.files?.length) {
+                    if (takesFiles(s) && e.dataTransfer?.files?.length) {
                       e.preventDefault();
                       setDragRowId(null);
                       try {
@@ -378,25 +399,39 @@ export default function CouncilPage({ me = null, onNavigate }) {
                 >
                   <td>{s.title}</td>
                   <td>{reqText}</td>
-                  <td><StatusBadge status={s.status} /></td>
+                  <td>{s.item_removed ? <span className="badge disabled">Item removed</span> : <StatusBadge status={s.status} />}</td>
                   <td>
                     <div className="muted" style={{ fontSize: '.85rem', marginBottom: docs.length ? '.35rem' : 0 }}>
-                      {s.review_note || (s.accepted_agenda_title ? `Added to ${s.accepted_agenda_title}` : 'Awaiting staff review')}
+                      {decisionText(s)}
                     </div>
                     {docs.length > 0 && (
                       <ul className="agd-list agd-group">
                         {docs.map(d => (
                           <li key={d.id}>
-                            <span>{d.title || d.filename}</span>
+                            <SubmissionFileLink submissionId={s.id} file={d} />
                             {' '}
                             <span className={d.approval_status === 'approved' ? 'badge active' : (d.approval_status === 'declined' ? 'badge disabled' : 'badge draft')}>
                               {d.approval_status === 'pending' ? 'Pending staff approval' : d.approval_status}
                             </span>
+                            {s.status === 'pending' && (
+                              <>
+                                {' '}
+                                <button
+                                  type="button"
+                                  className="btn sm danger"
+                                  aria-label={`Remove ${d.filename} from ${s.title}`}
+                                  data-focus-group="my-submission-file"
+                                  onClick={(e) => removeFile(s, d, holdFocus(e.currentTarget))}
+                                >
+                                  Remove
+                                </button>
+                              </>
+                            )}
                           </li>
                         ))}
                       </ul>
                     )}
-                    {s.status !== 'declined' && (
+                    {takesFiles(s) && (
                           <input
                             id={`sub-file-inp-${s.id}`}
                             type="file"
@@ -462,7 +497,7 @@ export default function CouncilPage({ me = null, onNavigate }) {
                           </button>
                         </>
                       )}
-                      {s.status !== 'declined' && (
+                      {takesFiles(s) && (
                           <button
                             type="button"
                             className="btn sm"

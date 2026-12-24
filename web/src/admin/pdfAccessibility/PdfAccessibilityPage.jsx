@@ -39,6 +39,7 @@ import { useUploadActions, useUploadState } from './useUpload.js';
 const TABS = ['audit', 'upload', 'requests', 'settings'];
 // Checking and fixing stored files, and the policy, need permission to manage city settings
 const AGENDA_STAFF_TABS = ['requests', 'upload'];
+const OTHER_STAFF_TABS = ['upload'];
 const TAB_TITLES = { audit: 'Stored Files', upload: 'Check an Uploaded PDF', requests: 'Accessibility Requests', settings: 'Policy & SLA' };
 const TAB_LABELS = {
   audit: 'Stored Files',
@@ -79,8 +80,9 @@ function usePdfAccessibility(tab, canManageSettings) {
   };
 }
 
-export default function PdfAccessibilityPage({ canManageSettings = false }) {
-  const tabs = canManageSettings ? TABS : AGENDA_STAFF_TABS;
+export default function PdfAccessibilityPage({ canManageSettings = false, canAnswerRequests = canManageSettings }) {
+  const staffTabs = canAnswerRequests ? AGENDA_STAFF_TABS : OTHER_STAFF_TABS;
+  const tabs = canManageSettings ? TABS : staffTabs;
   const [tab, setTab] = useUrlTab('pdf-accessibility', tabs, tabs[0]);
   usePageTitle(TAB_TITLES[tab]);
   const { warnings, audit, upload, requests, settings, preview } = usePdfAccessibility(tab, canManageSettings);

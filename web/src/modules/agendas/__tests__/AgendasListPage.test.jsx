@@ -359,6 +359,29 @@ describe('agenda actions', () => {
       expect(apiCalls(mockApi, 'POST', path)).toHaveLength(1);
     });
 
+    it('sends the reason for declining a proposal', async () => {
+      const path = `${SUBS}/20/decline`;
+      routes[`POST ${path}`] = () => { subs = []; return {}; };
+      await open('queue', 'Decline Fix the park');
+      fireEvent.click(button('Decline Fix the park'));
+      fireEvent.change(await screen.findByLabelText(/^Reason/), { target: { value: ' Already funded ' } });
+      await answer('Decline');
+      await screen.findByText('No pending council or staff proposals.');
+      expect(sentBodies(mockApi, 'POST', path)).toEqual([{ review_note: 'Already funded' }]);
+    });
+
+    it('opens the files of a proposal', async () => {
+      await open('queue', ACCEPT);
+      expect(screen.getByRole('link', { name: /lights\.pdf/ })).toHaveAttribute('href', `${SUBS}/21/documents/30/download`);
+    });
+
+    it('offers only to decline a file whose agenda item was removed', async () => {
+      subs[1].item_removed = true;
+      await open('queue', 'Decline lights.pdf');
+      expect(screen.getByText(/The agenda item was removed/)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Approve lights.pdf' })).not.toBeInTheDocument();
+    });
+
     it('approves an attachment of an accepted proposal', async () => {
       const path = `${SUBS}/21/documents/30/approve`;
       routes[`POST ${path}`] = () => { subs = subs.slice(0, 1); return {}; };

@@ -87,4 +87,27 @@ describe('council submissions', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
     await waitFor(() => expect(sent('PATCH')).toEqual([['/api/agendas/council/submissions/7', { title: 'Trail grant 2' }]]));
   });
+
+  const withFile = (fields) => {
+    routes['GET /api/agendas/council/submissions'] = () => [{
+      id: 7, title: 'Trail grant', documents: [{ id: 3, title: 'Map', filename: 'map.pdf', approval_status: 'approved' }], ...fields,
+    }];
+  };
+
+  it('opens a file, and removes one from a proposal that waits', async () => {
+    withFile({ status: 'pending' });
+    render(<CouncilPage />);
+    expect(await screen.findByRole('link', { name: /map\.pdf/ })).toHaveAttribute('href', '/api/agendas/council/submissions/7/documents/3/download');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove map.pdf from Trail grant' }));
+    await waitFor(() => expect(sent('DELETE')).toEqual([['/api/agendas/council/submissions/7/documents/3', undefined]]));
+  });
+
+  it('says that the agenda item was removed, and takes no more files', async () => {
+    withFile({ status: 'accepted', accepted_agenda_title: 'April Meeting', item_removed: true });
+    render(<CouncilPage />);
+    expect(await screen.findByText('Item removed')).toBeInTheDocument();
+    expect(screen.queryByText(/Added to/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Add Attachment/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Remove map/ })).not.toBeInTheDocument();
+  });
 });

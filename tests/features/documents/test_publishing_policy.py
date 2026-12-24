@@ -133,8 +133,12 @@ OVERRIDABLE = re.compile(r"accessibility (policy|checks)|\boverride\b", re.I)  #
 JARGON = re.compile(r"MarkInfo|StructTreeRoot|/Lang|WCAG|override_reason|Strict", re.I)
 
 
-@pytest.mark.parametrize("role, next_step", [("admin", "give a reason"), ("clerk", "ask an administrator")])
-def test_a_refused_pdf_says_what_is_wrong_and_what_to_do(admin_client, role, next_step):
+@pytest.mark.parametrize("role, permission, next_step", [
+    ("admin", "*", "give a reason"),
+    ("non_admin_staff", "notices.manage", "ask an administrator"),
+    ("council_member", "agendas.submit", "send it to the clerk"),
+])
+def test_a_refused_pdf_says_what_is_wrong_and_what_to_do(admin_client, role, permission, next_step):
     raw = pymupdf.open()
     raw.new_page().insert_text((60, 80), "Water rates for the coming year.")
     picture = pymupdf.Pixmap(pymupdf.csRGB, (0, 0, 60, 80))
@@ -143,10 +147,12 @@ def test_a_refused_pdf_says_what_is_wrong_and_what_to_do(admin_client, role, nex
     page.insert_image(page.rect, pixmap=picture)
     with pool.connection() as conn, pytest.raises(HTTPException) as refused:
         conn.execute("UPDATE pdf_accessibility_settings SET publish_policy = 'strict' WHERE id = 1")
-        enforce_pdf_upload_policy(conn, {"role": role, "username": role}, "notice", 0, raw.tobytes(), filename="rates.pdf")
+        user = {"role": role, "username": role, "permissions": [permission]}
+        enforce_pdf_upload_policy(conn, user, "notice", 0, raw.tobytes(), filename="rates.pdf")
     text = refused.value.detail
     assert refused.value.status_code == 422 and next_step in text
     assert "no tags" in text and "which language" in text and "See page 2." in text
+    assert ("publish the content as a web page" in text) == (role != "council_member")
     assert OVERRIDABLE.search(text) and not JARGON.search(text)
 
 

@@ -212,7 +212,8 @@ class StoredPdfKind:
     has_typed_title: bool = True
     # Whether its public address leads to the web version once the PDF is retired.
     can_be_web_only: bool = False
-    # Whether its permission also opens the PDF tools themselves: checking any file, and requests from residents.
+    # Whether its permission also opens the requests from residents and the settings of the PDF tools.
+    # Anyone who manages a kind of stored PDF may check a file.
     opens_pdf_tools: bool = False
 
 

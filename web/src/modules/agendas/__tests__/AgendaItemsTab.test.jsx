@@ -383,7 +383,7 @@ describe('working on the items of an agenda', () => {
     it('lets an administrator attach a refused file with a reason', async () => {
       props.me = { role: 'admin' };
       routes[`POST ${DOCS}`] = ({ body }) => {
-        if (!body.get('override_reason')) throw Object.assign(new Error('Strict PDF accessibility policy blocks publishing. Failed checks: Document Title (WCAG 2.4.2).'), { status: 422 });
+        if (!body.get('override_reason')) throw Object.assign(new Error('This file was not accepted, because it did not pass the accessibility checks. The file has no title in its properties.'), { status: 422 });
         return start;
       };
       render(<Page />);

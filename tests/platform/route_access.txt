@@ -502,13 +502,9 @@ POST /api/residency/verified/{request_id}/end
 GET /api/residency/settings
 
 [any of: agendas.manage, settings.manage]
-POST /api/pdf/accessible-html
-POST /api/pdf/check
-POST /api/pdf/remediate
 GET /api/pdf/remediation-requests
 PATCH /api/pdf/remediation-requests/{request_id}
 GET /api/pdf/settings
-POST /api/pdf/verapdf
 
 [any of: permits.manage, permits.submit]
 POST /api/permits
@@ -587,6 +583,8 @@ POST /api/agendas/council/submissions
 DELETE /api/agendas/council/submissions/{sub_id}
 PATCH /api/agendas/council/submissions/{sub_id}
 POST /api/agendas/council/submissions/{sub_id}/documents
+DELETE /api/agendas/council/submissions/{sub_id}/documents/{doc_id}
+GET /api/agendas/council/submissions/{sub_id}/documents/{doc_id}/download
 GET /api/agendas/council/targets
 
 [any of: agendas.manage, agendas.submit, agendas.view]
@@ -628,13 +626,17 @@ GET /api/sla/alerts
 GET /api/sla/rules
 
 [any of: agendas.manage, codification.manage, notices.manage, records.manage, settings.manage]
+POST /api/pdf/accessible-html
+POST /api/pdf/check
 GET /api/pdf/companions/{source_type}/{source_id}
 PUT /api/pdf/companions/{source_type}/{source_id}
 POST /api/pdf/companions/{source_type}/{source_id}/approve
 POST /api/pdf/companions/{source_type}/{source_id}/unpublish
+POST /api/pdf/remediate
 DELETE /api/pdf/reviews/{source_type}/{source_id}
 POST /api/pdf/reviews/{source_type}/{source_id}
 PUT /api/pdf/triage/{source_type}/{source_id}
+POST /api/pdf/verapdf
 
 [any of: agendas.manage, blog.manage, calendar.manage, citations.manage, complaints.manage, forms.manage, notices.manage, permits.manage, records.manage, settings.manage]
 GET /api/integrations/notification-users

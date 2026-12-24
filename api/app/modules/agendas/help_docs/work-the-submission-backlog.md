@@ -22,8 +22,8 @@ Have the agenda you want to fill. You can also create one while accepting a prop
 ## Steps
 
 1. Open [**Submission Backlog**](/app/agendas/queue).
-2. Under **Council & Staff Proposals**, read each proposal and choose an agenda under **Assign to Agenda**.
-3. Select **Accept & Add**, or select **Decline** and confirm.
+2. Under **Council & Staff Proposals**, read each proposal, select a file's name to open it, and choose an agenda under **Assign to Agenda**.
+3. Select **Accept & Add**, or select **Decline**. You can write a reason, which is sent to the person who proposed it.
 4. For your own follow-up, select **+ Add Todo Item**. Fill in **Title**, and set **Due / Pop-Up Date**, **Recurrence**, **Target Body** or **Folder** as needed.
 5. Select **Add to Backlog**.
 6. To place a backlog item, choose an agenda in its **Add to Agenda…** list and confirm.
@@ -35,6 +35,7 @@ You can also make a follow-up from an agenda item with **Create Todo**.
 
 - An accepted proposal becomes an agenda item, with its attachments. The person who proposed it is emailed, if their account has an address.
 - A declined proposal is marked declined, and the person is emailed.
+- A file added to a proposal after you accepted it waits for your approval. You are told by email and in the notifications, and the person is emailed when you decide.
 - A one-time item moves onto the agenda. A repeating item stays in the backlog and a copy goes on the agenda. For monthly, quarterly and yearly items, the next due date moves forward.
 - When you open an agenda, matching backlog items are offered at the top.
 
@@ -47,7 +48,7 @@ Use **To Backlog** on the agenda item to take it off. A declined or accepted pro
 - "Submission has already been reviewed": someone else decided on it. Reload the page.
 - A file added to a backlog item is refused: PDF, Word, Excel and PowerPoint files are checked for accessibility, and the message says what to correct. For a damaged file, save a new copy in the program that made it and upload that.
 - The agenda you want is not listed: it is finalized.
-- A file added after you accepted shows **pending approval**: use the **Approve** or **Decline** button that names the file.
+- A file added after you accepted shows **pending approval**: use the **Approve** or **Decline** button that names the file. If the agenda item was removed since, you can only decline the file.
 
 ## Related
 
