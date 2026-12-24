@@ -149,16 +149,16 @@ export default function CitationsContestsTab() {
   }
 
   return (
-    <div ref={keepRef} className="u-display-grid u-cols-minmax-0-1fr u-gap-100">
+    <div ref={keepRef} className="cmp-page">
       <div>
-        <h1 className="u-m-0">Contested &amp; Hearings</h1>
-        <p className="muted u-m-p25rem-0-0">
+        <h1 className="cmp-title">Contested &amp; Hearings</h1>
+        <p className="muted cmp-lede">
           Review online resident contest requests, record hearing outcomes, adjust fines, or dismiss citations.
         </p>
       </div>
-      <div className="card u-p-100 u-display-grid u-gap-75">
-        <div className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-75">
-          <h2 className="u-m-0">Hearing Queue</h2>
+      <div className="card cmp-panel">
+        <div className="cluster-between">
+          <h2 className="cmp-title">Hearing Queue</h2>
           <div className="cluster">
             <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter contested citations">
               <option value="contested">Pending Hearing / Contested</option>
@@ -180,8 +180,8 @@ export default function CitationsContestsTab() {
         ) : citations.length === 0 ? (
           <EmptyState>No citations match this filter.</EmptyState>
         ) : (
-          <div role="region" aria-label="Hearing Queue" tabIndex={0} className="u-scroll-x">
-            <DataTable aria-label="Hearing Queue" className="u-w-full u-border-collapse-collapse">
+          <div role="region" aria-label="Hearing Queue" tabIndex={0} className="scroll-x">
+            <DataTable aria-label="Hearing Queue">
               <thead>
                 <tr>
                   <th scope="col" align="left">Citation #</th>
@@ -199,7 +199,7 @@ export default function CitationsContestsTab() {
                     <td><code>{c.reference_number}</code></td>
                     <td>
                       <div>{c.payer_name || '—'}</div>
-                      {c.payer_email && <div className="muted u-fs-80">{c.payer_email}</div>}
+                      {c.payer_email && <div className="muted cmp-caption">{c.payer_email}</div>}
                     </td>
                     <td>{c.description || '—'}</td>
                     <td align="right">${centsToAmount(amountToCents(c.amount_due))}</td>
@@ -208,7 +208,7 @@ export default function CitationsContestsTab() {
                         {c.dispute_status}
                       </span>
                     </td>
-                    <td className="u-maxw-300px u-white-space-pre-wrap u-fs-90">
+                    <td className="cmp-cell-excerpt cmp-user-text">
                       {c.dispute_notes || '—'}
                     </td>
                     <td align="right">
@@ -223,7 +223,7 @@ export default function CitationsContestsTab() {
           </div>
         )}
         {hasMore && !loading && !loadError && (
-          <p className="u-m-0">
+          <p className="cmp-title">
             Showing the newest {citations.length}.{' '}
             <button type="button" className="btn sm" onClick={() => loadCitations(citations.length)}>Load older citations</button>
           </p>
@@ -231,9 +231,9 @@ export default function CitationsContestsTab() {
       </div>
 
       {reviewing && (
-        <div className="card u-p-100 u-display-grid u-gap-75 u-border-1px-solid-slate-300">
-          <div className="u-display-flex u-justify-space-between u-items-center">
-            <h2 ref={reviewHeadingRef} tabIndex={-1} className="u-m-0 u-fs-1p2em">
+        <div className="card cmp-panel cmp-panel-active">
+          <div className="between">
+            <h2 ref={reviewHeadingRef} tabIndex={-1} className="cmp-review-title">
               Hearing Review: {reviewing.reference_number} ({reviewing.payer_name})
             </h2>
             <button type="button" className="btn sm" onClick={() => setReviewing(null)}>
@@ -252,12 +252,12 @@ export default function CitationsContestsTab() {
             />
           </label>
           {reviewing.dispute_status === 'contested' && reviewing.dispute_notes && (
-            <p className="u-m-0 u-white-space-pre-wrap">
+            <p className="cmp-title cmp-user-text">
               <strong>Resident&rsquo;s reason:</strong> {reviewing.dispute_notes}
             </p>
           )}
           {(reviewing.dispute_contact_email || reviewing.dispute_contact_phone) && (
-            <p className="u-m-0">
+            <p className="cmp-title">
               <strong>Reply to:</strong>{' '}
               {reviewing.dispute_contact_email && <a href={`mailto:${reviewing.dispute_contact_email}`}>{reviewing.dispute_contact_email}</a>}
               {reviewing.dispute_contact_email && reviewing.dispute_contact_phone && ' or '}

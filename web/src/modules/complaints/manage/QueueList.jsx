@@ -26,7 +26,7 @@ import { ComplaintStatusBadge } from '../constants.jsx';
 export default function QueueList({ queue, pg, selected, openCase }) {
   const { items, reload: loadAll } = queue;
   return (
-    <div className="card u-scroll-x" role="region" aria-label="Complaints queue" tabIndex={0}>
+    <div className="card scroll-x" role="region" aria-label="Complaints queue" tabIndex={0}>
       {queue.error && <LoadError message={queue.error} onRetry={loadAll} />}
       {queue.loading && !items.length ? (
         <LoadingSkeleton variant="table" label="Loading complaints…" />
@@ -34,15 +34,15 @@ export default function QueueList({ queue, pg, selected, openCase }) {
         <EmptyState>No complaints match the current filters.</EmptyState>
       ) : (
         <>
-        <div role="region" aria-label="Complaints and code enforcement cases (scrollable)" tabIndex={0} className="u-scroll-x">
-        <DataTable aria-label="Complaints and code enforcement cases" className="u-w-full u-border-collapse-collapse">
+        <div role="region" aria-label="Complaints and code enforcement cases (scrollable)" tabIndex={0} className="scroll-x">
+        <DataTable aria-label="Complaints and code enforcement cases">
           <thead>
-            <tr className="u-text-align-left u-border-bottom-1px-solid-slate-200">
-              <th scope="col" className="u-p-p5rem-p5rem">#</th>
-              {!selected && <th scope="col" className="u-p-p5rem-p5rem">Received</th>}
-              <th scope="col" className="u-p-p5rem-p5rem">Property</th>
-              {!selected && <th scope="col" className="u-p-p5rem-p5rem">Ordinance</th>}
-              <th scope="col" className="u-p-p5rem-p5rem">Status</th>
+            <tr>
+              <th scope="col">#</th>
+              {!selected && <th scope="col">Received</th>}
+              <th scope="col">Property</th>
+              {!selected && <th scope="col">Ordinance</th>}
+              <th scope="col">Status</th>
             </tr>
           </thead>
           <tbody>
@@ -56,15 +56,15 @@ export default function QueueList({ queue, pg, selected, openCase }) {
                   background: selected?.id === c.id ? 'var(--cd-blue-50)' : 'transparent',
                 }}
               >
-                <td className="u-p-p5rem-p5rem u-white-space-nowrap u-fw-500">
+                <td className="cmp-cell-key">
                   <button type="button" className="link-btn" data-focus-key={`complaint-${c.id}`} onClick={(e) => { e.stopPropagation(); e.currentTarget.focus(); openCase(c); }}>
                     {c.complaint_number}
                   </button>
                 </td>
-                {!selected && <td className="u-p-p5rem-p5rem u-white-space-nowrap">{formatLocalDate(c.created_at)}</td>}
-                <td className="u-p-p5rem-p5rem">{c.subject_property_address || '—'}</td>
-                {!selected && <td className="u-p-p5rem-p5rem">{c.ordinance_section || '—'}</td>}
-                <td className="u-p-p5rem-p5rem"><ComplaintStatusBadge status={c.status} /></td>
+                {!selected && <td className="cmp-cell-nowrap">{formatLocalDate(c.created_at)}</td>}
+                <td>{c.subject_property_address || '—'}</td>
+                {!selected && <td>{c.ordinance_section || '—'}</td>}
+                <td><ComplaintStatusBadge status={c.status} /></td>
               </tr>
             ))}
           </tbody>

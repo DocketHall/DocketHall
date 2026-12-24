@@ -105,15 +105,15 @@ export default function ComplaintPrefsPage() {
     <section id="section-preferences-complaints">
       <h1>311 &amp; Code Preferences</h1>
       <div className="card">
-        <h2 className="u-mt-0">Ordinance &amp; Enforcement Settings</h2>
-        <p className="muted u-mt-0">
+        <h2 className="cmp-heading-top">Ordinance &amp; Enforcement Settings</h2>
+        <p className="muted cmp-heading-top">
           Customize optional local code/statute citations, Notice of Violation compliance window, and ordinance categories.
         </p>
         {loadError && <LoadError message={loadError} onRetry={load} />}
         {!edit && !loadError && <LoadingSkeleton variant="table" label="Loading settings…" />}
         {edit && (
         <form onSubmit={handleSaveSettings}>
-          <div className="row u-mb-75">
+          <div className="row cmp-gap-below">
             <div className="field field-md">
               <label htmlFor="cp-code-citation">Local Code Citation (optional)</label>
               <input
@@ -132,7 +132,7 @@ export default function ComplaintPrefsPage() {
                 onChange={setField('privacy_statute')}
               />
             </div>
-            <div className="field u-w-190px">
+            <div className="field cmp-narrow-field">
               <label htmlFor="cp-max-days">Max NOV Compliance Days (0 = none)</label>
               <input
                 id="cp-max-days"
@@ -144,7 +144,7 @@ export default function ComplaintPrefsPage() {
               />
             </div>
           </div>
-          <div className="field u-mb-75">
+          <div className="field cmp-gap-below">
             <label htmlFor="cp-presets">Ordinance / Category Presets (one per line)</label>
             <textarea
               id="cp-presets"

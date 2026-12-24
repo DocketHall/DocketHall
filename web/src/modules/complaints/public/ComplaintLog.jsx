@@ -46,13 +46,13 @@ function ComplaintLookup({ log, onItemChange }) {
     <>
       <form
         onSubmit={lookUp}
-        className="u-display-flex u-gap-50 u-wrap-wrap u-items-center u-mb-75 u-pb-75 u-border-bottom-1px-solid-slate-200"
+        className="cmp-track-form"
       >
-        <label htmlFor="pub-track-num" className="u-fs-90 u-fw-700 u-m-0">Track complaint by number</label>
-        <input id="pub-track-num" name="trackNum" aria-invalid={Boolean(trackErr) || undefined} aria-describedby={trackErr ? 'pub-track-err' : undefined} placeholder="e.g. CMP-2026-0001-1A2B3C4D" className="u-maxw-200px" />
+        <label htmlFor="pub-track-num" className="cmp-track-label">Track complaint by number</label>
+        <input id="pub-track-num" name="trackNum" aria-invalid={Boolean(trackErr) || undefined} aria-describedby={trackErr ? 'pub-track-err' : undefined} placeholder="e.g. CMP-2026-0001-1A2B3C4D" className="cmp-track-input" />
         <button type="submit" className="btn sm">Look Up</button>
       </form>
-      {trackErr && <div id="pub-track-err" className="error-msg u-mb-75" role="alert">{trackErr}</div>}
+      {trackErr && <div id="pub-track-err" className="error-msg cmp-gap-below" role="alert">{trackErr}</div>}
     </>
   );
 }
@@ -61,9 +61,9 @@ function LogFilters({ log }) {
   const { q, setQ, statusFilter, setStatusFilter } = log;
 
   return (
-    <div className="u-display-flex u-gap-75 u-wrap-wrap u-mb-100">
-      <input aria-label="Search complaints" className="u-flex-1-1-200px u-minw-0 u-maxw-100pct" placeholder="Search complaint #, property, ordinance, resolution…" value={q} onChange={(e) => setQ(e.target.value)} />
-      <select aria-label="Filter complaints by status" className="u-maxw-100pct" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+    <div className="cmp-filters">
+      <input aria-label="Search complaints" className="cmp-search" placeholder="Search complaint #, property, ordinance, resolution…" value={q} onChange={(e) => setQ(e.target.value)} />
+      <select aria-label="Filter complaints by status" className="cmp-filter" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
         <option value="">All Statuses</option>
         {COMPLAINT_STATUSES.filter((s) => s.value !== 'submitted').map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
       </select>
@@ -85,7 +85,7 @@ export default function ComplaintLog({ state, onItemChange }) {
       <ComplaintLookup log={state} onItemChange={onItemChange} />
       <LogFilters log={state} />
       <div className={`split-detail-layout${selected ? '' : ' single'}`}>
-        <div role="region" aria-label="Public complaint log" className="u-minw-0">
+        <div role="region" aria-label="Public complaint log" className="cmp-shrink">
           {log.error && <LoadError message={log.error} onRetry={log.reload} />}
           {log.loading && !items.length ? (
             <LoadingSkeleton variant="table" label="Loading complaint log…" />

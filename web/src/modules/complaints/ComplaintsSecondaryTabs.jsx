@@ -33,35 +33,35 @@ import RowActions from '../../core/RowActions.jsx';
 export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, showToast }) {
   return (
         <div className="card">
-          <h2 className="u-mt-0">Public Works &amp; 311 Work Orders ({woList.length})</h2>
-          <p className="muted u-mt-0 u-fs-85">Changing a work order&rsquo;s status saves at once.</p>
+          <h2 className="cmp-heading-top">Public Works &amp; 311 Work Orders ({woList.length})</h2>
+          <p className="muted cmp-heading-top cmp-caption">Changing a work order&rsquo;s status saves at once.</p>
           {list.error && <LoadError message={list.error} onRetry={list.reload} />}
           {list.loading && !woList.length ? (
             <LoadingSkeleton variant="table" label="Loading work orders…" />
           ) : !woList.length ? !list.error && (
             <EmptyState>No Public Works work orders yet.</EmptyState>
           ) : (
-            <div role="region" tabIndex={0} aria-label="Public Works & 311 Work Orders" className="u-scroll-x">
-            <DataTable aria-label="Public Works & 311 Work Orders" className="u-w-full u-border-collapse-collapse">
+            <div role="region" tabIndex={0} aria-label="Public Works & 311 Work Orders" className="scroll-x">
+            <DataTable aria-label="Public Works & 311 Work Orders">
               <thead>
-                <tr className="u-text-align-left u-border-bottom-1px-solid-slate-200">
-                  <th scope="col" className="u-p-50">WO #</th>
-                  <th scope="col" className="u-p-50">Category &amp; Asset</th>
-                  <th scope="col" className="u-p-50">Location &amp; Description</th>
-                  <th scope="col" className="u-p-50">Crew</th>
-                  <th scope="col" className="u-p-50">Status</th>
+                <tr>
+                  <th scope="col">WO #</th>
+                  <th scope="col">Category &amp; Asset</th>
+                  <th scope="col">Location &amp; Description</th>
+                  <th scope="col">Crew</th>
+                  <th scope="col">Status</th>
                 </tr>
               </thead>
               <tbody>
                 {woList.map((wo) => (
-                  <tr key={wo.id} className="u-border-bottom-1px-solid-slate-200">
-                    <td className="u-fs-75"><strong>{wo.work_order_number}</strong><div className="muted u-fs-75">{wo.priority}</div></td>
-                    <td className="u-fs-75">{wo.category}{wo.asset_id && <div className="muted u-fs-75">Asset: {wo.asset_id}</div>}</td>
-                    <td className="u-fs-75"><strong>{wo.location || '—'}</strong><div className="muted u-fs-75">{wo.description}</div></td>
-                    <td className="u-p-50">{wo.assigned_crew || 'Unassigned'}</td>
-                    <td className="u-p-50">
+                  <tr key={wo.id}>
+                    <td className="cmp-cell-small"><strong>{wo.work_order_number}</strong><div className="muted cmp-caption">{wo.priority}</div></td>
+                    <td className="cmp-cell-small">{wo.category}{wo.asset_id && <div className="muted cmp-caption">Asset: {wo.asset_id}</div>}</td>
+                    <td className="cmp-cell-small"><strong>{wo.location || '—'}</strong><div className="muted cmp-caption">{wo.description}</div></td>
+                    <td>{wo.assigned_crew || 'Unassigned'}</td>
+                    <td>
                       <select
-                        className="input u-w-auto"
+                        className="input cmp-fit"
                         aria-label={`Status for work order ${wo.work_order_number}`}
                         title="Saves when changed"
                         value={wo.status}
@@ -136,37 +136,37 @@ export function ReinspectionQueueTab({ list, onOpen }) {
   const reinspQueue = list.items;
   return (
         <div className="card">
-          <h2 className="u-mt-0">Reinspection &amp; NOV Compliance Queue</h2>
+          <h2 className="cmp-heading-top">Reinspection &amp; NOV Compliance Queue</h2>
           {list.error && <LoadError message={list.error} onRetry={list.reload} />}
           {list.loading && !reinspQueue.length ? (
             <LoadingSkeleton variant="table" label="Loading the reinspection queue…" />
           ) : reinspQueue.length === 0 ? !list.error && (
             <EmptyState>No open cases with scheduled reinspections or NOV deadlines.</EmptyState>
           ) : (
-            <div role="region" tabIndex={0} aria-label="Reinspection & NOV Compliance Queue" className="u-scroll-x">
-            <DataTable aria-label="Reinspection & NOV Compliance Queue" className="u-w-full u-border-collapse-collapse">
+            <div role="region" tabIndex={0} aria-label="Reinspection & NOV Compliance Queue" className="scroll-x">
+            <DataTable aria-label="Reinspection & NOV Compliance Queue">
               <thead>
-                <tr className="u-text-align-left u-border-bottom-1px-solid-slate-200">
-                  <th scope="col" className="u-p-50">Case #</th>
-                  <th scope="col" className="u-p-50">Property</th>
-                  <th scope="col" className="u-p-50">Stage</th>
-                  <th scope="col" className="u-p-50">Reinspection</th>
-                  <th scope="col" className="u-p-50">NOV Deadline</th>
-                  <th scope="col" className="u-p-50">Open</th>
+                <tr>
+                  <th scope="col">Case #</th>
+                  <th scope="col">Property</th>
+                  <th scope="col">Stage</th>
+                  <th scope="col">Reinspection</th>
+                  <th scope="col">NOV Deadline</th>
+                  <th scope="col">Open</th>
                 </tr>
               </thead>
               <tbody>
                 {reinspQueue.map((rq) => (
                   <tr key={rq.id} style={{ borderBottom: '1px solid var(--cd-gray-100)', background: rq.is_overdue ? 'var(--cd-red-50)' : 'transparent' }}>
-                    <td className="u-p-50">
+                    <td>
                       <strong>{rq.complaint_number}</strong>
-                      {rq.is_overdue && <span className="badge disabled u-ml-50">Overdue</span>}
+                      {rq.is_overdue && <span className="badge disabled cmp-after">Overdue</span>}
                     </td>
-                    <td className="u-p-50">{rq.subject_property_address || '—'}</td>
-                    <td className="u-p-50"><span className="badge neutral">{formatStatusLabel(rq.enforcement_stage)}</span></td>
-                    <td className="u-p-50">{formatDateOnly(rq.reinspection_date, '—')}</td>
-                    <td className="u-p-50">{formatDateOnly(rq.nov_compliance_deadline, '—')}</td>
-                    <td className="u-p-50">
+                    <td>{rq.subject_property_address || '—'}</td>
+                    <td><span className="badge neutral">{formatStatusLabel(rq.enforcement_stage)}</span></td>
+                    <td>{formatDateOnly(rq.reinspection_date, '—')}</td>
+                    <td>{formatDateOnly(rq.nov_compliance_deadline, '—')}</td>
+                    <td>
                       <button
                         type="button"
                         className="btn sm"
@@ -190,10 +190,10 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, er
   const presets = useOrdinancePresets();
   return (
         <form className="card stack" onSubmit={handleLogOral}>
-          <h2 className="u-m-0">Log Oral, Anonymous, or Written Complaint</h2>
-          <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-200px-100pct-1fr u-gap-75">
+          <h2 className="cmp-title">Log Oral, Anonymous, or Written Complaint</h2>
+          <div className="cmp-field-grid">
             <label>
-              <div className="muted u-fs-75">Intake Channel</div>
+              <div className="muted cmp-caption">Intake Channel</div>
               <select
                 className="input"
                 data-field="intake_channel"
@@ -206,7 +206,7 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, er
               </select>
             </label>
             <label>
-              <div className="muted u-fs-75">Complainant Name (Confidential)</div>
+              <div className="muted cmp-caption">Complainant Name (Confidential)</div>
               <input
                 className="input"
                 data-field="complainant_name"
@@ -215,7 +215,7 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, er
               />
             </label>
             <label>
-              <div className="muted u-fs-75">Complainant Phone (Confidential)</div>
+              <div className="muted cmp-caption">Complainant Phone (Confidential)</div>
               <input
                 className="input"
                 data-field="complainant_phone"
@@ -224,7 +224,7 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, er
               />
             </label>
             <label>
-              <div className="muted u-fs-75">Property / Location</div>
+              <div className="muted cmp-caption">Property / Location</div>
               <input
                 className="input"
                 data-field="subject_property_address"
@@ -233,7 +233,7 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, er
               />
             </label>
             <label>
-              <div className="muted u-fs-75">Ordinance Section</div>
+              <div className="muted cmp-caption">Ordinance Section</div>
               <input
                 className="input"
                 list="staff-ordinance-presets"
@@ -247,7 +247,7 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, er
             </label>
           </div>
           <label>
-            <div className="muted u-fs-75">Conduct Description (required)</div>
+            <div className="muted cmp-caption">Conduct Description (required)</div>
             <textarea
               className="input"
               rows={3}
@@ -258,7 +258,7 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, er
             />
           </label>
           <FormError error={error} />
-          <div className="u-display-flex u-gap-50">
+          <div className="cluster">
             <BusyButton type="submit" className="btn primary" busy={saving}>{saving ? 'Saving…' : 'Save Complaint'}</BusyButton>
           </div>
         </form>

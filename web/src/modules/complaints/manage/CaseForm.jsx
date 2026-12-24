@@ -27,14 +27,14 @@ export default function CaseForm({
     <form onSubmit={handleSaveCase} className="stack">
       <CaseFields editForm={editForm} setEditForm={setEditForm} codeSections={codeSections} codeSectionsFailed={codeSectionsFailed} />
       {selected.linked_code_section && (
-        <div className="surface u-radius-6px u-p-50 u-fs-75">
+        <div className="surface cmp-note cmp-caption">
           <strong>Cited Code § {selected.linked_code_section.section_number} ({selected.linked_code_section.title}):</strong>{' '}
           <span className="muted">{selected.linked_code_section.summary || 'See Municipal Code.'}</span>
         </div>
       )}
 
       <label>
-        <div className="muted u-fs-75">
+        <div className="muted cmp-caption">
           Written Investigation Report (PUBLIC — omit confidential complainant data!)
         </div>
         <textarea
@@ -47,7 +47,7 @@ export default function CaseForm({
       </label>
 
       <label>
-        <div className="muted u-fs-75">
+        <div className="muted cmp-caption">
           Internal Staff Notes (PRIVATE — staff only)
         </div>
         <textarea
@@ -60,7 +60,7 @@ export default function CaseForm({
       </label>
 
       <label>
-        <div className="muted u-fs-75">
+        <div className="muted cmp-caption">
           Final Resolution (PUBLIC Log Book)
         </div>
         <textarea
@@ -73,7 +73,7 @@ export default function CaseForm({
       </label>
 
       <FormError error={error} />
-      <div className="u-display-flex u-gap-50 u-wrap-wrap u-justify-space-between">
+      <div className="cluster-between">
         <div className="cluster">
           <BusyButton type="submit" className="btn primary" busy={saving}>
             {saving ? 'Saving...' : 'Save Case'}

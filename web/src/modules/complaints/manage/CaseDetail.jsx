@@ -30,7 +30,7 @@ export default function CaseDetail({
   const { selected, editForm, setEditForm } = selection;
   const { showNov, setShowNov, errors } = drafts;
   return (
-    <div className="card u-display-flex u-dir-column u-gap-75 u-minw-0">
+    <div className="card stack cmp-shrink">
       <CaseSummary selected={selected} canViewPrivate={canViewPrivate} headingRef={headingRef} onClose={onClose} />
 
       <CaseForm

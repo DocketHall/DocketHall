@@ -201,23 +201,23 @@ export default function AssetsManageTab() {
   return (
     <div className="stack-lg">
       {summary && (
-        <div className="u-display-grid u-cols-repeat-auto-fit-minmax-150px-1fr u-gap-75">
-          <div className="card u-m-0 u-p-p75rem-1rem">
-            <div className="muted u-fs-75">Total Assets</div>
-            <div className="u-fs-125 u-fw-700">{summary.total}</div>
+        <div className="cmp-stats">
+          <div className="card cmp-stat">
+            <div className="muted cmp-caption">Total Assets</div>
+            <div className="cmp-stat-value">{summary.total}</div>
           </div>
-          <div className="card u-m-0 u-p-p75rem-1rem">
-            <div className="muted u-fs-75">Operational</div>
-            <div className="u-fs-125 u-fw-700 u-text-green-800">{summary.operational}</div>
+          <div className="card cmp-stat">
+            <div className="muted cmp-caption">Operational</div>
+            <div className="cmp-stat-value cmp-stat-ok">{summary.operational}</div>
           </div>
-          <div className="card u-m-0 u-p-p75rem-1rem">
-            <div className="muted u-fs-75">Needs Attention</div>
+          <div className="card cmp-stat">
+            <div className="muted cmp-caption">Needs Attention</div>
             <div style={{ fontSize: '1.3rem', fontWeight: 700, color: summary.needs_attention ? 'var(--cd-amber-700)' : 'inherit' }}>
               {summary.needs_attention}
             </div>
           </div>
-          <div className="card u-m-0 u-p-p75rem-1rem">
-            <div className="muted u-fs-75">PM Due / Overdue</div>
+          <div className="card cmp-stat">
+            <div className="muted cmp-caption">PM Due / Overdue</div>
             <div style={{ fontSize: '1.3rem', fontWeight: 700, color: summary.pm_due ? 'var(--cd-red-800)' : 'inherit' }}>
               {summary.pm_due}
             </div>
@@ -240,9 +240,9 @@ export default function AssetsManageTab() {
 
       <CreatePanel label="+ Add Asset" editing={Boolean(editingId)} savedCount={assets.length}>
         <div className="card">
-          <h2 ref={formHeadingRef} tabIndex={-1} className="u-mt-0">{editingId ? 'Edit Municipal Asset' : 'Add Municipal Asset'}</h2>
+          <h2 ref={formHeadingRef} tabIndex={-1} className="cmp-heading-top">{editingId ? 'Edit Municipal Asset' : 'Add Municipal Asset'}</h2>
           <form onSubmit={saveAsset} className="stack">
-            <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-240px-100pct-1fr u-gap-50">
+            <div className="cmp-field-grid">
               <div>
                 <label htmlFor="assetsmanagetab-asset-tag-auto-if-blank" className="muted hint-label">Asset Tag (auto if blank)</label>
                 <input id="assetsmanagetab-asset-tag-auto-if-blank" className="input" value={form.asset_tag} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, asset_tag: value })); }} placeholder="e.g. HYD-014" />
@@ -322,13 +322,13 @@ export default function AssetsManageTab() {
 
       <div className="card">
         <div className="between wraps-head">
-          <h2 className="u-m-0">Asset Inventory ({assets.length})</h2>
+          <h2 className="cmp-title">Asset Inventory ({assets.length})</h2>
           <div className="cluster-center">
-            <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} aria-label="Filter assets by category" className="u-w-auto">
+            <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} aria-label="Filter assets by category" className="cmp-fit">
               <option value="">All Categories</option>
               {ASSET_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
-            <label className="u-display-inline-flex u-items-center u-gap-25 u-fs-85">
+            <label className="cmp-inline-check">
               <input type="checkbox" checked={dueOnly} onChange={(e) => setDueOnly(e.target.checked)} />
               PM Due Only
             </label>
@@ -341,8 +341,8 @@ export default function AssetsManageTab() {
         ) : assets.length === 0 ? !loadError && (
           <div className="empty-state">No municipal assets match the current filter.</div>
         ) : (
-          <div role="region" aria-label="Asset Inventory" tabIndex={0} className="u-scroll-x">
-            <DataTable aria-label="Asset Inventory" className="table u-w-full">
+          <div role="region" aria-label="Asset Inventory" tabIndex={0} className="scroll-x">
+            <DataTable aria-label="Asset Inventory" className="table">
               <thead>
                 <tr>
                   <th scope="col">Tag &amp; Asset</th>
@@ -357,18 +357,18 @@ export default function AssetsManageTab() {
                 {assets.map((a) => (
                   <tr key={a.id}>
                     <td>
-                      <strong className="u-font-family-monospace">{a.asset_tag}</strong>
+                      <strong className="cmp-asset-tag">{a.asset_tag}</strong>
                       <div>{a.name}</div>
                     </td>
-                    <td className="u-fs-85">
+                    <td className="cmp-cell-small">
                       <div>{a.category}</div>
                       {a.location && <div className="muted">{a.location}</div>}
                     </td>
-                    <td className="u-fs-80 u-white-space-nowrap">
+                    <td className="cmp-cell-small cmp-cell-nowrap">
                       <StatusBadge status={a.status} />{' '}
                       <span className="badge">{a.condition}</span>
                     </td>
-                    <td className="u-fs-80">
+                    <td className="cmp-cell-small">
                       {a.maintenance_interval_days > 0 ? (
                         <div>
                           Every {a.maintenance_interval_days}d
@@ -383,11 +383,11 @@ export default function AssetsManageTab() {
                       )}
                     </td>
                     {workOrdersOn && (
-                      <td className="u-fs-85 u-white-space-nowrap">
+                      <td className="cmp-cell-small cmp-cell-nowrap">
                         <strong>{a.open_work_orders}</strong> open / {a.total_work_orders} total
                       </td>
                     )}
-                    <td className="u-white-space-nowrap">
+                    <td className="cmp-cell-nowrap">
                       <RowActions label={`More actions for asset ${a.asset_tag}`} focusGroup="asset-delete">
                         {workOrdersOn && (
                           <button type="button" className="btn sm primary" aria-label={`+ Work Order: ${a.asset_tag}`} data-focus-key={`asset-wo-${a.id}`} onClick={() => createWoForAsset(a)}>

@@ -23,12 +23,12 @@ export default function NovForm({ novForm, setNovForm, onSubmit, busy, error }) 
   return (
     <form
       onSubmit={onSubmit}
-      className="box-error u-radius-6px u-p-75 u-display-grid u-gap-50"
+      className="box-error cmp-callout cmp-list"
     >
       <strong>Issue Notice of Violation</strong>
-      <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-180px-100pct-1fr u-gap-50">
+      <div className="cmp-field-grid">
         <label>
-          <div className="muted u-fs-75">Issuing Official (required)</div>
+          <div className="muted cmp-caption">Issuing Official (required)</div>
           <input
             className="input"
             required
@@ -38,7 +38,7 @@ export default function NovForm({ novForm, setNovForm, onSubmit, busy, error }) 
           />
         </label>
         <label>
-          <div className="muted u-fs-75">Date of Violation (required)</div>
+          <div className="muted cmp-caption">Date of Violation (required)</div>
           <input
             type="date"
             className="input"
@@ -50,7 +50,7 @@ export default function NovForm({ novForm, setNovForm, onSubmit, busy, error }) 
           />
         </label>
         <label>
-          <div className="muted u-fs-75">Time of Violation (if known)</div>
+          <div className="muted cmp-caption">Time of Violation (if known)</div>
           <input
             type="time"
             className="input"
@@ -59,7 +59,7 @@ export default function NovForm({ novForm, setNovForm, onSubmit, busy, error }) 
           />
         </label>
         <label>
-          <div className="muted u-fs-75">Compliance Deadline (≤ 60 days) (required)</div>
+          <div className="muted cmp-caption">Compliance Deadline (≤ 60 days) (required)</div>
           <input
             type="date"
             className="input"
@@ -71,7 +71,7 @@ export default function NovForm({ novForm, setNovForm, onSubmit, busy, error }) 
         </label>
       </div>
       <label>
-        <div className="muted u-fs-75">Required Compliance Action (required)</div>
+        <div className="muted cmp-caption">Required Compliance Action (required)</div>
         <textarea
           className="input"
           rows={2}

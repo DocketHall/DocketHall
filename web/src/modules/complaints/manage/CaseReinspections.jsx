@@ -21,8 +21,8 @@ import ReinspectionForm from './ReinspectionForm.jsx';
 export default function CaseReinspections({ selected, reinspForm, setReinspForm, error, actions }) {
   const { savingReinsp, handleLogReinspection, handleRemoveReinspection } = actions;
   return (
-    <details open={(selected.reinspections || []).length > 0} className="u-border-top-1px-solid-slate-200 u-pt-75">
-      <summary className="u-cursor-pointer u-fw-700 u-fs-80 u-mb-50">
+    <details open={(selected.reinspections || []).length > 0} className="cmp-section">
+      <summary className="cmp-summary">
         Field Inspections &amp; Reinspections ({(selected.reinspections || []).length})
       </summary>
       <div className="stack-md">
@@ -37,7 +37,7 @@ export default function CaseReinspections({ selected, reinspForm, setReinspForm,
       {(selected.reinspections || []).length > 0 && (
         <div className="stack-sm">
           {selected.reinspections.map((ri) => (
-            <div key={ri.id} className="u-fs-75 u-p-p25rem-p5rem surface u-radius-6px u-display-flex u-justify-space-between u-gap-50">
+            <div key={ri.id} className="surface cmp-history-row">
               <span>
                 <strong>{ri.outcome === 'extended' ? 'New deadline ' : ''}{formatDateOnly(ri.inspect_date, 'TBD')}</strong> · <span className="badge draft">{ri.outcome.replace('_', ' ')}</span> ({ri.inspector})
                 {ri.notes ? ` — ${ri.notes}` : ''}
