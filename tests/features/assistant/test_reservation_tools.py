@@ -93,6 +93,22 @@ def test_a_request_whose_emailed_link_has_expired_is_hidden_as_on_the_staff_scre
     assert done("list_facility_reservations")["reservations"] == []
 
 
+@pytest.mark.parametrize(("asked", "found"), [
+    ("denied", ["RES-DECLINED"]), ("Declined", ["RES-DECLINED"]), ("cancelled", ["RES-CANCELLED"]),
+    ("all", ["RES-APPROVED", "RES-CANCELLED", "RES-DECLINED", "RES-PENDING"]),
+])
+def test_requests_are_listed_by_the_status_that_is_stored(pavilion, asked, found):
+    for status in ("pending", "approved", "declined", "cancelled"):
+        query, params = book(pavilion, status, f"RES-{status.upper()}")
+        sql(query, *params)
+    listed = done("list_facility_reservations", status=asked)["reservations"]
+    assert sorted(r["reservation_number"] for r in listed) == found
+
+
+def test_an_unknown_status_is_reported_with_the_real_ones():
+    assert "declined" in refused("list_facility_reservations", status="rejected")
+
+
 def test_two_bookings_at_the_same_moment_do_not_both_succeed(pavilion):
     query, params = book(pavilion)
     error = while_uncommitted(

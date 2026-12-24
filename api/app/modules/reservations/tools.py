@@ -36,7 +36,7 @@ TOOLS: list[AssistantTool] = [
             "type": "OBJECT",
             "properties": {
                 "query": {"type": "STRING", "description": "Optional search keyword"},
-                "status": {"type": "STRING", "description": "Optional status ('pending', 'approved', 'denied', 'cancelled')"},
+                "status": {"type": "STRING", "description": "Optional status ('pending', 'approved', 'declined', 'cancelled', or 'unconfirmed' while the emailed link is unopened)"},
             },
         },
         changes_data=False,
