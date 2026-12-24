@@ -60,7 +60,7 @@ class EmailTests(unittest.TestCase):
         from app.modules.complaints.models import PublicWorkOrderIn
         from app.modules.communications.forms import FormSubmitIn
         from app.modules.communications.notices import NoticeResponseIn
-        from app.records import FoiaRequestIn
+        from app.modules.records.models import FoiaRequestIn
 
         with self.assertRaises(ValidationError):
             PublicWorkOrderIn(description="Pothole", reporter_email="bad-email")

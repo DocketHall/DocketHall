@@ -24,8 +24,6 @@ PART_OF = {
     "user_queries": "auth",
     "integration_queries": "integrations",
     "module_queries": "registry",
-    "record_queries": "modules/records",
-    "records": "modules/records",
     "webhook_delivery": "webhooks",
 }
 # This changes every feature's tables, because that is its job.

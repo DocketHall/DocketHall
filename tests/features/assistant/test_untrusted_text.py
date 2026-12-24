@@ -24,8 +24,8 @@ from contextlib import contextmanager
 from datetime import date, datetime, UTC
 from unittest.mock import MagicMock, patch
 
-from app.modules import records_handlers
 from app.modules.permits import handlers as permits_handlers
+from app.modules.records import handlers as records_handlers
 from app.ai_assistant.executor import run_table_tool
 from app.untrusted_text import wrap_untrusted
 
@@ -156,9 +156,9 @@ class UntrustedTextTests(unittest.TestCase):
         with (
             patch("app.storage.document_bucket", return_value="test-bucket"),
             patch("app.storage.get_storage_client", return_value=MagicMock()),
-            patch("app.modules.records_handlers.read_storage_object_limited", return_value=payload),
-            patch("app.modules.records_handlers.extract_document_text", return_value=(payload.decode(), False)),
-            patch("app.modules.records_handlers.wrap_untrusted", wraps=records_handlers.wrap_untrusted) as wrap_spy2,
+            patch("app.modules.records.handlers.read_storage_object_limited", return_value=payload),
+            patch("app.modules.records.handlers.extract_document_text", return_value=(payload.decode(), False)),
+            patch("app.modules.records.handlers.wrap_untrusted", wraps=records_handlers.wrap_untrusted) as wrap_spy2,
         ):
             rec_out, _ = records_handlers._read_record_file_from_storage(1, "rec.txt", "text/plain", "k2")
         wrap_spy2.assert_called_once_with(payload.decode())

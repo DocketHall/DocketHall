@@ -19,12 +19,15 @@ import logging
 
 from fastapi import HTTPException, Request
 
-from ..audit import record_audit
-from ..auth.config import require_not_demo_mode
-from ..civic_time import city_today
-from ..db import pool
-from ..pdf_accessibility import companions as pdf_companions
-from ..record_queries import (
+from ...audit import record_audit
+from ...auth.config import require_not_demo_mode
+from ...civic_time import city_today
+from ...db import pool
+from ...pdf_accessibility import companions as pdf_companions
+from ...rows import Conn, Row
+from ...storage import remove_storage_objects
+from ...subscriptions import notify_topic_subscribers
+from .queries import (
     change_record,
     count_expiring,
     delete_record_row,
@@ -41,9 +44,6 @@ from ..record_queries import (
     staff_records,
     stored_files_of,
 )
-from ..rows import Conn, Row
-from ..storage import remove_storage_objects
-from ..subscriptions import notify_topic_subscribers
 from .models import RecordCreateIn, RecordPatchIn
 
 logger = logging.getLogger(__name__)
