@@ -44,7 +44,7 @@ export default function CodificationImportStudio({ me, chapters, onRefresh }) {
   // The tabs unmount when switched, so what they hold is kept here
   const run = useImportRun();
   const options = useImportOptions();
-  const upload = usePdfImport({ run, uploadForm: options.uploadForm, showToast, onRefresh });
+  const upload = usePdfImport({ run, options, showToast, onRefresh });
   const urls = useUrlImport({ run, options, showToast, onRefresh });
   const sync = useLinkedSync({ chapters, run, options, showToast, onRefresh });
   useUnsavedChanges(Boolean(
@@ -74,7 +74,7 @@ export default function CodificationImportStudio({ me, chapters, onRefresh }) {
 
         <ImportProgress progressInfo={run.progressInfo} />
 
-        <ImportPreviewPanel run={run} editing={editing} onCommit={commitEditedPreview} />
+        <ImportPreviewPanel run={run} editing={editing} oneChapter={Boolean(options.importTargetChapId)} onCommit={commitEditedPreview} />
 
         <ImportResults importSummary={run.importSummary} bulkResult={sync.bulkResult} />
       </div>

@@ -18,19 +18,19 @@
 
 import { useCallback, useState } from 'react';
 import { api } from '../../../core/api.js';
-import { addToSummary, buildUploadBatches, emptySummary, mergePreviewTree, summaryText } from './importHelpers.js';
+import { addToSummary, buildUploadBatches, emptySummary, mergePreviewTree, saveByBatch, sectionClashes, sortChosenFiles, summaryText } from './importHelpers.js';
 
 /** The files chosen for upload, and analyzing or importing them batch by batch. */
-export function usePdfImport({ run, uploadForm, showToast, onRefresh }) {
+export function usePdfImport({ run, options, showToast, onRefresh }) {
   const { setImportPreview, setPreviewBatches, setImportBusy, setImportError, setProgressInfo, setImportSummary } = run;
+  const { uploadForm, importTargetChapId } = options;
   const [importFiles, setImportFiles] = useState([]);
+  const [skippedFiles, setSkippedFiles] = useState([]);
   const [isDragging, setIsDragging] = useState(false);
 
   const queueFiles = useCallback((rawList) => {
-    const valid = Array.from(rawList || []).filter((f) => {
-      const lower = (f.name || '').toLowerCase();
-      return (lower.endsWith('.pdf') || lower.endsWith('.zip')) && !f.name.startsWith('._');
-    });
+    const { valid, skipped } = sortChosenFiles(Array.from(rawList || []));
+    setSkippedFiles(skipped);
     if (!valid.length) {
       setImportError({ message: 'No .pdf or .zip files were found in what you chose.' });
       return;
@@ -54,25 +54,54 @@ export function usePdfImport({ run, uploadForm, showToast, onRefresh }) {
     setImportBusy(true);
     setImportError(null);
     setImportSummary(null);
-    const previewResponses = [];
     const summary = emptySummary();
     let doneBatches = 0;
-    let processedFiles = 0;
+    const showProgress = (verb, i) => setProgressInfo({
+      label: `${verb} batch ${i + 1}/${batches.length} (${batches[i].map((f) => f.name).join(', ')})`,
+      done: batches.slice(0, i).flat().length,
+      total: importFiles.length,
+    });
+    const send = (i, save) => {
+      showProgress(save ? 'Importing' : 'Analyzing', i);
+      return api('/api/codification/import-pdfs', { method: 'POST', body: uploadForm(batches[i], save) });
+    };
+    const analyzeAll = async () => {
+      const responses = [];
+      for (const i of batches.keys()) responses.push(await send(i, false));
+      return mergePreviewTree(responses);
+    };
     try {
-      for (const batch of batches) {
-        setProgressInfo({
-          label: `${commit ? 'Importing' : 'Analyzing'} batch ${doneBatches + 1}/${batches.length} (${batch.map(f => f.name).join(', ')})`,
-          done: processedFiles,
-          total: importFiles.length,
+      let merged = null;
+      if (!commit || batches.length > 1) merged = await analyzeAll();
+      // One request cannot see the sections of another, so batches are compared before any is saved
+      const clashes = commit && merged ? sectionClashes(merged.chapters, Boolean(importTargetChapId)) : [];
+      if (clashes.length) {
+        setImportPreview(merged);
+        setPreviewBatches(batches);
+        setImportError({ message: 'Nothing was imported, because some sections have the same number. Correct them in the preview, then save it.' });
+        return;
+      }
+      if (commit && merged) {
+        await saveByBatch({
+          batches,
+          chapters: merged.chapters,
+          uploadForm,
+          onStart: (i) => showProgress('Importing', i),
+          onSaved: (i, res) => {
+            addToSummary(summary, res);
+            doneBatches = i + 1;
+          },
         });
-        const res = await api('/api/codification/import-pdfs', { method: 'POST', body: uploadForm(batch, commit) });
-        processedFiles += batch.length;
-        doneBatches += 1;
-        if (commit) addToSummary(summary, res);
-        else previewResponses.push(res);
+        doneBatches = batches.length;
+        summary.files_processed = merged.files_processed;
+        summary.ocr_files = merged.ocr_files;
+        summary.failed.unshift(...merged.failed);
+        summary.warnings = [...new Set([...merged.warnings, ...summary.warnings])];
+      } else if (commit) {
+        addToSummary(summary, await send(0, true));
+        doneBatches = 1;
       }
       if (!commit) {
-        const merged = mergePreviewTree(previewResponses);
         setImportPreview(merged);
         setPreviewBatches(batches);
         showToast(`Analyzed ${merged.files_processed} PDF(s) — ${merged.total_nodes || merged.total_sections} node(s)`, 'ok');
@@ -99,6 +128,7 @@ export function usePdfImport({ run, uploadForm, showToast, onRefresh }) {
   return {
     importFiles,
     setImportFiles,
+    skippedFiles,
     isDragging,
     setIsDragging,
     queueFiles,

@@ -167,6 +167,9 @@ def _fetch_public_html(url: str) -> tuple[str, str]:
     return (final_url, storable_text(raw.decode("utf-8", errors="replace")))
 
 
+_MAX_NAMES_LISTED = 200
+
+
 def unpack_pdf_zip(raw: bytes, zip_name: str, warnings: list[str]) -> list[tuple[str, bytes]]:  # noqa: C901
     """Safely extract valid PDF entries from an uploaded .zip archive."""
     out: list[tuple[str, bytes]] = []
@@ -177,6 +180,7 @@ def unpack_pdf_zip(raw: bytes, zip_name: str, warnings: list[str]) -> list[tuple
         return out
 
     total_bytes = 0
+    not_pdfs: list[str] = []
     with zf:
         for info in sorted(zf.infolist(), key=lambda i: i.filename.lower()):
             if info.is_dir():
@@ -186,6 +190,7 @@ def unpack_pdf_zip(raw: bytes, zip_name: str, warnings: list[str]) -> list[tuple
                 continue
             base = parts[-1]
             if not base.lower().endswith(".pdf"):
+                not_pdfs.append(base)
                 continue
             if len(out) >= MAX_ZIP_FILES:
                 warnings.append(f"{zip_name}: capped at {MAX_ZIP_FILES} PDFs per archive")
@@ -207,6 +212,10 @@ def unpack_pdf_zip(raw: bytes, zip_name: str, warnings: list[str]) -> list[tuple
                 continue
             total_bytes += len(data)
             out.append((base, data))
+    if not_pdfs:
+        names = ", ".join(not_pdfs[:_MAX_NAMES_LISTED])
+        more = f" and {len(not_pdfs) - _MAX_NAMES_LISTED} more" if len(not_pdfs) > _MAX_NAMES_LISTED else ""
+        warnings.append(f"{zip_name}: {len(not_pdfs)} file(s) skipped (only PDF files can be imported): {names}{more}")
     return out
 
 

@@ -18,14 +18,17 @@
 
 import React from 'react';
 
-/** @param {{ node: any, path: number[], onUpdateNode: Function, onFlattenChildren: Function, onRemoveChild?: Function }} props */
+/** @param {{ node: any, path: number[], onUpdateNode: Function, onFlattenChildren: Function, onRemove: Function, clashingPaths: Set<string>, clashId: string }} props */
 export function PreviewTreeNode({
   node,
   path,
   onUpdateNode,
   onFlattenChildren,
-  onRemoveChild,
+  onRemove,
+  clashingPaths,
+  clashId,
 }) {
+  const clashes = clashingPaths.has(path.join('.'));
   const children = node.children || [];
   return (
     <div style={{ borderLeft: path.length > 2 ? '2px solid var(--cd-slate-300)' : 'none', paddingLeft: path.length > 2 ? '.65rem' : 0, marginTop: '.3rem' }}>
@@ -34,6 +37,8 @@ export function PreviewTreeNode({
           aria-label="Preview section number"
           className="cod-compact-control cod-level"
           value={node.section_number}
+          aria-invalid={clashes || undefined}
+          aria-describedby={clashes ? clashId : undefined}
           onChange={(e) => onUpdateNode(path, 'section_number', e.target.value)}
         />
         <input
@@ -51,11 +56,9 @@ export function PreviewTreeNode({
             Flatten into 1 Doc
           </button>
         )}
-        {onRemoveChild && path.length > 2 && (
-          <button type="button" className="btn sm danger" aria-label={`Remove subsection ${path.join('.')}`} onClick={() => onRemoveChild(path)}>
-            Remove
-          </button>
-        )}
+        <button type="button" className="btn sm danger" aria-label={`Remove ${node.section_number} ${node.title}`} onClick={() => onRemove(path)}>
+          Remove
+        </button>
       </div>
       {node.body_preview && !children.length && (
         <pre className="cod-snapshot cod-node-text">
@@ -71,7 +74,9 @@ export function PreviewTreeNode({
               path={[...path, idx]}
               onUpdateNode={onUpdateNode}
               onFlattenChildren={onFlattenChildren}
-              onRemoveChild={onRemoveChild}
+              onRemove={onRemove}
+              clashingPaths={clashingPaths}
+              clashId={clashId}
             />
           ))}
         </div>

@@ -18,7 +18,9 @@
 
 import { useState } from 'react';
 import { api } from '../../../core/api.js';
-import { addToSummary, emptySummary, mergePreviewTree, summaryText } from './importHelpers.js';
+import { addToSummary, chaptersFromBatch, emptySummary, mergePreviewTree, sectionClashes, summaryText } from './importHelpers.js';
+
+const URLS_PER_REQUEST = 3;
 
 /** Finding PDF links on a web page or in a list, and importing the chosen ones. */
 export function useUrlImport({ run, options, showToast, onRefresh }) {
@@ -69,38 +71,69 @@ export function useUrlImport({ run, options, showToast, onRefresh }) {
     setImportBusy(true);
     setImportError(null);
     setImportSummary(null);
-    const previewResponses = [];
     const summary = emptySummary();
     let committed = false;
+    const chunks = [];
+    for (let i = 0; i < items.length; i += URLS_PER_REQUEST) chunks.push(items.slice(i, i + URLS_PER_REQUEST));
+    const saveOptions = {
+      target_chapter_id: importTargetChapId ? Number(importTargetChapId) : null,
+      overwrite_existing: importOverwrite,
+      publish_immediately: importPublishImmediately,
+    };
+    const showProgress = (verb, i) => setProgressInfo({
+      label: `${verb} ${Math.min((i + 1) * URLS_PER_REQUEST, items.length)}/${items.length} URLs…`,
+      done: i * URLS_PER_REQUEST,
+      total: items.length,
+    });
+    const send = (i, save) => {
+      showProgress(save ? 'Importing' : 'Downloading & analyzing', i);
+      return api('/api/codification/import-urls', {
+        method: 'POST',
+        body: JSON.stringify({
+          items: chunks[i].map((it) => ({ url: it.url, title: it.title, link_text: it.link_text })),
+          commit: save,
+          split_children: importSplitChildren,
+          enable_ocr: importEnableOcr,
+          ...saveOptions,
+        }),
+      });
+    };
+    const analyzeAll = async () => {
+      const responses = [];
+      for (const i of chunks.keys()) responses.push(await send(i, false));
+      return mergePreviewTree(responses);
+    };
+    const saveAnalyzed = async (merged) => {
+      for (const i of chunks.keys()) {
+        const chapters = chaptersFromBatch(merged.chapters, i);
+        if (!chapters.length) continue;
+        showProgress('Importing', i);
+        addToSummary(summary, await api('/api/codification/import-tree', { method: 'POST', body: JSON.stringify({ chapters, ...saveOptions }) }));
+        committed = true;
+      }
+      summary.files_processed = merged.files_processed;
+      summary.ocr_files = merged.ocr_files;
+      summary.failed.unshift(...merged.failed);
+      summary.warnings.unshift(...merged.warnings);
+    };
     try {
-      for (let i = 0; i < items.length; i += 3) {
-        const chunk = items.slice(i, i + 3);
-        setProgressInfo({
-          label: `${commit ? 'Importing' : 'Downloading & analyzing'} ${Math.min(i + chunk.length, items.length)}/${items.length} URLs…`,
-          done: i,
-          total: items.length,
-        });
-        const res = await api('/api/codification/import-urls', {
-          method: 'POST',
-          body: JSON.stringify({
-            items: chunk.map((it) => ({ url: it.url, title: it.title, link_text: it.link_text })),
-            commit,
-            target_chapter_id: importTargetChapId ? Number(importTargetChapId) : null,
-            overwrite_existing: importOverwrite,
-            split_children: importSplitChildren,
-            enable_ocr: importEnableOcr,
-            publish_immediately: importPublishImmediately,
-          }),
-        });
-        if (commit) {
-          addToSummary(summary, res);
-          committed = true;
-        } else {
-          previewResponses.push(res);
-        }
+      let merged = null;
+      if (!commit || chunks.length > 1) merged = await analyzeAll();
+      // One request cannot see the sections of another, so all are compared before any is saved
+      if (commit && merged && sectionClashes(merged.chapters, Boolean(importTargetChapId)).length) {
+        setImportPreview(merged);
+        setPreviewBatches(null);
+        setImportError({ message: 'Nothing was imported, because some sections have the same number. Correct them in the preview, then save it.' });
+        return;
+      }
+      if (commit && merged) {
+        await saveAnalyzed(merged);
+        committed = true;
+      } else if (commit) {
+        addToSummary(summary, await send(0, true));
+        committed = true;
       }
       if (!commit) {
-        const merged = mergePreviewTree(previewResponses);
         setImportPreview(merged);
         setPreviewBatches(null);
         showToast(`Preview ready: ${merged.files_processed} URL PDF(s), ${merged.total_nodes} node(s)`, 'ok');

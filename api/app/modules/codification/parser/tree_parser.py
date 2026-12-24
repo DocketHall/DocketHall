@@ -76,6 +76,7 @@ _CAPS_ONLY_HEAD_RE = re.compile(r"^([A-Z][A-Z0-9\s,&/'()–-]{2,95})$")
 _CAPS_INLINE_HEAD_RE = re.compile(r"^([A-Z][A-Z0-9\s,&/'()–-]{2,80}?)\s+(?=[A-Z][a-z])(.*)$")
 
 _SLASH_GLYPH_RE = re.compile(r"/i?\d+\b")
+_NO_TEXT_NEEDED_RE = re.compile(r"\b(?:reserved|repealed)\b", re.IGNORECASE)
 _CID_TOKEN_RE = re.compile(r"\(cid:\d+\)")
 _ENGLISH_WORD_RE = re.compile(r"\b[A-Za-z]{3,25}\b")
 
@@ -90,6 +91,7 @@ from .ocr_and_clean import (
     extract_ordinance_metadata,
     infer_section_info_from_filename,
 )
+from .first_heading import read_first_heading, split_heading_and_body
 
 def _is_toc_block(paragraph: str) -> bool:
     return len(paragraph) < 220 and bool(_TOC_DOTS_RE.search(paragraph))
@@ -97,34 +99,6 @@ def _is_toc_block(paragraph: str) -> bool:
 
 def _strip_toc_blocks(paragraphs: list[str]) -> list[str]:
     return [p for p in paragraphs if not _is_toc_block(p)]
-
-
-def _split_heading_and_body(rest: str) -> tuple[str, str]:
-    """Extract clean title and inline body remainder from a section header's rest text."""
-    r = (rest or "").strip()
-    if not r:
-        return ("", "")
-
-    hm = _CAPS_INLINE_HEAD_RE.match(r)
-    if hm:
-        return (smart_title(hm.group(1)), (hm.group(2) or "").strip())
-
-    hm = _PUNCT_HEAD_RE.match(r)
-    if hm:
-        return (smart_title(hm.group(1)), (hm.group(2) or "").strip())
-
-    hm = _CAPS_ONLY_HEAD_RE.match(r)
-    if hm:
-        return (smart_title(hm.group(1)), "")
-
-    if len(r) <= 95:
-        return (smart_title(r.rstrip(".:")), "")
-
-    parts = re.split(r"(?<=[.:])\s+", r, maxsplit=1)
-    if parts and len(parts[0]) <= 105:
-        return (smart_title(parts[0].rstrip(".:")), parts[1].strip() if len(parts) > 1 else "")
-
-    return (smart_title(r[:80].rstrip(".:")), r)
 
 
 def _match_heading_for_scheme(block: str, scheme: str) -> tuple[str, str, str] | None:  # noqa: C901, PLR0912
@@ -140,7 +114,7 @@ def _match_heading_for_scheme(block: str, scheme: str) -> tuple[str, str, str] |
         num, rest = m.group(1).strip(), (m.group(2) or "").strip()
         if not rest or rest[0].islower():
             return None
-        title, inline = _split_heading_and_body(rest)
+        title, inline = split_heading_and_body(rest)
         if not title:
             return None
         return (num, title, inline)
@@ -160,7 +134,7 @@ def _match_heading_for_scheme(block: str, scheme: str) -> tuple[str, str, str] |
             and (len(rest) > 90 or rest.endswith((".", ",")) and "." not in rest[:-1])
         ):
             return None
-        title, inline = _split_heading_and_body(rest)
+        title, inline = split_heading_and_body(rest)
         if not title:
             return None
         return (num, title, inline)
@@ -174,7 +148,7 @@ def _match_heading_for_scheme(block: str, scheme: str) -> tuple[str, str, str] |
             return (num, f"Section {num}", "")
         if rest[0].islower():
             return None
-        title, inline = _split_heading_and_body(rest)
+        title, inline = split_heading_and_body(rest)
         return (num, title or f"Section {num}", inline)
 
     if scheme == "hyphen_sec":
@@ -182,7 +156,7 @@ def _match_heading_for_scheme(block: str, scheme: str) -> tuple[str, str, str] |
         if not m:
             return None
         num, rest = m.group(1).strip(), (m.group(2) or "").strip()
-        title, inline = _split_heading_and_body(rest)
+        title, inline = split_heading_and_body(rest)
         if not title:
             return None
         return (num, title, inline)
@@ -196,7 +170,7 @@ def _match_heading_for_scheme(block: str, scheme: str) -> tuple[str, str, str] |
             return None
         if not (_PUNCT_HEAD_RE.match(rest) or _CAPS_ONLY_HEAD_RE.match(rest) or _CAPS_INLINE_HEAD_RE.match(rest)):
             return None
-        title, inline = _split_heading_and_body(rest)
+        title, inline = split_heading_and_body(rest)
         return (f"Subd. {sub_n}", title or f"Subdivision {sub_n}", inline)
 
     return None
@@ -329,7 +303,7 @@ def _typographic_headings(paragraphs: list[str], parent_number: str, line_meta: 
         if st and (st.get("bold") or st.get("larger")):
             num = m.group(1)
             sec_num = f"{parent_number}.{num}" if parent_number else num
-            title, inline = _split_heading_and_body(m.group(2))
+            title, inline = split_heading_and_body(m.group(2))
             if title:
                 typed_hits[idx] = (sec_num, title, inline)
     return typed_hits
@@ -572,7 +546,7 @@ class _BookBuilder:
             self.add_text(p)
             return
         self.flush_section()
-        sec_title, inline_body = _split_heading_and_body(sec_rest)
+        sec_title, inline_body = split_heading_and_body(sec_rest)
         sec_title = sec_title or f"Section {sec_num}"
         if self.current_chapter is None:
             inferred_pref = chapter_prefix_for_section(sec_num)
@@ -655,6 +629,25 @@ def _detect_multi_section_book(
     return chapters or None
 
 
+def _numbers_without_text(sections: list[dict]) -> list[str]:
+    """The sections, at any level, that have a heading and nothing under it. A reserved or repealed one needs no text."""
+    numbers: list[str] = []
+    for section in sections:
+        if section["children"]:
+            numbers += _numbers_without_text(section["children"])
+        elif not section["body"].strip() and not _NO_TEXT_NEEDED_RE.search(section["title"]):
+            numbers.append(section["section_number"])
+    return numbers
+
+
+def _empty_section_warnings(label: str, chapters: list[dict]) -> list[str]:
+    numbers = [n for ch in chapters for n in _numbers_without_text(ch["sections"])]
+    if not numbers:
+        return []
+    names = ", ".join(numbers[:20]) + (f" and {len(numbers) - 20} more" if len(numbers) > 20 else "")
+    return [f"{label}: no text was found under the heading of {names}. Compare with the PDF and add the text."]
+
+
 def _placeholder_section_number(raw_bytes: bytes) -> str:
     """Number for a PDF that shows none: distinct per document, and the same when that document is re-imported."""
     return f"Unnumbered {hashlib.sha256(raw_bytes).hexdigest()[:8]}"
@@ -716,6 +709,7 @@ def parse_code_pdf(  # noqa: C901, PLR0912, PLR0915
 
     book_chapters = _detect_multi_section_book(paragraphs, filename=filename, warnings=warnings)
     if book_chapters:
+        warnings += _empty_section_warnings(label, book_chapters)
         return {
             "kind": "book",
             "pages": doc_info["page_count"],
@@ -731,33 +725,8 @@ def parse_code_pdf(  # noqa: C901, PLR0912, PLR0915
 
     # Single-section / single-series PDF
     info = infer_section_info_from_filename(filename)
-    sec_num = info["section_number"]
-    sec_title = info["title"]
+    sec_num, sec_title, paragraphs = read_first_heading(paragraphs, info["section_number"], info["title"], pages_text)
     article = ""
-
-    if paragraphs:
-        cm = _CHAPTER_LINE_RE.match(paragraphs[0])
-        if cm:
-            if not sec_num:
-                sec_num = cm.group(1).strip()
-            if not sec_title:
-                sec_title = smart_title(cm.group(2) or "")
-            paragraphs = paragraphs[1:]
-        else:
-            top = _TOP_SEC_TITLE_RE.match(paragraphs[0])
-            if top:
-                if not sec_num:
-                    sec_num = top.group(1).strip()
-                if not sec_title:
-                    sec_title = smart_title(top.group(2))
-                paragraphs = paragraphs[1:]
-            else:
-                ms = _PREFIXED_SEC_LINE_RE.match(paragraphs[0])
-                if ms and not sec_num:
-                    sec_num = ms.group(1).strip()
-                    if not sec_title:
-                        sec_title = smart_title(ms.group(2).rstrip("."))
-                    paragraphs = paragraphs[1:]
 
     if paragraphs and (am := _ARTICLE_LINE_RE.match(paragraphs[0])):
         art_name = smart_title(am.group(3) or "")
@@ -797,6 +766,27 @@ def parse_code_pdf(  # noqa: C901, PLR0912, PLR0915
         if not meta["effective_date"] and child_effs:
             meta["effective_date"] = child_effs[-1]
 
+    chapters = [
+        {
+            "code_prefix": ch_prefix,
+            "title": info["chapter_title"] or f"Chapter {ch_prefix}",
+            "sections": [
+                {
+                    "section_number": sec_num,
+                    "node_type": node_type,
+                    "article": article,
+                    "title": sec_title,
+                    "summary": "",
+                    "body": parent_body,
+                    "ordinance_ref": meta["ordinance_ref"],
+                    "effective_date": meta["effective_date"],
+                    "subsection_count": len(children) if children else count_subsections(parent_body),
+                    "children": children,
+                }
+            ],
+        }
+    ]
+    warnings += _empty_section_warnings(label, chapters)
     return {
         "kind": "section",
         "pages": doc_info["page_count"],
@@ -806,25 +796,6 @@ def parse_code_pdf(  # noqa: C901, PLR0912, PLR0915
         "unread_pages": unread_pages,
         "pages_text": pages_text,
         "detected_scheme": detected_scheme,
-        "chapters": [
-            {
-                "code_prefix": ch_prefix,
-                "title": info["chapter_title"] or f"Chapter {ch_prefix}",
-                "sections": [
-                    {
-                        "section_number": sec_num,
-                        "node_type": node_type,
-                        "article": article,
-                        "title": sec_title,
-                        "summary": "",
-                        "body": parent_body,
-                        "ordinance_ref": meta["ordinance_ref"],
-                        "effective_date": meta["effective_date"],
-                        "subsection_count": len(children) if children else count_subsections(parent_body),
-                        "children": children,
-                    }
-                ],
-            }
-        ],
+        "chapters": chapters,
         "warnings": warnings,
     }
