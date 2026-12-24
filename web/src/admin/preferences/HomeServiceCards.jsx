@@ -36,9 +36,9 @@ export default function HomeServiceCards({ form, setForm, setField }) {
   const cards = [...SERVICE_CARDS, ...pages];
   return (
     <>
-    <div className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-50 u-mb-25">
-      <h2 className="u-m-0 u-fs-90">Public Home Page Service Cards</h2>
-      <div className="u-display-flex u-gap-50">
+    <div className="cluster-between adm-block">
+      <h2 className="adm-subheading adm-flush">Public Home Page Service Cards</h2>
+      <div className="cluster">
         <button
           type="button"
           className="btn sm"
@@ -55,10 +55,10 @@ export default function HomeServiceCards({ form, setForm, setField }) {
         </button>
       </div>
     </div>
-    <p className="muted u-mt-0 u-fs-85">
+    <p className="muted adm-intro">
       Choose which service cards and tabs are visible on the public home page. Unchecking a card hides it from residents while keeping staff tools active.
     </p>
-    <div className="u-display-grid u-cols-repeat-auto-fill-minmax-220px-1fr u-gap-p5rem-p75rem u-mb-100">
+    <div className="adm-grid adm-block">
       {cards.map(([id, label]) => {
         const isVisible = !form.home_hidden_cards.includes(id);
         return (

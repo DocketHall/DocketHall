@@ -24,7 +24,7 @@ const VALUE = { fontWeight: 700, fontSize: '1.1rem' };
 function Total({ label, color = undefined, children }) {
   return (
     <div style={CARD}>
-      <div className="muted u-fs-80">{label}</div>
+      <div className="muted adm-small">{label}</div>
       <div style={color ? { ...VALUE, color } : VALUE}>{children}</div>
     </div>
   );
@@ -34,7 +34,7 @@ export default function AuditSummary({ auditSummary }) {
   return (
     <>
       <div
-        className="u-p-p5rem-p75rem u-mb-75 surface u-fs-85"
+        className="surface adm-box adm-block adm-small"
       >
         <strong>{auditSummary.active_needing_attention ?? 0}</strong> active files need attention &middot;{' '}
         <strong>{auditSummary.companions_approved ?? 0}</strong> web versions published &middot;{' '}
@@ -43,7 +43,7 @@ export default function AuditSummary({ auditSummary }) {
         <strong>{auditSummary.open_requests ?? 0}</strong> open requests
       </div>
       <div
-        className="u-display-grid u-cols-repeat-auto-fit-minmax-150px-1fr u-gap-75 u-mb-75"
+        className="adm-grid adm-grid-compact adm-block"
       >
         <Total label="Files checked">{auditSummary.total}</Total>
         <Total label="Average automatic score">{auditSummary.average_score == null ? '—' : `${auditSummary.average_score}%`}</Total>

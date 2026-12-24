@@ -35,19 +35,18 @@ export default function DirectoryTab({ users, loadError, loaded, loadUsers, filt
 
   return (
     <div className="card">
-      <div className="u-display-flex u-justify-space-between u-items-center u-wrap-wrap u-gap-75 u-mb-75">
-        <h2 className="u-m-0">Users ({filteredUsers.length} of {users.length})</h2>
-        <div className="u-display-flex u-gap-50 u-maxw-100pct u-minw-0 u-flex-1-1-260px">
+      <div className="between adm-block">
+        <h2 className="adm-flush">Users ({filteredUsers.length} of {users.length})</h2>
+        <div className="adm-search">
           <input
             placeholder="Search name, email, or username…"
             aria-label="Search users"
-            className="u-flex-1-1-180px u-minw-0 u-maxw-100pct"
+            className="adm-grow"
             value={userSearch}
             onChange={(e) => setUserSearch(e.target.value)}
           />
           <select
             aria-label="Filter by user type"
-            className="u-maxw-100pct"
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value)}
           >
@@ -62,7 +61,7 @@ export default function DirectoryTab({ users, loadError, loaded, loadUsers, filt
           </select>
         </div>
       </div>
-      <div role="region" aria-label="Users directory" tabIndex={0} className="u-scroll-x u-maxw-100pct">
+      <div role="region" aria-label="Users directory" tabIndex={0} className="scroll-x">
       <table className="responsive-cards" aria-label="Users directory">
         <thead>
           <tr>

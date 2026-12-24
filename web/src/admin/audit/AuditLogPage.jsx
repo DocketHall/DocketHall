@@ -97,10 +97,10 @@ export default function AuditLogPage() {
 
   return (
     <section id="section-audit">
-      <div className="between u-mb-75">
+      <div className="between adm-block">
         <div>
-          <h1 className="u-m-0">Audit Log</h1>
-          <p className="muted u-m-p25rem-0-0">
+          <h1 className="adm-flush">Audit Log</h1>
+          <p className="muted subtitle">
             Read-only compliance trail of user, module, agenda, permit, and enforcement actions.
           </p>
         </div>
@@ -121,7 +121,7 @@ export default function AuditLogPage() {
               onChange={(e) => setQ(e.target.value)}
             />
           </div>
-          <div className="field u-minw-160px">
+          <div className="field field-sm">
             <label htmlFor="audit-type">Category</label>
             <select id="audit-type" value={targetType} onChange={(e) => setTargetType(e.target.value)}>
               <option value="">All Categories</option>
@@ -142,7 +142,7 @@ export default function AuditLogPage() {
           <p className="muted">{q.trim() || targetType ? 'No audit events match this search.' : 'No audit events recorded yet.'}</p>
         ) : (
           <>
-          <div role="region" tabIndex={0} aria-label="Audit log" className="u-scroll-x">
+          <div role="region" tabIndex={0} aria-label="Audit log" className="scroll-x">
           <table className="responsive-cards" aria-label="Audit log">
             <thead>
               <tr>
@@ -156,10 +156,10 @@ export default function AuditLogPage() {
             <tbody>
               {pg.pageItems.map((ev) => (
                 <tr key={ev.id}>
-                  <td data-label="Time" className="muted u-white-space-nowrap">{formatDate(ev.created_at)}</td>
+                  <td data-label="Time" className="muted adm-nowrap">{formatDate(ev.created_at)}</td>
                   <td data-label="Actor"><strong>{ev.actor_username || 'system'}</strong></td>
                   <td data-label="Category"><span className="badge neutral">{categoryLabel(ev.target_type)}</span></td>
-                  <td data-label="Action" className="u-white-space-nowrap">{formatStatusLabel(ev.action.replace(/\./g, ' '))}</td>
+                  <td data-label="Action" className="adm-nowrap">{formatStatusLabel(ev.action.replace(/\./g, ' '))}</td>
                   <td data-label="Summary">{ev.summary || ev.target_id || '—'}</td>
                 </tr>
               ))}

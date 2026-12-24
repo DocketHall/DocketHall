@@ -26,7 +26,7 @@ const BADGES = { fulfilled: 'active', open: 'disabled' };
 
 function ReplyTo({ r }) {
   return (
-    <div className="muted u-fs-80 u-m-p25rem-0-p5rem">
+    <div className="muted adm-small adm-para">
       {r.requester_name || 'Anonymous'}{r.requester_email ? ` (${r.requester_email})` : ''}
       {r.requester_phone ? ` · Phone: ${r.requester_phone}` : ''}
       {!r.requester_email && !r.requester_phone ? ' · No way to reply' : ''} · Answer within {r.sla_target_days} business days
@@ -59,7 +59,7 @@ function RequestActions({ r, updateRequestStatus }) {
 
 function Request({ r, reqNoteById, setReqNoteById, updateRequestStatus }) {
   return (
-    <div className="u-p-p75rem-p75rem u-border-1px-solid-slate-200 u-radius-6px">
+    <div className="adm-box">
       <div className="between wraps">
         <strong>{r.document_title}</strong>
         <span className={`badge ${BADGES[r.status] || 'draft'}`}>
@@ -68,13 +68,13 @@ function Request({ r, reqNoteById, setReqNoteById, updateRequestStatus }) {
       </div>
       <ReplyTo r={r} />
       {r.document_url?.startsWith('/') && safeHttpUrl(r.document_url) && (
-        <p className="u-m-0-0-p5rem u-fs-85">
+        <p className="adm-para adm-small">
           <a href={safeHttpUrl(r.document_url)} target="_blank" rel="noreferrer">
             Open the document<span className="sr-only"> {r.document_title} (opens in new tab)</span>
           </a>
         </p>
       )}
-      {r.notes && <p className="u-m-0-0-p5rem u-fs-85">{r.notes}</p>}
+      {r.notes && <p className="adm-para adm-small">{r.notes}</p>}
       <div className="cluster-center">
         <label className="labelled-field">
           <span>Resolution note</span>
@@ -84,7 +84,7 @@ function Request({ r, reqNoteById, setReqNoteById, updateRequestStatus }) {
             placeholder="Resolution note (optional)"
             value={reqNoteById[r.id] ?? r.resolution_note ?? ''}
             onChange={(e) => { const { value } = e.target; setReqNoteById((prev) => ({ ...prev, [r.id]: value })); }}
-            className="u-flex-1-1-200px u-fs-80"
+            className="adm-grow adm-small"
           />
         </label>
         <RequestActions r={r} updateRequestStatus={updateRequestStatus} />
@@ -119,7 +119,7 @@ export default function RequestsTab(props) {
     <div className="card">
       <div className="between wraps-head">
         <div>
-          <h2 ref={requestsHeadingRef} tabIndex={-1} className="u-m-0">Requests for Accessible Versions</h2>
+          <h2 ref={requestsHeadingRef} tabIndex={-1} className="adm-flush">Requests for Accessible Versions</h2>
           <p className="muted subtitle">
             Residents asked for these documents in a form they can use.
           </p>

@@ -64,7 +64,7 @@ export function BulletinComposer({ topics, showToast }) {
 
   return (
     <details className="subtle-box mb-lg">
-      <summary className="font-semibold text-sm u-cursor-pointer u-text-slate-900">
+      <summary className="font-semibold text-sm">
         Send Email Bulletin / Newsletter to Subscribers
       </summary>
       <form onSubmit={handleSend} className="grid-gap-sm mt-md">

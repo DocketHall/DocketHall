@@ -20,21 +20,20 @@ import React from 'react';
 export default function AlertBannerFields({ form, setField }) {
   return (
     <>
-      <h2 className="u-m-1p25rem-0-p5rem u-fs-110">Urgent Public Alert Banner</h2>
-      <p className="muted u-m-0-0-p75rem u-fs-90">
+      <h2 className="adm-section-title adm-section-break">Urgent Public Alert Banner</h2>
+      <p className="muted adm-intro">
         Display an urgent notice across the top of the Public Portal (e.g. snow emergency, water shutoff, or City Hall closure).
       </p>
-      <label className="u-display-flex u-items-center u-gap-50 u-mb-75 u-cursor-pointer">
+      <label className="check-option adm-block">
         <input
           type="checkbox"
-          className="u-w-auto"
           checked={form.alert_enabled}
           onChange={(e) => setField('alert_enabled', e.target.checked)}
         />
         <span>Show urgent alert banner on Public Portal</span>
       </label>
-      <div className="row u-mb-75">
-        <div className="field u-minw-160px">
+      <div className="row adm-block">
+        <div className="field field-sm">
           <label htmlFor="pref-alert-level">Severity</label>
           <select id="pref-alert-level" value={form.alert_level} onChange={(e) => setField('alert_level', e.target.value)}>
             <option value="danger">Emergency (Red)</option>
@@ -52,7 +51,7 @@ export default function AlertBannerFields({ form, setField }) {
           />
         </div>
       </div>
-      <div className="field u-mb-75">
+      <div className="field adm-block">
         <label htmlFor="pref-alert-message">Alert Message</label>
         <textarea
           id="pref-alert-message"
@@ -62,7 +61,7 @@ export default function AlertBannerFields({ form, setField }) {
           onChange={(e) => setField('alert_message', e.target.value)}
         />
       </div>
-      <div className="row u-mb-100">
+      <div className="row adm-block">
         <div className="field field-main">
           <label htmlFor="pref-alert-link-url">Alert Link URL (optional)</label>
           <input

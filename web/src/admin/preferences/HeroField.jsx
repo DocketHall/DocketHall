@@ -21,7 +21,7 @@ import LiveStatus from '../../core/LiveStatus.jsx';
 export default function HeroField({ images }) {
   const { hasHero, heroVer, heroLoadErr, setHeroLoadErr, uploadHeroFile, handleRemoveHero } = images;
   return (
-  <div className="field u-mb-100">
+  <div className="field adm-block">
     <label htmlFor="pref-hero-file">Public Portal Hero Banner Image (full-bleed welcome banner)</label>
     <div className="cluster-tight">
       {hasHero && !heroLoadErr && (
@@ -30,17 +30,16 @@ export default function HeroField({ images }) {
           alt="Public Portal Hero Banner"
           src={`/api/branding/hero?t=${heroVer}`}
           onError={() => setHeroLoadErr(true)}
-          className="u-maxh-90px u-maxw-280px u-object-fit-cover u-border-1px-solid-steel-line-strong u-radius-6px"
+          className="adm-image-preview adm-cover"
         />
       )}
-      <LiveStatus className="muted u-fs-85">
+      <LiveStatus className="muted adm-small">
         {hasHero && heroLoadErr && 'Hero banner image unavailable — upload a replacement or remove.'}
       </LiveStatus>
       <input
         id="pref-hero-file"
         type="file"
         accept="image/png,image/jpeg,image/gif,image/webp,.png,.jpg,.jpeg,.gif,.webp"
-        className="u-w-auto"
         onChange={async (e) => {
           const f = e.target.files?.[0];
           await uploadHeroFile(f);

@@ -67,7 +67,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
       <div {...tabPanelAttrs('integrations', tab)}>
 
       {loadErrors[tab] && (
-        <div className="error-msg u-mb-75" role="alert">
+        <div className="error-msg adm-block" role="alert">
           The saved settings could not be loaded, so they cannot be changed yet. {loadErrors[tab]}{' '}
           <button type="button" className="btn sm" onClick={() => loadConfig([tab])}>Try again</button>
         </div>

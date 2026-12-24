@@ -38,7 +38,7 @@ export default function ColorField({ colorKey: key, label, form, setForm }) {
             setForm((prev) => ({ ...prev, ...next }));
             applyTheme(next);
           }}
-          className="u-w-42px u-h-34px u-p-2px u-cursor-pointer u-shrink-0"
+          className="adm-swatch"
         />
         <input
           id={`pref-${key}`}

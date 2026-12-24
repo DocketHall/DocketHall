@@ -64,7 +64,7 @@ export default function TwoFactorCard({ enabled, loaded, onChanged }) {
   };
 
   return (
-    <div className="card u-maxw-620px">
+    <div className="card adm-narrow-card">
       <h2>Two-Factor Sign-In for Your Account</h2>
       <p className="muted">
         Adds a 6-digit code from an authenticator app to your password. Status:{' '}
@@ -89,10 +89,10 @@ export default function TwoFactorCard({ enabled, loaded, onChanged }) {
               alt="QR code for your authenticator app. The same key is shown as text below."
               width={180}
               height={180}
-              className="u-bg-white u-p-50"
+              className="adm-qr"
             />
           )}
-          <p>Key: <code className="u-word-break-break-all">{setup.secret}</code></p>
+          <p>Key: <code className="adm-break">{setup.secret}</code></p>
           <p className="muted">
             Keep a copy of this key somewhere safe. If you lose your phone, you need it to set up the app again.
           </p>

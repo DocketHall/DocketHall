@@ -19,8 +19,8 @@ import React from 'react';
 
 export default function UpdateDetails({ info }) {
   return (
-    <div className="u-fs-90 u-display-grid u-gap-50">
-      <div className="u-display-flex u-gap-125 u-wrap-wrap u-items-center">
+    <div className="adm-stack adm-small">
+      <div className="cluster-section">
         <div><strong>Running Commit:</strong> <code>{info.current_commit}</code></div>
         <div><strong>Latest on GitHub:</strong> <code>{info.latest_commit}</code></div>
         <div>
@@ -33,11 +33,11 @@ export default function UpdateDetails({ info }) {
       </div>
 
       {info.github_error && (
-        <div className="muted u-fs-80">GitHub check note: {info.github_error}</div>
+        <div className="muted adm-small">GitHub check note: {info.github_error}</div>
       )}
 
       {info.upgrade_status && info.upgrade_status.state && info.upgrade_status.state !== 'idle' && (
-        <div className="u-p-p5rem-p75rem surface u-fs-85">
+        <div className="surface adm-box adm-small">
           <strong>Upgrade Status:</strong> {info.upgrade_status.state}
           {info.upgrade_status.message ? ` — ${info.upgrade_status.message}` : ''}
         </div>
@@ -45,19 +45,19 @@ export default function UpdateDetails({ info }) {
 
       {info.upgrade_log && (
         <details>
-          <summary className="u-cursor-pointer u-fs-80 u-text-blue-800">View Upgrade Log</summary>
-          <pre tabIndex={0} aria-label="Upgrade log" className="u-mt-50 u-p-50 u-bg-slate-900 u-text-slate-200 u-radius-6px u-fs-75 u-scroll-x u-maxh-240px">
+          <summary className="adm-disclosure">View Upgrade Log</summary>
+          <pre tabIndex={0} aria-label="Upgrade log" className="adm-log scroll-x">
             {info.upgrade_log}
           </pre>
         </details>
       )}
 
       {Array.isArray(info.recent_commits) && info.recent_commits.length > 0 && (
-        <details className="u-mt-25">
-          <summary className="u-cursor-pointer u-fs-85 u-text-blue-800">
+        <details>
+          <summary className="adm-disclosure">
             Recent GitHub Commits ({info.repo})
           </summary>
-          <ul className="u-m-p5rem-0-0-1rem u-p-0 u-fs-80 u-leading-1p55">
+          <ul className="adm-list adm-small">
             {info.recent_commits.map((c) => (
               <li key={c.full_sha}>
                 <code>{c.sha}</code> — {c.message}

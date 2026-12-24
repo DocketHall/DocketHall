@@ -26,7 +26,7 @@ function ConvertedText({ pages }) {
       role="region"
       aria-label="Converted text"
       tabIndex={0}
-      className="u-maxh-55vh u-overflow-y-auto u-p-75 panel u-radius-6px u-leading-1p55"
+      className="panel adm-box adm-preview-text"
     >
       <article className="accessible-pdf-doc">
         {(pages || []).map((pg) => (
@@ -34,7 +34,7 @@ function ConvertedText({ pages }) {
             <h3>Page {pg.page}</h3>
             {pg.paragraphs && pg.paragraphs.length > 0 ? (
               pg.paragraphs.map((para, idx) => (
-                <p key={idx} className="u-white-space-pre-line">{para}</p>
+                <p key={idx} className="adm-preline">{para}</p>
               ))
             ) : (
               <p><em>No extractable text on this page.</em></p>

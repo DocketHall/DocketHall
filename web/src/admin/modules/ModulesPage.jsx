@@ -146,27 +146,27 @@ export default function ModulesPage({ onModulesChanged }) {
       <h1>Manage Modules</h1>
       <FormError error={saveError} />
       {loadError && (
-        <div className="error-msg u-mb-75" role="alert">
+        <div className="error-msg adm-block" role="alert">
           {loadError} <button type="button" className="btn sm" onClick={reload}>Try again</button>
         </div>
       )}
 
       {presets.length > 0 && (
         <div className="card">
-          <h2 className="u-mt-0">Quick Complexity Presets</h2>
-          <p className="muted u-mt-0">
+          <h2>Quick Complexity Presets</h2>
+          <p className="muted adm-intro">
             Start simple and grow over time. Applying a preset configures modules and sub-features in one click without deleting any existing data.
           </p>
-          <div className="u-display-grid u-cols-repeat-auto-fit-minmax-220px-1fr u-gap-75">
+          <div className="adm-grid">
             {presets.map(p => (
               <div
                 key={p.id}
-                className="u-border-1px-solid-slate-200 u-radius-6px u-p-75 u-display-flex u-dir-column u-justify-space-between u-gap-50"
+                className="adm-box adm-preset"
               >
                 <div>
-                  <div className="u-fw-700 u-mb-25">{p.label}</div>
-                  <div className="muted u-fs-85 u-leading-1p4">{p.description}</div>
-                  <div className="muted u-fs-80 u-mt-50">
+                  <div className="adm-strong">{p.label}</div>
+                  <div className="muted adm-small">{p.description}</div>
+                  <div className="muted adm-small adm-gap-above">
                     {p.enabled_modules.length} modules active
                   </div>
                 </div>
@@ -185,11 +185,11 @@ export default function ModulesPage({ onModulesChanged }) {
       )}
 
       <div className="card">
-        <h2 className="u-mt-0">Modules &amp; Sub-Features</h2>
-        <p className="muted u-mt-0">
+        <h2>Modules &amp; Sub-Features</h2>
+        <p className="muted adm-intro">
           Enable or disable pluggable DocketHall modules, or expand a module to toggle finer-grained capabilities. Disabling a module or feature hides its navigation while preserving database records.
         </p>
-        <div role="region" tabIndex={0} aria-label="Modules & Sub-Features" className="u-scroll-x">
+        <div role="region" tabIndex={0} aria-label="Modules & Sub-Features" className="scroll-x">
         <table className="responsive-cards" aria-label="Modules & Sub-Features">
           <thead>
             <tr>
@@ -213,7 +213,7 @@ export default function ModulesPage({ onModulesChanged }) {
                         <ServiceIcon id={m.id} size={18} badge />
                         <div>
                           <strong>{m.name}</strong>
-                          <div className="muted u-fs-80">{m.id}</div>
+                          <div className="muted adm-small">{m.id}</div>
                         </div>
                       </div>
                     </td>
@@ -230,7 +230,7 @@ export default function ModulesPage({ onModulesChanged }) {
                           {isOpen ? 'Hide' : 'Configure'} ({onCount}/{feats.length})
                         </button>
                       ) : (
-                        <span className="muted u-fs-80">Standard</span>
+                        <span className="muted adm-small">Standard</span>
                       )}
                     </td>
                     <td data-label="Status">
@@ -252,15 +252,15 @@ export default function ModulesPage({ onModulesChanged }) {
                   </tr>
                   {isOpen && feats.length > 0 && (
                     <tr>
-                      <td colSpan={5} className="u-bg-slate-50 u-p-p75rem-1rem">
-                        <div className="u-fw-600 u-fs-85 u-mb-50">
+                      <td colSpan={5} className="adm-subrow">
+                        <div className="adm-strong adm-small adm-block">
                           {m.name} Capabilities {!m.enabled && <span className="muted">(module currently disabled)</span>}
                         </div>
-                        <div className="u-display-grid u-cols-repeat-auto-fit-minmax-min-100pct-250px-1fr u-gap-50">
+                        <div className="adm-grid">
                           {feats.map(f => (
                             <label
                               key={f.key}
-                              className="u-display-flex u-items-flex-start u-gap-50 panel u-radius-6px u-p-p5rem-p75rem u-cursor-pointer"
+                              className="adm-choice panel adm-box"
                             >
                               <input
                                 type="checkbox"
@@ -268,12 +268,11 @@ export default function ModulesPage({ onModulesChanged }) {
                                 checked={!!f.enabled}
                                 disabled={busyIds.has(`${m.id}:${f.key}`)}
                                 onChange={() => handleFeatureToggle(m, f)}
-                                className="u-w-auto u-mt-25"
                               />
                               <div>
-                                <div className="u-fw-600 u-fs-85">{f.label}</div>
+                                <div className="adm-strong adm-small">{f.label}</div>
                                 {f.description && (
-                                  <div className="muted u-fs-80">{f.description}</div>
+                                  <div className="muted adm-small">{f.description}</div>
                                 )}
                               </div>
                             </label>

@@ -29,10 +29,10 @@ export default function OffsiteTab({ settings, jobs, formErrors }) {
   const { policy, setPolicy, savedPolicy, snapshots, savingPolicy, savePolicy } = settings;
   const { runningOffsite, runOffsiteNow, downloadingKey, downloadSnapshot } = jobs;
   return (
-  <div className="card u-mb-100">
+  <div className="card">
     <div className="between wraps-head">
       <div>
-        <h2 className="u-m-0">Automated Scheduled Backups (S3 / Offsite Storage)</h2>
+        <h2 className="adm-flush">Automated Scheduled Backups (S3 / Offsite Storage)</h2>
         <p className="muted subtitle">
           Schedule automatic snapshots to Local SeaweedFS or an external S3-compatible bucket.
         </p>
@@ -43,7 +43,7 @@ export default function OffsiteTab({ settings, jobs, formErrors }) {
     </div>
     <form data-no-unsaved onSubmit={(e) => savePolicy(e, OFFSITE_FIELDS)} className="stack">
       <FormError error={formErrors.offsite} fields={{ schedule_frequency: 'bk-sched-freq', target_type: 'bk-target-type', s3_prefix: 'bk-s3-prefix', retain_backups_count: 'bk-retain-cnt', s3_endpoint: 'bk-s3-endpoint', s3_bucket: 'bk-s3-bucket', s3_access_key: 'bk-s3-ak', s3_secret_key: 'bk-s3-sk', archive_password: 'bk-archive-pw', archive_password_confirm: 'bk-archive-pw-confirm' }} />
-      <label className="u-display-inline-flex u-items-center u-gap-50 u-fw-600">
+      <label className="check-option adm-strong">
         <input
           type="checkbox"
           checked={!!policy.enabled}
@@ -62,7 +62,7 @@ export default function OffsiteTab({ settings, jobs, formErrors }) {
           {savingPolicy ? 'Saving…' : 'Save Offsite Policy'}
         </BusyButton>
         {policy.last_offsite_backup_at && (
-          <span className="muted u-fs-85">
+          <span className="muted adm-small">
             Last snapshot: {formatDate(policy.last_offsite_backup_at)}
           </span>
         )}

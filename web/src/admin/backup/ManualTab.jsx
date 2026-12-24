@@ -26,17 +26,17 @@ export default function ManualTab({ isManagedLocked, archive, formErrors, onRefr
   const { days, setDays, msg, fileRef, passwordRef, handleReminderSave, handleRestore } = archive;
   const showToast = useToast();
   return (
-  <div className="card u-mb-100">
+  <div className="card">
     {isManagedLocked ? (
-      <p className="muted u-mt-0">
+      <p className="muted adm-intro">
         Your hosting provider downloads and restores archives. You can set how often administrators are reminded.
       </p>
     ) : (
       <>
-        <p className="muted u-mt-0">
+        <p className="muted adm-intro">
           Download a full archive (.zip) containing human-readable agendas, CSVs, database JSON, users, preferences, templates, and uploaded attachments, or restore onto an instance.
         </p>
-        <div className="actions u-mb-75">
+        <div className="actions adm-block">
           <button
             type="button"
             id="backup-export-btn"
@@ -50,7 +50,7 @@ export default function ManualTab({ isManagedLocked, archive, formErrors, onRefr
     )}
     <form id="backup-reminder-form" data-no-unsaved className="row row-end" onSubmit={handleReminderSave}>
       <FormError error={formErrors.reminder} fields={{ reminder_days: 'backup-days' }} />
-      <div className="field u-maxw-260px">
+      <div className="field adm-field-narrow">
         <label htmlFor="backup-days">Backup Reminder Interval (days, 0 = off)<RequiredMark /></label>
         <input
           id="backup-days"
@@ -65,13 +65,13 @@ export default function ManualTab({ isManagedLocked, archive, formErrors, onRefr
       <button type="submit" className="btn sm">Save Reminder</button>
     </form>
     {!isManagedLocked && (
-      <form id="backup-restore-form" className="row u-items-flex-end" onSubmit={handleRestore}>
+      <form id="backup-restore-form" className="row" onSubmit={handleRestore}>
         <FormError error={formErrors.restore} fields={{ file: 'backup-import-file', archive_password: 'backup-import-password' }} />
         <div className="field field-lg">
           <label htmlFor="backup-import-file">Restore from Archive (.zip)<RequiredMark /></label>
           <input id="backup-import-file" ref={fileRef} type="file" accept=".zip,.enc" required />
         </div>
-        <div className="field u-maxw-260px">
+        <div className="field adm-field-narrow">
           <label htmlFor="backup-import-password">Archive Password (if encrypted)</label>
           <input id="backup-import-password" ref={passwordRef} type="password" autoComplete="off" maxLength={256} />
         </div>

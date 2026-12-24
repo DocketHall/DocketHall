@@ -21,21 +21,21 @@ import { TRIAGE_LABELS } from './constants.js';
 
 export default function AuditFilters({ moduleFilter, setModuleFilter, statusFilter, setStatusFilter, triageFilter, setTriageFilter }) {
   return (
-    <div className="u-display-flex u-gap-50 u-wrap-wrap u-mb-75">
-      <select value={moduleFilter} onChange={(e) => setModuleFilter(e.target.value)} aria-label="Filter by module" className="u-w-auto">
+    <div className="cluster adm-block">
+      <select value={moduleFilter} onChange={(e) => setModuleFilter(e.target.value)} aria-label="Filter by module" className="adm-filter">
         <option value="all">All modules</option>
         <option value="Agendas">Agendas</option>
         <option value="City Notices">City Notices</option>
         <option value="City Code">City Code</option>
         <option value="Records">Records</option>
       </select>
-      <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Filter by compliance status" className="u-w-auto">
+      <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Filter by compliance status" className="adm-filter">
         <option value="all">All statuses</option>
         <option value="non_compliant">Non-Compliant only</option>
         <option value="needs_attention">Needs Attention only</option>
         <option value="needs_review">Needs human review only</option>
       </select>
-      <select value={triageFilter} onChange={(e) => setTriageFilter(e.target.value)} aria-label="Filter by triage status" className="u-w-auto">
+      <select value={triageFilter} onChange={(e) => setTriageFilter(e.target.value)} aria-label="Filter by triage status" className="adm-filter">
         <option value="all">All triage states</option>
         {Object.entries(TRIAGE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         <option value="companion_approved">Web version published</option>

@@ -89,7 +89,7 @@ export default function PdfAccessibilityPage({ canManageSettings = false }) {
   return (
     <section id="section-pdf-accessibility">
       <h1>PDF Accessibility</h1>
-      <p className="muted u-mt-np25rem u-mb-100">
+      <p className="muted adm-intro">
         Find files that people using screen readers may not be able to read, and publish web versions of them. Automatic checks find some problems. They cannot prove that a file is accessible.
       </p>
 

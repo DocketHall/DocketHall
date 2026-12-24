@@ -20,8 +20,8 @@ import React from 'react';
 export default function ExternalUrlsField({ externalUrls, setExternalUrls }) {
   return (
     <div className="field">
-      <div className="u-display-flex u-justify-space-between u-items-center u-mb-25">
-        <label className="u-m-0">External Websites for AI Search (optional)</label>
+      <div className="between adm-block">
+        <label>External Websites for AI Search (optional)</label>
         <button
           type="button"
           className="btn sm"
@@ -30,11 +30,11 @@ export default function ExternalUrlsField({ externalUrls, setExternalUrls }) {
           + Add Website
         </button>
       </div>
-      <div className="muted u-fs-80 u-mb-50">
+      <div className="muted adm-small adm-para">
         Allow the AI assistant (staff and public portal) to search external municipal websites when information isn&apos;t in DocketHall.
       </div>
       {externalUrls.map((url, idx) => (
-        <div key={idx} className="u-display-flex u-gap-50 u-mb-50">
+        <div key={idx} className="adm-input-row">
           <label className="labelled-field">
             <span>External website URL</span>
             <input aria-label={`External website URL ${idx + 1}`}
